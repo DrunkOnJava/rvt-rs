@@ -413,8 +413,8 @@ pub enum ExportNote {
     RampFlights {
         /// Flights written, one per container ramp.
         written: usize,
-        /// Container ramps given none: no body, or no Revit GlobalId to derive
-        /// the flight's from.
+        /// Container ramps given none: no body, no Revit GlobalId to derive the
+        /// flight's from, or pieces, a layer usage or opening cuts of their own.
         left_out: usize,
     },
 }
@@ -564,7 +564,7 @@ impl fmt::Display for ExportNote {
             ),
             Self::RampFlights { written, left_out } => write!(
                 f,
-                "{written} ramp flights written, each carrying its container ramp's body ({left_out} container ramps given none: no body or no Revit GlobalId)"
+                "{written} ramp flights written, each carrying its container ramp's body ({left_out} container ramps given none)"
             ),
         }
     }

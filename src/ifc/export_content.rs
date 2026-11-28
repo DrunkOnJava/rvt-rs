@@ -44,8 +44,7 @@ pub struct TypedProductionAppend {
     /// Revit element id → index in `entities` (for host linking).
     pub id_to_entity: HashMap<u32, usize>,
     /// The ramps Revit's export writes as a container (#2007), by index in
-    /// `entities`: those marked with
-    /// [`crate::partition_schema_mvp::RAMP_CONTAINER_FIELD`].
+    /// `entities`: those marked with the research field `m_ramp_container`.
     pub container_ramps: std::collections::BTreeSet<usize>,
     /// Named materials recovered from partition / typed Material rows.
     pub materials: Vec<MaterialInfo>,

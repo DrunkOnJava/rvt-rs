@@ -941,7 +941,9 @@ pub struct RailingRecords {
     /// stair or ramp generated. Revit's export leaves the eight railings of
     /// the BIM4LCA office that name a ramp and have one plain elements of
     /// their storey, and aggregates the two of the housing's ramp that have
-    /// none (#1988).
+    /// none (#1988). A ramp's railings are decided by whether the ramp is a
+    /// container ([`RailingRecords::container_ramps`], #2007), which gives the
+    /// same railings on every one measured.
     pub on_levels: BTreeSet<u64>,
     /// The `Length` Revit's export writes on each railing whose path is one
     /// straight line along its stair's runs, feet; see [`railing_records`].

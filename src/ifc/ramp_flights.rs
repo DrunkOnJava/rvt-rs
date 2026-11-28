@@ -10,7 +10,8 @@
 //! Which ramps are containers is read from their records
 //! ([`crate::native_stairs::RailingRecords::container_ramps`]). Revit's Snowdon
 //! Towers export gives both of its flights the ramp's Tag, its name with `:1`,
-//! `NOTDEFINED`, the ramp's material and the body; the container keeps its
+//! `NOTDEFINED`, the ramp's material (on Snowdon; the BIM4LCA ramps have
+//! none in either export) and the body; the container keeps its
 //! storey and its property sets and has no body.
 //!
 //! The flight's own property sets (`Pset_RampFlightCommon` and
@@ -25,7 +26,8 @@ use super::entities::IfcEntity;
 pub(super) struct Report {
     /// Flights written.
     pub written: usize,
-    /// Container ramps given none: no body, or no Revit GlobalId.
+    /// Container ramps given none: no body, no Revit GlobalId, or pieces,
+    /// a layer usage or opening cuts that would stay with the ramp.
     pub left_out: usize,
 }
 
@@ -43,6 +45,15 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
             report.left_out += 1;
             continue;
         };
+        // These are keyed by the ramp's index and would not follow its body to
+        // the flight; no ramp measured has any.
+        if model.body_pieces.contains_key(&ramp)
+            || model.material_layer_usages.contains_key(&ramp)
+            || model.opening_cuts.contains_key(&ramp)
+        {
+            report.left_out += 1;
+            continue;
+        }
         let Some(IfcEntity::BuildingElement {
             ifc_type,
             name,

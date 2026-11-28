@@ -228,7 +228,7 @@ runs, would test the largest share of the rules below.
 | [RE-394](../reports/element-framing/RE-394-analytic-family-revolutions.md) | `IfcBuildingElementProxy`, `IfcRevolvedAreaSolid`, `PlacedRevolvedArea` | synthetic fixtures | 2020 | no, it names this model only | "Export coverage is REV-A, REV-B, REV-BT and ARC-A, confirmed by Revit's own IFC; ARC-B and ARC-BT remain reader research evidence and are not exported; mixed line/arc profiles, project instances and other releases are unmeasured." |
 | [RE-477](../reports/element-framing/RE-477-pre-2024-window-and-door-types-from-the-native-record.md) | `native_instance_types`, `in_group`, `ElementGroupMembership`, `TYPE_FROM_NATIVE_RECORD_FIELD` | Vitoria spent Revit 2018 project | 2015 to 2023 | no, it names this model only | "The group rule rests on 2 doors of one project; it is listed in `docs/one-project-rules.md`." |
 | [RE-498](../reports/element-framing/RE-498-coordinated-join-and-plane-anchor.md) | `coordinated_keeps`, `COORDINATED_LIMIT`, `refined_plane_edge`, `PLANE_ANCHOR_LIMIT` | a contributor's chair family (not in Measure) | 2024 | yes | "Both are fitted to one family on one save" |
-| [RE-499](../reports/element-framing/RE-499-ramp-flights.md) | `RailingRecords::container_ramps`, `ramp_flights::attach`, `RAMP_CONTAINER_FIELD` | BIM4LCA office | 2024 | yes | "All five plain ramps are in the BIM4LCA office project, four of them two mirrored pairs" |
+| [RE-499](../reports/element-framing/RE-499-ramp-flights.md) | `RailingRecords::container_ramps`, `ramp_flights::attach`, `RAMP_CONTAINER_FIELD` | BIM4LCA office | 2024 | yes | "All five plain ramps are in one project" |
 
 
 ### Measured on another project, and wrong there: rules to fix or narrow

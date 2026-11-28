@@ -406,8 +406,9 @@ pub fn attach_scoped_with_limits_and_control(
 
     let mut by_id: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     // A stair or curtain wall is drawn by its parts; its own saved graphics
-    // would draw it twice. A ramp is not: its railings are parts beside its
-    // own body (#1988), which Revit's export draws from the same saved mesh.
+    // would draw it twice. A ramp is not: its body is drawn on the ramp here,
+    // and a container ramp's moves to its flight afterwards (#2007), beside the
+    // railings that are its other parts (#1988).
     let wholes: BTreeSet<usize> = model
         .entities
         .iter()
