@@ -11,7 +11,7 @@
 //! ([`crate::native_stairs::RailingRecords::container_ramps`]). Revit's Snowdon
 //! Towers export gives both of its flights the ramp's Tag, its name with `:1`,
 //! `NOTDEFINED`, the ramp's `ObjectType`, the ramp's material (on Snowdon;
-//! the BIM4LCA ramps have none in either export) and the body; the container
+//! rvt-rs reads none on the BIM4LCA ramps) and the body; the container
 //! keeps its
 //! storey and its property sets and has no body.
 //!
