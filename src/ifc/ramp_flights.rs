@@ -10,8 +10,9 @@
 //! Which ramps are containers is read from their records
 //! ([`crate::native_stairs::RailingRecords::container_ramps`]). Revit's Snowdon
 //! Towers export gives both of its flights the ramp's Tag, its name with `:1`,
-//! `NOTDEFINED`, the ramp's material (on Snowdon; the BIM4LCA ramps have
-//! none in either export) and the body; the container keeps its
+//! `NOTDEFINED`, the ramp's `ObjectType`, the ramp's material (on Snowdon;
+//! the BIM4LCA ramps have none in either export) and the body; the container
+//! keeps its
 //! storey and its property sets and has no body.
 //!
 //! The flight's own property sets (`Pset_RampFlightCommon` and
@@ -30,6 +31,10 @@ pub(super) struct Report {
     /// a layer usage or opening cuts that would stay with the ramp.
     pub left_out: usize,
 }
+
+/// The properties of the ramp's own record set that describe its body, which
+/// moves to the flight.
+const BODY_PROPERTIES: [&str; 2] = ["BodySource", "ProfileResolved"];
 
 /// The hash key of a ramp's first flight, as `revit-ifc` makes it.
 const FLIGHT_KEY: &str = "Sub-element:Flight:0Run:0";
@@ -59,6 +64,7 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
             name,
             type_guid,
             material_index,
+            property_set,
             location_feet,
             rotation_radians,
             extrusion,
@@ -85,7 +91,7 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
             predefined_type: Some("NOTDEFINED".into()),
             storey_index: None,
             material_index: material_index.take(),
-            property_set: None,
+            property_set: property_set.clone(),
             location_feet: *location_feet,
             rotation_radians: *rotation_radians,
             extrusion: extrusion.take(),
@@ -95,6 +101,14 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
             solid_shape: solid_shape.take(),
             representation_map_index: representation_map_index.take(),
         };
+        // The flight carries the ramp's own record set (its family and type,
+        // which `ObjectType` is written from, as Revit's export gives the flight
+        // its ramp's; and where its body came from), and the bodiless ramp no
+        // longer says where a body came from.
+        if let Some(set) = property_set.as_mut() {
+            set.properties
+                .retain(|p| !BODY_PROPERTIES.contains(&p.name.as_str()));
+        }
         let flight_index = model.entities.len();
         model.entities.push(flight);
         model.global_ids.elements.insert(
