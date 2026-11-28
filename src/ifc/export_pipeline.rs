@@ -407,6 +407,16 @@ pub enum ExportNote {
         /// The placed rooms of that phase.
         rooms: usize,
     },
+    /// Ramps Revit's export writes as a container were given the
+    /// `IfcRampFlight` that carries their body (#2007, RE-499).
+    #[non_exhaustive]
+    RampFlights {
+        /// Flights written, one per container ramp.
+        written: usize,
+        /// Container ramps given none: no body, or no Revit GlobalId to derive
+        /// the flight's from.
+        left_out: usize,
+    },
 }
 
 impl ExportNote {
@@ -551,6 +561,10 @@ impl fmt::Display for ExportNote {
             Self::RoomPhaseFallback { phase, rooms } => write!(
                 f,
                 "the project's last phase holds no room, so the {rooms} room(s) of {phase:?}, the latest phase that holds any, are written; every other element is of the last phase. Naming the export phase (rvt-ifc --phase, Python's phase=, the MCP phase argument) is exact: naming the last writes no room"
+            ),
+            Self::RampFlights { written, left_out } => write!(
+                f,
+                "{written} ramp flights written, each carrying its container ramp's body ({left_out} container ramps given none: no body or no Revit GlobalId)"
             ),
         }
     }
@@ -908,8 +922,15 @@ fn run_export_steps(
 
     // #2007: a container ramp's body moves to its one IfcRampFlight, after
     // every step above that sets or replaces a body.
-    if super::ramp_flights::attach(&mut model) > 0 {
+    let flights = super::ramp_flights::attach(&mut model);
+    if flights.written > 0 {
         recount_exported(&mut diagnostics, &model);
+    }
+    if flights.written > 0 || flights.left_out > 0 {
+        notes.push(ExportNote::RampFlights {
+            written: flights.written,
+            left_out: flights.left_out,
+        });
     }
 
     // #1977: Revit's export writes a multistory stair once per storey. The

@@ -953,8 +953,9 @@ pub struct RailingRecords {
     /// `m_rightBdryId`). On the 14 ramps of the BIM4LCA office, its terrain
     /// model, the housing and Snowdon Towers Architectural, the 9 such ramps
     /// are Revit's containers and the other 5 (a run with one boundary unset,
-    /// or no run) are written plain. Snowdon's 832422, of two runs and a
-    /// landing, is one flight in Revit's export too, holding all three solids.
+    /// or no run) are written plain. The runs say which ramps are containers,
+    /// not how many flights: Snowdon's 832422 has two runs and is one flight in
+    /// Revit's export, holding three solids, the one multi-run ramp read.
     pub container_ramps: BTreeSet<u64>,
 }
 

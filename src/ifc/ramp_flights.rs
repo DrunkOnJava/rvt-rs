@@ -20,17 +20,27 @@
 use super::IfcModel;
 use super::entities::IfcEntity;
 
+/// What [`attach`] did.
+#[derive(Debug, Default)]
+pub(super) struct Report {
+    /// Flights written.
+    pub written: usize,
+    /// Container ramps given none: no body, or no Revit GlobalId.
+    pub left_out: usize,
+}
+
 /// The hash key of a ramp's first flight, as `revit-ifc` makes it.
 const FLIGHT_KEY: &str = "Sub-element:Flight:0Run:0";
 
 /// Give each of `model.container_ramps` that has a body and a Revit GlobalId
 /// one `IfcRampFlight` that takes its body and materials, placed where the ramp
-/// is, and make it the ramp's first part. Returns how many were written.
-pub(super) fn attach(model: &mut IfcModel) -> usize {
+/// is, and make it the ramp's first part.
+pub(super) fn attach(model: &mut IfcModel) -> Report {
     let ramps: Vec<usize> = model.container_ramps.iter().copied().collect();
-    let mut written = 0;
+    let mut report = Report::default();
     for ramp in ramps {
         let Some(ramp_global_id) = model.global_ids.elements.get(&ramp).cloned() else {
+            report.left_out += 1;
             continue;
         };
         let Some(IfcEntity::BuildingElement {
@@ -48,11 +58,13 @@ pub(super) fn attach(model: &mut IfcModel) -> usize {
             ..
         }) = model.entities.get_mut(ramp)
         else {
+            report.left_out += 1;
             continue;
         };
         let has_body =
             extrusion.is_some() || solid_shape.is_some() || representation_map_index.is_some();
         if ifc_type != "IFCRAMP" || !has_body {
+            report.left_out += 1;
             continue;
         }
         let flight = IfcEntity::BuildingElement {
@@ -89,7 +101,7 @@ pub(super) fn attach(model: &mut IfcModel) -> usize {
                 parts: vec![flight_index],
             }),
         }
-        written += 1;
+        report.written += 1;
     }
-    written
+    report
 }
