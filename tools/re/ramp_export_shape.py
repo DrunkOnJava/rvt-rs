@@ -33,15 +33,17 @@ def sets(product):
 
 
 def main():
-    if len(sys.argv) != 3:
+    # Measure appends `--list` to every probe scorer's arguments.
+    args = [a for a in sys.argv[1:] if a != "--list"]
+    if len(args) != 2:
         print(__doc__)
         return 2
     runs = collections.defaultdict(list)
-    for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
+    for line in open(args[0], encoding="utf-8", errors="replace"):
         parts = line.split()
         if len(parts) > 3 and parts[0] == "ramp" and parts[2] == "run":
             runs[parts[1]].append(" ".join(parts[3:]))
-    model = ifcopenshell.open(sys.argv[2])
+    model = ifcopenshell.open(args[1])
     for ramp in model.by_type("IfcRamp"):
         parts = [p for rel in ramp.IsDecomposedBy or [] for p in rel.RelatedObjects]
         kinds = collections.Counter(p.is_a() for p in parts)
