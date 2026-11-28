@@ -829,9 +829,33 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                         })
                         .collect()
                 };
+                // One node per run, as a layered element is drawn (RE-53), each
+                // carrying the element's identity: the viewer picks and hides an
+                // element by the node a mesh hangs on.
+                let mut primitives = primitives.into_iter();
+                let first = primitives.next();
+                for primitive in primitives {
+                    let mesh_idx = doc.meshes.len();
+                    doc.meshes.push(Mesh {
+                        primitives: vec![primitive],
+                        name: Some(name.clone()),
+                    });
+                    let node_idx = doc.nodes.len();
+                    doc.nodes.push(Node {
+                        name: Some(name.clone()),
+                        mesh: Some(mesh_idx),
+                        matrix: Some(matrix),
+                        children: Vec::new(),
+                        extras: Some(NodeExtras {
+                            entity_index,
+                            ifc_type: ifc_type.clone(),
+                        }),
+                    });
+                    scene_nodes.push(node_idx);
+                }
                 let mesh_idx = doc.meshes.len();
                 doc.meshes.push(Mesh {
-                    primitives,
+                    primitives: first.into_iter().collect(),
                     name: Some(name.clone()),
                 });
                 (Some(mesh_idx), Some(matrix))
@@ -991,7 +1015,18 @@ struct AlphaRun {
 /// cover its triangles exactly or leave nothing opaque or nothing see-through.
 fn order_by_alpha(mesh: &mut body_geometry::Mesh, runs: &[super::PartRun]) -> Vec<AlphaRun> {
     let total: usize = runs.iter().map(|run| run.triangles).sum();
-    if total != mesh.triangles.len() {
+    // A face set is drawn two-sided: its triangles, then each again wound the
+    // other way, in the same order (`body_geometry::solid_mesh`).
+    let copies = if total == 0 {
+        0
+    } else if mesh.triangles.len() == total {
+        1
+    } else if mesh.triangles.len() == 2 * total {
+        2
+    } else {
+        0
+    };
+    if copies == 0 {
         return Vec::new();
     }
     let alpha_of = |t: Option<f64>| {
@@ -999,19 +1034,21 @@ fn order_by_alpha(mesh: &mut body_geometry::Mesh, runs: &[super::PartRun]) -> Ve
             .map(|t| (1.0 - t.clamp(0.0, 1.0)) as f32)
     };
     let mut groups: std::collections::BTreeMap<Option<u32>, Vec<[u32; 3]>> = Default::default();
-    let mut at = 0;
-    for run in runs {
-        let (count, key) = (run.triangles, alpha_of(run.transparency).map(f32::to_bits));
-        groups
-            .entry(key)
-            .or_default()
-            .extend_from_slice(&mesh.triangles[at..at + count]);
-        at += count;
+    for copy in 0..copies {
+        let mut at = copy * total;
+        for run in runs {
+            let (count, key) = (run.triangles, alpha_of(run.transparency).map(f32::to_bits));
+            groups
+                .entry(key)
+                .or_default()
+                .extend_from_slice(&mesh.triangles[at..at + count]);
+            at += count;
+        }
     }
     if groups.len() < 2 || !groups.contains_key(&None) {
         return Vec::new();
     }
-    let mut triangles = Vec::with_capacity(total);
+    let mut triangles = Vec::with_capacity(total * copies);
     let mut spans = Vec::with_capacity(groups.len());
     for (key, group) in groups {
         spans.push(AlphaRun {
