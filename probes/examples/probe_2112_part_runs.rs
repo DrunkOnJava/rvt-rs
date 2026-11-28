@@ -55,5 +55,42 @@ fn main() -> anyhow::Result<()> {
         );
     }
     println!("part runs {} elements", model.part_transparencies.len());
+    // Whether each element's runs still cover its final body: the glTF writer draws
+    // them only where they do (once or twice, a body drawn two-sided).
+    let mut tally: std::collections::BTreeMap<(String, String, bool), usize> = Default::default();
+    for (index, runs) in &model.part_transparencies {
+        let total: usize = runs.iter().map(|run| run.triangles).sum();
+        let Some(rvt::ifc::entities::IfcEntity::BuildingElement {
+            ifc_type,
+            solid_shape,
+            extrusion,
+            representation_map_index,
+            ..
+        }) = model.entities.get(*index)
+        else {
+            continue;
+        };
+        let (kind, held) = match solid_shape {
+            Some(rvt::ifc::entities::SolidShape::TriangulatedFaceSet { triangles, .. }) => {
+                ("TriangulatedFaceSet", Some(triangles.len()))
+            }
+            Some(_) => ("other solid", None),
+            None if representation_map_index.is_some() => ("representation map", None),
+            None if extrusion.is_some() => ("extrusion", None),
+            None => ("none", None),
+        };
+        let fits = held == Some(total);
+        *tally
+            .entry((ifc_type.clone(), kind.to_string(), fits))
+            .or_default() += 1;
+        if !fits && tally.values().sum::<usize>() < 400 {
+            println!(
+                "misfit {ifc_type} entity {index} body {kind} triangles {held:?} runs {total}"
+            );
+        }
+    }
+    for ((ifc_type, kind, fits), n) in tally {
+        println!("runs vs body: {ifc_type} {kind} fits={fits}: {n}");
+    }
     Ok(())
 }
