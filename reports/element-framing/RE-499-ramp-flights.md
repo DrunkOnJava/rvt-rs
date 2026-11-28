@@ -32,7 +32,7 @@ The railings follow the same rule. Revit aggregates a railing under its ramp onl
 
 `native_stairs::railing_records` reads the ramps' run lists in the railing pass (no pass of its own), and `RailingRecords::container_ramps` names the containers; such a ramp is marked (`RAMP_CONTAINER_FIELD`), and its railings are its parts. After every step that sets or replaces a body, `ifc::ramp_flights::attach` gives each container ramp with a body and a Revit GlobalId one `IfcRampFlight`: the ramp's body and materials move to it, it takes the ramp's Tag, placement, its name with `:1` and `NOTDEFINED`, its GlobalId is the hash above, and it is the first part of the ramp's aggregate. One flight carries the whole body, as Revit's export does on 832422, of two runs (three solids).
 
-The flight's own sets are not written: its two property sets (on Snowdon both hold one property, `Reference`, the type's name) and `Qto_RampFlightBaseQuantities`. W7 (`psets_vs_ifc`) counts each flight's `Pset_RampFlightCommon.Reference` as missing (Measure [46192281699](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46192281699): 5 on the office's terrain model, 1 on the office), with "different" unchanged.
+The flight's own sets are not written: its two property sets (on Snowdon both hold one property, `Reference`, the type's name) and `Qto_RampFlightBaseQuantities`. W7 (`psets_vs_ifc`) counts each of Revit's flights' `Pset_RampFlightCommon.Reference` as missing, as it did before this change: its lines are unchanged in the gate run against `main` ([46192270541](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46192270541)).
 
 ## 4. Measured
 
