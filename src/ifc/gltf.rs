@@ -1030,8 +1030,9 @@ fn order_by_alpha(mesh: &mut body_geometry::Mesh, runs: &[super::PartRun]) -> Ve
         return Vec::new();
     }
     let alpha_of = |t: Option<f64>| {
-        t.filter(|t| t.is_finite() && *t > 0.0)
+        t.filter(|t| t.is_finite())
             .map(|t| (1.0 - t.clamp(0.0, 1.0)) as f32)
+            .filter(|alpha| *alpha < 1.0)
     };
     let mut groups: std::collections::BTreeMap<Option<u32>, Vec<[u32; 3]>> = Default::default();
     for copy in 0..copies {

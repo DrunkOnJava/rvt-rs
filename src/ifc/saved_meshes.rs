@@ -360,7 +360,12 @@ fn part_transparency_runs(
         })
         .filter(|run| run.triangles > 0)
         .collect();
-    let clear = |run: &super::PartRun| run.transparency.is_some_and(|t| t > 0.0);
+    // See-through as the glTF writer draws it: an alpha below 1 in f32, so that a
+    // transparency of 2.35e-38 (the "Render Material" ones) is opaque.
+    let clear = |run: &super::PartRun| {
+        run.transparency
+            .is_some_and(|t| t.is_finite() && ((1.0 - t.clamp(0.0, 1.0)) as f32) < 1.0)
+    };
     (runs.iter().any(clear) && !runs.iter().all(clear)).then_some(runs)
 }
 

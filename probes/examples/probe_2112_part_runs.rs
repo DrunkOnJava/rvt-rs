@@ -1,9 +1,13 @@
-//! #2112: why does the glass-part writer give no door, window or lamp its runs?
+//! #2112: which doors, windows and lamps does the saved-mesh pass give per-part transparency
+//! runs, and from what?
 //!
-//! FACT under test: the saved-mesh pass gives an element per-part transparency runs only when
-//! the release is measured (2024), the file's materials are named by ElementId, the model holds
-//! a transparency for a material of that name, and one of the element's parts names a
-//! see-through one. This prints each link of that chain from a real export.
+//! FACT: on Revit 2024 a saved part's render style is a material's ElementId, the file names its
+//! materials by ElementId, and the model holds each one's transparency by name; an element whose
+//! parts are of see-through and other materials gets runs. On the BIM4LCA office as built
+//! (Measure 46196608771) 814 materials are named by id, 134 are see-through, and 385 elements get
+//! runs: every door, window and lamp Revit's export draws with both a see-through and an opaque
+//! style (73, 269 and 43). Verify with `-f nordic=true -f models=nordic-office-as-built -f
+//! probe=probe_2112_part_runs`.
 //!
 //! Output, one model per run:
 //!   release <n> | material names by id <n> | model materials <n>, with transparency <n>, see-through <n>
