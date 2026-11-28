@@ -3,7 +3,7 @@
 **Date:** 2026-11-28
 **Issues:** #2007 (RE-467, #1988).
 **Artefacts:** the BIM4LCA office, its terrain model and housing files (VTT, CC BY-SA 4.0; Revit 2024), each with Revit's own IFC4 export, on Measure; Autodesk's Snowdon Towers Architectural 2024 sample with Revit's own IFC4 export (local only, `_corpus_candidates/snowdon/`; on Measure the sample has no Revit export).
-**Status:** positive on all 14 ramps of the public corpus (4 models, 3 projects): the 9 Revit writes as containers and the 5 it writes plain are told apart by each ramp's run list, and every flight's GlobalId is Revit's. The plain side rests on one project, the BIM4LCA office (`docs/one-project-rules.md`). The flight's own property sets are not written. The unfiltered Measure against main is pending.
+**Status:** positive on all 14 ramps of the public corpus (4 models, 3 projects): the 9 Revit writes as containers and the 5 it writes plain are told apart by each ramp's run list, and every flight's GlobalId is Revit's. The plain side rests on one project, the BIM4LCA office (`docs/one-project-rules.md`). The flight's own property sets are not written. Measured against `main` on every public model, the samples and the held-out files: only the 13 exports holding a container ramp move.
 
 ## 1. What Revit's export writes
 
@@ -50,7 +50,9 @@ Every container is written with no body and in its storey; every flight is `NOTD
 
 **Snowdon Towers Architectural** (Measure [46190242229](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46190242229), `keep_ifc`, at `28119e1f`), the one ramp of two runs and the four railings under the changed criterion: both flights are written with Revit's GlobalIds and names, both containers have no body, and each ramp's aggregate is its flight and the two railings Revit's export aggregates under it (832424 and 832428; 1501284 and 1501288). Revit's export associates a material with each Snowdon flight; rvt-rs writes none, as the ramp has none to move.
 
-**Row 5:** pending the unfiltered Measure against main.
+**Row 5** (Measure [46192270541](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46192270541) against `main` at `8381bbc6`, 120 exports: the BIM4LCA files, puzzbobb's Revit 2025 models, Autodesk's sample projects, the held-out files and Measure's other public models): 107 exports are identical, and the 13 that differ are those holding a container ramp, the twelve BIM4LCA files and Snowdon Towers Architectural; no held-out file moves and `same-project gates` pass. The moved lines are one entity more per flight in `class_sets`, `element_materials`, `mcp_answers` and `predefined_types` (each flight `NOTDEFINED`, as Revit's), each flight's Name and `ObjectType` equal to Revit's in `names`, and the flights listed in `saved_meshes` where the containers were; `psets_vs_ifc` does not move. "A different storey from Revit's" rises by one per flight (3 to 4 on each housing file, 6 to 11 on both office terrain files): each container ramp there already sits on a different storey from Revit's, and its flight reaches its storey through it.
+
+**The bodies.** Once the container had no body, `mesh_bodies_vs_ifc` read rvt-rs's housing ramp as its flight alone, where it reads Revit's container through its parts; it now reads a container `IfcRamp` through its parts on both exports. Then (Measure [46196518415](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46196518415)) the housing ramp reads 13 shells on each side and a volume ratio of 1.0016, and the terrain model's five 1.0000, where they were 0.51 and 0.50; the vertex distances are unchanged. The ratio is near 1 because the scorer counts the flight the same way on both sides, through the container and on its own; the 0.5 before was the one side read that way, not a body Revit's export holds twice.
 
 ## 5. Reproduce
 
