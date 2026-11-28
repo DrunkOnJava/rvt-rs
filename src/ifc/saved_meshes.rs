@@ -304,6 +304,54 @@ fn local_mesh(
     (vertices, triangles)
 }
 
+/// Each material's transparency by its ElementId, where the model read one
+/// for a material of that name (#2112).
+fn part_style_transparencies(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap<i64, f64> {
+    let Some(release) = model.global_ids.revit_version else {
+        return BTreeMap::new();
+    };
+    let Ok(records) = crate::elem_table::parse_records(rf) else {
+        return BTreeMap::new();
+    };
+    let declared = crate::elem_table::declared_ids(&records);
+    let Ok(names) = crate::partition_materials::scan_material_names(rf, release, &declared) else {
+        return BTreeMap::new();
+    };
+    let by_name: BTreeMap<&str, f64> = model
+        .materials
+        .iter()
+        .filter_map(|m| Some((m.name.as_str(), m.transparency?)))
+        .collect();
+    names
+        .iter()
+        .filter_map(|(id, name)| Some((i64::from(*id), *by_name.get(name.as_str())?)))
+        .collect()
+}
+
+/// The runs of a body's triangles part by part, as [`local_mesh`] lays them
+/// out, each with its part's material's transparency; `None` unless at least
+/// one part is see-through and at least one is not, where one alpha for the
+/// whole body would draw it all glass or none.
+fn part_transparency_runs(
+    primitives: &[Primitive],
+    transparency: &BTreeMap<i64, f64>,
+) -> Option<Vec<(usize, Option<f64>)>> {
+    let runs: Vec<(usize, Option<f64>)> = primitives
+        .iter()
+        .map(|primitive| {
+            let count = primitive
+                .triangles
+                .iter()
+                .filter(|t| t.iter().all(|&v| (v as usize) < primitive.vertices.len()))
+                .count();
+            (count, transparency.get(&primitive.render_style_id).copied())
+        })
+        .filter(|(count, _)| *count > 0)
+        .collect();
+    let clear = |t: &Option<f64>| t.is_some_and(|t| t > 0.0);
+    (runs.iter().any(|(_, t)| clear(t)) && runs.iter().any(|(_, t)| !clear(t))).then_some(runs)
+}
+
 /// Which bounding-box bodies [`attach_scoped_with_control`] replaces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -630,6 +678,10 @@ pub fn attach_scoped_with_limits_and_control(
     let mut covering_areas: Vec<(usize, f64)> = Vec::new();
     // #1645: the candidates the scene held graphics for.
     let mut seen: BTreeSet<u64> = BTreeSet::new();
+    // #2112: each saved part's render style is a material's ElementId; its
+    // transparency is that material's, as the model read it by name.
+    let style_transparency = part_style_transparencies(rf, model);
+    let mut part_runs: Vec<(usize, Vec<(usize, Option<f64>)>)> = Vec::new();
     // Each element is taken as it is meshed and its decoded graphs freed with
     // its batch of shared symbols, rather than all held until the last one is
     // meshed (#1075).
@@ -805,6 +857,16 @@ pub fn attach_scoped_with_limits_and_control(
                 refusals.push((*index, SAVED_MESH_NO_TRIANGLES.to_string()));
                 return Ok(());
             }
+            let has_parts = matches!(
+                ifc_type.to_ascii_uppercase().as_str(),
+                "IFCDOOR" | "IFCWINDOW" | "IFCLIGHTFIXTURE"
+            );
+            if let Some(runs) = has_parts
+                .then(|| part_transparency_runs(primitives, &style_transparency))
+                .flatten()
+            {
+                part_runs.push((*index, runs));
+            }
             let volume = all_faces_flat(primitives)
                 .then(|| closed_mesh_volume(&vertices, &triangles))
                 .flatten();
@@ -926,6 +988,7 @@ pub fn attach_scoped_with_limits_and_control(
     )?;
     drop_column_box_quantities(model, &column_volumes);
     shorten_column_box_lengths(model, &column_heights);
+    model.part_transparencies.extend(part_runs);
     let moved = add_mesh_volumes(model, &volumes, &members);
     follow_mesh_span(model, &moved);
     add_mullion_surface_areas(model, &members);

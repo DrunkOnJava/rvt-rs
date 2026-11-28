@@ -681,8 +681,9 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                 continue;
             }
         }
-        // (accessor pair, matrix)
-        let drawn: Option<((usize, usize), [f32; 16])> = match body {
+        // (accessor pair, matrix, the body's runs of triangles by alpha: empty
+        // for one material over the whole body)
+        let drawn: Option<((usize, usize), [f32; 16], Vec<AlphaRun>)> = match body {
             Some(Body::Extrusion(ex))
                 if ex.profile_override.is_none()
                     && [ex.width_feet, ex.depth_feet, ex.height_feet]
@@ -716,28 +717,36 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                         tz + sz * 0.5,
                         1.0,
                     ],
+                    Vec::new(),
                 ))
             }
-            Some(body) => body_mesh(body).and_then(|mesh| {
+            Some(body) => body_mesh(body).and_then(|mut mesh| {
+                // #2112: a door, window or lamp whose parts are of glass and of
+                // other materials, each part drawn at its own material's alpha.
+                let runs = model
+                    .part_transparencies
+                    .get(&entity_index)
+                    .map(|runs| order_by_alpha(&mut mesh, runs))
+                    .unwrap_or_default();
                 let accessors = push_mesh(&mut doc, &mut bin, &mesh)?;
-                Some((accessors, body_matrix))
+                Some((accessors, body_matrix, runs))
             }),
             None => None,
         };
         // The one place every element's transform reaches the file: a matrix
         // that is not finite is drawn as no geometry, as `push_mesh` refuses
         // positions that are not, whatever upstream made it (#1845).
-        let drawn = drawn.filter(|(_, matrix)| matrix.iter().all(|v| v.is_finite()));
+        let drawn = drawn.filter(|(_, matrix, _)| matrix.iter().all(|v| v.is_finite()));
         let (mesh, matrix) = match drawn {
-            Some(((position, indices), matrix)) => {
+            Some(((position, indices), matrix, runs)) => {
                 // An index past the model's materials names none, as the STEP
                 // writer drops it: in glTF it would point past `materials[]`
                 // and make the whole file invalid.
+                let own_material = material_index
+                    .filter(|&index| index < model.materials.len())
+                    .or_else(|| single_material.get(&entity_index).copied());
                 let material =
-                    match material_index
-                        .filter(|&index| index < model.materials.len())
-                        .or_else(|| single_material.get(&entity_index).copied())
-                    {
+                    match own_material {
                         Some(material) => Some(material),
                         None => {
                             // Windows and curtain panels already draw in a translucent
@@ -765,14 +774,64 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                     };
                 let mut attributes = std::collections::BTreeMap::new();
                 attributes.insert("POSITION".into(), position);
-                let mesh_idx = doc.meshes.len();
-                doc.meshes.push(Mesh {
-                    primitives: vec![Primitive {
+                let primitives = if runs.is_empty() {
+                    vec![Primitive {
                         attributes,
                         indices: Some(indices),
                         material,
                         mode: 4, // TRIANGLES
-                    }],
+                    }]
+                } else {
+                    // One primitive per run over the shared positions, each
+                    // reading its own span of the body's indices.
+                    runs.iter()
+                        .map(|run| {
+                            let mut accessor = doc.accessors[indices].clone();
+                            accessor.byte_offset = run.first * 12;
+                            accessor.count = run.count * 3;
+                            let accessor_index = doc.accessors.len();
+                            doc.accessors.push(accessor);
+                            let material = match run.alpha {
+                                // A window draws whole in a translucent category
+                                // colour; its frame, once its glass is apart, is
+                                // drawn opaque in that colour.
+                                None if own_material.is_none()
+                                    && category_colour(ifc_type).1 < 1.0 =>
+                                {
+                                    Some(
+                                        *category_alpha_materials
+                                            .entry((ifc_type.clone(), 1.0f32.to_bits()))
+                                            .or_insert_with(|| {
+                                                doc.materials
+                                                    .push(opaque_category_material(ifc_type));
+                                                doc.materials.len() - 1
+                                            }),
+                                    )
+                                }
+                                None => material,
+                                Some(alpha) => Some(
+                                    *category_alpha_materials
+                                        .entry((ifc_type.clone(), alpha.to_bits()))
+                                        .or_insert_with(|| {
+                                            doc.materials.push(transparent_category_material(
+                                                ifc_type, alpha,
+                                            ));
+                                            doc.materials.len() - 1
+                                        }),
+                                ),
+                            };
+                            Primitive {
+                                attributes: attributes.clone(),
+                                indices: Some(accessor_index),
+                                material,
+                                mode: 4, // TRIANGLES
+                            }
+                        })
+                        .collect()
+                };
+                let mesh_idx = doc.meshes.len();
+                doc.meshes.push(Mesh {
+                    primitives,
                     name: Some(name.clone()),
                 });
                 (Some(mesh_idx), Some(matrix))
@@ -898,6 +957,68 @@ fn transparent_category_material(ifc_type: &str, alpha: f32) -> Material {
     );
     material.extras = sources(SOURCE_RVT_RS, SOURCE_FILE);
     material
+}
+
+/// A category's colour at full alpha, for the opaque parts of an element whose
+/// category draws translucent (a window's frame, #2112).
+fn opaque_category_material(ifc_type: &str) -> Material {
+    let (rgb, _) = category_colour(ifc_type);
+    colour_material(
+        format!("Category {ifc_type} opaque"),
+        rgb,
+        1.0,
+        SOURCE_RVT_RS,
+    )
+}
+
+/// A span of a body's triangles drawn in one material: `alpha` is `None` for
+/// the element's own, or a see-through part's alpha (#2112).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct AlphaRun {
+    first: usize,
+    count: usize,
+    alpha: Option<f32>,
+}
+
+/// Reorder `mesh`'s triangles so that the opaque parts come first and each
+/// see-through alpha after them, from `runs` (each part's triangles and its
+/// material's transparency, [`super::IfcModel::part_transparencies`]), and
+/// return the spans. Empty, and `mesh` left as it was, when the runs do not
+/// cover its triangles exactly or leave nothing opaque or nothing see-through.
+fn order_by_alpha(mesh: &mut body_geometry::Mesh, runs: &[(usize, Option<f64>)]) -> Vec<AlphaRun> {
+    let total: usize = runs.iter().map(|(count, _)| count).sum();
+    if total != mesh.triangles.len() {
+        return Vec::new();
+    }
+    let alpha_of = |t: Option<f64>| {
+        t.filter(|t| t.is_finite() && *t > 0.0)
+            .map(|t| (1.0 - t.clamp(0.0, 1.0)) as f32)
+    };
+    let mut groups: std::collections::BTreeMap<Option<u32>, Vec<[u32; 3]>> = Default::default();
+    let mut at = 0;
+    for &(count, transparency) in runs {
+        let key = alpha_of(transparency).map(f32::to_bits);
+        groups
+            .entry(key)
+            .or_default()
+            .extend_from_slice(&mesh.triangles[at..at + count]);
+        at += count;
+    }
+    if groups.len() < 2 || !groups.contains_key(&None) {
+        return Vec::new();
+    }
+    let mut triangles = Vec::with_capacity(total);
+    let mut spans = Vec::with_capacity(groups.len());
+    for (key, group) in groups {
+        spans.push(AlphaRun {
+            first: triangles.len(),
+            count: group.len(),
+            alpha: key.map(f32::from_bits),
+        });
+        triangles.extend(group);
+    }
+    mesh.triangles = triangles;
+    spans
 }
 
 /// Append `mesh` to the binary buffer as f32 positions and u32 indices,

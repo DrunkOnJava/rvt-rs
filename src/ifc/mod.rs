@@ -258,6 +258,14 @@ pub struct IfcModel {
     /// `exported.port_joins_left_out`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub port_joins_left_out: std::collections::BTreeMap<String, usize>,
+    /// For a door, window or light fixture drawn from its saved graphics whose
+    /// parts are of see-through and other materials, by index in `entities`:
+    /// each part's triangles in the order its body holds them, and the
+    /// transparency of the material its render style names (#2112), `None`
+    /// where no transparency was read for it. The glTF writer draws each
+    /// see-through run at its own alpha.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub part_transparencies: std::collections::BTreeMap<usize, Vec<(usize, Option<f64>)>>,
 }
 
 /// A layered element's layers across its thickness (RE-53).
@@ -1275,6 +1283,7 @@ impl Exporter for PlaceholderExporter {
             wall_end_reads_unmarked: Default::default(),
             wall_profile_height_checks: Default::default(),
             port_joins_left_out: Default::default(),
+            part_transparencies: Default::default(),
         })
     }
 }
@@ -1843,6 +1852,7 @@ fn export_rvt_doc_reporting(
         wall_end_reads_unmarked,
         wall_profile_height_checks,
         port_joins_left_out,
+        part_transparencies: Default::default(),
     })
 }
 
