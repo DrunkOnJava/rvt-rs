@@ -792,11 +792,16 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                             let accessor_index = doc.accessors.len();
                             doc.accessors.push(accessor);
                             let material = match run.alpha {
-                                // A window draws whole in a translucent category
-                                // colour; its frame, once its glass is apart, is
-                                // drawn opaque in that colour.
-                                None if own_material.is_none()
-                                    && category_colour(ifc_type).1 < 1.0 =>
+                                // An opaque part keeps the element's material
+                                // unless that is see-through (a window's, drawn
+                                // whole in a translucent category colour or its
+                                // glass): with its glass apart, it is drawn opaque
+                                // in its category's colour.
+                                None if material.is_some_and(|m| {
+                                    doc.materials
+                                        .get(m)
+                                        .is_some_and(|m| m.alpha_mode.as_deref() == Some("BLEND"))
+                                }) =>
                                 {
                                     Some(
                                         *category_alpha_materials
