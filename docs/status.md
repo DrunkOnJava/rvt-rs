@@ -778,6 +778,15 @@ writes it), and a Revit in another language writes its own, so on a model
 exported by such a Revit the type object is written and its family word
 differs from that export's
 (`reports/element-framing/RE-491-monolithic-landing-family.md`).
+**RE-499 (2026-11-28)** writes a Revit 2024 ramp the way Revit's export
+does when that export makes it a container: an `IfcRamp` with no body,
+whose first part is an `IfcRampFlight` carrying the ramp's body,
+with Revit's own GlobalId, and whose other parts are the railings
+the ramp generated. Which ramps are containers is read from each ramp's
+runs (every run with both its side boundaries set), which separates all 14
+ramps of the public corpus; the plain side rests on the BIM4LCA office
+alone, and the flight's own sets are not written yet.
+(`reports/element-framing/RE-499-ramp-flights.md`).
 **RE-66 (2026-09-24)** reads a railing type's name from its type object
 when the type has no element data. On Snowdon all 131 railings now carry
 Revit's name, up from 101
