@@ -167,6 +167,20 @@ def main():
         theirs = clear * SQUARE_FEET_PER_SQUARE_METRE
         ours = sum(a for name, a in areas[tag].items() if by_name.get(name, 0.0) > 0)
         ratios[elements[tag][0]].append((ours, theirs))
+        if not (theirs > 0 and abs(ours - theirs) <= 0.10 * theirs):
+            # Which items carry Revit's see-through style, and what IfcOpenShell meshed them as:
+            # a miss with Revit at 0 is either the scorer's meshing or Revit's own export.
+            held = []
+            seen = set()
+            for representation in product.Representation.Representations or []:
+                for item in items_of(representation, seen):
+                    for style in styles_of.get(item.id(), []):
+                        if transparency(style) > 0:
+                            held.append(f"{item.is_a()}#{item.id()}:{style.Name}")
+            names = sorted({getattr(m, "name", "?") + ("/clear" if float(getattr(m, "transparency", 0) or 0) > 0 else "")
+                            for m in shape.geometry.materials})
+            print(f"render styles: miss {elements[tag][0]} tag={tag} {product.is_a()} rvt-rs {ours:.3f} Revit {theirs:.3f}"
+                  f" see-through items {' '.join(held) or 'none'}; meshed materials {' | '.join(names)}")
     for category in sorted(ratios):
         pairs = ratios[category]
         unmeshed = sum(1 for p in pairs if p is None)
