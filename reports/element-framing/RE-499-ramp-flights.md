@@ -32,7 +32,7 @@ The railings follow the same rule. Revit aggregates a railing under its ramp onl
 
 `native_stairs::railing_records` reads the ramps' run lists in the railing pass (no pass of its own), and `RailingRecords::container_ramps` names the containers; such a ramp is marked (`RAMP_CONTAINER_FIELD`), and its railings are its parts. After every step that sets or replaces a body, `ifc::ramp_flights::attach` gives each container ramp with a body and a Revit GlobalId one `IfcRampFlight`: the ramp's body and materials move to it, it takes the ramp's Tag, placement, its name with `:1` and `NOTDEFINED`, its GlobalId is the hash above, and it is the first part of the ramp's aggregate. One flight carries the whole body, as Revit's export does on 832422, of two runs (three solids).
 
-The flight's own sets are not written: its two property sets (each holding the type's name as `Reference`) and `Qto_RampFlightBaseQuantities`. W7 (`psets_vs_ifc`) counts each flight's `Pset_RampFlightCommon.Reference` as missing (Measure [46192281699](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46192281699): 5 on the office's terrain model, 1 on the office), with "different" unchanged.
+The flight's own sets are not written: its two property sets (on Snowdon both hold one property, `Reference`, the type's name) and `Qto_RampFlightBaseQuantities`. W7 (`psets_vs_ifc`) counts each flight's `Pset_RampFlightCommon.Reference` as missing (Measure [46192281699](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46192281699): 5 on the office's terrain model, 1 on the office), with "different" unchanged.
 
 ## 4. Measured
 
@@ -54,8 +54,13 @@ Every container is written with no body and in its storey; every flight is `NOTD
 
 ## 5. Reproduce
 
+The probe and its scorer ship with this change, so once it is on `main` the scorers' `--ref` is `main` and the code is the commit measured:
+
 ```sh
-gh workflow run measure.yml --ref research/2007-ramp-symbols -f ref=5ffa326447aba957ca742dafd2828f2cb89cd007 -f base=none -f nordic=true -f models="nordic-housing-concrete-as-built nordic-office-as-built nordic-office-terrain-concrete" -f scorers=none -f probe=probe_2007_ramp_symbols -f probe_scorer=ramp_export_shape
-# Revit's export shape needs the scorer of 87f50ee0 (-f ref=87f50ee065cf3a7ab2122b477609e818a32d64f6)
-# the unfiltered run: pending
+# The ramps' runs beside Revit's export (section 2; Snowdon with -f samples=true -f sample_years="2024 2024" -f models=- in place of the nordic flags)
+gh workflow run measure.yml --ref main -f ref=8381bbc6e3425041ee143f64a4cbe3aefe37041f -f base=none -f nordic=true -f models="nordic-housing-concrete-as-built nordic-office-as-built nordic-office-terrain-concrete" -f scorers=none -f probe=probe_2007_ramp_symbols -f probe_scorer=ramp_export_shape
+# rvt-rs's own ramps and flights (section 4): keep the exports and read each IfcRamp, its aggregate and its IfcRampFlight
+gh workflow run measure.yml --ref main -f ref=8381bbc6e3425041ee143f64a4cbe3aefe37041f -f base=none -f nordic=true -f models="nordic-housing-concrete-as-built nordic-office-as-built nordic-office-terrain-concrete" -f keep_ifc=true
+# every model against main (row 5)
+gh workflow run measure.yml --ref main -f ref=8381bbc6e3425041ee143f64a4cbe3aefe37041f -f base=main -f nordic=true -f r2025=true -f samples=true -f holdout=true
 ```

@@ -12,12 +12,11 @@
 //! Towers export gives both of its flights the ramp's Tag, its name with `:1`,
 //! `NOTDEFINED`, the ramp's `ObjectType`, the ramp's material (on Snowdon;
 //! rvt-rs reads none on the BIM4LCA ramps) and the body; the container
-//! keeps its
-//! storey and its property sets and has no body.
+//! keeps its storey and its property sets and has no body.
 //!
 //! The flight's own property sets (`Pset_RampFlightCommon` and
-//! `Pset_EnvironmentalImpactIndicators`, each holding the type's name as
-//! `Reference`) are not written yet.
+//! `Pset_EnvironmentalImpactIndicators`, which on Snowdon both hold one
+//! property, `Reference`, the type's name) are not written yet.
 
 use super::IfcModel;
 use super::entities::IfcEntity;
