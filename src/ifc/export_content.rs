@@ -43,6 +43,9 @@ mod wall_tops;
 pub struct TypedProductionAppend {
     /// Revit element id → index in `entities` (for host linking).
     pub id_to_entity: HashMap<u32, usize>,
+    /// The ramps Revit's export writes as a container (#2007), by index in
+    /// `entities`: those marked with the research field `m_ramp_container`.
+    pub container_ramps: std::collections::BTreeSet<usize>,
     /// Named materials recovered from partition / typed Material rows.
     pub materials: Vec<MaterialInfo>,
     /// Production class histogram (Level / Floor / Material / …).
@@ -1291,6 +1294,12 @@ pub fn append_typed_production_elements(
         }
         if let Some(body) = held_body {
             held_bodies.insert(entity_index, body);
+        }
+        if decoded.fields.iter().any(|(name, value)| {
+            name == crate::partition_schema_mvp::RAMP_CONTAINER_FIELD
+                && matches!(value, InstanceField::Bool(true))
+        }) {
+            out.container_ramps.insert(entity_index);
         }
         if let Some(whole) = decoded.fields.iter().find_map(|(name, value)| match value {
             InstanceField::ElementId { id, .. }

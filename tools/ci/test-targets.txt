@@ -99,6 +99,7 @@ real      revit_property_sets
 real      rooms_floors_from_records_only
 real      samples
 real      saved_mesh_limits
+real      saved_shared_plane_boundary skip=synthetic_plane_and_revolution_share_trim_subdivision
 real      schema_bbox_marker
 real      schema_registry_catalogs
 real      segment_length
