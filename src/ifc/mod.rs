@@ -265,7 +265,7 @@ pub struct IfcModel {
     /// where no transparency was read for it. The glTF writer draws each
     /// see-through run at its own alpha.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub part_transparencies: std::collections::BTreeMap<usize, Vec<(usize, Option<f64>)>>,
+    pub part_transparencies: std::collections::BTreeMap<usize, Vec<PartRun>>,
 }
 
 /// A layered element's layers across its thickness (RE-53).
@@ -300,6 +300,17 @@ pub struct LayerBand {
     pub name: Option<String>,
     /// 0 opaque to 1 fully transparent.
     pub transparency: f64,
+}
+
+/// One saved part's triangles in a door's, window's or light fixture's body,
+/// and the transparency of the material its render style names (#2112).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
+pub struct PartRun {
+    /// How many of the body's triangles, in order, the part holds.
+    pub triangles: usize,
+    /// Its material's transparency, 0 to 1; `None` where none was read.
+    pub transparency: Option<f64>,
 }
 
 /// GlobalIds Revit's own exporter gives, rebuilt from the file (RE-48,

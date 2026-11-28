@@ -304,10 +304,19 @@ fn local_mesh(
     (vertices, triangles)
 }
 
+/// Releases on which a saved part's render style is read as a material's
+/// ElementId (#2112): 2024, the release of the BIM4LCA files that measured it
+/// (42,020 of the office's 42,068 door, window and light parts).
+const PART_STYLE_REVIT_VERSIONS: &[u32] = &[2024];
+
 /// Each material's transparency by its ElementId, where the model read one
 /// for a material of that name (#2112).
 fn part_style_transparencies(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap<i64, f64> {
-    let Some(release) = model.global_ids.revit_version else {
+    let Some(release) = model
+        .global_ids
+        .revit_version
+        .filter(|release| PART_STYLE_REVIT_VERSIONS.contains(release))
+    else {
         return BTreeMap::new();
     };
     let Ok(records) = crate::elem_table::parse_records(rf) else {
@@ -335,8 +344,8 @@ fn part_style_transparencies(rf: &mut crate::RevitFile, model: &IfcModel) -> BTr
 fn part_transparency_runs(
     primitives: &[Primitive],
     transparency: &BTreeMap<i64, f64>,
-) -> Option<Vec<(usize, Option<f64>)>> {
-    let runs: Vec<(usize, Option<f64>)> = primitives
+) -> Option<Vec<super::PartRun>> {
+    let runs: Vec<super::PartRun> = primitives
         .iter()
         .map(|primitive| {
             let count = primitive
@@ -344,12 +353,15 @@ fn part_transparency_runs(
                 .iter()
                 .filter(|t| t.iter().all(|&v| (v as usize) < primitive.vertices.len()))
                 .count();
-            (count, transparency.get(&primitive.render_style_id).copied())
+            super::PartRun {
+                triangles: count,
+                transparency: transparency.get(&primitive.render_style_id).copied(),
+            }
         })
-        .filter(|(count, _)| *count > 0)
+        .filter(|run| run.triangles > 0)
         .collect();
-    let clear = |t: &Option<f64>| t.is_some_and(|t| t > 0.0);
-    (runs.iter().any(|(_, t)| clear(t)) && runs.iter().any(|(_, t)| !clear(t))).then_some(runs)
+    let clear = |run: &super::PartRun| run.transparency.is_some_and(|t| t > 0.0);
+    (runs.iter().any(clear) && !runs.iter().all(clear)).then_some(runs)
 }
 
 /// Which bounding-box bodies [`attach_scoped_with_control`] replaces.
@@ -681,7 +693,7 @@ pub fn attach_scoped_with_limits_and_control(
     // #2112: each saved part's render style is a material's ElementId; its
     // transparency is that material's, as the model read it by name.
     let style_transparency = part_style_transparencies(rf, model);
-    let mut part_runs: Vec<(usize, Vec<(usize, Option<f64>)>)> = Vec::new();
+    let mut part_runs: Vec<(usize, Vec<super::PartRun>)> = Vec::new();
     // Each element is taken as it is meshed and its decoded graphs freed with
     // its batch of shared symbols, rather than all held until the last one is
     // meshed (#1075).

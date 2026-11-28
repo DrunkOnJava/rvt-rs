@@ -683,7 +683,7 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
         }
         // (accessor pair, matrix, the body's runs of triangles by alpha: empty
         // for one material over the whole body)
-        let drawn: Option<((usize, usize), [f32; 16], Vec<AlphaRun>)> = match body {
+        let drawn: Option<Drawn> = match body {
             Some(Body::Extrusion(ex))
                 if ex.profile_override.is_none()
                     && [ex.width_feet, ex.depth_feet, ex.height_feet]
@@ -971,6 +971,10 @@ fn opaque_category_material(ifc_type: &str) -> Material {
     )
 }
 
+/// An element's drawn body: its (POSITION, indices) accessors, its matrix, and
+/// its runs of triangles by alpha, empty for one material over the whole body.
+type Drawn = ((usize, usize), [f32; 16], Vec<AlphaRun>);
+
 /// A span of a body's triangles drawn in one material: `alpha` is `None` for
 /// the element's own, or a see-through part's alpha (#2112).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -985,8 +989,8 @@ struct AlphaRun {
 /// material's transparency, [`super::IfcModel::part_transparencies`]), and
 /// return the spans. Empty, and `mesh` left as it was, when the runs do not
 /// cover its triangles exactly or leave nothing opaque or nothing see-through.
-fn order_by_alpha(mesh: &mut body_geometry::Mesh, runs: &[(usize, Option<f64>)]) -> Vec<AlphaRun> {
-    let total: usize = runs.iter().map(|(count, _)| count).sum();
+fn order_by_alpha(mesh: &mut body_geometry::Mesh, runs: &[super::PartRun]) -> Vec<AlphaRun> {
+    let total: usize = runs.iter().map(|run| run.triangles).sum();
     if total != mesh.triangles.len() {
         return Vec::new();
     }
@@ -996,8 +1000,8 @@ fn order_by_alpha(mesh: &mut body_geometry::Mesh, runs: &[(usize, Option<f64>)])
     };
     let mut groups: std::collections::BTreeMap<Option<u32>, Vec<[u32; 3]>> = Default::default();
     let mut at = 0;
-    for &(count, transparency) in runs {
-        let key = alpha_of(transparency).map(f32::to_bits);
+    for run in runs {
+        let (count, key) = (run.triangles, alpha_of(run.transparency).map(f32::to_bits));
         groups
             .entry(key)
             .or_default()
