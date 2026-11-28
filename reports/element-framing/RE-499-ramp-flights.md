@@ -48,6 +48,8 @@ Rows set before the run: the number of flights under each ramp equals Revit's (o
 
 Every container is written with no body and in its storey; every flight is `NOTDEFINED`, carries the body, and reaches the storey through its ramp, as in Revit's export. The housing ramp's two railings are its parts as before (RE-467), and no railing is added under the office's or terrain model's containers, which Revit's export gives none.
 
+**Snowdon Towers Architectural** (Measure [46190242229](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46190242229), `keep_ifc`, at `28119e1f`), the one ramp of two runs and the four railings under the changed criterion: both flights are written with Revit's GlobalIds and names, both containers have no body, and each ramp's aggregate is its flight and the two railings Revit's export aggregates under it (832424 and 832428; 1501284 and 1501288). Revit's export associates a material with each Snowdon flight; rvt-rs writes none, as the ramp has none to move.
+
 **Row 5:** pending the unfiltered Measure against main.
 
 ## 5. Reproduce
