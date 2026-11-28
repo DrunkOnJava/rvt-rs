@@ -53,6 +53,33 @@ fn main() -> anyhow::Result<()> {
                     for (name, value) in fields {
                         let cut: String = value.to_string().chars().take(400).collect();
                         println!("ramp {} field {name} {cut}", record.identity.element_id);
+                        // The run list is cut above on a ramp with landings: one whole row per run.
+                        if name == "m_runBdryMap" {
+                            let runs = value.as_array().map(Vec::as_slice).unwrap_or_default();
+                            println!("ramp {} runs {}", record.identity.element_id, runs.len());
+                            let id = |v: &serde_json::Value| {
+                                v["m_id"]["m_id64"].as_i64().unwrap_or(i64::MIN)
+                            };
+                            for (i, run) in runs.iter().enumerate() {
+                                let landings: Vec<String> = run["m_landingCenterLineIds"]
+                                    .as_array()
+                                    .map(Vec::as_slice)
+                                    .unwrap_or_default()
+                                    .iter()
+                                    .map(|l| id(l).to_string())
+                                    .collect();
+                                println!(
+                                    "ramp {} run {i} id {} left {} right {} length {} landings [{}] landing_line_points {}",
+                                    record.identity.element_id,
+                                    id(&run["m_runId"]),
+                                    id(&run["m_leftBdryId"]),
+                                    id(&run["m_rightBdryId"]),
+                                    run["m_runLength"],
+                                    landings.join(","),
+                                    run["m_landingCenterLine"].as_array().map_or(0, Vec::len),
+                                );
+                            }
+                        }
                         if let Some(id) = value["m_id"]["m_id64"]
                             .as_i64()
                             .and_then(|i| u64::try_from(i).ok())
