@@ -4,6 +4,7 @@
   opaque, where the whole element took one alpha before (#2112). On the BIM4LCA
   files measured, every window and lamp Revit draws with both kinds, and 69 of
   73 and 70 of 72 such doors on the office's two files, read within 10 per cent
-  of the see-through area Revit's own export gives them; a door with no saved
-  parts, as 7 of the housing's 17 are, keeps one alpha (9 of 17 there). The
-  IFC export is unchanged.
+  of the see-through area Revit's own export gives them. A door whose saved
+  graphics are not read stays its record box in one alpha: 7 of the housing's
+  17 (its UO-5 doors, whose symbol's graphics pass the default graph value
+  budget), so 9 of 17 there. The IFC export is unchanged.
