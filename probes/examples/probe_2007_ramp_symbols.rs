@@ -55,15 +55,14 @@ fn main() -> anyhow::Result<()> {
                         println!("ramp {} field {name} {cut}", record.identity.element_id);
                         // The run list is cut above on a ramp with landings: one whole row per run.
                         if name == "m_runBdryMap" {
-                            let runs = value.as_array().map(Vec::as_slice).unwrap_or_default();
+                            let runs = value.as_array().unwrap_or_default();
                             println!("ramp {} runs {}", record.identity.element_id, runs.len());
-                            let id = |v: &serde_json::Value| {
+                            let id = |v: &rvt::research::graph_value::Fv| {
                                 v["m_id"]["m_id64"].as_i64().unwrap_or(i64::MIN)
                             };
                             for (i, run) in runs.iter().enumerate() {
                                 let landings: Vec<String> = run["m_landingCenterLineIds"]
                                     .as_array()
-                                    .map(Vec::as_slice)
                                     .unwrap_or_default()
                                     .iter()
                                     .map(|l| id(l).to_string())
@@ -76,7 +75,7 @@ fn main() -> anyhow::Result<()> {
                                     id(&run["m_rightBdryId"]),
                                     run["m_runLength"],
                                     landings.join(","),
-                                    run["m_landingCenterLine"].as_array().map_or(0, Vec::len),
+                                    run["m_landingCenterLine"].as_array().map_or(0, <[_]>::len),
                                 );
                             }
                         }
