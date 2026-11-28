@@ -35,12 +35,15 @@ def glb_parts(path):
     binary = data[rest + 8:rest + 8 + bin_length]
     views, accessors = doc.get("bufferViews", []), doc.get("accessors", [])
 
-    def read(index, fmt, width):
+    # The shared unit cube's indices are u16 and every body's u32.
+    formats = {5121: "B", 5123: "H", 5125: "I", 5126: "f"}
+
+    def read(index, width):
         accessor = accessors[index]
         view = views[accessor["bufferView"]]
         start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
-        count = accessor["count"]
-        return struct.unpack_from("<" + fmt * (count * width), binary, start)
+        fmt = formats[accessor["componentType"]]
+        return struct.unpack_from("<" + fmt * (accessor["count"] * width), binary, start)
 
     clear = [m.get("alphaMode") == "BLEND" for m in doc.get("materials", [])]
     out = {}
@@ -50,8 +53,8 @@ def glb_parts(path):
             continue
         areas = out.setdefault(match.group(1), [0.0, 0.0])
         for primitive in doc["meshes"][node["mesh"]]["primitives"]:
-            p = read(primitive["attributes"]["POSITION"], "f", 3)
-            idx = read(primitive["indices"], "I", 1)
+            p = read(primitive["attributes"]["POSITION"], 3)
+            idx = read(primitive["indices"], 1)
             area = 0.0
             for k in range(0, len(idx), 3):
                 a, b, c = (p[3 * idx[k + j]:3 * idx[k + j] + 3] for j in range(3))
