@@ -99,6 +99,7 @@ mod mesh_volume;
 mod mesh_wall_quantities;
 mod multistory_stairs;
 pub mod pbr;
+mod ramp_flights;
 pub mod revit_property_sets;
 pub mod revit_set_placement;
 pub mod saved_meshes;
@@ -258,6 +259,11 @@ pub struct IfcModel {
     /// `exported.port_joins_left_out`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub port_joins_left_out: std::collections::BTreeMap<String, usize>,
+    /// The ramps, by index in `entities`, that Revit's export writes as a
+    /// container (#2007): the export gives each one `IfcRampFlight` that
+    /// carries its body, after every step that sets a body.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub container_ramps: std::collections::BTreeSet<usize>,
 }
 
 /// A layered element's layers across its thickness (RE-53).
@@ -1275,6 +1281,7 @@ impl Exporter for PlaceholderExporter {
             wall_end_reads_unmarked: Default::default(),
             wall_profile_height_checks: Default::default(),
             port_joins_left_out: Default::default(),
+            container_ramps: Default::default(),
         })
     }
 }
@@ -1621,6 +1628,7 @@ fn export_rvt_doc_reporting(
         type_entity_sets,
         record_handoffs,
         port_joins_left_out,
+        container_ramps,
     ) = append_production_walker_elements(
         rf,
         &mut entities,
@@ -1843,6 +1851,7 @@ fn export_rvt_doc_reporting(
         wall_end_reads_unmarked,
         wall_profile_height_checks,
         port_joins_left_out,
+        container_ramps,
     })
 }
 
@@ -4143,6 +4152,7 @@ type WalkerElementData = (
     std::collections::BTreeMap<u32, std::collections::BTreeMap<String, Vec<entities::PropertySet>>>,
     std::collections::BTreeMap<usize, Vec<entities::Property>>,
     std::collections::BTreeMap<String, usize>,
+    std::collections::BTreeSet<usize>,
 );
 
 fn append_production_walker_elements(
@@ -4187,6 +4197,7 @@ fn append_production_walker_elements(
             append.type_entity_sets,
             append.record_handoffs,
             append.port_joins_left_out,
+            append.container_ramps,
         ));
     }
     Ok(Default::default())

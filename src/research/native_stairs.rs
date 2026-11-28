@@ -946,6 +946,16 @@ pub struct RailingRecords {
     /// The `Length` Revit's export writes on each railing whose path is one
     /// straight line along its stair's runs, feet; see [`railing_records`].
     pub lengths: BTreeMap<u64, f64>,
+    /// The ramps among those asked for that Revit's export writes as a
+    /// container, an `IfcRamp` whose one `IfcRampFlight` carries its body
+    /// (#2007): a `Ramp` record whose run list (`m_runBdryMap`) holds at least
+    /// one run and every run with both its boundaries set (`m_leftBdryId`,
+    /// `m_rightBdryId`). On the 14 ramps of the BIM4LCA office, its terrain
+    /// model, the housing and Snowdon Towers Architectural, the 9 such ramps
+    /// are Revit's containers and the other 5 (a run with one boundary unset,
+    /// or no run) are written plain. Snowdon's 832422, of two runs and a
+    /// landing, is one flight in Revit's export too, holding all three solids.
+    pub container_ramps: BTreeSet<u64>,
 }
 
 /// The stair of each railing in `railings` that belongs to one
@@ -963,22 +973,38 @@ pub struct RailingRecords {
 pub fn railing_records(
     rf: &mut RevitFile,
     railings: &BTreeSet<u64>,
+    ramps: &BTreeSet<u64>,
 ) -> anyhow::Result<RailingRecords> {
     let mut records = RailingRecords::default();
-    if railings.is_empty() {
+    if railings.is_empty() && ramps.is_empty() {
         return Ok(records);
     }
     let mut held: BTreeMap<u64, (u64, u64)> = BTreeMap::new();
     let options = Options {
-        selected_ids: railings.clone(),
+        selected_ids: railings.union(ramps).copied().collect(),
         ..Options::default()
     };
     extract_graphs(rf, &options, |record| {
+        let id = record.identity.element_id;
+        if ramps.contains(&id) {
+            let ramp = record
+                .graph
+                .as_ref()
+                .and_then(|graph| graph.objects.iter().find(|o| o.class_name == "Ramp"));
+            let runs = ramp.and_then(|ramp| ramp.fields.get("m_runBdryMap")?.as_array());
+            let two_sided = |run: &Fv| {
+                element_id(run, "m_leftBdryId").is_some()
+                    && element_id(run, "m_rightBdryId").is_some()
+            };
+            if runs.is_some_and(|runs| !runs.is_empty() && runs.iter().all(two_sided)) {
+                records.container_ramps.insert(id);
+            }
+            return Ok(());
+        }
         let root = record
             .graph
             .as_ref()
             .and_then(|graph| graph.objects.iter().find(|o| o.class_name == "BaseRailing"));
-        let id = record.identity.element_id;
         let stair = root.and_then(|root| element_id(&root.fields, "m_stairsId"));
         if let Some(stair) = stair {
             records.stairs.insert(id, stair);

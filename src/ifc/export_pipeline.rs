@@ -906,6 +906,12 @@ fn run_export_steps(
         }
     }
 
+    // #2007: a container ramp's body moves to its one IfcRampFlight, after
+    // every step above that sets or replaces a body.
+    if super::ramp_flights::attach(&mut model) > 0 {
+        recount_exported(&mut diagnostics, &model);
+    }
+
     // #1977: Revit's export writes a multistory stair once per storey. The
     // groups were read above; the copies are written after the passes above, so
     // that a copy is its original as they left it, and before the base
