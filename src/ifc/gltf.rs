@@ -784,13 +784,22 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                 } else {
                     // One primitive per run over the shared positions, each
                     // reading its own span of the body's indices.
+                    // The first run reads the body's own index accessor, narrowed to its
+                    // span, so that no accessor is left unused.
+                    let template = doc.accessors[indices].clone();
                     runs.iter()
-                        .map(|run| {
-                            let mut accessor = doc.accessors[indices].clone();
+                        .enumerate()
+                        .map(|(i, run)| {
+                            let mut accessor = template.clone();
                             accessor.byte_offset = run.first * 12;
                             accessor.count = run.count * 3;
-                            let accessor_index = doc.accessors.len();
-                            doc.accessors.push(accessor);
+                            let accessor_index = if i == 0 {
+                                doc.accessors[indices] = accessor;
+                                indices
+                            } else {
+                                doc.accessors.push(accessor);
+                                doc.accessors.len() - 1
+                            };
                             let material = match run.alpha {
                                 // An opaque part keeps the element's material
                                 // unless that is see-through (a window's, drawn
