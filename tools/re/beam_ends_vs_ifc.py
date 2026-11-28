@@ -801,6 +801,9 @@ def print_line_fractions(meshes, by_tag, beams, stands_by_tag, factor):
                         row["line " + side_bin(revit_from - t_line * extent)] += 1
                         if mesh_t == "-":
                             row["no whole beam mesh"] += 1
+                            # The probe's `mesh_why`: why the mesh is not whole, or `whole` where it
+                            # is and its middle line does not cross the chord.
+                            row["why " + fields.get("mesh_why", "not printed")] += 1
                             continue
                         row["mesh ends"] += 1
                         mesh_from = float(mesh_t) * extent
@@ -903,6 +906,9 @@ def print_mesh_rows(mesh_rows):
                 f"{head}, {row['ends']} ends ({row['chords differ']} with the chords over 1 per cent apart, "
                 f"{row['no whole beam mesh']} more with no whole beam mesh, {row['mesh ends']} with one)"
             )
+            whys = sorted((k[4:], n) for k, n in row.items() if k.startswith("why "))
+            if whys:
+                print(f"{head}, no whole beam mesh, why: " + "; ".join(f"{k} {n}" for k, n in whys))
             for prefix, what in (
                 ("line ", "Revit's end from the line's end"),
                 ("mesh ", "Revit's end from the beam mesh's end"),

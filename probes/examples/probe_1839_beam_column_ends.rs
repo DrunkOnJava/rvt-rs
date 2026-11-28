@@ -87,6 +87,11 @@
 //!   far the centre of a read section lies from its record box's centre in plan, in feet.
 //!   outlines mesh=<n> section=<n> box=<n>: where each column's outline for `line_*` is from.
 //!   beammeshes whole=<n> beams=<n>: the beams whose saved mesh decodes whole, for `mesh_*` (S7).
+//!   beammesh_why <reason> beams=<n>: why the other beams' meshes are not whole (#1839): the first
+//!     diagnostic's kind with its digits masked, `unbounded_faces`, `no_visible_parts` or
+//!     `not_in_saved_scene`; each beam's line carries its own as `mesh_why` (`whole` where it is).
+//!     `RVT_PROBE_GRAPH_VALUES=<n>` raises the graph value budget from 1,000,000, as
+//!     `rvt-ifc --saved-mesh-graph-values` does for an export.
 //!   turncheck ...: the probe's own check on a model it turns (#1839, S6). It turns the whole model
 //!   by 4 degrees about its origin (lines, mesh outlines and sections turn as they are; a record
 //!   box becomes the axis-aligned box of the turned one, as a file of a turned structure holds it)
@@ -539,33 +544,81 @@ fn hull(mut points: Vec<P2>) -> Vec<P2> {
 /// the hull of its vertices in the document's frame (a column turned from the plan axes has its
 /// own outline here, where its record box is the axis-aligned box around it), and the plan points
 /// of each beam's visible primitives (S7).
-type SavedMeshes = (BTreeMap<u32, Vec<P2>>, BTreeMap<u32, Vec<P2>>);
+type SavedMeshes = (
+    BTreeMap<u32, Vec<P2>>,
+    BTreeMap<u32, Vec<P2>>,
+    BTreeMap<u32, String>,
+);
+
+/// The kind of a saved mesh's first diagnostic, one word-joined token with its digits masked,
+/// so that the same refusal on two beams counts once (#1839).
+fn why_token(text: &str) -> String {
+    let masked: String = text
+        .chars()
+        .map(|c| if c.is_ascii_digit() { '#' } else { c })
+        .collect();
+    let words: Vec<String> = masked
+        .split(|c: char| c.is_whitespace() || c == ':')
+        .filter(|w| !w.is_empty())
+        .take(6)
+        .map(|w| {
+            w.chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '#' || *c == '_')
+                .collect()
+        })
+        .collect();
+    words.join("_")
+}
 
 fn saved_meshes(rf: &mut RevitFile, columns: &Records, beams: &Records) -> SavedMeshes {
     let mut out = BTreeMap::new();
     let mut beam_points = BTreeMap::new();
+    // Why a beam's saved mesh is not whole, by ElementId (#1839).
+    let mut why: BTreeMap<u32, String> = BTreeMap::new();
     if columns.is_empty() {
-        return (out, beam_points);
+        return (out, beam_points, why);
     }
+    // `RVT_PROBE_GRAPH_VALUES` raises the graph value budget, as `rvt-ifc
+    // --saved-mesh-graph-values` does for an export.
+    let max_graph_values = std::env::var("RVT_PROBE_GRAPH_VALUES")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(1_000_000);
     let options = Options {
         selected_ids: columns
             .keys()
             .chain(beams.keys())
             .map(|id| u64::from(*id))
             .collect(),
-        max_graph_values: 1_000_000,
+        max_graph_values,
         max_graph_objects: 1_000_000,
         ..Options::default()
     };
+    println!("saved graphics: graph value budget {max_graph_values}");
     let scene = match extract_at_detail(rf, &options, 3) {
         Ok(scene) => scene,
         Err(error) => {
             println!("saved graphics: {error:#}");
-            return (out, beam_points);
+            for id in beams.keys() {
+                why.insert(*id, "scene_not_read".to_string());
+            }
+            return (out, beam_points, why);
         }
     };
     for element in &scene.elements {
-        if !element.meshes.diagnostics.is_empty() || element.meshes.unbounded_faces != 0 {
+        let beam_id = u32::try_from(element.id)
+            .ok()
+            .filter(|id| beams.contains_key(id));
+        if let Some(first) = element.meshes.diagnostics.first() {
+            if let Some(id) = beam_id {
+                why.insert(id, why_token(first));
+            }
+            continue;
+        }
+        if element.meshes.unbounded_faces != 0 {
+            if let Some(id) = beam_id {
+                why.insert(id, "unbounded_faces".to_string());
+            }
             continue;
         }
         let points: Vec<P2> = element
@@ -579,7 +632,9 @@ fn saved_meshes(rf: &mut RevitFile, columns: &Records, beams: &Records) -> Saved
             continue;
         };
         if beams.contains_key(&id) {
-            if !points.is_empty() {
+            if points.is_empty() {
+                why.insert(id, "no_visible_parts".to_string());
+            } else {
                 beam_points.insert(id, points);
             }
             continue;
@@ -589,7 +644,13 @@ fn saved_meshes(rf: &mut RevitFile, columns: &Records, beams: &Records) -> Saved
             out.insert(id, outline);
         }
     }
-    (out, beam_points)
+    for id in beams.keys() {
+        if !beam_points.contains_key(id) {
+            why.entry(*id)
+                .or_insert_with(|| "not_in_saved_scene".to_string());
+        }
+    }
+    (out, beam_points, why)
 }
 
 /// Where the beam's own saved mesh ends in the chord of `end` (S7): where its middle line in plan
@@ -951,7 +1012,7 @@ fn main() -> anyhow::Result<()> {
     let trims = beam_column_trims(&beam_list, &column_list);
     let drawn = footprints(&mut rf)?;
     let sections = drawn.read;
-    let (meshes, beam_meshes) = saved_meshes(&mut rf, columns, &beams);
+    let (meshes, beam_meshes, beam_why) = saved_meshes(&mut rf, columns, &beams);
     let mut sources: BTreeMap<char, usize> = BTreeMap::new();
     for column in columns.values() {
         *sources
@@ -984,6 +1045,13 @@ fn main() -> anyhow::Result<()> {
         beam_meshes.len(),
         beams.len()
     );
+    let mut why_counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for why in beam_why.values() {
+        *why_counts.entry(why.as_str()).or_default() += 1;
+    }
+    for (why, n) in &why_counts {
+        println!("beammesh_why {why} beams={n}");
+    }
     for (id, beam) in &beams {
         let b = beam.bbox_feet;
         let (along_x, along_y) = (b[3] - b[0], b[4] - b[1]);
@@ -1085,11 +1153,18 @@ fn main() -> anyhow::Result<()> {
         let t_field = |t: Option<f64>| t.map_or_else(|| "-".to_string(), |t| format!("{t:.4}"));
         write!(
             line,
-            " line_low={} line_high={} mesh_low={} mesh_high={}",
+            " line_low={} line_high={} mesh_low={} mesh_high={} mesh_why={}",
             line_field(line_low),
             line_field(line_high),
             t_field(mesh_low),
-            t_field(mesh_high)
+            t_field(mesh_high),
+            if beam_meshes.contains_key(id) {
+                "whole"
+            } else {
+                beam_why
+                    .get(id)
+                    .map_or("not_in_saved_scene", String::as_str)
+            },
         )?;
         println!("{line}");
     }
