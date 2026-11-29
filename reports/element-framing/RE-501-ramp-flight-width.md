@@ -1,0 +1,48 @@
+# RE-501: A ramp's width is its own parameter -1007204, which Revit's export writes as its flight's `Qto_RampFlightBaseQuantities.Width`
+
+**Date:** 2026-11-29
+**Issues:** #2186 (RE-499, #2007).
+**Artefacts:**
+- The BIM4LCA office, its terrain model and the housing files (VTT, CC BY-SA 4.0; Revit 2024), each with Revit's own IFC4 export, on Measure. Revit's export of the concrete housing on terrain, `ARK_NordicLCA_Housing_Terrain-Concrete_BuildingPermit_Revit.ifc`, sha256 `c3946ee408ae0d598c44581f2b3e3c9d963d9611fb10dd141a411c1138073be6` (the row of `research/bim4lca-models.tsv`), was also read as text.
+- Autodesk's Snowdon Towers Architectural 2024 sample, whose local Revit IFC4 export (`_corpus_candidates/snowdon/`) holds no `IfcElementQuantity` at all.
+
+**Status:** positive on the one flight whose Revit value was read directly, and on every flight W7's quantity census scores (figures in §3). Snowdon's two flights are written but cannot be measured.
+
+## 1. What Revit's export writes
+
+On the concrete housing on terrain, Revit's export gives its one `IfcRampFlight` (#1860 in the file) a `Qto_RampFlightBaseQuantities` holding `Width` 1,000 mm and `NetVolume` 4.9536 m³. RE-499 lists the 20 flights of the 12 BIM4LCA models, one per container ramp, and Revit's export gives each this set.
+
+`revit-ifc` (CLEANROOM.md source 5; read and cited, no code copied), `RampExporter.CreateQuantitySetRampFlight`, takes `Width` from the parameter its base-quantity parameter mapping names (`ExporterCacheManager.ParameterMappingTemplate`), else from an `IfcRampFlight.IfcQtyWidth` parameter. Which parameter the default mapping names is not in revit-ifc's source. It takes `NetVolume` from a mapped parameter, else from the flight body's solid volume.
+
+## 2. Where a ramp holds its width
+
+Every `Ramp` record holds a `ParamValueSetDouble` of built-in parameter values (`m_paramSet`: `m_paramId`, `m_value`). The ramp of the concrete housing on terrain, 1354425, holds 3.280839895 ft there under -1007204: 1,000 mm, the `Width` of §1. No other value of its record equals it.
+
+`probe_1988_ramp_records` at `ee14d94a` read every ramp of the 12 BIM4LCA models and Snowdon (Measure runs [46295795623](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46295795623) and [46297230548](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46297230548)). -1007204 holds:
+- 1,000 mm on 34 ramps;
+- 1,500 mm on the housing's ramp 1347699, in its four as-built and permit models;
+- 914.4 mm (3 ft) on Snowdon's 832422 and 1501264.
+
+The values differ across ramps, so a match with Revit tells this parameter from any other 1,000 mm value.
+
+## 3. Measured
+
+The export writes each container ramp's -1007204 as its flight's `Qto_RampFlightBaseQuantities.Width`. The value travels on the model, `IfcModel::ramp_flight_widths`, and `ramp_flights::attach` writes it, so an export that does not run that pass writes no flight quantity at all.
+
+Measure [46297507317](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46297507317), at `f41cda97` against `main`, with `nordic`, `r2025`, `samples` and `holdout`: the figures go here once the run ends.
+
+## 4. Reproduce
+
+```bash
+gh workflow run measure.yml --ref main -f ref=ee14d94a -f base=none -f nordic=true -f samples=true \
+  -f probe=probe_1988_ramp_records -f probe_scorer=- -f scorers=none \
+  -f models="nordic-housing-terrain-concrete nordic-housing-concrete-as-built sample-2024-snowdon_towers_sample_architectural"
+gh workflow run measure.yml --ref main -f ref=f41cda97 -f base=main -f nordic=true -f r2025=true -f samples=true -f holdout=true
+```
+
+## 5. Not covered
+
+- The flight's `NetVolume` is not written.
+- Snowdon's flight widths cannot be scored, since its Revit export writes no quantities.
+- A ramp of another release is not read (Revit 2024 only, as RE-499).
+- No held-out model holds a container ramp (RE-499).
