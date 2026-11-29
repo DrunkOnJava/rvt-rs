@@ -2616,9 +2616,9 @@ pub(super) fn reference_set_kinds(
 /// 44 of 44 in both (Measure run 43058225020).
 /// `Pset_RampFlightCommon` joins for the `IfcRampFlight` a container ramp's
 /// body moves to (#2186, [`super::ramp_flights`]): Revit's exports give each
-/// such flight its ramp type's name there, on Snowdon Towers' two flights and
-/// on the six of the BIM4LCA office and its terrain model, all six of which W7
-/// counted missing (Measure run 46192281699).
+/// such flight its ramp type's name there. On the 12 BIM4LCA models rvt-rs's
+/// value is Revit's on all 20 flights it writes, where W7 counted them missing
+/// before (Measure run 46288255591).
 const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_AirTerminalTypeCommon",
     "Pset_BeamCommon",
