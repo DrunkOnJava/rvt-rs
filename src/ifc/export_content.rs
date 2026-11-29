@@ -2582,7 +2582,7 @@ type ReferenceKinds = BTreeMap<
 /// name, such as `Pset_StairFlightCommon` on a stair. None for a space,
 /// whose `Reference` is [`space_common_property_set`]'s, and only the sets
 /// in [`CONFIRMED_REFERENCE_SETS`].
-fn reference_set_kinds(
+pub(super) fn reference_set_kinds(
     ifc_type: &str,
     predefined_type: Option<&str>,
 ) -> Vec<(
@@ -2614,6 +2614,11 @@ fn reference_set_kinds(
 /// built and at building permit, which write it on all 44 of their
 /// `IfcShadingDevice` and on no other element: rvt-rs's value is Revit's on
 /// 44 of 44 in both (Measure run 43058225020).
+/// `Pset_RampFlightCommon` joins for the `IfcRampFlight` a container ramp's
+/// body moves to (#2186, [`super::ramp_flights`]): Revit's exports give each
+/// such flight its ramp type's name there, on Snowdon Towers' two flights and
+/// on the six of the BIM4LCA office and its terrain model, all six of which W7
+/// counted missing (Measure run 46192281699).
 const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_AirTerminalTypeCommon",
     "Pset_BeamCommon",
@@ -2636,6 +2641,7 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_PlateCommon",
     "Pset_RailingCommon",
     "Pset_RampCommon",
+    "Pset_RampFlightCommon",
     "Pset_ReinforcementBarPitchOfBeam",
     "Pset_ReinforcementBarPitchOfColumn",
     "Pset_ReinforcementBarPitchOfSlab",
@@ -2654,7 +2660,7 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
 
 /// The sets `kinds` ([`reference_set_kinds`]), each holding `type_name` as
 /// its `Reference`.
-fn reference_property_sets(
+pub(super) fn reference_property_sets(
     kinds: &[(
         &'static str,
         super::standard_property_sets::StandardPropertyKind,

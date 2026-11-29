@@ -14,12 +14,16 @@
 //! rvt-rs reads none on the BIM4LCA ramps) and the body; the container
 //! keeps its storey and its property sets and has no body.
 //!
-//! The flight's own property sets (`Pset_RampFlightCommon` and
-//! `Pset_EnvironmentalImpactIndicators`, which on Snowdon both hold one
-//! property, `Reference`, the type's name) are not written yet.
+//! The flight gets the `Reference` sets every element of its entity gets
+//! ([`super::export_content::reference_set_kinds`]), each holding the ramp
+//! type's name, read from the ramp's own `Pset_RampCommon.Reference` (#2186):
+//! on Snowdon, `Pset_RampFlightCommon` and `Pset_EnvironmentalImpactIndicators`,
+//! as Revit's export gives them. A ramp with no `Reference` gives its flight
+//! none. The flight's base quantities (`Qto_RampFlightBaseQuantities` on the
+//! BIM4LCA files) and Snowdon's flight material are not written yet.
 
 use super::IfcModel;
-use super::entities::IfcEntity;
+use super::entities::{IfcEntity, PropertyValue};
 
 /// What [`attach`] did.
 #[derive(Debug, Default)]
@@ -58,6 +62,7 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
             report.left_out += 1;
             continue;
         }
+        let type_name = ramp_reference(model, ramp);
         let Some(IfcEntity::BuildingElement {
             ifc_type,
             name,
@@ -125,7 +130,36 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
                 parts: vec![flight_index],
             }),
         }
+        if let Some(type_name) = type_name {
+            let kinds = super::export_content::reference_set_kinds("IFCRAMPFLIGHT", None);
+            for set in super::export_content::reference_property_sets(&kinds, &type_name) {
+                model.entities.push(IfcEntity::ElementPropertySet {
+                    element: flight_index,
+                    set,
+                });
+            }
+        }
         report.written += 1;
     }
     report
+}
+
+/// The type name the ramp's `Pset_RampCommon.Reference` holds.
+fn ramp_reference(model: &IfcModel, ramp: usize) -> Option<String> {
+    model.entities.iter().find_map(|entity| match entity {
+        IfcEntity::ElementPropertySet { element, set }
+            if *element == ramp && set.name == "Pset_RampCommon" =>
+        {
+            set.properties
+                .iter()
+                .find(|property| property.name == "Reference")
+                .and_then(|property| match &property.value {
+                    PropertyValue::Identifier(name)
+                    | PropertyValue::Label(name)
+                    | PropertyValue::Text(name) => Some(name.clone()),
+                    _ => None,
+                })
+        }
+        _ => None,
+    })
 }
