@@ -270,6 +270,6 @@ pinned download is unavailable.
   on a commit holding every change to `src/` or the gate files. A clean merge of
   `main` or later commits outside `src/` and the gate files do not invalidate
   that verdict; if only comment-only edits under `src/` follow a passing
-  verdict, `.claude/scripts/arm.sh --carry-proof <measure-run-id>` can carry it
-  forward after a `scorers=none` Measure confirms byte-identical IFC exports.
+  verdict, the verdict carries forward once a `scorers=none` Measure confirms
+  the IFC exports are byte-identical.
 
