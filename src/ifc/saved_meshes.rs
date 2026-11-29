@@ -309,9 +309,12 @@ fn local_mesh(
 /// (42,020 of the office's 42,068 door, window and light parts).
 const PART_STYLE_REVIT_VERSIONS: &[u32] = &[2024];
 
-/// Each material's transparency by its ElementId, where the model read one
-/// for a material of that name (#2112).
-fn part_style_transparencies(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap<i64, f64> {
+/// Each material's index in the model's materials and its transparency, by its
+/// ElementId, where the model holds a material of that name (#2112).
+fn part_style_transparencies(
+    rf: &mut crate::RevitFile,
+    model: &IfcModel,
+) -> BTreeMap<i64, (usize, Option<f64>)> {
     let Some(release) = model
         .global_ids
         .revit_version
@@ -326,10 +329,11 @@ fn part_style_transparencies(rf: &mut crate::RevitFile, model: &IfcModel) -> BTr
     let Ok(names) = crate::partition_materials::scan_material_names(rf, release, &declared) else {
         return BTreeMap::new();
     };
-    let by_name: BTreeMap<&str, f64> = model
+    let by_name: BTreeMap<&str, (usize, Option<f64>)> = model
         .materials
         .iter()
-        .filter_map(|m| Some((m.name.as_str(), m.transparency?)))
+        .enumerate()
+        .map(|(index, m)| (m.name.as_str(), (index, m.transparency)))
         .collect();
     names
         .iter()
@@ -343,7 +347,7 @@ fn part_style_transparencies(rf: &mut crate::RevitFile, model: &IfcModel) -> BTr
 /// whole body would draw it all glass or none.
 fn part_transparency_runs(
     primitives: &[Primitive],
-    transparency: &BTreeMap<i64, f64>,
+    styles: &BTreeMap<i64, (usize, Option<f64>)>,
 ) -> Option<Vec<super::PartRun>> {
     let runs: Vec<super::PartRun> = primitives
         .iter()
@@ -353,9 +357,11 @@ fn part_transparency_runs(
                 .iter()
                 .filter(|t| t.iter().all(|&v| (v as usize) < primitive.vertices.len()))
                 .count();
+            let style = styles.get(&primitive.render_style_id);
             super::PartRun {
                 triangles: count,
-                transparency: transparency.get(&primitive.render_style_id).copied(),
+                transparency: style.and_then(|(_, t)| *t),
+                material_index: style.map(|(index, _)| *index),
             }
         })
         .filter(|run| run.triangles > 0)

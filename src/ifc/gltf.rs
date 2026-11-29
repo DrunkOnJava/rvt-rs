@@ -800,39 +800,25 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                                 doc.accessors.push(accessor);
                                 doc.accessors.len() - 1
                             };
-                            let material = match run.alpha {
-                                // An opaque part keeps the element's material
-                                // unless that is see-through (a window's, drawn
-                                // whole in a translucent category colour or its
-                                // glass): with its glass apart, it is drawn opaque
-                                // in its category's colour.
-                                None if material.is_some_and(|m| {
-                                    doc.materials
-                                        .get(m)
-                                        .is_some_and(|m| m.alpha_mode.as_deref() == Some("BLEND"))
-                                }) =>
-                                {
-                                    Some(
-                                        *category_alpha_materials
-                                            .entry((ifc_type.clone(), 1.0f32.to_bits()))
-                                            .or_insert_with(|| {
-                                                doc.materials
-                                                    .push(opaque_category_material(ifc_type));
-                                                doc.materials.len() - 1
-                                            }),
-                                    )
-                                }
-                                None => material,
-                                Some(alpha) => Some(
+                            // Each part in its own material, with its own colour and
+                            // alpha; a part whose style names no model material keeps
+                            // the element's, drawn opaque if that is see-through.
+                            let blended = |m: usize| {
+                                doc.materials
+                                    .get(m)
+                                    .is_some_and(|m| m.alpha_mode.as_deref() == Some("BLEND"))
+                            };
+                            let material = match run.material {
+                                Some(m) if m < model.materials.len() => Some(m),
+                                _ if material.is_some_and(blended) => Some(
                                     *category_alpha_materials
-                                        .entry((ifc_type.clone(), alpha.to_bits()))
+                                        .entry((ifc_type.clone(), 1.0f32.to_bits()))
                                         .or_insert_with(|| {
-                                            doc.materials.push(transparent_category_material(
-                                                ifc_type, alpha,
-                                            ));
+                                            doc.materials.push(opaque_category_material(ifc_type));
                                             doc.materials.len() - 1
                                         }),
                                 ),
+                                _ => material,
                             };
                             Primitive {
                                 attributes: attributes.clone(),
@@ -1013,20 +999,21 @@ fn opaque_category_material(ifc_type: &str) -> Material {
 /// its runs of triangles by alpha, empty for one material over the whole body.
 type Drawn = ((usize, usize), [f32; 16], Vec<AlphaRun>);
 
-/// A span of a body's triangles drawn in one material: `alpha` is `None` for
-/// the element's own, or a see-through part's alpha (#2112).
+/// A span of a body's triangles drawn in one material (#2112): `material` is
+/// the model material its parts' render style names, `None` for the element's
+/// own.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct AlphaRun {
     first: usize,
     count: usize,
-    alpha: Option<f32>,
+    material: Option<usize>,
 }
 
-/// Reorder `mesh`'s triangles so that the opaque parts come first and each
-/// see-through alpha after them, from `runs` (each part's triangles and its
-/// material's transparency, [`super::IfcModel::part_transparencies`]), and
-/// return the spans. Empty, and `mesh` left as it was, when the runs do not
-/// cover its triangles exactly or leave nothing opaque or nothing see-through.
+/// Reorder `mesh`'s triangles part by part into one span per material its parts
+/// name (each part's triangles and material,
+/// [`super::IfcModel::part_transparencies`]), and return the spans. Empty, and
+/// `mesh` left as it was, when the runs do not cover its triangles exactly or
+/// name one material only.
 fn order_by_alpha(mesh: &mut body_geometry::Mesh, runs: &[super::PartRun]) -> Vec<AlphaRun> {
     let total: usize = runs.iter().map(|run| run.triangles).sum();
     // A face set is drawn two-sided: its triangles, then each again wound the
@@ -1043,33 +1030,27 @@ fn order_by_alpha(mesh: &mut body_geometry::Mesh, runs: &[super::PartRun]) -> Ve
     if copies == 0 {
         return Vec::new();
     }
-    let alpha_of = |t: Option<f64>| {
-        t.filter(|t| t.is_finite())
-            .map(|t| (1.0 - t.clamp(0.0, 1.0)) as f32)
-            .filter(|alpha| *alpha < 1.0)
-    };
-    let mut groups: std::collections::BTreeMap<Option<u32>, Vec<[u32; 3]>> = Default::default();
+    let mut groups: std::collections::BTreeMap<Option<usize>, Vec<[u32; 3]>> = Default::default();
     for copy in 0..copies {
         let mut at = copy * total;
         for run in runs {
-            let (count, key) = (run.triangles, alpha_of(run.transparency).map(f32::to_bits));
             groups
-                .entry(key)
+                .entry(run.material_index)
                 .or_default()
-                .extend_from_slice(&mesh.triangles[at..at + count]);
-            at += count;
+                .extend_from_slice(&mesh.triangles[at..at + run.triangles]);
+            at += run.triangles;
         }
     }
-    if groups.len() < 2 || !groups.contains_key(&None) {
+    if groups.len() < 2 {
         return Vec::new();
     }
     let mut triangles = Vec::with_capacity(total * copies);
     let mut spans = Vec::with_capacity(groups.len());
-    for (key, group) in groups {
+    for (material, group) in groups {
         spans.push(AlphaRun {
             first: triangles.len(),
             count: group.len(),
-            alpha: key.map(f32::from_bits),
+            material,
         });
         triangles.extend(group);
     }

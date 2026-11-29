@@ -317,6 +317,9 @@ pub struct PartRun {
     pub triangles: usize,
     /// Its material's transparency, 0 to 1; `None` where none was read.
     pub transparency: Option<f64>,
+    /// Its material, by index in `IfcModel::materials`, where the model holds one
+    /// of the name its render style's material has.
+    pub material_index: Option<usize>,
 }
 
 /// GlobalIds Revit's own exporter gives, rebuilt from the file (RE-48,
