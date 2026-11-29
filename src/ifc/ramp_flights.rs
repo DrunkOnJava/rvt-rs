@@ -21,7 +21,8 @@
 //! as Revit's export gives them. A ramp with no `Reference` gives its flight
 //! none. Its `Qto_RampFlightBaseQuantities.Width` is the ramp's width
 //! ([`crate::native_stairs::RAMP_WIDTH_PARAMETER`], [`super::IfcModel::ramp_flight_widths`]);
-//! its `NetVolume` and Snowdon's flight material are not written yet.
+//! its `NetVolume` is its body's volume where that body is a closed mesh
+//! ([`body_volume`]). Snowdon's flight material is not written yet.
 
 use super::IfcModel;
 use super::entities::{IfcEntity, PropertyValue};
@@ -140,21 +141,61 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
                 });
             }
         }
+        let mut quantities = Vec::new();
         if let Some(width) = model.ramp_flight_widths.get(&ramp).copied() {
+            quantities.push(super::entities::Property {
+                name: "Width".into(),
+                value: PropertyValue::PositiveLengthFeet(width),
+            });
+        }
+        if let Some(volume) = body_volume(&model.entities[flight_index]) {
+            quantities.push(super::entities::Property {
+                name: "NetVolume".into(),
+                value: PropertyValue::VolumeCubicFeet(volume),
+            });
+        }
+        if !quantities.is_empty() {
             model.entities.push(IfcEntity::ElementPropertySet {
                 element: flight_index,
                 set: super::entities::PropertySet {
                     name: RAMP_FLIGHT_QUANTITIES.into(),
-                    properties: vec![super::entities::Property {
-                        name: "Width".into(),
-                        value: PropertyValue::PositiveLengthFeet(width),
-                    }],
+                    properties: quantities,
                 },
             });
         }
         report.written += 1;
     }
     report
+}
+
+/// The volume, cubic feet, of a flight's body, as revit-ifc takes the flight's
+/// `NetVolume` from its solid when no parameter is mapped
+/// (`RampExporter.CreateQuantitySetRampFlight`, CLEANROOM.md source 5): a
+/// closed mesh's volume ([`super::mesh_volume::closed_mesh_volume`]). The 20
+/// flights of the 12 BIM4LCA models are all triangulated face sets, so no
+/// other body is measured: an extrusion, a compound or a mesh that does not
+/// close gets none (#2186, RE-501 §6).
+fn body_volume(entity: &IfcEntity) -> Option<f64> {
+    let IfcEntity::BuildingElement {
+        solid_shape: Some(shape),
+        representation_map_index: None,
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    let volume = match shape {
+        super::entities::SolidShape::TriangulatedFaceSet {
+            vertices_feet,
+            triangles,
+        }
+        | super::entities::SolidShape::FacetedBrep {
+            vertices_feet,
+            triangles,
+        } => super::mesh_volume::closed_mesh_volume(vertices_feet, triangles)?,
+        _ => return None,
+    };
+    (volume.is_finite() && volume > 0.0).then_some(volume)
 }
 
 /// The quantity set Revit's export writes on a ramp flight (#2186).
