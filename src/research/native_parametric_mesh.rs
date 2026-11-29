@@ -45,6 +45,7 @@ pub struct FaceGrid {
     /// Whether the face's one trim loop is the rectangle `bounds`, so that the grid's
     /// cells are the face's; then `loops` is empty.
     pub rectangular: bool,
+    repaired_hermite_perimeter: bool,
     /// Where it is not, each trim loop as a closed polygon in the surface's
     /// parameters (the first is the outer one, the others holes), its last point not
     /// repeated; the face is the part of the grid inside them (#1706).
@@ -568,7 +569,7 @@ fn trim_is_rectangle(
     min: [f64; 2],
     max: [f64; 2],
     try_joined_polygon: bool,
-) -> Result<bool> {
+) -> Result<TrimOutline> {
     use crate::native_parametric_surface::Curve;
     let mut sides: [Vec<[f64; 2]>; 4] = std::array::from_fn(|_| Vec::new());
     for seg in segments {
@@ -587,7 +588,7 @@ fn trim_is_rectangle(
             } else if (a[0] - min[0]).abs() < 1e-7 && (b[0] - min[0]).abs() < 1e-7 {
                 (3, 1)
             } else {
-                return Ok(false);
+                return Ok(TrimOutline::General);
             };
             sides[side].push([a[axis].min(b[axis]), a[axis].max(b[axis])]);
         }
@@ -642,14 +643,26 @@ fn trim_is_rectangle(
             use_polygon = true;
         }
     }
-    Ok(!use_polygon)
+    Ok(if use_polygon {
+        TrimOutline::RepairedHermitePerimeter
+    } else {
+        TrimOutline::Rectangular
+    })
+}
+
+#[derive(Clone, Copy)]
+enum TrimOutline {
+    Rectangular,
+    General,
+    RepairedHermitePerimeter,
 }
 
 /// A loop as a closed polygon in the surface's parameters: each edge's samples in the
 /// direction that continues the one before, and the last point (the first again)
-/// dropped. At `STRICT_JOIN`, a join that meets in model coordinates but not in the
-/// parameters (the seam of a revolution, a pole) is refused. At a looser `bound`
-/// (#2085 candidate), edges join at their nearer end within it, and where the
+/// dropped. At `STRICT_JOIN`, the ordinary path requires agreement in both
+/// coordinate systems. Experimental recovery can join a small parameter gap
+/// with a midpoint checked in model space. At a looser `bound`, edges join
+/// at their nearer end within it, and where the
 /// parameters do not meet the polygon steps across the gap only where it is within
 /// `JUMP` of the surface's parameter range; a pole and a seam are still refused.
 fn loop_polygon(
@@ -657,12 +670,36 @@ fn loop_polygon(
     segments: &[Vec<[f64; 2]>],
     bound: f64,
     keeps: &Keeps,
+    relaxed: bool,
 ) -> Result<Vec<[f64; 2]>> {
     if bound > STRICT_JOIN {
         return loop_polygon_within(surface, segments, bound, keeps);
     }
     let same =
         |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).abs() <= 1e-9 && (a[1] - b[1]).abs() <= 1e-9;
+    // A pair that already meets in model space may have slightly different parameters.
+    // Compare their gap to the range on each axis, then check the midpoint in model space.
+    let range = relaxed.then(|| {
+        let env = surface.bounds();
+        std::array::from_fn(|axis| (env[1][axis] - env[0][axis]).abs().max(1e-12))
+    });
+    let near = |p, q| match range {
+        Some(range) => parameters_join(p, q, range, STRICT_JOIN),
+        None => same(p, q),
+    };
+    let meet = |p: [f64; 2], q: [f64; 2]| -> Result<[f64; 2]> {
+        if same(p, q) {
+            return Ok(p);
+        }
+        let middle = [p[0].midpoint(q[0]), p[1].midpoint(q[1])];
+        let point = surface.evaluate(middle[0], middle[1])?;
+        ensure!(
+            distance(point, surface.evaluate(p[0], p[1])?) < STRICT_JOIN
+                && distance(point, surface.evaluate(q[0], q[1])?) < STRICT_JOIN,
+            "merged trim join exceeds model-space bound"
+        );
+        Ok(middle)
+    };
     for reverse in [false, true] {
         let mut ring: Vec<[f64; 2]> = if reverse {
             segments[0].iter().rev().copied().collect()
@@ -675,16 +712,18 @@ fn loop_polygon(
             let p = surface.evaluate(last[0], last[1])?;
             let (a, b) = (seg[0], *seg.last().unwrap());
             if distance(p, surface.evaluate(a[0], a[1])?) < 1e-7 {
-                if !same(last, a) {
+                if !near(last, a) {
                     joined = false;
                     break;
                 }
+                *ring.last_mut().unwrap() = meet(last, a)?;
                 ring.extend(seg.iter().skip(1).copied());
             } else if distance(p, surface.evaluate(b[0], b[1])?) < 1e-7 {
-                if !same(last, b) {
+                if !near(last, b) {
                     joined = false;
                     break;
                 }
+                *ring.last_mut().unwrap() = meet(last, b)?;
                 ring.extend(seg.iter().rev().skip(1).copied());
             } else {
                 joined = false;
@@ -695,12 +734,13 @@ fn loop_polygon(
             continue;
         }
         let (first, last) = (ring[0], *ring.last().unwrap());
-        if same(first, last)
+        if near(first, last)
             && distance(
                 surface.evaluate(first[0], first[1])?,
                 surface.evaluate(last[0], last[1])?,
             ) < 1e-7
         {
+            ring[0] = meet(first, last)?;
             ring.pop();
             ensure!(ring.len() >= 3, "a trim loop needs three points");
             return Ok(ring);
@@ -792,7 +832,7 @@ pub fn merged_chord_ends(g: &ObjectGraph, fi: usize) -> Result<(String, usize, u
             loop_join_bound(&surface, &segments)?
         };
         if let Some(ring) =
-            bound.and_then(|b| loop_polygon(&surface, &segments, b, &Keeps::new()).ok())
+            bound.and_then(|b| loop_polygon(&surface, &segments, b, &Keeps::new(), false).ok())
         {
             for (seg, edge) in segments.iter().zip(&edges) {
                 if edge.is_none() {
@@ -852,7 +892,7 @@ pub fn polygon_breaks(g: &ObjectGraph, fi: usize) -> Result<(String, Vec<Polygon
             loop_join_bound(&surface, &segments)?
         };
         let failing = match bound {
-            Some(bound) => loop_polygon(&surface, &segments, bound, &Keeps::new())
+            Some(bound) => loop_polygon(&surface, &segments, bound, &Keeps::new(), false)
                 .is_err()
                 .then_some(bound),
             None => None,
@@ -1133,6 +1173,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
     let si = pointer(g, fi, &f.fields["m_pSurf"])?.context("face surface")?;
     let surface = ParametricSurface::read(g, si)?;
     let env = surface.bounds();
+    let research_trim = crate::native_saved_mesh::hermite_recovery_enabled();
     // Every loop of the face, the first the outer one: [loop][edge][sample] in the
     // surface's parameters.
     let mut loops: Vec<Vec<Vec<[f64; 2]>>> = Vec::new();
@@ -1152,32 +1193,40 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
         ensure!(loops.len() < MAX_TRIM_LOOPS, "too many trim loops");
         let least = if loops.is_empty() { 2 } else { 1 };
         let (segments, edges) = loop_segments(g, fi, li, env, least, saved_chords)?;
-        // A loop that does not close within `STRICT_JOIN` is refused, unless the coordinated
-        // join takes its gaps (#2085).
+        // Strict and coordinated joins stay available on the default path.
         let (bound, keep) = if loop_closes(&surface, &segments)? {
             (STRICT_JOIN, Keeps::new())
         } else {
-            // The gaps the coordinated join takes; the polygon still refuses the loop if any
-            // other gap is at or over the touching bound.
-            let keep: Keeps = crate::native_saved_mesh::coordinated_join_keeps(g, fi, li)?
-                .into_iter()
-                .map(|(at, keep_q, _)| (at, keep_q))
-                .collect();
-            ensure!(
-                !keep.is_empty(),
-                "disconnected parametric trim in model coordinates"
-            );
-            // `loop_join_bound`'s guard, kept: an edge shorter than the bound could join at
-            // either end, so the loop stays refused.
-            let at = |p: [f64; 2]| surface.evaluate(p[0], p[1]);
-            for seg in &segments {
+            let loose = if research_trim {
+                loop_join_bound(&surface, &segments)?
+            } else {
+                None
+            };
+            if let Some(bound) = loose {
+                (bound, Keeps::new())
+            } else {
+                // The gaps the coordinated join takes; the polygon still refuses the loop if any
+                // other gap is at or over the touching bound.
+                let keep: Keeps = crate::native_saved_mesh::coordinated_join_keeps(g, fi, li)?
+                    .into_iter()
+                    .map(|(at, keep_q, _)| (at, keep_q))
+                    .collect();
                 ensure!(
-                    distance(at(seg[0])?, at(*seg.last().unwrap())?)
-                        >= LOOP_JOIN_BOUNDS[LOOP_JOIN_BOUNDS.len() - 1],
+                    !keep.is_empty(),
                     "disconnected parametric trim in model coordinates"
                 );
+                // `loop_join_bound`'s guard, kept: an edge shorter than the bound could join at
+                // either end, so the loop stays refused.
+                let at = |p: [f64; 2]| surface.evaluate(p[0], p[1]);
+                for seg in &segments {
+                    ensure!(
+                        distance(at(seg[0])?, at(*seg.last().unwrap())?)
+                            >= LOOP_JOIN_BOUNDS[LOOP_JOIN_BOUNDS.len() - 1],
+                        "disconnected parametric trim in model coordinates"
+                    );
+                }
+                (LOOP_JOIN_BOUNDS[LOOP_JOIN_BOUNDS.len() - 1], keep)
             }
-            (LOOP_JOIN_BOUNDS[LOOP_JOIN_BOUNDS.len() - 1], keep)
         };
         bounds.push(bound);
         keeps.push(keep);
@@ -1222,12 +1271,15 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
         max[0] > min[0] && max[1] > min[1],
         "degenerate parametric domain"
     );
-    let rectangular = loops.len() == 1 && {
+    let outline = if loops.len() == 1 {
         let try_joined_polygon = matches!(&surface, ParametricSurface::HermiteSurf { .. })
             && bounds[0] <= 1e-6
-            && std::env::var_os("RVT_2085_HERMITE_PERIMETER").is_some();
+            && (research_trim || std::env::var_os("RVT_2085_HERMITE_PERIMETER").is_some());
         trim_is_rectangle(&surface, &loops[0], min, max, try_joined_polygon)?
+    } else {
+        TrimOutline::General
     };
+    let rectangular = matches!(outline, TrimOutline::Rectangular);
     // RE-443 measured only rectangular point/arc patches. The general trim
     // reader (RE-430) must not widen that new surface's measured boundary.
     let collapsed = matches!(
@@ -1250,7 +1302,9 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
         loops
             .iter()
             .zip(bounds.iter().zip(&keeps))
-            .map(|(segments, (bound, keep))| loop_polygon(&surface, segments, *bound, keep))
+            .map(|(segments, (bound, keep))| {
+                loop_polygon(&surface, segments, *bound, keep, research_trim)
+            })
             .collect::<Result<Vec<_>>>()?
     };
     const CHORD: f64 = 0.001;
@@ -1499,6 +1553,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
         trim,
         bounds: [min, max],
         rectangular,
+        repaired_hermite_perimeter: matches!(outline, TrimOutline::RepairedHermitePerimeter),
         loops: polygons,
         chord_edges,
         chords,
@@ -1535,9 +1590,16 @@ pub(crate) fn mesh_grid(g: &ObjectGraph, fi: usize, grid: &FaceGrid) -> Result<P
 }
 
 pub fn face(g: &ObjectGraph, fi: usize) -> Result<FaceMesh> {
+    face_with_perimeter_evidence(g, fi).map(|(mesh, _)| mesh)
+}
+
+pub(crate) fn face_with_perimeter_evidence(g: &ObjectGraph, fi: usize) -> Result<(FaceMesh, bool)> {
     let grid = face_grid(g, fi)?;
     let mesh = mesh_grid(g, fi, &grid)?;
-    face_from_mesh(g, fi, grid.trim, mesh)
+    Ok((
+        face_from_mesh(g, fi, grid.trim, mesh)?,
+        grid.repaired_hermite_perimeter,
+    ))
 }
 
 pub(crate) fn face_from_mesh(
@@ -2057,7 +2119,8 @@ fn trimmed_cells_on(
         // cross the interior of this narrow strip.
         if !active.len().is_multiple_of(2)
             && right - left < KNOT_TOLERANCE
-            && std::env::var_os("RVT_2085_NARROW_TRIM_STRIP").is_some()
+            && (crate::native_saved_mesh::hermite_recovery_enabled()
+                || std::env::var_os("RVT_2085_NARROW_TRIM_STRIP").is_some())
         {
             active.retain(|s| s.u0 <= middle && middle < s.u1);
         }

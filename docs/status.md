@@ -2279,6 +2279,16 @@ Until those five conditions hold, rvt-rs should present itself as an
 open-source Revit inspection and reverse-engineering toolkit, not as a complete
 replacement for production Revit export workflows.
 
+## Saved Hermite trim recovery (experimental)
+
+Set `RVT_2085_HERMITE_RECOVERY` for bounded model-space and surface-parameter
+joins on Saved parametric faces. A resolved owner graph needs a successful
+Hermite perimeter repair before its Hermite meshes can form a complete Saved
+body. The ordinary Saved graph limit is one million values per graph.
+`rvt-ifc --saved-mesh-graph-values` can set an explicit limit for a run.
+The plane–revolution endpoint and subdivision switches are independent of
+recovery and can be combined with it.
+
 ## Standalone family revolutions (experimental)
 
 The default exporter reads one visible positive revolution in a standalone

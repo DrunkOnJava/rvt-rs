@@ -163,6 +163,8 @@ mod rvt_inspect_cli;
 mod rvt_schedule_cli;
 #[path = "../samples.rs"]
 mod samples;
+#[path = "../saved_hermite_recovery.rs"]
+mod saved_hermite_recovery;
 #[path = "../saved_mesh_limits.rs"]
 mod saved_mesh_limits;
 #[path = "../saved_shared_plane_boundary.rs"]
