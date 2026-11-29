@@ -23,8 +23,9 @@
 //! Output, one line per such record:
 //!   record <id> <class> name=<type name, or -> export_as=<v|-> predefined=<v|->
 //!     type_export_as=<v|-> type_predefined=<v|->
-//! then `classes <class=count ...>`, and `with_parameters <class=count ...>`
-//! counting the records that set any of the four.
+//! then `classes <class=count ...>`, `with_parameters <class=count ...>`
+//! counting the records that set any of the four, and `file_owners` counting
+//! every element of the file that sets one, by parameter.
 //!
 //! Usage:
 //!   cargo run --profile ci -p rvt-probes --example probe_2110_stair_type_parameters -- MODEL.rvt
@@ -110,5 +111,20 @@ fn main() -> anyhow::Result<()> {
     };
     println!("classes {}", census(&counts));
     println!("with_parameters {}", census(&with));
+    // Every element of the file the reader found a parameter on, so a stair
+    // count of zero can be told from a reader that read nothing on this
+    // release (RE-45 is measured on Revit 2024 and 2025 only).
+    let count =
+        |f: fn(&rvt::research::partition_ifc_export_overrides::ExportParameters) -> bool| {
+            parameters.values().filter(|p| f(p)).count()
+        };
+    println!(
+        "file_owners {} export_as={} predefined={} type_export_as={} type_predefined={}",
+        parameters.len(),
+        count(|p| p.export_as.is_some()),
+        count(|p| p.predefined_type.is_some()),
+        count(|p| p.type_export_as.is_some()),
+        count(|p| p.type_predefined_type.is_some()),
+    );
     Ok(())
 }
