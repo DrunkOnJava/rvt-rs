@@ -1,0 +1,50 @@
+# RE-500: A door's, window's or lamp's saved parts are drawn each in the material its render style names, so its glass is see-through and the rest is not
+
+**Date:** 2026-11-29
+**Issues:** #2112 (#2109).
+**Artefacts:** the BIM4LCA office and housing files (VTT, CC BY-SA 4.0; Revit 2024) and Core Interior (`magnetar-io/revit-test-datasets`, MIT; Revit 2024), each with Revit's own IFC4 export, on Measure; Autodesk's 2024 sample projects, which have no Revit export on Measure.
+**Status:** positive on windows and lamps on every file measured and on the BIM4LCA office's doors; not met on the BIM4LCA housing's doors, 9 of 17, where 7 are record boxes; GLB only, the IFC export unchanged. Revit 2024 only.
+
+## 1. What the file holds
+
+Each saved part (primitive) of a family instance's mesh holds `m_renderStyleId` (`native_saved_mesh::Primitive::render_style_id`). On the BIM4LCA office it is a `MaterialElem`'s ElementId on 42,020 of the 42,068 parts of its doors, windows and lamps, and on every part of Snowdon Towers', and the glass parts name glass materials ("M31.60 Lasilevyt, ikkunat", "Lasi - kirkas", "Glass"); `probe_2112_render_styles`, #2112 [issuecomment-7230085102](https://github.com/DrunkOnJava/rvt-rs/issues/2112#issuecomment-7230085102). The file names its materials by ElementId and the model holds each material's colour and transparency by name.
+
+## 2. What rvt-rs writes
+
+On Revit 2024 (`saved_meshes::PART_STYLE_REVIT_VERSIONS`), the saved-mesh pass reads each part's render style as a material and records, for a door, window or light fixture whose parts are of a see-through material (an alpha below 1 in f32) and of another, each part's triangles and the model material its style names (`IfcModel::part_materials`, `PartRun`). A part takes a model material only where the model read that material's colour, as the glTF writer takes a type's one material. The glTF writer then orders that body's triangles by material and draws one node per material over the body's positions, applied to both windings of a two-sided face set, each node carrying the element's identity as a layered element's do; a part whose style names no such material keeps the element's material, drawn opaque in its category's colour where that material is see-through. An element with no see-through part is not split. The IFC export is unchanged.
+
+## 3. Measured
+
+Rows set before the writer's first run: (1) per element Revit's export draws with both a see-through and an opaque surface style, the GLB's see-through area is within 10 per cent of Revit's on at least 90 per cent of each category; (2) per element Revit draws opaque only, the GLB draws none of it see-through; (3) the IFC exports and their diagnostics are identical to `main`'s; (4) no other class's GLB nodes, primitives or materials move; and, set once the writer took each part's material, (5) `glb_material_colours_vs_ifc` gains no element whose name or colour differs from Revit's. `tools/re/glb_see_through_vs_ifc.py` reads the GLB (each two-sided triangle counted once) and IfcOpenShell's triangles per style.
+
+Measure [46208598180](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46208598180) at `b1124037`, against `main`:
+
+| File | Windows | Lamps | Doors | Row 2, doors |
+| --- | --- | --- | --- | --- |
+| Core Interior | 6 of 6 | none | none Revit draws with both | 132 of 132 |
+| BIM4LCA office, as built | 269 of 269 | 43 of 43 | 69 of 73 | 195 of 195 |
+| BIM4LCA office, timber permit | 265 of 265 | 44 of 44 | 70 of 72 | 193 of 193 |
+| BIM4LCA housing, concrete as built | 64 of 64 | none | 9 of 17 | 55 of 55 |
+| BIM4LCA housing, timber as built | 64 of 64 | none | 9 of 17 | 57 of 57 |
+
+On `main` every row 1 reads 0: a window is drawn whole in a translucent colour, a door whole in one material. Row 3 holds on these five files and on every model Measure holds, the held-out files included (Measure [46204787198](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46204787198), 120 of 120 exports and 102 of 102 diagnostics, before each part took its own material, which changes the GLB only). Row 4 holds. Row 5 holds: `glb_material_colours_vs_ifc` moves only in its count of elements Revit draws in several styles, which it does not compare, as each split element's parts are now drawn in model materials (the office as built 282 to 1,015 nodes); its name and colour rows do not move. These files hold no window or lamp Revit draws opaque, so row 2 is measured on doors only.
+
+**The misses.** The housing's 17 doors include 7 (1526131, 1666619, 2138273, 2138730, 2138733, 2138746, 2138747, its UO-5 doors) that are record boxes in rvt-rs's export: their symbol's saved graphics pass the default graph value budget while decoding (`partial: current symbol graphics ... native field value budget exceeded`, read on the concrete file), so they keep one material. The other misses are doors 1555223 (housing) and 1382481, 1623922, 3444654 and 3448563 (office), whose glass Revit's export styles on an `IfcExtrudedAreaSolid` that IfcOpenShell meshes to no triangles: there the writer draws 27 to 39 ft² of glass where Revit's side reads 0. Why that extrusion meshes to nothing is not read.
+
+**Where no Revit export checks it.** On Autodesk's 2024 sample projects (Measure [46200469057](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46200469057), `probe_2112_part_runs`), the writer splits 1,289 elements on six of the ten, each element's runs covering its body: `rac_advanced` 81, `rac_basic` 22, `rme_advanced` and `rme_basic` 149 lamps each, Snowdon Towers Architectural 443 and Electrical 445; `rst_basic` and Snowdon's HVAC, Plumbing and Structural none.
+
+## 4. Not measured
+
+- Any release but 2024: a part's render style was read as a material on 2024 files only.
+- A part's material beyond its area: no scorer compares a split element's parts' materials with Revit's styles part by part.
+- The five doors whose glass Revit's side meshes to nothing.
+- How the parts look in the viewer, and that clicking a part selects its element: the viewer's tests load a 2023 model and a synthetic 2024 fixture, neither of which has a split element.
+
+## 5. Reproduce
+
+```sh
+# rows 1 to 5 on the five files (the scorers come from --ref; on main once this lands)
+gh workflow run measure.yml --ref main -f ref=<commit> -f base=main -f nordic=true -f models="core-interior nordic-office-as-built nordic-office-timber-permit nordic-housing-concrete-as-built nordic-housing-timber-as-built" -f scorers="glb_see_through_vs_ifc glb_material_colours_vs_ifc gltf"
+# what the writer splits on the 2024 samples
+gh workflow run measure.yml --ref main -f ref=<commit> -f base=none -f samples=true -f sample_years="2024 2024" -f models=- -f scorers=none -f probe=probe_2112_part_runs
+```
