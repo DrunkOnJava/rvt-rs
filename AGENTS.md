@@ -195,3 +195,49 @@ owned samples that this repo deliberately does not redistribute (see
 fails setup immediately rather than surfacing mid-session. `wasm-pack` is pinned
 to `v0.14.0` to match CI, with a fallback to the upstream installer if the
 pinned download is unavailable.
+
+## Contributor Invariants & CI Gates
+
+### Edition 2024, MSRV 1.87, and `#![forbid(unsafe_code)]`
+
+- The workspace uses `edition = "2024"` with **MSRV `1.87`**. Do not use
+  let-chains (`if a && let Some(x) = ...` or `if let ... && ...`), which require
+  Rust `1.88` and fail the `msrv` CI job.
+- Format with `cargo fmt --all -- --check` (or `rustfmt --edition 2024 --check <file>`).
+- The root `rvt` crate enforces `#![forbid(unsafe_code)]` unconditionally; FFI
+  code stays isolated in `rvt-py/` and `rvt-wasm/`.
+- Use `--profile ci` (release optimizations without fat LTO) for fast local
+  corpus checks, and check `fuzz/Cargo.toml` whenever changing public structs
+  used by fuzz targets.
+
+### PII Guard & Public Hygiene
+
+- The CI **PII guard** rejects absolute local home paths (e.g., macOS or Linux
+  user home directories), personal identifiers, and unlicensed sample binaries
+  anywhere in tracked files. Resolve external corpora strictly through
+  `RVT_SAMPLES_DIR`, `RVT_PROJECT_CORPUS_DIR`, and `RVT_FAMILY_2024`.
+- Commits targeting `main` must be cryptographically signed and carry no
+  automated co-author trailers.
+
+### Verification & Unit-Test Freeze
+
+- Format decoders and file readers are verified end to end on real Revit files
+  via `tools/ci/verify-real-files.sh` and the GitHub Actions **Measure**
+  workflow (`.github/workflows/measure.yml`), which compares exports against
+  Revit's own IFC exports and writes the `same-project gates` check run.
+- The workspace unit-test count is frozen in `tools/ci/unit-test-counts.txt`
+  (enforced by `tools/ci/unit-test-counts.py` in CI, currently 355 pure-helper
+  tests across 25 files). Only pure, I/O-free helpers may hold unit tests, and
+  increasing the count requires explicit maintainer review.
+
+### Reverse-Engineering Layout
+
+- New format probes belong in `probes/examples/` (`rvt-probes`, unpublished:
+  `cargo run --profile ci -p rvt-probes --example <name>`).
+- Research readers belong under `src/research/` behind the `unstable-research`
+  feature (verify `RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo +nightly doc --no-deps --all-features`
+  so public research items do not link private types).
+- Before merging any change to `src/` or export behavior, run an unfiltered
+  Measure workflow (`base=main`, `nordic=true`, `r2025=true`, `samples=true`)
+  and confirm `same-project gates` passes on the exact PR head commit.
+
