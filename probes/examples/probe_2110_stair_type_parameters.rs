@@ -16,8 +16,9 @@
 //!
 //! The parameters are read by the reader rvt-rs already has
 //! (`partition_ifc_export_overrides::scan_export_parameters`, RE-45). Records of
-//! class `StairsElement`, `StairsRun`, `StairsLanding`, `StairsType`,
-//! `StairsRunType` and `StairsLandingType` say which elements to report.
+//! class `Stairs` (on the MEP sample projects), `StairsElement`, `StairsRun`,
+//! `StairsLanding`, `StairsType`, `StairsRunType` and `StairsLandingType` say
+//! which elements to report.
 //!
 //! Output, one line per such record:
 //!   record <id> <class> name=<type name, or -> export_as=<v|-> predefined=<v|->
@@ -34,7 +35,8 @@ use rvt::RevitFile;
 use rvt::research::native_document::{Options, extract_graphs};
 use rvt::research::partition_ifc_export_overrides::scan_export_parameters;
 
-const CLASSES: [&str; 6] = [
+const CLASSES: [&str; 7] = [
+    "Stairs",
     "StairsElement",
     "StairsRun",
     "StairsLanding",
