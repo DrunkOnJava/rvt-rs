@@ -800,9 +800,9 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                                 doc.accessors.push(accessor);
                                 doc.accessors.len() - 1
                             };
-                            // Each part in its own material, with its own colour and
-                            // alpha; a part whose style names no model material keeps
-                            // the element's, drawn opaque if that is see-through.
+                            // A see-through part in its own material, at its alpha;
+                            // every other part keeps the element's, drawn opaque in its
+                            // category's colour where that is see-through (a window's).
                             let blended = |m: usize| {
                                 doc.materials
                                     .get(m)

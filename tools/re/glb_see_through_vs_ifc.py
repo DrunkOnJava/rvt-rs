@@ -147,6 +147,7 @@ def main():
     # viewer picks and tints it whole.
     split = collections.Counter()
     category_colour = collections.Counter()
+    category_opaque = collections.Counter()
     one_identity = collections.Counter()
     both = sum(1 for opaque, see_through in glb.values() if opaque > 0 and see_through > 0)
     print(f"glb see-through: {both} elements drawn with both an opaque and a see-through part")
@@ -179,7 +180,12 @@ def main():
         drawn = {n for n in node_materials.get(tag, ()) if not n.startswith(("Category ", "Layer "))}
         if glb[tag][0] > 0 and glb[tag][1] > 0:
             split[category] += 1
-            if any(n.startswith("Category ") for n in opaque_materials.get(tag, ())):
+            opaque_names = opaque_materials.get(tag, ())
+            # "Category X opaque" is the fallback for a category drawn translucent (a
+            # window's); plain "Category X" is the colour main draws the element in.
+            if any(n.startswith("Category ") and n.endswith(" opaque") for n in opaque_names):
+                category_opaque[category] += 1
+            elif any(n.startswith("Category ") for n in opaque_names):
                 category_colour[category] += 1
             identity = node_identity.get(tag, set())
             if len(identity) == 1:
@@ -232,7 +238,7 @@ def main():
         for tag, ours, theirs in worst[(category, kind)][:8]:
             print(f"glb see-through:   miss {category} tag={tag} GLB {ours:.3f} ft2 Revit {theirs:.3f} ft2")
     for category in sorted(split):
-        print(f"glb see-through: {category}: {category_colour[category]} of {split[category]} split elements draw their opaque parts in rvt-rs's category colour, as the element's own material is see-through")
+        print(f"glb see-through: {category}: of {split[category]} split elements, {category_colour[category]} draw their opaque parts in rvt-rs's category colour as main draws the element, {category_opaque[category]} in that colour at full alpha as the category draws translucent")
         print(f"glb see-through: {category} row 7: {one_identity[category]} of {split[category]} split elements carry one identity, the element's, on every node")
     for category in sorted(part_names):
         missing = sum(n for (c, _), n in absent.items() if c == category)

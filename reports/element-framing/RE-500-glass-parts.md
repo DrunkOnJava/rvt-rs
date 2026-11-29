@@ -15,7 +15,7 @@ On Revit 2024 (`saved_meshes::PART_STYLE_REVIT_VERSIONS`), the saved-mesh pass r
 
 An opaque part keeps the element's material, not its own, because its own is often not what Revit's export draws: on the per-part head (`b1124037`, Measure [46209552027](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46209552027)), of the part materials of split elements, 219 of 292 on the office's as-built doors were style names Revit's export gives that door ("Metalli - teräs" on 66 doors was not), and 161 of 172 on the housing's windows ("Mänty" on 11 was not), while every see-through part's material on the office's windows and lamps was. Why Revit's export styles those parts otherwise is not read. Row 6 was first set over every part's material, missed as above, and was restricted to see-through parts when the writer was narrowed; row 7 was set after that.
 
-On main a window is drawn whole in its material, which is see-through, so on such an element the opaque parts now take rvt-rs's own opaque category colour (`Category IfcWindow opaque`) rather than a colour from the file. The GLB check prints how many split elements do so per category. The IFC export is unchanged.
+On the files measured no split element has a model material of its own, so its opaque parts take the colour main draws the whole element in, rvt-rs's category colour (amber for a door, grey for a lamp). A window's category colour is translucent, so a window's frame takes that colour at full alpha (`Category IFCWINDOW opaque`), which is new. Neither is a colour from the file. The GLB check prints both counts per category ({COUNTS}). The IFC export is unchanged.
 
 ## 3. Measured
 
