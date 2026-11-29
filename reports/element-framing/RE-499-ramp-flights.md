@@ -34,7 +34,7 @@ The railings follow the same rule. Revit aggregates a railing under its ramp onl
 
 The flight's own sets are not written: its two property sets (on Snowdon both hold one property, `Reference`, the type's name) and `Qto_RampFlightBaseQuantities`. W7 (`psets_vs_ifc`) counts each of Revit's flights' `Pset_RampFlightCommon.Reference` as missing, as it did before this change: its lines are unchanged in the gate run against `main` ([46192270541](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46192270541)).
 
-**Update 2026-11-29 (#2186):** the flight's two property sets now hold its type's name (#2191), and its `Qto_RampFlightBaseQuantities.Width` the ramp's width (#2192, RE-501). Its `NetVolume` is still not written.
+**Update 2026-11-29 (#2186):** the flight's two property sets now hold its type's name (#2191), and its `Qto_RampFlightBaseQuantities.Width` the ramp's width (#2192, RE-501). Its `NetVolume` is its body's volume (RE-501 §6).
 
 ## 4. Measured
 

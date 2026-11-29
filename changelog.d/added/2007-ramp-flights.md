@@ -5,5 +5,4 @@
   RE-499). Which ramps are containers is read from each ramp's runs: a ramp with
   a run missing a side boundary, or with no run, stays a plain `IfcRamp`, as in
   Revit's export. The plain side rests on one project (the BIM4LCA office), and
-  the flight's `Reference` sets and width follow (#2186); its `NetVolume` is
-  not written yet.
+  the flight's `Reference` sets, width and volume follow (#2186).
