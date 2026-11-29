@@ -1,6 +1,6 @@
 # RE-500: A door's, window's or lamp's see-through saved parts are drawn in the material their render style names, so its glass is see-through and the rest is not
 
-**Date:** 2026-11-29
+**Date:** 2026-11-28
 **Issues:** #2112 (#2109).
 **Artefacts:** the BIM4LCA office and housing files (VTT, CC BY-SA 4.0; Revit 2024) and Core Interior (`magnetar-io/revit-test-datasets`, MIT; Revit 2024), each with Revit's own IFC4 export, on Measure; Autodesk's 2024 sample projects, which have no Revit export on Measure.
 **Status:** positive on windows and lamps on every file measured and on the BIM4LCA office's doors; not met on the BIM4LCA housing's doors, 9 of 17, where 7 are record boxes; GLB only, the IFC export unchanged. Revit 2024 only.
@@ -17,7 +17,7 @@ An opaque part keeps the element's material, not its own, because its own is oft
 
 ## 3. Measured
 
-Rows set before the writer's first run: (1) per element Revit's export draws with both a see-through and an opaque surface style, the GLB's see-through area is within 10 per cent of Revit's on at least 90 per cent of each category; (2) per element Revit draws opaque only, the GLB draws none of it see-through; (3) the IFC exports and their diagnostics are identical to `main`'s; (4) no other class's GLB nodes, primitives or materials move; and, set once the writer took each part's material, (5) `glb_material_colours_vs_ifc` gains no element whose name or colour differs from Revit's; and (6) on a split element, each see-through part's material is a style name Revit's export gives that element. `tools/re/glb_see_through_vs_ifc.py` reads the GLB (each two-sided triangle counted once) and IfcOpenShell's triangles per style.
+Rows set before the writer's first run: (1) per element Revit's export draws with both a see-through and an opaque surface style, the GLB's see-through area is within 10 per cent of Revit's on at least 90 per cent of each category; (2) per element Revit draws opaque only, the GLB draws none of it see-through; (3) the IFC exports and their diagnostics are identical to `main`'s; (4) no other class's GLB nodes, primitives or materials move; and, set once the writer took each part's material, (5) `glb_material_colours_vs_ifc` gains no element whose name or colour differs from Revit's; (6) on a split element, each see-through part's material is a style name Revit's export gives that element; and (7) every node of a split element carries one identity, the element's own entity index and class, which is what the viewer picks and tints by (`userData.entityIndex`). `tools/re/glb_see_through_vs_ifc.py` reads the GLB (each two-sided triangle counted once) and IfcOpenShell's triangles per style.
 
 Measure [46208598180](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46208598180) at `b1124037`, against `main`:
 
@@ -41,7 +41,7 @@ On `main` every row 1 reads 0: a window is drawn whole in a translucent colour, 
 - Lamps on any project but the BIM4LCA office: Lamps are scored on the BIM4LCA office alone, where they are 43 and 44 per file, while 1,133 of the 1,289 elements split on the unscored samples are lamps (`docs/one-project-rules.md`).
 - A see-through part's material beyond its name and area: no scorer compares its colour with Revit's style part by part.
 - The five doors whose glass Revit's side meshes to nothing.
-- How the parts look in the viewer, and that clicking a part selects its element: the viewer's tests load a 2023 model and a synthetic 2024 fixture, neither of which has a split element.
+- How the parts look in the viewer. That a click on any part selects its element rests on row 7 (each node carries the identity the viewer picks by), not on a click in a browser: the viewer exposes no hook to its scene for a test to click a given part.
 
 ## 5. Reproduce
 

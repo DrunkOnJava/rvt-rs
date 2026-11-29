@@ -50,6 +50,9 @@ def glb_parts(path):
     out = {}
     # Per Tag, the names of the materials its nodes draw in (#2112, row 6).
     node_materials = collections.defaultdict(set)
+    # Per Tag, the identity each of its mesh nodes carries, which the viewer picks by
+    # (userData.entityIndex, userData.ifcType from a node's extras; row 7).
+    node_identity = collections.defaultdict(set)
     # Per IFC class: nodes, primitives, and how many use each material, for every
     # class but the three scored, so that two runs' GLBs can be set side by side.
     by_class = collections.defaultdict(lambda: [0, 0, collections.Counter()])
@@ -67,6 +70,8 @@ def glb_parts(path):
         if node.get("mesh") is None or not match:
             continue
         areas = out.setdefault(match.group(1), [0.0, 0.0])
+        extras = node.get("extras") or {}
+        node_identity[match.group(1)].add((extras.get("entityIndex"), extras.get("ifcType")))
         for primitive in doc["meshes"][node["mesh"]]["primitives"]:
             p = read(primitive["attributes"]["POSITION"], 3)
             idx = read(primitive["indices"], 1)
@@ -88,7 +93,7 @@ def glb_parts(path):
             if material is not None and material < len(names) and material < len(clear) and clear[material]:
                 node_materials[match.group(1)].add(names[material])
             areas[1 if material is not None and material < len(clear) and clear[material] else 0] += area
-    return out, by_class, node_materials
+    return out, by_class, node_materials, node_identity
 
 
 def transparency(style):
@@ -129,10 +134,14 @@ def main():
     if len(args) != 2:
         print(__doc__)
         return 2
-    glb, by_class, node_materials = glb_parts(args[0])
+    glb, by_class, node_materials, node_identity = glb_parts(args[0])
     # Row 6: on a split element, each see-through part's material name beside the style names Revit's export gives that element.
     part_names = collections.Counter()
     absent = collections.Counter()
+    # Row 7: a split element's nodes all carry one identity, the element's, so the
+    # viewer picks and tints it whole.
+    split = collections.Counter()
+    one_identity = collections.Counter()
     both = sum(1 for opaque, see_through in glb.values() if opaque > 0 and see_through > 0)
     print(f"glb see-through: {both} elements drawn with both an opaque and a see-through part")
     for ifc_type, (nodes, primitives, materials) in sorted(by_class.items()):
@@ -163,6 +172,12 @@ def main():
                 style_names.update(style.Name for style in styles_of.get(item.id(), []) if style.Name)
         drawn = {n for n in node_materials.get(tag, ()) if not n.startswith(("Category ", "Layer "))}
         if glb[tag][0] > 0 and glb[tag][1] > 0:
+            split[category] += 1
+            identity = node_identity.get(tag, set())
+            if len(identity) == 1:
+                index, ifc_type = next(iter(identity))
+                if isinstance(index, int) and (ifc_type or "").upper() == product.is_a().upper():
+                    one_identity[category] += 1
             for name in drawn:
                 part_names[category] += 1
                 if name not in style_names:
@@ -208,6 +223,8 @@ def main():
             print(f"glb see-through: {category} {kind}: {n}")
         for tag, ours, theirs in worst[(category, kind)][:8]:
             print(f"glb see-through:   miss {category} tag={tag} GLB {ours:.3f} ft2 Revit {theirs:.3f} ft2")
+    for category in sorted(split):
+        print(f"glb see-through: {category} row 7: {one_identity[category]} of {split[category]} split elements carry one identity, the element's, on every node")
     for category in sorted(part_names):
         missing = sum(n for (c, _), n in absent.items() if c == category)
         print(f"glb see-through: {category} row 6: {part_names[category] - missing} of {part_names[category]} see-through part materials of split elements are style names Revit's export gives the element")

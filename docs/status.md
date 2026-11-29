@@ -787,7 +787,7 @@ runs (every run with both its side boundaries set), which separates all 14
 ramps of the public corpus; the plain side rests on the BIM4LCA office
 alone, and the flight's own sets are not written yet.
 (`reports/element-framing/RE-499-ramp-flights.md`).
-**RE-500 (2026-11-29)** draws a Revit 2024 door, window or lamp whose saved
+**RE-500 (2026-11-28)** draws a Revit 2024 door, window or lamp whose saved
 parts are of see-through and other materials with its see-through parts in the
 material their render style names and the rest in the element's, in the GLB,
 so its glass is see-through and the rest is not, where the whole element took
