@@ -14,8 +14,8 @@
 //! to, whose `Tag` is the type's ElementId.
 //!
 //! Runs against `RVT_NORDIC_LCA_DIR` (the BIM4LCA housing on terrain, and the
-//! as-built office where its export is there too) and
-//! `RVT_PROJECT_CORPUS_DIR/r2025/`. Skips what is absent.
+//! as-built office where its export is there too) and `RVT_R2025_DIR` (or
+//! `RVT_PROJECT_CORPUS_DIR/r2025/`). Skips what is absent.
 
 use crate::element_names::decode_step_string;
 use crate::is_external::{entities, list, split_args};
@@ -209,46 +209,61 @@ pub(crate) fn nordic_dir() -> Option<PathBuf> {
     Some(dir)
 }
 
+fn check_nordic_model(dir: &Path, model: &str, export: &str, least: usize) {
+    let (rvt, ifc) = (dir.join(model), dir.join(export));
+    if !rvt.exists() || !ifc.exists() {
+        eprintln!("skipping {model}: model or export absent");
+        return;
+    }
+    let (paired, differ) = pair(&rvt, &ifc, &[]);
+    assert!(
+        differ.is_empty(),
+        "{model}: {} of {paired} differ from Revit's: {:?}",
+        differ.len(),
+        &differ[..differ.len().min(10)]
+    );
+    assert!(paired >= least, "{model}: only {paired} values paired");
+}
+
+fn r2025_dir() -> Option<PathBuf> {
+    std::env::var_os("RVT_R2025_DIR")
+        .map(PathBuf::from)
+        .or_else(|| {
+            let fallback = PathBuf::from(std::env::var_os("RVT_PROJECT_CORPUS_DIR")?).join("r2025");
+            fallback.is_dir().then_some(fallback)
+        })
+}
+
 #[test]
 fn nordic_parameters_named_for_a_property_hold_revits_values() {
     let Some(dir) = nordic_dir() else {
         return;
     };
-    // (model, its export, the fewest pairs measured).
-    for (model, export, least) in [
-        (
-            "ARK_NordicLCA_Housing_Terrain-Concrete_BuildingPermit.rvt",
-            "ARK_NordicLCA_Housing_Terrain-Concrete_BuildingPermit_Revit.ifc",
-            27,
-        ),
-        (
-            "ARK_NordicLCA_Office_Concrete_As-Built.rvt",
-            "ARK_NordicLCA_Office_Concrete_As-Built_Revit.ifc",
-            7_000,
-        ),
-    ] {
-        let (rvt, ifc) = (dir.join(model), dir.join(export));
-        if !rvt.exists() || !ifc.exists() {
-            eprintln!("skipping {model}: model or export absent");
-            continue;
-        }
-        let (paired, differ) = pair(&rvt, &ifc, &[]);
-        assert!(
-            differ.is_empty(),
-            "{model}: {} of {paired} differ from Revit's: {:?}",
-            differ.len(),
-            &differ[..differ.len().min(10)]
-        );
-        assert!(paired >= least, "{model}: only {paired} values paired");
-    }
+    check_nordic_model(
+        &dir,
+        "ARK_NordicLCA_Housing_Terrain-Concrete_BuildingPermit.rvt",
+        "ARK_NordicLCA_Housing_Terrain-Concrete_BuildingPermit_Revit.ifc",
+        27,
+    );
+}
+
+#[test]
+fn nordic_office_parameters_named_for_a_property_hold_revits_values() {
+    let Some(dir) = nordic_dir() else {
+        return;
+    };
+    check_nordic_model(
+        &dir,
+        "ARK_NordicLCA_Office_Concrete_As-Built.rvt",
+        "ARK_NordicLCA_Office_Concrete_As-Built_Revit.ifc",
+        7_000,
+    );
 }
 
 #[test]
 fn r2025_windows_take_their_types_fire_rating() {
-    let Some(dir) =
-        std::env::var_os("RVT_PROJECT_CORPUS_DIR").map(|d| PathBuf::from(d).join("r2025"))
-    else {
-        eprintln!("skipping: RVT_PROJECT_CORPUS_DIR is not set");
+    let Some(dir) = r2025_dir() else {
+        eprintln!("skipping: RVT_R2025_DIR is not set");
         return;
     };
     let model = dir.join("12_Rooms_Door_Windows.rvt");
@@ -273,10 +288,8 @@ fn r2025_windows_take_their_types_fire_rating() {
 
 #[test]
 fn r2025_walls_take_their_wall_types_name() {
-    let Some(dir) =
-        std::env::var_os("RVT_PROJECT_CORPUS_DIR").map(|d| PathBuf::from(d).join("r2025"))
-    else {
-        eprintln!("skipping: RVT_PROJECT_CORPUS_DIR is not set");
+    let Some(dir) = r2025_dir() else {
+        eprintln!("skipping: RVT_R2025_DIR is not set");
         return;
     };
     let mut checked = 0;

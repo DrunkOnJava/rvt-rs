@@ -51,6 +51,7 @@ fn basic_file_info_properties_read_on_every_release() {
     for year in all_years() {
         let p = sample_for_year(year);
         if !p.exists() {
+            eprintln!("skipping {year}: sample not present (LFS not pulled?)");
             continue;
         }
         let mut rf = RevitFile::open(&p).unwrap();
@@ -100,6 +101,7 @@ fn partition_matches_year() {
     for year in all_years() {
         let p = sample_for_year(year);
         if !p.exists() {
+            eprintln!("skipping {year}: sample not present (LFS not pulled?)");
             continue;
         }
         let rf = RevitFile::open(&p).unwrap();
@@ -118,6 +120,7 @@ fn part_atom_parses_furniture_omniclass() {
     for year in all_years() {
         let p = sample_for_year(year);
         if !p.exists() {
+            eprintln!("skipping {year}: sample not present (LFS not pulled?)");
             continue;
         }
         let mut rf = RevitFile::open(&p).unwrap();
@@ -138,6 +141,7 @@ fn part_atom_parses_furniture_omniclass() {
 fn core_class_names_present() {
     let p = sample_for_year(2024);
     if !p.exists() {
+        eprintln!("skipping 2024: sample not present (LFS not pulled?)");
         return;
     }
     let mut rf = RevitFile::open(&p).unwrap();
@@ -170,6 +174,7 @@ fn core_class_names_present() {
 fn preview_is_valid_png() {
     let p = sample_for_year(2024);
     if !p.exists() {
+        eprintln!("skipping 2024: sample not present (LFS not pulled?)");
         return;
     }
     let mut rf = RevitFile::open(&p).unwrap();
@@ -188,6 +193,7 @@ fn document_history_extracts_full_timeline() {
     // since Revit 2018 preview. We should find >= 8 entries.
     let p = sample_for_year(2026);
     if !p.exists() {
+        eprintln!("skipping 2026: sample not present (LFS not pulled?)");
         return;
     }
     let mut rf = RevitFile::open(&p).unwrap();
@@ -209,6 +215,7 @@ fn schema_field_names_round_trip_byte_for_byte() {
     // in the raw decompressed Formats/Latest.
     let p = sample_for_year(2024);
     if !p.exists() {
+        eprintln!("skipping 2024: sample not present (LFS not pulled?)");
         return;
     }
     let mut rf = RevitFile::open(&p).unwrap();

@@ -290,13 +290,18 @@ fn recovery_preserves_public_architectural_exports() {
         )
         .unwrap()
     };
-    for name in [
-        "2023-racbasicsampleproject.rvt",
-        "2024-racbasicsampleproject.rvt",
+    let mut checked = 0usize;
+    for (name, required) in [
+        ("2023-racbasicsampleproject.rvt", true),
+        ("2024-racbasicsampleproject.rvt", false),
     ] {
         let fixture = dir.join(name);
         if !fixture.is_file() {
-            eprintln!("skipping: public fixture {name} is unavailable");
+            if required {
+                eprintln!("skipping: public fixture {name} is unavailable");
+            } else {
+                eprintln!("note: optional public fixture {name} is not present");
+            }
             continue;
         }
         let baseline = export(&fixture, false);
@@ -307,5 +312,12 @@ fn recovery_preserves_public_architectural_exports() {
             "{name}: changed Saved count, model, or diagnostics"
         );
         println!("{name}: {} Saved bodies preserved", baseline.0);
+        checked += 1;
+    }
+    if checked == 0 {
+        eprintln!(
+            "skipping: no public architectural sample under {}",
+            dir.display()
+        );
     }
 }

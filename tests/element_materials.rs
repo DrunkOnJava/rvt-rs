@@ -25,8 +25,9 @@
 //!
 //! Runs against `RVT_PROJECT_CORPUS_DIR` (the model) and
 //! `../IFC Exports/2024_Core_Interior_slim.ifc` (Revit's export), and
-//! `RVT_PROJECT_CORPUS_DIR/r2025/` (the R2025 models and Revit's exports, as
-//! `tools/ci/fetch-r2025-models.sh` lays them out). Skips what is absent.
+//! `RVT_R2025_DIR` (or `RVT_PROJECT_CORPUS_DIR/r2025/`, the R2025 models and
+//! Revit's exports as `tools/ci/fetch-r2025-models.sh` lays them out). Skips
+//! what is absent.
 
 use rvt::RevitFile;
 use rvt::ifc::{RvtDocExporter, write_step};
@@ -187,14 +188,23 @@ fn core_interior_columns_take_revits_materials() {
     );
 }
 
+fn r2025_dir() -> Option<PathBuf> {
+    std::env::var_os("RVT_R2025_DIR")
+        .map(PathBuf::from)
+        .or_else(|| {
+            let fallback = PathBuf::from(std::env::var_os("RVT_PROJECT_CORPUS_DIR")?).join("r2025");
+            fallback.is_dir().then_some(fallback)
+        })
+}
+
 #[test]
 fn r2025_window_trims_take_their_instance_materials() {
-    let Some(dir) = std::env::var_os("RVT_PROJECT_CORPUS_DIR").map(PathBuf::from) else {
-        eprintln!("skipping: RVT_PROJECT_CORPUS_DIR is not set");
+    let Some(dir) = r2025_dir() else {
+        eprintln!("skipping: RVT_R2025_DIR is not set");
         return;
     };
-    let rvt = dir.join("r2025/12_Rooms_Door_Windows.rvt");
-    let reference = dir.join("r2025/12_Rooms_Door_Windows.ifc");
+    let rvt = dir.join("12_Rooms_Door_Windows.rvt");
+    let reference = dir.join("12_Rooms_Door_Windows.ifc");
     if !rvt.exists() || !reference.exists() {
         eprintln!("skipping: no R2025 model 12 and reference export");
         return;
@@ -226,11 +236,11 @@ fn r2025_window_trims_take_their_instance_materials() {
 
 #[test]
 fn r2025_walls_take_their_category_material() {
-    let Some(dir) = std::env::var_os("RVT_PROJECT_CORPUS_DIR").map(PathBuf::from) else {
-        eprintln!("skipping: RVT_PROJECT_CORPUS_DIR is not set");
+    let Some(dir) = r2025_dir() else {
+        eprintln!("skipping: RVT_R2025_DIR is not set");
         return;
     };
-    let Ok(listing) = std::fs::read_dir(dir.join("r2025")) else {
+    let Ok(listing) = std::fs::read_dir(&dir) else {
         eprintln!("skipping: no R2025 models");
         return;
     };

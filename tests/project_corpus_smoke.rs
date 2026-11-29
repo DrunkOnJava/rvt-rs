@@ -47,11 +47,22 @@ fn discover_rvts(dir: &PathBuf) -> Vec<PathBuf> {
     out
 }
 
+fn require_corpus() -> bool {
+    std::env::var("RVT_REQUIRE_CORPUS")
+        .ok()
+        .is_some_and(|v| v == "1" || v == "true")
+}
+
 #[test]
 fn full_pipeline_works_on_every_project_rvt_in_corpus() {
     let dir = project_dir();
     let files = discover_rvts(&dir);
     if files.is_empty() {
+        assert!(
+            !require_corpus(),
+            "RVT_REQUIRE_CORPUS is set but no .rvt files were found under {}",
+            dir.display()
+        );
         eprintln!(
             "skipping: no .rvt files found under {} — set RVT_PROJECT_CORPUS_DIR",
             dir.display()
@@ -157,6 +168,11 @@ fn project_information_titles_are_the_saved_names() {
     for stem in ["2024_Core_Interior", "Revit_IFC5_Einhoven"] {
         let path = dir.join(format!("{stem}.rvt"));
         if !path.exists() {
+            assert!(
+                !require_corpus(),
+                "RVT_REQUIRE_CORPUS is set but {stem}.rvt is not under {}",
+                dir.display()
+            );
             eprintln!("skipping {stem}: not under {}", dir.display());
             continue;
         }

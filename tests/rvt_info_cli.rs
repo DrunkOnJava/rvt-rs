@@ -150,6 +150,7 @@ fn csv_inventory_does_not_let_a_file_name_run_as_a_formula() {
 fn several_files_give_a_json_array_in_argument_order() {
     let (arch, mep) = (tier1("architectural-2024"), tier1("mep-2024"));
     if !arch.exists() || !mep.exists() {
+        eprintln!("skipping: tier-1 fixtures missing");
         return;
     }
     let out = rvt_info(&[mep.as_os_str(), arch.as_os_str(), "--json".as_ref()]);

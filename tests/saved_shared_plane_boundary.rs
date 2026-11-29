@@ -390,13 +390,18 @@ fn shared_revolution_anchors_preserve_public_saved_bodies() {
     // The switches must not change these exports: the count, model and
     // diagnostics with both on equal those with both off. No count is pinned, so
     // a body another change gains on these files does not fail this test.
-    for sample in [
-        "2023-racbasicsampleproject.rvt",
-        "2024-racbasicsampleproject.rvt",
+    let mut checked = 0usize;
+    for (sample, required) in [
+        ("2023-racbasicsampleproject.rvt", true),
+        ("2024-racbasicsampleproject.rvt", false),
     ] {
         let fixture = directory.join(sample);
         if !fixture.is_file() {
-            eprintln!("skipping: public fixture {sample} is unavailable");
+            if required {
+                eprintln!("skipping: public fixture {sample} is unavailable");
+            } else {
+                eprintln!("note: optional public fixture {sample} is not present");
+            }
             continue;
         }
         let before = export(&fixture, false);
@@ -406,5 +411,12 @@ fn shared_revolution_anchors_preserve_public_saved_bodies() {
         assert_eq!(after.1, before.1, "{sample}: changed IFC model");
         assert_eq!(after.2, before.2, "{sample}: changed diagnostics");
         println!("{sample}: {} Saved bodies preserved", after.0);
+        checked += 1;
+    }
+    if checked == 0 {
+        eprintln!(
+            "skipping: no public architectural sample under {}",
+            directory.display()
+        );
     }
 }
