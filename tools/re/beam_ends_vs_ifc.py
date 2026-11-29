@@ -1174,7 +1174,7 @@ def main():
 
     # S6: the probe's own account of where the outlines are from, and its check on the model it turns.
     for line in open(args[0], encoding="utf-8", errors="replace"):
-        if line.startswith(("outlines ", "beammeshes ", "turncheck ")):
+        if line.startswith(("outlines ", "beammeshes ", "beammesh_why ", "saved graphics: ", "turncheck ")):
             print(f"beam ends: the probe's {line.rstrip()}")
 
     table = collections.Counter()

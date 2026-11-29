@@ -550,24 +550,37 @@ type SavedMeshes = (
     BTreeMap<u32, String>,
 );
 
-/// The kind of a saved mesh's first diagnostic, one word-joined token with its digits masked,
-/// so that the same refusal on two beams counts once (#1839).
+/// The kind of a saved mesh's first diagnostic (#1839): its innermost clause, the text after its
+/// last colon, where a refusal names its cause ("... not decoded: ...: native field value budget
+/// exceeded (1000001)"), as one token with each run of digits one `#`, so that the same refusal
+/// on two beams counts once.
 fn why_token(text: &str) -> String {
-    let masked: String = text
-        .chars()
-        .map(|c| if c.is_ascii_digit() { '#' } else { c })
-        .collect();
+    let clause = text.rsplit(':').next().unwrap_or(text);
+    let mut masked = String::new();
+    for c in clause.chars() {
+        if c.is_ascii_digit() {
+            if !masked.ends_with('#') {
+                masked.push('#');
+            }
+        } else {
+            masked.push(c);
+        }
+    }
     let words: Vec<String> = masked
-        .split(|c: char| c.is_whitespace() || c == ':')
-        .filter(|w| !w.is_empty())
-        .take(6)
+        .split_whitespace()
+        .take(8)
         .map(|w| {
             w.chars()
-                .filter(|c| c.is_ascii_alphanumeric() || *c == '#' || *c == '_')
-                .collect()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '#' || *c == '_' || *c == '.')
+                .collect::<String>()
         })
+        .filter(|w| !w.is_empty())
         .collect();
-    words.join("_")
+    if words.is_empty() {
+        "unnamed".to_string()
+    } else {
+        words.join("_")
+    }
 }
 
 fn saved_meshes(rf: &mut RevitFile, columns: &Records, beams: &Records) -> SavedMeshes {
