@@ -264,6 +264,13 @@ pub struct IfcModel {
     /// carries its body, after every step that sets a body.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub container_ramps: std::collections::BTreeSet<usize>,
+    /// For a door, window or light fixture drawn from its saved graphics whose
+    /// parts are of see-through and other materials, by index in `entities`:
+    /// each part's triangles in the order its body holds them, and the model
+    /// material its render style names (#2112). The glTF writer draws each part
+    /// in that material.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub part_materials: std::collections::BTreeMap<usize, Vec<PartRun>>,
 }
 
 /// A layered element's layers across its thickness (RE-53).
@@ -298,6 +305,20 @@ pub struct LayerBand {
     pub name: Option<String>,
     /// 0 opaque to 1 fully transparent.
     pub transparency: f64,
+}
+
+/// One saved part's triangles in a door's, window's or light fixture's body,
+/// and, for a see-through part, the material its render style names (#2112).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
+pub struct PartRun {
+    /// How many of the body's triangles, in order, the part holds.
+    pub triangles: usize,
+    /// Its material, by index in `IfcModel::materials`, where the part is
+    /// see-through and the model holds a material of its render style's name
+    /// with its colour read; `None` for an opaque part or where the model holds
+    /// none, and the part takes the element's material.
+    pub material_index: Option<usize>,
 }
 
 /// GlobalIds Revit's own exporter gives, rebuilt from the file (RE-48,
@@ -1282,6 +1303,7 @@ impl Exporter for PlaceholderExporter {
             wall_profile_height_checks: Default::default(),
             port_joins_left_out: Default::default(),
             container_ramps: Default::default(),
+            part_materials: Default::default(),
         })
     }
 }
@@ -1852,6 +1874,7 @@ fn export_rvt_doc_reporting(
         wall_profile_height_checks,
         port_joins_left_out,
         container_ramps,
+        part_materials: Default::default(),
     })
 }
 

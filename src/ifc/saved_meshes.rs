@@ -304,6 +304,94 @@ fn local_mesh(
     (vertices, triangles)
 }
 
+/// Releases on which a saved part's render style is read as a material's
+/// ElementId (#2112): 2024, the release of the BIM4LCA files that measured it
+/// (42,020 of the office's 42,068 door, window and light parts).
+const PART_STYLE_REVIT_VERSIONS: &[u32] = &[2024];
+
+/// Each material's index in the model's materials, by its ElementId, where the
+/// model holds a material of that name whose colour it read (#2112), as the glTF
+/// writer takes a type's one material only where its colour was read.
+fn part_style_materials(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap<i64, usize> {
+    let Some(release) = model
+        .global_ids
+        .revit_version
+        .filter(|release| PART_STYLE_REVIT_VERSIONS.contains(release))
+    else {
+        return BTreeMap::new();
+    };
+    let Ok(records) = crate::elem_table::parse_records(rf) else {
+        return BTreeMap::new();
+    };
+    let declared = crate::elem_table::declared_ids(&records);
+    let Ok(names) = crate::partition_materials::scan_material_names(rf, release, &declared) else {
+        return BTreeMap::new();
+    };
+    let by_name: BTreeMap<&str, usize> = model
+        .materials
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.color_packed.is_some())
+        .map(|(index, m)| (m.name.as_str(), index))
+        .collect();
+    names
+        .iter()
+        .filter_map(|(id, name)| Some((i64::from(*id), *by_name.get(name.as_str())?)))
+        .collect()
+}
+
+/// The runs of a body's triangles part by part, as [`local_mesh`] lays them
+/// out, a see-through part's run naming its material; `None` unless at least
+/// one part is see-through and at least one is not, where one alpha for the
+/// whole body would draw it all glass or none. An opaque part names no
+/// material and keeps the element's: on the BIM4LCA files a door's opaque
+/// parts name materials Revit's own export does not style that door with
+/// (steel on 66 of the office's doors, pine on 11 of the housing's windows),
+/// while every see-through part's name is one it does (RE-500, row 6).
+fn part_material_runs(
+    primitives: &[Primitive],
+    styles: &BTreeMap<i64, usize>,
+    materials: &[super::MaterialInfo],
+) -> Option<Vec<super::PartRun>> {
+    let runs: Vec<super::PartRun> = primitives
+        .iter()
+        .map(|primitive| {
+            let count = primitive
+                .triangles
+                .iter()
+                .filter(|t| t.iter().all(|&v| (v as usize) < primitive.vertices.len()))
+                .count();
+            super::PartRun {
+                triangles: count,
+                material_index: styles.get(&primitive.render_style_id).copied(),
+            }
+        })
+        .filter(|run| run.triangles > 0)
+        .collect();
+    // See-through as the glTF writer draws it: an alpha below 1 in f32, so that a
+    // transparency of 2.35e-38 (the "Render Material" ones) is opaque.
+    let clear = |run: &super::PartRun| {
+        run.material_index
+            .and_then(|index| materials.get(index)?.transparency)
+            .is_some_and(|t| t.is_finite() && ((1.0 - t.clamp(0.0, 1.0)) as f32) < 1.0)
+    };
+    if !(runs.iter().any(clear) && !runs.iter().all(clear)) {
+        return None;
+    }
+    Some(
+        runs.into_iter()
+            .map(|run| super::PartRun {
+                material_index: if clear(&run) {
+                    run.material_index
+                } else {
+                    None
+                },
+                ..run
+            })
+            .collect(),
+    )
+}
+
 /// Which bounding-box bodies [`attach_scoped_with_control`] replaces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -631,6 +719,11 @@ pub fn attach_scoped_with_limits_and_control(
     let mut covering_areas: Vec<(usize, f64)> = Vec::new();
     // #1645: the candidates the scene held graphics for.
     let mut seen: BTreeSet<u64> = BTreeSet::new();
+    // #2112: each saved part's render style is a material's ElementId; its
+    // transparency is that material's, as the model read it by name.
+    let style_materials = part_style_materials(rf, model);
+    let part_material_info = model.materials.clone();
+    let mut part_runs: Vec<(usize, Vec<super::PartRun>)> = Vec::new();
     // Each element is taken as it is meshed and its decoded graphs freed with
     // its batch of shared symbols, rather than all held until the last one is
     // meshed (#1075).
@@ -806,6 +899,16 @@ pub fn attach_scoped_with_limits_and_control(
                 refusals.push((*index, SAVED_MESH_NO_TRIANGLES.to_string()));
                 return Ok(());
             }
+            let has_parts = matches!(
+                ifc_type.to_ascii_uppercase().as_str(),
+                "IFCDOOR" | "IFCWINDOW" | "IFCLIGHTFIXTURE"
+            );
+            if let Some(runs) = has_parts
+                .then(|| part_material_runs(primitives, &style_materials, &part_material_info))
+                .flatten()
+            {
+                part_runs.push((*index, runs));
+            }
             let volume = all_faces_flat(primitives)
                 .then(|| closed_mesh_volume(&vertices, &triangles))
                 .flatten();
@@ -927,6 +1030,7 @@ pub fn attach_scoped_with_limits_and_control(
     )?;
     drop_column_box_quantities(model, &column_volumes);
     shorten_column_box_lengths(model, &column_heights);
+    model.part_materials.extend(part_runs);
     let moved = add_mesh_volumes(model, &volumes, &members);
     follow_mesh_span(model, &moved);
     add_mullion_surface_areas(model, &members);

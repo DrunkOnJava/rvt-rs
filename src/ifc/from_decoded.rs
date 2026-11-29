@@ -368,5 +368,6 @@ pub fn build_ifc_model(inputs: &[ElementInput<'_>], options: BuilderOptions) -> 
         wall_profile_height_checks: Default::default(),
         port_joins_left_out: Default::default(),
         container_ramps: Default::default(),
+        part_materials: Default::default(),
     }
 }
