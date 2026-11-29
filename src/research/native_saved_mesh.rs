@@ -2456,6 +2456,8 @@ fn face_indexed(
             CylinderTessellationProfile::default(),
         )?));
     }
+    // `HermiteSurf` (RE-460) is routed only behind `RVT_2085_HERMITE_RECOVERY`, as its
+    // bodies are measured against Revit's exports on the contributor's family alone (#2085).
     if let Some(evidence) = hermite_perimeter.filter(|_| p.class_name == "HermiteSurf") {
         let (mesh, repaired) = crate::native_parametric_mesh::face_with_perimeter_evidence(g, fi)?;
         *evidence = Some(evidence.unwrap_or(false) || repaired);
