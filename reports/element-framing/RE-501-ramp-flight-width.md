@@ -6,7 +6,7 @@
 - The BIM4LCA office, its terrain model and the housing files (VTT, CC BY-SA 4.0; Revit 2024), each with Revit's own IFC4 export, on Measure. Revit's export of the concrete housing on terrain, `ARK_NordicLCA_Housing_Terrain-Concrete_BuildingPermit_Revit.ifc`, sha256 `c3946ee408ae0d598c44581f2b3e3c9d963d9611fb10dd141a411c1138073be6` (the row of `research/bim4lca-models.tsv`), was also read as text.
 - Autodesk's Snowdon Towers Architectural 2024 sample, whose local Revit IFC4 export (`_corpus_candidates/snowdon/`) holds no `IfcElementQuantity` at all.
 
-**Status:** positive on the one flight whose Revit value was read directly, and on every flight W7's quantity census scores (figures in §3). Snowdon's two flights are written but cannot be measured.
+**Status:** positive on the one flight whose Revit value was read directly, and on every flight W7's quantity census scores (figures in §3). `NetVolume` (§6): equal on 18 of the 20 flights, none different; the 2 others get none. Snowdon's two flights are written but cannot be measured.
 
 ## 1. What Revit's export writes
 
@@ -49,11 +49,32 @@ gh workflow run measure.yml --ref main -f ref=ee14d94a -f base=none -f nordic=tr
   -f probe=probe_1988_ramp_records -f probe_scorer=- -f scorers=none \
   -f models="nordic-housing-concrete-as-built nordic-housing-concrete-permit nordic-housing-terrain-concrete nordic-housing-terrain-timber nordic-housing-timber-as-built nordic-housing-timber-permit nordic-office-as-built nordic-office-permit nordic-office-terrain-concrete nordic-office-terrain-timber nordic-office-timber-as-built nordic-office-timber-permit sample-2024-snowdon_towers_sample_architectural"
 gh workflow run measure.yml --ref main -f ref=f41cda97 -f base=main -f nordic=true -f r2025=true -f samples=true -f holdout=true
+gh workflow run measure.yml --ref main -f ref=60ceb377 -f base=main -f nordic=true -f r2025=true -f samples=true -f holdout=true
+gh workflow run measure.yml --ref main -f ref=ee0e2b88 -f base=none -f nordic=true -f keep_ifc=true -f scorers=none -f models="nordic-*"
 ```
 
 ## 5. Not covered
 
-- The flight's `NetVolume` is not written.
+- The flight's `NetVolume` where its body is not a closed mesh (§6).
 - Snowdon's flight widths cannot be scored, since its Revit export writes no quantities.
 - A ramp of another release is not read (Revit 2024 only, as RE-499).
 - No held-out model holds a container ramp (RE-499).
+
+## 6. `NetVolume` (#2186, #2194)
+
+revit-ifc takes the flight's `NetVolume` from a mapped parameter, else from the volume of the flight's solid (§1). rvt-rs writes the volume of the body it writes for the flight, where that body is a closed mesh (`ramp_flights::body_volume`, through `mesh_volume::closed_mesh_volume`, which welds vertices by position).
+
+**The bodies.** In rvt-rs's own exports of the 12 BIM4LCA models (Measure [46306708353](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46306708353), `keep_ifc`, at `ee0e2b88`), every one of the 20 flights is an `IfcTriangulatedFaceSet`. No flight is an extrusion or a compound, so no rule for those bodies is measured, and they get no `NetVolume`.
+
+**The flight that does not close.** Of the 20 flights, 18 close: they are solids of 8 to 12 triangles. The flight tagged 1386050, on both office terrain models, is a mesh of 11,684 triangles with 1,392 edges used once and 138 used more than twice. That is Revit's own body: RE-492 measured rvt-rs's body for this flight within 0.00088 ft of Revit's both ways, and Revit's holds 1,028 triangles twice. Revit's export still writes a `NetVolume` for it, from the solid revit-ifc builds (§1); which solid that is, and how it closes, is not read. A mesh whose triangles repeat and whose edges do not close gives no volume by itself, so rvt-rs writes none.
+
+**Measured.** Measure [46306336295](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46306336295), at `ee0e2b88` against `main` (`247e1fc0`), with `nordic`, `r2025`, `samples` and `holdout`:
+
+- **W7's quantity census: `Qto_RampFlightBaseQuantities.NetVolume` equal on 18 of 20 flights, 0 different, 2 missing**, where all 20 were missing. The two missing are flight 1386050 on the two office terrain models, above.
+- **Exports that moved: 13 of 120**, the 12 BIM4LCA models and Snowdon Towers Architectural; `diagnostics.json` is identical on all 102. The scorer diff holds only the 24 `NetVolume` lines.
+- **Held-out models:** no held-out export moved.
+- **`same-project gates`:** pass on `ee0e2b88`.
+- **Snowdon:** its flights' volumes are written, not measured: its Revit export writes no quantities.
+
+`ee0e2b88` still held the extrusion and compound arms. `60ceb377` takes them out, and Measure [46308324983](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46308324983) measures it: all 120 exports are byte-identical to `ee0e2b88`'s (`ifc.sha256`), so no body on any measured model reached the arms taken out, and the `same-project gates` pass on `60ceb377`.
+
