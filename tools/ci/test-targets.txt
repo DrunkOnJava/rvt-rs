@@ -98,6 +98,7 @@ real      revit_global_ids
 real      revit_property_sets
 real      rooms_floors_from_records_only
 real      samples
+real      saved_hermite_recovery skip=generated_hermite_graph_requires_perimeter_repair
 real      saved_mesh_limits
 real      saved_shared_plane_boundary skip=synthetic_plane_and_revolution_share_trim_subdivision
 real      schema_bbox_marker

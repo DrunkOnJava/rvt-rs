@@ -968,6 +968,11 @@ pub(crate) fn shared_plane_anchor_enabled() -> bool {
     *ON.get_or_init(|| std::env::var_os("RVT_2085_SHARED_PLANE_ANCHOR").is_some())
 }
 
+pub(crate) fn hermite_recovery_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("RVT_2085_HERMITE_RECOVERY").is_some())
+}
+
 fn shared_chord_subdivisions_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("RVT_2085_SHARED_CHORD_SUBDIVISIONS").is_some())
@@ -2424,9 +2429,14 @@ fn plane_regions_tile(
 }
 /// Returns no mesh for a face with no trimming boundary (an auxiliary surface).
 pub fn face(g: &ObjectGraph, fi: usize) -> Result<Option<FaceMesh>> {
-    face_indexed(g, &PointerIndex::new(g), fi)
+    face_indexed(g, &PointerIndex::new(g), fi, None)
 }
-fn face_indexed(g: &ObjectGraph, index: &PointerIndex<'_>, fi: usize) -> Result<Option<FaceMesh>> {
+fn face_indexed(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    fi: usize,
+    hermite_perimeter: Option<&mut Option<bool>>,
+) -> Result<Option<FaceMesh>> {
     let f = g.objects.get(fi).context("face index")?;
     ensure!(f.class_name == "Face", "not Face");
     let Some(mut li) = index.resolve(fi, &f.fields["m_pFirstLoop"])? else {
@@ -2446,8 +2456,13 @@ fn face_indexed(g: &ObjectGraph, index: &PointerIndex<'_>, fi: usize) -> Result<
             CylinderTessellationProfile::default(),
         )?));
     }
-    // `HermiteSurf` (RE-460) is not routed here: such a face is refused as an unsupported
-    // surface until its bodies are measured against Revit's exports (#2085).
+    // `HermiteSurf` (RE-460) is routed only behind `RVT_2085_HERMITE_RECOVERY`, as its
+    // bodies are measured against Revit's exports on the contributor's family alone (#2085).
+    if let Some(evidence) = hermite_perimeter.filter(|_| p.class_name == "HermiteSurf") {
+        let (mesh, repaired) = crate::native_parametric_mesh::face_with_perimeter_evidence(g, fi)?;
+        *evidence = Some(evidence.unwrap_or(false) || repaired);
+        return Ok(Some(mesh));
+    }
     if matches!(p.class_name.as_str(), "SurfRev" | "RuledSurf" | "ConeSurf") {
         return Ok(Some(crate::native_parametric_mesh::face(g, fi)?));
     }
@@ -3450,6 +3465,9 @@ fn graphics_impl<'a>(
     // Each owner graph's empty-trim evidence, from one walk of it: the walk
     // for each unbounded face cost faces × objects (#1833).
     let mut empty_trims = BTreeMap::new();
+    let recover_hermite = hermite_recovery_enabled();
+    // Evidence from one resolved owner cannot qualify another owner's Hermite faces.
+    let mut hermite_perimeters = BTreeMap::<Option<u64>, bool>::new();
     for selected in selection.selected {
         let g = match selected.source_owner_id {
             None => g,
@@ -3468,6 +3486,7 @@ fn graphics_impl<'a>(
         let oi = selected.object_index;
         let obj = &g.objects[oi];
         let mut decoded = Vec::new();
+        let mut hermite_perimeter = None;
         let result = (|| -> Result<()> {
             if obj.class_name == "Geometry" {
                 for ptr in obj.fields["m_pFaces"]
@@ -3475,7 +3494,12 @@ fn graphics_impl<'a>(
                     .context("geometry faces")?
                 {
                     let fi = index.resolve(oi, ptr)?.context("null geometry face")?;
-                    match face_indexed(g, index, fi)? {
+                    match face_indexed(
+                        g,
+                        index,
+                        fi,
+                        recover_hermite.then_some(&mut hermite_perimeter),
+                    )? {
                         Some(m) => {
                             let face = &g.objects[fi];
                             if let Some(si) = index.resolve(fi, &face.fields["m_pSurf"])? {
@@ -3642,9 +3666,20 @@ fn graphics_impl<'a>(
             Ok(())
         })();
         match result {
-            Ok(()) => out.primitives.extend(decoded),
+            Ok(()) => {
+                if let Some(repaired) = hermite_perimeter {
+                    *hermite_perimeters
+                        .entry(selected.source_owner_id)
+                        .or_default() |= repaired;
+                }
+                out.primitives.extend(decoded);
+            }
             Err(e) => out.diagnostics.push(format!("object {oi}: {e:#}")),
         }
+    }
+    if hermite_perimeters.values().any(|repaired| !repaired) {
+        out.diagnostics
+            .push("Hermite surface outside the coordinated repair scope".into());
     }
     out
 }
