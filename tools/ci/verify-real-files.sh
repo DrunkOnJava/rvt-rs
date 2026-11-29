@@ -395,8 +395,9 @@ if command -v cargo-nextest > /dev/null 2>&1 && [ -z "${RVT_NO_NEXTEST:-}" ]; th
     run_log=$(mktemp "${TMPDIR:-/tmp}/rvt-verify-real-files.XXXXXX")
     trap 'rm -f "$run_log"' EXIT
     status=0
-    cargo nextest run ${args[@]+"${args[@]}"} --success-output immediate --test integration -E "$filter" >"$run_log" 2>&1 || status=$?
-    cat "$run_log"
+    # tee, not a redirect then cat: a job killed by its timeout would otherwise
+    # leave no test output in its log at all.
+    cargo nextest run ${args[@]+"${args[@]}"} --success-output immediate --test integration -E "$filter" 2>&1 | tee "$run_log" || status=${PIPESTATUS[0]}
     skip_status=0
     check_unexpected_skips "$run_log" || skip_status=$?
     if [ "$status" -ne 0 ]; then
@@ -433,8 +434,7 @@ if [ "$require_corpus" -eq 1 ]; then
   run_log=$(mktemp "${TMPDIR:-/tmp}/rvt-verify-real-files.XXXXXX")
   trap 'rm -f "$run_log"' EXIT
   status=0
-  cargo test ${cargo_args[@]+"${cargo_args[@]}"} --test integration -- --exact --show-output "${chosen[@]}" >"$run_log" 2>&1 || status=$?
-  cat "$run_log"
+  cargo test ${cargo_args[@]+"${cargo_args[@]}"} --test integration -- --exact --show-output "${chosen[@]}" 2>&1 | tee "$run_log" || status=${PIPESTATUS[0]}
   skip_status=0
   check_unexpected_skips "$run_log" || skip_status=$?
   if [ "$status" -ne 0 ]; then
