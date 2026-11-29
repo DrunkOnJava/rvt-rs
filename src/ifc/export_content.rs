@@ -46,6 +46,9 @@ pub struct TypedProductionAppend {
     /// The ramps Revit's export writes as a container (#2007), by index in
     /// `entities`: those marked with the research field `m_ramp_container`.
     pub container_ramps: std::collections::BTreeSet<usize>,
+    /// The width of each of `container_ramps` whose record holds one, feet
+    /// (#2186): its flight's `Qto_RampFlightBaseQuantities.Width`.
+    pub ramp_flight_widths: std::collections::BTreeMap<usize, f64>,
     /// Named materials recovered from partition / typed Material rows.
     pub materials: Vec<MaterialInfo>,
     /// Production class histogram (Level / Floor / Material / …).
@@ -1300,6 +1303,19 @@ pub fn append_typed_production_elements(
                 && matches!(value, InstanceField::Bool(true))
         }) {
             out.container_ramps.insert(entity_index);
+            // #2186: its width, which its flight's base quantities carry.
+            if let Some(width) = decoded.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::Float { value, .. }
+                    if name == crate::partition_schema_mvp::RAMP_WIDTH_FIELD
+                        && value.is_finite()
+                        && *value > 0.0 =>
+                {
+                    Some(*value)
+                }
+                _ => None,
+            }) {
+                out.ramp_flight_widths.insert(entity_index, width);
+            }
         }
         if let Some(whole) = decoded.fields.iter().find_map(|(name, value)| match value {
             InstanceField::ElementId { id, .. }
@@ -1474,7 +1490,6 @@ pub fn append_typed_production_elements(
             solid_shape.is_none(),
         );
         add_stair_flight_quantities(&mut reference_sets, &ifc_type, &decoded);
-        add_ramp_flight_width(&mut reference_sets, &ifc_type, &decoded);
         add_railing_height(&mut reference_sets, &ifc_type, &decoded);
         add_railing_length(&mut reference_sets, &ifc_type, &decoded);
         add_space_height(&mut reference_sets, &ifc_type, &decoded);
@@ -4164,41 +4179,6 @@ fn add_ceiling_quantities(
         properties,
     });
 }
-
-/// Add a container ramp's `Qto_RampFlightBaseQuantities.Width` to `sets` (#2186):
-/// the width its record holds ([`crate::partition_schema_mvp::RAMP_WIDTH_FIELD`]).
-/// The set is written on the ramp here and moves to its flight with its body
-/// ([`super::ramp_flights`]), since Revit's export writes it on the flight; a
-/// ramp that is not a container gets none.
-fn add_ramp_flight_width(sets: &mut Vec<PropertySet>, ifc_type: &str, decoded: &DecodedElement) {
-    use crate::partition_schema_mvp as mvp;
-    if ifc_type != "IFCRAMP"
-        || !decoded.fields.iter().any(|(name, value)| {
-            name == mvp::RAMP_CONTAINER_FIELD && matches!(value, InstanceField::Bool(true))
-        })
-    {
-        return;
-    }
-    let Some(width) = decoded.fields.iter().find_map(|(name, value)| match value {
-        InstanceField::Float { value, .. } if name == mvp::RAMP_WIDTH_FIELD => Some(*value),
-        _ => None,
-    }) else {
-        return;
-    };
-    if !(width.is_finite() && width > 0.0) {
-        return;
-    }
-    sets.push(PropertySet {
-        name: RAMP_FLIGHT_QUANTITIES.into(),
-        properties: vec![Property {
-            name: "Width".into(),
-            value: PropertyValue::PositiveLengthFeet(width),
-        }],
-    });
-}
-
-/// The quantity set Revit's export writes on a ramp flight (#2186).
-pub(super) const RAMP_FLIGHT_QUANTITIES: &str = "Qto_RampFlightBaseQuantities";
 
 /// Add a stair run's `Qto_StairFlightBaseQuantities` to `sets` (#1016,
 /// RE-247): its `Length`, the distance from its first riser line to its last

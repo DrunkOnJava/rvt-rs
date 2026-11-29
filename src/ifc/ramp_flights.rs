@@ -20,7 +20,7 @@
 //! on Snowdon, `Pset_RampFlightCommon` and `Pset_EnvironmentalImpactIndicators`,
 //! as Revit's export gives them. A ramp with no `Reference` gives its flight
 //! none. Its `Qto_RampFlightBaseQuantities.Width` is the ramp's width
-//! ([`crate::native_stairs::RAMP_WIDTH_PARAMETER`]), moved here from the ramp;
+//! ([`crate::native_stairs::RAMP_WIDTH_PARAMETER`], [`super::IfcModel::ramp_flight_widths`]);
 //! its `NetVolume` and Snowdon's flight material are not written yet.
 
 use super::IfcModel;
@@ -49,7 +49,6 @@ const FLIGHT_KEY: &str = "Sub-element:Flight:0Run:0";
 pub(super) fn attach(model: &mut IfcModel) -> Report {
     let ramps: Vec<usize> = model.container_ramps.iter().copied().collect();
     let mut report = Report::default();
-    let mut flight_of: std::collections::BTreeMap<usize, usize> = Default::default();
     for ramp in ramps {
         let Some(ramp_global_id) = model.global_ids.elements.get(&ramp).cloned() else {
             report.left_out += 1;
@@ -132,7 +131,6 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
                 parts: vec![flight_index],
             }),
         }
-        flight_of.insert(ramp, flight_index);
         if let Some(type_name) = type_name {
             let kinds = super::export_content::reference_set_kinds("IFCRAMPFLIGHT", None);
             for set in super::export_content::reference_property_sets(&kinds, &type_name) {
@@ -142,27 +140,25 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
                 });
             }
         }
+        if let Some(width) = model.ramp_flight_widths.get(&ramp).copied() {
+            model.entities.push(IfcEntity::ElementPropertySet {
+                element: flight_index,
+                set: super::entities::PropertySet {
+                    name: RAMP_FLIGHT_QUANTITIES.into(),
+                    properties: vec![super::entities::Property {
+                        name: "Width".into(),
+                        value: PropertyValue::PositiveLengthFeet(width),
+                    }],
+                },
+            });
+        }
         report.written += 1;
-    }
-    // A container ramp's flight quantities were written on the ramp (#2186,
-    // [`super::export_content::RAMP_FLIGHT_QUANTITIES`]): they follow the body to
-    // its flight, and a ramp left with no flight keeps none, as Revit's export
-    // writes them only on a flight. The set is emptied rather than removed, so
-    // no entity index moves; the writer skips an empty set.
-    for entity in &mut model.entities {
-        let IfcEntity::ElementPropertySet { element, set } = entity else {
-            continue;
-        };
-        if set.name != super::export_content::RAMP_FLIGHT_QUANTITIES {
-            continue;
-        }
-        match flight_of.get(element) {
-            Some(flight) => *element = *flight,
-            None => set.properties.clear(),
-        }
     }
     report
 }
+
+/// The quantity set Revit's export writes on a ramp flight (#2186).
+const RAMP_FLIGHT_QUANTITIES: &str = "Qto_RampFlightBaseQuantities";
 
 /// The type name the ramp's `Pset_RampCommon.Reference` holds.
 fn ramp_reference(model: &IfcModel, ramp: usize) -> Option<String> {

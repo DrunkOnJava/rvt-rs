@@ -264,6 +264,11 @@ pub struct IfcModel {
     /// carries its body, after every step that sets a body.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub container_ramps: std::collections::BTreeSet<usize>,
+    /// The width of each of `container_ramps` whose record holds one, feet
+    /// (#2186): the export writes it as its flight's
+    /// `Qto_RampFlightBaseQuantities.Width`.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub ramp_flight_widths: std::collections::BTreeMap<usize, f64>,
     /// For a door, window or light fixture drawn from its saved graphics whose
     /// parts are of see-through and other materials, by index in `entities`:
     /// each part's triangles in the order its body holds them, and the model
@@ -1303,6 +1308,7 @@ impl Exporter for PlaceholderExporter {
             wall_profile_height_checks: Default::default(),
             port_joins_left_out: Default::default(),
             container_ramps: Default::default(),
+            ramp_flight_widths: Default::default(),
             part_materials: Default::default(),
         })
     }
@@ -1651,6 +1657,7 @@ fn export_rvt_doc_reporting(
         record_handoffs,
         port_joins_left_out,
         container_ramps,
+        ramp_flight_widths,
     ) = append_production_walker_elements(
         rf,
         &mut entities,
@@ -1874,6 +1881,7 @@ fn export_rvt_doc_reporting(
         wall_profile_height_checks,
         port_joins_left_out,
         container_ramps,
+        ramp_flight_widths,
         part_materials: Default::default(),
     })
 }
@@ -4176,6 +4184,7 @@ type WalkerElementData = (
     std::collections::BTreeMap<usize, Vec<entities::Property>>,
     std::collections::BTreeMap<String, usize>,
     std::collections::BTreeSet<usize>,
+    std::collections::BTreeMap<usize, f64>,
 );
 
 fn append_production_walker_elements(
@@ -4221,9 +4230,25 @@ fn append_production_walker_elements(
             append.record_handoffs,
             append.port_joins_left_out,
             append.container_ramps,
+            append.ramp_flight_widths,
         ));
     }
-    Ok(Default::default())
+    // Rust implements Default for tuples of up to 12 elements; this one has 13.
+    Ok((
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+    ))
 }
 
 fn append_diagnostic_walker_proxy_candidates(

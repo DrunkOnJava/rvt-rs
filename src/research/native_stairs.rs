@@ -970,8 +970,12 @@ pub struct RailingRecords {
 /// its flight's `Qto_RampFlightBaseQuantities.Width`, and the six ramps of the
 /// concrete office terrain model hold the same (Measure run 46295795623,
 /// `probe_1988_ramp_records`). revit-ifc (CLEANROOM.md source 5,
-/// `RampExporter.CreateQuantitySetRampFlight`) takes that quantity from a
-/// mapped parameter of the ramp.
+/// `RampExporter.CreateQuantitySetRampFlight`) takes that quantity from the
+/// parameter its base-quantity parameter mapping names
+/// (`ExporterCacheManager.ParameterMappingTemplate`), else from an
+/// `IfcRampFlight.IfcQtyWidth` parameter. Which parameter the default mapping
+/// names is not in revit-ifc's source, so the evidence for this one is that its
+/// value is the one Revit's export writes.
 pub const RAMP_WIDTH_PARAMETER: i64 = -1007204;
 
 /// The stair of each railing in `railings` that belongs to one
