@@ -1474,6 +1474,7 @@ pub fn append_typed_production_elements(
             solid_shape.is_none(),
         );
         add_stair_flight_quantities(&mut reference_sets, &ifc_type, &decoded);
+        add_ramp_flight_width(&mut reference_sets, &ifc_type, &decoded);
         add_railing_height(&mut reference_sets, &ifc_type, &decoded);
         add_railing_length(&mut reference_sets, &ifc_type, &decoded);
         add_space_height(&mut reference_sets, &ifc_type, &decoded);
@@ -4163,6 +4164,41 @@ fn add_ceiling_quantities(
         properties,
     });
 }
+
+/// Add a container ramp's `Qto_RampFlightBaseQuantities.Width` to `sets` (#2186):
+/// the width its record holds ([`crate::partition_schema_mvp::RAMP_WIDTH_FIELD`]).
+/// The set is written on the ramp here and moves to its flight with its body
+/// ([`super::ramp_flights`]), since Revit's export writes it on the flight; a
+/// ramp that is not a container gets none.
+fn add_ramp_flight_width(sets: &mut Vec<PropertySet>, ifc_type: &str, decoded: &DecodedElement) {
+    use crate::partition_schema_mvp as mvp;
+    if ifc_type != "IFCRAMP"
+        || !decoded.fields.iter().any(|(name, value)| {
+            name == mvp::RAMP_CONTAINER_FIELD && matches!(value, InstanceField::Bool(true))
+        })
+    {
+        return;
+    }
+    let Some(width) = decoded.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::Float { value, .. } if name == mvp::RAMP_WIDTH_FIELD => Some(*value),
+        _ => None,
+    }) else {
+        return;
+    };
+    if !(width.is_finite() && width > 0.0) {
+        return;
+    }
+    sets.push(PropertySet {
+        name: RAMP_FLIGHT_QUANTITIES.into(),
+        properties: vec![Property {
+            name: "Width".into(),
+            value: PropertyValue::PositiveLengthFeet(width),
+        }],
+    });
+}
+
+/// The quantity set Revit's export writes on a ramp flight (#2186).
+pub(super) const RAMP_FLIGHT_QUANTITIES: &str = "Qto_RampFlightBaseQuantities";
 
 /// Add a stair run's `Qto_StairFlightBaseQuantities` to `sets` (#1016,
 /// RE-247): its `Length`, the distance from its first riser line to its last

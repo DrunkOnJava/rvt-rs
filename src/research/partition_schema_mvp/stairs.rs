@@ -575,6 +575,18 @@ pub(super) fn attach_railing_lengths(
         element
             .fields
             .push((RAMP_CONTAINER_FIELD.into(), InstanceField::Bool(true)));
+        if let Some(width) = element
+            .id
+            .and_then(|id| records.ramp_widths.get(&u64::from(id)).copied())
+        {
+            element.fields.push((
+                RAMP_WIDTH_FIELD.into(),
+                InstanceField::Float {
+                    value: width,
+                    size: 8,
+                },
+            ));
+        }
     }
     let whole_of = |element: &DecodedElement| {
         element.fields.iter().find_map(|(name, value)| match value {

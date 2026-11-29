@@ -19,8 +19,9 @@
 //! type's name, read from the ramp's own `Pset_RampCommon.Reference` (#2186):
 //! on Snowdon, `Pset_RampFlightCommon` and `Pset_EnvironmentalImpactIndicators`,
 //! as Revit's export gives them. A ramp with no `Reference` gives its flight
-//! none. The flight's base quantities (`Qto_RampFlightBaseQuantities` on the
-//! BIM4LCA files) and Snowdon's flight material are not written yet.
+//! none. Its `Qto_RampFlightBaseQuantities.Width` is the ramp's width
+//! ([`crate::native_stairs::RAMP_WIDTH_PARAMETER`]), moved here from the ramp;
+//! its `NetVolume` and Snowdon's flight material are not written yet.
 
 use super::IfcModel;
 use super::entities::{IfcEntity, PropertyValue};
@@ -48,6 +49,7 @@ const FLIGHT_KEY: &str = "Sub-element:Flight:0Run:0";
 pub(super) fn attach(model: &mut IfcModel) -> Report {
     let ramps: Vec<usize> = model.container_ramps.iter().copied().collect();
     let mut report = Report::default();
+    let mut flight_of: std::collections::BTreeMap<usize, usize> = Default::default();
     for ramp in ramps {
         let Some(ramp_global_id) = model.global_ids.elements.get(&ramp).cloned() else {
             report.left_out += 1;
@@ -130,6 +132,7 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
                 parts: vec![flight_index],
             }),
         }
+        flight_of.insert(ramp, flight_index);
         if let Some(type_name) = type_name {
             let kinds = super::export_content::reference_set_kinds("IFCRAMPFLIGHT", None);
             for set in super::export_content::reference_property_sets(&kinds, &type_name) {
@@ -140,6 +143,23 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
             }
         }
         report.written += 1;
+    }
+    // A container ramp's flight quantities were written on the ramp (#2186,
+    // [`super::export_content::RAMP_FLIGHT_QUANTITIES`]): they follow the body to
+    // its flight, and a ramp left with no flight keeps none, as Revit's export
+    // writes them only on a flight. The set is emptied rather than removed, so
+    // no entity index moves; the writer skips an empty set.
+    for entity in &mut model.entities {
+        let IfcEntity::ElementPropertySet { element, set } = entity else {
+            continue;
+        };
+        if set.name != super::export_content::RAMP_FLIGHT_QUANTITIES {
+            continue;
+        }
+        match flight_of.get(element) {
+            Some(flight) => *element = *flight,
+            None => set.properties.clear(),
+        }
     }
     report
 }
