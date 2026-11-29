@@ -48,6 +48,8 @@ def glb_parts(path):
     clear = [m.get("alphaMode") == "BLEND" for m in doc.get("materials", [])]
     names = [m.get("name", "?") for m in doc.get("materials", [])]
     out = {}
+    # Per Tag, the names of the materials its nodes draw in (#2112, row 6).
+    node_materials = collections.defaultdict(set)
     # Per IFC class: nodes, primitives, and how many use each material, for every
     # class but the three scored, so that two runs' GLBs can be set side by side.
     by_class = collections.defaultdict(lambda: [0, 0, collections.Counter()])
@@ -83,8 +85,10 @@ def glb_parts(path):
                 n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
                 area += (n[0] ** 2 + n[1] ** 2 + n[2] ** 2) ** 0.5 / 2.0
             material = primitive.get("material")
+            if material is not None and material < len(names):
+                node_materials[match.group(1)].add(names[material])
             areas[1 if material is not None and material < len(clear) and clear[material] else 0] += area
-    return out, by_class
+    return out, by_class, node_materials
 
 
 def transparency(style):
@@ -125,7 +129,10 @@ def main():
     if len(args) != 2:
         print(__doc__)
         return 2
-    glb, by_class = glb_parts(args[0])
+    glb, by_class, node_materials = glb_parts(args[0])
+    # Row 6: on a split element, each part's material name beside the style names Revit's export gives that element.
+    part_names = collections.Counter()
+    absent = collections.Counter()
     both = sum(1 for opaque, see_through in glb.values() if opaque > 0 and see_through > 0)
     print(f"glb see-through: {both} elements drawn with both an opaque and a see-through part")
     for ifc_type, (nodes, primitives, materials) in sorted(by_class.items()):
@@ -148,10 +155,18 @@ def main():
         if tag not in glb:
             continue
         kinds = set()
+        style_names = set()
         seen = set()
         for representation in product.Representation.Representations or []:
             for item in items_of(representation, seen):
                 kinds.update(transparency(style) > 0 for style in styles_of.get(item.id(), []))
+                style_names.update(style.Name for style in styles_of.get(item.id(), []) if style.Name)
+        drawn = {n for n in node_materials.get(tag, ()) if not n.startswith(("Category ", "Layer "))}
+        if glb[tag][0] > 0 and glb[tag][1] > 0:
+            for name in drawn:
+                part_names[category] += 1
+                if name not in style_names:
+                    absent[(category, name)] += 1
         ours = glb[tag][1]
         if kinds == {False}:
             rows[(category, "opaque")] += 1
@@ -193,6 +208,11 @@ def main():
             print(f"glb see-through: {category} {kind}: {n}")
         for tag, ours, theirs in worst[(category, kind)][:8]:
             print(f"glb see-through:   miss {category} tag={tag} GLB {ours:.3f} ft2 Revit {theirs:.3f} ft2")
+    for category in sorted(part_names):
+        missing = sum(n for (c, _), n in absent.items() if c == category)
+        print(f"glb see-through: {category} row 6: {part_names[category] - missing} of {part_names[category]} part materials of split elements are style names Revit's export gives the element")
+    for (category, name), n in sorted(absent.items(), key=lambda kv: -kv[1])[:12]:
+        print(f"glb see-through:   {category} part material {name!r} is no style of the element in Revit's export, on {n} elements")
     return 0
 
 
