@@ -39,9 +39,11 @@ def material_names(material):
     return set()
 
 
-def by_tag(path, shared=None):
+def by_tag(path, shared=None, repeated=None):
     """Tag -> (entity, material names) of the first element with that Tag; `shared`
-    counts, by entity, the elements whose Tag an earlier element already holds."""
+    counts, by entity, the elements whose Tag an earlier element already holds, and
+    `repeated` maps (Tag, entity) to the material names of the first such element
+    of each entity (a ramp's flight shares its ramp's Tag, #2186)."""
     model = ifcopenshell.open(path)
     out = {}
     for element in model.by_type("IfcElement"):
@@ -50,6 +52,11 @@ def by_tag(path, shared=None):
         if element.Tag in out:
             if shared is not None:
                 shared[element.is_a()] += 1
+            if repeated is not None:
+                key = (element.Tag, element.is_a())
+                if key not in repeated and key[1] != out[element.Tag][0]:
+                    material = element_util.get_material(element, should_skip_usage=True)
+                    repeated[key] = material_names(material)
             continue
         material = element_util.get_material(element, should_skip_usage=True)
         out[element.Tag] = (element.is_a(), material_names(material))
@@ -58,7 +65,9 @@ def by_tag(path, shared=None):
 
 def main():
     ours_shared, revit_shared = collections.Counter(), collections.Counter()
-    ours, revit = by_tag(sys.argv[1], ours_shared), by_tag(sys.argv[2], revit_shared)
+    ours_repeated, revit_repeated = {}, {}
+    ours = by_tag(sys.argv[1], ours_shared, ours_repeated)
+    revit = by_tag(sys.argv[2], revit_shared, revit_repeated)
     with_revit = with_ours = same = 0
     differ = collections.Counter()
     missing = collections.Counter()
@@ -95,6 +104,16 @@ def main():
     print("different sets, how: " + (", ".join(f"{k} {v}" for k, v in sorted(shapes.items())) or "none"))
     print(f"elements sharing an earlier element's Tag, not compared, rvt-rs by entity: {dict(ours_shared.most_common())}")
     print(f"elements sharing an earlier element's Tag, not compared, Revit by entity: {dict(revit_shared.most_common())}")
+    # Of those, an element of another entity than its Tag's first element is paired
+    # by Tag and entity instead (a ramp's flight, #2186).
+    paired = collections.Counter()
+    for key, theirs in revit_repeated.items():
+        if not theirs or key not in ours_repeated:
+            continue
+        mine = ours_repeated[key]
+        paired[(key[1], "same" if mine == theirs else ("none from rvt-rs" if not mine else "different"))] += 1
+    print("sharing a Tag, paired by Tag and entity, where Revit gives materials: "
+          + (", ".join(f"{entity} {how} {n}" for (entity, how), n in sorted(paired.items())) or "none"))
 
 
 if __name__ == "__main__":
