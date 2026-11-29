@@ -21,8 +21,8 @@
 //! as Revit's export gives them. A ramp with no `Reference` gives its flight
 //! none. Its `Qto_RampFlightBaseQuantities.Width` is the ramp's width
 //! ([`crate::native_stairs::RAMP_WIDTH_PARAMETER`], [`super::IfcModel::ramp_flight_widths`]);
-//! its `NetVolume` is its body's volume ([`body_volume`]). Snowdon's flight
-//! material is not written yet.
+//! its `NetVolume` is its body's volume where that body is a closed mesh
+//! ([`body_volume`]). Snowdon's flight material is not written yet.
 
 use super::IfcModel;
 use super::entities::{IfcEntity, PropertyValue};
