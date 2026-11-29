@@ -18,7 +18,10 @@ use rvt::research::views::{ViewCatalog, ViewKind};
 use std::path::PathBuf;
 
 fn office() -> Option<PathBuf> {
-    let dir = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from)?;
+    let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_NORDIC_LCA_DIR is not set");
+        return None;
+    };
     let path = dir.join("ARK_NordicLCA_Office_Concrete_As-Built.rvt");
     if !path.exists() {
         eprintln!("skipping: {} is absent", path.display());

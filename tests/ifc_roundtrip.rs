@@ -93,6 +93,7 @@ fn ifc_export_is_structurally_valid_on_every_release() -> Result<()> {
 #[test]
 fn ifc_export_has_no_unescaped_apostrophes() -> Result<()> {
     if !corpus_available() {
+        eprintln!("skipping: corpus missing at {}", samples_dir().display());
         return Ok(());
     }
     for year in ALL_YEARS {

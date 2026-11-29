@@ -68,8 +68,10 @@ it to exercise the CLIs:
 Tests tagged corpus-dependent (`samples`, `ifc_roundtrip`,
 `field_type_coverage`, `cfb_roundtrip_delta`, `project_count_fixtures`, …)
 require external datasets (`phi-ag/rvt`, `magnetar-io/revit-test-datasets`) via
-`RVT_SAMPLES_DIR` / `RVT_PROJECT_CORPUS_DIR`. Without those env vars they skip
-gracefully — this is expected in the Cloud environment, not a failure.
+`RVT_SAMPLES_DIR` / `RVT_PROJECT_CORPUS_DIR`. Without those env vars
+`tools/ci/verify-real-files.sh` omits them cleanly (and individual tests skip
+when invoked directly with `cargo test`) — this is expected in the Cloud
+environment, not a failure.
 
 ### Python bindings
 
@@ -196,7 +198,7 @@ fails setup immediately rather than surfacing mid-session. `wasm-pack` is pinned
 to `v0.14.0` to match CI, with a fallback to the upstream installer if the
 pinned download is unavailable.
 
-## Contributor Invariants & CI Gates
+## Contributor invariants and CI gates
 
 ### Edition 2024, MSRV 1.87, and `#![forbid(unsafe_code)]`
 
@@ -210,34 +212,64 @@ pinned download is unavailable.
   corpus checks, and check `fuzz/Cargo.toml` whenever changing public structs
   used by fuzz targets.
 
-### PII Guard & Public Hygiene
+### PII guard and public hygiene
 
-- The CI **PII guard** rejects absolute local home paths (e.g., macOS or Linux
-  user home directories), personal identifiers, and unlicensed sample binaries
-  anywhere in tracked files. Resolve external corpora strictly through
-  `RVT_SAMPLES_DIR`, `RVT_PROJECT_CORPUS_DIR`, and `RVT_FAMILY_2024`.
+- The CI **PII guard** job scans tracked text files (`git grep -I`, excluding
+  `.github/workflows/ci.yml` and `src/redact.rs`) for absolute local home paths
+  (macOS, Linux, and Windows user directories), Autodesk OneDrive authoring
+  paths, Autodesk build-server paths, and committed merge-conflict markers, and
+  runs the repo's changelog, schema, API-doc, and unit-test-count hygiene
+  checks. Never commit external or unlicensed `.rvt`/`.rfa` corpora; resolve
+  them strictly through environment variables (`RVT_SAMPLES_DIR`,
+  `RVT_PROJECT_CORPUS_DIR`, `RVT_NORDIC_LCA_DIR`, `RVT_R2025_DIR`,
+  `RVT_SAMPLE_PROJECTS_DIR`, `RVT_FAMILY_2014_DIR`, `RVT_FAMILY_BLEND_DIR`,
+  `RVT_FAMILY_2024`).
 - Commits targeting `main` must be cryptographically signed and carry no
   automated co-author trailers.
 
-### Verification & Unit-Test Freeze
+### Verification and unit-test freeze
 
 - Format decoders and file readers are verified end to end on real Revit files
   via `tools/ci/verify-real-files.sh` and the GitHub Actions **Measure**
   workflow (`.github/workflows/measure.yml`), which compares exports against
   Revit's own IFC exports and writes the `same-project gates` check run.
+- `tools/ci/test-targets.txt` classifies every `tests/*.rs` target (including
+  `local` targets and `local=` tests whose corpora are never present on CI
+  runners) and declares each hosted target's `corpus=` requirements. When
+  `RVT_REQUIRE_CORPUS=1` is set (as in CI), `tools/ci/verify-real-files.sh`
+  fails loudly on any unexpected skip line from a selected test. Pass
+  `--include-local` locally to exercise `local` targets and tests.
 - The workspace unit-test count is frozen in `tools/ci/unit-test-counts.txt`
   (enforced by `tools/ci/unit-test-counts.py` in CI, currently 355 pure-helper
   tests across 25 files). Only pure, I/O-free helpers may hold unit tests, and
   increasing the count requires explicit maintainer review.
 
-### Reverse-Engineering Layout
+### No arbitrary caps
+
+- Do not add arbitrary hard-coded `MAX_*` ceilings that silently truncate, drop,
+  or degrade valid elements, geometry, reference lists, or strings on large real
+  `.rvt` models.
+- Bounds against hostile input and OOM belong in configurable limit structs
+  (`OpenLimits`, `WalkerLimits`, `GraphLimits`, `SavedMeshLimits`) with
+  `*_with_limits` overrides and explicit errors or diagnostics.
+- When an internal algorithmic guard is genuinely necessary (for example to
+  prevent quadratic blow-up on crafted input), document the measured real-model
+  basis beside the constant and report any hit explicitly in diagnostics rather
+  than silently dropping data.
+
+### Reverse-engineering layout
 
 - New format probes belong in `probes/examples/` (`rvt-probes`, unpublished:
   `cargo run --profile ci -p rvt-probes --example <name>`).
 - Research readers belong under `src/research/` behind the `unstable-research`
   feature (verify `RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo +nightly doc --no-deps --all-features`
   so public research items do not link private types).
-- Before merging any change to `src/` or export behavior, run an unfiltered
-  Measure workflow (`base=main`, `nordic=true`, `r2025=true`, `samples=true`)
-  and confirm `same-project gates` passes on the exact PR head commit.
+- Before merging any change to `src/` or the same-project gate files, run an
+  unfiltered Measure workflow (`base=main`, `nordic=true`, `r2025=true`,
+  `samples=true`, with no `ifc_flags`) and confirm `same-project gates` passes
+  on a commit holding every change to `src/` or the gate files. A clean merge of
+  `main` or later commits outside `src/` and the gate files do not invalidate
+  that verdict; if only comment-only edits under `src/` follow a passing
+  verdict, `.claude/scripts/arm.sh --carry-proof <measure-run-id>` can carry it
+  forward after a `scorers=none` Measure confirms byte-identical IFC exports.
 

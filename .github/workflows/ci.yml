@@ -356,7 +356,7 @@ jobs:
         shell: bash
         env:
           RVT_SAMPLES_DIR: ${{ matrix.with_corpus && format('{0}/_corpus/examples/Autodesk', github.workspace) || '' }}
-          RVT_REQUIRE_CORPUS: ${{ matrix.with_corpus && '1' || '' }}
+          RVT_REQUIRE_CORPUS: "1"
         run: tools/ci/verify-real-files.sh --profile ci --no-fail-fast
       # The MCP server (rvt-mcp/, `rvt-rs-mcp`) is a crate of its own, so the
       # manifest above does not run its test: this does. The end-to-end test
@@ -699,6 +699,7 @@ jobs:
           RVT_PROJECT_CORPUS_DIR: ${{ github.workspace }}/_project_corpus/Revit
           RVT_CORPUS_TIER1_DIR: ${{ github.workspace }}/corpus/tier1
           RVT_CORPUS_TIER2_LIMIT: "8"
+          RVT_REQUIRE_CORPUS: "1"
         run: tools/ci/verify-real-files.sh --profile ci --no-fail-fast
       # #1325: tests/element_provenance_offsets.rs re-reads every offset the
       # export reports for an element. A passing nextest test prints nothing,

@@ -116,11 +116,16 @@ the viewer's browser tests, except on a change to documentation alone (#1374).
 verified end to end: against real Revit files and Revit's own exports,
 through the built CLIs, and by the contract checks that keep the published
 claims honest. `tools/ci/test-targets.txt` classes every file under `tests/`
-as `real`, `cli`, `contract` or `hardening` (inputs that crashed a parser,
-replayed through the public API), and `tools/ci/verify-real-files.sh` runs
-them, in CI on every OS (with the family corpus on Linux and Windows) and
-again against the project corpora in the tier-2 job. The script fails on a
-file the manifest does not class, so a new target cannot slip past.
+as `real`, `cli`, `contract`, `hardening` (inputs that crashed a parser,
+replayed through the public API) or `local` (files whose env var or sample is
+never present on GitHub Actions runners), declares each hosted target's
+`corpus=` requirements, and `tools/ci/verify-real-files.sh` runs the targets
+whose corpora are available — in CI on every OS (with the family corpus on
+Linux and Windows) and again against the project corpora in the tier-2 job,
+failing loudly under `RVT_REQUIRE_CORPUS=1` if any selected test prints an
+unexpected skip. Pass `--include-local` locally to run `local` targets and
+`local=` tests. The script fails on a file the manifest does not class, so a
+new target cannot slip past.
 Every file under `tests/` is a module of `tests/integration/main.rs`, one
 test binary, so a new file also needs its two lines there (the script fails
 without them), and its tests are named `<file>::<test>`: `cargo test --test
