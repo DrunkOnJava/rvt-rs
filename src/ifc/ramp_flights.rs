@@ -171,52 +171,31 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
 /// The volume, cubic feet, of a flight's body, as revit-ifc takes the flight's
 /// `NetVolume` from its solid when no parameter is mapped
 /// (`RampExporter.CreateQuantitySetRampFlight`, CLEANROOM.md source 5): a
-/// closed mesh's volume ([`super::mesh_volume::closed_mesh_volume`]), a
-/// rectangular extrusion's width times depth times height, and a compound's
-/// sum. None for any other body, an extrusion of another profile, or a mesh
-/// that does not close, so nothing is guessed (#2186).
+/// closed mesh's volume ([`super::mesh_volume::closed_mesh_volume`]). The 20
+/// flights of the 12 BIM4LCA models are all triangulated face sets, so no
+/// other body is measured: an extrusion, a compound or a mesh that does not
+/// close gets none (#2186, RE-501 §6).
 fn body_volume(entity: &IfcEntity) -> Option<f64> {
     let IfcEntity::BuildingElement {
-        extrusion,
-        solid_shape,
-        representation_map_index,
+        solid_shape: Some(shape),
+        representation_map_index: None,
         ..
     } = entity
     else {
         return None;
     };
-    if representation_map_index.is_some() {
-        return None;
-    }
-    let volume = match (solid_shape, extrusion) {
-        (Some(shape), _) => shape_volume(shape)?,
-        (None, Some(body)) => extrusion_volume(body)?,
-        (None, None) => return None,
-    };
-    (volume.is_finite() && volume > 0.0).then_some(volume)
-}
-
-fn shape_volume(shape: &super::entities::SolidShape) -> Option<f64> {
-    use super::entities::SolidShape;
-    match shape {
-        SolidShape::TriangulatedFaceSet {
+    let volume = match shape {
+        super::entities::SolidShape::TriangulatedFaceSet {
             vertices_feet,
             triangles,
         }
-        | SolidShape::FacetedBrep {
+        | super::entities::SolidShape::FacetedBrep {
             vertices_feet,
             triangles,
-        } => super::mesh_volume::closed_mesh_volume(vertices_feet, triangles),
-        SolidShape::ExtrudedArea(body) => extrusion_volume(body),
-        SolidShape::Compound(parts) => parts.iter().map(shape_volume).sum(),
-        _ => None,
-    }
-}
-
-fn extrusion_volume(body: &super::entities::Extrusion) -> Option<f64> {
-    body.profile_override
-        .is_none()
-        .then_some(body.width_feet * body.depth_feet * body.height_feet)
+        } => super::mesh_volume::closed_mesh_volume(vertices_feet, triangles)?,
+        _ => return None,
+    };
+    (volume.is_finite() && volume > 0.0).then_some(volume)
 }
 
 /// The quantity set Revit's export writes on a ramp flight (#2186).
