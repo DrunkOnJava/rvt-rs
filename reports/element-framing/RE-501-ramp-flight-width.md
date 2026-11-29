@@ -29,7 +29,17 @@ The values differ across ramps, so a match with Revit tells this parameter from 
 
 The export writes each container ramp's -1007204 as its flight's `Qto_RampFlightBaseQuantities.Width`. The value travels on the model, `IfcModel::ramp_flight_widths`, and `ramp_flights::attach` writes it, so an export that does not run that pass writes no flight quantity at all.
 
-Measure [46297507317](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46297507317), at `f41cda97` against `main`, with `nordic`, `r2025`, `samples` and `holdout`: the figures go here once the run ends.
+Measure [46297507317](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46297507317), at `f41cda97` against `main` (`ee14d94a`), with `nordic`, `r2025`, `samples` and `holdout`:
+
+- **Exports that moved: 13 of 120.** These are the 12 BIM4LCA models and Snowdon Towers Architectural, the models holding a container ramp, as in RE-499. Every other export is byte-identical.
+- **W7's quantity census (`qtos_vs_ifc`): `Qto_RampFlightBaseQuantities.Width` equal on 20 of 20 flights, 0 different, where all 20 were missing before.**
+  - That is 1 flight on each housing and office model, and 5 on each office terrain model.
+  - The four housing flights at 1,500 mm (concrete and timber, as built and at permit) are among them, so the match is not only a 1,000 mm value.
+  - The flights carry their ramp's Tag, so the census scores them on a key that ramp and flight share, against the object Revit's export holds there.
+  - The scorer diff holds only these 24 lines: no other value of any census moved.
+- **Held-out models:** 18 of 18 exports are byte-identical to `main`'s, since none holds a container ramp. They show the change touches nothing else there, not that it is right on a held-out ramp.
+- **`same-project gates`:** pass on `f41cda97`.
+- **Snowdon:** its two flights now carry 914.4 mm. Its Revit export writes no quantities, so this is written, not measured.
 
 ## 4. Reproduce
 
