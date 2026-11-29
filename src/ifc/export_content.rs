@@ -46,6 +46,9 @@ pub struct TypedProductionAppend {
     /// The ramps Revit's export writes as a container (#2007), by index in
     /// `entities`: those marked with the research field `m_ramp_container`.
     pub container_ramps: std::collections::BTreeSet<usize>,
+    /// The width of each of `container_ramps` whose record holds one, feet
+    /// (#2186): its flight's `Qto_RampFlightBaseQuantities.Width`.
+    pub ramp_flight_widths: BTreeMap<usize, f64>,
     /// Named materials recovered from partition / typed Material rows.
     pub materials: Vec<MaterialInfo>,
     /// Production class histogram (Level / Floor / Material / …).
@@ -1300,6 +1303,19 @@ pub fn append_typed_production_elements(
                 && matches!(value, InstanceField::Bool(true))
         }) {
             out.container_ramps.insert(entity_index);
+            // #2186: its width, which its flight's base quantities carry.
+            if let Some(width) = decoded.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::Float { value, .. }
+                    if name == crate::partition_schema_mvp::RAMP_WIDTH_FIELD
+                        && value.is_finite()
+                        && *value > 0.0 =>
+                {
+                    Some(*value)
+                }
+                _ => None,
+            }) {
+                out.ramp_flight_widths.insert(entity_index, width);
+            }
         }
         if let Some(whole) = decoded.fields.iter().find_map(|(name, value)| match value {
             InstanceField::ElementId { id, .. }

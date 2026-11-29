@@ -293,6 +293,7 @@ fn synthetic_structural_ifc_has_expected_entity_counts() {
         wall_profile_height_checks: Default::default(),
         port_joins_left_out: Default::default(),
         container_ramps: Default::default(),
+        ramp_flight_widths: Default::default(),
         part_materials: Default::default(),
     };
 

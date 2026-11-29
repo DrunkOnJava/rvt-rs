@@ -19,8 +19,9 @@
 //! type's name, read from the ramp's own `Pset_RampCommon.Reference` (#2186):
 //! on Snowdon, `Pset_RampFlightCommon` and `Pset_EnvironmentalImpactIndicators`,
 //! as Revit's export gives them. A ramp with no `Reference` gives its flight
-//! none. The flight's base quantities (`Qto_RampFlightBaseQuantities` on the
-//! BIM4LCA files) and Snowdon's flight material are not written yet.
+//! none. Its `Qto_RampFlightBaseQuantities.Width` is the ramp's width
+//! ([`crate::native_stairs::RAMP_WIDTH_PARAMETER`], [`super::IfcModel::ramp_flight_widths`]);
+//! its `NetVolume` and Snowdon's flight material are not written yet.
 
 use super::IfcModel;
 use super::entities::{IfcEntity, PropertyValue};
@@ -139,10 +140,25 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
                 });
             }
         }
+        if let Some(width) = model.ramp_flight_widths.get(&ramp).copied() {
+            model.entities.push(IfcEntity::ElementPropertySet {
+                element: flight_index,
+                set: super::entities::PropertySet {
+                    name: RAMP_FLIGHT_QUANTITIES.into(),
+                    properties: vec![super::entities::Property {
+                        name: "Width".into(),
+                        value: PropertyValue::PositiveLengthFeet(width),
+                    }],
+                },
+            });
+        }
         report.written += 1;
     }
     report
 }
+
+/// The quantity set Revit's export writes on a ramp flight (#2186).
+const RAMP_FLIGHT_QUANTITIES: &str = "Qto_RampFlightBaseQuantities";
 
 /// The type name the ramp's `Pset_RampCommon.Reference` holds.
 fn ramp_reference(model: &IfcModel, ramp: usize) -> Option<String> {

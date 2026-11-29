@@ -959,7 +959,24 @@ pub struct RailingRecords {
     /// not how many flights: Snowdon's 832422 has two runs and is one flight in
     /// Revit's export, holding three solids, the one multi-run ramp read.
     pub container_ramps: BTreeSet<u64>,
+    /// The width each ramp among those asked for holds in its own parameter
+    /// values ([`RAMP_WIDTH_PARAMETER`]), feet, where it holds one above zero.
+    pub ramp_widths: BTreeMap<u64, f64>,
 }
+
+/// The built-in parameter a `Ramp` record's `ParamValueSetDouble` holds its
+/// width under (#2186). On the BIM4LCA concrete housing on terrain its ramp
+/// 1354425 holds 3.280839895 ft there, the 1,000 mm Revit's export writes as
+/// its flight's `Qto_RampFlightBaseQuantities.Width`, and the six ramps of the
+/// concrete office terrain model hold the same (Measure run 46295795623,
+/// `probe_1988_ramp_records`). revit-ifc (CLEANROOM.md source 5,
+/// `RampExporter.CreateQuantitySetRampFlight`) takes that quantity from the
+/// parameter its base-quantity parameter mapping names
+/// (`ExporterCacheManager.ParameterMappingTemplate`), else from an
+/// `IfcRampFlight.IfcQtyWidth` parameter. Which parameter the default mapping
+/// names is not in revit-ifc's source, so the evidence for this one is that its
+/// value is the one Revit's export writes.
+pub const RAMP_WIDTH_PARAMETER: i64 = -1007204;
 
 /// The stair of each railing in `railings` that belongs to one
 /// (`BaseRailing.m_stairsId`), the railings among them that sit on a component
@@ -1001,6 +1018,30 @@ pub fn railing_records(
             };
             if runs.is_some_and(|runs| !runs.is_empty() && runs.iter().all(two_sided)) {
                 records.container_ramps.insert(id);
+            }
+            let width = record
+                .graph
+                .as_ref()
+                .and_then(|graph| {
+                    graph
+                        .objects
+                        .iter()
+                        .find(|o| o.class_name == "ParamValueSetDouble")
+                })
+                .and_then(|values| values.fields.get("m_paramSet")?.as_array())
+                .and_then(|set| {
+                    set.iter().find_map(|value| {
+                        let id = value
+                            .get("m_paramId")?
+                            .get("m_id")?
+                            .get("m_id64")?
+                            .as_i64()?;
+                        (id == RAMP_WIDTH_PARAMETER).then(|| number(value, "m_value"))?
+                    })
+                })
+                .filter(|width| *width > 0.0);
+            if let Some(width) = width {
+                records.ramp_widths.insert(id, width);
             }
             return Ok(());
         }
