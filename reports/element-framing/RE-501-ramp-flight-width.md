@@ -10,13 +10,13 @@
 
 ## 1. What Revit's export writes
 
-On the concrete housing on terrain, Revit's export gives its one `IfcRampFlight` (#1860 in the file) a `Qto_RampFlightBaseQuantities` holding `Width` 1,000 mm and `NetVolume` 4.9536 m³. RE-499 lists the 20 flights of the 12 BIM4LCA models, one per container ramp, and Revit's export gives each this set.
+On the concrete housing on terrain, Revit's export gives its one `IfcRampFlight` (#1860 in the file) a `Qto_RampFlightBaseQuantities` holding `Width` 1,000 mm and `NetVolume` 4.9536 m³. RE-499 lists the BIM4LCA container ramps: 7 in 3 projects, one flight each. Across the 12 BIM4LCA models that is 20 flights, the count W7's quantity census scores, and Revit's export gives each one this set.
 
 `revit-ifc` (CLEANROOM.md source 5; read and cited, no code copied), `RampExporter.CreateQuantitySetRampFlight`, takes `Width` from the parameter its base-quantity parameter mapping names (`ExporterCacheManager.ParameterMappingTemplate`), else from an `IfcRampFlight.IfcQtyWidth` parameter. Which parameter the default mapping names is not in revit-ifc's source. It takes `NetVolume` from a mapped parameter, else from the flight body's solid volume.
 
 ## 2. Where a ramp holds its width
 
-Every `Ramp` record holds a `ParamValueSetDouble` of built-in parameter values (`m_paramSet`: `m_paramId`, `m_value`). The ramp of the concrete housing on terrain, 1354425, holds 3.280839895 ft there under -1007204: 1,000 mm, the `Width` of §1. No other value of its record equals it.
+Every `Ramp` record holds a `ParamValueSetDouble` of built-in parameter values (`m_paramSet`: `m_paramId`, `m_value`). The ramp of the concrete housing on terrain, 1354425, holds 3.280839895 ft there under -1007204: 1,000 mm, the `Width` of §1. No other value the probe printed for its record equals it; the probe cuts each field at 400 characters.
 
 `probe_1988_ramp_records` at `ee14d94a` read every ramp of the 12 BIM4LCA models and Snowdon (Measure runs [46295795623](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46295795623) and [46297230548](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46297230548)). -1007204 holds:
 - 1,000 mm on 34 ramps;
@@ -34,10 +34,10 @@ Measure [46297507317](https://github.com/DrunkOnJava/rvt-rs/actions/runs/4629750
 - **Exports that moved: 13 of 120.** These are the 12 BIM4LCA models and Snowdon Towers Architectural, the models holding a container ramp, as in RE-499. Every other export is byte-identical.
 - **W7's quantity census (`qtos_vs_ifc`): `Qto_RampFlightBaseQuantities.Width` equal on 20 of 20 flights, 0 different, where all 20 were missing before.**
   - That is 1 flight on each housing and office model, and 5 on each office terrain model.
-  - The four housing flights at 1,500 mm (concrete and timber, as built and at permit) are among them, so the match is not only a 1,000 mm value.
+  - The four housing flights at 1,500 mm (concrete and timber, as built and at permit) are among them, so the match is not only a 1,000 mm value. That evidence is one ramp, 1347699, in four saves of one project.
   - The flights carry their ramp's Tag, so the census scores them on a key that ramp and flight share, against the object Revit's export holds there.
   - The scorer diff holds only these 24 lines: no other value of any census moved.
-- **Held-out models:** 18 of 18 exports are byte-identical to `main`'s, since none holds a container ramp. They show the change touches nothing else there, not that it is right on a held-out ramp.
+- **Held-out models:** 18 of 18 exports are byte-identical to `main`'s, so none of them holds a container ramp this change reaches. They show it changes nothing else there, not that it is right on a held-out ramp.
 - **`same-project gates`:** pass on `f41cda97`.
 - **Snowdon:** its two flights now carry 914.4 mm. Its Revit export writes no quantities, so this is written, not measured.
 
@@ -46,7 +46,7 @@ Measure [46297507317](https://github.com/DrunkOnJava/rvt-rs/actions/runs/4629750
 ```bash
 gh workflow run measure.yml --ref main -f ref=ee14d94a -f base=none -f nordic=true -f samples=true \
   -f probe=probe_1988_ramp_records -f probe_scorer=- -f scorers=none \
-  -f models="nordic-housing-terrain-concrete nordic-housing-concrete-as-built sample-2024-snowdon_towers_sample_architectural"
+  -f models="nordic-housing-concrete-as-built nordic-housing-concrete-permit nordic-housing-terrain-concrete nordic-housing-terrain-timber nordic-housing-timber-as-built nordic-housing-timber-permit nordic-office-as-built nordic-office-permit nordic-office-terrain-concrete nordic-office-terrain-timber nordic-office-timber-as-built nordic-office-timber-permit sample-2024-snowdon_towers_sample_architectural"
 gh workflow run measure.yml --ref main -f ref=f41cda97 -f base=main -f nordic=true -f r2025=true -f samples=true -f holdout=true
 ```
 
