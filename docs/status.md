@@ -788,9 +788,10 @@ ramps of the public corpus; the plain side rests on the BIM4LCA office
 alone, and the flight's own sets are not written yet.
 (`reports/element-framing/RE-499-ramp-flights.md`).
 **RE-500 (2026-11-29)** draws a Revit 2024 door, window or lamp whose saved
-parts are of see-through and other materials part by part in the GLB, each
-part in the material its render style names, so its glass is see-through and
-the rest is not, where the whole element took one material. On the BIM4LCA
+parts are of see-through and other materials with its see-through parts in the
+material their render style names and the rest in the element's, in the GLB,
+so its glass is see-through and the rest is not, where the whole element took
+one material. On the BIM4LCA
 files and Core Interior every window and lamp Revit draws with both kinds, and
 69 of 73 and 70 of 72 such doors on the office's two files, read within 10 per
 cent of the see-through area Revit's own export gives them; the housing's doors

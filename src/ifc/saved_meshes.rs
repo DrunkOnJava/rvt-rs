@@ -341,9 +341,13 @@ fn part_style_materials(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap
 }
 
 /// The runs of a body's triangles part by part, as [`local_mesh`] lays them
-/// out, each with its part's material's transparency; `None` unless at least
+/// out, a see-through part's run naming its material; `None` unless at least
 /// one part is see-through and at least one is not, where one alpha for the
-/// whole body would draw it all glass or none.
+/// whole body would draw it all glass or none. An opaque part names no
+/// material and keeps the element's: on the BIM4LCA files a door's opaque
+/// parts name materials Revit's own export does not style that door with
+/// (steel on 66 of the office's doors, pine on 11 of the housing's windows),
+/// while every see-through part's name is one it does (RE-500, row 6).
 fn part_material_runs(
     primitives: &[Primitive],
     styles: &BTreeMap<i64, usize>,
@@ -371,7 +375,21 @@ fn part_material_runs(
             .and_then(|index| materials.get(index)?.transparency)
             .is_some_and(|t| t.is_finite() && ((1.0 - t.clamp(0.0, 1.0)) as f32) < 1.0)
     };
-    (runs.iter().any(clear) && !runs.iter().all(clear)).then_some(runs)
+    if !(runs.iter().any(clear) && !runs.iter().all(clear)) {
+        return None;
+    }
+    Some(
+        runs.into_iter()
+            .map(|run| super::PartRun {
+                material_index: if clear(&run) {
+                    run.material_index
+                } else {
+                    None
+                },
+                ..run
+            })
+            .collect(),
+    )
 }
 
 /// Which bounding-box bodies [`attach_scoped_with_control`] replaces.

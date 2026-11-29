@@ -308,15 +308,16 @@ pub struct LayerBand {
 }
 
 /// One saved part's triangles in a door's, window's or light fixture's body,
-/// and the material its render style names (#2112).
+/// and, for a see-through part, the material its render style names (#2112).
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub struct PartRun {
     /// How many of the body's triangles, in order, the part holds.
     pub triangles: usize,
-    /// Its material, by index in `IfcModel::materials`, where the model holds one
-    /// of the name its render style's material has and read its colour; `None`
-    /// where it does not, and the part takes the element's material.
+    /// Its material, by index in `IfcModel::materials`, where the part is
+    /// see-through and the model holds a material of its render style's name
+    /// with its colour read; `None` for an opaque part or where the model holds
+    /// none, and the part takes the element's material.
     pub material_index: Option<usize>,
 }
 

@@ -85,7 +85,7 @@ def glb_parts(path):
                 n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
                 area += (n[0] ** 2 + n[1] ** 2 + n[2] ** 2) ** 0.5 / 2.0
             material = primitive.get("material")
-            if material is not None and material < len(names):
+            if material is not None and material < len(names) and material < len(clear) and clear[material]:
                 node_materials[match.group(1)].add(names[material])
             areas[1 if material is not None and material < len(clear) and clear[material] else 0] += area
     return out, by_class, node_materials
@@ -130,7 +130,7 @@ def main():
         print(__doc__)
         return 2
     glb, by_class, node_materials = glb_parts(args[0])
-    # Row 6: on a split element, each part's material name beside the style names Revit's export gives that element.
+    # Row 6: on a split element, each see-through part's material name beside the style names Revit's export gives that element.
     part_names = collections.Counter()
     absent = collections.Counter()
     both = sum(1 for opaque, see_through in glb.values() if opaque > 0 and see_through > 0)
@@ -210,7 +210,7 @@ def main():
             print(f"glb see-through:   miss {category} tag={tag} GLB {ours:.3f} ft2 Revit {theirs:.3f} ft2")
     for category in sorted(part_names):
         missing = sum(n for (c, _), n in absent.items() if c == category)
-        print(f"glb see-through: {category} row 6: {part_names[category] - missing} of {part_names[category]} part materials of split elements are style names Revit's export gives the element")
+        print(f"glb see-through: {category} row 6: {part_names[category] - missing} of {part_names[category]} see-through part materials of split elements are style names Revit's export gives the element")
     for (category, name), n in sorted(absent.items(), key=lambda kv: -kv[1])[:12]:
         print(f"glb see-through:   {category} part material {name!r} is no style of the element in Revit's export, on {n} elements")
     return 0
