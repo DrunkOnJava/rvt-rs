@@ -19,17 +19,17 @@ An opaque part keeps the element's material, not its own, because its own is oft
 
 Rows set before the writer's first run: (1) per element Revit's export draws with both a see-through and an opaque surface style, the GLB's see-through area is within 10 per cent of Revit's on at least 90 per cent of each category; (2) per element Revit draws opaque only, the GLB draws none of it see-through; (3) the IFC exports and their diagnostics are identical to `main`'s; (4) no other class's GLB nodes, primitives or materials move; and, set once the writer took each part's material, (5) `glb_material_colours_vs_ifc` gains no element whose name or colour differs from Revit's; (6) on a split element, each see-through part's material is a style name Revit's export gives that element; and (7) every node of a split element carries one identity, the element's own entity index and class, which is what the viewer picks and tints by (`userData.entityIndex`). `tools/re/glb_see_through_vs_ifc.py` reads the GLB (each two-sided triangle counted once) and IfcOpenShell's triangles per style.
 
-Measure [46208598180](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46208598180) at `b1124037`, against `main`:
+Measure [46210609533](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46210609533) at `2157c9e0`, against `main`:
 
-| File | Windows | Lamps | Doors | Row 2, doors |
-| --- | --- | --- | --- | --- |
-| Core Interior | 6 of 6 | none | none Revit draws with both | 132 of 132 |
-| BIM4LCA office, as built | 269 of 269 | 43 of 43 | 69 of 73 | 195 of 195 |
-| BIM4LCA office, timber permit | 265 of 265 | 44 of 44 | 70 of 72 | 193 of 193 |
-| BIM4LCA housing, concrete as built | 64 of 64 | none | 9 of 17 | 55 of 55 |
-| BIM4LCA housing, timber as built | 64 of 64 | none | 9 of 17 | 57 of 57 |
+| File | Row 1, windows | Row 1, lamps | Row 1, doors | Row 2, doors | Rows 6 and 7, split elements |
+| --- | --- | --- | --- | --- | --- |
+| Core Interior | 6 of 6 | none | none Revit draws with both | 132 of 132 | 6 of 6 |
+| BIM4LCA office, as built | 269 of 269 | 43 of 43 | 69 of 73 | 195 of 195 | 385 of 385 |
+| BIM4LCA office, timber permit | 265 of 265 | 44 of 44 | 70 of 72 | 193 of 193 | 381 of 381 |
+| BIM4LCA housing, concrete as built | 64 of 64 | none | 9 of 17 | 55 of 55 | 74 of 74 |
+| BIM4LCA housing, timber as built | 64 of 64 | none | 9 of 17 | 57 of 57 | 74 of 74 |
 
-On `main` every row 1 reads 0: a window is drawn whole in a translucent colour, a door whole in one material. Row 3 holds on these five files and on every model Measure holds, the held-out files included (Measure [46204787198](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46204787198), 120 of 120 exports and 102 of 102 diagnostics, before each part took its own material, which changes the GLB only). Row 4 holds. Row 5 holds, but by construction: `glb_material_colours_vs_ifc` puts every element Revit draws in several styles, as every split element is, in a count it does not compare, so a part's material cannot fail it; that count moves (the office as built 282 to 1,015 nodes) and its name and colour rows do not. Whether a part's material is one Revit's export names on the element is row 6. These files hold no window or lamp Revit draws opaque, so row 2 is measured on doors only.
+On `main` every row 1 reads 0: a window is drawn whole in a translucent colour, a door whole in one material. Row 3 holds on these five files and on every model Measure holds, the held-out files included (Measure [46204787198](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46204787198), 120 of 120 exports and 102 of 102 diagnostics, before each part took its own material, which changes the GLB only). Row 4 holds. Row 5 holds, but by construction: `glb_material_colours_vs_ifc` puts every element Revit draws in several styles, as every split element is, in a count it does not compare, so a part's material cannot fail it; that count moves (the office as built 282 to 1,015 nodes) and its name and colour rows do not. Row 6 holds: every see-through part's material on every split element is a style name Revit's export gives that element. Row 7 holds: every node of every split element carries the element's own entity index and class. These files hold no window or lamp Revit draws opaque, so row 2 is measured on doors only.
 
 **The misses.** The housing's 17 doors include 7 (1526131, 1666619, 2138273, 2138730, 2138733, 2138746, 2138747, its UO-5 doors) that are record boxes in rvt-rs's export: their symbol's saved graphics pass the default graph value budget while decoding (`partial: current symbol graphics ... native field value budget exceeded`, read on the concrete file), so they keep one material. The other misses are doors 1555223 (housing) and 1382481, 1623922, 3444654 and 3448563 (office), whose glass Revit's export styles on an `IfcExtrudedAreaSolid` that IfcOpenShell meshes to no triangles: there the writer draws 27 to 39 ft² of glass where Revit's side reads 0. Why that extrusion meshes to nothing is not read.
 
@@ -46,8 +46,8 @@ On `main` every row 1 reads 0: a window is drawn whole in a translucent colour, 
 ## 5. Reproduce
 
 ```sh
-# rows 1 to 5 on the five files (the scorers come from --ref; on main once this lands)
-gh workflow run measure.yml --ref main -f ref=b1124037ea81f6e258d4a14013421dd14e515ef3 -f base=main -f nordic=true -f models="core-interior nordic-office-as-built nordic-office-timber-permit nordic-housing-concrete-as-built nordic-housing-timber-as-built" -f scorers="glb_see_through_vs_ifc glb_material_colours_vs_ifc gltf"
+# rows 1 to 7 on the five files (the scorers come from --ref; on main once this lands)
+gh workflow run measure.yml --ref main -f ref=2157c9e0f708b765bb5217024b7a5048990889f3 -f base=main -f nordic=true -f models="core-interior nordic-office-as-built nordic-office-timber-permit nordic-housing-concrete-as-built nordic-housing-timber-as-built" -f scorers="glb_see_through_vs_ifc glb_material_colours_vs_ifc gltf"
 # what the writer splits on the 2024 samples
-gh workflow run measure.yml --ref main -f ref=b1124037ea81f6e258d4a14013421dd14e515ef3 -f base=none -f samples=true -f sample_years="2024 2024" -f models=- -f scorers=none -f probe=probe_2112_part_runs
+gh workflow run measure.yml --ref main -f ref=2157c9e0f708b765bb5217024b7a5048990889f3 -f base=none -f samples=true -f sample_years="2024 2024" -f models=- -f scorers=none -f probe=probe_2112_part_runs
 ```
