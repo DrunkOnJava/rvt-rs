@@ -724,9 +724,9 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                 // #2112: a door, window or lamp whose parts are of glass and of
                 // other materials, each part drawn at its own material's alpha.
                 let runs = model
-                    .part_transparencies
+                    .part_materials
                     .get(&entity_index)
-                    .map(|runs| order_by_alpha(&mut mesh, runs))
+                    .map(|runs| order_by_material(&mut mesh, runs))
                     .unwrap_or_default();
                 let accessors = push_mesh(&mut doc, &mut bin, &mesh)?;
                 Some((accessors, body_matrix, runs))
@@ -997,13 +997,13 @@ fn opaque_category_material(ifc_type: &str) -> Material {
 
 /// An element's drawn body: its (POSITION, indices) accessors, its matrix, and
 /// its runs of triangles by alpha, empty for one material over the whole body.
-type Drawn = ((usize, usize), [f32; 16], Vec<AlphaRun>);
+type Drawn = ((usize, usize), [f32; 16], Vec<MaterialRun>);
 
 /// A span of a body's triangles drawn in one material (#2112): `material` is
 /// the model material its parts' render style names, `None` for the element's
 /// own.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct AlphaRun {
+struct MaterialRun {
     first: usize,
     count: usize,
     material: Option<usize>,
@@ -1011,10 +1011,10 @@ struct AlphaRun {
 
 /// Reorder `mesh`'s triangles part by part into one span per material its parts
 /// name (each part's triangles and material,
-/// [`super::IfcModel::part_transparencies`]), and return the spans. Empty, and
+/// [`super::IfcModel::part_materials`]), and return the spans. Empty, and
 /// `mesh` left as it was, when the runs do not cover its triangles exactly or
 /// name one material only.
-fn order_by_alpha(mesh: &mut body_geometry::Mesh, runs: &[super::PartRun]) -> Vec<AlphaRun> {
+fn order_by_material(mesh: &mut body_geometry::Mesh, runs: &[super::PartRun]) -> Vec<MaterialRun> {
     let total: usize = runs.iter().map(|run| run.triangles).sum();
     // A face set is drawn two-sided: its triangles, then each again wound the
     // other way, in the same order (`body_geometry::solid_mesh`).
@@ -1047,7 +1047,7 @@ fn order_by_alpha(mesh: &mut body_geometry::Mesh, runs: &[super::PartRun]) -> Ve
     let mut triangles = Vec::with_capacity(total * copies);
     let mut spans = Vec::with_capacity(groups.len());
     for (material, group) in groups {
-        spans.push(AlphaRun {
+        spans.push(MaterialRun {
             first: triangles.len(),
             count: group.len(),
             material,

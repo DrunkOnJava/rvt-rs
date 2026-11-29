@@ -309,12 +309,10 @@ fn local_mesh(
 /// (42,020 of the office's 42,068 door, window and light parts).
 const PART_STYLE_REVIT_VERSIONS: &[u32] = &[2024];
 
-/// Each material's index in the model's materials and its transparency, by its
-/// ElementId, where the model holds a material of that name (#2112).
-fn part_style_transparencies(
-    rf: &mut crate::RevitFile,
-    model: &IfcModel,
-) -> BTreeMap<i64, (usize, Option<f64>)> {
+/// Each material's index in the model's materials, by its ElementId, where the
+/// model holds a material of that name whose colour it read (#2112), as the glTF
+/// writer takes a type's one material only where its colour was read.
+fn part_style_materials(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap<i64, usize> {
     let Some(release) = model
         .global_ids
         .revit_version
@@ -329,11 +327,12 @@ fn part_style_transparencies(
     let Ok(names) = crate::partition_materials::scan_material_names(rf, release, &declared) else {
         return BTreeMap::new();
     };
-    let by_name: BTreeMap<&str, (usize, Option<f64>)> = model
+    let by_name: BTreeMap<&str, usize> = model
         .materials
         .iter()
         .enumerate()
-        .map(|(index, m)| (m.name.as_str(), (index, m.transparency)))
+        .filter(|(_, m)| m.color_packed.is_some())
+        .map(|(index, m)| (m.name.as_str(), index))
         .collect();
     names
         .iter()
@@ -345,9 +344,10 @@ fn part_style_transparencies(
 /// out, each with its part's material's transparency; `None` unless at least
 /// one part is see-through and at least one is not, where one alpha for the
 /// whole body would draw it all glass or none.
-fn part_transparency_runs(
+fn part_material_runs(
     primitives: &[Primitive],
-    styles: &BTreeMap<i64, (usize, Option<f64>)>,
+    styles: &BTreeMap<i64, usize>,
+    materials: &[super::MaterialInfo],
 ) -> Option<Vec<super::PartRun>> {
     let runs: Vec<super::PartRun> = primitives
         .iter()
@@ -357,11 +357,9 @@ fn part_transparency_runs(
                 .iter()
                 .filter(|t| t.iter().all(|&v| (v as usize) < primitive.vertices.len()))
                 .count();
-            let style = styles.get(&primitive.render_style_id);
             super::PartRun {
                 triangles: count,
-                transparency: style.and_then(|(_, t)| *t),
-                material_index: style.map(|(index, _)| *index),
+                material_index: styles.get(&primitive.render_style_id).copied(),
             }
         })
         .filter(|run| run.triangles > 0)
@@ -369,7 +367,8 @@ fn part_transparency_runs(
     // See-through as the glTF writer draws it: an alpha below 1 in f32, so that a
     // transparency of 2.35e-38 (the "Render Material" ones) is opaque.
     let clear = |run: &super::PartRun| {
-        run.transparency
+        run.material_index
+            .and_then(|index| materials.get(index)?.transparency)
             .is_some_and(|t| t.is_finite() && ((1.0 - t.clamp(0.0, 1.0)) as f32) < 1.0)
     };
     (runs.iter().any(clear) && !runs.iter().all(clear)).then_some(runs)
@@ -704,7 +703,8 @@ pub fn attach_scoped_with_limits_and_control(
     let mut seen: BTreeSet<u64> = BTreeSet::new();
     // #2112: each saved part's render style is a material's ElementId; its
     // transparency is that material's, as the model read it by name.
-    let style_transparency = part_style_transparencies(rf, model);
+    let style_materials = part_style_materials(rf, model);
+    let part_material_info = model.materials.clone();
     let mut part_runs: Vec<(usize, Vec<super::PartRun>)> = Vec::new();
     // Each element is taken as it is meshed and its decoded graphs freed with
     // its batch of shared symbols, rather than all held until the last one is
@@ -886,7 +886,7 @@ pub fn attach_scoped_with_limits_and_control(
                 "IFCDOOR" | "IFCWINDOW" | "IFCLIGHTFIXTURE"
             );
             if let Some(runs) = has_parts
-                .then(|| part_transparency_runs(primitives, &style_transparency))
+                .then(|| part_material_runs(primitives, &style_materials, &part_material_info))
                 .flatten()
             {
                 part_runs.push((*index, runs));
@@ -1012,7 +1012,7 @@ pub fn attach_scoped_with_limits_and_control(
     )?;
     drop_column_box_quantities(model, &column_volumes);
     shorten_column_box_lengths(model, &column_heights);
-    model.part_transparencies.extend(part_runs);
+    model.part_materials.extend(part_runs);
     let moved = add_mesh_volumes(model, &volumes, &members);
     follow_mesh_span(model, &moved);
     add_mullion_surface_areas(model, &members);

@@ -266,12 +266,11 @@ pub struct IfcModel {
     pub container_ramps: std::collections::BTreeSet<usize>,
     /// For a door, window or light fixture drawn from its saved graphics whose
     /// parts are of see-through and other materials, by index in `entities`:
-    /// each part's triangles in the order its body holds them, and the
-    /// transparency of the material its render style names (#2112), `None`
-    /// where no transparency was read for it. The glTF writer draws each
-    /// see-through run at its own alpha.
+    /// each part's triangles in the order its body holds them, and the model
+    /// material its render style names (#2112). The glTF writer draws each part
+    /// in that material.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub part_transparencies: std::collections::BTreeMap<usize, Vec<PartRun>>,
+    pub part_materials: std::collections::BTreeMap<usize, Vec<PartRun>>,
 }
 
 /// A layered element's layers across its thickness (RE-53).
@@ -309,16 +308,15 @@ pub struct LayerBand {
 }
 
 /// One saved part's triangles in a door's, window's or light fixture's body,
-/// and the transparency of the material its render style names (#2112).
+/// and the material its render style names (#2112).
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub struct PartRun {
     /// How many of the body's triangles, in order, the part holds.
     pub triangles: usize,
-    /// Its material's transparency, 0 to 1; `None` where none was read.
-    pub transparency: Option<f64>,
     /// Its material, by index in `IfcModel::materials`, where the model holds one
-    /// of the name its render style's material has.
+    /// of the name its render style's material has and read its colour; `None`
+    /// where it does not, and the part takes the element's material.
     pub material_index: Option<usize>,
 }
 
@@ -1304,7 +1302,7 @@ impl Exporter for PlaceholderExporter {
             wall_profile_height_checks: Default::default(),
             port_joins_left_out: Default::default(),
             container_ramps: Default::default(),
-            part_transparencies: Default::default(),
+            part_materials: Default::default(),
         })
     }
 }
@@ -1875,7 +1873,7 @@ fn export_rvt_doc_reporting(
         wall_profile_height_checks,
         port_joins_left_out,
         container_ramps,
-        part_transparencies: Default::default(),
+        part_materials: Default::default(),
     })
 }
 

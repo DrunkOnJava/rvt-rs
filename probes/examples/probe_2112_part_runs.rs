@@ -54,11 +54,11 @@ fn main() -> anyhow::Result<()> {
             m.name, m.transparency
         );
     }
-    println!("part runs {} elements", model.part_transparencies.len());
+    println!("part runs {} elements", model.part_materials.len());
     // Whether each element's runs still cover its final body: the glTF writer draws
     // them only where they do (once or twice, a body drawn two-sided).
     let mut tally: std::collections::BTreeMap<(String, String, bool), usize> = Default::default();
-    for (index, runs) in &model.part_transparencies {
+    for (index, runs) in &model.part_materials {
         let total: usize = runs.iter().map(|run| run.triangles).sum();
         let Some(rvt::ifc::entities::IfcEntity::BuildingElement {
             ifc_type,
