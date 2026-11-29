@@ -36,6 +36,7 @@ Measure [46297507317](https://github.com/DrunkOnJava/rvt-rs/actions/runs/4629750
   - That is 1 flight on each housing and office model, and 5 on each office terrain model.
   - The four housing flights at 1,500 mm (concrete and timber, as built and at permit) are among them, so the match is not only a 1,000 mm value. That evidence is one ramp, 1347699, in four saves of one project.
   - The flights carry their ramp's Tag, so the census scores them on a key that ramp and flight share, against the object Revit's export holds there.
+  - The census cannot tell which entity holds the set, so it was read in rvt-rs's own IFC of the concrete housing on terrain (Measure [46303379188](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46303379188), `keep_ifc`, at `d2d47991`). Its `IfcRampFlight` #5937 holds `Qto_RampFlightBaseQuantities` with `Width` 1.0 m, and its `IfcRamp` #5917 holds no quantity set, as in Revit's export.
   - The scorer diff holds only these 24 lines: no other value of any census moved.
 - **Held-out models:** 18 of 18 exports are byte-identical to `main`'s, so none of them holds a container ramp this change reaches. They show it changes nothing else there, not that it is right on a held-out ramp.
 - **`same-project gates`:** pass on `f41cda97`.
