@@ -1,24 +1,29 @@
-//! #2110: which text parameters a file's stair and flight types hold, to see
-//! whether they set the predefined type Revit's IFC4 export writes on them.
+//! #2110: whether a file's stairs, runs and their types set the IFC export
+//! parameters that decide the predefined type Revit's IFC4 export writes.
 //!
 //! FACT under test: revit-ifc (CLEANROOM.md source 5;
 //! `ExporterUtil.GetExportTypeFromTypeParameter` and
 //! `GetIFCExportElementParameterInfo`) takes a stair or flight type's
-//! predefined type from two parameters a user can set on the Revit type,
-//! `IFC_EXPORT_PREDEFINEDTYPE_TYPE` and `IFC_EXPORT_ELEMENT_TYPE_AS`. On the
-//! element, it reads `IFC_EXPORT_PREDEFINEDTYPE` and `IFC_EXPORT_ELEMENT_AS`
-//! first. A run's own style can give only an IFC4 flight type or `NOTDEFINED`
+//! predefined type from `IFC_EXPORT_PREDEFINEDTYPE_TYPE` and
+//! `IFC_EXPORT_ELEMENT_TYPE_AS` on the Revit type, and an element's from
+//! `IFC_EXPORT_PREDEFINEDTYPE` and `IFC_EXPORT_ELEMENT_AS`, before anything
+//! else. A run's own style can give only an IFC4 flight type or `NOTDEFINED`
 //! (`StairsExporter.GetValidatedStairFlightType`). On the reporter's Revit
 //! 2027 model, three exports write 9 flight types and 7 stairs `USERDEFINED`
-//! with an `ElementType` of `NOTDEFINED`, and Snowdon Towers' export writes
-//! none. If CHL's types hold one of those parameters, that is where the value
-//! comes from. Which built-in id each parameter has in a file is not known
-//! yet, so this prints every text parameter a record holds, with its id.
+//! with an `ElementType` of `NOTDEFINED`, while Snowdon Towers' export writes
+//! none. If CHL's types set one of those parameters, that is where the value
+//! comes from.
 //!
-//! Output, one line per record of a stair, run, landing or their types:
-//!   record <id> <class> name=<type name, or -> text_params=<count>
-//!   param <id> <parameter id> <value as JSON, cut at 200 characters>
-//! and a last line `classes <class=count ...>`.
+//! The parameters are read by the reader rvt-rs already has
+//! (`partition_ifc_export_overrides::scan_export_parameters`, RE-45). Records of
+//! class `StairsElement`, `StairsRun`, `StairsLanding`, `StairsType`,
+//! `StairsRunType` and `StairsLandingType` say which elements to report.
+//!
+//! Output, one line per such record:
+//!   record <id> <class> name=<type name, or -> export_as=<v|-> predefined=<v|->
+//!     type_export_as=<v|-> type_predefined=<v|->
+//! then `classes <class=count ...>`, and `with_parameters <class=count ...>`
+//! counting the records that set any of the four.
 //!
 //! Usage:
 //!   cargo run --profile ci -p rvt-probes --example probe_2110_stair_type_parameters -- MODEL.rvt
@@ -27,9 +32,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rvt::RevitFile;
 use rvt::research::native_document::{Options, extract_graphs};
+use rvt::research::partition_ifc_export_overrides::scan_export_parameters;
 
 const CLASSES: [&str; 6] = [
-    "Stairs",
+    "StairsElement",
     "StairsRun",
     "StairsLanding",
     "StairsType",
@@ -40,8 +46,11 @@ const CLASSES: [&str; 6] = [
 fn main() -> anyhow::Result<()> {
     let path = std::env::args().nth(1).expect("usage: MODEL.rvt");
     let mut rf = RevitFile::open(&path)?;
+    let version = rf.basic_file_info()?.version;
+    let declared = rvt::elem_table::declared_ids(&rvt::elem_table::parse_records(&mut rf)?);
+    let parameters = scan_export_parameters(&mut rf, version, &declared)?;
     let selected_classes: BTreeSet<String> = CLASSES.iter().map(|c| c.to_string()).collect();
-    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut records: BTreeMap<u64, (String, String)> = BTreeMap::new();
     extract_graphs(
         &mut rf,
         &Options {
@@ -49,51 +58,55 @@ fn main() -> anyhow::Result<()> {
             ..Options::default()
         },
         |record| {
-            let Some(graph) = record.graph.as_ref() else {
-                return Ok(());
-            };
-            let id = record.identity.element_id;
             let class = record.class_name.clone().unwrap_or_default();
-            *counts.entry(class.clone()).or_default() += 1;
-            let name = graph
-                .objects
-                .iter()
-                .find(|o| o.class_name == "SymbolInfo")
-                .and_then(|o| o.fields.get("m_name")?.as_str())
+            let name = record
+                .graph
+                .as_ref()
+                .and_then(|graph| {
+                    graph
+                        .objects
+                        .iter()
+                        .find(|o| o.class_name == "SymbolInfo")
+                        .and_then(|o| o.fields.get("m_name")?.as_str())
+                })
                 .unwrap_or("-")
                 .to_string();
-            let params: Vec<(i64, String)> = graph
-                .objects
-                .iter()
-                .filter(|o| o.class_name == "ParamValueSetAString")
-                .filter_map(|o| o.fields.get("m_paramSet")?.as_array())
-                .flatten()
-                .filter_map(|value| {
-                    let param = value
-                        .get("m_paramId")?
-                        .get("m_id")?
-                        .get("m_id64")?
-                        .as_i64()?;
-                    let text: String = value
-                        .get("m_value")?
-                        .to_string()
-                        .chars()
-                        .take(200)
-                        .collect();
-                    Some((param, text))
-                })
-                .collect();
-            println!(
-                "record {id} {class} name={name} text_params={}",
-                params.len()
-            );
-            for (param, text) in params {
-                println!("param {id} {param} {text}");
-            }
+            records.insert(record.identity.element_id, (class, name));
             Ok(())
         },
     )?;
-    let census: Vec<String> = counts.iter().map(|(c, n)| format!("{c}={n}")).collect();
-    println!("classes {}", census.join(" "));
+    let show = |value: &Option<String>| value.clone().unwrap_or_else(|| "-".into());
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut with: BTreeMap<String, usize> = BTreeMap::new();
+    for (id, (class, name)) in &records {
+        *counts.entry(class.clone()).or_default() += 1;
+        let set = u32::try_from(*id)
+            .ok()
+            .and_then(|id| parameters.get(&id))
+            .cloned()
+            .unwrap_or_default();
+        let any = set.export_as.is_some()
+            || set.predefined_type.is_some()
+            || set.type_export_as.is_some()
+            || set.type_predefined_type.is_some();
+        if any {
+            *with.entry(class.clone()).or_default() += 1;
+        }
+        println!(
+            "record {id} {class} name={name} export_as={} predefined={} type_export_as={} type_predefined={}",
+            show(&set.export_as),
+            show(&set.predefined_type),
+            show(&set.type_export_as),
+            show(&set.type_predefined_type),
+        );
+    }
+    let census = |map: &BTreeMap<String, usize>| {
+        map.iter()
+            .map(|(c, n)| format!("{c}={n}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    println!("classes {}", census(&counts));
+    println!("with_parameters {}", census(&with));
     Ok(())
 }
