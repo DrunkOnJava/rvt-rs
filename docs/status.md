@@ -789,9 +789,10 @@ alone, and the flight's own sets are not written yet.
 (`reports/element-framing/RE-499-ramp-flights.md`).
 **RE-500 (2026-11-28)** draws a Revit 2024 door, window or lamp whose saved
 parts are of see-through and other materials with its see-through parts in the
-material their render style names and the rest in the element's, in the GLB,
-so its glass is see-through and the rest is not, where the whole element took
-one material. On the BIM4LCA
+material their render style names and the rest opaque, in the element's
+material or rvt-rs's category colour where that material is see-through, in the
+GLB, so its glass is see-through and the rest is not, where the whole element
+took one material. On the BIM4LCA
 files and Core Interior every window and lamp Revit draws with both kinds, and
 69 of 73 and 70 of 72 such doors on the office's two files, read within 10 per
 cent of the see-through area Revit's own export gives them; the housing's doors
