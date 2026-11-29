@@ -44,7 +44,7 @@ On `main` every row 1 reads 0: a window is drawn whole in a translucent colour, 
 
 ```sh
 # rows 1 to 5 on the five files (the scorers come from --ref; on main once this lands)
-gh workflow run measure.yml --ref main -f ref=<commit> -f base=main -f nordic=true -f models="core-interior nordic-office-as-built nordic-office-timber-permit nordic-housing-concrete-as-built nordic-housing-timber-as-built" -f scorers="glb_see_through_vs_ifc glb_material_colours_vs_ifc gltf"
+gh workflow run measure.yml --ref main -f ref=b1124037ea81f6e258d4a14013421dd14e515ef3 -f base=main -f nordic=true -f models="core-interior nordic-office-as-built nordic-office-timber-permit nordic-housing-concrete-as-built nordic-housing-timber-as-built" -f scorers="glb_see_through_vs_ifc glb_material_colours_vs_ifc gltf"
 # what the writer splits on the 2024 samples
-gh workflow run measure.yml --ref main -f ref=<commit> -f base=none -f samples=true -f sample_years="2024 2024" -f models=- -f scorers=none -f probe=probe_2112_part_runs
+gh workflow run measure.yml --ref main -f ref=b1124037ea81f6e258d4a14013421dd14e515ef3 -f base=none -f samples=true -f sample_years="2024 2024" -f models=- -f scorers=none -f probe=probe_2112_part_runs
 ```
