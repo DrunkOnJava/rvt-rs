@@ -48,7 +48,7 @@ pub struct TypedProductionAppend {
     pub container_ramps: std::collections::BTreeSet<usize>,
     /// The width of each of `container_ramps` whose record holds one, feet
     /// (#2186): its flight's `Qto_RampFlightBaseQuantities.Width`.
-    pub ramp_flight_widths: std::collections::BTreeMap<usize, f64>,
+    pub ramp_flight_widths: BTreeMap<usize, f64>,
     /// Named materials recovered from partition / typed Material rows.
     pub materials: Vec<MaterialInfo>,
     /// Production class histogram (Level / Floor / Material / …).
