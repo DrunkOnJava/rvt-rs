@@ -21,9 +21,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rvt::RevitFile;
+use rvt::research::graph_value::Fv;
 use rvt::research::native_document::{Options, extract_graphs};
 
-fn id_of(value: &serde_json::Value) -> Option<i64> {
+fn id_of(value: &Fv) -> Option<i64> {
     value.get("m_id")?.get("m_id64")?.as_i64()
 }
 
