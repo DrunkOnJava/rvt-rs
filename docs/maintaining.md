@@ -512,7 +512,8 @@ warn or a fail found in what was compared stays. The check lands on the commit
 Measure measured, which the compare job takes from the plan job's resolved refs
 (a shard job runs the measured code, so its `commit.txt` is not trusted), and
 which is found again through the API: the same-repository pull request whose
-head or merge commit it is, or else the one open pull request that holds it,
+head or merge commit it is, or else the one open pull request that holds it (or
+the pull request a maintainer names with `-f pr`, below),
 since a head moves on after Measure starts (the MCP contract sync alone does).
 The verdict stays on the commit that was measured, and reads the pull request's
 Summary as it is then. If several open pull requests hold the commit, or it is a
@@ -632,8 +633,10 @@ Measure's `ifc.sha256` is what says that an export is identical.
   the check's summary says so on a fail), then measure the new head. A Summary
   that only names the area ("improves rooms") covers nothing. `NOT MEASURED` is
   neither: it names its cause, and the check is run again once the cause is gone.
-- **NOT MEASURED, never a pass.** No key in the context, a pull request from a
-  fork or no same-repository pull request that holds the measured commit, a
+- **NOT MEASURED, never a pass.** No key in the context when the diff has
+  findings (an empty diff needs no call, so it can pass without one), a pull request from a
+  fork that no maintainer named or no same-repository pull request that holds
+  the measured commit, a
   pull request with no `## Summary` or an empty one (the template's comment
   alone) when the diff has findings, HTTP 402 or a 429 for exhausted quota (the
   credit is out; not retried), a key refused, a reply from another model than the
@@ -657,7 +660,13 @@ Measure's `ifc.sha256` is what says that an export is identical.
   they post nothing (see the trust bullet). Run it
   again with `gh run rerun <semantic check run>`, or score a Measure run from
   main with `gh workflow run semantic-check.yml --ref main -f run_id=<Measure run
-  id>`.
+  id>`. A pull request from a fork is never found by its commit (#2225: GitHub
+  does not tie it to the commit while it is open, and the check would not take a
+  fork's anyway, since anyone can open one): its verdict says to name it, and
+  names it while its head is still the measured commit, and a maintainer scores
+  it by adding `-f pr=<number>`. The named pull request must be into this
+  repository and hold the measured commit, and the check says whose it is and who
+  last edited its description, when.
 - **Cost.** Jev bills $0.042 per million input tokens; a diff of a few hundred
   kilobytes costs well under a cent, so the results are not cached (the Actions
   cache is not private to the workflows that write it, and the artifact of the
