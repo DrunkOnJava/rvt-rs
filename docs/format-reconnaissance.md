@@ -2816,8 +2816,20 @@ controls retain their existing refusals.
 
 Run `cargo run --profile ci -p rvt-probes --example probe_plane_cylinder_shared_boundary`
 to print the generated cases. Add `-- --check` to require matching
-emitted chains and check that their vertices lie on the plane. The
-oblique cases currently fail that assertion.
+emitted chains, verify opposite traversal and check that their vertices
+lie on the plane. The oblique cases fail that assertion under the default
+policy.
+
+The opt-in strip planner (2026-11-30, #2085) evaluates the extra U
+knots on the plane–cylinder intersection when stored model-space
+samples agree and the cylinder retains an unambiguous oblique span
+in a single trim loop. With `RVT_AGREEING_STRIP_PLAN=1`, the three
+generated oblique cuts each emit 44 matching segments per face with
+opposite traversal. The level and disagreement controls keep their
+prior results. On each of the two public BIM4LCA housing checks, seven
+previously mismatching classified chains match, one stays matched and
+seven remain unclassified. Their emitted IFCs and diagnostics are
+identical across both arms.
 
 ## Addendum — views, sheets and placed viewports from the native records (#1117, 2026-11-26)
 

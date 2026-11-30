@@ -9,6 +9,9 @@ pub enum SavedMeshRecovery {
     Standard,
     /// Try the experimental trim and shared-edge recovery on eligible faces.
     SharedBoundary,
+    /// Use [`Self::SharedBoundary`] and plan matching oblique plane–cylinder
+    /// edges when the saved samples agree.
+    SharedBoundaryWithAgreeingStrip,
 }
 
 #[cfg(feature = "unstable-research")]
@@ -19,9 +22,24 @@ thread_local! {
 pub(crate) fn switch_enabled(read_environment: impl FnOnce() -> bool) -> bool {
     #[cfg(feature = "unstable-research")]
     if let Some(recovery) = RECOVERY.get() {
-        return matches!(recovery, SavedMeshRecovery::SharedBoundary);
+        return matches!(
+            recovery,
+            SavedMeshRecovery::SharedBoundary | SavedMeshRecovery::SharedBoundaryWithAgreeingStrip
+        );
     }
     read_environment()
+}
+
+pub(crate) fn agreeing_strip_enabled() -> bool {
+    #[cfg(feature = "unstable-research")]
+    {
+        if let Some(recovery) = RECOVERY.get() {
+            return recovery == SavedMeshRecovery::SharedBoundaryWithAgreeingStrip;
+        }
+        std::env::var_os("RVT_AGREEING_STRIP_PLAN").is_some_and(|value| value == "1")
+    }
+    #[cfg(not(feature = "unstable-research"))]
+    false
 }
 
 #[cfg(not(feature = "unstable-research"))]
