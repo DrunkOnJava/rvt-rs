@@ -4,7 +4,7 @@
 **Issues:** #2104 (step 2), #2214 (this change); follows RE-495 (step 1, two cylinders, #2107) and RE-496 (the half chord, #2116).
 **Artefacts:** the BIM4LCA office and housing files (VTT, CC BY-SA 4.0; Revit 2024), each with Revit's own IFC4 export; RE1 Architecture (Revit 2025, MIT); the held-out models; Autodesk's sample projects of Revit 2015 to 2027 and Snowdon Towers' 2024 samples, which have no Revit export in Measure.
 **Probes:** `probe_2098_face_cracks`, at `6e5b76bf` (`refs/archive/2026-11-30/research-2104-step2-census`) and `e8726b50` (branch `research/2104-edge-qualify`). It reads every body where a curved face shares an edge with a plane, a cylinder or another curved face, and that edge crosses both of the curved face's parameters. For each, it counts the boundary vertices farther than a bound from every other face.
-**Status:** positive on the pairs it closes, with one pair left out. Two of the rows registered for this version failed: the distance to Revit's export grew on 78 scored bodies, and railing 176909's volume moved (§3). Nine bodies change with no gap closing (§3), so the rule is to be narrowed to the spans where the two faces part.
+**Status:** positive on the pairs it closes, with one pair left out. Two of the rows registered for this version failed: the distance to Revit's export grew on 78 scored bodies, and railing 176909's volume moved (§3). Nine bodies change with no gap closing (§3). Narrowing the rule to the spans where the two faces part was measured two ways and fails both times (§4): no bound keeps the closures and spares the bodies that only move.
 
 ## 1. The rule
 
@@ -54,9 +54,29 @@ Past 0.0015 ft the count falls from 380 to 10. The census's triangles rise from 
 - **Autodesk's samples have no Revit export in Measure.** On the advanced samples, railing 176909's volume falls from 0.0278656 to 0.0278430 m³ (0.08 per cent) in each 2023 to 2027 save. The 2015 to 2020 saves, which Measure does score against an export, do not move. Which value is nearer the railing is not read.
 - **A ruled face and a two-loop plane (4)** is outside this rule.
 
-## 4. Reproduce
+## 4. Narrowing it: a measured negative
+
+Each way of narrowing named its bound before its run: a span is refined only where the two faces part by more than half the cylinder's chord, 0.0005 ft (RE-496). The test, also named first: the bodies that closed gaps (the housing WCs, railing 176909, Snowdon's toilets, the basic sample's 420270) keep at least one such span, and the downpipes that move for nothing (`HLV-2.ST120`, `HLV-3.ST70`) have none.
+
+- **The two surfaces at the middle of each face's own samples** ([run 46420489364](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46420489364), probe at `27e44740`, `refs/archive/2026-11-30/research-2104-mid-parting`). It overstates, as it counts slide along the edge, which opens no gap: on the 2024 basic sample, graph 785282's two surfaces of revolution part by up to 0.0124 ft on all 144 spans, and no body on that file has a gap between two such faces. Dropped before the test was read.
+- **Each face's mid-span point's distance from the other face's surface** ([run 46429674078](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46429674078), `refs/archive/2026-11-30/research-2104-span-distance`, read through the rule's own qualification; no edge failed to read):
+
+| Body | Should | Largest distance (ft) | Spans past 0.0005 ft |
+|---|---|---:|---:|
+| downpipes `HLV-2.ST120` (1765803 and others) | none | 0.000612 | 3 of 18 |
+| downpipes `HLV-3.ST70` (1764841, 1764866) | none | 0.000302 | 0 of 18 |
+| railing 176909 | some | 0.000228 | 0 of 180 |
+| WCs (1567091 and others) | some | 0.003054 | 26 of 26 |
+| Snowdon's toilets (908381 and others) | some | 0.001267 | 37 of 37 |
+| the basic sample's 420270 | some | 0.001785 | 26 of 48 |
+
+The railing closes its gaps at a smaller distance than the `HLV-2.ST120` downpipes reach, so no bound on this distance both keeps the railing's closures and spares those downpipes. The bound stays as named; no third measure is tried.
+
+## 5. Reproduce
 
 ```text
 gh workflow run measure.yml --ref main -f ref=4cc93717467826fa7885f9b706d37823789806a1 -f base=main -f nordic=true -f r2025=true -f samples=true -f holdout=true
 gh workflow run measure.yml --ref main -f ref=4cc93717467826fa7885f9b706d37823789806a1 -f base=none -f nordic=true -f r2025=true -f samples=true -f scorers=none -f probe=probe_2098_face_cracks -f probe_scorer=-
+gh workflow run measure.yml --ref main -f ref=27e44740f5c574ee53f51ee15417c8e351837092 -f base=none -f nordic=true -f r2025=true -f samples=true -f scorers=none -f probe=probe_2098_face_cracks -f probe_scorer=-
+gh workflow run measure.yml --ref main -f ref=8d09ae96cf85325a56752c83a161cef90019c6ba -f base=none -f nordic=true -f r2025=true -f samples=true -f scorers=none -f probe=probe_2098_face_cracks -f probe_scorer=-
 ```
