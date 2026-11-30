@@ -1,8 +1,13 @@
-//! Public Autodesk 2023 sample projects listed in
+//! A generated Saved graphics file exercises recovery. The public Autodesk
+//! 2023 sample projects guard compatibility and graph limits, and are listed in
 //! research/autodesk-sample-projects.tsv. Put the RVTs in RVT_SAMPLE_PROJECTS_DIR
 //! with their year-prefixed names.
 
+#[path = "common/saved_recovery_fixture.rs"]
+mod saved_recovery_fixture;
+
 use rvt::control::{CancelToken, Stage, WalkerControl};
+use rvt::ifc::entities::{BrepTriangle, IfcEntity, SolidShape};
 use rvt::ifc::saved_meshes::{
     SavedMeshLimits, SavedMeshRecovery, SavedMeshReport, SavedMeshScope,
     attach_scoped_with_control, attach_scoped_with_limits_and_control,
@@ -82,6 +87,72 @@ fn legacy(
     let report = attach_scoped_with_control(file, &mut model, scope, &WalkerControl::default())
         .expect("legacy attach");
     (model, report)
+}
+
+#[test]
+fn generated_hermite_file_distinguishes_recovery_requests() {
+    let mut file = RevitFile::open_bytes(saved_recovery_fixture::synthetic_file())
+        .expect("open generated Saved graphics file");
+    let body = saved_recovery_fixture::boxed_model();
+    let mut attach = |recovery| {
+        let mut model = body.clone();
+        let report = attach_scoped_with_limits_recovery_and_control(
+            &mut file,
+            &mut model,
+            SavedMeshScope::All,
+            SavedMeshLimits::default(),
+            recovery,
+            &WalkerControl::default(),
+        )
+        .expect("attach the generated Saved face");
+        assert_eq!(report.candidates, 1, "the synthetic box is a candidate");
+        (model, report)
+    };
+
+    // These requests use one file and one process environment. Ignoring the
+    // policy would make both requests keep the box or both draw the face.
+    let standard = attach(SavedMeshRecovery::Standard);
+    let shared = attach(SavedMeshRecovery::SharedBoundary);
+    assert_eq!(standard.1.replaced, 0, "Standard must retain the box");
+    assert_eq!(shared.1.replaced, 1, "SharedBoundary must replace the box");
+    assert_same_attach(&attach(SavedMeshRecovery::Standard), &standard);
+
+    let IfcEntity::BuildingElement {
+        solid_shape: None,
+        extrusion: Some(_),
+        ..
+    } = &standard.0.entities[0]
+    else {
+        panic!("Standard lost the record box");
+    };
+    let IfcEntity::BuildingElement {
+        solid_shape:
+            Some(SolidShape::TriangulatedFaceSet {
+                vertices_feet,
+                triangles,
+            }),
+        ..
+    } = &shared.0.entities[0]
+    else {
+        panic!("SharedBoundary did not attach the recovered face");
+    };
+    assert_eq!(triangles.len(), 4);
+    let area: f64 = triangles
+        .iter()
+        .map(|&BrepTriangle(a, b, c)| {
+            let [a, b, c] = [a, b, c].map(|index| vertices_feet[index as usize]);
+            let twice_area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+            assert!(
+                twice_area > 0.,
+                "recovered face contains an inverted triangle"
+            );
+            0.5 * twice_area
+        })
+        .sum();
+    assert!(
+        (area - 1.).abs() < 1e-10,
+        "recovered unit-square area {area}"
+    );
 }
 
 #[test]
