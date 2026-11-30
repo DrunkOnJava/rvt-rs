@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""#2218: the active site that probe_2218_geo_site reads from a .rvt, against what Revit's own export writes.
+
+Usage: geo_site_vs_ifc.py <probe output> <revit-export.ifc>
+
+From the probe: ActiveGeoLocationTrackingElement's active GeoLocation, its InstanceInfo transform and the GeoSite
+it names (latitude, longitude, time zone, elevation). From the export: IfcSite RefLatitude, RefLongitude and
+RefElevation, the IfcSite placement's location and x axis, the model context's TrueNorth, and any IfcMapConversion
+with its IfcProjectedCRS. Each line says whether the two agree; nothing is inferred where a value is missing.
+"""
+import json
+import math
+import re
+import sys
+
+
+def probe_site(path):
+    objs = {}
+    for line in open(path, encoding="utf-8", errors="replace"):
+        m = re.match(r"obj (\d+) (\S+) obj(\d+) (\{.*)$", line.rstrip("\n"))
+        if m:
+            try:
+                objs.setdefault(int(m.group(1)), []).append((m.group(2), json.loads(m.group(4))))
+            except ValueError:
+                pass
+    active = None
+    for lst in objs.values():
+        for cls, f in lst:
+            if cls == "ActiveGeoLocationTrackingElement":
+                active = f["m_activeGeoLocationId"]["m_id"]["m_id64"]
+    if active is None:
+        return None
+    name = trf = sym = None
+    for cls, f in objs.get(active, []):
+        if cls == "GeoLocation":
+            name = f.get("m_name")
+        if cls == "InstanceInfo":
+            trf, sym = f["m_Trf"], f["m_symbolId"]["m_id"]["m_id64"]
+    site = next((f for cls, f in objs.get(sym, []) if cls == "GeoSite"), None)
+    return {"id": active, "name": name, "trf": trf, "site_id": sym, "site": site}
+
+
+def dms(radians):
+    degrees = math.degrees(radians)
+    sign = -1 if degrees < 0 else 1
+    degrees = abs(degrees)
+    d = int(degrees)
+    m = int((degrees - d) * 60)
+    s = int(((degrees - d) * 60 - m) * 60)
+    u = int(((((degrees - d) * 60 - m) * 60) - s) * 1e6)
+    return tuple(sign * v for v in (d, m, s, u))
+
+
+def step(path):
+    text = open(path, encoding="utf-8", errors="replace").read()
+    rows = dict(re.findall(r"^#(\d+)\s*=\s*(.*?);\s*$", text, re.M))
+    return text, rows
+
+
+def ref(rows, n):
+    return rows.get(n.lstrip("#"), "")
+
+
+def numbers(row):
+    return [float(x) for x in re.findall(r"-?\d+\.?\d*(?:E[-+]?\d+)?", row, re.I)]
+
+
+def main():
+    probe, ifc = sys.argv[1], sys.argv[2]
+    got = probe_site(probe)
+    text, rows = step(ifc)
+    site_row = next((r for r in rows.values() if r.upper().startswith("IFCSITE(")), None)
+    if got is None or got["site"] is None:
+        print("probe: no active GeoLocation with a GeoSite (NOT MEASURED)")
+        return
+    if site_row is None:
+        print("export: no IfcSite (NOT MEASURED)")
+        return
+    tuples = [tuple(int(x) for x in t) for t in re.findall(r"\((-?\d+),(-?\d+),(-?\d+)(?:,(-?\d+))?\)", site_row)][:2]
+    site = got["site"]
+    lat, lon = dms(site["m_dLatitude"]), dms(site["m_dLongitude"])
+    print(f"active GeoLocation {got['id']} '{got['name']}', GeoSite {got['site_id']}")
+    for label, mine, theirs in (("latitude", lat, tuples[0] if tuples else None), ("longitude", lon, tuples[1] if len(tuples) > 1 else None)):
+        print(f"{label}: rvt {mine} export {theirs} {'EQUAL' if mine == theirs else 'DIFFERENT'}")
+    args = re.match(r"IFCSITE\((.*)\)$", site_row, re.I).group(1)
+    refs = re.findall(r"#\d+", args)
+    elevation = re.findall(r",(-?\d+\.?\d*(?:E[-+]?\d+)?|\$),\$,\$\)?$", args)
+    print(f"elevation: rvt GeoSite {site.get('m_dElevation')} (feet, unread) export RefElevation {elevation[0] if elevation else '?'}")
+    print(f"time zone: rvt {site.get('m_dTimeZone')} (the export writes none)")
+    trf = got["trf"]
+    angle = math.degrees(math.atan2(trf["m_3x3"][0][1], trf["m_3x3"][0][0]))
+    print(f"rvt transform: origin {trf['m_or']} x axis {[round(v, 9) for v in trf['m_3x3'][0]]} angle {angle:.6f} deg")
+    placement = ref(rows, refs[1]) if len(refs) > 1 else ""
+    axis = ref(rows, re.findall(r"#\d+", placement)[-1]) if placement else ""
+    parts = re.findall(r"#\d+|\$", re.match(r"IFCAXIS2PLACEMENT3D\((.*)\)$", axis, re.I).group(1)) if axis.upper().startswith("IFCAXIS2PLACEMENT3D(") else []
+    loc = numbers(ref(rows, parts[0])) if parts and parts[0] != "$" else []
+    xdir = numbers(ref(rows, parts[2])) if len(parts) > 2 and parts[2] != "$" else [1.0, 0.0, 0.0]
+    export_angle = math.degrees(math.atan2(xdir[1], xdir[0])) if len(xdir) >= 2 else None
+    print(f"export IfcSite placement: location {loc} x axis {xdir} angle {export_angle if export_angle is None else round(export_angle, 6)} deg; "
+          f"angle {'EQUAL' if export_angle is not None and abs(export_angle - angle) < 1e-6 else 'DIFFERENT'} within 1e-6 deg (difference {None if export_angle is None else export_angle - angle})")
+    for ctx in (r for r in rows.values() if r.upper().startswith("IFCGEOMETRICREPRESENTATIONCONTEXT(")):
+        cargs = re.findall(r"#\d+|\$", ctx)
+        if len(cargs) >= 2 and cargs[-1] != "$":
+            tn = numbers(ref(rows, cargs[-1]))
+            if len(tn) >= 2:
+                print(f"export context TrueNorth {tn} angle {math.degrees(math.atan2(tn[1], tn[0])):.6f} deg")
+    for mc in (r for r in rows.values() if r.upper().startswith("IFCMAPCONVERSION(")):
+        crs = ref(rows, re.findall(r"#\d+", mc)[1]) if len(re.findall(r"#\d+", mc)) > 1 else ""
+        print(f"export {mc[:160]} | {crs[:120]}")
+    header = re.search(r"CoordinateReference \[[^\]]*\]", text[:4000])
+    print(f"export header: {header.group(0) if header else 'none'}")
+
+
+if __name__ == "__main__":
+    main()
