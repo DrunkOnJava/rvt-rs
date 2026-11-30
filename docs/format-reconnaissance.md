@@ -2835,7 +2835,7 @@ identical across both arms. Measure with the strip plan alone turned on ([464824
 samples of 2023 to 2027. No body changes its source and no class's count
 against Revit's export moves; on the office as built the 25 railings that
 move keep their count of vertices more than 0.001 ft from the other
-export's surface, both ways ([46490128276](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46490128276)). The policy
+export's surface, both ways ([46490128276](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46490128276); the count is `research-tools/2222/` on `refs/archive/2026-11-30/2222-office-count`). The policy
 `SharedBoundaryWithAgreeingStrip` also turns on the five other recovery
 switches, a combination not yet on Measure.
 

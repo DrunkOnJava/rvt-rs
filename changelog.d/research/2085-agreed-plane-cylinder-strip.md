@@ -10,5 +10,6 @@
   No body changes its source and no class's count against Revit's export
   moves; on the office as built, the 25 railings that move keep their count
   of vertices more than 0.001 ft from the other export's surface, both ways
-  (Measure 46490128276). `SharedBoundaryWithAgreeingStrip` also turns on the
-  five other recovery switches, a combination not yet measured.
+  (Measure 46490128276; `research-tools/2222/` on
+  `refs/archive/2026-11-30/2222-office-count`). `SharedBoundaryWithAgreeingStrip`
+  also turns on the five other recovery switches, a combination not yet on Measure.
