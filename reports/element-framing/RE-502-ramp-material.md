@@ -34,7 +34,12 @@ The export gives each `Ramp` element its type's material (`partition_schema_mvp:
 
 The first change gave the ramp its material and left the flight none. Measure [46330203243](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46330203243) at `374aa19d` against `main` (`nordic`, `r2025`, `samples`, `holdout`) found the plain `IfcRamp`s the same set as Revit's, 4 on each office model and 1 on each office terrain model, but the flights 0 of 20. A type's material is attached by element in a material constituent set when the model is built (RE-82), and `ramp_flights::attach` runs after that, so the set still named the bodiless container. The flight now takes the ramp's place in that set, and a set of one material becomes the flight's own `IfcMaterial`, as Revit's export gives both Snowdon flights.
 
-Measure [46334741781](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46334741781) at `d855ee16` against `main`, with the same models: FIGURES
+Measure [46334741781](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46334741781) at `d855ee16` against `main`, with the same models:
+
+- **Flights:** each of the 20 BIM4LCA flights is the same set as Revit's, 20 of 20 (the scorer's "sharing a Tag, paired by Tag and entity" line reads `same` on all twelve models).
+- **Plain ramps:** the 18 plain `IfcRamp`s (4 on each office model, 1 on each office terrain model) are the same set as before.
+- **Nothing else moves:** only `element_materials_vs_ifc` and `glb_see_through_vs_ifc` change, on the twelve BIM4LCA models. Of 120 exports, 13 change: those twelve and Autodesk's Snowdon Towers architectural sample. No held-out, Revit 2025, Core Interior or Einhoven export changes.
+- **The form Revit writes:** Measure [46339572748](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46339572748) kept the exports of one housing model and Snowdon at `d855ee16`. Each flight is associated with an `IfcMaterial` of its own and each container `IfcRamp` with none: `M21.30 Paikallavalubetonit` on the housing flight; `Oak Flooring` and `<Unnamed>` on Snowdon's two. That is what Revit's Snowdon export writes.
 
 ## 5. Reproduce
 
@@ -46,8 +51,7 @@ gh workflow run measure.yml --ref main -f ref=<main> -f base=none -f nordic=true
 
 ## 6. Not covered
 
-- Snowdon's flights cannot be scored on Measure, whose models do not include Snowdon's Revit export; they were read against the local export only.
+- Snowdon's flights cannot be scored on Measure, whose models do not include Snowdon's Revit export. rvt-rs's kept export of them (§4) was read against the local Revit export.
 - Ramps of other releases are not read (RE-499: Revit 2024 only).
 - No held-out model holds a ramp this reaches (RE-499).
-- Snowdon's export after the flight fix is not measured: its rows in §3 were read before it, and no build was run outside Measure.
 - The form of a plain ramp's material is not measured. rvt-rs writes it as a one-constituent `IfcMaterialConstituentSet`; the scorer compares material names, and no kept Revit export of a plain ramp was read for the entity Revit writes.
