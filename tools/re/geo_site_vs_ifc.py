@@ -14,6 +14,15 @@ import re
 import sys
 
 
+def element_id(value):
+    """An ElementId field as the probe prints it: `m_id64` from Revit 2024 on, a 32-bit `m_id` before; else None."""
+    inner = (value or {}).get("m_id") if isinstance(value, dict) else None
+    if isinstance(inner, dict):
+        found = inner.get("m_id64", inner.get("m_id"))
+        return found if isinstance(found, int) else None
+    return None
+
+
 def probe_site(path):
     objs = {}
     for line in open(path, encoding="utf-8", errors="replace"):
@@ -27,7 +36,7 @@ def probe_site(path):
     for lst in objs.values():
         for cls, f in lst:
             if cls == "ActiveGeoLocationTrackingElement":
-                active = f["m_activeGeoLocationId"]["m_id"]["m_id64"]
+                active = element_id(f.get("m_activeGeoLocationId"))
     if active is None:
         return None
     name = trf = sym = None
@@ -35,7 +44,7 @@ def probe_site(path):
         if cls == "GeoLocation":
             name = f.get("m_name")
         if cls == "InstanceInfo":
-            trf, sym = f["m_Trf"], f["m_symbolId"]["m_id"]["m_id64"]
+            trf, sym = f.get("m_Trf"), element_id(f.get("m_symbolId"))
     site = next((f for cls, f in objs.get(sym, []) if cls == "GeoSite"), None)
     return {"id": active, "name": name, "trf": trf, "site_id": sym, "site": site}
 
@@ -85,8 +94,8 @@ def main():
     got = probe_site(probe)
     text, rows = step(ifc)
     site_row = next((r for r in rows.values() if r.upper().startswith("IFCSITE(")), None)
-    if got is None or got["site"] is None:
-        print("probe: no active GeoLocation with a GeoSite (NOT MEASURED)")
+    if got is None or got["site"] is None or got["trf"] is None:
+        print("probe: no active GeoLocation with a transform and a GeoSite (NOT MEASURED)")
         return
     if site_row is None:
         print("export: no IfcSite (NOT MEASURED)")

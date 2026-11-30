@@ -1,52 +1,68 @@
-# RE-505: A project's site location and its turn, read by structure, equal Revit's export on 14 models
+# RE-505: A project's site location and position, read by structure, equal Revit's export
 
 **Date:** 2026-11-30
 **Issues:** #2218 (step 1, and step 2's first reading); requested in Discussion #2216
-**Runs:** Measure [46530401453](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46530401453) and [46531032904](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46531032904) at `91b147ae`: `probes/examples/probe_2218_geo_site.rs` with `tools/re/geo_site_vs_ifc.py`, `-f nordic=true -f scorers=none`
-**Status:** positive for the latitude, the longitude and the turn on 14 of 14 models; the offsets, the elevation and where a map conversion's CRS comes from are not read (§5).
+**Runs:** Measure [46534572099](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46534572099) at `ccabc73b` (`probes/examples/probe_2218_geo_site.rs` with `tools/re/geo_site_vs_ifc.py`, `-f nordic=true -f scorers=none`; earlier runs 46530401453, 46531032904, 46532668755 read the same); [46532484889](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46532484889) (Autodesk's 2026 and 2027 sample projects, probe only); the same probe built by [probe-binaries 46533566404](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46533566404) and run, with the scorer and IfcOpenShell 0.9.0.post1, on nine local models.
+**Status:** positive. On all 23 models with Revit's own export that were read (eight projects, saved in Revit 2023 to 2026), the latitude, the longitude, the site's turn and its position (both offsets and the elevation) equal the export. Two have a position that is not zero: one fixed the convention, and the other, a held-out model whose prediction was registered before it was read, confirmed it exactly. Not read: where a map conversion's CRS comes from, and `GeoSite.m_dElevation` (§5).
 
 ## 1. The records
 
-Every file read declares, in `Formats/Latest`, the classes `GeoSite`, `GeoLocation` and `ActiveGeoLocationTrackingElement`, and the crate's existing reader (`rvt::research::native_document::extract_graphs`, selected by class) reads their records:
+Every project file read declares, in `Formats/Latest`, the classes `GeoSite`, `GeoLocation` and `ActiveGeoLocationTrackingElement` (saves of Revit 2023 to 2026), and the crate's existing reader (`rvt::research::native_document::extract_graphs`, selected by class) reads their records (2024 to 2027):
 
 - one `ActiveGeoLocationTrackingElement`, whose `m_activeGeoLocationId` names the active `GeoLocation` and `m_projectGeoLocationId` another, named "Project";
-- each `GeoLocation` carries `m_name` and an `InstanceInfo` object: `m_symbolId` names its `GeoSite`, and `m_Trf` is a 3×3 matrix with an origin `m_or`;
+- each `GeoLocation` carries `m_name` and an `InstanceInfo` object: `m_symbolId` names its `GeoSite`, and `m_Trf` is a 3×3 matrix `M` (stored by rows) with an origin `m_or`;
 - each `GeoSite` holds `m_dLatitude` and `m_dLongitude` in radians, `m_dTimeZone`, `m_dElevation`, the climate fields (`m_dWinterDryBulbTemperature`, `m_ClearnessNumber`, monthly temperatures, `m_weatherStationName`), `m_placeName`, `m_geoCoordinateSystem` and `m_sharedCoordGUID`.
 
-The active `GeoLocation`'s name is the site name Revit's export gives in its header (`CoordinateReference [..., ProjectSite: <name>]`) where it gives one. 2024 Core Interior tests the pointer: it has two named locations on the same `GeoSite`, "Internal" and "DogLake", and the active one is "DogLake", the export's. The "Project" location's `GeoSite` is a place near Boston (42°23′ or 42°24′ N, 71°14′ or 71°15′ W) with an identity transform on every file read.
+`m_Trf` maps the project's shared coordinates to its internal ones, in feet: `M`'s first row is the site's x axis as the export writes it, and `m_or = −M·t`, where `t` is the site's location in shared coordinates. So the site's location is `−Mᵀ·m_or`.
+
+The active `GeoLocation`'s name is the site name Revit's export gives in its header (`CoordinateReference [..., ProjectSite: <name>]`) on every model whose header gives one. 2024 Core Interior tests the pointer: two named locations share its `GeoSite`, "Internal" and "DogLake", and the active one is "DogLake", the export's.
 
 ## 2. Against Revit's export
 
-`geo_site_vs_ifc.py` reads, from the probe's output, the active `GeoLocation`, its transform and its `GeoSite`, and from Revit's export `IfcSite` `RefLatitude`, `RefLongitude` and `RefElevation`, the `IfcSite` placement's location and x axis, the model context's `TrueNorth`, and any `IfcMapConversion`. The angles are turned into degrees, minutes, seconds and millionths of a second, each cut (the export cuts them; it does not round).
+`geo_site_vs_ifc.py` reads, from the probe's output, the active `GeoLocation`, its transform and its `GeoSite`; and from Revit's export `IfcSite` `RefLatitude` and `RefLongitude`, the `IfcSite` placement (only when it is placed relative to nothing; otherwise NOT MEASURED), the export's length unit, the model context's `TrueNorth` and any `IfcMapConversion`. Angles are turned into degrees, minutes, seconds and millionths of a second, each cut (the export cuts them). The turn is also checked against `tools/re/ifc_common.site_frame`'s.
 
-| Models | Latitude, longitude | Turn: rvt-rs | Turn: export's `IfcSite` x axis | Origin, map conversion offsets |
-|---|---|---:|---:|---|
-| 2024 Core Interior | equal | 0° | 0° | 0; no map conversion |
-| RE1 Architecture | equal | 0° | 0° | 0; no map conversion |
-| BIM4LCA housing, 6 files | equal | −60.631749° | −60.631749° | 0; EPSG:3879, eastings, northings and height 0 |
-| BIM4LCA office, 6 files | equal | +40.330079° | +40.330079° | 0; EPSG:3879, eastings, northings and height 0 |
+| Models | Revit | Where read | Export basis (header) | Latitude, longitude | Turn | Location (`−Mᵀ·m_or` against the export) |
+|---|---|---|---|---|---|---|
+| 2024 Core Interior | 2024 | runner | shared coordinates | equal | 0°, equal | 0, equal |
+| RE1 Architecture | 2025 | runner | shared coordinates | equal | 0°, equal | 0, equal |
+| BIM4LCA housing, 6 files | 2024 | runner | project base point in true north | equal | −60.631749°, equal | 0, equal |
+| BIM4LCA office, 6 files | 2024 | runner | project base point in true north | equal | +40.330079°, equal | 0, equal |
+| RE1 Electrical, Mechanical, Plumbing | 2025 | local | shared coordinates | equal | 0°, equal | 0, equal |
+| 255ribeiro Exemplo_data, modelo_bim | 2023 | local | shared coordinates | equal | 0°, equal | 0, equal |
+| 255ribeiro Projeto1, teste_export_2025 | 2025 | local | shared coordinates | equal | 0°, equal | 0, equal |
+| Snowdon Towers Architectural (local only) | 2024 | local | shared coordinates | equal | equal | not zero; equal within 3e-11 ft in x, y and z |
+| the flowbim.ee house (held out, local only) | 2026 | local | shared coordinates | equal | equal | not zero; equal, exactly |
 
-The turns agree within 1.5e-14°, in size and sign, on two buildings with different turns. The office's two terrain files carry the housing's location, and each equals its own export. Every export writes the context's `TrueNorth` as (0, 1) and puts the turn in the site placement, which `tools/re/ifc_common.site_frame` already undoes.
+The 23 models are eight projects (RE1's four disciplines are one; the two 255ribeiro pairs are two; the BIM4LCA housing and office are one each). Revit 2023 writes an ElementId field as a 32-bit `m_id` where 2024 on write `m_id64`; the scorer reads both.
+
+Every equality holds to 1e-6° and 1e-6 ft; the turns to 1.5e-14°, and on all 23 the same turn reads from `site_frame`. Every export writes the context's `TrueNorth` as (0, 1) and puts the turn and the position in the site placement; `RefElevation` is 0 on all of them, even where the placement's height is not (Snowdon, and the flowbim.ee house, whose stored setup has `IncludeSiteElevation` true). The BIM4LCA exports' map conversions (EPSG:3879) have zero eastings, northings and height.
+
+The position was read in this order, with the expectation written down first each time:
+- **Snowdon** fixed the convention. Two were registered before its output was read: (A) `m_or` is the site's location and the matrix the export's turn, or (B) the inverse, `m_or = −Rᵀ·t` with the inverse turn's x axis. (B)'s origin formula held exactly in x and y (with `Rᵀ` the matrix as stored, `M`); its axis clause fits `M`'s first column, while the scorer compares `M`'s first row, which is the export's x axis. The registered guess that the elevation would be kept outside `m_or` was wrong: `m_or`'s z is `−t`'s.
+- **The flowbim.ee house** then had its prediction registered (`−Mᵀ·m_or` equals its export's site location to 1e-6 ft, and `M`'s first row its export's x axis to 1e-12) before the probe ran on it. Both held exactly. It is labelled held out, and two shipped rules already rest on it (`docs/one-project-rules.md`). Before the prediction, its export's site placement and map conversion, its stored setup and a byte scan of its partitions had been read; its records' transform had not. These two are local only, so only their differences are given here.
 
 ## 3. In the bytes
 
-Read by bytes (`research-tools/2218/` on `refs/archive/2026-11-30/2218-site-scout`), the export's latitude and longitude occur once in each of the 11 local models that have Revit's own export beside them (Revit 2023 to 2026), as two adjacent f64 in one partition, read as the crate reads partitions (each full stored page's 353-byte checksum cut first). The fields after them follow `GeoSite`'s declared order on all 11; the two 2023 saves declare `m_geodeticCoordinatesBasePointType`, `m_sharedCoordGUID` and `m_ownerSymbolId` in that order, the later releases with the owner id first. On RE1 Architecture the active `GeoSite` (ElementId 21747) is a record of the partition's leading chain (RE-35), 135 bytes at byte 412,395 of partition `80`, while its latitude and longitude are at byte 3,515,187, where the reader finds the record's object graph.
+Read by bytes (`research-tools/2218/` on `refs/archive/2026-11-30/2218-site-scout`), the export's latitude and longitude occur once in each of the 11 local models that have Revit's own export beside them (Revit 2023 to 2026), as two adjacent f64 in one partition, read as the crate reads partitions (each full stored page's 353-byte checksum cut first). The fields after them follow `GeoSite`'s declared order on all 11; the two 2023 saves declare `m_geodeticCoordinatesBasePointType`, `m_sharedCoordGUID` and `m_ownerSymbolId` in that order, the later releases with the owner id first. On RE1 Architecture the active `GeoSite` (ElementId 21747) is a record of the partition's leading chain (RE-35), 135 bytes at byte 412,395 of partition `80`, while its latitude and longitude are at byte 3,515,187, outside that record.
 
 ## 4. Export setups (step 2, first reading)
 
-revit-ifc saves export setups in the document as `DataStorage` elements, in the current form as JSON under the extensible-storage schema `C2A3E6FE-CE51-4F35-8FF1-20C34567B687` (`Source/Revit.IFC.Export/Utility/IFCExportConfigurationsMap.cs`, `AddSavedConfigurations`; the keys are `IFCExportConfiguration`'s). Four of the 11 local models store setups, six in all. One holds georeferencing keys (`GeoRefEPSGCode` and the CRS's name, description, datum and unit), equal to the `IfcProjectedCRS` its model's export writes; its `SitePlacement` is 1, `Site` in revit-ifc's `SiteTransformBasis` (`Source/Revit.IFC.Common/Enums/CommonEnum.cs`), while that export's header says shared coordinates, so whether the export used this setup is not settled. `GeoSite.m_geoCoordinateSystem` is empty on every file the probe read, the BIM4LCA files included, whose exports name EPSG:3879.
+revit-ifc saves export setups in the document as `DataStorage` elements, in the current form as JSON under the extensible-storage schema `C2A3E6FE-CE51-4F35-8FF1-20C34567B687` (`Source/Revit.IFC.Export/Utility/IFCExportConfigurationsMap.cs`, `AddSavedConfigurations`; the keys are `IFCExportConfiguration`'s; the older storage forms were not looked for). Four of the 11 local models store JSON setups, six in all. One holds georeferencing keys (`GeoRefEPSGCode` and the CRS's name, description, datum and unit), equal to the `IfcProjectedCRS` its model's export writes; its `SitePlacement` is 1, `Site` in revit-ifc's `SiteTransformBasis` (`Source/Revit.IFC.Common/Enums/CommonEnum.cs`), while that export's header says shared coordinates, so whether the export used this setup is not settled. `GeoSite.m_geoCoordinateSystem` is empty on every file the probe read, the BIM4LCA files included, whose exports name EPSG:3879.
 
-## 5. Not read
+## 5. Not read, and limits
 
-- **Offsets and elevation.** The active transform's origin is zero on all 14 models, and so are the BIM4LCA map conversions' eastings, northings and height, so where Revit keeps a non-zero east-west or north-south offset or an elevation is not read. The one local export with a non-zero offset is a held-out model.
-- **`GeoSite.m_dElevation`** is 118 to 1,132 on these files, where every export writes `RefElevation` 0; what it is is not read.
-- **The CRS of the BIM4LCA exports** (EPSG:3879) is in no `GeoSite` field; whether those models store an export setup is not read.
-- **Models without a Revit export,** such as Einhoven: the records are read the same way, but nothing checks them.
+- **The CRS of a map conversion** (EPSG:3879 on the BIM4LCA exports) is in no `GeoSite` field; whether those models store an export setup is not read.
+- **`GeoSite.m_dElevation`** is 118 to 1,132 on the exported models, where every export writes `RefElevation` 0, and it is not the site's height in shared coordinates (that is `m_or`'s z); what it is is not read.
+- **The "Project" location** is a place near Boston with an identity transform on the 14 runner models (not checked on the local ones); on Autodesk's 2026 and 2027 samples its origin is not always zero, and on their structural samples it names the active location's `GeoSite`. What it is for is not read.
+- **Releases.** The equalities are measured on saves of Revit 2023 to 2026; the records resolve on 2026 and 2027 samples without an export to check them.
+- **Turn and basis.** Of the four projects with a non-zero turn, two are exported under "project base point in true north" and two under shared coordinates. A position that is not zero is read only under shared coordinates: under "project base point in true north" every origin read is zero, so what such an export writes for a site away from the origin is not read.
 
 ## Reproduce
 
 ```sh
-gh workflow run measure.yml --ref main -f ref=91b147aea15be535ced489467cdd4c180a99d96b -f base=none -f nordic=true \
+gh workflow run measure.yml --ref main -f ref=ccabc73b3e0de21177744894f1cd5974c294b424 -f base=none -f nordic=true \
   -f models="core-interior re1-architecture nordic-housing-* nordic-office-*" -f scorers=none \
   -f probe=probe_2218_geo_site -f probe_scorer=geo_site_vs_ifc
 ```
+
+For a local-only model: build the probe with `gh workflow run probe-binaries.yml --ref <ref> -f probe=probe_2218_geo_site`, run it on the `.rvt`, and run `geo_site_vs_ifc.py` on its output and the model's export.

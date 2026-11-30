@@ -685,7 +685,7 @@ Dataset totals:
   `Formats/Latest` of project saves of Revit 2023 to 2026 (at about byte 32,000
   to 36,000, inside the 64 KB the scan reads), and its records are read on
   2024 to 2027 projects (RE-505). Why the table leaves it blank after 2016 is
-  not read, so this list is not evidence that any class was removed.
+  not read (#2230), so a blank cell alone does not show that a class was removed.
 
 Illustrative shift pattern for `AbsCurveGStep`:
 
