@@ -122,8 +122,17 @@ def crack_rule(verts, faces):
     return repeated, len(open_), uncovered
 
 
+def volume_unit(model):
+    for unit in model.by_type("IfcNamedUnit"):
+        if unit.UnitType == "VOLUMEUNIT":
+            prefix = getattr(unit, "Prefix", None) or ""
+            return f"{prefix}{getattr(unit, 'Name', None) or unit.is_a()}"
+    return "not stated"
+
+
 def report(label, path):
     model = ifcopenshell.open(path)
+    print(f"{label}: NetVolume unit {volume_unit(model)}; signed volumes are in cubic metres (IfcOpenShell meshes in metres)")
     settings = ifcopenshell.geom.settings()
     settings.set(settings.USE_WORLD_COORDS, True)
     for flight in sorted(model.by_type("IfcRampFlight"), key=lambda f: str(f.Tag)):
