@@ -286,7 +286,40 @@ def find_pull_request(repo, token, sha):
         pulls = None
     if not isinstance(pulls, list):
         return None, "the pull request of this commit could not be read from GitHub"
-    return pull_of_commit(pulls, repo, sha)
+    pull, why = pull_of_commit(pulls, repo, sha)
+    if pull is None and not any(((p.get("base") or {}).get("repo") or {}).get("full_name") == repo for p in pulls):
+        try:
+            status, raw = http_get(f"{GITHUB_API}/repos/{repo}/pulls?state=open&per_page=100", headers, 30.0)
+            fork = fork_pull_at_head(json.loads(raw), repo, sha) if status == 200 else None
+        except (OSError, ValueError, http.client.HTTPException):
+            fork = None
+        if fork:
+            why = f"pull request #{fork}, whose head this is, comes from a fork: dispatch this check with `pr` set to {fork} to score it"
+    return pull, why
+
+
+def find_named_pull_request(repo, token, sha, number):
+    """(pull request, None) for pull request `number` when it holds `sha` (`pull_named`), else (None, reason)."""
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    try:
+        status, raw = http_get(f"{GITHUB_API}/repos/{repo}/pulls/{number}", headers, 30.0)
+        pull = json.loads(raw) if status == 200 else None
+        shas = []
+        for page in (1, 2, 3):
+            status, raw = http_get(f"{GITHUB_API}/repos/{repo}/pulls/{number}/commits?per_page=100&page={page}", headers, 30.0)
+            listed = json.loads(raw) if status == 200 else None
+            if not isinstance(listed, list):
+                break
+            shas.extend(item.get("sha") for item in listed if isinstance(item, dict))
+            if len(listed) < 100:
+                break
+    except (OSError, ValueError, http.client.HTTPException):
+        return None, f"pull request #{number} could not be read from GitHub"
+    return pull_named(pull, shas, repo, sha, number)
 
 
 def pull_of_commit(pulls, repo, sha):
@@ -313,6 +346,45 @@ def pull_of_commit(pulls, repo, sha):
     if any(pull.get("state") == "open" or sha in (pull["head"]["sha"], pull.get("merge_commit_sha")) for pull in ours):
         return None, "the pull request of this commit comes from a fork"
     return None, "no open pull request of this repository holds this commit"
+
+
+def fork_pull_at_head(pulls, repo, sha):
+    """The number of an open pull request into this repository, from a fork, whose head is `sha`, else None.
+
+    GitHub's commit-to-pull-request listing returned nothing for the measured head of every fork pull request scored
+    while it was open (#2178, #2188, #2222; it lists them once merged), so without this the verdict said no pull
+    request holds the commit. It only names the pull request for the reason: a fork's is never taken by itself.
+    Failure modes, written first: a pull request into another repository, or a closed one, or one whose head moved
+    on, is not named; one from this repository is not a fork's; several at the same head name none."""
+    found = [
+        pull["number"]
+        for pull in pulls
+        if isinstance(pull, dict)
+        and pull.get("state") == "open"
+        and ((pull.get("base") or {}).get("repo") or {}).get("full_name") == repo
+        and (((pull.get("head") or {}).get("repo") or {}).get("full_name") or "") != repo
+        and (pull.get("head") or {}).get("sha") == sha
+    ]
+    return found[0] if len(found) == 1 else None
+
+
+def pull_named(pull, commit_shas, repo, sha, number):
+    """(pull request, None) for the pull request a maintainer named when dispatching the check (`pr`), or (None, reason).
+
+    The name is what a contributor cannot steer: only a maintainer dispatches this workflow, so a fork's pull request
+    is taken here, though never found by the commit alone (`pull_of_commit`). Its description is still its author's
+    text (the summary says whose and when it was last edited). Any state is taken: the check is written on the measured
+    commit, and a merged pull request's description is its final one.
+    Failure modes, written first: GitHub gave no pull request, or one of another number; it is a pull request into
+    another repository; the measured commit is neither its head nor among its commits (GitHub lists at most 250, so a
+    longer one that does not show it is refused too)."""
+    if not isinstance(pull, dict) or pull.get("number") != number:
+        return None, f"pull request #{number} could not be read from GitHub"
+    if ((pull.get("base") or {}).get("repo") or {}).get("full_name") != repo:
+        return None, f"pull request #{number} is not a pull request into {repo}"
+    if (pull.get("head") or {}).get("sha") != sha and sha not in (commit_shas or ()):
+        return None, f"pull request #{number} does not hold the measured commit"
+    return pull, None
 
 
 class NotMeasured(Exception):
@@ -877,6 +949,13 @@ def summarize(manifest, diffs, findings, chunks, verdict, reasons, context):
         head = context.get("pull_head")
         state = "the measured commit" if head == context.get("check_sha") else "not the measured commit: this verdict says nothing about what changed after it"
         lines.append(f"Scored for pull request #{context['pull_request']}, whose head when this was scored was `{head}`, {state}.")
+        named = context.get("named")
+        if named:
+            lines.append(
+                f"A maintainer named pull request #{context['pull_request']} when dispatching this check: GitHub does not tie the measured "
+                f"commit to it. It comes from `{named['head_repo']}`, is {named['state']}, and was last edited at {named['updated_at']}; "
+                "its description is its author's own text."
+            )
     lines.append("")
     if context.get("description"):
         number = context.get("pull_request")
@@ -984,19 +1063,30 @@ def post_check(repo, token, head_sha, verdict, title, summary, details_url, exte
 
 
 def lookup_pull_request(args, sha):
-    """(body, number, head, reason): the body, number and current head of the same-repository pull request that holds
-    `sha`, else why there is none. With --pr-body-file (a calibration of a merged pull request, or a deliberately
+    """(body, number, head, reason, named): the body, number and current head of the same-repository pull request that
+    holds `sha`, or of the one named with --pr (`named` then says whose it is and when its description was last
+    edited), else why there is none. With --pr-body-file (a calibration of a merged pull request, or a deliberately
     wrong description) the body comes from the file, with no number or head."""
     if args.pr_body_file:
         with open(args.pr_body_file, encoding="utf-8") as handle:
-            return handle.read(), None, None, None
+            return handle.read(), None, None, None, None
     token = os.environ.get("GITHUB_TOKEN", "")
     if not (args.repo and token and sha):
-        return None, None, None, "the pull request of the measured commit cannot be looked up here"
-    pull, why = find_pull_request(args.repo, token, sha)
+        return None, None, None, "the pull request of the measured commit cannot be looked up here", None
+    if args.pr:
+        pull, why = find_named_pull_request(args.repo, token, sha, args.pr)
+    else:
+        pull, why = find_pull_request(args.repo, token, sha)
     if pull is None:
-        return None, None, None, why
-    return pull.get("body") or "", pull["number"], pull["head"]["sha"], None
+        return None, None, None, why, None
+    named = None
+    if args.pr:
+        named = {
+            "head_repo": ((pull["head"].get("repo") or {}).get("full_name")) or "a deleted fork",
+            "state": "merged" if pull.get("merged_at") else pull.get("state") or "unknown",
+            "updated_at": pull.get("updated_at") or "an unknown time",
+        }
+    return pull.get("body") or "", pull["number"], pull["head"]["sha"], None, named
 
 
 def describe_change(body, number):
@@ -1118,8 +1208,8 @@ def run(args):
         findings = merged_findings(diffs)
         body = pull_why = None
         if check_sha and check_sha == measured:
-            body, number, pull_head, pull_why = lookup_pull_request(args, check_sha)
-            context.update(pull_request=number, pull_head=pull_head)
+            body, number, pull_head, pull_why, named = lookup_pull_request(args, check_sha)
+            context.update(pull_request=number, pull_head=pull_head, named=named)
         early = early_verdict(measured, check_sha, diffs, pull_why)
         if early:
             verdict, reasons = early
@@ -1191,6 +1281,13 @@ def run(args):
     return 0
 
 
+def pull_number(text):
+    """A pull request number as typed in the dispatch form: 1 to 7 digits and nothing else."""
+    if not (isinstance(text, str) and text.isascii() and text.isdigit() and 1 <= len(text) <= 7 and int(text) > 0):
+        raise argparse.ArgumentTypeError(f"not a pull request number: {text!r}")
+    return int(text)
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("directory")
@@ -1202,6 +1299,7 @@ def main(argv):
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--keep-requests", action="store_true")
     parser.add_argument("--pr-body-file")
+    parser.add_argument("--pr", type=pull_number, help="the pull request to score, named by a maintainer (a fork's, #2225)")
     parser.add_argument("--result")
     parser.add_argument("--summary")
     parser.add_argument("--max-chunks", type=int, default=MAX_CHUNKS)

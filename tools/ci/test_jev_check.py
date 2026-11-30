@@ -382,5 +382,74 @@ class PullOfCommit(unittest.TestCase):
         self.assertIsNone(jc.pull_of_commit([other], self.REPO, self.SHA)[0])
 
 
+class ForkPullAtHead(unittest.TestCase):
+    """#2225: the reason names a fork's pull request whose head was measured; it never takes it."""
+
+    REPO = "o/r"
+    SHA = "b" * 40
+
+    def pull(self, number, head, state="open", head_repo="f/r", base="o/r"):
+        return {"number": number, "state": state, "base": {"repo": {"full_name": base}}, "head": {"sha": head, "repo": {"full_name": head_repo}}}
+
+    def test_an_open_fork_pull_request_at_the_measured_head_is_named(self):
+        self.assertEqual(jc.fork_pull_at_head([self.pull(7, self.SHA)], self.REPO, self.SHA), 7)
+
+    def test_none_is_named_when_it_is_closed_moved_on_into_another_repository_or_not_a_fork(self):
+        for pull in (
+            self.pull(7, self.SHA, state="closed"),
+            self.pull(7, "c" * 40),
+            self.pull(7, self.SHA, base="x/y"),
+            self.pull(7, self.SHA, head_repo="o/r"),
+        ):
+            self.assertIsNone(jc.fork_pull_at_head([pull], self.REPO, self.SHA))
+
+    def test_two_forks_at_the_same_head_name_neither_and_junk_is_ignored(self):
+        self.assertIsNone(jc.fork_pull_at_head([self.pull(7, self.SHA), self.pull(8, self.SHA, head_repo="g/r")], self.REPO, self.SHA))
+        self.assertEqual(jc.fork_pull_at_head(["x", None, {"head": None}, self.pull(9, self.SHA)], self.REPO, self.SHA), 9)
+
+
+class PullNamed(unittest.TestCase):
+    """#2225: a maintainer names a pull request at dispatch; it is taken only when it is this repository's and holds the commit."""
+
+    REPO = "o/r"
+    SHA = "b" * 40
+
+    def pull(self, number=7, head="c" * 40, base="o/r", head_repo="f/r", state="closed"):
+        return {"number": number, "state": state, "base": {"repo": {"full_name": base}}, "head": {"sha": head, "repo": {"full_name": head_repo}}}
+
+    def test_nothing_read_or_another_number_is_refused(self):
+        for pull in (None, [], self.pull(number=8)):
+            pull_, why = jc.pull_named(pull, [self.SHA], self.REPO, self.SHA, 7)
+            self.assertIsNone(pull_)
+            self.assertIn("could not be read", why)
+
+    def test_a_pull_request_into_another_repository_is_refused(self):
+        pull, why = jc.pull_named(self.pull(base="x/y"), [self.SHA], self.REPO, self.SHA, 7)
+        self.assertIsNone(pull)
+        self.assertIn("not a pull request into o/r", why)
+
+    def test_one_that_does_not_hold_the_measured_commit_is_refused(self):
+        for shas in ([], ["d" * 40] * 250, None):
+            pull, why = jc.pull_named(self.pull(), shas, self.REPO, self.SHA, 7)
+            self.assertIsNone(pull)
+            self.assertIn("does not hold the measured commit", why)
+
+    def test_a_merged_fork_pull_request_whose_head_moved_on_is_taken_when_it_holds_the_commit(self):
+        pull, why = jc.pull_named(self.pull(), ["a" * 40, self.SHA, "c" * 40], self.REPO, self.SHA, 7)
+        self.assertEqual((pull["number"], why), (7, None))
+
+    def test_the_head_itself_is_enough(self):
+        pull, why = jc.pull_named(self.pull(head=self.SHA, state="open"), [], self.REPO, self.SHA, 7)
+        self.assertEqual((pull["number"], why), (7, None))
+
+
+class PullNumber(unittest.TestCase):
+    def test_only_one_to_seven_ascii_digits_above_zero_are_a_number(self):
+        self.assertEqual(jc.pull_number("2222"), 2222)
+        for bad in ("", "0", "-1", "+5", "2222 ", " 2222", "12345678", "\uff12\uff12", "2e3", "0x10"):
+            with self.assertRaises(jc.argparse.ArgumentTypeError):
+                jc.pull_number(bad)
+
+
 if __name__ == "__main__":
     unittest.main()

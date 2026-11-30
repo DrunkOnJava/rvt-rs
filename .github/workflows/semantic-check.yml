@@ -23,7 +23,15 @@
 # posts nothing, with a notice. The check is written on the commit the artifact
 # says Measure measured (found again through the API as the head of a
 # same-repository pull request, else NOT MEASURED), never on a pull request's
-# live head, which may be another pull request's or have moved. Only a run that
+# live head, which may be another pull request's or have moved. A pull request
+# from a fork is never found that way (#2225: GitHub does not tie a fork's
+# commit to it while it is open, and anyone can open one holding any commit), so
+# a maintainer scores one by dispatching this workflow with `run_id` and `pr`:
+# the named pull request is taken when it is into this repository and holds the
+# measured commit (tools/ci/jev_check.py `pull_named`). Its description, the
+# contributor's own text, then reaches Jev as data for this advisory check, and
+# the check says whose pull request it is and when its description was last
+# edited. Only a run that
 # measured every open model (no `models` filter, the office and the Revit 2025
 # models on) writes a check, and it can be a pass only if every one of them is
 # compared in full (tools/ci/jev_check.py); a context without the key is scored
@@ -51,6 +59,9 @@ on:
       run_id:
         description: The Measure run whose semantic-diff artifact is scored
         required: true
+      pr:
+        description: The pull request whose description is scored, when GitHub does not tie the measured commit to it (a fork's)
+        required: false
   pull_request:
     paths:
       - .github/workflows/semantic-check.yml
@@ -95,15 +106,26 @@ jobs:
           EVENT: ${{ github.event_name }}
           WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
           INPUT_RUN_ID: ${{ inputs.run_id }}
+          INPUT_PR: ${{ inputs.pr }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
           set -euo pipefail
           run_id=""
           check_sha=""
+          pr=""
           case "$EVENT" in
             workflow_run) run_id="$WORKFLOW_RUN_ID" ;;
-            workflow_dispatch) run_id="$INPUT_RUN_ID" ;;
+            workflow_dispatch)
+              run_id="$INPUT_RUN_ID"
+              if [ -n "${INPUT_PR:-}" ]; then
+                if ! [[ "$INPUT_PR" =~ ^[1-9][0-9]{0,6}$ ]]; then
+                  echo "::error::pr must be a pull request number"
+                  exit 1
+                fi
+                pr="$INPUT_PR"
+              fi
+              ;;
             pull_request)
               if [ "$PR_HEAD_REPO" != "$REPO" ]; then
                 echo "::notice::a pull request from a fork: nothing is scored and no check run is written"
@@ -144,6 +166,7 @@ jobs:
             echo "found=true"
             echo "run_id=$run_id"
             echo "head_sha=$check_sha"
+            echo "pr=$pr"
           } >> "$GITHUB_OUTPUT"
           echo "scoring Measure run $run_id (dispatched in $REPO)"
       - name: Download the semantic diff
@@ -163,11 +186,13 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ steps.run.outputs.run_id }}
           HEAD_SHA: ${{ steps.run.outputs.head_sha }}
+          PR_NUMBER: ${{ steps.run.outputs.pr }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           args=(semantic-diff --run-id "$RUN_ID" --repo "$REPO" --run-url "$RUN_URL" --post --result semantic-check.json --summary semantic-check.md)
           [ -z "$HEAD_SHA" ] || args+=(--head-sha "$HEAD_SHA")
+          [ -z "$PR_NUMBER" ] || args+=(--pr "$PR_NUMBER")
           python3 tools/ci/jev_check.py "${args[@]}"
           cat semantic-check.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
