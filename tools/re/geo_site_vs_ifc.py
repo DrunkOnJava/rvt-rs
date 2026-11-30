@@ -65,6 +65,21 @@ def numbers(row):
     return [float(x) for x in re.findall(r"-?\d+\.?\d*(?:E[-+]?\d+)?", row, re.I)]
 
 
+def length_unit_feet(rows):
+    """Feet per unit of the export's length unit (IfcSIUnit METRE with an optional prefix, or a conversion-based foot),
+    else None."""
+    prefixes = {"$": 1.0, ".MILLI.": 1e-3, ".CENTI.": 1e-2, ".DECI.": 1e-1, ".KILO.": 1e3}
+    for row in rows.values():
+        m = re.match(r"IFCSIUNIT\(\*,\.LENGTHUNIT\.,(\$|\.[A-Z]+\.),\.METRE\.\)$", row.replace(" ", ""), re.I)
+        if m:
+            factor = prefixes.get(m.group(1).upper())
+            return None if factor is None else factor / 0.3048
+    for row in rows.values():
+        if re.match(r"IFCCONVERSIONBASEDUNIT\(.*\.LENGTHUNIT\.,'(FOOT|FEET)'", row.replace(" ", ""), re.I):
+            return 1.0
+    return None
+
+
 def main():
     probe, ifc = sys.argv[1], sys.argv[2]
     got = probe_site(probe)
@@ -106,6 +121,18 @@ def main():
         export_angle = math.degrees(math.atan2(xdir[1], xdir[0]))
         print(f"export IfcSite placement: location {loc} x axis {xdir} angle {round(export_angle, 6)} deg; "
               f"angle {'EQUAL' if abs(export_angle - angle) < 1e-6 else 'DIFFERENT'} within 1e-6 deg (difference {export_angle - angle})")
+        # m_Trf maps shared coordinates to internal ones (RE-505: rows are the site's axes, m_or = -M t), so the
+        # site's location in shared coordinates, in feet, is -M^T m_or; the export writes it in its length unit.
+        unit = length_unit_feet(rows)
+        if unit is None or len(loc) < 3:
+            print("origin: NOT MEASURED (the export's length unit or site location is not read)")
+        else:
+            m, o = trf["m_3x3"], trf["m_or"]
+            back = [-sum(m[j][i] * o[j] for j in range(3)) for i in range(3)]
+            want = [v * unit for v in loc]
+            diff = [back[i] - want[i] for i in range(3)]
+            print(f"origin: rvt -M^T m_or {[round(v, 6) for v in back]} ft, export {[round(v, 6) for v in want]} ft; "
+                  f"{'EQUAL' if max(abs(d) for d in diff) < 1e-6 else 'DIFFERENT'} within 1e-6 ft (difference {diff})")
     try:
         import ifcopenshell
         import ifcopenshell.util.placement
