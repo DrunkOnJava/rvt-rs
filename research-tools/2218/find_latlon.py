@@ -3,8 +3,11 @@ Inflates every CFB stream (Revit's truncated gzip: 10-byte header, raw DEFLATE, 
 Partitions/NN stream found by the gzip magic) and lists every little-endian f64 within TOL of the
 expected latitude and longitude, in degrees and in radians. Usage: find_latlon.py FILE LAT_DEG LON_DEG"""
 import math, struct, sys, zlib
+import os
 import olefile
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rvtstream import stream_members, paged, strip
 
 TOL = 2e-5
 
@@ -31,7 +34,7 @@ ole = olefile.OleFileIO(path)
 for entry in ole.listdir(streams=True):
     name = "/".join(entry)
     raw = ole.openstream(entry).read()
-    blobs = [("raw", 0, raw)] + [("inflated", off, data) for off, data in members(raw)]
+    blobs = [("raw", 0, raw)] + [("inflated", off, data) for off, data in stream_members(ole, name)]
     for kind, off, data in blobs:
         for align in range(8):
             n = (len(data) - align) // 8
