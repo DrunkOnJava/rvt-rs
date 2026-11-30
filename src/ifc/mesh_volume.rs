@@ -247,7 +247,9 @@ pub(super) fn bounded_open_mesh_volume(
         .filter(|&&(from, to)| !edges.contains_key(&(to, from)))
         .copied()
         .collect();
-    if open.len() > MAX_OPEN_EDGES {
+    // A mesh with no open edge is closed_mesh_volume's to judge, and it was refused
+    // there above.
+    if open.is_empty() || open.len() > MAX_OPEN_EDGES {
         return None;
     }
     open.sort_unstable();
