@@ -40,9 +40,9 @@ Measure [44536807887](https://github.com/DrunkOnJava/rvt-rs/actions/runs/4453680
 `stair_bodies_vs_ifc` has every Revit vertex within 0.001 ft of rvt-rs's surface on 31 of 31 flights on both files (29 of 31 on `main`). The two stairs that hold the flights (3558492, 3561901) were boxes and are now 113.422 and 113.273 ft³, against Revit's 113.341 and 113.342.
 
 **The terrain files' ramps.** On `main` the ramp flight 1386050 and the ramp 1386524 (`Ramp:AP-ajoramppi`) were boxes. Now:
-- The ramp flight has rvt-rs's vertices within 0.00088 ft of Revit's body (0.01305 ft with the reader alone) and Revit's within 0.00088 ft of rvt-rs's.
+- The ramp flight has rvt-rs's vertices within 0.00088 ft of Revit's body (0.01305 ft with the reader alone) and Revit's within 0.00088 ft of rvt-rs's. (Corrected 2026-11-30: the scorer then tested at most 400 of a body's vertices. Tested on every vertex (#2114), rvt-rs's vertices on this flight reach 0.004776 ft from Revit's body at this change's own commit, `69ac3a26`, [Measure 46373331318](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46373331318); Revit's are within 0.0008773 ft of rvt-rs's either way.)
 - The ramp is within 0.000005 ft both ways.
-- `mesh_bodies_vs_ifc`'s ramp flights within 0.01 ft and 0.001 ft are 5 of 5 (4 of 4 on `main`, where this one was a box, and 4 of 5 with the reader alone), and `saved_meshes_vs_ifc` holds 6 of 6 ramps within 0.01 ft.
+- `mesh_bodies_vs_ifc`'s ramp flights within 0.01 ft and 0.001 ft are 5 of 5 (4 of 4 on `main`, where this one was a box, and 4 of 5 with the reader alone), and `saved_meshes_vs_ifc` holds 6 of 6 ramps within 0.01 ft. (Corrected 2026-11-30: with every vertex tested, Measure 46373331318 reads 5 of 5 within 0.01 ft and 4 of 5 within 0.001 ft on the concrete terrain model, this flight being the fifth.)
 - The ramp flight's volume ratio of 0.5 is Revit's export: its body holds 1,028 triangles twice, and the volumes are equal once each face counts once.
 
 **Nothing else scored moves.**
