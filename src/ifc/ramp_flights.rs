@@ -123,6 +123,7 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
             flight_index,
             crate::revit_global_ids::hashed_global_id(&format!("{ramp_global_id}{FLIGHT_KEY}")),
         );
+        move_type_material(model, ramp, flight_index);
         let aggregate = model.entities.iter_mut().find_map(|entity| match entity {
             IfcEntity::Aggregate { whole, parts } if *whole == ramp => Some(parts),
             _ => None,
@@ -177,6 +178,46 @@ pub(super) fn attach(model: &mut IfcModel) -> Report {
 /// flights of the 12 BIM4LCA models are all triangulated face sets, so no
 /// other body is measured: an extrusion, a compound or a mesh that does not
 /// close gets none (#2186, RE-501 §6).
+/// Give `flight` the ramp's place in the constituent set its type's material
+/// put it in (RE-82). That set is listed by element when the model is built,
+/// so it would otherwise stay with the bodiless ramp, which Revit's export
+/// gives no material. A set of one material becomes the flight's own
+/// `IfcMaterial`, the form Revit's export gives both of Snowdon's flights
+/// (RE-502).
+fn move_type_material(model: &mut IfcModel, ramp: usize, flight: usize) {
+    let Some(set) = model
+        .material_constituent_sets
+        .iter()
+        .position(|set| set.elements.contains(&ramp))
+    else {
+        return;
+    };
+    let only = match model.material_constituent_sets[set]
+        .material_indices
+        .as_slice()
+    {
+        [only] => Some(*only),
+        _ => None,
+    };
+    let own = match (only, model.entities.get_mut(flight)) {
+        (Some(only), Some(IfcEntity::BuildingElement { material_index, .. }))
+            if material_index.is_none() =>
+        {
+            *material_index = Some(only);
+            true
+        }
+        _ => false,
+    };
+    let elements = &mut model.material_constituent_sets[set].elements;
+    elements.retain(|&element| element != ramp);
+    if !own {
+        elements.push(flight);
+    }
+    if elements.is_empty() {
+        model.material_constituent_sets.remove(set);
+    }
+}
+
 fn body_volume(entity: &IfcEntity) -> Option<f64> {
     let IfcEntity::BuildingElement {
         solid_shape: Some(shape),
