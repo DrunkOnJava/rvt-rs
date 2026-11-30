@@ -115,6 +115,10 @@ fn generated_hermite_file_distinguishes_recovery_requests() {
     let shared = attach(SavedMeshRecovery::SharedBoundary);
     assert_eq!(standard.1.replaced, 0, "Standard must retain the box");
     assert_eq!(shared.1.replaced, 1, "SharedBoundary must replace the box");
+    assert_same_attach(
+        &attach(SavedMeshRecovery::SharedBoundaryWithAgreeingStrip),
+        &shared,
+    );
     assert_same_attach(&attach(SavedMeshRecovery::Standard), &standard);
 
     let IfcEntity::BuildingElement {
@@ -159,12 +163,13 @@ fn generated_hermite_file_distinguishes_recovery_requests() {
 fn public_samples_keep_saved_recovery_within_the_attach_request() {
     const CHILD: &str = "RVT_TEST_SAVED_RECOVERY_REQUEST";
     const RESULT: &str = "saved-recovery-request ";
-    const SWITCHES: [&str; 5] = [
+    const SWITCHES: [&str; 6] = [
         "RVT_2085_HERMITE_RECOVERY",
         "RVT_2085_SHARED_PLANE_ANCHOR",
         "RVT_2085_SHARED_CHORD_SUBDIVISIONS",
         "RVT_2085_HERMITE_PERIMETER",
         "RVT_2085_NARROW_TRIM_STRIP",
+        "RVT_AGREEING_STRIP_PLAN",
     ];
     let names = [
         "2023-racbasicsampleproject.rvt",
@@ -176,7 +181,7 @@ fn public_samples_keep_saved_recovery_within_the_attach_request() {
     }
 
     // Some compatibility switches are cached at first use. Each child has its
-    // own environment and replays both policies on the same open Revit file.
+    // own environment and replays every policy on the same open Revit file.
     if let Some(compatibility) = std::env::var_os(CHILD) {
         for name in names {
             let (mut file, body) =
@@ -199,10 +204,27 @@ fn public_samples_keep_saved_recovery_within_the_attach_request() {
             };
             let standard = scoped(SavedMeshRecovery::Standard);
             let shared = scoped(SavedMeshRecovery::SharedBoundary);
+            let strip = scoped(SavedMeshRecovery::SharedBoundaryWithAgreeingStrip);
             assert_same_attach(&scoped(SavedMeshRecovery::Standard), &standard);
             assert_same_attach(&scoped(SavedMeshRecovery::SharedBoundary), &shared);
+            assert_same_attach(
+                &scoped(SavedMeshRecovery::SharedBoundaryWithAgreeingStrip),
+                &strip,
+            );
+            let mut expected = shared.1.clone();
+            expected.triangles = strip.1.triangles;
+            assert_eq!(
+                strip.1, expected,
+                "the strip plan preserves attachment and refusal counts"
+            );
+            if name == "2023-rstbasicsampleproject.rvt" {
+                assert!(
+                    serde_json::to_vec(&strip.0).unwrap() != serde_json::to_vec(&shared.0).unwrap(),
+                    "the public structural sample must exercise the strip plan"
+                );
+            }
             let equivalent = if compatibility == "enabled" {
-                &shared
+                &strip
             } else {
                 &standard
             };
@@ -249,7 +271,7 @@ fn public_samples_keep_saved_recovery_within_the_attach_request() {
             ));
             assert_same_attach(&legacy(&mut file, &body, scope), &original);
 
-            for (model, report) in [standard, shared] {
+            for (model, report) in [standard, shared, strip] {
                 let mut fingerprint = Sha256::new();
                 fingerprint.update(serde_json::to_vec(&model).unwrap());
                 fingerprint.update(format!("{report:?}"));
@@ -293,8 +315,8 @@ fn public_samples_keep_saved_recovery_within_the_attach_request() {
             .collect();
         assert_eq!(
             fingerprints.len(),
-            2 * names.len(),
-            "both policies ran per fixture"
+            3 * names.len(),
+            "every policy ran per fixture"
         );
         fingerprints
     };

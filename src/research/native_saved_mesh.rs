@@ -3140,11 +3140,7 @@ fn cylinder_face_with_shared_edges(
     // points are all the face's, for its steps and for the plane beside it
     // (`refined_plane_edge`). Two making a full turn, a tube with no seam edge, are
     // refused: no saved file read so far has one to check a reader against.
-    static STRIP_PLAN: OnceLock<bool> = OnceLock::new();
-    let enable_strip_plan = cfg!(feature = "unstable-research")
-        && *STRIP_PLAN.get_or_init(|| {
-            std::env::var_os("RVT_AGREEING_STRIP_PLAN").is_some_and(|value| value == "1")
-        });
+    let enable_strip_plan = recovery::agreeing_strip_enabled();
     let mut recorded = Vec::new();
     let (trim_uv, rings) =
         match index.resolve(loop_index, &g.objects[loop_index].fields["m_nextLoop"])? {
