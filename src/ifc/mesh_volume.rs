@@ -160,9 +160,7 @@ const MAX_OPEN_EDGES: usize = 5_000;
 /// still be on it: 0.00001 ft, the bound under which the saved-graphics mesher
 /// joins two ends of a trim loop as one point (`LOOP_JOIN_BOUNDS` in
 /// `native_parametric_mesh`, #2085). Faces the mesher drew to meet put their
-/// boundary points within it of each other, and 1e-6 ft refused BIM4LCA ramp
-/// flight 1386050, whose boundary points lie up to about 0.000001 ft from the
-/// face beside them (#2186).
+/// boundary points within it of each other (#2186).
 const CRACK_FEET: f64 = 1e-5;
 
 /// The volume, cubic feet, of a mesh that is closed but for cracks (#2186): a
