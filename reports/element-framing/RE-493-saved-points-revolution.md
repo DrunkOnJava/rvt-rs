@@ -30,13 +30,13 @@ Where a plane shares an edge with a face whose samples cross both of the face's 
 **Run I** ([44588392591](https://github.com/DrunkOnJava/rvt-rs/actions/runs/44588392591), `ac956181` against `69ac3a26`; nordic, r2025, samples, holdout, exports kept).
 
 - 104 of 120 exports are byte-identical. The 16 that move are those Run H lists a body on: the eight BIM4LCA files, `rac_advanced` 2023 to 2027, and Snowdon Towers Architectural, Plumbing and Structural. No held-out export moves.
-- No count of `mesh_bodies_vs_ifc`, `saved_meshes_vs_ifc`, `roof_bodies_vs_ifc` or `stair_bodies_vs_ifc` moves, and no `psets_vs_ifc` or `qtos_vs_ifc` line; only `mesh_bodies_vs_ifc`'s list of its farthest bodies changes.
+- No count of `mesh_bodies_vs_ifc`, `saved_meshes_vs_ifc`, `roof_bodies_vs_ifc` or `stair_bodies_vs_ifc` moves, and no `psets_vs_ifc` or `qtos_vs_ifc` line; only `mesh_bodies_vs_ifc`'s list of its farthest bodies changes. (Noted 2026-11-30, #2210: `mesh_bodies_vs_ifc` then tested at most 400 of a body's vertices, so its counts here come from that sample and are not re-read.)
 - The only refusal count that moves is Snowdon Towers Architectural's `surface coordinates outside envelope`, 2 to 0.
 - The same-project gates pass, with 15 samples held to their earlier saves.
 
 **Run I2** ([44588403341](https://github.com/DrunkOnJava/rvt-rs/actions/runs/44588403341), `far_vertices_vs_ifc` on both probe branches, the eight BIM4LCA files). The sanitary terminals whose body changes are 6 on each housing file and 43 on each office file, 196 in all. On every one, the count of Revit's vertices beyond 0.001 ft of rvt-rs's surface, the counts of rvt-rs's beyond 0.01 and 0.001 ft of Revit's, and the farthest distance both ways are unchanged. Each body has 96 fewer vertices, and within the breakdown of its vertices beyond 0.001 ft some move between `crease` and `smooth` under one facing of Revit's; each body's counts beyond each bar are unchanged, in total and by facing.
 
-`mesh_bodies_vs_ifc` disagrees on the housing toilets: it gives their "rvt-rs's to Revit's" a rise of up to 0.00095 ft, and on the base side alone gives instances of one toilet 0.02049 and 0.02109 ft where `far_vertices_vs_ifc` gives all of them 0.021585 ft. The change is judged on `far_vertices_vs_ifc`, and the disagreement between the two scorers is not resolved here.
+`mesh_bodies_vs_ifc` disagrees on the housing toilets: it gives their "rvt-rs's to Revit's" a rise of up to 0.00095 ft, and on the base side alone gives instances of one toilet 0.02049 and 0.02109 ft where `far_vertices_vs_ifc` gives all of them 0.021585 ft. The change is judged on `far_vertices_vs_ifc`, and the disagreement between the two scorers is not resolved here. (Resolved 2026-11-30, #2210: `mesh_bodies_vs_ifc` then tested at most 400 of a body's vertices and `far_vertices_vs_ifc` every one; a sample's farthest vertex can only fall short of the true farthest, as 0.02049 and 0.02109 ft against 0.021585 ft do. The judgement on `far_vertices_vs_ifc` stands.)
 
 **How far the bodies move** (`ifc_body_diff.py` on Run I's kept exports, and `body_displacement.py`, both ways):
 
