@@ -787,7 +787,10 @@ runs (every run with both its side boundaries set), which separates all 14
 ramps of the public corpus; the plain side rests on the BIM4LCA office
 alone. The flight carries its type's name in its `Reference` sets, and in
 `Qto_RampFlightBaseQuantities` its width and, where its body is a closed mesh
-(18 of the 20 BIM4LCA flights), its body's volume (#2186, RE-501).
+(18 of the 20 BIM4LCA flights), its body's volume (#2186, RE-501). The
+flight, or a plain ramp, is associated with the material its ramp type names,
+or `<Unnamed>` where the type sets none: the same set as Revit's on all 20
+BIM4LCA flights and on its 18 plain ramps (#2186, RE-502).
 (`reports/element-framing/RE-499-ramp-flights.md`).
 **RE-500 (2026-11-28)** draws a Revit 2024 door, window or lamp whose saved
 parts are of see-through and other materials with its see-through parts in the
