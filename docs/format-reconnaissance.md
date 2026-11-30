@@ -2829,7 +2829,7 @@ opposite traversal. The level and disagreement controls keep their
 prior results. On each of the two public BIM4LCA housing checks, seven
 previously mismatching classified chains match, one stays matched and
 seven remain unclassified. Their emitted IFCs and diagnostics are
-identical across both arms. Measure with the strip plan alone turned on ([46482453385](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46482453385)) moves 35 of
+identical across both arms. Measure of `97c0cd95` (before the policy commit) with the strip plan alone turned on ([46482453385](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46482453385)) moves 35 of
 120 exports: the six BIM4LCA office files, 4 of the 18 held-out files
 (their counts unchanged), Snowdon Towers Architectural and Autodesk's
 samples of 2023 to 2027. No body changes its source and no class's count

@@ -4,7 +4,8 @@
   Both faces take the same ordered chain. It closes the gaps seen by the
   generated #2161 probe while leaving the default exporter unchanged (#2085).
   A scoped attachment enables it with `SavedMeshRecovery::SharedBoundaryWithAgreeingStrip`.
-  Measured with the strip plan alone turned on (Measure 46482453385), 35 of
+  Measured on `97c0cd95` with the strip plan alone turned on (Measure
+  46482453385), 35 of
   120 exports differ: the six BIM4LCA office files, 4 of the 18 held-out
   files, Snowdon Towers Architectural and Autodesk's samples of 2023 to 2027.
   No body changes its source and no class's count against Revit's export
