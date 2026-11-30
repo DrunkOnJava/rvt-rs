@@ -30,13 +30,15 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
   claude:
     if: github.actor == 'DrunkOnJava' && startsWith(github.event.comment.body, '/ask-claude')
+    # On the job, not the workflow: a workflow-level group also queues the skipped
+    # run of every other comment on the thread, and a later one of those cancels a
+    # /ask-claude run still waiting for the group.
+    concurrency:
+      group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
