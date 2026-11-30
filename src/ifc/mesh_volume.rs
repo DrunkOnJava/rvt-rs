@@ -240,7 +240,9 @@ pub(super) fn bounded_open_mesh_volume(
     if edges.is_empty() || edges.values().any(|&seen| seen != 1) {
         return None;
     }
-    let open: Vec<(u32, u32)> = edges
+    // Sorted, so the loops traced from them, and so the bound, do not depend on
+    // the order a hash map hands the edges out in.
+    let mut open: Vec<(u32, u32)> = edges
         .keys()
         .filter(|&&(from, to)| !edges.contains_key(&(to, from)))
         .copied()
@@ -248,6 +250,7 @@ pub(super) fn bounded_open_mesh_volume(
     if open.len() > MAX_OPEN_EDGES {
         return None;
     }
+    open.sort_unstable();
     let mut outgoing: HashMap<u32, Vec<usize>> = HashMap::new();
     for (index, &(from, _)) in open.iter().enumerate() {
         outgoing.entry(from).or_default().push(index);
@@ -269,13 +272,32 @@ pub(super) fn bounded_open_mesh_volume(
                 break;
             }
             ring.push(to);
-            // An open edge the trace cannot continue from leaves the loop
-            // unclosed, and no patch of it would close the mesh.
-            at = outgoing
-                .get(&to)?
-                .iter()
-                .copied()
-                .find(|&next| !used[next])?;
+            // Where several open edges leave a point, the loop takes the one
+            // that turns back most sharply on the edge it came in by, the lower
+            // index on a tie: along a slit that keeps each loop to the slit
+            // rather than running on round a face. An open edge the trace cannot
+            // continue from leaves the loop unclosed, and no patch of it would
+            // close the mesh.
+            let inward = sub(point(to)?, point(open[at].0)?);
+            let mut next = None;
+            let mut sharpest = f64::INFINITY;
+            for &candidate in outgoing.get(&to)? {
+                if used[candidate] {
+                    continue;
+                }
+                let outward = sub(point(open[candidate].1)?, point(to)?);
+                let lengths = (dot(inward, inward) * dot(outward, outward)).sqrt();
+                let turn = if lengths > 0.0 {
+                    dot(inward, outward) / lengths
+                } else {
+                    1.0
+                };
+                if turn < sharpest {
+                    sharpest = turn;
+                    next = Some(candidate);
+                }
+            }
+            at = next?;
         }
         closing_area += smallest_ear_area(&ring, &point)?;
     }
