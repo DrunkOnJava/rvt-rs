@@ -787,7 +787,8 @@ runs (every run with both its side boundaries set), which separates all 14
 ramps of the public corpus; the plain side rests on the BIM4LCA office
 alone. The flight carries its type's name in its `Reference` sets, and in
 `Qto_RampFlightBaseQuantities` its width and, where its body is a closed mesh
-(18 of the 20 BIM4LCA flights), its body's volume (#2186, RE-501). The
+or one whose openings cannot move its volume by more than 1e-5 of it (all 20
+BIM4LCA flights, equal to Revit's), its body's volume (#2186, RE-501). The
 flight, or a plain ramp, is associated with the material its ramp type names,
 or `<Unnamed>` where the type sets none: the same set as Revit's on all 20
 BIM4LCA flights and on its 18 plain ramps (#2186, RE-502).
