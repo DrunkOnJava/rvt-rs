@@ -681,6 +681,16 @@ fn main() -> Result<()> {
             }
         }
         let two_loop: usize = reach.iter().filter_map(|id| two_loop_of.get(id)).sum();
+        // The graphs this body reaches whose curved pairs were measured for parting: a family
+        // instance's faces are in its symbols' graphs, keyed by the symbol's id.
+        let parted: Vec<u64> = reach
+            .iter()
+            .filter(|id| parting_of.get(id).is_some_and(|p| !p.is_empty()))
+            .copied()
+            .collect();
+        if !parted.is_empty() {
+            println!("reach_parting owner={owner} graphs={parted:?}");
+        }
         if two_loop > 0 {
             let graphs: Vec<u64> = reach
                 .iter()
