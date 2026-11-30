@@ -425,6 +425,11 @@ pub fn default_scope(rf: &mut crate::RevitFile) -> Option<SavedMeshScope> {
         .then_some(SavedMeshScope::All)
 }
 
+#[cfg(not(feature = "unstable-research"))]
+use crate::native_saved_mesh::recovery::SavedMeshRecovery;
+#[cfg(feature = "unstable-research")]
+pub use crate::native_saved_mesh::recovery::SavedMeshRecovery;
+
 /// Resource limits for reading Saved graphics when attaching meshes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SavedMeshLimits {
@@ -485,6 +490,34 @@ pub fn attach_scoped_with_limits_and_control(
     model: &mut IfcModel,
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
+    control: &crate::control::WalkerControl,
+) -> anyhow::Result<SavedMeshReport> {
+    attach_impl(rf, model, scope, limits, None, control)
+}
+
+/// Attach Saved meshes with an explicit experimental recovery policy.
+/// Available with `unstable-research`. The policy overrides the five Hermite
+/// trim and shared-edge environment switches on the threads doing the meshing.
+/// Graph limits, cancellation, progress reporting, and other meshing controls
+/// work as in [`attach_scoped_with_limits_and_control`].
+#[cfg(feature = "unstable-research")]
+pub fn attach_scoped_with_limits_recovery_and_control(
+    rf: &mut crate::RevitFile,
+    model: &mut IfcModel,
+    scope: SavedMeshScope,
+    limits: SavedMeshLimits,
+    recovery: SavedMeshRecovery,
+    control: &crate::control::WalkerControl,
+) -> anyhow::Result<SavedMeshReport> {
+    attach_impl(rf, model, scope, limits, Some(recovery), control)
+}
+
+fn attach_impl(
+    rf: &mut crate::RevitFile,
+    model: &mut IfcModel,
+    scope: SavedMeshScope,
+    limits: SavedMeshLimits,
+    recovery: Option<SavedMeshRecovery>,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
     let mut report = SavedMeshReport::default();
@@ -727,11 +760,12 @@ pub fn attach_scoped_with_limits_and_control(
     // Each element is taken as it is meshed and its decoded graphs freed with
     // its batch of shared symbols, rather than all held until the last one is
     // meshed (#1075).
-    crate::native_saved_scene::extract_in_batches_with_control(
+    crate::native_saved_scene::extract_in_batches_with_recovery(
         rf,
         &options,
         3,
         control,
+        recovery,
         |element| {
             if by_id.contains_key(&element.identity.element_id) {
                 seen.insert(element.identity.element_id);
