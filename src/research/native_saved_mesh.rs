@@ -1023,9 +1023,10 @@ fn refined_plane_edge(
     let mut saved_chords = false;
     let mut shared_endpoint = None;
     let mut chord_mesh = None;
+    let mut shared_strip_edges = SharedStripEdges::new();
     let (u_values, v_values, evaluate): (Vec<f64>, Vec<f64>, SurfaceEval) = if kind == "CylSurf" {
         let profile = CylinderTessellationProfile::default();
-        let mesh = cylinder_face(g, other, profile)?;
+        let mesh = cylinder_face_with_shared_edges(g, other, profile, &mut shared_strip_edges)?;
         let cylinder = mesh
             .analytic_surface
             .context("cylinder analytic metadata missing")?;
@@ -1196,6 +1197,13 @@ fn refined_plane_edge(
     if shared_endpoint.is_some() {
         return Ok(original);
     }
+    if let Some(plan) = shared_strip_edges.remove(&edge_index) {
+        ensure!(
+            plan.len() <= limit.saturating_add(1),
+            PLANAR_BUDGET_EXCEEDED
+        );
+        return plan.into_iter().map(project).collect();
+    }
     let Some(axis) = axis else {
         // Along an edge that crosses both parameters of a face that draws it straight
         // between its saved points (`FaceGrid::chord_edges`), the plane keeps them too,
@@ -1355,7 +1363,18 @@ fn ring_impl(
     refine: EdgeSide,
     limit: usize,
 ) -> Result<Vec<[f64; 2]>> {
-    let segments = ring_segments(g, index, face, li, refine, limit)?;
+    ring_impl_recorded(g, index, face, li, refine, limit, None)
+}
+fn ring_impl_recorded(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    face: usize,
+    li: usize,
+    refine: EdgeSide,
+    limit: usize,
+    recorded: Option<&mut Vec<RecordedCylinderEdge>>,
+) -> Result<Vec<[f64; 2]>> {
+    let segments = ring_segments_recorded(g, index, face, li, refine, limit, recorded)?;
     // A loop whose neighbours cannot be read joins as before: the coordinated join fails closed.
     let keeps = coordinated_keeps(g, index, face, li)
         .map(|keeps| {
@@ -1704,13 +1723,14 @@ fn step_length(g: &ObjectGraph, index: &PointerIndex<'_>, face: usize) -> Result
 }
 /// The edges of the loop `li` of `face` in the loop's order, each as its points in the
 /// surface's parameters, refined as `refine` says and bounded as [`ring_impl`] says.
-fn ring_segments(
+fn ring_segments_recorded(
     g: &ObjectGraph,
     index: &PointerIndex<'_>,
     face: usize,
     li: usize,
     refine: EdgeSide,
     limit: usize,
+    mut recorded: Option<&mut Vec<RecordedCylinderEdge>>,
 ) -> Result<Vec<Vec<[f64; 2]>>> {
     let l = &g.objects[li];
     ensure!(
@@ -1779,6 +1799,13 @@ fn ring_segments(
             EdgeSide::Stored => pts,
         };
         held = ring_points_with(held, pts.len(), limit).context(exceeded)?;
+        if let Some(edges) = recorded.as_deref_mut() {
+            edges.push(RecordedCylinderEdge {
+                edge: cur,
+                side,
+                points: pts.clone(),
+            });
+        }
         segments.push(pts);
         cur = index
             .resolve(cur, &e.fields["m_next"][side])?
@@ -2030,9 +2057,9 @@ pub fn ring_gaps(g: &ObjectGraph, fi: usize) -> Result<Vec<RingGaps>> {
     let step = step_length(g, &index, fi)?;
     let mut out = Vec::new();
     for (loop_index, &li) in loops.iter().enumerate() {
-        let stored = ring_segments(g, &index, fi, li, EdgeSide::Stored, usize::MAX)?;
+        let stored = ring_segments_recorded(g, &index, fi, li, EdgeSide::Stored, usize::MAX, None)?;
         let (refined, disconnected_neighbours) =
-            match ring_segments(g, &index, fi, li, refine, limit) {
+            match ring_segments_recorded(g, &index, fi, li, refine, limit, None) {
                 Ok(segments) => (Ok(joint_gaps(&segments, &*surface, &*step)), Vec::new()),
                 Err(error) => (
                     Err(format!("{error:#}")),
@@ -2776,10 +2803,257 @@ fn split_pinched_rings(
 
 /// Tessellate one Face whose saved surface is a bounded cylindrical surface.
 /// The analytic surface and UV trim are retained alongside the mesh.
+// Experimental: preserve an agreed analytic plane/cylinder edge through strip clipping.
+#[derive(Clone)]
+struct RecordedCylinderEdge {
+    edge: usize,
+    side: usize,
+    points: Vec<[f64; 2]>,
+}
+
+type SharedStripEdges = BTreeMap<usize, Vec<[f64; 2]>>;
+type UvKey = [u64; 2];
+
+fn uv_key(point: [f64; 2]) -> UvKey {
+    point.map(|v| if v == 0. { 0 } else { v.to_bits() })
+}
+
+struct SharedStripPlanner<'a, 'g> {
+    graph: &'g ObjectGraph,
+    index: &'a PointerIndex<'g>,
+    cylinder: &'a AnalyticCylinder,
+    knots: &'a [f64],
+    ring: &'a [[f64; 2]],
+    spans_by_u: Vec<(f64, usize)>,
+}
+
+type StripSpanInsertions = Vec<(usize, Vec<[f64; 2]>)>;
+
+impl SharedStripPlanner<'_, '_> {
+    fn curve_point(&self, [u, v]: [f64; 2]) -> [f64; 3] {
+        let cyl = self.cylinder;
+        let (s, c) = u.sin_cos();
+        std::array::from_fn(|k| {
+            cyl.center[k] + cyl.radius * (c * cyl.x_vec[k] + s * cyl.y_vec[k]) + v * cyl.z_vec[k]
+        })
+    }
+
+    fn consistent_plane(&self, source: &RecordedCylinderEdge) -> Option<([f64; 3], [f64; 3])> {
+        let edge = &self.graph.objects[source.edge];
+        let faces = edge.fields["m_pFace"].as_array()?;
+        if faces.len() != 2 {
+            return None;
+        }
+        let plane_side = 1 - source.side;
+        let plane_face = self.index.resolve(source.edge, &faces[plane_side]).ok()??;
+        let surface = self
+            .index
+            .resolve(
+                plane_face,
+                &self.graph.objects[plane_face].fields["m_pSurf"],
+            )
+            .ok()??;
+        let plane = &self.graph.objects[surface];
+        if plane.class_name != "Plane" {
+            return None;
+        }
+        let o = point::<3>(&plane.fields["m_origin"]).ok()?;
+        let x = point::<3>(&plane.fields["m_xVec"]).ok()?;
+        let y = point::<3>(&plane.fields["m_yVec"]).ok()?;
+        let normal = unit_normal(x, y).ok()?;
+        let ends = edge.fields["m_firstAndLastEdgePnts"].as_array()?;
+        let [first, last] = ends else { return None };
+        let middle = edge.fields["m_interiorEdgePnts"].as_array()?;
+        for p in std::iter::once(first)
+            .chain(middle)
+            .chain(std::iter::once(last))
+        {
+            let [u, v] = point::<2>(&p["uv"][plane_side]).ok()?;
+            let plane_point = std::array::from_fn(|k| o[k] + u * x[k] + v * y[k]);
+            let curved_point = self.curve_point(point::<2>(&p["uv"][source.side]).ok()?);
+            if point_distance(plane_point, curved_point) > EDGE_ON_PLANE {
+                return None;
+            }
+        }
+        Some((o, normal))
+    }
+
+    fn retained_span(&self, source: [[f64; 2]; 2]) -> Option<(usize, [[f64; 2]; 2])> {
+        // The ring join may retain the adjacent edge's copy of a coincident endpoint.
+        // Search near the same grid knot, then require unique 3D endpoint agreement.
+        const U_ROUNDOFF: f64 = 1e-12;
+        let low = source[0][0].min(source[1][0]);
+        let start = self
+            .spans_by_u
+            .partition_point(|&(u, _)| u < low - U_ROUNDOFF);
+        let mut found = None;
+        for &(u, span) in &self.spans_by_u[start..] {
+            if u > low + U_ROUNDOFF {
+                break;
+            }
+            let mut ends = [self.ring[span], self.ring[(span + 1) % self.ring.len()]];
+            if (source[0][0] < source[1][0]) != (ends[0][0] < ends[1][0]) {
+                ends.reverse();
+            }
+            if (0..2).all(|i| {
+                (source[i][0] - ends[i][0]).abs() <= U_ROUNDOFF
+                    && point_distance(self.curve_point(source[i]), self.curve_point(ends[i]))
+                        <= EDGE_ON_PLANE
+            }) {
+                if found.is_some() {
+                    return None;
+                }
+                found = Some((span, ends));
+            }
+        }
+        found
+    }
+
+    fn edge(
+        &self,
+        source: &RecordedCylinderEdge,
+        max_added: usize,
+    ) -> Option<(Vec<[f64; 2]>, StripSpanInsertions)> {
+        let points = &source.points;
+        let [first, .., last] = points.as_slice() else {
+            return None;
+        };
+        let direction = (last[0] - first[0]).signum();
+        if isoparametric_axis(points).is_some()
+            || (last[0] - first[0]).abs() >= std::f64::consts::PI
+            || points
+                .windows(2)
+                .any(|p| direction * (p[1][0] - p[0][0]) <= 1e-12)
+        {
+            return None;
+        }
+        let (origin, normal) = self.consistent_plane(source)?;
+        let dot = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
+        let signed = |point: [f64; 3]| dot(std::array::from_fn(|k| point[k] - origin[k]), normal);
+        let v_slope = dot(self.cylinder.z_vec, normal);
+        if v_slope.abs() < 1e-7
+            || points
+                .iter()
+                .any(|&p| signed(self.curve_point(p)).abs() > EDGE_ON_PLANE)
+        {
+            return None;
+        }
+
+        let mut plan = Vec::<[f64; 2]>::new();
+        let mut insertions = Vec::new();
+        let mut added = 0;
+        for pair in points.windows(2) {
+            let (span, [a, b]) = self.retained_span([pair[0], pair[1]])?;
+            if signed(self.curve_point(a)).abs() > EDGE_ON_PLANE
+                || signed(self.curve_point(b)).abs() > EDGE_ON_PLANE
+            {
+                return None;
+            }
+            match plan.last() {
+                None => plan.push(a),
+                Some(prior) if uv_key(*prior) == uv_key(a) => {}
+                Some(_) => return None,
+            }
+            let low = a[0].min(b[0]);
+            let high = a[0].max(b[0]);
+            let start = self.knots.partition_point(|u| *u <= low + 1e-12);
+            let stop = self.knots.partition_point(|u| *u < high - 1e-12);
+            let mut inserts = Vec::new();
+            for &u in self.knots.get(start..stop)? {
+                let v = -signed(self.curve_point([u, 0.])) / v_slope;
+                let q = [u, v];
+                if !v.is_finite()
+                    || v < self.cylinder.v_range[0] - 1e-9
+                    || v > self.cylinder.v_range[1] + 1e-9
+                    || signed(self.curve_point(q)).abs() > EDGE_ON_PLANE
+                    || added >= max_added
+                    || points.len() + added >= EDGE_POINT_BUDGET
+                {
+                    return None;
+                }
+                inserts.push(q);
+                added += 1;
+            }
+            if direction < 0. {
+                inserts.reverse();
+            }
+            plan.extend_from_slice(&inserts);
+            plan.push(b);
+            if !inserts.is_empty() {
+                if uv_key(self.ring[span]) != uv_key(a) {
+                    inserts.reverse();
+                }
+                insertions.push((span, inserts));
+            }
+        }
+        if insertions.is_empty() {
+            return None;
+        }
+        for pair in plan.windows(2) {
+            let a = self.curve_point(pair[0]);
+            let b = self.curve_point(pair[1]);
+            let middle_u = (pair[0][0] + pair[1][0]) * 0.5;
+            let v = -signed(self.curve_point([middle_u, 0.])) / v_slope;
+            if distance_to_chord(self.curve_point([middle_u, v]), a, b)
+                > EDGE_SAGITTA + EDGE_ON_PLANE
+            {
+                return None;
+            }
+        }
+        Some((plan, insertions))
+    }
+}
+
+fn plan_shared_strip_edges(
+    mut planner: SharedStripPlanner<'_, '_>,
+    recorded: &[RecordedCylinderEdge],
+    plans: &mut SharedStripEdges,
+) -> Option<Vec<[f64; 2]>> {
+    let ring = planner.ring;
+    planner.spans_by_u = (0..ring.len())
+        .map(|i| (ring[i][0].min(ring[(i + 1) % ring.len()][0]), i))
+        .collect();
+    planner
+        .spans_by_u
+        .sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+    let mut inserts = BTreeMap::new();
+    let mut remaining = CYLINDER_RING_POINT_BUDGET.checked_sub(ring.len())?;
+    for edge in recorded {
+        if let Some((plan, spans)) = planner.edge(edge, remaining) {
+            if spans.iter().any(|(i, _)| inserts.contains_key(i)) {
+                continue;
+            }
+            remaining -= spans.iter().map(|(_, points)| points.len()).sum::<usize>();
+            inserts.extend(spans);
+            plans.insert(edge.edge, plan);
+        }
+    }
+    if inserts.is_empty() {
+        return None;
+    }
+    let mut out = Vec::new();
+    for (i, &point) in ring.iter().enumerate() {
+        out.push(point);
+        if let Some(points) = inserts.remove(&i) {
+            out.extend(points);
+        }
+    }
+    Some(out)
+}
+
 pub fn cylinder_face(
     g: &ObjectGraph,
     fi: usize,
     profile: CylinderTessellationProfile,
+) -> Result<FaceMesh> {
+    cylinder_face_with_shared_edges(g, fi, profile, &mut BTreeMap::new())
+}
+
+fn cylinder_face_with_shared_edges(
+    g: &ObjectGraph,
+    fi: usize,
+    profile: CylinderTessellationProfile,
+    plans: &mut SharedStripEdges,
 ) -> Result<FaceMesh> {
     ensure!(
         profile.chord_error.is_finite() && profile.chord_error > 0.,
@@ -2866,8 +3140,26 @@ pub fn cylinder_face(
     // points are all the face's, for its steps and for the plane beside it
     // (`refined_plane_edge`). Two making a full turn, a tube with no seam edge, are
     // refused: no saved file read so far has one to check a reader against.
+    static STRIP_PLAN: OnceLock<bool> = OnceLock::new();
+    let enable_strip_plan = cfg!(feature = "unstable-research")
+        && *STRIP_PLAN.get_or_init(|| {
+            std::env::var_os("RVT_AGREEING_STRIP_PLAN").is_some_and(|value| value == "1")
+        });
+    let mut recorded = Vec::new();
     let (trim_uv, rings) =
         match index.resolve(loop_index, &g.objects[loop_index].fields["m_nextLoop"])? {
+            None if enable_strip_plan => (
+                ring_impl_recorded(
+                    g,
+                    &index,
+                    fi,
+                    loop_index,
+                    EdgeSide::Cylinder,
+                    CYLINDER_RING_POINT_BUDGET,
+                    Some(&mut recorded),
+                )?,
+                None,
+            ),
             None => (ring(g, &index, fi, loop_index)?, None),
             Some(second) => {
                 ensure!(
@@ -3053,8 +3345,25 @@ pub fn cylinder_face(
         });
     }
     if !rectangular {
+        let mut strip_plans = SharedStripEdges::new();
+        let final_trim = enable_strip_plan
+            .then(|| {
+                plan_shared_strip_edges(
+                    SharedStripPlanner {
+                        graph: g,
+                        index: &index,
+                        cylinder: analytic_surface.as_ref().expect("analytic cylinder"),
+                        knots: &u_values,
+                        ring: &trim_uv,
+                        spans_by_u: Vec::new(),
+                    },
+                    &recorded,
+                    &mut strip_plans,
+                )
+            })
+            .flatten();
         let (vertices, normals, triangles) = strip_mesh(
-            &trim_uv,
+            final_trim.as_deref().unwrap_or(&trim_uv),
             &u_values,
             radius,
             orient,
@@ -3062,6 +3371,7 @@ pub fn cylinder_face(
             eval,
             [x_vec, y_vec],
         )?;
+        plans.extend(strip_plans);
         return Ok(FaceMesh {
             face_index: fi,
             face_tag: face.fields["m_GInfo"]["m_tag"].as_i64().unwrap_or(-1),

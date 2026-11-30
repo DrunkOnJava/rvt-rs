@@ -123,6 +123,9 @@ mod partition_record_chain;
 mod partition_scanner;
 #[path = "../phase_filter.rs"]
 mod phase_filter;
+#[cfg(feature = "unstable-research")]
+#[path = "../plane_cylinder_boundary_contract.rs"]
+mod plane_cylinder_boundary_contract;
 #[path = "../port_nesting.rs"]
 mod port_nesting;
 #[path = "../project_corpus_smoke.rs"]

@@ -122,6 +122,12 @@ fn build(slope: f64, variant: Variant) -> Result<ObjectGraph> {
 type Point = [f64; 3];
 type Segment = [Point; 2];
 
+struct DirectedSegment {
+    positions: Segment,
+    indices: [u32; 2],
+    direction: i8,
+}
+
 fn angle(p: Point) -> f64 {
     p[1].atan2(p[0])
 }
@@ -130,33 +136,45 @@ fn distance(a: Point, b: Point) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1]).hypot(a[2] - b[2])
 }
 
-fn boundary(mesh: &FaceMesh) -> Result<Vec<Segment>> {
+fn boundary(mesh: &FaceMesh) -> Result<Vec<DirectedSegment>> {
     let mut counts = BTreeMap::new();
     for &[i, j, k] in &mesh.triangles {
         for (a, b) in [(i, j), (j, k), (k, i)] {
-            *counts.entry((a.min(b), a.max(b))).or_insert(0) += 1;
+            let (uses, direction) = counts.entry((a.min(b), a.max(b))).or_insert((0, 0));
+            *uses += 1;
+            *direction += if a < b { 1 } else { -1 };
         }
     }
     let on_cap = |p: Point| (p[0].hypot(p[1]) - 1.).abs() < GEOMETRY_EPS && p[2] > 0.4;
     let mut edges = Vec::new();
-    for ((i, j), count) in counts {
+    for ((i, j), (count, winding)) in counts {
         let mut pair = [mesh.vertices[i as usize], mesh.vertices[j as usize]];
         if count == 1
             && pair.into_iter().all(on_cap)
             && (angle(pair[0]) - angle(pair[1])).abs() > 1e-9
         {
-            pair.sort_by(|a, b| angle(*a).total_cmp(&angle(*b)));
-            edges.push(pair);
+            let mut indices = [i, j];
+            let mut direction = winding;
+            if angle(pair[0]) > angle(pair[1]) {
+                pair.swap(0, 1);
+                indices.swap(0, 1);
+                direction = -direction;
+            }
+            edges.push(DirectedSegment {
+                positions: pair,
+                indices,
+                direction,
+            });
         }
     }
-    edges.sort_by(|a, b| angle(a[0]).total_cmp(&angle(b[0])));
+    edges.sort_by(|a, b| angle(a.positions[0]).total_cmp(&angle(b.positions[0])));
     ensure!(!edges.is_empty(), "no cap boundary triangles");
-    ensure!((angle(edges[0][0]) - FIRST).abs() < GEOMETRY_EPS);
-    ensure!((angle(edges.last().unwrap()[1]) - LAST).abs() < GEOMETRY_EPS);
+    ensure!((angle(edges[0].positions[0]) - FIRST).abs() < GEOMETRY_EPS);
+    ensure!((angle(edges.last().unwrap().positions[1]) - LAST).abs() < GEOMETRY_EPS);
     ensure!(
         edges
             .windows(2)
-            .all(|p| distance(p[0][1], p[1][0]) < GEOMETRY_EPS),
+            .all(|p| distance(p[0].positions[1], p[1].positions[0]) < GEOMETRY_EPS),
         "cap path has a gap"
     );
     Ok(edges)
@@ -208,42 +226,75 @@ fn run(label: &str, slope: f64, variant: Variant) -> Result<(bool, Value)> {
     let cylinder_mesh = face(&graph, CYLINDER)?.context("empty cylinder")?;
     let cyl = boundary(&cylinder_mesh)?;
     let cylinder_trim_vertices = cylinder_mesh.trim_uv.iter().filter(|p| p[1] > 0.4).count();
-    let max_residual = |edges: &[Segment]| {
+    let max_residual = |edges: &[DirectedSegment]| {
         edges
             .iter()
-            .flatten()
+            .flat_map(|edge| &edge.positions)
             .map(|&[x, _, z]| (z - HEIGHT - slope * x).abs() / (1. + slope * slope).sqrt())
             .fold(0., f64::max)
     };
-    let same = plane.len() == cyl.len()
-        && plane
-            .iter()
-            .zip(&cyl)
-            .all(|(a, b)| (0..2).all(|i| distance(a[i], b[i]) <= GEOMETRY_EPS));
-    let passed = same && max_residual(&plane) <= GEOMETRY_EPS && max_residual(&cyl) <= GEOMETRY_EPS;
+    let (same, opposite) = shared_direction(&plane, &cyl);
+    let [plane_index_breaks, cylinder_index_breaks] = [&plane, &cyl].map(|path| {
+        path.windows(2)
+            .filter(|segments| segments[0].indices[1] != segments[1].indices[0])
+            .count()
+    });
+    if same {
+        let mut reversed = cylinder_mesh;
+        for triangle in &mut reversed.triangles {
+            triangle.swap(0, 1);
+        }
+        let reverse = boundary(&reversed)?;
+        let (same_after_reversal, opposite_after_reversal) = shared_direction(&plane, &reverse);
+        ensure!(
+            same_after_reversal && opposite != opposite_after_reversal,
+            "{label} winding reversal must change only the traversal verdict"
+        );
+    }
+    let passed =
+        opposite && max_residual(&plane) <= GEOMETRY_EPS && max_residual(&cyl) <= GEOMETRY_EPS;
+    let plane_path: Vec<_> = plane.iter().map(|edge| edge.positions).collect();
+    let cylinder_path: Vec<_> = cyl.iter().map(|edge| edge.positions).collect();
     Ok((
         passed,
-        json!({"case":label,"agreed":passed,"same_ordered_segments":same,
+        json!({"case":label,"agreed":passed,"same_ordered_segments":same,"opposite_traversal":opposite,
+        "plane_index_breaks":plane_index_breaks,"cylinder_index_breaks":cylinder_index_breaks,
         "plane_segments":plane.len(),"cylinder_segments":cyl.len(),
         "cylinder_trim_segments_before_strip_clipping":cylinder_trim_vertices - 1,
         "plane_max_distance_to_plane_ft":max_residual(&plane),
         "cylinder_max_distance_to_plane_ft":max_residual(&cyl),
-        "sampled_plane_to_cylinder_path_gap_ft":path_gap(&plane,&cyl),
-        "sampled_cylinder_to_plane_path_gap_ft":path_gap(&cyl,&plane)}),
+        "sampled_plane_to_cylinder_path_gap_ft":path_gap(&plane_path,&cylinder_path),
+        "sampled_cylinder_to_plane_path_gap_ft":path_gap(&cylinder_path,&plane_path)}),
     ))
 }
 
+fn shared_direction(left: &[DirectedSegment], right: &[DirectedSegment]) -> (bool, bool) {
+    let same = left.len() == right.len()
+        && left.iter().zip(right).all(|(a, b)| {
+            (0..2).all(|index| distance(a.positions[index], b.positions[index]) <= GEOMETRY_EPS)
+        });
+    let opposite = same
+        && left
+            .iter()
+            .zip(right)
+            .all(|(a, b)| a.direction == -b.direction);
+    (same, opposite)
+}
+
+const CASES: [(&str, f64, Variant); 7] = [
+    ("level", 0., Variant::Agree),
+    ("oblique", 0.4, Variant::Agree),
+    ("reverse_stored_order", 0.4, Variant::Reverse),
+    ("swap_face_slots", 0.4, Variant::SwapFaces),
+    ("endpoint_disagreement", 0.4, Variant::EndpointDisagreement),
+    ("interior_disagreement", 0.4, Variant::InteriorDisagreement),
+    ("off_plane", 0.4, Variant::OffPlane),
+];
+
+#[cfg(not(test))]
 fn main() -> Result<()> {
     let mut passed = true;
-    for (label, slope, variant) in [
-        ("level", 0., Variant::Agree),
-        ("oblique", 0.4, Variant::Agree),
-        ("reverse_stored_order", 0.4, Variant::Reverse),
-        ("swap_face_slots", 0.4, Variant::SwapFaces),
-        ("endpoint_disagreement", 0.4, Variant::EndpointDisagreement),
-        ("interior_disagreement", 0.4, Variant::InteriorDisagreement),
-        ("off_plane", 0.4, Variant::OffPlane),
-    ] {
+    for (label, slope, variant) in CASES {
         let (holds, evidence) = run(label, slope, variant).with_context(|| label.to_owned())?;
         passed &= holds;
         println!("{evidence}");
@@ -252,5 +303,46 @@ fn main() -> Result<()> {
         passed || !std::env::args().any(|arg| arg == "--check"),
         "one or more emitted shared boundaries violate the contract"
     );
+    Ok(())
+}
+
+#[cfg(test)]
+pub fn verify_strict_modes() -> Result<()> {
+    const CHILD: &str = "RVT_TEST_PLANE_CYLINDER_STRIP_CHILD";
+    const OPT_IN: &str = "RVT_AGREEING_STRIP_PLAN";
+    if std::env::var_os(CHILD).is_none() {
+        let thread = std::thread::current();
+        let test_name = thread.name().context("boundary contract test name")?;
+        for mode in ["0", "1"] {
+            let output = std::process::Command::new(std::env::current_exe()?)
+                .args(["--exact", test_name, "--nocapture"])
+                .env(CHILD, "1")
+                .env(OPT_IN, mode)
+                .output()?;
+            let stdout = String::from_utf8(output.stdout)?;
+            ensure!(
+                output.status.success() && stdout.matches("strip-contract ").count() == CASES.len(),
+                "shared edge contract with opt-in {mode} failed:\n{stdout}\n{}",
+                String::from_utf8_lossy(&output.stderr),
+            );
+        }
+        return Ok(());
+    }
+    let enabled = std::env::var_os(OPT_IN).is_some_and(|value| value == "1");
+    for (label, slope, variant) in CASES {
+        let (matches_contract, evidence) =
+            run(label, slope, variant).with_context(|| label.to_owned())?;
+        let oblique = matches!(
+            variant,
+            Variant::Agree | Variant::Reverse | Variant::SwapFaces
+        ) && slope != 0.;
+        assert_eq!(matches_contract, !oblique || enabled, "{label}");
+        if oblique && enabled {
+            assert_eq!(evidence["opposite_traversal"], true, "{label}");
+            assert_eq!(evidence["plane_segments"], 44, "{label}");
+            assert_eq!(evidence["cylinder_segments"], 44, "{label}");
+        }
+        println!("strip-contract {evidence}");
+    }
     Ok(())
 }
