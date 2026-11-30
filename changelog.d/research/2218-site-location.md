@@ -4,7 +4,7 @@
   crate's existing reader, and `tools/re/geo_site_vs_ifc.py` compares them with
   Revit's export. Latitude, longitude, the site's turn and its position (both
   offsets and the elevation) are equal on all 23 models with an export read
-  (eight projects, Revit 2023 to 2026);
+  (ten projects, Revit 2023 to 2026);
   on the two whose position is not zero, one fixed the convention and a
   held-out model, predicted first, confirmed it exactly. Where a map
   conversion's CRS comes from is not read yet (#2218). Nothing is written to
