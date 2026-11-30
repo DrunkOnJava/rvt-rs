@@ -8,6 +8,193 @@ fragments a release moves into this file.
 
 ## [Unreleased]
 
+## [0.27.0] — 2026-11-30
+
+0.27.0 writes Revit's ramps as Revit's own export does and draws glass in
+doors, windows and lamps see-through. A Revit 2024 ramp that Revit's export
+writes as a container becomes an `IfcRamp` holding an `IfcRampFlight` with
+the ramp's body, and the flight carries the ramp type's name, its width, its
+material and its volume as Revit's export writes them; its volume equals
+Revit's on all 20 BIM4LCA flights. In the GLB, a door, window or lamp whose
+saved parts are of glass and other materials draws its glass at that
+material's alpha. Two rules that close hairline gaps in saved trim loops are
+on in every export, and research callers can choose saved-mesh recovery for
+each attachment. Thanks to shifatrHtH for the per-attachment recovery, the
+bounded Hermite recovery and the plane–revolution subdivisions, and for the
+chair saves the two default rules were fitted to, and to mageaustralia for
+reading Revit 2014 families and rebuilding blends.
+
+Not measured, and said in each entry:
+- Which ramps stay plain rests on one project, the BIM4LCA office (#2007).
+- In the GLB, 7 of the BIM4LCA housing's 17 doors stay record boxes in one material, as their symbol's graphics pass the default graph value budget (#2112).
+- The coordinated join and the plane anchor were fitted to one family on one save, which Measure does not hold; on the models Measure reads the plane anchor moves one body, a cooktop on Autodesk's `rac_basic` saves of 2023 to 2027, which no Revit export checks, and the coordinated join fires on none (#2085).
+- The recovery switches stay off by default, and the per-attachment recovery is measured by its contributor on their chair saves and Autodesk's 2023 basic samples (#2085, #2206).
+- A flight's base quantities other than its width and volume are not written, and Snowdon Towers' two flights' width and volume are not measured (#2186).
+- No Revit 2014 family with a revolution, a sweep or a blend, and no 2014 project, is read (RE-489); a blend with an arc, a hole or sections of different vertex counts is not rebuilt (RE-490).
+
+Measured against 0.26.0 on every model Measure holds, the 18 held-out files, the `rac_advanced` pairs and BIMcollab's model included (run [46429901172](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46429901172), `main` at f6481b1c). The release adds only its notes, version strings, witness files and fixtures.
+
+- 18 of the 127 exports differ, and 18 of the 102 `diagnostics.json` files: the twelve BIM4LCA files, Snowdon Towers Architectural and Autodesk's `rac_basic` saves of 2023 to 2027. No held-out export moves. The twelve BIM4LCA files are scored against Revit's own exports; Snowdon and the samples have none on Measure, and their changes were measured in their own pull requests (#2175's runs [46058172915](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46058172915) and [46060234028](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46060234028), and RE-502's read of Snowdon's local Revit export for #2201).
+  - Ramp flights (#2007, #2186): the twelve files gain the 20 `IfcRampFlight`s Revit's export holds, 5 on each office terrain file and 1 on each other file, each with Revit's `PredefinedType` and name. On them `Pset_RampFlightCommon.Reference` gains 20 values equal to Revit's, `Qto_RampFlightBaseQuantities.Width` and `NetVolume` 20 each, and each flight's material is Revit's; none differs. Their bodies do not change; `mesh_bodies_vs_ifc` read them at half Revit's volume, which its own reading put on faces Revit's export holds twice, and now reads 1.0000 to 1.0016 of it. 16 of the 20 flights are on a different storey from Revit's, as their ramps already are, so `storeys_vs_ifc`'s count of elements on a different storey rises by 16. Snowdon Towers Architectural gains its 2 flights, with 4 property sets more.
+  - Glass (#2112), in the GLB only: the windows and lamps Revit draws with both kinds of part, 1,328 and 174 on the files that have them, all read within 10 per cent of Revit's see-through area, and so do 69 to 71 of the 72 or 73 such doors on each office file and 9 of the 17 on each housing file, whose other doors stay record boxes; before, every such element was drawn in one material. `glb_material_colours_vs_ifc` counts more elements drawn in several of Revit's materials (64 to 85 on each housing file, about 280 to 480 on each office file).
+  - The plane anchor (#2085): on each of the five `rac_basic` saves of 2023 to 2027 the cooktop is drawn from its saved mesh in place of its record box, one swept solid fewer on each.
+  - `diagnostics.json`: each file with a flight counts it among its building elements and as an `IFCRAMPFLIGHT`; on the concrete housing as built, the one read in full, `exported.total_entities` rises by 4 and `decoded.parameter_value_count` by 2, the flight's values.
+  - Validation: IfcOpenShell's schema and rule checks find nothing new on the 125 exports they read; Snowdon Towers Architectural and Plumbing are over the 120 MB Measure validates.
+  - The same-project gates pass on the measured commit.
+
+### Upgrading from 0.26
+
+- `IfcModel` gains three public fields, `container_ramps`,
+  `ramp_flight_widths` and `part_materials`, and the crate a type, `PartRun`
+  (`#[non_exhaustive]`). Code that builds an `IfcModel` as a struct literal
+  must name the new fields, with `Default::default()` for none.
+  `ExportNote` gains a variant, `RampFlights`, at the end of the
+  `#[non_exhaustive]` enum. The minimum Rust is still 1.87.
+- IFC exports of Revit 2024 files with such ramps change shape: the ramp's
+  body moves to an `IfcRampFlight`, the ramp's first part, and the `IfcRamp`
+  has no body of its own, as in Revit's export. A reader that took the ramp's
+  geometry from the `IfcRamp` reads it from the flight.
+- In GLB exports of Revit 2024 files, a door, window or lamp with glass and
+  other parts is drawn as one primitive per material over shared positions,
+  instead of one primitive.
+- The plane anchor, now on by default, draws one more body from its saved
+  mesh on the models Measure reads: a cooktop on Autodesk's `rac_basic` saves
+  of 2023 to 2027, before its record box (#2085).
+
+### Added
+
+- **Ramp flights (#2007, #2186, RE-499, RE-501, RE-502).** A Revit 2024 ramp
+  that Revit's export writes as a container is written the same way: an
+  `IfcRamp` with no body of its own, whose first part is an `IfcRampFlight`
+  carrying the ramp's body, with Revit's own GlobalId, and whose other parts
+  are the railings the ramp generated. Which ramps are containers is read from
+  each ramp's runs: a ramp with a run missing a side boundary, or with no run,
+  stays a plain `IfcRamp`, as in Revit's export; on all 14 ramps of the public
+  corpus the 9 containers and the 5 plain ones are told apart, and the plain
+  side rests on one project (the BIM4LCA office). The flight carries:
+  - the ramp type's name, from the ramp's `Pset_RampCommon.Reference`, in the
+    `Reference` sets its entity takes, `Pset_RampFlightCommon` and
+    `Pset_EnvironmentalImpactIndicators`, as Revit's export gives them;
+  - `Qto_RampFlightBaseQuantities.Width`, the width the ramp's record holds,
+    equal to Revit's on every flight the quantity census scores;
+  - `Qto_RampFlightBaseQuantities.NetVolume`, the volume of its body where
+    that body is a closed mesh, or one whose openings cannot move its volume by
+    more than 1e-5 of it: all 20 flights of the BIM4LCA files, each equal to
+    Revit's. Any other body gets none;
+  - the material its ramp type names, and `<Unnamed>` where the type sets
+    none, as Revit's export does on all 22 measured flights (20 on the BIM4LCA
+    files, 2 on Snowdon Towers Architectural). A plain ramp carries it itself.
+
+  The flight's other base quantities are not written, and Snowdon Towers' two
+  flights' width and volume, which no Revit export on Measure checks, are not
+  measured.
+
+- **Glass drawn as glass in doors, windows and lamps.** In the GLB of a Revit
+  2024 file, a door, window or lamp drawn from its saved graphics whose parts
+  are of see-through and other materials draws its see-through parts in the
+  material their render style names, at that material's alpha, and the rest as
+  the whole element was drawn before, opaque: for a window, whose colour is
+  translucent, at full alpha (#2112). An element with no see-through part is not split. On the
+  BIM4LCA files and Core Interior measured, every window and lamp Revit draws
+  with both kinds, and 69 of 73 and 70 of 72 such doors on the office's two
+  files, read within 10 per cent of the see-through area Revit's own export
+  gives them. A door whose saved graphics are not read stays its record box in
+  one material: 7 of the housing's 17 (its UO-5 doors, whose symbol's graphics
+  pass the default graph value budget), so 9 of 17 there. The IFC export is
+  unchanged.
+
+- **Request-scoped Saved mesh recovery**. Rust callers using `unstable-research`
+  can opt into experimental trim and shared-edge recovery for one attachment.
+  Existing attachment APIs keep their defaults and graph limits (#2206).
+  Contributed by shifatrHtH.
+
+### Fixed
+
+- **Two rules for faces whose stored edges part by a hair are on in every export
+  (#2085, RE-498).** Where two cylinder or revolved rings each hold a stored gap
+  under 0.000375 ft at the same corner, in the pattern a contributor's chair save
+  shows, each ring keeps the point both name and the loop closes there (the
+  coordinated join). Where a curved face's end sample leaves the flat face it
+  shares an edge with by at most 0.00039 ft, the flat face's own saved sample is
+  taken (the plane anchor); before, the flat face was refused as `shared curved
+  edge leaves adjacent plane`, and with it the body. Both were fitted to that one
+  family on one save, which Measure does not hold, with a 4,000,000-value graph
+  budget: at the default limit of 1,000,000 the chairs' saved graphics are
+  refused before either rule is reached (`rvt-ifc --saved-mesh-graph-values`
+  raises it). Griffin chose to turn both on by default. On the models Measure
+  reads, the plane anchor draws one body more, a cooktop on each of Autodesk's
+  `rac_basic` saves of 2023 to 2027, whose saved mesh spans its record box to
+  the millimetre and which no Revit export checks; the coordinated join takes no
+  face (Measure 46058172915, 46060234028). No other export changes.
+
+### Research
+
+- **Experimental Saved graphics** can recover Hermite faces whose owner graph
+  exercises the bounded perimeter repair. Set `RVT_2085_HERMITE_RECOVERY`
+  to enable the bounded model-space loop join, surface-parameter matching
+  and narrow-strip handling together. Saved graph limits and the separate
+  plane–revolution shared-edge switches still apply (#2188). Contributed by
+  shifatrHtH.
+
+- **Experimental Saved graphics** use the segments that cross the interior of
+  a narrow trim strip with an odd crossing count when
+  `RVT_2085_NARROW_TRIM_STRIP` is set. The odd-crossing refusal still applies
+  after filtering.
+
+- **A trim loop the coordinated join closes meets at one point (#2085).** Where
+  the coordinated join takes a stored gap of a parametric face's trim loop, the
+  two ends' parameters are reconciled to one point before the face is cut into
+  strips. The point is checked against both ends in model space and added to
+  the U knots of the repaired loop.
+
+- **Experimental Saved graphics** can use one endpoint and the same
+  ordered subdivisions on a shared trim edge between a plane and a surface
+  of revolution. Enable `RVT_2085_SHARED_PLANE_ANCHOR` and
+  `RVT_2085_SHARED_CHORD_SUBDIVISIONS` to test both parts. The default
+  export keeps the existing trim behavior (#2178). Contributed by shifatrHtH.
+
+- **Correction to 0.26.0's Hermite spline entry (#2186, RE-492): on the
+  BIM4LCA terrain files the ramp flight 1386050 is drawn within 0.004776 ft
+  of Revit's body, not 0.00088 ft.** The 0.00088 ft came from a scorer that
+  tested at most 400 of a body's vertices. Tested on every vertex, Revit's
+  vertices are within 0.0008773 ft of rvt-rs's surface, and rvt-rs's reach
+  0.004776 ft from Revit's. What rvt-rs draws has not changed. Its faces
+  meet within 0.000001 ft, but its mesh is left open at 1,388 edges; closing
+  those openings could move its volume by at most 2e-13 of it, so it now
+  carries `NetVolume` (RE-501).
+
+- **A standalone family of Revit 2014 is read from its own records, as
+  2015 to 2027 are (RE-489, #1189).** `native_form_geometry::open` took
+  releases 2015 to 2027 only; it now takes 2014 to 2027 (`FAMILY_RELEASES`).
+  On the three Revit 2014 families of DynamoRevit's test suite every plain
+  group frames, and the 12 extrusions they hold all rebuild; the 8 with a
+  complete saved mesh match it under the RE-327 probe's tests (volume,
+  bounding box, vertices and surface samples), the other 4 holding a void
+  or no mesh. Revit 2013 stays refused: its schema does not parse within the
+  field budget. Not measured: any Revit 2014 family with a revolution, a
+  sweep or a blend, and any 2014 project (the project readers keep
+  `NATIVE_RELEASES`). Contributed by mageaustralia.
+
+- **A blend of two straight-edged outlines is rebuilt from its records
+  (RE-490).** `FormDocument::blend` reads a `BlendElem`: its two sketches
+  (`m_sketchIds`), their planes and the two offsets (`Double` parameters
+  -1001804 and -1001805), and gives each section's vertices in the family's
+  coordinates, the solid's exact volume (each corner runs straight to its
+  counterpart, so the section area is quadratic along the blend and
+  Simpson's rule is exact) and its bounding box. On the five blends of two
+  Revit 2020 families (one column family, four in a DynamoRevit test family) the
+  volume agrees with the saved mesh to 3e-15 of it, the bounding box
+  exactly, and every corner lies on a saved mesh vertex, with the first
+  sketch at the first offset; the other pairing misses by 0.12 to 0.47 ft.
+  Not read: arcs in a section, holes, sections of different vertex counts
+  or not in parallel planes, a swept blend, and the corner-to-corner
+  correspondence where the loops start at different vertices (measured only
+  where the loops' order matches). Over 83 files of the family corpus,
+  Autodesk's samples and reference models it reads 552 of 1,260 blends (604
+  have an arc, 104 an open loop), and 356 of the 484 with a complete saved
+  mesh agree in volume and corners; none fits only with the offsets
+  exchanged. Contributed by mageaustralia.
+
 ## [0.26.0] — 2026-11-27
 
 0.26.0 draws more of the geometry Revit saves in the file. Faces whose profile
