@@ -65,7 +65,7 @@ CRACK_M = 1e-6 * FOOT
 MAX_OPEN_EDGES = 5000
 
 
-def crack_rule(verts, faces):
+def crack_rule(verts, faces, crack_m=CRACK_M):
     """Replays cracked_mesh_volume's checks on the written mesh: (directed edges used more than
     once, open edges, open edges no opposite collinear open edge covers end to end). The rule
     gives a volume only when the first and last are 0 and the open edges are at most 5,000."""
@@ -93,7 +93,7 @@ def crack_rule(verts, faces):
         p, q = pts[f], pts[t]
         d = [q[j] - p[j] for j in range(3)]
         length = sum(x * x for x in d) ** 0.5
-        if length <= CRACK_M:
+        if length <= crack_m:
             uncovered += 1
             continue
         u = [x / length for x in d]
@@ -108,16 +108,16 @@ def crack_rule(verts, faces):
                 s_ = sum(off[j] * u[j] for j in range(3))
                 gap = sum((off[j] - u[j] * s_) ** 2 for j in range(3)) ** 0.5
                 ends.append((s_, gap))
-            if ends[0][1] > CRACK_M or ends[1][1] > CRACK_M:
+            if ends[0][1] > crack_m or ends[1][1] > crack_m:
                 continue
             spans.append((min(ends[0][0], ends[1][0]), max(ends[0][0], ends[1][0])))
         spans.sort()
         reached = 0.0
         for start, end in spans:
-            if start > reached + CRACK_M:
+            if start > reached + crack_m:
                 break
             reached = max(reached, end)
-        if reached < length - CRACK_M:
+        if reached < length - crack_m:
             uncovered += 1
     return repeated, len(open_), uncovered
 
@@ -160,6 +160,13 @@ def report(label, path):
             f"  crack rule: directed edges used more than once {repeated}, open edges {n_open}, "
             f"uncovered {'over the cap' if uncovered is None else uncovered}"
         )
+        if uncovered:
+            # How far the open edges are from being covered: the same check at wider
+            # tolerances, in feet. A diagnostic only; the rule's own is 1e-6 ft.
+            widths = []
+            for feet in (1e-5, 1e-4, 1e-3, 1e-2):
+                widths.append(f"{feet:g} ft {crack_rule(verts, faces, feet * FOOT)[2]}")
+            print("  uncovered at wider tolerances: " + ", ".join(widths))
 
 
 def main():
