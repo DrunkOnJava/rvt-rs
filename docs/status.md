@@ -1919,8 +1919,8 @@ prints it from any installed build.
   `PredefinedType` and name all equal Revit's, and 16 of them sit on a different
   storey from Revit's, as their ramps already do. What it does not measure: which
   ramps stay plain rests on one project, the plane anchor moves one body that no
-  Revit export checks, and 7 of the BIM4LCA housing's 17 doors stay boxes in the
-  GLB. `[0.27.0]` in [`CHANGELOG.md`](../CHANGELOG.md) gives what each change
+  Revit export checks and the coordinated join fires on no measured model, and 7
+  of the BIM4LCA housing's 17 doors stay boxes in the GLB. `[0.27.0]` in [`CHANGELOG.md`](../CHANGELOG.md) gives what each change
   measures and what it does not.
 - **v0.26.0** (2026-11-27): published on every channel, each checked from its
   published artifacts. It draws more of the geometry Revit saves in the
