@@ -1,3 +1,4 @@
+#[cfg(feature = "unstable-research")]
 use std::cell::Cell;
 
 /// Selects the recovery behavior for one Saved mesh attachment request.
@@ -10,17 +11,25 @@ pub enum SavedMeshRecovery {
     SharedBoundary,
 }
 
+#[cfg(feature = "unstable-research")]
 thread_local! {
     static RECOVERY: Cell<Option<SavedMeshRecovery>> = const { Cell::new(None) };
 }
 
-pub(super) fn overrides_environment() -> Option<bool> {
-    RECOVERY.get().map(|recovery| match recovery {
-        SavedMeshRecovery::Standard => false,
-        SavedMeshRecovery::SharedBoundary => true,
-    })
+pub(crate) fn switch_enabled(read_environment: impl FnOnce() -> bool) -> bool {
+    #[cfg(feature = "unstable-research")]
+    if let Some(recovery) = RECOVERY.get() {
+        return matches!(recovery, SavedMeshRecovery::SharedBoundary);
+    }
+    read_environment()
 }
 
+#[cfg(not(feature = "unstable-research"))]
+pub(crate) fn with_recovery<T>(_mode: Option<SavedMeshRecovery>, mesh: impl FnOnce() -> T) -> T {
+    mesh()
+}
+
+#[cfg(feature = "unstable-research")]
 pub(crate) fn with_recovery<T>(mode: Option<SavedMeshRecovery>, mesh: impl FnOnce() -> T) -> T {
     // The mesher can return early or unwind. Restore the caller's policy in
     // either case, including when a scope temporarily uses the environment.

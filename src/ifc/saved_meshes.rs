@@ -425,6 +425,9 @@ pub fn default_scope(rf: &mut crate::RevitFile) -> Option<SavedMeshScope> {
         .then_some(SavedMeshScope::All)
 }
 
+#[cfg(not(feature = "unstable-research"))]
+use crate::native_saved_mesh::recovery::SavedMeshRecovery;
+#[cfg(feature = "unstable-research")]
 pub use crate::native_saved_mesh::recovery::SavedMeshRecovery;
 
 /// Resource limits for reading Saved graphics when attaching meshes.
@@ -492,12 +495,13 @@ pub fn attach_scoped_with_limits_and_control(
     attach_impl(rf, model, scope, limits, None, control)
 }
 
-/// Attach Saved meshes with an explicit recovery policy for this request.
-/// The policy overrides the experimental Hermite and shared-edge environment
-/// switches during meshing, including in the attachment's worker threads.
+/// Attach Saved meshes with an explicit experimental recovery policy.
+/// Available with `unstable-research`. The policy overrides the five Hermite
+/// trim and shared-edge environment switches on the threads doing the meshing.
 /// Graph limits, cancellation, progress reporting, and other meshing controls
 /// work as in [`attach_scoped_with_limits_and_control`].
-pub fn attach_scoped_with_recovery_and_control(
+#[cfg(feature = "unstable-research")]
+pub fn attach_scoped_with_limits_recovery_and_control(
     rf: &mut crate::RevitFile,
     model: &mut IfcModel,
     scope: SavedMeshScope,

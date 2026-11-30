@@ -6,7 +6,7 @@ use rvt::control::{CancelToken, Stage, WalkerControl};
 use rvt::ifc::saved_meshes::{
     SavedMeshLimits, SavedMeshRecovery, SavedMeshReport, SavedMeshScope,
     attach_scoped_with_control, attach_scoped_with_limits_and_control,
-    attach_scoped_with_recovery_and_control,
+    attach_scoped_with_limits_recovery_and_control,
 };
 use rvt::ifc::{
     ExportNote, ExportOptions, ExportQualityMode, IfcModel, SavedMeshChoice, run_export,
@@ -88,10 +88,12 @@ fn legacy(
 fn public_samples_keep_saved_recovery_within_the_attach_request() {
     const CHILD: &str = "RVT_TEST_SAVED_RECOVERY_REQUEST";
     const RESULT: &str = "saved-recovery-request ";
-    const SWITCHES: [&str; 3] = [
+    const SWITCHES: [&str; 5] = [
         "RVT_2085_HERMITE_RECOVERY",
         "RVT_2085_SHARED_PLANE_ANCHOR",
         "RVT_2085_SHARED_CHORD_SUBDIVISIONS",
+        "RVT_2085_HERMITE_PERIMETER",
+        "RVT_2085_NARROW_TRIM_STRIP",
     ];
     let names = [
         "2023-racbasicsampleproject.rvt",
@@ -102,7 +104,7 @@ fn public_samples_keep_saved_recovery_within_the_attach_request() {
         return;
     }
 
-    // The compatibility switches are cached at first use. Each child has its
+    // Some compatibility switches are cached at first use. Each child has its
     // own environment and replays both policies on the same open Revit file.
     if let Some(compatibility) = std::env::var_os(CHILD) {
         for name in names {
@@ -113,7 +115,7 @@ fn public_samples_keep_saved_recovery_within_the_attach_request() {
             let original = legacy(&mut file, &body, scope);
             let mut scoped = |mode| {
                 let mut model = body.clone();
-                let report = attach_scoped_with_recovery_and_control(
+                let report = attach_scoped_with_limits_recovery_and_control(
                     &mut file,
                     &mut model,
                     scope,
@@ -139,7 +141,7 @@ fn public_samples_keep_saved_recovery_within_the_attach_request() {
 
             let low = limits.with_max_graph_values(NonZeroUsize::MIN);
             let mut refused = body.clone();
-            let report = attach_scoped_with_recovery_and_control(
+            let report = attach_scoped_with_limits_recovery_and_control(
                 &mut file,
                 &mut refused,
                 scope,
@@ -161,7 +163,7 @@ fn public_samples_keep_saved_recovery_within_the_attach_request() {
                             signal.cancel();
                         }
                     });
-            let error = attach_scoped_with_recovery_and_control(
+            let error = attach_scoped_with_limits_recovery_and_control(
                 &mut file,
                 &mut body.clone(),
                 scope,

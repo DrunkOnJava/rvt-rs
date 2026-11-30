@@ -3,6 +3,7 @@
 use crate::native_parameters::ObjectGraph;
 use crate::native_parametric_surface::ParametricSurface;
 use crate::native_saved_mesh::FaceMesh;
+use crate::native_saved_mesh::recovery::switch_enabled;
 use crate::vector_math::distance;
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeMap;
@@ -1274,7 +1275,8 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
     let outline = if loops.len() == 1 {
         let try_joined_polygon = matches!(&surface, ParametricSurface::HermiteSurf { .. })
             && bounds[0] <= 1e-6
-            && (research_trim || std::env::var_os("RVT_2085_HERMITE_PERIMETER").is_some());
+            && (research_trim
+                || switch_enabled(|| std::env::var_os("RVT_2085_HERMITE_PERIMETER").is_some()));
         trim_is_rectangle(&surface, &loops[0], min, max, try_joined_polygon)?
     } else {
         TrimOutline::General
@@ -2120,7 +2122,7 @@ fn trimmed_cells_on(
         if !active.len().is_multiple_of(2)
             && right - left < KNOT_TOLERANCE
             && (crate::native_saved_mesh::hermite_recovery_enabled()
-                || std::env::var_os("RVT_2085_NARROW_TRIM_STRIP").is_some())
+                || switch_enabled(|| std::env::var_os("RVT_2085_NARROW_TRIM_STRIP").is_some()))
         {
             active.retain(|s| s.u0 <= middle && middle < s.u1);
         }
