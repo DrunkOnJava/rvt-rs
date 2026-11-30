@@ -4,7 +4,7 @@
 **Issues:** #2104 (step 2), #2214 (this change); follows RE-495 (step 1, two cylinders, #2107) and RE-496 (the half chord, #2116).
 **Artefacts:** the BIM4LCA office and housing files (VTT, CC BY-SA 4.0; Revit 2024), each with Revit's own IFC4 export; RE1 Architecture (Revit 2025, MIT); the held-out models; Autodesk's sample projects of Revit 2015 to 2027 and Snowdon Towers' 2024 samples, which have no Revit export in Measure.
 **Probes:** `probe_2098_face_cracks`, at `6e5b76bf` (`refs/archive/2026-11-30/research-2104-step2-census`) and `e8726b50` (branch `research/2104-edge-qualify`). It reads every body where a curved face shares an edge with a plane, a cylinder or another curved face, and that edge crosses both of the curved face's parameters. For each, it counts the boundary vertices farther than a bound from every other face.
-**Status:** positive on the pairs it closes, with one pair left out. Two of the rows registered for this version failed: the distance to Revit's export grew on 78 scored bodies, and railing 176909's volume moved (§3). Nine bodies change with no gap closing (§3). Narrowing the rule to the spans where the two faces part was measured two ways and fails both times (§4): no bound keeps the closures and spares the bodies that only move.
+**Status:** positive on the pairs it closes, with one pair left out. Two of the rows registered for this version failed: the distance to Revit's export grew on 78 scored bodies, and railing 176909's volume moved (§3). Nine bodies change with no gap closing (§3). Narrowing the rule to the spans where the two faces part failed its registered test on two measures (§4); a per-body count against Revit's exports then showed the test named the wrong bodies, and the second measure's gate is run once, with its outcomes registered first.
 
 ## 1. The rule
 
@@ -71,6 +71,10 @@ Each way of narrowing named its bound before its run: a span is refined only whe
 | the basic sample's 420270 | some | 0.001785 | 26 of 48 |
 
 The railing closes its gaps at a smaller distance than the `HLV-2.ST120` downpipes reach, so no bound on this distance both keeps the railing's closures and spares those downpipes. The bound stays as named; no third measure is tried.
+
+**What the count showed afterwards.** Revit's vertices more than 0.001 ft from rvt-rs's surface, counted body by body as on Snowdon (RE-495's row 6), on the housing's two as-built files: Revit's own exports from VTT's archive, against the exports [Measure 46419333619](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46419333619) kept of `main` and of the ungated rule. Of the 15 bodies that move on each file, the count rises on 2, both `HLV-3.ST70` downpipes (1764841 and 1764866, 2206034 and 2206035 on timber), from 29 to 35 each; it holds on the seven `HLV-2.ST120` downpipes (17 or 13), whose farthest point drifts from 0.0031 to 0.0033 ft, and on the six WCs (96). The two permit files' exports in the archive are not full exports (8 KB and 848 KB), so they were not read.
+
+So the test above named the wrong bodies. The count rises only on `HLV-3.ST70`, which no span of either side's reach takes past the bound; the `HLV-2.ST120` downpipes keep their counts; and the railing's gaps were under 0.001 ft before and after, so they never counted in §2's census. The second distance's gate is therefore run once, as the last variant, with its outcomes registered before the run: those four Tags' bodies as on `main`, the railing as on `main`, no body's count rising on the two as-built files or on Snowdon, the census at 400, and the WCs' drift stated. If any fails, this change stays off `main`, and the ungated rule does not land either. From the probe's own figures, 13 bodies go back to `main` (the railing on five saves and the eight `HLV-3.ST70` downpipes), none of which had a vertex past 0.001 ft; 217 bodies have every span past the bound and are unchanged; 84 have some spans past and some not.
 
 ## 5. Reproduce
 
