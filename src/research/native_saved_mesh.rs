@@ -741,10 +741,11 @@ impl CurvedSide {
 /// samples are kept as stored on both sides, and a new point beyond either face's
 /// envelope is left out by both. None where the edge does not qualify; an error
 /// where a refinement fails, which callers answer with the stored samples.
-pub(crate) fn shared_curved_edge(
-    g: &ObjectGraph,
-    edge_index: usize,
-) -> Result<Option<[Vec<[f64; 2]>; 2]>> {
+/// The two surfaces of an edge [`shared_curved_edge`] takes and each side's saved
+/// samples, or None where the edge does not qualify.
+type CurvedPair = (CurvedSide, CurvedSide, Vec<[f64; 2]>, Vec<[f64; 2]>);
+
+fn curved_pair(g: &ObjectGraph, edge_index: usize) -> Result<Option<CurvedPair>> {
     let edge = &g.objects[edge_index];
     let faces = edge.fields["m_pFace"]
         .as_array()
@@ -792,6 +793,39 @@ pub(crate) fn shared_curved_edge(
     {
         return Ok(None);
     }
+    Ok(Some((s0, s1, first, second)))
+}
+
+/// #2104 research (RE-504): for each span between the saved samples of an edge that
+/// [`shared_curved_edge`] takes, three distances in feet at the span's middle: between the
+/// two surfaces at the middle of each face's own samples; from side 0's middle to the side
+/// 1 surface along its normal; and from side 1's middle to the side 0 surface. None where
+/// the edge does not qualify.
+pub fn shared_curved_edge_spans(
+    g: &ObjectGraph,
+    edge_index: usize,
+) -> Result<Option<Vec<[f64; 3]>>> {
+    let Some((s0, s1, first, second)) = curved_pair(g, edge_index)? else {
+        return Ok(None);
+    };
+    let mid = |a: [f64; 2], b: [f64; 2]| [(a[0] + b[0]) / 2., (a[1] + b[1]) / 2.];
+    let mut out = Vec::with_capacity(first.len().saturating_sub(1));
+    for i in 0..first.len() - 1 {
+        let (m0, m1) = (mid(first[i], first[i + 1]), mid(second[i], second[i + 1]));
+        let (a, b) = (s0.evaluate(m0)?, s1.evaluate(m1)?);
+        let apart = (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f64>().sqrt();
+        out.push([apart, s1.signed(a, m1)?.0.abs(), s0.signed(b, m0)?.0.abs()]);
+    }
+    Ok(Some(out))
+}
+
+pub(crate) fn shared_curved_edge(
+    g: &ObjectGraph,
+    edge_index: usize,
+) -> Result<Option<[Vec<[f64; 2]>; 2]>> {
+    let Some((s0, s1, first, second)) = curved_pair(g, edge_index)? else {
+        return Ok(None);
+    };
     let limits = EdgeLimits {
         depth: EDGE_REFINEMENT_DEPTH,
         points: EDGE_POINT_BUDGET,

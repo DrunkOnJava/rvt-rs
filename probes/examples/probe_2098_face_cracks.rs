@@ -92,6 +92,122 @@ fn surface_class(g: &ObjectGraph, ei: usize, side: usize) -> Option<&str> {
     Some(g.objects[si].class_name.as_str())
 }
 
+/// #2104 step 2 (RE-504): for each edge `shared_curved_edge` takes, how far apart its two
+/// faces draw each span between saved samples, at its middle, through
+/// `native_saved_mesh::shared_curved_edge_spans`. By pair of classes in name order: edges,
+/// edges whose reading failed, spans, and for each measure the largest and the spans past
+/// 0.0005 ft. `apart` compares the two surfaces at the middle of each face's own samples;
+/// `normal` is the larger of each face's middle's distance from the other face's surface.
+#[derive(Default)]
+struct Parted {
+    edges: usize,
+    errors: usize,
+    spans: usize,
+    apart: (f64, usize),
+    normal: (f64, usize),
+}
+
+type Parting = BTreeMap<(String, String), Parted>;
+
+fn edge_parting(g: &ObjectGraph) -> Parting {
+    let mut out = Parting::new();
+    for (ei, object) in g.objects.iter().enumerate() {
+        if object.class_name != "Edge" {
+            continue;
+        }
+        let read = rvt::research::native_saved_mesh::shared_curved_edge_spans(g, ei);
+        if matches!(read, Ok(None)) {
+            continue;
+        }
+        let (Some(a), Some(b)) = (surface_class(g, ei, 0), surface_class(g, ei, 1)) else {
+            continue;
+        };
+        let key = if a <= b {
+            (a.to_string(), b.to_string())
+        } else {
+            (b.to_string(), a.to_string())
+        };
+        let entry = out.entry(key).or_default();
+        entry.edges += 1;
+        let Ok(Some(spans)) = read else {
+            entry.errors += 1;
+            continue;
+        };
+        for [apart, d01, d10] in spans {
+            entry.spans += 1;
+            let normal = d01.max(d10);
+            entry.apart.0 = entry.apart.0.max(apart);
+            entry.normal.0 = entry.normal.0.max(normal);
+            entry.apart.1 += usize::from(apart > 0.0005);
+            entry.normal.1 += usize::from(normal > 0.0005);
+        }
+    }
+    out
+}
+
+/// #2104 step 2: each edge between two curved faces (a cylinder or a parametric face on
+/// each side), by its two surfaces' classes in name order and whether each side's saved
+/// samples run across both of that face's parameters or keep one fixed.
+fn edge_qualify(g: &ObjectGraph, out: &mut BTreeMap<(String, String, &'static str), usize>) {
+    let curved = |c: &str| c == "CylSurf" || CURVED.contains(&c);
+    for (ei, object) in g.objects.iter().enumerate() {
+        if object.class_name != "Edge" {
+            continue;
+        }
+        let (Some(a), Some(b)) = (surface_class(g, ei, 0), surface_class(g, ei, 1)) else {
+            continue;
+        };
+        if !curved(a) || !curved(b) {
+            continue;
+        }
+        let side_points = |side: usize| -> Vec<[f64; 2]> {
+            let mut points = Vec::new();
+            if let Some(ends) = object
+                .fields
+                .get("m_firstAndLastEdgePnts")
+                .and_then(Fv::as_array)
+            {
+                points.extend(
+                    ends.iter()
+                        .filter_map(|p| p.get("uv").and_then(|u| u.get(side)).and_then(uv)),
+                );
+            }
+            if let Some(inner) = object
+                .fields
+                .get("m_interiorEdgePnts")
+                .and_then(Fv::as_array)
+            {
+                points.extend(
+                    inner
+                        .iter()
+                        .filter_map(|p| p.get("uv").and_then(|u| u.get(side)).and_then(uv)),
+                );
+            }
+            points
+        };
+        let crosses = |pts: &[[f64; 2]]| {
+            let fixed = |k: usize| pts.iter().all(|p| (p[k] - pts[0][k]).abs() < 1e-7);
+            pts.len() >= 2 && !fixed(0) && !fixed(1)
+        };
+        let (p0, p1) = (side_points(0), side_points(1));
+        let (c0, c1) = (crosses(&p0), crosses(&p1));
+        let ((x, cx), (y, cy)) = if a <= b {
+            ((a, c0), (b, c1))
+        } else {
+            ((b, c1), (a, c0))
+        };
+        let status = match (cx, cy) {
+            (true, true) if p0.len() == p1.len() => "both_cross",
+            (true, true) => "both_cross_counts_differ",
+            (true, false) => "second_fixed",
+            (false, true) => "first_fixed",
+            (false, false) => "both_fixed",
+        };
+        *out.entry((x.to_string(), y.to_string(), status))
+            .or_insert(0) += 1;
+    }
+}
+
 /// The plane-to-parametric edges of `g` whose curved side changes both parameters, by the
 /// curved side's class in the order of `CURVED`.
 fn crossing_edges(g: &ObjectGraph) -> ByClass {
@@ -412,6 +528,8 @@ fn main() -> Result<()> {
     let mut symbols_of: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
     let mut owners: BTreeSet<u64> = BTreeSet::new();
     let mut two_loop_of: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut qualify: BTreeMap<(String, String, &'static str), usize> = BTreeMap::new();
+    let mut parting_of: BTreeMap<u64, Parting> = BTreeMap::new();
     let mut note = |r: &Record,
                     crossing_of: &mut BTreeMap<u64, ByClass>,
                     symbols_of: &mut BTreeMap<u64, Vec<u64>>| {
@@ -419,6 +537,8 @@ fn main() -> Result<()> {
             crossing_of.insert(r.identity.element_id, crossing_edges(graph));
             symbols_of.insert(r.identity.element_id, instance_symbols(graph));
             two_loop_of.insert(r.identity.element_id, two_loop_cylinders(graph));
+            edge_qualify(graph, &mut qualify);
+            parting_of.insert(r.identity.element_id, edge_parting(graph));
         }
     };
     native_document::extract_graphs(&mut rf, &options, |r| {
@@ -472,6 +592,16 @@ fn main() -> Result<()> {
             }
         }
         let two_loop: usize = reach.iter().filter_map(|id| two_loop_of.get(id)).sum();
+        // The graphs this body reaches whose curved pairs were measured for parting: a family
+        // instance's faces are in its symbols' graphs, keyed by the symbol's id.
+        let parted: Vec<u64> = reach
+            .iter()
+            .filter(|id| parting_of.get(id).is_some_and(|p| !p.is_empty()))
+            .copied()
+            .collect();
+        if !parted.is_empty() {
+            println!("reach_parting owner={owner} graphs={parted:?}");
+        }
         if two_loop > 0 {
             let graphs: Vec<u64> = reach
                 .iter()
@@ -550,6 +680,17 @@ fn main() -> Result<()> {
         "total bodies={bodies} refused={refused} triangles={triangles} over_0.001={over_total} largest={largest_total:.6} past_0.0005={} past_0.0008={} past_0.001={} past_0.0011={} past_0.0012={} past_0.0015={}",
         past[0], past[1], past[2], past[3], past[4], past[5]
     );
+    for (owner, pairs) in &parting_of {
+        for ((x, y), p) in pairs {
+            println!(
+                "parting owner={owner} pair={x}/{y} edges={} errors={} spans={} apart_largest={:.6} apart_past_0.0005={} normal_largest={:.6} normal_past_0.0005={}",
+                p.edges, p.errors, p.spans, p.apart.0, p.apart.1, p.normal.0, p.normal.1
+            );
+        }
+    }
+    for ((x, y, status), n) in &qualify {
+        println!("qualify {x} / {y} {status}={n}");
+    }
     // #2104 step 2: the same census with #2085's shared-boundary switches on, in a child
     // process, since the switches are read once from the environment.
     if std::env::var_os("RVT_PROBE_SHARED_CHILD").is_none() {
