@@ -18,7 +18,7 @@
 # is "true", and the step still passes. That stays unset, because opting in would
 # check out the fork's code in the job that holds the token (the action's
 # docs/security.md, "Pull requests from forks"). Issues and this repository's own
-# pull requests are unaffected.
+# pull requests are not skipped by this default.
 
 name: Claude Code
 
