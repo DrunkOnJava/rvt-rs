@@ -4,5 +4,6 @@
   tested at most 400 of a body's vertices. Tested on every vertex, Revit's
   vertices are within 0.0008773 ft of rvt-rs's surface, and rvt-rs's reach
   0.004776 ft from Revit's. What rvt-rs draws has not changed. The flight
-  still has no `NetVolume`: its body has 1,360 open edges, with gaps between
-  0.001 and 0.01 ft, so no volume is read from it (RE-501).
+  still has no `NetVolume`. Its faces meet within 0.000001 ft, but its mesh
+  is left open at 1,388 edges, 28 of them no longer than 0.00001 ft, and no
+  rule yet bounds what those can cost in volume (RE-501).
