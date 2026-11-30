@@ -122,6 +122,44 @@ def crack_rule(verts, faces, crack_m=CRACK_M):
     return repeated, len(open_), uncovered
 
 
+def short_open_edges(verts, faces, tol_m):
+    """Open edges (after the rule's weld) no longer than tol_m: the replay counts these as
+    uncovered, as the rule refuses them, so a high count at a wide tolerance can be these alone."""
+    key, ids, pts = {}, [], []
+    for i in range(0, len(verts), 3):
+        p = (verts[i], verts[i + 1], verts[i + 2])
+        k = tuple(round(c / WELD_M) for c in p)
+        if k not in key:
+            key[k] = len(pts)
+            pts.append(p)
+        ids.append(key[k])
+    directed = set()
+    for i in range(0, len(faces), 3):
+        a, b, c = ids[faces[i]], ids[faces[i + 1]], ids[faces[i + 2]]
+        if a == b or b == c or c == a:
+            continue
+        directed.update(((a, b), (b, c), (c, a)))
+    return sum(
+        1 for f, t in directed
+        if (t, f) not in directed
+        and sum((pts[t][j] - pts[f][j]) ** 2 for j in range(3)) ** 0.5 <= tol_m
+    )
+
+
+def area_vector(verts, faces):
+    """Half the sum of the triangles' cross products. A closed surface sums to zero; an open
+    one's signed volume moves by this vector dotted with the shift of the point summed from."""
+    sx = sy = sz = 0.0
+    for i in range(0, len(faces), 3):
+        a, b, c = faces[i], faces[i + 1], faces[i + 2]
+        ux, uy, uz = (verts[3 * b + j] - verts[3 * a + j] for j in range(3))
+        vx, vy, vz = (verts[3 * c + j] - verts[3 * a + j] for j in range(3))
+        sx += uy * vz - uz * vy
+        sy += uz * vx - ux * vz
+        sz += ux * vy - uy * vx
+    return sx / 2, sy / 2, sz / 2
+
+
 def volume_unit(model):
     for unit in model.by_type("IfcNamedUnit"):
         if unit.UnitType == "VOLUMEUNIT":
@@ -165,8 +203,11 @@ def report(label, path):
             # tolerances, in feet. A diagnostic only; the rule's own is 1e-6 ft.
             widths = []
             for feet in (1e-5, 1e-4, 1e-3, 1e-2):
-                widths.append(f"{feet:g} ft {crack_rule(verts, faces, feet * FOOT)[2]}")
+                short = short_open_edges(verts, faces, feet * FOOT)
+                widths.append(f"{feet:g} ft {crack_rule(verts, faces, feet * FOOT)[2]} ({short} no longer than it)")
             print("  uncovered at wider tolerances: " + ", ".join(widths))
+        ax, ay, az = area_vector(verts, faces)
+        print(f"  summed area vector ({ax:.3g}, {ay:.3g}, {az:.3g}) m2: zero when the volume is the same from every point")
 
 
 def main():
