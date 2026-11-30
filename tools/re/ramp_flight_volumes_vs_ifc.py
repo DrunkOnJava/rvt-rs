@@ -12,6 +12,12 @@ from its own centroid; the count of edges used once; a replay of the crack
 check tried in #2208 (at 1e-6 ft, and at 1e-5 to 1e-2 ft where that leaves
 edges uncovered); and the body's summed area vector.
 
+The replay reads IfcOpenShell's mesh of the written file, whose coordinates the
+writer rounds to 0.000001 m and which can hold fewer triangles than rvt-rs's own
+mesh (11,400 against 11,684 for flight 1386050). It does not reproduce the check
+on the mesh the exporter tests; probes/examples/probe_2186_flight_crack_checks.rs
+runs the same tests there.
+
 Needs IfcOpenShell (the version tools/ci/requirements-ifc.txt pins).
 Usage:
     python3 tools/re/ramp_flight_volumes_vs_ifc.py <rvt-rs.ifc> <revit.ifc>
@@ -197,7 +203,7 @@ def report(label, path):
         )
         repeated, n_open, uncovered = crack_rule(verts, faces)
         print(
-            f"  crack rule: directed edges used more than once {repeated}, open edges {n_open}, "
+            f"  crack check on the file's mesh: directed edges used more than once {repeated}, open edges {n_open}, "
             f"uncovered {'over the cap' if uncovered is None else uncovered}"
         )
         if uncovered:
