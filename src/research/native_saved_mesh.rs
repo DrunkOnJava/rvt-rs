@@ -730,21 +730,11 @@ impl CurvedSide {
     }
 }
 
-/// #2104 step 2: the points two curved faces both draw along an edge they share,
-/// where at least one of them is a surface of revolution, a ruled face or a cone
-/// and both faces' saved samples run across both their parameters, as step 1
-/// (#2107, RE-495) gives two cylinders. Side 0 is bisected between its saved
-/// samples in its own parameters, each new point solved onto the side 1 surface
-/// ([`bisect_crossing_edge`]), until the chord between neighbours is within half
-/// the cylinder's chord of the edge (RE-496). Side 1 takes the same points in its
-/// own parameters ([`CurvedSide::locate`], started from its samples). The saved
-/// samples are kept as stored on both sides, and a new point beyond either face's
-/// envelope is left out by both. None where the edge does not qualify; an error
-/// where a refinement fails, which callers answer with the stored samples.
-pub(crate) fn shared_curved_edge(
-    g: &ObjectGraph,
-    edge_index: usize,
-) -> Result<Option<[Vec<[f64; 2]>; 2]>> {
+/// The two surfaces of an edge [`shared_curved_edge`] takes and each side's saved
+/// samples, or None where the edge does not qualify.
+type CurvedPair = (CurvedSide, CurvedSide, Vec<[f64; 2]>, Vec<[f64; 2]>);
+
+fn curved_pair(g: &ObjectGraph, edge_index: usize) -> Result<Option<CurvedPair>> {
     let edge = &g.objects[edge_index];
     let faces = edge.fields["m_pFace"]
         .as_array()
@@ -792,6 +782,44 @@ pub(crate) fn shared_curved_edge(
     {
         return Ok(None);
     }
+    Ok(Some((s0, s1, first, second)))
+}
+
+/// Whether two faces may part across a span between saved samples by more than `bound`:
+/// each face's point at the middle of its own samples is read against the other face's
+/// surface along its normal. A span is left as stored only where both read and both are
+/// within `bound`; a read that fails refines it, as before (#2214, RE-504 §4).
+fn span_parts(s0: &CurvedSide, s1: &CurvedSide, m0: [f64; 2], m1: [f64; 2], bound: f64) -> bool {
+    let read = || -> Result<[f64; 2]> {
+        let (a, b) = (s0.evaluate(m0)?, s1.evaluate(m1)?);
+        Ok([s1.signed(a, m1)?.0.abs(), s0.signed(b, m0)?.0.abs()])
+    };
+    match read() {
+        Ok(d) => d[0] > bound || d[1] > bound,
+        Err(_) => true,
+    }
+}
+
+/// #2104 step 2: the points two curved faces both draw along an edge they share,
+/// where at least one of them is a surface of revolution, a ruled face or a cone
+/// and both faces' saved samples run across both their parameters, as step 1
+/// (#2107, RE-495) gives two cylinders. Side 0 is bisected between its saved
+/// samples in its own parameters, each new point solved onto the side 1 surface
+/// ([`bisect_crossing_edge`]), until the chord between neighbours is within half
+/// the cylinder's chord of the edge (RE-496). Side 1 takes the same points in its
+/// own parameters ([`CurvedSide::locate`], started from its samples). Only the spans
+/// where the faces may part by more than that half chord are refined ([`span_parts`]),
+/// and an edge with none is left as stored (None). The saved
+/// samples are kept as stored on both sides, and a new point beyond either face's
+/// envelope is left out by both. None where the edge does not qualify; an error
+/// where a refinement fails, which callers answer with the stored samples.
+pub(crate) fn shared_curved_edge(
+    g: &ObjectGraph,
+    edge_index: usize,
+) -> Result<Option<[Vec<[f64; 2]>; 2]>> {
+    let Some((s0, s1, first, second)) = curved_pair(g, edge_index)? else {
+        return Ok(None);
+    };
     let limits = EdgeLimits {
         depth: EDGE_REFINEMENT_DEPTH,
         points: EDGE_POINT_BUDGET,
@@ -815,8 +843,19 @@ pub(crate) fn shared_curved_edge(
     let lerp = |a: [f64; 2], b: [f64; 2]| -> [f64; 2] { [(a[0] + b[0]) / 2., (a[1] + b[1]) / 2.] };
     let mut refined = vec![first[0]];
     let mut saved = vec![Some(0usize)];
+    let mut parted = false;
     for (i, pair) in first.windows(2).enumerate() {
-        near.set(lerp(second[i], second[i + 1]));
+        // Only where the two faces may part by more than the sagitta the refinement aims
+        // for: elsewhere new points close no gap and only move the body (RE-504 §4, the
+        // `HLV-3.ST70` downpipes, whose Revit counts rose).
+        let mid = lerp(second[i], second[i + 1]);
+        if !span_parts(&s0, &s1, lerp(pair[0], pair[1]), mid, limits.sagitta) {
+            refined.push(pair[1]);
+            saved.push(Some(i + 1));
+            continue;
+        }
+        parted = true;
+        near.set(mid);
         let start = refined.len();
         bisect_crossing_edge(
             &evaluate,
@@ -833,6 +872,9 @@ pub(crate) fn shared_curved_edge(
         saved.extend(std::iter::repeat_n(None, refined.len() - start));
         refined.push(pair[1]);
         saved.push(Some(i + 1));
+    }
+    if !parted {
+        return Ok(None);
     }
     let mut mapped = Vec::with_capacity(refined.len());
     let mut span = 0;
