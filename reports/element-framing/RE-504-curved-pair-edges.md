@@ -4,7 +4,7 @@
 **Issues:** #2104 (step 2), #2214 (this change); follows RE-495 (step 1, two cylinders, #2107) and RE-496 (the half chord, #2116).
 **Artefacts:** the BIM4LCA office and housing files (VTT, CC BY-SA 4.0; Revit 2024), each with Revit's own IFC4 export; RE1 Architecture (Revit 2025, MIT); the held-out models; Autodesk's sample projects of Revit 2015 to 2027 and Snowdon Towers' 2024 samples, which have no Revit export in Measure.
 **Probes:** `probe_2098_face_cracks`, at `6e5b76bf` (`refs/archive/2026-11-30/research-2104-step2-census`) and `e8726b50` (branch `research/2104-edge-qualify`). It reads every body where a curved face shares an edge with a plane, a cylinder or another curved face, and that edge crosses both of the curved face's parameters. For each, it counts the boundary vertices farther than a bound from every other face.
-**Status:** positive on the pairs it closes, with one pair left out and a small, uniform drift from Revit's export on the bodies that move (§3).
+**Status:** positive on the pairs it closes, with one pair left out. Two of the rows registered for this version failed: the distance to Revit's export grew on 78 scored bodies, and railing 176909's volume moved (§3). On the BIM4LCA housing the drifting downpipes are among bodies whose triangles changed with no gap closing, so the rule is to be narrowed (§3).
 
 ## 1. The rule
 
@@ -49,7 +49,8 @@ Past 0.0015 ft the count falls from 380 to 10. The census's triangles rise from 
   - 18 downpipe coverings, by 0.00016 ft from 0.0031 ft;
   - 60 WC terminals, by 0.000015 ft from 0.0050 ft.
 
-  The version with chord spans moves them by exactly the same, so the shared points cause it. Step 1's shared points did the same (RE-495, row 6). Bodies that move within 0.001 ft are not listed, so whether any came nearer is not read.
+  The version with chord spans moves them by exactly the same, so the shared points cause it. Bodies that move within 0.001 ft are not listed, so whether any came nearer is not read.
+- **Bodies moved with no gap closing.** On `nordic-housing-concrete-as-built`, the census reads 54 bodies. 15 change their triangles, and 13 of those close gaps. The other two, owners 1764841 and 1764866, go from 3,074 to 3,212 triangles while their 91 vertices past 0.0001 ft and their largest gap (0.00092 ft) stay as they were. Their ids sit beside the drifting downpipes' Tags, so the rule moved those bodies through their crossing cylinder–revolution edges with no measured gain. On `nordic-office-as-built` every one of the 43 bodies that change closes gaps.
 - **Autodesk's samples have no Revit export in Measure.** On the advanced samples, railing 176909's volume falls from 0.0278656 to 0.0278430 m³ (0.08 per cent) in each 2023 to 2027 save. The 2015 to 2020 saves, which Measure does score against an export, do not move. Which value is nearer the railing is not read.
 - **A ruled face and a two-loop plane (4)** is outside this rule.
 
