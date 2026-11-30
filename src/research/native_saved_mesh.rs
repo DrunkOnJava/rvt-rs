@@ -513,6 +513,22 @@ fn refined_curved_edge(
             limit,
         );
     }
+    // #2104 step 2: a cylinder beside a surface of revolution, a ruled face or a
+    // cone takes the points both faces draw; a refinement that fails keeps the
+    // stored samples, as the edge did before.
+    if g.objects[own_surface].class_name == "CylSurf"
+        && ["SurfRev", "RuledSurf", "ConeSurf"]
+            .contains(&g.objects[other_surface].class_name.as_str())
+    {
+        if let Ok(Some(lists)) = shared_curved_edge(g, edge_index) {
+            let own = lists[side].clone();
+            if own.len() > limit.saturating_add(1) {
+                return Err(anyhow!(CYLINDER_BUDGET_EXCEEDED));
+            }
+            return Ok(own);
+        }
+        return Ok(original.to_vec());
+    }
     if g.objects[other_surface].class_name != "Plane"
         || g.objects[own_surface].class_name != "CylSurf"
     {
@@ -611,6 +627,239 @@ impl CylinderFrame {
         let (low, high) = self.envelope;
         (0..2).all(|k| uv[k] >= low[k] - 1e-9 && uv[k] <= high[k] + 1e-9)
     }
+}
+
+/// #2104 step 2: a surface a curved face of a shared edge lies on, as the edge's two
+/// faces draw it: a cylinder through [`CylinderFrame`], a surface of revolution, a
+/// ruled face or a cone through the parametric reader.
+enum CurvedSide {
+    Cylinder(CylinderFrame),
+    Parametric(crate::native_parametric_surface::ParametricSurface),
+}
+
+impl CurvedSide {
+    fn read(g: &ObjectGraph, surface: usize) -> Result<Option<Self>> {
+        Ok(match g.objects[surface].class_name.as_str() {
+            "CylSurf" => Some(Self::Cylinder(CylinderFrame::read(&g.objects[surface])?)),
+            "SurfRev" | "RuledSurf" | "ConeSurf" => Some(Self::Parametric(
+                crate::native_parametric_surface::ParametricSurface::read(g, surface)?,
+            )),
+            _ => None,
+        })
+    }
+
+    fn evaluate(&self, uv: [f64; 2]) -> Result<[f64; 3]> {
+        match self {
+            Self::Cylinder(c) => Ok(c.evaluate(uv)),
+            Self::Parametric(s) => s.evaluate(uv[0], uv[1]),
+        }
+    }
+
+    fn holds(&self, uv: [f64; 2]) -> bool {
+        match self {
+            Self::Cylinder(c) => c.holds(uv),
+            Self::Parametric(s) => {
+                let b = s.bounds();
+                (0..2).all(|k| uv[k] >= b[0][k] - 1e-9 && uv[k] <= b[1][k] + 1e-9)
+            }
+        }
+    }
+
+    /// The parameters of the point of this surface nearest `p`, from `start`: a
+    /// cylinder's own inverse, or Gauss-Newton on a parametric surface, held to
+    /// its envelope.
+    fn locate(&self, p: [f64; 3], start: [f64; 2]) -> Result<[f64; 2]> {
+        let s = match self {
+            Self::Cylinder(c) => return Ok(c.uv_of(p, start[0])),
+            Self::Parametric(s) => s,
+        };
+        let b = s.bounds();
+        let clamp =
+            |uv: [f64; 2]| -> [f64; 2] { std::array::from_fn(|k| uv[k].clamp(b[0][k], b[1][k])) };
+        let mut uv = clamp(start);
+        for _ in 0..30 {
+            let q = s.evaluate(uv[0], uv[1])?;
+            let residual: [f64; 3] = std::array::from_fn(|k| q[k] - p[k]);
+            let mut partials = [[0.0; 3]; 2];
+            for (axis, partial) in partials.iter_mut().enumerate() {
+                let step = 1e-6 * (1. + uv[axis].abs());
+                let (mut low, mut high) = (uv, uv);
+                low[axis] -= step;
+                high[axis] += step;
+                let (low, high) = (clamp(low), clamp(high));
+                let span = high[axis] - low[axis];
+                ensure!(span > 0., "surface location has no room to step");
+                let (a, c) = (s.evaluate(low[0], low[1])?, s.evaluate(high[0], high[1])?);
+                *partial = std::array::from_fn(|k| (c[k] - a[k]) / span);
+            }
+            let dot3 = |x: [f64; 3], y: [f64; 3]| x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+            let (a, bb, c) = (
+                dot3(partials[0], partials[0]),
+                dot3(partials[0], partials[1]),
+                dot3(partials[1], partials[1]),
+            );
+            let (r0, r1) = (-dot3(partials[0], residual), -dot3(partials[1], residual));
+            let det = a * c - bb * bb;
+            ensure!(
+                det.is_finite() && det.abs() > 1e-300,
+                "surface location is singular"
+            );
+            let delta = [(r0 * c - r1 * bb) / det, (r1 * a - r0 * bb) / det];
+            let next = clamp([uv[0] + delta[0], uv[1] + delta[1]]);
+            let moved = (next[0] - uv[0]).abs() + (next[1] - uv[1]).abs();
+            uv = next;
+            if moved <= 1e-12 * (1. + uv[0].abs() + uv[1].abs()) {
+                break;
+            }
+        }
+        Ok(uv)
+    }
+
+    /// How far `p` is from this surface along its normal, near `start`: positive
+    /// on one side, negative on the other, zero on it.
+    fn signed(&self, p: [f64; 3], start: [f64; 2]) -> Result<(f64, [f64; 2])> {
+        match self {
+            Self::Cylinder(c) => Ok((c.signed(p), c.uv_of(p, start[0]))),
+            Self::Parametric(s) => {
+                let uv = self.locate(p, start)?;
+                let q = s.evaluate(uv[0], uv[1])?;
+                let n = s.normal(uv[0], uv[1])?;
+                Ok(((0..3).map(|k| (p[k] - q[k]) * n[k]).sum(), uv))
+            }
+        }
+    }
+}
+
+/// #2104 step 2: the points two curved faces both draw along an edge they share,
+/// where at least one of them is a surface of revolution, a ruled face or a cone
+/// and both faces' saved samples run across both their parameters, as step 1
+/// (#2107, RE-495) gives two cylinders. Side 0 is bisected between its saved
+/// samples in its own parameters, each new point solved onto the side 1 surface
+/// ([`bisect_crossing_edge`]), until the chord between neighbours is within half
+/// the cylinder's chord of the edge (RE-496). Side 1 takes the same points in its
+/// own parameters ([`CurvedSide::locate`], started from its samples). The saved
+/// samples are kept as stored on both sides, and a new point beyond either face's
+/// envelope is left out by both. None where the edge does not qualify; an error
+/// where a refinement fails, which callers answer with the stored samples.
+pub(crate) fn shared_curved_edge(
+    g: &ObjectGraph,
+    edge_index: usize,
+) -> Result<Option<[Vec<[f64; 2]>; 2]>> {
+    let edge = &g.objects[edge_index];
+    let faces = edge.fields["m_pFace"]
+        .as_array()
+        .context("edge face pair")?;
+    ensure!(faces.len() == 2, "edge face pair length");
+    let mut surfaces = [0usize; 2];
+    for (side, face) in faces.iter().enumerate() {
+        let Some(fi) = pointer(g, edge_index, face)? else {
+            return Ok(None);
+        };
+        let Some(si) = pointer(g, fi, &g.objects[fi].fields["m_pSurf"])? else {
+            return Ok(None);
+        };
+        surfaces[side] = si;
+    }
+    let classes = surfaces.map(|si| g.objects[si].class_name.as_str());
+    if classes == ["CylSurf", "CylSurf"] {
+        return Ok(None);
+    }
+    let (Some(s0), Some(s1)) = (
+        CurvedSide::read(g, surfaces[0])?,
+        CurvedSide::read(g, surfaces[1])?,
+    ) else {
+        return Ok(None);
+    };
+    let ends = edge.fields["m_firstAndLastEdgePnts"]
+        .as_array()
+        .context("edge endpoints")?;
+    ensure!(ends.len() == 2, "edge endpoint count");
+    let interior = edge.fields["m_interiorEdgePnts"]
+        .as_array()
+        .context("edge interior points")?;
+    let samples = |k: usize| -> Result<Vec<[f64; 2]>> {
+        let mut pts = vec![point::<2>(&ends[0]["uv"][k])?];
+        for p in interior {
+            pts.push(point::<2>(&p["uv"][k])?);
+        }
+        pts.push(point::<2>(&ends[1]["uv"][k])?);
+        Ok(pts)
+    };
+    let (first, second) = (samples(0)?, samples(1)?);
+    if isoparametric_axis(&first).is_some()
+        || isoparametric_axis(&second).is_some()
+        || first.len() != second.len()
+    {
+        return Ok(None);
+    }
+    let limits = EdgeLimits {
+        depth: EDGE_REFINEMENT_DEPTH,
+        points: EDGE_POINT_BUDGET,
+        sagitta: CylinderTessellationProfile::default().chord_error / 2.,
+    };
+    let evaluate = |uv: [f64; 2]| -> Result<[f64; 3]> { s0.evaluate(uv) };
+    let near = std::cell::Cell::new(second[0]);
+    let failed = std::cell::Cell::new(None::<String>);
+    let signed = |p: [f64; 3]| -> f64 {
+        match s1.signed(p, near.get()) {
+            Ok((height, uv)) => {
+                near.set(uv);
+                height
+            }
+            Err(error) => {
+                failed.set(Some(error.to_string()));
+                f64::NAN
+            }
+        }
+    };
+    let lerp = |a: [f64; 2], b: [f64; 2]| -> [f64; 2] { [(a[0] + b[0]) / 2., (a[1] + b[1]) / 2.] };
+    let mut refined = vec![first[0]];
+    let mut saved = vec![Some(0usize)];
+    for (i, pair) in first.windows(2).enumerate() {
+        near.set(lerp(second[i], second[i + 1]));
+        let start = refined.len();
+        bisect_crossing_edge(
+            &evaluate,
+            &signed,
+            &limits,
+            pair[0],
+            pair[1],
+            0,
+            &mut refined,
+        )?;
+        if let Some(error) = failed.take() {
+            bail!("shared curved edge: {error}");
+        }
+        saved.extend(std::iter::repeat_n(None, refined.len() - start));
+        refined.push(pair[1]);
+        saved.push(Some(i + 1));
+    }
+    let mut mapped = Vec::with_capacity(refined.len());
+    let mut span = 0;
+    for (uv, index) in refined.iter().zip(&saved) {
+        let other = match index {
+            Some(i) => {
+                span = (*i).min(second.len() - 2);
+                second[*i]
+            }
+            None => s1.locate(s0.evaluate(*uv)?, lerp(second[span], second[span + 1]))?,
+        };
+        mapped.push(other);
+    }
+    let keep: Vec<bool> = refined
+        .iter()
+        .zip(&mapped)
+        .zip(&saved)
+        .map(|((a, b), index)| index.is_some() || (s0.holds(*a) && s1.holds(*b)))
+        .collect();
+    let pick = |list: &[[f64; 2]]| -> Vec<[f64; 2]> {
+        list.iter()
+            .zip(&keep)
+            .filter(|(_, k)| **k)
+            .map(|(p, _)| *p)
+            .collect()
+    };
+    Ok(Some([pick(&refined), pick(&mapped)]))
 }
 
 /// #2104: the loop of a cylinder takes, along an edge it shares with another cylinder

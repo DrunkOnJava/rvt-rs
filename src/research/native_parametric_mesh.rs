@@ -245,7 +245,7 @@ fn loop_segments(
         points.push(uv_point(&ends[1]["uv"][side])?);
         // An edge whose other face does not resolve to a plane is not one: nothing
         // here refuses a face that is drawn without it.
-        let chord = saved_chords
+        let mut chord = saved_chords
             && crate::native_saved_mesh::isoparametric_axis(&points).is_none()
             && pointer(g, cur, &faces[1 - side])
                 .ok()
@@ -255,6 +255,14 @@ fn loop_segments(
                     pointer(g, other, surface).ok().flatten()
                 })
                 .is_some_and(|si| g.objects.get(si).is_some_and(|s| s.class_name == "Plane"));
+        // #2104 step 2: an edge this face shares with another curved face, where both
+        // faces' samples run across their parameters, is drawn on the points both faces
+        // take, and its spans are kept as chords so the two faces meet on them. A
+        // refinement that fails keeps the stored samples.
+        if let Ok(Some(lists)) = crate::native_saved_mesh::shared_curved_edge(g, cur) {
+            points = lists[side].clone();
+            chord = true;
+        }
         chord_edges.push(chord.then_some(cur));
         segments.push(points);
         cur = pointer(g, cur, &e.fields["m_next"][side])?.context("null trim next")?;
