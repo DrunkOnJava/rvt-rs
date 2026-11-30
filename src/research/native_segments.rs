@@ -1,5 +1,8 @@
 //! Forward-only physical partition markers and continuation groups.
 //! Class tags come from the structural registry, never gzip/name searching.
+//!
+//! Measured in RE-148 (content keys and the keyed `ContentMarker` count) and
+//! RE-163 (content documents split by channel).
 use crate::le_bytes;
 use crate::{compression::InflatedStream, schema_registry::Registry};
 use anyhow::{Result, ensure};
