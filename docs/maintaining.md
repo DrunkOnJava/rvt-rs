@@ -633,7 +633,8 @@ Measure's `ifc.sha256` is what says that an export is identical.
   the check's summary says so on a fail), then measure the new head. A Summary
   that only names the area ("improves rooms") covers nothing. `NOT MEASURED` is
   neither: it names its cause, and the check is run again once the cause is gone.
-- **NOT MEASURED, never a pass.** No key in the context, a pull request from a
+- **NOT MEASURED, never a pass.** No key in the context when the diff has
+  findings (an empty diff needs no call, so it can pass without one), a pull request from a
   fork that no maintainer named or no same-repository pull request that holds
   the measured commit, a
   pull request with no `## Summary` or an empty one (the template's comment
@@ -661,10 +662,11 @@ Measure's `ifc.sha256` is what says that an export is identical.
   main with `gh workflow run semantic-check.yml --ref main -f run_id=<Measure run
   id>`. A pull request from a fork is never found by its commit (#2225: GitHub
   does not tie it to the commit while it is open, and the check would not take a
-  fork's anyway, since anyone can open one): its run says which pull request it
-  is, and a maintainer scores it by adding `-f pr=<number>`. The named pull
-  request must be into this repository and hold the measured commit, and the
-  check says whose it is and when its description was last edited.
+  fork's anyway, since anyone can open one): its verdict says to name it, and
+  names it while its head is still the measured commit, and a maintainer scores
+  it by adding `-f pr=<number>`. The named pull request must be into this
+  repository and hold the measured commit, and the check says whose it is and who
+  last edited its description, when.
 - **Cost.** Jev bills $0.042 per million input tokens; a diff of a few hundred
   kilobytes costs well under a cent, so the results are not cached (the Actions
   cache is not private to the workflows that write it, and the artifact of the

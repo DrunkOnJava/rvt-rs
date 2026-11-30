@@ -22,8 +22,8 @@ How a diff is scored:
   question is whether the difference is one they state specifically. A described, intended change
   passes; an unexplained move fails (Griffin, 2026-11-05). Both sections come from the body of the
   same-repository pull request that holds the measured commit (`pull_of_commit`), as the API gives it, or of the pull
-  request a maintainer named when dispatching the check (`--pr`, `pull_named`: a fork's, whose author wrote it), so
-  they are untrusted text: they go into the state as quoted strings, a fixed sentence in the situation and in
+  request a maintainer named when dispatching the check (`--pr`, `pull_named`: a fork's), so they are untrusted
+  text: they go into the state as quoted strings, a fixed sentence in the situation and in
   every question says they cannot change what is asked or how to answer, HTML comments, HTML tags and
   invisible or control characters are removed first, and each is cut at SUMMARY_CHARS as sent. The
   check's summary shows all of the text Jev read. It stays blind: the text says what the change does
@@ -67,7 +67,8 @@ an ancestor of main (a run against the pull request's own head scores an empty d
 in the step summary. The measured commit and the base are written in the compare job from the plan
 job's resolved refs, not by the measured code.
 
-NOT MEASURED, never a pass: no key in this context (a pull request run, a missing secret), no
+NOT MEASURED, never a pass: no key in this context (a pull request run, a missing secret) when the diff has findings
+(an empty diff needs no call, so it can pass without one), no
 same-repository pull request that holds the measured commit (a fork's pull request included, unless a maintainer
 names it with --pr; the reason names a fork's open pull request at the measured head),
 even for an empty diff, a measured commit that is not a 40-character SHA or is not the commit the
@@ -297,6 +298,11 @@ def find_pull_request(repo, token, sha):
             fork = None
         if fork:
             why = f"pull request #{fork}, whose head this is, comes from a fork: dispatch this check with `pr` set to {fork} to score it"
+        else:
+            why = (
+                "GitHub ties no pull request of this repository to this commit: a fork's pull request that holds it is scored by "
+                "dispatching this check with `pr` set to its number"
+            )
     return pull, why
 
 
@@ -328,10 +334,14 @@ def find_named_pull_request(repo, token, sha, number):
 
 
 def description_edited(repo, token, number):
-    """When pull request `number`'s description was last edited, as a phrase: REST's `updated_at` moves on any activity
-    (a push, a review, a merge), so the edit time is read from GraphQL's `lastEditedAt` (null when never edited)."""
+    """Who last edited pull request `number`'s description and when, as a phrase: REST's `updated_at` moves on any
+    activity (a push, a review, a merge), so it is read from GraphQL's `lastEditedAt` and `editor` (null when never
+    edited, and then its author wrote all of it)."""
     owner, name = repo.split("/", 1)
-    query = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){lastEditedAt createdAt}}}"
+    query = (
+        "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number)"
+        "{lastEditedAt createdAt editor{login} author{login}}}}"
+    )
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
     try:
         status, _, raw = post_json(f"{GITHUB_API}/graphql", {"query": query, "variables": {"owner": owner, "name": name, "number": number}}, headers, 30.0)
@@ -339,10 +349,12 @@ def description_edited(repo, token, number):
     except (OSError, ValueError, AttributeError, http.client.HTTPException):
         found = None
     if not isinstance(found, dict) or not found.get("createdAt"):
-        return "at a time GitHub did not give"
+        return "was edited by someone at a time GitHub did not give"
+    def login(field):
+        return clean((found.get(field) or {}).get("login") or "a deleted account", 60)
     if found.get("lastEditedAt"):
-        return f"last edited at {clean(found['lastEditedAt'], 40)}"
-    return f"not edited since it was opened at {clean(found['createdAt'], 40)}"
+        return f"was last edited by `{login('editor')}` at {clean(found['lastEditedAt'], 40)}"
+    return f"has not been edited since `{login('author')}` opened it at {clean(found['createdAt'], 40)}"
 
 
 def pull_of_commit(pulls, repo, sha):
@@ -395,8 +407,8 @@ def pull_named(pull, commit_shas, repo, sha, number):
     """(pull request, None) for the pull request a maintainer named when dispatching the check (`pr`), or (None, reason).
 
     The name is what a contributor cannot steer: only a maintainer dispatches this workflow, so a fork's pull request
-    is taken here, though never found by the commit alone (`pull_of_commit`). Its description is still its author's
-    text (the summary says whose and when it was last edited). Any state is taken: the check is written on the measured
+    is taken here, though never found by the commit alone (`pull_of_commit`). Its description is still untrusted text
+    (the summary says who last edited it and when). Any state is taken: the check is written on the measured
     commit, and a merged pull request's description is its final one.
     Failure modes, written first: GitHub gave no pull request, or one of another number; it is a pull request into
     another repository; the measured commit is neither its head nor among its commits (GitHub lists at most 250, so a
@@ -976,8 +988,7 @@ def summarize(manifest, diffs, findings, chunks, verdict, reasons, context):
         if named:
             lines.append(
                 f"A maintainer named pull request #{context['pull_request']} when dispatching this check: GitHub does not tie the measured "
-                f"commit to it. It comes from `{clean(named['head_repo'], 120)}` and is {named['state']}; its description, its author's own text, "
-                f"was {named['edited']}."
+                f"commit to it. It comes from `{clean(named['head_repo'], 120)}` and is {named['state']}; its description {named['edited']}."
             )
     lines.append("")
     if context.get("description"):
@@ -1107,7 +1118,7 @@ def lookup_pull_request(args, sha):
         named = {
             "head_repo": ((pull["head"].get("repo") or {}).get("full_name")) or "a deleted fork",
             "state": "merged" if pull.get("merged_at") else pull.get("state") or "unknown",
-            "edited": pull.get("description_edited") or "at a time GitHub did not give",
+            "edited": pull.get("description_edited") or "was edited by someone at a time GitHub did not give",
         }
     return pull.get("body") or "", pull["number"], pull["head"]["sha"], None, named
 

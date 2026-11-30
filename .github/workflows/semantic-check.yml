@@ -28,14 +28,15 @@
 # commit to it while it is open, and anyone can open one holding any commit), so
 # a maintainer scores one by dispatching this workflow with `run_id` and `pr`:
 # the named pull request is taken when it is into this repository and holds the
-# measured commit (tools/ci/jev_check.py `pull_named`). Its description, the
-# contributor's own text, then reaches Jev as data for this advisory check, and
-# the check says whose pull request it is and when its description was last
-# edited. Only a run that
+# measured commit (tools/ci/jev_check.py `pull_named`). Its description, text
+# from a fork's pull request, then reaches Jev as data for this advisory check,
+# and the check says whose pull request it is and who last edited its
+# description, when. Only a run that
 # measured every open model (no `models` filter, the office and the Revit 2025
 # models on) writes a check, and it can be a pass only if every one of them is
 # compared in full (tools/ci/jev_check.py); a context without the key is scored
-# with no call: NOT MEASURED, never a pass.
+# with no call: NOT MEASURED, never a pass, unless the diff is empty (nothing to
+# ask, so no call is needed).
 #
 # Triggers. workflow_run on Measure (every dispatched run with a base and a
 # dump on both sides); workflow_dispatch with a run id, to score an older run or
