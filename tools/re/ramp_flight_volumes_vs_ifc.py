@@ -58,6 +58,70 @@ def open_edges(verts, faces):
     return sum(1 for n in count.values() if n == 1)
 
 
+# The crack rule's own tolerances (src/ifc/mesh_volume.rs), in metres: IfcOpenShell meshes in metres.
+FOOT = 0.3048
+WELD_M = 1e-6 * FOOT
+CRACK_M = 1e-6 * FOOT
+MAX_OPEN_EDGES = 5000
+
+
+def crack_rule(verts, faces):
+    """Replays cracked_mesh_volume's checks on the written mesh: (directed edges used more than
+    once, open edges, open edges no opposite collinear open edge covers end to end). The rule
+    gives a volume only when the first and last are 0 and the open edges are at most 5,000."""
+    key, ids, pts = {}, [], []
+    for i in range(0, len(verts), 3):
+        p = (verts[i], verts[i + 1], verts[i + 2])
+        k = tuple(round(c / WELD_M) for c in p)
+        if k not in key:
+            key[k] = len(pts)
+            pts.append(p)
+        ids.append(key[k])
+    directed = collections.Counter()
+    for i in range(0, len(faces), 3):
+        a, b, c = ids[faces[i]], ids[faces[i + 1]], ids[faces[i + 2]]
+        if a == b or b == c or c == a:
+            continue
+        for e in ((a, b), (b, c), (c, a)):
+            directed[e] += 1
+    repeated = sum(1 for n in directed.values() if n > 1)
+    open_ = [e for e in directed if (e[1], e[0]) not in directed]
+    if len(open_) > MAX_OPEN_EDGES:
+        return repeated, len(open_), None
+    uncovered = 0
+    for f, t in open_:
+        p, q = pts[f], pts[t]
+        d = [q[j] - p[j] for j in range(3)]
+        length = sum(x * x for x in d) ** 0.5
+        if length <= CRACK_M:
+            uncovered += 1
+            continue
+        u = [x / length for x in d]
+        spans = []
+        for g, h in open_:
+            a, b = pts[g], pts[h]
+            if sum((a[j] - b[j]) * u[j] for j in range(3)) <= 0:
+                continue
+            ends = []
+            for x in (a, b):
+                off = [x[j] - p[j] for j in range(3)]
+                s_ = sum(off[j] * u[j] for j in range(3))
+                gap = sum((off[j] - u[j] * s_) ** 2 for j in range(3)) ** 0.5
+                ends.append((s_, gap))
+            if ends[0][1] > CRACK_M or ends[1][1] > CRACK_M:
+                continue
+            spans.append((min(ends[0][0], ends[1][0]), max(ends[0][0], ends[1][0])))
+        spans.sort()
+        reached = 0.0
+        for start, end in spans:
+            if start > reached + CRACK_M:
+                break
+            reached = max(reached, end)
+        if reached < length - CRACK_M:
+            uncovered += 1
+    return repeated, len(open_), uncovered
+
+
 def report(label, path):
     model = ifcopenshell.open(path)
     settings = ifcopenshell.geom.settings()
@@ -81,6 +145,11 @@ def report(label, path):
             f"{label} flight {flight.Tag}: NetVolume {nv_text}, signed volume {v_world:.6g} "
             f"(from the origin) {v_centre:.6g} (from its centroid), triangles {len(faces) // 3}, "
             f"edges used once {open_edges(verts, faces)}"
+        )
+        repeated, n_open, uncovered = crack_rule(verts, faces)
+        print(
+            f"  crack rule: directed edges used more than once {repeated}, open edges {n_open}, "
+            f"uncovered {'over the cap' if uncovered is None else uncovered}"
         )
 
 
