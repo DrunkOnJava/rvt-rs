@@ -90,6 +90,8 @@ By the rule registered before the run, neither the gated rule nor the ungated on
 
 ## 5. Reproduce
 
+The per-body counts against Revit's exports (§4) were made with `research-tools/2104/` on `refs/archive/2026-11-30/re-504-tools` (`faa04c11`), the same count as RE-495's row 6 with `mesh_bodies_vs_ifc`'s meshing; its README says which outputs were kept.
+
 ```text
 gh workflow run measure.yml --ref main -f ref=4cc93717467826fa7885f9b706d37823789806a1 -f base=main -f nordic=true -f r2025=true -f samples=true -f holdout=true
 gh workflow run measure.yml --ref main -f ref=4cc93717467826fa7885f9b706d37823789806a1 -f base=none -f nordic=true -f r2025=true -f samples=true -f scorers=none -f probe=probe_2098_face_cracks -f probe_scorer=-
