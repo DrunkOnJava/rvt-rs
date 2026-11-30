@@ -1,3 +1,8 @@
+> **Superseded for the records by RE-505** (`reports/element-framing/RE-505-site-location.md`, #2229): the crate's own
+> reader finds the location records by class (`ActiveGeoLocationTrackingElement` -> `GeoLocation` -> `GeoSite`), and the
+> active `GeoSite` is a record of the partition's leading chain whose values sit outside that record. The byte findings
+> below stand as byte findings; the sentences saying no record holds the pair are wrong.
+
 # research-tools/2218: where a Revit file keeps its site location (#2218 step 1, first part)
 
 Byte observations only. The scripts read a `.rvt` through `olefile` and read its streams as the crate does (`rvtstream.py`: for checksum-paged streams, the 353-byte trailer of every full 65,249-byte stored page is cut before inflating, `strip_revit_page_checksums`; then every gzip member, a 10-byte header and raw DEFLATE, is inflated and a partition's members are joined). Run them with `uv run --no-project --with olefile --with numpy python3 -I <script> ...`.
