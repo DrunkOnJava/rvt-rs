@@ -165,15 +165,19 @@ const CLOSING_RELATIVE: f64 = 1e-5;
 
 /// The volume, cubic feet, of a mesh closed but for openings too small to move
 /// it (#2186). The open edges are traced into loops, each edge once, and each
-/// loop is closed by a fan of triangles from its first point. Adding the fans
-/// closes the mesh, and each fan triangle moves the volume summed from the
-/// vertices' centroid by its tetrahedron to that point: at most its area times
-/// its distance from the point over three, and that distance is at most the
-/// farthest vertex's, since a fan triangle's corners are vertices. So the
-/// volume summed here lies within the fans' unsigned area times the farthest
+/// loop is closed by a patch of triangles cut from it one ear at a time, always
+/// the ear of smallest area ([`smallest_ear_area`]). Adding the patches closes
+/// the mesh, and each patch triangle moves the volume summed from the vertices'
+/// centroid by its tetrahedron to that point: at most its area times its
+/// distance from the point over three, and that distance is at most the
+/// farthest vertex's, since a patch triangle's corners are vertices. So the
+/// volume summed here lies within the patches' unsigned area times the farthest
 /// vertex's distance over three of the closed mesh's, and is given only when
-/// that bound is within [`CLOSING_RELATIVE`] of it. A slit left where faces meet
-/// at a T-junction has almost no area and passes; a missing face does not.
+/// that bound is within [`CLOSING_RELATIVE`] of it. Any patch gives a valid
+/// bound; the smallest ears zip a slit's two sides, where faces meet at a
+/// T-junction, to almost no area, while a missing face cannot be closed by any
+/// patch with less area than its own. On BIM4LCA ramp flight 1386050 the patches
+/// hold 3e-11 sq ft and the bound is 2e-13 of the volume.
 /// A mesh fails if any edge is used twice the same way or by three triangles,
 /// if a traced loop does not come back to its start, or if it has more than
 /// [`MAX_OPEN_EDGES`] open edges. A closed mesh gives its [`closed_mesh_volume`].
@@ -256,30 +260,57 @@ pub(super) fn bounded_open_mesh_volume(
             continue;
         }
         let first = open[start].0;
-        let origin = point(first)?;
+        let mut ring = vec![first];
         let mut at = start;
         loop {
             used[at] = true;
-            let (from, to) = open[at];
-            if from != first && to != first {
-                let normal = cross(sub(point(from)?, origin), sub(point(to)?, origin));
-                closing_area += dot(normal, normal).sqrt() / 2.0;
-            }
+            let to = open[at].1;
             if to == first {
                 break;
             }
+            ring.push(to);
             // An open edge the trace cannot continue from leaves the loop
-            // unclosed, and its fan would not close the mesh.
+            // unclosed, and no patch of it would close the mesh.
             at = outgoing
                 .get(&to)?
                 .iter()
                 .copied()
                 .find(|&next| !used[next])?;
         }
+        closing_area += smallest_ear_area(&ring, &point)?;
     }
     let volume = sum.abs() / 6.0;
     let bound = closing_area * reach / 3.0;
     (volume.is_finite() && volume > 0.0 && bound <= CLOSING_RELATIVE * volume).then_some(volume)
+}
+
+/// The unsigned area of a patch closing the loop `ring` (vertex ids in order),
+/// cut one ear at a time, always the ear of smallest area, so a slit's two sides
+/// are zipped together rather than spanned. None where an id has no point.
+fn smallest_ear_area(ring: &[u32], point: &impl Fn(u32) -> Option<[f64; 3]>) -> Option<f64> {
+    let triangle = |a: u32, b: u32, c: u32| -> Option<f64> {
+        let (pa, pb, pc) = (point(a)?, point(b)?, point(c)?);
+        let normal = cross(sub(pb, pa), sub(pc, pa));
+        Some(dot(normal, normal).sqrt() / 2.0)
+    };
+    let mut ring = ring.to_vec();
+    let mut area = 0.0;
+    while ring.len() > 3 {
+        let n = ring.len();
+        let mut best = (0, f64::INFINITY);
+        for i in 0..n {
+            let ear = triangle(ring[(i + n - 1) % n], ring[i], ring[(i + 1) % n])?;
+            if ear < best.1 {
+                best = (i, ear);
+            }
+        }
+        area += best.1;
+        ring.remove(best.0);
+    }
+    if let [a, b, c] = ring[..] {
+        area += triangle(a, b, c)?;
+    }
+    Some(area)
 }
 
 /// How close, relative, the volume of a mesh must be to the product of the
