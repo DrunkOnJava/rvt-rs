@@ -201,6 +201,7 @@ fn closing_bound(
     let branching = outgoing.values().filter(|v| v.len() > 1).count();
     let mut used = vec![false; open.len()];
     let (mut loops, mut unclosed, mut area, mut largest) = (0usize, 0usize, 0.0_f64, 0.0_f64);
+    let mut ear_area = 0.0_f64;
     for start in 0..open.len() {
         if used[start] {
             continue;
@@ -245,8 +246,14 @@ fn closing_bound(
         }
         largest = largest.max(loop_area);
         area += loop_area;
+        ear_area += ear_clip_area(points, &chain);
     }
     let bound = area * reach / 3.0;
+    let ear_bound = ear_area * reach / 3.0;
+    println!(
+        "  smallest_ear_patch area_sqft={ear_area:.6e} bound_cuft={ear_bound:.6e} bound_relative={:.3e}",
+        ear_bound / volume.abs().max(f64::MIN_POSITIVE)
+    );
     println!(
         "  closing loops={loops} unclosed={unclosed} branching_vertices={branching} area_sqft={area:.6e} largest_loop_sqft={largest:.6e} reach_ft={reach:.4} bound_cuft={bound:.6e} volume_cuft={volume:.6} bound_relative={:.3e}",
         bound / volume.abs().max(f64::MIN_POSITIVE)
@@ -292,4 +299,37 @@ fn main() -> Result<()> {
     }
     println!("total flights={flights}");
     Ok(())
+}
+
+/// The unsigned area of a patch closing one loop, cut one ear at a time, always the ear of
+/// smallest area: where a loop is a slit, out along one side of an edge and back along the
+/// other, this zips the two sides, where a fan from one point spans the edge's bow.
+fn ear_clip_area(points: &[[f64; 3]], chain: &[u32]) -> f64 {
+    let tri = |a: u32, b: u32, c: u32| {
+        let (u, v) = (
+            sub(points[b as usize], points[a as usize]),
+            sub(points[c as usize], points[a as usize]),
+        );
+        let n = [
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ];
+        dot(n, n).sqrt() / 2.0
+    };
+    let mut ring: Vec<u32> = chain.to_vec();
+    let mut total = 0.0;
+    while ring.len() > 3 {
+        let n = ring.len();
+        let (best, area) = (0..n)
+            .map(|i| (i, tri(ring[(i + n - 1) % n], ring[i], ring[(i + 1) % n])))
+            .min_by(|x, y| x.1.total_cmp(&y.1))
+            .unwrap_or((0, 0.0));
+        total += area;
+        ring.remove(best);
+    }
+    if ring.len() == 3 {
+        total += tri(ring[0], ring[1], ring[2]);
+    }
+    total
 }
