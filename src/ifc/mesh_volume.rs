@@ -207,7 +207,9 @@ pub(super) fn bounded_open_mesh_volume(
         return None;
     }
     centre = centre.map(|sum| sum / vertices.len() as f64);
-    let reach = vertices
+    // The volume is summed, and the loops closed, on the welded points, so the
+    // bound below is a bound on the volume summed here.
+    let reach = points
         .iter()
         .map(|p| {
             let d = sub(*p, centre);
@@ -228,13 +230,8 @@ pub(super) fn bounded_open_mesh_volume(
         for edge in [(ia, ib), (ib, ic), (ic, ia)] {
             *edges.entry(edge).or_insert(0) += 1;
         }
-        let at = |index: &u32| {
-            vertices
-                .get(*index as usize)
-                .copied()
-                .map(|p| sub(p, centre))
-        };
-        sum += dot(at(a)?, cross(at(b)?, at(c)?));
+        let at = |id: u32| points.get(id as usize).copied().map(|p| sub(p, centre));
+        sum += dot(at(ia)?, cross(at(ib)?, at(ic)?));
     }
     if edges.is_empty() || edges.values().any(|&seen| seen != 1) {
         return None;

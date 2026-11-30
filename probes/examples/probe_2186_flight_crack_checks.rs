@@ -147,7 +147,7 @@ fn report(tag: &str, vertices: &[[f64; 3]], triangles: &[BrepTriangle]) {
         short.iter().sum::<f64>(),
         lengths.iter().sum::<f64>(),
     );
-    closing_bound(vertices, triangles, &points, &open);
+    closing_bound(vertices, triangles, &ids, &points, &open);
 }
 
 /// #2186: a bound on how far the open mesh's volume, summed from its vertices' centroid as
@@ -161,6 +161,7 @@ fn report(tag: &str, vertices: &[[f64; 3]], triangles: &[BrepTriangle]) {
 fn closing_bound(
     vertices: &[[f64; 3]],
     triangles: &[BrepTriangle],
+    ids: &[u32],
     points: &[[f64; 3]],
     open: &[(u32, u32)],
 ) {
@@ -171,12 +172,18 @@ fn closing_bound(
             *total += coordinate / n;
         }
     }
+    // As the rule sums it: on the welded points, the triangles two of whose corners weld to
+    // one point left out.
     let mut volume = 0.0;
     for BrepTriangle(a, b, c) in triangles {
+        let (ia, ib, ic) = (ids[*a as usize], ids[*b as usize], ids[*c as usize]);
+        if ia == ib || ib == ic || ic == ia {
+            continue;
+        }
         let (a, b, c) = (
-            sub(vertices[*a as usize], centre),
-            sub(vertices[*b as usize], centre),
-            sub(vertices[*c as usize], centre),
+            sub(points[ia as usize], centre),
+            sub(points[ib as usize], centre),
+            sub(points[ic as usize], centre),
         );
         volume += dot(
             a,
@@ -187,7 +194,7 @@ fn closing_bound(
             ],
         ) / 6.0;
     }
-    let reach = vertices
+    let reach = points
         .iter()
         .map(|v| {
             let d = sub(*v, centre);
@@ -202,6 +209,7 @@ fn closing_bound(
     let mut used = vec![false; open.len()];
     let (mut loops, mut unclosed, mut area, mut largest) = (0usize, 0usize, 0.0_f64, 0.0_f64);
     let mut ear_area = 0.0_f64;
+    let mut floor_area = 0.0_f64;
     for start in 0..open.len() {
         if used[start] {
             continue;
@@ -247,9 +255,15 @@ fn closing_bound(
         largest = largest.max(loop_area);
         area += loop_area;
         ear_area += ear_clip_area(points, &chain);
+        floor_area += vector_area(points, &chain);
     }
     let bound = area * reach / 3.0;
     let ear_bound = ear_area * reach / 3.0;
+    let floor_bound = floor_area * reach / 3.0;
+    println!(
+        "  floor (each loop's vector area) area_sqft={floor_area:.6e} bound_cuft={floor_bound:.6e} bound_relative={:.3e}",
+        floor_bound / volume.abs().max(f64::MIN_POSITIVE)
+    );
     println!(
         "  smallest_ear_patch area_sqft={ear_area:.6e} bound_cuft={ear_bound:.6e} bound_relative={:.3e}",
         ear_bound / volume.abs().max(f64::MIN_POSITIVE)
@@ -332,4 +346,25 @@ fn ear_clip_area(points: &[[f64; 3]], chain: &[u32]) -> f64 {
         total += tri(ring[0], ring[1], ring[2]);
     }
     total
+}
+
+/// The magnitude of a loop's vector area, half the sum of the cross products of its points
+/// taken in turn: no patch that closes the loop has less unsigned area.
+fn vector_area(points: &[[f64; 3]], chain: &[u32]) -> f64 {
+    let mut total = [0.0_f64; 3];
+    for (i, &a) in chain.iter().enumerate() {
+        let (p, q) = (
+            points[a as usize],
+            points[chain[(i + 1) % chain.len()] as usize],
+        );
+        let c = [
+            p[1] * q[2] - p[2] * q[1],
+            p[2] * q[0] - p[0] * q[2],
+            p[0] * q[1] - p[1] * q[0],
+        ];
+        for (t, x) in total.iter_mut().zip(c) {
+            *t += x;
+        }
+    }
+    dot(total, total).sqrt() / 2.0
 }
