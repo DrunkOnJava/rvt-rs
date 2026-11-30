@@ -1,5 +1,5 @@
-//! #2218 step 1: which records hold a project's site location, read through the
-//! file's own schema rather than by value.
+//! #2218 step 1 (RE-505): which records hold a project's site location, read through
+//! the file's own schema rather than by value.
 //!
 //! FACT under test: every Revit 2023 to 2026 save scanned by bytes
 //! (`research-tools/2218/` on `refs/archive/2026-11-30/2218-site-scout`, 11
