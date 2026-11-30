@@ -90,14 +90,32 @@ def main():
     trf = got["trf"]
     angle = math.degrees(math.atan2(trf["m_3x3"][0][1], trf["m_3x3"][0][0]))
     print(f"rvt transform: origin {trf['m_or']} x axis {[round(v, 9) for v in trf['m_3x3'][0]]} angle {angle:.6f} deg")
+    # The site's own placement, read only when it is placed relative to nothing and is an IfcAxis2Placement3D;
+    # anything else is NOT MEASURED, never the identity a missing axis would read as.
     placement = ref(rows, refs[1]) if len(refs) > 1 else ""
-    axis = ref(rows, re.findall(r"#\d+", placement)[-1]) if placement else ""
-    parts = re.findall(r"#\d+|\$", re.match(r"IFCAXIS2PLACEMENT3D\((.*)\)$", axis, re.I).group(1)) if axis.upper().startswith("IFCAXIS2PLACEMENT3D(") else []
-    loc = numbers(ref(rows, parts[0])) if parts and parts[0] != "$" else []
-    xdir = numbers(ref(rows, parts[2])) if len(parts) > 2 and parts[2] != "$" else [1.0, 0.0, 0.0]
-    export_angle = math.degrees(math.atan2(xdir[1], xdir[0])) if len(xdir) >= 2 else None
-    print(f"export IfcSite placement: location {loc} x axis {xdir} angle {export_angle if export_angle is None else round(export_angle, 6)} deg; "
-          f"angle {'EQUAL' if export_angle is not None and abs(export_angle - angle) < 1e-6 else 'DIFFERENT'} within 1e-6 deg (difference {None if export_angle is None else export_angle - angle})")
+    lp = re.match(r"IFCLOCALPLACEMENT\((\$|#\d+),(#\d+)\)$", placement.replace(" ", ""), re.I)
+    axis = ref(rows, lp.group(2)) if lp and lp.group(1) == "$" else ""
+    body = re.match(r"IFCAXIS2PLACEMENT3D\((.*)\)$", axis.replace(" ", ""), re.I)
+    parts = re.findall(r"#\d+|\$", body.group(1)) if body else []
+    if len(parts) != 3 or parts[0] == "$":
+        print(f"export IfcSite placement: NOT MEASURED (not an unrelated IfcAxis2Placement3D: {placement[:80]!r})")
+    else:
+        loc = numbers(ref(rows, parts[0]))
+        # IFC: an omitted RefDirection is the x axis (1, 0, 0).
+        xdir = numbers(ref(rows, parts[2])) if parts[2] != "$" else [1.0, 0.0, 0.0]
+        export_angle = math.degrees(math.atan2(xdir[1], xdir[0]))
+        print(f"export IfcSite placement: location {loc} x axis {xdir} angle {round(export_angle, 6)} deg; "
+              f"angle {'EQUAL' if abs(export_angle - angle) < 1e-6 else 'DIFFERENT'} within 1e-6 deg (difference {export_angle - angle})")
+    try:
+        import ifcopenshell
+        import ifcopenshell.util.placement
+        site = ifcopenshell.open(ifc).by_type("IfcSite")[0]
+        mat = ifcopenshell.util.placement.get_local_placement(site.ObjectPlacement)
+        frame_angle = math.degrees(math.atan2(mat[1][0], mat[0][0]))
+        print(f"site_frame turn (ifc_common.site_frame's c, s): {frame_angle:.6f} deg; "
+              f"{'EQUAL' if abs(frame_angle - angle) < 1e-6 else 'DIFFERENT'} to rvt-rs's within 1e-6 deg")
+    except Exception as error:  # the scorer still reports the rest
+        print(f"site_frame turn: NOT MEASURED ({type(error).__name__})")
     for ctx in (r for r in rows.values() if r.upper().startswith("IFCGEOMETRICREPRESENTATIONCONTEXT(")):
         cargs = re.findall(r"#\d+|\$", ctx)
         if len(cargs) >= 2 and cargs[-1] != "$":
