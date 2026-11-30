@@ -30,7 +30,7 @@ Where a plane shares an edge with a face whose samples cross both of the face's 
 **Run I** ([44588392591](https://github.com/DrunkOnJava/rvt-rs/actions/runs/44588392591), `ac956181` against `69ac3a26`; nordic, r2025, samples, holdout, exports kept).
 
 - 104 of 120 exports are byte-identical. The 16 that move are those Run H lists a body on: the eight BIM4LCA files, `rac_advanced` 2023 to 2027, and Snowdon Towers Architectural, Plumbing and Structural. No held-out export moves.
-- No count of `mesh_bodies_vs_ifc`, `saved_meshes_vs_ifc`, `roof_bodies_vs_ifc` or `stair_bodies_vs_ifc` moves, and no `psets_vs_ifc` or `qtos_vs_ifc` line; only `mesh_bodies_vs_ifc`'s list of its farthest bodies changes. (Noted 2026-11-30, #2210: `mesh_bodies_vs_ifc` then tested at most 400 of a body's vertices, so its counts here come from that sample and are not re-read.)
+- No count of `mesh_bodies_vs_ifc`, `saved_meshes_vs_ifc`, `roof_bodies_vs_ifc` or `stair_bodies_vs_ifc` moves, and no `psets_vs_ifc` or `qtos_vs_ifc` line; only `mesh_bodies_vs_ifc`'s list of its farthest bodies changes. (Noted 2026-11-30, #2210: `mesh_bodies_vs_ifc` then tested at most 400 of a body's vertices, so its counts here rest on that sample for any body with more; they are not re-read.)
 - The only refusal count that moves is Snowdon Towers Architectural's `surface coordinates outside envelope`, 2 to 0.
 - The same-project gates pass, with 15 samples held to their earlier saves.
 

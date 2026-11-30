@@ -1,7 +1,7 @@
 # RE-391: Rectangular family revolutions: axis, angles and native IFC comparison
 
 **Date:** 2026-11-09
-**Sampled distances (noted 2026-11-30, #2210):** the body distances and counts this report takes from `mesh_bodies_vs_ifc` (at most 400 of a body's vertices until `da889e7c`) were measured before #2114, so they come from that sample and can pass a body whose untested vertices fail them. They are not re-read here.
+**Sampled distances (noted 2026-11-30, #2210):** the body distances and counts this report takes from `mesh_bodies_vs_ifc` (at most 400 of a body's vertices until `da889e7c`) were measured before #2114. A body with more than 400 distinct vertices was tested on 400 of them, and a fitting's face on a stride of its vertices, so such a figure can pass a body whose untested vertices fail it. They are not re-read here.
 **Issues:** #156; follows RE-327 and RE-344.
 
 Measured on three independently authored families in Revit 2020.2.9,

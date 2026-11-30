@@ -17,7 +17,7 @@ The mesher pairs crossings by height and does not read the rings' winding. Read 
 **Run A** ([44649733126](https://github.com/DrunkOnJava/rvt-rs/actions/runs/44649733126), `1ab9c54e` against `4e05cfb0`; nordic, r2025, samples, holdout, every scorer, exports kept).
 
 - 27 of 120 exports move. On 22, record boxes become saved meshes; on the five `rac_basic` saves only refusal texts move.
-- No count of `mesh_bodies_vs_ifc`, `saved_meshes_vs_ifc`, `roof_bodies_vs_ifc` or `stair_bodies_vs_ifc` falls, and no `psets_vs_ifc` or `qtos_vs_ifc` line moves. `door_bodies_vs_ifc` moves 4 housing doors from "mirror rule wrong" to "rvt-rs's box is Revit's". (Noted 2026-11-30, #2210: `mesh_bodies_vs_ifc` then tested at most 400 of a body's vertices, so its counts here come from that sample and are not re-read.)
+- No count of `mesh_bodies_vs_ifc`, `saved_meshes_vs_ifc`, `roof_bodies_vs_ifc` or `stair_bodies_vs_ifc` falls, and no `psets_vs_ifc` or `qtos_vs_ifc` line moves. `door_bodies_vs_ifc` moves 4 housing doors from "mirror rule wrong" to "rvt-rs's box is Revit's". (Noted 2026-11-30, #2210: `mesh_bodies_vs_ifc` then tested at most 400 of a body's vertices, so its counts here rest on that sample for any body with more; they are not re-read.)
 - No body drawn from a saved mesh on both sides changes its mesh, on all 94 export pairs read (`ifc_body_diff.py`). The held-out house's export is not kept, so it was not read.
 - `multiple cylinder trim loops unsupported` leaves 1,289 bodies that named it alone, now drawn, and 97 that named it with other reasons, which keep only those (60, 21, 10 and 6 by reason). No body names a two-loop reason.
 - The same-project gates pass: 15 samples held to their earlier saves, and the Areas on 4 saves and on the 2021 save.

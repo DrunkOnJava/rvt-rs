@@ -1,7 +1,7 @@
 # RE-300 — A light source's saved graphics are a filter of their own, left out of the body
 
 **Date:** 2026-11-02
-**Sampled distances (noted 2026-11-30, #2210):** the body distances and counts this report takes from `mesh_bodies_vs_ifc` (at most 400 of a body's vertices until `da889e7c`) were measured before #2114, so they come from that sample and can pass a body whose untested vertices fail them. They are not re-read here.
+**Sampled distances (noted 2026-11-30, #2210):** the body distances and counts this report takes from `mesh_bodies_vs_ifc` (at most 400 of a body's vertices until `da889e7c`) were measured before #2114. A body with more than 400 distinct vertices was tested on 400 of them, and a fitting's face on a stride of its vertices, so such a figure can pass a body whose untested vertices fail it. They are not re-read here.
 **Issues:** #1247 (light fixtures and other saved meshes that v0.6.1 drew and v0.12.0 draws as boxes), #255; follows RE-224 and RE-301
 **Probe:** `probes/examples/probe_re300_graphics_imposters.rs`
 **Runs:** Measure [41542687542](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41542687542) and [41546059869](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41546059869) (the probe), [41544207306](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41544207306) (the first reading, withdrawn), [41547683034](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41547683034) (the rule at 949131ca against `main` before RE-301), [41550667212](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41550667212) (this change at 6689533d against `main` at a8ad9dd5, with RE-301, `--saved-meshes`, `mesh_bodies_vs_ifc`)
