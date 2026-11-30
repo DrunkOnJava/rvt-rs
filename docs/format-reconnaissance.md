@@ -17,7 +17,7 @@ between Revit and the IFC open standard maintained by buildingSMART
 International.
 
 Autodesk's own [`revit-ifc`](https://github.com/Autodesk/revit-ifc)
-exporter is Apache-2.0 open-source and actively maintained. It runs
+exporter is open source under the LGPL v2, as its README states, and actively maintained. It runs
 as a Revit plug-in, which means its output is structurally bounded by
 what the Revit API chooses to expose. Practitioners discussing this
 limitation publicly note:
