@@ -616,7 +616,9 @@ Measure's `ifc.sha256` is what says that an export is identical.
   1.5 or more, a **warn** in a chunk rated 1.0 or more, and nothing below that;
   else **pass**. The values are `THRESHOLDS`; the wording and the values were set
   on the calibration runs in #1419, and a change to either needs those runs
-  again. A part of the diff that counts or totals elements (the diagnostics and
+  again. A fail whose top finding is under 0.90 is asked again, up to twice
+  more, and stands only if every answer is a fail (#1427: the same request has
+  scored 0.84 and 0.86); the summary says how many times it was asked. A part of the diff that counts or totals elements (the diagnostics and
   the summary) is asked with the largest differences in the elements beside it,
   so that a count that follows from them can be told from one that does not; a
   list of text lines is shown by the lines that differ; and a log line whose
