@@ -47,7 +47,7 @@ the four levels a file can reach are in the
 | `Formats/Latest` schema | Verified | The whole schema is read (#410: 4,126 classes on Revit 2024, where 395 were read before). A class's tag is its definition ordinal (#154), and element records name their class by it (RE-76). | Classify the three fields still unclassified (`ClassDefinitionRef::m_ref`, `VarParam::m_pSubst`, `VarSketchDimObj::m_dimValue`: no instance, or only null pointers), only with byte evidence (RE-323). |
 | ADocument walker | Partial | Document-level metadata for triage; the root ADocument walk is validated on 2024 to 2026. | Expand confidence across project releases and older files. |
 | Typed project elements | Partial | Elements come from their partition element records, typed by `BuiltInCategory` and matched against Revit's own exports. On Revit 2024 walls, doors, windows, columns, floor slabs and building pads match element for element (verified, RE-21); 2025 and 2023 are partial; 2026 is experimental (one local model), and so are 2015 to 2022 and 2027, measured against the same sample projects saved by Revit 2019, 2023 and 2026 (RE-181, RE-180, RE-179), but 2015's `rst_basic`, another model. Schema-field walls and opening-index doors and windows stay unsupported (RE-19). | A Revit export of a 2016 to 2022 or 2027 project to measure against, and a second 2015 one (#421, #878, #879), instance and type parameters in IFC (#155, 0.26.0), held-out models (#408). |
-| IFC writer | Partial | IFC4 with storeys, IFC type objects, material layer sets, materials and stable generated GlobalIds. Bodies are exact where the element's data is decoded and the record's bounding box elsewhere, and the diagnostics count each (#409). | The geometry issues open under the 0.27.0 milestone (below). |
+| IFC writer | Partial | IFC4 with storeys, IFC type objects, material layer sets, materials and stable generated GlobalIds. Bodies are exact where the element's data is decoded and the record's bounding box elsewhere, and the diagnostics count each (#409). | The geometry issues open under the 0.28.0 milestone (below). |
 | Browser viewer | Partial | Zero-upload WebAssembly viewer over the same decode; its file status shows how much of a model is a stand-in box. | Keep the journey test, which since 0.7.0 opens, inspects, schedules, exports and checks the diagnostics of the six redistributable reference models, green as the viewer grows. |
 | Python and CLI | Partial | The `rvt` wheel on PyPI and prebuilt CLI archives on GitHub Releases, sharing the core's honesty bounds. | Stabilize JSON schemas and the one-shot inspect workflow. |
 | Write path | Partial | Stream-level patching only. Field-level semantic writes are unsupported and gated by [ADR-002](docs/decisions/ADR-002-semantic-write-api-gate.md). | Stay gated until openability can be proven. |
@@ -387,6 +387,17 @@ the four levels a file can reach are in the
   ceiling's piece `GrossArea` rests on one building, a multistory stair's
   copies are inferred from three groups of one building, and `[0.24.0]` in
   [`CHANGELOG.md`](CHANGELOG.md) lists what each change does not measure.
+- **0.27.0, 2026-11-30.** It writes Revit's container ramps as Revit's own
+  export does, with an `IfcRampFlight` carrying the body and the ramp type's
+  name, width, material and volume (#2007, #2186); in the GLB, doors, windows
+  and lamps draw their glass see-through (#2112); the coordinated join and the
+  plane anchor are on by default (#2085); and research callers can choose
+  saved-mesh recovery for each attachment (#2206). Against 0.26.0, 18 of the
+  127 measured exports differ and no held-out export moves; on the twelve
+  BIM4LCA files the 20 flights' `Reference`, `Width`, `NetVolume`, material,
+  `PredefinedType` and name all equal Revit's, and 16 of them sit on a
+  different storey from Revit's, as their ramps do. `[0.27.0]` in
+  [`CHANGELOG.md`](CHANGELOG.md) lists what each change does not measure.
 - **0.26.0, 2026-11-27.** It draws more of the geometry Revit saves in the
   file: faces whose profile is a Hermite spline (#2094) and cylinder faces
   bounded by two trim loops (#2102) are drawn from the saved graphics, and round
@@ -431,10 +442,10 @@ the four levels a file can reach are in the
   version it records. It is not the latest release, which stays 0.25.0, and it
   was not run on the reporter's own model before it shipped.
 
-### 0.27.0: IFC geometry and element data
+### 0.28.0: IFC geometry and element data
 
-The geometry and element-data work that continues after 0.26.0, moved from the
-0.26.0 milestone when 0.26.0 shipped. Each
+The geometry and element-data work that continues after 0.27.0, moved from the
+0.27.0 milestone when 0.27.0 shipped. Each
 slice records a baseline, an improvement and a residual against Revit's own
 exports on the reference pack (#407), approximations stay labelled (#409), and
 a slice ships in the next release that contains it. Geometry open now: wall

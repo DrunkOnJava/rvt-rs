@@ -71,7 +71,7 @@ RE-223, RE-322).
 Wall tops: a wall whose top join or cut pair names a floor, roof or footing that covers its whole plan is cut at its underside, which is Revit's top on 64 of the office's 65 cut tops as built and 70 of 70 at permit (RE-267);
 a wall such an element covers in part is drawn stepped (RE-320): 49 walls as built and 46 at permit, and rvt-rs's top is Revit's over the whole plan on 583 of 607 walls as built (544 before) and 571 of 589 at permit (530 before). The one wall as built that Revit cuts although 0.0243 ft² of its plan lies outside the floor, inside an abutting wall, is now cut whole as Revit cuts it, labelled and counted apart, by a rule that rests on that one wall (RE-375, #1596; the counts above are from before it). The walls whose layers Revit ends at different heights keep their full height.
 Per-category results are in the [supported profile](supported-profile.md#geometry-on-revit-2024-and-2025-projects);
-the residuals are the issues under the 0.27.0 milestone, and `tools/re/box_bodies_vs_ifc.py` counts in Measure, per class, the bodies still drawn as their box and how much of it Revit's body fills
+the residuals are the issues under the 0.28.0 milestone, and `tools/re/box_bodies_vs_ifc.py` counts in Measure, per class, the bodies still drawn as their box and how much of it Revit's body fills
 Open: the saved-graphics faces that do not decode, which keep 124 of the BIM4LCA office as built's boxed bodies as boxes, and the meshes of the classes above that are not all Revit's ([#1191](https://github.com/DrunkOnJava/rvt-rs/issues/1191)),
 and geometry on releases other than 2024 and 2025 ([#1190](https://github.com/DrunkOnJava/rvt-rs/issues/1190)).
 
@@ -247,7 +247,7 @@ Before the curtain members' `IsExternal` was counted apart, 12,672 of 57,773 wer
 The held-out and BIMcollab runs keep quantity counts only, so no property census of them is published.
 Most instance and type parameters are not ([#35](https://github.com/DrunkOnJava/rvt-rs/issues/35),
 [#155](https://github.com/DrunkOnJava/rvt-rs/issues/155),
-the 0.27.0 milestone)
+the 0.28.0 milestone)
 Open: the office's one type-object value Revit's export omits, `Pset_SanitaryTerminalTypeCommon.Reference` ([#792](https://github.com/DrunkOnJava/rvt-rs/issues/792)),
 the round column's `CrossSectionArea`, `GrossVolume` and `NetVolume`, which are not the circle's (RE-416 takes the square's out of 24 round columns of `rac_advanced`, where Revit's export holds none to score them against), and the one meshed column a cut wall touches (RE-353, [#1203](https://github.com/DrunkOnJava/rvt-rs/issues/1203)),
 and the remaining values with no rule yet ([#1193](https://github.com/DrunkOnJava/rvt-rs/issues/1193)).
