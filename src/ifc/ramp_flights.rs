@@ -24,7 +24,7 @@
 //! none. Its `Qto_RampFlightBaseQuantities.Width` is the ramp's width
 //! ([`crate::native_stairs::RAMP_WIDTH_PARAMETER`], [`super::IfcModel::ramp_flight_widths`]);
 //! its `NetVolume` is its body's volume where that body is a closed mesh, or
-//! one closed but for slits of no area ([`body_volume`]).
+//! one whose openings are too small to move its volume ([`body_volume`]).
 
 use super::IfcModel;
 use super::entities::{IfcEntity, PropertyValue};
@@ -235,7 +235,7 @@ fn body_volume(entity: &IfcEntity) -> Option<f64> {
         | super::entities::SolidShape::FacetedBrep {
             vertices_feet,
             triangles,
-        } => super::mesh_volume::cracked_mesh_volume(vertices_feet, triangles)?,
+        } => super::mesh_volume::bounded_open_mesh_volume(vertices_feet, triangles)?,
         _ => return None,
     };
     (volume.is_finite() && volume > 0.0).then_some(volume)

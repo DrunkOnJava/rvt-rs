@@ -153,26 +153,31 @@ fn closed_mesh(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<Clos
     })
 }
 
-/// The most open edges [`cracked_mesh_volume`] checks, one against another.
+/// The most open edges [`bounded_open_mesh_volume`] traces.
 const MAX_OPEN_EDGES: usize = 5_000;
 
-/// How far, feet, a point of one open edge may lie off the line of another and
-/// still be on it: 0.00001 ft, the bound under which the saved-graphics mesher
-/// joins two ends of a trim loop as one point (`LOOP_JOIN_BOUNDS` in
-/// `native_parametric_mesh`, #2085). Faces the mesher drew to meet put their
-/// boundary points within it of each other (#2186).
-const CRACK_FEET: f64 = 1e-5;
+/// How far, relative to the volume, closing a mesh's openings may move its
+/// volume for [`bounded_open_mesh_volume`] to give one: 1e-5, the relative
+/// tolerance at which the quantity census (`tools/re/qtos_vs_ifc.py`) counts two
+/// volumes equal, so a volume given is one the census could not tell from the
+/// closed body's (#2186).
+const CLOSING_RELATIVE: f64 = 1e-5;
 
-/// The volume, cubic feet, of a mesh that is closed but for cracks (#2186): a
-/// surface whose every open edge is covered, end to end, by open edges running
-/// the other way along the same line. That is a slit of no area, as a saved mesh
-/// cut at a T-junction leaves (an edge on one side, two shorter ones on the
-/// other), so the signed volume is the solid's. A surface with an opening
-/// fails, as one whose open edges cannot be matched does; so does one any edge
-/// of which three triangles share, or two wound the same way, or one with more
-/// than [`MAX_OPEN_EDGES`] open edges. A closed mesh gives its
-/// [`closed_mesh_volume`].
-pub(super) fn cracked_mesh_volume(
+/// The volume, cubic feet, of a mesh closed but for openings too small to move
+/// it (#2186). The open edges are traced into loops, each edge once, and each
+/// loop is closed by a fan of triangles from its first point. Adding the fans
+/// closes the mesh, and each fan triangle moves the volume summed from the
+/// vertices' centroid by its tetrahedron to that point: at most its area times
+/// its distance from the point over three, and that distance is at most the
+/// farthest vertex's, since a fan triangle's corners are vertices. So the
+/// volume summed here lies within the fans' unsigned area times the farthest
+/// vertex's distance over three of the closed mesh's, and is given only when
+/// that bound is within [`CLOSING_RELATIVE`] of it. A slit left where faces meet
+/// at a T-junction has almost no area and passes; a missing face does not.
+/// A mesh fails if any edge is used twice the same way or by three triangles,
+/// if a traced loop does not come back to its start, or if it has more than
+/// [`MAX_OPEN_EDGES`] open edges. A closed mesh gives its [`closed_mesh_volume`].
+pub(super) fn bounded_open_mesh_volume(
     vertices: &[[f64; 3]],
     triangles: &[BrepTriangle],
 ) -> Option<f64> {
@@ -202,6 +207,13 @@ pub(super) fn cracked_mesh_volume(
         return None;
     }
     centre = centre.map(|sum| sum / vertices.len() as f64);
+    let reach = vertices
+        .iter()
+        .map(|p| {
+            let d = sub(*p, centre);
+            dot(d, d).sqrt()
+        })
+        .fold(0.0_f64, f64::max);
     let mut edges: HashMap<(u32, u32), u32> = HashMap::new();
     let mut sum = 0.0;
     for BrepTriangle(a, b, c) in triangles {
@@ -235,49 +247,42 @@ pub(super) fn cracked_mesh_volume(
     if open.len() > MAX_OPEN_EDGES {
         return None;
     }
+    let mut outgoing: HashMap<u32, Vec<usize>> = HashMap::new();
+    for (index, &(from, _)) in open.iter().enumerate() {
+        outgoing.entry(from).or_default().push(index);
+    }
     let point = |id: u32| points.get(id as usize).copied();
-    for &(from, to) in &open {
-        let (p, q) = (point(from)?, point(to)?);
-        let along = sub(q, p);
-        let length = dot(along, along).sqrt();
-        if length <= CRACK_FEET {
-            return None;
+    let mut used = vec![false; open.len()];
+    let mut closing_area = 0.0;
+    for start in 0..open.len() {
+        if used[start] {
+            continue;
         }
-        let unit = along.map(|component| component / length);
-        // Where, along this edge, the open edges running the other way on its
-        // line cover it: their spans in feet from `p`.
-        let mut spans: Vec<(f64, f64)> = Vec::new();
-        for &(other_from, other_to) in &open {
-            let (a, b) = (point(other_from)?, point(other_to)?);
-            if dot(sub(a, b), unit) <= 0.0 {
-                continue;
+        let first = open[start].0;
+        let origin = point(first)?;
+        let mut at = start;
+        loop {
+            used[at] = true;
+            let (from, to) = open[at];
+            if from != first && to != first {
+                let normal = cross(sub(point(from)?, origin), sub(point(to)?, origin));
+                closing_area += dot(normal, normal).sqrt() / 2.0;
             }
-            let off_line = |x: [f64; 3]| {
-                let offset = sub(x, p);
-                let t = dot(offset, unit);
-                let gap = sub(offset, unit.map(|component| component * t));
-                (t, dot(gap, gap).sqrt())
-            };
-            let ((ta, da), (tb, db)) = (off_line(a), off_line(b));
-            if da > CRACK_FEET || db > CRACK_FEET {
-                continue;
-            }
-            spans.push((tb.min(ta), tb.max(ta)));
-        }
-        spans.sort_by(|x, y| x.0.total_cmp(&y.0));
-        let mut reached = 0.0;
-        for (start, end) in spans {
-            if start > reached + CRACK_FEET {
+            if to == first {
                 break;
             }
-            reached = f64::max(reached, end);
-        }
-        if reached < length - CRACK_FEET {
-            return None;
+            // An open edge the trace cannot continue from leaves the loop
+            // unclosed, and its fan would not close the mesh.
+            at = outgoing
+                .get(&to)?
+                .iter()
+                .copied()
+                .find(|&next| !used[next])?;
         }
     }
     let volume = sum.abs() / 6.0;
-    (volume.is_finite() && volume > 0.0).then_some(volume)
+    let bound = closing_area * reach / 3.0;
+    (volume.is_finite() && volume > 0.0 && bound <= CLOSING_RELATIVE * volume).then_some(volume)
 }
 
 /// How close, relative, the volume of a mesh must be to the product of the
