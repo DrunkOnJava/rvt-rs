@@ -67,7 +67,7 @@ Registered on #1636 before the runs were read (walls https://github.com/DrunkOnJ
 | stairs T1 | the parameter on stairs | **Held for 0**: 116 of 116 false; a checked stair is held by no model and gets none |
 | what moves | only `LoadBearing` properties are added | **Held**, section 6 |
 
-The first reading of the walls, run 43033314345, wrote the rule on every release and read equal on 4,253 of 4,253 walls; the 247 of Vitoria's pair that run added are the ones the gate takes back, and rvtReview's review of the pull request asked for the rule to be written only where the true state is measured.
+The first reading of the walls, run 43033314345, wrote the rule on every release and read equal on 4,253 of 4,253 walls; the 247 of Vitoria's pair that run added are the ones the gate takes back, and the review of the pull request asked for the rule to be written only where the true state is measured.
 
 ## 6. What Measure found
 
