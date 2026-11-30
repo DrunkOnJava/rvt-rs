@@ -1,6 +1,7 @@
 # RE-327: A family's extrusions from their own sketch curves
 
 **Date:** 2026-11-04
+**Sampled distances (noted 2026-11-30, #2210):** the body distances and counts this report takes from `mesh_bodies_vs_ifc` (at most 400 of a body's vertices until `da889e7c`) were measured before #2114. A body with more than 400 distinct vertices was tested on 400 of them, and a fitting's face on a stride of its vertices, so such a figure can pass a body whose untested vertices fail it. They are not re-read here.
 **Issues:** #156 (the sketch-to-solid pipeline); Discussion #112 (STE1200's team: sketch curve records to closed loops to extrusion parameters to solids, 85 of 86 extrusions of one family); follows RE-135, RE-163 and RE-204 (a loaded family's own document), RE-280 (the native framing on Revit 2015 to 2022) and RE-323 (`VarParam::m_pSubst`)
 **Artefacts:** the `phi-ag/rvt` family corpus at bec25470413fbe659c3ab30d4cfd029b73d63fc3 (`examples/Autodesk/`, sha256 as RE-323 lists them: `rac_basic_sample_family-2016.rfa` fde80383…9601 to `racbasicsamplefamily-2027.rfa` 2df5452e…84f4); Autodesk's 58 sample projects of Revit 2015 to 2027 as `research/autodesk-sample-projects.tsv` pins them; the maker family `stertil-closed-pit-sp-xp-pp-2014.rfa` (Revit 2014, `research/public-families.tsv`, sha256 b3b46ded…de0c)
 **Probe:** `probes/examples/probe_re327_family_extrusions.rs`; arcs (§11): `tools/re/arc_tessellation_study.py` and the census of `tools/re/family_extrusion_bodies_vs_ifc.py`; reader: `src/research/native_form_geometry.rs`; export: `src/ifc/family_extrusions.rs`

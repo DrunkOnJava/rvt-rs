@@ -1,6 +1,7 @@
 # RE-224 — What the saved scene records about a partial saved mesh
 
 **Date:** 2026-10-25
+**Sampled distances (noted 2026-11-30, #2210):** the body distances and counts this report takes from `mesh_bodies_vs_ifc` (at most 400 of a body's vertices until `da889e7c`) were measured before #2114. A body with more than 400 distinct vertices was tested on 400 of them, and a fitting's face on a stride of its vertices, so such a figure can pass a body whose untested vertices fail it. They are not re-read here.
 **Issues:** #255 (saved graphics), W6 of [`docs/release-1.0-criteria.md`](../../docs/release-1.0-criteria.md); follows RE-78 §Shapes
 **Run:** Measure [40227454417](https://github.com/DrunkOnJava/rvt-rs/actions/runs/40227454417), `examples/probe_re224_saved_mesh_status.rs` with `tools/re/saved_mesh_status_vs_ifc.py`, `--saved-meshes`, `keep_ifc`, `-f nordic=true`, at `re/saved-mesh-status` 14325427
 **Result:** partial. A decode failure the scene records marks a partial mesh, and never a complete one on six of the seven models; but some partial meshes carry no record at all, so the option stays opt-in. `--saved-meshes` now keeps the box where part of the saved graphics did not decode.
