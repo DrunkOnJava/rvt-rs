@@ -6,6 +6,7 @@
 **Probe and scorers:** `probes/examples/probe_1656_roof_primitives.rs`, `tools/re/roof_primitives_vs_ifc.py`, `tools/re/roof_volume_vs_slope.py`
 **Runs:** Measure [42927588950](https://github.com/DrunkOnJava/rvt-rs/actions/runs/42927588950), [42928680446](https://github.com/DrunkOnJava/rvt-rs/actions/runs/42928680446) and [42930223177](https://github.com/DrunkOnJava/rvt-rs/actions/runs/42930223177) (the probe and its scorer on the housing, the last at `8989ec36`)
 **Status:** Positive: the 0.2% of #1656 is located and explained, and it is not a face. Revit's export writes a sloped roof's layers along the vertical where the saved mesh has them perpendicular to the slope, so its volume is the mesh's times the cosine of the slope: exactly, on 8 sloped roofs of two projects. Nothing in the reader changes.
+**Sampled distances (noted 2026-11-30, #2210):** the body distances and counts this report takes from `mesh_bodies_vs_ifc` (at most 400 of a body's vertices until `da889e7c`) were measured before #2114. A body with more than 400 distinct vertices was tested on 400 of them, and a fitting's face on a stride of its vertices, so such a figure can pass a body whose untested vertices fail it. They are not re-read here.
 
 ## 1. The question
 
