@@ -1,0 +1,17 @@
+objects moved by their face sets: 15
+1567091 IfcSanitaryTerminal 'WC-istuin:WC-1': Revit vertices 810, beyond 0.0012 ft 77 -> 77, farthest 0.005004 -> 0.005019
+1692526 IfcSanitaryTerminal 'WC-istuin:WC-1': Revit vertices 812, beyond 0.0012 ft 77 -> 77, farthest 0.005005 -> 0.005019
+1714069 IfcSanitaryTerminal 'WC-istuin:WC-1': Revit vertices 813, beyond 0.0012 ft 77 -> 77, farthest 0.005007 -> 0.005021
+1715310 IfcSanitaryTerminal 'WC-istuin:WC-1': Revit vertices 812, beyond 0.0012 ft 77 -> 77, farthest 0.005005 -> 0.005020
+1764879 IfcCovering 'Syöksytorvi:HLV-2.ST120': Revit vertices 919, beyond 0.0012 ft 14 -> 14, farthest 0.003103 -> 0.003270
+1764880 IfcCovering 'Syöksytorvi:HLV-2.ST120': Revit vertices 1122, beyond 0.0012 ft 14 -> 14, farthest 0.003103 -> 0.003270
+1765495 IfcCovering 'Syöksytorvi:HLV-2.ST120': Revit vertices 443, beyond 0.0012 ft 14 -> 14, farthest 0.003103 -> 0.003270
+1765803 IfcCovering 'Syöksytorvi:HLV-2.ST120': Revit vertices 423, beyond 0.0012 ft 14 -> 14, farthest 0.003104 -> 0.003271
+1766041 IfcCovering 'Syöksytorvi:HLV-2.ST120': Revit vertices 1100, beyond 0.0012 ft 14 -> 14, farthest 0.003103 -> 0.003270
+1766275 IfcCovering 'Syöksytorvi:HLV-2.ST120': Revit vertices 1073, beyond 0.0012 ft 10 -> 10, farthest 0.003105 -> 0.003272
+1766798 IfcCovering 'Syöksytorvi:HLV-2.ST120': Revit vertices 1070, beyond 0.0012 ft 10 -> 10, farthest 0.003103 -> 0.003270
+1983707 IfcSanitaryTerminal 'WC-istuin:WC-1': Revit vertices 810, beyond 0.0012 ft 77 -> 77, farthest 0.005004 -> 0.005019
+1983716 IfcSanitaryTerminal 'WC-istuin:WC-1': Revit vertices 812, beyond 0.0012 ft 77 -> 77, farthest 0.005004 -> 0.005019
+2206034 IfcCovering 'Syöksytorvi:HLV-3.ST70': Revit vertices 1354, beyond 0.0012 ft 28 -> 34, farthest 0.001899 -> 0.001899
+2206035 IfcCovering 'Syöksytorvi:HLV-3.ST70': Revit vertices 1354, beyond 0.0012 ft 28 -> 34, farthest 0.001900 -> 0.001900
+moved 15; with Revit body 15: worse 2, better 0, same 13
