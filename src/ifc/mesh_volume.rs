@@ -153,6 +153,130 @@ fn closed_mesh(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<Clos
     })
 }
 
+/// The most open edges [`cracked_mesh_volume`] checks, one against another.
+const MAX_OPEN_EDGES: usize = 5_000;
+
+/// How far, feet, a point of one open edge may lie off the line of another and
+/// still be on it.
+const CRACK_FEET: f64 = 1e-6;
+
+/// The volume, cubic feet, of a mesh that is closed but for cracks (#2186): a
+/// surface whose every open edge is covered, end to end, by open edges running
+/// the other way along the same line. That is a slit of no area, as a saved mesh
+/// cut at a T-junction leaves (an edge on one side, two shorter ones on the
+/// other), so the signed volume is the solid's. A surface with an opening
+/// fails, as one whose open edges cannot be matched does; so does one any edge
+/// of which three triangles share, or two wound the same way, or one with more
+/// than [`MAX_OPEN_EDGES`] open edges. A closed mesh gives its
+/// [`closed_mesh_volume`].
+pub(super) fn cracked_mesh_volume(
+    vertices: &[[f64; 3]],
+    triangles: &[BrepTriangle],
+) -> Option<f64> {
+    if let Some(volume) = closed_mesh_volume(vertices, triangles) {
+        return Some(volume);
+    }
+    let mut welded: HashMap<[i64; 3], u32> = HashMap::new();
+    let mut ids = Vec::with_capacity(vertices.len());
+    let mut points: Vec<[f64; 3]> = Vec::new();
+    let mut centre = [0.0; 3];
+    for point in vertices {
+        if !point.iter().all(|coordinate| coordinate.is_finite()) {
+            return None;
+        }
+        let key = (*point).map(|coordinate| (coordinate / WELD_FEET).round() as i64);
+        let next = u32::try_from(welded.len()).ok()?;
+        let id = *welded.entry(key).or_insert(next);
+        if id == next {
+            points.push(*point);
+        }
+        ids.push(id);
+        for (total, coordinate) in centre.iter_mut().zip(point) {
+            *total += coordinate;
+        }
+    }
+    if vertices.is_empty() {
+        return None;
+    }
+    centre = centre.map(|sum| sum / vertices.len() as f64);
+    let mut edges: HashMap<(u32, u32), u32> = HashMap::new();
+    let mut sum = 0.0;
+    for BrepTriangle(a, b, c) in triangles {
+        let (ia, ib, ic) = (
+            *ids.get(*a as usize)?,
+            *ids.get(*b as usize)?,
+            *ids.get(*c as usize)?,
+        );
+        if ia == ib || ib == ic || ic == ia {
+            continue;
+        }
+        for edge in [(ia, ib), (ib, ic), (ic, ia)] {
+            *edges.entry(edge).or_insert(0) += 1;
+        }
+        let at = |index: &u32| {
+            vertices
+                .get(*index as usize)
+                .copied()
+                .map(|p| sub(p, centre))
+        };
+        sum += dot(at(a)?, cross(at(b)?, at(c)?));
+    }
+    if edges.is_empty() || edges.values().any(|&seen| seen != 1) {
+        return None;
+    }
+    let open: Vec<(u32, u32)> = edges
+        .keys()
+        .filter(|&&(from, to)| !edges.contains_key(&(to, from)))
+        .copied()
+        .collect();
+    if open.len() > MAX_OPEN_EDGES {
+        return None;
+    }
+    let point = |id: u32| points.get(id as usize).copied();
+    for &(from, to) in &open {
+        let (p, q) = (point(from)?, point(to)?);
+        let along = sub(q, p);
+        let length = dot(along, along).sqrt();
+        if length <= CRACK_FEET {
+            return None;
+        }
+        let unit = along.map(|component| component / length);
+        // Where, along this edge, the open edges running the other way on its
+        // line cover it: their spans in feet from `p`.
+        let mut spans: Vec<(f64, f64)> = Vec::new();
+        for &(other_from, other_to) in &open {
+            let (a, b) = (point(other_from)?, point(other_to)?);
+            if dot(sub(a, b), unit) <= 0.0 {
+                continue;
+            }
+            let off_line = |x: [f64; 3]| {
+                let offset = sub(x, p);
+                let t = dot(offset, unit);
+                let gap = sub(offset, unit.map(|component| component * t));
+                (t, dot(gap, gap).sqrt())
+            };
+            let ((ta, da), (tb, db)) = (off_line(a), off_line(b));
+            if da > CRACK_FEET || db > CRACK_FEET {
+                continue;
+            }
+            spans.push((tb.min(ta), tb.max(ta)));
+        }
+        spans.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let mut reached = 0.0;
+        for (start, end) in spans {
+            if start > reached + CRACK_FEET {
+                break;
+            }
+            reached = f64::max(reached, end);
+        }
+        if reached < length - CRACK_FEET {
+            return None;
+        }
+    }
+    let volume = sum.abs() / 6.0;
+    (volume.is_finite() && volume > 0.0).then_some(volume)
+}
+
 /// How close, relative, the volume of a mesh must be to the product of the
 /// extents of its box for the mesh to be that box.
 const BOX_TOLERANCE: f64 = 1e-4;
