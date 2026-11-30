@@ -2,8 +2,8 @@
 """Each ramp flight's body volume against Revit's NetVolume (#2186, flight 1386050).
 
 Revit's export writes Qto_RampFlightBaseQuantities.NetVolume on every flight,
-including 1386050 on the BIM4LCA office terrain models, whose body is an open
-mesh (1,392 edges used once) in Revit's export and in rvt-rs's. A closed body's
+including 1386050 on the BIM4LCA office terrain models, whose body rvt-rs draws
+as an open mesh (edges used once) where Revit's export is closed. A closed body's
 volume is its signed volume; an open one's depends on where it is measured
 from, unless every open edge borders a zero-area crack. This prints, for each
 IfcRampFlight in either file, Revit's NetVolume, and the body's signed volume
