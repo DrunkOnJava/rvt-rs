@@ -2,6 +2,9 @@
 //! outlines of two sketches, in parallel planes, by their corresponding
 //! vertices. It uses the same sketch, plane and profile machinery as the
 //! extrusion reader. Units are feet.
+//!
+//! Measured in RE-490 (a blend rebuilt from its records) and RE-344 (the blend
+//! parameter ids and values).
 use super::*;
 
 /// The blend's `Double` parameter that is the offset of one profile along its
