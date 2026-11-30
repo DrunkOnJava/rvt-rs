@@ -130,6 +130,127 @@ fn report(tag: &str, vertices: &[[f64; 3]], triangles: &[BrepTriangle]) {
         uncovered(&points, &open, 1e-5),
         uncovered(&points, &open, 1e-4),
     );
+    let lengths: Vec<f64> = open
+        .iter()
+        .map(|&(f, t)| {
+            let d = sub(points[t as usize], points[f as usize]);
+            dot(d, d).sqrt()
+        })
+        .collect();
+    let short: Vec<f64> = lengths.iter().copied().filter(|l| *l <= 1e-5).collect();
+    let short_1e6 = lengths.iter().filter(|l| **l <= 1e-6).count();
+    println!(
+        "  short_lengths n={} min={:.3e} max={:.3e} sum={:.3e} no_longer_than_1e-6={short_1e6} total_open_length={:.6}",
+        short.len(),
+        short.iter().copied().fold(f64::INFINITY, f64::min),
+        short.iter().copied().fold(0.0, f64::max),
+        short.iter().sum::<f64>(),
+        lengths.iter().sum::<f64>(),
+    );
+    closing_bound(vertices, triangles, &points, &open);
+}
+
+/// #2186: a bound on how far the open mesh's volume, summed from its vertices' centroid as
+/// `cracked_mesh_volume` sums it, can lie from the volume of the closed body. The open edges
+/// are traced into loops (each open edge used once); each loop is closed by a fan from its first
+/// point. Adding those fan triangles closes the mesh, and each one moves the volume by its
+/// tetrahedron to the centroid, at most its area times its distance from the centroid over
+/// three, so the volumes differ by at most the fans' unsigned area times the farthest vertex's
+/// distance over three. A vertex with more than one outgoing open edge is counted; a trace that
+/// does not come back to its start is reported, as the loops are then not closed.
+fn closing_bound(
+    vertices: &[[f64; 3]],
+    triangles: &[BrepTriangle],
+    points: &[[f64; 3]],
+    open: &[(u32, u32)],
+) {
+    let n = vertices.len().max(1) as f64;
+    let mut centre = [0.0; 3];
+    for v in vertices {
+        for (total, coordinate) in centre.iter_mut().zip(v) {
+            *total += coordinate / n;
+        }
+    }
+    let mut volume = 0.0;
+    for BrepTriangle(a, b, c) in triangles {
+        let (a, b, c) = (
+            sub(vertices[*a as usize], centre),
+            sub(vertices[*b as usize], centre),
+            sub(vertices[*c as usize], centre),
+        );
+        volume += dot(
+            a,
+            [
+                b[1] * c[2] - b[2] * c[1],
+                b[2] * c[0] - b[0] * c[2],
+                b[0] * c[1] - b[1] * c[0],
+            ],
+        ) / 6.0;
+    }
+    let reach = vertices
+        .iter()
+        .map(|v| {
+            let d = sub(*v, centre);
+            dot(d, d).sqrt()
+        })
+        .fold(0.0_f64, f64::max);
+    let mut outgoing: HashMap<u32, Vec<usize>> = HashMap::new();
+    for (i, &(f, _)) in open.iter().enumerate() {
+        outgoing.entry(f).or_default().push(i);
+    }
+    let branching = outgoing.values().filter(|v| v.len() > 1).count();
+    let mut used = vec![false; open.len()];
+    let (mut loops, mut unclosed, mut area, mut largest) = (0usize, 0usize, 0.0_f64, 0.0_f64);
+    for start in 0..open.len() {
+        if used[start] {
+            continue;
+        }
+        let mut chain = vec![open[start].0];
+        let mut at = start;
+        let mut closed = false;
+        loop {
+            used[at] = true;
+            let to = open[at].1;
+            if to == chain[0] {
+                closed = true;
+                break;
+            }
+            chain.push(to);
+            let next = outgoing
+                .get(&to)
+                .and_then(|list| list.iter().copied().find(|&i| !used[i]));
+            match next {
+                Some(i) => at = i,
+                None => break,
+            }
+        }
+        if !closed {
+            unclosed += 1;
+            continue;
+        }
+        loops += 1;
+        let p0 = points[chain[0] as usize];
+        let mut loop_area = 0.0;
+        for pair in chain[1..].windows(2) {
+            let (a, b) = (
+                sub(points[pair[0] as usize], p0),
+                sub(points[pair[1] as usize], p0),
+            );
+            let c = [
+                a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0],
+            ];
+            loop_area += dot(c, c).sqrt() / 2.0;
+        }
+        largest = largest.max(loop_area);
+        area += loop_area;
+    }
+    let bound = area * reach / 3.0;
+    println!(
+        "  closing loops={loops} unclosed={unclosed} branching_vertices={branching} area_sqft={area:.6e} largest_loop_sqft={largest:.6e} reach_ft={reach:.4} bound_cuft={bound:.6e} volume_cuft={volume:.6} bound_relative={:.3e}",
+        bound / volume.abs().max(f64::MIN_POSITIVE)
+    );
 }
 
 fn main() -> Result<()> {
