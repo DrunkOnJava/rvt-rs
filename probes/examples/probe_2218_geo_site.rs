@@ -13,12 +13,12 @@
 //! minutes, seconds and millionths (cut), equal the export's.
 //!
 //! Output, one line per item:
-//!   class <name> <records> ids=<first ids>    record classes whose name holds Geo, Site,
-//!                                             Location, Position, Survey or BasePoint
-//!   rec <id> <class> owner=<id> objects=<n>   each such record (and, with PROBE_ALL=1,
-//!                                             every record whose graph holds a matching object)
+//!   class <name> <records> ids=<first ids>    record classes that start with `Geo` or are
+//!                                             `BasePoint` or `ActiveGeoLocationTrackingElement`
+//!   rec <id> <class> owner=<id> objects=<n>   each such record (and, when no record class
+//!                                             matches, every record whose graph holds such an object)
 //!   obj <id> <class> obj<n> <class> <fields as JSON>
-//!                                             each object of such a class in that graph
+//!                                             every object of that record's graph, whole
 //!   site <id> lat=<d,m,s,u> lon=<d,m,s,u> tz=<h> elev=<x> winter=<x> clear=<x>
 //!                                             each GeoSite object's values
 //!
@@ -27,7 +27,8 @@
 //!
 //! Usage:
 //!   cargo run --profile ci -p rvt-probes --example probe_2218_geo_site -- MODEL.rvt
-//!   PROBE_ALL=1 ...   decode every record's graph (slow on large models)
+//!   PROBE_ALL=1 ...   decode every record's graph (slow on large models); done anyway when no
+//!                     record class matches
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -36,21 +37,10 @@ use rvt::research::graph_value::Fv;
 use rvt::research::native_document::{Options, extract_graphs};
 use rvt::research::native_parameters::ObjectGraph;
 
-const FIELD_CHARS: usize = 1200;
-const WORDS: [&str; 6] = ["geo", "site", "location", "position", "survey", "basepoint"];
-
 fn matches(class: &str) -> bool {
-    let lower = class.to_ascii_lowercase();
-    WORDS.iter().any(|word| lower.contains(word))
-}
-
-fn clip(text: String) -> String {
-    if text.chars().count() <= FIELD_CHARS {
-        text
-    } else {
-        let head: String = text.chars().take(FIELD_CHARS).collect();
-        format!("{head}...")
-    }
+    (class.starts_with("Geo") && !class.starts_with("Geom"))
+        || class == "BasePoint"
+        || class == "ActiveGeoLocationTrackingElement"
 }
 
 /// Degrees, minutes, seconds and millionths of a second, each cut, with the sign on every part as IFC writes it.
@@ -82,13 +72,9 @@ fn number(fields: &Fv, name: &str) -> String {
 
 fn report(id: u64, graph: &ObjectGraph) {
     for (index, object) in graph.objects.iter().enumerate() {
-        if !matches(&object.class_name) {
-            continue;
-        }
         println!(
             "obj {id} {} obj{index} {}",
-            object.class_name,
-            clip(object.fields.to_string())
+            object.class_name, object.fields
         );
         if object.class_name == "GeoSite" {
             let lat = object.fields.get("m_dLatitude").and_then(Fv::as_f64);
@@ -108,7 +94,7 @@ fn report(id: u64, graph: &ObjectGraph) {
 
 fn main() -> anyhow::Result<()> {
     let path = std::env::args().nth(1).expect("usage: MODEL.rvt");
-    let all = std::env::var("PROBE_ALL").is_ok_and(|v| v == "1");
+    let mut all = std::env::var("PROBE_ALL").is_ok_and(|v| v == "1");
     let mut rf = RevitFile::open(&path)?;
 
     let mut census: BTreeMap<String, Vec<u64>> = BTreeMap::new();
@@ -135,6 +121,10 @@ fn main() -> anyhow::Result<()> {
         println!("class {class} {} ids={}", ids.len(), first.join(","));
     }
 
+    if census.is_empty() {
+        println!("no record class matches: every record's graph is read");
+        all = true;
+    }
     let classes: BTreeSet<String> = census.keys().cloned().collect();
     let options = if all {
         Options {
@@ -147,10 +137,6 @@ fn main() -> anyhow::Result<()> {
             ..Options::default()
         }
     };
-    if !all && census.is_empty() {
-        println!("no record class names a location; rerun with PROBE_ALL=1");
-        return Ok(());
-    }
     extract_graphs(&mut rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
