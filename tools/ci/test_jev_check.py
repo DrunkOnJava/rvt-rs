@@ -382,6 +382,79 @@ class PullOfCommit(unittest.TestCase):
         self.assertIsNone(jc.pull_of_commit([other], self.REPO, self.SHA)[0])
 
 
+class ReasonOrder(unittest.TestCase):
+    def test_the_title_reason_is_a_fail_when_a_warn_chunk_comes_first(self):
+        verdict, reasons = jc.judge([chunk(top=0.95, notice=1.2), chunk(top=0.95, notice=2.5)], 0)
+        self.assertEqual(verdict, "fail")
+        self.assertIn("rated 2.5", reasons[0])
+        self.assertIn("rated 1.2", reasons[1])
+
+
+class NearGate(unittest.TestCase):
+    """#1427: a fail only just over the gate is asked again, and stands only when every answer crosses it."""
+
+    def answers(self, top, notice=2.0, findings=1):
+        return {**{f"d{n}": top for n in range(1, findings + 1)}, "notice": notice}
+
+    def script(self, *replies):
+        calls = []
+
+        def ask_again():
+            calls.append(1)
+            reply = replies[len(calls) - 1]
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        return ask_again, calls
+
+    def test_only_a_top_answer_in_the_band_of_a_chunk_rated_for_a_fail_is_near(self):
+        self.assertTrue(jc.near_gate_fail(self.answers(0.85), 1))
+        self.assertTrue(jc.near_gate_fail(self.answers(0.899), 1))
+        for answers in (self.answers(0.90), self.answers(0.97), self.answers(0.849), self.answers(0.86, notice=1.49)):
+            self.assertFalse(jc.near_gate_fail(answers, 1))
+        self.assertFalse(jc.near_gate_fail(self.answers(0.86), 0))
+        self.assertFalse(jc.near_gate_fail({"notice": 2.0}, 1))
+        self.assertFalse(jc.near_gate_fail(None, 1))
+
+    def test_an_answer_not_near_the_gate_is_never_asked_again(self):
+        for first in (self.answers(0.95), self.answers(0.5), self.answers(0.87, notice=1.0)):
+            ask_again, calls = self.script()
+            self.assertEqual(jc.settle(first, 1, ask_again), (first, 1, [], None, None))
+            self.assertEqual(calls, [])
+
+    def test_a_later_answer_under_the_gate_ends_it_as_a_warn_not_a_fail(self):
+        first, second = self.answers(0.86), self.answers(0.84)
+        ask_again, calls = self.script(second, self.answers(0.99))
+        answers, asked, earlier, error, fatal = jc.settle(first, 1, ask_again)
+        self.assertEqual((answers, asked, earlier, error, fatal, len(calls)), (second, 2, [first], None, None, 1))
+        verdict, reasons = jc.judge([{"part": "p", "findings": ["m1"], "answers": answers, "asked": asked}], 0)
+        self.assertEqual(verdict, "warn")
+        self.assertIn("a fail only just at first", reasons[0])
+
+    def test_every_answer_crossing_keeps_the_fail_and_asking_stops_at_the_limit(self):
+        ask_again, calls = self.script(self.answers(0.87), self.answers(0.88), self.answers(0.80))
+        answers, asked, earlier, error, fatal = jc.settle(self.answers(0.86), 1, ask_again)
+        self.assertEqual((asked, len(earlier), len(calls), error, fatal), (1 + jc.REASKS, jc.REASKS, jc.REASKS, None, None))
+        verdict, reasons = jc.judge([{"part": "p", "findings": ["m1"], "answers": answers, "asked": asked}], 0)
+        self.assertEqual(verdict, "fail")
+        self.assertIn(f"a fail each of the {asked} times", reasons[0])
+
+    def test_a_failed_request_is_not_an_answer_and_the_fail_in_hand_stays(self):
+        first = self.answers(0.86)
+        for raised, error, fatal in (
+            (jc.NotMeasured("a time-out"), "a time-out", None),
+            (jc.NotMeasured("the credit is out", fatal=True), "the credit is out", "the credit is out"),
+            (ValueError("a secret in a message"), "asking again failed with ValueError", None),
+        ):
+            ask_again, _ = self.script(raised)
+            answers, asked, earlier, got_error, got_fatal = jc.settle(first, 1, ask_again)
+            self.assertEqual((answers, asked, earlier, got_error, got_fatal), (first, 1, [], error, fatal))
+            chunk_ = {"part": "p", "findings": ["m1"], "answers": answers, "asked": asked, "reask_error": got_error}
+            verdict, reasons = jc.judge([chunk_], 0)
+            self.assertEqual(verdict, "fail")
+            self.assertIn("so the fail stands on 1 answer", reasons[0])
+            self.assertNotIn("secret", reasons[0])
 class ForkPullAtHead(unittest.TestCase):
     """#2225: the reason names a fork's pull request whose head was measured; it never takes it."""
 
