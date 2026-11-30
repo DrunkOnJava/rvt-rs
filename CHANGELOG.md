@@ -14,22 +14,22 @@ fragments a release moves into this file.
 doors, windows and lamps see-through. A Revit 2024 ramp that Revit's export
 writes as a container becomes an `IfcRamp` holding an `IfcRampFlight` with
 the ramp's body, and the flight carries the ramp type's name, its width, its
-material and, where its body is closed, its volume, equal to Revit's on all
-20 BIM4LCA flights. In the GLB, a door, window or lamp whose saved parts are
-of glass and other materials draws its glass at that material's alpha. Two
-rules that close hairline gaps in saved trim loops are on in every export,
-and research callers can choose saved-mesh recovery for each attachment.
-Thanks to shifatrHtH for the per-attachment recovery, the bounded Hermite
-recovery and the plane–revolution subdivisions, and for the chair saves the
-two default rules were fitted to, and to mageaustralia for reading Revit 2014
-families and rebuilding blends.
+material and its volume as Revit's export writes them; its volume equals
+Revit's on all 20 BIM4LCA flights. In the GLB, a door, window or lamp whose
+saved parts are of glass and other materials draws its glass at that
+material's alpha. Two rules that close hairline gaps in saved trim loops are
+on in every export, and research callers can choose saved-mesh recovery for
+each attachment. Thanks to shifatrHtH for the per-attachment recovery, the
+bounded Hermite recovery and the plane–revolution subdivisions, and for the
+chair saves the two default rules were fitted to, and to mageaustralia for
+reading Revit 2014 families and rebuilding blends.
 
 Not measured, and said in each entry:
 - Which ramps stay plain rests on one project, the BIM4LCA office (#2007).
 - In the GLB, 7 of the BIM4LCA housing's 17 doors stay record boxes in one material, as their symbol's graphics pass the default graph value budget (#2112).
-- The coordinated join and the plane anchor were fitted to one family on one save, which Measure does not hold; on the models Measure reads they move one body, a cooktop on Autodesk's `rac_basic` saves of 2023 to 2027, which no Revit export checks (#2085).
+- The coordinated join and the plane anchor were fitted to one family on one save, which Measure does not hold; on the models Measure reads the plane anchor moves one body, a cooktop on Autodesk's `rac_basic` saves of 2023 to 2027, which no Revit export checks, and the coordinated join fires on none (#2085).
 - The recovery switches stay off by default, and the per-attachment recovery is measured by its contributor on their chair saves and Autodesk's 2023 basic samples (#2085, #2206).
-- A flight's base quantities other than its width and volume, and Snowdon Towers' flight material, are not written (#2186).
+- A flight's base quantities other than its width and volume are not written, and Snowdon Towers' two flights' width and volume are not measured (#2186).
 - No Revit 2014 family with a revolution, a sweep or a blend, and no 2014 project, is read (RE-489); a blend with an arc, a hole or sections of different vertex counts is not rebuilt (RE-490).
 
 MEASURED-PARAGRAPH-PENDING (release Measure 46429901172)
@@ -49,18 +49,37 @@ MEASURED-PARAGRAPH-PENDING (release Measure 46429901172)
 - In GLB exports of Revit 2024 files, a door, window or lamp with glass and
   other parts is drawn as one primitive per material over shared positions,
   instead of one primitive.
+- The plane anchor, now on by default, draws one more body from its saved
+  mesh on the models Measure reads: a cooktop on Autodesk's `rac_basic` saves
+  of 2023 to 2027, before its record box (#2085).
 
 ### Added
 
-- **Ramp flights.** A Revit 2024 ramp that Revit's export writes as a container
-  is written the same way: an `IfcRamp` with no body of its own, whose first part
-  is an `IfcRampFlight` carrying the ramp's body, with Revit's own
-  GlobalId, and whose other parts are the railings the ramp generated (#2007,
-  RE-499). Which ramps are containers is read from each ramp's runs: a ramp with
-  a run missing a side boundary, or with no run, stays a plain `IfcRamp`, as in
-  Revit's export. The plain side rests on one project (the BIM4LCA office), and
-  the flight's `Reference` sets and width follow, and its volume where its
-  body is a closed mesh (#2186).
+- **Ramp flights (#2007, #2186, RE-499, RE-501, RE-502).** A Revit 2024 ramp
+  that Revit's export writes as a container is written the same way: an
+  `IfcRamp` with no body of its own, whose first part is an `IfcRampFlight`
+  carrying the ramp's body, with Revit's own GlobalId, and whose other parts
+  are the railings the ramp generated. Which ramps are containers is read from
+  each ramp's runs: a ramp with a run missing a side boundary, or with no run,
+  stays a plain `IfcRamp`, as in Revit's export; on all 14 ramps of the public
+  corpus the 9 containers and the 5 plain ones are told apart, and the plain
+  side rests on one project (the BIM4LCA office). The flight carries:
+  - the ramp type's name, from the ramp's `Pset_RampCommon.Reference`, in the
+    `Reference` sets its entity takes, `Pset_RampFlightCommon` and
+    `Pset_EnvironmentalImpactIndicators`, as Revit's export gives them;
+  - `Qto_RampFlightBaseQuantities.Width`, the width the ramp's record holds,
+    equal to Revit's on every flight the quantity census scores;
+  - `Qto_RampFlightBaseQuantities.NetVolume`, the volume of its body where
+    that body is a closed mesh, or one whose openings cannot move its volume by
+    more than 1e-5 of it: all 20 flights of the BIM4LCA files, each equal to
+    Revit's. Any other body gets none;
+  - the material its ramp type names, and `<Unnamed>` where the type sets
+    none, as Revit's export does on all 22 measured flights (20 on the BIM4LCA
+    files, 2 on Snowdon Towers Architectural). A plain ramp carries it itself.
+
+  The flight's other base quantities are not written, and Snowdon Towers' two
+  flights' width and volume, which no Revit export on Measure checks, are not
+  measured.
 
 - **Glass drawn as glass in doors, windows and lamps.** In the GLB of a Revit
   2024 file, a door, window or lamp drawn from its saved graphics whose parts
@@ -75,29 +94,6 @@ MEASURED-PARAGRAPH-PENDING (release Measure 46429901172)
   one material: 7 of the housing's 17 (its UO-5 doors, whose symbol's graphics
   pass the default graph value budget), so 9 of 17 there. The IFC export is
   unchanged.
-
-- **Ramp flights carry their type's name.** The `IfcRampFlight` a container
-  ramp's body moves to gets the `Reference` sets its entity takes, each holding
-  the ramp type's name from the ramp's `Pset_RampCommon.Reference`:
-  `Pset_RampFlightCommon` and `Pset_EnvironmentalImpactIndicators`, as Revit's
-  export gives them (#2186). The flight's base quantities and Snowdon Towers'
-  flight material are still not written.
-
-- **Ramp flights carry their volume.** The `IfcRampFlight` a container ramp's
-  body moves to gets `Qto_RampFlightBaseQuantities.NetVolume`, the volume of
-  its body where that body is a closed mesh, or one whose openings cannot
-  move its volume by more than 1e-5 of it (#2186). That is now all 20 flights
-  of the BIM4LCA files, each equal to Revit's. Any other body gets none, and
-  so does a mesh whose openings could move it further.
-
-- **Ramp flights carry their width.** The `IfcRampFlight` a container ramp's
-  body moves to gets `Qto_RampFlightBaseQuantities.Width`, the width the
-  ramp's record holds (#2186).
-
-- **Ramps and ramp flights carry their material.** A ramp, or the
-  `IfcRampFlight` a container ramp's body moves to, is associated with the
-  material its ramp type names, and with `<Unnamed>` where the type sets none,
-  as Revit's export does on all 22 measured flights (#2186, RE-502).
 
 - **Request-scoped Saved mesh recovery**. Rust callers using `unstable-research`
   can opt into experimental trim and shared-edge recovery for one attachment.
