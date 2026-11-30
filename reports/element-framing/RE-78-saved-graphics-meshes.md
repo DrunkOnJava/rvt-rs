@@ -1,6 +1,7 @@
 # RE-78 — Family-instance bodies from the meshes Revit saved for display
 
 **Date:** 2026-09-27
+**Sampled distances (noted 2026-11-30, #2210):** the body distances and counts this report takes from `mesh_bodies_vs_ifc` (at most 400 of a body's vertices until `da889e7c`) were measured before #2114, so they come from that sample and can pass a body whose untested vertices fail them. They are not re-read here.
 **Issues:** #255, #227
 **Credit:** rosejn (#255: the native object-graph and saved-graphics reader, `native_saved_scene` and the modules under it, extracted with their authorship).
 

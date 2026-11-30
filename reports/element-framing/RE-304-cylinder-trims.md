@@ -1,6 +1,7 @@
 # RE-304 — A cylinder face trimmed by any loop is meshed in strips across its angle
 
 **Date:** 2026-11-03
+**Sampled distances (noted 2026-11-30, #2210):** the body distances and counts this report takes from `mesh_bodies_vs_ifc` (at most 400 of a body's vertices until `da889e7c`) were measured before #2114, so they come from that sample and can pass a body whose untested vertices fail them. They are not re-read here.
 **Issues:** #1247, #255, #1144; follows RE-224, RE-300 and RE-301
 **Run:** Measure [41563982575](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41563982575) (this change at 1b983f8a against `main` at 3e0ad51d, `--saved-meshes`, `mesh_bodies_vs_ifc`; the census from Measure [41555808867](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41555808867))
 **Result:** positive. `native_saved_mesh::cylinder_face` meshed a cylinder face only where its trim loop runs round its UV box, side by side, and rejected any other loop, which keeps the whole element's box (RE-224). Meshing every other single loop in strips across U draws 155 more BIM4LCA office doors from their saved meshes, 151 exact to 0.001 ft against Revit's export and all within 0.01 ft and 1% of its volume.

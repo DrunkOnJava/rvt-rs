@@ -1,6 +1,7 @@
 # RE-303 — A saved flip control holds no geometry, but marks railings whose saved mesh is not whole
 
 **Date:** 2026-11-03
+**Sampled distances (noted 2026-11-30, #2210):** the body distances and counts this report takes from `mesh_bodies_vs_ifc` (at most 400 of a body's vertices until `da889e7c`) were measured before #2114, so they come from that sample and can pass a body whose untested vertices fail them. They are not re-read here.
 **Issues:** #1247, #255; follows RE-224, RE-300 and RE-301
 **Probe:** `probes/examples/probe_re303_biflip_controls.rs`
 **Runs:** Measure [41562037317](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41562037317) (the probe), [41563145096](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41563145096) (the rule tried, at 74eabc3b, `--saved-meshes`; its head scored against `main` at 3e0ad51d from Measure [41560811584](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41560811584), the same commit, flags and models)

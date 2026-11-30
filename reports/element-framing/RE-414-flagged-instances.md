@@ -5,6 +5,7 @@
 **Runs:** Measure [42922113349](https://github.com/DrunkOnJava/rvt-rs/actions/runs/42922113349) (the census on the four BIM4LCA as-built files), [42922116931](https://github.com/DrunkOnJava/rvt-rs/actions/runs/42922116931) (the ten 2024 samples), [42925837099](https://github.com/DrunkOnJava/rvt-rs/actions/runs/42925837099) and [42926515359](https://github.com/DrunkOnJava/rvt-rs/actions/runs/42926515359) (the raw fields of the flagged instances and the split by matrix), [42926624595](https://github.com/DrunkOnJava/rvt-rs/actions/runs/42926624595) (58 more models), and [42929524267](https://github.com/DrunkOnJava/rvt-rs/actions/runs/42929524267) (the rule at `c2ea02c1` against `main`, `keep_ifc=true`, the four BIM4LCA as-built files)
 **Probe:** `probes/examples/probe_1645_scaled_instances.rs`
 **Status:** Negative for shipping. Walking a flagged instance whose matrix is a rotation draws none of the 32 showers it was meant for: behind the flag the nested symbols hold faces of three kinds the mesher refuses, so every shower stays a box and no body of any file moves. The flag is not what keeps the showers boxed. The rule is not shipped; its tip is `refs/archive/2026-11-10/feat/flagged-rigid-instances` (`4a1b7baa`).
+**Sampled distances (noted 2026-11-30, #2210):** the body distances and counts this report takes from `mesh_bodies_vs_ifc` (at most 400 of a body's vertices until `da889e7c`) were measured before #2114, so they come from that sample and can pass a body whose untested vertices fail them. They are not re-read here.
 
 ## 1. The question
 

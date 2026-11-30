@@ -1,6 +1,7 @@
 # RE-305 — A cylinder face trimmed by several loops
 
 **Date:** 2026-11-03
+**Sampled distances (noted 2026-11-30, #2210):** the body distances and counts this report takes from `mesh_bodies_vs_ifc` (at most 400 of a body's vertices until `da889e7c`) were measured before #2114, so they come from that sample and can pass a body whose untested vertices fail them. They are not re-read here.
 **Issues:** #1247, #255; follows RE-224 and RE-304
 **Run:** Measure [41573475107](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41573475107) (the change at 0f377661 against `main` at 89793841, `--saved-meshes`, `mesh_bodies_vs_ifc` and `schema`)
 **Result:** negative. Meshing a cylinder face whose trim has holes draws 30 more BIM4LCA office bodies from their saved meshes, all of them one family's wall-mounted fittings and none of them Revit's body. The change stays on `research/1247-cylinder-holes` at 0f377661.
