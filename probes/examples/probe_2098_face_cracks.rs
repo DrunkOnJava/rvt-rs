@@ -92,6 +92,148 @@ fn surface_class(g: &ObjectGraph, ei: usize, side: usize) -> Option<&str> {
     Some(g.objects[si].class_name.as_str())
 }
 
+fn v3(v: &Fv) -> Option<[f64; 3]> {
+    let a = v.as_array().filter(|a| a.len() == 3)?;
+    Some([a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?])
+}
+
+/// A curved surface a span is drawn on: a cylinder's frame, or the parametric reader.
+enum Side {
+    Cylinder([[f64; 3]; 4], f64),
+    Parametric(rvt::research::native_parametric_surface::ParametricSurface),
+}
+
+impl Side {
+    fn read(g: &ObjectGraph, si: usize) -> Option<Self> {
+        let s = &g.objects[si];
+        if s.class_name == "CylSurf" {
+            let f = |k: &str| s.fields.get(k).and_then(v3);
+            return Some(Self::Cylinder(
+                [f("m_center")?, f("m_xVec")?, f("m_yVec")?, f("m_zVec")?],
+                s.fields.get("m_radius")?.as_f64()?,
+            ));
+        }
+        rvt::research::native_parametric_surface::ParametricSurface::read(g, si)
+            .ok()
+            .map(Self::Parametric)
+    }
+
+    fn at(&self, p: [f64; 2]) -> Option<[f64; 3]> {
+        match self {
+            Self::Cylinder([c, x, y, z], r) => {
+                let (sn, cs) = p[0].sin_cos();
+                Some(std::array::from_fn(|k| {
+                    c[k] + r * (cs * x[k] + sn * y[k]) + p[1] * z[k]
+                }))
+            }
+            Self::Parametric(s) => s.evaluate(p[0], p[1]).ok(),
+        }
+    }
+}
+
+/// #2104 step 2: for each edge between two curved faces whose saved samples both run
+/// across their parameters, how far apart the two faces draw each span between samples,
+/// at its middle. Each face draws a span straight in its own parameters, so the parting
+/// there is the distance between side 0's surface at the middle of its samples and side
+/// 1's at the middle of its own. By pair of classes in name order: (edges, spans, largest
+/// parting, spans parting past 0.0005 ft, past 0.001 ft).
+type Parting = BTreeMap<(String, String), (usize, usize, f64, usize, usize)>;
+
+fn edge_parting(g: &ObjectGraph) -> Parting {
+    let mut out = Parting::new();
+    let curved = |c: &str| c == "CylSurf" || CURVED.contains(&c);
+    for (ei, object) in g.objects.iter().enumerate() {
+        if object.class_name != "Edge" {
+            continue;
+        }
+        let surface = |side: usize| -> Option<usize> {
+            let faces = object.fields.get("m_pFace")?.as_array()?;
+            let face = pointer(g, ei, faces.get(side)?).ok()??;
+            pointer(g, face, g.objects[face].fields.get("m_pSurf")?).ok()?
+        };
+        let (Some(s0), Some(s1)) = (surface(0), surface(1)) else {
+            continue;
+        };
+        let (a, b) = (
+            g.objects[s0].class_name.as_str(),
+            g.objects[s1].class_name.as_str(),
+        );
+        if !curved(a) || !curved(b) {
+            continue;
+        }
+        let samples = |side: usize| -> Vec<[f64; 2]> {
+            let mut pts = Vec::new();
+            if let Some(ends) = object
+                .fields
+                .get("m_firstAndLastEdgePnts")
+                .and_then(Fv::as_array)
+            {
+                if let Some(first) = ends
+                    .first()
+                    .and_then(|p| p.get("uv")?.get(side))
+                    .and_then(uv)
+                {
+                    pts.push(first);
+                }
+                if let Some(inner) = object
+                    .fields
+                    .get("m_interiorEdgePnts")
+                    .and_then(Fv::as_array)
+                {
+                    pts.extend(
+                        inner
+                            .iter()
+                            .filter_map(|p| p.get("uv").and_then(|u| u.get(side)).and_then(uv)),
+                    );
+                }
+                if let Some(last) = ends
+                    .get(1)
+                    .and_then(|p| p.get("uv")?.get(side))
+                    .and_then(uv)
+                {
+                    pts.push(last);
+                }
+            }
+            pts
+        };
+        let crosses = |pts: &[[f64; 2]]| {
+            let fixed = |k: usize| pts.iter().all(|p| (p[k] - pts[0][k]).abs() < 1e-7);
+            pts.len() >= 2 && !fixed(0) && !fixed(1)
+        };
+        let (p0, p1) = (samples(0), samples(1));
+        if !crosses(&p0) || !crosses(&p1) || p0.len() != p1.len() {
+            continue;
+        }
+        let (Some(f0), Some(f1)) = (Side::read(g, s0), Side::read(g, s1)) else {
+            continue;
+        };
+        let key = if a <= b {
+            (a.to_string(), b.to_string())
+        } else {
+            (b.to_string(), a.to_string())
+        };
+        let entry = out.entry(key).or_insert((0, 0, 0.0, 0, 0));
+        entry.0 += 1;
+        for i in 0..p0.len() - 1 {
+            let mid = |p: &[[f64; 2]]| [(p[i][0] + p[i + 1][0]) / 2., (p[i][1] + p[i + 1][1]) / 2.];
+            let (Some(q0), Some(q1)) = (f0.at(mid(&p0)), f1.at(mid(&p1))) else {
+                continue;
+            };
+            let d = ((q0[0] - q1[0]).powi(2) + (q0[1] - q1[1]).powi(2) + (q0[2] - q1[2]).powi(2))
+                .sqrt();
+            entry.1 += 1;
+            entry.2 = entry.2.max(d);
+            if d > 0.0005 {
+                entry.3 += 1;
+            }
+            if d > 0.001 {
+                entry.4 += 1;
+            }
+        }
+    }
+    out
+}
+
 /// #2104 step 2: each edge between two curved faces (a cylinder or a parametric face on
 /// each side), by its two surfaces' classes in name order and whether each side's saved
 /// samples run across both of that face's parameters or keep one fixed.
@@ -476,6 +618,7 @@ fn main() -> Result<()> {
     let mut owners: BTreeSet<u64> = BTreeSet::new();
     let mut two_loop_of: BTreeMap<u64, usize> = BTreeMap::new();
     let mut qualify: BTreeMap<(String, String, &'static str), usize> = BTreeMap::new();
+    let mut parting_of: BTreeMap<u64, Parting> = BTreeMap::new();
     let mut note = |r: &Record,
                     crossing_of: &mut BTreeMap<u64, ByClass>,
                     symbols_of: &mut BTreeMap<u64, Vec<u64>>| {
@@ -484,6 +627,7 @@ fn main() -> Result<()> {
             symbols_of.insert(r.identity.element_id, instance_symbols(graph));
             two_loop_of.insert(r.identity.element_id, two_loop_cylinders(graph));
             edge_qualify(graph, &mut qualify);
+            parting_of.insert(r.identity.element_id, edge_parting(graph));
         }
     };
     native_document::extract_graphs(&mut rf, &options, |r| {
@@ -615,6 +759,13 @@ fn main() -> Result<()> {
         "total bodies={bodies} refused={refused} triangles={triangles} over_0.001={over_total} largest={largest_total:.6} past_0.0005={} past_0.0008={} past_0.001={} past_0.0011={} past_0.0012={} past_0.0015={}",
         past[0], past[1], past[2], past[3], past[4], past[5]
     );
+    for (owner, pairs) in &parting_of {
+        for ((x, y), (edges, spans, most, half, whole)) in pairs {
+            println!(
+                "parting owner={owner} pair={x}/{y} edges={edges} spans={spans} largest={most:.6} past_0.0005={half} past_0.001={whole}"
+            );
+        }
+    }
     for ((x, y, status), n) in &qualify {
         println!("qualify {x} / {y} {status}={n}");
     }
