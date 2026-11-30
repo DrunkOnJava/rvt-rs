@@ -762,11 +762,18 @@ def score(chunks, key, budget=BUDGET_SECONDS, ask_fn=ask):
                 time.sleep(0.3)
                 return read_reply(ask_fn(key, chunk["body"], deadline), chunk["body"])
 
-            chunk["answers"], chunk["asked"], earlier, error = settle(first, len(chunk["findings"]), again)
+            chunk["answers"], chunk["asked"] = first, 1
+            answers, asked, earlier, error, fatal = settle(first, len(chunk["findings"]), again)
+            chunk["answers"], chunk["asked"] = answers, asked
             if earlier:
                 chunk["earlier"] = earlier
             if error:
                 chunk["reask_error"] = error
+            if fatal:
+                # The answers in hand stay this chunk's; only the chunks after it go unscored.
+                for rest in chunks[index + 1 :]:
+                    rest.setdefault("error", fatal)
+                return fatal
         except NotMeasured as stop:
             chunk["error"] = stop.reason
             if stop.fatal:
@@ -815,31 +822,35 @@ def near_gate_fail(answers, findings):
 
 
 def settle(first, findings, ask_again):
-    """(answers, asked, earlier, error): a chunk's answers once a fail only just (`near_gate_fail`) has been asked
-    again with `ask_again()`, at most REASKS more times, stopping at the first answer that is not one. The last answer
-    is the chunk's, so the fail stands only when every answer crossed the gate; `earlier` holds the ones before it.
+    """(answers, asked, earlier, error, fatal): a chunk's answers once a fail only just (`near_gate_fail`) has been
+    asked again with `ask_again()`, at most REASKS more times, stopping at the first answer that is not one. The last
+    answer is the chunk's, so the fail stands only when every answer crossed the gate; `earlier` holds the ones before.
     Failure modes, written first: an answer far over the gate, under it, or in a chunk rated under the fail notice is
     never asked again; asking again stops at REASKS even when every answer is near the gate; a later answer that is
-    not a fail ends it as not a fail; a request that fails is not an answer (the fail stands on the answers there
-    are, and `error` says why), and a fatal one (the credit is out) is raised, so the rest stop too."""
-    answers, asked, earlier, error = first, 1, [], None
+    not a fail ends it as not a fail; a request that fails, in any way, is not an answer, and the answers in hand stay
+    the chunk's (`error` says why; a fail found stays a fail); a fatal one (the credit is out) is returned as `fatal`,
+    never raised, so the caller stops the chunks after this one and still keeps this one's answers."""
+    answers, asked, earlier, error, fatal = first, 1, [], None, None
     while asked <= REASKS and near_gate_fail(answers, findings):
         try:
             nxt = ask_again()
         except NotMeasured as stop:
-            if stop.fatal:
-                raise
             error = stop.reason
+            fatal = stop.reason if stop.fatal else None
+            break
+        except Exception as failed:  # the type only, as `score` does: a message could hold more than it should
+            error = f"asking again failed with {type(failed).__name__}"
             break
         asked += 1
         earlier.append(answers)
         answers = nxt
-    return answers, asked, earlier, error
+    return answers, asked, earlier, error, fatal
 
 
 def judge(chunks, unscored):
-    """(verdict, reasons) from the answers; `unscored` is the number of chunks left out or failed."""
-    reasons = []
+    """(verdict, reasons) from the answers; `unscored` is the number of chunks left out or failed. The fails' reasons
+    come before the warns', since the check's title is the first reason."""
+    reasons, warns = [], []
     worst = "pass"
     for chunk in chunks:
         answers = chunk.get("answers")
@@ -854,8 +865,12 @@ def judge(chunks, unscored):
             level = "warn"
         else:
             level = "pass"
-        chunk["level"] = level
         asked = chunk.get("asked", 1)
+        if asked > 1 and level == "pass":
+            # A fail only just at first that is not one when asked again is a warn, not a silent pass (#1427): the
+            # description is borderline, and a warn is answered in the pull request body without refusing arming.
+            level = "warn"
+        chunk["level"] = level
         again = ""
         if asked > 1:
             again = (
@@ -863,12 +878,15 @@ def judge(chunks, unscored):
                 if level == "fail"
                 else f" (asked {asked} times: a fail only just at first, not a fail the last time)"
             )
+        if level == "fail" and chunk.get("reask_error"):
+            again += f" (asking it again failed, {clean(chunk['reask_error'], 120)}, so the fail stands on {asked} answer{'s' if asked > 1 else ''})"
         if level != "pass":
-            reasons.append(f"{chunk['part']}: a difference the description does not state scored {top:.2f}, rated {notice:.1f} of 4{again}")
-        elif asked > 1:
-            reasons.append(f"{chunk['part']}: a fail only just at first, asked {asked} times, and not a fail the last time ({top:.2f}, rated {notice:.1f} of 4)")
+            (reasons if level == "fail" else warns).append(
+                f"{chunk['part']}: a difference the description does not state scored {top:.2f}, rated {notice:.1f} of 4{again}"
+            )
         if level == "fail" or (level == "warn" and worst == "pass"):
             worst = level
+    reasons += warns
     if unscored:
         note = f"{unscored} of {len(chunks)} chunks were not scored"
         return ("NOT MEASURED", [note]) if worst == "pass" else (worst, reasons + [note])
