@@ -1900,12 +1900,30 @@ prints it from any installed build.
 
 ## Roadmap Position
 
-- **v0.26.0** (2026-11-27) is the latest release: crates.io (`rvt` and
+- **v0.27.0** (2026-11-30) is the latest release: crates.io (`rvt` and
   `rvt-rs-mcp`, both published from the tag), the `rvt` wheels and sdist on
   PyPI, GitHub Release archives for Linux, macOS and Windows, and the container
   image, each checked from its published artifacts ([`install.md`](install.md));
   docs.rs had built `rvt` when they were checked (`rvt-rs-mcp` is a binary crate
-  with no documentation there). It draws more of the geometry Revit saves in the
+  with no documentation there). It writes a Revit
+  2024 ramp that Revit's export writes as a container as Revit's export does,
+  with an `IfcRampFlight` carrying the ramp's body, its type's name, its width,
+  its material and its volume (#2007, #2186; RE-499, RE-501, RE-502); in the GLB,
+  a door, window or lamp whose saved parts are of glass and other materials
+  draws its glass at that material's alpha (#2112); the coordinated join and
+  the plane anchor are on in every export (#2085, RE-498); and research callers
+  can choose saved-mesh recovery for each attachment (#2206, contributed by
+  shifatrHtH). Against 0.26.0, 18 of the 127 measured exports differ, and no
+  held-out export moves; on the twelve BIM4LCA files, scored against Revit's own
+  exports, the 20 flights' `Reference`, `Width`, `NetVolume`, material,
+  `PredefinedType` and name all equal Revit's, and 16 of them sit on a different
+  storey from Revit's, as their ramps already do. What it does not measure: which
+  ramps stay plain rests on one project, the plane anchor moves one body that no
+  Revit export checks and the coordinated join fires on no measured model, and 7
+  of the BIM4LCA housing's 17 doors stay boxes in the GLB. `[0.27.0]` in [`CHANGELOG.md`](../CHANGELOG.md) gives what each change
+  measures and what it does not.
+- **v0.26.0** (2026-11-27): published on every channel, each checked from its
+  published artifacts. It draws more of the geometry Revit saves in the
   file: faces whose profile is a Hermite spline (#2094, RE-492) and cylinder
   faces bounded by two trim loops (#2102, RE-494) are drawn from the saved
   graphics, and two round faces that share an edge meet along it (#2104,
@@ -2275,7 +2293,7 @@ prints it from any installed build.
   - elements outside the export phase left out (#328);
   - doors and windows drawn from their saved meshes by default in `rvt-ifc`;
   - Revit 2008 to 2014 exported experimentally.
-- `main` has everything v0.26.0 has, and is ahead of it by the fragments
+- `main` has everything v0.27.0 has, and is ahead of it by the fragments
   under [`changelog.d/`](../changelog.d/README.md).
 
 Open work is tracked as GitHub issues; [`docs/archive/TODO.md`](archive/TODO.md) is

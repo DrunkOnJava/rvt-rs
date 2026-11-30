@@ -13,7 +13,7 @@ AEC users without overstating current capability.
 | Tests | Add fixture assertions that prevent false-positive decode claims | `tests/project_corpus_smoke.rs`, `tests/walker_to_ifc_integration.rs` |
 | Viewer UX | Make unsupported-file states clearer and accessible | `viewer/`, [`docs/viewer-privacy-posture.md`](viewer-privacy-posture.md) |
 
-## Open Remainders (as of 2026-11-15)
+## Open Remainders (as of 2026-11-30)
 
 The issue tracker is the source of truth; this is its state today, by
 milestone, with each issue's own title. Pick one rather than re-opening a
@@ -21,11 +21,21 @@ solved carrier: the reports under `reports/element-framing/` say what each
 negative result ruled out, and [`ROADMAP.md`](../ROADMAP.md) says what each
 milestone is for.
 
-### 0.27.0: IFC geometry and element data
+### 0.28.0: IFC geometry and element data
 
 | Issue | Remainder |
 |---|---|
-| [#2007](https://github.com/DrunkOnJava/rvt-rs/issues/2007) | IfcRampFlight: Revit's export writes one under a ramp it exports as a container, and rvt-rs writes none (RE-467) |
+| [#2218](https://github.com/DrunkOnJava/rvt-rs/issues/2218) | Georeferencing: read a model's site location and shared coordinates, and write them as Revit's export does |
+| [#2213](https://github.com/DrunkOnJava/rvt-rs/issues/2213) | Triangulated bodies: 19,824 use an edge twice the same way, and 8,492 are open within the census's 1e-5 |
+| [#2168](https://github.com/DrunkOnJava/rvt-rs/issues/2168) | Blends: 6 whose corners miss the saved mesh, 15 with another volume and 10 with no volume to compare (RE-490 follow-up) |
+| [#2158](https://github.com/DrunkOnJava/rvt-rs/issues/2158) | Bug: Revit 2024: beams drawn along their axis get section 0.2 × 8.3 m (the record box height) whatever their type |
+| [#2112](https://github.com/DrunkOnJava/rvt-rs/issues/2112) | glTF: an element with a glass part is drawn in one alpha, as which part of a saved mesh is the glass is not read (#2109) |
+| [#2111](https://github.com/DrunkOnJava/rvt-rs/issues/2111) | Saved meshes: with the shared points between two cylinders (#2107), 45 of 62 moved bodies fit Revit's export worse on Snowdon Towers Architectural, and one toilet on RE1 |
+| [#2110](https://github.com/DrunkOnJava/rvt-rs/issues/2110) | Revit 2027: stair and flight types are written NOTDEFINED where Revit's export writes USERDEFINED (CHL, one export) |
+| [#2104](https://github.com/DrunkOnJava/rvt-rs/issues/2104) | Saved-graphics bodies part by up to 0.0024 ft where two curved faces share an edge, and at one ruled face |
+| [#2096](https://github.com/DrunkOnJava/rvt-rs/issues/2096) | Columns turned off the model's axes are drawn unturned: at their section's size, or too big where only the record box is known (read from the code, unmeasured) |
+| [#2085](https://github.com/DrunkOnJava/rvt-rs/issues/2085) | Family instances that stay boxes: expose symbol geometry and instance placement |
+| [#2082](https://github.com/DrunkOnJava/rvt-rs/issues/2082) | Report: Revit 2024 MEP model, 2,120 bodies stay record boxes (GHermiteSpline profiles, edge sample mismatches, no saved mesh) |
 | [#1987](https://github.com/DrunkOnJava/rvt-rs/issues/1987) | Opening Reference, sloped floor PitchAngle and door FireRating write values Revit leaves out on the BIM4LCA housing (RE-381, RE-384, RE-354) |
 | [#1977](https://github.com/DrunkOnJava/rvt-rs/issues/1977) | Multistory stairs: Revit writes the stair once per storey (a ":2" copy with its flights, stringers, landing and railings), rvt-rs writes it once |
 | [#1973](https://github.com/DrunkOnJava/rvt-rs/issues/1973) | View graphic overrides: the classes are in the file's schema, no instance is located, and Revit's IFC export gives no oracle |
@@ -70,13 +80,6 @@ milestone is for.
 | [#155](https://github.com/DrunkOnJava/rvt-rs/issues/155) | RE: Decode parameter-store wire formats and exact Revit unit encodings |
 | [#96](https://github.com/DrunkOnJava/rvt-rs/issues/96) | CLASS-16: MEP: the duct family, sloped runs, fittings and route geometry left after pipes and ducts |
 | [#94](https://github.com/DrunkOnJava/rvt-rs/issues/94) | CLASS-14: structural framing sections still not drawn: 6 channels, 25 angles, one HSS column, 17 I beams |
-| [#2168](https://github.com/DrunkOnJava/rvt-rs/issues/2168) | Blends: 6 whose corners miss the saved mesh, 15 with another volume and 10 with no volume to compare (RE-490 follow-up) |
-| [#2148](https://github.com/DrunkOnJava/rvt-rs/issues/2148) | Evidence-page figures that no kept run output holds: re-measure each with a scorer that prints it, or reword it |
-| [#2112](https://github.com/DrunkOnJava/rvt-rs/issues/2112) | glTF: an element with a glass part is drawn in one alpha, as which part of a saved mesh is the glass is not read (#2109) |
-| [#2111](https://github.com/DrunkOnJava/rvt-rs/issues/2111) | Saved meshes: with the shared points between two cylinders (#2107), 45 of 62 moved bodies fit Revit's export worse on Snowdon Towers Architectural, and one toilet on RE1 |
-| [#2104](https://github.com/DrunkOnJava/rvt-rs/issues/2104) | Saved-graphics bodies part by up to 0.0024 ft where two curved faces share an edge, and at one ruled face |
-| [#2103](https://github.com/DrunkOnJava/rvt-rs/issues/2103) | Measure skips validating exports over 120 MiB, and Snowdon plumbing passes that once #2102 lands |
-| [#2096](https://github.com/DrunkOnJava/rvt-rs/issues/2096) | Columns turned off the model's axes are drawn unturned: at their section's size, or too big where only the record box is known (read from the code, unmeasured) |
 
 ### 1.0.0: first-class utility
 
@@ -126,7 +129,7 @@ earlier year as a supported release.
 
 ### Unscheduled
 
-None: every open issue has a user-facing acceptance criterion and a milestone.
+None: every open issue has a milestone.
 
 ### Good first issues
 
