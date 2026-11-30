@@ -4,7 +4,7 @@ use crate::{
     control::{Stage, WalkerControl},
     native_document::{self, Options, Record, Summary},
     native_parameters::ObjectGraph,
-    native_saved_mesh::{self, GraphicsMeshes},
+    native_saved_mesh::{self, GraphicsMeshes, recovery::SavedMeshRecovery},
 };
 use anyhow::{Result, ensure};
 use serde::Serialize;
@@ -188,6 +188,7 @@ struct MeshRun<'a> {
     /// export reads: only then are they meshed by
     /// [`native_saved_mesh::graphics_pre2023`] (RE-342).
     pre2023: bool,
+    recovery: Option<SavedMeshRecovery>,
     control: &'a WalkerControl,
     /// Owners meshed so far, counted under a lock so the reports stay in
     /// order across workers.
@@ -206,25 +207,30 @@ fn mesh_elements(
             .get(id)
             .ok_or_else(|| anyhow::anyhow!("graphics owner {id} was not decoded"))?;
         let resolver = |id: u64| records.graph(id);
-        let mut meshes = match &r.graph {
-            Some(g) if run.pre2023 => native_saved_mesh::graphics_pre2023(
-                g,
-                &resolver,
-                run.detail_level,
-                run.include_hidden || run.include_filtered,
-                run.include_filtered,
-            ),
-            Some(g) if run.include_filtered => {
-                native_saved_mesh::graphics_including_filtered(g, &resolver, run.detail_level)
-            }
-            Some(g) if run.include_hidden => {
-                native_saved_mesh::graphics_including_hidden(g, &resolver, run.detail_level)
-            }
-            Some(g) => {
-                native_saved_mesh::graphics_with_resolver_at_detail(g, &resolver, run.detail_level)
-            }
-            None => GraphicsMeshes::default(),
-        };
+        // Apply the request on the thread doing the meshing. The scope ends
+        // here, before `build` calls the progress callback.
+        let mut meshes =
+            native_saved_mesh::recovery::with_recovery(run.recovery, || match &r.graph {
+                Some(g) if run.pre2023 => native_saved_mesh::graphics_pre2023(
+                    g,
+                    &resolver,
+                    run.detail_level,
+                    run.include_hidden || run.include_filtered,
+                    run.include_filtered,
+                ),
+                Some(g) if run.include_filtered => {
+                    native_saved_mesh::graphics_including_filtered(g, &resolver, run.detail_level)
+                }
+                Some(g) if run.include_hidden => {
+                    native_saved_mesh::graphics_including_hidden(g, &resolver, run.detail_level)
+                }
+                Some(g) => native_saved_mesh::graphics_with_resolver_at_detail(
+                    g,
+                    &resolver,
+                    run.detail_level,
+                ),
+                None => GraphicsMeshes::default(),
+            });
         if r.graph.is_none() {
             meshes.diagnostics.push(
                 r.diagnostic
@@ -423,6 +429,7 @@ fn extract_impl(
         include_hidden,
         include_filtered,
         pre2023: file.layout_release()? < 2023,
+        recovery: None,
         control,
         done: &done,
         total,
@@ -617,6 +624,17 @@ pub fn extract_in_batches_with_control(
     options: &Options,
     detail_level: i64,
     control: &WalkerControl,
+    visit: impl FnMut(SavedElement) -> Result<()>,
+) -> Result<()> {
+    extract_in_batches_with_recovery(file, options, detail_level, control, None, visit)
+}
+
+pub(crate) fn extract_in_batches_with_recovery(
+    file: &mut RevitFile,
+    options: &Options,
+    detail_level: i64,
+    control: &WalkerControl,
+    recovery: Option<SavedMeshRecovery>,
     mut visit: impl FnMut(SavedElement) -> Result<()>,
 ) -> Result<()> {
     ensure!(
@@ -720,6 +738,7 @@ pub fn extract_in_batches_with_control(
         include_hidden: false,
         include_filtered: false,
         pre2023: file.layout_release()? < 2023,
+        recovery,
         control,
         done: &done,
         total,

@@ -5,6 +5,9 @@ use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
+
+pub(crate) mod recovery;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FaceMesh {
     pub face_index: usize,
@@ -964,16 +967,25 @@ fn subdivide_planar_chord(
 }
 
 pub(crate) fn shared_plane_anchor_enabled() -> bool {
+    if let Some(enabled) = recovery::overrides_environment() {
+        return enabled;
+    }
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("RVT_2085_SHARED_PLANE_ANCHOR").is_some())
 }
 
 pub(crate) fn hermite_recovery_enabled() -> bool {
+    if let Some(enabled) = recovery::overrides_environment() {
+        return enabled;
+    }
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("RVT_2085_HERMITE_RECOVERY").is_some())
 }
 
 fn shared_chord_subdivisions_enabled() -> bool {
+    if let Some(enabled) = recovery::overrides_environment() {
+        return enabled;
+    }
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("RVT_2085_SHARED_CHORD_SUBDIVISIONS").is_some())
 }
