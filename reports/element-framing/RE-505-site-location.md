@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-30
 **Issues:** #2218 (step 1, and step 2's first reading); requested in Discussion #2216
-**Runs:** Measure [46534572099](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46534572099) at `ccabc73b` (`probes/examples/probe_2218_geo_site.rs` with `tools/re/geo_site_vs_ifc.py`, `-f nordic=true -f scorers=none`; earlier runs 46530401453, 46531032904, 46532668755 read the same); [46532484889](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46532484889) (Autodesk's 2026 and 2027 sample projects, probe only); the same probe built by [probe-binaries 46533566404](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46533566404) and run, with the scorer and IfcOpenShell 0.9.0.post1, on nine local models.
+**Runs:** Measure [46534572099](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46534572099) at `ccabc73b` (`probes/examples/probe_2218_geo_site.rs` with `tools/re/geo_site_vs_ifc.py`, `-f nordic=true -f scorers=none`; earlier runs 46530401453, 46531032904, 46532668755 read the same); [46536285803](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46536285803) at `eafab97a` (RE1 Electrical, Mechanical and Plumbing); [46532484889](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46532484889) (Autodesk's 2026 and 2027 sample projects, probe only); the same probe built by [probe-binaries 46533566404](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46533566404) and run, with the scorer and IfcOpenShell 0.9.0.post1, on nine local models (three of them also read on the runner).
 **Status:** positive. On all 23 models with Revit's own export that were read (ten projects, saved in Revit 2023 to 2026), the latitude, the longitude, the site's turn and its position (both offsets and the elevation) equal the export. Two have a position that is not zero: one fixed the convention, and the other, a held-out model whose prediction was registered before it was read, confirmed it exactly. Not read: where a map conversion's CRS comes from, and `GeoSite.m_dElevation` (§5).
 
 ## 1. The records
@@ -27,7 +27,7 @@ The active `GeoLocation`'s name is the site name Revit's export gives in its hea
 | RE1 Architecture | 2025 | runner | shared coordinates | equal | 0°, equal | 0, equal |
 | BIM4LCA housing, 6 files | 2024 | runner | project base point in true north | equal | −60.631749°, equal | 0, equal |
 | BIM4LCA office, 6 files | 2024 | runner | project base point in true north | equal | +40.330079°, equal | 0, equal |
-| RE1 Electrical, Mechanical, Plumbing | 2025 | local | shared coordinates | equal | 0°, equal | 0, equal |
+| RE1 Electrical, Mechanical, Plumbing | 2025 | runner | shared coordinates | equal | 0°, equal | 0, equal |
 | 255ribeiro Exemplo_data, modelo_bim | 2023 | local | shared coordinates | equal | 0°, equal | 0, equal |
 | 255ribeiro Projeto1, teste_export_2025 | 2025 | local | shared coordinates | equal | 0°, equal | 0, equal |
 | Snowdon Towers Architectural (local only) | 2024 | local | shared coordinates | equal | equal | not zero; equal within 3e-11 ft in x, y and z |
@@ -35,11 +35,11 @@ The active `GeoLocation`'s name is the site name Revit's export gives in its hea
 
 The 23 models are ten projects: RE1's four disciplines are one, the BIM4LCA housing's six files one and the office's six one, and each 255ribeiro file is its own project, as `docs/one-project-rules.md` counts them. Revit 2023 writes an ElementId field as a 32-bit `m_id` where 2024 on write `m_id64`; the scorer reads both.
 
-Every equality holds to 1e-6° and 1e-6 ft; the turns to 1.5e-14°, and on all 23 the same turn reads from `site_frame`. Every export writes the context's `TrueNorth` as (0, 1) and puts the turn and the position in the site placement; `RefElevation` is 0 on all of them, even where the placement's height is not (Snowdon, and the flowbim.ee house, whose stored setup has `IncludeSiteElevation` true). The BIM4LCA exports' map conversions (EPSG:3879) have zero eastings, northings and height.
+Every equality holds to 1e-6° and 1e-6 ft; the turns to 1.5e-14°, and on all 23 the same turn reads from `site_frame`. 17 of the 23 are read on Measure's runner, where anyone can repeat them. Every export writes the context's `TrueNorth` as (0, 1) and puts the turn and the position in the site placement; `RefElevation` is 0 on all of them, even where the placement's height is not (Snowdon, and the flowbim.ee house, whose stored setup has `IncludeSiteElevation` true). The BIM4LCA exports' map conversions (EPSG:3879) have zero eastings, northings and height.
 
 The position was read in this order, with the expectation written down first each time:
 - **Snowdon** fixed the convention. Two were registered before its output was read: (A) `m_or` is the site's location and the matrix the export's turn, or (B) the inverse, `m_or = −Rᵀ·t` with the inverse turn's x axis. (B)'s origin formula held exactly in x and y (with `Rᵀ` the matrix as stored, `M`); its axis clause fits `M`'s first column, while the scorer compares `M`'s first row, which is the export's x axis. The registered guess that the elevation would be kept outside `m_or` was wrong: `m_or`'s z is `−t`'s.
-The registration and the probe and score outputs of the nine models read locally are kept privately (they hold the local-only models' positions); the registration file's sha256 is `75d24edfefcc1ba2461b9ea27c3c16c1091098bb3a06673930b490a1434cd9ba`.
+The registration and the probe and score outputs of the models read locally are kept privately (they hold the local-only models' positions); the registration file's sha256 is `75d24edfefcc1ba2461b9ea27c3c16c1091098bb3a06673930b490a1434cd9ba`.
 
 - **The flowbim.ee house** then had its prediction registered (`−Mᵀ·m_or` equals its export's site location to 1e-6 ft, and `M`'s first row its export's x axis to 1e-12) before the probe ran on it. Both held exactly. It is labelled held out, and two shipped rules already rest on it (`docs/one-project-rules.md`). Before the prediction, its export's site placement and map conversion, its stored setup and a byte scan of its partitions had been read; its records' transform had not. These two are local only, so only their differences are given here.
 
@@ -62,7 +62,7 @@ revit-ifc saves export setups in the document as `DataStorage` elements, in the 
 
 ## Artefacts
 
-The runner's models are fetched by Measure and pinned in `tools/ci/measure-reference-models.sh` and `research/bim4lca-measure.tsv`. The models read locally (sha256, first 16 hex digits):
+The runner's 17 models are fetched by Measure and pinned in `tools/ci/measure-reference-models.sh` and `research/bim4lca-measure.tsv`. The six read only locally (sha256, first 16 hex digits):
 
 | Model | `.rvt` | Revit's export |
 |---|---|---|
@@ -72,7 +72,6 @@ The runner's models are fetched by Measure and pinned in `tools/ci/measure-refer
 | 255ribeiro teste_export_2025 | `73ee5cba253535f9` | `f98dd81b02ccf8ee` |
 | Snowdon Towers Architectural | `33271010919acb2a` | `ecfcb04e3e818090` |
 | the flowbim.ee house | `eeff78f3d07dc233` | `c9e2986c0f349b3a` |
-| RE1 Electrical, Mechanical, Plumbing | `9875e765c9f47893`, `d559720177aa0ec4`, `03689df2aa426031` | `c7002a10c8e10ab2`, `9e56cf7246ce86ef`, `294490b222632509` |
 
 ## Reproduce
 
