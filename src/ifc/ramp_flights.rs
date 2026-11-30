@@ -10,9 +10,11 @@
 //! Which ramps are containers is read from their records
 //! ([`crate::native_stairs::RailingRecords::container_ramps`]). Revit's Snowdon
 //! Towers export gives both of its flights the ramp's Tag, its name with `:1`,
-//! `NOTDEFINED`, the ramp's `ObjectType`, the ramp's material (on Snowdon;
-//! rvt-rs reads none on the BIM4LCA ramps) and the body; the container
-//! keeps its storey and its property sets and has no body.
+//! `NOTDEFINED`, the ramp's `ObjectType`, the ramp's material and the body;
+//! the container keeps its storey and its property sets and has no body. The
+//! material is the one the ramp's type names
+//! ([`crate::native_stairs::RAMP_MATERIAL_PARAMETER`], RE-502), or `<Unnamed>`
+//! where the type sets none, which the flight takes with the body.
 //!
 //! The flight gets the `Reference` sets every element of its entity gets
 //! ([`super::export_content::reference_set_kinds`]), each holding the ramp
@@ -22,7 +24,7 @@
 //! none. Its `Qto_RampFlightBaseQuantities.Width` is the ramp's width
 //! ([`crate::native_stairs::RAMP_WIDTH_PARAMETER`], [`super::IfcModel::ramp_flight_widths`]);
 //! its `NetVolume` is its body's volume where that body is a closed mesh
-//! ([`body_volume`]). Snowdon's flight material is not written yet.
+//! ([`body_volume`]).
 
 use super::IfcModel;
 use super::entities::{IfcEntity, PropertyValue};

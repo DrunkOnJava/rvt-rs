@@ -541,6 +541,60 @@ pub(super) fn attach_stair_dimensions(
 /// ramp is marked with [`RAMP_CONTAINER_FIELD`], and the railings that name it
 /// are its parts. Revit's export leaves the railings of a plain ramp plain: the
 /// BIM4LCA office's eight, on its four ramps whose one run has a boundary unset.
+/// Give each ramp the material its type names
+/// ([`crate::native_stairs::RailingRecords::ramp_materials`], #2186), as Revit's
+/// export associates it with the ramp, or with the flight of a container ramp,
+/// which takes the ramp's materials ([`crate::ifc::ramp_flights`]). A type that
+/// sets none gives `<Unnamed>`, as Revit's export writes; a material whose name
+/// was not read gives nothing. A ramp that already has a type material keeps it.
+fn attach_ramp_materials(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    records: &crate::native_stairs::RailingRecords,
+    products: &mut [DecodedElement],
+) {
+    if records.ramp_materials.is_empty() {
+        return;
+    }
+    let names = crate::elem_table::parse_records(rf)
+        .map(|records| crate::elem_table::declared_ids(&records))
+        .ok()
+        .and_then(|declared| {
+            crate::partition_materials::scan_material_names(rf, revit_version, &declared).ok()
+        })
+        .unwrap_or_default();
+    for element in products
+        .iter_mut()
+        .filter(|element| element.class == "Ramp")
+    {
+        if element
+            .fields
+            .iter()
+            .any(|(name, _)| name == TYPE_MATERIAL_FIELD)
+        {
+            continue;
+        }
+        let Some(material) = element
+            .id
+            .and_then(|id| records.ramp_materials.get(&u64::from(id)))
+        else {
+            continue;
+        };
+        let name = match material {
+            None => Some(crate::partition_type_materials::UNNAMED_MATERIAL.to_string()),
+            Some(id) => u32::try_from(*id)
+                .ok()
+                .and_then(|id| names.get(&id))
+                .cloned(),
+        };
+        if let Some(name) = name {
+            element
+                .fields
+                .push((TYPE_MATERIAL_FIELD.into(), InstanceField::String(name)));
+        }
+    }
+}
+
 pub(super) fn attach_railing_lengths(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -567,6 +621,7 @@ pub(super) fn attach_railing_lengths(
     let Ok(records) = crate::native_stairs::railing_records(rf, &railings, &ramps) else {
         return;
     };
+    attach_ramp_materials(rf, revit_version, &records, products);
     for element in products.iter_mut().filter(|element| {
         element
             .id
