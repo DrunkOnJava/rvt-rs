@@ -46,7 +46,9 @@ How a diff is scored:
   a chunk rated 1.5 or more (between a detail a careful user finds and a visible change), a warn in
   a chunk rated 1.0 or more, and nothing below that, since a diff an importer cannot notice is not
   worth a warning; else pass. A fail only just over the gate (`near_gate_fail`) is asked again and
-  stands only if every answer is one (`settle`, #1427). An empty diff passes without a call and needs no description. A
+  stands only if every answer is one (`settle`, #1427); one that does not stand is a warn whatever its
+  last answer, and one whose asking again fails stands on the answers it has. The fails' reasons come
+  first, since the title is the first reason. An empty diff passes without a call and needs no description. A
   chunk Jev did not answer can only add severity: a diff with such a chunk is at best NOT MEASURED.
 
 Coverage. A pass needs every open model to be compared (semantic_diff.OPEN_MODEL_NAMES, from this

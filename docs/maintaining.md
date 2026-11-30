@@ -619,7 +619,11 @@ Measure's `ifc.sha256` is what says that an export is identical.
   on the calibration runs in #1419, and a change to either needs those runs
   again. A fail whose top finding is under 0.90 is asked again, up to twice
   more, and stands only if every answer is a fail (#1427: the same request has
-  scored 0.84 and 0.86); the summary says how many times it was asked. A part of the diff that counts or totals elements (the diagnostics and
+  scored 0.84 and 0.86); one that does not stand is a **warn**, whatever its last
+  answer, and a fail whose asking again fails (a time-out, the credit running
+  out) stands on the answers it has. The summary says how many times a chunk was
+  asked, and lists the fails' reasons before the warns', so the check's title is
+  a fail's. A part of the diff that counts or totals elements (the diagnostics and
   the summary) is asked with the largest differences in the elements beside it,
   so that a count that follows from them can be told from one that does not; a
   list of text lines is shown by the lines that differ; and a log line whose
