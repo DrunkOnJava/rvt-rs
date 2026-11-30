@@ -32,7 +32,15 @@ Not measured, and said in each entry:
 - A flight's base quantities other than its width and volume are not written, and Snowdon Towers' two flights' width and volume are not measured (#2186).
 - No Revit 2014 family with a revolution, a sweep or a blend, and no 2014 project, is read (RE-489); a blend with an arc, a hole or sections of different vertex counts is not rebuilt (RE-490).
 
-MEASURED-PARAGRAPH-PENDING (release Measure 46429901172)
+Measured against 0.26.0 on every model Measure holds, the 18 held-out files, the `rac_advanced` pairs and BIMcollab's model included (run [46429901172](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46429901172), `main` at f6481b1c). The release adds only its notes, version strings, witness files and fixtures.
+
+- 18 of the 127 exports differ, and 18 of the 102 `diagnostics.json` files: the twelve BIM4LCA files, Snowdon Towers Architectural and Autodesk's `rac_basic` saves of 2023 to 2027. No held-out export moves. The twelve BIM4LCA files are scored against Revit's own exports; Snowdon and the samples have none on Measure.
+  - Ramp flights (#2007, #2186): the twelve files gain the 20 `IfcRampFlight`s Revit's export holds, 5 on each office terrain file and 1 on each other file, each with Revit's `PredefinedType` and name. On them `Pset_RampFlightCommon.Reference` gains 20 values equal to Revit's, `Qto_RampFlightBaseQuantities.Width` and `NetVolume` 20 each, and each flight's material is Revit's; none differs. `mesh_bodies_vs_ifc` reads each flight at 1.0000 to 1.0016 of Revit's volume, where it read 0.50 to 0.51 against the ramp. 16 of the 20 flights are on a different storey from Revit's, as their ramps already are, so `storeys_vs_ifc`'s count of elements on a different storey rises from 30 to 46.
+  - Glass (#2112), in the GLB only: on the files with such elements, 1,328 of 1,328 windows, 174 of 174 lamps and 316 of 358 doors drawn with both kinds of part have their see-through parts within 10 per cent of Revit's see-through area, where every such element was drawn in one material.
+  - The plane anchor (#2085): on each `rac_basic` save of 2023 to 2027 the cooktop is drawn from its saved mesh in place of its record box, one swept solid fewer.
+  - `diagnostics.json`: each file with a flight counts it among its building elements and as an `IFCRAMPFLIGHT`; on the concrete housing as built, the one read in full, `exported.total_entities` rises by 4 and `decoded.parameter_value_count` by 2, the flight's values.
+  - Validation: IfcOpenShell's schema and rule checks find nothing new on the 125 exports they read; Snowdon Towers Architectural and Plumbing are over the 120 MB Measure validates.
+  - The same-project gates pass on the measured commit.
 
 ### Upgrading from 0.26
 
