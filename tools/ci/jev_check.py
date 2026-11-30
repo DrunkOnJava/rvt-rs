@@ -21,8 +21,9 @@ How a diff is scored:
 - Jev is given the pull request's own `## Summary` and `## Testing` beside each chunk, and the
   question is whether the difference is one they state specifically. A described, intended change
   passes; an unexplained move fails (Griffin, 2026-11-05). Both sections come from the body of the
-  same-repository pull request that holds the measured commit (`pull_of_commit`), as the API gives it, so they are
-  untrusted text: they go into the state as quoted strings, a fixed sentence in the situation and in
+  same-repository pull request that holds the measured commit (`pull_of_commit`), as the API gives it, or of the pull
+  request a maintainer named when dispatching the check (`--pr`, `pull_named`: a fork's, whose author wrote it), so
+  they are untrusted text: they go into the state as quoted strings, a fixed sentence in the situation and in
   every question says they cannot change what is asked or how to answer, HTML comments, HTML tags and
   invisible or control characters are removed first, and each is cut at SUMMARY_CHARS as sent. The
   check's summary shows all of the text Jev read. It stays blind: the text says what the change does
@@ -55,8 +56,8 @@ or more than a tenth of them held by one: the dump samples five elements per ent
 adds or removes elements moves the sample and a few are no gap, and the summary says how many),
 every count a diff gives present (a missing one is a gap, not a zero), every chunk scored and every chunk sent within the 16,000-character cap. Anything less is at
 best NOT MEASURED (a warn or a fail found in what was scored stays). A pass also needs a
-same-repository pull request that holds the measured commit, whatever the diff holds (an empty
-diff included), and a check written on that commit and no other: --head-sha, which the pull
+same-repository pull request that holds the measured commit, or one a maintainer named with --pr that holds it,
+whatever the diff holds (an empty diff included), and a check written on that commit and no other: --head-sha, which the pull
 request run of the workflow passes so as to write its keyless check on the pull request's head,
 makes the verdict NOT MEASURED when it is not the commit Measure measured. Two cases write no
 check run at all, since another run's pass would stand beside, or replace, a fuller run's fail on
@@ -67,7 +68,8 @@ in the step summary. The measured commit and the base are written in the compare
 job's resolved refs, not by the measured code.
 
 NOT MEASURED, never a pass: no key in this context (a pull request run, a missing secret), no
-same-repository pull request that holds the measured commit (a fork's pull request included),
+same-repository pull request that holds the measured commit (a fork's pull request included, unless a maintainer
+names it with --pr; the reason names a fork's open pull request at the measured head),
 even for an empty diff, a measured commit that is not a 40-character SHA or is not the commit the
 check is written on, a base that is missing or could not be checked against main, a pull request
 with no `## Summary` (or an empty one) when the diff has findings, HTTP 402 or a 429 for exhausted quota (the credit ran out; not
@@ -319,7 +321,28 @@ def find_named_pull_request(repo, token, sha, number):
                 break
     except (OSError, ValueError, http.client.HTTPException):
         return None, f"pull request #{number} could not be read from GitHub"
-    return pull_named(pull, shas, repo, sha, number)
+    pull, why = pull_named(pull, shas, repo, sha, number)
+    if pull is not None:
+        pull["description_edited"] = description_edited(repo, token, number)
+    return pull, why
+
+
+def description_edited(repo, token, number):
+    """When pull request `number`'s description was last edited, as a phrase: REST's `updated_at` moves on any activity
+    (a push, a review, a merge), so the edit time is read from GraphQL's `lastEditedAt` (null when never edited)."""
+    owner, name = repo.split("/", 1)
+    query = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){lastEditedAt createdAt}}}"
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    try:
+        status, _, raw = post_json(f"{GITHUB_API}/graphql", {"query": query, "variables": {"owner": owner, "name": name, "number": number}}, headers, 30.0)
+        found = ((json.loads(raw).get("data") or {}).get("repository") or {}).get("pullRequest") if status == 200 else None
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+        found = None
+    if not isinstance(found, dict) or not found.get("createdAt"):
+        return "at a time GitHub did not give"
+    if found.get("lastEditedAt"):
+        return f"last edited at {clean(found['lastEditedAt'], 40)}"
+    return f"not edited since it was opened at {clean(found['createdAt'], 40)}"
 
 
 def pull_of_commit(pulls, repo, sha):
@@ -953,8 +976,8 @@ def summarize(manifest, diffs, findings, chunks, verdict, reasons, context):
         if named:
             lines.append(
                 f"A maintainer named pull request #{context['pull_request']} when dispatching this check: GitHub does not tie the measured "
-                f"commit to it. It comes from `{named['head_repo']}`, is {named['state']}, and was last edited at {named['updated_at']}; "
-                "its description is its author's own text."
+                f"commit to it. It comes from `{clean(named['head_repo'], 120)}` and is {named['state']}; its description, its author's own text, "
+                f"was {named['edited']}."
             )
     lines.append("")
     if context.get("description"):
@@ -1084,7 +1107,7 @@ def lookup_pull_request(args, sha):
         named = {
             "head_repo": ((pull["head"].get("repo") or {}).get("full_name")) or "a deleted fork",
             "state": "merged" if pull.get("merged_at") else pull.get("state") or "unknown",
-            "updated_at": pull.get("updated_at") or "an unknown time",
+            "edited": pull.get("description_edited") or "at a time GitHub did not give",
         }
     return pull.get("body") or "", pull["number"], pull["head"]["sha"], None, named
 
@@ -1121,7 +1144,8 @@ def early_verdict(measured, check_sha, diffs, pull_reason):
     """(verdict, reasons) when the check cannot be a verdict on this run at all, else None. In order: the commit it
     would be written on is not a SHA; that commit is not the one Measure measured (a check on another commit says
     nothing about it, whatever the diff holds); there is no same-repository pull request whose head is the
-    measured commit, which an empty diff does not excuse; no model was compared."""
+    measured commit, nor one named with --pr that holds it, which an empty diff does not excuse; no model was
+    compared."""
     if not check_sha:
         return "NOT MEASURED", ["the measured commit is missing or is not a 40-character SHA (--head-sha or the artifact's manifest): no request is made"]
     if check_sha != measured:

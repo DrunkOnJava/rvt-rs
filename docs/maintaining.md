@@ -512,7 +512,8 @@ warn or a fail found in what was compared stays. The check lands on the commit
 Measure measured, which the compare job takes from the plan job's resolved refs
 (a shard job runs the measured code, so its `commit.txt` is not trusted), and
 which is found again through the API: the same-repository pull request whose
-head or merge commit it is, or else the one open pull request that holds it,
+head or merge commit it is, or else the one open pull request that holds it (or
+the pull request a maintainer names with `-f pr`, below),
 since a head moves on after Measure starts (the MCP contract sync alone does).
 The verdict stays on the commit that was measured, and reads the pull request's
 Summary as it is then. If several open pull requests hold the commit, or it is a
@@ -633,7 +634,8 @@ Measure's `ifc.sha256` is what says that an export is identical.
   that only names the area ("improves rooms") covers nothing. `NOT MEASURED` is
   neither: it names its cause, and the check is run again once the cause is gone.
 - **NOT MEASURED, never a pass.** No key in the context, a pull request from a
-  fork or no same-repository pull request that holds the measured commit, a
+  fork that no maintainer named or no same-repository pull request that holds
+  the measured commit, a
   pull request with no `## Summary` or an empty one (the template's comment
   alone) when the diff has findings, HTTP 402 or a 429 for exhausted quota (the
   credit is out; not retried), a key refused, a reply from another model than the
