@@ -1,4 +1,10 @@
 //! File-local Extensible Storage catalog from the owned Global/Latest graph.
+//!
+//! Evidence: RE-280 §3 rebuilds each file's preamble with [`decode`] on 31
+//! files of Revit 2015 to 2022 plus the 2023 samples and Einhoven. The catalogue
+//! parses on 22 of the 31, with 0 to 8 schemas, and fails on 9: 2015 to 2020
+//! save `ESField`'s `m_unitType`, an `int32`, where 2021 and later save
+//! `m_specTypeId`, a `ForgeTypeId`.
 use crate::graph_value::Fv;
 use crate::{
     native_extensible_storage::{Catalog, Field, Schema, guid_string},
