@@ -14,6 +14,10 @@ Needs IfcOpenShell (the version tools/ci/requirements-ifc.txt pins).
 Usage:
 
     python3 tools/re/element_materials_vs_ifc.py <rvt-rs.ifc> <revit.ifc>
+
+Elements that share a Tag with an element of another entity (a ramp's flight
+shares its ramp's, #2186) are paired by Tag and entity on a line of their own,
+and each such pair is listed with its material names on both sides.
 """
 
 import collections
@@ -107,13 +111,17 @@ def main():
     # Of those, an element of another entity than its Tag's first element is paired
     # by Tag and entity instead (a ramp's flight, #2186).
     paired = collections.Counter()
-    for key, theirs in revit_repeated.items():
+    listed = []
+    for key, theirs in sorted(revit_repeated.items()):
         if not theirs or key not in ours_repeated:
             continue
         mine = ours_repeated[key]
         paired[(key[1], "same" if mine == theirs else ("none from rvt-rs" if not mine else "different"))] += 1
+        listed.append(f"  {key[1]} {key[0]}: Revit {sorted(theirs)}, rvt-rs {sorted(mine)}")
     print("sharing a Tag, paired by Tag and entity, where Revit gives materials: "
           + (", ".join(f"{entity} {how} {n}" for (entity, how), n in sorted(paired.items())) or "none"))
+    for line in listed:
+        print(line)
 
 
 if __name__ == "__main__":
