@@ -1,0 +1,61 @@
+# RE-504: Two curved faces take the points where their surfaces meet
+
+**Date:** 2026-11-30
+**Issues:** #2104 (step 2), #2214 (this change); follows RE-495 (step 1, two cylinders, #2107) and RE-496 (the half chord, #2116).
+**Artefacts:** the BIM4LCA office and housing files (VTT, CC BY-SA 4.0; Revit 2024), each with Revit's own IFC4 export; RE1 Architecture (Revit 2025, MIT); the held-out models; Autodesk's sample projects of Revit 2015 to 2027 and Snowdon Towers' 2024 samples, which have no Revit export in Measure.
+**Probes:** `probe_2098_face_cracks`, at `6e5b76bf` (`refs/archive/2026-11-30/research-2104-step2-census`) and `e8726b50` (branch `research/2104-edge-qualify`). It reads every body where a curved face shares an edge with a plane, a cylinder or another curved face, and that edge crosses both of the curved face's parameters. For each, it counts the boundary vertices farther than a bound from every other face.
+**Status:** positive on the pairs it closes, with one pair left out and a small, uniform drift from Revit's export on the bodies that move (§3).
+
+## 1. The rule
+
+Where two curved faces share an edge, at least one of them a surface of revolution, a ruled face or a cone, and both faces' saved samples run across both their parameters, `native_saved_mesh::shared_curved_edge` gives both faces one list of points.
+
+- **Side 0** is bisected between its saved samples in its own parameters. Each new point is solved onto the side 1 surface with step 1's `bisect_crossing_edge`, until the chord between neighbours is within half the cylinder's chord of the edge (RE-496).
+- **The distance to a curved surface** is its projection plus its normal. A cylinder uses its own inverse. A surface of revolution, a ruled face or a cone uses Gauss-Newton, held to its envelope and started from the edge's saved samples on that face.
+- **Side 1** takes the same points in its own parameters.
+- **Kept and left out.** The saved samples stay as stored on both sides. A new point beyond either face's envelope is left out by both.
+
+The cylinder side takes the list in `refined_curved_edge` and the parametric mesher in `loop_segments`. Each face keeps its own steps between the shared points, as step 1's cylinders do. A refinement that fails keeps the stored samples.
+
+A first version also kept the edge's spans as chords in the parametric mesher. Measured against this one (§2), it closed the same gaps with 1,233 more triangles and the same drift, so it was dropped.
+
+## 2. Measured
+
+**The crack census.** Main is [Measure 46391857048](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46391857048); this change is [Measure 46409534267](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46409534267), at `4cc93717`. Both cover 101 models with `nordic`, `r2025` and `samples`: the same 2,730 bodies, 674 of them refused on both sides. Boundary vertices more than 0.001 ft from every other face:
+
+| Faces meeting | `main` | this change |
+|---|---:|---:|
+| two surfaces of revolution | 1,176 | 0 |
+| a ruled face and a cone | 610 | 0 |
+| a cylinder and a two-loop surface of revolution | 315 | 0 |
+| a two-loop and a plain surface of revolution | 84 | 0 |
+| a cylinder and a two-loop ruled face | 80 | 10 |
+| a cylinder and a surface of revolution | 386 | 386 |
+| a ruled face and a two-loop plane | 4 | 4 |
+| **all** | **2,655** | **400** |
+
+Past 0.0015 ft the count falls from 380 to 10. The census's triangles rise from 9,572,058 to 9,919,575 (3.6 per cent). No over-the-bar vertex on `main` is a saved sample both faces hold, so keeping the samples as stored blocks no closure.
+
+**Against Revit's exports** ([Measure 46409530221](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46409530221), `4cc93717` against `main` with `nordic`, `r2025`, `samples` and `holdout`):
+- Exports move on the ten BIM4LCA office and housing files and on Autodesk's basic and advanced samples. No held-out export moves, and diagnostics are identical.
+- In `mesh_bodies_vs_ifc`, no class's count within 0.01 ft or 0.001 ft of Revit's export changes.
+- The same-project gates pass.
+- That run's base already held #2212, which this branch then predated, so the two office terrain files and their `NetVolume` lines differ there for that reason alone.
+
+## 3. Not claimed
+
+- **A cylinder and a surface of revolution (386).** On the BIM4LCA housing, 344 to 358 such edges a file keep one parameter fixed on both sides: circles where a pipe meets an elbow ([run 46411092632](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46411092632)). Only 18 to 20 a file cross both. Like step 1 and RE-492, this rule leaves fixed edges alone. Closing them is a further rule. Whether the 18 to 20 crossing edges refine, or fall back to their stored samples, is not counted.
+- **The drift.** The scorer lists only bodies with a Revit vertex more than 0.001 ft from rvt-rs's surface. Of those, the 78 that move all sit slightly farther from Revit's export than on `main`:
+  - 18 downpipe coverings, by 0.00016 ft from 0.0031 ft;
+  - 60 WC terminals, by 0.000015 ft from 0.0050 ft.
+
+  The version with chord spans moves them by exactly the same, so the shared points cause it. Step 1's shared points did the same (RE-495, row 6). Bodies that move within 0.001 ft are not listed, so whether any came nearer is not read.
+- **Autodesk's samples have no Revit export in Measure.** On the advanced samples, railing 176909's volume falls from 0.0278656 to 0.0278430 m³ (0.08 per cent) in each 2023 to 2027 save. The 2015 to 2020 saves, which Measure does score against an export, do not move. Which value is nearer the railing is not read.
+- **A ruled face and a two-loop plane (4)** is outside this rule.
+
+## 4. Reproduce
+
+```text
+gh workflow run measure.yml --ref main -f ref=4cc93717467826fa7885f9b706d37823789806a1 -f base=main -f nordic=true -f r2025=true -f samples=true -f holdout=true
+gh workflow run measure.yml --ref main -f ref=4cc93717467826fa7885f9b706d37823789806a1 -f base=none -f nordic=true -f r2025=true -f samples=true -f scorers=none -f probe=probe_2098_face_cracks -f probe_scorer=-
+```

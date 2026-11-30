@@ -260,6 +260,16 @@ drawn round as the file saves them, are 1.11 of Revit's volume and miss the
 has the reads, and those of the 1,153 bodies on Autodesk's samples, which
 have no Revit export in Measure.
 
+Two curved faces of a saved-graphics body that share an edge take the points
+where their surfaces meet: two cylinders since #2107 (RE-495), and a surface
+of revolution, a ruled face or a cone beside another curved face since #2104
+(RE-504). On the measured models the vertices more than 0.001 ft from the face
+beside them fall from 2,655 to 400; the rest are mostly circles where a pipe
+meets an elbow, which both faces hold at a fixed parameter. The bodies that
+move sit up to 0.00016 ft farther from Revit's export, and no class count
+moves. [RE-504](../reports/element-framing/RE-504-curved-pair-edges.md) has
+the figures.
+
 ## Finding history
 
 The paragraphs below record, finding by finding, how that came to be. They
