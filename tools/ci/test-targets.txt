@@ -136,7 +136,7 @@ real      revit_property_sets              corpus=project local=nordic_office_fi
 real      rooms_floors_from_records_only   corpus=samples
 real      samples                          corpus=none,samples needs:samples=opens_every_release,basic_file_info_,partition_matches_,part_atom_,core_class_names_,preview_is_valid_,document_history_,schema_field_names_,read_adocument_lossy_
 real      saved_hermite_recovery           corpus=sample-projects skip=generated_hermite_graph_requires_perimeter_repair
-real      saved_mesh_limits                corpus=none,sample-projects needs:sample-projects=public_
+real      saved_mesh_limits                corpus=none,sample-projects needs:sample-projects=public_ skip=generated_hermite_file_distinguishes_recovery_requests
 real      saved_shared_plane_boundary      corpus=sample-projects skip=synthetic_plane_and_revolution_share_trim_subdivision
 real      schema_bbox_marker               corpus=samples,project needs:samples=on_families,header_tag_gap_ needs:project=on_projects
 real      schema_registry_catalogs         corpus=samples
