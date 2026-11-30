@@ -3,12 +3,14 @@
 
 Revit's export writes Qto_RampFlightBaseQuantities.NetVolume on every flight,
 including 1386050 on the BIM4LCA office terrain models, whose body rvt-rs draws
-as an open mesh (edges used once) where Revit's export is closed. A closed body's
-volume is its signed volume; an open one's depends on where it is measured
-from, unless every open edge borders a zero-area crack. This prints, for each
-IfcRampFlight in either file, Revit's NetVolume, and the body's signed volume
-measured from two origins (the world origin and the body's own centroid),
-with the count of edges used once.
+as an open mesh (edges used once) where IfcOpenShell meshes Revit's export
+closed. A closed body's volume is its signed volume; an open one's depends on
+where it is measured from, unless every open edge borders a zero-area crack.
+This prints each file's volume unit, then, for each IfcRampFlight in either
+file: Revit's NetVolume; the body's signed volume from the world origin and
+from its own centroid; the count of edges used once; a replay of the crack
+check tried in #2208 (at 1e-6 ft, and at 1e-5 to 1e-2 ft where that leaves
+edges uncovered); and the body's summed area vector.
 
 Needs IfcOpenShell (the version tools/ci/requirements-ifc.txt pins).
 Usage:
@@ -58,7 +60,7 @@ def open_edges(verts, faces):
     return sum(1 for n in count.values() if n == 1)
 
 
-# The crack rule's own tolerances (src/ifc/mesh_volume.rs), in metres: IfcOpenShell meshes in metres.
+# The tolerances of the crack check tried in #2208 (03cb1c0c, removed), in metres: IfcOpenShell meshes in metres.
 FOOT = 0.3048
 WELD_M = 1e-6 * FOOT
 CRACK_M = 1e-6 * FOOT
@@ -66,9 +68,9 @@ MAX_OPEN_EDGES = 5000
 
 
 def crack_rule(verts, faces, crack_m=CRACK_M):
-    """Replays cracked_mesh_volume's checks on the written mesh: (directed edges used more than
-    once, open edges, open edges no opposite collinear open edge covers end to end). The rule
-    gives a volume only when the first and last are 0 and the open edges are at most 5,000."""
+    """Replays the crack check tried in #2208 (03cb1c0c) on IfcOpenShell's mesh: (directed edges used more than
+    once, open edges, open edges no opposite collinear open edge covers end to end). The check
+    gave a volume only when the first and last were 0 and the open edges at most 5,000."""
     key, ids, pts = {}, [], []
     for i in range(0, len(verts), 3):
         p = (verts[i], verts[i + 1], verts[i + 2])
