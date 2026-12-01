@@ -135,9 +135,9 @@ struct Args {
     #[arg(long, conflicts_with = "placeholder")]
     revit_set_placement: bool,
     /// Write the project's site latitude and longitude as `IfcSite`'s
-    /// `RefLatitude` and `RefLongitude`, as Revit's export does, and true
-    /// north as the model context's `TrueNorth`, so a turned project faces
-    /// the right way on a map (RE-505).
+    /// `RefLatitude` and `RefLongitude`, and turn the site's placement, both
+    /// as Revit's export does, so a turned project faces the right way on a
+    /// map (RE-505). The placement stays at the internal origin.
     /// Off by default: a real project's site gives its building's address
     /// away, so an IFC shared without it says nothing of where the building
     /// is. Read from Revit 2023 saves on; a family or an earlier release

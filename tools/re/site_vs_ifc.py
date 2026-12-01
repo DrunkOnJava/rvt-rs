@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Compare an rvt-rs IFC's site (IfcSite latitude and longitude, and true north) with Revit's export of it.
+"""Compare an rvt-rs IFC's site (IfcSite latitude, longitude and turn, and true north) with Revit's export of it.
 
 `rvt-ifc --site` writes the project's site as IfcSite RefLatitude and RefLongitude (#2218, RE-505), as
 Revit's export does: degrees, minutes, seconds and millionths of a second, each cut toward zero and each
-carrying the sign. It also writes true north as the model context's TrueNorth, in rvt-rs's unturned internal
-frame; Revit's export writes north as +y and turns the IfcSite placement instead. Each file's north is taken
-into its own site's frame (TrueNorth turned back by the IfcSite placement's turn; an absent TrueNorth is +y,
-as IFC4 defines it) and the two angles are compared within 1e-6 degrees. Without `--site` rvt-rs writes
-none of these. Usage:
+carrying the sign. It also turns the IfcSite placement and writes true north as +y, as Revit's export does.
+The placement's turn (its x axis's angle in plan) is compared directly, and so is north, each file's taken
+into its own site's frame (the context's TrueNorth turned back by the placement's turn; an absent TrueNorth
+is +y, as IFC4 defines it), within 1e-6 degrees. Without `--site` rvt-rs writes no latitude, longitude or
+TrueNorth, and its placement is not turned. Usage:
 
     site_vs_ifc.py <rvt-rs.ifc> <revit-export.ifc>
 
@@ -103,7 +103,7 @@ def site_angles(path):
     north = None
     if north_vector:
         north = (math.degrees(math.atan2(north_vector[1], north_vector[0])) - placement_turn) % 360.0
-    return latitude, longitude, north, context is not None and context[5] != "$"
+    return latitude, longitude, north, context is not None and context[5] != "$", placement_turn
 
 
 def angle(raw):
@@ -141,6 +141,10 @@ def main(argv):
         else:
             verdict = f"DIFFERENT by {abs(micro(a) - micro(b))} millionths of a second"
         print(f"site {name}: {verdict}")
+    gap = abs((ours[4] - theirs[4] + 180.0) % 360.0 - 180.0)
+    turn = "EQUAL within 1e-6 deg" if gap < 1e-6 else f"DIFFERENT by {gap:.6f} deg"
+    equal += gap < 1e-6
+    print(f"site turn: {turn}")
     if not ours[3]:
         north = "rvt-rs writes none"
     elif ours[2] is None or theirs[2] is None:
@@ -150,7 +154,7 @@ def main(argv):
         north = "EQUAL within 1e-6 deg" if gap < 1e-6 else f"DIFFERENT by {gap:.6f} deg"
         equal += gap < 1e-6
     print(f"site north: {north}")
-    print(f"site: {equal} of 3 EQUAL")
+    print(f"site: {equal} of 4 EQUAL")
     return 0
 
 

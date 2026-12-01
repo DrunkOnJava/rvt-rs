@@ -411,6 +411,20 @@ fn ifc_true_north(path: &Path) -> Option<Vec<f64>> {
     Some(numbers(arguments(direction).first()?))
 }
 
+/// The `IfcSite` placement's x axis in a STEP file, `(x, y, z)`.
+fn ifc_site_x_axis(path: &Path) -> Vec<f64> {
+    let text = std::fs::read_to_string(path).expect("read the IFC");
+    let rows = rows(&text);
+    let site = rows
+        .values()
+        .find(|row| row.starts_with("IFCSITE("))
+        .expect("an IFCSITE");
+    let placement = referred(&rows, &arguments(site)[5]).expect("the site's placement");
+    let axis = referred(&rows, &arguments(placement)[1]).expect("its axis placement");
+    let x = referred(&rows, &arguments(axis)[2]).expect("its x axis");
+    numbers(&arguments(x)[0])
+}
+
 /// #2218 step 4: `rvt-ifc --site` writes `IfcSite`'s RefLatitude and RefLongitude exactly as Revit's export of
 /// RE1 Architecture writes them, and nothing without `--site`.
 #[test]
@@ -457,11 +471,13 @@ fn site_location_equals_in_the_ifc_export() {
                 "the export writes the site"
             );
             assert_eq!(ours, theirs, "IfcSite RefLatitude and RefLongitude");
-            // RE1's site is not turned, so north is the internal +y, as Revit's export writes it.
+            // True north is +y, as Revit's export writes it; RE1's site is not turned.
             let north = ifc_true_north(&path).expect("a TrueNorth");
+            assert_eq!(north, vec![0.0, 1.0], "RE1's true north");
+            let x = ifc_site_x_axis(&path);
             assert!(
-                north.len() == 2 && north[0].abs() < 1e-12 && (north[1] - 1.0).abs() < 1e-12,
-                "RE1's true north is {north:?}"
+                (x[0] - 1.0).abs() < 1e-12 && x[1].abs() < 1e-12,
+                "RE1's site turned: {x:?}"
             );
         } else {
             assert_eq!(ours, (None, None), "a site written without --site");
@@ -508,9 +524,9 @@ fn site_location_absent_from_family_exports() {
     );
 }
 
-/// The BIM4LCA office's site is turned +40.330079° (RE-505): `rvt-ifc --site` writes true north turned the other way
-/// in the internal frame, `(sin t, cos t)`, and the latitude and longitude RE-505 read from Revit's export, so a map
-/// that places the file by its site gets both where it is and which way it faces.
+/// The BIM4LCA office's site is turned +40.330079° (RE-505): `rvt-ifc --site` turns the `IfcSite` placement by it
+/// and writes north as +y, as Revit's export does, with the latitude and longitude RE-505 read from that export, so
+/// a map that places the file by its site gets both where it is and which way it faces.
 #[test]
 fn site_location_turned_in_the_ifc_export() {
     let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
@@ -540,11 +556,11 @@ fn site_location_turned_in_the_ifc_export() {
         "the office's latitude and longitude"
     );
     let turn = 40.330_078_591_656_84_f64.to_radians();
-    let north = ifc_true_north(&path).expect("a TrueNorth");
+    let x = ifc_site_x_axis(&path);
     assert!(
-        north.len() == 2
-            && (north[0] - turn.sin()).abs() < 1e-12
-            && (north[1] - turn.cos()).abs() < 1e-12,
-        "the office's true north is {north:?}"
+        (x[0] - turn.cos()).abs() < 1e-12 && (x[1] - turn.sin()).abs() < 1e-12,
+        "the office's site x axis is {x:?}"
     );
+    let north = ifc_true_north(&path).expect("a TrueNorth");
+    assert_eq!(north, vec![0.0, 1.0], "the office's true north");
 }

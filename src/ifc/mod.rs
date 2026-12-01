@@ -276,22 +276,20 @@ pub struct IfcModel {
     /// in that material.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub part_materials: std::collections::BTreeMap<usize, Vec<PartRun>>,
-    /// The site's latitude and longitude for `IfcSite`, and true north for the
-    /// model context, set only when the export asks for the site
-    /// (`ExportOptions::site`, RE-505).
+    /// The site's latitude, longitude and turn for `IfcSite`, set only when the
+    /// export asks for the site (`ExportOptions::site`, RE-505).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_reference: Option<SiteReference>,
 }
 
-/// A site as the IFC export writes it (RE-505). The latitude and longitude are
-/// IFC's compound plane angles, `IfcSite.RefLatitude` and `RefLongitude`:
-/// degrees, minutes, seconds and millionths of a second, each cut toward zero
-/// and each carrying the angle's sign, as Revit's export writes them (equal on
-/// 23 models, one with a western longitude; no southern latitude was measured).
-/// True north is the model context's `TrueNorth`: rvt-rs writes the project in
-/// its internal frame, while Revit's export puts the turn in the `IfcSite`
-/// placement and writes north as +y; either way north is the shared
-/// coordinates' +y.
+/// A site as the IFC export writes it, in the form Revit's export writes it
+/// (RE-505). The latitude and longitude are IFC's compound plane angles,
+/// `IfcSite.RefLatitude` and `RefLongitude`: degrees, minutes, seconds and
+/// millionths of a second, each cut toward zero and each carrying the angle's
+/// sign (equal on 23 models, one with a western longitude; no southern latitude
+/// was measured). The site's placement is turned as the internal x axis is in
+/// shared coordinates, as Revit's export turns it, and true north is +y; the
+/// placement's location stays at the internal origin.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub struct SiteReference {
@@ -299,9 +297,9 @@ pub struct SiteReference {
     pub latitude: [i64; 4],
     /// East positive.
     pub longitude: [i64; 4],
-    /// True north in the internal frame's plan: `(sin t, cos t)` for the turn
+    /// The `IfcSite` placement's x axis in plan: `(cos t, sin t)` for the turn
     /// `t` of the internal x axis from the shared x axis.
-    pub true_north: [f64; 2],
+    pub x_axis: [f64; 2],
 }
 
 impl SiteReference {
@@ -313,7 +311,7 @@ impl SiteReference {
         Self {
             latitude: compound(latitude),
             longitude: compound(longitude),
-            true_north: [turn.sin(), turn.cos()],
+            x_axis: [turn.cos(), turn.sin()],
         }
     }
 }

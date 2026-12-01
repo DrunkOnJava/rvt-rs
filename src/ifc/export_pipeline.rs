@@ -136,8 +136,8 @@ pub struct ExportOptions {
     /// built for the purpose and dropped.
     pub export_decisions: bool,
     /// Write the project's site latitude and longitude as `IfcSite`'s
-    /// `RefLatitude` and `RefLongitude`, and true north as the model context's
-    /// `TrueNorth` (`rvt-ifc --site`, #2218, RE-505).
+    /// `RefLatitude` and `RefLongitude`, and turn the site's placement as
+    /// Revit's export turns it (`rvt-ifc --site`, #2218, RE-505).
     /// Off by default: a real project's site gives its building's address
     /// away, and reading it is a pass over the file's records.
     pub site: bool,
@@ -432,8 +432,8 @@ pub enum ExportNote {
         left_out: usize,
     },
     /// The site was asked for (`ExportOptions::site`) and its latitude and
-    /// longitude were written on `IfcSite`, and true north on the model
-    /// context (RE-505). The note carries no value.
+    /// longitude were written on `IfcSite`, whose placement was turned as
+    /// Revit's export turns it (RE-505). The note carries no value.
     SiteWritten,
     /// The site was asked for and none was read: a family, a release the
     /// reader does not read (before Revit 2023), or records it refuses.
@@ -589,7 +589,7 @@ impl fmt::Display for ExportNote {
             ),
             Self::SiteWritten => write!(
                 f,
-                "the site's latitude and longitude are written on IfcSite, and true north on the model context"
+                "the site's latitude and longitude are written on IfcSite, and its placement is turned as Revit's export turns it"
             ),
             Self::SiteNotRead => write!(
                 f,
