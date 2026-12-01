@@ -101,7 +101,8 @@ fn main() -> anyhow::Result<()> {
     };
 
     let cell_w: usize = 32;
-    let cell_h: usize = 6;
+    // Tall enough that a row's 9-point label does not run into the next.
+    let cell_h: usize = 11;
     let name_col_w: usize = 260;
     let header_h: usize = 28;
     let margin: usize = 12;
@@ -146,7 +147,7 @@ fn main() -> anyhow::Result<()> {
         svg.push_str(&format!(
             "<text x=\"{x}\" y=\"{y}\" fill=\"{fill}\" font-size=\"9\">{name}</text>\n",
             x = margin,
-            y = y + 5,
+            y = y + 8,
             fill = name_fill,
             name = xml_escape(&row.name)
         ));
@@ -183,8 +184,8 @@ fn main() -> anyhow::Result<()> {
     let legend_y = height - 26;
     let legend_items: [(&str, &str); 5] = [
         ("#2d8040", "tag unchanged vs earliest"),
-        ("#8c7a38", "shifted <10 positions"),
-        ("#b05b32", "shifted 10-24 positions"),
+        ("#8c7a38", "shifted 1 to 9 positions"),
+        ("#b05b32", "shifted 10 to 24 positions"),
         ("#b83030", "shifted 25 or more"),
         ("#262626", "class absent that release"),
     ];
