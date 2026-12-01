@@ -112,7 +112,9 @@
 # name), the `beam lines:` count lines of probe_1719_beam_line_copies (#1719:
 # how many structural-framing elements read a location line, and how many of the
 # rest fall under each of the four reasons the reader gives none, never an id, a
-# length or a partition), and
+# length or a partition), the `site` lines of tools/re/site_vs_ifc.py (#2218:
+# whether each side writes the site's latitude and longitude and whether they
+# agree, never an angle), and
 # ifc.sha256, the hash of rvt-rs's own export; every other file is deleted.
 set -euo pipefail
 
@@ -206,6 +208,13 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     for f in "$dir"unfilled_openings_vs_ifc.txt; do
       [ -f "$f" ] || continue
       grep -E "^(unfilled openings in Revit's export: [0-9]+; in rvt-rs's: [0-9]+; both: [0-9]+|written that Revit's export does not[A-Za-z0-9 ,()']*: [0-9]+|(Ifc[A-Za-z0-9]+|none) in Ifc[A-Za-z0-9]+:|  [A-Za-z0-9_. %']+: [0-9]+)$" "$f" | sed 's/^/unfilled: /' || true
+    done
+    # tools/re/site_vs_ifc.py (#2218): whether each side writes the site's
+    # latitude and longitude and whether they agree, in words and a count of
+    # millionths of a second; the scorer never prints the angles.
+    for f in "$dir"site_vs_ifc.txt; do
+      [ -f "$f" ] || continue
+      grep -E "^(site (latitude|longitude): (EQUAL|DIFFERENT by [0-9]+ millionths of a second|rvt-rs writes none|Revit writes none|neither writes it)|site: [0-2] of 2 EQUAL|site: NOT MEASURED \(no IFCSITE in (the rvt-rs file|the export)\))$" "$f" || true
     done
     for f in "$dir"psets_vs_ifc.txt; do
       [ -f "$f" ] || continue
