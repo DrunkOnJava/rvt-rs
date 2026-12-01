@@ -37,7 +37,8 @@ impl ActiveSite {
     /// The internal origin's position in shared coordinates, feet: `−Mᵀ·m_or`.
     pub fn internal_origin_in_shared(&self) -> [f64; 3] {
         let (m, o) = (&self.matrix, &self.origin);
-        [0, 1, 2].map(|i| -(m[0][i] * o[0] + m[1][i] * o[1] + m[2][i] * o[2]))
+        // `0.0 -` rather than a negation: a zero origin (most files) would otherwise print and serialise as -0.0.
+        [0, 1, 2].map(|i| 0.0 - (m[0][i] * o[0] + m[1][i] * o[1] + m[2][i] * o[2]))
     }
 
     /// The angle of the internal x axis in shared coordinates, radians, counter-clockwise from the shared x axis.
