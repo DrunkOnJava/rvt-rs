@@ -211,10 +211,14 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     done
     # tools/re/site_vs_ifc.py (#2218): whether each side writes the site's
     # latitude, longitude and true north and whether they agree, in words and
-    # the size of a difference; the scorer never prints the site's angles.
+    # the size of a latitude or longitude difference; the scorer never prints
+    # the site's angles.
     for f in "$dir"site_vs_ifc.txt; do
       [ -f "$f" ] || continue
-      grep -E "^(site (latitude|longitude): (EQUAL|DIFFERENT by [0-9]+ millionths of a second|rvt-rs writes none|Revit writes none|neither writes it)|site north: (EQUAL within 1e-6 deg|DIFFERENT by [0-9]+\.[0-9]+ deg|rvt-rs writes none|NOT MEASURED \(a TrueNorth that is not an IfcDirection\))|site: [0-3] of 3 EQUAL|site: NOT MEASURED \(no IFCSITE in (the rvt-rs file|the export)\))$" "$f" || true
+      grep -E "^(site (latitude|longitude): (EQUAL|DIFFERENT by [0-9]+ millionths of a second|rvt-rs writes none|Revit writes none|neither writes it)|site north: (EQUAL within 1e-6 deg|rvt-rs writes none|NOT MEASURED \(a TrueNorth that is not an IfcDirection\))|site: [0-3] of 3 EQUAL|site: NOT MEASURED \(no IFCSITE in (the rvt-rs file|the export)\))$" "$f" || true
+      # A north that differs keeps only the word: the size of the gap would follow
+      # the held-out model's own turn.
+      grep -E '^site north: DIFFERENT by [0-9]+\.[0-9]+ deg$' "$f" | sed -E 's/ by [0-9.]+ deg$//' || true
     done
     for f in "$dir"psets_vs_ifc.txt; do
       [ -f "$f" ] || continue
