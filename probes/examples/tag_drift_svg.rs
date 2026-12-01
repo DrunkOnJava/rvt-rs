@@ -44,12 +44,37 @@ fn main() -> anyhow::Result<()> {
     let mut rows: Vec<Row> = Vec::new();
     for line in lines {
         let line = line?;
-        let parts: Vec<&str> = line.split(',').collect();
-        if parts.len() != releases.len() + 1 {
-            continue;
+        // The name may be quoted (RFC 4180): a C++ template's holds commas.
+        let (name, rest) = if let Some(quoted) = line.strip_prefix('"') {
+            let mut name = String::new();
+            let mut chars = quoted.char_indices().peekable();
+            let mut end = None;
+            while let Some((i, c)) = chars.next() {
+                if c == '"' {
+                    if chars.peek().map(|(_, c)| *c) == Some('"') {
+                        name.push('"');
+                        chars.next();
+                    } else {
+                        end = Some(i + 1);
+                        break;
+                    }
+                } else {
+                    name.push(c);
+                }
+            }
+            let Some(end) = end else {
+                anyhow::bail!("unterminated quoted name: {line}");
+            };
+            (name, quoted[end..].strip_prefix(',').unwrap_or(""))
+        } else {
+            let (name, rest) = line.split_once(',').unwrap_or((line.as_str(), ""));
+            (name.to_string(), rest)
+        };
+        let parts: Vec<&str> = rest.split(',').collect();
+        if parts.len() != releases.len() {
+            anyhow::bail!("{name}: {} cells, {} releases", parts.len(), releases.len());
         }
-        let name = parts[0].to_string();
-        let tags: Vec<Option<u16>> = parts[1..]
+        let tags: Vec<Option<u16>> = parts
             .iter()
             .map(|p| {
                 let p = p.trim();

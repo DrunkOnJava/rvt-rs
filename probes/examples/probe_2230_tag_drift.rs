@@ -19,7 +19,8 @@
 //! It prints the CSV (`class_name` then one column per Revit release, ascending,
 //! each cell the tag as `0x%04x` or blank) on stdout, and one summary line per
 //! file on stderr. A name defined more than once in a release keeps its first
-//! tag, and the summary counts the others.
+//! tag, and the summary counts the others. A name with a comma or a quote (a
+//! C++ template such as `std::pair< unsigned int, ...>`) is quoted, RFC 4180.
 
 use rvt::RevitFile;
 use std::collections::BTreeMap;
@@ -82,6 +83,11 @@ fn main() -> rvt::Result<()> {
                     .map_or_else(String::new, |tag| format!("0x{tag:04x}"))
             })
             .collect();
+        let name = if name.contains([',', '"']) {
+            format!("\"{}\"", name.replace('"', "\"\""))
+        } else {
+            name.clone()
+        };
         println!("{name},{}", cells.join(","));
     }
     Ok(())
