@@ -707,6 +707,10 @@ measure_sample() { # sample
     mkdir -p "$GATE_DIR/$(basename "$dir")" && ln -f "$dir/model.ifc" "$GATE_DIR/$(basename "$dir")/model.ifc"
   fi
   if [ -z "${KEEP_IFC:-}" ] && ! saves_gate_keeps "$sample"; then rm -f "$dir/model.ifc"; fi
+  # An export written with the site (`rvt-ifc --site`) holds the sample's
+  # position: a private-position sample's is never kept for upload, whatever
+  # KEEP_IFC says (#2232).
+  if private_position "$sample" && [[ " ${RVT_IFC_FLAGS:-} " == *" --site "* ]]; then rm -f "$dir/model.ifc"; fi
   rm -f "$dir/validation.jsonl"
   finished "$dir" "$(basename "$sample")" "$item_started"
 }
