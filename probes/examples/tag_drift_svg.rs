@@ -104,7 +104,8 @@ fn main() -> anyhow::Result<()> {
     // Tall enough that a row's 9-point label does not run into the next.
     let cell_h: usize = 11;
     let name_col_w: usize = 260;
-    let header_h: usize = 28;
+    // Below the title and the subtitle, which runs past the name column.
+    let header_h: usize = 46;
     let margin: usize = 12;
     let width = name_col_w + cell_w * releases.len() + margin * 2;
     let height = header_h + cell_h * rows.len() + margin * 2 + 40;
