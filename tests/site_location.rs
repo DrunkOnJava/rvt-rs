@@ -119,7 +119,15 @@ fn rvt_info(model: &Path, redact: bool) -> serde_json::Value {
         model.display(),
         String::from_utf8_lossy(&output.stderr)
     );
-    serde_json::from_slice(&output.stdout).expect("rvt-info --json is JSON")
+    let info: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("rvt-info --json is JSON");
+    // The contract tests run rvt-info without --site, so the schema's `site` is checked only here.
+    crate::json_schema_contracts::validate(
+        &crate::json_schema_contracts::load_schema("summary.schema.json"),
+        &info,
+    )
+    .unwrap_or_else(|e| panic!("{}: summary schema: {e}", model.display()));
+    info
 }
 
 /// Checks one model's `rvt-info` site against its Revit export; returns the turn it read, in degrees.
