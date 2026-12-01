@@ -4,7 +4,9 @@
 `rvt-ifc --site` writes the project's site as IfcSite RefLatitude and RefLongitude (#2218, RE-505), as
 Revit's export does: degrees, minutes, seconds and millionths of a second, each cut toward zero and each
 carrying the sign. It also turns the IfcSite placement and writes true north as +y, as Revit's export does.
-The placement's turn (its x axis's angle in plan) is compared directly, and so is north, each file's taken
+The placement's turn (its x axis's angle in plan) is compared directly, and so is its location in metres (each
+file's length unit read from its unit assignment): rvt-rs leaves the site at the internal origin, so a project
+whose internal origin sits away from its shared one reads DIFFERENT there (#2218). North is compared too, each file's taken
 into its own site's frame (the context's TrueNorth turned back by the placement's turn; an absent TrueNorth
 is +y, as IFC4 defines it), within 1e-6 degrees. Without `--site` rvt-rs writes no latitude, longitude or
 TrueNorth, and its placement is not turned. Usage:
@@ -24,7 +26,10 @@ import sys
 
 SITE = re.compile(r"=\s*IFCSITE\s*\(", re.IGNORECASE)
 ROW = re.compile(r"#(\d+)\s*=\s*([A-Za-z0-9_]+)\s*\(")
-KEPT = ("IFCSITE", "IFCLOCALPLACEMENT", "IFCAXIS2PLACEMENT3D", "IFCDIRECTION", "IFCGEOMETRICREPRESENTATIONCONTEXT")
+KEPT = ("IFCSITE", "IFCLOCALPLACEMENT", "IFCAXIS2PLACEMENT3D", "IFCDIRECTION", "IFCGEOMETRICREPRESENTATIONCONTEXT",
+        "IFCUNITASSIGNMENT", "IFCSIUNIT", "IFCCONVERSIONBASEDUNIT")
+SI_PREFIX = {"$": 1.0, "MILLI": 1e-3, "CENTI": 1e-2, "DECI": 1e-1, "KILO": 1e3}
+FEET = {"FOOT": 0.3048, "INCH": 0.0254}
 
 
 def arguments(text, start):
@@ -67,8 +72,8 @@ def read_rows(path):
     exporters wrap long ones, so the DATA section is read as one text."""
     with open(path, encoding="utf-8", errors="replace") as f:
         text = f.read()
+    rows = {"": ("TEXT", [text])}
     data = re.search(r"^\s*DATA\s*;", text, re.IGNORECASE | re.MULTILINE)
-    rows = {}
     for match in ROW.finditer(text, data.end() if data else 0):
         if match.group(2).upper() in KEPT:
             rows[match.group(1)] = (match.group(2).upper(), arguments(text, match.end() - 1))
@@ -80,6 +85,30 @@ def direction(rows, ref):
     if row is None or row[0] != "IFCDIRECTION":
         return None
     return [float(v) for v in re.findall(r"-?[0-9.]+(?:E[-+]?[0-9]+)?", row[1][0], re.IGNORECASE)]
+
+
+def metres_per_unit(rows):
+    """The file's length unit in metres, from its unit assignment; None when not read."""
+    for kind, attrs in rows.values():
+        if kind != "IFCUNITASSIGNMENT":
+            continue
+        for ref in re.findall(r"#(\d+)", attrs[0]):
+            unit = rows.get(ref)
+            if not unit or ".LENGTHUNIT." not in unit[1]:
+                continue
+            if unit[0] == "IFCSIUNIT" and len(unit[1]) > 3 and unit[1][3].strip(".") == "METRE":
+                return SI_PREFIX.get(unit[1][2].strip("."))
+            if unit[0] == "IFCCONVERSIONBASEDUNIT" and len(unit[1]) > 2:
+                return FEET.get(unit[1][2].strip("'").upper())
+    return None
+
+
+def point(rows, ref):
+    """An IfcCartesianPoint's coordinates, found by its id in the file's text."""
+    if not ref or not ref.startswith("#"):
+        return None
+    match = re.search(rf"^#{ref[1:]}\s*=\s*IFCCARTESIANPOINT\s*\(\s*\(([^)]*)\)", rows[""][1][0], re.IGNORECASE | re.MULTILINE)
+    return [float(v) for v in match.group(1).split(",")] if match else None
 
 
 def site_angles(path):
@@ -95,9 +124,14 @@ def site_angles(path):
                     if kind == "IFCGEOMETRICREPRESENTATIONCONTEXT" and len(attrs) > 5 and attrs[1] == "'Model'"), None)
     north_vector = direction(rows, context[5]) if context and context[5] != "$" else [0.0, 1.0]
     placement_turn = 0.0
+    location = None
     placement = rows.get(site[5].lstrip("#")) if site[5].startswith("#") else None
     if placement and placement[0] == "IFCLOCALPLACEMENT" and placement[1][1].startswith("#"):
         axis = rows.get(placement[1][1].lstrip("#"))
+        unit = metres_per_unit(rows)
+        at = point(rows, axis[1][0]) if axis else None
+        if at is not None and unit is not None:
+            location = [v * unit for v in (at + [0.0, 0.0, 0.0])[:3]]
         if axis and len(axis[1]) > 2 and axis[1][2] != "$":
             x = direction(rows, axis[1][2])
             if x:
@@ -105,7 +139,7 @@ def site_angles(path):
     north = None
     if north_vector:
         north = (math.degrees(math.atan2(north_vector[1], north_vector[0])) - placement_turn) % 360.0
-    return latitude, longitude, north, context is not None and context[5] != "$", placement_turn
+    return latitude, longitude, north, context is not None and context[5] != "$", placement_turn, location
 
 
 def angle(raw):
@@ -152,6 +186,13 @@ def main(argv):
     turn = "EQUAL within 1e-6 deg" if gap < 1e-6 else f"DIFFERENT by {gap:.6f} deg"
     equal += gap < 1e-6
     print(f"site turn: {turn}")
+    if ours[5] is None or theirs[5] is None:
+        position = "NOT MEASURED (a length unit not read)"
+    else:
+        apart = math.dist(ours[5], theirs[5])
+        position = "EQUAL within 1e-6 m" if apart < 1e-6 else f"DIFFERENT by {apart:.3f} m"
+        equal += apart < 1e-6
+    print(f"site position: {position}")
     if not ours[3]:
         north = "rvt-rs writes none"
     elif ours[2] is None or theirs[2] is None:
@@ -161,7 +202,7 @@ def main(argv):
         north = "EQUAL within 1e-6 deg" if gap < 1e-6 else f"DIFFERENT by {gap:.6f} deg"
         equal += gap < 1e-6
     print(f"site north: {north}")
-    print(f"site: {equal} of 4 EQUAL")
+    print(f"site: {equal} of 5 EQUAL")
     return 0
 
 

@@ -215,10 +215,11 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     # the site's angles.
     for f in "$dir"site_vs_ifc.txt; do
       [ -f "$f" ] || continue
-      grep -E "^(site (latitude|longitude): (EQUAL|DIFFERENT by [0-9]+ millionths of a second|rvt-rs writes none|Revit writes none|neither writes it)|site (north|turn): (EQUAL within 1e-6 deg|rvt-rs writes none|NOT MEASURED \(a TrueNorth that is not an IfcDirection\))|site: [0-4] of 4 EQUAL|site: NOT MEASURED \(no IFCSITE in (the rvt-rs file|the export)\)|site: NOT MEASURED \(a file could not be parsed: [A-Za-z]+\))$" "$f" || true
-      # A north or turn that differs keeps only the word: the size of the gap
-      # would follow the held-out model's own turn.
+      grep -E "^(site (latitude|longitude): (EQUAL|DIFFERENT by [0-9]+ millionths of a second|rvt-rs writes none|Revit writes none|neither writes it)|site (north|turn): (EQUAL within 1e-6 deg|rvt-rs writes none|NOT MEASURED \(a TrueNorth that is not an IfcDirection\))|site position: (EQUAL within 1e-6 m|NOT MEASURED \(a length unit not read\))|site: [0-5] of 5 EQUAL|site: NOT MEASURED \(no IFCSITE in (the rvt-rs file|the export)\)|site: NOT MEASURED \(a file could not be parsed: [A-Za-z]+\))$" "$f" || true
+      # A north, turn or position that differs keeps only the word: the size of
+      # the gap would follow the held-out model's own turn or offset.
       grep -E '^site (north|turn): DIFFERENT by [0-9]+\.[0-9]+ deg$' "$f" | sed -E 's/ by [0-9.]+ deg$//' || true
+      grep -E '^site position: DIFFERENT by [0-9]+\.[0-9]+ m$' "$f" | sed -E 's/ by [0-9.]+ m$//' || true
     done
     for f in "$dir"psets_vs_ifc.txt; do
       [ -f "$f" ] || continue

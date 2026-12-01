@@ -438,6 +438,11 @@ pub enum ExportNote {
     /// The site was asked for and none was read: a family, a release the
     /// reader does not read (before Revit 2023), or records it refuses.
     SiteNotRead,
+    /// The site was written, and the project's internal origin sits away from
+    /// its shared origin: Revit's shared-coordinates export moves the site by
+    /// that offset, which this export does not, so the building lands that far
+    /// from where that export places it (#2218). The note carries no value.
+    SiteOffsetNotWritten,
 }
 
 impl ExportNote {
@@ -594,6 +599,10 @@ impl fmt::Display for ExportNote {
             Self::SiteNotRead => write!(
                 f,
                 "no site was read (a family, a release before Revit 2023, or records the reader refuses), so IfcSite carries no latitude or longitude"
+            ),
+            Self::SiteOffsetNotWritten => write!(
+                f,
+                "the project's internal origin sits away from its shared origin: Revit's shared-coordinates export moves the site by that offset, which this export does not, so the building lands that far from where that export places it"
             ),
         }
     }
@@ -971,6 +980,15 @@ fn run_export_steps(
                     site.internal_x_axis_turn_degrees,
                 ));
                 notes.push(ExportNote::SiteWritten);
+                // The offset is not written yet (#2218); say so rather than
+                // let a turned, located site pass for Revit's placement.
+                if site
+                    .internal_origin_in_shared_feet
+                    .iter()
+                    .any(|v| v.abs() > 1e-6)
+                {
+                    notes.push(ExportNote::SiteOffsetNotWritten);
+                }
             }
             None => notes.push(ExportNote::SiteNotRead),
         }
