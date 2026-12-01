@@ -1923,8 +1923,9 @@ jobs:
       # docs.
       - name: API docs cite only reported RE findings and no planning labels
         run: python3 tools/ci/api-doc-ids.py
-      # Unit tests are frozen at the count read on 2026-11-27 (Griffin): a file
-      # that gains or loses one fails until tools/ci/unit-test-counts.txt says so.
+      # Unit tests are frozen at the count read on 2026-11-27 (Griffin), and the
+      # tools' Python tests at the count read on 2026-12-01: a file that gains or
+      # loses one fails until tools/ci/unit-test-counts.txt says so.
       - name: Unit tests stay at their listed count
         run: python3 -I tools/ci/unit-test-counts.py
       - name: Every run the evidence pages cite is kept or recorded (#2124)

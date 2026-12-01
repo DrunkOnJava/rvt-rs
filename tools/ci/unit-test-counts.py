@@ -14,6 +14,12 @@ tracked `.rs` file outside a crate's top-level `tests/` folder (a `tests` folder
 above it), where the end-to-end targets live; `src/**/tests/`, `examples/` and `benches/` are
 counted.
 
+Python tests are counted too, from 2026-12-01 (Griffin, asked whether the freeze should also count
+the 15 tests added to the semantic check's tool that day: "Count Python too"): a function or method
+whose name starts with `test` (what unittest and pytest collect), at any indent, in a tracked `.py`
+file outside a top-level `tests/` folder by the same rule, so `tools/**/test_*.py` are counted and
+the Python bindings' tests under `tests/python/`, which run the built wheel, are not.
+
 Usage: python3 tools/ci/unit-test-counts.py [--write]
 """
 import pathlib
@@ -27,19 +33,24 @@ LIST = pathlib.Path(__file__).with_name("unit-test-counts.txt")
 # `#[cfg(test)]`, whose name is not a test's.
 # The name is enough, followed by `]` or `(`: rustfmt splits a long attribute across lines.
 TEST = re.compile(r"^\s*#\[(?:[a-z_]+::)*[a-z_]*test[a-z_]*[(\]]")
+# unittest's and pytest's default: a `def` (or `async def`) whose name starts with `test`.
+PY_TEST = re.compile(r"^\s*(?:async\s+)?def\s+test\w*\s*\(")
 
 
 def counted():
-    files = subprocess.run(["git", "ls-files", "*.rs"], check=True, capture_output=True, text=True).stdout.split()
+    # NUL-separated: a tracked path can hold spaces (the pyRevit oracle's `.tab` folders do).
+    files = [f for f in subprocess.run(["git", "ls-files", "-z", "*.rs", "*.py"], check=True, capture_output=True,
+                                       text=True).stdout.split("\0") if f]
     out = {}
     for path in files:
+        pattern = PY_TEST if path.endswith(".py") else TEST
         # The end-to-end targets: a `tests` folder with no `src` above it (the top-level
         # `tests/` of a crate). A `tests` folder inside `src/` is counted, and so are
         # `examples/`, `benches/` and any other source a test attribute can sit in.
         parts = pathlib.PurePosixPath(path).parts[:-1]
         if "tests" in parts and "src" not in parts[: parts.index("tests")]:
             continue
-        n = sum(1 for line in pathlib.Path(path).read_text(encoding="utf-8").splitlines() if TEST.match(line))
+        n = sum(1 for line in pathlib.Path(path).read_text(encoding="utf-8").splitlines() if pattern.match(line))
         if n:
             out[path] = n
     return out
