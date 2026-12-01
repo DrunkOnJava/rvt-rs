@@ -241,9 +241,10 @@ pinned download is unavailable.
   `--include-local` locally to exercise `local` targets and tests.
 - The workspace unit-test count is frozen in `tools/ci/unit-test-counts.txt`
   (enforced by `tools/ci/unit-test-counts.py` in CI): 355 pure-helper Rust tests
-  across 25 files, and since 2026-12-01 the tools' Python tests too (406 across
-  13 files under `tools/`; the bindings' tests in `tests/python/` are not
-  counted). Only pure, I/O-free helpers may hold unit tests, and increasing the
+  across 25 files, and since 2026-12-01 the tools' Python tests too (391 across
+  12 files under `tools/`, each read against the pure-helper rule that day; the
+  bindings' tests in `tests/python/` and the tools' end-to-end checks in
+  `tests/tools/` are not counted). Only pure, I/O-free helpers may hold unit tests, and increasing the
   count requires explicit maintainer review.
 
 ### No arbitrary caps

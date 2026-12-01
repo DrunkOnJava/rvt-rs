@@ -252,10 +252,14 @@ class Size(unittest.TestCase):
                 self.assertLessEqual(len(json.dumps(chunk_["body"])), 16000)
 
     def test_a_chunk_that_cannot_fit_is_unsent_not_cut_to_fit_silently(self):
+        # The description and testing text alone are over the cap as sent, so no body can hold them: a version that
+        # cut them to fit would send a body, and this fails it.
         findings = [finding(before="x", after="y")]
         chunks = jc.build_chunks(findings, "seed", "中" * 2400, "中" * 2400)
+        self.assertTrue(chunks)
         for chunk_ in chunks:
-            self.assertTrue(chunk_["body"] is None or len(json.dumps(chunk_["body"])) <= 16000)
+            self.assertIsNone(chunk_["body"])
+            self.assertIn("not sent", chunk_["error"])
 
 
 class Text(unittest.TestCase):

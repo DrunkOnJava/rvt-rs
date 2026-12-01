@@ -204,7 +204,8 @@ class Issues(unittest.TestCase):
 
 class Advisories(unittest.TestCase):
     def test_a_pass_is_a_pass_whatever_the_output_says(self):
-        self.assertEqual(ac.classify(0, "warning: failed to download a crate, retried"), "pass")
+        for text in ("warning: failed to download a crate, retried", "error: 1 vulnerability found!", ""):
+            self.assertEqual(ac.classify(0, text), "pass", text)
 
     def test_the_fetch_failures_the_tools_print_are_not_findings(self):
         for text in (
