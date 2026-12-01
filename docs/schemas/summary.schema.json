@@ -215,7 +215,7 @@
       }
     },
     "site": {
-      "description": "A project's active site (RevitFile::site_location, RE-505); absent when the file holds none this reads. With --redact, the marker '<redacted: site location>'.",
+      "description": "A project's active site (RevitFile::site_location, RE-505), only with --site; absent without it or when the file holds none this reads. With --site and --redact, the marker '<redacted: site location>'.",
       "anyOf": [
         {
           "type": "string",

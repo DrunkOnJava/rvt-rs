@@ -326,3 +326,26 @@ fn site_location_needs_the_site_flag() {
         "rvt-info gives a site without --site"
     );
 }
+
+#[test]
+fn site_location_needs_one_file() {
+    let Some(dir) = std::env::var_os("RVT_PROJECT_CORPUS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_PROJECT_CORPUS_DIR is not set");
+        return;
+    };
+    // A folder inventory never reads a site, so --site there is refused, not ignored.
+    let output = Command::new(env!("CARGO_BIN_EXE_rvt-info"))
+        .arg(&dir)
+        .arg("--site")
+        .output()
+        .expect("run rvt-info");
+    assert!(
+        !output.status.success(),
+        "rvt-info --site on a folder succeeded"
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("--site reads one file's site"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

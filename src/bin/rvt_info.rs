@@ -68,8 +68,10 @@ struct Cli {
     redact: bool,
 
     /// Also read and print the project's site (RE-505): its latitude and longitude, and where its internal
-    /// coordinates sit in its shared ones. Off by default: a real project's site gives its building's address away,
-    /// and reading it inflates every partition. With `--redact`, the site is replaced by its marker.
+    /// coordinates sit in its shared ones. One file only, with text or JSON output. Off by default: a real project's
+    /// site gives its building's address away, and reading it is a pass over the file's records (on a 95 MB model,
+    /// measured at about 0.35 s with a peak near 0.8 GB, a second pass included). With `--redact`, the site is
+    /// replaced by its marker.
     #[arg(long)]
     site: bool,
 }
@@ -107,6 +109,11 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     }
     if cli.extract_preview.is_some() {
         anyhow::bail!("--extract-preview needs exactly one file");
+    }
+    if cli.site {
+        anyhow::bail!(
+            "--site reads one file's site: give exactly one file, with text or JSON output"
+        );
     }
     let files = collect_files(&cli.paths, !cli.no_recurse)?;
     if files.is_empty() {

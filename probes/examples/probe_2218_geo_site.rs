@@ -24,6 +24,10 @@
 //!   stable lat_deg=.. lon_deg=.. origin_ft=e,n,z turn_deg=.. name=..
 //!                                             what RevitFile::site_location returns (or `stable none`)
 //!
+//! Its output gives a project's latitude, longitude, place name and position in full, which pin a building:
+//! a reporter running it on a file that cannot leave their machine should not post the output as it is
+//! (`rvt-info --site --redact` gives the marker instead).
+//!
 //! Verify: compare each `site` line's lat and lon with the model's Revit
 //! export `IFCSITE(...,(d,m,s,u),(d,m,s,u),...)`.
 //!
