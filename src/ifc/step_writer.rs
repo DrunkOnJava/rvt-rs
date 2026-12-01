@@ -2273,10 +2273,28 @@ impl StepWriter<'_> {
             axis_placement,
             format!("IFCAXIS2PLACEMENT3D(#{origin},#{z_axis},#{x_axis})"),
         );
+        // True north only with the site (`--site`): without it the context
+        // stays as it was, byte for byte.
+        let true_north = match model.site_reference {
+            Some(site) => {
+                let north = self.id();
+                self.emit_entity(
+                    north,
+                    format!(
+                        "IFCDIRECTION(({:.15},{:.15}))",
+                        site.true_north[0], site.true_north[1]
+                    ),
+                );
+                format!("#{north}")
+            }
+            None => "$".to_string(),
+        };
         let geom_ctx = self.id();
         self.emit_entity(
             geom_ctx,
-            format!("IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#{axis_placement},$)"),
+            format!(
+                "IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#{axis_placement},{true_north})"
+            ),
         );
 
         // Root project.

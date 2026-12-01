@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Compare an rvt-rs IFC's IfcSite latitude and longitude with Revit's export of the same model.
+"""Compare an rvt-rs IFC's site (IfcSite latitude and longitude, and true north) with Revit's export of it.
 
 `rvt-ifc --site` writes the project's site as IfcSite RefLatitude and RefLongitude (#2218, RE-505), as
 Revit's export does: degrees, minutes, seconds and millionths of a second, each cut toward zero and each
-carrying the sign. Without `--site` rvt-rs writes neither. Usage:
+carrying the sign. It also writes true north as the model context's TrueNorth, in rvt-rs's unturned internal
+frame; Revit's export writes north as +y and turns the IfcSite placement instead. Each file's north is taken
+into its own site's frame (TrueNorth turned back by the IfcSite placement's turn; an absent TrueNorth is +y,
+as IFC4 defines it) and the two angles are compared within 1e-6 degrees. Without `--site` rvt-rs writes
+none of these. Usage:
 
     site_vs_ifc.py <rvt-rs.ifc> <revit-export.ifc>
 
@@ -14,10 +18,13 @@ output is public, and a held-out model's or a sample's position stays out of it.
 directly (the first IFCSITE of each file), so a large export costs one pass over its text. Exit status 0
 unless a file cannot be read.
 """
+import math
 import re
 import sys
 
 SITE = re.compile(r"=\s*IFCSITE\s*\(", re.IGNORECASE)
+ROW = re.compile(r"^#(\d+)\s*=\s*([A-Z0-9_]+)\s*\(")
+KEPT = ("IFCSITE", "IFCLOCALPLACEMENT", "IFCAXIS2PLACEMENT3D", "IFCDIRECTION", "IFCGEOMETRICREPRESENTATIONCONTEXT")
 
 
 def arguments(text, start):
@@ -55,15 +62,48 @@ def arguments(text, start):
     raise ValueError("unterminated IFCSITE")
 
 
-def site_angles(path):
+def read_rows(path):
+    """The rows of the few entity types this reads, by id: (type, attributes)."""
+    rows = {}
     with open(path, encoding="utf-8", errors="replace") as f:
-        text = f.read()
-    match = SITE.search(text)
-    if match is None:
+        for line in f:
+            match = ROW.match(line.strip())
+            if match and match.group(2).upper() in KEPT:
+                rows[match.group(1)] = (match.group(2).upper(), arguments(line.strip(), match.end() - 1))
+    return rows
+
+
+def direction(rows, ref):
+    row = rows.get(ref.lstrip("#")) if ref and ref.startswith("#") else None
+    if row is None or row[0] != "IFCDIRECTION":
         return None
-    attrs = arguments(text, match.end() - 1)
-    # IfcSite: ... CompositionType (8), RefLatitude (9), RefLongitude (10), counting from 0.
-    return tuple(angle(attrs[i]) if len(attrs) > i else None for i in (9, 10))
+    return [float(v) for v in re.findall(r"-?[0-9.]+(?:E[-+]?[0-9]+)?", row[1][0], re.IGNORECASE)]
+
+
+def site_angles(path):
+    """(latitude, longitude, north): the compound angles as written, and north's angle in degrees in the
+    site's own frame, counter-clockwise from its x axis; None for what the file does not write."""
+    rows = read_rows(path)
+    site = next((attrs for kind, attrs in rows.values() if kind == "IFCSITE"), None)
+    if site is None:
+        return None
+    # IfcSite: ... ObjectPlacement (5), CompositionType (8), RefLatitude (9), RefLongitude (10), from 0.
+    latitude, longitude = (angle(site[i]) if len(site) > i else None for i in (9, 10))
+    context = next((attrs for kind, attrs in rows.values()
+                    if kind == "IFCGEOMETRICREPRESENTATIONCONTEXT" and len(attrs) > 5 and attrs[1] == "'Model'"), None)
+    north_vector = direction(rows, context[5]) if context and context[5] != "$" else [0.0, 1.0]
+    placement_turn = 0.0
+    placement = rows.get(site[5].lstrip("#")) if site[5].startswith("#") else None
+    if placement and placement[0] == "IFCLOCALPLACEMENT" and placement[1][1].startswith("#"):
+        axis = rows.get(placement[1][1].lstrip("#"))
+        if axis and len(axis[1]) > 2 and axis[1][2] != "$":
+            x = direction(rows, axis[1][2])
+            if x:
+                placement_turn = math.degrees(math.atan2(x[1], x[0]))
+    north = None
+    if north_vector:
+        north = (math.degrees(math.atan2(north_vector[1], north_vector[0])) - placement_turn) % 360.0
+    return latitude, longitude, north, context is not None and context[5] != "$"
 
 
 def angle(raw):
@@ -101,7 +141,16 @@ def main(argv):
         else:
             verdict = f"DIFFERENT by {abs(micro(a) - micro(b))} millionths of a second"
         print(f"site {name}: {verdict}")
-    print(f"site: {equal} of 2 EQUAL")
+    if not ours[3]:
+        north = "rvt-rs writes none"
+    elif ours[2] is None or theirs[2] is None:
+        north = "NOT MEASURED (a TrueNorth that is not an IfcDirection)"
+    else:
+        gap = abs((ours[2] - theirs[2] + 180.0) % 360.0 - 180.0)
+        north = "EQUAL within 1e-6 deg" if gap < 1e-6 else f"DIFFERENT by {gap:.6f} deg"
+        equal += gap < 1e-6
+    print(f"site north: {north}")
+    print(f"site: {equal} of 3 EQUAL")
     return 0
 
 

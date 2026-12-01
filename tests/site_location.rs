@@ -396,6 +396,21 @@ fn ifc_site_angles(path: &Path) -> (Option<Vec<i64>>, Option<Vec<i64>>) {
     (angle(9), angle(10))
 }
 
+/// The model context's TrueNorth in a STEP file: `None` for `$`.
+fn ifc_true_north(path: &Path) -> Option<Vec<f64>> {
+    let text = std::fs::read_to_string(path).expect("read the IFC");
+    let rows = rows(&text);
+    let context = rows
+        .values()
+        .find(|row| {
+            row.starts_with("IFCGEOMETRICREPRESENTATIONCONTEXT(") && row.contains("'Model'")
+        })
+        .expect("a model context");
+    let north = arguments(context).get(5)?.clone();
+    let direction = referred(&rows, &north)?;
+    Some(numbers(arguments(direction).first()?))
+}
+
 /// #2218 step 4: `rvt-ifc --site` writes `IfcSite`'s RefLatitude and RefLongitude exactly as Revit's export of
 /// RE1 Architecture writes them, and nothing without `--site`.
 #[test]
@@ -442,8 +457,19 @@ fn site_location_equals_in_the_ifc_export() {
                 "the export writes the site"
             );
             assert_eq!(ours, theirs, "IfcSite RefLatitude and RefLongitude");
+            // RE1's site is not turned, so north is the internal +y, as Revit's export writes it.
+            let north = ifc_true_north(&path).expect("a TrueNorth");
+            assert!(
+                north.len() == 2 && north[0].abs() < 1e-12 && (north[1] - 1.0).abs() < 1e-12,
+                "RE1's true north is {north:?}"
+            );
         } else {
             assert_eq!(ours, (None, None), "a site written without --site");
+            assert_eq!(
+                ifc_true_north(&path),
+                None,
+                "a TrueNorth written without --site"
+            );
         }
     }
 }
@@ -479,5 +505,46 @@ fn site_location_absent_from_family_exports() {
         ifc_site_angles(&path),
         (None, None),
         "a family's IFC carries a site"
+    );
+}
+
+/// The BIM4LCA office's site is turned +40.330079° (RE-505): `rvt-ifc --site` writes true north turned the other way
+/// in the internal frame, `(sin t, cos t)`, and the latitude and longitude RE-505 read from Revit's export, so a map
+/// that places the file by its site gets both where it is and which way it faces.
+#[test]
+fn site_location_turned_in_the_ifc_export() {
+    let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_NORDIC_LCA_DIR is not set");
+        return;
+    };
+    let rvt = dir.join("ARK_NordicLCA_Office_Concrete_As-Built.rvt");
+    assert!(rvt.exists(), "{} must be in the corpus", rvt.display());
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("site-location");
+    std::fs::create_dir_all(&out).expect("create the output folder");
+    let path = out.join("office-as-built-site.ifc");
+    let output = Command::new(env!("CARGO_BIN_EXE_rvt-ifc"))
+        .arg(&rvt)
+        .arg("-o")
+        .arg(&path)
+        .arg("--site")
+        .output()
+        .expect("run rvt-ifc");
+    assert!(
+        output.status.success(),
+        "rvt-ifc failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        ifc_site_angles(&path),
+        (Some(vec![60, 28, 29, 46936]), Some(vec![25, 5, 41, 750335])),
+        "the office's latitude and longitude"
+    );
+    let turn = 40.330_078_591_656_84_f64.to_radians();
+    let north = ifc_true_north(&path).expect("a TrueNorth");
+    assert!(
+        north.len() == 2
+            && (north[0] - turn.sin()).abs() < 1e-12
+            && (north[1] - turn.cos()).abs() < 1e-12,
+        "the office's true north is {north:?}"
     );
 }
