@@ -666,9 +666,11 @@ that release, or blank where the class is not in that release's list.
 **What it reads (#2230).** Each release's list comes from one file, Autodesk's
 sample *family* of that year (`racbasicsamplefamily-<year>.rfa`, or
 `rac_basic_sample_family-<year>.rfa`, from `RVT_SAMPLES_DIR`), and only from the
-first 64 KB of its `Formats/Latest`. A family's schema lists the classes a family
-document uses, not every class Revit has, so a blank cell says a class is absent
-from that year's sample family within that scan, not that Revit removed it.
+first 64 KB of its `Formats/Latest`. A family's list need not hold every class a
+project's does: `ActiveGeoLocationTrackingElement` is in the lists of Revit 2023 to
+2026 project saves and not in those years' sample families'. So a blank cell says
+a class is absent from that year's sample family within that scan, not that
+Revit removed it.
 
 Dataset totals:
 
@@ -693,9 +695,9 @@ Dataset totals:
   `Formats/Latest` of project saves of Revit 2023 to 2026 (at about byte 32,000
   to 36,000, inside the 64 KB the scan reads), and its records are read on
   2023 to 2027 projects (RE-505). The table leaves it blank after 2016 because
-  it reads only the sample families, whose schema stopped listing that project
-  class; so none of the 52 is shown to be removed from Revit, only from those
-  families' lists.
+  it reads only the sample families, whose lists hold it in 2016 and not after;
+  so none of the 52 is shown to be removed from Revit, only from those families'
+  lists.
 
 Illustrative shift pattern for `AbsCurveGStep`:
 
