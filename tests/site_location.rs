@@ -255,3 +255,26 @@ fn site_location_turned_bim4lca_office() {
         "the office's turn is {turn}°"
     );
 }
+
+#[test]
+fn site_location_absent_on_families() {
+    let Some(dir) = std::env::var_os("RVT_SAMPLES_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_SAMPLES_DIR is not set");
+        return;
+    };
+    // A family has no project site; 2022 is outside the native reader's releases and must not fail rvt-info.
+    for year in [2022, 2023, 2024] {
+        let family = dir.join(format!("racbasicsamplefamily-{year}.rfa"));
+        assert!(
+            family.exists(),
+            "{} must be in the samples",
+            family.display()
+        );
+        let info = rvt_info(&family, false);
+        assert!(
+            info.get("site").is_none(),
+            "{year} family: rvt-info gives a site: {}",
+            info["site"]
+        );
+    }
+}
