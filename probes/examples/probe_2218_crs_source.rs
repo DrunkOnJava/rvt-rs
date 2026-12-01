@@ -19,7 +19,11 @@
 //! Output, one line per item:
 //!   setup <stream> @<offset> epsg=<code|empty|none> crs=<name|empty|none> site_placement=<n|none>
 //!                                 each stored setup (a JSON object holding `IFCVersion`)
-//!   setups <n>                    how many were found
+//!   setups <n>                    how many were found (copies of one setup count apart)
+//!   count <text> u16=<n> u8=<n>   occurrences over every partition, in UTF-16LE and UTF-8, of the
+//!                                 key `GeoRefEPSGCode` (a setup in any form names it) and of the two
+//!                                 markers revit-ifc reads a site's CRS definition by,
+//!                                 `ProjectedCoordinateSystem` and `EPSG Code`
 //!   unread <stream>: <error>      a partition that could not be inflated
 //!
 //! A setup can hold local file paths and its own name, so only these three keys
@@ -41,6 +45,8 @@ fn main() -> anyhow::Result<()> {
         .ok_or_else(|| anyhow::anyhow!("usage: probe_2218_crs_source MODEL.rvt"))?;
     let mut rf = RevitFile::open(&path)?;
     let mut found = 0usize;
+    let texts = ["GeoRefEPSGCode", "ProjectedCoordinateSystem", "EPSG Code"];
+    let mut counts = [(0usize, 0usize); 3];
     for stream in rf.partition_stream_names() {
         let inflated = match rf.inflated_partition(&stream) {
             Ok(inflated) => inflated,
@@ -50,6 +56,11 @@ fn main() -> anyhow::Result<()> {
             }
         };
         let buf = inflated.bytes();
+        for (text, (u16s, u8s)) in texts.iter().zip(counts.iter_mut()) {
+            let wide: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            *u16s += memchr::memmem::find_iter(buf, &wide).count();
+            *u8s += memchr::memmem::find_iter(buf, text.as_bytes()).count();
+        }
         let mut from = 0;
         while let Some(at) = memchr::memmem::find(&buf[from..], b"{\0\"\0") {
             let start = from + at;
@@ -82,6 +93,9 @@ fn main() -> anyhow::Result<()> {
         }
     }
     println!("setups {found}");
+    for (text, (u16s, u8s)) in texts.iter().zip(counts) {
+        println!("count {text} u16={u16s} u8={u8s}");
+    }
     Ok(())
 }
 
