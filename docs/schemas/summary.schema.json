@@ -243,8 +243,8 @@
             },
             "longitude_degrees": {
               "type": "number",
-              "minimum": -360,
-              "maximum": 360
+              "minimum": -180,
+              "maximum": 180
             },
             "internal_origin_in_shared_feet": {
               "type": "array",

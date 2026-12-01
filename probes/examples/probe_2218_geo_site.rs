@@ -21,6 +21,8 @@
 //!                                             every object of that record's graph, whole
 //!   site <id> lat=<d,m,s,u> lon=<d,m,s,u> tz=<h> elev=<x> winter=<x> clear=<x>
 //!                                             each GeoSite object's values
+//!   stable lat_deg=.. lon_deg=.. origin_ft=e,n,z turn_deg=.. name=..
+//!                                             what RevitFile::site_location returns (or `stable none`)
 //!
 //! Verify: compare each `site` line's lat and lon with the model's Revit
 //! export `IFCSITE(...,(d,m,s,u),(d,m,s,u),...)`.
@@ -137,6 +139,20 @@ fn main() -> anyhow::Result<()> {
             ..Options::default()
         }
     };
+    // The stable entry point's answer (RevitFile::site_location), which tools/re/geo_site_vs_ifc.py also checks.
+    match rf.site_location() {
+        Some(site) => println!(
+            "stable lat_deg={:.12} lon_deg={:.12} origin_ft={:.9},{:.9},{:.9} turn_deg={:.12} name={}",
+            site.latitude_degrees,
+            site.longitude_degrees,
+            site.internal_origin_in_shared_feet[0],
+            site.internal_origin_in_shared_feet[1],
+            site.internal_origin_in_shared_feet[2],
+            site.internal_x_axis_turn_degrees,
+            site.name.as_deref().unwrap_or("-"),
+        ),
+        None => println!("stable none"),
+    }
     extract_graphs(&mut rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());

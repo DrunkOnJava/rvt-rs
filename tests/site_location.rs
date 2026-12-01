@@ -4,7 +4,8 @@
 //! in the export's `RefLatitude` and `RefLongitude` (degrees, minutes, seconds and millionths, which the export cuts),
 //! the internal origin is the export's `IfcSite` placement location in feet within 1e-6 ft, and the turn is its x
 //! axis's within 1e-6°. With `--redact` the site is the redaction marker. Corpus-gated through
-//! `RVT_PROJECT_CORPUS_DIR`; RE1 Architecture must be there when it is set.
+//! `RVT_PROJECT_CORPUS_DIR` (RE1 Architecture must be there when it is set) and, for a site whose turn is not zero,
+//! `RVT_NORDIC_LCA_DIR`'s as-built office (+40.330079°).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -119,6 +120,93 @@ fn rvt_info(model: &Path, redact: bool) -> serde_json::Value {
     serde_json::from_slice(&output.stdout).expect("rvt-info --json is JSON")
 }
 
+/// Checks one model's `rvt-info` site against its Revit export; returns the turn it read, in degrees.
+fn check(name: &str, rvt: &Path, ifc: &Path) -> f64 {
+    let info = rvt_info(rvt, false);
+    let site = info
+        .get("site")
+        .unwrap_or_else(|| panic!("{name}: rvt-info gives no site"));
+    let number = |key: &str| {
+        site[key]
+            .as_f64()
+            .unwrap_or_else(|| panic!("{name}: no {key}"))
+    };
+    let text = std::fs::read_to_string(ifc).expect("read the export");
+    let rows = rows(&text);
+    let site_row = rows
+        .values()
+        .find(|r| r.starts_with("IFCSITE("))
+        .expect("the export has an IfcSite");
+    let site_args = arguments(site_row);
+    // IfcSite: GlobalId, OwnerHistory, Name, Description, ObjectType, ObjectPlacement, Representation,
+    // LongName, CompositionType, RefLatitude, RefLongitude, RefElevation, ...
+    for (key, argument) in [
+        ("latitude_degrees", &site_args[9]),
+        ("longitude_degrees", &site_args[10]),
+    ] {
+        let theirs =
+            compound_seconds(argument).unwrap_or_else(|| panic!("{name}: {key} in the export"));
+        let ours = number(key) * 3600.0;
+        // The export cuts the millionths, so |ours| lies in [|theirs|, |theirs| + 1e-6 s), with the same sign.
+        assert!(
+            ours.signum() == theirs.signum() || theirs == 0.0,
+            "{name}: {key} sign"
+        );
+        let gap = ours.abs() - theirs.abs();
+        assert!(
+            (-1e-9..1e-6 + 1e-9).contains(&gap),
+            "{name}: {key} {ours} s against the export's {theirs} s"
+        );
+    }
+    let placement = referred(&rows, &site_args[5]).expect("the site placement");
+    let placement_args = arguments(placement);
+    assert_eq!(
+        placement_args[0], "$",
+        "{name}: the site is placed relative to nothing"
+    );
+    let axis = referred(&rows, &placement_args[1]).expect("the axis placement");
+    let axis_args = arguments(axis);
+    let unit = feet_per_unit(&rows);
+    let location: Vec<f64> =
+        numbers(&arguments(referred(&rows, &axis_args[0]).expect("the location"))[0])
+            .iter()
+            .map(|v| v * unit)
+            .collect();
+    let ours = site["internal_origin_in_shared_feet"]
+        .as_array()
+        .expect("an origin");
+    assert_eq!(location.len(), 3, "{name}: a 3D site location");
+    for (axis_name, (mine, theirs)) in ["east", "north", "elevation"]
+        .iter()
+        .zip(ours.iter().zip(&location))
+    {
+        let mine = mine.as_f64().expect("a number");
+        assert!(
+            (mine - theirs).abs() < 1e-6,
+            "{name}: {axis_name} {mine} ft against the export's {theirs} ft"
+        );
+    }
+    // An omitted RefDirection is the x axis.
+    let export_turn = match axis_args.get(2).map(String::as_str) {
+        None | Some("$") => 0.0,
+        Some(reference) => {
+            let x = numbers(&arguments(referred(&rows, reference).expect("the x axis"))[0]);
+            x[1].atan2(x[0]).to_degrees()
+        }
+    };
+    let turn = number("internal_x_axis_turn_degrees");
+    assert!(
+        (turn - export_turn).abs() < 1e-6,
+        "{name}: turn {turn}° against the export's {export_turn}°"
+    );
+    assert_eq!(
+        rvt_info(rvt, true)["site"],
+        serde_json::Value::String("<redacted: site location>".into()),
+        "{name}: --redact replaces the site with its marker"
+    );
+    turn
+}
+
 #[test]
 fn site_location_equals_revits_export() {
     let Some(dir) = std::env::var_os("RVT_PROJECT_CORPUS_DIR").map(PathBuf::from) else {
@@ -140,89 +228,30 @@ fn site_location_equals_revits_export() {
             );
             continue;
         }
-        let info = rvt_info(&rvt, false);
-        let site = info
-            .get("site")
-            .unwrap_or_else(|| panic!("{name}: rvt-info gives no site"));
-        let number = |key: &str| {
-            site[key]
-                .as_f64()
-                .unwrap_or_else(|| panic!("{name}: no {key}"))
-        };
-        let text = std::fs::read_to_string(&ifc).expect("read the export");
-        let rows = rows(&text);
-        let site_row = rows
-            .values()
-            .find(|r| r.starts_with("IFCSITE("))
-            .expect("the export has an IfcSite");
-        let site_args = arguments(site_row);
-        // IfcSite: GlobalId, OwnerHistory, Name, Description, ObjectType, ObjectPlacement, Representation,
-        // LongName, CompositionType, RefLatitude, RefLongitude, RefElevation, ...
-        for (key, argument) in [
-            ("latitude_degrees", &site_args[9]),
-            ("longitude_degrees", &site_args[10]),
-        ] {
-            let theirs =
-                compound_seconds(argument).unwrap_or_else(|| panic!("{name}: {key} in the export"));
-            let ours = number(key) * 3600.0;
-            // The export cuts the millionths, so |ours| lies in [|theirs|, |theirs| + 1e-6 s), with the same sign.
-            assert!(
-                ours.signum() == theirs.signum() || theirs == 0.0,
-                "{name}: {key} sign"
-            );
-            let gap = ours.abs() - theirs.abs();
-            assert!(
-                (-1e-9..1.000_001e-6).contains(&gap),
-                "{name}: {key} {ours} s against the export's {theirs} s"
-            );
-        }
-        let placement = referred(&rows, &site_args[5]).expect("the site placement");
-        let placement_args = arguments(placement);
-        assert_eq!(
-            placement_args[0], "$",
-            "{name}: the site is placed relative to nothing"
-        );
-        let axis = referred(&rows, &placement_args[1]).expect("the axis placement");
-        let axis_args = arguments(axis);
-        let unit = feet_per_unit(&rows);
-        let location: Vec<f64> =
-            numbers(&arguments(referred(&rows, &axis_args[0]).expect("the location"))[0])
-                .iter()
-                .map(|v| v * unit)
-                .collect();
-        let ours = site["internal_origin_in_shared_feet"]
-            .as_array()
-            .expect("an origin");
-        assert_eq!(location.len(), 3, "{name}: a 3D site location");
-        for (axis_name, (mine, theirs)) in ["east", "north", "elevation"]
-            .iter()
-            .zip(ours.iter().zip(&location))
-        {
-            let mine = mine.as_f64().expect("a number");
-            assert!(
-                (mine - theirs).abs() < 1e-6,
-                "{name}: {axis_name} {mine} ft against the export's {theirs} ft"
-            );
-        }
-        // An omitted RefDirection is the x axis.
-        let export_turn = match axis_args.get(2).map(String::as_str) {
-            None | Some("$") => 0.0,
-            Some(reference) => {
-                let x = numbers(&arguments(referred(&rows, reference).expect("the x axis"))[0]);
-                x[1].atan2(x[0]).to_degrees()
-            }
-        };
-        let turn = number("internal_x_axis_turn_degrees");
-        assert!(
-            (turn - export_turn).abs() < 1e-6,
-            "{name}: turn {turn}° against the export's {export_turn}°"
-        );
-        assert_eq!(
-            rvt_info(&rvt, true)["site"],
-            serde_json::Value::String("<redacted: site location>".into()),
-            "{name}: --redact replaces the site with its marker"
-        );
+        check(name, &rvt, &ifc);
         read += 1;
     }
+    eprintln!("site_location: {read} project models read");
     assert!(read >= 1, "no model was read");
+}
+
+#[test]
+fn site_location_turned_bim4lca_office() {
+    let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_NORDIC_LCA_DIR is not set");
+        return;
+    };
+    let rvt = dir.join("ARK_NordicLCA_Office_Concrete_As-Built.rvt");
+    let ifc = dir.join("ARK_NordicLCA_Office_Concrete_As-Built_Revit.ifc");
+    assert!(
+        rvt.exists() && ifc.exists(),
+        "the as-built office and its Revit export must be in {}",
+        dir.display()
+    );
+    // A turned site, so a transposed matrix or a flipped sign cannot pass.
+    let turn = check("BIM4LCA office as built", &rvt, &ifc);
+    assert!(
+        (turn - 40.330079).abs() < 1e-5,
+        "the office's turn is {turn}°"
+    );
 }

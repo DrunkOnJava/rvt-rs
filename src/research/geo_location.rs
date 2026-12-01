@@ -174,7 +174,7 @@ pub fn read(rf: &mut RevitFile) -> anyhow::Result<Option<ActiveSite>> {
     if !latitude.is_finite()
         || !longitude.is_finite()
         || latitude.abs() > half_pi
-        || longitude.abs() > 2.0 * pi
+        || longitude.abs() > pi
     {
         return Ok(None);
     }

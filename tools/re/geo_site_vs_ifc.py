@@ -121,6 +121,7 @@ def main():
     axis = ref(rows, lp.group(2)) if lp and lp.group(1) == "$" else ""
     body = re.match(r"IFCAXIS2PLACEMENT3D\((.*)\)$", axis.replace(" ", ""), re.I)
     parts = re.findall(r"#\d+|\$", body.group(1)) if body else []
+    export_angle = export_location = None
     if len(parts) != 3 or parts[0] == "$":
         print(f"export IfcSite placement: NOT MEASURED (not an unrelated IfcAxis2Placement3D: {placement[:80]!r})")
     else:
@@ -139,6 +140,7 @@ def main():
             m, o = trf["m_3x3"], trf["m_or"]
             back = [-sum(m[j][i] * o[j] for j in range(3)) for i in range(3)]
             want = [v * unit for v in loc]
+            export_location = want
             diff = [back[i] - want[i] for i in range(3)]
             print(f"origin: rvt -M^T m_or {[round(v, 6) for v in back]} ft, export {[round(v, 6) for v in want]} ft; "
                   f"{'EQUAL' if max(abs(d) for d in diff) < 1e-6 else 'DIFFERENT'} within 1e-6 ft (difference {diff})")
@@ -161,6 +163,22 @@ def main():
     for mc in (r for r in rows.values() if r.upper().startswith("IFCMAPCONVERSION(")):
         crs = ref(rows, re.findall(r"#\d+", mc)[1]) if len(re.findall(r"#\d+", mc)) > 1 else ""
         print(f"export {mc[:160]} | {crs[:120]}")
+    # RevitFile::site_location's own answer, which rvt-info prints, against the same export values.
+    stable = next((line for line in open(probe, encoding="utf-8", errors="replace") if line.startswith("stable ")), None)
+    if stable is None or stable.strip() == "stable none":
+        print(f"stable: NOT MEASURED ({'no stable line' if stable is None else 'site_location() gave none'})")
+    else:
+        fields = dict(part.split("=", 1) for part in stable.split()[1:] if "=" in part)
+        s_lat, s_lon = dms(math.radians(float(fields["lat_deg"]))), dms(math.radians(float(fields["lon_deg"])))
+        s_origin = [float(v) for v in fields["origin_ft"].split(",")]
+        s_turn = float(fields["turn_deg"])
+        print(f"stable latitude: {s_lat} {'EQUAL' if tuples and s_lat == tuples[0] else 'DIFFERENT'}")
+        print(f"stable longitude: {s_lon} {'EQUAL' if len(tuples) > 1 and s_lon == tuples[1] else 'DIFFERENT'}")
+        if export_angle is not None:
+            print(f"stable turn: {s_turn:.9f} deg {'EQUAL' if abs(s_turn - export_angle) < 1e-6 else 'DIFFERENT'} within 1e-6 deg")
+        if export_location is not None:
+            diff = [s_origin[i] - export_location[i] for i in range(3)]
+            print(f"stable origin: {'EQUAL' if max(abs(d) for d in diff) < 1e-6 else 'DIFFERENT'} within 1e-6 ft (difference {diff})")
     header = re.search(r"CoordinateReference \[[^\]]*\]", text[:4000])
     print(f"export header: {header.group(0) if header else 'none'}")
 
