@@ -665,10 +665,10 @@ grammar (`RevitFile::schema_classes`, #154) and writes one row per class name,
 one column per Revit release, each cell that release's tag, or blank where the
 release's schema does not define the class. A class's tag is its definition
 ordinal, 12 for the first class. Each release is read from its Autodesk sample
-family (`racbasicsamplefamily-<year>.rfa`); a release's schema is the same in
-every file of that release (the 2024 family's and Core Interior 2024's, and the
-2025 family's and RE1 Architecture's, are byte-identical), and every one parsed
-to its end.
+family (`racbasicsamplefamily-<year>.rfa`). On the two pairs compared, a
+release's schema is the same in a family and a project: the 2024 family's and
+Core Interior 2024's are byte-identical, and so are the 2025 family's and RE1
+Architecture's. Every release's schema parsed to its end.
 
 Dataset totals:
 
@@ -686,9 +686,15 @@ first published here (`examples/tag_drift.rs`, removed) kept a class only where
 the 16-bit word after its name had bit 15 set, and only in the first 64 KB of
 the stream. That word is the tag of the class's base, never the class's own
 (RE-146; `formats::ClassEntry::tag`): on all 852 cells the two tables fill, it is
-one more than the class's tag. So it listed 122 classes with tags one too high,
-and left a class blank where its base is referred to without the flag or where
-the class lies past 64 KB. It called 52 classes removed by 2026: 43 of them are
+one more than the class's tag, the base being defined inline right after it.
+So it listed 122 classes under their bases' tags, and left a class blank where
+that word has bit 15 clear or where the class lies past 64 KB. For
+`ActiveGeoLocationTrackingElement` the word is 0x8077 in 2016 and 0x0025 from
+2017, the tag of `Element`, its base, defined earlier and so referred to without
+the flag. The crate's `formats::parse_schema` reads the same word
+(`ClassEntry::tag`), so a tag it gives is the base's: for `ArcWall` it gives
+0x0191 in 2023 and 0x019c in 2024, the tags of `VWall`, defined right after it;
+`ArcWall`'s own, which this table records, are 0x0190 and 0x019b. It called 52 classes removed by 2026: 43 of them are
 still in the 2026 schema past the first 64 KB with the flag set, 7 are in it
 without the flag (among them `ActiveGeoLocationTrackingElement`, which is in
 every release and whose records RE-505 reads), and only `AllowGStyleDrawFilter`
