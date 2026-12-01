@@ -71,10 +71,12 @@
 # MEASURE_MODELS, when set, keeps only the models whose names match one of
 # its patterns (e.g. "nordic-office-* core-interior"); MEASURE_SKIP, when set,
 # leaves out the models whose names match one of its patterns, which is how
-# the workflow's shards split the models between runners. Both apply to
-# Autodesk's samples too, by the name of the folder each is written to,
-# sample-<year>-<file> (#2232): a sample they leave out is neither exported nor
-# probed, and the same-project gates count it as absent. MEASURE_SCORERS, when
+# the workflow's shards split the models between runners. A pattern that names
+# samples (one starting `sample-`, matched against the folder each is written
+# to, sample-<year>-<file>) keeps only the samples it matches (#2232): a sample
+# left out is neither exported nor probed, and the same-project gates count it
+# as absent. A filter with no such pattern, such as "-" or reference models
+# alone, leaves the samples to SAMPLE_DIR as before. MEASURE_SCORERS, when
 # set, runs on the models only the steps it names: tools/re scorers, and
 # info, gltf, schema and witness ("none" for none of them; rvt-gltf runs
 # when a .glb scorer or gltf is named). A tools/re script it names that is
@@ -243,9 +245,26 @@ wanted_model() { # name
   done
   return 1
 }
-# A sample by its folder's name, sample-<year>-<file> (#2232).
+# A sample by its folder's name, sample-<year>-<file> (#2232), and only by the
+# patterns that name samples: reports' commands pass "-" or reference models
+# with samples=true to measure every sample.
+SAMPLE_PATTERNS=()
+for pattern in "${MODEL_PATTERNS[@]}"; do
+  case "$pattern" in sample-*) SAMPLE_PATTERNS+=("$pattern") ;; esac
+done
 wanted_sample() { # sample
-  wanted_model "$(basename "$(sample_dir "$1")")"
+  local name pattern
+  name=$(basename "$(sample_dir "$1")")
+  for pattern in "${SKIP_PATTERNS[@]}"; do
+    # shellcheck disable=SC2254 # each is a pattern
+    case "$name" in $pattern) return 1 ;; esac
+  done
+  [ "${#SAMPLE_PATTERNS[@]}" -gt 0 ] || return 0
+  for pattern in "${SAMPLE_PATTERNS[@]}"; do
+    # shellcheck disable=SC2254 # each is a pattern
+    case "$name" in $pattern) return 0 ;; esac
+  done
+  return 1
 }
 wanted() { # step
   local step

@@ -29,8 +29,9 @@
 #   SAMPLES      Measure's `samples` input; without `true` no sample is exported.
 #   SAMPLE_YEARS Measure's `sample_years` input, the first and last year of the
 #                samples fetched; empty is all of them.
-#   MODELS       Measure's `models` input: a sample its patterns leave out is
-#                not exported (#2232), so it is not expected here.
+#   MODELS       Measure's `models` input: a sample its patterns naming samples
+#                (`sample-...`) leave out is not exported (#2232), so it is not
+#                expected here; a filter with no such pattern keeps them all.
 # A sample whose earlier saves are not in the run is marked SKIPPED by the
 # measuring script, and one with only some PARTIAL; both print a notice and
 # neither is a pass. A run with ifc_flags is SKIPPED too, since the check is
@@ -59,7 +60,11 @@ fi
 read -ra range <<< "${SAMPLE_YEARS:-}"
 low="${range[0]:-0}"
 high="${range[1]:-9999}"
-read -ra patterns <<< "${MODELS:-}"
+read -ra all_patterns <<< "${MODELS:-}"
+patterns=()
+for pattern in "${all_patterns[@]}"; do
+  case "$pattern" in sample-*) patterns+=("$pattern") ;; esac
+done
 kept() { # name: whether Measure's models filter keeps the sample
   local pattern
   [ "${#patterns[@]}" -gt 0 ] || return 0

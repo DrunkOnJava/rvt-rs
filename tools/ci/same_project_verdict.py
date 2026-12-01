@@ -19,8 +19,9 @@ Usage: same_project_verdict.py RESULTS_DIR [--flags=FLAGS] [--samples=true|false
                                [--measure-result=RESULT] [--models=PATTERNS]
 The `=` forms are what a caller passes: argparse reads a separate value that starts
 with `--` as another option, and `--saved-meshes` is a value `ifc_flags` takes.
-`--models` is Measure's `models` input: a sample its patterns leave out is not
-exported (#2232), so a run that leaves out any save the gates read is NOT MEASURED.
+`--models` is Measure's `models` input: a sample its patterns naming samples (`sample-...`) leave
+out is not exported (#2232), so a run that leaves out any save the gates read is NOT MEASURED; a
+filter with no such pattern keeps every sample.
 Prints a JSON object: conclusion, title, summary.
 """
 import argparse
@@ -141,8 +142,9 @@ def gate_saves(sample_years):
 
 
 def left_out(models, sample_years):
-    """The gates' saves that Measure's `models` patterns leave out (bash `case` globs, as fnmatch reads them)."""
-    patterns = (models or "").split()
+    """The gates' saves that Measure's `models` patterns naming samples leave out (bash `case` globs, as
+    fnmatch reads them); none when no pattern names samples."""
+    patterns = [pattern for pattern in (models or "").split() if pattern.startswith("sample-")]
     if not patterns:
         return []
     return [name for name in gate_saves(sample_years) if not any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)]

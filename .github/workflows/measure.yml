@@ -88,8 +88,10 @@
 # turns the run red on a difference; without `samples=true` it does not run,
 # and the summary says so.
 #
-# `models` keeps only the models whose names match its patterns, Autodesk's
-# samples included by their folder names, sample-<year>-<file> (#2232), and
+# `models` keeps only the models whose names match its patterns; a pattern
+# naming Autodesk's samples by their folder names, sample-<year>-<file>, keeps
+# only the samples it matches, while a filter with none leaves the samples to
+# `samples` and `sample_years` (#2232); and
 # `scorers` runs only the steps it names on them (tools/re scorers, and info,
 # gltf, schema and witness; "none" for none), so a probe's run spends nothing
 # on the full scorer suite. `probe` and `probe_scorer` may each name several,
@@ -237,7 +239,7 @@ on:
         required: false
         default: false
       models:
-        description: Only the models whose names match these patterns (e.g. "nordic-office-* core-interior"; a sample is sample-<year>-<file>, e.g. "sample-2025-*"), empty for every model fetched
+        description: Only the models whose names match these patterns (e.g. "nordic-office-* core-interior"); a pattern starting sample- (sample-<year>-<file>, e.g. "sample-2025-*") also keeps only the samples it matches, and without one every sample fetched is kept; empty for every model fetched
         required: false
         default: ""
       scorers:
@@ -420,8 +422,7 @@ jobs:
                              for name, model in offices.items()]
               if flag("SAMPLES"):
                   # Every sample's name, sample-<year>-<file>, and no reference
-                  # model's, so these shards measure samples only (#2232: the
-                  # pattern reaches samples too, so it must keep them).
+                  # model's, so these shards measure samples only (#2232).
                   shards += [shard("samples-" + years.replace(" ", "-"), models="sample-*",
                                    samples=True, years=years)
                              for years in ("2008 2023", "2024 2099")]
