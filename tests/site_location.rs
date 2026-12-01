@@ -379,3 +379,188 @@ fn site_location_needs_one_file() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+/// `IfcSite`'s RefLatitude and RefLongitude in a STEP file, as their integers: `None` for `$`.
+fn ifc_site_angles(path: &Path) -> (Option<Vec<i64>>, Option<Vec<i64>>) {
+    let text = std::fs::read_to_string(path).expect("read the IFC");
+    let rows = rows(&text);
+    let site = rows
+        .values()
+        .find(|row| row.starts_with("IFCSITE("))
+        .expect("an IFCSITE");
+    let attributes = arguments(site);
+    let angle = |i: usize| {
+        let raw = attributes.get(i)?.strip_prefix('(')?.strip_suffix(')')?;
+        raw.split(',').map(|p| p.trim().parse().ok()).collect()
+    };
+    (angle(9), angle(10))
+}
+
+/// The model context's TrueNorth in a STEP file: `None` for `$`.
+fn ifc_true_north(path: &Path) -> Option<Vec<f64>> {
+    let text = std::fs::read_to_string(path).expect("read the IFC");
+    let rows = rows(&text);
+    let context = rows
+        .values()
+        .find(|row| {
+            row.starts_with("IFCGEOMETRICREPRESENTATIONCONTEXT(") && row.contains("'Model'")
+        })
+        .expect("a model context");
+    let north = arguments(context).get(5)?.clone();
+    let direction = referred(&rows, &north)?;
+    Some(numbers(arguments(direction).first()?))
+}
+
+/// The `IfcSite` placement's x axis in a STEP file, `(x, y, z)`.
+fn ifc_site_x_axis(path: &Path) -> Vec<f64> {
+    let text = std::fs::read_to_string(path).expect("read the IFC");
+    let rows = rows(&text);
+    let site = rows
+        .values()
+        .find(|row| row.starts_with("IFCSITE("))
+        .expect("an IFCSITE");
+    let placement = referred(&rows, &arguments(site)[5]).expect("the site's placement");
+    let axis = referred(&rows, &arguments(placement)[1]).expect("its axis placement");
+    let x = referred(&rows, &arguments(axis)[2]).expect("its x axis");
+    numbers(&arguments(x)[0])
+}
+
+/// #2218 step 4: `rvt-ifc --site` writes `IfcSite`'s RefLatitude and RefLongitude exactly as Revit's export of
+/// RE1 Architecture writes them, and nothing without `--site`.
+#[test]
+fn site_location_equals_in_the_ifc_export() {
+    let Some(dir) = std::env::var_os("RVT_PROJECT_CORPUS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_PROJECT_CORPUS_DIR is not set");
+        return;
+    };
+    let (rvt, ifc) = (
+        dir.join("RE1-Architecture.rvt"),
+        dir.join("RE1-Architecture.ifc"),
+    );
+    assert!(
+        rvt.exists() && ifc.exists(),
+        "RE1-Architecture.rvt and .ifc must be in {}",
+        dir.display()
+    );
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("site-location");
+    std::fs::create_dir_all(&out).expect("create the output folder");
+    for site in [true, false] {
+        let path = out.join(format!("re1-architecture-site-{site}.ifc"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_rvt-ifc"));
+        command.arg(&rvt).arg("-o").arg(&path);
+        if site {
+            command.arg("--site");
+        }
+        let output = command.output().expect("run rvt-ifc");
+        assert!(
+            output.status.success(),
+            "rvt-ifc failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let ours = ifc_site_angles(&path);
+        if site {
+            assert!(
+                String::from_utf8_lossy(&output.stderr)
+                    .contains("the site's latitude and longitude are written on IfcSite"),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let theirs = ifc_site_angles(&ifc);
+            assert!(
+                theirs.0.is_some() && theirs.1.is_some(),
+                "the export writes the site"
+            );
+            assert_eq!(ours, theirs, "IfcSite RefLatitude and RefLongitude");
+            // True north is +y, as Revit's export writes it; RE1's site is not turned.
+            let north = ifc_true_north(&path).expect("a TrueNorth");
+            assert_eq!(north, vec![0.0, 1.0], "RE1's true north");
+            let x = ifc_site_x_axis(&path);
+            assert!(
+                (x[0] - 1.0).abs() < 1e-12 && x[1].abs() < 1e-12,
+                "RE1's site turned: {x:?}"
+            );
+        } else {
+            assert_eq!(ours, (None, None), "a site written without --site");
+            assert_eq!(
+                ifc_true_north(&path),
+                None,
+                "a TrueNorth written without --site"
+            );
+        }
+    }
+}
+
+/// A family has no project site: `rvt-ifc --site` on one still writes its IFC, with no latitude or longitude,
+/// and says no site was read.
+#[test]
+fn site_location_absent_from_family_exports() {
+    let Some(dir) = std::env::var_os("RVT_SAMPLES_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_SAMPLES_DIR is not set");
+        return;
+    };
+    let family = dir.join("racbasicsamplefamily-2024.rfa");
+    assert!(
+        family.exists(),
+        "{} must be in the samples",
+        family.display()
+    );
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("site-location");
+    std::fs::create_dir_all(&out).expect("create the output folder");
+    let path = out.join("family-2024-site.ifc");
+    let output = Command::new(env!("CARGO_BIN_EXE_rvt-ifc"))
+        .arg(&family)
+        .arg("-o")
+        .arg(&path)
+        .arg("--site")
+        .output()
+        .expect("run rvt-ifc");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "rvt-ifc failed: {stderr}");
+    assert!(stderr.contains("no site was read"), "{stderr}");
+    assert_eq!(
+        ifc_site_angles(&path),
+        (None, None),
+        "a family's IFC carries a site"
+    );
+}
+
+/// The BIM4LCA office's site is turned +40.330079° (RE-505): `rvt-ifc --site` turns the `IfcSite` placement by it
+/// and writes north as +y, as Revit's export does, with the latitude and longitude RE-505 read from that export, so
+/// a map that places the file by its site gets both where it is and which way it faces.
+#[test]
+fn site_location_turned_in_the_ifc_export() {
+    let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_NORDIC_LCA_DIR is not set");
+        return;
+    };
+    let rvt = dir.join("ARK_NordicLCA_Office_Concrete_As-Built.rvt");
+    assert!(rvt.exists(), "{} must be in the corpus", rvt.display());
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("site-location");
+    std::fs::create_dir_all(&out).expect("create the output folder");
+    let path = out.join("office-as-built-site.ifc");
+    let output = Command::new(env!("CARGO_BIN_EXE_rvt-ifc"))
+        .arg(&rvt)
+        .arg("-o")
+        .arg(&path)
+        .arg("--site")
+        .output()
+        .expect("run rvt-ifc");
+    assert!(
+        output.status.success(),
+        "rvt-ifc failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        ifc_site_angles(&path),
+        (Some(vec![60, 28, 29, 46936]), Some(vec![25, 5, 41, 750335])),
+        "the office's latitude and longitude"
+    );
+    let turn = 40.330_078_591_656_84_f64.to_radians();
+    let x = ifc_site_x_axis(&path);
+    assert!(
+        (x[0] - turn.cos()).abs() < 1e-12 && (x[1] - turn.sin()).abs() < 1e-12,
+        "the office's site x axis is {x:?}"
+    );
+    let north = ifc_true_north(&path).expect("a TrueNorth");
+    assert_eq!(north, vec![0.0, 1.0], "the office's true north");
+}

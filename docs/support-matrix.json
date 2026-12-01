@@ -96,7 +96,7 @@
       "status": "partial",
       "evidence": "RE-505: probes/examples/probe_2218_geo_site.rs and tools/re/geo_site_vs_ifc.py equal Revit's own IFC export (IfcSite RefLatitude, RefLongitude and placement x axis) on 23 models of 10 projects, Revit 2023 to 2026 (17 on Measure's runner); tests/site_location.rs runs rvt-info on RE1's four disciplines and Core Interior against their exports under RVT_PROJECT_CORPUS_DIR, on the turned BIM4LCA office against the values RE-505 read from its export under RVT_NORDIC_LCA_DIR, and on the 2022 to 2024 sample families (no site) under RVT_SAMPLES_DIR",
       "notes": "Read from ActiveGeoLocationTrackingElement -> GeoLocation (InstanceInfo transform) -> GeoSite (RevitFile::site_location). Four of the projects have a non-zero turn: two exported under 'project base point in true north' and two under shared coordinates. Families and releases before 2023 report none. Not written to the IFC export yet (#2218 step 4).",
-      "user_impact": "rvt-info --site reports where a project is on the earth and how its site is turned, as Revit's export places it (only when asked: a site gives a building's address away); rvt-ifc still writes the project at its internal origin."
+      "user_impact": "rvt-info --site reports where a project is on the earth and how its site is turned, as Revit's export places it (only when asked: a site gives a building's address away); rvt-ifc --site writes its latitude and longitude and turns the site as Revit's export does, while the site stays at its internal origin."
     },
     {
       "id": "site-position",

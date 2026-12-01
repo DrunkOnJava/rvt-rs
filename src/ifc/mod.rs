@@ -276,6 +276,56 @@ pub struct IfcModel {
     /// in that material.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub part_materials: std::collections::BTreeMap<usize, Vec<PartRun>>,
+    /// The site's latitude, longitude and turn for `IfcSite`, set only when the
+    /// export asks for the site (`ExportOptions::site`, RE-505).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_reference: Option<SiteReference>,
+}
+
+/// A site as the IFC export writes it, in the form Revit's export writes it
+/// (RE-505). The latitude and longitude are IFC's compound plane angles,
+/// `IfcSite.RefLatitude` and `RefLongitude`: degrees, minutes, seconds and
+/// millionths of a second, each cut toward zero and each carrying the angle's
+/// sign (equal on 23 models, one with a western longitude; no southern latitude
+/// was measured). The site's placement is turned as the internal x axis is in
+/// shared coordinates, as Revit's export turns it, and true north is +y; the
+/// placement's location stays at the internal origin.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
+pub struct SiteReference {
+    /// North positive.
+    pub latitude: [i64; 4],
+    /// East positive.
+    pub longitude: [i64; 4],
+    /// The `IfcSite` placement's x axis in plan: `(cos t, sin t)` for the turn
+    /// `t` of the internal x axis from the shared x axis.
+    pub x_axis: [f64; 2],
+}
+
+impl SiteReference {
+    /// From degrees: latitude north positive, longitude east positive, and the
+    /// internal x axis's turn from the shared x axis, counter-clockwise.
+    #[must_use]
+    pub fn new(latitude: f64, longitude: f64, internal_x_axis_turn: f64) -> Self {
+        let turn = internal_x_axis_turn.to_radians();
+        Self {
+            latitude: compound(latitude),
+            longitude: compound(longitude),
+            x_axis: [turn.cos(), turn.sin()],
+        }
+    }
+}
+
+// The steps tools/re/geo_site_vs_ifc.py takes, in the same order: rearranged, the
+// floating-point cuts can land on the other side of a boundary.
+fn compound(degrees: f64) -> [i64; 4] {
+    let sign = if degrees < 0.0 { -1 } else { 1 };
+    let degrees = degrees.abs();
+    let d = degrees.trunc();
+    let m = ((degrees - d) * 60.0).trunc();
+    let s = (((degrees - d) * 60.0 - m) * 60.0).trunc();
+    let u = (((((degrees - d) * 60.0 - m) * 60.0) - s) * 1e6).trunc();
+    [d, m, s, u].map(|part| sign * part as i64)
 }
 
 /// A layered element's layers across its thickness (RE-53).
@@ -1310,6 +1360,7 @@ impl Exporter for PlaceholderExporter {
             container_ramps: Default::default(),
             ramp_flight_widths: Default::default(),
             part_materials: Default::default(),
+            site_reference: None,
         })
     }
 }
@@ -1883,6 +1934,7 @@ fn export_rvt_doc_reporting(
         container_ramps,
         ramp_flight_widths,
         part_materials: Default::default(),
+        site_reference: None,
     })
 }
 

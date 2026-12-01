@@ -135,6 +135,12 @@ pub struct ExportOptions {
     /// element the walk decoded, its stream and offset are read from a table
     /// built for the purpose and dropped.
     pub export_decisions: bool,
+    /// Write the project's site latitude and longitude as `IfcSite`'s
+    /// `RefLatitude` and `RefLongitude`, and turn the site's placement as
+    /// Revit's export turns it (`rvt-ifc --site`, #2218, RE-505).
+    /// Off by default: a real project's site gives its building's address
+    /// away, and reading it is a pass over the file's records.
+    pub site: bool,
 }
 
 impl Default for ExportOptions {
@@ -151,6 +157,7 @@ impl Default for ExportOptions {
             phase: None,
             element_provenance: false,
             export_decisions: false,
+            site: false,
         }
     }
 }
@@ -241,6 +248,13 @@ impl ExportOptions {
     #[must_use]
     pub fn with_export_decisions(mut self, export_decisions: bool) -> Self {
         self.export_decisions = export_decisions;
+        self
+    }
+
+    /// Whether the site's latitude and longitude are written.
+    #[must_use]
+    pub fn with_site(mut self, site: bool) -> Self {
+        self.site = site;
         self
     }
 }
@@ -417,6 +431,13 @@ pub enum ExportNote {
         /// flight's from, or pieces, a layer usage or opening cuts of their own.
         left_out: usize,
     },
+    /// The site was asked for (`ExportOptions::site`) and its latitude and
+    /// longitude were written on `IfcSite`, whose placement was turned as
+    /// Revit's export turns it (RE-505). The note carries no value.
+    SiteWritten,
+    /// The site was asked for and none was read: a family, a release the
+    /// reader does not read (before Revit 2023), or records it refuses.
+    SiteNotRead,
 }
 
 impl ExportNote {
@@ -565,6 +586,14 @@ impl fmt::Display for ExportNote {
             Self::RampFlights { written, left_out } => write!(
                 f,
                 "{written} ramp flights written, each carrying its container ramp's body ({left_out} container ramps given none)"
+            ),
+            Self::SiteWritten => write!(
+                f,
+                "the site's latitude and longitude are written on IfcSite, and its placement is turned as Revit's export turns it"
+            ),
+            Self::SiteNotRead => write!(
+                f,
+                "no site was read (a family, a release before Revit 2023, or records the reader refuses), so IfcSite carries no latitude or longitude"
             ),
         }
     }
@@ -931,6 +960,20 @@ fn run_export_steps(
             written: flights.written,
             left_out: flights.left_out,
         });
+    }
+
+    if options.site {
+        match rf.site_location() {
+            Some(site) => {
+                model.site_reference = Some(super::SiteReference::new(
+                    site.latitude_degrees,
+                    site.longitude_degrees,
+                    site.internal_x_axis_turn_degrees,
+                ));
+                notes.push(ExportNote::SiteWritten);
+            }
+            None => notes.push(ExportNote::SiteNotRead),
+        }
     }
 
     // #1977: Revit's export writes a multistory stair once per storey. The
