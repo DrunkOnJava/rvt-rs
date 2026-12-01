@@ -103,6 +103,21 @@ fn main() -> anyhow::Result<()> {
     let mut all = std::env::var("PROBE_ALL").is_ok_and(|v| v == "1");
     let mut rf = RevitFile::open(&path)?;
 
+    // The stable entry point's answer (RevitFile::site_location), which tools/re/geo_site_vs_ifc.py also checks;
+    // first, so a release the census below refuses still says what site_location gives.
+    match rf.site_location() {
+        Some(site) => println!(
+            "stable lat_deg={:.12} lon_deg={:.12} origin_ft={:.9},{:.9},{:.9} turn_deg={:.12} name={}",
+            site.latitude_degrees,
+            site.longitude_degrees,
+            site.internal_origin_in_shared_feet[0],
+            site.internal_origin_in_shared_feet[1],
+            site.internal_origin_in_shared_feet[2],
+            site.internal_x_axis_turn_degrees,
+            site.name.as_deref().unwrap_or("-"),
+        ),
+        None => println!("stable none"),
+    }
     let mut census: BTreeMap<String, Vec<u64>> = BTreeMap::new();
     extract_graphs(
         &mut rf,
@@ -143,20 +158,6 @@ fn main() -> anyhow::Result<()> {
             ..Options::default()
         }
     };
-    // The stable entry point's answer (RevitFile::site_location), which tools/re/geo_site_vs_ifc.py also checks.
-    match rf.site_location() {
-        Some(site) => println!(
-            "stable lat_deg={:.12} lon_deg={:.12} origin_ft={:.9},{:.9},{:.9} turn_deg={:.12} name={}",
-            site.latitude_degrees,
-            site.longitude_degrees,
-            site.internal_origin_in_shared_feet[0],
-            site.internal_origin_in_shared_feet[1],
-            site.internal_origin_in_shared_feet[2],
-            site.internal_x_axis_turn_degrees,
-            site.name.as_deref().unwrap_or("-"),
-        ),
-        None => println!("stable none"),
-    }
     extract_graphs(&mut rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());

@@ -5,7 +5,8 @@
   each equal to Revit's own IFC export on the 23 models RE-505 measured. It is
   read only with `--site` (one file, text or JSON), since a real project's site
   gives its building's address away and reading it costs a pass over the file's
-  records (about 0.35 s, peak near 0.8 GB, on a 95 MB model); JSON then carries it as
+  records (on Measure's 101 models a median 71 ms, up to about 4 s on the
+  largest); JSON then carries it as
   `site`, and `--redact` replaces it with `<redacted: site location>`. The library exposes it as
   `RevitFile::site_location` (`rvt::site::SiteLocation`). Families and releases
   before Revit 2023 report none, and the IFC export does not write it yet.

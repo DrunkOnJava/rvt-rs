@@ -272,6 +272,24 @@ fn site_location_turned_bim4lca_office() {
         (turn - 40.330_078_591_656_84).abs() < 1e-6,
         "the office's turn is {turn}°"
     );
+    // The text report's block, printed so CI's log shows it.
+    let text = Command::new(env!("CARGO_BIN_EXE_rvt-info"))
+        .arg(&rvt)
+        .arg("--site")
+        .output()
+        .expect("run rvt-info");
+    assert!(text.status.success(), "rvt-info --site failed");
+    let report = String::from_utf8_lossy(&text.stdout);
+    let block = report
+        .split("=== site ===")
+        .nth(1)
+        .expect("the text report has a site block");
+    eprintln!("=== site ==={block}");
+    assert!(block.contains("latitude:  60.474735°"), "{block}");
+    assert!(
+        block.contains("turned 40.330079° from the shared x axis"),
+        "{block}"
+    );
     for value in site["internal_origin_in_shared_feet"]
         .as_array()
         .expect("an origin")

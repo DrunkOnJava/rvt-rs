@@ -69,9 +69,9 @@ struct Cli {
 
     /// Also read and print the project's site (RE-505): its latitude and longitude, and where its internal
     /// coordinates sit in its shared ones. One file only, with text or JSON output. Off by default: a real project's
-    /// site gives its building's address away, and reading it is a pass over the file's records (on a 95 MB model,
-    /// measured at about 0.35 s with a peak near 0.8 GB, a second pass included). With `--redact`, the site is
-    /// replaced by its marker.
+    /// site gives its building's address away, and reading it is a pass over the file's records (on Measure's 101
+    /// models it added a median 71 ms, and up to about 4 s on the largest). With `--redact`, the site is replaced by
+    /// its marker.
     #[arg(long)]
     site: bool,
 }
