@@ -23,7 +23,7 @@ import re
 import sys
 
 SITE = re.compile(r"=\s*IFCSITE\s*\(", re.IGNORECASE)
-ROW = re.compile(r"^#(\d+)\s*=\s*([A-Z0-9_]+)\s*\(")
+ROW = re.compile(r"#(\d+)\s*=\s*([A-Za-z0-9_]+)\s*\(")
 KEPT = ("IFCSITE", "IFCLOCALPLACEMENT", "IFCAXIS2PLACEMENT3D", "IFCDIRECTION", "IFCGEOMETRICREPRESENTATIONCONTEXT")
 
 
@@ -63,13 +63,15 @@ def arguments(text, start):
 
 
 def read_rows(path):
-    """The rows of the few entity types this reads, by id: (type, attributes)."""
-    rows = {}
+    """The rows of the few entity types this reads, by id: (type, attributes). A row may span lines, as some
+    exporters wrap long ones, so the DATA section is read as one text."""
     with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            match = ROW.match(line.strip())
-            if match and match.group(2).upper() in KEPT:
-                rows[match.group(1)] = (match.group(2).upper(), arguments(line.strip(), match.end() - 1))
+        text = f.read()
+    data = re.search(r"^\s*DATA\s*;", text, re.IGNORECASE | re.MULTILINE)
+    rows = {}
+    for match in ROW.finditer(text, data.end() if data else 0):
+        if match.group(2).upper() in KEPT:
+            rows[match.group(1)] = (match.group(2).upper(), arguments(text, match.end() - 1))
     return rows
 
 
@@ -123,7 +125,12 @@ def main(argv):
     if len(argv) != 3:
         print(__doc__, file=sys.stderr)
         return 2
-    ours, theirs = site_angles(argv[1]), site_angles(argv[2])
+    try:
+        ours, theirs = site_angles(argv[1]), site_angles(argv[2])
+    except (ValueError, IndexError, KeyError) as error:
+        # The class only: a held-out model's text must not reach Measure's output.
+        print(f"site: NOT MEASURED (a file could not be parsed: {type(error).__name__})")
+        return 0
     if ours is None or theirs is None:
         print(f"site: NOT MEASURED (no IFCSITE in {'the rvt-rs file' if ours is None else 'the export'})")
         return 0
