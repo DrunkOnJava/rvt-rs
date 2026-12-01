@@ -290,6 +290,10 @@ fn site_location_turned_bim4lca_office() {
         block.contains("turned 40.330079° from the shared x axis"),
         "{block}"
     );
+    assert!(
+        !block.contains("-0.0000"),
+        "a zero origin prints with a sign: {block}"
+    );
     for value in site["internal_origin_in_shared_feet"]
         .as_array()
         .expect("an origin")
