@@ -149,7 +149,10 @@ the doc tests and the `tests/` targets.
 The count is frozen (the maintainer's, 2026-11-27, after every unit test in
 the workspace was read against this rule): `tools/ci/unit-test-counts.txt`
 lists each file's unit tests, and the PII guard job fails when a file gains or
-loses one. A change that adds a pure helper's failure-mode test raises that
+loses one. Since 2026-12-01 it counts Python tests too (a `def test...` in a
+tracked `.py` file outside a top-level `tests/` folder, so the tools' tests under
+`tools/` and not the Python bindings' tests in `tests/python/`), from that day's
+numbers. A change that adds a pure helper's failure-mode test raises that
 file's number in the same commit and says why in the pull request, and lands
 only after a second maintainer review, which the maintainers arrange. Hand-made
 malformed bytes for a reader of untrusted files go in a `hardening` target
