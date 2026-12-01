@@ -9,4 +9,4 @@
   largest); JSON then carries it as
   `site`, and `--redact` replaces it with `<redacted: site location>`. The library exposes it as
   `RevitFile::site_location` (`rvt::site::SiteLocation`). Families and releases
-  before Revit 2023 report none, and the IFC export does not write it yet.
+  before Revit 2023 report none.
