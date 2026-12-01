@@ -12,9 +12,11 @@
 //! `GeoSite.m_geoCoordinateSystem` empty on every file, the BIM4LCA files
 //! included, whose exports name EPSG:3879.
 //!
-//! FACT under test: the BIM4LCA housing and office files each store an export
-//! setup whose `GeoRefEPSGCode` is the code their exports name (EPSG:3879), so
-//! that code reached the export from a setup the file holds, not from the site.
+//! FACT (measured, Measure 46596550041 at `dda92b43`, RE-505 §6): each of the 12
+//! BIM4LCA files stores an export setup whose `GeoRefEPSGCode` is the code its
+//! export names (`3879`, written `EPSG:3879`), and no partition of any of them
+//! holds a site CRS definition; Core Interior, the control, stores setup
+//! entries with no code, as its export writes no map conversion.
 //!
 //! Output, one line per item:
 //!   setup <stream> @<offset> epsg=<code|empty|none> crs=<name|empty|none> site_placement=<n|none>

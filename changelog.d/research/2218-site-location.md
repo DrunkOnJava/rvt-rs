@@ -6,6 +6,4 @@
   offsets and the elevation) are equal on all 23 models with an export read
   (ten projects, Revit 2023 to 2026);
   on the two whose position is not zero, one fixed the convention and a
-  held-out model, predicted first, confirmed it exactly. Where a map
-  conversion's CRS comes from is not read yet (#2218). Nothing is written to
-  the IFC export yet.
+  held-out model, predicted first, confirmed it exactly.
