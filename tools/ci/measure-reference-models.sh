@@ -861,9 +861,28 @@ probe_family() { # probe family
   dir=$(family_dir "$2")
   probe "$1" "$dir" "$(probe_out "$dir" probe "$1")" "$2"
 }
+# Samples whose site position stays out of Measure's public output (#2232): a probe
+# prints whatever it reads of a file, its site included, and a run cannot be
+# trusted to leave them out by its filter, so no probe runs on them. They are
+# exported and read by rvt-info as every sample is (rvt-info prints no site
+# without --site).
+PRIVATE_POSITION_SAMPLES="*-snowdon_towers_sample_*"
+private_position() { # sample
+  local pattern
+  for pattern in $PRIVATE_POSITION_SAMPLES; do
+    # shellcheck disable=SC2254 # each is a pattern
+    case "$(basename "$1" .rvt)" in $pattern) return 0 ;; esac
+  done
+  return 1
+}
 probe_sample() { # probe sample
   local sample="$2" dir copy
   dir=$(sample_dir "$sample")
+  if private_position "$sample"; then
+    printf "probe: not run on this sample, whose site position stays out of Measure's public output (#2232)\nexit 0\n" \
+      > "$(probe_out "$dir" probe "$1")"
+    return 0
+  fi
   probe "$1" "$dir" "$(probe_out "$dir" probe "$1")" "$sample" --records
   if [ -n "${PROBE_PAIR_RELEASE:-}" ] && [ "$(basename "$sample" | cut -c1-4)" != "$PROBE_PAIR_RELEASE" ]; then
     for copy in "$SAMPLE_DIR/$PROBE_PAIR_RELEASE"-*.rvt; do
