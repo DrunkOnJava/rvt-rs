@@ -659,43 +659,55 @@ done
 
 ## Addendum — Tag-drift table 2016–2026 (`docs/data/tag-drift-2016-2026.csv`)
 
-`examples/tag_drift.rs` pivots the per-release class lists into a single
-table: one row per class name, one column per Revit release, cell = tag in
-that release (or blank if the class doesn't exist that year).
+*Regenerated 2026-12-01 (#2230).* `probes/examples/probe_2230_tag_drift.rs`
+reads every class of each release's `Formats/Latest` with the crate's schema
+grammar (`RevitFile::schema_classes`, #154) and writes one row per class name,
+one column per Revit release, each cell that release's tag, or blank where the
+release's schema does not define the class. A class's tag is its definition
+ordinal, 12 for the first class. Each release is read from its Autodesk sample
+family (`racbasicsamplefamily-<year>.rfa`). On the two pairs compared, a
+release's schema is the same in a family and a project: the 2024 family's and
+Core Interior 2024's are byte-identical, and so are the 2025 family's and RE1
+Architecture's. Every release's schema parsed to its end.
 
 Dataset totals:
 
-- **122 distinct tagged classes** across all 11 releases, from the first
-  64 KB of `Formats/Latest` that `examples/tag_drift.rs` scans
-- **6 classes (4.9%) are tag-stable** (present in every release with the
-  same tag): `A3PartyAImage` (0x000d), `ADTGridImportVocabulary` (0x0012),
-  `ADocWarnings` (0x001b), `APIVSTAMacroElem` (0x0025),
-  `APIVSTAMacroElemTracking` (0x0028), `AProperties` (0x002a). All
-  alphabetically early — their tags hold because no new class has ever
-  been inserted before them in the sort order.
-- **101 classes (82.8%) shift tag values** across releases
-- **22 classes were introduced after 2016** (e.g. `ATFProvenanceBaseCell`,
-  `AnalyticalAutomationEditModeMgr`) — the tracked surface for "new Revit
-  features over a decade"
-- **52 classes were removed by 2026** (e.g. `ActiveGeoLocationTrackingElement`,
-  `AllowGStyleDrawFilter`, `AngularDimensionType`, several
-  `AnalyticalModel*`). Confirms the long-running schema consolidation trend
-  visible in the release-size table. *Correction (2026-11-30, RE-505):*
-  `ActiveGeoLocationTrackingElement` is not removed: it is declared in the
-  `Formats/Latest` of project saves of Revit 2023 to 2026 (at about byte 32,000
-  to 36,000, inside the 64 KB the scan reads), and its records are read on
-  2023 to 2027 projects (RE-505). Why the table leaves it blank after 2016 is
-  not read (#2230), so a blank cell alone does not show that a class was removed.
+- **4,822 class names** across the 11 releases: 3,792 classes in 2016, rising
+  every release to 4,690 in 2026.
+- **3,732 are in every release**, and **33 keep the same tag in all of them**
+  (e.g. `A3PartyAImage` 0x000c, `ADocWarnings` 0x001a, `ElementId`,
+  `std::pair< ElementId, int >`).
+- **958 classes are in 2026 and not 2016**, and **60 in 2016 and not 2026**.
+- Definitions run mostly in name order: 83% of adjacent pairs in 2016 and in
+  2026.
+
+*What the April table read, and why its "removed" list was wrong.* The table
+first published here (`examples/tag_drift.rs`, removed) kept a class only where
+the 16-bit word after its name had bit 15 set, and only in the first 64 KB of
+the stream. That word is the tag of the class's base, never the class's own
+(RE-146; `formats::ClassEntry::tag`): on all 852 cells the two tables fill, it is
+one more than the class's tag, the base being defined inline right after it.
+So it listed 122 classes under their bases' tags, and left a class blank where
+that word has bit 15 clear or where the class lies past 64 KB. For
+`ActiveGeoLocationTrackingElement` the word is 0x8077 in 2016 and 0x0025 from
+2017, which is `Element`'s tag in every release. The crate's `formats::parse_schema` reads the same word
+(`ClassEntry::tag`), so a tag it gives is the base's: for `ArcWall` it gives
+0x0191 in 2023 and 0x019c in 2024, the tags of `VWall`, defined right after it;
+`ArcWall`'s own, which this table records, are 0x0190 and 0x019b. It called 52 classes removed by 2026: 43 of them are
+still in the 2026 schema past the first 64 KB with the flag set, 7 are in it
+without the flag (among them `ActiveGeoLocationTrackingElement`, which is in
+every release and whose records RE-505 reads), and only `AllowGStyleDrawFilter`
+and `BooleanParameterValue` are absent. Of the 22 it called introduced after
+2016, 19 are; 3 were in 2016 already.
 
 Illustrative shift pattern for `AbsCurveGStep`:
 
 ```text
-2016 0x0053  →  2021 0x0056  →  2022 0x0060  →  2024 0x0061  →  2025 0x0066
+2016 0x0052  →  2021 0x0055  →  2022 0x005f  →  2024 0x0060  →  2025 0x0065
 ```
 
-The jump between 2021 (0x0056) and 2022 (0x0060) is +10 positions — ten new
-classes were inserted alphabetically earlier during the 2021→2022 schema
-refresh. Same pattern affects every post-`A` class.
+The jump between 2021 (0x0055) and 2022 (0x005f) is +10 positions: ten more
+classes came to be defined before it in the 2022 schema.
 
 **Downstream use**: any project that wants to maintain cross-release
 compatibility on the tag level — e.g. Autodesk Forge mirroring, BIM

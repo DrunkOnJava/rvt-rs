@@ -205,8 +205,8 @@ cargo build --release --examples -p rvt -p rvt-probes
 ./target/release/examples/tag_bytes               <file>           # hex around known class names in Formats/Latest
 ./target/release/examples/tag_dump                <file>           # statistical sweep of post-name u16 patterns
 ./target/release/examples/link_schema             <file>           # tag-frequency histogram in Global/Latest (340× non-uniformity)
-./target/release/examples/tag_drift               <sample-dir> <out.csv>   # per-class drift table 2016-2026
-./target/release/examples/tag_drift_svg           <in.csv> <out.svg>       # render drift table as colour-coded SVG heatmap
+./target/ci/examples/probe_2230_tag_drift   <one file per release>... > out.csv   # every class's tag per release (rvt-probes)
+./target/ci/examples/tag_drift_svg          <in.csv> <out.svg> [rows]               # the earliest-defined rows as an SVG heatmap (rvt-probes)
 
 # --- record framing ---
 ./target/release/examples/record_framing          <file>           # dump bytes at tagged-class defs + first tag occurrence

@@ -182,6 +182,13 @@ has to know the release. `docs/data/tag-drift-2016-2026.csv` publishes
 the full 122-class × 11-release table — first public version of that
 dataset.
 
+*Correction (2026-12-01, #2230): the tags above are those of each class's
+base, one more than the class's own: `AbsCurveGStep`'s own moved from 0x0052
+to 0x0065. The 122-class table read only the first 64 KB of each release's
+schema, so most of the classes it showed as removed were still there. It is
+regenerated with every class's own tag, 4,822 classes; see the tag-drift
+addendum in `docs/format-reconnaissance.md`.*
+
 Field-type gaps. The `FieldType` enum covers every pattern observed in
 the reference corpus, but special-cased streams don't follow the
 pattern — the 167-byte `Global/PartitionTable`, the metadata chunks
