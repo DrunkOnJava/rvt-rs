@@ -88,7 +88,10 @@
 # turns the run red on a difference; without `samples=true` it does not run,
 # and the summary says so.
 #
-# `models` keeps only the models whose names match its patterns, and
+# `models` keeps only the models whose names match its patterns; a pattern
+# naming Autodesk's samples by their folder names, sample-<year>-<file>, keeps
+# only the samples it matches, while a filter with none leaves the samples to
+# `samples` and `sample_years` (#2232); and
 # `scorers` runs only the steps it names on them (tools/re scorers, and info,
 # gltf, schema and witness; "none" for none), so a probe's run spends nothing
 # on the full scorer suite. `probe` and `probe_scorer` may each name several,
@@ -236,7 +239,7 @@ on:
         required: false
         default: false
       models:
-        description: Only the models whose names match these patterns (e.g. "nordic-office-* core-interior"), empty for every model fetched
+        description: Only the models whose names match these patterns (e.g. "nordic-office-* core-interior"); a pattern starting sample- (sample-<year>-<file>, e.g. "sample-2025-*") also keeps only the samples it matches, and without one every sample fetched is kept; empty for every model fetched
         required: false
         default: ""
       scorers:
@@ -418,9 +421,9 @@ jobs:
                   shards += [shard(name, models=model, nordic=True)
                              for name, model in offices.items()]
               if flag("SAMPLES"):
-                  # "-" is a pattern no model's name matches, so these shards
-                  # measure samples only.
-                  shards += [shard("samples-" + years.replace(" ", "-"), models="-",
+                  # Every sample's name, sample-<year>-<file>, and no reference
+                  # model's, so these shards measure samples only (#2232).
+                  shards += [shard("samples-" + years.replace(" ", "-"), models="sample-*",
                                    samples=True, years=years)
                              for years in ("2008 2023", "2024 2099")]
               # The held-out models and racadv-* are never cached (RE-252, #1354), so
@@ -1294,6 +1297,10 @@ jobs:
           AREAS_ACROSS_SAVES: "1"
           MEASURE_GATES_ONLY: "1"
           SAMPLE_DIR: ${{ github.workspace }}/gate-samples
+          # The placeholders below stand for every save in the years; a save the
+          # filter left out was never exported, so the gates must not read it as
+          # a missing export (#2232).
+          MEASURE_MODELS: ${{ inputs.models }}
         run: |
           set -euo pipefail
           read -ra range <<< "${SAMPLE_YEARS:-}"
@@ -1418,6 +1425,7 @@ jobs:
           SAMPLES: ${{ inputs.samples }}
           SAMPLE_YEARS: ${{ inputs.sample_years }}
           SCORERS: ${{ inputs.scorers }}
+          MODELS: ${{ inputs.models }}
         run: tools/ci/check-bodies-across-saves.sh gate-results
       - name: The Areas agree across rac_advanced's saves
         if: ${{ !cancelled() && steps.results.outputs.present == 'true' }}
@@ -1441,13 +1449,14 @@ jobs:
           SAMPLE_YEARS: ${{ inputs.sample_years }}
           SCORERS: ${{ inputs.scorers }}
           IFC_FLAGS: ${{ inputs.ifc_flags }}
+          MODELS: ${{ inputs.models }}
           # A shard that ended red because its side's build did is told apart.
           MEASURE_RESULT: ${{ needs.build.result != 'success' && format('{0}, the Build jobs ended {1}', needs.measure.result, needs.build.result) || needs.measure.result }}
         run: |
           sha=$(gh api "repos/$REPO/commits/$MEASURED" --jq .sha)
           # The `=` forms: `--saved-meshes` is a value ifc_flags takes.
           python3 tools/ci/same_project_verdict.py gate-results --flags="$IFC_FLAGS" --samples="$SAMPLES" \
-            --sample-years="$SAMPLE_YEARS" --scorers="$SCORERS" --measure-result="$MEASURE_RESULT" > verdict.json
+            --sample-years="$SAMPLE_YEARS" --scorers="$SCORERS" --measure-result="$MEASURE_RESULT" --models="$MODELS" > verdict.json
           cat verdict.json
           jq --arg sha "$sha" --arg from "Scored by workflow commit $GITHUB_WORKFLOW_SHA, run $GITHUB_RUN_ID" \
             '{name: "same-project gates", head_sha: $sha, status: "completed", conclusion: .conclusion,
