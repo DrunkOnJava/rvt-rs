@@ -4,8 +4,9 @@
 //! in the export's `RefLatitude` and `RefLongitude` (degrees, minutes, seconds and millionths, which the export cuts),
 //! the internal origin is the export's `IfcSite` placement location in feet within 1e-6 ft, and the turn is its x
 //! axis's within 1e-6°. With `--redact` the site is the redaction marker. Corpus-gated through
-//! `RVT_PROJECT_CORPUS_DIR` (RE1 Architecture must be there when it is set) and, for a site whose turn is not zero,
-//! `RVT_NORDIC_LCA_DIR`'s as-built office (+40.330079°).
+//! `RVT_PROJECT_CORPUS_DIR` (RE1 Architecture must be there when it is set); for a site whose turn is not zero,
+//! `RVT_NORDIC_LCA_DIR`'s as-built office against the values RE-505 read from its Revit export (+40.33007859°); and
+//! `RVT_SAMPLES_DIR`'s families, which have none.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -242,18 +243,43 @@ fn site_location_turned_bim4lca_office() {
         return;
     };
     let rvt = dir.join("ARK_NordicLCA_Office_Concrete_As-Built.rvt");
-    let ifc = dir.join("ARK_NordicLCA_Office_Concrete_As-Built_Revit.ifc");
     assert!(
-        rvt.exists() && ifc.exists(),
-        "the as-built office and its Revit export must be in {}",
-        dir.display()
+        rvt.exists(),
+        "{} must be in the BIM4LCA corpus",
+        rvt.display()
     );
-    // A turned site, so a transposed matrix or a flipped sign cannot pass.
-    let turn = check("BIM4LCA office as built", &rvt, &ifc);
+    // CI's BIM4LCA corpus holds the .rvt only, so this pins what RE-505 read from Revit's own export of the
+    // office on Measure's runner (runs 46531032904 and 46534572099): RefLatitude (60,28,29,46936), RefLongitude
+    // (25,5,41,750335), an IfcSite placement at the origin and its x axis turned +40.33007859165684°. A turned site, so a
+    // transposed matrix or a flipped sign cannot pass.
+    let info = rvt_info(&rvt, false);
+    let site = info.get("site").expect("the office has a site");
+    let number = |key: &str| site[key].as_f64().unwrap_or_else(|| panic!("no {key}"));
+    for (key, export) in [
+        ("latitude_degrees", "(60,28,29,46936)"),
+        ("longitude_degrees", "(25,5,41,750335)"),
+    ] {
+        let theirs = compound_seconds(export).expect("a compound angle");
+        let gap = number(key) * 3600.0 - theirs;
+        assert!(
+            (-1e-9..1e-6 + 1e-9).contains(&gap),
+            "{key}: {gap} s from the export's"
+        );
+    }
+    let turn = number("internal_x_axis_turn_degrees");
     assert!(
-        (turn - 40.330079).abs() < 1e-5,
+        (turn - 40.330_078_591_656_84).abs() < 1e-6,
         "the office's turn is {turn}°"
     );
+    for value in site["internal_origin_in_shared_feet"]
+        .as_array()
+        .expect("an origin")
+    {
+        assert!(
+            value.as_f64().expect("a number").abs() < 1e-6,
+            "the office's internal origin is at the shared origin"
+        );
+    }
 }
 
 #[test]
