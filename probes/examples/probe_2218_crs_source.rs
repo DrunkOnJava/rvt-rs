@@ -14,8 +14,8 @@
 //!
 //! FACT (measured, Measure 46596550041 at `dda92b43`, RE-505 §6): each of the 12
 //! BIM4LCA files stores an export setup whose `GeoRefEPSGCode` is the code its
-//! export names (`3879`, written `EPSG:3879`), and no partition of any of them
-//! holds a site CRS definition; Core Interior, the control, stores setup
+//! export names (`3879`, written `EPSG:3879`), ten of them also one naming
+//! `3857`, and neither site-definition marker occurs as text in any partition; Core Interior, the control, stores setup
 //! entries with no code, as its export writes no map conversion.
 //!
 //! Output, one line per item:
