@@ -16,12 +16,15 @@ whether or not it was required.
 
 Usage: same_project_verdict.py RESULTS_DIR [--flags=FLAGS] [--samples=true|false]
                                [--sample-years="FIRST [LAST]"] [--scorers=NAMES]
-                               [--measure-result=RESULT]
+                               [--measure-result=RESULT] [--models=PATTERNS]
 The `=` forms are what a caller passes: argparse reads a separate value that starts
 with `--` as another option, and `--saved-meshes` is a value `ifc_flags` takes.
+`--models` is Measure's `models` input: a sample its patterns leave out is not
+exported (#2232), so a run that leaves out any save the gates read is NOT MEASURED.
 Prints a JSON object: conclusion, title, summary.
 """
 import argparse
+import fnmatch
 import json
 import pathlib
 import sys
@@ -124,6 +127,27 @@ def expects_2021(sample_years):
     return low <= 2021 and high >= 2022
 
 
+def gate_saves(sample_years):
+    """Every sample the two gates read within `sample_years`: the 2024 to 2027 saves of the five projects
+    (2024 and 2025 are the bodies gate's references, and rac_advanced's 2024 to 2027 the Areas gate's), and
+    rac_advanced's 2021 and 2022 saves when the run holds both."""
+    words = (sample_years or "").split()
+    low = int(words[0]) if words else 0
+    high = int(words[1]) if len(words) > 1 else 9999
+    saves = [f"sample-{year}-{project}" for year in (2024, *YEARS) if low <= year <= high for project in PROJECTS]
+    if expects_2021(sample_years):
+        saves += ["sample-2021-racadvancedsampleproject", "sample-2022-racadvancedsampleproject"]
+    return saves
+
+
+def left_out(models, sample_years):
+    """The gates' saves that Measure's `models` patterns leave out (bash `case` globs, as fnmatch reads them)."""
+    patterns = (models or "").split()
+    if not patterns:
+        return []
+    return [name for name in gate_saves(sample_years) if not any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)]
+
+
 def read_results(results, names):
     root = pathlib.Path(results)
     bodies = {}
@@ -142,6 +166,7 @@ def main():
     parser.add_argument("--sample-years", default="")
     parser.add_argument("--scorers", default="")
     parser.add_argument("--measure-result", default="success")
+    parser.add_argument("--models", default="")
     args = parser.parse_args()
     not_run = None
     if args.samples != "true":
@@ -150,6 +175,8 @@ def main():
         not_run = f"the exports used ifc_flags ({args.flags.strip()})"
     elif args.scorers.strip() and "bodies_across_saves" not in args.scorers.split():
         not_run = "the scorers asked for exclude bodies_across_saves"
+    elif missing := left_out(args.models, args.sample_years):
+        not_run = f"the models filter ({args.models.strip()}) leaves out {len(missing)} of the saves the gates read: {', '.join(missing)}"
     names = expected_samples(args.sample_years)
     bodies, areas, areas_2021 = read_results(args.results, names)
     incomplete = None if args.measure_result == "success" else f"a measure shard ended {args.measure_result}"

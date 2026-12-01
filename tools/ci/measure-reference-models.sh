@@ -71,7 +71,10 @@
 # MEASURE_MODELS, when set, keeps only the models whose names match one of
 # its patterns (e.g. "nordic-office-* core-interior"); MEASURE_SKIP, when set,
 # leaves out the models whose names match one of its patterns, which is how
-# the workflow's shards split the models between runners. MEASURE_SCORERS, when
+# the workflow's shards split the models between runners. Both apply to
+# Autodesk's samples too, by the name of the folder each is written to,
+# sample-<year>-<file> (#2232): a sample they leave out is neither exported nor
+# probed, and the same-project gates count it as absent. MEASURE_SCORERS, when
 # set, runs on the models only the steps it names: tools/re scorers, and
 # info, gltf, schema and witness ("none" for none of them; rvt-gltf runs
 # when a .glb scorer or gltf is named). A tools/re script it names that is
@@ -239,6 +242,10 @@ wanted_model() { # name
     case "$1" in $pattern) return 0 ;; esac
   done
   return 1
+}
+# A sample by its folder's name, sample-<year>-<file> (#2232).
+wanted_sample() { # sample
+  wanted_model "$(basename "$(sample_dir "$1")")"
 }
 wanted() { # step
   local step
@@ -717,12 +724,12 @@ bodies_across_saves() {
     return 0
   fi
   for candidate in "$SAMPLE_DIR"/202[567]-*.rvt; do
-    [ -f "$candidate" ] || continue
+    [ -f "$candidate" ] && wanted_sample "$candidate" || continue
     case "$(pair_key "$candidate")" in racadvanced | racbasic | rmeadvanced | rmebasic | rstbasic) ;; *) continue ;; esac
     references=()
     # A save is held to the project's saves of earlier years only.
     for earlier in "$SAMPLE_DIR"/202[45]-*.rvt; do
-      [ -f "$earlier" ] && [ "$(pair_key "$earlier")" = "$(pair_key "$candidate")" ] || continue
+      [ -f "$earlier" ] && wanted_sample "$earlier" && [ "$(pair_key "$earlier")" = "$(pair_key "$candidate")" ] || continue
       [ "$(basename "$earlier" | cut -c1-4)" -lt "$(basename "$candidate" | cut -c1-4)" ] || continue
       references+=("$(basename "$earlier" | cut -c1-4)=$(sample_dir "$earlier")/model.ifc")
     done
@@ -762,7 +769,7 @@ areas_gate() { # result_file year... (the first year is the reference)
   shift
   for year in "$@"; do
     file="$SAMPLE_DIR/$year-racadvancedsampleproject.rvt"
-    [ -f "$file" ] || missing="$missing $year"
+    { [ -f "$file" ] && wanted_sample "$file"; } || missing="$missing $year"
     args+=("$year=$(sample_dir "$file")/model.ifc")
   done
   if [ -n "$missing" ]; then
@@ -787,7 +794,12 @@ areas_across_saves() {
   # A shard that holds neither the 2021 nor the 2022 save writes no file for the
   # 2021 gate: two shards write one name, and the artifact the shards are merged
   # into keeps one of them, which must not be a placeholder over a result.
-  if [ -f "$SAMPLE_DIR/2021-racadvancedsampleproject.rvt" ] || [ -f "$SAMPLE_DIR/2022-racadvancedsampleproject.rvt" ]; then
+  local early file
+  early=false
+  for file in "$SAMPLE_DIR/2021-racadvancedsampleproject.rvt" "$SAMPLE_DIR/2022-racadvancedsampleproject.rvt"; do
+    [ -f "$file" ] && wanted_sample "$file" && early=true
+  done
+  if $early; then
     areas_gate "$OUT/areas_across_saves_2021.txt" 2022 2021
   fi
 }
@@ -919,7 +931,7 @@ $(stat -c %s "$family")|measure_family|$family||"
 fi
 if [ -d "${SAMPLE_DIR:-}" ]; then
   for sample in "$SAMPLE_DIR"/*.rvt; do
-    [ -f "$sample" ] || continue
+    [ -f "$sample" ] && wanted_sample "$sample" || continue
     items="$items
 $(stat -c %s "$sample")|measure_sample|$sample||"
   done
