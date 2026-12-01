@@ -419,9 +419,10 @@ jobs:
                   shards += [shard(name, models=model, nordic=True)
                              for name, model in offices.items()]
               if flag("SAMPLES"):
-                  # "-" is a pattern no model's name matches, so these shards
-                  # measure samples only.
-                  shards += [shard("samples-" + years.replace(" ", "-"), models="-",
+                  # Every sample's name, sample-<year>-<file>, and no reference
+                  # model's, so these shards measure samples only (#2232: the
+                  # pattern reaches samples too, so it must keep them).
+                  shards += [shard("samples-" + years.replace(" ", "-"), models="sample-*",
                                    samples=True, years=years)
                              for years in ("2008 2023", "2024 2099")]
               # The held-out models and racadv-* are never cached (RE-252, #1354), so
