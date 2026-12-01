@@ -108,7 +108,10 @@ fn main() -> anyhow::Result<()> {
     let header_h: usize = 46;
     let margin: usize = 12;
     let width = name_col_w + cell_w * releases.len() + margin * 2;
-    let height = header_h + cell_h * rows.len() + margin * 2 + 40;
+    // The legend is a list, one entry a line, so it fits the figure's width.
+    let legend_line: usize = 16;
+    let legend_h = legend_line * 5 + 16;
+    let height = header_h + cell_h * rows.len() + margin * 2 + 6 + legend_h;
 
     let mut svg = String::new();
     svg.push_str(&format!(
@@ -182,7 +185,7 @@ fn main() -> anyhow::Result<()> {
         }
     }
 
-    let legend_y = height - 26;
+    let mut legend_y = height - margin - legend_h + 16;
     let legend_items: [(&str, &str); 5] = [
         ("#2d8040", "tag unchanged vs earliest"),
         ("#8c7a38", "shifted 1 to 9 positions"),
@@ -190,13 +193,13 @@ fn main() -> anyhow::Result<()> {
         ("#b83030", "shifted 25 or more"),
         ("#262626", "class absent that release"),
     ];
-    let mut lx: usize = margin;
+    let lx: usize = margin;
     for (color, label) in legend_items {
         svg.push_str(&format!(
             "<rect x=\"{lx}\" y=\"{y}\" width=\"10\" height=\"10\" fill=\"{color}\"/><text x=\"{tx}\" y=\"{ty}\" fill=\"#bcbcbc\" font-size=\"9\">{label}</text>\n",
             lx = lx, y = legend_y, tx = lx + 14, ty = legend_y + 9
         ));
-        lx += 14 + label.len() * 6 + 18;
+        legend_y += legend_line;
     }
 
     svg.push_str("</svg>\n");
