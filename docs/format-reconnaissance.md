@@ -690,8 +690,7 @@ one more than the class's tag, the base being defined inline right after it.
 So it listed 122 classes under their bases' tags, and left a class blank where
 that word has bit 15 clear or where the class lies past 64 KB. For
 `ActiveGeoLocationTrackingElement` the word is 0x8077 in 2016 and 0x0025 from
-2017, the tag of `Element`, its base, defined earlier and so referred to without
-the flag. The crate's `formats::parse_schema` reads the same word
+2017, which is `Element`'s tag in every release. The crate's `formats::parse_schema` reads the same word
 (`ClassEntry::tag`), so a tag it gives is the base's: for `ArcWall` it gives
 0x0191 in 2023 and 0x019c in 2024, the tags of `VWall`, defined right after it;
 `ArcWall`'s own, which this table records, are 0x0190 and 0x019b. It called 52 classes removed by 2026: 43 of them are
