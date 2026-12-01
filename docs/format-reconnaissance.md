@@ -680,7 +680,12 @@ Dataset totals:
 - **52 classes were removed by 2026** (e.g. `ActiveGeoLocationTrackingElement`,
   `AllowGStyleDrawFilter`, `AngularDimensionType`, several
   `AnalyticalModel*`). Confirms the long-running schema consolidation trend
-  visible in the release-size table.
+  visible in the release-size table. *Correction (2026-11-30, RE-505):*
+  `ActiveGeoLocationTrackingElement` is not removed: it is declared in the
+  `Formats/Latest` of project saves of Revit 2023 to 2026 (at about byte 32,000
+  to 36,000, inside the 64 KB the scan reads), and its records are read on
+  2023 to 2027 projects (RE-505). Why the table leaves it blank after 2016 is
+  not read (#2230), so a blank cell alone does not show that a class was removed.
 
 Illustrative shift pattern for `AbsCurveGStep`:
 
