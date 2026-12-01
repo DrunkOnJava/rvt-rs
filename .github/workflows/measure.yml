@@ -1295,6 +1295,10 @@ jobs:
           AREAS_ACROSS_SAVES: "1"
           MEASURE_GATES_ONLY: "1"
           SAMPLE_DIR: ${{ github.workspace }}/gate-samples
+          # The placeholders below stand for every save in the years; a save the
+          # filter left out was never exported, so the gates must not read it as
+          # a missing export (#2232).
+          MEASURE_MODELS: ${{ inputs.models }}
         run: |
           set -euo pipefail
           read -ra range <<< "${SAMPLE_YEARS:-}"
