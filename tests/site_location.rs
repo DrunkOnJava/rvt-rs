@@ -379,3 +379,105 @@ fn site_location_needs_one_file() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+/// `IfcSite`'s RefLatitude and RefLongitude in a STEP file, as their integers: `None` for `$`.
+fn ifc_site_angles(path: &Path) -> (Option<Vec<i64>>, Option<Vec<i64>>) {
+    let text = std::fs::read_to_string(path).expect("read the IFC");
+    let rows = rows(&text);
+    let site = rows
+        .values()
+        .find(|row| row.starts_with("IFCSITE("))
+        .expect("an IFCSITE");
+    let attributes = arguments(site);
+    let angle = |i: usize| {
+        let raw = attributes.get(i)?.strip_prefix('(')?.strip_suffix(')')?;
+        raw.split(',').map(|p| p.trim().parse().ok()).collect()
+    };
+    (angle(9), angle(10))
+}
+
+/// #2218 step 4: `rvt-ifc --site` writes `IfcSite`'s RefLatitude and RefLongitude exactly as Revit's export of
+/// RE1 Architecture writes them, and nothing without `--site`.
+#[test]
+fn site_location_equals_in_the_ifc_export() {
+    let Some(dir) = std::env::var_os("RVT_PROJECT_CORPUS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_PROJECT_CORPUS_DIR is not set");
+        return;
+    };
+    let (rvt, ifc) = (
+        dir.join("RE1-Architecture.rvt"),
+        dir.join("RE1-Architecture.ifc"),
+    );
+    assert!(
+        rvt.exists() && ifc.exists(),
+        "RE1-Architecture.rvt and .ifc must be in {}",
+        dir.display()
+    );
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("site-location");
+    std::fs::create_dir_all(&out).expect("create the output folder");
+    for site in [true, false] {
+        let path = out.join(format!("re1-architecture-site-{site}.ifc"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_rvt-ifc"));
+        command.arg(&rvt).arg("-o").arg(&path);
+        if site {
+            command.arg("--site");
+        }
+        let output = command.output().expect("run rvt-ifc");
+        assert!(
+            output.status.success(),
+            "rvt-ifc failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let ours = ifc_site_angles(&path);
+        if site {
+            assert!(
+                String::from_utf8_lossy(&output.stderr)
+                    .contains("the site's latitude and longitude are written on IfcSite"),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let theirs = ifc_site_angles(&ifc);
+            assert!(
+                theirs.0.is_some() && theirs.1.is_some(),
+                "the export writes the site"
+            );
+            assert_eq!(ours, theirs, "IfcSite RefLatitude and RefLongitude");
+        } else {
+            assert_eq!(ours, (None, None), "a site written without --site");
+        }
+    }
+}
+
+/// A family has no project site: `rvt-ifc --site` on one still writes its IFC, with no latitude or longitude,
+/// and says no site was read.
+#[test]
+fn site_location_absent_from_family_exports() {
+    let Some(dir) = std::env::var_os("RVT_SAMPLES_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_SAMPLES_DIR is not set");
+        return;
+    };
+    let family = dir.join("racbasicsamplefamily-2024.rfa");
+    assert!(
+        family.exists(),
+        "{} must be in the samples",
+        family.display()
+    );
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("site-location");
+    std::fs::create_dir_all(&out).expect("create the output folder");
+    let path = out.join("family-2024-site.ifc");
+    let output = Command::new(env!("CARGO_BIN_EXE_rvt-ifc"))
+        .arg(&family)
+        .arg("-o")
+        .arg(&path)
+        .arg("--site")
+        .output()
+        .expect("run rvt-ifc");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "rvt-ifc failed: {stderr}");
+    assert!(stderr.contains("no site was read"), "{stderr}");
+    assert_eq!(
+        ifc_site_angles(&path),
+        (None, None),
+        "a family's IFC carries a site"
+    );
+}

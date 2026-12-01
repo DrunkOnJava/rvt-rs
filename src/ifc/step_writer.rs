@@ -2324,10 +2324,17 @@ impl StepWriter<'_> {
             .clone()
             .unwrap_or_else(|| gid(&["site"]));
         let site_id = self.id();
+        let (latitude, longitude) = model.site_reference.map_or_else(
+            || ("$".to_string(), "$".to_string()),
+            |site| {
+                let angle = |a: [i64; 4]| format!("({},{},{},{})", a[0], a[1], a[2], a[3]);
+                (angle(site.latitude), angle(site.longitude))
+            },
+        );
         self.emit_entity(
             site_id,
             format!(
-                "IFCSITE('{}',#{owner_hist},'Default Site',$,$,#{site_placement},$,'Default Site',.ELEMENT.,$,$,$,$,$)",
+                "IFCSITE('{}',#{owner_hist},'Default Site',$,$,#{site_placement},$,'Default Site',.ELEMENT.,{latitude},{longitude},$,$,$)",
                 site_gid,
             ),
         );
