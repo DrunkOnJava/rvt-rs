@@ -83,6 +83,11 @@ Each decoder takes schema-directed instance bytes (from `walker::decode_instance
 
 `Level`, `Grid`, `GridType`, `BasePoint`, `SurveyPoint`, `ProjectPosition`.
 
+A project's active site is read from its `ActiveGeoLocationTrackingElement`, `GeoLocation` and `GeoSite` records
+(RE-505): its latitude and longitude, and where its internal coordinates sit in its shared ones, each equal to
+Revit's own IFC export on the models measured. `rvt-info` reports it (`RevitFile::site_location`); the IFC export
+does not write it yet.
+
 ### Styling (4)
 
 `Material`, `FillPattern`, `LinePattern`, `LineStyle`.

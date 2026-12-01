@@ -177,6 +177,8 @@ mod schema_registry_catalogs;
 mod segment_length;
 #[path = "../serial_number.rs"]
 mod serial_number;
+#[path = "../site_location.rs"]
+mod site_location;
 #[path = "../space_common.rs"]
 mod space_common;
 #[path = "../space_containment.rs"]

@@ -195,6 +195,7 @@ pub mod project_information;
 pub mod reader;
 pub mod redact;
 pub mod round_trip;
+pub mod site;
 pub mod streams;
 pub mod transmission_data;
 mod vector_math;

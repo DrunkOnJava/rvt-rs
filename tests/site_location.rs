@@ -1,0 +1,228 @@
+//! `rvt-info --json`'s `site` against Revit's own IFC export of the same project (RE-505, #2218).
+//!
+//! For each project model with Revit's export beside it in `RVT_PROJECT_CORPUS_DIR`: the latitude and longitude fall
+//! in the export's `RefLatitude` and `RefLongitude` (degrees, minutes, seconds and millionths, which the export cuts),
+//! the internal origin is the export's `IfcSite` placement location in feet within 1e-6 ft, and the turn is its x
+//! axis's within 1e-6°. With `--redact` the site is the redaction marker. Corpus-gated through
+//! `RVT_PROJECT_CORPUS_DIR`; RE1 Architecture must be there when it is set.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const MODELS: [&str; 5] = [
+    "RE1-Architecture",
+    "RE1-Electrical",
+    "RE1-Mechanical",
+    "RE1-Plumbing",
+    "2024_Core_Interior",
+];
+
+/// The STEP rows of an IFC file, by id, as `NAME(args)` with the trailing `;` removed.
+fn rows(text: &str) -> BTreeMap<String, String> {
+    text.lines()
+        .filter_map(|line| {
+            let (id, rest) = line.trim().strip_prefix('#')?.split_once('=')?;
+            Some((
+                id.trim().to_string(),
+                rest.trim().trim_end_matches(';').to_string(),
+            ))
+        })
+        .collect()
+}
+
+/// A row's top-level arguments, split on the commas outside parentheses and quotes.
+fn arguments(row: &str) -> Vec<String> {
+    let Some(open) = row.find('(') else {
+        return Vec::new();
+    };
+    let body = &row[open + 1..row.rfind(')').unwrap_or(row.len())];
+    let (mut out, mut current, mut depth, mut quoted) = (Vec::new(), String::new(), 0, false);
+    for c in body.chars() {
+        match c {
+            '\'' => quoted = !quoted,
+            '(' if !quoted => depth += 1,
+            ')' if !quoted => depth -= 1,
+            ',' if !quoted && depth == 0 => {
+                out.push(std::mem::take(&mut current).trim().to_string());
+                continue;
+            }
+            _ => {}
+        }
+        current.push(c);
+    }
+    out.push(current.trim().to_string());
+    out
+}
+
+/// The row an argument such as `#12` refers to.
+fn referred<'a>(rows: &'a BTreeMap<String, String>, argument: &str) -> Option<&'a String> {
+    rows.get(argument.strip_prefix('#')?)
+}
+
+/// The numbers of a list argument such as `(1.,2.,3.)`.
+fn numbers(argument: &str) -> Vec<f64> {
+    argument
+        .trim_matches(|c| c == '(' || c == ')')
+        .split(',')
+        .filter_map(|v| v.trim().parse::<f64>().ok())
+        .collect()
+}
+
+/// A compound plane angle `(d,m,s,u)` in seconds, signed.
+fn compound_seconds(argument: &str) -> Option<f64> {
+    let parts: Vec<i64> = argument
+        .trim_matches(|c| c == '(' || c == ')')
+        .split(',')
+        .map(|p| p.trim().parse().ok())
+        .collect::<Option<_>>()?;
+    let [d, m, s, u] = <[i64; 4]>::try_from(parts).ok()?;
+    let sign = if [d, m, s, u].iter().any(|v| *v < 0) {
+        -1.0
+    } else {
+        1.0
+    };
+    let [d, m, s, u] = [d, m, s, u].map(|v| v.unsigned_abs() as f64);
+    Some(sign * (d * 3600.0 + m * 60.0 + s + u / 1e6))
+}
+
+/// Feet per unit of the export's length unit.
+fn feet_per_unit(rows: &BTreeMap<String, String>) -> f64 {
+    for row in rows.values() {
+        let compact: String = row.chars().filter(|c| !c.is_whitespace()).collect();
+        if let Some(rest) = compact.strip_prefix("IFCSIUNIT(*,.LENGTHUNIT.,") {
+            let factor = match rest.split(',').next() {
+                Some("$") => 1.0,
+                Some(".MILLI.") => 1e-3,
+                Some(".CENTI.") => 1e-2,
+                other => panic!("an SI length prefix this test does not read: {other:?}"),
+            };
+            return factor / 0.3048;
+        }
+    }
+    panic!("no IfcSIUnit length unit in the export");
+}
+
+fn rvt_info(model: &Path, redact: bool) -> serde_json::Value {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_rvt-info"));
+    command.arg(model).arg("--json");
+    if redact {
+        command.arg("--redact");
+    }
+    let output = command.output().expect("run rvt-info");
+    assert!(
+        output.status.success(),
+        "rvt-info failed on {}: {}",
+        model.display(),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).expect("rvt-info --json is JSON")
+}
+
+#[test]
+fn site_location_equals_revits_export() {
+    let Some(dir) = std::env::var_os("RVT_PROJECT_CORPUS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_PROJECT_CORPUS_DIR is not set");
+        return;
+    };
+    let mut read = 0;
+    for name in MODELS {
+        let (rvt, ifc) = (
+            dir.join(format!("{name}.rvt")),
+            dir.join(format!("{name}.ifc")),
+        );
+        if !rvt.exists() || !ifc.exists() {
+            assert_ne!(
+                name,
+                "RE1-Architecture",
+                "RE1-Architecture.rvt and .ifc must be in {}",
+                dir.display()
+            );
+            continue;
+        }
+        let info = rvt_info(&rvt, false);
+        let site = info
+            .get("site")
+            .unwrap_or_else(|| panic!("{name}: rvt-info gives no site"));
+        let number = |key: &str| {
+            site[key]
+                .as_f64()
+                .unwrap_or_else(|| panic!("{name}: no {key}"))
+        };
+        let text = std::fs::read_to_string(&ifc).expect("read the export");
+        let rows = rows(&text);
+        let site_row = rows
+            .values()
+            .find(|r| r.starts_with("IFCSITE("))
+            .expect("the export has an IfcSite");
+        let site_args = arguments(site_row);
+        // IfcSite: GlobalId, OwnerHistory, Name, Description, ObjectType, ObjectPlacement, Representation,
+        // LongName, CompositionType, RefLatitude, RefLongitude, RefElevation, ...
+        for (key, argument) in [
+            ("latitude_degrees", &site_args[9]),
+            ("longitude_degrees", &site_args[10]),
+        ] {
+            let theirs =
+                compound_seconds(argument).unwrap_or_else(|| panic!("{name}: {key} in the export"));
+            let ours = number(key) * 3600.0;
+            // The export cuts the millionths, so |ours| lies in [|theirs|, |theirs| + 1e-6 s), with the same sign.
+            assert!(
+                ours.signum() == theirs.signum() || theirs == 0.0,
+                "{name}: {key} sign"
+            );
+            let gap = ours.abs() - theirs.abs();
+            assert!(
+                (-1e-9..1.000_001e-6).contains(&gap),
+                "{name}: {key} {ours} s against the export's {theirs} s"
+            );
+        }
+        let placement = referred(&rows, &site_args[5]).expect("the site placement");
+        let placement_args = arguments(placement);
+        assert_eq!(
+            placement_args[0], "$",
+            "{name}: the site is placed relative to nothing"
+        );
+        let axis = referred(&rows, &placement_args[1]).expect("the axis placement");
+        let axis_args = arguments(axis);
+        let unit = feet_per_unit(&rows);
+        let location: Vec<f64> =
+            numbers(&arguments(referred(&rows, &axis_args[0]).expect("the location"))[0])
+                .iter()
+                .map(|v| v * unit)
+                .collect();
+        let ours = site["internal_origin_in_shared_feet"]
+            .as_array()
+            .expect("an origin");
+        assert_eq!(location.len(), 3, "{name}: a 3D site location");
+        for (axis_name, (mine, theirs)) in ["east", "north", "elevation"]
+            .iter()
+            .zip(ours.iter().zip(&location))
+        {
+            let mine = mine.as_f64().expect("a number");
+            assert!(
+                (mine - theirs).abs() < 1e-6,
+                "{name}: {axis_name} {mine} ft against the export's {theirs} ft"
+            );
+        }
+        // An omitted RefDirection is the x axis.
+        let export_turn = match axis_args.get(2).map(String::as_str) {
+            None | Some("$") => 0.0,
+            Some(reference) => {
+                let x = numbers(&arguments(referred(&rows, reference).expect("the x axis"))[0]);
+                x[1].atan2(x[0]).to_degrees()
+            }
+        };
+        let turn = number("internal_x_axis_turn_degrees");
+        assert!(
+            (turn - export_turn).abs() < 1e-6,
+            "{name}: turn {turn}° against the export's {export_turn}°"
+        );
+        assert_eq!(
+            rvt_info(&rvt, true)["site"],
+            serde_json::Value::String("<redacted: site location>".into()),
+            "{name}: --redact replaces the site with its marker"
+        );
+        read += 1;
+    }
+    assert!(read >= 1, "no model was read");
+}

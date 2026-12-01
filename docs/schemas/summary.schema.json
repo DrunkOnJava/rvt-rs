@@ -213,6 +213,56 @@
           }
         }
       }
+    },
+    "site": {
+      "description": "A project's active site (RevitFile::site_location, RE-505); absent when the file holds none this reads. With --redact, the marker '<redacted: site location>'.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^<redacted: site location>$"
+        },
+        {
+          "type": "object",
+          "required": [
+            "latitude_degrees",
+            "longitude_degrees",
+            "internal_origin_in_shared_feet",
+            "internal_x_axis_turn_degrees"
+          ],
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "latitude_degrees": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "longitude_degrees": {
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360
+            },
+            "internal_origin_in_shared_feet": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "internal_x_axis_turn_degrees": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
     }
   },
   "$defs": {
