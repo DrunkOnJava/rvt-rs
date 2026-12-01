@@ -564,3 +564,41 @@ fn site_location_turned_in_the_ifc_export() {
     let north = ifc_true_north(&path).expect("a TrueNorth");
     assert_eq!(north, vec![0.0, 1.0], "the office's true north");
 }
+
+/// #2218: `rvt-ifc --site` says when the project's internal origin sits away from its shared one, an offset the export
+/// does not write yet. Autodesk's 2023 rac_basic sample has one (about 27 m, read in Measure run 46568214326), and its
+/// rst_basic sample none.
+#[test]
+fn site_location_offset_noted_in_the_ifc_export() {
+    let Some(dir) = std::env::var_os("RVT_SAMPLE_PROJECTS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_SAMPLE_PROJECTS_DIR is not set");
+        return;
+    };
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("site-location");
+    std::fs::create_dir_all(&out).expect("create the output folder");
+    for (name, offset) in [
+        ("2023-racbasicsampleproject.rvt", true),
+        ("2023-rstbasicsampleproject.rvt", false),
+    ] {
+        let rvt = dir.join(name);
+        assert!(rvt.exists(), "{} must be in the samples", rvt.display());
+        let output = Command::new(env!("CARGO_BIN_EXE_rvt-ifc"))
+            .arg(&rvt)
+            .arg("-o")
+            .arg(out.join(format!("{name}-site.ifc")))
+            .arg("--site")
+            .output()
+            .expect("run rvt-ifc");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{name}: rvt-ifc failed: {stderr}");
+        assert!(
+            stderr.contains("the site's latitude and longitude are written on IfcSite"),
+            "{name}: {stderr}"
+        );
+        assert_eq!(
+            stderr.contains("sits away from its shared origin"),
+            offset,
+            "{name}: the offset note: {stderr}"
+        );
+    }
+}
