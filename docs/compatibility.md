@@ -89,8 +89,9 @@ Revit's own IFC export on the models measured. `rvt-info --site` reports it (`Re
 `rvt-ifc --site` writes its latitude and longitude on `IfcSite` and turns the site's placement as Revit's export
 does, each equal to Revit's own IFC export on the 17 reference models (four sites, two of them turned) and on the 11
 held-out models whose site it reads. The placement stays at the internal origin, and that is not compared: on a
-project whose internal origin sits away from its shared one (6 of the 8 Autodesk 2026 and 2027 samples RE-505 read,
-about 27 m on rac_basic), the building lands that far from where Revit's shared-coordinates export places it.
+project whose internal origin sits away from its shared one (three of Autodesk's five sample projects in their Revit
+2025 to 2027 saves, 17 to 27 m, Measure run 46568211324), the building lands that far from where Revit's
+shared-coordinates export places it, which moves the site by that offset (measured on two local files).
 
 ### Styling (4)
 
