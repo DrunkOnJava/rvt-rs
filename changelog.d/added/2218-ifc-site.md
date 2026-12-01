@@ -5,7 +5,7 @@
   as +y, so a map that places the file by its site gets both where the
   building is and which way it faces. Each is equal to Revit's own IFC export
   on the 17 reference models (four sites, two of them turned) and on the 11
-  held-out models saved in Revit 2023 or later. The placement stays at the
+  held-out models whose site it reads. The placement stays at the
   internal origin: on a project whose internal origin sits away from the
   shared one, Revit's shared-coordinates export also moves the site, which
   this does not. Off by default, as `rvt-info --site` is, since a real

@@ -36,7 +36,7 @@ The recovery figures in this README compare rvt-rs's export with Revit's own IFC
 | OLE/CFB container open | ✓ | No Revit required |
 | Truncated-gzip stream decode | ✓ | |
 | `BasicFileInfo` metadata | ✓ | Version, build, GUID, original path, plus the `Key: value` block every release 2016-2027 writes: worksharing state, central model path, last-saved-by user, save counter, single-user-cloud flag (`rvt-info`, `rvt::metadata`) |
-| Project site | partial | Latitude, longitude, and the internal origin's position and turn in shared coordinates, equal to Revit's own IFC export on 23 models (RE-505); a non-zero position on two local files only. `rvt-info --site`, `RevitFile::site_location`; `rvt-ifc --site` writes the latitude and longitude and turns the site, each equal to Revit's own IFC export on the 17 reference models (four sites, two of them turned) and on the 11 held-out models saved in Revit 2023 or later |
+| Project site | partial | Latitude, longitude, and the internal origin's position and turn in shared coordinates, equal to Revit's own IFC export on 23 models (RE-505); a non-zero position on two local files only. `rvt-info --site`, `RevitFile::site_location`; `rvt-ifc --site` writes the latitude and longitude and turns the site, each equal to Revit's own IFC export on the 17 reference models (four sites, two of them turned) and on the 11 held-out models whose site it reads |
 | `PartAtom` XML | ✓ | Title, OmniClass code, taxonomies |
 | Stream preview extraction | ✓ | Clean PNG, wrapper stripped |
 | `Formats/Latest` schema parse | ✓ | the whole page-stripped schema: 4,126 classes and 11,562 fields on Revit 2024, 134,794 fields across the 12 releases (#410) |
