@@ -661,12 +661,20 @@ done
 
 `examples/tag_drift.rs` pivots the per-release class lists into a single
 table: one row per class name, one column per Revit release, cell = tag in
-that release (or blank if the class doesn't exist that year).
+that release, or blank where the class is not in that release's list.
+
+**What it reads (#2230).** Each release's list comes from one file, Autodesk's
+sample *family* of that year (`racbasicsamplefamily-<year>.rfa`, or
+`rac_basic_sample_family-<year>.rfa`, from `RVT_SAMPLES_DIR`), and only from the
+first 64 KB of its `Formats/Latest`. A family's schema lists the classes a family
+document uses, not every class Revit has, so a blank cell says a class is absent
+from that year's sample family within that scan, not that Revit removed it.
 
 Dataset totals:
 
 - **122 distinct tagged classes** across all 11 releases, from the first
-  64 KB of `Formats/Latest` that `examples/tag_drift.rs` scans
+  64 KB of each sample family's `Formats/Latest` that `examples/tag_drift.rs`
+  scans
 - **6 classes (4.9%) are tag-stable** (present in every release with the
   same tag): `A3PartyAImage` (0x000d), `ADTGridImportVocabulary` (0x0012),
   `ADocWarnings` (0x001b), `APIVSTAMacroElem` (0x0025),
@@ -674,18 +682,20 @@ Dataset totals:
   alphabetically early — their tags hold because no new class has ever
   been inserted before them in the sort order.
 - **101 classes (82.8%) shift tag values** across releases
-- **22 classes were introduced after 2016** (e.g. `ATFProvenanceBaseCell`,
+- **22 classes first appear in a family after 2016** (e.g. `ATFProvenanceBaseCell`,
   `AnalyticalAutomationEditModeMgr`) — the tracked surface for "new Revit
   features over a decade"
-- **52 classes were removed by 2026** (e.g. `ActiveGeoLocationTrackingElement`,
+- **52 classes are absent from the 2026 family's list** (e.g. `ActiveGeoLocationTrackingElement`,
   `AllowGStyleDrawFilter`, `AngularDimensionType`, several
-  `AnalyticalModel*`). Confirms the long-running schema consolidation trend
-  visible in the release-size table. *Correction (2026-11-30, RE-505):*
+  `AnalyticalModel*`). This was first read as 52 classes removed from Revit.
+  *Correction (2026-11-30, RE-505; cause read 2026-12-01, #2230):*
   `ActiveGeoLocationTrackingElement` is not removed: it is declared in the
   `Formats/Latest` of project saves of Revit 2023 to 2026 (at about byte 32,000
   to 36,000, inside the 64 KB the scan reads), and its records are read on
-  2023 to 2027 projects (RE-505). Why the table leaves it blank after 2016 is
-  not read (#2230), so a blank cell alone does not show that a class was removed.
+  2023 to 2027 projects (RE-505). The table leaves it blank after 2016 because
+  it reads only the sample families, whose schema stopped listing that project
+  class; so none of the 52 is shown to be removed from Revit, only from those
+  families' lists.
 
 Illustrative shift pattern for `AbsCurveGStep`:
 
