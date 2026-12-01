@@ -36,8 +36,7 @@
   36 tools/ci/test_not_measured.py
   30 tools/ci/test_release_preflight.py
   30 tools/ci/test_same_project_verdict.py
-   9 tools/ci/test_wait_for_check.py
   18 tools/maintainer/test_clean_caches.py
    7 tools/re/test_semantic_diff.py
-  20 tools/release/test_release_tools.py
+  14 tools/release/test_release_tools.py
    4 tools/stream_evidence/src/lib.rs
