@@ -424,7 +424,7 @@ rvt-rs writes IFC4 in metres, with the project at Revit's internal origin:
 `IfcMapConversion`. A Revit export made with shared coordinates or a
 survey point therefore sits elsewhere in a federated model; one made with
 Revit's built-in "IFC4 Reference View" setup and its default coordinate base
-is the closer comparison (not yet checked on a Revit seat). `rvt-info model.rvt` reports the project's site as
+is the closer comparison (not yet checked on a Revit seat). `rvt-info model.rvt --site` reports the project's site as
 Revit's export places it (latitude, longitude, and the internal origin's position and turn in shared coordinates),
 so you can see how far the two will sit apart. Then:
 

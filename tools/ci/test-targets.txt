@@ -142,7 +142,7 @@ real      schema_bbox_marker               corpus=samples,project needs:samples=
 real      schema_registry_catalogs         corpus=samples
 real      segment_length                   corpus=project
 real      serial_number                    corpus=project
-real      site_location                    corpus=project,nordic,samples needs:project=site_location_equals needs:nordic=site_location_turned needs:samples=site_location_absent
+real      site_location                    corpus=project,nordic,samples needs:project=site_location_equals,site_location_needs needs:nordic=site_location_turned needs:samples=site_location_absent
 real      space_common                     corpus=project
 real      space_containment                corpus=project
 real      space_types                      corpus=project

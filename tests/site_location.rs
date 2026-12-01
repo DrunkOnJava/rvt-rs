@@ -1,4 +1,5 @@
-//! `rvt-info --json`'s `site` against Revit's own IFC export of the same project (RE-505, #2218).
+//! `rvt-info --json --site`'s `site` against Revit's own IFC export of the same project (RE-505, #2218); without
+//! `--site`, `rvt-info` gives none (Griffin's decision, 2026-11-30: a site pins a building's address).
 //!
 //! For each project model with Revit's export beside it in `RVT_PROJECT_CORPUS_DIR`: the latitude and longitude fall
 //! in the export's `RefLatitude` and `RefLongitude` (degrees, minutes, seconds and millionths, which the export cuts),
@@ -107,7 +108,7 @@ fn feet_per_unit(rows: &BTreeMap<String, String>) -> f64 {
 
 fn rvt_info(model: &Path, redact: bool) -> serde_json::Value {
     let mut command = Command::new(env!("CARGO_BIN_EXE_rvt-info"));
-    command.arg(model).arg("--json");
+    command.arg(model).arg("--json").arg("--site");
     if redact {
         command.arg("--redact");
     }
@@ -303,4 +304,25 @@ fn site_location_absent_on_families() {
             info["site"]
         );
     }
+}
+
+#[test]
+fn site_location_needs_the_site_flag() {
+    let Some(dir) = std::env::var_os("RVT_PROJECT_CORPUS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_PROJECT_CORPUS_DIR is not set");
+        return;
+    };
+    let model = dir.join("RE1-Architecture.rvt");
+    assert!(model.exists(), "{} must be in the corpus", model.display());
+    let output = Command::new(env!("CARGO_BIN_EXE_rvt-info"))
+        .arg(&model)
+        .arg("--json")
+        .output()
+        .expect("run rvt-info");
+    assert!(output.status.success(), "rvt-info failed");
+    let info: serde_json::Value = serde_json::from_slice(&output.stdout).expect("JSON");
+    assert!(
+        info.get("site").is_none(),
+        "rvt-info gives a site without --site"
+    );
 }

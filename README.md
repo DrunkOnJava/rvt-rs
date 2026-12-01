@@ -65,7 +65,7 @@ rvt-ifc model.rvt -o model.ifc --diagnostics model.diagnostics.json
 rvt-elements model.rvt --counts
 ```
 
-`rvt-info` reads the file's release, metadata and previews, and a project's site (where it is on the earth and how its coordinates sit, RE-505), `rvt-ifc` writes IFC4 and a diagnostics file that says what the export approximated or left out, and `rvt-elements --counts` counts the recovered elements by class as JSON. `rvt-views`, built with `cargo install rvt --features unstable-research`, lists a project's views, sheets and the viewports placed on them as JSON, including each 3D view's camera and a placed viewport's box centre where its crop is active ([`docs/views.md`](docs/views.md)). The same from Python, on a project file:
+`rvt-info` reads the file's release, metadata and previews, and with `--site` a project's site (where it is on the earth and how its coordinates sit, RE-505), `rvt-ifc` writes IFC4 and a diagnostics file that says what the export approximated or left out, and `rvt-elements --counts` counts the recovered elements by class as JSON. `rvt-views`, built with `cargo install rvt --features unstable-research`, lists a project's views, sheets and the viewports placed on them as JSON, including each 3D view's camera and a placed viewport's box centre where its crop is active ([`docs/views.md`](docs/views.md)). The same from Python, on a project file:
 
 ```python
 import rvt

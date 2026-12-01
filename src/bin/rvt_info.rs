@@ -66,6 +66,12 @@ struct Cli {
     /// sharing output publicly.
     #[arg(long)]
     redact: bool,
+
+    /// Also read and print the project's site (RE-505): its latitude and longitude, and where its internal
+    /// coordinates sit in its shared ones. Off by default: a real project's site gives its building's address away,
+    /// and reading it inflates every partition. With `--redact`, the site is replaced by its marker.
+    #[arg(long)]
+    site: bool,
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,9 +144,10 @@ struct Report<'a> {
     /// (`rvt::part_atom::PartAtom::family_types`); absent when it has none.
     #[serde(skip_serializing_if = "Option::is_none")]
     family_types: Option<Vec<rvt::part_atom::FamilyType>>,
-    /// A project's active site (`RevitFile::site_location`, RE-505): its latitude and longitude and where its
-    /// internal coordinates sit in its shared ones. Absent when the file holds none this reads; with `--redact`,
-    /// the marker `<redacted: site location>`, since a real project's site gives its address away.
+    /// A project's active site (`RevitFile::site_location`, RE-505), only with `--site`: its latitude and longitude
+    /// and where its internal coordinates sit in its shared ones. Absent without `--site` or when the file holds none
+    /// this reads; with `--redact`, the marker `<redacted: site location>`, since a real project's site gives its
+    /// address away.
     #[serde(skip_serializing_if = "Option::is_none")]
     site: Option<serde_json::Value>,
 }
@@ -174,7 +181,7 @@ fn report_one(cli: &Cli, format: Format) -> anyhow::Result<()> {
         eprintln!("preview PNG written to {}", preview_path.display());
     }
 
-    let site = rf.site_location();
+    let site = if cli.site { rf.site_location() } else { None };
     let site_json = match (&site, cli.redact) {
         (None, _) => None,
         (Some(_), true) => Some(serde_json::Value::String(REDACTED_SITE.to_string())),
