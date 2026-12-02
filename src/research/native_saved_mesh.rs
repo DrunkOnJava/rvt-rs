@@ -1300,6 +1300,7 @@ fn refined_plane_edge(
 /// the anchor takes: just over the 3.88e-4 ft a contributor's chairs part by at their four
 /// plane edges (#2085), fitted to one family on one save.
 const PLANE_ANCHOR_LIMIT: f64 = 3.9e-4;
+
 fn inside(p: [f64; 2], r: &[[f64; 2]]) -> bool {
     let mut hit = false;
     for i in 0..r.len() {
@@ -2050,8 +2051,7 @@ pub fn ring_gaps(g: &ObjectGraph, fi: usize) -> Result<Vec<RingGaps>> {
     }
     let limit = match (refine, loops.len()) {
         (EdgeSide::Cylinder, 1) => CYLINDER_RING_POINT_BUDGET,
-        (EdgeSide::Cylinder, 2) => CYLINDER_RING_POINT_BUDGET / 2,
-        (EdgeSide::Cylinder, _) => bail!("multiple cylinder trim loops unsupported"),
+        (EdgeSide::Cylinder, n) => CYLINDER_RING_POINT_BUDGET / n.max(1),
         _ => PLANAR_FACE_POINT_BUDGET,
     };
     let step = step_length(g, &index, fi)?;
@@ -3158,29 +3158,29 @@ fn cylinder_face_with_shared_edges(
             ),
             None => (ring(g, &index, fi, loop_index)?, None),
             Some(second) => {
-                ensure!(
-                    index
-                        .resolve(second, &g.objects[second].fields["m_nextLoop"])?
-                        .is_none(),
-                    "multiple cylinder trim loops unsupported"
-                );
+                // Two or more loops (an outer boundary and the holes cut in it, or
+                // several pieces) share the face's point budget, which bounds the
+                // work however many there are: a loop given too few points for its
+                // edges is refused as the budget's own error.
+                let mut loops = vec![loop_index, second];
+                let mut seen: BTreeSet<usize> = loops.iter().copied().collect();
+                while let Some(next) = index.resolve(
+                    *loops.last().unwrap(),
+                    &g.objects[*loops.last().unwrap()].fields["m_nextLoop"],
+                )? {
+                    ensure!(seen.insert(next), "loop-list cycle");
+                    loops.push(next);
+                }
                 ensure!(
                     (u_range[1] - u_range[0] - std::f64::consts::TAU).abs() > 1e-7,
                     "two cylinder trim loops on a full turn unsupported"
                 );
-                let pair = [loop_index, second].map(|li| {
-                    ring_impl(
-                        g,
-                        &index,
-                        fi,
-                        li,
-                        EdgeSide::Cylinder,
-                        CYLINDER_RING_POINT_BUDGET / 2,
-                    )
-                });
-                let [first, other] = pair;
-                let pair = vec![first?, other?];
-                (pair.iter().flatten().copied().collect(), Some(pair))
+                let budget = CYLINDER_RING_POINT_BUDGET / loops.len();
+                let rings = loops
+                    .iter()
+                    .map(|&li| ring_impl(g, &index, fi, li, EdgeSide::Cylinder, budget))
+                    .collect::<Result<Vec<_>>>()?;
+                (rings.iter().flatten().copied().collect(), Some(rings))
             }
         };
     ensure!(!trim_uv.is_empty(), "empty cylinder trim");
