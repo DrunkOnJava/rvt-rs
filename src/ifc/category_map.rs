@@ -347,6 +347,23 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCPIPEFITTING",
         predefined_type: None,
     },
+    // Pipe and duct accessories as the `IfcFlowController` Revit's default
+    // category mapping gives them, sprinklers as `IfcFireSuppressionTerminal`.
+    Mapping {
+        revit_class: "PipeAccessory",
+        ifc_type: "IFCFLOWCONTROLLER",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "DuctAccessory",
+        ifc_type: "IFCFLOWCONTROLLER",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "Sprinkler",
+        ifc_type: "IFCFIRESUPPRESSIONTERMINAL",
+        predefined_type: None,
+    },
     // RE-319: conduits, their fittings and gutters, as the IFC4 subtypes of
     // the `IfcFlowSegment` and `IfcFlowFitting` Revit's IFC2X3 export of
     // BIM-Speed Vitoria `ALD26 Before` writes for all 102, 74 and 2 (revit-ifc's
