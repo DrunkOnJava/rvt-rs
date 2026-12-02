@@ -512,7 +512,8 @@ warn or a fail found in what was compared stays. The check lands on the commit
 Measure measured, which the compare job takes from the plan job's resolved refs
 (a shard job runs the measured code, so its `commit.txt` is not trusted), and
 which is found again through the API: the same-repository pull request whose
-head or merge commit it is, or else the one open pull request that holds it,
+head or merge commit it is, or else the one open pull request that holds it (or
+the pull request a maintainer names with `-f pr`, below),
 since a head moves on after Measure starts (the MCP contract sync alone does).
 The verdict stays on the commit that was measured, and reads the pull request's
 Summary as it is then. If several open pull requests hold the commit, or it is a
@@ -616,7 +617,13 @@ Measure's `ifc.sha256` is what says that an export is identical.
   1.5 or more, a **warn** in a chunk rated 1.0 or more, and nothing below that;
   else **pass**. The values are `THRESHOLDS`; the wording and the values were set
   on the calibration runs in #1419, and a change to either needs those runs
-  again. A part of the diff that counts or totals elements (the diagnostics and
+  again. A fail whose top finding is under 0.90 is asked again, up to twice
+  more, and stands only if every answer is a fail (#1427: the same request has
+  scored 0.84 and 0.86); one that does not stand is a **warn**, whatever its last
+  answer, and a fail whose asking again fails (a time-out, the credit running
+  out) stands on the answers it has. The summary says how many times a chunk was
+  asked, and lists the fails' reasons before the warns', so the check's title is
+  a fail's. A part of the diff that counts or totals elements (the diagnostics and
   the summary) is asked with the largest differences in the elements beside it,
   so that a count that follows from them can be told from one that does not; a
   list of text lines is shown by the lines that differ; and a log line whose
@@ -632,8 +639,10 @@ Measure's `ifc.sha256` is what says that an export is identical.
   the check's summary says so on a fail), then measure the new head. A Summary
   that only names the area ("improves rooms") covers nothing. `NOT MEASURED` is
   neither: it names its cause, and the check is run again once the cause is gone.
-- **NOT MEASURED, never a pass.** No key in the context, a pull request from a
-  fork or no same-repository pull request that holds the measured commit, a
+- **NOT MEASURED, never a pass.** No key in the context when the diff has
+  findings (an empty diff needs no call, so it can pass without one), a pull request from a
+  fork that no maintainer named or no same-repository pull request that holds
+  the measured commit, a
   pull request with no `## Summary` or an empty one (the template's comment
   alone) when the diff has findings, HTTP 402 or a 429 for exhausted quota (the
   credit is out; not retried), a key refused, a reply from another model than the
@@ -657,7 +666,13 @@ Measure's `ifc.sha256` is what says that an export is identical.
   they post nothing (see the trust bullet). Run it
   again with `gh run rerun <semantic check run>`, or score a Measure run from
   main with `gh workflow run semantic-check.yml --ref main -f run_id=<Measure run
-  id>`.
+  id>`. A pull request from a fork is never found by its commit (#2225: GitHub
+  does not tie it to the commit while it is open, and the check would not take a
+  fork's anyway, since anyone can open one): its verdict says to name it, and
+  names it while its head is still the measured commit, and a maintainer scores
+  it by adding `-f pr=<number>`. The named pull request must be into this
+  repository and hold the measured commit, and the check says whose it is and who
+  last edited its description, when.
 - **Cost.** Jev bills $0.042 per million input tokens; a diff of a few hundred
   kilobytes costs well under a cent, so the results are not cached (the Actions
   cache is not private to the workflows that write it, and the artifact of the

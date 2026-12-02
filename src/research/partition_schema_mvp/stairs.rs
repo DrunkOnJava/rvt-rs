@@ -535,11 +535,66 @@ pub(super) fn attach_stair_dimensions(
 /// stair that one of its runs, landings or stringers already names is a whole
 /// here: a stair carried by its parts has no body of its own, and a railing
 /// alone must not take the stair's away. A ramp is a whole too, on Revit 2024
-/// ([`crate::native_stairs::RAMP_RAILING_REVIT_VERSIONS`], #1988), for the
-/// railings that name it and have no level of their own
-/// (`BaseRailing.m_assocLevelId`): the two of the BIM4LCA housing's ramp are
-/// Revit's, and the office's eight, which Revit leaves plain, each have a
-/// level. A ramp keeps its own body, which its railings do not double.
+/// ([`crate::native_stairs::RAMP_RAILING_REVIT_VERSIONS`], #1988), where
+/// Revit's export writes it as a container
+/// ([`crate::native_stairs::RailingRecords::container_ramps`], #2007): such a
+/// ramp is marked with [`RAMP_CONTAINER_FIELD`], and the railings that name it
+/// are its parts. Revit's export leaves the railings of a plain ramp plain: the
+/// BIM4LCA office's eight, on its four ramps whose one run has a boundary unset.
+/// Give each ramp the material its type names
+/// ([`crate::native_stairs::RailingRecords::ramp_materials`], #2186), as Revit's
+/// export associates it with the ramp, or with the flight of a container ramp,
+/// which takes the ramp's materials ([`crate::ifc::ramp_flights`]). A type that
+/// sets none gives `<Unnamed>`, as Revit's export writes; a material whose name
+/// was not read gives nothing. A ramp that already has a type material keeps it.
+fn attach_ramp_materials(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    records: &crate::native_stairs::RailingRecords,
+    products: &mut [DecodedElement],
+) {
+    if records.ramp_materials.is_empty() {
+        return;
+    }
+    let names = crate::elem_table::parse_records(rf)
+        .map(|records| crate::elem_table::declared_ids(&records))
+        .ok()
+        .and_then(|declared| {
+            crate::partition_materials::scan_material_names(rf, revit_version, &declared).ok()
+        })
+        .unwrap_or_default();
+    for element in products
+        .iter_mut()
+        .filter(|element| element.class == "Ramp")
+    {
+        if element
+            .fields
+            .iter()
+            .any(|(name, _)| name == TYPE_MATERIAL_FIELD)
+        {
+            continue;
+        }
+        let Some(material) = element
+            .id
+            .and_then(|id| records.ramp_materials.get(&u64::from(id)))
+        else {
+            continue;
+        };
+        let name = match material {
+            None => Some(crate::partition_type_materials::UNNAMED_MATERIAL.to_string()),
+            Some(id) => u32::try_from(*id)
+                .ok()
+                .and_then(|id| names.get(&id))
+                .cloned(),
+        };
+        if let Some(name) = name {
+            element
+                .fields
+                .push((TYPE_MATERIAL_FIELD.into(), InstanceField::String(name)));
+        }
+    }
+}
+
 pub(super) fn attach_railing_lengths(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -553,9 +608,41 @@ pub(super) fn attach_railing_lengths(
         .filter(|element| element.class == "Railing")
         .filter_map(|element| element.id.map(u64::from))
         .collect();
-    let Ok(records) = crate::native_stairs::railing_records(rf, &railings) else {
+    let ramps: BTreeSet<u64> =
+        if crate::native_stairs::RAMP_RAILING_REVIT_VERSIONS.contains(&revit_version) {
+            products
+                .iter()
+                .filter(|element| element.class == "Ramp")
+                .filter_map(|element| element.id.map(u64::from))
+                .collect()
+        } else {
+            BTreeSet::new()
+        };
+    let Ok(records) = crate::native_stairs::railing_records(rf, &railings, &ramps) else {
         return;
     };
+    attach_ramp_materials(rf, revit_version, &records, products);
+    for element in products.iter_mut().filter(|element| {
+        element
+            .id
+            .is_some_and(|id| records.container_ramps.contains(&u64::from(id)))
+    }) {
+        element
+            .fields
+            .push((RAMP_CONTAINER_FIELD.into(), InstanceField::Bool(true)));
+        if let Some(width) = element
+            .id
+            .and_then(|id| records.ramp_widths.get(&u64::from(id)).copied())
+        {
+            element.fields.push((
+                RAMP_WIDTH_FIELD.into(),
+                InstanceField::Float {
+                    value: width,
+                    size: 8,
+                },
+            ));
+        }
+    }
     let whole_of = |element: &DecodedElement| {
         element.fields.iter().find_map(|(name, value)| match value {
             InstanceField::ElementId { id, .. } if name == AGGREGATE_WHOLE_FIELD => Some(*id),
@@ -567,16 +654,7 @@ pub(super) fn attach_railing_lengths(
         .filter(|element| STAIR_PART_CLASSES.contains(&element.class.as_str()))
         .filter_map(whole_of)
         .collect();
-    let ramps: BTreeSet<u32> =
-        if crate::native_stairs::RAMP_RAILING_REVIT_VERSIONS.contains(&revit_version) {
-            products
-                .iter()
-                .filter(|element| element.class == "Ramp")
-                .filter_map(|element| element.id)
-                .collect()
-        } else {
-            BTreeSet::new()
-        };
+
     for element in products
         .iter_mut()
         .filter(|element| element.class == "Railing")
@@ -600,7 +678,7 @@ pub(super) fn attach_railing_lengths(
             .and_then(|stair| u32::try_from(*stair).ok())
             .filter(|stair| {
                 carried_stairs.contains(stair)
-                    || (ramps.contains(stair) && !records.on_levels.contains(&id))
+                    || records.container_ramps.contains(&u64::from(*stair))
             });
         if let Some(stair) = stair {
             element.fields.push((

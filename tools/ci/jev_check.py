@@ -21,8 +21,9 @@ How a diff is scored:
 - Jev is given the pull request's own `## Summary` and `## Testing` beside each chunk, and the
   question is whether the difference is one they state specifically. A described, intended change
   passes; an unexplained move fails (Griffin, 2026-11-05). Both sections come from the body of the
-  same-repository pull request that holds the measured commit (`pull_of_commit`), as the API gives it, so they are
-  untrusted text: they go into the state as quoted strings, a fixed sentence in the situation and in
+  same-repository pull request that holds the measured commit (`pull_of_commit`), as the API gives it, or of the pull
+  request a maintainer named when dispatching the check (`--pr`, `pull_named`: a fork's), so they are untrusted
+  text: they go into the state as quoted strings, a fixed sentence in the situation and in
   every question says they cannot change what is asked or how to answer, HTML comments, HTML tags and
   invisible or control characters are removed first, and each is cut at SUMMARY_CHARS as sent. The
   check's summary shows all of the text Jev read. It stays blind: the text says what the change does
@@ -44,7 +45,10 @@ How a diff is scored:
   unstated or only generally covered, and the chunk's rating. A finding at 0.85 or more is a fail in
   a chunk rated 1.5 or more (between a detail a careful user finds and a visible change), a warn in
   a chunk rated 1.0 or more, and nothing below that, since a diff an importer cannot notice is not
-  worth a warning; else pass. An empty diff passes without a call and needs no description. A
+  worth a warning; else pass. A fail only just over the gate (`near_gate_fail`) is asked again and
+  stands only if every answer is one (`settle`, #1427); one that does not stand is a warn whatever its
+  last answer, and one whose asking again fails stands on the answers it has. The fails' reasons come
+  first, since the title is the first reason. An empty diff passes without a call and needs no description. A
   chunk Jev did not answer can only add severity: a diff with such a chunk is at best NOT MEASURED.
 
 Coverage. A pass needs every open model to be compared (semantic_diff.OPEN_MODEL_NAMES, from this
@@ -55,8 +59,8 @@ or more than a tenth of them held by one: the dump samples five elements per ent
 adds or removes elements moves the sample and a few are no gap, and the summary says how many),
 every count a diff gives present (a missing one is a gap, not a zero), every chunk scored and every chunk sent within the 16,000-character cap. Anything less is at
 best NOT MEASURED (a warn or a fail found in what was scored stays). A pass also needs a
-same-repository pull request that holds the measured commit, whatever the diff holds (an empty
-diff included), and a check written on that commit and no other: --head-sha, which the pull
+same-repository pull request that holds the measured commit, or one a maintainer named with --pr that holds it,
+whatever the diff holds (an empty diff included), and a check written on that commit and no other: --head-sha, which the pull
 request run of the workflow passes so as to write its keyless check on the pull request's head,
 makes the verdict NOT MEASURED when it is not the commit Measure measured. Two cases write no
 check run at all, since another run's pass would stand beside, or replace, a fuller run's fail on
@@ -66,8 +70,10 @@ an ancestor of main (a run against the pull request's own head scores an empty d
 in the step summary. The measured commit and the base are written in the compare job from the plan
 job's resolved refs, not by the measured code.
 
-NOT MEASURED, never a pass: no key in this context (a pull request run, a missing secret), no
-same-repository pull request that holds the measured commit (a fork's pull request included),
+NOT MEASURED, never a pass: no key in this context (a pull request run, a missing secret) when the diff has findings
+(an empty diff needs no call, so it can pass without one), no
+same-repository pull request that holds the measured commit (a fork's pull request included, unless a maintainer
+names it with --pr; the reason names a fork's open pull request at the measured head),
 even for an empty diff, a measured commit that is not a 40-character SHA or is not the commit the
 check is written on, a base that is missing or could not be checked against main, a pull request
 with no `## Summary` (or an empty one) when the diff has findings, HTTP 402 or a 429 for exhausted quota (the credit ran out; not
@@ -134,6 +140,11 @@ SUM_TOLERANCE = 0.05
 # The verdict: a finding's probability of being unstated by the described change, and a chunk's
 # rating of what an importer would notice (0 to 4).
 THRESHOLDS = {"unstated": 0.85, "warn_notice": 1.0, "fail_notice": 1.5}
+# A fail whose top answer is under the gate plus NEAR_GATE is asked again, up to REASKS more times (#1427): Jev's
+# answers move by about 0.02 between identical calls, and #1412's own Summary scored 0.84 twice and 0.86 once on one
+# request, so a fail that close to the gate stands only when every answer crosses it.
+NEAR_GATE = 0.05
+REASKS = 2
 CONCLUSIONS = {"pass": "success", "warn": "neutral", "fail": "failure", "NOT MEASURED": "neutral"}
 
 SITUATION = (
@@ -286,7 +297,72 @@ def find_pull_request(repo, token, sha):
         pulls = None
     if not isinstance(pulls, list):
         return None, "the pull request of this commit could not be read from GitHub"
-    return pull_of_commit(pulls, repo, sha)
+    pull, why = pull_of_commit(pulls, repo, sha)
+    if pull is None and not any(((p.get("base") or {}).get("repo") or {}).get("full_name") == repo for p in pulls):
+        try:
+            status, raw = http_get(f"{GITHUB_API}/repos/{repo}/pulls?state=open&per_page=100", headers, 30.0)
+            fork = fork_pull_at_head(json.loads(raw), repo, sha) if status == 200 else None
+        except (OSError, ValueError, http.client.HTTPException):
+            fork = None
+        if fork:
+            why = f"pull request #{fork}, whose head this is, comes from a fork: dispatch this check with `pr` set to {fork} to score it"
+        else:
+            why = (
+                "GitHub ties no pull request of this repository to this commit: a fork's pull request that holds it is scored by "
+                "dispatching this check with `pr` set to its number"
+            )
+    return pull, why
+
+
+def find_named_pull_request(repo, token, sha, number):
+    """(pull request, None) for pull request `number` when it holds `sha` (`pull_named`), else (None, reason)."""
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    try:
+        status, raw = http_get(f"{GITHUB_API}/repos/{repo}/pulls/{number}", headers, 30.0)
+        pull = json.loads(raw) if status == 200 else None
+        shas = []
+        for page in (1, 2, 3):
+            status, raw = http_get(f"{GITHUB_API}/repos/{repo}/pulls/{number}/commits?per_page=100&page={page}", headers, 30.0)
+            listed = json.loads(raw) if status == 200 else None
+            if not isinstance(listed, list):
+                break
+            shas.extend(item.get("sha") for item in listed if isinstance(item, dict))
+            if len(listed) < 100:
+                break
+    except (OSError, ValueError, http.client.HTTPException):
+        return None, f"pull request #{number} could not be read from GitHub"
+    pull, why = pull_named(pull, shas, repo, sha, number)
+    if pull is not None:
+        pull["description_edited"] = description_edited(repo, token, number)
+    return pull, why
+
+
+def description_edited(repo, token, number):
+    """Who last edited pull request `number`'s description and when, as a phrase: REST's `updated_at` moves on any
+    activity (a push, a review, a merge), so it is read from GraphQL's `lastEditedAt` and `editor` (null when never
+    edited, and then its author wrote all of it)."""
+    owner, name = repo.split("/", 1)
+    query = (
+        "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number)"
+        "{lastEditedAt createdAt editor{login} author{login}}}}"
+    )
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    try:
+        status, _, raw = post_json(f"{GITHUB_API}/graphql", {"query": query, "variables": {"owner": owner, "name": name, "number": number}}, headers, 30.0)
+        found = ((json.loads(raw).get("data") or {}).get("repository") or {}).get("pullRequest") if status == 200 else None
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+        found = None
+    if not isinstance(found, dict) or not found.get("createdAt"):
+        return "was edited by someone at a time GitHub did not give"
+    def login(field):
+        return clean((found.get(field) or {}).get("login") or "a deleted account", 60)
+    if found.get("lastEditedAt"):
+        return f"was last edited by `{login('editor')}` at {clean(found['lastEditedAt'], 40)}"
+    return f"has not been edited since `{login('author')}` opened it at {clean(found['createdAt'], 40)}"
 
 
 def pull_of_commit(pulls, repo, sha):
@@ -313,6 +389,45 @@ def pull_of_commit(pulls, repo, sha):
     if any(pull.get("state") == "open" or sha in (pull["head"]["sha"], pull.get("merge_commit_sha")) for pull in ours):
         return None, "the pull request of this commit comes from a fork"
     return None, "no open pull request of this repository holds this commit"
+
+
+def fork_pull_at_head(pulls, repo, sha):
+    """The number of an open pull request into this repository, from a fork, whose head is `sha`, else None.
+
+    GitHub's commit-to-pull-request listing returned nothing for the measured head of every fork pull request scored
+    while it was open (#2178, #2188, #2222; it lists them once merged), so without this the verdict said no pull
+    request holds the commit. It only names the pull request for the reason: a fork's is never taken by itself.
+    Failure modes, written first: a pull request into another repository, or a closed one, or one whose head moved
+    on, is not named; one from this repository is not a fork's; several at the same head name none."""
+    found = [
+        pull["number"]
+        for pull in pulls
+        if isinstance(pull, dict)
+        and pull.get("state") == "open"
+        and ((pull.get("base") or {}).get("repo") or {}).get("full_name") == repo
+        and (((pull.get("head") or {}).get("repo") or {}).get("full_name") or "") != repo
+        and (pull.get("head") or {}).get("sha") == sha
+    ]
+    return found[0] if len(found) == 1 else None
+
+
+def pull_named(pull, commit_shas, repo, sha, number):
+    """(pull request, None) for the pull request a maintainer named when dispatching the check (`pr`), or (None, reason).
+
+    The name is what a contributor cannot steer: only a maintainer dispatches this workflow, so a fork's pull request
+    is taken here, though never found by the commit alone (`pull_of_commit`). Its description is still untrusted text
+    (the summary says who last edited it and when). Any state is taken: the check is written on the measured
+    commit, and a merged pull request's description is its final one.
+    Failure modes, written first: GitHub gave no pull request, or one of another number; it is a pull request into
+    another repository; the measured commit is neither its head nor among its commits (GitHub lists at most 250, so a
+    longer one that does not show it is refused too)."""
+    if not isinstance(pull, dict) or pull.get("number") != number:
+        return None, f"pull request #{number} could not be read from GitHub"
+    if ((pull.get("base") or {}).get("repo") or {}).get("full_name") != repo:
+        return None, f"pull request #{number} is not a pull request into {repo}"
+    if (pull.get("head") or {}).get("sha") != sha and sha not in (commit_shas or ()):
+        return None, f"pull request #{number} does not hold the measured commit"
+    return pull, None
 
 
 class NotMeasured(Exception):
@@ -750,7 +865,24 @@ def score(chunks, key, budget=BUDGET_SECONDS, ask_fn=ask):
             chunk["error"] = f"is over {MAX_REQUEST_CHARS} characters as sent, so it is not sent"
             continue
         try:
-            chunk["answers"] = read_reply(ask_fn(key, chunk["body"], deadline), chunk["body"])
+            first = read_reply(ask_fn(key, chunk["body"], deadline), chunk["body"])
+
+            def again(chunk=chunk):
+                time.sleep(0.3)
+                return read_reply(ask_fn(key, chunk["body"], deadline), chunk["body"])
+
+            chunk["answers"], chunk["asked"] = first, 1
+            answers, asked, earlier, error, fatal = settle(first, len(chunk["findings"]), again)
+            chunk["answers"], chunk["asked"] = answers, asked
+            if earlier:
+                chunk["earlier"] = earlier
+            if error:
+                chunk["reask_error"] = error
+            if fatal:
+                # The answers in hand stay this chunk's; only the chunks after it go unscored.
+                for rest in chunks[index + 1 :]:
+                    rest.setdefault("error", fatal)
+                return fatal
         except NotMeasured as stop:
             chunk["error"] = stop.reason
             if stop.fatal:
@@ -780,9 +912,54 @@ def assess(chunks, unscored, gaps):
     return verdict, reasons + [note]
 
 
+def near_gate_fail(answers, findings):
+    """True when `answers` make the chunk a fail only just: its top unstated answer is at the gate but under the gate
+    plus NEAR_GATE, in a chunk rated at the fail notice or more. `score` asks such a chunk again until an answer does
+    not cross the gate (and keeps that answer, so it is not a fail), or REASKS more answers all have.
+    Failure modes, written first: an answer at the gate plus NEAR_GATE or more, or under the gate, or in a chunk
+    rated under the fail notice, is not near the gate (no request is spent); a chunk of no findings is not; an answer
+    missing a finding is not read as near."""
+    if not findings or not isinstance(answers, dict):
+        return False
+    try:
+        top = max(answers[f"d{n}"] for n in range(1, findings + 1))
+        notice = answers["notice"]
+    except (KeyError, TypeError, ValueError):
+        return False
+    gate = THRESHOLDS["unstated"]
+    return gate <= top < gate + NEAR_GATE and notice >= THRESHOLDS["fail_notice"]
+
+
+def settle(first, findings, ask_again):
+    """(answers, asked, earlier, error, fatal): a chunk's answers once a fail only just (`near_gate_fail`) has been
+    asked again with `ask_again()`, at most REASKS more times, stopping at the first answer that is not one. The last
+    answer is the chunk's, so the fail stands only when every answer crossed the gate; `earlier` holds the ones before.
+    Failure modes, written first: an answer far over the gate, under it, or in a chunk rated under the fail notice is
+    never asked again; asking again stops at REASKS even when every answer is near the gate; a later answer that is
+    not a fail ends it as not a fail; a request that fails, in any way, is not an answer, and the answers in hand stay
+    the chunk's (`error` says why; a fail found stays a fail); a fatal one (the credit is out) is returned as `fatal`,
+    never raised, so the caller stops the chunks after this one and still keeps this one's answers."""
+    answers, asked, earlier, error, fatal = first, 1, [], None, None
+    while asked <= REASKS and near_gate_fail(answers, findings):
+        try:
+            nxt = ask_again()
+        except NotMeasured as stop:
+            error = stop.reason
+            fatal = stop.reason if stop.fatal else None
+            break
+        except Exception as failed:  # the type only, as `score` does: a message could hold more than it should
+            error = f"asking again failed with {type(failed).__name__}"
+            break
+        asked += 1
+        earlier.append(answers)
+        answers = nxt
+    return answers, asked, earlier, error, fatal
+
+
 def judge(chunks, unscored):
-    """(verdict, reasons) from the answers; `unscored` is the number of chunks left out or failed."""
-    reasons = []
+    """(verdict, reasons) from the answers; `unscored` is the number of chunks left out or failed. The fails' reasons
+    come before the warns', since the check's title is the first reason."""
+    reasons, warns = [], []
     worst = "pass"
     for chunk in chunks:
         answers = chunk.get("answers")
@@ -797,11 +974,28 @@ def judge(chunks, unscored):
             level = "warn"
         else:
             level = "pass"
+        asked = chunk.get("asked", 1)
+        if asked > 1 and level == "pass":
+            # A fail only just at first that is not one when asked again is a warn, not a silent pass (#1427): the
+            # description is borderline, and a warn is answered in the pull request body without refusing arming.
+            level = "warn"
         chunk["level"] = level
+        again = ""
+        if asked > 1:
+            again = (
+                f", and a fail each of the {asked} times it was asked"
+                if level == "fail"
+                else f" (asked {asked} times: a fail only just at first, not a fail the last time)"
+            )
+        if level == "fail" and chunk.get("reask_error"):
+            again += f" (asking it again failed, {clean(chunk['reask_error'], 120)}, so the fail stands on {asked} answer{'s' if asked > 1 else ''})"
         if level != "pass":
-            reasons.append(f"{chunk['part']}: a difference the description does not state scored {top:.2f}, rated {notice:.1f} of 4")
+            (reasons if level == "fail" else warns).append(
+                f"{chunk['part']}: a difference the description does not state scored {top:.2f}, rated {notice:.1f} of 4{again}"
+            )
         if level == "fail" or (level == "warn" and worst == "pass"):
             worst = level
+    reasons += warns
     if unscored:
         note = f"{unscored} of {len(chunks)} chunks were not scored"
         return ("NOT MEASURED", [note]) if worst == "pass" else (worst, reasons + [note])
@@ -877,6 +1071,12 @@ def summarize(manifest, diffs, findings, chunks, verdict, reasons, context):
         head = context.get("pull_head")
         state = "the measured commit" if head == context.get("check_sha") else "not the measured commit: this verdict says nothing about what changed after it"
         lines.append(f"Scored for pull request #{context['pull_request']}, whose head when this was scored was `{head}`, {state}.")
+        named = context.get("named")
+        if named:
+            lines.append(
+                f"A maintainer named pull request #{context['pull_request']} when dispatching this check: GitHub does not tie the measured "
+                f"commit to it. It comes from `{clean(named['head_repo'], 120)}` and is {named['state']}; its description {named['edited']}."
+            )
     lines.append("")
     if context.get("description"):
         number = context.get("pull_request")
@@ -984,19 +1184,30 @@ def post_check(repo, token, head_sha, verdict, title, summary, details_url, exte
 
 
 def lookup_pull_request(args, sha):
-    """(body, number, head, reason): the body, number and current head of the same-repository pull request that holds
-    `sha`, else why there is none. With --pr-body-file (a calibration of a merged pull request, or a deliberately
+    """(body, number, head, reason, named): the body, number and current head of the same-repository pull request that
+    holds `sha`, or of the one named with --pr (`named` then says whose it is and when its description was last
+    edited), else why there is none. With --pr-body-file (a calibration of a merged pull request, or a deliberately
     wrong description) the body comes from the file, with no number or head."""
     if args.pr_body_file:
         with open(args.pr_body_file, encoding="utf-8") as handle:
-            return handle.read(), None, None, None
+            return handle.read(), None, None, None, None
     token = os.environ.get("GITHUB_TOKEN", "")
     if not (args.repo and token and sha):
-        return None, None, None, "the pull request of the measured commit cannot be looked up here"
-    pull, why = find_pull_request(args.repo, token, sha)
+        return None, None, None, "the pull request of the measured commit cannot be looked up here", None
+    if args.pr:
+        pull, why = find_named_pull_request(args.repo, token, sha, args.pr)
+    else:
+        pull, why = find_pull_request(args.repo, token, sha)
     if pull is None:
-        return None, None, None, why
-    return pull.get("body") or "", pull["number"], pull["head"]["sha"], None
+        return None, None, None, why, None
+    named = None
+    if args.pr:
+        named = {
+            "head_repo": ((pull["head"].get("repo") or {}).get("full_name")) or "a deleted fork",
+            "state": "merged" if pull.get("merged_at") else pull.get("state") or "unknown",
+            "edited": pull.get("description_edited") or "was edited by someone at a time GitHub did not give",
+        }
+    return pull.get("body") or "", pull["number"], pull["head"]["sha"], None, named
 
 
 def describe_change(body, number):
@@ -1031,7 +1242,8 @@ def early_verdict(measured, check_sha, diffs, pull_reason):
     """(verdict, reasons) when the check cannot be a verdict on this run at all, else None. In order: the commit it
     would be written on is not a SHA; that commit is not the one Measure measured (a check on another commit says
     nothing about it, whatever the diff holds); there is no same-repository pull request whose head is the
-    measured commit, which an empty diff does not excuse; no model was compared."""
+    measured commit, nor one named with --pr that holds it, which an empty diff does not excuse; no model was
+    compared."""
     if not check_sha:
         return "NOT MEASURED", ["the measured commit is missing or is not a 40-character SHA (--head-sha or the artifact's manifest): no request is made"]
     if check_sha != measured:
@@ -1118,8 +1330,8 @@ def run(args):
         findings = merged_findings(diffs)
         body = pull_why = None
         if check_sha and check_sha == measured:
-            body, number, pull_head, pull_why = lookup_pull_request(args, check_sha)
-            context.update(pull_request=number, pull_head=pull_head)
+            body, number, pull_head, pull_why, named = lookup_pull_request(args, check_sha)
+            context.update(pull_request=number, pull_head=pull_head, named=named)
         early = early_verdict(measured, check_sha, diffs, pull_why)
         if early:
             verdict, reasons = early
@@ -1191,6 +1403,13 @@ def run(args):
     return 0
 
 
+def pull_number(text):
+    """A pull request number as typed in the dispatch form: 1 to 7 digits and nothing else."""
+    if not (isinstance(text, str) and text.isascii() and text.isdigit() and 1 <= len(text) <= 7 and int(text) > 0):
+        raise argparse.ArgumentTypeError(f"not a pull request number: {text!r}")
+    return int(text)
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("directory")
@@ -1202,6 +1421,7 @@ def main(argv):
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--keep-requests", action="store_true")
     parser.add_argument("--pr-body-file")
+    parser.add_argument("--pr", type=pull_number, help="the pull request to score, named by a maintainer (a fork's, #2225)")
     parser.add_argument("--result")
     parser.add_argument("--summary")
     parser.add_argument("--max-chunks", type=int, default=MAX_CHUNKS)

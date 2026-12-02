@@ -17,7 +17,7 @@ between Revit and the IFC open standard maintained by buildingSMART
 International.
 
 Autodesk's own [`revit-ifc`](https://github.com/Autodesk/revit-ifc)
-exporter is Apache-2.0 open-source and actively maintained. It runs
+exporter is open source under the LGPL v2, as its README states, and actively maintained. It runs
 as a Revit plug-in, which means its output is structurally bounded by
 what the Revit API chooses to expose. Practitioners discussing this
 limitation publicly note:
@@ -659,38 +659,55 @@ done
 
 ## Addendum — Tag-drift table 2016–2026 (`docs/data/tag-drift-2016-2026.csv`)
 
-`examples/tag_drift.rs` pivots the per-release class lists into a single
-table: one row per class name, one column per Revit release, cell = tag in
-that release (or blank if the class doesn't exist that year).
+*Regenerated 2026-12-01 (#2230).* `probes/examples/probe_2230_tag_drift.rs`
+reads every class of each release's `Formats/Latest` with the crate's schema
+grammar (`RevitFile::schema_classes`, #154) and writes one row per class name,
+one column per Revit release, each cell that release's tag, or blank where the
+release's schema does not define the class. A class's tag is its definition
+ordinal, 12 for the first class. Each release is read from its Autodesk sample
+family (`racbasicsamplefamily-<year>.rfa`). On the two pairs compared, a
+release's schema is the same in a family and a project: the 2024 family's and
+Core Interior 2024's are byte-identical, and so are the 2025 family's and RE1
+Architecture's. Every release's schema parsed to its end.
 
 Dataset totals:
 
-- **122 distinct tagged classes** across all 11 releases, from the first
-  64 KB of `Formats/Latest` that `examples/tag_drift.rs` scans
-- **6 classes (4.9%) are tag-stable** (present in every release with the
-  same tag): `A3PartyAImage` (0x000d), `ADTGridImportVocabulary` (0x0012),
-  `ADocWarnings` (0x001b), `APIVSTAMacroElem` (0x0025),
-  `APIVSTAMacroElemTracking` (0x0028), `AProperties` (0x002a). All
-  alphabetically early — their tags hold because no new class has ever
-  been inserted before them in the sort order.
-- **101 classes (82.8%) shift tag values** across releases
-- **22 classes were introduced after 2016** (e.g. `ATFProvenanceBaseCell`,
-  `AnalyticalAutomationEditModeMgr`) — the tracked surface for "new Revit
-  features over a decade"
-- **52 classes were removed by 2026** (e.g. `ActiveGeoLocationTrackingElement`,
-  `AllowGStyleDrawFilter`, `AngularDimensionType`, several
-  `AnalyticalModel*`). Confirms the long-running schema consolidation trend
-  visible in the release-size table.
+- **4,822 class names** across the 11 releases: 3,792 classes in 2016, rising
+  every release to 4,690 in 2026.
+- **3,732 are in every release**, and **33 keep the same tag in all of them**
+  (e.g. `A3PartyAImage` 0x000c, `ADocWarnings` 0x001a, `ElementId`,
+  `std::pair< ElementId, int >`).
+- **958 classes are in 2026 and not 2016**, and **60 in 2016 and not 2026**.
+- Definitions run mostly in name order: 83% of adjacent pairs in 2016 and in
+  2026.
+
+*What the April table read, and why its "removed" list was wrong.* The table
+first published here (`examples/tag_drift.rs`, removed) kept a class only where
+the 16-bit word after its name had bit 15 set, and only in the first 64 KB of
+the stream. That word is the tag of the class's base, never the class's own
+(RE-146; `formats::ClassEntry::tag`): on all 852 cells the two tables fill, it is
+one more than the class's tag, the base being defined inline right after it.
+So it listed 122 classes under their bases' tags, and left a class blank where
+that word has bit 15 clear or where the class lies past 64 KB. For
+`ActiveGeoLocationTrackingElement` the word is 0x8077 in 2016 and 0x0025 from
+2017, which is `Element`'s tag in every release. The crate's `formats::parse_schema` reads the same word
+(`ClassEntry::tag`), so a tag it gives is the base's: for `ArcWall` it gives
+0x0191 in 2023 and 0x019c in 2024, the tags of `VWall`, defined right after it;
+`ArcWall`'s own, which this table records, are 0x0190 and 0x019b. It called 52 classes removed by 2026: 43 of them are
+still in the 2026 schema past the first 64 KB with the flag set, 7 are in it
+without the flag (among them `ActiveGeoLocationTrackingElement`, which is in
+every release and whose records RE-505 reads), and only `AllowGStyleDrawFilter`
+and `BooleanParameterValue` are absent. Of the 22 it called introduced after
+2016, 19 are; 3 were in 2016 already.
 
 Illustrative shift pattern for `AbsCurveGStep`:
 
 ```text
-2016 0x0053  →  2021 0x0056  →  2022 0x0060  →  2024 0x0061  →  2025 0x0066
+2016 0x0052  →  2021 0x0055  →  2022 0x005f  →  2024 0x0060  →  2025 0x0065
 ```
 
-The jump between 2021 (0x0056) and 2022 (0x0060) is +10 positions — ten new
-classes were inserted alphabetically earlier during the 2021→2022 schema
-refresh. Same pattern affects every post-`A` class.
+The jump between 2021 (0x0055) and 2022 (0x005f) is +10 positions: ten more
+classes came to be defined before it in the 2022 schema.
 
 **Downstream use**: any project that wants to maintain cross-release
 compatibility on the tag level — e.g. Autodesk Forge mirroring, BIM
@@ -2690,7 +2707,7 @@ The four roofs whose diagnostic was `malformed ruled-surface edge is connected t
 
 ## Addendum — RE-437 a face cut by its trim is cut across at the chord's v steps and at the v of the trim's steps and cusps (2026-11-11)
 
-`trimmed_cells` cut a face's strips (between the knots of `u`, one at every trim point's `u` so that each trim segment crosses its strips whole) across at every knot of `v`, and `face_grid` made every trim point's `v` a knot as well as the chord's steps, so a trim of T points left every trapezoid that held a point's `v` cut once more across the whole face: a toilet's two trimmed faces were 3,310 and 837 triangles (after RE-435's grid). An offline replay of the strip rule on the diagnostic's DENSITYFACE lines (the office's four distinct trimmed faces, 9,308 triangles, reproduced within 2) counts 4,904 with the cuts at the chord's own steps alone (-47%: the toilet's two faces 837 to 88 and 3,310 to 912). That first design (Measure 43078686248) took 8.1% off the office and held its five rows, and left cracks they did not look for: rvtDevelop's count of the vertices of a face's cells strictly inside a boundary edge of the same face's cells (`tools/re/mesh_tjunctions.py`, within 0.003 ft, at 0.02 to 0.98 of the edge) is 160 in 57 face sets on the office as built before and 504 in 100 after, the 344 more all in the 43 toilets. A trim vertex on a strip boundary that the trim does not run through (the end of a step along the boundary, a cusp such as a hole's tip) is a vertex of one strip's cells only, and the next strip's cells run past it; every trim point's `v` as a cut had made it one of both. `face_grid` adds the trim points' `u` to the knots of `u` and, for a face cut by its trim, the `v` of the trim's steps and cusps (`trim_steps`: the vertices whose two neighbours are not on opposite sides of their `u`) to those of `v`; a face meshed on its grid keeps both, and `trimmed_cells` no longer asks a trim point's `v` to be a knot. A plane face that shares an edge with a cut face follows the same `v` knots (`refined_plane_edge`). 25 of 126 exports move (the same 25 as the first design), and no element drawn before stops being drawn; the triangles from saved graphics fall by 7.5% on the office (a toilet 14,025 to 11,516), 6.8% on Snowdon Towers Architectural, 4.6% on the large housing exports and 10.4% on `rac_advanced`, and the IFCs by 0.4% to 6.6%. The cracks are as many as `main`'s, class by class, on the office, the timber office, the housing and RE1 (none in a toilet), and fewer on `rac_advanced` (394 to 374). Against Revit's export no class's median volume moves and no count of bodies within 1% of its volume or with every vertex of Revit's within 0.001 ft of the mesh falls; one body of RE1 Architecture, a shower head, has its farthest vertex from Revit's surface move from 0.009123 to 0.01007 ft, over the 0.01 ft column, a measured negative. The chord (0.001 ft against the 0.005 ft Revit's own vertices lie from the surface) is the third lever and is not touched; it is a decision on the accuracy bar. [RE-437](../reports/element-framing/RE-437-trimmed-face-cuts.md); scorers `mesh_bodies_vs_ifc.py`, `ifc_body_diff.py` and `mesh_tjunctions.py`.
+`trimmed_cells` cut a face's strips (between the knots of `u`, one at every trim point's `u` so that each trim segment crosses its strips whole) across at every knot of `v`, and `face_grid` made every trim point's `v` a knot as well as the chord's steps, so a trim of T points left every trapezoid that held a point's `v` cut once more across the whole face: a toilet's two trimmed faces were 3,310 and 837 triangles (after RE-435's grid). An offline replay of the strip rule on the diagnostic's DENSITYFACE lines (the office's four distinct trimmed faces, 9,308 triangles, reproduced within 2) counts 4,904 with the cuts at the chord's own steps alone (-47%: the toilet's two faces 837 to 88 and 3,310 to 912). That first design (Measure 43078686248) took 8.1% off the office and held its five rows, and left cracks they did not look for: a second read's count of the vertices of a face's cells strictly inside a boundary edge of the same face's cells (`tools/re/mesh_tjunctions.py`, within 0.003 ft, at 0.02 to 0.98 of the edge) is 160 in 57 face sets on the office as built before and 504 in 100 after, the 344 more all in the 43 toilets. A trim vertex on a strip boundary that the trim does not run through (the end of a step along the boundary, a cusp such as a hole's tip) is a vertex of one strip's cells only, and the next strip's cells run past it; every trim point's `v` as a cut had made it one of both. `face_grid` adds the trim points' `u` to the knots of `u` and, for a face cut by its trim, the `v` of the trim's steps and cusps (`trim_steps`: the vertices whose two neighbours are not on opposite sides of their `u`) to those of `v`; a face meshed on its grid keeps both, and `trimmed_cells` no longer asks a trim point's `v` to be a knot. A plane face that shares an edge with a cut face follows the same `v` knots (`refined_plane_edge`). 25 of 126 exports move (the same 25 as the first design), and no element drawn before stops being drawn; the triangles from saved graphics fall by 7.5% on the office (a toilet 14,025 to 11,516), 6.8% on Snowdon Towers Architectural, 4.6% on the large housing exports and 10.4% on `rac_advanced`, and the IFCs by 0.4% to 6.6%. The cracks are as many as `main`'s, class by class, on the office, the timber office, the housing and RE1 (none in a toilet), and fewer on `rac_advanced` (394 to 374). Against Revit's export no class's median volume moves and no count of bodies within 1% of its volume or with every vertex of Revit's within 0.001 ft of the mesh falls; one body of RE1 Architecture, a shower head, has its farthest vertex from Revit's surface move from 0.009123 to 0.01007 ft, over the 0.01 ft column, a measured negative. The chord (0.001 ft against the 0.005 ft Revit's own vertices lie from the surface) is the third lever and is not touched; it is a decision on the accuracy bar. [RE-437](../reports/element-framing/RE-437-trimmed-face-cuts.md); scorers `mesh_bodies_vs_ifc.py`, `ifc_body_diff.py` and `mesh_tjunctions.py`.
 
 ## Addendum — RE-435 a revolved face's steps around its axis take the reach of the profile over the face's own v range (2026-11-11)
 
@@ -2816,8 +2833,28 @@ controls retain their existing refusals.
 
 Run `cargo run --profile ci -p rvt-probes --example probe_plane_cylinder_shared_boundary`
 to print the generated cases. Add `-- --check` to require matching
-emitted chains and check that their vertices lie on the plane. The
-oblique cases currently fail that assertion.
+emitted chains, verify opposite traversal and check that their vertices
+lie on the plane. The oblique cases fail that assertion under the default
+policy.
+
+The opt-in strip planner (2026-11-30, #2085) evaluates the extra U
+knots on the plane–cylinder intersection when stored model-space
+samples agree and the cylinder retains an unambiguous oblique span
+in a single trim loop. With `RVT_AGREEING_STRIP_PLAN=1`, the three
+generated oblique cuts each emit 44 matching segments per face with
+opposite traversal. The level and disagreement controls keep their
+prior results. On each of the two public BIM4LCA housing checks, seven
+previously mismatching classified chains match, one stays matched and
+seven remain unclassified. Their emitted IFCs and diagnostics are
+identical across both arms. Measure of `97c0cd95` (before the policy commit) with the strip plan alone turned on ([46482453385](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46482453385)) moves 35 of
+120 exports: the six BIM4LCA office files, 4 of the 18 held-out files
+(their counts unchanged), Snowdon Towers Architectural and Autodesk's
+samples of 2023 to 2027. No body changes its source and no class's count
+against Revit's export moves; on the office as built the 25 railings that
+move keep their count of vertices more than 0.001 ft from the other
+export's surface, both ways ([46490128276](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46490128276); the count is `research-tools/2222/` on `refs/archive/2026-11-30/2222-office-count`). The policy
+`SharedBoundaryWithAgreeingStrip` also turns on the five other recovery
+switches, a combination not yet on Measure.
 
 ## Addendum — views, sheets and placed viewports from the native records (#1117, 2026-11-26)
 
@@ -2847,3 +2884,14 @@ it is off the axis, so a target is reported only where it lies on it. The
 reader is `rvt::research::views` (`rvt-views` with the `unstable-research` feature, and `probes/examples/probe_1117_views.rs`);
 the centre rule and the camera are experimental, and the catalog's evidence
 boundary is in `docs/views.md`.
+
+## Addendum — adjacent trim ends placed through their own face (2026-11-22)
+
+The `piecenbr` diagnostic in `probe_2085_trim_breaks` places neighbouring loop edges through a plane or cylinder. The `ownnbr` diagnostic uses the cached evaluator for the neighbouring face itself, including supported parametric surfaces. It reports distances from each adjacent edge to the gap's two ends and the separation of the nearest endpoints of the shared and adjacent edges in that face's loop.
+
+On the BIM4LCA Office Concrete As-Built model, the probe adds 228 readable neighbour rows across 73 gaps, with 30 gap sides read through parametric evaluators. All 1,752 previous rows match the baseline. At the `1e-7` ft bound, 10 scored sides have an adjacent endpoint that joins the shared edge and coincides with one gap end, where Revit's raw IFC vertices contain only one of those ends. Revit keeps that same end on seven sides and the other end on three. The join distance is a diagnostic for the stored loop. See [#2085](https://github.com/DrunkOnJava/rvt-rs/issues/2085).
+
+## Addendum — RE-498 the coordinated join and the plane anchor, fitted to one chair family (2026-11-27)
+
+On a contributor's chair family (one Revit 2024 save, not in Measure), two neighbouring cylinder or revolved rings part at the same stored end of the one edge they share, one reading the gap `last/first` and the other `first/first` or `last/last`; at all 8,960 such cylinder corners both name the same stored point, and Revit's export holds it. At four plane edges of the family a curved face's end sample leaves the plane by about 3.88e-4 ft, and Revit's export holds the plane's own sample at all 896 such ends. The coordinated join keeps the named point (gaps under 3.75e-4 ft) and the plane anchor takes the plane's sample (within 3.9e-4 ft); both are on by default. On Measure's models the anchor draws one body more, a cooktop on each `rac_basic` save of 2023 to 2027, and the join takes no face. Both were measured on the chairs above the default graph limit, whose 1,789,525 values `main` refuses at 1,000,000.
+

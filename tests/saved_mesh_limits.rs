@@ -1,16 +1,23 @@
-//! Public Autodesk 2023 sample projects listed in
+//! A generated Saved graphics file exercises recovery. The public Autodesk
+//! 2023 sample projects guard compatibility and graph limits, and are listed in
 //! research/autodesk-sample-projects.tsv. Put the RVTs in RVT_SAMPLE_PROJECTS_DIR
 //! with their year-prefixed names.
 
+#[path = "common/saved_recovery_fixture.rs"]
+mod saved_recovery_fixture;
+
 use rvt::control::{CancelToken, Stage, WalkerControl};
+use rvt::ifc::entities::{BrepTriangle, IfcEntity, SolidShape};
 use rvt::ifc::saved_meshes::{
-    SavedMeshLimits, SavedMeshReport, SavedMeshScope, attach_scoped_with_control,
-    attach_scoped_with_limits_and_control,
+    SavedMeshLimits, SavedMeshRecovery, SavedMeshReport, SavedMeshScope,
+    attach_scoped_with_control, attach_scoped_with_limits_and_control,
+    attach_scoped_with_limits_recovery_and_control,
 };
 use rvt::ifc::{
     ExportNote, ExportOptions, ExportQualityMode, IfcModel, SavedMeshChoice, run_export,
 };
 use rvt::{Error, RevitFile};
+use sha2::{Digest, Sha256};
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -80,6 +87,244 @@ fn legacy(
     let report = attach_scoped_with_control(file, &mut model, scope, &WalkerControl::default())
         .expect("legacy attach");
     (model, report)
+}
+
+#[test]
+fn generated_hermite_file_distinguishes_recovery_requests() {
+    let mut file = RevitFile::open_bytes(saved_recovery_fixture::synthetic_file())
+        .expect("open generated Saved graphics file");
+    let body = saved_recovery_fixture::boxed_model();
+    let mut attach = |recovery| {
+        let mut model = body.clone();
+        let report = attach_scoped_with_limits_recovery_and_control(
+            &mut file,
+            &mut model,
+            SavedMeshScope::All,
+            SavedMeshLimits::default(),
+            recovery,
+            &WalkerControl::default(),
+        )
+        .expect("attach the generated Saved face");
+        assert_eq!(report.candidates, 1, "the synthetic box is a candidate");
+        (model, report)
+    };
+
+    // These requests use one file and one process environment. Ignoring the
+    // policy would make both requests keep the box or both draw the face.
+    let standard = attach(SavedMeshRecovery::Standard);
+    let shared = attach(SavedMeshRecovery::SharedBoundary);
+    assert_eq!(standard.1.replaced, 0, "Standard must retain the box");
+    assert_eq!(shared.1.replaced, 1, "SharedBoundary must replace the box");
+    assert_same_attach(
+        &attach(SavedMeshRecovery::SharedBoundaryWithAgreeingStrip),
+        &shared,
+    );
+    assert_same_attach(&attach(SavedMeshRecovery::Standard), &standard);
+
+    let IfcEntity::BuildingElement {
+        solid_shape: None,
+        extrusion: Some(_),
+        ..
+    } = &standard.0.entities[0]
+    else {
+        panic!("Standard lost the record box");
+    };
+    let IfcEntity::BuildingElement {
+        solid_shape:
+            Some(SolidShape::TriangulatedFaceSet {
+                vertices_feet,
+                triangles,
+            }),
+        ..
+    } = &shared.0.entities[0]
+    else {
+        panic!("SharedBoundary did not attach the recovered face");
+    };
+    assert_eq!(triangles.len(), 4);
+    let area: f64 = triangles
+        .iter()
+        .map(|&BrepTriangle(a, b, c)| {
+            let [a, b, c] = [a, b, c].map(|index| vertices_feet[index as usize]);
+            let twice_area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+            assert!(
+                twice_area > 0.,
+                "recovered face contains an inverted triangle"
+            );
+            0.5 * twice_area
+        })
+        .sum();
+    assert!(
+        (area - 1.).abs() < 1e-10,
+        "recovered unit-square area {area}"
+    );
+}
+
+#[test]
+fn public_samples_keep_saved_recovery_within_the_attach_request() {
+    const CHILD: &str = "RVT_TEST_SAVED_RECOVERY_REQUEST";
+    const RESULT: &str = "saved-recovery-request ";
+    const SWITCHES: [&str; 6] = [
+        "RVT_2085_HERMITE_RECOVERY",
+        "RVT_2085_SHARED_PLANE_ANCHOR",
+        "RVT_2085_SHARED_CHORD_SUBDIVISIONS",
+        "RVT_2085_HERMITE_PERIMETER",
+        "RVT_2085_NARROW_TRIM_STRIP",
+        "RVT_AGREEING_STRIP_PLAN",
+    ];
+    let names = [
+        "2023-racbasicsampleproject.rvt",
+        "2023-rstbasicsampleproject.rvt",
+    ];
+    if std::env::var_os("RVT_SAMPLE_PROJECTS_DIR").is_none() {
+        eprintln!("skipping: RVT_SAMPLE_PROJECTS_DIR is unset");
+        return;
+    }
+
+    // Some compatibility switches are cached at first use. Each child has its
+    // own environment and replays every policy on the same open Revit file.
+    if let Some(compatibility) = std::env::var_os(CHILD) {
+        for name in names {
+            let (mut file, body) =
+                sample(name).expect("both Autodesk 2023 samples must be present");
+            let limits = SavedMeshLimits::default();
+            let scope = SavedMeshScope::All;
+            let original = legacy(&mut file, &body, scope);
+            let mut scoped = |mode| {
+                let mut model = body.clone();
+                let report = attach_scoped_with_limits_recovery_and_control(
+                    &mut file,
+                    &mut model,
+                    scope,
+                    limits,
+                    mode,
+                    &WalkerControl::default(),
+                )
+                .expect("attach with an explicit recovery policy");
+                (model, report)
+            };
+            let standard = scoped(SavedMeshRecovery::Standard);
+            let shared = scoped(SavedMeshRecovery::SharedBoundary);
+            let strip = scoped(SavedMeshRecovery::SharedBoundaryWithAgreeingStrip);
+            assert_same_attach(&scoped(SavedMeshRecovery::Standard), &standard);
+            assert_same_attach(&scoped(SavedMeshRecovery::SharedBoundary), &shared);
+            assert_same_attach(
+                &scoped(SavedMeshRecovery::SharedBoundaryWithAgreeingStrip),
+                &strip,
+            );
+            let mut expected = shared.1.clone();
+            expected.triangles = strip.1.triangles;
+            assert_eq!(
+                strip.1, expected,
+                "the strip plan preserves attachment and refusal counts"
+            );
+            if name == "2023-rstbasicsampleproject.rvt" {
+                assert!(
+                    serde_json::to_vec(&strip.0).unwrap() != serde_json::to_vec(&shared.0).unwrap(),
+                    "the public structural sample must exercise the strip plan"
+                );
+            }
+            let equivalent = if compatibility == "enabled" {
+                &strip
+            } else {
+                &standard
+            };
+            assert!(equivalent.1.replaced > 0, "expected real Saved geometry");
+            assert_same_attach(&original, equivalent);
+            assert_same_attach(&legacy(&mut file, &body, scope), &original);
+
+            let low = limits.with_max_graph_values(NonZeroUsize::MIN);
+            let mut refused = body.clone();
+            let report = attach_scoped_with_limits_recovery_and_control(
+                &mut file,
+                &mut refused,
+                scope,
+                low,
+                SavedMeshRecovery::SharedBoundary,
+                &WalkerControl::default(),
+            )
+            .expect("attach at the minimum graph limit");
+            assert_eq!(report.replaced, 0);
+            assert_same_attach(&(refused, report), &attach(&mut file, &body, scope, low));
+
+            let cancel = CancelToken::new();
+            let signal = cancel.clone();
+            let control =
+                WalkerControl::default()
+                    .with_cancel(cancel)
+                    .with_progress(move |event| {
+                        if event.stage == Stage::SavedMeshes && event.done > 0 {
+                            signal.cancel();
+                        }
+                    });
+            let error = attach_scoped_with_limits_recovery_and_control(
+                &mut file,
+                &mut body.clone(),
+                scope,
+                limits,
+                SavedMeshRecovery::SharedBoundary,
+                &control,
+            )
+            .expect_err("cancel after meshing starts");
+            assert!(matches!(
+                error.downcast_ref::<Error>(),
+                Some(Error::Cancelled)
+            ));
+            assert_same_attach(&legacy(&mut file, &body, scope), &original);
+
+            for (model, report) in [standard, shared, strip] {
+                let mut fingerprint = Sha256::new();
+                fingerprint.update(serde_json::to_vec(&model).unwrap());
+                fingerprint.update(format!("{report:?}"));
+                println!(
+                    "{RESULT}{name} {} {}",
+                    report.replaced,
+                    hex::encode(fingerprint.finalize())
+                );
+            }
+        }
+        return;
+    }
+
+    let replay = |compatibility: &str| {
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        command
+            .args([
+                "saved_mesh_limits::public_samples_keep_saved_recovery_within_the_attach_request",
+                "--exact",
+                "--nocapture",
+            ])
+            .env(CHILD, compatibility);
+        for name in SWITCHES {
+            command.env_remove(name);
+            if compatibility == "enabled" {
+                command.env(name, "1");
+            }
+        }
+        let output = command
+            .output()
+            .expect("replay Saved attachment in an isolated process");
+        let stdout = String::from_utf8(output.stdout).expect("read public replay output");
+        assert!(
+            output.status.success(),
+            "{stdout}\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let fingerprints: Vec<_> = stdout
+            .lines()
+            .filter_map(|line| line.strip_prefix(RESULT).map(str::to_owned))
+            .collect();
+        assert_eq!(
+            fingerprints.len(),
+            3 * names.len(),
+            "every policy ran per fixture"
+        );
+        fingerprints
+    };
+    assert_eq!(
+        replay("disabled"),
+        replay("enabled"),
+        "explicit policy changed with the environment"
+    );
 }
 
 #[test]

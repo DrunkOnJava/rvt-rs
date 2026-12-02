@@ -1,5 +1,11 @@
 //! File-local Extensible Storage definitions. These are schema declarations,
 //! independent of whether an owner has a stored entity or an API default value.
+//!
+//! Evidence: the catalogue types ([`Catalog`], [`Schema`], [`Field`]) are what
+//! [`crate::native_es_catalog::decode`] builds, measured in RE-280 §3. The entity
+//! inventory ([`InventoryBuilder`], [`Inventory`], [`Entity`], [`Owner`]) is not
+//! measured and nothing in the crate calls it. No Revit export writes Extensible
+//! Storage entities, so its oracle is the Revit API fixtures #1197 asks for.
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

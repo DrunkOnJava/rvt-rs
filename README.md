@@ -47,7 +47,7 @@ The measured detail behind each row is in [`docs/evidence.md`](docs/evidence.md)
 
 ## Install and quick start
 
-The latest release is [v0.26.0](https://github.com/DrunkOnJava/rvt-rs/releases/tag/v0.26.0) (2026-11-27). Install it with any of:
+The latest release is [v0.27.0](https://github.com/DrunkOnJava/rvt-rs/releases/tag/v0.27.0) (2026-11-30). Install it with any of:
 
 - the prebuilt Linux, macOS and Windows binaries on [GitHub Releases](https://github.com/DrunkOnJava/rvt-rs/releases), or the container image `ghcr.io/drunkonjava/rvt-rs`;
 - `cargo install rvt --locked`;
@@ -55,7 +55,7 @@ The latest release is [v0.26.0](https://github.com/DrunkOnJava/rvt-rs/releases/t
 - `cargo install rvt-rs-mcp --locked`, for the [MCP server](#mcp-server) alone;
 - nothing at all: the [browser viewer](https://drunkonjava.github.io/rvt-rs/) reads a file inside the tab.
 
-[`docs/install.md`](docs/install.md) covers every channel, building from source and the smoke tests. This README describes `main`, which the browser viewer is also built from, so it can be ahead of the latest release: "Upgrading from 0.25" in the [changelog](CHANGELOG.md#upgrading-from-025) says what a user of 0.25 has to change, and each change `main` adds after 0.26.0 is a fragment in [`changelog.d/`](changelog.d/README.md), which the next release moves into `CHANGELOG.md`<!-- w10: release versions of this project, not measurements -->. To use `main` before the next release, build from source ([`docs/install.md`](docs/install.md#build-from-source)).
+[`docs/install.md`](docs/install.md) covers every channel, building from source and the smoke tests. This README describes `main`, which the browser viewer is also built from, so it can be ahead of the latest release: "Upgrading from 0.26" in the [changelog](CHANGELOG.md#upgrading-from-026) says what a user of 0.26 has to change, and each change `main` adds after 0.27.0 is a fragment in [`changelog.d/`](changelog.d/README.md), which the next release moves into `CHANGELOG.md`<!-- w10: release versions of this project, not measurements -->. To use `main` before the next release, build from source ([`docs/install.md`](docs/install.md#build-from-source)).
 
 Three commands cover most of what the command line does:
 
@@ -65,7 +65,7 @@ rvt-ifc model.rvt -o model.ifc --diagnostics model.diagnostics.json
 rvt-elements model.rvt --counts
 ```
 
-`rvt-info` reads the file's release, metadata and previews, `rvt-ifc` writes IFC4 and a diagnostics file that says what the export approximated or left out, and `rvt-elements --counts` counts the recovered elements by class as JSON. `rvt-views`, built with `cargo install rvt --features unstable-research`, lists a project's views, sheets and the viewports placed on them as JSON, including each 3D view's camera and a placed viewport's box centre where its crop is active ([`docs/views.md`](docs/views.md)). The same from Python, on a project file:
+`rvt-info` reads the file's release, metadata and previews, and with `--site` a project's site (where it is on the earth and how its coordinates sit, RE-505), `rvt-ifc` writes IFC4 and a diagnostics file that says what the export approximated or left out, and `rvt-elements --counts` counts the recovered elements by class as JSON. `rvt-views`, built with `cargo install rvt --features unstable-research`, lists a project's views, sheets and the viewports placed on them as JSON, including each 3D view's camera and a placed viewport's box centre where its crop is active ([`docs/views.md`](docs/views.md)). The same from Python, on a project file:
 
 ```python
 import rvt

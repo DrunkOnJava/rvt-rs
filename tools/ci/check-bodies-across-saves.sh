@@ -29,6 +29,9 @@
 #   SAMPLES      Measure's `samples` input; without `true` no sample is exported.
 #   SAMPLE_YEARS Measure's `sample_years` input, the first and last year of the
 #                samples fetched; empty is all of them.
+#   MODELS       Measure's `models` input: a sample its patterns naming samples
+#                (`sample-...`) leave out is not exported (#2232), so it is not
+#                expected here; a filter with no such pattern keeps them all.
 # A sample whose earlier saves are not in the run is marked SKIPPED by the
 # measuring script, and one with only some PARTIAL; both print a notice and
 # neither is a pass. A run with ifc_flags is SKIPPED too, since the check is
@@ -57,15 +60,37 @@ fi
 read -ra range <<< "${SAMPLE_YEARS:-}"
 low="${range[0]:-0}"
 high="${range[1]:-9999}"
+read -ra all_patterns <<< "${MODELS:-}"
+patterns=()
+for pattern in "${all_patterns[@]}"; do
+  case "$pattern" in sample-*) patterns+=("$pattern") ;; esac
+done
+kept() { # name: whether Measure's models filter keeps the sample
+  local pattern
+  [ "${#patterns[@]}" -gt 0 ] || return 0
+  for pattern in "${patterns[@]}"; do
+    # shellcheck disable=SC2254 # each is a pattern
+    case "$1" in $pattern) return 0 ;; esac
+  done
+  return 1
+}
 expected=()
+left_out=()
 for year in 2025 2026 2027; do
   { [ "$year" -ge "$low" ] && [ "$year" -le "$high" ]; } || continue
   for project in racadvancedsampleproject racbasicsampleproject rmeadvancedsampleproject rmebasicsampleproject rstbasicsampleproject; do
-    expected+=("sample-$year-$project")
+    if kept "sample-$year-$project"; then
+      expected+=("sample-$year-$project")
+    else
+      left_out+=("sample-$year-$project")
+    fi
   done
 done
+if [ "${#left_out[@]}" -gt 0 ]; then
+  note "Not checked: the models filter (${MODELS}) leaves out ${left_out[*]}, so those saves were not held to their earlier ones."
+fi
 if [ "${#expected[@]}" -eq 0 ]; then
-  note "Not checked: sample_years (${SAMPLE_YEARS:-}) holds no 2025, 2026 or 2027 sample."
+  [ "${#left_out[@]}" -gt 0 ] || note "Not checked: sample_years (${SAMPLE_YEARS:-}) holds no 2025, 2026 or 2027 sample."
   exit 0
 fi
 

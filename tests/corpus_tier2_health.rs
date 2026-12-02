@@ -49,9 +49,19 @@ fn exercise(path: &PathBuf) -> Result<(), String> {
     Ok(())
 }
 
+fn require_corpus() -> bool {
+    std::env::var("RVT_REQUIRE_CORPUS")
+        .ok()
+        .is_some_and(|v| v == "1" || v == "true")
+}
+
 #[test]
 fn tier2_project_corpus_health() {
     let Some(dir) = project_dir() else {
+        assert!(
+            !require_corpus(),
+            "RVT_REQUIRE_CORPUS is set but RVT_PROJECT_CORPUS_DIR is unset or missing"
+        );
         eprintln!(
             "skipping tier2 corpus health: RVT_PROJECT_CORPUS_DIR unset or missing \
              (see corpus/tier2/README.md)"
@@ -60,6 +70,11 @@ fn tier2_project_corpus_health() {
     };
     let files = discover_rvts(&dir);
     if files.is_empty() {
+        assert!(
+            !require_corpus(),
+            "RVT_REQUIRE_CORPUS is set but no .rvt files were found under {}",
+            dir.display()
+        );
         eprintln!(
             "skipping tier2 corpus health: no .rvt files under {}",
             dir.display()

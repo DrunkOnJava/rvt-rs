@@ -6,6 +6,10 @@
 //! observed record shape; it does not discard the face or assign general
 //! meaning to its flags.  A match is not a general free-plane classification:
 //! callers must retain the raw graph record and its provenance.
+//!
+//! Evidence: RE-503. On the run's 42 models, 14 hold such faces (424 elements).
+//! Every scored body they alone keep from `partial_saved_graphics` is Revit's
+//! own body, 73 of 73.
 
 use crate::graph_value::Fv;
 use crate::native_metadata::identifier;

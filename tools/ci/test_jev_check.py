@@ -252,10 +252,14 @@ class Size(unittest.TestCase):
                 self.assertLessEqual(len(json.dumps(chunk_["body"])), 16000)
 
     def test_a_chunk_that_cannot_fit_is_unsent_not_cut_to_fit_silently(self):
+        # The description and testing text alone are over the cap as sent, so no body can hold them: a version that
+        # cut them to fit would send a body, and this fails it.
         findings = [finding(before="x", after="y")]
         chunks = jc.build_chunks(findings, "seed", "中" * 2400, "中" * 2400)
+        self.assertTrue(chunks)
         for chunk_ in chunks:
-            self.assertTrue(chunk_["body"] is None or len(json.dumps(chunk_["body"])) <= 16000)
+            self.assertIsNone(chunk_["body"])
+            self.assertIn("not sent", chunk_["error"])
 
 
 class Text(unittest.TestCase):
@@ -380,6 +384,148 @@ class PullOfCommit(unittest.TestCase):
         other = self.pull(7, self.SHA)
         other["base"]["repo"]["full_name"] = "x/y"
         self.assertIsNone(jc.pull_of_commit([other], self.REPO, self.SHA)[0])
+
+
+class ReasonOrder(unittest.TestCase):
+    def test_the_title_reason_is_a_fail_when_a_warn_chunk_comes_first(self):
+        verdict, reasons = jc.judge([chunk(top=0.95, notice=1.2), chunk(top=0.95, notice=2.5)], 0)
+        self.assertEqual(verdict, "fail")
+        self.assertIn("rated 2.5", reasons[0])
+        self.assertIn("rated 1.2", reasons[1])
+
+
+class NearGate(unittest.TestCase):
+    """#1427: a fail only just over the gate is asked again, and stands only when every answer crosses it."""
+
+    def answers(self, top, notice=2.0, findings=1):
+        return {**{f"d{n}": top for n in range(1, findings + 1)}, "notice": notice}
+
+    def script(self, *replies):
+        calls = []
+
+        def ask_again():
+            calls.append(1)
+            reply = replies[len(calls) - 1]
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        return ask_again, calls
+
+    def test_only_a_top_answer_in_the_band_of_a_chunk_rated_for_a_fail_is_near(self):
+        self.assertTrue(jc.near_gate_fail(self.answers(0.85), 1))
+        self.assertTrue(jc.near_gate_fail(self.answers(0.899), 1))
+        for answers in (self.answers(0.90), self.answers(0.97), self.answers(0.849), self.answers(0.86, notice=1.49)):
+            self.assertFalse(jc.near_gate_fail(answers, 1))
+        self.assertFalse(jc.near_gate_fail(self.answers(0.86), 0))
+        self.assertFalse(jc.near_gate_fail({"notice": 2.0}, 1))
+        self.assertFalse(jc.near_gate_fail(None, 1))
+
+    def test_an_answer_not_near_the_gate_is_never_asked_again(self):
+        for first in (self.answers(0.95), self.answers(0.5), self.answers(0.87, notice=1.0)):
+            ask_again, calls = self.script()
+            self.assertEqual(jc.settle(first, 1, ask_again), (first, 1, [], None, None))
+            self.assertEqual(calls, [])
+
+    def test_a_later_answer_under_the_gate_ends_it_as_a_warn_not_a_fail(self):
+        first, second = self.answers(0.86), self.answers(0.84)
+        ask_again, calls = self.script(second, self.answers(0.99))
+        answers, asked, earlier, error, fatal = jc.settle(first, 1, ask_again)
+        self.assertEqual((answers, asked, earlier, error, fatal, len(calls)), (second, 2, [first], None, None, 1))
+        verdict, reasons = jc.judge([{"part": "p", "findings": ["m1"], "answers": answers, "asked": asked}], 0)
+        self.assertEqual(verdict, "warn")
+        self.assertIn("a fail only just at first", reasons[0])
+
+    def test_every_answer_crossing_keeps_the_fail_and_asking_stops_at_the_limit(self):
+        ask_again, calls = self.script(self.answers(0.87), self.answers(0.88), self.answers(0.80))
+        answers, asked, earlier, error, fatal = jc.settle(self.answers(0.86), 1, ask_again)
+        self.assertEqual((asked, len(earlier), len(calls), error, fatal), (1 + jc.REASKS, jc.REASKS, jc.REASKS, None, None))
+        verdict, reasons = jc.judge([{"part": "p", "findings": ["m1"], "answers": answers, "asked": asked}], 0)
+        self.assertEqual(verdict, "fail")
+        self.assertIn(f"a fail each of the {asked} times", reasons[0])
+
+    def test_a_failed_request_is_not_an_answer_and_the_fail_in_hand_stays(self):
+        first = self.answers(0.86)
+        for raised, error, fatal in (
+            (jc.NotMeasured("a time-out"), "a time-out", None),
+            (jc.NotMeasured("the credit is out", fatal=True), "the credit is out", "the credit is out"),
+            (ValueError("a secret in a message"), "asking again failed with ValueError", None),
+        ):
+            ask_again, _ = self.script(raised)
+            answers, asked, earlier, got_error, got_fatal = jc.settle(first, 1, ask_again)
+            self.assertEqual((answers, asked, earlier, got_error, got_fatal), (first, 1, [], error, fatal))
+            chunk_ = {"part": "p", "findings": ["m1"], "answers": answers, "asked": asked, "reask_error": got_error}
+            verdict, reasons = jc.judge([chunk_], 0)
+            self.assertEqual(verdict, "fail")
+            self.assertIn("so the fail stands on 1 answer", reasons[0])
+            self.assertNotIn("secret", reasons[0])
+class ForkPullAtHead(unittest.TestCase):
+    """#2225: the reason names a fork's pull request whose head was measured; it never takes it."""
+
+    REPO = "o/r"
+    SHA = "b" * 40
+
+    def pull(self, number, head, state="open", head_repo="f/r", base="o/r"):
+        return {"number": number, "state": state, "base": {"repo": {"full_name": base}}, "head": {"sha": head, "repo": {"full_name": head_repo}}}
+
+    def test_an_open_fork_pull_request_at_the_measured_head_is_named(self):
+        self.assertEqual(jc.fork_pull_at_head([self.pull(7, self.SHA)], self.REPO, self.SHA), 7)
+
+    def test_none_is_named_when_it_is_closed_moved_on_into_another_repository_or_not_a_fork(self):
+        for pull in (
+            self.pull(7, self.SHA, state="closed"),
+            self.pull(7, "c" * 40),
+            self.pull(7, self.SHA, base="x/y"),
+            self.pull(7, self.SHA, head_repo="o/r"),
+        ):
+            self.assertIsNone(jc.fork_pull_at_head([pull], self.REPO, self.SHA))
+
+    def test_two_forks_at_the_same_head_name_neither_and_junk_is_ignored(self):
+        self.assertIsNone(jc.fork_pull_at_head([self.pull(7, self.SHA), self.pull(8, self.SHA, head_repo="g/r")], self.REPO, self.SHA))
+        self.assertEqual(jc.fork_pull_at_head(["x", None, {"head": None}, self.pull(9, self.SHA)], self.REPO, self.SHA), 9)
+
+
+class PullNamed(unittest.TestCase):
+    """#2225: a maintainer names a pull request at dispatch; it is taken only when it is this repository's and holds the commit."""
+
+    REPO = "o/r"
+    SHA = "b" * 40
+
+    def pull(self, number=7, head="c" * 40, base="o/r", head_repo="f/r", state="closed"):
+        return {"number": number, "state": state, "base": {"repo": {"full_name": base}}, "head": {"sha": head, "repo": {"full_name": head_repo}}}
+
+    def test_nothing_read_or_another_number_is_refused(self):
+        for pull in (None, [], self.pull(number=8)):
+            pull_, why = jc.pull_named(pull, [self.SHA], self.REPO, self.SHA, 7)
+            self.assertIsNone(pull_)
+            self.assertIn("could not be read", why)
+
+    def test_a_pull_request_into_another_repository_is_refused(self):
+        pull, why = jc.pull_named(self.pull(base="x/y"), [self.SHA], self.REPO, self.SHA, 7)
+        self.assertIsNone(pull)
+        self.assertIn("not a pull request into o/r", why)
+
+    def test_one_that_does_not_hold_the_measured_commit_is_refused(self):
+        for shas in ([], ["d" * 40] * 250, None):
+            pull, why = jc.pull_named(self.pull(), shas, self.REPO, self.SHA, 7)
+            self.assertIsNone(pull)
+            self.assertIn("does not hold the measured commit", why)
+
+    def test_a_merged_fork_pull_request_whose_head_moved_on_is_taken_when_it_holds_the_commit(self):
+        pull, why = jc.pull_named(self.pull(), ["a" * 40, self.SHA, "c" * 40], self.REPO, self.SHA, 7)
+        self.assertEqual((pull["number"], why), (7, None))
+
+    def test_the_head_itself_is_enough(self):
+        pull, why = jc.pull_named(self.pull(head=self.SHA, state="open"), [], self.REPO, self.SHA, 7)
+        self.assertEqual((pull["number"], why), (7, None))
+
+
+class PullNumber(unittest.TestCase):
+    def test_only_one_to_seven_ascii_digits_above_zero_are_a_number(self):
+        self.assertEqual(jc.pull_number("2222"), 2222)
+        for bad in ("", "0", "-1", "+5", "2222 ", " 2222", "12345678", "\uff12\uff12", "2e3", "0x10"):
+            with self.assertRaises(jc.argparse.ArgumentTypeError):
+                jc.pull_number(bad)
 
 
 if __name__ == "__main__":

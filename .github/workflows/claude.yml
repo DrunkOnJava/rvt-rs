@@ -12,6 +12,13 @@
 # CLAUDE_CODE_OAUTH_TOKEN is a repository secret, and this is the one workflow that
 # reads it. A pull request from a fork gets no secrets. An issue_comment run always
 # takes this file from main, so a branch cannot change it for a comment.
+#
+# On a pull request whose branch is in a fork, the action does nothing: from
+# claude-code-action 1.0.288 it skips such pull requests unless `allow_fork_prs`
+# is "true", and the step still passes. That stays unset, because opting in would
+# check out the fork's code in the job that holds the token (the action's
+# docs/security.md, "Pull requests from forks"). Issues and this repository's own
+# pull requests are not skipped by this default.
 
 name: Claude Code
 
@@ -23,13 +30,15 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
   claude:
     if: github.actor == 'DrunkOnJava' && startsWith(github.event.comment.body, '/ask-claude')
+    # On the job, not the workflow: a workflow-level group also queues the skipped
+    # run of every other comment on the thread, and a later one of those cancels a
+    # /ask-claude run still waiting for the group.
+    concurrency:
+      group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -43,7 +52,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
-      - uses: anthropics/claude-code-action@c84e279f859e2591391e95bd309286eb111c345f # v1.0.284
+      - uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           trigger_phrase: /ask-claude

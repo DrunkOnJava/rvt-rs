@@ -341,8 +341,7 @@ fn project_count_manifests_are_complete_and_explicit() {
     }
 }
 
-#[test]
-fn project_count_manifests_match_available_corpus() -> Result<(), Box<dyn std::error::Error>> {
+fn check_project_count_manifests(wanted_tier: u64) -> Result<(), Box<dyn std::error::Error>> {
     let mut exercised = 0usize;
     let mut skipped_missing_corpus = 0usize;
     let explicit_tier2 = tier2_corpus_dir_is_explicit();
@@ -350,8 +349,11 @@ fn project_count_manifests_match_available_corpus() -> Result<(), Box<dyn std::e
 
     for path in manifest_paths() {
         let manifest = read_json(&path);
-        let id = str_field(&manifest, "id", &path.display().to_string()).to_string();
         let tier = manifest_tier(&manifest);
+        if tier != wanted_tier {
+            continue;
+        }
+        let id = str_field(&manifest, "id", &path.display().to_string()).to_string();
         let corpus_dir = corpus_dir_for_manifest(&manifest);
         if !corpus_dir.exists() {
             if tier == 2 && explicit_tier2 {
@@ -548,24 +550,34 @@ fn project_count_manifests_match_available_corpus() -> Result<(), Box<dyn std::e
         }
     }
 
-    // Tier-one manifests are always in-repo; failing to exercise any of them
-    // means the corpus checkout is broken.
-    let tier1_dir = tier1_project_dir();
-    if tier1_dir.exists() {
+    if wanted_tier == 1 {
+        // Tier-one manifests are always in-repo; failing to exercise any of them
+        // means the corpus checkout is broken.
+        let tier1_dir = tier1_project_dir();
         assert!(
-            exercised > 0,
-            "tier1 corpus at {} exists but no project-count manifests matched",
-            tier1_dir.display()
+            tier1_dir.exists() && exercised > 0,
+            "tier1 corpus at {} exists={} but no tier-one project-count manifests matched",
+            tier1_dir.display(),
+            tier1_dir.exists()
         );
-    } else if skipped_missing_corpus > 0 {
-        eprintln!("no corpus directories available; skipped {skipped_missing_corpus} manifest(s)");
-    }
-    if explicit_tier2 {
+    } else if explicit_tier2 {
         assert!(
             tier2_exercised > 0,
             "RVT_PROJECT_CORPUS_DIR is set to {} but no tier-two project-count manifest matched a project file there; fix the path or unset the variable to skip tier-two checks",
             tier2_project_dir().display()
         );
+    } else if skipped_missing_corpus > 0 {
+        eprintln!("no corpus directories available; skipped {skipped_missing_corpus} manifest(s)");
     }
     Ok(())
+}
+
+#[test]
+fn project_count_manifests_match_tier1_corpus() -> Result<(), Box<dyn std::error::Error>> {
+    check_project_count_manifests(1)
+}
+
+#[test]
+fn project_count_manifests_match_tier2_corpus() -> Result<(), Box<dyn std::error::Error>> {
+    check_project_count_manifests(2)
 }

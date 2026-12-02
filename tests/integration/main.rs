@@ -81,6 +81,8 @@ mod field_type_coverage;
 mod fitting_nominal_diameter;
 #[path = "../fuzz_regressions.rs"]
 mod fuzz_regressions;
+#[path = "../history_hardening.rs"]
+mod history_hardening;
 #[path = "../ifc_export_overrides.rs"]
 mod ifc_export_overrides;
 #[path = "../ifc_roundtrip.rs"]
@@ -161,8 +163,12 @@ mod rvt_inspect_cli;
 mod rvt_schedule_cli;
 #[path = "../samples.rs"]
 mod samples;
+#[path = "../saved_hermite_recovery.rs"]
+mod saved_hermite_recovery;
 #[path = "../saved_mesh_limits.rs"]
 mod saved_mesh_limits;
+#[path = "../saved_shared_plane_boundary.rs"]
+mod saved_shared_plane_boundary;
 #[path = "../schema_bbox_marker.rs"]
 mod schema_bbox_marker;
 #[path = "../schema_registry_catalogs.rs"]
@@ -171,6 +177,8 @@ mod schema_registry_catalogs;
 mod segment_length;
 #[path = "../serial_number.rs"]
 mod serial_number;
+#[path = "../site_location.rs"]
+mod site_location;
 #[path = "../space_common.rs"]
 mod space_common;
 #[path = "../space_containment.rs"]

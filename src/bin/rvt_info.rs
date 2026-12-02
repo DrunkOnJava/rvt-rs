@@ -66,6 +66,14 @@ struct Cli {
     /// sharing output publicly.
     #[arg(long)]
     redact: bool,
+
+    /// Also read and print the project's site (RE-505): its latitude and longitude, and where its internal
+    /// coordinates sit in its shared ones. One file only, with text or JSON output. Off by default: a real project's
+    /// site gives its building's address away, and reading it is a pass over the file's records (on Measure's 101
+    /// models it added a median 71 ms, and up to about 4 s on the largest). With `--redact`, the site is replaced by
+    /// its marker.
+    #[arg(long)]
+    site: bool,
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,6 +109,11 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     }
     if cli.extract_preview.is_some() {
         anyhow::bail!("--extract-preview needs exactly one file");
+    }
+    if cli.site {
+        anyhow::bail!(
+            "--site reads one file's site: give exactly one file, with text or JSON output"
+        );
     }
     let files = collect_files(&cli.paths, !cli.no_recurse)?;
     if files.is_empty() {
@@ -138,6 +151,12 @@ struct Report<'a> {
     /// (`rvt::part_atom::PartAtom::family_types`); absent when it has none.
     #[serde(skip_serializing_if = "Option::is_none")]
     family_types: Option<Vec<rvt::part_atom::FamilyType>>,
+    /// A project's active site (`RevitFile::site_location`, RE-505), only with `--site`: its latitude and longitude
+    /// and where its internal coordinates sit in its shared ones. Absent without `--site` or when the file holds none
+    /// this reads; with `--redact`, the marker `<redacted: site location>`, since a real project's site gives its
+    /// address away.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    site: Option<serde_json::Value>,
 }
 
 fn report_one(cli: &Cli, format: Format) -> anyhow::Result<()> {
@@ -169,6 +188,12 @@ fn report_one(cli: &Cli, format: Format) -> anyhow::Result<()> {
         eprintln!("preview PNG written to {}", preview_path.display());
     }
 
+    let site = if cli.site { rf.site_location() } else { None };
+    let site_json = match (&site, cli.redact) {
+        (None, _) => None,
+        (Some(_), true) => Some(serde_json::Value::String(REDACTED_SITE.to_string())),
+        (Some(site), false) => Some(serde_json::to_value(site)?),
+    };
     let family_types = summary
         .partatom
         .as_ref()
@@ -179,6 +204,7 @@ fn report_one(cli: &Cli, format: Format) -> anyhow::Result<()> {
             summary: &summary,
             document: document.as_ref(),
             family_types,
+            site: site_json,
         };
         println!("{}", serde_json::to_string_pretty(&report)?);
         return Ok(());
@@ -194,6 +220,7 @@ fn report_one(cli: &Cli, format: Format) -> anyhow::Result<()> {
         family_types.as_deref(),
         cli.show_classes,
     );
+    print_site(site.as_ref(), cli.redact);
     if cli.all_classes {
         let names = rf.class_names()?;
         println!("\n=== all class names ({}) ===", names.len());
@@ -202,6 +229,30 @@ fn report_one(cli: &Cli, format: Format) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+const REDACTED_SITE: &str = "<redacted: site location>";
+
+fn print_site(site: Option<&rvt::site::SiteLocation>, redact: bool) {
+    let Some(site) = site else {
+        return;
+    };
+    println!("\n=== site ===");
+    if redact {
+        println!("{REDACTED_SITE}");
+        return;
+    }
+    println!("name:      {}", site.name.as_deref().unwrap_or("-"));
+    println!("latitude:  {:.6}°", site.latitude_degrees);
+    println!("longitude: {:.6}°", site.longitude_degrees);
+    let [east, north, elevation] = site.internal_origin_in_shared_feet;
+    println!(
+        "internal origin in shared coordinates: {east:.4} ft east, {north:.4} ft north, elevation {elevation:.4} ft"
+    );
+    println!(
+        "internal x axis: turned {:.6}° from the shared x axis",
+        site.internal_x_axis_turn_degrees
+    );
 }
 
 fn redact_summary(s: &mut rvt::reader::Summary) {

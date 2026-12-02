@@ -127,9 +127,16 @@ def meshes(path, tags=None, source=None, model=None, role=None, settings=None, d
             continue
         if tags is not None and element.Tag not in tags:
             continue
-        if source is not None and body_sources(element) != source:
+        parts = shapes_of(element)
+        # A container `IfcRamp` has no body of its own: its `IfcRampFlight` carries it
+        # (#2007). It counts as drawn from `source` where one of its parts is, so that
+        # both exports read it through its parts alike, as before the flight existed.
+        if source is not None and body_sources(element) != source and not (
+            element.is_a("IfcRamp")
+            and any(part is not element and body_sources(part) == source for part in parts)
+        ):
             continue
-        chosen.append((element, shapes_of(element)))
+        chosen.append((element, parts))
     shapes = mesh_parts(model, settings, [part for _, parts in chosen for part in parts], path)
     # A body that lost an item is still scored, as a part that fails is left out and its
     # element scored on the rest; the line says how many (#2133).

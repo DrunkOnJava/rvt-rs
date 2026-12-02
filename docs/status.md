@@ -778,6 +778,32 @@ writes it), and a Revit in another language writes its own, so on a model
 exported by such a Revit the type object is written and its family word
 differs from that export's
 (`reports/element-framing/RE-491-monolithic-landing-family.md`).
+**RE-499 (2026-11-28)** writes a Revit 2024 ramp the way Revit's export
+does when that export makes it a container: an `IfcRamp` with no body,
+whose first part is an `IfcRampFlight` carrying the ramp's body,
+with Revit's own GlobalId, and whose other parts are the railings
+the ramp generated. Which ramps are containers is read from each ramp's
+runs (every run with both its side boundaries set), which separates all 14
+ramps of the public corpus; the plain side rests on the BIM4LCA office
+alone. The flight carries its type's name in its `Reference` sets, and in
+`Qto_RampFlightBaseQuantities` its width and, where its body is a closed mesh
+or one whose openings cannot move its volume by more than 1e-5 of it (all 20
+BIM4LCA flights, equal to Revit's), its body's volume (#2186, RE-501). The
+flight, or a plain ramp, is associated with the material its ramp type names,
+or `<Unnamed>` where the type sets none: the same set as Revit's on all 20
+BIM4LCA flights and on its 18 plain ramps (#2186, RE-502).
+(`reports/element-framing/RE-499-ramp-flights.md`).
+**RE-500 (2026-11-28)** draws a Revit 2024 door, window or lamp whose saved
+parts are of see-through and other materials with its see-through parts in the
+material their render style names and the rest as the whole element was drawn
+before, opaque (a window's frame at full alpha), in the GLB, so its glass is
+see-through and the rest is not, where the whole element took one material. On the BIM4LCA
+files and Core Interior every window and lamp Revit draws with both kinds, and
+69 of 73 and 70 of 72 such doors on the office's two files, read within 10 per
+cent of the see-through area Revit's own export gives them; the housing's doors
+read 9 of 17, its 7 UO-5 doors being record boxes whose saved graphics pass the
+default graph value budget. The IFC export is unchanged
+(`reports/element-framing/RE-500-glass-parts.md`).
 **RE-66 (2026-09-24)** reads a railing type's name from its type object
 when the type has no element data. On Snowdon all 131 railings now carry
 Revit's name, up from 101
@@ -1273,7 +1299,11 @@ has a room outside its last phase and such an export: Autodesk's
 all 13 releases, and a public Revit 2018 export of it holds all 14. They are
 left out by that change's default and written with `--phase "Working Drawings"`,
 which writes 14 of that export's 17 spaces by GlobalId and changes no other
-entity (Measure runs [41784415396](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41784415396) and [41784419457](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41784419457)). Revit 2014
+entity (Measure runs [41784415396](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41784415396) and [41784419457](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41784419457)).
+Since #1359 the default export writes the same 14 rooms, and a Measure run of the
+2018 save with the default scorers pairs them with that export when its host
+answers, keeping only the counts (#2148; run
+[46053386384](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46053386384), kept: [the counts][kept-47]). Revit 2014
 and earlier write every room, as every element: both phase rules start at
 Revit 2015 (#1332). The Python bindings and the viewer follow the default
 (`reports/element-framing/RE-326-room-phases.md`).
@@ -1870,12 +1900,30 @@ prints it from any installed build.
 
 ## Roadmap Position
 
-- **v0.26.0** (2026-11-27) is the latest release: crates.io (`rvt` and
+- **v0.27.0** (2026-11-30) is the latest release: crates.io (`rvt` and
   `rvt-rs-mcp`, both published from the tag), the `rvt` wheels and sdist on
   PyPI, GitHub Release archives for Linux, macOS and Windows, and the container
   image, each checked from its published artifacts ([`install.md`](install.md));
   docs.rs had built `rvt` when they were checked (`rvt-rs-mcp` is a binary crate
-  with no documentation there). It draws more of the geometry Revit saves in the
+  with no documentation there). It writes a Revit
+  2024 ramp that Revit's export writes as a container as Revit's export does,
+  with an `IfcRampFlight` carrying the ramp's body, its type's name, its width,
+  its material and its volume (#2007, #2186; RE-499, RE-501, RE-502); in the GLB,
+  a door, window or lamp whose saved parts are of glass and other materials
+  draws its glass at that material's alpha (#2112); the coordinated join and
+  the plane anchor are on in every export (#2085, RE-498); and research callers
+  can choose saved-mesh recovery for each attachment (#2206, contributed by
+  shifatrHtH). Against 0.26.0, 18 of the 127 measured exports differ, and no
+  held-out export moves; on the twelve BIM4LCA files, scored against Revit's own
+  exports, the 20 flights' `Reference`, `Width`, `NetVolume`, material,
+  `PredefinedType` and name all equal Revit's, and 16 of them sit on a different
+  storey from Revit's, as their ramps already do. What it does not measure: which
+  ramps stay plain rests on one project, the plane anchor moves one body that no
+  Revit export checks and the coordinated join fires on no measured model, and 7
+  of the BIM4LCA housing's 17 doors stay boxes in the GLB. `[0.27.0]` in [`CHANGELOG.md`](../CHANGELOG.md) gives what each change
+  measures and what it does not.
+- **v0.26.0** (2026-11-27): published on every channel, each checked from its
+  published artifacts. It draws more of the geometry Revit saves in the
   file: faces whose profile is a Hermite spline (#2094, RE-492) and cylinder
   faces bounded by two trim loops (#2102, RE-494) are drawn from the saved
   graphics, and two round faces that share an edge meet along it (#2104,
@@ -2245,7 +2293,7 @@ prints it from any installed build.
   - elements outside the export phase left out (#328);
   - doors and windows drawn from their saved meshes by default in `rvt-ifc`;
   - Revit 2008 to 2014 exported experimentally.
-- `main` has everything v0.26.0 has, and is ahead of it by the fragments
+- `main` has everything v0.27.0 has, and is ahead of it by the fragments
   under [`changelog.d/`](../changelog.d/README.md).
 
 Open work is tracked as GitHub issues; [`docs/archive/TODO.md`](archive/TODO.md) is
@@ -2265,6 +2313,16 @@ The first broadly useful release should let a non-technical AEC user:
 Until those five conditions hold, rvt-rs should present itself as an
 open-source Revit inspection and reverse-engineering toolkit, not as a complete
 replacement for production Revit export workflows.
+
+## Saved Hermite trim recovery (experimental)
+
+Set `RVT_2085_HERMITE_RECOVERY` for bounded model-space and surface-parameter
+joins on Saved parametric faces. A resolved owner graph needs a successful
+Hermite perimeter repair before its Hermite meshes can form a complete Saved
+body. The ordinary Saved graph limit is one million values per graph.
+`rvt-ifc --saved-mesh-graph-values` can set an explicit limit for a run.
+The plane–revolution endpoint and subdivision switches are independent of
+recovery and can be combined with it.
 
 ## Standalone family revolutions (experimental)
 
@@ -2333,3 +2391,4 @@ acceptance limits are 0.3048 mm sampled distance and 0.01% volume error.
 [kept-44]: https://api.github.com/repos/DrunkOnJava/rvt-rs/git/trees/348187501f1f97da8a417acdf44b26784595a1c9?recursive=1
 [kept-45]: https://api.github.com/repos/DrunkOnJava/rvt-rs/git/trees/ee28453ad615df7b3de2f08e7d17d54079958f95?recursive=1
 [kept-46]: https://api.github.com/repos/DrunkOnJava/rvt-rs/git/trees/ea5ae74efc0d43bb0eccd3879c1015b74a827afa?recursive=1
+[kept-47]: https://raw.githubusercontent.com/DrunkOnJava/rvt-rs/8486ca765b11077d9ad9482662c522cf8d1c1ad7/head/sample-2018-rac_basic_sample_project/spaces_by_globalid_vs_ifc.txt

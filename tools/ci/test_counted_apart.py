@@ -67,7 +67,9 @@ class Scrub(unittest.TestCase):
         self.assertEqual(len(problems), 1)
 
     def test_a_category_the_scrub_keeps_passes_whatever_the_escaping(self):
-        self.assertEqual(c.check_scrub([one(holdout=True)], r"grep -E 'counted apart \(RE-1\): [0-9]+'"), [])
+        for scrub in (r"grep -E 'counted apart \(RE-1\): [0-9]+'", "grep -F 'counted apart (RE-1): '",
+                      r"grep -E 'counted apart \\(RE-1\\): [0-9]+'"):
+            self.assertEqual(c.check_scrub([one(holdout=True)], scrub), [], scrub)
 
     def test_a_category_the_held_out_models_do_not_keep_is_not_asked_of_the_scrub(self):
         self.assertEqual(c.check_scrub([one(holdout=False)], "nothing"), [])

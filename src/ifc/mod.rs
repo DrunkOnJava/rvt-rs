@@ -99,6 +99,7 @@ mod mesh_volume;
 mod mesh_wall_quantities;
 mod multistory_stairs;
 pub mod pbr;
+mod ramp_flights;
 pub mod revit_property_sets;
 pub mod revit_set_placement;
 pub mod saved_meshes;
@@ -258,6 +259,73 @@ pub struct IfcModel {
     /// `exported.port_joins_left_out`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub port_joins_left_out: std::collections::BTreeMap<String, usize>,
+    /// The ramps, by index in `entities`, that Revit's export writes as a
+    /// container (#2007): the export gives each one `IfcRampFlight` that
+    /// carries its body, after every step that sets a body.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub container_ramps: std::collections::BTreeSet<usize>,
+    /// The width of each of `container_ramps` whose record holds one, feet
+    /// (#2186): the export writes it as its flight's
+    /// `Qto_RampFlightBaseQuantities.Width`.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub ramp_flight_widths: std::collections::BTreeMap<usize, f64>,
+    /// For a door, window or light fixture drawn from its saved graphics whose
+    /// parts are of see-through and other materials, by index in `entities`:
+    /// each part's triangles in the order its body holds them, and the model
+    /// material its render style names (#2112). The glTF writer draws each part
+    /// in that material.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub part_materials: std::collections::BTreeMap<usize, Vec<PartRun>>,
+    /// The site's latitude, longitude and turn for `IfcSite`, set only when the
+    /// export asks for the site (`ExportOptions::site`, RE-505).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_reference: Option<SiteReference>,
+}
+
+/// A site as the IFC export writes it, in the form Revit's export writes it
+/// (RE-505). The latitude and longitude are IFC's compound plane angles,
+/// `IfcSite.RefLatitude` and `RefLongitude`: degrees, minutes, seconds and
+/// millionths of a second, each cut toward zero and each carrying the angle's
+/// sign (equal on 23 models, one with a western longitude; no southern latitude
+/// was measured). The site's placement is turned as the internal x axis is in
+/// shared coordinates, as Revit's export turns it, and true north is +y; the
+/// placement's location stays at the internal origin.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
+pub struct SiteReference {
+    /// North positive.
+    pub latitude: [i64; 4],
+    /// East positive.
+    pub longitude: [i64; 4],
+    /// The `IfcSite` placement's x axis in plan: `(cos t, sin t)` for the turn
+    /// `t` of the internal x axis from the shared x axis.
+    pub x_axis: [f64; 2],
+}
+
+impl SiteReference {
+    /// From degrees: latitude north positive, longitude east positive, and the
+    /// internal x axis's turn from the shared x axis, counter-clockwise.
+    #[must_use]
+    pub fn new(latitude: f64, longitude: f64, internal_x_axis_turn: f64) -> Self {
+        let turn = internal_x_axis_turn.to_radians();
+        Self {
+            latitude: compound(latitude),
+            longitude: compound(longitude),
+            x_axis: [turn.cos(), turn.sin()],
+        }
+    }
+}
+
+// The steps tools/re/geo_site_vs_ifc.py takes, in the same order: rearranged, the
+// floating-point cuts can land on the other side of a boundary.
+fn compound(degrees: f64) -> [i64; 4] {
+    let sign = if degrees < 0.0 { -1 } else { 1 };
+    let degrees = degrees.abs();
+    let d = degrees.trunc();
+    let m = ((degrees - d) * 60.0).trunc();
+    let s = (((degrees - d) * 60.0 - m) * 60.0).trunc();
+    let u = (((((degrees - d) * 60.0 - m) * 60.0) - s) * 1e6).trunc();
+    [d, m, s, u].map(|part| sign * part as i64)
 }
 
 /// A layered element's layers across its thickness (RE-53).
@@ -292,6 +360,20 @@ pub struct LayerBand {
     pub name: Option<String>,
     /// 0 opaque to 1 fully transparent.
     pub transparency: f64,
+}
+
+/// One saved part's triangles in a door's, window's or light fixture's body,
+/// and, for a see-through part, the material its render style names (#2112).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
+pub struct PartRun {
+    /// How many of the body's triangles, in order, the part holds.
+    pub triangles: usize,
+    /// Its material, by index in `IfcModel::materials`, where the part is
+    /// see-through and the model holds a material of its render style's name
+    /// with its colour read; `None` for an opaque part or where the model holds
+    /// none, and the part takes the element's material.
+    pub material_index: Option<usize>,
 }
 
 /// GlobalIds Revit's own exporter gives, rebuilt from the file (RE-48,
@@ -1275,6 +1357,10 @@ impl Exporter for PlaceholderExporter {
             wall_end_reads_unmarked: Default::default(),
             wall_profile_height_checks: Default::default(),
             port_joins_left_out: Default::default(),
+            container_ramps: Default::default(),
+            ramp_flight_widths: Default::default(),
+            part_materials: Default::default(),
+            site_reference: None,
         })
     }
 }
@@ -1621,6 +1707,8 @@ fn export_rvt_doc_reporting(
         type_entity_sets,
         record_handoffs,
         port_joins_left_out,
+        container_ramps,
+        ramp_flight_widths,
     ) = append_production_walker_elements(
         rf,
         &mut entities,
@@ -1843,6 +1931,10 @@ fn export_rvt_doc_reporting(
         wall_end_reads_unmarked,
         wall_profile_height_checks,
         port_joins_left_out,
+        container_ramps,
+        ramp_flight_widths,
+        part_materials: Default::default(),
+        site_reference: None,
     })
 }
 
@@ -4143,6 +4235,8 @@ type WalkerElementData = (
     std::collections::BTreeMap<u32, std::collections::BTreeMap<String, Vec<entities::PropertySet>>>,
     std::collections::BTreeMap<usize, Vec<entities::Property>>,
     std::collections::BTreeMap<String, usize>,
+    std::collections::BTreeSet<usize>,
+    std::collections::BTreeMap<usize, f64>,
 );
 
 fn append_production_walker_elements(
@@ -4187,9 +4281,26 @@ fn append_production_walker_elements(
             append.type_entity_sets,
             append.record_handoffs,
             append.port_joins_left_out,
+            append.container_ramps,
+            append.ramp_flight_widths,
         ));
     }
-    Ok(Default::default())
+    // Rust implements Default for tuples of up to 12 elements; this one has 13.
+    Ok((
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+        Default::default(),
+    ))
 }
 
 fn append_diagnostic_walker_proxy_candidates(

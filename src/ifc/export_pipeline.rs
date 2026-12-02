@@ -135,6 +135,12 @@ pub struct ExportOptions {
     /// element the walk decoded, its stream and offset are read from a table
     /// built for the purpose and dropped.
     pub export_decisions: bool,
+    /// Write the project's site latitude and longitude as `IfcSite`'s
+    /// `RefLatitude` and `RefLongitude`, and turn the site's placement as
+    /// Revit's export turns it (`rvt-ifc --site`, #2218, RE-505).
+    /// Off by default: a real project's site gives its building's address
+    /// away, and reading it is a pass over the file's records.
+    pub site: bool,
 }
 
 impl Default for ExportOptions {
@@ -151,6 +157,7 @@ impl Default for ExportOptions {
             phase: None,
             element_provenance: false,
             export_decisions: false,
+            site: false,
         }
     }
 }
@@ -241,6 +248,13 @@ impl ExportOptions {
     #[must_use]
     pub fn with_export_decisions(mut self, export_decisions: bool) -> Self {
         self.export_decisions = export_decisions;
+        self
+    }
+
+    /// Whether the site's latitude and longitude are written.
+    #[must_use]
+    pub fn with_site(mut self, site: bool) -> Self {
+        self.site = site;
         self
     }
 }
@@ -407,6 +421,28 @@ pub enum ExportNote {
         /// The placed rooms of that phase.
         rooms: usize,
     },
+    /// Ramps Revit's export writes as a container were given the
+    /// `IfcRampFlight` that carries their body (#2007, RE-499).
+    #[non_exhaustive]
+    RampFlights {
+        /// Flights written, one per container ramp.
+        written: usize,
+        /// Container ramps given none: no body, no Revit GlobalId to derive the
+        /// flight's from, or pieces, a layer usage or opening cuts of their own.
+        left_out: usize,
+    },
+    /// The site was asked for (`ExportOptions::site`) and its latitude and
+    /// longitude were written on `IfcSite`, whose placement was turned as
+    /// Revit's export turns it (RE-505). The note carries no value.
+    SiteWritten,
+    /// The site was asked for and none was read: a family, a release the
+    /// reader does not read (before Revit 2023), or records it refuses.
+    SiteNotRead,
+    /// The site was written, and the project's internal origin sits away from
+    /// its shared origin: Revit's shared-coordinates export moves the site by
+    /// that offset, which this export does not, so the building lands that far
+    /// from where that export places it (#2218). The note carries no value.
+    SiteOffsetNotWritten,
 }
 
 impl ExportNote {
@@ -551,6 +587,22 @@ impl fmt::Display for ExportNote {
             Self::RoomPhaseFallback { phase, rooms } => write!(
                 f,
                 "the project's last phase holds no room, so the {rooms} room(s) of {phase:?}, the latest phase that holds any, are written; every other element is of the last phase. Naming the export phase (rvt-ifc --phase, Python's phase=, the MCP phase argument) is exact: naming the last writes no room"
+            ),
+            Self::RampFlights { written, left_out } => write!(
+                f,
+                "{written} ramp flights written, each carrying its container ramp's body ({left_out} container ramps given none)"
+            ),
+            Self::SiteWritten => write!(
+                f,
+                "the site's latitude and longitude are written on IfcSite, and its placement is turned as Revit's export turns it"
+            ),
+            Self::SiteNotRead => write!(
+                f,
+                "no site was read (a family, a release before Revit 2023, or records the reader refuses), so IfcSite carries no latitude or longitude"
+            ),
+            Self::SiteOffsetNotWritten => write!(
+                f,
+                "the project's internal origin sits away from its shared origin: Revit's shared-coordinates export moves the site by that offset, which this export does not, so the building lands that far from where that export places it"
             ),
         }
     }
@@ -903,6 +955,42 @@ fn run_export_steps(
                     error: format!("{error:#}"),
                 });
             }
+        }
+    }
+
+    // #2007: a container ramp's body moves to its one IfcRampFlight, after
+    // every step above that sets or replaces a body.
+    let flights = super::ramp_flights::attach(&mut model);
+    if flights.written > 0 {
+        recount_exported(&mut diagnostics, &model);
+    }
+    if flights.written > 0 || flights.left_out > 0 {
+        notes.push(ExportNote::RampFlights {
+            written: flights.written,
+            left_out: flights.left_out,
+        });
+    }
+
+    if options.site {
+        match rf.site_location() {
+            Some(site) => {
+                model.site_reference = Some(super::SiteReference::new(
+                    site.latitude_degrees,
+                    site.longitude_degrees,
+                    site.internal_x_axis_turn_degrees,
+                ));
+                notes.push(ExportNote::SiteWritten);
+                // The offset is not written yet (#2218); say so rather than
+                // let a turned, located site pass for Revit's placement.
+                if site
+                    .internal_origin_in_shared_feet
+                    .iter()
+                    .any(|v| v.abs() > 1e-6)
+                {
+                    notes.push(ExportNote::SiteOffsetNotWritten);
+                }
+            }
+            None => notes.push(ExportNote::SiteNotRead),
         }
     }
 

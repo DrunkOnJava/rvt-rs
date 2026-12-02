@@ -9,7 +9,7 @@ next, and the two leave a crack as wide as the surface bows over the edge. The
 count is of vertices within 0.003 ft of such an edge and clear of its ends
 (0.02 to 0.98 of its length), per body class. A change that cuts a face into
 fewer cells is held to the count of the build before it: the criterion is
-rvtDevelop's, from the read of #1769.
+from the review of #1769.
 
 Usage: mesh_tjunctions.py MODEL.IFC [OUT.json]
 Prints the totals and, per class of the owning product, the vertices counted.

@@ -2933,8 +2933,16 @@ fn r2025_value_sources_name_the_copy_the_reader_took() {
 
 #[test]
 fn family_extrusion_value_sources_name_the_forms_the_body_was_rebuilt_from() {
-    let mut models = project_models();
-    let office = office_model();
+    let mut models = if std::env::var_os("RVT_PROJECT_CORPUS_DIR").is_some() {
+        project_models()
+    } else {
+        Vec::new()
+    };
+    let office = if std::env::var_os("RVT_NORDIC_LCA_DIR").is_some() {
+        office_model()
+    } else {
+        Vec::new()
+    };
     // A pinned model that the corpus lacks fails the test where its directory
     // variable is set, as `check_all` does; unset, that directory is skipped.
     for (model, _) in FAMILY_MIN_READERS {

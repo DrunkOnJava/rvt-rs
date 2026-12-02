@@ -1,6 +1,9 @@
 //! Lossless projections of selected saved metadata from a complete native graph.
 //! This is not API-evaluated data. Family value slots need parameter definitions
 //! before a storage type can be selected; no nonzero-slot guessing is performed.
+//!
+//! Measured in RE-207 (the native fields read as built-in parameters) and
+//! RE-281 (the parameters `m_assocLevelId` is projected to).
 use crate::graph_value::Fv;
 use crate::native_parameter_definitions::{
     BuiltinDefinition, Definition, Registry, ResolvedFamilyParameter,

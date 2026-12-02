@@ -1,6 +1,9 @@
 //! Parameter definitions recovered through native owner-to-definition edges.
 //! Registry scope is one document/content namespace. Captions never identify a
 //! parameter, and unknown definition classes never select a family value slot.
+//!
+//! Measured in RE-207 (family parameter slots: `m_pInstParams`, `m_pParams` and
+//! their `FamilyParams`).
 use crate::graph_value::Fv;
 use crate::native_metadata::{FamilyParameterSlots, identifier};
 use crate::native_parameters::ObjectGraph;

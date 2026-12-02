@@ -334,6 +334,11 @@ jobs:
       - name: Run the pure helpers' unit tests
         if: runner.os == 'Linux' && matrix.label != 'msrv'
         run: cargo test --profile ci --lib
+      # The evidence harness's own unit tests (tools/stream_evidence), which ran
+      # in no job until Griffin chose to run them (2026-11-27).
+      - name: Run the evidence harness's unit tests
+        if: runner.os == 'Linux' && matrix.label != 'msrv'
+        run: cargo test --profile ci -p stream-evidence --lib
       # Real-file, end-to-end CLI and contract checks only; the manifest
       # names every tests/*.rs target and the script fails on one it does
       # not classify, so a new target cannot run or skip unnoticed (#206).
@@ -351,7 +356,7 @@ jobs:
         shell: bash
         env:
           RVT_SAMPLES_DIR: ${{ matrix.with_corpus && format('{0}/_corpus/examples/Autodesk', github.workspace) || '' }}
-          RVT_REQUIRE_CORPUS: ${{ matrix.with_corpus && '1' || '' }}
+          RVT_REQUIRE_CORPUS: "1"
         run: tools/ci/verify-real-files.sh --profile ci --no-fail-fast
       # The MCP server (rvt-mcp/, `rvt-rs-mcp`) is a crate of its own, so the
       # manifest above does not run its test: this does. The end-to-end test
@@ -694,6 +699,7 @@ jobs:
           RVT_PROJECT_CORPUS_DIR: ${{ github.workspace }}/_project_corpus/Revit
           RVT_CORPUS_TIER1_DIR: ${{ github.workspace }}/corpus/tier1
           RVT_CORPUS_TIER2_LIMIT: "8"
+          RVT_REQUIRE_CORPUS: "1"
         run: tools/ci/verify-real-files.sh --profile ci --no-fail-fast
       # #1325: tests/element_provenance_offsets.rs re-reads every offset the
       # export reports for an element. A passing nextest test prints nothing,
@@ -1917,6 +1923,11 @@ jobs:
       # docs.
       - name: API docs cite only reported RE findings and no planning labels
         run: python3 tools/ci/api-doc-ids.py
+      # Unit tests are frozen at the count read on 2026-11-27 (Griffin), and the
+      # tools' Python tests at the count read on 2026-12-01: a file that gains or
+      # loses one fails until tools/ci/unit-test-counts.txt says so.
+      - name: Unit tests stay at their listed count
+        run: python3 -I tools/ci/unit-test-counts.py
       - name: Every run the evidence pages cite is kept or recorded (#2124)
         run: python3 tools/ci/cited-runs-kept.py
       # The saved-graphics pass builds only the fields in SAVED_GRAPHICS_FIELDS
@@ -2011,14 +2022,16 @@ jobs:
       # that is not one, a citation the preflight reads and the bump cannot
       # rewrite, a changelog whose released items are not read, and a hotfix
       # whose workflows are copied from a ref main does not hold (run as the
-      # script, on a scratch repository).
+      # script, on a scratch repository: tests/tools/test_release_bump.py).
       - name: Release tooling's failure modes (failure-first)
-        run: python3 tools/release/test_release_tools.py
+        run: |
+          python3 tools/release/test_release_tools.py
+          python3 tests/tools/test_release_bump.py
       # What the wait for a commit's CI (viewer deploy, release preflight) does
       # with a run a later push cancelled: ends at once, not at the timeout (the
       # real script, against a stub gh).
       - name: The wait for CI on a commit (failure-first)
-        run: python3 tools/ci/test_wait_for_check.py
+        run: python3 tests/tools/test_wait_for_check.py
       # The same reader the preflight runs on the tagged commit, on this tree:
       # every version file agrees (a half-finished bump fails the release pull
       # request, not the tag) and a change to a file's layout that the reader
@@ -2066,7 +2079,7 @@ jobs:
       # that moves with the image, and actionlint below runs whichever
       # shellcheck it finds first on PATH.
       - name: Install shellcheck
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: shellcheck@0.11.0
       - name: ShellCheck .cursor/install.sh and the devcontainer's scripts

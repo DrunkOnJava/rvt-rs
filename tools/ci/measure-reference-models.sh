@@ -71,7 +71,12 @@
 # MEASURE_MODELS, when set, keeps only the models whose names match one of
 # its patterns (e.g. "nordic-office-* core-interior"); MEASURE_SKIP, when set,
 # leaves out the models whose names match one of its patterns, which is how
-# the workflow's shards split the models between runners. MEASURE_SCORERS, when
+# the workflow's shards split the models between runners. A pattern that names
+# samples (one starting `sample-`, matched against the folder each is written
+# to, sample-<year>-<file>) keeps only the samples it matches (#2232): a sample
+# left out is neither exported nor probed, and the same-project gates count it
+# as absent. A filter with no such pattern, such as "-" or reference models
+# alone, leaves the samples to SAMPLE_DIR as before. MEASURE_SCORERS, when
 # set, runs on the models only the steps it names: tools/re scorers, and
 # info, gltf, schema and witness ("none" for none of them; rvt-gltf runs
 # when a .glb scorer or gltf is named). A tools/re script it names that is
@@ -222,7 +227,7 @@ material_colours_vs_ifc openings_vs_ifc opening_hosts_vs_ifc opening_boxes_vs_if
 door_bodies_vs_ifc door_window_sizes_vs_ifc door_axes_vs_ifc oriented_boxes_vs_ifc plan_profiles_vs_ifc
 pipe_bodies_vs_ifc duct_bodies_vs_ifc roof_bodies_vs_ifc stair_bodies_vs_ifc ports_vs_ifc psets_vs_ifc qtos_vs_ifc saved_meshes_vs_ifc tagged_spaces_vs_ifc port_places_vs_ifc predefined_types_vs_ifc box_bodies_vs_ifc column_bodies_vs_ifc mesh_bodies_vs_ifc wall_ends_list wall_heights_vs_ifc frames_vs_ifc space_profiles_vs_ifc space_overlaps_vs_ifc
 unfilled_openings_vs_ifc"
-GLB_SCORERS="wall_bodies_vs_ifc wall_ends_cv_vs_ifc wall_layers_vs_ifc slab_layers_vs_ifc glb_material_colours_vs_ifc"
+GLB_SCORERS="wall_bodies_vs_ifc wall_ends_cv_vs_ifc wall_layers_vs_ifc slab_layers_vs_ifc glb_material_colours_vs_ifc glb_see_through_vs_ifc"
 
 read -ra MODEL_PATTERNS <<< "${MEASURE_MODELS:-}"
 read -ra SKIP_PATTERNS <<< "${MEASURE_SKIP:-}"
@@ -237,6 +242,27 @@ wanted_model() { # name
   for pattern in "${MODEL_PATTERNS[@]}"; do
     # shellcheck disable=SC2254 # each is a pattern
     case "$1" in $pattern) return 0 ;; esac
+  done
+  return 1
+}
+# A sample by its folder's name, sample-<year>-<file> (#2232), and only by the
+# patterns that name samples: reports' commands pass "-" or reference models
+# with samples=true to measure every sample.
+SAMPLE_PATTERNS=()
+for pattern in "${MODEL_PATTERNS[@]}"; do
+  case "$pattern" in sample-*) SAMPLE_PATTERNS+=("$pattern") ;; esac
+done
+wanted_sample() { # sample
+  local name pattern
+  name=$(basename "$(sample_dir "$1")")
+  for pattern in "${SKIP_PATTERNS[@]}"; do
+    # shellcheck disable=SC2254 # each is a pattern
+    case "$name" in $pattern) return 1 ;; esac
+  done
+  [ "${#SAMPLE_PATTERNS[@]}" -gt 0 ] || return 0
+  for pattern in "${SAMPLE_PATTERNS[@]}"; do
+    # shellcheck disable=SC2254 # each is a pattern
+    case "$name" in $pattern) return 0 ;; esac
   done
   return 1
 }
@@ -685,12 +711,25 @@ measure_sample() { # sample
     grep -v -E '^FILE_NAME\(|IFCOWNERHISTORY' "$dir/model.ifc" | sha256sum | cut -d' ' -f1 > "$dir/ifc.sha256"
     # #1437: every space of the sample's export says what it is.
     wanted space_kinds_vs_ifc && score "$dir/space_kinds_vs_ifc.txt" "$SCORERS/space_kinds_vs_ifc.py" "$dir/model.ifc"
+    # #2148: the 2018 save's rooms paired by GlobalId with a forum user's Revit 2018 export of
+    # it (research/rac-basic-2018-export.tsv), counts only: without --list the scorer prints
+    # no GlobalId or name. `score`, not `cscore`: the score cache keeps nothing read from that
+    # export. The counts line is public, as the artifact uploads it, and a reused base side's
+    # results carry it.
+    local phased="${SAMPLE_DIR:-}/phased/rac_basic_sample_project.ifc"
+    if [ "$(basename "$sample")" = 2018-rac_basic_sample_project.rvt ] && [ -s "$phased" ]; then
+      wanted spaces_by_globalid_vs_ifc && score "$dir/spaces_by_globalid_vs_ifc.txt" "$SCORERS/spaces_by_globalid_vs_ifc.py" "$dir/model.ifc" "$phased"
+    fi
   fi
   # The gates job scores these again, from nothing else (#1881).
   if [ -n "${GATE_DIR:-}" ] && [ -s "$dir/model.ifc" ] && gate_sample "$sample"; then
     mkdir -p "$GATE_DIR/$(basename "$dir")" && ln -f "$dir/model.ifc" "$GATE_DIR/$(basename "$dir")/model.ifc"
   fi
   if [ -z "${KEEP_IFC:-}" ] && ! saves_gate_keeps "$sample"; then rm -f "$dir/model.ifc"; fi
+  # An export written with the site (`rvt-ifc --site`) holds the sample's
+  # position: a private-position sample's is never kept for upload, whatever
+  # KEEP_IFC says (#2232).
+  if private_position "$sample" && [[ " ${RVT_IFC_FLAGS:-} " == *" --site "* ]]; then rm -f "$dir/model.ifc"; fi
   rm -f "$dir/validation.jsonl"
   finished "$dir" "$(basename "$sample")" "$item_started"
 }
@@ -708,12 +747,12 @@ bodies_across_saves() {
     return 0
   fi
   for candidate in "$SAMPLE_DIR"/202[567]-*.rvt; do
-    [ -f "$candidate" ] || continue
+    [ -f "$candidate" ] && wanted_sample "$candidate" || continue
     case "$(pair_key "$candidate")" in racadvanced | racbasic | rmeadvanced | rmebasic | rstbasic) ;; *) continue ;; esac
     references=()
     # A save is held to the project's saves of earlier years only.
     for earlier in "$SAMPLE_DIR"/202[45]-*.rvt; do
-      [ -f "$earlier" ] && [ "$(pair_key "$earlier")" = "$(pair_key "$candidate")" ] || continue
+      [ -f "$earlier" ] && wanted_sample "$earlier" && [ "$(pair_key "$earlier")" = "$(pair_key "$candidate")" ] || continue
       [ "$(basename "$earlier" | cut -c1-4)" -lt "$(basename "$candidate" | cut -c1-4)" ] || continue
       references+=("$(basename "$earlier" | cut -c1-4)=$(sample_dir "$earlier")/model.ifc")
     done
@@ -753,7 +792,7 @@ areas_gate() { # result_file year... (the first year is the reference)
   shift
   for year in "$@"; do
     file="$SAMPLE_DIR/$year-racadvancedsampleproject.rvt"
-    [ -f "$file" ] || missing="$missing $year"
+    { [ -f "$file" ] && wanted_sample "$file"; } || missing="$missing $year"
     args+=("$year=$(sample_dir "$file")/model.ifc")
   done
   if [ -n "$missing" ]; then
@@ -778,7 +817,12 @@ areas_across_saves() {
   # A shard that holds neither the 2021 nor the 2022 save writes no file for the
   # 2021 gate: two shards write one name, and the artifact the shards are merged
   # into keeps one of them, which must not be a placeholder over a result.
-  if [ -f "$SAMPLE_DIR/2021-racadvancedsampleproject.rvt" ] || [ -f "$SAMPLE_DIR/2022-racadvancedsampleproject.rvt" ]; then
+  local early file
+  early=false
+  for file in "$SAMPLE_DIR/2021-racadvancedsampleproject.rvt" "$SAMPLE_DIR/2022-racadvancedsampleproject.rvt"; do
+    [ -f "$file" ] && wanted_sample "$file" && early=true
+  done
+  if $early; then
     areas_gate "$OUT/areas_across_saves_2021.txt" 2022 2021
   fi
 }
@@ -840,9 +884,28 @@ probe_family() { # probe family
   dir=$(family_dir "$2")
   probe "$1" "$dir" "$(probe_out "$dir" probe "$1")" "$2"
 }
+# Samples whose site position stays out of Measure's public output (#2232): a probe
+# prints whatever it reads of a file, its site included, and a run cannot be
+# trusted to leave them out by its filter, so no probe runs on them. They are
+# exported and read by rvt-info as every sample is (rvt-info prints no site
+# without --site).
+PRIVATE_POSITION_SAMPLES="*-snowdon_towers_sample_*"
+private_position() { # sample
+  local pattern
+  for pattern in $PRIVATE_POSITION_SAMPLES; do
+    # shellcheck disable=SC2254 # each is a pattern
+    case "$(basename "$1" .rvt)" in $pattern) return 0 ;; esac
+  done
+  return 1
+}
 probe_sample() { # probe sample
   local sample="$2" dir copy
   dir=$(sample_dir "$sample")
+  if private_position "$sample"; then
+    printf "probe: not run on this sample, whose site position stays out of Measure's public output (#2232)\nexit 0\n" \
+      > "$(probe_out "$dir" probe "$1")"
+    return 0
+  fi
   probe "$1" "$dir" "$(probe_out "$dir" probe "$1")" "$sample" --records
   if [ -n "${PROBE_PAIR_RELEASE:-}" ] && [ "$(basename "$sample" | cut -c1-4)" != "$PROBE_PAIR_RELEASE" ]; then
     for copy in "$SAMPLE_DIR/$PROBE_PAIR_RELEASE"-*.rvt; do
@@ -910,7 +973,7 @@ $(stat -c %s "$family")|measure_family|$family||"
 fi
 if [ -d "${SAMPLE_DIR:-}" ]; then
   for sample in "$SAMPLE_DIR"/*.rvt; do
-    [ -f "$sample" ] || continue
+    [ -f "$sample" ] && wanted_sample "$sample" || continue
     items="$items
 $(stat -c %s "$sample")|measure_sample|$sample||"
   done

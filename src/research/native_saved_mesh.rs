@@ -4,6 +4,10 @@ use crate::native_parameters::ObjectGraph;
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
+
+pub(crate) mod recovery;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FaceMesh {
     pub face_index: usize,
@@ -749,6 +753,240 @@ fn within_envelope(
         .collect()
 }
 
+pub(crate) struct SharedPlaneAnchor {
+    pub sample: usize,
+    pub uv: [f64; 2],
+    pub position: [f64; 3],
+}
+
+/// A saved plane endpoint may anchor a revolution's shared chord if the remaining
+/// paired samples already meet. The caller must use this point on both sides.
+pub(crate) fn saved_plane_anchor(
+    g: &ObjectGraph,
+    curved_face: usize,
+    edge_index: usize,
+    surface: &crate::native_parametric_surface::ParametricSurface,
+    samples: &[[f64; 2]],
+) -> Result<Option<SharedPlaneAnchor>> {
+    if samples.len() < 3 {
+        return Ok(None);
+    }
+    let edge = &g.objects[edge_index];
+    let faces = edge.fields["m_pFace"]
+        .as_array()
+        .context("edge face pair")?;
+    ensure!(faces.len() == 2, "edge face pair length");
+    let curved_side = usize::from(pointer(g, edge_index, &faces[0])? != Some(curved_face));
+    ensure!(
+        pointer(g, edge_index, &faces[curved_side])? == Some(curved_face),
+        "edge does not belong to revolution"
+    );
+    let plane_side = 1 - curved_side;
+    let Some(plane_face) = pointer(g, edge_index, &faces[plane_side])? else {
+        return Ok(None);
+    };
+    let Some(plane_index) = pointer(g, plane_face, &g.objects[plane_face].fields["m_pSurf"])?
+    else {
+        return Ok(None);
+    };
+    let plane = &g.objects[plane_index];
+    if plane.class_name != "Plane" {
+        return Ok(None);
+    }
+    let origin = point::<3>(&plane.fields["m_origin"])?;
+    let x = point::<3>(&plane.fields["m_xVec"])?;
+    let y = point::<3>(&plane.fields["m_yVec"])?;
+    let normal = unit_normal(x, y)?;
+    let ends = edge.fields["m_firstAndLastEdgePnts"]
+        .as_array()
+        .context("edge endpoints")?;
+    ensure!(ends.len() == 2, "edge endpoint count");
+    let inner = edge.fields["m_interiorEdgePnts"]
+        .as_array()
+        .context("edge interior samples")?;
+    ensure!(
+        inner.len() + 2 == samples.len(),
+        "shared edge sample count mismatch"
+    );
+    let saved = std::iter::once(&ends[0])
+        .chain(inner)
+        .chain(std::iter::once(&ends[1]));
+    let mut planar = Vec::with_capacity(samples.len());
+    let mut curved = Vec::with_capacity(samples.len());
+    for (p, &uv) in saved.zip(samples) {
+        let plane_uv = point::<2>(&p["uv"][plane_side])?;
+        planar.push(std::array::from_fn(|k| {
+            origin[k] + plane_uv[0] * x[k] + plane_uv[1] * y[k]
+        }));
+        curved.push(surface.evaluate(uv[0], uv[1])?);
+    }
+    // Experimental limit. The caller still enables the anchor trial explicitly.
+    Ok(
+        single_saved_plane_endpoint(&curved, &planar, normal, PLANE_ANCHOR_LIMIT).map(|sample| {
+            SharedPlaneAnchor {
+                sample,
+                uv: samples[sample],
+                position: planar[sample],
+            }
+        }),
+    )
+}
+
+fn single_saved_plane_endpoint(
+    curved: &[[f64; 3]],
+    planar: &[[f64; 3]],
+    normal: [f64; 3],
+    max_gap: f64,
+) -> Option<usize> {
+    let normal_length = normal.iter().map(|value| value * value).sum::<f64>();
+    if curved.len() != planar.len()
+        || curved.len() < 3
+        || !max_gap.is_finite()
+        || max_gap <= 1e-7
+        || !normal_length.is_finite()
+        || (normal_length - 1.0).abs() > 1e-10
+    {
+        return None;
+    }
+    let mut chosen = None;
+    for (i, (&a, &b)) in curved.iter().zip(planar).enumerate() {
+        let d = crate::vector_math::distance(a, b);
+        if !d.is_finite() {
+            return None;
+        }
+        if d <= 1e-7 {
+            continue;
+        }
+        let normal_gap = (0..3).map(|k| (a[k] - b[k]) * normal[k]).sum::<f64>().abs();
+        if chosen.is_some()
+            || (i != 0 && i + 1 != curved.len())
+            || d >= max_gap
+            || normal_gap <= 1e-7
+        {
+            return None;
+        }
+        chosen = Some(i);
+    }
+    chosen
+}
+
+#[derive(Debug, PartialEq)]
+enum ChordPoint {
+    Stored(usize),
+    Interior([f64; 3]),
+}
+
+// Read the boundary emitted by the trimmed tessellator. Keep the original edge
+// endpoints and samples so connected edges on the plane keep their stored UVs.
+fn subdivide_planar_chord(
+    vertices: &[[f64; 3]],
+    triangles: &[[u32; 3]],
+    saved: &[[f64; 3]],
+    limit: usize,
+) -> Result<Vec<ChordPoint>> {
+    const TOLERANCE: f64 = 1e-7;
+    let point_budget = limit.saturating_add(1).min(EDGE_POINT_BUDGET);
+    ensure!(saved.len() >= 2, "missing saved planar chord");
+    ensure!(saved.len() <= point_budget, PLANAR_BUDGET_EXCEEDED);
+    let work = (triangles.len() as u64)
+        .saturating_mul(3)
+        .saturating_mul((saved.len() - 1) as u64);
+    ensure!(work <= PLANAR_WORK_BUDGET, PLANAR_BUDGET_EXCEEDED);
+
+    let mut points = vec![ChordPoint::Stored(0)];
+    for (span, ends) in saved.windows(2).enumerate() {
+        let [a, b] = [ends[0], ends[1]];
+        let axis: [f64; 3] = std::array::from_fn(|k| b[k] - a[k]);
+        let squared = axis.iter().map(|v| v * v).sum::<f64>();
+        ensure!(
+            squared.is_finite() && squared > TOLERANCE.powi(2),
+            "degenerate saved planar chord"
+        );
+        let slack = TOLERANCE / squared.sqrt();
+        let along = |p: [f64; 3]| -> Option<f64> {
+            let t = (0..3).map(|k| (p[k] - a[k]) * axis[k]).sum::<f64>() / squared;
+            let projected = std::array::from_fn(|k| a[k] + t * axis[k]);
+            ((-slack..=1. + slack).contains(&t) && point_distance(p, projected) <= TOLERANCE)
+                .then_some(t)
+        };
+
+        // An edge used by two triangles is in the face interior, even if it lies
+        // on the line through a trim segment.
+        let mut uses = BTreeMap::new();
+        for &[a, b, c] in triangles {
+            for (i, j) in [(a, b), (b, c), (c, a)] {
+                let p = *vertices
+                    .get(i as usize)
+                    .context("shared chord mesh index")?;
+                let q = *vertices
+                    .get(j as usize)
+                    .context("shared chord mesh index")?;
+                let (Some(s), Some(t)) = (along(p), along(q)) else {
+                    continue;
+                };
+                if (s - t).abs() <= f64::EPSILON {
+                    continue;
+                }
+                let (i, j, start) = if s < t { (i, j, s) } else { (j, i, t) };
+                let (count, _) = uses.entry((i, j)).or_insert((0, start));
+                *count += 1;
+                ensure!(*count <= 2, "nonmanifold shared chord segment");
+                ensure!(uses.len() <= EDGE_POINT_BUDGET, PLANAR_BUDGET_EXCEEDED);
+            }
+        }
+        let mut boundary: Vec<_> = uses
+            .into_iter()
+            .filter_map(|(edge, (count, t))| (count == 1).then_some((t, edge)))
+            .collect();
+        boundary.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        let &(_, (first, _)) = boundary.first().context("missing shared chord segments")?;
+        let index_point = |i: u32| vertices[i as usize];
+        ensure!(
+            point_distance(index_point(first), a) <= TOLERANCE,
+            "shared chord starts at a different sample"
+        );
+        let mut previous = first;
+        for (segment, &(_, (i, j))) in boundary.iter().enumerate() {
+            ensure!(
+                i == previous,
+                "disconnected or ambiguous shared chord segments"
+            );
+            ensure!(points.len() < point_budget, PLANAR_BUDGET_EXCEEDED);
+            previous = j;
+            if segment + 1 < boundary.len() {
+                points.push(ChordPoint::Interior(index_point(j)));
+            }
+        }
+        ensure!(
+            point_distance(index_point(previous), b) <= TOLERANCE,
+            "shared chord ends at a different sample"
+        );
+        points.push(ChordPoint::Stored(span + 1));
+    }
+    Ok(points)
+}
+
+pub(crate) fn shared_plane_anchor_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    recovery::switch_enabled(|| {
+        *ON.get_or_init(|| std::env::var_os("RVT_2085_SHARED_PLANE_ANCHOR").is_some())
+    })
+}
+
+pub(crate) fn hermite_recovery_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    recovery::switch_enabled(|| {
+        *ON.get_or_init(|| std::env::var_os("RVT_2085_HERMITE_RECOVERY").is_some())
+    })
+}
+
+fn shared_chord_subdivisions_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    recovery::switch_enabled(|| {
+        *ON.get_or_init(|| std::env::var_os("RVT_2085_SHARED_CHORD_SUBDIVISIONS").is_some())
+    })
+}
+
 // Refine a particular shared edge in its curved surface's parameter domain.
 // The planar side is reconstructed from the same evaluated 3D positions, not
 // from interpolation along the old polygon's chords. `limit` is the most points
@@ -783,9 +1021,12 @@ fn refined_plane_edge(
     // Whether the curved face draws this edge straight between its saved points
     // (`FaceGrid::chord_edges`), which the plane's side then does too.
     let mut saved_chords = false;
+    let mut shared_endpoint = None;
+    let mut chord_mesh = None;
+    let mut shared_strip_edges = SharedStripEdges::new();
     let (u_values, v_values, evaluate): (Vec<f64>, Vec<f64>, SurfaceEval) = if kind == "CylSurf" {
         let profile = CylinderTessellationProfile::default();
-        let mesh = cylinder_face(g, other, profile)?;
+        let mesh = cylinder_face_with_shared_edges(g, other, profile, &mut shared_strip_edges)?;
         let cylinder = mesh
             .analytic_surface
             .context("cylinder analytic metadata missing")?;
@@ -826,6 +1067,16 @@ fn refined_plane_edge(
     } else {
         let grid = crate::native_parametric_mesh::face_grid(g, other)?;
         saved_chords = grid.chord_edges.contains(&edge_index);
+        if let Some(&sample) = grid.anchored_edges.get(&edge_index) {
+            ensure!(
+                saved_chords && !grid.rectangular,
+                "missing shared plane chord"
+            );
+            shared_endpoint = Some(sample);
+            if shared_chord_subdivisions_enabled() {
+                chord_mesh = Some(crate::native_parametric_mesh::mesh_grid(g, other, &grid)?);
+            }
+        }
         (
             grid.u,
             grid.v,
@@ -867,8 +1118,7 @@ fn refined_plane_edge(
         det.is_finite() && det > 1e-24,
         "singular shared plane basis"
     );
-    let project = |uv: [f64; 2]| -> Result<[f64; 2]> {
-        let q = evaluate(uv)?;
+    let project_model = |q: [f64; 3]| -> ([f64; 2], f64) {
         let d = std::array::from_fn(|k| q[k] - origin[k]);
         let dx = dot(d, x);
         let dy = dot(d, y);
@@ -876,6 +1126,10 @@ fn refined_plane_edge(
         let residual = (0..3)
             .map(|k| (origin[k] + p[0] * x[k] + p[1] * y[k] - q[k]).powi(2))
             .sum::<f64>();
+        (p, residual)
+    };
+    let project = |uv: [f64; 2]| -> Result<[f64; 2]> {
+        let (p, residual) = project_model(evaluate(uv)?);
         ensure!(
             residual <= 1e-14,
             "shared curved edge leaves adjacent plane"
@@ -886,11 +1140,69 @@ fn refined_plane_edge(
         samples.len() == original.len(),
         "shared edge sample count mismatch"
     );
-    for (uv, expected) in samples.iter().zip(&original) {
+    // #2085: an end sample of the curved face's
+    // that leaves the plane, within `PLANE_ANCHOR_LIMIT` of the plane's own saved sample there,
+    // is taken as that saved sample, which Revit's export holds at a contributor's chairs. The
+    // samples between must still lie on the plane.
+    let last = samples.len() - 1;
+    let anchor = |i: usize| -> Result<Option<[f64; 2]>> {
+        // Only the revolution trim planner supplies a coordinated endpoint.
+        if kind == "SurfRev" && shared_plane_anchor_enabled() {
+            return Ok((shared_endpoint == Some(i)).then_some(original[i]));
+        }
+        if project(samples[i]).is_ok() {
+            return Ok(None);
+        }
+        let q = evaluate(samples[i])?;
+        let own: [f64; 3] =
+            std::array::from_fn(|k| origin[k] + original[i][0] * x[k] + original[i][1] * y[k]);
+        let apart = (0..3).map(|k| (q[k] - own[k]).powi(2)).sum::<f64>().sqrt();
+        Ok((apart <= PLANE_ANCHOR_LIMIT).then_some(original[i]))
+    };
+    let anchors = [anchor(0)?, anchor(last)?];
+    // The edge's ends, by the curved face's samples: the point an anchor names, else the
+    // sample projected onto the plane.
+    let project_end = |uv: [f64; 2], end: Option<usize>| -> Result<[f64; 2]> {
+        match end.and_then(|e| anchors[e]) {
+            Some(point) => Ok(point),
+            None => project(uv),
+        }
+    };
+    for (i, (uv, expected)) in samples.iter().zip(&original).enumerate() {
+        if (i == 0 && anchors[0].is_some()) || (i == last && anchors[1].is_some()) {
+            continue;
+        }
         ensure!(
             close(project(*uv)?, *expected),
             "shared edge surface samples disagree"
         );
+    }
+    if let Some(mesh) = chord_mesh {
+        let saved = original
+            .iter()
+            .map(|uv| std::array::from_fn(|k| origin[k] + uv[0] * x[k] + uv[1] * y[k]))
+            .collect::<Vec<_>>();
+        return subdivide_planar_chord(&mesh.vertices, &mesh.triangles, &saved, limit)?
+            .into_iter()
+            .map(|point| match point {
+                ChordPoint::Stored(i) => Ok(original[i]),
+                ChordPoint::Interior(world) => {
+                    let (uv, residual) = project_model(world);
+                    ensure!(residual <= 1e-14, "shared chord leaves adjacent plane");
+                    Ok(uv)
+                }
+            })
+            .collect();
+    }
+    if shared_endpoint.is_some() {
+        return Ok(original);
+    }
+    if let Some(plan) = shared_strip_edges.remove(&edge_index) {
+        ensure!(
+            plan.len() <= limit.saturating_add(1),
+            PLANAR_BUDGET_EXCEEDED
+        );
+        return plan.into_iter().map(project).collect();
     }
     let Some(axis) = axis else {
         // Along an edge that crosses both parameters of a face that draws it straight
@@ -932,7 +1244,20 @@ fn refined_plane_edge(
                 cylinder_envelope(&g.objects[other_surface].fields["m_Envelope"]["m_corners"])?,
             );
         }
-        return refined.into_iter().map(project).collect();
+        let ends = (samples[0], samples[last]);
+        return refined
+            .into_iter()
+            .map(|uv| {
+                let end = if uv == ends.0 {
+                    Some(0)
+                } else if uv == ends.1 {
+                    Some(1)
+                } else {
+                    None
+                };
+                project_end(uv, end)
+            })
+            .collect();
     };
     let knots = if axis == 0 { u_values } else { v_values };
     let lo = start[axis].min(end[axis]);
@@ -952,15 +1277,29 @@ fn refined_plane_edge(
         values.len() <= limit.saturating_add(1),
         PLANAR_BUDGET_EXCEEDED
     );
+    let count = values.len();
     values
         .into_iter()
-        .map(|t| {
+        .enumerate()
+        .map(|(i, t)| {
             let mut uv = start;
             uv[axis] = t;
-            project(uv)
+            let end = if i == 0 {
+                Some(0)
+            } else if i + 1 == count {
+                Some(1)
+            } else {
+                None
+            };
+            project_end(uv, end)
         })
         .collect()
 }
+
+/// How far, in feet, a curved face's end sample may lie from the plane's saved sample that
+/// the anchor takes: just over the 3.88e-4 ft a contributor's chairs part by at their four
+/// plane edges (#2085), fitted to one family on one save.
+const PLANE_ANCHOR_LIMIT: f64 = 3.9e-4;
 fn inside(p: [f64; 2], r: &[[f64; 2]]) -> bool {
     let mut hit = false;
     for i in 0..r.len() {
@@ -983,6 +1322,8 @@ enum EdgeSide {
     /// The loop of a cylinder: an edge it shares with a plane that crosses it
     /// takes the points the plane's side takes ([`refined_curved_edge`]).
     Cylinder,
+    /// Neither: each edge keeps the points the graph stores, for [`ring_gaps`] (#2085).
+    Stored,
 }
 /// The trim ring of the cylinder face `face`, its loop `li`, held to
 /// [`CYLINDER_RING_POINT_BUDGET`] points (#1815).
@@ -1022,8 +1363,329 @@ fn ring_impl(
     refine: EdgeSide,
     limit: usize,
 ) -> Result<Vec<[f64; 2]>> {
-    let segments = ring_segments(g, index, face, li, refine, limit)?;
-    joined_ring(segments, || step_length(g, index, face))
+    ring_impl_recorded(g, index, face, li, refine, limit, None)
+}
+fn ring_impl_recorded(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    face: usize,
+    li: usize,
+    refine: EdgeSide,
+    limit: usize,
+    recorded: Option<&mut Vec<RecordedCylinderEdge>>,
+) -> Result<Vec<[f64; 2]>> {
+    let segments = ring_segments_recorded(g, index, face, li, refine, limit, recorded)?;
+    // A loop whose neighbours cannot be read joins as before: the coordinated join fails closed.
+    let keeps = coordinated_keeps(g, index, face, li)
+        .map(|keeps| {
+            keeps
+                .into_iter()
+                .map(|(at, (keep, _))| (at, keep))
+                .collect()
+        })
+        .unwrap_or_default();
+    joined_ring_keeping(segments, || step_length(g, index, face), &keeps)
+}
+
+/// The widest gap the coordinated join takes, in feet: just over the widest of the 40 chair
+/// pairs its conditions take, 3.728e-4 ft apart in model coordinates (#2085, a contributor's
+/// save). It is fitted to one family on one save, and the one pair there where Revit keeps both
+/// ends, at about 1.1e-4 ft, is kept out by the conditions, not by this.
+pub(crate) const COORDINATED_LIMIT: f64 = 3.75e-4;
+
+/// Which end a ring keeps at a gap the coordinated join takes: its own last point (P), or the
+/// next edge's nearer end (Q).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Keep {
+    Own,
+    Next,
+}
+
+/// A gap of a loop's stored edges at or over [`RING_TOUCHING`], each edge joined at its nearer
+/// end as the #2085 probe joins them: `at` the edge after it (0 the closing gap), `a` and `b` the
+/// edges before and after, and whether P and Q are their edges' stored first points.
+struct LoopGap {
+    at: usize,
+    a: usize,
+    b: usize,
+    p_first: bool,
+    q_first: bool,
+    d: f64,
+}
+
+/// The loop `li` of `face` as its edges and each edge's side of it, in the loop's order.
+fn loop_edges(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    face: usize,
+    li: usize,
+) -> Result<Vec<(usize, usize)>> {
+    let mut cur = index
+        .resolve(li, &g.objects[li].fields["m_next"])?
+        .context("empty loop")?;
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    while cur != li {
+        ensure!(seen.insert(cur), "edge chain cycle before loop sentinel");
+        let e = &g.objects[cur];
+        ensure!(e.class_name == "Edge", "nonedge loop member");
+        let faces = e.fields["m_pFace"].as_array().context("edge face pair")?;
+        let mut side = None;
+        for (i, p) in faces.iter().enumerate() {
+            if index.resolve(cur, p)? == Some(face) {
+                ensure!(side.is_none(), "ambiguous edge face side");
+                side = Some(i);
+            }
+        }
+        let side = side.context("edge not on the face")?;
+        out.push((cur, side));
+        cur = index
+            .resolve(cur, &e.fields["m_next"][side])?
+            .context("null next edge")?;
+    }
+    Ok(out)
+}
+
+/// The face other than `face` that the edge `e` bounds.
+fn other_face(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    e: usize,
+    face: usize,
+) -> Result<Option<usize>> {
+    let faces = g.objects[e].fields["m_pFace"]
+        .as_array()
+        .context("edge face pair")?;
+    let mut other = None;
+    for p in faces {
+        match index.resolve(e, p)? {
+            Some(f) if f != face => other = Some(f),
+            _ => {}
+        }
+    }
+    Ok(other)
+}
+
+/// `face`'s surface class, and the length of a straight step between two of its parameters:
+/// along the surface on a plane or cylinder ([`step_length`]), and in model coordinates on a
+/// surface the parametric reader evaluates.
+fn face_length(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    face: usize,
+) -> Result<(StepLength, String)> {
+    let si = index
+        .resolve(face, &g.objects[face].fields["m_pSurf"])?
+        .context("face surface")?;
+    let class = g.objects[si].class_name.clone();
+    if matches!(class.as_str(), "Plane" | "CylSurf") {
+        return Ok((step_length(g, index, face)?, class));
+    }
+    let surface = crate::native_parametric_surface::ParametricSurface::read(g, si)?;
+    let length: StepLength = Box::new(move |a: [f64; 2], b: [f64; 2]| -> f64 {
+        match (surface.evaluate(a[0], a[1]), surface.evaluate(b[0], b[1])) {
+            (Ok(p), Ok(q)) => (0..3).map(|k| (p[k] - q[k]).powi(2)).sum::<f64>().sqrt(),
+            // A point the surface cannot place is no join.
+            _ => f64::INFINITY,
+        }
+    });
+    Ok((length, class))
+}
+
+/// The gaps of the loop `li` of `face` at or over [`RING_TOUCHING`]: each edge joined at its
+/// nearer end, of the two ways round the first edge the one whose widest gap is smaller.
+fn loop_gaps(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    face: usize,
+    li: usize,
+) -> Result<Vec<LoopGap>> {
+    let edges = loop_edges(g, index, face, li)?;
+    ensure!(!edges.is_empty(), "empty loop");
+    let mut ends = Vec::with_capacity(edges.len());
+    for (e, side) in &edges {
+        let pts = g.objects[*e].fields["m_firstAndLastEdgePnts"]
+            .as_array()
+            .context("edge endpoints")?;
+        ensure!(pts.len() == 2, "edge endpoint count");
+        ends.push([
+            point::<2>(&pts[0]["uv"][*side])?,
+            point::<2>(&pts[1]["uv"][*side])?,
+        ]);
+    }
+    let (length, _) = face_length(g, index, face)?;
+    let mut best: Option<(f64, Vec<LoopGap>)> = None;
+    for reverse in [false, true] {
+        let (first, mut last) = if reverse {
+            (ends[0][1], ends[0][0])
+        } else {
+            (ends[0][0], ends[0][1])
+        };
+        let (first_is_first, mut last_is_first) = (!reverse, reverse);
+        let (mut prev, mut worst, mut gaps) = (0usize, 0f64, Vec::new());
+        for (k, [h, t]) in ends.iter().copied().enumerate().skip(1) {
+            let ((near, near_first), (far, far_first)) = if length(last, h) <= length(last, t) {
+                ((h, true), (t, false))
+            } else {
+                ((t, false), (h, true))
+            };
+            let d = length(last, near);
+            worst = worst.max(d);
+            if d >= RING_TOUCHING {
+                gaps.push(LoopGap {
+                    at: k,
+                    a: edges[prev].0,
+                    b: edges[k].0,
+                    p_first: last_is_first,
+                    q_first: near_first,
+                    d,
+                });
+            }
+            (last, last_is_first, prev) = (far, far_first, k);
+        }
+        let d = length(last, first);
+        worst = worst.max(d);
+        if d >= RING_TOUCHING {
+            gaps.push(LoopGap {
+                at: 0,
+                a: edges[prev].0,
+                b: edges[0].0,
+                p_first: last_is_first,
+                q_first: first_is_first,
+                d,
+            });
+        }
+        if best.as_ref().is_none_or(|(w, _)| worst < *w) {
+            best = Some((worst, gaps));
+        }
+    }
+    Ok(best.map(|(_, gaps)| gaps).unwrap_or_default())
+}
+
+/// The loops of `face`, first to last.
+fn face_loops(g: &ObjectGraph, index: &PointerIndex<'_>, face: usize) -> Result<Vec<usize>> {
+    let (mut next, mut seen, mut loops) = (
+        index.resolve(face, &g.objects[face].fields["m_pFirstLoop"])?,
+        BTreeSet::new(),
+        Vec::new(),
+    );
+    while let Some(li) = next {
+        ensure!(seen.insert(li), "loop-list cycle");
+        loops.push(li);
+        next = index.resolve(li, &g.objects[li].fields["m_nextLoop"])?;
+    }
+    Ok(loops)
+}
+
+/// Whether the edge `e`'s face other than `face` is a spline (`HermiteSurf`).
+fn leads_to_spline(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    e: usize,
+    face: usize,
+) -> Result<bool> {
+    let Some(other) = other_face(g, index, e, face)? else {
+        return Ok(false);
+    };
+    let surface = index.resolve(other, &g.objects[other].fields["m_pSurf"])?;
+    Ok(surface.is_some_and(|si| g.objects[si].class_name == "HermiteSurf"))
+}
+
+/// #2085: the gaps of the loop `li` of `face` that the coordinated join takes, which end each
+/// keeps and how wide it is. Both rings are cylinders, or both revolved faces (`SurfRev`), the
+/// two kinds measured. A gap qualifies only as the chair save's 48 stored corner pairs do: one of its
+/// edges bounds another face whose loop holds a gap at the same stored end of that edge, the
+/// other edge of each of the two rings leads to a spline face, one ring reads `last/first` (P
+/// the edge's last point, Q the next edge's first) and the other `first/first` or `last/last`,
+/// and both gaps are under [`COORDINATED_LIMIT`]. There Revit keeps the `last/first` ring's Q,
+/// which is the other ring's P.
+fn coordinated_keeps(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    face: usize,
+    li: usize,
+) -> Result<BTreeMap<usize, (Keep, f64)>> {
+    let mut keeps = BTreeMap::new();
+    let class = |f: usize| -> Result<String> {
+        let si = index
+            .resolve(f, &g.objects[f].fields["m_pSurf"])?
+            .context("face surface")?;
+        Ok(g.objects[si].class_name.clone())
+    };
+    let own = class(face)?;
+    if !matches!(own.as_str(), "CylSurf" | "SurfRev") {
+        return Ok(keeps);
+    }
+    for gap in loop_gaps(g, index, face, li)? {
+        let mut views = Vec::new();
+        for (shared, first, own_other) in [(gap.a, gap.p_first, gap.b), (gap.b, gap.q_first, gap.a)]
+        {
+            if !leads_to_spline(g, index, own_other, face)? {
+                continue;
+            }
+            let Some(neighbour) = other_face(g, index, shared, face)? else {
+                continue;
+            };
+            if class(neighbour)? != own {
+                continue;
+            }
+            for oli in face_loops(g, index, neighbour)? {
+                for t in loop_gaps(g, index, neighbour, oli)? {
+                    let (at_end, their_other) = if t.a == shared {
+                        (t.p_first == first, t.b)
+                    } else if t.b == shared {
+                        (t.q_first == first, t.a)
+                    } else {
+                        continue;
+                    };
+                    if at_end && leads_to_spline(g, index, their_other, neighbour)? {
+                        views.push(t);
+                    }
+                }
+            }
+        }
+        // Exactly one other ring holds the corner, or the gap is left to the existing guard.
+        let [view] = views.as_slice() else {
+            continue;
+        };
+        let (mine, theirs) = ((gap.p_first, gap.q_first), (view.p_first, view.q_first));
+        let same_end = |c: (bool, bool)| c.0 == c.1;
+        let keep = if mine == (false, true) && same_end(theirs) {
+            Keep::Next
+        } else if same_end(mine) && theirs == (false, true) {
+            Keep::Own
+        } else {
+            continue;
+        };
+        let width = gap.d.max(view.d);
+        if width < COORDINATED_LIMIT {
+            keeps.insert(gap.at, (keep, width));
+        }
+    }
+    Ok(keeps)
+}
+
+/// #2085: the gaps of the loop `li` of face `fi` that the coordinated
+/// join takes, whether or not it is switched on, each as where it is in the loop (0 the closing
+/// gap), whether it keeps Q (the next edge's end) and its width in the join's own measure. The
+/// export's revolved faces and the #2085 probe call this, so all three read the same rule.
+pub fn coordinated_join_keeps(
+    g: &ObjectGraph,
+    fi: usize,
+    li: usize,
+) -> Result<Vec<(usize, bool, f64)>> {
+    // Only cylinders and revolved faces are measured: the index is not built for the rest.
+    let face = g.objects.get(fi).context("face index")?;
+    let surface = pointer(g, fi, &face.fields["m_pSurf"])?;
+    if !surface.is_some_and(|si| matches!(g.objects[si].class_name.as_str(), "CylSurf" | "SurfRev"))
+    {
+        return Ok(Vec::new());
+    }
+    let index = PointerIndex::new(g);
+    Ok(coordinated_keeps(g, &index, fi, li)?
+        .into_iter()
+        .map(|(at, (keep, width))| (at, keep == Keep::Next, width))
+        .collect())
 }
 /// The length on a plane or cylinder face's surface of a straight step between two points
 /// of its parameters: a chord on a plane, a helix on a cylinder. A step across a cylinder's
@@ -1061,13 +1723,14 @@ fn step_length(g: &ObjectGraph, index: &PointerIndex<'_>, face: usize) -> Result
 }
 /// The edges of the loop `li` of `face` in the loop's order, each as its points in the
 /// surface's parameters, refined as `refine` says and bounded as [`ring_impl`] says.
-fn ring_segments(
+fn ring_segments_recorded(
     g: &ObjectGraph,
     index: &PointerIndex<'_>,
     face: usize,
     li: usize,
     refine: EdgeSide,
     limit: usize,
+    mut recorded: Option<&mut Vec<RecordedCylinderEdge>>,
 ) -> Result<Vec<Vec<[f64; 2]>>> {
     let l = &g.objects[li];
     ensure!(
@@ -1087,7 +1750,7 @@ fn ring_segments(
     let mut segments = Vec::new();
     let mut held = 0usize;
     let exceeded = match refine {
-        EdgeSide::Plane => PLANAR_BUDGET_EXCEEDED,
+        EdgeSide::Plane | EdgeSide::Stored => PLANAR_BUDGET_EXCEEDED,
         EdgeSide::Cylinder => CYLINDER_BUDGET_EXCEEDED,
     };
     while cur != li {
@@ -1133,8 +1796,16 @@ fn ring_segments(
                     Err(_) => pts,
                 }
             }
+            EdgeSide::Stored => pts,
         };
         held = ring_points_with(held, pts.len(), limit).context(exceeded)?;
+        if let Some(edges) = recorded.as_deref_mut() {
+            edges.push(RecordedCylinderEdge {
+                edge: cur,
+                side,
+                points: pts.clone(),
+            });
+        }
         segments.push(pts);
         cur = index
             .resolve(cur, &e.fields["m_next"][side])?
@@ -1153,9 +1824,20 @@ fn ring_segments(
 /// no wider gap (2026-11-21). A ring with an edge whose ends lie
 /// within that distance of each other, or of the ring's last point, which could join at
 /// either end, stays refused.
+// The export joins through `joined_ring_keeping`; the touching join's tests keep this form.
+#[cfg(test)]
 fn joined_ring(
     segments: Vec<Vec<[f64; 2]>>,
     length: impl FnOnce() -> Result<StepLength>,
+) -> Result<Vec<[f64; 2]>> {
+    joined_ring_keeping(segments, length, &BTreeMap::new())
+}
+
+/// [`joined_ring`], with the gaps the coordinated join takes (#2085).
+fn joined_ring_keeping(
+    segments: Vec<Vec<[f64; 2]>>,
+    length: impl FnOnce() -> Result<StepLength>,
+    keeps: &BTreeMap<usize, Keep>,
 ) -> Result<Vec<[f64; 2]>> {
     // Saved circular loops can be represented by two connected arc edges
     // (typically two semicircles). A third edge is not a topology invariant;
@@ -1165,7 +1847,7 @@ fn joined_ring(
         segments.iter().all(|s: &Vec<_>| !s.is_empty()),
         "empty boundary edge"
     );
-    let mut output = joined_within(&segments, None);
+    let mut output = joined_within(&segments, None, keeps);
     if output.is_none() {
         // A surface whose steps cannot be measured keeps the strict join's refusal.
         if let Ok(length) = length() {
@@ -1173,7 +1855,7 @@ fn joined_ring(
                 .iter()
                 .all(|s| length(s[0], s[s.len() - 1]) >= RING_TOUCHING)
             {
-                output = joined_within(&segments, Some(&*length));
+                output = joined_within(&segments, Some(&*length), keeps);
             }
         }
     }
@@ -1199,14 +1881,18 @@ type Loose<'a> = Option<&'a dyn Fn([f64; 2], [f64; 2]) -> f64>;
 /// along the surface is under [`RING_TOUCHING`] joins too, that end taken as the ring's
 /// last point, and so may the last edge's far end and the first point. `None` where
 /// neither way round the first edge closes.
-fn joined_within(segments: &[Vec<[f64; 2]>], loose: Loose<'_>) -> Option<Vec<[f64; 2]>> {
+fn joined_within(
+    segments: &[Vec<[f64; 2]>],
+    loose: Loose<'_>,
+    keeps: &BTreeMap<usize, Keep>,
+) -> Option<Vec<[f64; 2]>> {
     for reverse in [false, true] {
         let mut out = segments[0].clone();
         if reverse {
             out.reverse()
         };
         let mut valid = true;
-        for s in &segments[1..] {
+        for (k, s) in segments.iter().enumerate().skip(1) {
             let last = *out.last().unwrap();
             let tail = *s.last().unwrap();
             if close(last, s[0]) {
@@ -1215,16 +1901,29 @@ fn joined_within(segments: &[Vec<[f64; 2]>], loose: Loose<'_>) -> Option<Vec<[f6
                 out.extend(s.iter().rev().skip(1).copied())
             } else if let Some(length) = loose {
                 let (head_step, tail_step) = (length(last, s[0]), length(last, tail));
-                if head_step.min(tail_step) >= RING_TOUCHING
-                    || head_step.max(tail_step) < RING_TOUCHING
-                {
+                let (near, far) = (head_step.min(tail_step), head_step.max(tail_step));
+                // With no coordinated join this is the touching join's own test, unchanged.
+                let keep = keeps.get(&k).copied();
+                let joins = if near < RING_TOUCHING {
+                    far >= RING_TOUCHING
+                } else {
+                    keep.is_some() && near < COORDINATED_LIMIT && far >= COORDINATED_LIMIT
+                };
+                if !joins {
                     valid = false;
                     break;
                 }
-                if head_step < tail_step {
-                    out.extend_from_slice(&s[1..])
+                // Keeping Q drops the ring's own last point instead of the next edge's end.
+                let skip = if near >= RING_TOUCHING && keep == Some(Keep::Next) {
+                    out.pop();
+                    0
                 } else {
-                    out.extend(s.iter().rev().skip(1).copied())
+                    1
+                };
+                if head_step < tail_step {
+                    out.extend_from_slice(&s[skip..])
+                } else {
+                    out.extend(s.iter().rev().skip(skip).copied())
                 }
             } else {
                 valid = false;
@@ -1243,8 +1942,256 @@ fn joined_within(segments: &[Vec<[f64; 2]>], loose: Loose<'_>) -> Option<Vec<[f6
             out.pop();
             return Some(out);
         }
+        // The closing gap: P is the ring's last point and Q its first.
+        if let (Some(length), Some(keep)) = (loose, keeps.get(&0)) {
+            let d = length(last, first);
+            if (RING_TOUCHING..COORDINATED_LIMIT).contains(&d) {
+                match keep {
+                    Keep::Next => out.pop(),
+                    Keep::Own => Some(out.remove(0)),
+                };
+                return Some(out);
+            }
+        }
     }
     None
+}
+
+/// How far apart neighbouring edges' ends lie in one ring of a plane or cylinder face,
+/// which the ring's join joins only within 1e-7 in the surface's parameters (#2085).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct JointGaps {
+    /// The largest gap, from the ring's last point to the next edge's nearer end or from
+    /// the last edge's far end back to the first point, in the surface's parameters; of
+    /// the two ways round the first edge can be taken, the one whose largest gap is
+    /// smaller.
+    pub parameters: f64,
+    /// That gap's difference in each parameter, from the ring's point to the edge's.
+    pub components: [f64; 2],
+    /// The largest of the same gaps in feet, through the surface.
+    pub feet: f64,
+    /// The largest of the same gaps as a straight step in the parameters measures along
+    /// the surface: a chord on a plane, a helix on a cylinder, a whole turn across a seam.
+    pub step: f64,
+    /// The gaps not within 1e-7.
+    pub open: usize,
+    /// Of those, the ones that run back along the edge before them in feet, so that the
+    /// next edge starts behind where the last one ended (an overshoot, not a gap).
+    pub backward: usize,
+}
+
+/// One ring of a plane or cylinder face as its reader builds it, read for #2085.
+#[derive(Debug, Clone)]
+pub struct RingGaps {
+    /// The loop's place in the face's loop list, from 0.
+    pub loop_index: usize,
+    /// The loop's edges.
+    pub edges: usize,
+    /// Its edges with the points the graph stores.
+    pub stored: JointGaps,
+    /// The shortest step along the surface between one stored edge's own two ends.
+    pub shortest_edge: f64,
+    /// Its edges as the reader refines them, or the refinement's error.
+    pub refined: std::result::Result<JointGaps, String>,
+    /// Where the refinement failed: the cylinder faces beside the loop whose own ring is
+    /// refused as a disconnected UV boundary. A plane meshes such a neighbour to share
+    /// their edge (`refined_plane_edge`), so its refusal becomes the plane's.
+    pub disconnected_neighbours: Vec<usize>,
+}
+
+/// The rings of the plane or cylinder face `fi` as [`face`] builds them, with how far
+/// apart their edges' ends lie (#2085). A plane's every loop is read, each with the
+/// whole face's point budget rather than what the loops before it leave; a cylinder's
+/// one or two loops with the budget [`cylinder_face`] gives them.
+pub fn ring_gaps(g: &ObjectGraph, fi: usize) -> Result<Vec<RingGaps>> {
+    let index = PointerIndex::new(g);
+    let f = g.objects.get(fi).context("face index")?;
+    ensure!(f.class_name == "Face", "not Face");
+    let si = index
+        .resolve(fi, &f.fields["m_pSurf"])?
+        .context("face surface")?;
+    let s = &g.objects[si];
+    type Surface = Box<dyn Fn([f64; 2]) -> [f64; 3]>;
+    let (refine, surface): (EdgeSide, Surface) = match s.class_name.as_str() {
+        "Plane" => {
+            let origin = point::<3>(&s.fields["m_origin"])?;
+            let x = point::<3>(&s.fields["m_xVec"])?;
+            let y = point::<3>(&s.fields["m_yVec"])?;
+            (
+                EdgeSide::Plane,
+                Box::new(move |uv: [f64; 2]| -> [f64; 3] {
+                    std::array::from_fn(|k| origin[k] + uv[0] * x[k] + uv[1] * y[k])
+                }),
+            )
+        }
+        "CylSurf" => {
+            let center = point::<3>(&s.fields["m_center"])?;
+            let x = point::<3>(&s.fields["m_xVec"])?;
+            let y = point::<3>(&s.fields["m_yVec"])?;
+            let z = point::<3>(&s.fields["m_zVec"])?;
+            let r = s.fields["m_radius"].as_f64().context("cylinder radius")?;
+            (
+                EdgeSide::Cylinder,
+                Box::new(move |uv: [f64; 2]| -> [f64; 3] {
+                    let (sn, cs) = uv[0].sin_cos();
+                    std::array::from_fn(|k| center[k] + r * (cs * x[k] + sn * y[k]) + uv[1] * z[k])
+                }),
+            )
+        }
+        other => bail!("unsupported surface {other}"),
+    };
+    let mut loops = Vec::new();
+    let mut seen = BTreeSet::new();
+    let mut next = index.resolve(fi, &f.fields["m_pFirstLoop"])?;
+    while let Some(li) = next {
+        ensure!(seen.insert(li), "loop-list cycle");
+        loops.push(li);
+        next = index.resolve(li, &g.objects[li].fields["m_nextLoop"])?;
+    }
+    let limit = match (refine, loops.len()) {
+        (EdgeSide::Cylinder, 1) => CYLINDER_RING_POINT_BUDGET,
+        (EdgeSide::Cylinder, 2) => CYLINDER_RING_POINT_BUDGET / 2,
+        (EdgeSide::Cylinder, _) => bail!("multiple cylinder trim loops unsupported"),
+        _ => PLANAR_FACE_POINT_BUDGET,
+    };
+    let step = step_length(g, &index, fi)?;
+    let mut out = Vec::new();
+    for (loop_index, &li) in loops.iter().enumerate() {
+        let stored = ring_segments_recorded(g, &index, fi, li, EdgeSide::Stored, usize::MAX, None)?;
+        let (refined, disconnected_neighbours) =
+            match ring_segments_recorded(g, &index, fi, li, refine, limit, None) {
+                Ok(segments) => (Ok(joint_gaps(&segments, &*surface, &*step)), Vec::new()),
+                Err(error) => (
+                    Err(format!("{error:#}")),
+                    disconnected_cylinders_beside(g, &index, fi, li)?,
+                ),
+            };
+        out.push(RingGaps {
+            loop_index,
+            edges: stored.len(),
+            stored: joint_gaps(&stored, &*surface, &*step),
+            shortest_edge: stored
+                .iter()
+                .filter(|s| !s.is_empty())
+                .map(|s| step(s[0], s[s.len() - 1]))
+                .fold(f64::INFINITY, f64::min),
+            refined,
+            disconnected_neighbours,
+        });
+    }
+    Ok(out)
+}
+
+/// The gaps [`joined_ring`] meets joining `segments`, each edge at its nearer end.
+fn joint_gaps(
+    segments: &[Vec<[f64; 2]>],
+    surface: &dyn Fn([f64; 2]) -> [f64; 3],
+    step: &dyn Fn([f64; 2], [f64; 2]) -> f64,
+) -> JointGaps {
+    let segments: Vec<&Vec<[f64; 2]>> = segments.iter().filter(|s| !s.is_empty()).collect();
+    let Some(first) = segments.first() else {
+        return JointGaps::default();
+    };
+    let span = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+    let mut best: Option<JointGaps> = None;
+    for reverse in [false, true] {
+        // Each edge's last point and the one before it, the way round it is taken.
+        let ends = |s: &[[f64; 2]], forward: bool| {
+            let n = s.len();
+            if forward {
+                (s[n.saturating_sub(2)], s[n - 1])
+            } else {
+                (s[1.min(n - 1)], s[0])
+            }
+        };
+        let start = if reverse {
+            first[first.len() - 1]
+        } else {
+            first[0]
+        };
+        let (mut before, mut last) = ends(first.as_slice(), !reverse);
+        let mut gaps = JointGaps::default();
+        let mut note = |before: [f64; 2], a: [f64; 2], b: [f64; 2]| {
+            let d = span(a, b);
+            if !close(a, b) {
+                gaps.open += 1;
+                let (p, q, r) = (surface(before), surface(a), surface(b));
+                if (0..3).map(|k| (q[k] - p[k]) * (r[k] - q[k])).sum::<f64>() < 0. {
+                    gaps.backward += 1;
+                }
+            }
+            if d > gaps.parameters {
+                gaps.parameters = d;
+                gaps.components = [b[0] - a[0], b[1] - a[1]];
+            }
+            let (p, q) = (surface(a), surface(b));
+            let feet = (0..3).map(|k| (p[k] - q[k]).powi(2)).sum::<f64>().sqrt();
+            gaps.feet = gaps.feet.max(feet);
+            gaps.step = gaps.step.max(step(a, b));
+        };
+        for s in &segments[1..] {
+            let (head, tail) = (s[0], s[s.len() - 1]);
+            let forward = span(last, head) <= span(last, tail);
+            let near = if forward { head } else { tail };
+            note(before, last, near);
+            (before, last) = ends(s.as_slice(), forward);
+        }
+        note(before, last, start);
+        if best.is_none_or(|b| gaps.parameters < b.parameters) {
+            best = Some(gaps);
+        }
+    }
+    best.unwrap_or_default()
+}
+
+/// The cylinder faces across the edges of the loop `li` of `face` whose own ring is
+/// refused as a disconnected UV boundary.
+fn disconnected_cylinders_beside(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    face: usize,
+    li: usize,
+) -> Result<Vec<usize>> {
+    let mut beside = BTreeSet::new();
+    let mut seen = BTreeSet::new();
+    let mut cur = index
+        .resolve(li, &g.objects[li].fields["m_next"])?
+        .context("empty loop")?;
+    while cur != li && seen.insert(cur) {
+        let e = &g.objects[cur];
+        let faces = e.fields["m_pFace"].as_array().context("edge face pair")?;
+        let mut side = None;
+        for (i, p) in faces.iter().enumerate() {
+            if index.resolve(cur, p)? == Some(face) {
+                side = Some(i);
+            }
+        }
+        let side = side.context("edge face side")?;
+        for p in faces
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != side)
+            .map(|(_, p)| p)
+        {
+            if let Some(other) = index.resolve(cur, p)? {
+                beside.insert(other);
+            }
+        }
+        cur = index
+            .resolve(cur, &e.fields["m_next"][side])?
+            .context("null next edge")?;
+    }
+    let mut out = Vec::new();
+    for other in beside {
+        let surface = index.resolve(other, &g.objects[other].fields["m_pSurf"])?;
+        if surface.is_some_and(|si| g.objects[si].class_name == "CylSurf")
+            && cylinder_face(g, other, CylinderTessellationProfile::default())
+                .is_err_and(|e| format!("{e:#}").contains("disconnected UV boundary"))
+        {
+            out.push(other);
+        }
+    }
+    Ok(out)
 }
 
 fn tessellation_axis(
@@ -1518,9 +2465,14 @@ fn plane_regions_tile(
 }
 /// Returns no mesh for a face with no trimming boundary (an auxiliary surface).
 pub fn face(g: &ObjectGraph, fi: usize) -> Result<Option<FaceMesh>> {
-    face_indexed(g, &PointerIndex::new(g), fi)
+    face_indexed(g, &PointerIndex::new(g), fi, None)
 }
-fn face_indexed(g: &ObjectGraph, index: &PointerIndex<'_>, fi: usize) -> Result<Option<FaceMesh>> {
+fn face_indexed(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    fi: usize,
+    hermite_perimeter: Option<&mut Option<bool>>,
+) -> Result<Option<FaceMesh>> {
     let f = g.objects.get(fi).context("face index")?;
     ensure!(f.class_name == "Face", "not Face");
     let Some(mut li) = index.resolve(fi, &f.fields["m_pFirstLoop"])? else {
@@ -1539,6 +2491,13 @@ fn face_indexed(g: &ObjectGraph, index: &PointerIndex<'_>, fi: usize) -> Result<
             fi,
             CylinderTessellationProfile::default(),
         )?));
+    }
+    // `HermiteSurf` (RE-460) is routed only behind `RVT_2085_HERMITE_RECOVERY`, as its
+    // bodies are measured against Revit's exports on the contributor's family alone (#2085).
+    if let Some(evidence) = hermite_perimeter.filter(|_| p.class_name == "HermiteSurf") {
+        let (mesh, repaired) = crate::native_parametric_mesh::face_with_perimeter_evidence(g, fi)?;
+        *evidence = Some(evidence.unwrap_or(false) || repaired);
+        return Ok(Some(mesh));
     }
     if matches!(p.class_name.as_str(), "SurfRev" | "RuledSurf" | "ConeSurf") {
         return Ok(Some(crate::native_parametric_mesh::face(g, fi)?));
@@ -1844,10 +2803,257 @@ fn split_pinched_rings(
 
 /// Tessellate one Face whose saved surface is a bounded cylindrical surface.
 /// The analytic surface and UV trim are retained alongside the mesh.
+// Experimental: preserve an agreed analytic plane/cylinder edge through strip clipping.
+#[derive(Clone)]
+struct RecordedCylinderEdge {
+    edge: usize,
+    side: usize,
+    points: Vec<[f64; 2]>,
+}
+
+type SharedStripEdges = BTreeMap<usize, Vec<[f64; 2]>>;
+type UvKey = [u64; 2];
+
+fn uv_key(point: [f64; 2]) -> UvKey {
+    point.map(|v| if v == 0. { 0 } else { v.to_bits() })
+}
+
+struct SharedStripPlanner<'a, 'g> {
+    graph: &'g ObjectGraph,
+    index: &'a PointerIndex<'g>,
+    cylinder: &'a AnalyticCylinder,
+    knots: &'a [f64],
+    ring: &'a [[f64; 2]],
+    spans_by_u: Vec<(f64, usize)>,
+}
+
+type StripSpanInsertions = Vec<(usize, Vec<[f64; 2]>)>;
+
+impl SharedStripPlanner<'_, '_> {
+    fn curve_point(&self, [u, v]: [f64; 2]) -> [f64; 3] {
+        let cyl = self.cylinder;
+        let (s, c) = u.sin_cos();
+        std::array::from_fn(|k| {
+            cyl.center[k] + cyl.radius * (c * cyl.x_vec[k] + s * cyl.y_vec[k]) + v * cyl.z_vec[k]
+        })
+    }
+
+    fn consistent_plane(&self, source: &RecordedCylinderEdge) -> Option<([f64; 3], [f64; 3])> {
+        let edge = &self.graph.objects[source.edge];
+        let faces = edge.fields["m_pFace"].as_array()?;
+        if faces.len() != 2 {
+            return None;
+        }
+        let plane_side = 1 - source.side;
+        let plane_face = self.index.resolve(source.edge, &faces[plane_side]).ok()??;
+        let surface = self
+            .index
+            .resolve(
+                plane_face,
+                &self.graph.objects[plane_face].fields["m_pSurf"],
+            )
+            .ok()??;
+        let plane = &self.graph.objects[surface];
+        if plane.class_name != "Plane" {
+            return None;
+        }
+        let o = point::<3>(&plane.fields["m_origin"]).ok()?;
+        let x = point::<3>(&plane.fields["m_xVec"]).ok()?;
+        let y = point::<3>(&plane.fields["m_yVec"]).ok()?;
+        let normal = unit_normal(x, y).ok()?;
+        let ends = edge.fields["m_firstAndLastEdgePnts"].as_array()?;
+        let [first, last] = ends else { return None };
+        let middle = edge.fields["m_interiorEdgePnts"].as_array()?;
+        for p in std::iter::once(first)
+            .chain(middle)
+            .chain(std::iter::once(last))
+        {
+            let [u, v] = point::<2>(&p["uv"][plane_side]).ok()?;
+            let plane_point = std::array::from_fn(|k| o[k] + u * x[k] + v * y[k]);
+            let curved_point = self.curve_point(point::<2>(&p["uv"][source.side]).ok()?);
+            if point_distance(plane_point, curved_point) > EDGE_ON_PLANE {
+                return None;
+            }
+        }
+        Some((o, normal))
+    }
+
+    fn retained_span(&self, source: [[f64; 2]; 2]) -> Option<(usize, [[f64; 2]; 2])> {
+        // The ring join may retain the adjacent edge's copy of a coincident endpoint.
+        // Search near the same grid knot, then require unique 3D endpoint agreement.
+        const U_ROUNDOFF: f64 = 1e-12;
+        let low = source[0][0].min(source[1][0]);
+        let start = self
+            .spans_by_u
+            .partition_point(|&(u, _)| u < low - U_ROUNDOFF);
+        let mut found = None;
+        for &(u, span) in &self.spans_by_u[start..] {
+            if u > low + U_ROUNDOFF {
+                break;
+            }
+            let mut ends = [self.ring[span], self.ring[(span + 1) % self.ring.len()]];
+            if (source[0][0] < source[1][0]) != (ends[0][0] < ends[1][0]) {
+                ends.reverse();
+            }
+            if (0..2).all(|i| {
+                (source[i][0] - ends[i][0]).abs() <= U_ROUNDOFF
+                    && point_distance(self.curve_point(source[i]), self.curve_point(ends[i]))
+                        <= EDGE_ON_PLANE
+            }) {
+                if found.is_some() {
+                    return None;
+                }
+                found = Some((span, ends));
+            }
+        }
+        found
+    }
+
+    fn edge(
+        &self,
+        source: &RecordedCylinderEdge,
+        max_added: usize,
+    ) -> Option<(Vec<[f64; 2]>, StripSpanInsertions)> {
+        let points = &source.points;
+        let [first, .., last] = points.as_slice() else {
+            return None;
+        };
+        let direction = (last[0] - first[0]).signum();
+        if isoparametric_axis(points).is_some()
+            || (last[0] - first[0]).abs() >= std::f64::consts::PI
+            || points
+                .windows(2)
+                .any(|p| direction * (p[1][0] - p[0][0]) <= 1e-12)
+        {
+            return None;
+        }
+        let (origin, normal) = self.consistent_plane(source)?;
+        let dot = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
+        let signed = |point: [f64; 3]| dot(std::array::from_fn(|k| point[k] - origin[k]), normal);
+        let v_slope = dot(self.cylinder.z_vec, normal);
+        if v_slope.abs() < 1e-7
+            || points
+                .iter()
+                .any(|&p| signed(self.curve_point(p)).abs() > EDGE_ON_PLANE)
+        {
+            return None;
+        }
+
+        let mut plan = Vec::<[f64; 2]>::new();
+        let mut insertions = Vec::new();
+        let mut added = 0;
+        for pair in points.windows(2) {
+            let (span, [a, b]) = self.retained_span([pair[0], pair[1]])?;
+            if signed(self.curve_point(a)).abs() > EDGE_ON_PLANE
+                || signed(self.curve_point(b)).abs() > EDGE_ON_PLANE
+            {
+                return None;
+            }
+            match plan.last() {
+                None => plan.push(a),
+                Some(prior) if uv_key(*prior) == uv_key(a) => {}
+                Some(_) => return None,
+            }
+            let low = a[0].min(b[0]);
+            let high = a[0].max(b[0]);
+            let start = self.knots.partition_point(|u| *u <= low + 1e-12);
+            let stop = self.knots.partition_point(|u| *u < high - 1e-12);
+            let mut inserts = Vec::new();
+            for &u in self.knots.get(start..stop)? {
+                let v = -signed(self.curve_point([u, 0.])) / v_slope;
+                let q = [u, v];
+                if !v.is_finite()
+                    || v < self.cylinder.v_range[0] - 1e-9
+                    || v > self.cylinder.v_range[1] + 1e-9
+                    || signed(self.curve_point(q)).abs() > EDGE_ON_PLANE
+                    || added >= max_added
+                    || points.len() + added >= EDGE_POINT_BUDGET
+                {
+                    return None;
+                }
+                inserts.push(q);
+                added += 1;
+            }
+            if direction < 0. {
+                inserts.reverse();
+            }
+            plan.extend_from_slice(&inserts);
+            plan.push(b);
+            if !inserts.is_empty() {
+                if uv_key(self.ring[span]) != uv_key(a) {
+                    inserts.reverse();
+                }
+                insertions.push((span, inserts));
+            }
+        }
+        if insertions.is_empty() {
+            return None;
+        }
+        for pair in plan.windows(2) {
+            let a = self.curve_point(pair[0]);
+            let b = self.curve_point(pair[1]);
+            let middle_u = (pair[0][0] + pair[1][0]) * 0.5;
+            let v = -signed(self.curve_point([middle_u, 0.])) / v_slope;
+            if distance_to_chord(self.curve_point([middle_u, v]), a, b)
+                > EDGE_SAGITTA + EDGE_ON_PLANE
+            {
+                return None;
+            }
+        }
+        Some((plan, insertions))
+    }
+}
+
+fn plan_shared_strip_edges(
+    mut planner: SharedStripPlanner<'_, '_>,
+    recorded: &[RecordedCylinderEdge],
+    plans: &mut SharedStripEdges,
+) -> Option<Vec<[f64; 2]>> {
+    let ring = planner.ring;
+    planner.spans_by_u = (0..ring.len())
+        .map(|i| (ring[i][0].min(ring[(i + 1) % ring.len()][0]), i))
+        .collect();
+    planner
+        .spans_by_u
+        .sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+    let mut inserts = BTreeMap::new();
+    let mut remaining = CYLINDER_RING_POINT_BUDGET.checked_sub(ring.len())?;
+    for edge in recorded {
+        if let Some((plan, spans)) = planner.edge(edge, remaining) {
+            if spans.iter().any(|(i, _)| inserts.contains_key(i)) {
+                continue;
+            }
+            remaining -= spans.iter().map(|(_, points)| points.len()).sum::<usize>();
+            inserts.extend(spans);
+            plans.insert(edge.edge, plan);
+        }
+    }
+    if inserts.is_empty() {
+        return None;
+    }
+    let mut out = Vec::new();
+    for (i, &point) in ring.iter().enumerate() {
+        out.push(point);
+        if let Some(points) = inserts.remove(&i) {
+            out.extend(points);
+        }
+    }
+    Some(out)
+}
+
 pub fn cylinder_face(
     g: &ObjectGraph,
     fi: usize,
     profile: CylinderTessellationProfile,
+) -> Result<FaceMesh> {
+    cylinder_face_with_shared_edges(g, fi, profile, &mut BTreeMap::new())
+}
+
+fn cylinder_face_with_shared_edges(
+    g: &ObjectGraph,
+    fi: usize,
+    profile: CylinderTessellationProfile,
+    plans: &mut SharedStripEdges,
 ) -> Result<FaceMesh> {
     ensure!(
         profile.chord_error.is_finite() && profile.chord_error > 0.,
@@ -1934,8 +3140,22 @@ pub fn cylinder_face(
     // points are all the face's, for its steps and for the plane beside it
     // (`refined_plane_edge`). Two making a full turn, a tube with no seam edge, are
     // refused: no saved file read so far has one to check a reader against.
+    let enable_strip_plan = recovery::agreeing_strip_enabled();
+    let mut recorded = Vec::new();
     let (trim_uv, rings) =
         match index.resolve(loop_index, &g.objects[loop_index].fields["m_nextLoop"])? {
+            None if enable_strip_plan => (
+                ring_impl_recorded(
+                    g,
+                    &index,
+                    fi,
+                    loop_index,
+                    EdgeSide::Cylinder,
+                    CYLINDER_RING_POINT_BUDGET,
+                    Some(&mut recorded),
+                )?,
+                None,
+            ),
             None => (ring(g, &index, fi, loop_index)?, None),
             Some(second) => {
                 ensure!(
@@ -2121,8 +3341,25 @@ pub fn cylinder_face(
         });
     }
     if !rectangular {
+        let mut strip_plans = SharedStripEdges::new();
+        let final_trim = enable_strip_plan
+            .then(|| {
+                plan_shared_strip_edges(
+                    SharedStripPlanner {
+                        graph: g,
+                        index: &index,
+                        cylinder: analytic_surface.as_ref().expect("analytic cylinder"),
+                        knots: &u_values,
+                        ring: &trim_uv,
+                        spans_by_u: Vec::new(),
+                    },
+                    &recorded,
+                    &mut strip_plans,
+                )
+            })
+            .flatten();
         let (vertices, normals, triangles) = strip_mesh(
-            &trim_uv,
+            final_trim.as_deref().unwrap_or(&trim_uv),
             &u_values,
             radius,
             orient,
@@ -2130,6 +3367,7 @@ pub fn cylinder_face(
             eval,
             [x_vec, y_vec],
         )?;
+        plans.extend(strip_plans);
         return Ok(FaceMesh {
             face_index: fi,
             face_tag: face.fields["m_GInfo"]["m_tag"].as_i64().unwrap_or(-1),
@@ -2542,6 +3780,9 @@ fn graphics_impl<'a>(
     // Each owner graph's empty-trim evidence, from one walk of it: the walk
     // for each unbounded face cost faces × objects (#1833).
     let mut empty_trims = BTreeMap::new();
+    let recover_hermite = hermite_recovery_enabled();
+    // Evidence from one resolved owner cannot qualify another owner's Hermite faces.
+    let mut hermite_perimeters = BTreeMap::<Option<u64>, bool>::new();
     for selected in selection.selected {
         let g = match selected.source_owner_id {
             None => g,
@@ -2560,6 +3801,7 @@ fn graphics_impl<'a>(
         let oi = selected.object_index;
         let obj = &g.objects[oi];
         let mut decoded = Vec::new();
+        let mut hermite_perimeter = None;
         let result = (|| -> Result<()> {
             if obj.class_name == "Geometry" {
                 for ptr in obj.fields["m_pFaces"]
@@ -2567,7 +3809,12 @@ fn graphics_impl<'a>(
                     .context("geometry faces")?
                 {
                     let fi = index.resolve(oi, ptr)?.context("null geometry face")?;
-                    match face_indexed(g, index, fi)? {
+                    match face_indexed(
+                        g,
+                        index,
+                        fi,
+                        recover_hermite.then_some(&mut hermite_perimeter),
+                    )? {
                         Some(m) => {
                             let face = &g.objects[fi];
                             if let Some(si) = index.resolve(fi, &face.fields["m_pSurf"])? {
@@ -2734,9 +3981,20 @@ fn graphics_impl<'a>(
             Ok(())
         })();
         match result {
-            Ok(()) => out.primitives.extend(decoded),
+            Ok(()) => {
+                if let Some(repaired) = hermite_perimeter {
+                    *hermite_perimeters
+                        .entry(selected.source_owner_id)
+                        .or_default() |= repaired;
+                }
+                out.primitives.extend(decoded);
+            }
             Err(e) => out.diagnostics.push(format!("object {oi}: {e:#}")),
         }
+    }
+    if hermite_perimeters.values().any(|repaired| !repaired) {
+        out.diagnostics
+            .push("Hermite surface outside the coordinated repair scope".into());
     }
     out
 }
@@ -2787,14 +4045,15 @@ fn transform(p: &mut Primitive, m: [[f64; 4]; 4]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{
-        EDGE_SAGITTA, EdgeLimits, PLANAR_FACE_POINT_BUDGET, PLANAR_WORK_BUDGET, RING_TOUCHING,
-        StepLength, area, band_mesh, cross, distance_to_chord, isoparametric_axis, joined_ring,
-        normals_follow_winding, planar_points_with, refine_crossing_edge,
-        refine_crossing_edge_within, regions_tile, regions_tile_within,
-        retain_boundary_points_within, ring_points_with, split_pinched_rings, within_envelope,
+        COORDINATED_LIMIT, EDGE_SAGITTA, EdgeLimits, Keep, PLANAR_FACE_POINT_BUDGET,
+        PLANAR_WORK_BUDGET, RING_TOUCHING, StepLength, area, band_mesh, cross, distance_to_chord,
+        isoparametric_axis, joined_ring, joined_ring_keeping, normals_follow_winding,
+        planar_points_with, refine_crossing_edge, refine_crossing_edge_within, regions_tile,
+        regions_tile_within, retain_boundary_points_within, ring_points_with, split_pinched_rings,
+        within_envelope,
     };
     use anyhow::Result;
-    use std::collections::BTreeSet;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::f64::consts::{FRAC_PI_2, PI};
 
     const TOLERANCE: f64 = 1e-7;
@@ -3140,12 +4399,16 @@ mod tests {
     }
     // Every point of the true edge between two refined neighbours (v = scale cos u, taken
     // from the formula and not the solver) is within the bound of the chord that joins them.
-    fn assert_chords_hold_the_edge(refined: &[[f64; 2]], scale: f64) {
+    fn assert_chords_hold_the_edge(
+        surface: fn([f64; 2]) -> Result<[f64; 3]>,
+        refined: &[[f64; 2]],
+        scale: f64,
+    ) {
         for pair in refined.windows(2) {
-            let (a, b) = (cylinder(pair[0]).unwrap(), cylinder(pair[1]).unwrap());
+            let (a, b) = (surface(pair[0]).unwrap(), surface(pair[1]).unwrap());
             for step in 0..=400 {
                 let u = pair[0][0] + (pair[1][0] - pair[0][0]) * step as f64 / 400.;
-                let edge = cylinder([u, scale * u.cos()]).unwrap();
+                let edge = surface([u, scale * u.cos()]).unwrap();
                 assert!(
                     distance_to_chord(edge, a, b) <= EDGE_SAGITTA * 1.05 + 1e-9,
                     "{pair:?} at u = {u}"
@@ -3163,7 +4426,7 @@ mod tests {
         for uv in &refined {
             assert!(height_over(plane, cylinder(*uv).unwrap()) < 1e-8, "{uv:?}");
         }
-        assert_chords_hold_the_edge(&refined, 1.);
+        assert_chords_hold_the_edge(cylinder, &refined, 1.);
         // The samples the graph gave are kept, first and last.
         assert_eq!(refined[0], coarse[0]);
         assert_eq!(*refined.last().unwrap(), coarse[1]);
@@ -3198,7 +4461,7 @@ mod tests {
             for uv in &refined {
                 assert!(height_over(plane, cylinder(*uv).unwrap()) < 1e-8, "{uv:?}");
             }
-            assert_chords_hold_the_edge(&refined, 1.);
+            assert_chords_hold_the_edge(cylinder, &refined, 1.);
         }
     }
 
@@ -3213,7 +4476,7 @@ mod tests {
                 .any(|uv| uv[0].abs() < 1e-9 && (uv[1] - 1.).abs() < 1e-9),
             "{refined:?}"
         );
-        assert_chords_hold_the_edge(&refined, 1.);
+        assert_chords_hold_the_edge(cylinder, &refined, 1.);
     }
 
     #[test]
@@ -3226,7 +4489,7 @@ mod tests {
             for uv in &refined {
                 assert!(height_over(plane, cylinder(*uv).unwrap()) < 1e-8, "{uv:?}");
             }
-            assert_chords_hold_the_edge(&refined, 6.);
+            assert_chords_hold_the_edge(cylinder, &refined, 6.);
         }
     }
 
@@ -3235,13 +4498,14 @@ mod tests {
         let plane = slanted_plane();
         let samples = [[0., 10.], [FRAC_PI_2, 0.]];
         let refined = refine_crossing_edge(&wide_cylinder, plane.0, plane.1, &samples).unwrap();
-        assert!(refined.len() > 100);
         for uv in &refined {
             assert!(
                 height_over(plane, wide_cylinder(*uv).unwrap()) < 1e-8,
                 "{uv:?}"
             );
         }
+        // The plane z = 5 + 0.5 (x - 10) cuts the radius-20 cylinder along v = 10 cos u.
+        assert_chords_hold_the_edge(wide_cylinder, &refined, 10.);
     }
 
     #[test]
@@ -3715,5 +4979,59 @@ mod tests {
             vec![[0., 1.], [0., 0.]],
         ];
         assert!(joined_ring(segments, plane_steps).is_err());
+    }
+
+    // #2085's coordinated join, failure modes first: a gap at or over
+    // `RING_TOUCHING` joins only where it is approved, never at `COORDINATED_LIMIT` or over,
+    // and it keeps the end it is told to, at an inner gap and at the closing one.
+
+    #[test]
+    fn an_approved_wide_gap_keeps_the_rings_own_point() {
+        let gap = RING_TOUCHING * 3.;
+        let keeps = BTreeMap::from([(2, Keep::Own)]);
+        let ring = joined_ring_keeping(square_with_gap(gap), plane_steps, &keeps).unwrap();
+        assert_eq!(ring.len(), 4, "{ring:?}");
+        assert!(
+            ring.contains(&[1., 1.]) && !ring.contains(&[1. - gap, 1.]),
+            "{ring:?}"
+        );
+    }
+
+    #[test]
+    fn keeping_q_drops_the_rings_own_point() {
+        let gap = RING_TOUCHING * 3.;
+        let keeps = BTreeMap::from([(2, Keep::Next)]);
+        let ring = joined_ring_keeping(square_with_gap(gap), plane_steps, &keeps).unwrap();
+        assert_eq!(ring.len(), 4, "{ring:?}");
+        assert!(
+            ring.contains(&[1. - gap, 1.]) && !ring.contains(&[1., 1.]),
+            "{ring:?}"
+        );
+    }
+
+    #[test]
+    fn an_approved_gap_just_over_the_limit_stays_refused() {
+        let keeps = BTreeMap::from([(2, Keep::Own)]);
+        let segments = square_with_gap(COORDINATED_LIMIT * 1.001);
+        assert!(joined_ring_keeping(segments, plane_steps, &keeps).is_err());
+    }
+
+    #[test]
+    fn keeping_p_at_the_closing_gap_drops_the_first_point() {
+        let gap = RING_TOUCHING * 3.;
+        let segments = vec![
+            vec![[0., 0.], [1., 0.]],
+            vec![[1., 0.], [1., 1.]],
+            vec![[1., 1.], [0., 1.]],
+            vec![[0., 1.], [0., gap]],
+        ];
+        assert!(joined_ring(segments.clone(), plane_steps).is_err());
+        let keeps = BTreeMap::from([(0, Keep::Own)]);
+        let ring = joined_ring_keeping(segments, plane_steps, &keeps).unwrap();
+        assert_eq!(ring.len(), 4, "{ring:?}");
+        assert!(
+            ring.contains(&[0., gap]) && !ring.contains(&[0., 0.]),
+            "{ring:?}"
+        );
     }
 }

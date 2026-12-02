@@ -1,5 +1,9 @@
 //! Bounded native Element base fields, using the structurally decoded schema.
 //! Pointer targets are retained as serialized tokens; no graph target is guessed.
+//!
+//! Measured in RE-280 (which releases `decode_base` refuses, and why) and
+//! RE-281 (`Identifier` as `m_id64` on Revit 2024 to 2027 and `m_id` on 2015 to
+//! 2023).
 use crate::schema_registry::{Class, Field, Registry};
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};

@@ -254,6 +254,7 @@ fn core_interior_schedules_match_the_measured_counts() {
 #[test]
 fn phase_chooses_the_scheduled_phase_of_a_real_file() {
     let Some(rvt) = re1_architecture() else {
+        eprintln!("skipping: RE1-Architecture.rvt not under RVT_PROJECT_CORPUS_DIR");
         return;
     };
     let rooms = |phase: Option<&str>| -> Output {

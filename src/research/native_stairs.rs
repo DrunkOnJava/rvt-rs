@@ -941,12 +941,59 @@ pub struct RailingRecords {
     /// stair or ramp generated. Revit's export leaves the eight railings of
     /// the BIM4LCA office that name a ramp and have one plain elements of
     /// their storey, and aggregates the two of the housing's ramp that have
-    /// none (#1988).
+    /// none (#1988). A ramp's railings are decided by whether the ramp is a
+    /// container ([`RailingRecords::container_ramps`], #2007), which gives the
+    /// same railings on every one measured.
     pub on_levels: BTreeSet<u64>,
     /// The `Length` Revit's export writes on each railing whose path is one
     /// straight line along its stair's runs, feet; see [`railing_records`].
     pub lengths: BTreeMap<u64, f64>,
+    /// The ramps among those asked for that Revit's export writes as a
+    /// container, an `IfcRamp` whose one `IfcRampFlight` carries its body
+    /// (#2007): a `Ramp` record whose run list (`m_runBdryMap`) holds at least
+    /// one run and every run with both its boundaries set (`m_leftBdryId`,
+    /// `m_rightBdryId`). On the 14 ramps of the BIM4LCA office, its terrain
+    /// model, the housing and Snowdon Towers Architectural, the 9 such ramps
+    /// are Revit's containers and the other 5 (a run with one boundary unset,
+    /// or no run) are written plain. The runs say which ramps are containers,
+    /// not how many flights: Snowdon's 832422 has two runs and is one flight in
+    /// Revit's export, holding three solids, the one multi-run ramp read.
+    pub container_ramps: BTreeSet<u64>,
+    /// The width each ramp among those asked for holds in its own parameter
+    /// values ([`RAMP_WIDTH_PARAMETER`]), feet, where it holds one above zero.
+    pub ramp_widths: BTreeMap<u64, f64>,
+    /// The material each ramp among those asked for takes from its type, the
+    /// `RampAttributes` record its `m_rampAttrId` names
+    /// ([`RAMP_MATERIAL_PARAMETER`]): the material's ElementId, or `None` where
+    /// the type sets none (−1). A ramp whose type was not read is absent.
+    pub ramp_materials: BTreeMap<u64, Option<u64>>,
 }
+
+/// The built-in parameter a `Ramp` record's `ParamValueSetDouble` holds its
+/// width under (#2186). On the BIM4LCA concrete housing on terrain its ramp
+/// 1354425 holds 3.280839895 ft there, the 1,000 mm Revit's export writes as
+/// its flight's `Qto_RampFlightBaseQuantities.Width`, and the six ramps of the
+/// concrete office terrain model hold the same (Measure run 46295795623,
+/// `probe_1988_ramp_records`). revit-ifc (CLEANROOM.md source 5,
+/// `RampExporter.CreateQuantitySetRampFlight`) takes that quantity from the
+/// parameter its base-quantity parameter mapping names
+/// (`ExporterCacheManager.ParameterMappingTemplate`), else from an
+/// `IfcRampFlight.IfcQtyWidth` parameter. Which parameter the default mapping
+/// names is not in revit-ifc's source, so the evidence for this one is that its
+/// value is the one Revit's export writes.
+pub const RAMP_WIDTH_PARAMETER: i64 = -1007204;
+
+/// The built-in parameter a ramp type's (`RampAttributes`) record holds its
+/// material under, in its `ParamValueSetElementId` (#2186): a `MaterialElem`'s
+/// ElementId, or −1 where the type sets none. On Snowdon Towers Architectural
+/// the wood ramp's type names `Oak Flooring` and the other's holds −1; on the
+/// twelve BIM4LCA models the types name `M21.30 Paikallavalubetonit`,
+/// `M15.10 Asfalttipäällysteet, määrittelemätön` and `Luonnosmateriaali -
+/// yleinen`, or hold −1 on the office terrain models. Revit's export gives
+/// each of the 22 ramp flights there exactly its type's material, and
+/// `<Unnamed>` where the type holds −1 (Measure runs 46312614651 and
+/// 46328472904, `probe_2186_ramp_type_material`).
+pub const RAMP_MATERIAL_PARAMETER: i64 = -1008308;
 
 /// The stair of each railing in `railings` that belongs to one
 /// (`BaseRailing.m_stairsId`), the railings among them that sit on a component
@@ -963,22 +1010,97 @@ pub struct RailingRecords {
 pub fn railing_records(
     rf: &mut RevitFile,
     railings: &BTreeSet<u64>,
+    ramps: &BTreeSet<u64>,
 ) -> anyhow::Result<RailingRecords> {
     let mut records = RailingRecords::default();
-    if railings.is_empty() {
+    if railings.is_empty() && ramps.is_empty() {
         return Ok(records);
     }
     let mut held: BTreeMap<u64, (u64, u64)> = BTreeMap::new();
+    let mut ramp_types: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut type_materials: BTreeMap<u64, i64> = BTreeMap::new();
     let options = Options {
-        selected_ids: railings.clone(),
+        selected_ids: railings.union(ramps).copied().collect(),
+        // The ramps' types, read in the same pass (their ids are not known yet).
+        selected_classes: if ramps.is_empty() {
+            BTreeSet::new()
+        } else {
+            ["RampAttributes".to_string()].into()
+        },
         ..Options::default()
     };
     extract_graphs(rf, &options, |record| {
+        let id = record.identity.element_id;
+        if record.class_name.as_deref() == Some("RampAttributes") {
+            let material = record
+                .graph
+                .as_ref()
+                .and_then(|graph| {
+                    graph
+                        .objects
+                        .iter()
+                        .find(|o| o.class_name == "ParamValueSetElementId")
+                })
+                .and_then(|values| values.fields.get("m_paramSet")?.as_array())
+                .and_then(|set| {
+                    set.iter().find_map(|value| {
+                        let param = value.get("m_paramId")?.get("m_id")?.get("m_id64")?;
+                        (param.as_i64()? == RAMP_MATERIAL_PARAMETER)
+                            .then(|| value.get("m_value")?.get("m_id")?.get("m_id64")?.as_i64())?
+                    })
+                });
+            if let Some(material) = material {
+                type_materials.insert(id, material);
+            }
+            return Ok(());
+        }
+        if ramps.contains(&id) {
+            let ramp = record
+                .graph
+                .as_ref()
+                .and_then(|graph| graph.objects.iter().find(|o| o.class_name == "Ramp"));
+            let runs = ramp.and_then(|ramp| ramp.fields.get("m_runBdryMap")?.as_array());
+            let two_sided = |run: &Fv| {
+                element_id(run, "m_leftBdryId").is_some()
+                    && element_id(run, "m_rightBdryId").is_some()
+            };
+            if runs.is_some_and(|runs| !runs.is_empty() && runs.iter().all(two_sided)) {
+                records.container_ramps.insert(id);
+            }
+            if let Some(ramp_type) = ramp.and_then(|ramp| element_id(&ramp.fields, "m_rampAttrId"))
+            {
+                ramp_types.insert(id, ramp_type);
+            }
+            let width = record
+                .graph
+                .as_ref()
+                .and_then(|graph| {
+                    graph
+                        .objects
+                        .iter()
+                        .find(|o| o.class_name == "ParamValueSetDouble")
+                })
+                .and_then(|values| values.fields.get("m_paramSet")?.as_array())
+                .and_then(|set| {
+                    set.iter().find_map(|value| {
+                        let id = value
+                            .get("m_paramId")?
+                            .get("m_id")?
+                            .get("m_id64")?
+                            .as_i64()?;
+                        (id == RAMP_WIDTH_PARAMETER).then(|| number(value, "m_value"))?
+                    })
+                })
+                .filter(|width| *width > 0.0);
+            if let Some(width) = width {
+                records.ramp_widths.insert(id, width);
+            }
+            return Ok(());
+        }
         let root = record
             .graph
             .as_ref()
             .and_then(|graph| graph.objects.iter().find(|o| o.class_name == "BaseRailing"));
-        let id = record.identity.element_id;
         let stair = root.and_then(|root| element_id(&root.fields, "m_stairsId"));
         if let Some(stair) = stair {
             records.stairs.insert(id, stair);
@@ -995,6 +1117,13 @@ pub fn railing_records(
         }
         Ok(())
     })?;
+    for (ramp, ramp_type) in &ramp_types {
+        if let Some(material) = type_materials.get(ramp_type) {
+            records
+                .ramp_materials
+                .insert(*ramp, u64::try_from(*material).ok().filter(|id| *id > 0));
+        }
+    }
     if held.is_empty() {
         return Ok(records);
     }

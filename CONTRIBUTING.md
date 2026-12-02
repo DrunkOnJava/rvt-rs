@@ -116,11 +116,16 @@ the viewer's browser tests, except on a change to documentation alone (#1374).
 verified end to end: against real Revit files and Revit's own exports,
 through the built CLIs, and by the contract checks that keep the published
 claims honest. `tools/ci/test-targets.txt` classes every file under `tests/`
-as `real`, `cli`, `contract` or `hardening` (inputs that crashed a parser,
-replayed through the public API), and `tools/ci/verify-real-files.sh` runs
-them, in CI on every OS (with the family corpus on Linux and Windows) and
-again against the project corpora in the tier-2 job. The script fails on a
-file the manifest does not class, so a new target cannot slip past.
+as `real`, `cli`, `contract`, `hardening` (inputs that crashed a parser,
+replayed through the public API) or `local` (files whose env var or sample is
+never present on GitHub Actions runners), declares each hosted target's
+`corpus=` requirements, and `tools/ci/verify-real-files.sh` runs the targets
+whose corpora are available — in CI on every OS (with the family corpus on
+Linux and Windows) and again against the project corpora in the tier-2 job,
+failing loudly under `RVT_REQUIRE_CORPUS=1` if any selected test prints an
+unexpected skip. Pass `--include-local` locally to run `local` targets and
+`local=` tests. The script fails on a file the manifest does not class, so a
+new target cannot slip past.
 Every file under `tests/` is a module of `tests/integration/main.rs`, one
 test binary, so a new file also needs its two lines there (the script fails
 without them), and its tests are named `<file>::<test>`: `cargo test --test
@@ -140,6 +145,19 @@ whatever its size. The first is `regions_tile` in
 rings tile its outline, a function of 2D rings), with its failure modes
 tested; CI's test job runs these with `cargo test --lib` on Linux, beside
 the doc tests and the `tests/` targets.
+
+The count is frozen (the maintainer's, 2026-11-27, after every unit test in
+the workspace was read against this rule): `tools/ci/unit-test-counts.txt`
+lists each file's unit tests, and the PII guard job fails when a file gains or
+loses one. Since 2026-12-01 it counts Python tests too (a `def test...` in a
+tracked `.py` file outside a top-level `tests/` folder, so the tools' tests under
+`tools/` and not the Python bindings' tests in `tests/python/`), from that day's
+numbers. A test that runs a tool as a process or works on files is an end-to-end
+check and goes in `tests/tools/`, where it is not counted. A change that adds a pure helper's failure-mode test raises that
+file's number in the same commit and says why in the pull request, and lands
+only after a second maintainer review, which the maintainers arrange. Hand-made
+malformed bytes for a reader of untrusted files go in a `hardening` target
+under `tests/` (such as `tests/history_hardening.rs`), not in `src/`.
 
 ## What's welcome
 

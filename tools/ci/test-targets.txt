@@ -10,9 +10,13 @@
 # Each target is a module of tests/integration/main.rs, one test binary (C6),
 # so its tests are named <target>::<test>.
 #
-# Format: <class> <target> [skip=<test name substring>,...]
-#   real      reads real Revit files from the corpora and checks what the
-#             reader or exporter gives against the file or Revit's own export
+# Format:
+#   <class> <target> [corpus=<c1>,...] [skip=<substr>,...] [local=<substr>,...] [needs:<c>=<substr>,...]
+#
+# Classes:
+#   real      reads real Revit files from hosted corpora fetched by CI and
+#             checks what the reader or exporter gives against the file or
+#             Revit's own export
 #   cli       runs the built binaries end to end
 #   contract  checks a published claim (support matrix, binary inventory,
 #             witness verdicts, JSON schemas, field-type coverage, the
@@ -20,9 +24,41 @@
 #   hardening replays inputs that crashed or overran a parser of untrusted
 #             files (fuzz findings) through the public API: run, as a
 #             parser of hostile input must keep surviving them (the
-#             maintainer's choice, 2026-10-05, C9)
+#             maintainer's choice, 2026-10-05, C9); and hand-made malformed
+#             bytes a reader must refuse, which no real file holds
+#             (Griffin, 2026-11-27)
+#   local     reads local-only, unreleased or unredistributable Revit files
+#             whose env var or sample is never present on GitHub-hosted CI
+#             runners (compiled in tests/integration/main.rs so they never
+#             bitrot, excluded by default so CI never runs them only to report
+#             a vacuous green skip; pass --include-local or RVT_INCLUDE_LOCAL=1
+#             to run locally)
 #
-# `skip=` leaves out the synthetic-fixture tests inside a real-file target.
+# Optional fields (validated by `tools/ci/verify-real-files.sh --check-only`):
+#   corpus=<name>[,<name>...]
+#             hosted corpora the target reads (defaults to `none` when omitted):
+#               none            no external corpus (tier-1 fixtures / synthetic)
+#               samples         RVT_SAMPLES_DIR (phi-ag/rvt 12-release families)
+#               project         RVT_PROJECT_CORPUS_DIR (magnetar MIT + RE1 MIT)
+#               nordic          RVT_NORDIC_LCA_DIR (VTT BIM4LCA)
+#               r2025           RVT_R2025_DIR (puzzbobb Revit 2025 models)
+#               sample-projects RVT_SAMPLE_PROJECTS_DIR (Autodesk 2023 samples)
+#               family-2014     RVT_FAMILY_2014_DIR (DynamoRevit 2014 families)
+#               family-blend    RVT_FAMILY_BLEND_DIR (blend families)
+#             Targets with no available corpus are omitted from the run instead
+#             of executing only to skip. When RVT_REQUIRE_CORPUS=1 is set,
+#             verify-real-files.sh fails loudly if any selected test emits a
+#             skip line.
+#   skip=<substr>,...
+#             synthetic-fixture tests inside a `real` target that are always
+#             excluded.
+#   local=<substr>,...
+#             individual local-only tests inside a hosted target whose fixture
+#             or env var is never present on CI runners; excluded by default
+#             and included when --include-local or RVT_INCLUDE_LOCAL=1 is set.
+#   needs:<corpus>=<substr>,...
+#             individual tests inside a mixed target that require `<corpus>`,
+#             excluded whenever `<corpus>` is not available in this run.
 #
 # One end-to-end test is not a target of that binary: the MCP server's, in its
 # crate, rvt-mcp/tests/mcp_stdio.rs. Its class is
@@ -36,102 +72,107 @@
 # tools/check-local.sh runs `cargo test -p rvt-rs-mcp`.
 
 hardening fuzz_regressions
-real      arc_wall_corpus
-real      category_type_phase
-real      cfb_roundtrip_delta
-real      common_reference
-real      corpus_tier2_health
-real      column_cut_body
-real      column_node_z
-real      covering_finish
-real      curtain_part_materials
-real      curtain_wall_doors
-real      curtain_walls
-real      design_options
-real      door_overall_sizes
-real      door_type_global_ids
-real      duct_and_pipe_ports
-real      duct_fields
-real      duct_names
-real      duct_segment_shape
-real      duct_segment_type_common
-real      elem_table_corpus
-real      elem_table_frame
-real      element_materials
-real      element_names
-real      element_parameters
-real      element_provenance_offsets
-real      element_record_stages
-real      element_records_2025
-real      export_decisions_counts
-real      family_2014_extrusions
-real      family_blends
-real      family_instance_ports
-real      fitting_nominal_diameter
-real      ifc_export_overrides
-real      ifc_roundtrip
-real      invert_elevation
-real      is_external
-real      iter_elements_typed       skip=production_iter_elements_tier1,decode_instance_prefer_typed_fails_closed
-real      level_names
-real      level_parameters
-real      level_shared_elevation
-real      mep_connections
-real      mep_systems
-real      native_current_records
-real      native_partitions_walk
-real      native_phases
-real      partition_record_chain
-real      partition_scanner         skip=tier1_,fixture_path_helper_exists
-real      phase_filter
-real      port_nesting
-real      project_corpus_smoke
-real      proxy_ports
-real      railing_type
-real      re15_geometry_invariants
-real      re19_door_window_wall_negative
-real      reference_values
-real      revit_global_ids
-real      revit_property_sets
-real      rooms_floors_from_records_only
-real      samples
-real      saved_mesh_limits
-real      schema_bbox_marker
-real      schema_registry_catalogs
-real      segment_length
-real      serial_number
-real      space_common
-real      space_containment
-real      space_types
-real      spatial_property_sets
-real      tapered_walls_2025
-real      type_global_ids
-real      typed_no_geometry_types
-real      unfilled_openings
-real      value_sources_offsets
-real      views
-real      walker_to_ifc_integration
-real      wall_profile_openings
+hardening history_hardening
 
-cli       cli_ergonomics
-cli       cli_real_files
-cli       parameter_diagnostics
-cli       reproducible_outputs
-cli       resource_limits_cli
-cli       rvt_dump_cli
-cli       rvt_gltf_progress_cli
-cli       rvt_ifc_diagnostics_cli
-cli       rvt_info_cli
-cli       rvt_inspect_cli
-cli       rvt_schedule_cli
+local     category_type_phase
+local     phase_filter
+local     tapered_walls_2025
 
-contract  binary_inventory
-contract  field_type_coverage
-contract  ifc_synthetic_project
-contract  ifc_synthetic_structural
-contract  json_schema_contracts
-contract  project_count_fixtures
-contract  support_matrix
-contract  witness_registry
-contract  witness_verdict
+real      arc_wall_corpus                  corpus=project
+real      cfb_roundtrip_delta              corpus=none,samples,project needs:samples=cfb_roundtrip_delta_baseline needs:project=cfb_project_patch_modes_
+real      common_reference                 corpus=project
+real      corpus_tier2_health              corpus=project
+real      column_cut_body                  corpus=nordic local=rst_basic_column_starts_at_the_slab_top
+real      column_node_z                    corpus=nordic local=rme_advanced_columns_start_where_revit_does
+real      covering_finish                  corpus=project
+real      curtain_part_materials           corpus=project
+real      curtain_wall_doors               corpus=project
+real      curtain_walls                    corpus=project
+real      design_options                   corpus=project
+real      door_overall_sizes               corpus=project
+real      door_type_global_ids             corpus=project
+real      duct_and_pipe_ports              corpus=project
+real      duct_fields                      corpus=project
+real      duct_names                       corpus=project
+real      duct_segment_shape               corpus=project
+real      duct_segment_type_common         corpus=project
+real      elem_table_corpus                corpus=none,samples,project needs:samples=family_files_ needs:project=project_2023_,project_2024_,owner_ids_,declared_element_ids_
+real      elem_table_frame                 corpus=samples,project needs:samples=family_tables_ needs:project=project_tables_ local=snowdon_tables_rise_by_element_id
+real      element_materials                corpus=project,r2025 needs:project=core_interior_ needs:r2025=r2025_
+real      element_names                    corpus=none,project needs:project=core_interior_,re1_
+real      element_parameters               corpus=nordic,r2025 needs:nordic=nordic_parameters_ needs:r2025=r2025_ local=nordic_office_parameters_
+real      element_provenance_offsets       corpus=project,nordic needs:project=project_corpus_ needs:nordic=nordic_office_
+real      element_record_stages            corpus=none,project needs:project=einhoven_stage_counts_
+real      element_records_2025             corpus=project
+real      export_decisions_counts          corpus=project,nordic needs:project=project_corpus_ needs:nordic=nordic_office_
+real      family_2014_extrusions           corpus=family-2014
+real      family_blends                    corpus=none,family-blend needs:family-blend=blends_agree_with_their_saved_meshes
+real      family_instance_ports            corpus=project
+real      fitting_nominal_diameter         corpus=project
+real      ifc_export_overrides             corpus=project
+real      ifc_roundtrip                    corpus=samples
+real      invert_elevation                 corpus=project
+real      is_external                      corpus=project
+real      iter_elements_typed              corpus=project skip=production_iter_elements_tier1,decode_instance_prefer_typed_fails_closed
+real      level_names                      corpus=project
+real      level_parameters                 corpus=nordic local=racadvanced_level_parameters_are_revits,level_parameters_survey_are_revits
+real      level_shared_elevation           corpus=nordic
+real      mep_connections                  corpus=project
+real      mep_systems                      corpus=project
+real      native_current_records           corpus=project
+real      native_partitions_walk           corpus=samples
+real      native_phases                    corpus=project,nordic needs:project=re1_family_,a_handle_exported_again_,a_handle_exported_at_one_phase_ needs:nordic=a_handle_exported_twice_keeps_
+real      partition_record_chain           corpus=project
+real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
+real      port_nesting                     corpus=project
+real      project_corpus_smoke             corpus=project
+real      proxy_ports                      corpus=project
+real      railing_type                     corpus=project
+real      re15_geometry_invariants         corpus=project
+real      re19_door_window_wall_negative   corpus=project
+real      reference_values                 corpus=project
+real      revit_global_ids                 corpus=project
+real      revit_property_sets              corpus=project local=nordic_office_fire_exit_is_revits_in_identity_data
+real      rooms_floors_from_records_only   corpus=samples
+real      samples                          corpus=none,samples needs:samples=opens_every_release,basic_file_info_,partition_matches_,part_atom_,core_class_names_,preview_is_valid_,document_history_,schema_field_names_,read_adocument_lossy_
+real      saved_hermite_recovery           corpus=sample-projects skip=generated_hermite_graph_requires_perimeter_repair
+real      saved_mesh_limits                corpus=none,sample-projects needs:sample-projects=public_ skip=generated_hermite_file_distinguishes_recovery_requests
+real      saved_shared_plane_boundary      corpus=sample-projects skip=synthetic_plane_and_revolution_share_trim_subdivision
+real      schema_bbox_marker               corpus=samples,project needs:samples=on_families,header_tag_gap_ needs:project=on_projects
+real      schema_registry_catalogs         corpus=samples
+real      segment_length                   corpus=project
+real      serial_number                    corpus=project
+real      site_location                    corpus=project,nordic,samples,sample-projects needs:project=site_location_equals,site_location_needs needs:nordic=site_location_turned needs:samples=site_location_absent needs:sample-projects=site_location_offset
+real      space_common                     corpus=project
+real      space_containment                corpus=project
+real      space_types                      corpus=project
+real      spatial_property_sets            corpus=project
+real      type_global_ids                  corpus=project
+real      typed_no_geometry_types          corpus=project
+real      unfilled_openings                corpus=project
+real      value_sources_offsets            corpus=project,nordic,r2025 needs:project=project_corpus_value_sources_,family_extrusion_value_sources_ needs:nordic=nordic_office_ needs:r2025=r2025_value_sources_
+real      views                            corpus=nordic
+real      walker_to_ifc_integration        corpus=samples,project needs:samples=every_family_release,export_diagnostics_sidecar,export_quality_modes needs:project=einhoven_,production_iter_elements_,diagnostic_ifc_export_,arcwall_2024_
+real      wall_profile_openings            corpus=project
 
+cli       cli_ergonomics                   corpus=none,samples needs:samples=a_closed_stdout_pipe_is_a_quiet_exit
+cli       cli_real_files                   corpus=samples,project needs:samples=history_ends_,analyze_identity_,diff_finds_,write_round_trips_,analyze_redact_,doc_redact_ needs:project=ifc_compare_,ifc_phase_
+cli       parameter_diagnostics            corpus=project
+cli       reproducible_outputs             corpus=none
+cli       resource_limits_cli              corpus=none,project needs:project=core_interior_partition_
+cli       rvt_dump_cli                     corpus=none,project needs:project=multi_page_streams_
+cli       rvt_gltf_progress_cli            corpus=none,project needs:project=saved_meshes_progress_,a_cancelled_token_
+cli       rvt_ifc_diagnostics_cli          corpus=samples,project needs:samples=rvt_ifc_cli_writes_diagnostics_sidecar,rvt_ifc_cli_strict_mode_,anonymized_diagnostics_and_inspect_report_ needs:project=anonymized_project_diagnostics_,anonymized_decision_log_ local=standalone_revolutions_reach_the_default_ifc_export
+cli       rvt_info_cli                     corpus=none
+cli       rvt_inspect_cli                  corpus=none,samples needs:samples=rvt_inspect_json_reports_file_health,rvt_inspect_text_,rvt_inspect_json_reports_how_each_release
+cli       rvt_schedule_cli                 corpus=none,project needs:project=core_interior_schedules_,phase_chooses_
+
+contract  binary_inventory                 corpus=none
+contract  field_type_coverage              corpus=samples
+contract  ifc_synthetic_project            corpus=none
+contract  ifc_synthetic_structural         corpus=none
+contract  json_schema_contracts            corpus=none,samples needs:samples=cli_json_outputs_validate_against_stable_schemas
+contract  project_count_fixtures           corpus=none,project needs:project=project_count_manifests_match_tier2_corpus
+contract  support_matrix                   corpus=none
+contract  witness_registry                 corpus=none
+contract  witness_verdict                  corpus=none

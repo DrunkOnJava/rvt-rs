@@ -292,6 +292,10 @@ fn synthetic_structural_ifc_has_expected_entity_counts() {
         wall_end_reads_unmarked: Default::default(),
         wall_profile_height_checks: Default::default(),
         port_joins_left_out: Default::default(),
+        container_ramps: Default::default(),
+        ramp_flight_widths: Default::default(),
+        part_materials: Default::default(),
+        site_reference: None,
     };
 
     let step = write_step(&model);

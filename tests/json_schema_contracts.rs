@@ -10,7 +10,7 @@ fn corpus_available() -> bool {
         && sample_for_year(2022).exists()
 }
 
-fn load_schema(name: &str) -> Value {
+pub(crate) fn load_schema(name: &str) -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("docs")
         .join("schemas")
@@ -36,7 +36,7 @@ fn command_json(command: &str, args: &[&std::ffi::OsStr]) -> Value {
         .unwrap_or_else(|err| panic!("parse {command} JSON: {err}"))
 }
 
-fn validate(schema: &Value, value: &Value) -> Result<(), String> {
+pub(crate) fn validate(schema: &Value, value: &Value) -> Result<(), String> {
     validate_at(schema, schema, value, "$")
 }
 

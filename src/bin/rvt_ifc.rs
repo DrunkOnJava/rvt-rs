@@ -134,6 +134,16 @@ struct Args {
     /// export does (#1430).
     #[arg(long, conflicts_with = "placeholder")]
     revit_set_placement: bool,
+    /// Write the project's site latitude and longitude as `IfcSite`'s
+    /// `RefLatitude` and `RefLongitude`, and turn the site's placement, both
+    /// as Revit's export does, so a turned project faces the right way on a
+    /// map (RE-505). The placement stays at the internal origin.
+    /// Off by default: a real project's site gives its building's address
+    /// away, so an IFC shared without it says nothing of where the building
+    /// is. Read from Revit 2023 saves on; a family or an earlier release
+    /// writes none and the run says so.
+    #[arg(long, conflicts_with = "placeholder")]
+    site: bool,
     /// Leave out the base quantities (the `Qto_` sets: lengths, areas and
     /// widths), as Revit's exporter does when its export setup's "Export
     /// base quantities" is off. Revit's built-in IFC4 setups turn it on, and
@@ -447,6 +457,7 @@ fn export_options(args: &Args) -> ExportOptions {
         .with_family_extrusions(args.family_extrusions)
         .with_revit_property_sets(args.revit_property_sets)
         .with_revit_set_placement(args.revit_set_placement)
+        .with_site(args.site)
         .with_no_base_quantities(args.no_base_quantities)
         .with_phase(args.phase.clone())
         .with_element_provenance(args.element_provenance)

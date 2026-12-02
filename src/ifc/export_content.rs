@@ -43,6 +43,12 @@ mod wall_tops;
 pub struct TypedProductionAppend {
     /// Revit element id → index in `entities` (for host linking).
     pub id_to_entity: HashMap<u32, usize>,
+    /// The ramps Revit's export writes as a container (#2007), by index in
+    /// `entities`: those marked with the research field `m_ramp_container`.
+    pub container_ramps: std::collections::BTreeSet<usize>,
+    /// The width of each of `container_ramps` whose record holds one, feet
+    /// (#2186): its flight's `Qto_RampFlightBaseQuantities.Width`.
+    pub ramp_flight_widths: BTreeMap<usize, f64>,
     /// Named materials recovered from partition / typed Material rows.
     pub materials: Vec<MaterialInfo>,
     /// Production class histogram (Level / Floor / Material / …).
@@ -1291,6 +1297,25 @@ pub fn append_typed_production_elements(
         }
         if let Some(body) = held_body {
             held_bodies.insert(entity_index, body);
+        }
+        if decoded.fields.iter().any(|(name, value)| {
+            name == crate::partition_schema_mvp::RAMP_CONTAINER_FIELD
+                && matches!(value, InstanceField::Bool(true))
+        }) {
+            out.container_ramps.insert(entity_index);
+            // #2186: its width, which its flight's base quantities carry.
+            if let Some(width) = decoded.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::Float { value, .. }
+                    if name == crate::partition_schema_mvp::RAMP_WIDTH_FIELD
+                        && value.is_finite()
+                        && *value > 0.0 =>
+                {
+                    Some(*value)
+                }
+                _ => None,
+            }) {
+                out.ramp_flight_widths.insert(entity_index, width);
+            }
         }
         if let Some(whole) = decoded.fields.iter().find_map(|(name, value)| match value {
             InstanceField::ElementId { id, .. }
@@ -2573,7 +2598,7 @@ type ReferenceKinds = BTreeMap<
 /// name, such as `Pset_StairFlightCommon` on a stair. None for a space,
 /// whose `Reference` is [`space_common_property_set`]'s, and only the sets
 /// in [`CONFIRMED_REFERENCE_SETS`].
-fn reference_set_kinds(
+pub(super) fn reference_set_kinds(
     ifc_type: &str,
     predefined_type: Option<&str>,
 ) -> Vec<(
@@ -2605,6 +2630,11 @@ fn reference_set_kinds(
 /// built and at building permit, which write it on all 44 of their
 /// `IfcShadingDevice` and on no other element: rvt-rs's value is Revit's on
 /// 44 of 44 in both (Measure run 43058225020).
+/// `Pset_RampFlightCommon` joins for the `IfcRampFlight` a container ramp's
+/// body moves to (#2186, [`super::ramp_flights`]): Revit's exports give each
+/// such flight its ramp type's name there. On the 12 BIM4LCA models rvt-rs's
+/// value is Revit's on all 20 flights it writes, where W7 counted them missing
+/// before (Measure run 46288255591).
 const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_AirTerminalTypeCommon",
     "Pset_BeamCommon",
@@ -2627,6 +2657,7 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_PlateCommon",
     "Pset_RailingCommon",
     "Pset_RampCommon",
+    "Pset_RampFlightCommon",
     "Pset_ReinforcementBarPitchOfBeam",
     "Pset_ReinforcementBarPitchOfColumn",
     "Pset_ReinforcementBarPitchOfSlab",
@@ -2645,7 +2676,7 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
 
 /// The sets `kinds` ([`reference_set_kinds`]), each holding `type_name` as
 /// its `Reference`.
-fn reference_property_sets(
+pub(super) fn reference_property_sets(
     kinds: &[(
         &'static str,
         super::standard_property_sets::StandardPropertyKind,

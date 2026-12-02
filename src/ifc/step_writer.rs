@@ -2273,10 +2273,23 @@ impl StepWriter<'_> {
             axis_placement,
             format!("IFCAXIS2PLACEMENT3D(#{origin},#{z_axis},#{x_axis})"),
         );
+        // With the site (`--site`), true north is +y, written as Revit's export
+        // writes it, and the site's placement below carries the turn; without
+        // it the context stays as it was, byte for byte.
+        let true_north = match model.site_reference {
+            Some(_) => {
+                let north = self.id();
+                self.emit_entity(north, "IFCDIRECTION((0.,1.))");
+                format!("#{north}")
+            }
+            None => "$".to_string(),
+        };
         let geom_ctx = self.id();
         self.emit_entity(
             geom_ctx,
-            format!("IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#{axis_placement},$)"),
+            format!(
+                "IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#{axis_placement},{true_north})"
+            ),
         );
 
         // Root project.
@@ -2313,21 +2326,47 @@ impl StepWriter<'_> {
         // the three (they're all identity), then chain the
         // placements via `PlacementRelTo` so the coordinate frames
         // compose correctly.
+        // The site's own axis, turned as Revit's export turns it, when the
+        // site is written: the identity `axis_placement` is shared with the
+        // context and the building and storey placements, so it stays as it is.
+        let site_axis = match model.site_reference {
+            Some(site) => {
+                let x = self.id();
+                self.emit_entity(
+                    x,
+                    format!(
+                        "IFCDIRECTION(({:.15},{:.15},0.))",
+                        site.x_axis[0], site.x_axis[1]
+                    ),
+                );
+                let axis = self.id();
+                self.emit_entity(
+                    axis,
+                    format!("IFCAXIS2PLACEMENT3D(#{origin},#{z_axis},#{x})"),
+                );
+                axis
+            }
+            None => axis_placement,
+        };
         let site_placement = self.id();
-        self.emit_entity(
-            site_placement,
-            format!("IFCLOCALPLACEMENT($,#{axis_placement})"),
-        );
+        self.emit_entity(site_placement, format!("IFCLOCALPLACEMENT($,#{site_axis})"));
         let site_gid = model
             .global_ids
             .site
             .clone()
             .unwrap_or_else(|| gid(&["site"]));
         let site_id = self.id();
+        let (latitude, longitude) = model.site_reference.map_or_else(
+            || ("$".to_string(), "$".to_string()),
+            |site| {
+                let angle = |a: [i64; 4]| format!("({},{},{},{})", a[0], a[1], a[2], a[3]);
+                (angle(site.latitude), angle(site.longitude))
+            },
+        );
         self.emit_entity(
             site_id,
             format!(
-                "IFCSITE('{}',#{owner_hist},'Default Site',$,$,#{site_placement},$,'Default Site',.ELEMENT.,$,$,$,$,$)",
+                "IFCSITE('{}',#{owner_hist},'Default Site',$,$,#{site_placement},$,'Default Site',.ELEMENT.,{latitude},{longitude},$,$,$)",
                 site_gid,
             ),
         );
