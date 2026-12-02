@@ -713,19 +713,26 @@ fn loop_polygon(
             let p = surface.evaluate(last[0], last[1])?;
             let (a, b) = (seg[0], *seg.last().unwrap());
             if distance(p, surface.evaluate(a[0], a[1])?) < 1e-7 {
-                if !near(last, a) {
+                if near(last, a) {
+                    *ring.last_mut().unwrap() = meet(last, a)?;
+                    ring.extend(seg.iter().skip(1).copied());
+                } else if pole_between(surface, last, a)? {
+                    // Both ends stay: the polygon runs along the pole between them.
+                    ring.extend(seg.iter().copied());
+                } else {
                     joined = false;
                     break;
                 }
-                *ring.last_mut().unwrap() = meet(last, a)?;
-                ring.extend(seg.iter().skip(1).copied());
             } else if distance(p, surface.evaluate(b[0], b[1])?) < 1e-7 {
-                if !near(last, b) {
+                if near(last, b) {
+                    *ring.last_mut().unwrap() = meet(last, b)?;
+                    ring.extend(seg.iter().rev().skip(1).copied());
+                } else if pole_between(surface, last, b)? {
+                    ring.extend(seg.iter().rev().copied());
+                } else {
                     joined = false;
                     break;
                 }
-                *ring.last_mut().unwrap() = meet(last, b)?;
-                ring.extend(seg.iter().rev().skip(1).copied());
             } else {
                 joined = false;
                 break;
@@ -735,19 +742,41 @@ fn loop_polygon(
             continue;
         }
         let (first, last) = (ring[0], *ring.last().unwrap());
-        if near(first, last)
-            && distance(
-                surface.evaluate(first[0], first[1])?,
-                surface.evaluate(last[0], last[1])?,
-            ) < 1e-7
-        {
+        let closing = distance(
+            surface.evaluate(first[0], first[1])?,
+            surface.evaluate(last[0], last[1])?,
+        );
+        if near(first, last) && closing < 1e-7 {
             ring[0] = meet(first, last)?;
             ring.pop();
             ensure!(ring.len() >= 3, "a trim loop needs three points");
             return Ok(ring);
         }
+        if closing < 1e-7 && pole_between(surface, last, first)? {
+            ensure!(ring.len() >= 3, "a trim loop needs three points");
+            return Ok(ring);
+        }
     }
     anyhow::bail!("a trim loop does not close in the surface's parameters")
+}
+
+/// Whether the straight run in the parameters from `p` to `q` is one point in model
+/// coordinates: a pole of the surface, such as the axis a surface of revolution's
+/// profile touches, where every `u` gives the same point. A trim loop around a
+/// dome or a half-dome steps along it between two edges whose parameters differ
+/// but whose points are the same; nine points along the run, ends included, must
+/// lie within `STRICT_JOIN` of `p`'s point, so a seam (two parameters of one point
+/// with surface between them) is not taken for one.
+fn pole_between(surface: &ParametricSurface, p: [f64; 2], q: [f64; 2]) -> Result<bool> {
+    let at = surface.evaluate(p[0], p[1])?;
+    for k in 1..=8 {
+        let t = f64::from(k) / 8.0;
+        let m = surface.evaluate(p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))?;
+        if distance(at, m) >= STRICT_JOIN {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// The join of the strict path, in model units (feet).
