@@ -798,13 +798,24 @@ def print_line_fractions(meshes, by_tag, beams, stands_by_tag, factor):
                             row["chords differ"] += 1
                             continue
                         revit_from = offset * factor
-                        row["line " + side_bin(revit_from - t_line * extent)] += 1
+                        line_side = side_bin(revit_from - t_line * extent)
+                        row["line " + line_side] += 1
                         if mesh_t == "-":
                             row["no whole beam mesh"] += 1
                             # The probe's `mesh_why`: why the mesh is not whole, or `whole` where it
                             # is and its middle line does not cross the chord.
-                            row["why " + fields.get("mesh_why", "not printed")] += 1
+                            why = fields.get("mesh_why", "not printed")
+                            row["why " + why] += 1
+                            # The same by how far Revit's end lies from the line's end (#1839, row 2
+                            # of the 29 November rows, which HWT-25 counted with a local edit).
+                            row["by side\t" + line_side + "\t" + why] += 1
+                            # Each kind of face with no loop the beam holds, counted once per end.
+                            unbounded = fields.get("mesh_unbounded", "-")
+                            if unbounded != "-":
+                                for part in unbounded.split("+"):
+                                    row["kind\t" + line_side + "\t" + part.rsplit("*", 1)[0]] += 1
                             continue
+                        row["by side\t" + line_side + "\twhole"] += 1
                         row["mesh ends"] += 1
                         mesh_from = float(mesh_t) * extent
                         row["mesh " + side_bin(revit_from - mesh_from)] += 1
@@ -909,6 +920,16 @@ def print_mesh_rows(mesh_rows):
             whys = sorted((k[4:], n) for k, n in row.items() if k.startswith("why "))
             if whys:
                 print(f"{head}, no whole beam mesh, why: " + "; ".join(f"{k} {n}" for k, n in whys))
+            for prefix, what in (("by side", "the beam mesh"), ("kind", "faces with no loop, by kind")):
+                for side in SIDE_NAMES:
+                    cells = sorted(
+                        (k.split("\t")[2], n) for k, n in row.items() if k.startswith(f"{prefix}\t{side}\t")
+                    )
+                    if cells:
+                        print(
+                            f"{head}, Revit's end from the line's end {side}, {what}: "
+                            + "; ".join(f"{k} {n}" for k, n in cells)
+                        )
             for prefix, what in (
                 ("line ", "Revit's end from the line's end"),
                 ("mesh ", "Revit's end from the beam mesh's end"),
@@ -1174,7 +1195,7 @@ def main():
 
     # S6: the probe's own account of where the outlines are from, and its check on the model it turns.
     for line in open(args[0], encoding="utf-8", errors="replace"):
-        if line.startswith(("outlines ", "beammeshes ", "beammesh_why ", "saved graphics: ", "turncheck ")):
+        if line.startswith(("outlines ", "beammeshes ", "beammesh_why ", "beammesh_unbounded ", "saved graphics: ", "turncheck ")):
             print(f"beam ends: the probe's {line.rstrip()}")
 
     table = collections.Counter()

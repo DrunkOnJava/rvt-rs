@@ -3644,6 +3644,11 @@ pub struct GraphicsMeshes {
     pub primitives: Vec<Primitive>,
     pub diagnostics: Vec<String>,
     pub unbounded_faces: usize,
+    /// The faces counted in `unbounded_faces`, by kind
+    /// ([`crate::native_empty_faces::EmptyTrimIndex::unbounded_kind`]), for
+    /// probes to count (#1839). Not serialized, so no output carries it.
+    #[serde(skip)]
+    pub unbounded_face_kinds: BTreeMap<String, usize>,
     /// Boundary-empty cutout records recognized by an observed saved profile.
     /// Their source records remain in the native graph; no surface is invented.
     #[serde(default)]
@@ -3855,6 +3860,9 @@ fn graphics_impl<'a>(
                                 out.empty_trim_faces += 1;
                             } else {
                                 out.unbounded_faces += 1;
+                                *out.unbounded_face_kinds
+                                    .entry(empty_trim.unbounded_kind(g, fi))
+                                    .or_default() += 1;
                             }
                         }
                     }

@@ -90,6 +90,10 @@
 //!   beammesh_why <reason> beams=<n>: why the other beams' meshes are not whole (#1839): the first
 //!     diagnostic's kind with its digits masked, `unbounded_faces`, `no_visible_parts` or
 //!     `not_in_saved_scene`; each beam's line carries its own as `mesh_why` (`whole` where it is).
+//!   beammesh_unbounded <kind> faces=<n> beams=<n>: the faces with no boundary loop of the beams
+//!     counted `unbounded_faces`, by kind (#1839): the face's surface class and the fields of its own
+//!     record that could bound it or set it apart, as `EmptyTrimIndex::unbounded_kind` names them;
+//!     each beam's line carries its own as `mesh_unbounded=<kind>*<faces>+...` (`-` for none).
 //!     `RVT_PROBE_GRAPH_VALUES=<n>` raises the graph value budget from 1,000,000, as
 //!     `rvt-ifc --saved-mesh-graph-values` does for an export.
 //!   turncheck ...: the probe's own check on a model it turns (#1839, S6). It turns the whole model
@@ -548,6 +552,7 @@ type SavedMeshes = (
     BTreeMap<u32, Vec<P2>>,
     BTreeMap<u32, Vec<P2>>,
     BTreeMap<u32, String>,
+    BTreeMap<u32, BTreeMap<String, usize>>,
 );
 
 /// The kind of a saved mesh's first diagnostic (#1839): its innermost clause, the text after its
@@ -588,8 +593,10 @@ fn saved_meshes(rf: &mut RevitFile, columns: &Records, beams: &Records) -> Saved
     let mut beam_points = BTreeMap::new();
     // Why a beam's saved mesh is not whole, by ElementId (#1839).
     let mut why: BTreeMap<u32, String> = BTreeMap::new();
+    // A beam counted `unbounded_faces`: its faces with no loop, by kind (#1839).
+    let mut kinds: BTreeMap<u32, BTreeMap<String, usize>> = BTreeMap::new();
     if columns.is_empty() {
-        return (out, beam_points, why);
+        return (out, beam_points, why, kinds);
     }
     // `RVT_PROBE_GRAPH_VALUES` raises the graph value budget, as `rvt-ifc
     // --saved-mesh-graph-values` does for an export.
@@ -615,7 +622,7 @@ fn saved_meshes(rf: &mut RevitFile, columns: &Records, beams: &Records) -> Saved
             for id in beams.keys() {
                 why.insert(*id, "scene_not_read".to_string());
             }
-            return (out, beam_points, why);
+            return (out, beam_points, why, kinds);
         }
     };
     for element in &scene.elements {
@@ -631,6 +638,7 @@ fn saved_meshes(rf: &mut RevitFile, columns: &Records, beams: &Records) -> Saved
         if element.meshes.unbounded_faces != 0 {
             if let Some(id) = beam_id {
                 why.insert(id, "unbounded_faces".to_string());
+                kinds.insert(id, element.meshes.unbounded_face_kinds.clone());
             }
             continue;
         }
@@ -663,7 +671,7 @@ fn saved_meshes(rf: &mut RevitFile, columns: &Records, beams: &Records) -> Saved
                 .or_insert_with(|| "not_in_saved_scene".to_string());
         }
     }
-    (out, beam_points, why)
+    (out, beam_points, why, kinds)
 }
 
 /// Where the beam's own saved mesh ends in the chord of `end` (S7): where its middle line in plan
@@ -1025,7 +1033,7 @@ fn main() -> anyhow::Result<()> {
     let trims = beam_column_trims(&beam_list, &column_list);
     let drawn = footprints(&mut rf)?;
     let sections = drawn.read;
-    let (meshes, beam_meshes, beam_why) = saved_meshes(&mut rf, columns, &beams);
+    let (meshes, beam_meshes, beam_why, beam_kinds) = saved_meshes(&mut rf, columns, &beams);
     let mut sources: BTreeMap<char, usize> = BTreeMap::new();
     for column in columns.values() {
         *sources
@@ -1064,6 +1072,17 @@ fn main() -> anyhow::Result<()> {
     }
     for (why, n) in &why_counts {
         println!("beammesh_why {why} beams={n}");
+    }
+    let mut kind_counts: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    for kinds in beam_kinds.values() {
+        for (kind, n) in kinds {
+            let counts = kind_counts.entry(kind.as_str()).or_default();
+            counts.0 += n;
+            counts.1 += 1;
+        }
+    }
+    for (kind, (faces, beams)) in &kind_counts {
+        println!("beammesh_unbounded {kind} faces={faces} beams={beams}");
     }
     for (id, beam) in &beams {
         let b = beam.bbox_feet;
@@ -1164,9 +1183,22 @@ fn main() -> anyhow::Result<()> {
             None => (None, None, None, None),
         };
         let t_field = |t: Option<f64>| t.map_or_else(|| "-".to_string(), |t| format!("{t:.4}"));
+        let unbounded = beam_kinds
+            .get(id)
+            .filter(|kinds| !kinds.is_empty())
+            .map_or_else(
+                || "-".to_string(),
+                |kinds| {
+                    kinds
+                        .iter()
+                        .map(|(kind, n)| format!("{kind}*{n}"))
+                        .collect::<Vec<_>>()
+                        .join("+")
+                },
+            );
         write!(
             line,
-            " line_low={} line_high={} mesh_low={} mesh_high={} mesh_why={}",
+            " line_low={} line_high={} mesh_low={} mesh_high={} mesh_why={} mesh_unbounded={unbounded}",
             line_field(line_low),
             line_field(line_high),
             t_field(mesh_low),

@@ -141,6 +141,76 @@ impl EmptyTrimIndex {
             && !self.refused(face_index)
             && plane_surface(graph, face_index)
     }
+
+    /// What a face with no loop is, for counting such faces by kind (#1839):
+    /// its surface's class and the fields of its own record that could bound
+    /// it or set it apart, as one token with no spaces,
+    /// `surf:<class>,ginfo:<hex>,v9:<n>,regions:<n>,style:<set|none>,filling:<yes|no>,edges:<none|retired|active|unresolved>`.
+    /// `edges` says whether an `Edge` names the face, and whether every one
+    /// that does is a retired edge no link record reaches; `unresolved`
+    /// where this graph's edges could not be read. A field the record lacks
+    /// reads `?`, and a surface pointer that is null or does not resolve
+    /// reads `null` or `unresolved`. It describes; it decides nothing.
+    pub fn unbounded_kind(&self, graph: &ObjectGraph, face_index: usize) -> String {
+        let Some(fields) = graph
+            .objects
+            .get(face_index)
+            .and_then(|face| face.fields.as_object())
+        else {
+            return "unreadable".to_string();
+        };
+        let surf = match fields
+            .get("m_pSurf")
+            .map(|value| pointer(graph, face_index, value))
+        {
+            Some(Ok(Some(index))) => graph
+                .objects
+                .get(index)
+                .map_or("unresolved", |object| object.class_name.as_str()),
+            Some(Ok(None)) => "null",
+            Some(Err(_)) => "unresolved",
+            None => "?",
+        };
+        let ginfo = fields
+            .get("m_GInfo")
+            .and_then(Fv::as_object)
+            .and_then(|v| v.get("m_flags"))
+            .and_then(Fv::as_u64)
+            .map_or_else(|| "?".to_string(), |flags| format!("{flags:#x}"));
+        let v9 = fields
+            .get("m_faceFlags_v9")
+            .and_then(Fv::as_u64)
+            .map_or_else(|| "?".to_string(), |flags| flags.to_string());
+        let regions = fields
+            .get("m_faceRegions")
+            .and_then(Fv::as_array)
+            .map_or_else(|| "?".to_string(), |items| items.len().to_string());
+        let style = match fields.get("m_renderStyleId") {
+            None => "?",
+            Some(value) if is_minus_one_id(Some(value)) => "none",
+            Some(_) => "set",
+        };
+        let filling = match (
+            fields.get("m_pGFilling"),
+            fields.get("m_oBackgroundFilling"),
+        ) {
+            (Some(g), Some(b)) if is_null_pointer(Some(g)) && is_null_pointer(Some(b)) => "no",
+            (Some(_), Some(_)) => "yes",
+            _ => "?",
+        };
+        let edges = if self.malformed || self.link_error {
+            "unresolved"
+        } else {
+            match self.named.get(&face_index) {
+                None => "none",
+                Some(false) => "retired",
+                Some(true) => "active",
+            }
+        };
+        format!(
+            "surf:{surf},ginfo:{ginfo},v9:{v9},regions:{regions},style:{style},filling:{filling},edges:{edges}"
+        )
+    }
 }
 
 /// The face's own record is the observed shape: its flags, no regions, no
