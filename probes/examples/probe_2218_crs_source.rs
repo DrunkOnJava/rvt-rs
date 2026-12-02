@@ -19,7 +19,7 @@
 //! entries with no code, as its export writes no map conversion.
 //!
 //! Output, one line per item:
-//!   setup <stream> @<offset> epsg=<code|empty|none> crs=<name|empty|none> site_placement=<n|none>
+//!   setup <stream> @<offset> epsg=<code|empty|none> crs=<name|empty|none> site_placement=<n|none> name=<JSON string|none>
 //!                                 each stored setup (a JSON object holding `IFCVersion`)
 //!   setups <n>                    how many were found (copies of one setup count apart)
 //!   count <text> u16=<n> u8=<n>   occurrences over every partition, in UTF-16LE and UTF-8, of the
@@ -28,8 +28,11 @@
 //!                                 `ProjectedCoordinateSystem` and `EPSG Code`
 //!   unread <stream>: <error>      a partition that could not be inflated
 //!
-//! A setup can hold local file paths and its own name, so only these three keys
-//! are printed. `site_placement` is revit-ifc's `SiteTransformBasis`
+//! A setup can hold local file paths, so only these three keys and its name are
+//! printed. The name is what Revit's export takes to pick a stored setup (the
+//! ADN exporter app bundle's `exportSettingName`); it is typed by whoever saved
+//! the setup, so run this only on files whose contents are public (Measure's
+//! reference models; never a held-out or Snowdon file). `site_placement` is revit-ifc's `SiteTransformBasis`
 //! (`Source/Revit.IFC.Common/Enums/CommonEnum.cs`).
 //!
 //! Verify: compare each `setup` line's `epsg` with the `IFCPROJECTEDCRS` name in
@@ -86,10 +89,13 @@ fn main() -> anyhow::Result<()> {
             for setup in setups {
                 found += 1;
                 println!(
-                    "setup {stream} @{start} epsg={} crs={} site_placement={}",
+                    "setup {stream} @{start} epsg={} crs={} site_placement={} name={}",
                     key(setup, "GeoRefEPSGCode"),
                     key(setup, "GeoRefCRSName"),
-                    key(setup, "SitePlacement")
+                    key(setup, "SitePlacement"),
+                    setup
+                        .get("Name")
+                        .map_or_else(|| "none".to_string(), Value::to_string)
                 );
             }
         }

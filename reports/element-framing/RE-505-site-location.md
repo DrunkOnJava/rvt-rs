@@ -2,8 +2,8 @@
 
 **Date:** 2026-11-30
 **Issues:** #2218 (steps 1 and 2); requested in Discussion #2216
-**Runs:** Measure [46534572099](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46534572099) at `ccabc73b` (`probes/examples/probe_2218_geo_site.rs` with `tools/re/geo_site_vs_ifc.py`, `-f nordic=true -f scorers=none`; earlier runs 46530401453, 46531032904, 46532668755 read the same); [46536285803](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46536285803) at `eafab97a` (RE1 Electrical, Mechanical and Plumbing); [46532484889](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46532484889) (Autodesk's 2026 and 2027 sample projects, probe only); the same probe built by [probe-binaries 46533566404](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46533566404) and run, with the scorer and IfcOpenShell 0.9.0.post1, on nine local models (three of them also read on the runner); for step 2 (§6), [46596550041](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46596550041) at `dda92b43` (`probes/examples/probe_2218_crs_source.rs`, the BIM4LCA files and Core Interior).
-**Status:** positive. On all 23 models with Revit's own export that were read (ten projects, saved in Revit 2023 to 2026), the latitude, the longitude, the site's turn and its position (both offsets and the elevation) equal the export. Two have a position that is not zero: one fixed the convention, and the other, a held-out model whose prediction was registered before it was read, confirmed it exactly. On the 12 BIM4LCA files, the only ones read whose export has a map conversion, its CRS is held in export setups stored in the file, not in the site, and 10 of them store two setups naming different codes (§6). Not read: `GeoSite.m_dElevation` (§5).
+**Runs:** Measure [46534572099](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46534572099) at `ccabc73b` (`probes/examples/probe_2218_geo_site.rs` with `tools/re/geo_site_vs_ifc.py`, `-f nordic=true -f scorers=none`; earlier runs 46530401453, 46531032904, 46532668755 read the same); [46536285803](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46536285803) at `eafab97a` (RE1 Electrical, Mechanical and Plumbing); [46532484889](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46532484889) (Autodesk's 2026 and 2027 sample projects, probe only); the same probe built by [probe-binaries 46533566404](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46533566404) and run, with the scorer and IfcOpenShell 0.9.0.post1, on nine local models (three of them also read on the runner); for step 2 (§6), [46596550041](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46596550041) at `dda92b43` (`probes/examples/probe_2218_crs_source.rs`, the BIM4LCA files and Core Interior); for step 2's exports (§7), [46662034578](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46662034578) at `3a0dc7c5` (the same probe, printing each setup's name, on the office as-built file) and six Revit 2024 work items on that file on Autodesk's Design Automation, 2026-12-01.
+**Status:** positive. On all 23 models with Revit's own export that were read (ten projects, saved in Revit 2023 to 2026), the latitude, the longitude, the site's turn and its position (both offsets and the elevation) equal the export. Two have a position that is not zero: one fixed the convention, and the other, a held-out model whose prediction was registered before it was read, confirmed it exactly. On the 12 BIM4LCA files, the only ones read whose export has a map conversion, its CRS is held in export setups stored in the file, not in the site, and 10 of them store two setups naming different codes (§6). On one of them, Revit 2024 applying the 3857 setup writes the same map-conversion numbers as the published 3879 export, and two independent signs tie that export to the 3879 setup; the 3879 setup's own cloud export failed, so the same-engine comparison is not made (§7). Not read: `GeoSite.m_dElevation` (§5).
 
 ## 1. The records
 
@@ -54,7 +54,7 @@ revit-ifc saves export setups in the document as `DataStorage` elements, in the 
 ## 5. Not read, and limits
 
 - **A site that holds a CRS definition.** None is found in any file read (§6), so what Revit's export writes from it is not measured.
-- **Which stored setup an export used.** Not in the file: 10 of the 12 BIM4LCA files store two setups naming different codes (`3879` and `3857`, §6).
+- **Which stored setup an export used.** Not in the file: 10 of the 12 BIM4LCA files store two setups naming different codes (`3879` and `3857`, §6). On the office as-built file, two independent signs in the export tell its two stored setups apart, on the assumption that the export used one of them as saved (§7); it is still inferred, not read.
 - **`GeoSite.m_dElevation`** is 118 to 1,132 on the exported models, where every export writes `RefElevation` 0, and it is not the site's height in shared coordinates (that is `m_or`'s z); what it is is not read.
 - **The "Project" location** is a place near Boston with an identity transform on the 14 runner models (not checked on the local ones); on Autodesk's 2026 and 2027 samples its origin is not always zero, and on their structural samples it names the active location's `GeoSite`. What it is for is not read.
 - **Releases.** The equalities are measured on saves of Revit 2023 to 2026; the records resolve on 2026 and 2027 samples without an export to check them.
@@ -72,6 +72,34 @@ revit-ifc saves export setups in the document as `DataStorage` elements, in the 
 - On all 13, the key occurs exactly as often as the probe lists setups, so no partition holds it in another form, and neither marker occurs as UTF-16 or UTF-8 text in any partition; with `GeoSite.m_geoCoordinateSystem` empty (§4), no site CRS definition is found in any of them.
 
 **So** the CRS the BIM4LCA exports name is the setup's and is held in the `.rvt` at once: #2218's rule treated those as alternatives, and these files are both. Which stored setup an export used is not in the file. That the BIM4LCA exports used the `3879` setup is inferred (its code and its placement both match), not read, and 10 of the 12 files also store a setup naming `3857`, so a code taken from the file would be a guess on those. rvt-rs writes no map conversion. A site that holds a definition, and what Revit's export takes from it, is in no file read.
+
+## 7. Each stored setup applied by Revit itself (step 2, continued)
+
+**Run.** The office as-built file (`nordic-office-as-built`, `.rvt` sha256 `747120005b4b35c7…`) stores exactly two setups: "IFC4 Bim4LCA", naming `3879`, and "IFC4 Reference View RAVA", naming `3857`, both IFC4 Reference View (`IFCVersion` 25) with `SitePlacement` 4 (Measure [46662034578](https://github.com/DrunkOnJava/rvt-rs/actions/runs/46662034578), the probe at `3a0dc7c5`). Each was applied by Revit 2024 itself (24.3.60.12, Design Automation's `Autodesk.Revit+2024` engine) through ADN's exporter app bundle `ADN-DevTech/aps-revit-ifc-exporter-appbundle` (MIT). The setup went in as its own JSON exactly as the `.rvt` stores it: UTF-16 in `Partitions/425`, at the probe's offsets, read and passed unchanged as the bundle's `userExportSettings.json`. What each export would write was registered before any ran. Six work items ran: two asked for a setup by name and failed, and four passed it as a file, of which three exported and one failed. The exports are kept locally, not committed (sha256 below).
+
+**Two bundle facts first.**
+- Release v1.0.0 drops every georeferencing key. Its own copy of `IFCExportConfiguration.cs` has the GeoReference region commented out, and it passes Revit only the properties it declares, so its exports of both setups have no `IfcMapConversion`. Pre-release v1.1.0 (`RevitIfcExporter-debug-2024.zip`, sha256 `cb437fb3…`) passes them.
+- Asked for "IFC4 Bim4LCA" by name, once with each version, the bundle reported "Invalid input ExportSettingName" both times. The cause is not read; passing the setup as a file works.
+
+| Setup | Bundle | Result | `IfcProjectedCRS` | `IfcMapConversion` (eastings, northings, height; x axis) | `IfcElementQuantity` |
+|---|---|---|---|---|---|
+| "IFC4 Bim4LCA" (3879) | v1.0.0 | exported, georeferencing keys dropped | none | none | 12,925 |
+| "IFC4 Bim4LCA" (3879) | v1.1.0 | failed 2 min 53 s into the export | | | |
+| "IFC4 Reference View RAVA" (3857) | v1.0.0 | exported, georeferencing keys dropped | none | none | 0 |
+| "IFC4 Reference View RAVA" (3857) | v1.1.0 | exported | `'EPSG:3857','WGS84 based Mercator (spherical formulation)','WGS84'`, the setup's | 0, 0, 0; (1, 6.1230317691118863E-17) | 0 |
+| the published export (IFC 24.0.5.432) | | | `'EPSG:3879','ETRS89 / ETRS-GK25FIN','ETRS89/01'` | 0, 0, 0; (1, 6.1230317691118863E-17) | 12,910 |
+
+- **The 3857 setup is applied, and its numbers equal the published 3879 export's.** Every `IfcMapConversion` number is equal digit for digit. The `IfcSite` placement (origin 0, x axis (0.7623286790906052, 0.64719006870931894, 0)), `RefLatitude`, `RefLongitude` and the model context's `TrueNorth` are equal too, on all three cloud exports. On this file, whose base points sit at the origin (§5), a setup's CRS changes the CRS named and nothing in the map conversion, the site placement or the context. This is read across exporter versions (24.3.60.12 against 24.0.5.432): the same-engine comparison, against the 3879 setup's own cloud export, is not made, because that export failed.
+- **Which setup the published export used.** Two independent signs match "IFC4 Bim4LCA" and neither matches "IFC4 Reference View RAVA". The first is its georeferencing group: the code, and the CRS description and datum, which are that setup's strings exactly. The second is base quantities, which only that setup turns on. Both assume the export used one of the two stored setups as saved; that is still an inference. The published export has 12,910 `IfcElementQuantity` and that setup's cloud export 12,925. Their member, wall and space sets are equal in number (`Qto_MemberBaseQuantities` 10,003, `Qto_WallBaseQuantities` 607, `Qto_SpaceBaseQuantities` 308), while their opening sets are not (411 against 435). Both 3857 exports have none. This is one file. The setup an export used is still not in the `.rvt` (§5).
+- **The failed export.** Through v1.1.0 the 3879 setup failed partway through: Revit's export returned false. Through v1.0.0 the same setup exported in 4 min 15 s. v1.1.0's `UpdateOptions` passes Revit every setup property it declares as a named option, and v1.0.0 declares neither of these two. So two values went to Revit in the failed run and in none of the three that succeeded: its georeferencing keys, and its exchange requirement, "not defined" (the 3857 run passed `Architecture`). revit-ifc's source at `IFC_v24.3.40`, the last 24.x tag, reads the georeferencing keys only to write them and to check that a code is present (`Exporter.cs`, the context set-up and `ExportIFCMapConversion`), the same steps for both setups. Its export and common projects never read the exchange requirement from the export options, whose value stays "not defined" (`ExportOptionsCache`). The engine runs 24.3.60, so that code is not the code that ran. Base quantities meeting something v1.1.0 now passes, and a one-off failure, are not ruled out either. The bundle's failure processor drops Revit's messages, and the work item does not return Revit's journal, so the cause is not read.
+- **Not read.** The published export has 30,691 `IfcPropertySet` and every cloud export 28,598. Both setups name a user-defined property-set file outside the `.rvt`, which the cloud machine does not have. Whether that file, the version gap or something else accounts for the difference is not read. No cloud export writes `CoordinateReference` in `FILE_DESCRIPTION`, where the published one does.
+
+| Export (kept locally) | Bytes | sha256, first 16 hex digits |
+|---|---|---|
+| "IFC4 Bim4LCA", v1.0.0 | 70,996,312 | `e7be9642ce49c847` |
+| "IFC4 Reference View RAVA", v1.0.0 | 62,159,703 | `a8de72ed1b717752` |
+| "IFC4 Reference View RAVA", v1.1.0 | 60,321,720 | `0cc8a751a5f010e3` |
+| the published export, `ARK_NordicLCA_Office_Concrete_As-Built_Revit.ifc` | 83,761,311 | `b2f530eba8b4424c` |
 
 ## Artefacts
 
@@ -100,5 +128,14 @@ Step 2 (§6):
 gh workflow run measure.yml --ref main -f ref=dda92b431a606eea2f5b316f26233c4c420e112b -f base=none -f nordic=true \
   -f models="nordic-* core-interior" -f scorers=none -f probe=probe_2218_crs_source -f probe_scorer=-
 ```
+
+Step 2's exports (§7): the setup names come from
+
+```sh
+gh workflow run measure.yml --ref main -f ref=3a0dc7c5bbc70417fc20eb9bea44659ea0ae590e -f base=none -f nordic=true \
+  -f models=nordic-office-as-built -f scorers=none -f probe=probe_2218_crs_source -f probe_scorer=-
+```
+
+and each export needs an Autodesk Platform Services app with Design Automation. Make an app bundle of the bundle's v1.1.0 asset `RevitIfcExporter-debug-2024.zip`. Make an activity on `Autodesk.Revit+2024` that runs `revitcoreconsole.exe /i "$(args[inputFile].path)" /al "$(appbundles[<bundle>].path)"`. Give it the inputs `inputFile` (`input.rvt`), `inputJson` (`params.json`, `{"exportSettingName": "<setup name>", "useExportSettingFile": true}`) and `userExportSettingsFile` (`userExportSettings.json`, the setup's stored JSON), and the zipped output `ifc`.
 
 For a local-only model: build the probe with `gh workflow run probe-binaries.yml --ref <ref> -f probe=probe_2218_geo_site`, run it on the `.rvt`, and run `geo_site_vs_ifc.py` on its output and the model's export.
