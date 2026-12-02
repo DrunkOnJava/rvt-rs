@@ -1150,7 +1150,13 @@ fn refined_plane_edge(
         if kind == "SurfRev" && shared_plane_anchor_enabled() {
             return Ok((shared_endpoint == Some(i)).then_some(original[i]));
         }
-        if project(samples[i]).is_ok() {
+        // An end sample that lies on the plane where the plane's own saved sample
+        // is needs no anchor. One that lies on the plane but off that sample by
+        // less than the limit (a plane's corner rounded differently from the
+        // curved face's, measured up to 4.8e-5 ft) is anchored as one that leaves
+        // the plane is: the ring keeps the plane's own point, which its other
+        // edges meet.
+        if project(samples[i]).is_ok_and(|p| close(p, original[i])) {
             return Ok(None);
         }
         let q = evaluate(samples[i])?;
