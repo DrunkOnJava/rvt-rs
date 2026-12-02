@@ -794,7 +794,29 @@ fn attach_impl(
                 }
                 return Ok(());
             }
+            let mut mesh_body: Option<[usize; 1]> = None;
             if let Some([index]) = walls.get(&element.identity.element_id).map(Vec::as_slice) {
+                // A wall drawn as a rectangle along its line that reaches past
+                // its own whole mesh (a profile edit, an attached top or base,
+                // a join or a cut the records do not give) is drawn from its
+                // mesh, as a box is.
+                let cut_here = wall_openings
+                    .get(index)
+                    .is_some_and(|held| !held.boxes.is_empty());
+                if !wall_mesh_partial(&element.meshes)
+                    && wall_body_exceeds_mesh(
+                        &model.entities[*index],
+                        &element.meshes.primitives,
+                        if cut_here {
+                            WALL_BODY_FILL_MIN
+                        } else {
+                            WALL_UNCUT_FILL_MIN
+                        },
+                    )
+                {
+                    report.candidates += 1;
+                    mesh_body = Some([*index]);
+                }
                 let held = wall_openings.get(index);
                 let frame = held.map_or(WallFrame { turn: 0.0 }, |held| held.frame);
                 let boxes: &[OpeningBox] = held.map_or(&[], |held| held.boxes.as_slice());
@@ -817,7 +839,6 @@ fn attach_impl(
                     wall_quantities.push((*index, found));
                 }
             }
-            let mut mesh_body: Option<[usize; 1]> = None;
             if let Some([index]) = beam_lines
                 .get(&element.identity.element_id)
                 .map(Vec::as_slice)
@@ -826,8 +847,17 @@ fn attach_impl(
                 // #2158: a body many times the beam's own mesh across its line
                 // is a record box that holds more than the beam: drawn from its
                 // mesh, as a box is.
+                let hollow = whole
+                    && box_holds_hollow_mesh(&model.entities[*index], &element.meshes.primitives);
+                // A beam whose saved graphics hold no surface (a family of
+                // void forms only, which cuts its hosts and which Revit does
+                // not draw) keeps its body, and says so.
+                if whole && element.meshes.primitives.is_empty() {
+                    refusals.push((*index, SAVED_MESH_NO_MESH.to_string()));
+                }
                 if whole
-                    && box_section_holds_more(&model.entities[*index], &element.meshes.primitives)
+                    && (box_section_holds_more(&model.entities[*index], &element.meshes.primitives)
+                        || hollow)
                 {
                     report.candidates += 1;
                     mesh_body = Some([*index]);
@@ -1214,6 +1244,198 @@ fn box_section_holds_more(entity: &IfcEntity, primitives: &[Primitive]) -> bool 
         mesh.is_finite() && mesh > 0.0 && size > BEAM_BOX_SECTION_MESH_RATIO * mesh
     };
     exceeds(width, extent(across)) || exceeds(depth, extent(up))
+}
+
+/// How much of the rectangle a beam drawn along its line is swept as its own
+/// saved mesh must fill, section for section, for the rectangle to stay its
+/// body. A plain rectangular beam's mesh fills it to within its notches and
+/// the single-precision corners. A hollow or arched section modelled as
+/// structural framing (a tunnel lining's ring, an arched end wall, a
+/// segment-shaped fill) fills well under that, and Revit draws the ring, the
+/// arch or the segment.
+const BEAM_SECTION_FILL_MIN: f64 = 0.9;
+
+/// The unit direction of the line `entity`, a beam drawn along its line, runs
+/// along: its swept body's directrix, its I or tube section's extrusion axis,
+/// or, for a level rectangle, its rotation in plan (as [`box_section_holds_more`]
+/// reads it). None for another body.
+fn beam_line_direction(entity: &IfcEntity) -> Option<[f64; 3]> {
+    let IfcEntity::BuildingElement {
+        rotation_radians,
+        solid_shape,
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    let unit = |v: [f64; 3]| {
+        let norm = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        (norm.is_finite() && norm > 0.0).then(|| [v[0] / norm, v[1] / norm, v[2] / norm])
+    };
+    match solid_shape {
+        Some(SolidShape::SweptPath {
+            directrix_points_feet,
+            ..
+        }) => match directrix_points_feet.as_slice() {
+            [a, b] => unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]),
+            _ => None,
+        },
+        Some(SolidShape::PlacedExtrusion { axis, .. }) => unit(*axis),
+        Some(_) => None,
+        None => {
+            let (sin, cos) = rotation_radians.unwrap_or(0.0).sin_cos();
+            Some([cos, sin, 0.0])
+        }
+    }
+}
+
+/// The volume of a mesh, cubic feet, measured from its vertices' centre.
+fn mesh_volume(primitives: &[Primitive]) -> Option<f64> {
+    let (mut sum, mut n) = ([0.0; 3], 0.0);
+    for v in primitives.iter().flat_map(|p| p.vertices.iter()) {
+        sum = [sum[0] + v[0], sum[1] + v[1], sum[2] + v[2]];
+        n += 1.0;
+    }
+    if n == 0.0 {
+        return None;
+    }
+    oriented_mesh_volume(primitives, [sum[0] / n, sum[1] / n, sum[2] / n])
+}
+
+/// How much of the rectangle `entity` (a beam drawn along its line, of
+/// `SectionWidth` by `SectionDepth`) its mesh `primitives` fills: the mesh's
+/// volume over its run along the line, divided by the rectangle's area. None
+/// where the width, the depth, the line or the mesh's volume is missing.
+fn beam_section_fill(entity: &IfcEntity, primitives: &[Primitive]) -> Option<f64> {
+    let IfcEntity::BuildingElement {
+        property_set: Some(set),
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    let length = |name: &str| {
+        set.properties
+            .iter()
+            .find(|property| property.name == name)
+            .and_then(|property| match property.value {
+                PropertyValue::LengthFeet(value) => Some(value),
+                _ => None,
+            })
+    };
+    let area = length("SectionWidth")? * length("SectionDepth")?;
+    let d = beam_line_direction(entity)?;
+    let (low, high) = primitives
+        .iter()
+        .flat_map(|primitive| primitive.vertices.iter())
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
+            let along = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
+            (low.min(along), high.max(along))
+        });
+    let run = high - low;
+    let volume = mesh_volume(primitives)?;
+    let fill = volume / (run * area);
+    (fill.is_finite() && area > 0.0 && run > 0.0).then_some(fill)
+}
+
+/// Whether `entity`, a beam drawn along its line as a rectangle, holds a mesh
+/// that fills less than [`BEAM_SECTION_FILL_MIN`] of that rectangle: its
+/// section is another shape (a ring, a horseshoe, an arch, a segment), which
+/// the mesh draws and the rectangle does not.
+fn box_holds_hollow_mesh(entity: &IfcEntity, primitives: &[Primitive]) -> bool {
+    body_is_rectangle(entity)
+        && beam_section_fill(entity, primitives).is_some_and(|fill| fill < BEAM_SECTION_FILL_MIN)
+}
+
+/// Whether `entity`'s body is a plain rectangle's extrusion or sweep: a beam
+/// drawn as its type's I or tube section, or any other profile, is Revit's own
+/// form for that section and keeps it, whatever its mesh fills.
+fn body_is_rectangle(entity: &IfcEntity) -> bool {
+    let IfcEntity::BuildingElement {
+        extrusion,
+        solid_shape,
+        ..
+    } = entity
+    else {
+        return false;
+    };
+    let rectangle = |profile: &ProfileDef| matches!(profile, ProfileDef::Rectangle { .. });
+    match solid_shape {
+        Some(SolidShape::SweptPath { profile, .. })
+        | Some(SolidShape::PlacedExtrusion { profile, .. }) => rectangle(profile),
+        Some(_) => false,
+        None => extrusion
+            .as_ref()
+            .is_some_and(|e| e.profile_override.as_ref().is_none_or(rectangle)),
+    }
+}
+
+/// How far, feet, a wall's rectangle may reach past its own saved mesh along
+/// its line, across it or up, before the mesh is taken as its body: the larger
+/// of this and [`WALL_BODY_OVERRUN_RATIO`] of the mesh's extent. Joins that the
+/// records resolve differently from Revit move an end by half a wall's
+/// thickness at most; a profile edit or an attached top moves it by metres.
+const WALL_BODY_OVERRUN_FEET: f64 = 0.5;
+/// See [`WALL_BODY_OVERRUN_FEET`].
+const WALL_BODY_OVERRUN_RATIO: f64 = 0.05;
+/// How little of a wall's rectangle its mesh may fill before the mesh is its
+/// body whatever its extents: a sloped or stepped profile (a stair's infill
+/// wall) or a wall cut by void forms the records do not give.
+const WALL_BODY_FILL_MIN: f64 = 0.5;
+/// [`WALL_BODY_FILL_MIN`] for a wall rvt-rs cuts no opening in: its mesh's
+/// holes are then cuts the records do not give (a tunnel through a diaphragm
+/// wall, a void form), and a tenth less than its rectangle is one.
+const WALL_UNCUT_FILL_MIN: f64 = 0.9;
+
+/// Whether `entity`, a wall drawn as a plain rectangle extruded up (no swept
+/// or arc body), reaches past its saved mesh `primitives` along its line,
+/// across it or up by more than [`WALL_BODY_OVERRUN_FEET`] /
+/// [`WALL_BODY_OVERRUN_RATIO`], or its mesh fills less than
+/// [`WALL_BODY_FILL_MIN`] of it.
+fn wall_body_exceeds_mesh(entity: &IfcEntity, primitives: &[Primitive], fill_min: f64) -> bool {
+    let IfcEntity::BuildingElement {
+        extrusion: Some(extrusion),
+        solid_shape: None,
+        rotation_radians,
+        ..
+    } = entity
+    else {
+        return false;
+    };
+    let (length, width) = match &extrusion.profile_override {
+        None => (extrusion.width_feet, extrusion.depth_feet),
+        Some(ProfileDef::Rectangle {
+            width_feet,
+            depth_feet,
+        }) => (*width_feet, *depth_feet),
+        Some(_) => return false,
+    };
+    let height = extrusion.height_feet;
+    if primitives.is_empty() || !(length > 0.0 && width > 0.0 && height > 0.0) {
+        return false;
+    }
+    let (sin, cos) = rotation_radians.unwrap_or(0.0).sin_cos();
+    let extent = |axis: [f64; 3]| {
+        let (low, high) = primitives
+            .iter()
+            .flat_map(|primitive| primitive.vertices.iter())
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
+                let along = v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2];
+                (low.min(along), high.max(along))
+            });
+        high - low
+    };
+    let over = |body: f64, mesh: f64| {
+        mesh.is_finite() && body - mesh > WALL_BODY_OVERRUN_FEET.max(WALL_BODY_OVERRUN_RATIO * mesh)
+    };
+    let along = extent([cos, sin, 0.0]);
+    let across = extent([-sin, cos, 0.0]);
+    let up = extent([0.0, 0.0, 1.0]);
+    let fill = mesh_volume(primitives).map(|volume| volume / (length * width * height));
+    over(length, along)
+        || over(width, across)
+        || over(height, up)
+        || fill.is_some_and(|fill| fill < fill_min)
 }
 
 /// How far a column's box volume may differ from the volume of the mesh Revit
@@ -2745,5 +2967,185 @@ fn raise_embed_host(
                 value: PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into()),
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod hollow_and_overrun_tests {
+    use super::super::entities::Extrusion;
+    use super::*;
+
+    /// A box from `min` to `max` as 6 quads, normals out of the solid; with
+    /// `cavity` the normals point into the box (the inner face of a hollow).
+    fn box_primitive(min: [f64; 3], max: [f64; 3], cavity: bool) -> Primitive {
+        let s = if cavity { -1.0 } else { 1.0 };
+        let c = |x: usize, y: usize, z: usize| {
+            [
+                if x == 0 { min[0] } else { max[0] },
+                if y == 0 { min[1] } else { max[1] },
+                if z == 0 { min[2] } else { max[2] },
+            ]
+        };
+        let faces: [([[usize; 3]; 4], [f64; 3]); 6] = [
+            ([[0, 0, 0], [0, 1, 0], [0, 1, 1], [0, 0, 1]], [-s, 0.0, 0.0]),
+            ([[1, 0, 0], [1, 0, 1], [1, 1, 1], [1, 1, 0]], [s, 0.0, 0.0]),
+            ([[0, 0, 0], [0, 0, 1], [1, 0, 1], [1, 0, 0]], [0.0, -s, 0.0]),
+            ([[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]], [0.0, s, 0.0]),
+            ([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], [0.0, 0.0, -s]),
+            ([[0, 0, 1], [0, 1, 1], [1, 1, 1], [1, 0, 1]], [0.0, 0.0, s]),
+        ];
+        let mut vertices = Vec::new();
+        let mut normals = Vec::new();
+        let mut triangles = Vec::new();
+        for (corners, normal) in faces {
+            let base = vertices.len() as u32;
+            for [x, y, z] in corners {
+                vertices.push(c(x, y, z));
+                normals.push(normal);
+            }
+            triangles.push([base, base + 1, base + 2]);
+            triangles.push([base, base + 2, base + 3]);
+        }
+        Primitive {
+            source_owner_id: None,
+            object_index: 0,
+            face_tag: 0,
+            render_style_id: 0,
+            material_id: None,
+            vertices,
+            normals,
+            triangles,
+            hidden: false,
+            filtered: false,
+        }
+    }
+
+    fn element(ifc_type: &str, properties: Vec<Property>, extrusion: Extrusion) -> IfcEntity {
+        IfcEntity::BuildingElement {
+            ifc_type: ifc_type.into(),
+            name: "test".into(),
+            type_guid: Some("1".into()),
+            predefined_type: None,
+            storey_index: None,
+            material_index: None,
+            property_set: Some(PropertySet {
+                name: "Pset_Test".into(),
+                properties,
+            }),
+            location_feet: Some([0.0; 3]),
+            rotation_radians: None,
+            extrusion: Some(extrusion),
+            host_element_index: None,
+            material_layer_set_index: None,
+            material_profile_set_index: None,
+            solid_shape: None,
+            representation_map_index: None,
+        }
+    }
+
+    fn length(name: &str, feet: f64) -> Property {
+        Property {
+            name: name.into(),
+            value: PropertyValue::LengthFeet(feet),
+        }
+    }
+
+    /// A level beam along x, 20 ft long, drawn as a 6 by 8 ft rectangle.
+    fn beam() -> IfcEntity {
+        element(
+            "IFCBEAM",
+            vec![length("SectionWidth", 6.0), length("SectionDepth", 8.0)],
+            Extrusion::rectangle(6.0, 8.0, 20.0),
+        )
+    }
+
+    #[test]
+    fn a_solid_rectangular_beam_keeps_its_rectangle() {
+        let mesh = [box_primitive([0.0, 0.0, 0.0], [20.0, 6.0, 8.0], false)];
+        let fill = beam_section_fill(&beam(), &mesh).unwrap();
+        assert!((fill - 1.0).abs() < 1e-9, "{fill}");
+        assert!(!box_holds_hollow_mesh(&beam(), &mesh));
+    }
+
+    #[test]
+    fn a_shorter_solid_beam_keeps_its_rectangle() {
+        // Cut back at its joins: the section still fills the rectangle.
+        let mesh = [box_primitive([1.0, 0.0, 0.0], [18.0, 6.0, 8.0], false)];
+        assert!(!box_holds_hollow_mesh(&beam(), &mesh));
+    }
+
+    #[test]
+    fn a_hollow_beam_is_drawn_from_its_mesh() {
+        // A tube: 6 by 8 outside, 0.5 ft wall (a tunnel lining's ring).
+        let mesh = [
+            box_primitive([0.0, 0.0, 0.0], [20.0, 6.0, 8.0], false),
+            box_primitive([0.0, 0.5, 0.5], [20.0, 5.5, 7.5], true),
+        ];
+        let fill = beam_section_fill(&beam(), &mesh).unwrap();
+        assert!((fill - (48.0 - 35.0) / 48.0).abs() < 1e-9, "{fill}");
+        assert!(box_holds_hollow_mesh(&beam(), &mesh));
+    }
+
+    #[test]
+    fn a_beam_drawn_as_another_profile_keeps_it() {
+        // An I or tube section's mesh fills a fraction of its outside
+        // rectangle; that profile is the beam's own form.
+        let mut entity = beam();
+        if let IfcEntity::BuildingElement {
+            extrusion: Some(extrusion),
+            ..
+        } = &mut entity
+        {
+            extrusion.profile_override = Some(ProfileDef::Circle { radius_feet: 3.0 });
+        }
+        let mesh = [
+            box_primitive([0.0, 0.0, 0.0], [20.0, 6.0, 8.0], false),
+            box_primitive([0.0, 0.5, 0.5], [20.0, 5.5, 7.5], true),
+        ];
+        assert!(!box_holds_hollow_mesh(&entity, &mesh));
+    }
+
+    #[test]
+    fn a_beam_without_its_section_sizes_is_left_alone() {
+        let entity = element("IFCBEAM", vec![], Extrusion::rectangle(6.0, 8.0, 20.0));
+        let mesh = [box_primitive([0.0, 0.0, 0.0], [20.0, 1.0, 1.0], false)];
+        assert!(!box_holds_hollow_mesh(&entity, &mesh));
+    }
+
+    /// A wall along x, 20 ft long, 1 ft thick, 10 ft high.
+    fn wall() -> IfcEntity {
+        element("IFCWALL", vec![], Extrusion::rectangle(20.0, 1.0, 10.0))
+    }
+
+    #[test]
+    fn a_wall_as_long_as_its_mesh_keeps_its_rectangle() {
+        let mesh = [box_primitive([0.0, 0.0, 0.0], [20.0, 1.0, 10.0], false)];
+        assert!(!wall_body_exceeds_mesh(&wall(), &mesh, WALL_UNCUT_FILL_MIN));
+        // A join resolved half a thickness off is not an overrun.
+        let mesh = [box_primitive([0.0, 0.0, 0.0], [19.5, 1.0, 10.0], false)];
+        assert!(!wall_body_exceeds_mesh(&wall(), &mesh, WALL_UNCUT_FILL_MIN));
+    }
+
+    #[test]
+    fn a_wall_longer_or_taller_than_its_mesh_is_drawn_from_it() {
+        let shorter = [box_primitive([0.0, 0.0, 0.0], [12.0, 1.0, 10.0], false)];
+        assert!(wall_body_exceeds_mesh(
+            &wall(),
+            &shorter,
+            WALL_BODY_FILL_MIN
+        ));
+        let lower = [box_primitive([0.0, 0.0, 0.0], [20.0, 1.0, 7.5], false)];
+        assert!(wall_body_exceeds_mesh(&wall(), &lower, WALL_BODY_FILL_MIN));
+    }
+
+    #[test]
+    fn a_hole_counts_only_in_a_wall_rvt_rs_does_not_cut() {
+        // Two pieces with a 3 ft gap between them: a tunnel through the wall.
+        let mesh = [
+            box_primitive([0.0, 0.0, 0.0], [8.0, 1.0, 10.0], false),
+            box_primitive([11.0, 0.0, 0.0], [20.0, 1.0, 10.0], false),
+        ];
+        assert!(wall_body_exceeds_mesh(&wall(), &mesh, WALL_UNCUT_FILL_MIN));
+        assert!(!wall_body_exceeds_mesh(&wall(), &mesh, WALL_BODY_FILL_MIN));
     }
 }
