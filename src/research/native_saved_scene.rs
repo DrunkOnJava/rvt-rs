@@ -22,7 +22,8 @@ use std::sync::Mutex;
 /// included, and `m_id`. A decode that keeps a field reads it, and checks it, as
 /// the full decode does, so a graph that is refused is refused for the same
 /// reason; what is left out reads as absent. A reader added to those modules
-/// that takes another field of these graphs must add its name here: CI fails
+/// that takes another field of these graphs must add it to the matching
+/// projection list: CI fails
 /// when the names differ (`tools/ci/saved-graphics-fields.py` holds the `m_`
 /// literals of the seven modules against this list), and Measure's
 /// `ifc.sha256` of the 126 exports moves when it does not, on the routes an
@@ -112,9 +113,31 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
     "m_yVec",
     "m_zVec",
 ];
-/// [`SAVED_GRAPHICS_FIELDS`] for a record of any class.
+// Reading assets adds these fields only on the research path. The normal
+// traversal keeps the same projection and consumes the same graph budget.
+const SAVED_RENDERED_ASSET_FIELDS: &[&str] = &["m_eAssetType", "m_oAsset", "m_pEdges", "m_sName"];
+
 fn saved_graphics_fields(_class: &str) -> Option<&'static [&'static str]> {
     Some(SAVED_GRAPHICS_FIELDS)
+}
+
+fn rendered_asset_graphics_fields(_class: &str) -> Option<&'static [&'static str]> {
+    static FIELDS: std::sync::OnceLock<Vec<&str>> = std::sync::OnceLock::new();
+    Some(FIELDS.get_or_init(|| {
+        SAVED_GRAPHICS_FIELDS
+            .iter()
+            .chain(SAVED_RENDERED_ASSET_FIELDS)
+            .copied()
+            .collect()
+    }))
+}
+
+fn graphics_fields(policy: Option<SavedMeshRecovery>) -> native_document::GraphFields {
+    if native_saved_mesh::recovery::rendered_assets_enabled_for(policy) {
+        rendered_asset_graphics_fields
+    } else {
+        saved_graphics_fields
+    }
 }
 #[derive(Debug, Serialize)]
 pub struct SavedElement {
@@ -382,7 +405,7 @@ fn extract_impl(
     opts.channels = BTreeSet::from([103]);
     // Each element's `source` below carries its record's body digest.
     opts.record_extras = true;
-    opts.graph_fields = Some(saved_graphics_fields);
+    opts.graph_fields = Some(graphics_fields(None));
     let mut records = BTreeMap::<u64, Record>::new();
     let first = native_document::extract_graphs(file, &opts, |r| {
         ensure!(
@@ -646,7 +669,7 @@ pub(crate) fn extract_in_batches_with_recovery(
     let mut opts = options.clone();
     opts.channels = BTreeSet::from([103]);
     opts.record_extras = true;
-    opts.graph_fields = Some(saved_graphics_fields);
+    opts.graph_fields = Some(graphics_fields(recovery));
     // The pass walks the partitions once for each batch it reads. It inflates
     // them as it walks and the handle keeps no copy of them, which at this
     // stage was 36% to 43% of the largest files' peak resident memory (#1694).
