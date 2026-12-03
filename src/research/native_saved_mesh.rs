@@ -3503,6 +3503,11 @@ fn strip_mesh(
 /// fall on every ring point (`tessellation_axis` takes them), so each ring edge crosses
 /// a strip whole or not at all, and the strip is covered between its crossings taken
 /// in pairs by height (even-odd): a hole and separate regions alike.
+///
+/// Even-odd fills the part two crossing rings share, so rings that cross are first
+/// found ([`crossing_trim_rings`]): those enclosed together by a ring none of them
+/// crosses (cutouts that overlap, #2248) are drawn as their union; any other crossing
+/// (a cutout across the outer boundary, pieces that overlap) is refused.
 fn band_mesh(
     rings: &[Vec<[f64; 2]>],
     u_values: &[f64],
@@ -3511,41 +3516,33 @@ fn band_mesh(
     eval: impl Fn(f64, f64) -> [f64; 3],
     [x_vec, y_vec]: [[f64; 3]; 2],
 ) -> Result<CylinderStrips> {
-    const TOL: f64 = 1e-9;
     let edges: usize = rings.iter().map(Vec::len).sum();
     // Each strip reads every edge: bound the work a hostile file can ask.
     ensure!(
         u_values.len().saturating_mul(edges) <= 20_000_000,
         "cylinder trim strip budget exceeded"
     );
+    let groups = crossing_trim_rings(rings, u_values)?;
     let sign = if orient { handed } else { -handed };
     let mut vertices = Vec::new();
     let mut normals = Vec::new();
     let mut triangles = Vec::new();
     for w in u_values.windows(2) {
         let (w0, w1) = (w[0], w[1]);
-        let mid = w0 + (w1 - w0) / 2.;
+        let by_ring = strip_crossings(rings, w0, w1);
         let mut crossings: Vec<[f64; 2]> = Vec::new();
-        for ring in rings {
-            for (a, b) in ring
-                .iter()
-                .zip(ring.iter().cycle().skip(1))
-                .take(ring.len())
-            {
-                let (lo, hi) = if a[0] <= b[0] { (*a, *b) } else { (*b, *a) };
-                // Endpoint tolerance checks that the edge spans the strip.
-                // The midpoint keeps nearby edges outside a narrow strip from
-                // contributing a crossing through that tolerance.
-                if lo[0] > w0 + TOL || hi[0] < w1 - TOL || lo[0] >= mid || hi[0] <= mid {
-                    continue;
-                }
-                // A strip edge can fall up to the grid's 1e-12 join outside the ring edge,
-                // which on an edge that narrow in U is a large share of its height: the
-                // crossing is kept on the edge.
-                let at = |u: f64| {
-                    lo[1] + (hi[1] - lo[1]) * ((u - lo[0]) / (hi[0] - lo[0])).clamp(0., 1.)
-                };
-                crossings.push([at(w0), at(w1)]);
+        for (ring, found) in by_ring.iter().enumerate() {
+            if !groups.iter().any(|group| group.contains(&ring)) {
+                crossings.extend_from_slice(found);
+            }
+        }
+        for group in &groups {
+            let mut spans = Vec::new();
+            for &ring in group {
+                spans.extend(ring_spans(&by_ring[ring])?);
+            }
+            for [below, above] in union_of_spans(spans)? {
+                crossings.extend([below, above]);
             }
         }
         ensure!(
@@ -3555,7 +3552,8 @@ fn band_mesh(
         crossings.sort_by(|a, b| (a[0] + a[1]).total_cmp(&(b[0] + b[1])));
         for pair in crossings.chunks_exact(2) {
             let (below, above) = (pair[0], pair[1]);
-            if (above[0] - below[0]).abs() <= TOL && (above[1] - below[1]).abs() <= TOL {
+            if (above[0] - below[0]).abs() <= STRIP_TOL && (above[1] - below[1]).abs() <= STRIP_TOL
+            {
                 continue;
             }
             let base = u32::try_from(vertices.len()).context("cylinder vertex count overflow")?;
@@ -3589,6 +3587,180 @@ fn band_mesh(
     }
     ensure!(!triangles.is_empty(), "empty cylinder trim");
     Ok((vertices, normals, triangles))
+}
+
+/// The height tolerance of [`band_mesh`]'s strips.
+const STRIP_TOL: f64 = 1e-9;
+
+/// Where each ring's edges cross the strip from `w0` to `w1`, as heights at its two
+/// sides, by ring.
+fn strip_crossings(rings: &[Vec<[f64; 2]>], w0: f64, w1: f64) -> Vec<Vec<[f64; 2]>> {
+    let mid = w0 + (w1 - w0) / 2.;
+    rings
+        .iter()
+        .map(|ring| {
+            let mut found = Vec::new();
+            for (a, b) in ring
+                .iter()
+                .zip(ring.iter().cycle().skip(1))
+                .take(ring.len())
+            {
+                let (lo, hi) = if a[0] <= b[0] { (*a, *b) } else { (*b, *a) };
+                // Endpoint tolerance checks that the edge spans the strip.
+                // The midpoint keeps nearby edges outside a narrow strip from
+                // contributing a crossing through that tolerance.
+                if lo[0] > w0 + STRIP_TOL || hi[0] < w1 - STRIP_TOL || lo[0] >= mid || hi[0] <= mid
+                {
+                    continue;
+                }
+                // A strip edge can fall up to the grid's 1e-12 join outside the ring edge,
+                // which on an edge that narrow in U is a large share of its height: the
+                // crossing is kept on the edge.
+                let at = |u: f64| {
+                    lo[1] + (hi[1] - lo[1]) * ((u - lo[0]) / (hi[0] - lo[0])).clamp(0., 1.)
+                };
+                found.push([at(w0), at(w1)]);
+            }
+            found
+        })
+        .collect()
+}
+
+/// The spans of one strip a single ring covers: its crossings taken in pairs by
+/// height, each as `[below, above]`.
+fn ring_spans(crossings: &[[f64; 2]]) -> Result<Vec<[[f64; 2]; 2]>> {
+    ensure!(
+        crossings.len().is_multiple_of(2),
+        "cylinder trim ring crosses a strip an odd number of times"
+    );
+    let mut sorted = crossings.to_vec();
+    sorted.sort_by(|a, b| (a[0] + a[1]).total_cmp(&(b[0] + b[1])));
+    Ok(sorted.chunks_exact(2).map(|p| [p[0], p[1]]).collect())
+}
+
+/// The rings of a cylinder face that cross, in groups each to be drawn as its union;
+/// an error where a crossing has no such reading. Two rings cross where they share
+/// area and neither lies inside the other, read strip by strip at both sides of each
+/// strip, where the spans are exact: a ring that lies inside another in one strip and
+/// beside it in the next crosses it, though no single strip shows it. A group is drawn
+/// as its union only where one ring that crosses none of it encloses every ring of it
+/// (cutouts of one boundary, or pieces in one cutout): of rings that cross with
+/// nothing round them, which is an outer boundary and which a cutout is not known.
+fn crossing_trim_rings(rings: &[Vec<[f64; 2]>], u_values: &[f64]) -> Result<Vec<Vec<usize>>> {
+    // `flags[i * n + j]`: a span of ring `i` shares height with one of ring `j`
+    // (`SHARES`), or lies inside none of ring `j`'s (`OUTSIDE`).
+    const SHARES: u8 = 1;
+    const OUTSIDE: u8 = 2;
+    let n = rings.len();
+    if n < 2 {
+        return Ok(Vec::new());
+    }
+    let mut flags = vec![0u8; n.checked_mul(n).context("cylinder trim ring count")?];
+    let mut work = 0usize;
+    for w in u_values.windows(2) {
+        let by_ring = strip_crossings(rings, w[0], w[1]);
+        let spans = by_ring
+            .iter()
+            .map(|c| ring_spans(c))
+            .collect::<Result<Vec<_>>>()?;
+        for side in 0..2 {
+            for i in 0..n {
+                for j in 0..n {
+                    if i == j || spans[i].is_empty() {
+                        continue;
+                    }
+                    work += spans[i].len() * spans[j].len().max(1);
+                    ensure!(work <= 20_000_000, "cylinder trim strip budget exceeded");
+                    for a in &spans[i] {
+                        let (a0, a1) = (a[0][side], a[1][side]);
+                        let mut inside = false;
+                        for b in &spans[j] {
+                            let (b0, b1) = (b[0][side], b[1][side]);
+                            if a1.min(b1) - a0.max(b0) > STRIP_TOL {
+                                flags[i * n + j] |= SHARES;
+                            }
+                            inside |= b0 <= a0 + STRIP_TOL && a1 <= b1 + STRIP_TOL;
+                        }
+                        if !inside {
+                            flags[i * n + j] |= OUTSIDE;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let crosses = |i: usize, j: usize| {
+        flags[i * n + j] & SHARES != 0
+            && flags[i * n + j] & OUTSIDE != 0
+            && flags[j * n + i] & OUTSIDE != 0
+    };
+    let encloses = |outer: usize, ring: usize| flags[ring * n + outer] & OUTSIDE == 0;
+    // Rings joined by crossings, smallest index as each group's root.
+    let mut root: Vec<usize> = (0..n).collect();
+    fn find(root: &mut [usize], mut i: usize) -> usize {
+        while root[i] != i {
+            root[i] = root[root[i]];
+            i = root[i];
+        }
+        i
+    }
+    for i in 0..n {
+        for j in i + 1..n {
+            if crosses(i, j) {
+                let (a, b) = (find(&mut root, i), find(&mut root, j));
+                root[a.max(b)] = a.min(b);
+            }
+        }
+    }
+    let mut groups: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for i in 0..n {
+        let r = find(&mut root, i);
+        groups.entry(r).or_default().push(i);
+    }
+    let groups: Vec<Vec<usize>> = groups.into_values().filter(|g| g.len() > 1).collect();
+    for group in &groups {
+        ensure!(
+            (0..n)
+                .any(|outer| !group.contains(&outer)
+                    && group.iter().all(|&ring| encloses(outer, ring))),
+            "cylinder trim rings cross"
+        );
+    }
+    Ok(groups)
+}
+
+/// The union of spans of one strip, `[below, above]` each, as disjoint spans; an error
+/// where two of them change order inside the strip, which a span of the strip cannot
+/// draw.
+fn union_of_spans(mut spans: Vec<[[f64; 2]; 2]>) -> Result<Vec<[[f64; 2]; 2]>> {
+    // Whether `a` is at or below `b` on both sides of the strip; an error where it is
+    // on one side only.
+    let at_or_below = |a: [f64; 2], b: [f64; 2]| -> Result<bool> {
+        let sides = [a[0] <= b[0] + STRIP_TOL, a[1] <= b[1] + STRIP_TOL];
+        ensure!(
+            sides[0] == sides[1],
+            "cylinder trim rings cross inside a strip"
+        );
+        Ok(sides[0])
+    };
+    spans.sort_by(|a, b| (a[0][0] + a[0][1]).total_cmp(&(b[0][0] + b[0][1])));
+    let mut out: Vec<[[f64; 2]; 2]> = Vec::new();
+    for span in spans {
+        if let Some(last) = out.last_mut() {
+            ensure!(
+                at_or_below(last[0], span[0])?,
+                "cylinder trim rings cross inside a strip"
+            );
+            if at_or_below(span[0], last[1])? {
+                if !at_or_below(span[1], last[1])? {
+                    last[1] = span[1];
+                }
+                continue;
+            }
+        }
+        out.push(span);
+    }
+    Ok(out)
 }
 
 /// The part of `ring` on one side of `u = at`: `u >= at` where `lower`, else
@@ -4901,6 +5073,67 @@ mod tests {
         let square = vec![[0.5, 0.5], [1.5, 0.5], [1.5, 1.5], [0.5, 1.5]];
         let covered = band_area(&[square], 0.5, 2.).unwrap();
         assert!((covered - 1.).abs() < 1e-12, "covered area {covered}");
+    }
+
+    // Rings that cross (#2248): even-odd fills the part they share, so the ones a ring
+    // that crosses none of them encloses are drawn as their union, and the others are
+    // refused, as is a union whose spans change order inside a strip. The ways it can
+    // fail: a crossing seen in no single strip, a cutout across the outer boundary
+    // (which ring is the cutout is not known), and two edges crossing between knots.
+
+    /// A rectangle in the surface's parameters: counterclockwise, or clockwise as a
+    /// cutout.
+    fn rectangle([u0, v0]: [f64; 2], [u1, v1]: [f64; 2], cutout: bool) -> Vec<[f64; 2]> {
+        let mut ring = vec![[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+        if cutout {
+            ring.reverse();
+        }
+        ring
+    }
+
+    #[test]
+    fn overlapping_cutouts_are_cut_as_their_union() {
+        // shifatrHtH's rings (#2248): even-odd fills the 0.3 by 0.7 the cutouts share,
+        // 3.84 for the 3.63 the outer ring less their union leaves.
+        let outer = rectangle([0., 0.], [1.7, 3.], false);
+        let first = rectangle([0.2, 0.3], [0.8, 1.5], true);
+        let second = rectangle([0.5, 0.8], [1.3, 2.0], true);
+        let covered = band_area(&[outer.clone(), first.clone(), second], 0.125, 1.7).unwrap();
+        assert!((covered - 3.63).abs() < 1e-9, "covered area {covered}");
+        // Apart, the same cutouts are cut as before.
+        let apart = rectangle([1., 1.6], [1.3, 2.1], true);
+        let covered = band_area(&[outer, first, apart], 0.125, 1.7).unwrap();
+        assert!((covered - 4.23).abs() < 1e-9, "covered area {covered}");
+    }
+
+    #[test]
+    fn cutouts_that_cross_where_no_strip_shows_it_are_cut_as_their_union() {
+        // Between u = 1.5 and 2.5 the second cutout lies inside the first in every
+        // strip; past 2.5 it lies beside it. 8 less a union of 2.4, where even-odd
+        // leaves 6.
+        let outer = rectangle([0., 0.], [4., 2.], false);
+        let first = rectangle([0.5, 0.5], [2.5, 1.5], true);
+        let second = rectangle([1.5, 0.8], [3.5, 1.2], true);
+        let covered = band_area(&[outer, first, second], 0.25, 4.).unwrap();
+        assert!((covered - 5.6).abs() < 1e-9, "covered area {covered}");
+    }
+
+    #[test]
+    fn crossings_without_a_union_to_draw_are_refused() {
+        // A cutout across the outer boundary, with nothing round them.
+        let outer = rectangle([0., 0.], [2., 2.], false);
+        let across = rectangle([1.5, 0.5], [2.5, 1.5], true);
+        let error = band_area(&[outer, across], 0.25, 2.5).unwrap_err();
+        assert_eq!(error.to_string(), "cylinder trim rings cross");
+        // Two enclosed cutouts whose edges cross at u = 2, between the knots 1.8 and 2.1.
+        let outer = rectangle([0., 0.], [4., 4.], false);
+        let first = vec![[1., 3.], [3., 2.], [3., 1.], [1., 1.]];
+        let second = vec![[1., 3.5], [3., 3.5], [3., 2.8], [1., 2.2]];
+        let error = band_area(&[outer, first, second], 0.3, 4.).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "cylinder trim rings cross inside a strip"
+        );
     }
     // #2085's touching join (`joined_ring`, `joined_within`), failure modes first:
     // a gap at or over `RING_TOUCHING` must stay refused; a step across a seam, whose
