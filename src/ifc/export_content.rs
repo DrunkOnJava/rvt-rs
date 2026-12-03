@@ -33,6 +33,8 @@ use crate::walker::{DecodedElement, InstanceField};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 mod column_quantities;
+#[cfg(feature = "unstable-research")]
+mod landing_soffit;
 mod wall_areas;
 mod wall_profile;
 mod wall_tops;
@@ -2076,6 +2078,10 @@ pub fn append_typed_production_elements(
                 door_symbol_flipped(opening.location, host.location, turn, *facing),
             );
         }
+    }
+    #[cfg(feature = "unstable-research")]
+    if std::env::var_os("RVT_RESEARCH_LANDING_SOFFIT").is_some_and(|flag| flag == "1") {
+        landing_soffit::rebuild_stair_landings(entities, &parts_by_whole);
     }
     for (whole, parts) in parts_by_whole {
         entities.push(entities::IfcEntity::Aggregate { whole, parts });

@@ -91,3 +91,46 @@ Measure run [40181002275](https://github.com/DrunkOnJava/rvt-rs/actions/runs/401
 
 The as-built file's last slab outline off is roof 2991742, whose four hatch openings are not cut (#824). Only the office's IFC changes for this; that run's R2025 differences are #974, which the branch predated.
 
+
+### Monolithic soffits at attached straight flights (2026-12-04)
+
+The monolithic landing slab now has an opt-in research reconstruction. One
+adjacent flight alone is insufficient. The two joins must come from separate
+native straight flights in the same stair aggregate. Along each flight end,
+both the landing perimeter and the flight's actual soffit triangles must
+cover the full contact width. The join then extends this plane only to the
+landing's nominal flat underside, inside the landing's own outline.
+
+Where the strips overlap, the actual source planes must bracket the nominal
+underside throughout the overlap. The lower plane supplies that part of the
+soffit. A missing contact, crossing discontinuity, or non-closed shell keeps
+the existing landing. The existing identifiers and aggregate relationships
+are retained.
+
+Build the probe and pass the public Measure directory containing the four
+BIM4LCA Office pairs. The replay verifies their hashes and sizes against
+[`research/bim4lca-measure.tsv`](../../research/bim4lca-measure.tsv) and uses
+the paired Revit IFCs only for measurement.
+
+```sh
+cargo build --locked --release -p rvt-probes --example probe_re214_landing_soffits
+python3 tools/re/replay_landing_soffits.py target/release/examples/probe_re214_landing_soffits MODEL_DIR
+```
+
+The metric samples vertices, edge midpoints, and triangle centroids in both
+directions. The shell check counts directed edges after welding at three
+grid sizes and two phases. Both checks run in Revit's internal feet.
+
+On the current reader base `b201137401d3` the replay changed 21 and 5
+landings in the Concrete and Timber As-Built files, and 21 and 4 in the
+Building Permit files. All 51 matched in both sampled directions to
+0.000000000818 ft or better. All 306 shell checks passed. The 132 other
+stair-part rows were identical, and a repeat produced identical reader
+output. The same on/off probe changed none of the 46 stair-part rows in
+14 additional public models from the Measure directory.
+
+The normal `rvt-ifc` writer, built with `unstable-research` and run with
+`--no-saved-meshes`, preserves all 13,686 product IDs on the Concrete
+As-Built pair. Triangulating the written IFC independently leaves the
+maximum sampled error over its 21 monolithic landings below 0.00000364 ft
+with the option enabled, down from 0.3989431 ft.

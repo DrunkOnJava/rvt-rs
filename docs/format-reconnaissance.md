@@ -2895,3 +2895,12 @@ On the BIM4LCA Office Concrete As-Built model, the probe adds 228 readable neigh
 
 On a contributor's chair family (one Revit 2024 save, not in Measure), two neighbouring cylinder or revolved rings part at the same stored end of the one edge they share, one reading the gap `last/first` and the other `first/first` or `last/last`; at all 8,960 such cylinder corners both name the same stored point, and Revit's export holds it. At four plane edges of the family a curved face's end sample leaves the plane by about 3.88e-4 ft, and Revit's export holds the plane's own sample at all 896 such ends. The coordinated join keeps the named point (gaps under 3.75e-4 ft) and the plane anchor takes the plane's sample (within 3.9e-4 ft); both are on by default. On Measure's models the anchor draws one body more, a cooktop on each `rac_basic` save of 2023 to 2027, and the join takes no face. Both were measured on the chairs above the default graph limit, whose 1,789,525 values `main` refuses at 1,000,000.
 
+
+
+## Addendum — Monolithic landing soffit joins (2026-12-04)
+
+[RE-214](../reports/element-framing/RE-214-landing-slabs.md) traces the
+inclined underside faces in four published Revit saves to the existing
+native flight meshes in the same stair aggregate. A full-width contact
+on both meshes establishes where each plane can extend into the landing.
+The public probe and same-save IFC scorer are linked from the report.
