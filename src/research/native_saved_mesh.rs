@@ -4301,8 +4301,8 @@ pub(crate) fn graphics_impl<'a>(
                 let topology_class = topology.class_name.as_str();
                 ensure!(
                     topology_class == "FacetedTopology0"
-                        || (keep_imposter_meshes && topology_class == "FacetedTopology8")
-                        || (pre2023 && topology_class == "FacetedTopology9"),
+                        || (pre2023 && topology_class == "FacetedTopology9")
+                        || (selected.rendered_asset_mesh && topology_class == "FacetedTopology8"),
                     "unsupported faceted topology"
                 );
                 let f = &topology.fields;
@@ -4322,7 +4322,7 @@ pub(crate) fn graphics_impl<'a>(
                     matches!(
                         (topology_class, f["m_normalsFlag"].as_u64()),
                         ("FacetedTopology0", Some(0))
-                            | ("FacetedTopology8" | "FacetedTopology9", Some(2))
+                            | ("FacetedTopology9" | "FacetedTopology8", Some(2))
                     ),
                     "unsupported normal binding"
                 );
@@ -4341,8 +4341,7 @@ pub(crate) fn graphics_impl<'a>(
                         Ok(t)
                     })
                     .collect::<Result<Vec<_>>>()?;
-                if matches!(topology_class, "FacetedTopology8" | "FacetedTopology9") {
-                    // Binding 2: one stored normal per facet, each checked.
+                if matches!(topology_class, "FacetedTopology9" | "FacetedTopology8") {
                     ensure!(
                         normals_follow_winding(&vertices, &triangles, &normals),
                         "stored normals do not follow the winding"
@@ -4352,6 +4351,31 @@ pub(crate) fn graphics_impl<'a>(
                         normals.is_empty() || normals.len() == triangles.len(),
                         "unsupported normal cardinality"
                     );
+                }
+                if selected.rendered_asset_mesh && topology_class == "FacetedTopology8" {
+                    // Binding 2 stores normals per facet, whereas Primitive
+                    // normals are per vertex. Their validated winding already
+                    // encodes face direction. Keep the authored indexed facets.
+                    decoded.push(Primitive {
+                        source_owner_id: selected.source_owner_id,
+                        object_index: oi,
+                        face_tag: obj.fields["m_GInfo"]["m_tag"].as_i64().unwrap_or(-1),
+                        render_style_id: crate::native_metadata::identifier(
+                            &obj.fields["m_interiorGStyleID"],
+                        )
+                        .context("rendered mesh style")?,
+                        material_id: Some(
+                            crate::native_metadata::identifier(&obj.fields["m_materialID"])
+                                .context("rendered mesh material")?,
+                        )
+                        .filter(|value| *value >= 0),
+                        vertices,
+                        normals: Vec::new(),
+                        triangles,
+                        hidden: selected.hidden,
+                        filtered: selected.filtered,
+                    });
+                    return transform(&mut decoded[0], selected.world_transform);
                 }
                 let facet_normals = !normals.is_empty();
 

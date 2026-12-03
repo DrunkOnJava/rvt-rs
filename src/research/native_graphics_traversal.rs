@@ -29,6 +29,9 @@ pub struct SelectedGraphics {
     /// anyway. Only a selection made including filtered branches holds any
     /// (RE-318).
     pub filtered: bool,
+    /// The selected carrier belongs to a validated render-library asset filter.
+    #[serde(skip)]
+    pub(crate) rendered_asset_mesh: bool,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct TraversalDiagnostic {
@@ -136,6 +139,27 @@ pub(crate) fn select_graphics_impl<'a>(
     keep_imposter_meshes: bool,
     pre2023: bool,
 ) -> GraphicsSelection {
+    let rendered_assets = !pre2023 && crate::native_saved_mesh::recovery::rendered_assets_enabled();
+    select_graphics_profile(
+        graph,
+        resolver,
+        detail_level,
+        include_hidden,
+        include_filtered,
+        pre2023,
+        rendered_assets,
+    )
+}
+
+fn select_graphics_profile<'a>(
+    graph: &'a ObjectGraph,
+    resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
+    detail_level: i64,
+    include_hidden: bool,
+    include_filtered: bool,
+    pre2023: bool,
+    rendered_assets: bool,
+) -> GraphicsSelection {
     let mut walk = Walker {
         graph,
         edge_indexes: HashMap::from([(graph as *const ObjectGraph as usize, edge_index(graph))]),
@@ -151,6 +175,7 @@ pub(crate) fn select_graphics_impl<'a>(
         filtered_depth: 0,
         keep_imposter_meshes,
         pre2023,
+        rendered_assets,
     };
     if !(1..=3).contains(&detail_level) {
         walk.fail(0, "detail level must be1,2,or3");
@@ -232,6 +257,7 @@ struct Walker<'a, 'r> {
     /// Whether the graphics are a file of Revit 2015 to 2022's, the only ones
     /// a set `m_bHasScale` is read in (RE-342).
     pre2023: bool,
+    rendered_assets: bool,
 }
 impl Walker<'_, '_> {
     fn fail(&mut self, index: usize, message: &str) {
@@ -325,11 +351,13 @@ impl Walker<'_, '_> {
                 path: path.clone(),
                 hidden: self.hidden_depth > 0,
                 filtered: self.filtered_depth > 0,
+                rendered_asset_mesh: false,
             }),
             // A `GGTag` is a group of one `GPoint`, a point with a test point for
             // selecting it: walked as a group, its point is no surface (RE-401).
             "GElement" | "GGroup" | "GFilter" | "GGTag" => {
-                let mut children = self.children(index)?;
+                let children = self.children(index)?;
+                let mut rendered_mesh = None;
                 if obj.class_name == "GFilter" {
                     if children.is_empty() {
                         return Ok(());
@@ -364,12 +392,11 @@ impl Walker<'_, '_> {
                             )
                         })
                     {
-                        if !self.keep_imposter_meshes {
-                            self.result.excluded_non_surface_branches += 1;
-                            return Ok(());
+                        if self.rendered_assets {
+                            rendered_mesh = self.rendered_asset_mesh(&children);
                         }
-                        children.retain(|&i| self.graph.objects[i].class_name != "GImposter");
-                        if children.is_empty() {
+                        if rendered_mesh.is_none() {
+                            self.result.excluded_non_surface_branches += 1;
                             return Ok(());
                         }
                     }
@@ -430,16 +457,12 @@ impl Walker<'_, '_> {
                     }
                     if rejected {
                         self.filtered_depth += 1;
-                        for child in children {
-                            self.visit(child, matrix, path)
-                        }
+                        self.visit_filter_carriers(children, rendered_mesh, matrix, path);
                         self.filtered_depth -= 1;
                         return Ok(());
                     }
                 }
-                for child in children {
-                    self.visit(child, matrix, path)
-                }
+                self.visit_filter_carriers(children, rendered_mesh, matrix, path);
             }
             "GComponentRef" => {
                 // Component visibility depends on serialized symbol and view context.
@@ -558,6 +581,62 @@ impl Walker<'_, '_> {
         }
         Ok(())
     }
+    fn rendered_asset_mesh(&self, children: &[usize]) -> Option<usize> {
+        let [_, _, _] = children else {
+            return None;
+        };
+        let child = |class| {
+            children
+                .iter()
+                .copied()
+                .find(|&index| self.graph.objects[index].class_name == class)
+        };
+        let imposter = child("GImposter")?;
+        let shell = &self.graph.objects[child("Geometry")?].fields;
+        let mesh = child("GPolyMesh")?;
+        let topology = self
+            .target(mesh, &self.graph.objects[mesh].fields["m_pFacetedTopology"])
+            .ok()?;
+        let asset = self
+            .target(imposter, &self.graph.objects[imposter].fields["m_oAsset"])
+            .ok()?;
+        let asset = &self.graph.objects[asset];
+        // A rendered library asset is type 5. Light sources use type 3.
+        // The empty Geometry sibling proves this is the asset's own display
+        // mesh and keeps a mixed solid/asset group on the existing path.
+        (self.graph.objects[topology].class_name == "FacetedTopology8"
+            && asset.class_name == "Asset"
+            && asset.fields["m_eAssetType"].as_i64() == Some(5)
+            && asset.fields["m_sName"]
+                .as_str()
+                .is_some_and(|name| !name.is_empty())
+            && shell["m_pFaces"].as_array().is_some_and(<[Fv]>::is_empty)
+            && shell["m_pEdges"].as_array().is_some_and(<[Fv]>::is_empty))
+        .then_some(mesh)
+    }
+
+    fn visit_filter_carriers(
+        &mut self,
+        children: Vec<usize>,
+        rendered_mesh: Option<usize>,
+        matrix: GraphicsTransform,
+        path: &mut Vec<usize>,
+    ) {
+        if let Some(mesh) = rendered_mesh {
+            let start = self.result.selected.len();
+            // The imposter has its own transform. The sibling mesh is already
+            // in the symbol frame and should take only the graphics placement.
+            self.visit(mesh, matrix, path);
+            for selected in &mut self.result.selected[start..] {
+                selected.rendered_asset_mesh = true;
+            }
+        } else {
+            for child in children {
+                self.visit(child, matrix, path);
+            }
+        }
+    }
+
     /// Whether a `GInstance` whose `m_bHasScale` is set names an
     /// `InstanceInfo` of the older schema (no `m_GRepId`, the three fields
     /// `default_representation` accepts) whose 3x3 matrix is a rotation, the
