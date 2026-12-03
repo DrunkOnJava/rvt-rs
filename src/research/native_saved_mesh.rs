@@ -2703,6 +2703,146 @@ fn planar_points_with(points: usize, ring: usize) -> Option<usize> {
 /// The vertices of a planar face and the triangles on them, by their indices.
 type PlaneMesh = (Vec<[f64; 3]>, Vec<[u32; 3]>);
 
+/// Split a one-sided triangle edge at an already-used boundary station of
+/// this face. Earcut can use that station in other triangles while leaving
+/// the longer edge intact. All inserted vertices keep their authored UVs.
+fn conform_used_planar_stations(
+    points: &[[f64; 2]],
+    plane_x: [f64; 3],
+    plane_y: [f64; 3],
+    triangles: &[[u32; 3]],
+    work: &mut u64,
+) -> Result<Option<Vec<[u32; 3]>>> {
+    use crate::vector_math::{cross as vector_cross, dot};
+    const DISTANCE_FT: f64 = 1e-10;
+    const MAX_PAIRS: u64 = 1_000_000;
+    let key = |a: u32, b: u32| (a.min(b), a.max(b));
+    let mut incidences = BTreeMap::<_, usize>::new();
+    for &[a, b, c] in triangles {
+        for (u, v) in [(a, b), (b, c), (c, a)] {
+            *incidences.entry(key(u, v)).or_default() += 1;
+        }
+    }
+    let boundary: Vec<_> = incidences
+        .iter()
+        .filter_map(|(&edge, &count)| (count == 1).then_some(edge))
+        .collect();
+    let stations: BTreeSet<_> = boundary.iter().flat_map(|&(a, b)| [a, b]).collect();
+    let [u0, v0] = points[0];
+    let positions: Vec<[f64; 3]> = points
+        .iter()
+        .map(|&[u, v]| std::array::from_fn(|k| (u - u0) * plane_x[k] + (v - v0) * plane_y[k]))
+        .collect();
+    ensure!(
+        positions
+            .iter()
+            .flatten()
+            .all(|coordinate| coordinate.is_finite()),
+        "invalid planar boundary positions"
+    );
+    let by_axis: [Vec<u32>; 3] = std::array::from_fn(|axis| {
+        let mut order: Vec<_> = stations.iter().copied().collect();
+        order.sort_unstable_by(|&a, &b| {
+            positions[a as usize][axis]
+                .total_cmp(&positions[b as usize][axis])
+                .then(a.cmp(&b))
+        });
+        order
+    });
+    let local = |a: u32, b: u32| {
+        std::array::from_fn(|axis| positions[b as usize][axis] - positions[a as usize][axis])
+    };
+    let mut splits = BTreeMap::new();
+    for (a, b) in boundary {
+        let run = local(a, b);
+        let length2 = dot(run, run);
+        if length2 <= DISTANCE_FT * DISTANCE_FT {
+            continue;
+        }
+        let limit2 = DISTANCE_FT * DISTANCE_FT * length2;
+        let margin = DISTANCE_FT * length2.sqrt();
+        let mut ordered = Vec::new();
+        // A point within the collinearity tolerance lies within this
+        // coordinate interval. Use the longest axis of the edge to reduce
+        // the station search before doing the physical distance test.
+        let axis = (0..3)
+            .max_by(|&x, &y| run[x].abs().total_cmp(&run[y].abs()))
+            .expect("three physical axes");
+        let pa = positions[a as usize][axis];
+        let pb = positions[b as usize][axis];
+        let lo = pa.min(pb) - DISTANCE_FT;
+        let hi = pa.max(pb) + DISTANCE_FT;
+        let first = by_axis[axis].partition_point(|&p| positions[p as usize][axis] < lo);
+        let end = by_axis[axis].partition_point(|&p| positions[p as usize][axis] <= hi);
+        for &p in &by_axis[axis][first..end] {
+            *work += 1;
+            ensure!(*work <= MAX_PAIRS, "planar station pair budget");
+            let toward = local(a, p);
+            let along = dot(toward, run);
+            if along > margin && along < length2 - margin {
+                let off = vector_cross(toward, run);
+                if dot(off, off) <= limit2 {
+                    ordered.push((along, p));
+                }
+            }
+        }
+        if ordered.is_empty() {
+            continue;
+        }
+        ordered.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        ensure!(
+            ordered
+                .windows(2)
+                .all(|pair| pair[1].0 - pair[0].0 > margin),
+            "ambiguous coincident planar boundary stations"
+        );
+        splits.insert(
+            (a, b),
+            ordered.into_iter().map(|(_, p)| p).collect::<Vec<_>>(),
+        );
+    }
+    if splits.is_empty() {
+        return Ok(None);
+    }
+    let mut result = Vec::with_capacity(triangles.len() + splits.len());
+    for &triangle in triangles {
+        let mut pending = vec![triangle];
+        while let Some(t) = pending.pop() {
+            let edge = (0..3).find(|&i| splits.contains_key(&key(t[i], t[(i + 1) % 3])));
+            if let Some(i) = edge {
+                let (a, b, c) = (t[i], t[(i + 1) % 3], t[(i + 2) % 3]);
+                let mut chain = splits
+                    .remove(&key(a, b))
+                    .context("planar split edge disappeared")?;
+                if a > b {
+                    chain.reverse();
+                }
+                let winding =
+                    cross(points[a as usize], points[b as usize], points[c as usize]).signum();
+                let mut previous = a;
+                for next in chain.into_iter().chain([b]) {
+                    let tri = [previous, next, c];
+                    let signed_area = cross(
+                        points[previous as usize],
+                        points[next as usize],
+                        points[c as usize],
+                    );
+                    ensure!(
+                        signed_area * winding > 1e-12,
+                        "planar boundary split degenerates or reverses a triangle"
+                    );
+                    pending.push(tri);
+                    previous = next;
+                }
+            } else {
+                result.push(t);
+            }
+        }
+    }
+    ensure!(splits.is_empty(), "unapplied planar boundary split");
+    Ok(Some(result))
+}
+
 /// The vertices on the plane (`origin + u x + v y`) and the triangles of a planar face's
 /// rings `loops`, in the plane's own coordinates: every ring at an even nesting depth is
 /// an outer ring and the rings one level in are its holes. The triangles must add up to
@@ -2727,6 +2867,7 @@ fn plane_mesh(
                 .count()
         })
         .collect();
+    let mut conform_work = 0;
     let mut vertices = Vec::new();
     let mut triangles = Vec::new();
     for (i, outer) in loops
@@ -2779,6 +2920,12 @@ fn plane_mesh(
             cross(pts[t[0] as usize], pts[t[1] as usize], pts[t[2] as usize]).abs() > 1e-12
         });
         retain_boundary_points(&pts, &boundary_edges, &mut earcut_triangles, work)?;
+        // Keep the validated triangulation if the safe split cannot be proved.
+        if let Ok(Some(conformed)) =
+            conform_used_planar_stations(&pts, x, y, &earcut_triangles, &mut conform_work)
+        {
+            earcut_triangles = conformed;
+        }
         let mut sum = 0.;
         let base = vertices.len() as u32;
         for t in &mut earcut_triangles {
