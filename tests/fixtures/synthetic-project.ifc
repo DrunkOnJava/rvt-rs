@@ -1,6 +1,6 @@
 ISO-10303-21;
 HEADER;
-FILE_DESCRIPTION(('ViewDefinition [CoordinationView]'),'2;1');
+FILE_DESCRIPTION(('ViewDefinition [DesignTransferView_V1.0]'),'2;1');
 FILE_NAME('Synthetic Test Project.ifc','2023-11-14T22:13:20',('rvt-rs'),('DrunkOnJava/rvt-rs'),'rvt-rs 0.27.0','rvt-rs STEP writer','');
 FILE_SCHEMA(('IFC4'));
 ENDSEC;
