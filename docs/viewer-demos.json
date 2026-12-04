@@ -172,7 +172,7 @@
       "loadable": true,
       "expected_quality": "Scaffold",
       "expected_quality_note": "Honest partial decode: metadata/schema and spatial scaffold; typed project geometry is not claimed.",
-      "license": "phi-ag/rvt sample redistributable (see upstream LICENSE)",
+      "license": "Autodesk sample, CC BY-NC-SA 3.0 (phi-ag/rvt examples/Autodesk/LICENSE); staged only from a local checkout, never deployed",
       "provenance": "phi-ag/rvt examples/Autodesk/racbasicsamplefamily-2024.rfa",
       "source_candidates": [
         "_corpus/examples/Autodesk/racbasicsamplefamily-2024.rfa",
@@ -197,7 +197,7 @@
       "loadable": true,
       "expected_quality": "Scaffold",
       "expected_quality_note": "Honest partial decode: metadata/schema and spatial scaffold; typed project geometry is not claimed.",
-      "license": "phi-ag/rvt sample redistributable (see upstream LICENSE)",
+      "license": "Autodesk sample, CC BY-NC-SA 3.0 (phi-ag/rvt examples/Autodesk/LICENSE); staged only from a local checkout, never deployed",
       "provenance": "phi-ag/rvt examples/Autodesk/racbasicsamplefamily-2026.rfa",
       "source_candidates": [
         "_corpus/examples/Autodesk/racbasicsamplefamily-2026.rfa",
