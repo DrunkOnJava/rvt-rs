@@ -1761,8 +1761,9 @@ within 0.01 ft): 6,093 with the sketch
 plane's normal as its matrix gives it, and 79, a down-facing plane that is
 not flipped and whose extrusion reads `m_alwaysRefPlaneNorm` false, with the
 normal reversed (a rule found on those 79). Ellipses (137 forms), two open
-sketches (26), sweeps, revolutions, blends and voids' cuts are not drawn. The 2014 family of Discussion #112 is outside
-the native releases, so its 85 of 86 is not reproduced. The 79 are
+sketches (26), sweeps, revolutions, blends and voids' cuts are not drawn. The 2014 family of Discussion #112 is in
+the releases read since RE-489, but its 85 of 86 is not measured: the one
+run that put the probe on it (47475546333) could not fetch the family. The 79 are
 reversed by default, a rule found on them and not held out; every instance in
 an export is checked against its own mesh. `rvt-ifc --family-extrusions`
 (opt-in; the default export is unchanged, hash for hash on 34 of 34 models of Measure run [41884073888](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41884073888) (kept: each model's `ifc.sha256` on both sides; [file list][kept-26]), 111 of 111 at the earlier heads) draws an
