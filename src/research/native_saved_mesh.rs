@@ -1151,18 +1151,29 @@ fn refined_plane_edge(
             return Ok((shared_endpoint == Some(i)).then_some(original[i]));
         }
         // An end sample that lies on the plane where the plane's own saved sample
-        // is needs no anchor. One that lies on the plane but off that sample by
-        // less than the limit (a plane's corner rounded differently from the
-        // curved face's, measured up to 4.8e-5 ft) is anchored as one that leaves
-        // the plane is: the ring keeps the plane's own point, which its other
-        // edges meet.
-        if project(samples[i]).is_ok_and(|p| close(p, original[i])) {
+        // is needs no anchor.
+        let on_plane = project(samples[i]);
+        if on_plane.as_ref().is_ok_and(|p| close(*p, original[i])) {
             return Ok(None);
         }
         let q = evaluate(samples[i])?;
         let own: [f64; 3] =
             std::array::from_fn(|k| origin[k] + original[i][0] * x[k] + original[i][1] * y[k]);
         let apart = (0..3).map(|k| (q[k] - own[k]).powi(2)).sum::<f64>().sqrt();
+        // One that lies on the plane but off that sample (a plane's corner rounded
+        // differently from the curved face's) is anchored only where the gap runs
+        // along the curve the two faces meet on: the plane's sample lies on the
+        // curved surface to within a tenth of the gap, so the two differ in where
+        // along that curve the edge ends, not across it. On Snowdon Towers
+        // Architectural (2024) such gaps are 1.2e-5 to 1.2e-4 ft, with 1.4% to 5.4%
+        // of each off the curved surface. A gap within the plane and across the
+        // curve is refused, as `single_saved_plane_endpoint` refuses every gap
+        // within the plane.
+        if on_plane.is_ok()
+            && !surface_distance(&*evaluate, samples[i], own).is_ok_and(|off| off <= apart / 10.)
+        {
+            return Ok(None);
+        }
         Ok((apart <= PLANE_ANCHOR_LIMIT).then_some(original[i]))
     };
     let anchors = [anchor(0)?, anchor(last)?];
@@ -1300,6 +1311,48 @@ fn refined_plane_edge(
             project_end(uv, end)
         })
         .collect()
+}
+
+/// How far `target` lies from a curved surface near `uv`: Gauss-Newton steps from `uv` to
+/// the surface point nearest it, with central differences for the tangents. Meant for a
+/// target within a small gap of the surface point at `uv`; one the steps do not reach
+/// is as far as the last step left it.
+fn surface_distance(
+    evaluate: &dyn Fn([f64; 2]) -> Result<[f64; 3]>,
+    mut uv: [f64; 2],
+    target: [f64; 3],
+) -> Result<f64> {
+    let dot = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
+    const H: f64 = 1e-6;
+    for _ in 0..8 {
+        let p = evaluate(uv)?;
+        let r: [f64; 3] = std::array::from_fn(|k| target[k] - p[k]);
+        let tangent = |k: usize| -> Result<[f64; 3]> {
+            let mut lo = uv;
+            let mut hi = uv;
+            lo[k] -= H;
+            hi[k] += H;
+            let (a, b) = (evaluate(lo)?, evaluate(hi)?);
+            Ok(std::array::from_fn(|j| (b[j] - a[j]) / (2. * H)))
+        };
+        let (du, dv) = (tangent(0)?, tangent(1)?);
+        let (a, b, c) = (dot(du, du), dot(du, dv), dot(dv, dv));
+        let det = a * c - b * b;
+        if !det.is_finite() || det <= 1e-24 {
+            break;
+        }
+        let (ru, rv) = (dot(du, r), dot(dv, r));
+        let step = [(c * ru - b * rv) / det, (a * rv - b * ru) / det];
+        uv = [uv[0] + step[0], uv[1] + step[1]];
+        if step[0].hypot(step[1]) <= 1e-15 {
+            break;
+        }
+    }
+    let p = evaluate(uv)?;
+    Ok((0..3)
+        .map(|k| (target[k] - p[k]).powi(2))
+        .sum::<f64>()
+        .sqrt())
 }
 
 /// How far, in feet, a curved face's end sample may lie from the plane's saved sample that
