@@ -2622,6 +2622,12 @@ const PLANAR_BUDGET_EXCEEDED: &str = "planar face budget exceeded";
 /// all of which the face's tessellation then walks.
 const CYLINDER_RING_POINT_BUDGET: usize = 2 * PLANAR_FACE_POINT_BUDGET;
 
+/// The most trim loops a cylinder face is meshed with. [`crossing_trim_rings`] compares
+/// every pair of loops in each strip, so its work grows with their square; the point
+/// budget alone would let one face hold thousands. A face with more is refused and
+/// falls back as one with loops the mesher cannot read does.
+const CYLINDER_TRIM_LOOP_LIMIT: usize = 64;
+
 /// The text a cylinder face is refused with when its trim ring would hold more
 /// points than [`CYLINDER_RING_POINT_BUDGET`], counted before each edge is refined.
 const CYLINDER_BUDGET_EXCEEDED: &str = "cylinder trim budget exceeded";
@@ -3170,6 +3176,10 @@ fn cylinder_face_with_shared_edges(
                 )? {
                     ensure!(seen.insert(next), "loop-list cycle");
                     loops.push(next);
+                    ensure!(
+                        loops.len() <= CYLINDER_TRIM_LOOP_LIMIT,
+                        "cylinder trim loop count exceeded"
+                    );
                 }
                 ensure!(
                     (u_range[1] - u_range[0] - std::f64::consts::TAU).abs() > 1e-7,
@@ -3655,7 +3665,13 @@ fn crossing_trim_rings(rings: &[Vec<[f64; 2]>], u_values: &[f64]) -> Result<Vec<
     if n < 2 {
         return Ok(Vec::new());
     }
-    let mut flags = vec![0u8; n.checked_mul(n).context("cylinder trim ring count")?];
+    ensure!(
+        n <= CYLINDER_TRIM_LOOP_LIMIT,
+        "cylinder trim loop count exceeded"
+    );
+    let mut flags = vec![0u8; n * n];
+    // Every ring and pair visited counts, a pair as many steps as it compares spans
+    // (at least one), so the strips' work stays within the budget `band_mesh` holds.
     let mut work = 0usize;
     for w in u_values.windows(2) {
         let by_ring = strip_crossings(rings, w[0], w[1]);
@@ -3665,8 +3681,13 @@ fn crossing_trim_rings(rings: &[Vec<[f64; 2]>], u_values: &[f64]) -> Result<Vec<
             .collect::<Result<Vec<_>>>()?;
         for side in 0..2 {
             for i in 0..n {
+                work += 1;
+                ensure!(work <= 20_000_000, "cylinder trim strip budget exceeded");
+                if spans[i].is_empty() {
+                    continue;
+                }
                 for j in 0..n {
-                    if i == j || spans[i].is_empty() {
+                    if i == j {
                         continue;
                     }
                     work += spans[i].len() * spans[j].len().max(1);
