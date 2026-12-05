@@ -2550,13 +2550,31 @@ fn face_indexed(
             None => break,
         }
     }
-    let (vertices, triangles) = match plane_mesh(&loops, orient, origin, x, y, &mut work) {
+    let mut station_pairs_left = PLANAR_STATION_PAIR_BUDGET;
+    let (vertices, triangles) = match plane_mesh(
+        &loops,
+        orient,
+        origin,
+        x,
+        y,
+        &mut work,
+        &mut station_pairs_left,
+    ) {
         Err(error) if error.to_string().starts_with(AREA_MISMATCH) => {
             // The outline of two lobes that touch at a vertex is one ring that visits
             // it twice, which earcut covers a sliver beside (#1732): split, once.
             match split_pinched_rings(&loops, &mut work, PLANAR_WORK_BUDGET)? {
                 Some(split) => {
-                    plane_mesh(&split, orient, origin, x, y, &mut work).map_err(|second| {
+                    plane_mesh(
+                        &split,
+                        orient,
+                        origin,
+                        x,
+                        y,
+                        &mut work,
+                        &mut station_pairs_left,
+                    )
+                    .map_err(|second| {
                         // A face the second try runs out of budget on says so.
                         if second.to_string().starts_with(PLANAR_BUDGET_EXCEEDED) {
                             second
@@ -2605,10 +2623,14 @@ const PLANAR_FACE_POINT_BUDGET: usize = 10_000;
 /// (for each point earcut left out, every triangle edge is tested against every
 /// boundary edge, so the work grows with the cube of a face's points where a ring has
 /// many collinear ones) and by [`split_pinched_rings`] (every pair of points of a
-/// ring it compares). The most any one call of the first asks of the corpus is
+/// ring it compares) and by [`conform_used_planar_stations`] (each candidate
+/// edge and station pair it tests). The most any one call of the first asks of the corpus is
 /// 14,597,894 (the `rme` samples), so this is 17 times it, about two seconds of one
 /// face; no face of the corpus is refused by it.
 const PLANAR_WORK_BUDGET: u64 = 250_000_000;
+
+/// Limit the optional conform pass within the shared planar work budget.
+const PLANAR_STATION_PAIR_BUDGET: u64 = 1_000_000;
 
 /// The text a planar face is refused with when its rings hold more points than
 /// [`PLANAR_FACE_POINT_BUDGET`], before any of them is triangulated.
@@ -2647,10 +2669,13 @@ fn conform_used_planar_stations(
     plane_y: [f64; 3],
     triangles: &[[u32; 3]],
     work: &mut u64,
+    station_pairs_left: &mut u64,
 ) -> Result<Option<Vec<[u32; 3]>>> {
     use crate::vector_math::{cross as vector_cross, dot};
     const DISTANCE_FT: f64 = 1e-10;
-    const MAX_PAIRS: u64 = 1_000_000;
+    if *work >= PLANAR_WORK_BUDGET || *station_pairs_left == 0 {
+        return Ok(None);
+    }
     let key = |a: u32, b: u32| (a.min(b), a.max(b));
     let mut incidences = BTreeMap::<_, usize>::new();
     for &[a, b, c] in triangles {
@@ -2710,8 +2735,11 @@ fn conform_used_planar_stations(
         let first = by_axis[axis].partition_point(|&p| positions[p as usize][axis] < lo);
         let end = by_axis[axis].partition_point(|&p| positions[p as usize][axis] <= hi);
         for &p in &by_axis[axis][first..end] {
+            if *work >= PLANAR_WORK_BUDGET || *station_pairs_left == 0 {
+                return Ok(None);
+            }
             *work += 1;
-            ensure!(*work <= MAX_PAIRS, "planar station pair budget");
+            *station_pairs_left -= 1;
             let toward = local(a, p);
             let along = dot(toward, run);
             if along > margin && along < length2 - margin {
@@ -2789,6 +2817,7 @@ fn plane_mesh(
     x: [f64; 3],
     y: [f64; 3],
     work: &mut u64,
+    station_pairs_left: &mut u64,
 ) -> Result<PlaneMesh> {
     // A face can contain multiple disconnected outer rings, with nested holes.
     let depths: Vec<_> = loops
@@ -2802,7 +2831,6 @@ fn plane_mesh(
                 .count()
         })
         .collect();
-    let mut conform_work = 0;
     let mut vertices = Vec::new();
     let mut triangles = Vec::new();
     for (i, outer) in loops
@@ -2857,7 +2885,7 @@ fn plane_mesh(
         retain_boundary_points(&pts, &boundary_edges, &mut earcut_triangles, work)?;
         // Keep the validated triangulation if the safe split cannot be proved.
         if let Ok(Some(conformed)) =
-            conform_used_planar_stations(&pts, x, y, &earcut_triangles, &mut conform_work)
+            conform_used_planar_stations(&pts, x, y, &earcut_triangles, work, station_pairs_left)
         {
             earcut_triangles = conformed;
         }
