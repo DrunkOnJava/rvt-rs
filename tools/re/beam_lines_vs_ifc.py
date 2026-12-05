@@ -98,6 +98,28 @@ def equal_length(a, b, unit_feet):
     return abs(a - b) <= max(1e-6 * max(abs(a), abs(b)), 1e-6 * unit_feet)
 
 
+def axis_length(beam):
+    """The length, in the export's length unit, of the curve of the beam's Axis representation (a mapped item's
+    too), read as straight segments through its points; None where it has none."""
+    for representation in beam.Representation.Representations if beam.Representation else ():
+        if representation.RepresentationIdentifier != "Axis":
+            continue
+        items = list(representation.Items)
+        while items:
+            item = items.pop(0)
+            if item.is_a("IfcMappedItem"):
+                items += list(item.MappingSource.MappedRepresentation.Items)
+                continue
+            if item.is_a("IfcPolyline"):
+                points = [point.Coordinates for point in item.Points]
+            elif item.is_a("IfcIndexedPolyCurve"):
+                points = item.Points.CoordList
+            else:
+                continue
+            return sum(math.dist(p, q) for p, q in zip(points, points[1:]))
+    return None
+
+
 def decade(feet):
     """The power of ten a distance in feet is at most, as `<=1e-3`; `0` for none."""
     if feet <= 0:
@@ -136,6 +158,7 @@ def main():
             "Span": common.get("Span"),
             "Slope": common.get("Slope"),
             "Roll": common.get("Roll"),
+            "Axis": axis_length(beam),
         }
     paired = [t for t in revit if t in probe]
     print(
@@ -171,6 +194,17 @@ def main():
             else:
                 verdict[name] = "equal" if abs(mine - theirs_value) <= 1e-6 * (2 * math.pi / radian) else "different"
             t[f"{name} {verdict[name]}"] += 1
+        if beam["cut"]:
+            # #2044: on a beam a column cuts, Revit's Length and Span need not agree, so which one its Axis curve
+            # gives is counted, and how many lines are not level (a Slope of 0 on a level line proves little).
+            t["lines not level"] += abs(dx[2]) > 1e-9
+            if theirs["Axis"] is not None:
+                t["Revit holds an Axis curve"] += 1
+                t[f"Axis curve {'equal' if equal_length(line_length, theirs['Axis'], unit_feet) else 'different'} to the line"] += 1
+                for name in ("Length", "Span"):
+                    if theirs[name] is not None:
+                        same = "equal" if equal_length(theirs["Axis"], theirs[name], unit_feet) else "different"
+                        t[f"Axis curve {same} to Revit's {name}"] += 1
         if beam.get("cut_run") is not None:
             run = beam["cut_run"] * unit_feet
             for name in ("Length", "Span"):
@@ -194,6 +228,13 @@ def main():
                 if t[f"{name} {label}"]
             )
             print(f"beam lines: {group} {name}: Revit holds {t[f'Revit holds {name}']}; {parts or 'no beam with a line'}")
+        axis = ", ".join(
+            f"{key} {t[key]}"
+            for key in sorted(t)
+            if key.startswith("Axis curve") or key in ("Revit holds an Axis curve", "lines not level")
+        )
+        if axis:
+            print(f"beam lines: {group}: {axis}")
         for name in ("Length", "Span"):
             run = ", ".join(
                 f"{label} {t[f'{name} against the cut run {label}']}"
