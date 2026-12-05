@@ -114,9 +114,10 @@
 # underscores. That side's binaries are then built with `--features
 # unstable-research`, which compiles the code such a switch reads, and are cached
 # apart. The base side exports as always, so `base=main` scores a draft's opt-in
-# against main. The plan job refuses any other value, and refuses the input with
-# `timing`, whose job runs both sides in one step. The same-project gates judge
-# no such run, and the run summary names the switches.
+# against main. The plan job refuses any other value, a value with no pair, and
+# the input with `timing`, whose job runs both sides in one step. The
+# same-project gates compare nothing in such a run, as in one with `ifc_flags`,
+# and judge it NOT MEASURED; the run summary names the switches.
 #
 #   gh workflow run measure.yml -f ref=my-branch -f base=main -f nordic=true -f research_env="RVT_RESEARCH_RENDERED_ASSETS=1"
 #
@@ -332,13 +333,20 @@ jobs:
           TIMING: ${{ inputs.timing }}
         run: |
           set -f
+          pairs=0
           # shellcheck disable=SC2086 # The pairs are a space apart.
           for pair in $RESEARCH_ENV; do
             if ! [[ "$pair" =~ ^RVT_RESEARCH_[A-Z0-9_]+=[0-9A-Za-z_.-]+$ ]]; then
               echo "::error::research_env takes NAME=VALUE pairs a space apart, each name RVT_RESEARCH_ followed by capitals, digits and underscores, each value letters, digits, dots, dashes and underscores: '$pair' is not one"
               exit 1
             fi
+            pairs=$((pairs + 1))
           done
+          # Spaces alone would build the research feature with no switch set.
+          if [ "$pairs" -eq 0 ]; then
+            echo "::error::research_env holds no NAME=VALUE pair: leave it empty for no switches"
+            exit 1
+          fi
           if [ "$TIMING" = true ]; then
             echo "::error::research_env sets the head side's switches only, and the timing job runs both sides in one step: dispatch the timing without it"
             exit 1
@@ -1187,6 +1195,8 @@ jobs:
         env:
           PROBE: ${{ inputs.probe }}
           RVT_IFC_FLAGS: ${{ inputs.ifc_flags }}
+          # #2265: tells the script the head side's exports ran with research switches, so it skips the gates.
+          MEASURE_RESEARCH_ENV: ${{ matrix.side != 'base' && inputs.research_env || '' }}
           PROBE_SCORER: ${{ inputs.probe_scorer }}
           PROBE_PAIR_RELEASE: ${{ inputs.probe_pair_release }}
           PROBE_SCORER_DIR: measured/tools/re
@@ -1363,6 +1373,7 @@ jobs:
           SAMPLE_YEARS: ${{ inputs.sample_years }}
           MEASURE_SCORERS: ${{ inputs.scorers }}
           RVT_IFC_FLAGS: ${{ inputs.ifc_flags }}
+          MEASURE_RESEARCH_ENV: ${{ inputs.research_env }}
           AREAS_ACROSS_SAVES: "1"
           MEASURE_GATES_ONLY: "1"
           SAMPLE_DIR: ${{ github.workspace }}/gate-samples

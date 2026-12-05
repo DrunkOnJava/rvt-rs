@@ -936,8 +936,9 @@ A change can sit behind a research switch, an `RVT_RESEARCH_*` variable that a
 reader under `unstable-research` checks. Measure's `research_env` input turns such
 switches on for the head side only: NAME=VALUE pairs a space apart, each name
 `RVT_RESEARCH_` followed by capitals, digits and underscores, each value letters,
-digits, dots, dashes and underscores. The plan job refuses anything else, so the
-input carries nothing else into a job's environment, and refuses it beside
+digits, dots, dashes and underscores. The plan job refuses anything else, and a
+value with no pair, so the input carries nothing else into a job's environment,
+and refuses it beside
 `timing`, whose job runs both sides in one step.
 
 - **Build.** The head side's `rvt-ifc`, `rvt-gltf` and `rvt-info` are built with
@@ -949,8 +950,11 @@ input carries nothing else into a job's environment, and refuses it beside
   `Measure` step, and its summary names them. The base side exports as always,
   and its reused results do not depend on the input. So `base=main` scores the
   switch on against `main`.
-- **Verdict.** `verdict.md` opens with the switches, and the same-project gates
-  judge no such run (`same_project_verdict.py --research-env`).
+- **Gates.** The measuring script compares nothing for either same-project gate
+  in such a run, as in one with `ifc_flags` (`flagged_export`, which reads
+  `MEASURE_RESEARCH_ENV`), and their verdict is NOT MEASURED
+  (`same_project_verdict.py --research-env`).
+- **Verdict.** `verdict.md` opens with the switches.
 
 ```sh
 gh workflow run measure.yml --ref main -f ref=<branch or SHA> -f base=main -f nordic=true \
