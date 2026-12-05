@@ -14,8 +14,10 @@ every index-1 port at the second.
 
 Revit's export can write one connector several times under the same name at
 the same place (Autodesk's Revit 2026 MEP sample: 644 names, mostly on light
-fixtures). Every count below is by name, (ElementId, connector index), so a
-repeated connector counts once; the first line says how many names repeat.
+fixtures). rvt-rs's ports are counted by name, (ElementId, connector index), so
+a repeated connector counts once; a line before the joined ports says how many
+names repeat. The line on Revit's own joins counts each port-to-port
+connection, as before.
 
 Needs IfcOpenShell (`pip install ifcopenshell`).
 
