@@ -347,6 +347,14 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCPIPEFITTING",
         predefined_type: None,
     },
+    // Sprinklers as the `IfcFireSuppressionTerminal` Revit 2024's IFC4 export
+    // of `rme_basic` (2024), run on Autodesk's cloud engine, writes for all six
+    // (#2245).
+    Mapping {
+        revit_class: "Sprinkler",
+        ifc_type: "IFCFIRESUPPRESSIONTERMINAL",
+        predefined_type: None,
+    },
     // RE-319: conduits, their fittings and gutters, as the IFC4 subtypes of
     // the `IfcFlowSegment` and `IfcFlowFitting` Revit's IFC2X3 export of
     // BIM-Speed Vitoria `ALD26 Before` writes for all 102, 74 and 2 (revit-ifc's
