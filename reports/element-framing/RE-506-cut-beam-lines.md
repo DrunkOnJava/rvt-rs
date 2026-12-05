@@ -38,7 +38,7 @@ No other model read here holds a cut beam with a Revit export. Among the held-ou
 
 (The last column counts the cut beams the probe did not count as longer than their cut run: a line no longer than it, or a beam with no record box or no run in plan.)
 
-That is 1,034 cut beams across 11 files, every one with a line, against 8 measured. 40 of them have a line inside the cut box and 41 are not counted as longer than their cut run, cases none of the 8 shows.
+That is 1,034 cut beams across 11 files, every one with a line, against 8 measured. It is a floor: only the structural samples were probed, and RE-362 counts beams on `rac_advanced` too. 40 of them have a line inside the cut box and 41 are not counted as longer than their cut run, cases none of the 8 shows.
 
 ## 4. Why the reader stays as it is
 
@@ -48,7 +48,7 @@ Writing `Span` and `Slope` from the line and `Length` from the cut run on every 
 
 RE-428 writes the line's length as `Length` on every beam whose line is attached. Its "no beam is cut by a column in these models" read rvt-rs's own flag, which no 2024 file can set, so whether Revit's `Length` on a 2024 beam ending in a column is the line's or the cut length is not read. On the 8 above it is the cut length.
 
-Autodesk's `rst_basic` shows what is at stake (Measure [47486301011](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47486301011), probe only). The 31 beams its 2023 save cuts are all in its 2024 save, by ElementId. There each has its line attached, inside its uncut record box and of the same length as in 2023 to 1e-9 ft. So on the 2024 save rvt-rs draws those 31 beams along their whole line and writes the line's length as their `Length`. One Revit export of that 2024 save would hold both answers by ElementId: Revit's `Length` and `Span` on 2024 beams ending in a column, and on the beams the 2023 save cuts.
+Autodesk's `rst_basic` shows what is at stake (Measure [47486301011](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47486301011), probe only). The 31 beams its 2023 save cuts are all in its 2024 save, by ElementId. There each has its line attached, inside its uncut record box and of the same length as in 2023 to 1e-9 ft. So by RE-428's rule rvt-rs writes the line's length as their `Length` on that save (the run reads the probe, not the export). One Revit export of that 2024 save would hold both answers by ElementId: Revit's `Length` and `Span` on 2024 beams ending in a column, and on the beams the 2023 save cuts.
 
 ## Reproduce
 
