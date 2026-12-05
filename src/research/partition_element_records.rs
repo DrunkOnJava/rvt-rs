@@ -295,6 +295,14 @@ pub const OST_PIPE_CURVES: i64 = -2_008_044;
 /// Autodesk `BuiltInCategory.OST_PipeFitting`.
 pub const OST_PIPE_FITTING: i64 = -2_008_049;
 
+// Sprinklers: family instances placed on pipe runs, under the same RE-21
+// instance rule as the other MEP family categories. Revit 2024's IFC4 export
+// of `rme_basic` (2024), run on Autodesk's cloud engine, writes the six its
+// records select as `IfcFireSuppressionTerminal`, and no other (#2245).
+
+/// Autodesk `BuiltInCategory.OST_Sprinklers`.
+pub const OST_SPRINKLERS: i64 = -2_008_099;
+
 // RE-319: conduits, conduit fittings and gutters, measured on the one file
 // with a Revit export that holds them (BIM-Speed Vitoria `ALD26 Before`,
 // Revit 2018): every instance the RE-21 rule selects is a `Tag` of Revit's
@@ -427,7 +435,7 @@ pub const OST_EDGE_SLAB: i64 = -2_001_392;
 /// selects are all in Revit's own IFC4 export, written there as
 /// `IfcSystemFurnitureElement`, and none the export lacks is selected. It is
 /// one project and 3 elements.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 43] = [
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 44] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -442,6 +450,7 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 43] = [
     (OST_DUCT_FITTING, "DuctFitting"),
     (OST_PIPE_CURVES, "Pipe"),
     (OST_PIPE_FITTING, "PipeFitting"),
+    (OST_SPRINKLERS, "Sprinkler"),
     (OST_CONDUITS, "Conduit"),
     (OST_CONDUIT_FITTING, "ConduitFitting"),
     (OST_GUTTER, "Gutter"),
@@ -1467,7 +1476,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 50] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 51] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1489,6 +1498,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 50] = [
     (OST_DUCT_FITTING, "DuctFitting"),
     (OST_PIPE_CURVES, "Pipe"),
     (OST_PIPE_FITTING, "PipeFitting"),
+    (OST_SPRINKLERS, "Sprinkler"),
     (OST_CONDUITS, "Conduit"),
     (OST_CONDUIT_FITTING, "ConduitFitting"),
     (OST_GUTTER, "Gutter"),
