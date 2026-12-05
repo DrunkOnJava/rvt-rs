@@ -18,7 +18,16 @@
   and section, where their rectangles were within 1 per cent of its volume
   on none. It also moves 6 `PA-2.50x200` beams in each BIM4LCA concrete
   housing file, all within the saved-mesh scorer's bar of Revit's export, and 536
-  beams of Snowdon Towers' structural sample, which no Revit export holds:
-  501 open-web joists, angles and channels, and 35 rectangular concrete
-  beams whose meshes are 0.9 to 6.2 ft shorter than their lines, for a
-  reason not read yet. Contributed by oguzhanakk.
+  beams of Snowdon Towers' structural sample: 501 open-web joists, angles
+  and channels, and 35 rectangular concrete beams whose meshes are 0.9 to
+  6.2 ft shorter than their lines. Held to Revit 2026's export of that sample
+  (26.5.0.14, a cloud export that upgrades the 2024 file as it opens it, kept
+  locally), all 536 meshes are within 1 per cent of its volume and none of
+  their rectangles is. That export's own control failed: 76 of its 128
+  elements missed, the sample's 64 round foundations, which it draws as
+  coarse polygons, and 12 others on their extents alone. The same route
+  matches Revit 2024's export in volume and extents on all 207 of
+  `rst_basic`'s moved beams (light-gauge and open-web joists, rectangular
+  timber beams, hollow sections and a channel), though it classes 102 of
+  them as members; angles, steel bar joists and concrete beams are not among
+  them. Contributed by oguzhanakk.

@@ -1235,9 +1235,9 @@ fn box_section_holds_more(entity: &IfcEntity, primitives: &[Primitive]) -> bool 
 /// a light-gauge or open-web joist) fills well under that, and Revit draws the
 /// ring, the arch or the joist. A plain rectangular beam's mesh can fill under
 /// it too: on Snowdon Towers' structural sample, 35 rectangular concrete beams
-/// do, with meshes 0.9 to 6.2 ft shorter than their lines, for a reason not
-/// read yet. They are drawn from those meshes, and no Revit export of that
-/// sample checks them.
+/// do, for a reason not read yet (their meshes are also 0.9 to 6.2 ft shorter
+/// than their lines). A cloud export of that sample by Revit 2026 draws them as
+/// their meshes do; the changelog entry states that check's limits.
 const BEAM_SECTION_FILL_MIN: f64 = 0.9;
 
 /// The volume of a mesh, cubic feet, measured from its vertices' centre.
