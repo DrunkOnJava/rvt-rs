@@ -4,6 +4,8 @@
   along the pole from one edge's end to the next edge's start, whose
   parameters differ by up to the face's angle. `loop_polygon` refused such
   a loop as `a trim loop does not close in the surface's parameters`; it now
-  keeps both ends where the straight run between them in the parameters is
-  one point in model coordinates (nine samples within `STRICT_JOIN`), so a
-  seam is still not taken for a pole.
+  keeps both ends where the surface is a surface of revolution, both ends
+  have the same `v`, and the profile's point there lies so near the axis
+  that every point of the run is within `STRICT_JOIN` of every other. A
+  seam, and any other kind of surface (a `HermiteSurf` among them), is still
+  refused, and such a loop needs three distinct points in model coordinates.
