@@ -73,8 +73,8 @@ These counts are from the probe's first line, over the elements `rvt-elements` l
 
 ## 7. Not read
 
-- **Built-in parameters' names.** The file holds no definition for a negative id, and the catalog that would name them is not shipped (#255). They keep their id.
-- **A family's built-in slots.** A window type's Width (−1001301) and Height (−1001300) sit in its `FamilyParams` with every slot field filled. Nothing in the file says which field holds the value, and none is guessed.
+- **Built-in parameters' names.** The file holds no definition for a negative id, and the catalog that would name them is not shipped (#255). They keep their id. Since RE-507 (2026-12-05), the 49 that Revit's own export names are named.
+- **A family's built-in slots.** A window type's Width (−1001301) and Height (−1001300) sit in its `FamilyParams` with every slot field filled. Nothing in the file says which field holds the value, and none is guessed. Since RE-507 §4, the field Revit's export shows is read for 29 of them: Width and Height are `m_value`.
 - **A system family's type parameters.** A wall's or floor's type (`BasicWallType`, `FloorAttributes`) is not joined to the element yet.
 - **Evaluated values.** A formula's or a reporting parameter's value is the one saved, not recomputed.
 - **Releases before 2023.** The native record path reads Revit 2023 to 2027 only.
