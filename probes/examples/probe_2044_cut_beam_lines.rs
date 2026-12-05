@@ -4,10 +4,11 @@
 //! FACT TO VERIFY: `attach_beam_axes` skips every structural-framing element
 //! a column cuts (`beam_column_cut`: the element carries
 //! `BEAM_BODY_SOURCE_FIELD`) before it looks for a line, so such a beam gets
-//! no `Length`, `Span`, `Slope` or `Roll` from one, on every release. Its
-//! record box fields are the cut box's by then (`apply_beam_column_trim`), so
-//! the line, which runs to the column centres, would also fail the reader's
-//! inside-the-box test. `probe_1697_beam_lines` reads lines only on 2024 to
+//! no `Length`, `Span`, `Slope` or `Roll` from one. Only the 32-bit record path
+//! (`recover_2023_records`, Revit 2023 and earlier) cuts a beam at a column,
+//! so this touches no 2024 to 2027 file. A cut beam's record box fields are the
+//! cut box's by then (`apply_beam_column_trim`), so the line, which runs to the
+//! column centres, would also fail the reader's inside-the-box test. `probe_1697_beam_lines` reads lines only on 2024 to
 //! 2027 (`scan_bounded_lines`), so on Revit 2023 it printed none for the held-out
 //! `modelo_bim`'s 8 beams; this probe reads them as the exporter does
 //! (`scan_beam_lines`, on the releases `beam_axis_read_on` names).

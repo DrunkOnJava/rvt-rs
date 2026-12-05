@@ -98,6 +98,13 @@ def equal_length(a, b, unit_feet):
     return abs(a - b) <= max(1e-6 * max(abs(a), abs(b)), 1e-6 * unit_feet)
 
 
+def decade(feet):
+    """The power of ten a distance in feet is at most, as `<=1e-3`; `0` for none."""
+    if feet <= 0:
+        return "0"
+    return f"<=1e{max(-12, min(6, math.ceil(math.log10(feet))))}"
+
+
 def group_of(beam):
     if not beam["line"]:
         return "cut by a column, no line" if beam["cut"] else "no line in its data"
@@ -170,6 +177,11 @@ def main():
                 if theirs[name] is not None:
                     same = "equal" if equal_length(run, theirs[name], unit_feet) else "different"
                     t[f"{name} against the cut run {same}"] += 1
+                    # RE-122 held the cut box to Revit's within 1e-3 m, looser than `equal_length`, so how far each
+                    # candidate is from Revit's value is counted by decade, in feet.
+                    for candidate, mine in (("the line", line_length), ("the cut run", run)):
+                        off = abs(mine - theirs[name]) / unit_feet
+                        t[f"{name} off {candidate} by {decade(off)} ft"] += 1
         if listing and ("different" in verdict.values() or "not read" in verdict.values()):
             rows.append((group, tag, theirs, line_length, slope, roll, verdict))
     for group in sorted(table):
@@ -190,6 +202,11 @@ def main():
             )
             if run:
                 print(f"beam lines: {group} {name} against the cut box's run: {run}")
+            for candidate in ("the line", "the cut run"):
+                prefix = f"{name} off {candidate} by "
+                offs = sorted((key[len(prefix):], n) for key, n in t.items() if key.startswith(prefix))
+                if offs:
+                    print(f"beam lines: {group} {name} off {candidate}: " + ", ".join(f"{k} {n}" for k, n in offs))
     for group, tag, theirs, line_length, slope, roll, verdict in rows[:40]:
         print(
             f"  {group} {tag}: Revit Length {theirs['Length']} Span {theirs['Span']} Slope {theirs['Slope']} "
