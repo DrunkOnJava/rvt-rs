@@ -108,6 +108,18 @@
 # that exits non-zero. A held-out, `rac_advanced` or BIMcollab model is never
 # given to it: such a scorer prints ElementIds.
 #
+# `research_env` sets research switches for the head side's exports only (#2265):
+# NAME=VALUE pairs a space apart, each name RVT_RESEARCH_ followed by capitals,
+# digits and underscores, each value letters, digits, dots, dashes and
+# underscores. That side's binaries are then built with `--features
+# unstable-research`, which compiles the code such a switch reads, and are cached
+# apart. The base side exports as always, so `base=main` scores a draft's opt-in
+# against main. The plan job refuses any other value, and refuses the input with
+# `timing`, whose job runs both sides in one step. The same-project gates judge
+# no such run, and the run summary names the switches.
+#
+#   gh workflow run measure.yml -f ref=my-branch -f base=main -f nordic=true -f research_env="RVT_RESEARCH_RENDERED_ASSETS=1"
+#
 # A scorer or schema step whose every input is as it was in an earlier run is
 # not run again: its output comes from the score cache (tools/ci/measure-cache.py;
 # its key, what is never cached and how it is saved are in docs/maintaining.md).
@@ -193,6 +205,10 @@ on:
         default: false
       ifc_flags:
         description: Further rvt-ifc flags for every export (e.g. --saved-meshes), empty for none
+        required: false
+        default: ""
+      research_env:
+        description: Research switches for the head side's exports only, NAME=VALUE pairs a space apart (names RVT_RESEARCH_..., values letters, digits, dots, dashes and underscores); that side is built with --features unstable-research (#2265). Empty for none
         required: false
         default: ""
       samples:
@@ -306,6 +322,27 @@ jobs:
       head_on_main: ${{ steps.refs.outputs.head_on_main }}
       base_on_main: ${{ steps.refs.outputs.base_on_main }}
     steps:
+      # #2265: the research switches are checked before anything is built, and
+      # again where the shards set them. `set -f`: a pair is never a glob.
+      - name: Check the research switches
+        if: inputs.research_env != ''
+        shell: bash
+        env:
+          RESEARCH_ENV: ${{ inputs.research_env }}
+          TIMING: ${{ inputs.timing }}
+        run: |
+          set -f
+          # shellcheck disable=SC2086 # The pairs are a space apart.
+          for pair in $RESEARCH_ENV; do
+            if ! [[ "$pair" =~ ^RVT_RESEARCH_[A-Z0-9_]+=[0-9A-Za-z_.-]+$ ]]; then
+              echo "::error::research_env takes NAME=VALUE pairs a space apart, each name RVT_RESEARCH_ followed by capitals, digits and underscores, each value letters, digits, dots, dashes and underscores: '$pair' is not one"
+              exit 1
+            fi
+          done
+          if [ "$TIMING" = true ]; then
+            echo "::error::research_env sets the head side's switches only, and the timing job runs both sides in one step: dispatch the timing without it"
+            exit 1
+          fi
       # Each ref is resolved to a full SHA once, here, so every shard of a side
       # checks out the same commit even when its branch moves during the run
       # (shards start up to minutes apart). A ref the commits API cannot
@@ -587,6 +624,7 @@ jobs:
         env:
           MEASURED: ${{ matrix.side == 'base' && needs.plan.outputs.base_sha || needs.plan.outputs.head_sha }}
           SCORERS: ${{ inputs.scorers }}
+          RESEARCH: ${{ matrix.side != 'base' && inputs.research_env != '' }}
         run: |
           mcp=false
           case " $SCORERS " in
@@ -596,6 +634,8 @@ jobs:
           if [[ "$MEASURED" =~ ^[0-9a-f]{40}$ ]]; then
             suffix=""
             [ "$mcp" = true ] && suffix="-mcp"
+            # #2265: built with unstable-research, so kept apart from the default build.
+            [ "$RESEARCH" = true ] && suffix="$suffix-research"
             echo "key=rvt-bin-v2-$MEASURED-$RUNNER_OS-$RUNNER_ARCH-$(rustc -vV | sha256sum | cut -c1-16)-ci$suffix" >> "$GITHUB_OUTPUT"
           else
             echo "the measured ref is not a full SHA, so its binaries are built each time"
@@ -621,7 +661,9 @@ jobs:
           if [ "$BINARIES_CACHED" = true ]; then
             echo "rvt-ifc, rvt-gltf and rvt-info (and rvt-rs-mcp, where the key says so) restored from the binary cache"
           else
-            cargo build --profile ci --bin rvt-ifc --bin rvt-gltf --bin rvt-info
+            features=()
+            [ "$RESEARCH" = true ] && features=(--features unstable-research)
+            cargo build --profile ci "${features[@]}" --bin rvt-ifc --bin rvt-gltf --bin rvt-info
             # The server is optional: a ref without the crate, or one whose
             # server does not build, leaves the answers NOT MEASURED on this
             # side and fails no other scorer.
@@ -679,7 +721,7 @@ jobs:
             echo "### Binaries of the $SIDE side"
             echo
             echo "- commit: $(git log -1 --format='%H %s')"
-            echo "- rvt-ifc, rvt-gltf and rvt-info: $([ "$BINARIES_CACHED" = true ] && echo 'restored from the binary cache' || echo 'built')"
+            echo "- rvt-ifc, rvt-gltf and rvt-info: $([ "$BINARIES_CACHED" = true ] && echo 'restored from the binary cache' || echo 'built')$([ "$RESEARCH" = true ] && echo ', with --features unstable-research')"
             echo "- rvt-rs-mcp: $([ -f "$out/rvt-rs-mcp" ] && echo 'in the artifact' || echo 'not in the artifact (the run does not score it, or the ref has no server that builds)')"
             echo "- probes: ${probe_names[*]:-none}"
             echo
@@ -692,6 +734,7 @@ jobs:
           SIDE: ${{ matrix.side }}
           BINARIES_CACHED: ${{ steps.binaries.outputs.cache-hit }}
           WITH_MCP: ${{ steps.binaries-key.outputs.mcp }}
+          RESEARCH: ${{ matrix.side != 'base' && inputs.research_env != '' }}
       # One job a side saves the key. A run from a pull request saves nothing,
       # its cache being its own. A key that says the server is in it is saved
       # only when the server was built. Head and base at one commit save the
@@ -795,7 +838,8 @@ jobs:
         run: |
           set -euo pipefail
           tools=$(git ls-files -s .github/workflows/measure.yml .github/actions tools/ci tools/re tools/fetch-reference-models.sh tools/fetch-autodesk-samples.sh research | sha256sum | cut -c1-32)
-          options=$(jq -Sc 'del(.ref, .base, .score_cache)' <<<"$INPUTS" | sha256sum | cut -c1-16)
+          # research_env sets only the head side's switches (#2265), so the base side's results do not depend on it.
+          options=$(jq -Sc 'del(.ref, .base, .score_cache, .research_env)' <<<"$INPUTS" | sha256sum | cut -c1-16)
           shard=$(jq -Sc . <<<"$MATRIX" | sha256sum | cut -c1-16)
           echo "key=measure-results-v1-$BASE-$tools-$options-$shard-$RUSTC_HASH-$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - name: Results this base commit already has
@@ -1113,6 +1157,26 @@ jobs:
               *) echo "::error::the Revit 2018 export of rac_basic_sample_project no longer matches its pin (research/rac-basic-2018-export.tsv)"; exit 1 ;;
             esac
           fi
+      # #2265: the research switches, for the head side's exports only. The plan
+      # job checked them; they are checked again before they reach the job's
+      # environment, which every later step of this shard inherits.
+      - name: Research switches for this side
+        if: matrix.side != 'base' && inputs.research_env != ''
+        shell: bash
+        env:
+          RESEARCH_ENV: ${{ inputs.research_env }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -f
+          # shellcheck disable=SC2086 # The pairs are a space apart.
+          for pair in $RESEARCH_ENV; do
+            if ! [[ "$pair" =~ ^RVT_RESEARCH_[A-Z0-9_]+=[0-9A-Za-z_.-]+$ ]]; then
+              echo "::error::research_env: '$pair' is not NAME=VALUE (checked in the plan job, so the input changed?)"
+              exit 1
+            fi
+            echo "$pair" >> "$GITHUB_ENV"
+          done
+          echo "Head side of ${SHARD}: exported with the research switches ${RESEARCH_ENV}" >> "$GITHUB_STEP_SUMMARY"
       - name: Measure
         if: steps.reuse.outputs.cache-hit != 'true'
         env:
@@ -1449,13 +1513,14 @@ jobs:
           SAMPLE_YEARS: ${{ inputs.sample_years }}
           SCORERS: ${{ inputs.scorers }}
           IFC_FLAGS: ${{ inputs.ifc_flags }}
+          RESEARCH_ENV: ${{ inputs.research_env }}
           MODELS: ${{ inputs.models }}
           # A shard that ended red because its side's build did is told apart.
           MEASURE_RESULT: ${{ needs.build.result != 'success' && format('{0}, the Build jobs ended {1}', needs.measure.result, needs.build.result) || needs.measure.result }}
         run: |
           sha=$(gh api "repos/$REPO/commits/$MEASURED" --jq .sha)
           # The `=` forms: `--saved-meshes` is a value ifc_flags takes.
-          python3 tools/ci/same_project_verdict.py gate-results --flags="$IFC_FLAGS" --samples="$SAMPLES" \
+          python3 tools/ci/same_project_verdict.py gate-results --flags="$IFC_FLAGS" --research-env="$RESEARCH_ENV" --samples="$SAMPLES" \
             --sample-years="$SAMPLE_YEARS" --scorers="$SCORERS" --measure-result="$MEASURE_RESULT" --models="$MODELS" > verdict.json
           cat verdict.json
           jq --arg sha "$sha" --arg from "Scored by workflow commit $GITHUB_WORKFLOW_SHA, run $GITHUB_RUN_ID" \
@@ -1653,6 +1718,8 @@ jobs:
           if-no-files-found: error
           overwrite: true
       - name: Summary
+        env:
+          RESEARCH_ENV: ${{ inputs.research_env }}
         run: |
           # The kept IFCs and GLBs are compared by hash below; diffed as
           # text they made a 3 GB summary GitHub refused (run
@@ -1675,6 +1742,11 @@ jobs:
             # beyond the head side's own output, and the probe's lines, counted
             # (tools/re/measure_verdict.py): what a reader of the run looks for first.
             python3 -I tools/re/measure_verdict.py measure-head measure-base scorer-diff.txt > verdict.md 2>&1 || echo "measure_verdict.py failed (exit $?)" >> verdict.md
+            # #2265: a reader of the verdict sees first that the head side ran with research switches.
+            if [ -n "$RESEARCH_ENV" ]; then
+              { echo "- Research switches, head side only: $RESEARCH_ENV"; cat verdict.md; } > verdict.with-switches.md
+              mv verdict.with-switches.md verdict.md
+            fi
             head -c 60000 verdict.md
             echo
             # #1327: what the MCP server answered, per model, against the

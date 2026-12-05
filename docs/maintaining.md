@@ -407,7 +407,8 @@ accept is not caught, and the maintainers read a change to `src/` before it land
 - **A run with `ifc_flags` checks neither same-project gate.** The gates are about
   the default export, and a flag such as `--phase` makes a save refuse. Each gate
   says in a notice that it compared nothing, so the run a gate judges has no
-  `ifc_flags`. A whitespace-only value is no flag.
+  `ifc_flags`. A whitespace-only value is no flag. A run with `research_env`
+  (#2265) is not judged either.
 - **What it cannot catch**: an error the earlier save shares with the 2025,
   2026 or 2027 read, and a value Revit's exporter writes differently on 2026 or
   2027 (hemanth1986's 2027 pair gives every door and window an Area that is not
@@ -928,6 +929,31 @@ toolchain, and only a run of that commit restores it, so a run of any ref may
 save it (a pull request's run does not: its caches are its own). A ref that is
 not a full SHA is built each time, the probe examples always are, and
 `clean_caches.py` keeps the newest sixteen.
+
+## Measure with research switches (#2265)
+
+A change can sit behind a research switch, an `RVT_RESEARCH_*` variable that a
+reader under `unstable-research` checks. Measure's `research_env` input turns such
+switches on for the head side only: NAME=VALUE pairs a space apart, each name
+`RVT_RESEARCH_` followed by capitals, digits and underscores, each value letters,
+digits, dots, dashes and underscores. The plan job refuses anything else, so the
+input carries nothing else into a job's environment, and refuses it beside
+`timing`, whose job runs both sides in one step.
+
+- **Build.** The head side's `rvt-ifc`, `rvt-gltf` and `rvt-info` are built with
+  `--features unstable-research`, and their binary-cache key ends in `-research`,
+  so they never stand in for the default build or it for them.
+- **Shards.** Each head shard writes the pairs to its job environment before the
+  `Measure` step, and its summary names them. The base side exports as always,
+  and its reused results do not depend on the input. So `base=main` scores the
+  switch on against `main`.
+- **Verdict.** `verdict.md` opens with the switches, and the same-project gates
+  judge no such run (`same_project_verdict.py --research-env`).
+
+```sh
+gh workflow run measure.yml --ref main -f ref=<branch or SHA> -f base=main -f nordic=true \
+  -f research_env="RVT_RESEARCH_RENDERED_ASSETS=1"
+```
 
 ## Projected graphs (#1335)
 
