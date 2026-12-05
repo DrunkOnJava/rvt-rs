@@ -115,7 +115,8 @@
 # length or a partition), the `beam lines:` count lines of
 # tools/re/beam_lines_vs_ifc.py (RE-428, RE-506: beams by group, how many of
 # Revit's `Length`, `Span`, `Slope` and `Roll` equal the line's or a cut beam's
-# run, each distance as a power of ten, and the IFC classes of the Axis items,
+# run, each distance as a power of ten, and the IFC classes of the Axis items
+# (a trimmed curve's with its basis class and its trims' kinds),
 # never an id or a length) and the `native readers: beam lines:` count line of
 # probe_2044_cut_beam_lines (RE-506: how many beams a column cuts and how many of
 # those hold a line, never an id), the `site` lines of tools/re/site_vs_ifc.py (#2218:

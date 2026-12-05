@@ -114,9 +114,32 @@ def axis_length(beam):
                 points = [point.Coordinates for point in item.Points]
             elif item.is_a("IfcIndexedPolyCurve"):
                 points = item.Points.CoordList
+            elif item.is_a("IfcTrimmedCurve") and item.BasisCurve.is_a("IfcLine"):
+                return trimmed_line_length(item)
             else:
                 continue
             return sum(math.dist(p, q) for p, q in zip(points, points[1:]))
+    return None
+
+
+def trimmed_line_length(curve):
+    """The length of an `IfcTrimmedCurve` on an `IfcLine` (Revit 26.2 writes a beam's Axis so on `modelo_bim`), from
+    its two trims: both points, or both parameters times the line's vector magnitude; None for a mixed pair."""
+    line = curve.BasisCurve
+
+    def trim(select):
+        for value in select:
+            if value.is_a("IfcCartesianPoint"):
+                return "point", value.Coordinates
+            if value.is_a("IfcParameterValue"):
+                return "parameter", value.wrappedValue
+        return None, None
+
+    (kind1, value1), (kind2, value2) = trim(curve.Trim1), trim(curve.Trim2)
+    if kind1 == kind2 == "point":
+        return math.dist(value1, value2)
+    if kind1 == kind2 == "parameter":
+        return abs(value2 - value1) * line.Dir.Magnitude
     return None
 
 
@@ -132,7 +155,13 @@ def axis_items(beam):
             if item.is_a("IfcMappedItem"):
                 items += list(item.MappingSource.MappedRepresentation.Items)
                 continue
-            classes.append(item.is_a())
+            if item.is_a("IfcTrimmedCurve"):
+                kinds = "/".join(
+                    next((value.is_a() for value in select), "none") for select in (item.Trim1, item.Trim2)
+                )
+                classes.append(f"IfcTrimmedCurve on {item.BasisCurve.is_a()} trims {kinds}")
+            else:
+                classes.append(item.is_a())
     return classes
 
 
