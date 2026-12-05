@@ -1,10 +1,10 @@
-# RE-506: a beam a column cuts holds a location line the reader skips; on the one file with Revit's export its Span is the line's and its Length the cut run's
+# RE-506: a beam a column cuts holds a location line the reader skips; on `modelo_bim` Revit's Span is the line's and its Length the cut run's
 
 **Date:** 2026-12-05
 **Issues:** #2044; follows RE-122 (beams cut at the columns their records name), RE-362 (beam lines on Revit 2015 to 2023) and RE-428 (a beam's `Length`, `Span`, `Slope` and `Roll` from its line)
 **Artefacts:** the held-out `modelo_bim` (Revit 2023, with Revit's IFC4 export; counts only), the other 17 held-out models (counts only), and Autodesk's structural samples saved by Revit 2015 to 2023 (`rst_basic` 2015 to 2023, `rst_advanced` 2015 and 2019; no Revit export)
 **Probe and scorer:** `probes/examples/probe_2044_cut_beam_lines.rs`, `tools/re/beam_lines_vs_ifc.py`
-**Runs:** Measure [47483446712](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47483446712) (`modelo_bim`, `holdout=true`, at `1e9b5a1d`), [47484370684](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47484370684) (every held-out model, at `202b2148`, with the scorer's distance and Axis counts) and [47483478812](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47483478812) (the 11 structural samples, probe only, at `1e9b5a1d`)
+**Runs:** Measure [47483446712](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47483446712) (`modelo_bim`, `holdout=true`, at `1e9b5a1d`), [47484370684](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47484370684) (every held-out model, at `202b2148`, with the scorer's distance counts), [47485486763](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47485486763) (`modelo_bim`, the spent pairs and the BIM4LCA timber office at permit, at `f9cdf503`, with the Axis item counts and both probes) beside [47485488923](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47485488923) (the timber office with `main`'s scorer), and [47483478812](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47483478812) (the 11 structural samples, probe only, at `1e9b5a1d`)
 **Status:** measured; the reader is unchanged. Why the 8 beams of #2044 get no line is read from the code and confirmed by the probe. What Revit's export gives them rests on those 8 beams of one file, all level, the file RE-122's cut was derived on, while the samples hold 1,034 cut beams with no Revit export.
 
 ## 1. Why the 8 get no line
@@ -22,19 +22,23 @@ RE-428's probe, `probe_1697_beam_lines`, reads lines through `scan_bounded_lines
 | `Pset_BeamCommon.Slope` | 8 of 8 equal | |
 | `Pset_BeamCommon.Roll` | held by Revit on 8; not read on a cut beam | |
 
-All 8 lines are level, so `Slope` equal on 8 is 0 against 0 and proves little. Revit's export of this file holds no `Axis` representation on these beams, so RE-428's third witness, the Axis curve, is not there to break the tie. RE-428's rule (`Length` and `Span` both the line's length) held on 291 beams none of which rvt-rs cuts; on these 8 the two part. Autodesk's exporter (revit-ifc `PropertyUtil.CreateBeamColumnBaseQuantities`, CLEANROOM.md source 5) takes `Length` from the element's parameter of that name where it has one, else from the body's extrusion length, so the line is not its source.
+All 8 lines are level, so `Slope` equal on 8 is 0 against 0 and proves little. Revit's export holds an `Axis` on all 8, but as an `IfcTrimmedCurve`, which the scorer does not read, so RE-428's third witness, the Axis curve, does not break the tie here. RE-428's rule (`Length` and `Span` both the line's length) held on 291 beams none of which rvt-rs cuts; on these 8 the two part. Autodesk's exporter (revit-ifc at `7fe314fddf`, `Source/Revit.IFC.Export/Exporter/PropertySet/PropertyUtil.cs`, `CreateBeamColumnBaseQuantities`; CLEANROOM.md source 5) takes `Length` from a parameter named `Qto_BeamBaseQuantities.Length` or one the user maps, and otherwise from the `ScaledLength` its type info carries, which `BeamExporter` sets from the body it extrudes, where it extrudes one.
 
-No other held-out model holds a cut beam: Gdynia 2021 (a Revit 2020 save) has 10 structural-framing elements and Vitoria 2018 one, none cut, and the rest none.
+No other model read here holds a cut beam with a Revit export. Among the held-out models, Gdynia 2021 (a Revit 2020 save) has 10 structural-framing elements and Vitoria 2018 one, none cut, and the rest none; the one spent pair, `bimspeed-vitoria-before-2018`, has none. BIMcollab's Revit 2015 example has 91 beams, none cut and none holding a line (RE-362), and the `racadv` export holds no `IfcBeam` (RE-362).
+
+**Cross-check that the probe reads as the exporter does.** On the BIM4LCA timber office at permit, `probe_1697_beam_lines` with this branch's scorer prints byte for byte what it prints with `main`'s (47485486763 against 47485488923), so the scorer's additions change nothing where no beam is cut. `probe_2044_cut_beam_lines` there reads a line for the 7 beams `probe_1697_beam_lines` finds none for, the beams whose copies disagree (RE-428 §7, #1719), and Revit's `Length`, `Span`, `Slope` and `Roll` equal them on 7 of 7.
 
 ## 3. How many beams a change would touch
 
-| sample | structural framing | cut by a column | with a line | line inside the cut box | line not longer than the cut run |
+| sample | structural framing | cut by a column | with a line | line inside the cut box | not counted as longer than the cut run |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `rst_advanced` 2015, 2019 (each) | 397 | 333 | 333 | 0 | 3 |
 | `rst_basic` 2015 | 159 | 120 | 120 | 0 | 3 |
 | `rst_basic` 2016 to 2023 (each of 8) | 370 | 31 | 31 | 5 | 4 |
 
-That is 1,034 cut beams across 11 files, every one with a line, against 8 measured. 40 of them have a line inside the cut box and 41 a line no longer than the cut run, cases none of the 8 shows.
+(The last column counts the cut beams the probe did not count as longer than their cut run: a line no longer than it, or a beam with no record box or no run in plan.)
+
+That is 1,034 cut beams across 11 files, every one with a line, against 8 measured. 40 of them have a line inside the cut box and 41 are not counted as longer than their cut run, cases none of the 8 shows.
 
 ## 4. Why the reader stays as it is
 
@@ -53,4 +57,7 @@ gh workflow run measure.yml --ref main -f ref=202b2148d352febfce2c92d85d8ae3d0f1
 gh workflow run measure.yml --ref main -f ref=1e9b5a1db87076f3d1715303afa678b6ac54da16 \
   -f base=none -f samples=true -f sample_years="2015 2023" -f models="sample-*-rst*" -f scorers=none \
   -f probe=probe_2044_cut_beam_lines -f probe_scorer=-
+gh workflow run measure.yml --ref main -f ref=f9cdf50345ea9fe108774bef05470c07189fd9d5 \
+  -f base=none -f holdout=true -f nordic=true -f models="holdout-modelo_bim spent-* nordic-office-timber-permit" -f scorers=none \
+  -f probe="probe_1697_beam_lines probe_2044_cut_beam_lines" -f probe_scorer="beam_lines_vs_ifc beam_lines_vs_ifc"
 ```
