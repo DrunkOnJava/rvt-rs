@@ -12,4 +12,4 @@
   against the strips' work budget. RE-407 found that a different mesher of
   such faces drew 30 furniture of one model at 1.11 times Revit's volume
   (a record box: 16 times); this keeps the two-loop path's strips and adds
-  no new tessellation.
+  no new tessellation. Contributed by oguzhanakk.
