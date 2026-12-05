@@ -661,11 +661,14 @@ enum TrimOutline {
 /// A loop as a closed polygon in the surface's parameters: each edge's samples in the
 /// direction that continues the one before, and the last point (the first again)
 /// dropped. At `STRICT_JOIN`, the ordinary path requires agreement in both
-/// coordinate systems. Experimental recovery can join a small parameter gap
+/// coordinate systems, except along a pole of a surface of revolution
+/// ([`pole_between`]): there two ends that are one point in model coordinates
+/// but not in the parameters both stay, and the polygon runs along the pole
+/// between them. Experimental recovery can join a small parameter gap
 /// with a midpoint checked in model space. At a looser `bound`, edges join
 /// at their nearer end within it, and where the
 /// parameters do not meet the polygon steps across the gap only where it is within
-/// `JUMP` of the surface's parameter range; a pole and a seam are still refused.
+/// `JUMP` of the surface's parameter range; a pole and a seam are still refused there.
 fn loop_polygon(
     surface: &ParametricSurface,
     segments: &[Vec<[f64; 2]>],
@@ -708,6 +711,8 @@ fn loop_polygon(
             segments[0].clone()
         };
         let mut joined = true;
+        // Whether the ring keeps two entries for one point on a pole.
+        let mut on_pole = false;
         for seg in &segments[1..] {
             let last = *ring.last().unwrap();
             let p = surface.evaluate(last[0], last[1])?;
@@ -719,6 +724,7 @@ fn loop_polygon(
                 } else if pole_between(surface, last, a)? {
                     // Both ends stay: the polygon runs along the pole between them.
                     ring.extend(seg.iter().copied());
+                    on_pole = true;
                 } else {
                     joined = false;
                     break;
@@ -729,6 +735,7 @@ fn loop_polygon(
                     ring.extend(seg.iter().rev().skip(1).copied());
                 } else if pole_between(surface, last, b)? {
                     ring.extend(seg.iter().rev().copied());
+                    on_pole = true;
                 } else {
                     joined = false;
                     break;
@@ -749,11 +756,18 @@ fn loop_polygon(
         if near(first, last) && closing < 1e-7 {
             ring[0] = meet(first, last)?;
             ring.pop();
-            ensure!(ring.len() >= 3, "a trim loop needs three points");
+            ensure!(
+                distinct_points(surface, &ring, on_pole)? >= 3,
+                "a trim loop needs three points"
+            );
             return Ok(ring);
         }
         if closing < 1e-7 && pole_between(surface, last, first)? {
-            ensure!(ring.len() >= 3, "a trim loop needs three points");
+            // Both ends stay here too, so the ring's entries are not its points.
+            ensure!(
+                distinct_points(surface, &ring, true)? >= 3,
+                "a trim loop needs three points"
+            );
             return Ok(ring);
         }
     }
@@ -761,22 +775,49 @@ fn loop_polygon(
 }
 
 /// Whether the straight run in the parameters from `p` to `q` is one point in model
-/// coordinates: a pole of the surface, such as the axis a surface of revolution's
-/// profile touches, where every `u` gives the same point. A trim loop around a
-/// dome or a half-dome steps along it between two edges whose parameters differ
-/// but whose points are the same; nine points along the run, ends included, must
-/// lie within `STRICT_JOIN` of `p`'s point, so a seam (two parameters of one point
-/// with surface between them) is not taken for one.
+/// coordinates by the surface's construction: a pole of a surface of revolution, where
+/// its profile meets the axis and every `u` gives the same point. A trim loop around a
+/// dome or a half-dome steps along it between two edges whose `u` differ but whose
+/// points are the same. Only a surface of revolution qualifies, and only a run along `u`
+/// (the same `v` at both ends): every point of the run is then the profile's point at
+/// that `v` turned about the axis, so all lie within twice its distance from the axis,
+/// which must be under `STRICT_JOIN`. A seam (the profile away from the axis) is not
+/// taken for a pole, and no other kind of surface joins here: a `HermiteSurf`'s points
+/// between two parameters follow the file's tangents, which its ends do not bound.
 fn pole_between(surface: &ParametricSurface, p: [f64; 2], q: [f64; 2]) -> Result<bool> {
-    let at = surface.evaluate(p[0], p[1])?;
-    for k in 1..=8 {
-        let t = f64::from(k) / 8.0;
-        let m = surface.evaluate(p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))?;
-        if distance(at, m) >= STRICT_JOIN {
-            return Ok(false);
+    let ParametricSurface::SurfRev { x, y, profile, .. } = surface else {
+        return Ok(false);
+    };
+    if p[1].to_bits() != q[1].to_bits() {
+        return Ok(false);
+    }
+    // Both ends inside the surface's range; `evaluate` refuses either outside it.
+    surface.evaluate(p[0], p[1])?;
+    surface.evaluate(q[0], q[1])?;
+    let at = profile.eval(p[1]);
+    // `x (a cos u - b sin u) + y (a sin u + b cos u)` lies within `(|x| + |y|) hypot(a, b)`
+    // of the axis, whatever `u`.
+    let off_axis = at[0].hypot(at[1]) * (distance(*x, [0.; 3]) + distance(*y, [0.; 3]));
+    Ok(2. * off_axis < STRICT_JOIN)
+}
+
+/// How many points of `ring` are distinct in model coordinates, counted up to three,
+/// where it may keep two entries for one point on a pole; otherwise its length.
+fn distinct_points(surface: &ParametricSurface, ring: &[[f64; 2]], on_pole: bool) -> Result<usize> {
+    if !on_pole {
+        return Ok(ring.len());
+    }
+    let mut seen: Vec<[f64; 3]> = Vec::with_capacity(3);
+    for p in ring {
+        let at = surface.evaluate(p[0], p[1])?;
+        if seen.iter().all(|s| distance(*s, at) >= STRICT_JOIN) {
+            seen.push(at);
+            if seen.len() == 3 {
+                break;
+            }
         }
     }
-    Ok(true)
+    Ok(seen.len())
 }
 
 /// The join of the strict path, in model units (feet).
@@ -1036,8 +1077,8 @@ fn loop_polygon_within(
     let same =
         |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).abs() <= 1e-9 && (a[1] - b[1]).abs() <= 1e-9;
     // Whether the polygon may step from `p` to `q` in the parameters: the same point
-    // there, or a gap within `JUMP` of the range. A pole and a seam are refused, as on
-    // the strict path.
+    // there, or a gap within `JUMP` of the range. A pole and a seam are refused here;
+    // the strict path joins across a surface of revolution's pole (`pole_between`).
     let steps = |p: [f64; 2], q: [f64; 2]| -> Result<bool> {
         if same(p, q) {
             return Ok(true);
