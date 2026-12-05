@@ -1946,7 +1946,8 @@ const WALL_END_REFUSAL_NOT_AT_THE_END: &str = "joined_wall_does_not_meet_the_end
 const WALL_END_REFUSAL_HEIGHT_NOT_COVERED: &str = "joined_walls_do_not_reach_the_wall_height";
 
 /// Why such a wall keeps an end whose joined wall has its face inside the end
-/// the record's box gives, which would take material away (#1410, RE-348).
+/// the record's box gives by more than the joined wall is thick (#1410, RE-348).
+/// A face less deep inside pulls the end in over that stretch instead (#1474).
 const WALL_END_REFUSAL_FACE_INSIDE: &str = "joined_wall_face_inside_the_wall";
 
 /// Why such a wall keeps an end that reaches further at a greater height than
