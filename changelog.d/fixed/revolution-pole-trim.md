@@ -9,3 +9,4 @@
   that every point of the run is within `STRICT_JOIN` of every other. A
   seam, and any other kind of surface (a `HermiteSurf` among them), is still
   refused, and such a loop needs three distinct points in model coordinates.
+  Contributed by oguzhanakk.
