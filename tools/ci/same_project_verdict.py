@@ -14,11 +14,13 @@ against its 2022 save (#1434, `areas_across_saves_2021.txt`): it is required whe
 the run's sample years hold both saves, and a result that fails fails the verdict
 whether or not it was required.
 
-Usage: same_project_verdict.py RESULTS_DIR [--flags=FLAGS] [--samples=true|false]
+Usage: same_project_verdict.py RESULTS_DIR [--flags=FLAGS] [--research-env=PAIRS] [--samples=true|false]
                                [--sample-years="FIRST [LAST]"] [--scorers=NAMES]
                                [--measure-result=RESULT] [--models=PATTERNS]
 The `=` forms are what a caller passes: argparse reads a separate value that starts
 with `--` as another option, and `--saved-meshes` is a value `ifc_flags` takes.
+`--research-env` is Measure's `research_env` input (#2265): a run whose head side exported with
+research switches is not judged, as one with `ifc_flags` is not.
 `--models` is Measure's `models` input: a sample its patterns naming samples (`sample-...`) leave
 out is not exported (#2232), so a run that leaves out any save the gates read is NOT MEASURED; a
 filter with no such pattern keeps every sample.
@@ -164,6 +166,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("results")
     parser.add_argument("--flags", default="")
+    parser.add_argument("--research-env", default="")
     parser.add_argument("--samples", default="")
     parser.add_argument("--sample-years", default="")
     parser.add_argument("--scorers", default="")
@@ -175,6 +178,8 @@ def main():
         not_run = "samples=true was not set"
     elif args.flags.strip():
         not_run = f"the exports used ifc_flags ({args.flags.strip()})"
+    elif args.research_env.strip():
+        not_run = f"the head side exported with research switches ({args.research_env.strip()})"
     elif args.scorers.strip() and "bodies_across_saves" not in args.scorers.split():
         not_run = "the scorers asked for exclude bodies_across_saves"
     elif missing := left_out(args.models, args.sample_years):
