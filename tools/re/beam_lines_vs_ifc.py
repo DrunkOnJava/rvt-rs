@@ -16,6 +16,10 @@ group the exporter puts them in: a line attached (its body is a box along the li
 Revit's export holds each of the four values. `--list` names the beams where a value differs, or where Revit holds
 a value the line does not give.
 
+A probe may also print `beam <ElementId> cut run <feet>` for a beam a column cuts (RE-122,
+`probes/examples/probe_2044_cut_beam_lines.rs`): the cut box's extent along the line. For such a beam the scorer
+also says whether Revit's `Length` and `Span` equal that run instead of the line's length (#2044).
+
 Every summary line starts `beam lines:` and holds counts beside fixed words, which the held-out scrub keeps; the
 lines `--list` adds name an ElementId and are dropped there. Revit's export in IFC2X3, which has no `Qto_` sets,
 is not scored.
@@ -42,6 +46,7 @@ LINE = re.compile(
     r"start (\S+) (\S+) (\S+) end (\S+) (\S+) (\S+) length (\S+)$"
 )
 NO_LINE = re.compile(r"^beam (\d+) line 0 attached (\d) cut (\d)$")
+CUT_RUN = re.compile(r"^beam (\d+) cut run (\S+)$")
 
 
 def read_probe(path):
@@ -69,6 +74,10 @@ def read_probe(path):
         if m:
             tag, attached, cut = m.groups()
             beams[tag] = {"line": False, "attached": attached == "1", "cut": cut == "1"}
+            continue
+        m = CUT_RUN.match(line)
+        if m and m.group(1) in beams:
+            beams[m.group(1)]["cut_run"] = float(m.group(2))
     return beams
 
 
@@ -87,6 +96,51 @@ def length_unit(model):
 
 def equal_length(a, b, unit_feet):
     return abs(a - b) <= max(1e-6 * max(abs(a), abs(b)), 1e-6 * unit_feet)
+
+
+def axis_length(beam):
+    """The length, in the export's length unit, of the curve of the beam's Axis representation (a mapped item's
+    too), read as straight segments through its points; None where it has none."""
+    for representation in beam.Representation.Representations if beam.Representation else ():
+        if representation.RepresentationIdentifier != "Axis":
+            continue
+        items = list(representation.Items)
+        while items:
+            item = items.pop(0)
+            if item.is_a("IfcMappedItem"):
+                items += list(item.MappingSource.MappedRepresentation.Items)
+                continue
+            if item.is_a("IfcPolyline"):
+                points = [point.Coordinates for point in item.Points]
+            elif item.is_a("IfcIndexedPolyCurve"):
+                points = item.Points.CoordList
+            else:
+                continue
+            return sum(math.dist(p, q) for p, q in zip(points, points[1:]))
+    return None
+
+
+def axis_items(beam):
+    """The IFC classes of the items in the beam's Axis representations, a mapped item's own items in its place."""
+    classes = []
+    for representation in beam.Representation.Representations if beam.Representation else ():
+        if representation.RepresentationIdentifier != "Axis":
+            continue
+        items = list(representation.Items)
+        while items:
+            item = items.pop(0)
+            if item.is_a("IfcMappedItem"):
+                items += list(item.MappingSource.MappedRepresentation.Items)
+                continue
+            classes.append(item.is_a())
+    return classes
+
+
+def decade(feet):
+    """The power of ten a distance in feet is at most, as `<=1e-3`; `0` for none."""
+    if feet <= 0:
+        return "0"
+    return f"<=1e{max(-12, min(6, math.ceil(math.log10(feet))))}"
 
 
 def group_of(beam):
@@ -120,6 +174,8 @@ def main():
             "Span": common.get("Span"),
             "Slope": common.get("Slope"),
             "Roll": common.get("Roll"),
+            "Axis": axis_length(beam),
+            "AxisItems": axis_items(beam),
         }
     paired = [t for t in revit if t in probe]
     print(
@@ -155,6 +211,30 @@ def main():
             else:
                 verdict[name] = "equal" if abs(mine - theirs_value) <= 1e-6 * (2 * math.pi / radian) else "different"
             t[f"{name} {verdict[name]}"] += 1
+        if beam["cut"]:
+            # #2044: on a beam a column cuts, Revit's Length and Span need not agree, so which one its Axis curve
+            # gives is counted, and how many lines are not level (a Slope of 0 on a level line proves little).
+            t["lines not level"] += abs(dx[2]) > 1e-9
+            for item in theirs["AxisItems"] or ["none"]:
+                t[f"Axis items {item}"] += 1
+            if theirs["Axis"] is not None:
+                t["Revit holds an Axis curve"] += 1
+                t[f"Axis curve {'equal' if equal_length(line_length, theirs['Axis'], unit_feet) else 'different'} to the line"] += 1
+                for name in ("Length", "Span"):
+                    if theirs[name] is not None:
+                        same = "equal" if equal_length(theirs["Axis"], theirs[name], unit_feet) else "different"
+                        t[f"Axis curve {same} to Revit's {name}"] += 1
+        if beam.get("cut_run") is not None:
+            run = beam["cut_run"] * unit_feet
+            for name in ("Length", "Span"):
+                if theirs[name] is not None:
+                    same = "equal" if equal_length(run, theirs[name], unit_feet) else "different"
+                    t[f"{name} against the cut run {same}"] += 1
+                    # RE-122 held the cut box to Revit's within 1e-3 m, looser than `equal_length`, so how far each
+                    # candidate is from Revit's value is counted by decade, in feet.
+                    for candidate, mine in (("the line", line_length), ("the cut run", run)):
+                        off = abs(mine - theirs[name]) / unit_feet
+                        t[f"{name} off {candidate} by {decade(off)} ft"] += 1
         if listing and ("different" in verdict.values() or "not read" in verdict.values()):
             rows.append((group, tag, theirs, line_length, slope, roll, verdict))
     for group in sorted(table):
@@ -167,6 +247,26 @@ def main():
                 if t[f"{name} {label}"]
             )
             print(f"beam lines: {group} {name}: Revit holds {t[f'Revit holds {name}']}; {parts or 'no beam with a line'}")
+        axis = ", ".join(
+            f"{key} {t[key]}"
+            for key in sorted(t)
+            if key.startswith(("Axis curve", "Axis items")) or key in ("Revit holds an Axis curve", "lines not level")
+        )
+        if axis:
+            print(f"beam lines: {group}: {axis}")
+        for name in ("Length", "Span"):
+            run = ", ".join(
+                f"{label} {t[f'{name} against the cut run {label}']}"
+                for label in ("equal", "different")
+                if t[f"{name} against the cut run {label}"]
+            )
+            if run:
+                print(f"beam lines: {group} {name} against the cut box's run: {run}")
+            for candidate in ("the line", "the cut run"):
+                prefix = f"{name} off {candidate} by "
+                offs = sorted((key[len(prefix):], n) for key, n in t.items() if key.startswith(prefix))
+                if offs:
+                    print(f"beam lines: {group} {name} off {candidate}: " + ", ".join(f"{k} {n}" for k, n in offs))
     for group, tag, theirs, line_length, slope, roll, verdict in rows[:40]:
         print(
             f"  {group} {tag}: Revit Length {theirs['Length']} Span {theirs['Span']} Slope {theirs['Slope']} "
