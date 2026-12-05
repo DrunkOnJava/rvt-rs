@@ -76,17 +76,17 @@ Three of `rst_advanced`'s 4 misses are lines the probe misread. They are exactly
 - `rst_basic` (the 2023 save's bodies against Revit's export of the 2024 save): rvt-rs's body is longer on all 31, by 0.04, 0.08 or 0.22 ft.
 - `rst_advanced`: none of the 333 is within 0.01 ft. 299 are shorter than Revit's, 141 of them by 0.80 to 0.82 ft, and 34 longer.
 
-The ruler holds on #2273's export of the 2024 save, where it puts exactly its 232 saved-mesh beams within 0.01 ft of Revit's. The control shows the cause is not the cut alone. Revit's bodies stop short of their lines on uncut beams too:
+The ruler holds on #2273's export of the 2024 save: by ElementId, all 232 of its saved-mesh beams are within 0.01 ft of Revit's, 198 of them beams Revit stops short of their line, and all 138 it leaves along their line are not. The control shows the cause is not the cut alone. Revit's bodies stop short of their lines on uncut beams too:
 
-- On `rst_basic`'s 2024 save, rvt-rs's beams along their line are within 0.01 ft of Revit's bodies on only 52 of 370. Most are 0.44 or 0.52 ft longer, cut back as in #1839; which element each end meets is not read.
-- On `rst_advanced`, Revit's uncut bodies are 0.6 to 1.6 ft shorter than their lines.
+- On `rst_basic`'s 2024 save, `main`'s 345 beams along their line are within 0.01 ft of Revit's bodies on 27, exactly the 27 whose Revit body reaches its line. The other 318 are longer, most by 0.44 or 0.52 ft, cut back as in #1839; which element each end meets is not read. The 25 saved-mesh beams are all within.
+- On `rst_advanced`, Revit's uncut bodies are 0.6 to 1.6 ft shorter than their lines on 41 of 42.
 
 Two caveats apply: the engine has not been checked for beams, and `rst_advanced` is Revit 2024's regeneration of a 2019 file.
 
 **RE-428's rule on a Revit 2024 file.** On `rst_basic`'s 2024 save, rvt-rs's own export at `ff5574d8` (Measure 47545314992) gives, out of 370 beams:
 
-- `Length` and `Span` equal to Revit's on 321, different on 49 (the quantity and property scorers' bar: 1e-5 relative, and 1e-5 absolute below 1);
-- `Slope` equal on 370 at that bar, read in radians, where the beam scorer's 1e-6 of a turn finds 14 different (45.00055 degrees against 45);
+- `Length` and `Span` equal to Revit's on 321, different on 49 (both scorers allow 1e-5 relative; the quantity scorer's floor is 1e-6 and the property scorer's 1e-5);
+- `Slope` equal on 370 at the property scorer's bar, read in radians, where the beam scorer's 1e-6 of a turn finds 14 different (45.00055 degrees against 45);
 - `Roll` missing on 112.
 
 On the 63 beams whose line differs from Revit's `Length` at 1e-6, Revit's own Axis equals the line. Its `Length`, though, is up to 0.7 mm shorter than that Axis on 59 and 0.3 mm longer on 4. Why is unread.
