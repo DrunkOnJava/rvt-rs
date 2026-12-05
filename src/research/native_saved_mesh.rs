@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
+#[cfg(feature = "unstable-research")]
+mod planar_corner;
 pub(crate) mod recovery;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -3781,6 +3783,8 @@ fn graphics_impl<'a>(
     // for each unbounded face cost faces × objects (#1833).
     let mut empty_trims = BTreeMap::new();
     let recover_hermite = hermite_recovery_enabled();
+    #[cfg(feature = "unstable-research")]
+    let recover_planar_corner = recovery::planar_corner_enabled();
     // Evidence from one resolved owner cannot qualify another owner's Hermite faces.
     let mut hermite_perimeters = BTreeMap::<Option<u64>, bool>::new();
     for selected in selection.selected {
@@ -3804,17 +3808,54 @@ fn graphics_impl<'a>(
         let mut hermite_perimeter = None;
         let result = (|| -> Result<()> {
             if obj.class_name == "Geometry" {
+                let primitive = |m: FaceMesh| {
+                    let normals = if m.normals.len() == m.vertices.len() {
+                        m.normals
+                    } else {
+                        vec![m.normal; m.vertices.len()]
+                    };
+                    Primitive {
+                        source_owner_id: selected.source_owner_id,
+                        object_index: oi,
+                        face_tag: m.face_tag,
+                        render_style_id: m.render_style_id,
+                        material_id: None,
+                        vertices: m.vertices,
+                        normals,
+                        triangles: m.triangles,
+                        hidden: selected.hidden,
+                        filtered: selected.filtered,
+                    }
+                };
+                #[cfg(feature = "unstable-research")]
+                let prior_unbounded = out.unbounded_faces;
+                #[cfg(feature = "unstable-research")]
+                let prior_empty_trim = out.empty_trim_faces;
                 for ptr in obj.fields["m_pFaces"]
                     .as_array()
                     .context("geometry faces")?
                 {
                     let fi = index.resolve(oi, ptr)?.context("null geometry face")?;
-                    match face_indexed(
+                    let mesh = face_indexed(
                         g,
                         index,
                         fi,
                         recover_hermite.then_some(&mut hermite_perimeter),
-                    )? {
+                    );
+                    #[cfg(feature = "unstable-research")]
+                    if recover_planar_corner
+                        && mesh
+                            .as_ref()
+                            .is_err_and(|error| error.to_string() == "disconnected UV boundary")
+                    {
+                        if let Ok(meshes) = planar_corner::repair(g, index, oi) {
+                            out.unbounded_faces = prior_unbounded;
+                            out.empty_trim_faces = prior_empty_trim;
+                            decoded = meshes.into_iter().map(primitive).collect();
+                            break;
+                        }
+                    }
+                    match mesh? {
                         Some(m) => {
                             let face = &g.objects[fi];
                             if let Some(si) = index.resolve(fi, &face.fields["m_pSurf"])? {
@@ -3827,23 +3868,7 @@ fn graphics_impl<'a>(
                                     out.has_collapsed_ruled_profile = true;
                                 }
                             }
-                            let normals = if m.normals.len() == m.vertices.len() {
-                                m.normals.clone()
-                            } else {
-                                vec![m.normal; m.vertices.len()]
-                            };
-                            decoded.push(Primitive {
-                                source_owner_id: selected.source_owner_id,
-                                object_index: oi,
-                                face_tag: m.face_tag,
-                                render_style_id: m.render_style_id,
-                                material_id: None,
-                                vertices: m.vertices,
-                                normals,
-                                triangles: m.triangles,
-                                hidden: selected.hidden,
-                                filtered: selected.filtered,
-                            })
+                            decoded.push(primitive(m));
                         }
                         None => {
                             let empty_trim = empty_trims
