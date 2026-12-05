@@ -941,8 +941,10 @@ input carries nothing else into a job's environment, and refuses it beside
 `timing`, whose job runs both sides in one step.
 
 - **Build.** The head side's `rvt-ifc`, `rvt-gltf` and `rvt-info` are built with
-  `--features unstable-research`, and their binary-cache key ends in `-research`,
-  so they never stand in for the default build or it for them.
+  `--features unstable-research`, and `rvt-rs-mcp` over `rvt/unstable-research`,
+  so the MCP server's answers read what the exports read. Their binary-cache key
+  ends in `-research`, so they never stand in for the default build or it for
+  them.
 - **Shards.** Each head shard writes the pairs to its job environment before the
   `Measure` step, and its summary names them. The base side exports as always,
   and its reused results do not depend on the input. So `base=main` scores the

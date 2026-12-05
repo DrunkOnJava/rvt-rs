@@ -662,7 +662,11 @@ jobs:
             echo "rvt-ifc, rvt-gltf and rvt-info (and rvt-rs-mcp, where the key says so) restored from the binary cache"
           else
             features=()
-            [ "$RESEARCH" = true ] && features=(--features unstable-research)
+            mcp_features=()
+            if [ "$RESEARCH" = true ]; then
+              features=(--features unstable-research)
+              mcp_features=(--features rvt/unstable-research)
+            fi
             cargo build --profile ci "${features[@]}" --bin rvt-ifc --bin rvt-gltf --bin rvt-info
             # The server is optional: a ref without the crate, or one whose
             # server does not build, leaves the answers NOT MEASURED on this
@@ -670,7 +674,8 @@ jobs:
             if [ "$WITH_MCP" = true ]; then
               if [ ! -f rvt-mcp/Cargo.toml ]; then
                 echo "::warning::the measured ref has no rvt-mcp crate: the MCP server's answers are NOT MEASURED on this side"
-              elif cargo build --profile ci -p rvt-rs-mcp --bin rvt-rs-mcp; then
+              # #2265: built over the same features as rvt-ifc, so its answers read what the exports read.
+              elif cargo build --profile ci -p rvt-rs-mcp "${mcp_features[@]}" --bin rvt-rs-mcp; then
                 echo "mcp_built=true" >> "$GITHUB_OUTPUT"
               else
                 echo "::warning::rvt-rs-mcp did not build at the measured ref: the MCP server's answers are NOT MEASURED on this side"
