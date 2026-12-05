@@ -120,6 +120,22 @@ def axis_length(beam):
     return None
 
 
+def axis_items(beam):
+    """The IFC classes of the items in the beam's Axis representations, a mapped item's own items in its place."""
+    classes = []
+    for representation in beam.Representation.Representations if beam.Representation else ():
+        if representation.RepresentationIdentifier != "Axis":
+            continue
+        items = list(representation.Items)
+        while items:
+            item = items.pop(0)
+            if item.is_a("IfcMappedItem"):
+                items += list(item.MappingSource.MappedRepresentation.Items)
+                continue
+            classes.append(item.is_a())
+    return classes
+
+
 def decade(feet):
     """The power of ten a distance in feet is at most, as `<=1e-3`; `0` for none."""
     if feet <= 0:
@@ -159,6 +175,7 @@ def main():
             "Slope": common.get("Slope"),
             "Roll": common.get("Roll"),
             "Axis": axis_length(beam),
+            "AxisItems": axis_items(beam),
         }
     paired = [t for t in revit if t in probe]
     print(
@@ -198,6 +215,8 @@ def main():
             # #2044: on a beam a column cuts, Revit's Length and Span need not agree, so which one its Axis curve
             # gives is counted, and how many lines are not level (a Slope of 0 on a level line proves little).
             t["lines not level"] += abs(dx[2]) > 1e-9
+            for item in theirs["AxisItems"] or ["none"]:
+                t[f"Axis items {item}"] += 1
             if theirs["Axis"] is not None:
                 t["Revit holds an Axis curve"] += 1
                 t[f"Axis curve {'equal' if equal_length(line_length, theirs['Axis'], unit_feet) else 'different'} to the line"] += 1
@@ -231,7 +250,7 @@ def main():
         axis = ", ".join(
             f"{key} {t[key]}"
             for key in sorted(t)
-            if key.startswith("Axis curve") or key in ("Revit holds an Axis curve", "lines not level")
+            if key.startswith(("Axis curve", "Axis items")) or key in ("Revit holds an Axis curve", "lines not level")
         )
         if axis:
             print(f"beam lines: {group}: {axis}")
