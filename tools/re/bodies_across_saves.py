@@ -165,6 +165,11 @@ COLUMN_LENGTH_LEAST = {"rmeadvancedsampleproject": 135, "rmebasicsampleproject":
 # along their lines (`partition_beam_box_along_axis`) stayed boxes because a plane met a
 # cylinder in each along an edge across both its parameters (#1706); that edge is meshed
 # now and they are IfcBeams drawn from their saved meshes, 9 on every save of 2025 to 2027.
+# #2273 draws rst_basic's beams whose saved mesh fills less than 0.9 of their rectangle
+# from that mesh: 207 more, so 138 along their lines and 232 from saved meshes on every
+# save of 2025 to 2027 (Measure run 47544946149, head d1b35ec6). The floor of 232 fails
+# a change that puts one of them back on its line, and the floor of 138 one that takes any
+# of the 138.
 MINIMUMS = {
     "racadvancedsampleproject": {
         BEAMS_AND_LANDINGS: {
@@ -175,7 +180,7 @@ MINIMUMS = {
         STAIR_RUNS: {"partition_stair_run_sketch": 10},
     },
     "rstbasicsampleproject": {
-        BEAMS_AND_LANDINGS: {"partition_beam_axis": 345, SAVED_MESH: 9},
+        BEAMS_AND_LANDINGS: {"partition_beam_axis": 138, SAVED_MESH: 232},
         STAIR_RUNS: {"partition_stair_run_sketch": 1},
     },
     "racbasicsampleproject": {STAIR_RUNS: {"partition_stair_run_sketch": 2}},
