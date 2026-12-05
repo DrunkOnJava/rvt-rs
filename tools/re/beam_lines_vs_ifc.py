@@ -155,7 +155,13 @@ def axis_items(beam):
             if item.is_a("IfcMappedItem"):
                 items += list(item.MappingSource.MappedRepresentation.Items)
                 continue
-            classes.append(item.is_a())
+            if item.is_a("IfcTrimmedCurve"):
+                kinds = "/".join(
+                    next((value.is_a() for value in select), "none") for select in (item.Trim1, item.Trim2)
+                )
+                classes.append(f"IfcTrimmedCurve on {item.BasisCurve.is_a()} trims {kinds}")
+            else:
+                classes.append(item.is_a())
     return classes
 
 
