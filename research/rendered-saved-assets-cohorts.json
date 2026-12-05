@@ -136,6 +136,11 @@
   {
     "name": "2024-racbasicsampleproject",
     "sha256": "bb62c161b7991f0c5ec76605d3d9d0407e04001a2e4e6acac1c7fc32fd45ee55",
+    "other_saves": [
+      "2025-racbasicsampleproject",
+      "2026-racbasicsampleproject",
+      "2027-racbasicsampleproject"
+    ],
     "ids": [
       946164,
       946385,
