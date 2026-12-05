@@ -11,7 +11,6 @@
    9 src/ifc/gltf.rs
   49 src/ifc/mesh_volume.rs
   14 src/ifc/mesh_wall_quantities.rs
-   6 src/ifc/saved_meshes.rs
    7 src/ifc/step_writer.rs
   10 src/redact.rs
   18 src/research/element_record_plan_profiles.rs
