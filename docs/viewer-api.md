@@ -639,11 +639,14 @@ slabs and products, each a pass over the inflated partitions) and the export's
 own passes. The saved graphics take 0.3 s and the saved meshes 0.3 s, and
 the three worker steps 1.4 s. The RE1 models have the same shape: 4.6 s of
 Architecture's 5.1 s and 2.6 s of Plumbing's 3.0 s are under `partition-scan`.
-So the bar is determinate for a tenth of a Core Interior open, and the card says
-"Building the model" with a sweep for the rest. Reporting progress through the
-partition-schema recovery is the work that would change that; it needs a
-control passed into those passes, which is a library change this one does not
-make.
+So in those runs the bar was determinate for a tenth of a Core Interior open,
+and the card said "Building the model" with a sweep for the rest. Since #2095
+the recovery reports a stage of its own, `partition-recovery`, at each of its
+section headings, and the card reads "Reading element records" with a count
+of its steps where it swept: `load-progress.spec.ts` checks that on Core
+Interior (Deploy viewer
+[44490131073](https://github.com/DrunkOnJava/rvt-rs/actions/runs/44490131073)).
+The timings above are from before that change.
 
 ## Full frontend pipeline
 
