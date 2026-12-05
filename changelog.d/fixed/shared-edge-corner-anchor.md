@@ -9,4 +9,4 @@
   meet. A gap within the plane and across that curve is still refused.
   Families of cylinders cut by planes (round piles and columns with flat
   ends) were refused as `shared edge surface samples disagree` where the
-  two corners parted by 1e-6 to 1e-4 ft.
+  two corners parted by 1e-6 to 1e-4 ft. Contributed by oguzhanakk.
