@@ -16,6 +16,10 @@ group the exporter puts them in: a line attached (its body is a box along the li
 Revit's export holds each of the four values. `--list` names the beams where a value differs, or where Revit holds
 a value the line does not give.
 
+A probe may also print `beam <ElementId> cut run <feet>` for a beam a column cuts (RE-122,
+`probes/examples/probe_2044_cut_beam_lines.rs`): the cut box's extent along the line. For such a beam the scorer
+also says whether Revit's `Length` and `Span` equal that run instead of the line's length (#2044).
+
 Every summary line starts `beam lines:` and holds counts beside fixed words, which the held-out scrub keeps; the
 lines `--list` adds name an ElementId and are dropped there. Revit's export in IFC2X3, which has no `Qto_` sets,
 is not scored.
@@ -42,6 +46,7 @@ LINE = re.compile(
     r"start (\S+) (\S+) (\S+) end (\S+) (\S+) (\S+) length (\S+)$"
 )
 NO_LINE = re.compile(r"^beam (\d+) line 0 attached (\d) cut (\d)$")
+CUT_RUN = re.compile(r"^beam (\d+) cut run (\S+)$")
 
 
 def read_probe(path):
@@ -69,6 +74,10 @@ def read_probe(path):
         if m:
             tag, attached, cut = m.groups()
             beams[tag] = {"line": False, "attached": attached == "1", "cut": cut == "1"}
+            continue
+        m = CUT_RUN.match(line)
+        if m and m.group(1) in beams:
+            beams[m.group(1)]["cut_run"] = float(m.group(2))
     return beams
 
 
@@ -155,6 +164,12 @@ def main():
             else:
                 verdict[name] = "equal" if abs(mine - theirs_value) <= 1e-6 * (2 * math.pi / radian) else "different"
             t[f"{name} {verdict[name]}"] += 1
+        if beam.get("cut_run") is not None:
+            run = beam["cut_run"] * unit_feet
+            for name in ("Length", "Span"):
+                if theirs[name] is not None:
+                    same = "equal" if equal_length(run, theirs[name], unit_feet) else "different"
+                    t[f"{name} against the cut run {same}"] += 1
         if listing and ("different" in verdict.values() or "not read" in verdict.values()):
             rows.append((group, tag, theirs, line_length, slope, roll, verdict))
     for group in sorted(table):
@@ -167,6 +182,14 @@ def main():
                 if t[f"{name} {label}"]
             )
             print(f"beam lines: {group} {name}: Revit holds {t[f'Revit holds {name}']}; {parts or 'no beam with a line'}")
+        for name in ("Length", "Span"):
+            run = ", ".join(
+                f"{label} {t[f'{name} against the cut run {label}']}"
+                for label in ("equal", "different")
+                if t[f"{name} against the cut run {label}"]
+            )
+            if run:
+                print(f"beam lines: {group} {name} against the cut box's run: {run}")
     for group, tag, theirs, line_length, slope, roll, verdict in rows[:40]:
         print(
             f"  {group} {tag}: Revit Length {theirs['Length']} Span {theirs['Span']} Slope {theirs['Slope']} "
