@@ -28,9 +28,13 @@
 //!   material's name, a family type's as `<family> : <type>` (the type's
 //!   name alone where the family has the same name).
 //!
-//! Only parameters the file names are written: built-in parameters have no
-//! name here (#255). An enumeration and a real of a spec not listed above
-//! are left out and counted.
+//! Only named parameters are written: those the file's definitions name, and
+//! the built-in parameters RE-515 named from Revit's own export
+//! (`builtin_parameter_names`), each in the set its measured group
+//! gives, of its measured kind, and only on an element of an IFC class it was
+//! measured on (a category can hide a parameter, and Revit writes only those
+//! an element shows). Other built-ins have no name and are left out. An enumeration and a real of a spec not listed above are left out
+//! and counted.
 //!
 //! The group labels are Revit's English labels for the group type ids the
 //! measured models use; a group not in [`GROUP_LABELS`] is left out.
@@ -38,7 +42,8 @@
 use super::IfcModel;
 use super::entities::{IfcEntity, Property, PropertySet, PropertyValue};
 use crate::RevitFile;
-use crate::research::native_element_parameters::{ElementParameter, ParameterLevel};
+use crate::builtin_parameter_names::Kind;
+use crate::research::native_element_parameters::{ElementParameter, ParameterKind, ParameterLevel};
 use anyhow::Result;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -143,9 +148,34 @@ pub fn property(parameter: &ElementParameter) -> Option<Property> {
     revit_property(parameter)
 }
 
+/// A named built-in parameter's measured name (RE-515).
+fn built_in(parameter: &ElementParameter) -> Option<crate::builtin_parameter_names::BuiltInName> {
+    (parameter.kind == ParameterKind::BuiltIn)
+        .then(|| crate::builtin_parameter_names::lookup(parameter.parameter_id))
+        .flatten()
+}
+
+/// The spec a named built-in's measured kind stands for, as far as this
+/// writer reads a spec: its prefix.
+fn built_in_spec(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Length => "autodesk.spec.aec:length-",
+        Kind::Area => "autodesk.spec.aec:area-",
+        Kind::Volume => "autodesk.spec.aec:volume-",
+        Kind::Angle => "autodesk.spec.aec:angle-",
+        Kind::Number => "autodesk.spec.aec:number-",
+        Kind::Integer => "autodesk.spec:spec.int64-",
+        Kind::Boolean | Kind::Text | Kind::Element => "",
+    }
+}
+
 fn revit_property(parameter: &ElementParameter) -> Option<Property> {
     let name = parameter.name.clone()?;
-    let spec = parameter.spec_type_id.as_deref().unwrap_or("");
+    let spec = match (parameter.spec_type_id.as_deref(), built_in(parameter)) {
+        (Some(spec), _) => spec,
+        (None, Some(built_in)) => built_in_spec(built_in.kind),
+        (None, None) => "",
+    };
     let spec_kind = |prefix: &str| spec.starts_with(prefix);
     let value = match parameter.storage_type.as_str() {
         "String" => match parameter.value.as_str() {
@@ -216,7 +246,11 @@ fn grouped<'a>(
     let mut sets: BTreeMap<&'static str, Vec<Property>> = BTreeMap::new();
     let mut left_out = 0;
     for parameter in parameters {
-        let Some(label) = group_label(parameter.group_type_id.as_deref()) else {
+        let label = match built_in(parameter) {
+            Some(built_in) => Some(built_in.group),
+            None => group_label(parameter.group_type_id.as_deref()),
+        };
+        let Some(label) = label else {
             left_out += 1;
             continue;
         };
@@ -267,7 +301,28 @@ pub fn attach(file: &mut RevitFile, model: &mut IfcModel) -> Result<Report> {
         let Some(parameters) = saved.elements.get(id) else {
             continue;
         };
-        let named = parameters.iter().filter(|p| p.name.is_some());
+        // A built-in is written only on the IFC classes Revit's export showed
+        // it on (RE-515): a category can hide it.
+        let ifc_type = indices
+            .first()
+            .and_then(|&index| match &model.entities[index] {
+                IfcEntity::BuildingElement { ifc_type, .. } => Some(ifc_type.clone()),
+                _ => None,
+            });
+        let shown = |p: &&ElementParameter| {
+            built_in(p).is_none_or(|built_in| {
+                ifc_type
+                    .as_deref()
+                    // The model's types are the STEP names, in capitals.
+                    .is_some_and(|class| {
+                        built_in
+                            .ifc_classes
+                            .iter()
+                            .any(|shown| shown.eq_ignore_ascii_case(class))
+                    })
+            })
+        };
+        let named = parameters.iter().filter(|p| p.name.is_some()).filter(shown);
         let (instance, left_out) = grouped(
             named
                 .clone()
