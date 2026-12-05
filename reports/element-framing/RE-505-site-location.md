@@ -117,9 +117,9 @@ revit-ifc saves export setups in the document as `DataStorage` elements, in the 
 2. The same setup with base quantities off, nothing else changed: exported.
 3. "RAVA" with the 3879 georeferencing strings: not needed, since the second run exported.
 
-The cause is not read. One success with base quantities off does not establish that base quantities are part of it. The same bundle failed twice more tonight, both times inside Revit's export with base quantities off and the off-origin setup above: on Autodesk's `racadvancedsampleproject` 2024 (an access violation in Revit, 74 s in) and on Snowdon Towers Plumbing 2024 (14 s in). Of the eight exports this bundle has run, four have failed. The bundle's failure processor drops Revit's messages, and Revit's journal is not returned, so none of the four says why.
+The cause is not read. One success with base quantities off does not establish that base quantities are part of it. The same bundle failed twice more tonight, both times inside Revit's export with base quantities off and the off-origin setup above: on Autodesk's `racadvancedsampleproject` 2024 (an access violation in Revit, 74 s in) and on Snowdon Towers Plumbing 2024 (14 s in). Of the eight exports this bundle has run, four have failed. The bundle's failure processor drops Revit's messages, and Revit's journal is not returned. Apart from the access violation, no failure names what went wrong, and that one does not say where.
 
-**The 3879 setup's numbers, same engine.** That second run writes `IFCPROJECTEDCRS('EPSG:3879','ETRS89 / ETRS-GK25FIN','ETRS89/01',…)` and `IFCMAPCONVERSION(#22,#28,0.,0.,0.,1.,6.1230317691118863E-17,$)`. The CRS strings are the published export's, and the map numbers are equal digit for digit to the published export's and to the 3857 setup's cloud export (§7). So on the same engine, the 3879 and 3857 setups write the same numbers on this file; only the CRS named differs. §7's comparison is now made on one engine.
+**The 3879 setup's numbers, same engine.** That second run writes `IFCPROJECTEDCRS('EPSG:3879','ETRS89 / ETRS-GK25FIN','ETRS89/01',…)` and `IFCMAPCONVERSION(#22,#28,0.,0.,0.,1.,6.1230317691118863E-17,$)`. The CRS strings are the published export's, and the map numbers are equal digit for digit to the published export's and to the 3857 setup's cloud export (§7). So on the same engine, the 3879 and 3857 setups write the same map-conversion numbers on this file, under the CRS each names. §7's map-conversion comparison is now made on one engine; the site placement was not re-read on this export.
 
 | Export (kept locally) | Bytes | sha256, first 16 hex digits |
 |---|---|---|
@@ -163,6 +163,13 @@ gh workflow run measure.yml --ref main -f ref=3a0dc7c5bbc70417fc20eb9bea44659ea0
 
 and each export needs an Autodesk Platform Services app with Design Automation. Make an app bundle of the bundle's v1.1.0 asset `RevitIfcExporter-debug-2024.zip`. Make an activity on `Autodesk.Revit+2024` that runs `revitcoreconsole.exe /i "$(args[inputFile].path)" /al "$(appbundles[<bundle>].path)"`. Give it the inputs `inputFile` (`input.rvt`), `inputJson` (`params.json`, `{"exportSettingName": "<setup name>", "useExportSettingFile": true}`) and `userExportSettingsFile` (`userExportSettings.json`, the setup's stored JSON), and the zipped output `ifc`.
 
-For §8, the same activity: `inputFile` is Autodesk's download URL from `research/autodesk-sample-projects.tsv` (no headers), and the setup is "IFC4 Reference View RAVA" with `SitePlacement` 3, `ExportUserDefinedPsets` false and `ExportUserDefinedPsetsFileName` empty. The office retry is the "IFC4 Bim4LCA" setup with `ExportBaseQuantities` false.
+For §8, the 2024 `rac_basic` save's location was read with
+
+```sh
+gh workflow run measure.yml --ref main -f ref=b201137401d3db88f91b2788c472de5c31544fad -f base=none -f samples=true \
+  -f models="sample-2024-racbasicsampleproject" -f scorers=none -f probe=probe_2218_geo_site -f probe_scorer=-
+```
+
+and each export used the same activity: `inputFile` is Autodesk's download URL from `research/autodesk-sample-projects.tsv` (no headers), and the setup is "IFC4 Reference View RAVA" with `SitePlacement` 3, `ExportUserDefinedPsets` false and `ExportUserDefinedPsetsFileName` empty. The office retry is the "IFC4 Bim4LCA" setup with `ExportBaseQuantities` false.
 
 For a local-only model: build the probe with `gh workflow run probe-binaries.yml --ref <ref> -f probe=probe_2218_geo_site`, run it on the `.rvt`, and run `geo_site_vs_ifc.py` on its output and the model's export.
