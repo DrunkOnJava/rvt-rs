@@ -165,11 +165,9 @@ pub const BUILTIN_CATEGORY_NAMES: &[(i64, &str)] = &[
     (-2_008_000, "Ducts"),
     (-2_008_010, "Duct Fittings"),
     (-2_008_013, "Air Terminals"),
-    (-2_008_016, "Duct Accessories"),
     (-2_008_020, "Flex Ducts"),
     (-2_008_044, "Pipes"),
     (-2_008_049, "Pipe Fittings"),
-    (-2_008_055, "Pipe Accessories"),
     (-2_008_087, "Lighting Devices"),
     (-2_008_099, "Sprinklers"),
     (-2_008_126, "Cable Tray Fittings"),
@@ -297,19 +295,11 @@ pub const OST_PIPE_CURVES: i64 = -2_008_044;
 /// Autodesk `BuiltInCategory.OST_PipeFitting`.
 pub const OST_PIPE_FITTING: i64 = -2_008_049;
 
-// MEP accessories and sprinklers: family instances placed on pipe and duct
-// runs. A drainage or rainwater model can hold nothing but pipe accessories
-// (downpipes, outlets, strainers modelled as accessory families), and its
-// export was empty while these were not read. Revit's IFC export writes
-// accessories as `IfcFlowController` (the IFC2X3 class its default category
-// mapping gives Pipe and Duct Accessories) and sprinklers as
-// `IfcFireSuppressionTerminal`; the records follow the same RE-21 instance
-// rule as the other MEP family categories.
+// Sprinklers: family instances placed on pipe runs, under the same RE-21
+// instance rule as the other MEP family categories. Revit 2024's IFC4 export
+// of `rme_basic` (2024), run on Autodesk's cloud engine, writes the six its
+// records select as `IfcFireSuppressionTerminal`, and no other (#2245).
 
-/// Autodesk `BuiltInCategory.OST_PipeAccessory` — valves, strainers, outlets.
-pub const OST_PIPE_ACCESSORY: i64 = -2_008_055;
-/// Autodesk `BuiltInCategory.OST_DuctAccessory` — dampers, filters.
-pub const OST_DUCT_ACCESSORY: i64 = -2_008_016;
 /// Autodesk `BuiltInCategory.OST_Sprinklers`.
 pub const OST_SPRINKLERS: i64 = -2_008_099;
 
@@ -445,7 +435,7 @@ pub const OST_EDGE_SLAB: i64 = -2_001_392;
 /// selects are all in Revit's own IFC4 export, written there as
 /// `IfcSystemFurnitureElement`, and none the export lacks is selected. It is
 /// one project and 3 elements.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 46] = [
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 44] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -460,8 +450,6 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 46] = [
     (OST_DUCT_FITTING, "DuctFitting"),
     (OST_PIPE_CURVES, "Pipe"),
     (OST_PIPE_FITTING, "PipeFitting"),
-    (OST_PIPE_ACCESSORY, "PipeAccessory"),
-    (OST_DUCT_ACCESSORY, "DuctAccessory"),
     (OST_SPRINKLERS, "Sprinkler"),
     (OST_CONDUITS, "Conduit"),
     (OST_CONDUIT_FITTING, "ConduitFitting"),
@@ -1488,7 +1476,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 53] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 51] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1510,8 +1498,6 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 53] = [
     (OST_DUCT_FITTING, "DuctFitting"),
     (OST_PIPE_CURVES, "Pipe"),
     (OST_PIPE_FITTING, "PipeFitting"),
-    (OST_PIPE_ACCESSORY, "PipeAccessory"),
-    (OST_DUCT_ACCESSORY, "DuctAccessory"),
     (OST_SPRINKLERS, "Sprinkler"),
     (OST_CONDUITS, "Conduit"),
     (OST_CONDUIT_FITTING, "ConduitFitting"),

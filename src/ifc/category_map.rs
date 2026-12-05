@@ -347,18 +347,9 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCPIPEFITTING",
         predefined_type: None,
     },
-    // Pipe and duct accessories as the `IfcFlowController` Revit's default
-    // category mapping gives them, sprinklers as `IfcFireSuppressionTerminal`.
-    Mapping {
-        revit_class: "PipeAccessory",
-        ifc_type: "IFCFLOWCONTROLLER",
-        predefined_type: None,
-    },
-    Mapping {
-        revit_class: "DuctAccessory",
-        ifc_type: "IFCFLOWCONTROLLER",
-        predefined_type: None,
-    },
+    // Sprinklers as the `IfcFireSuppressionTerminal` Revit 2024's IFC4 export
+    // of `rme_basic` (2024), run on Autodesk's cloud engine, writes for all six
+    // (#2245).
     Mapping {
         revit_class: "Sprinkler",
         ifc_type: "IFCFIRESUPPRESSIONTERMINAL",
