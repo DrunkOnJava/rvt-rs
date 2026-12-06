@@ -18,6 +18,10 @@
 //!   run <id> treads <n> run_types <value,...|none> shape <run_type|none> cells <class,...|none>
 //!   sketched-objects <run id> <class:count ...>   (a run holding a sketched cell)
 //!   sketched-cell <run id> <the cell's fields as JSON, first 2,000 characters>
+//!   sketched-path <run id> <i> <class> from <x,y,z> to <x,y,z> (feet)   (each
+//!     `m_oPathSegments` entry, resolved to its graph object; a `GLine`'s end
+//!     points from its origin, direction and parameter range; a path chains end
+//!     to end, which is what tells it from a boundary)
 //!   runs <n> with a shape <n>
 //!
 //! Usage:
@@ -28,6 +32,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use rvt::RevitFile;
 use rvt::research::graph_value::Fv;
 use rvt::research::native_document::{Options, extract_graphs};
+use rvt::research::native_saved_mesh::pointer;
 use rvt::research::native_stairs::native_run_shapes;
 
 /// A run's tread count, the `m_runType` values its treads give, and the
@@ -78,14 +83,76 @@ fn main() -> anyhow::Result<()> {
                 record.identity.element_id,
                 listed.join(" ")
             );
-            for object in graph
+            for (index, object) in graph
                 .objects
                 .iter()
-                .filter(|o| o.class_name == "StairsSketchedRunCell")
+                .enumerate()
+                .filter(|(_, o)| o.class_name == "StairsSketchedRunCell")
             {
                 let fields = serde_json::to_string(&object.fields).unwrap_or_default();
                 let shown: String = fields.chars().take(2000).collect();
                 println!("sketched-cell {} {shown}", record.identity.element_id);
+                let segments = object
+                    .fields
+                    .get("m_oPathSegments")
+                    .and_then(Fv::as_array)
+                    .unwrap_or(&[]);
+                for (i, segment) in segments.iter().enumerate() {
+                    let Ok(Some(target)) = pointer(graph, index, segment) else {
+                        println!(
+                            "sketched-path {} {i} unresolved",
+                            record.identity.element_id
+                        );
+                        continue;
+                    };
+                    let curve = &graph.objects[target];
+                    let triple = |name: &str| -> Option<[f64; 3]> {
+                        let values: Vec<f64> = curve
+                            .fields
+                            .get(name)?
+                            .as_array()?
+                            .iter()
+                            .filter_map(Fv::as_f64)
+                            .collect();
+                        <[f64; 3]>::try_from(values).ok()
+                    };
+                    let range: Option<[f64; 2]> = curve
+                        .fields
+                        .get("m_endParams")
+                        .and_then(Fv::as_array)
+                        .and_then(|values| {
+                            let values: Vec<f64> = values.iter().filter_map(Fv::as_f64).collect();
+                            <[f64; 2]>::try_from(values).ok()
+                        });
+                    match (triple("m_origin"), triple("m_dirVec"), range) {
+                        (Some(o), Some(d), Some([t0, t1])) if curve.class_name == "GLine" => {
+                            let at = |t: f64| {
+                                format!(
+                                    "{:.4},{:.4},{:.4}",
+                                    o[0] + d[0] * t,
+                                    o[1] + d[1] * t,
+                                    o[2] + d[2] * t
+                                )
+                            };
+                            println!(
+                                "sketched-path {} {i} GLine from {} to {}",
+                                record.identity.element_id,
+                                at(t0),
+                                at(t1)
+                            );
+                        }
+                        _ => println!(
+                            "sketched-path {} {i} {} fields {}",
+                            record.identity.element_id,
+                            curve.class_name,
+                            serde_json::to_string(&curve.fields)
+                                .unwrap_or_default()
+                                .chars()
+                                .take(400)
+                                .collect::<String>()
+                        ),
+                    }
+                }
             }
         }
         runs.insert(record.identity.element_id, (treads.len(), values, cells));
