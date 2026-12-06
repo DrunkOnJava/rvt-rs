@@ -127,6 +127,7 @@ real      partition_scanner                corpus=project skip=tier1_,fixture_pa
 real      port_nesting                     corpus=project
 real      project_corpus_smoke             corpus=project
 real      proxy_ports                      corpus=project
+real      railing_bodies                   corpus=r2025
 real      railing_type                     corpus=project
 real      re15_geometry_invariants         corpus=project
 real      re19_door_window_wall_negative   corpus=project
