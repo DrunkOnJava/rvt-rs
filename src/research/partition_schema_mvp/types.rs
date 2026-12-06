@@ -628,10 +628,17 @@ pub(super) fn attach_native_type_names(
         element
             .fields
             .push((TYPE_NAME_FIELD.into(), InstanceField::String(name.clone())));
-        if element.class == "WallSweep" {
+        // A system family's name is not in the file (`system_family`); Revit's
+        // exports name a wall foundation's family `Wall Foundation` (#2318).
+        let family = match element.class.as_str() {
+            "WallSweep" => Some("Wall Sweep"),
+            "StructuralFoundation" => Some("Wall Foundation"),
+            _ => None,
+        };
+        if let Some(family) = family {
             element.fields.push((
                 FAMILY_NAME_FIELD.into(),
-                InstanceField::String("Wall Sweep".into()),
+                InstanceField::String(family.into()),
             ));
             element.fields.push((
                 FAMILY_NAME_SOURCE_FIELD.into(),

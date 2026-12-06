@@ -1,5 +1,5 @@
-//! The type a pipe, wall sweep, ramp or Level names in its own native record
-//! (RE-240, RE-275).
+//! The type a pipe, wall sweep, ramp, Level or wall foundation names in its own
+//! native record (RE-240, RE-275, #2318).
 //!
 //! A pipe's `RbsPipeCurve` record names its type in `m_idType`, a wall
 //! sweep's `WallSweep` record in `m_typeId` and a ramp's `Ramp` record in
@@ -8,7 +8,11 @@
 //! office files (Revit 2024) that is Revit's type for all 12 pipes, 9 wall
 //! sweeps and 5 ramps, which neither RE-130's stored layout nor RE-69's
 //! reference list types. A `Level` record names its type in `m_attrId`, a
-//! `LevelAttributes` record (RE-275).
+//! `LevelAttributes` record (RE-275). A wall foundation's `ContFooting` record
+//! names its type in `m_typeId`, a `ContFootingType`, whose name no element data
+//! holds: on Autodesk's `rst_basic` saves of 2024 to 2027 all 4 wall
+//! foundations name type 85113, `Bearing Footing - 900 x 300`, Revit's type in
+//! its 24.3 and 26.5 exports of the 2024 save (#2318).
 
 use crate::native_json::{agree, element_id};
 use crate::{RevitFile, native_document};
@@ -16,11 +20,19 @@ use std::collections::BTreeMap;
 
 /// For each decoded class read here: the element's record class, the member
 /// naming its type, and the type's record class.
-const KINDS: [(&str, &str, &str, &str); 4] = [
+const KINDS: [(&str, &str, &str, &str); 5] = [
     ("Pipe", "RbsPipeCurve", "m_idType", "RbsPipeType"),
     ("WallSweep", "WallSweep", "m_typeId", "CorniceAttr"),
     ("Ramp", "Ramp", "m_rampAttrId", "RampAttributes"),
     ("Level", "Level", "m_attrId", "LevelAttributes"),
+    // A family instance of the category has a `FamilyInstance` record, so only
+    // a wall foundation matches.
+    (
+        "StructuralFoundation",
+        "ContFooting",
+        "m_typeId",
+        "ContFootingType",
+    ),
 ];
 
 /// Whether [`system_type_names`] reads elements of decoded class `class`.
