@@ -96,7 +96,10 @@ fn walk_parameters(buf: &[u8], id: u32, at: usize) {
             // #2309: the area read instead as one length-prefixed UTF-16
             // string, and the 48 bytes after that string.
             let chars = usize::try_from(count).unwrap_or(0).min(256);
-            println!("as-string {id} length {count} text {}", utf16(buf, start + 4, chars));
+            println!(
+                "as-string {id} length {count} text {}",
+                utf16(buf, start + 4, chars)
+            );
             let after = start + 4 + 2 * chars;
             let tail: Vec<String> = buf
                 .get(after..(after + 48).min(buf.len()))
