@@ -8,8 +8,14 @@
 //! ElementId, a construction value other than 0, 1 or 2, a parameter count
 //! over 16, no name), or two copies disagree.
 //!
+//! For a copy whose object tag matches, its parameter entries are walked
+//! as `stair_type_name` walks them (`i64` BuiltInParameter, `u32` length,
+//! UTF-16), and where the walk stops is printed, then the name it reads.
+//!
 //! Output, per copy, then what the scan keeps:
 //!   copy <stream> <type id> at <offset> tag <ok|bytes> slots <id|-,...> construction <u32> parameters <u32> read <ComponentType|None>
+//!   entry <type id> <index> parameter <i64> length <u32> text <string|unreadable>
+//!   name <type id> length <u32> text <string|unreadable> | stop <type id> <why>
 //!   kept <type id> <ComponentType>
 //!
 //! Usage:
@@ -35,6 +41,63 @@ fn u64_at(buf: &[u8], at: usize) -> Option<u64> {
     Some(u64::from_le_bytes(
         buf.get(at..at.checked_add(8)?)?.try_into().ok()?,
     ))
+}
+
+fn i64_at(buf: &[u8], at: usize) -> Option<i64> {
+    Some(i64::from_le_bytes(
+        buf.get(at..at.checked_add(8)?)?.try_into().ok()?,
+    ))
+}
+
+fn utf16(buf: &[u8], at: usize, length: usize) -> String {
+    let units: Option<Vec<u16>> = (0..length)
+        .map(|i| {
+            let start = at.checked_add(2 * i)?;
+            Some(u16::from_le_bytes(
+                buf.get(start..start + 2)?.try_into().ok()?,
+            ))
+        })
+        .collect();
+    units
+        .and_then(|units| String::from_utf16(&units).ok())
+        .unwrap_or_else(|| "unreadable".to_string())
+}
+
+/// Walks the parameter entries at `at` as `stair_type_name` does and prints
+/// each entry, then the name or where the walk stops.
+fn walk_parameters(buf: &[u8], id: u32, at: usize) {
+    let Some(count) = u32_at(buf, at) else {
+        println!("stop {id} no count");
+        return;
+    };
+    let mut at = at + 4;
+    for index in 0..count.min(32) {
+        let (Some(parameter), Some(length)) = (i64_at(buf, at), u32_at(buf, at + 8)) else {
+            println!("stop {id} entry {index} short");
+            return;
+        };
+        let shown = usize::try_from(length).unwrap_or(0).min(256);
+        println!(
+            "entry {id} {index} parameter {parameter} length {length} text {}",
+            utf16(buf, at + 12, shown)
+        );
+        if parameter >= 0 {
+            println!("stop {id} entry {index} parameter not negative");
+            return;
+        }
+        if length > 256 {
+            println!("stop {id} entry {index} length over 256");
+            return;
+        }
+        at += 12 + 2 * usize::try_from(length).unwrap_or(0);
+    }
+    match u32_at(buf, at) {
+        Some(length) => println!(
+            "name {id} length {length} text {}",
+            utf16(buf, at + 4, usize::try_from(length).unwrap_or(0).min(256))
+        ),
+        None => println!("stop {id} no name length"),
+    }
 }
 
 fn main() -> anyhow::Result<()> {
@@ -74,6 +137,9 @@ fn main() -> anyhow::Result<()> {
                 "copy {stream} {id} at {at} tag {tag} slots {} construction {construction:?} parameters {parameters:?} read {read:?}",
                 slots.join(",")
             );
+            if tag == "ok" {
+                walk_parameters(buf, id, at + STAIR_TYPE_PARAMETERS_OFFSET);
+            }
         }
     }
     for (id, kept) in scan_component_types(&mut rf, version, ComponentKind::Stair, &ids)? {
