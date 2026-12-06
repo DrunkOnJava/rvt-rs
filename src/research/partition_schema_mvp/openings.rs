@@ -324,6 +324,8 @@ pub(super) fn attach_original_symbols<const N: usize>(
     // Each instance's GElement values, by the number of the partition stream
     // holding the copy.
     let mut held: BTreeMap<u32, BTreeMap<u32, BTreeSet<u32>>> = BTreeMap::new();
+    // Scratch (#2299): each instance's longest GElement copy, by partition.
+    let mut longest: BTreeMap<u32, BTreeMap<u32, usize>> = BTreeMap::new();
     let mut symbols: BTreeSet<u32> = BTreeSet::new();
     for stream in rf.partition_stream_names() {
         let Ok(inflated) = rf.inflated_partition(&stream) else {
@@ -352,6 +354,12 @@ pub(super) fn attach_original_symbols<const N: usize>(
                 let Some(value) = le_bytes::u32_at(buf, at) else {
                     continue;
                 };
+                let entry = longest
+                    .entry(object.element_id)
+                    .or_default()
+                    .entry(partition)
+                    .or_default();
+                *entry = (*entry).max(object.end - p);
                 held.entry(object.element_id)
                     .or_default()
                     .entry(partition)
@@ -371,6 +379,21 @@ pub(super) fn attach_original_symbols<const N: usize>(
         else {
             continue;
         };
+        let long = element
+            .id
+            .and_then(|id| longest.get(&id))
+            .and_then(|by_partition| by_partition.iter().next_back())
+            .is_some_and(|(_, length)| *length > 4096);
+        if long {
+            element.fields.push((
+                ORIGINAL_SYMBOL_FIELD.into(),
+                InstanceField::ElementId {
+                    tag: 0,
+                    id: INSTANCE_GEOMETRY,
+                },
+            ));
+            continue;
+        }
         let mut values = values.iter();
         if let (Some(&original), None) = (values.next(), values.next()) {
             if symbols.contains(&original) || original == INSTANCE_GEOMETRY {
