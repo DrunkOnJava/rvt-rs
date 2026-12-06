@@ -36,6 +36,16 @@ def raw(global_id):
     return text[:24], int(text[24:], 16)
 
 
+def instance_as_type(global_id):
+    """The sub-element GlobalId Revit gives an instance that is its own type
+    (index 2048, `InstanceAsType`): the element's GUID with 0x0800 XORed into
+    bytes 10 and 11 (RE-167, `revit_global_ids::sub_element_global_id`)."""
+    value = bytearray(bytes.fromhex(ifcopenshell.guid.expand(global_id).replace("-", "")))
+    value[10] ^= 0x08
+    value[11] ^= 0x00
+    return ifcopenshell.guid.compress(value.hex())
+
+
 def typed(model):
     out = {}
     for rel in model.by_type("IfcRelDefinesByType"):
@@ -103,6 +113,8 @@ def main():
         by_kind[kind] += 1
         (ours_prefix, ours_last), (revit_prefix, revit_last) = raw(our_type.GlobalId), raw(revit_type.GlobalId)
         shared = f"same episode, ids XOR {ours_last ^ revit_last}" if ours_prefix == revit_prefix else "other episodes"
+        if instance_as_type(element.GlobalId) == revit_type.GlobalId:
+            shared += ", Revit's is the element's own type GlobalId (InstanceAsType)"
         rows.append((element.is_a(), tag, our_type.Tag, ours_names, revit_type.Tag, revit_names, our_type.is_a(), revit_type.is_a(), shared))
     print(f"elements whose type GlobalId differs from Revit's: {sum(by_class.values())}")
     for cls, count in by_class.most_common():
@@ -126,6 +138,7 @@ def main():
         differing = sum(1 for row in rows if row[2] == type_tag)
         typed_both = sum(1 for tag, (_, t) in theirs.items() if t.Tag == type_tag and tag in mine)
         print(f"  {type_tag}: {len(mine_objects.get(type_tag, ()))}, {len(theirs_objects.get(type_tag, ()))}; {differing} of {typed_both}")
+    print(f"of them, Revit's type GlobalId is the element's own InstanceAsType one: {sum(1 for row in rows if 'InstanceAsType' in row[-1])}")
     print("by whether the two GlobalIds share an episode:")
     for kind, count in collections.Counter(row[-1].split(",")[0] for row in rows).most_common():
         print(f"  {count:4d}  {kind}")
