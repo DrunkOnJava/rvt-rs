@@ -9,9 +9,11 @@
 //! the join with the exports' classes is made where they are kept.
 //!
 //! `probe_1841_framing_usage` prints counts only, for models that cannot leave
-//! their machine; this one prints ElementIds, so run it only on files whose
-//! ElementIds may be published (Autodesk's open samples), never on Snowdon
-//! Towers.
+//! their machine; this one prints ElementIds, so run it only on files anyone can
+//! download and read them from (Autodesk's sample projects and the reference
+//! models Measure fetches), never on a held-out model, and never on Snowdon
+//! Towers, whose files Measure keeps probes off (#2232). Its scorer is
+//! `tools/re/framing_usage_vs_ifc.py`.
 //!
 //! Output:
 //!   framing written=<n> read=<n> without_usage=<n>
