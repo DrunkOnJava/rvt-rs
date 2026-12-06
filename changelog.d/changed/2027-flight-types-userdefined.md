@@ -8,5 +8,5 @@
   leaves `NOTDEFINED` are the ones Revit writes `USERDEFINED`. An exporter
   older than 27.3 still writes `NOTDEFINED`, and the file doesn't say which
   exporter read it. Stair types are left as they are: on four BIM4LCA housing
-  files Revit writes a `HALF_TURN_STAIR` type object where rvt-rs writes one
-  more `NOTDEFINED` type (#2110).
+  files rvt-rs writes no `HALF_TURN_STAIR` type and one more `NOTDEFINED` type
+  than Revit's export (#2297) (#2110).

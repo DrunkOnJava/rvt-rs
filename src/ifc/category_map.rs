@@ -1313,9 +1313,10 @@ pub fn predefined_type_left_out(ifc_type: &str, revit_version: Option<u32>) -> b
 /// `PredefinedType` equals Revit's, paired by Tag (`predefined_types_vs_ifc`), and the
 /// flight type objects' tallies are equal (Measure 47625249630); on the 2027 model the
 /// 9 flights whose types rvt-rs writes `NOTDEFINED` are the 9 Revit writes
-/// `USERDEFINED`. Stair types are not taken: on four BIM4LCA housing files Revit
-/// writes a `HALF_TURN_STAIR` type object that rvt-rs writes as one more `NOTDEFINED`
-/// type, which a 2027 save would turn into a wrong `USERDEFINED`. An exporter build
+/// `USERDEFINED`. Stair types are not taken: on four BIM4LCA housing files rvt-rs
+/// writes no `HALF_TURN_STAIR` type object and one more `NOTDEFINED` one than
+/// Revit's export (#2297), and a 2027 save would make that one a wrong
+/// `USERDEFINED`. An exporter build
 /// older than 27.3 writes `NOTDEFINED` on a 2027 save, and the file does not say
 /// which exporter read it; no such export is held. A 2027 save can only be exported
 /// by Revit 2027 or later, as #1472 found.
