@@ -219,3 +219,37 @@ gh workflow run measure.yml --ref main -f ref=9ce968404afc1a962b7e52b5bec95e88b5
   -f probe=probe_2110_run_types -f probe_scorer=run_cells_vs_ifc -f scorers=none
 ```
 
+
+## 15. Addendum (2026-12-06): the stair's type, by its runs and landings (#2110)
+
+`tools/re/stair_shapes_vs_ifc.py` takes `probe_2110_run_types`'s output and Revit's export, and reads rvt-rs's export of the same model from beside the probe output (Measure's `keep_ifc`). For every `IfcStair` of Revit's export it counts Revit's stair type, rvt-rs's, the cells of the runs rvt-rs reads under it and the slabs Revit aggregates under it.
+
+On the 15 models with a Revit export that hold stairs ([run 47662618181](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47662618181), the ten BIM4LCA files with stairs and R2025's models 13 to 17), rvt-rs's stair type equals Revit's on every one of the 91 stairs whose runs it reads:
+
+| Revit's and rvt-rs's type | stairs | runs | slabs |
+|---|---:|---|---:|
+| `DOUBLE_RETURN_STAIR` | 36 | three straight | 2 |
+| `STRAIGHT_RUN_STAIR` | 26 | one straight | 0 or 1 |
+| `HALF_TURN_STAIR` | 14 | two straight | 1 |
+| `SPIRAL_STAIR` | 5 | one spiral | 0 or 1 |
+| `NOTDEFINED` | 6 | two straight (the BIM4LCA timber housing, as built and at permit) | 0 |
+| `NOTDEFINED` | 4 | one sketched (the BIM4LCA timber office, as built and at permit) | 0 |
+
+The `IfcStair`s under which rvt-rs reads no run are not stairs: on the concrete housing as built, 29 floors and 2 ladders (`Talotikkaat`), and on the office as built 2 ladders (`Seinätikas`), written as `IfcStair` by another path; the other three housing files with stairs have the same 31, and the other three office files the same 2.
+
+revit-ifc's `StairsExporter.GetValidatedStairType` (at `IFC_v27.3.0.12`, CLEANROOM.md source 5) counts a straight run as a flight only where its path is one line, a sketched run as a straight flight where its path is one line and as a curved one where it is one curve, the stair's landings, and its winder runs, and names the stair from those counts and the flights' directions. Two straight runs with no landing and no winder are `NOTDEFINED` whatever their directions, as on the timber housing.
+
+**Negative, for a Revit 2027 rule.** From 27.3 the exporter writes a stair type it leaves `NOTDEFINED` as `USERDEFINED` (#2110), as it does a flight type (§14). A rule that follows it cannot be keyed on rvt-rs writing `NOTDEFINED`:
+
+- a stair with one sketched run is `STRAIGHT_RUN_STAIR` or `CURVED_RUN_STAIR` to the exporter when the run's path is one line or one curve, and rvt-rs does not read the path's segments, so it leaves such a stair `NOTDEFINED`;
+- rvt-rs counts a stair's landings from the landing records it decodes, so a landing it does not decode reads as none.
+
+On the 2027 saves Measure reads (Autodesk's samples, Snowdon left out; [run 47664419924](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47664419924)), the only stair rvt-rs writes `NOTDEFINED` is `rac_basic`'s 665557, with one sketched run, whose path is not read. No Revit 27.3 export Measure reads holds a stair, and CHL's seven `USERDEFINED` stair types (#2110) are not measured on rvt-rs's side. Two other `rac_basic` stairs carry no type at all (#2309).
+
+To reproduce the table (the scorer is at the commit named):
+
+```bash
+gh workflow run measure.yml --ref main -f ref=ec00b2d1276d129b3ab9bd7545c6db2e2c71b4d0 -f base=none -f nordic=true -f r2025=true \
+  -f models="nordic-* r2025-* core-interior einhoven re1-*" \
+  -f probe=probe_2110_run_types -f probe_scorer=stair_shapes_vs_ifc -f keep_ifc=true -f scorers=none
+```
