@@ -20,6 +20,8 @@ set -euo pipefail
 TARGET_DIR="${1:?usage: fetch-public-families.sh target-dir}"
 PINS="$(dirname "$0")/../research/public-families.tsv"
 mkdir -p "$TARGET_DIR"
+# This run's list of families not fetched (#2308), never a stale one.
+rm -f "$TARGET_DIR/not-fetched.txt"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
