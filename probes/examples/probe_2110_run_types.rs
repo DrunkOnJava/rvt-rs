@@ -1,0 +1,79 @@
+//! #2110: each stair run's `m_runType` as its treads give it, and whether
+//! `native_stairs::native_run_shapes` gives the run a shape.
+//!
+//! FACT under test: which `m_runType` the runs carry whose flight types
+//! Revit's export leaves `NOTDEFINED` (the BIM4LCA timber office, exported by
+//! Revit 24.0.5), and the run of Autodesk's rac_basic sample that rvt-rs
+//! types by flight type 141730, so that a Revit 2027 rule writing a
+//! `NOTDEFINED` flight type as `USERDEFINED` can be narrowed to a measured
+//! value. revit-ifc's `StairsExporter.GetValidatedStairFlightType` names a
+//! winder run `WINDER` (CLEANROOM.md source 5), while rvt-rs writes every run
+//! whose shape it does not read as `NOTDEFINED`.
+//!
+//! Output, per `StairsRun` record, then a count:
+//!   run <id> treads <n> run_types <value,...|none> shape <run_type|none>
+//!   runs <n> with a shape <n>
+//!
+//! Usage:
+//!   cargo run --profile ci -p rvt-probes --example probe_2110_run_types -- MODEL.rvt
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use rvt::RevitFile;
+use rvt::research::graph_value::Fv;
+use rvt::research::native_document::{Options, extract_graphs};
+use rvt::research::native_stairs::native_run_shapes;
+
+/// A run's tread count and the `m_runType` values its treads give.
+type Run = (usize, BTreeSet<Option<i64>>);
+
+fn main() -> anyhow::Result<()> {
+    let path = std::env::args().nth(1).expect("usage: MODEL.rvt");
+    let mut rf = RevitFile::open(&path)?;
+    let options = Options {
+        selected_classes: ["StairsRun".to_string()].into(),
+        ..Options::default()
+    };
+    let mut runs: BTreeMap<u64, Run> = BTreeMap::new();
+    extract_graphs(&mut rf, &options, |record| {
+        if record.class_name.as_deref() != Some("StairsRun") {
+            return Ok(());
+        }
+        let Some(graph) = record.graph.as_ref() else {
+            return Ok(());
+        };
+        let treads: Vec<&Fv> = graph
+            .objects
+            .iter()
+            .filter(|o| o.class_name == "StairsTreadInfo")
+            .map(|o| &o.fields)
+            .collect();
+        let values: BTreeSet<Option<i64>> = treads
+            .iter()
+            .map(|t| t.get("m_runType").and_then(Fv::as_i64))
+            .collect();
+        runs.insert(record.identity.element_id, (treads.len(), values));
+        Ok(())
+    })?;
+    let ids: BTreeSet<u64> = runs.keys().copied().collect();
+    let shapes = native_run_shapes(&mut rf, &ids)?;
+    for (id, (treads, values)) in &runs {
+        let values: Vec<String> = values
+            .iter()
+            .map(|value| match value {
+                Some(value) => value.to_string(),
+                None => "none".to_string(),
+            })
+            .collect();
+        let shape = match shapes.get(id) {
+            Some(shape) => shape.run_type.to_string(),
+            None => "none".to_string(),
+        };
+        println!(
+            "run {id} treads {treads} run_types {} shape {shape}",
+            values.join(",")
+        );
+    }
+    println!("runs {} with a shape {}", runs.len(), shapes.len());
+    Ok(())
+}
