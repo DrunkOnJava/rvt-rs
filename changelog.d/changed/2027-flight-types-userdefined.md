@@ -10,5 +10,6 @@
   building, `NOTDEFINED`. Winder runs, which Revit names `WINDER`, and runs whose
   record isn't read stay `NOTDEFINED`; no model rvt-rs is measured on has a
   winder run. An exporter older than 27.3 still writes `NOTDEFINED`, and the
-  file doesn't say which exporter read it. Stair types are left as they are
-  (#2297) (#2110).
+  file doesn't say which exporter read it. Stair types are left as they are:
+  the `NOTDEFINED` stair types on the models scored include floors and ladders
+  written as `IfcStair`, whose export path isn't read (#2110).
