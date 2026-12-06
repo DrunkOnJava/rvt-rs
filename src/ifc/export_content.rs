@@ -918,6 +918,12 @@ pub fn append_typed_production_elements(
                         && mapping.ifc_type == "IFCBEAM"
                     {
                         &category_map::JOIST_BEAM
+                    } else if usage_class_release
+                        && structural_usage == Some(category_map::PURLIN_USAGE)
+                        && decoded.class == "StructuralFraming"
+                        && mapping.ifc_type == "IFCBEAM"
+                    {
+                        &category_map::PURLIN_MEMBER
                     } else {
                         mapping
                     }
