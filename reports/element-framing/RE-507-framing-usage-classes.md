@@ -71,6 +71,8 @@ Usage 4, 5 and 11 stay `IfcBeam` `BEAM`, which Revit 2024's exports write. The t
 ## 5. Reproduce
 
 ```bash
-gh workflow run measure.yml --ref main -f ref=<sha of #2283's change> -f base=none -f samples=true -f sample_years="2019 2024 2026" -f models="sample-2024-rst* sample-2026-rst* sample-2019-rst_adv*" -f probe=probe_2283_framing_usage_by_tag -f scorers=none
+gh workflow run measure.yml --ref main -f ref=504d308d -f base=none -f samples=true -f sample_years="2019 2024 2026" -f models="sample-2024-rst* sample-2026-rst* sample-2019-rst_adv*" -f probe=probe_2283_framing_usage_by_tag -f scorers=none
 python3 tools/re/framing_usage_vs_ifc.py <the run's probe.txt> <a Revit export of the same save>
 ```
+
+`504d308d` is #2284's landing, which holds the probe and the scorer. On it the probe's rvt-rs column shows usage 12 as `IfcBeam`, the class before this rule; the reading uses only the usage and the exports' classes.
