@@ -1468,6 +1468,22 @@ and for usage 11, it keeps Revit 2024's, a disagreement reported in #2283.
 None of these cloud exports has been checked against desktop Revit
 (`reports/element-framing/RE-507-framing-usage-classes.md`).
 
+**RE-512 (2026-12-06)** writes a family instance of the Structural Foundations
+category as an `IfcSlab` with `BASESLAB`, as RE-457 writes a floor of it, and a
+wall foundation (`ContFooting`) as an `IfcFooting` with `STRIP_FOOTING`, on
+saves of 2024 to 2027, whose records name their class. Three cloud IFC4
+exports, of `rst_basic`'s 2024 save by Revit 2024 and by Revit 2026 and of
+Snowdon Towers Structural by Revit 2026, write all 109 piles, round
+foundations and pile caps and all 13 wall foundations so (#2281, by its
+counts); on those two samples rvt-rs now writes the same 109 and 13. Bodies
+are unchanged. The rule also moves `rac_basic`'s 22 and `rst_advanced`'s 294
+family instances on saves of 2024 to 2027 (`rst_advanced` read on its 2027
+save only), which no Revit export covers.
+No isolated pad footing is in those exports, saves of 2015 to
+2023 are as before, and the reporter's Revit 2027 model's footings (#1829) are
+not read for their kind
+(`reports/element-framing/RE-512-foundation-family-instances-and-wall-foundations.md`).
+
 **RE-454 (2026-11-13)** puts a beam or brace in the storey of its Reference
 Level, which its record's second counted reference list holds. The storey bind
 read the first list alone, so on each BIM4LCA timber office file 63 beams were
