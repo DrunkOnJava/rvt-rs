@@ -11,15 +11,16 @@ fragments a release moves into this file.
 ## [0.28.0] — 2026-12-06
 
 0.28.0 places a project on the map and writes structural framing as Revit's
-exports class it. `rvt-ifc --site` writes the project's site with its latitude,
-longitude and placement as Revit's export does, and `rvt-info --site` reports
-them. On structural models, braces and (on Revit 2026 saves) purlins are
+exports class it. `rvt-ifc --site` writes the project's site with its latitude
+and longitude, and turns its placement, as Revit's export does; the placement
+stays at the internal origin, and the export says so where Revit's
+shared-coordinates export would move it. `rvt-info --site` reports them. On structural models, braces and (on Revit 2026 saves) purlins are
 `IfcMember`s and joists `JOIST` beams, a framing element written as a member
 takes a beam's line quantities, and a vertical one no `Slope`. Sprinklers are
 read.
 On Revit 2027 saves, flight and stair types that Revit 27.3's exporter cannot
 name are `USERDEFINED`, as it writes them, and precast stair types are typed
-and named on every save. Several saved-mesh readers close gaps that left
+and named on Revit 2024 to 2027 saves. Several saved-mesh readers close gaps that left
 bodies as boxes. IFC4 files now name an IFC4 view definition in their header.
 Thanks to oguzhanakk for drawing framing from its saved mesh, three saved-mesh
 fixes and the sprinklers, to shifatrHtH for closing planar edges at trim
@@ -40,7 +41,8 @@ MEASURED-PLACEHOLDER
   `None`. `ExportOptions` gains `site` (`with_site`), and `ExportNote` gains
   `SiteWritten`, `SiteNotRead` and `SiteOffsetNotWritten` at the end of the
   `#[non_exhaustive]` enum. `category_map::UNNAMED_TYPE_USERDEFINED_CLASSES`
-  grows from one entity to two. The minimum Rust is still 1.87.
+  and `UNNAMED_FLIGHT_TYPE_USERDEFINED_FROM` are new. The minimum Rust is
+  still 1.87.
 - Every IFC4 file's header names `ViewDefinition [DesignTransferView_V1.0]`
   where it named `[CoordinationView]` (#2253).
 - Structural framing changes class: a framing element of stored usage 12 is
@@ -52,8 +54,8 @@ MEASURED-PLACEHOLDER
 - On Revit 2027 saves, a flight type whose flights are all sketched runs, and
   a stair type whose stairs have no run the exporter counts as a flight, are
   `USERDEFINED` with `NOTDEFINED` as their `ElementType`.
-- Stairs of a Precast Stair type are typed and named `Precast Stair:…`, where
-  they were untyped or named `Stair-<id>`.
+- On Revit 2024 to 2027 saves, stairs of a Precast Stair type are typed and
+  named `Precast Stair:…`, where they were untyped or named `Stair-<id>`.
 
 ### Added
 
