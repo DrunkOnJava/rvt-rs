@@ -1304,16 +1304,21 @@ pub fn predefined_type_left_out(ifc_type: &str, revit_version: Option<u32>) -> b
 /// to `IFC_v27.0.1.1` read do not. It applies only where the exporter assigns
 /// `NOTDEFINED`: a type with no value set keeps none, and
 /// `GetPredefinedTypeOrDefault` writes `NOTDEFINED` without that step, which is why
-/// the held-out 2027 exports (27.3 or later: a separate change at the same tag
-/// leaves their occurrences without a `PredefinedType`, #1692) keep `NOTDEFINED` on
-/// wall, railing, furniture and proxy types. `StairsExporter.ExportStairsAsContainer`
-/// assigns a flight type the shape `GetValidatedStairFlightType` names, `NOTDEFINED`
-/// for a run style it cannot name. rvt-rs's flight types equal those of Revit's
-/// exports on all 15 stair models Measure scores (Measure 47625249630) and on the
-/// 2027 model's 9 typed flights, so this follows them. Stair types are not taken:
-/// on four BIM4LCA housing files rvt-rs leaves a stair type `NOTDEFINED` that Revit
-/// names `HALF_TURN_STAIR`, which a 2027 save would turn into a wrong `USERDEFINED`.
-/// A 2027 save can only be exported by Revit 2027 or later, as #1472 found.
+/// the held-out 2027 exports keep `NOTDEFINED` on wall, railing, furniture and
+/// proxy types (their exporter is taken to be 27.3 or later from a separate change at
+/// the same tag, which leaves their occurrences without a `PredefinedType`, #1692;
+/// their headers are not read). `StairsExporter.ExportStairsAsContainer` assigns a
+/// flight type the shape `GetValidatedStairFlightType` names, `NOTDEFINED` for a run
+/// style it cannot name. On the 15 stair models Measure scores, every stair flight's
+/// `PredefinedType` equals Revit's, paired by Tag (`predefined_types_vs_ifc`), and the
+/// flight type objects' tallies are equal (Measure 47625249630); on the 2027 model the
+/// 9 flights whose types rvt-rs writes `NOTDEFINED` are the 9 Revit writes
+/// `USERDEFINED`. Stair types are not taken: on four BIM4LCA housing files Revit
+/// writes a `HALF_TURN_STAIR` type object that rvt-rs writes as one more `NOTDEFINED`
+/// type, which a 2027 save would turn into a wrong `USERDEFINED`. An exporter build
+/// older than 27.3 writes `NOTDEFINED` on a 2027 save, and the file does not say
+/// which exporter read it; no such export is held. A 2027 save can only be exported
+/// by Revit 2027 or later, as #1472 found.
 pub const UNNAMED_FLIGHT_TYPE_USERDEFINED_FROM: u32 = 2027;
 
 /// The type entities [`UNNAMED_FLIGHT_TYPE_USERDEFINED_FROM`] applies to.
