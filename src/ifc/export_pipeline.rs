@@ -11,7 +11,8 @@
 //! refusing an incomplete export, checking the quality mode) stays with it.
 
 use super::saved_meshes::{
-    SavedMeshLimits, SavedMeshScope, attach_scoped_with_limits_and_control, default_scope,
+    SavedMeshFidelity, SavedMeshLimits, SavedMeshScope, attach_scoped_with_fidelity_and_control,
+    default_scope,
     note_not_offered,
 };
 use super::{
@@ -66,7 +67,7 @@ pub enum SavedMeshChoice {
 
 /// The `rvt-ifc` switches that change the model. [`Default`] is `rvt-ifc` with
 /// no switch.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct ExportOptions {
     /// Which exporter builds the model.
@@ -80,6 +81,8 @@ pub struct ExportOptions {
     pub saved_meshes: SavedMeshChoice,
     /// Per-graph resource limits for the Saved mesh pass.
     pub saved_mesh_limits: SavedMeshLimits,
+    /// What the Saved mesh pass reads beyond upstream's measured behaviour.
+    pub saved_mesh_fidelity: SavedMeshFidelity,
     /// Draw a family instance from its family's own extrusions where they
     /// reproduce its saved mesh (`--family-extrusions`): implies the saved
     /// graphics of every boxed element.
@@ -150,6 +153,7 @@ impl Default for ExportOptions {
             mode: ExportQualityMode::Scaffold,
             saved_meshes: SavedMeshChoice::Default,
             saved_mesh_limits: SavedMeshLimits::default(),
+            saved_mesh_fidelity: SavedMeshFidelity::default(),
             family_extrusions: false,
             revit_property_sets: false,
             revit_set_placement: false,
@@ -181,6 +185,13 @@ impl ExportOptions {
     #[must_use]
     pub fn with_saved_meshes(mut self, saved_meshes: SavedMeshChoice) -> Self {
         self.saved_meshes = saved_meshes;
+        self
+    }
+
+    /// Set the fidelity switches of this export's Saved mesh pass.
+    #[must_use]
+    pub fn with_saved_mesh_fidelity(mut self, fidelity: SavedMeshFidelity) -> Self {
+        self.saved_mesh_fidelity = fidelity;
         self
     }
 
@@ -803,11 +814,12 @@ fn run_export_steps(
         }
     };
     if let Some(scope) = scope {
-        match attach_scoped_with_limits_and_control(
+        match attach_scoped_with_fidelity_and_control(
             rf,
             &mut model,
             scope,
             options.saved_mesh_limits,
+            &options.saved_mesh_fidelity,
             control,
         ) {
             Ok(report) => {

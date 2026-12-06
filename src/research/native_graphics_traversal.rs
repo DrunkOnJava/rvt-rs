@@ -72,7 +72,7 @@ pub fn select_graphics_with_resolver_at_detail<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsSelection {
-    select_graphics_impl(graph, resolver, detail_level, false, false, false)
+    select_graphics_impl(graph, resolver, detail_level, false, false, false, false)
 }
 /// [`select_graphics_with_resolver_at_detail`] for the graphics of a file of
 /// Revit 2015 to 2022, which no export reads: an `InstanceInfo` with no
@@ -97,6 +97,7 @@ pub fn select_graphics_pre2023_at_detail<'a>(
         detail_level,
         include_hidden,
         include_filtered,
+        false,
         true,
     )
 }
@@ -109,7 +110,7 @@ pub fn select_graphics_including_hidden_at_detail<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsSelection {
-    select_graphics_impl(graph, resolver, detail_level, true, false, false)
+    select_graphics_impl(graph, resolver, detail_level, true, false, false, false)
 }
 /// [`select_graphics_including_hidden_at_detail`], also walking the children
 /// of a filter whose conditions reject the context or are not read, each
@@ -120,14 +121,19 @@ pub fn select_graphics_including_filtered_at_detail<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsSelection {
-    select_graphics_impl(graph, resolver, detail_level, true, true, false)
+    select_graphics_impl(graph, resolver, detail_level, true, true, false, false)
 }
-fn select_graphics_impl<'a>(
+/// The walk behind every `select_graphics*` entry point. `keep_imposter_meshes`
+/// walks the shapes of a filter the `GImposter` rule (RE-300) sets aside, its
+/// `GImposter` and curves still left out: the decoded rendered content (trees,
+/// shrubs, people) a coarse saved mesh draws. Off on every public route.
+pub(crate) fn select_graphics_impl<'a>(
     graph: &'a ObjectGraph,
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
     include_hidden: bool,
     include_filtered: bool,
+    keep_imposter_meshes: bool,
     pre2023: bool,
 ) -> GraphicsSelection {
     let mut walk = Walker {
@@ -143,6 +149,7 @@ fn select_graphics_impl<'a>(
         hidden_depth: 0,
         include_filtered,
         filtered_depth: 0,
+        keep_imposter_meshes,
         pre2023,
     };
     if !(1..=3).contains(&detail_level) {
@@ -219,6 +226,9 @@ struct Walker<'a, 'r> {
     hidden_depth: usize,
     include_filtered: bool,
     filtered_depth: usize,
+    /// Whether a filter of a `GImposter` and the shapes and curves that draw
+    /// it has its shapes walked rather than set aside (RE-300).
+    keep_imposter_meshes: bool,
     /// Whether the graphics are a file of Revit 2015 to 2022's, the only ones
     /// a set `m_bHasScale` is read in (RE-342).
     pre2023: bool,
@@ -319,7 +329,7 @@ impl Walker<'_, '_> {
             // A `GGTag` is a group of one `GPoint`, a point with a test point for
             // selecting it: walked as a group, its point is no surface (RE-401).
             "GElement" | "GGroup" | "GFilter" | "GGTag" => {
-                let children = self.children(index)?;
+                let mut children = self.children(index)?;
                 if obj.class_name == "GFilter" {
                     if children.is_empty() {
                         return Ok(());
@@ -328,7 +338,10 @@ impl Walker<'_, '_> {
                     // rendering asset of scalar properties) with the shape and
                     // lines that draw it, no part of the fixture's body
                     // (RE-300). Only a filter of such leaves is one; any
-                    // other child is walked as before.
+                    // other child is walked as before. Asked to keep its
+                    // shapes (`keep_imposter_meshes`), the walk drops only the
+                    // `GImposter`: the curves are set aside as anywhere else
+                    // and the shapes walked under the filter's conditions.
                     let classes: Vec<&str> = children
                         .iter()
                         .map(|&i| self.graph.objects[i].class_name.as_str())
@@ -351,8 +364,14 @@ impl Walker<'_, '_> {
                             )
                         })
                     {
-                        self.result.excluded_non_surface_branches += 1;
-                        return Ok(());
+                        if !self.keep_imposter_meshes {
+                            self.result.excluded_non_surface_branches += 1;
+                            return Ok(());
+                        }
+                        children.retain(|&i| self.graph.objects[i].class_name != "GImposter");
+                        if children.is_empty() {
+                            return Ok(());
+                        }
                     }
                     // Curves are deliberately outside this surface-only selector.
                     let mut walk = CurveWalk::default();

@@ -184,6 +184,9 @@ struct MeshRun<'a> {
     detail_level: i64,
     include_hidden: bool,
     include_filtered: bool,
+    /// Whether the shapes of a filter the `GImposter` rule sets aside are
+    /// walked (RE-300): the rendered content of a coarse saved mesh.
+    keep_imposter_meshes: bool,
     /// Whether the file is of Revit 2015 to 2022, whose saved graphics no
     /// export reads: only then are they meshed by
     /// [`native_saved_mesh::graphics_pre2023`] (RE-342).
@@ -211,23 +214,14 @@ fn mesh_elements(
         // here, before `build` calls the progress callback.
         let mut meshes =
             native_saved_mesh::recovery::with_recovery(run.recovery, || match &r.graph {
-                Some(g) if run.pre2023 => native_saved_mesh::graphics_pre2023(
+                Some(g) => native_saved_mesh::graphics_impl(
                     g,
                     &resolver,
                     run.detail_level,
-                    run.include_hidden || run.include_filtered,
+                    run.include_hidden,
                     run.include_filtered,
-                ),
-                Some(g) if run.include_filtered => {
-                    native_saved_mesh::graphics_including_filtered(g, &resolver, run.detail_level)
-                }
-                Some(g) if run.include_hidden => {
-                    native_saved_mesh::graphics_including_hidden(g, &resolver, run.detail_level)
-                }
-                Some(g) => native_saved_mesh::graphics_with_resolver_at_detail(
-                    g,
-                    &resolver,
-                    run.detail_level,
+                    run.keep_imposter_meshes,
+                    run.pre2023,
                 ),
                 None => GraphicsMeshes::default(),
             });
@@ -428,6 +422,7 @@ fn extract_impl(
         detail_level,
         include_hidden,
         include_filtered,
+        keep_imposter_meshes: false,
         pre2023: file.layout_release()? < 2023,
         recovery: None,
         control,
@@ -626,15 +621,45 @@ pub fn extract_in_batches_with_control(
     control: &WalkerControl,
     visit: impl FnMut(SavedElement) -> Result<()>,
 ) -> Result<()> {
-    extract_in_batches_with_recovery(file, options, detail_level, control, None, visit)
+    extract_in_batches_with_recovery(file, options, detail_level, control, None, false, visit)
 }
 
+/// The selected elements' graphics at `detail_level` as the viewer meshes
+/// them, with the shapes of `GImposter` filters walked when
+/// `keep_imposter_meshes` is set, for probes.
+pub fn extract_for_viewer_with_imposters(
+    file: &mut RevitFile,
+    options: &Options,
+    detail_level: i64,
+    keep_imposter_meshes: bool,
+) -> Result<Vec<SavedElement>> {
+    let mut out = Vec::new();
+    extract_in_batches_with_recovery(
+        file,
+        options,
+        detail_level,
+        &WalkerControl::default(),
+        None,
+        keep_imposter_meshes,
+        |element| {
+            out.push(element);
+            Ok(())
+        },
+    )?;
+    Ok(out)
+}
+
+/// [`extract_in_batches_with_control`] under a recovery request, and with the
+/// shapes of a filter the `GImposter` rule sets aside walked when
+/// `keep_imposter_meshes` is set (RE-300; the rendered content of a coarse
+/// saved mesh, [`native_saved_mesh::graphics_impl`]).
 pub(crate) fn extract_in_batches_with_recovery(
     file: &mut RevitFile,
     options: &Options,
     detail_level: i64,
     control: &WalkerControl,
     recovery: Option<SavedMeshRecovery>,
+    keep_imposter_meshes: bool,
     mut visit: impl FnMut(SavedElement) -> Result<()>,
 ) -> Result<()> {
     ensure!(
@@ -737,6 +762,7 @@ pub(crate) fn extract_in_batches_with_recovery(
         detail_level,
         include_hidden: false,
         include_filtered: false,
+        keep_imposter_meshes,
         pre2023: file.layout_release()? < 2023,
         recovery,
         control,
