@@ -766,6 +766,10 @@ fn attach_impl(
     let style_materials = part_style_materials(rf, model);
     let part_material_info = model.materials.clone();
     let mut part_runs: Vec<(usize, Vec<super::PartRun>)> = Vec::new();
+    // Scratch #2282: beams along their line, by what their saved graphics gave (counts only).
+    let mut scratch_2282_seen: BTreeSet<u64> = BTreeSet::new();
+    let mut scratch_2282_partial: BTreeMap<String, usize> = BTreeMap::new();
+    let mut scratch_2282_hollow_whole = 0usize;
     // Each element is taken as it is meshed and its decoded graphs freed with
     // its batch of shared symbols, rather than all held until the last one is
     // meshed (#1075).
@@ -829,6 +833,10 @@ fn attach_impl(
                 .map(Vec::as_slice)
             {
                 let whole = partial_refusal(&element.meshes).is_none();
+                scratch_2282_seen.insert(element.identity.element_id);
+                if let Some(reason) = partial_refusal(&element.meshes) {
+                    *scratch_2282_partial.entry(reason).or_default() += 1;
+                }
                 // #2158: a body many times the beam's own mesh across its line
                 // is a record box that holds more than the beam: drawn from its
                 // mesh, as a box is.
@@ -845,6 +853,7 @@ fn attach_impl(
                         || hollow)
                 {
                     report.candidates += 1;
+                    scratch_2282_hollow_whole += 1;
                     mesh_body = Some([*index]);
                 } else if let Some(found) = whole
                     .then(|| beam_mesh_quantities(&element.meshes.primitives))
@@ -1085,6 +1094,18 @@ fn attach_impl(
             Ok(())
         },
     )?;
+    eprintln!(
+        "scratch-2282 beam lines: {} along their line, {} with saved graphics read, {} never read, {} partial, {} drawn from the mesh; partial by reason: {:?}",
+        beam_lines.len(),
+        scratch_2282_seen.len(),
+        beam_lines
+            .keys()
+            .filter(|id| !scratch_2282_seen.contains(id))
+            .count(),
+        scratch_2282_partial.values().sum::<usize>(),
+        scratch_2282_hollow_whole,
+        scratch_2282_partial,
+    );
     drop_column_box_quantities(model, &column_volumes);
     shorten_column_box_lengths(model, &column_heights);
     model.part_materials.extend(part_runs);
