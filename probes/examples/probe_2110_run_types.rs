@@ -18,6 +18,8 @@
 //! Output, per `StairsRun` record, then a count:
 //!   run <id> treads <n> run_types <value,...|none> shape <run_type|none>
 //!   root <id> <member>=<integer> ...
+//!   object <id> <class> <path>=<integer> ...   (each object of the run's
+//!     graph other than its treads, integers to two levels down)
 //!   runs <n> with a shape <n>
 //!
 //! Usage:
@@ -29,6 +31,29 @@ use rvt::RevitFile;
 use rvt::research::graph_value::Fv;
 use rvt::research::native_document::{Options, extract_graphs};
 use rvt::research::native_stairs::native_run_shapes;
+
+/// `prefix.member=value` for each integer in `value`, to `depth` levels.
+fn integers(value: &Fv, prefix: &str, depth: usize, out: &mut Vec<String>) {
+    if let Some(number) = value.as_i64() {
+        out.push(format!("{prefix}={number}"));
+        return;
+    }
+    if depth == 0 {
+        return;
+    }
+    for (name, member) in value
+        .as_object()
+        .into_iter()
+        .flat_map(|object| object.iter())
+    {
+        let path = if prefix.is_empty() {
+            name.to_string()
+        } else {
+            format!("{prefix}.{name}")
+        };
+        integers(member, &path, depth - 1, out);
+    }
+}
 
 /// A run's tread count and the `m_runType` values its treads give.
 type Run = (usize, BTreeSet<Option<i64>>);
@@ -42,6 +67,7 @@ fn main() -> anyhow::Result<()> {
     };
     let mut runs: BTreeMap<u64, Run> = BTreeMap::new();
     let mut roots: BTreeMap<u64, Vec<String>> = BTreeMap::new();
+    let mut objects: BTreeMap<u64, Vec<String>> = BTreeMap::new();
     extract_graphs(&mut rf, &options, |record| {
         if record.class_name.as_deref() != Some("StairsRun") {
             return Ok(());
@@ -70,6 +96,17 @@ fn main() -> anyhow::Result<()> {
                 .collect();
             roots.insert(record.identity.element_id, members);
         }
+        let lines: Vec<String> = graph
+            .objects
+            .iter()
+            .filter(|o| o.class_name != "StairsTreadInfo")
+            .map(|o| {
+                let mut found = Vec::new();
+                integers(&o.fields, "", 3, &mut found);
+                format!("{} {}", o.class_name, found.join(" "))
+            })
+            .collect();
+        objects.insert(record.identity.element_id, lines);
         Ok(())
     })?;
     let ids: BTreeSet<u64> = runs.keys().copied().collect();
@@ -92,6 +129,9 @@ fn main() -> anyhow::Result<()> {
         );
         if let Some(members) = roots.get(id) {
             println!("root {id} {}", members.join(" "));
+        }
+        for line in objects.get(id).into_iter().flatten() {
+            println!("object {id} {line}");
         }
     }
     println!("runs {} with a shape {}", runs.len(), shapes.len());
