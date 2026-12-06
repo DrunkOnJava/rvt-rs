@@ -13,7 +13,9 @@
 //! GlobalId differs from Revit's.
 //!
 //! Output, one line per element with a `GElement` object:
-//!   slot <element> partitions <n:value[,value],...> highest <value,...> takes <symbol|instance-geometry|none> because <reason>
+//!   slot <element> partitions <n:value[,value],...> highest <value,...> highest-length <bytes> highest-subs <classes> takes <symbol|instance-geometry|none> because <reason>
+//!     (highest-subs: the classes of the counted list of sub-objects after the
+//!     object's ids, `-` where bytes 34-35 are not 04 80; #2299)
 //!   symbols <count>
 //!   object <element> partition <n> length <bytes> slot <value> tail <the object's last 64 bytes in hex>
 //!     for each element named after the model, and for the first five whose
@@ -68,6 +70,8 @@ fn main() -> anyhow::Result<()> {
     // Each GElement copy: element, partition, length, slot value, last 64 bytes.
     let mut copies: Vec<(u32, u32, usize, u32, String, u32, String)> = Vec::new();
     let mut held: BTreeMap<u32, BTreeMap<u32, BTreeSet<u32>>> = BTreeMap::new();
+    // Each copy's sub-object classes, by element and partition (longest copy).
+    let mut subs_of: BTreeMap<(u32, u32), (usize, String)> = BTreeMap::new();
     let mut symbols: BTreeSet<u32> = BTreeSet::new();
     for stream in rf.partition_stream_names() {
         let partition = stream
@@ -118,6 +122,40 @@ fn main() -> anyhow::Result<()> {
                     object.class,
                     head.join(" "),
                 ));
+                // #2299: after its ids a GElement object holds a u32 count at
+                // +38 (after `04 80 08 00` at +34) and that many (u32 index, u16
+                // class tag) entries: one in a 320-byte object, three to seven
+                // in a long one.
+                let subs = (|| {
+                    if buf.get(p + 34..p + 36)? != [0x04, 0x80] {
+                        return None;
+                    }
+                    let count = u32::from_le_bytes(buf.get(p + 38..p + 42)?.try_into().ok()?);
+                    if count == 0 || count > 32 {
+                        return None;
+                    }
+                    let mut names = Vec::new();
+                    for i in 0..count as usize {
+                        let at = p + 42 + 6 * i;
+                        if at + 6 > object.end {
+                            return None;
+                        }
+                        let tag = u16::from_le_bytes(buf.get(at + 4..at + 6)?.try_into().ok()?);
+                        names.push(
+                            classes
+                                .by_tag(tag)
+                                .map_or_else(|| format!("{tag:#06x}"), |c| c.name.clone()),
+                        );
+                    }
+                    Some(names.join(","))
+                })()
+                .unwrap_or_else(|| "-".into());
+                let entry = subs_of
+                    .entry((object.element_id, partition))
+                    .or_insert((0, String::new()));
+                if object.end - p >= entry.0 {
+                    *entry = (object.end - p, subs);
+                }
                 held.entry(object.element_id)
                     .or_default()
                     .entry(partition)
@@ -166,9 +204,14 @@ fn main() -> anyhow::Result<()> {
             .max()
             .unwrap_or(0);
         println!(
-            "slot {element} partitions {} highest {} highest-length {length} takes {takes} because {because}",
+            "slot {element} partitions {} highest {} highest-length {length} highest-subs {} takes {takes} because {because}",
             partitions.join(" "),
-            listed.join(",")
+            listed.join(","),
+            by_partition
+                .keys()
+                .next_back()
+                .and_then(|partition| subs_of.get(&(*element, *partition)))
+                .map_or("-", |(_, subs)| subs.as_str())
         );
     }
     println!("symbols {}", symbols.len());
