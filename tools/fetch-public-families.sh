@@ -36,7 +36,7 @@ while IFS=$'\t' read -r year name url zip_sha zip_bytes rfa_sha rfa_bytes _sourc
   fi
   zip="$WORK/$name.zip"
   echo "  [fetch]     $name <- $url"
-  if ! curl -fsSL --retry 5 --retry-delay 30 --retry-all-errors --max-time 600 -o "$zip" "$url"; then
+  if ! curl -fsSL --retry 5 --retry-delay 30 --retry-max-time 180 --retry-all-errors --max-time 600 -o "$zip" "$url"; then
     echo "::warning::$name NOT MEASURED: $url could not be fetched"
     continue
   fi
