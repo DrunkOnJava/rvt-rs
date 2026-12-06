@@ -152,7 +152,7 @@ Column definitions:
 | Ramp | IfcRamp | yes | no helper | yes | no helper | n/a |
 | Column | IfcColumn (COLUMN) | yes | no helper | yes | no helper | n/a |
 | StructuralColumn | IfcColumn (COLUMN) | yes | no helper | yes | no helper | n/a |
-| StructuralFraming | IfcBeam (BEAM) | yes | no helper | yes | no helper | n/a |
+| StructuralFraming | IfcBeam (BEAM); of stored usage 8 or 12, IfcMember (12 with BRACE: #2283, RE-507) | yes | no helper | yes | no helper | n/a |
 | StructuralFoundation | IfcFooting; a floor of the category is `IfcSlab` (`BASESLAB`, #1841, RE-457) | yes | no helper | yes | no helper | n/a |
 | Rebar | IfcReinforcingBar | yes | no helper | yes | no helper | n/a |
 | Room | IfcSpace (SPACE) | yes | no helper | n/a | no helper | n/a |

@@ -39,7 +39,7 @@ The reporter's model has 60 elements whose IFC class differs from Revit's export
 ## 6. Not changed, and what is left out
 
 - The `PredefinedType` of the member: the reporter's export holds it and it is not read here yet.
-- Any other structural usage value. Only 8 is observed to move; the values 3 to 6 of the samples stay `IfcBeam`, and a bracing or kicker-bracing usage of another value has no observation.
+- Any other structural usage value. Only 8 is observed to move; the values 3 to 6 of the samples stay `IfcBeam`, and a bracing or kicker-bracing usage of another value has no observation. **2026-12-06 (RE-507):** usage 12 moves too. Revit 2024's and Revit 2026's exports of `rst_advanced` 2019 write its 22 framing elements with usage 12 as `IfcMember` `BRACE`. Revit 2026 also writes usage 4 as `JOIST`, 5 as an `IfcMember` `PURLIN` and 11 as an `IfcMember` `CHORD`, where Revit 2024 writes `IfcBeam` `BEAM`.
 - The bodies and quantities of the foundation slabs: only their class and predefined type change.
 
 ## 7. Reproduce
