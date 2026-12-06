@@ -566,9 +566,10 @@ fn stair_type_name(buf: &[u8], at: usize) -> Option<String> {
     let mut at = at + 4;
     for _ in 0..count {
         let parameter = le_bytes::i64_at(buf, at)?;
-        // A BuiltInParameter, or a project or shared parameter's ElementId
-        // (#2297); anything larger is not a parameter entry.
-        if parameter >= 0 && u32::try_from(parameter).is_err() {
+        // A BuiltInParameter (negative), or a positive id that fits an
+        // ElementId, taken to be a project or shared parameter's (#2297).
+        // Zero, or anything larger, is not a parameter entry.
+        if parameter == 0 || (parameter > 0 && u32::try_from(parameter).is_err()) {
             return None;
         }
         let length = usize::try_from(le_bytes::u32_at(buf, at + 8)?).ok()?;
