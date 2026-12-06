@@ -5,8 +5,12 @@ Usage: stair_types_vs_ifc.py RVT_RS_IFC REVIT_IFC
 
 Prints, for each file, the exporter named in its header and the counts of
 (IfcStairType | IfcStairFlightType, PredefinedType, ElementType), then the
-occurrences' PredefinedType counts. Counts only: no names, GlobalIds or places.
-A research lister: Measure runs it only when a run names it.
+occurrences' PredefinedType counts. Then (#2297), for each IfcStair and
+IfcStairFlight paired by Tag whose type object differs between the files,
+one row: the Tag, each side's occurrence PredefinedType, and the Tag,
+PredefinedType and ElementType of the type object typing it (or "untyped").
+No names, GlobalIds or places. A research lister: Measure runs it only when
+a run names it.
 """
 import collections
 import sys
@@ -29,11 +33,37 @@ def describe(label, path):
         print(f"  {entity} occurrences by PredefinedType: {dict(sorted(counts.items(), key=lambda x: str(x[0])))}")
 
 
+def typed_by(model, entity):
+    """Tag -> (occurrence PredefinedType, type Tag, type PredefinedType, ElementType)."""
+    rows = {}
+    for element in model.by_type(entity):
+        relating = None
+        for rel in getattr(element, "IsTypedBy", None) or ():
+            relating = rel.RelatingType
+        typed = ("untyped",) if relating is None else (
+            relating.Tag, relating.PredefinedType, relating.ElementType)
+        rows.setdefault(element.Tag, []).append((element.PredefinedType, *typed))
+    return rows
+
+
+def by_tag(rvt_rs_path, revit_path):
+    rvt_rs, revit = ifcopenshell.open(rvt_rs_path), ifcopenshell.open(revit_path)
+    for entity in ("IfcStair", "IfcStairFlight"):
+        ours, theirs = typed_by(rvt_rs, entity), typed_by(revit, entity)
+        differ = [tag for tag in sorted(set(ours) | set(theirs), key=str)
+                  if sorted(map(str, ours.get(tag, []))) != sorted(map(str, theirs.get(tag, [])))]
+        print(f"{entity} by Tag: {len(set(ours) & set(theirs))} paired, "
+              f"{len(differ)} whose occurrence or type object differs")
+        for tag in differ:
+            print(f"  Tag {tag}: Revit {theirs.get(tag, 'absent')} | rvt-rs {ours.get(tag, 'absent')}")
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     describe("Revit's export", sys.argv[2])
     describe("rvt-rs", sys.argv[1])
+    by_tag(sys.argv[1], sys.argv[2])
 
 
 if __name__ == "__main__":
