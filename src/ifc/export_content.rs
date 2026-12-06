@@ -2672,8 +2672,9 @@ pub(super) fn reference_set_kinds(
         .filter(|set| set.applies_to(ifc_type, predefined_type))
         .filter(|set| CONFIRMED_REFERENCE_SETS.contains(&set.name))
         // RE-513: Revit's exports write a footing's Reference only on wall
-        // foundations; the foundations rvt-rs writes as footings on saves
-        // before 2024 are slabs to Revit, with no footing set.
+        // foundations. Before 2024 rvt-rs writes every foundation as a
+        // footing, where on the one such save an export holds (`rst_advanced`
+        // 2019, upgraded by Revit 2024 and 2026) Revit writes slabs.
         .filter(|set| set.name != "Pset_FootingCommon" || predefined_type == Some("STRIP_FOOTING"))
         .filter_map(|set| Some((set.name, set.property_kind("Reference")?)))
         .collect()
