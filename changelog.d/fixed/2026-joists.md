@@ -6,5 +6,5 @@
   `JOIST`, on the occurrence and its type; rvt-rs now does the same
   on Revit 2026 saves, and 23 bar joists of `rac_advanced`'s 2026 save, which
   no Revit export here holds, move with them. Other releases keep `BEAM`, and
-  Revit 2027 saves are not taken until a Revit 2027 export is measured
-  (#2283, RE-507).
+  Revit 2027 saves are not taken until a Revit 2027 export's framing is
+  measured (#2283, RE-507).
