@@ -269,7 +269,8 @@ pub fn native_run_shapes(
 /// `NOTDEFINED` (the BIM4LCA timber office's 2, as built and at permit;
 /// Measure 47638192794, RE-217 §14). revit-ifc's
 /// `StairsExporter.GetValidatedStairFlightType` names a flight by its run's
-/// style and has no name for a sketched one (CLEANROOM.md source 5).
+/// style, parsed into its IFC4 `IfcStairFlightTypeEnum`, which has no member
+/// for `Sketched`, so a sketched run is `NOTDEFINED` (CLEANROOM.md source 5).
 pub const SKETCHED_RUN_CELL: &str = "StairsSketchedRunCell";
 
 /// [`native_run_shapes`], and the runs in `runs` whose graph holds one run
