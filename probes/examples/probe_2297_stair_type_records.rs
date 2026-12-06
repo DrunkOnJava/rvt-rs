@@ -15,6 +15,7 @@
 //! Output, per copy, then what the scan keeps:
 //!   copy <stream> <type id> at <offset> tag <ok|bytes> slots <id|-,...> construction <u32> parameters <u32> read <ComponentType|None>
 //!   entry <type id> <index> parameter <i64> length <u32> text <string|unreadable>
+//!   note <type id> <index> parameter <id> is not negative   (walked past)
 //!   name <type id> length <u32> text <string|unreadable> | stop <type id> <why>
 //!   kept <type id> <ComponentType>
 //!
@@ -81,9 +82,15 @@ fn walk_parameters(buf: &[u8], id: u32, at: usize) {
             "entry {id} {index} parameter {parameter} length {length} text {}",
             utf16(buf, at + 12, shown)
         );
-        if parameter >= 0 {
-            println!("stop {id} entry {index} parameter not negative");
+        // `stair_type_name` stops at a parameter that is not negative (not a
+        // BuiltInParameter); one that fits an ElementId (a project or shared
+        // parameter's) is walked past here, to see the name after it.
+        if parameter >= 0 && u32::try_from(parameter).is_err() {
+            println!("stop {id} entry {index} parameter not negative and not an ElementId");
             return;
+        }
+        if parameter >= 0 {
+            println!("note {id} entry {index} parameter {parameter} is not negative");
         }
         if length > 256 {
             println!("stop {id} entry {index} length over 256");
