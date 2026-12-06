@@ -1456,7 +1456,7 @@ beam's line and mesh values in `Pset_MemberCommon` and
 and usage 5 as an `IfcMember` `PURLIN`, as Revit 2026's export of
 `rst_basic`'s 2026 save does on all 198 and all 102, by Tag; on other saves,
 and for usage 11, it keeps Revit 2024's, a disagreement reported in #2283.
-Neither cloud export has been checked against desktop Revit
+None of these cloud exports has been checked against desktop Revit
 (`reports/element-framing/RE-507-framing-usage-classes.md`).
 
 **RE-454 (2026-11-13)** puts a beam or brace in the storey of its Reference
