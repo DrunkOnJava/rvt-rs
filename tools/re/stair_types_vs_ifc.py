@@ -10,7 +10,8 @@ IfcStairFlight paired by Tag whose type object differs between the files,
 one row: the Tag, each side's occurrence PredefinedType, and the Tag,
 PredefinedType, ElementType and GlobalId of the type object typing it (or
 "untyped"), and per type Tag how many type objects each side writes, with
-each side's type Names where the two differ (#2297). No places. A research lister: Measure runs it only when
+each side's type Names where the two differ, and each differing
+occurrence's Name and ObjectType (#2297). No places. A research lister: Measure runs it only when
 a run names it.
 """
 import collections
@@ -57,6 +58,8 @@ def by_tag(rvt_rs_path, revit_path):
               f"{len(differ)} whose occurrence or type object differs")
         for tag in differ:
             print(f"  Tag {tag}: Revit {theirs.get(tag, 'absent')} | rvt-rs {ours.get(tag, 'absent')}")
+            named = lambda model: [(e.Name, e.ObjectType) for e in model.by_type(entity) if e.Tag == tag]
+            print(f"    Name, ObjectType: Revit {named(revit)} | rvt-rs {named(rvt_rs)}")
     for entity in ("IfcStairType", "IfcStairFlightType"):
         count = lambda model: collections.Counter(t.Tag for t in model.by_type(entity))
         ours, theirs = count(rvt_rs), count(revit)
