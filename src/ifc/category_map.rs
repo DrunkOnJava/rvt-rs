@@ -531,7 +531,7 @@ pub static HORIZONTAL_BRACING_BRACE: Mapping = Mapping {
 };
 
 /// The structural usage a framing instance's record stores for the braces
-/// Revit's IFC4 exports write as `IfcMember` `BRACE` (#2283). Read from the
+/// Revit's IFC4 exports write as `IfcMember` `BRACE` (#2283, RE-507). Read from the
 /// files, not from the API's enumeration: by Tag, `rst_advanced` 2019's 22
 /// framing instances with usage 12 are exactly the 22 `IfcMember` `BRACE` of
 /// Revit 2024's export (24.3.60) and of Revit 2026's (26.5.0.14, upgrading the
