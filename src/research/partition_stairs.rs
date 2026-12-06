@@ -498,7 +498,9 @@ pub fn scan_run_types(
 ///
 /// A stair type's construction, `u32`: 0 on the types of all 23 stairs
 /// Revit's export names Assembled Stair, 1 on all 3 it names Cast-In-Place
-/// Stair. 2 is on the type named "Precast Stair", which no stair uses.
+/// Stair. 2 on the type of the BIM4LCA housing's half-turn stairs, which
+/// Revit's export names Precast Stair (#2297; on Snowdon, the unused type
+/// named "Precast Stair").
 pub const STAIR_TYPE_CONSTRUCTION_OFFSET: usize = 0x129;
 /// A stair type's component types: seven `u64` ElementId slots, 8 bytes
 /// apart, unset as all ones. On Snowdon's stair types the first is the run
@@ -508,8 +510,11 @@ pub const STAIR_TYPE_COMPONENTS_OFFSET: usize = 0xc9;
 /// How many slots [`STAIR_TYPE_COMPONENTS_OFFSET`] holds.
 pub const STAIR_TYPE_COMPONENT_SLOTS: usize = 7;
 /// A stair type's parameter entries: `u32` count, then per entry an `i64`
-/// BuiltInParameter and a string (`u32` length, UTF-16), such as the
-/// Uniformat description "Interiors". The type's name follows them.
+/// parameter and a string (`u32` length, UTF-16), such as the Uniformat
+/// description "Interiors". The parameter is a BuiltInParameter (negative),
+/// or a positive id that fits an ElementId, taken to be a project or shared
+/// parameter's (403070 on the BIM4LCA housing's type 462868, #2297). The
+/// type's name follows them.
 pub const STAIR_TYPE_PARAMETERS_OFFSET: usize = 0x13f;
 /// A landing type's one-byte flag: 0 on the one type Snowdon's landings use,
 /// which Revit names Non-Monolithic Landing, and 1 on the type of the BIM4LCA
@@ -561,7 +566,9 @@ fn stair_type_name(buf: &[u8], at: usize) -> Option<String> {
     let mut at = at + 4;
     for _ in 0..count {
         let parameter = le_bytes::i64_at(buf, at)?;
-        if parameter >= 0 {
+        // A BuiltInParameter, or a project or shared parameter's ElementId
+        // (#2297); anything larger is not a parameter entry.
+        if parameter >= 0 && u32::try_from(parameter).is_err() {
             return None;
         }
         let length = usize::try_from(le_bytes::u32_at(buf, at + 8)?).ok()?;
@@ -598,7 +605,7 @@ pub fn component_type_at(buf: &[u8], id_at: usize, kind: ComponentKind) -> Optio
             let family = match le_bytes::u32_at(buf, id_at + STAIR_TYPE_CONSTRUCTION_OFFSET)? {
                 0 => Some("Assembled Stair"),
                 1 => Some("Cast-In-Place Stair"),
-                2 => None,
+                2 => Some("Precast Stair"),
                 _ => return None,
             };
             (

@@ -33,7 +33,7 @@ A stair type, a landing type and a support type are serialised as a run type is 
 
 A run's family is Monolithic Run or Non-Monolithic Run, by RE-52's monolithic flag: the 3 monolithic runs are Revit's 3 Monolithic Runs.
 
-- **Unmeasured values stay unnamed.** A value not measured against Revit gives no family: construction 2, and a landing flag of 1. With no family the element keeps its `Class-ElementId` name.
+- **Unmeasured values stay unnamed.** A value not measured against Revit gives no family: construction 2, and a landing flag of 1. With no family the element keeps its `Class-ElementId` name. (Construction 2 was measured on 2026-12-06 as Precast Stair, §8.)
 - **Stairs.** A stair's family comes from its type, and Revit names the stair `Family:Stair:ElementId`. The middle word is "Stair" on 29 of Revit's 30 stair entities, whatever the type. The 30th is family instance 1603717 (§4).
 - **Provenance.** The property set records `FamilyNameSource` `system_family_by_type_kind`.
 
@@ -96,3 +96,12 @@ Measure run [40179287273](https://github.com/DrunkOnJava/rvt-rs/actions/runs/401
 | 16, 17 (Cast-In-Place, no supports) | 0 → 2 of 2 each | 21 → 23 of 23 each | 17 of 21 → 19 of 23 each |
 
 Each model gains its `IfcStairType`, `IfcStairFlightType` (with #962's `STRAIGHT` or `SPIRAL`) and, on 13 to 15, its `IfcMemberType`, each with Revit's name and GlobalId (RE-167). No other R2025 model changes, nor Core Interior, Einhoven or the RE1 models; the office's door sizes differ in that run only because the branch predated #972.
+
+## 8. Precast stairs and project-parameter entries (2026-12-06, #2297)
+
+On the four BIM4LCA housing files (Revit 2024, exported by Revit 24.0.5), Revit's export types the half-turn stairs (4 on the concrete files, 1 on the timber ones) by `IfcStairType` Tag 462868 and names them `Precast Stair:Stair:<ElementId>`, with `ObjectType` `Precast Stair:POR-1` (concrete) or `Precast Stair:POR-4.kellari` (timber). rvt-rs gave them no type: their reference lists name exactly 462868 and their native `StairsElement` records hold `m_typeId` 462868, but `component_type_at` did not read the type.
+
+- **Construction 2 is Precast Stair.** Type 462868's tagged record holds construction 2, the value this report left unnamed when it was seen only on Snowdon's unused type named "Precast Stair". It is now read as Precast Stair, measured on this one type across the four housing files.
+- **A parameter entry can name a project parameter.** The record's two parameter entries are `-1140422` (a BuiltInParameter, text "1237") and `403070`, a positive id that fits an ElementId (taken to be a project or shared parameter's, not traced further), with an empty string. The name read stopped at any parameter that was not negative. Walked past such an entry, the name is "POR-1" on the concrete files and "POR-4.kellari" on the timber ones, Revit's type Names for Tag 462868. A positive value too large for an ElementId still stops the read: type 460352's first entry is one, and that record is already rejected at its component slots.
+
+Probes: `probe_2297_stair_types` (each stair's reference list, the stair types it names and its native `m_typeId`) and `probe_2297_stair_type_records` (each copy of each stair type record, which of `component_type_at`'s checks it passes, and its parameter entries), on branch `research/2110-run-types` at `6dc86c09`; runs [47633769516](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47633769516) and [47636183073](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47636183073), with `tools/re/stair_types_vs_ifc.py` (branch `research/2297-stair-types` at `102dded1`) for Revit's names. The change's measurement against `main` is in the pull request.
