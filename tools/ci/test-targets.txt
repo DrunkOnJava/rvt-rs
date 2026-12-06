@@ -99,6 +99,7 @@ real      duct_segment_type_common         corpus=project
 real      elem_table_corpus                corpus=none,samples,project needs:samples=family_files_ needs:project=project_2023_,project_2024_,owner_ids_,declared_element_ids_
 real      elem_table_frame                 corpus=samples,project needs:samples=family_tables_ needs:project=project_tables_ local=snowdon_tables_rise_by_element_id
 real      element_materials                corpus=project,r2025 needs:project=core_interior_ needs:r2025=r2025_
+real      element_meshes                   corpus=none,sample-projects needs:sample-projects=visitor_matches_build_gltf_samples
 real      element_names                    corpus=none,project needs:project=core_interior_,re1_
 real      element_parameters               corpus=nordic,r2025 needs:nordic=nordic_parameters_ needs:r2025=r2025_ local=nordic_office_parameters_
 real      element_provenance_offsets       corpus=project,nordic needs:project=project_corpus_ needs:nordic=nordic_office_

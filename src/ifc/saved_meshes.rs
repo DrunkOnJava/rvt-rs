@@ -319,12 +319,12 @@ fn local_mesh(
 /// (42,020 of the office's 42,068 door, window and light parts).
 const DEFAULT_PART_STYLE_RELEASES: &[u32] = &[2024];
 
-/// What the Saved mesh pass reads beyond what upstream measured on public
-/// files. The default is upstream's behaviour, byte for byte; each switch is
+/// What the Saved mesh pass reads beyond what the export measured on public
+/// files. The default is the export's behaviour, byte for byte; each switch is
 /// off (or at its measured value) until a front end asks for it, so a
 /// consumer that wants more fidelity opts in without changing the others'
 /// output. [`SavedMeshFidelity::viewer`] is what the web viewer asks for.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SavedMeshFidelity {
     /// Read again at native detail 1 the planting and entourage candidates
@@ -339,16 +339,9 @@ pub struct SavedMeshFidelity {
     /// silhouette, where detail 1 draws a crown and a trunk). A candidate this
     /// reading leaves empty goes on to the coarse one.
     pub rendered_content_fine: bool,
-    /// Style every saved part by its own material, not only the parts of the
-    /// releases in `part_style_releases` (no effect yet).
-    pub part_materials_all: bool,
     /// Releases on which a saved part's render style is read as a material's
     /// ElementId. Defaults to the one release that measured it.
     pub part_style_releases: Vec<u32>,
-    /// Coverage (0 to 1, on each axis) above which a partly decoded mesh
-    /// replaces the box; `None` keeps the box whenever the mesh is partial
-    /// (no effect yet).
-    pub accept_partial_coverage: Option<f64>,
 }
 
 impl Default for SavedMeshFidelity {
@@ -356,9 +349,7 @@ impl Default for SavedMeshFidelity {
         Self {
             rendered_content_coarse: false,
             rendered_content_fine: false,
-            part_materials_all: false,
             part_style_releases: DEFAULT_PART_STYLE_RELEASES.to_vec(),
-            accept_partial_coverage: None,
         }
     }
 }
@@ -952,8 +943,8 @@ fn attach_impl(
             // #2158: a body many times the beam's own mesh across its line
             // is a record box that holds more than the beam: drawn from its
             // mesh, as a box is.
-            let hollow = whole
-                && box_holds_hollow_mesh(&model.entities[*index], &element.meshes.primitives);
+            let hollow =
+                whole && box_holds_hollow_mesh(&model.entities[*index], &element.meshes.primitives);
             // A beam whose saved graphics hold no surface (a family of
             // void forms only, which cuts its hosts and which Revit does
             // not draw) keeps its body, and says so.

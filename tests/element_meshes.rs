@@ -5,7 +5,7 @@
 //! `visitor_matches_build_gltf` runs on the tier-1 fixtures
 //! (`corpus/tier1/*/*.rvt`), which may hold no drawable element at all: the
 //! parity then holds at zero. `visitor_matches_build_gltf_samples` runs on
-//! every `.rvt` found recursively under `RVT_SAMPLES_DIR`, and skips when it
+//! every `.rvt` found recursively under `RVT_SAMPLE_PROJECTS_DIR`, and skips when it
 //! is unset.
 
 use rvt::RevitFile;
@@ -78,12 +78,13 @@ fn export(path: &Path) -> IfcModel {
     let limits = rvt::cli::open_limits(None, None, true);
     let mut rf = RevitFile::open_with_limits(path, limits)
         .unwrap_or_else(|e| panic!("open {}: {e}", path.display()));
-    let mut walker_limits = rvt::walker::WalkerLimits::default();
-    walker_limits.max_scan_bytes = rvt::cli::LARGE_MODEL_MAX_INFLATE_BYTES;
     run_export_with_limits_and_control(
         &mut rf,
         &ExportOptions::default(),
-        walker_limits,
+        rvt::walker::WalkerLimits {
+            max_scan_bytes: rvt::cli::LARGE_MODEL_MAX_INFLATE_BYTES,
+            ..rvt::walker::WalkerLimits::default()
+        },
         &rvt::control::WalkerControl::new(),
     )
     .unwrap_or_else(|e| panic!("export {}: {e}", path.display()))
@@ -151,15 +152,15 @@ fn visitor_matches_build_gltf() {
 
 #[test]
 fn visitor_matches_build_gltf_samples() {
-    let Some(dir) = std::env::var_os("RVT_SAMPLES_DIR") else {
-        eprintln!("RVT_SAMPLES_DIR unset: skipped");
+    let Some(dir) = std::env::var_os("RVT_SAMPLE_PROJECTS_DIR") else {
+        eprintln!("skipping: RVT_SAMPLE_PROJECTS_DIR is unset");
         return;
     };
     let mut files = Vec::new();
     rvt_files_under(Path::new(&dir), &mut files);
     files.sort();
     if files.is_empty() {
-        eprintln!("no .rvt under RVT_SAMPLES_DIR: skipped");
+        eprintln!("skipping: no .rvt under RVT_SAMPLE_PROJECTS_DIR");
         return;
     }
     for file in &files {

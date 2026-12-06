@@ -12,8 +12,7 @@
 
 use super::saved_meshes::{
     SavedMeshFidelity, SavedMeshLimits, SavedMeshScope, attach_scoped_with_fidelity_and_control,
-    default_scope,
-    note_not_offered,
+    default_scope, note_not_offered,
 };
 use super::{
     DiagnosticRvtDocExporter, ExportDiagnostics, ExportQualityMode, IfcModel, PlaceholderExporter,
@@ -67,7 +66,7 @@ pub enum SavedMeshChoice {
 
 /// The `rvt-ifc` switches that change the model. [`Default`] is `rvt-ifc` with
 /// no switch.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ExportOptions {
     /// Which exporter builds the model.
@@ -81,7 +80,8 @@ pub struct ExportOptions {
     pub saved_meshes: SavedMeshChoice,
     /// Per-graph resource limits for the Saved mesh pass.
     pub saved_mesh_limits: SavedMeshLimits,
-    /// What the Saved mesh pass reads beyond upstream's measured behaviour.
+    /// What the Saved mesh pass reads beyond the export's own measured
+    /// behaviour ([`SavedMeshFidelity`], off by default).
     pub saved_mesh_fidelity: SavedMeshFidelity,
     /// Draw a family instance from its family's own extrusions where they
     /// reproduce its saved mesh (`--family-extrusions`): implies the saved
