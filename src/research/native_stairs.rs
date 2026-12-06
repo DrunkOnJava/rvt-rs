@@ -1335,7 +1335,7 @@ pub struct NativeStairPart {
 /// on the BIM4LCA housing, whose type 462868 holds 2 in its native record and
 /// in its partition record and which Revit's export names `Precast Stair:POR-1`
 /// (#2297, #2309). Any other value is not measured.
-fn stair_family(construction: i64) -> Option<&'static str> {
+pub fn stair_family(construction: i64) -> Option<&'static str> {
     match construction {
         0 => Some("Assembled Stair"),
         1 => Some("Cast-In-Place Stair"),
