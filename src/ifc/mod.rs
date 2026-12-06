@@ -191,6 +191,11 @@ pub struct IfcModel {
     /// member's set, where it would give a mullion its own.
     #[serde(default)]
     pub framing_members: std::collections::BTreeSet<u32>,
+    /// The ElementIds of the stair runs whose native graph holds a sketched
+    /// run cell (#2110): the type writer takes the Revit 2027 `USERDEFINED`
+    /// step only for a flight type all of whose flights are such runs.
+    #[serde(default)]
+    pub sketched_runs: std::collections::BTreeSet<u32>,
     /// Further property sets of each type object, by its type's ElementId:
     /// Revit's own sets of the type's parameters (RE-210,
     /// [`revit_property_sets`]). The writer adds each to the type object's
@@ -1352,6 +1357,7 @@ impl Exporter for PlaceholderExporter {
             element_type_materials: Default::default(),
             element_type_ids: Default::default(),
             framing_members: Default::default(),
+            sketched_runs: Default::default(),
             type_property_sets: Default::default(),
             type_entity_sets: Default::default(),
             material_constituent_sets: Vec::new(),
@@ -1716,6 +1722,7 @@ fn export_rvt_doc_reporting(
         container_ramps,
         ramp_flight_widths,
         framing_members,
+        sketched_runs,
     ) = append_production_walker_elements(
         rf,
         &mut entities,
@@ -1928,6 +1935,7 @@ fn export_rvt_doc_reporting(
         element_type_materials,
         element_type_ids,
         framing_members,
+        sketched_runs,
         type_property_sets: Default::default(),
         type_entity_sets,
         material_constituent_sets,
@@ -4246,6 +4254,7 @@ type WalkerElementData = (
     std::collections::BTreeSet<usize>,
     std::collections::BTreeMap<usize, f64>,
     std::collections::BTreeSet<u32>,
+    std::collections::BTreeSet<u32>,
 );
 
 fn append_production_walker_elements(
@@ -4293,10 +4302,12 @@ fn append_production_walker_elements(
             append.container_ramps,
             append.ramp_flight_widths,
             append.framing_members,
+            append.sketched_runs,
         ));
     }
-    // Rust implements Default for tuples of up to 12 elements; this one has 14.
+    // Rust implements Default for tuples of up to 12 elements; this one has 15.
     Ok((
+        Default::default(),
         Default::default(),
         Default::default(),
         Default::default(),
