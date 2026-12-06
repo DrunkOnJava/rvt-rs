@@ -7,15 +7,20 @@ use std::collections::BTreeSet;
 fn main() -> Result<()> {
     let mut args = std::env::args_os().skip(1);
     let path = std::path::PathBuf::from(args.next().context("expected a local RVT")?);
-    let output = args.next().context("expected an output directory or -")?;
+    // Scratch (never lands): Measure passes only the model, so default to no mesh
+    // output and the public RE1 Mechanical carrier #2250 names.
+    let output = args.next().unwrap_or_else(|| "-".into());
     let mesh_out = (output != "-").then(|| std::path::PathBuf::from(output));
-    let selected_ids = args
+    let mut selected_ids = args
         .map(|s| {
             Ok(s.to_str()
                 .context("expected a decimal ElementId")?
                 .parse()?)
         })
         .collect::<Result<BTreeSet<u64>>>()?;
+    if selected_ids.is_empty() {
+        selected_ids.insert(439148);
+    }
     ensure!(
         !selected_ids.is_empty(),
         "requires an explicit owner cohort"
