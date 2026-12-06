@@ -565,7 +565,7 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
         else {
             continue;
         };
-        // #2110: from 2027 a stair or flight type left `NOTDEFINED` is
+        // #2110: from 2027 a flight type left `NOTDEFINED` is
         // `USERDEFINED`, as Revit 27.3's export writes it; its `ElementType`
         // is set where the type is emitted.
         let unnamed_userdefined = tail == ".NOTDEFINED."
@@ -3422,7 +3422,8 @@ impl StepWriter<'_> {
                 // all, as Revit's own export does (#1692, #1716), where its type
                 // objects still state theirs: `type_objects` takes the enumerator
                 // from the element as before, so the types, their GlobalIds and
-                // the property sets that depend on it do not change.
+                // the property sets that depend on it do not change, but for a
+                // flight type left `NOTDEFINED`, which is `USERDEFINED` (#2110).
                 let predefined_left_out = super::category_map::predefined_type_left_out(
                     &ifc_upper,
                     model.global_ids.revit_version,
@@ -4969,7 +4970,7 @@ impl StepWriter<'_> {
             // An unnamed type (an `IfcSpaceType` whose type name is empty)
             // still states it, as an empty label, since the rule asks that
             // the attribute exist.
-            // #2110: a stair or flight type made `USERDEFINED` from
+            // #2110: a flight type made `USERDEFINED` from
             // `NOTDEFINED` states the value it was given, as Revit 27.3's
             // export does.
             let element_type = if *userdefined_from_notdefined {

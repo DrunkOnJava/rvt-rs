@@ -160,7 +160,9 @@ railing and a roof is written without a `PredefinedType` as well: Revit's export
 of the two held-out 2027 pairs writes none on 71 elements of those classes (counts
 only), where its export of the same projects saved by 2024 to 2026 writes one;
 its proxies (`NOTDEFINED`), openings, spaces and every type object keep theirs,
-and a class the pairs do not hold (columns, beams, coverings, curtain walls,
+except a flight type rvt-rs leaves `NOTDEFINED`, which is written `USERDEFINED`
+with `NOTDEFINED` as its `ElementType`, as three exports of a reporter's Revit
+2027 model by Revit 27.3 and 27.4 write theirs (#2110), and a class the pairs do not hold (columns, beams, coverings, curtain walls,
 plates, MEP terminals ...) is not measured on 2027 (#1692). A typed beam, column,
 plate and covering is left out as well, taken from the exporter's source and not
 from a measured export: no Revit 2027 export holds one of them, and the 2027
