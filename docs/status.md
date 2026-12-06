@@ -163,7 +163,10 @@ its proxies (`NOTDEFINED`), openings, spaces and every type object keep theirs,
 except a flight type rvt-rs leaves `NOTDEFINED` whose flights are all sketched
 runs (RE-217 §14), which is written `USERDEFINED` with `NOTDEFINED` as its
 `ElementType`, as three exports of a reporter's Revit 2027 model by Revit 27.3
-and 27.4 write theirs (#2110), and a class the pairs do not hold (columns, beams, coverings, curtain walls,
+and 27.4 write theirs (#2110), and likewise a stair type all of whose stairs
+have runs that are all sketched on paths of several segments, which the exporter
+counts as no flight (RE-217 §16; one stair type on the models Measure reads, on
+a file no Revit export checks), and a class the pairs do not hold (columns, beams, coverings, curtain walls,
 plates, MEP terminals ...) is not measured on 2027 (#1692). A typed beam, column,
 plate and covering is left out as well, taken from the exporter's source and not
 from a measured export: no Revit 2027 export holds one of them, and the 2027

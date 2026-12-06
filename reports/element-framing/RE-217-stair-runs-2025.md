@@ -263,3 +263,26 @@ gh workflow run measure.yml --ref main -f ref=ec00b2d1276d129b3ab9bd7545c6db2e2c
   -f models="nordic-* r2025-* core-interior einhoven re1-*" \
   -f probe=probe_2110_run_types -f probe_scorer=stair_shapes_vs_ifc -f keep_ifc=true -f scorers=none
 ```
+
+## 16. Addendum (2026-12-06): a stair with no flight, on Revit 2027 saves (#2110)
+
+**Status: positive, narrow.** revit-ifc's `StairsExporter.GetValidatedStairType` (at `IFC_v27.3.0.12`, CLEANROOM.md source 5) names a stair from the flights it counts among the runs `Stairs.GetStairsRuns` lists. A sketched run counts only where its path is one line or one curve, and a straight run only where its path is not several lines. A stair none of whose runs counts, and none spiral, matches none of its cases and stays `NOTDEFINED`, whatever its landings and winders, and `StairsExporter` hands that to the same `IFCExportInfoPair` step that writes it `USERDEFINED` from 27.3 (§14). rvt-rs now writes a stair type `USERDEFINED`, with `NOTDEFINED` as its `ElementType`, on a Revit 2027 save where every stair it types has runs that are all sketched on paths of two or more segments, and no export parameter of the stair or its type sets its type.
+
+Three reads stand behind it:
+
+- **The stored path is the run's centre line.** Each of the eight sketched runs §14 counts holds three lines in `m_oPathSegments` that join end to end into an open chain ([run 47677788692](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47677788692)). Against Revit's own flight body for the BIM4LCA timber office's two runs (`tools/re/sketched_paths_vs_ifc.py`, [run 47679156011](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47679156011)), each line sits 0.670 m, half the run's 1.34 m, inside one of three sides of the body's box, both ends lie on the fourth side, and the inside of the turn is empty. Revit 24.0.5 writes those two stairs `NOTDEFINED`, as a three-segment path gives. On `rac_basic`'s run 665560 the same holds against the body rvt-rs writes (0.598 m from three sides, the turn empty); no Revit export of that file is held.
+- **Every run of a stair is read.** The runs whose records name a stair (`m_stairsId`) are exactly the flights Revit's export aggregates under it on all 91 stairs with flights of the 15 models with a Revit export that hold stairs, with none differing (`tools/re/stair_runs_vs_ifc.py`, [run 47678154339](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47678154339)). A stair's own record does not list its runs (`m_runsAndLandings` is empty on all 103 read), so the rule requires those runs to be exactly the stair's run parts rvt-rs decodes.
+- **Floors and ladders are never taken.** They are written as `IfcStair` but have no runs (§15).
+
+What exercises it: on the models Measure reads, one stair, `rac_basic`'s 665557 on its 2027 save, which no Revit export checks. Its type, 141734, types it alone, and its one run is the sketched 665560. No Revit 2027 export of a stair with a sketched run is held. On #2046's reporter's Revit 2027 model (confidential and not read here), the export they reported on 2026-11-20 writes 7 of its 8 stairs `USERDEFINED` where rvt-rs writes `NOTDEFINED`; their runs' cells are not read, so whether this rule reaches them is not known. A run record whose graph is not decoded, or that names no stair, is counted for no stair, so a stair holding one would look complete to the rule; none of the 91 stairs measured above has one.
+
+To reproduce the two reads (the probe and scorers at the commits named):
+
+```bash
+gh workflow run measure.yml --ref main -f ref=82a809598b2617e01ec3a6c66dbaafa2dbd341ea -f base=none -f nordic=true \
+  -f models="nordic-office-timber-as-built" \
+  -f probe=probe_2110_run_types -f probe_scorer=sketched_paths_vs_ifc -f scorers=none
+gh workflow run measure.yml --ref main -f ref=480d75ce9ea0a0c724d2b26ddbbeb0fc3983e5bb -f base=none -f nordic=true -f r2025=true \
+  -f models="nordic-* r2025-* core-interior einhoven re1-*" \
+  -f probe=probe_2110_run_types -f probe_scorer=stair_runs_vs_ifc -f scorers=none
+```

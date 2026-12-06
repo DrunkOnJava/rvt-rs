@@ -822,9 +822,10 @@ pub(super) fn attach_stair_run_shapes(
         .filter(|element| element.class == "StairsRun")
         .filter_map(|element| element.id.map(u64::from))
         .collect();
-    let Ok((shapes, sketched)) = crate::native_stairs::native_run_reads(rf, &runs) else {
+    let Ok(reads) = crate::native_stairs::native_run_reads(rf, &runs) else {
         return;
     };
+    let (shapes, sketched) = (&reads.shapes, &reads.sketched);
     for element in products
         .iter_mut()
         .filter(|element| element.class == "StairsRun")
@@ -886,6 +887,34 @@ pub(super) fn attach_stair_run_shapes(
             continue;
         };
         runs.sort_by_key(|(id, _)| *id);
+        // #2110: revit-ifc counts a sketched run as a flight only where its
+        // path is one segment, so a stair all of whose runs are sketched on
+        // paths of several segments has no flight and is `NOTDEFINED`, whatever
+        // its landings (`StairsExporter.GetValidatedStairType`, CLEANROOM.md
+        // source 5). It counts every run `Stairs.GetStairsRuns` lists, so the
+        // runs whose records name the stair must be this stair's run parts.
+        let without_flights = element
+            .id
+            .and_then(|id| reads.runs_of_stair.get(&u64::from(id)))
+            .is_some_and(|native| {
+                native
+                    .keys()
+                    .copied()
+                    .eq(runs.iter().map(|(id, _)| u64::from(*id)))
+                    && native
+                        .values()
+                        .all(|segments| segments.is_some_and(|n| n >= 2))
+            });
+        if without_flights {
+            element.fields.push((
+                STAIR_WITHOUT_FLIGHTS_FIELD.into(),
+                InstanceField::Integer {
+                    value: 1,
+                    signed: false,
+                    size: 1,
+                },
+            ));
+        }
         let Some(shapes) = runs
             .iter()
             .map(|(_, shape)| *shape)
