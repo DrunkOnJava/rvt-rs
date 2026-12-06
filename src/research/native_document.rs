@@ -46,7 +46,7 @@ pub struct Options {
     /// a whole file's phase fields without its graph cost (#328).
     pub graph_classes: Option<BTreeSet<String>>,
     /// The releases the caller's reader is measured on. A release outside
-    /// [`NATIVE_RELEASES`] is always refused. The default is 2023 to 2027,
+    /// [`FRAMED_RELEASES`] is always refused. The default is 2023 to 2027,
     /// where every reader built on these records was calibrated; a reader
     /// measured on 2015 to 2022 as well (saved parameters, the phase order:
     /// RE-280, RE-281) names [`NATIVE_RELEASES`].
@@ -1027,11 +1027,19 @@ pub fn extract_graphs(
     note_walk("extract_graphs", caller, options, &summary, started);
     Ok(summary)
 }
-/// The releases whose native records frame: Revit 2015 to 2027. A record
-/// group frames as Revit 2023 does from 2015 to 2023 (a 4-byte id) and with
-/// an 8-byte id from 2024 (RE-280); earlier releases are not measured.
-/// [`Options::releases`] says which of them a reader is measured on.
+/// The releases the readers built on the native records are measured on by
+/// default: Revit 2015 to 2027 (RE-280, RE-281). A reader measured on more of
+/// [`FRAMED_RELEASES`] names them in [`Options::releases`].
 pub const NATIVE_RELEASES: std::ops::RangeInclusive<u32> = 2015..=2027;
+
+/// The releases whose native records frame: Revit 2008 to 2027. A record
+/// group frames as Revit 2023 does from 2008 to 2023 (a 4-byte id) and with
+/// an 8-byte id from 2024 (RE-280, RE-510, RE-511). Revit 2011 writes its
+/// partition segments with no class tag, and 2008 to 2010 store a partition
+/// as one gzip member whose three sections are its channels' groups
+/// (`native_segments`). [`Options::releases`] says which of them a reader is
+/// measured on.
+pub const FRAMED_RELEASES: std::ops::RangeInclusive<u32> = 2008..=2027;
 
 /// A record group's records, `(id, offset, body start, body end)`: a
 /// 4-byte (Revit 2015 to 2023) or 8-byte id, a header, the body and its
@@ -1102,7 +1110,7 @@ fn extract_records(
 ) -> Result<Summary> {
     let version = file.layout_release()?;
     ensure!(
-        NATIVE_RELEASES.contains(&version),
+        FRAMED_RELEASES.contains(&version),
         "native record framing is unvalidated for Revit {version}"
     );
     ensure!(
