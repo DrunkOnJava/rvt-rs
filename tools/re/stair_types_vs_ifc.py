@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Stair and flight types in Revit's own IFC export, beside rvt-rs's (#2110).
+
+Usage: stair_types_vs_ifc.py RVT_RS_IFC REVIT_IFC
+
+Prints, for each file, the exporter named in its header and the counts of
+(IfcStairType | IfcStairFlightType, PredefinedType, ElementType), then the
+occurrences' PredefinedType counts. Counts only: no names, GlobalIds or places.
+A research lister: Measure runs it only when a run names it.
+"""
+import collections
+import sys
+
+import ifcopenshell
+
+
+def describe(label, path):
+    model = ifcopenshell.open(path)
+    header = model.header.file_name
+    print(f"{label}: {header.originating_system} | {header.preprocessor_version}")
+    for entity in ("IfcStairType", "IfcStairFlightType"):
+        counts = collections.Counter((t.PredefinedType, t.ElementType) for t in model.by_type(entity))
+        for (predefined, element_type), n in sorted(counts.items(), key=lambda x: (-x[1], str(x[0]))):
+            print(f"  {entity} PredefinedType={predefined} ElementType={element_type!r}: {n}")
+        if not counts:
+            print(f"  {entity}: none")
+    for entity in ("IfcStair", "IfcStairFlight"):
+        counts = collections.Counter(e.PredefinedType for e in model.by_type(entity))
+        print(f"  {entity} occurrences by PredefinedType: {dict(sorted(counts.items(), key=lambda x: str(x[0])))}")
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    describe("Revit's export", sys.argv[2])
+    describe("rvt-rs", sys.argv[1])
+
+
+if __name__ == "__main__":
+    main()
