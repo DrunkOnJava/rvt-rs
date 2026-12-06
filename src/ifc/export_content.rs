@@ -3693,6 +3693,10 @@ fn add_beam_common(sets: &mut Vec<PropertySet>, framing: FramingSets, property: 
 /// that angle on each of the 291 beams with a line in the BIM4LCA office and
 /// housing, 36 of them sloped (3.586 degrees on a housing's 9), and 0 on each
 /// of the 255 level ones (#1697, RE-428); before it only a level beam got it, 0.
+/// A vertical line gets none: `SlopeCalculator`'s location-line branch takes
+/// the line's angle against its projection on the plan, which a vertical line
+/// does not have, and where the 0 that the two IFC4 exports of `rst_advanced`
+/// 2019 write on its 10 vertical members comes from is not read (#2285).
 fn add_beam_slope(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &DecodedElement) {
     if beam_extrusion_length(sets, framing).is_none() {
         return;
@@ -3707,8 +3711,12 @@ fn add_beam_slope(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &D
     if !(length.is_finite() && length > 0.0) {
         return;
     }
+    let plan = delta[0].hypot(delta[1]);
+    if plan / length <= crate::partition_beam_axes::HORIZONTAL_EPS {
+        return;
+    }
     let slope = if (delta[2] / length).abs() > crate::partition_beam_axes::HORIZONTAL_EPS {
-        delta[2].abs().atan2(delta[0].hypot(delta[1]))
+        delta[2].abs().atan2(plan)
     } else {
         0.0
     };
