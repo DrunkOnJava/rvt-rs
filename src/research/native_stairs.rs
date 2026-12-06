@@ -1346,9 +1346,10 @@ pub fn stair_family(construction: i64) -> Option<&'static str> {
 
 /// The family and name of each stair type in `type_ids` that is a `StairsType`
 /// with a measured construction ([`stair_family`]) and a `SymbolInfo.m_name`,
-/// from its native record (#2309). On the five stair types both reads give on
-/// `rac_basic` 2024 and the BIM4LCA housing, these equal what the partition
-/// read takes from the type's own record.
+/// from its native record (#2309). On the four stair types both reads were
+/// printed for (141734 on `rac_basic` 2024; 461551, 461554 and 462868 on the
+/// BIM4LCA housing), these equal what the partition read takes from the
+/// type's own record.
 pub fn native_stair_types(
     rf: &mut RevitFile,
     type_ids: &BTreeSet<u64>,
