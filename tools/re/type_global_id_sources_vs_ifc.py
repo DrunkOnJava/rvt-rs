@@ -11,14 +11,16 @@ last4(element GlobalId) XOR element Tag.
 For every element typed in both exports (by Tag) whose type GlobalId differs,
 it prints the class, the element's Tag, each side's type Tag and the ElementId
 each side's type GlobalId names, or `?` where no element of either export
-shares its episode. It counts the elements by class and by how rvt-rs's named
+shares its episode, and whether the two GlobalIds share an episode, with the
+XOR of their last four bytes where they do (the XOR of the two ElementIds
+they name). Measure passes IFC scorers no flag, so the rows always print. It counts the elements by class and by how rvt-rs's named
 id relates to its own type Tag and to Revit's.
 
 Needs IfcOpenShell.
 
 Usage:
 
-    python3 tools/re/type_global_id_sources_vs_ifc.py <rvt-rs.ifc> <revit.ifc> [--list]
+    python3 tools/re/type_global_id_sources_vs_ifc.py <rvt-rs.ifc> <revit.ifc>
 """
 
 import collections
@@ -95,17 +97,21 @@ def main():
             kind = "rvt-rs's names another id than its type Tag"
         by_class[element.is_a()] += 1
         by_kind[kind] += 1
-        rows.append((element.is_a(), tag, our_type.Tag, ours_names, revit_type.Tag, revit_names, our_type.is_a(), revit_type.is_a()))
+        (ours_prefix, ours_last), (revit_prefix, revit_last) = raw(our_type.GlobalId), raw(revit_type.GlobalId)
+        shared = f"same episode, ids XOR {ours_last ^ revit_last}" if ours_prefix == revit_prefix else "other episodes"
+        rows.append((element.is_a(), tag, our_type.Tag, ours_names, revit_type.Tag, revit_names, our_type.is_a(), revit_type.is_a(), shared))
     print(f"elements whose type GlobalId differs from Revit's: {sum(by_class.values())}")
     for cls, count in by_class.most_common():
         print(f"  {count:4d}  {cls}")
     print("by what rvt-rs's type GlobalId names:")
     for kind, count in by_kind.most_common():
         print(f"  {count:4d}  {kind}")
-    if "--list" in sys.argv[1:]:
-        for cls, tag, our_tag, our_id, their_tag, their_id, our_ent, their_ent in sorted(rows):
-            print(f"{cls} {tag}: rvt-rs {our_ent} Tag {our_tag} names {our_id if our_id is not None else '?'}"
-                  f" | Revit {their_ent} Tag {their_tag} names {their_id if their_id is not None else '?'}")
+    print("by whether the two GlobalIds share an episode:")
+    for kind, count in collections.Counter(row[-1].split(",")[0] for row in rows).most_common():
+        print(f"  {count:4d}  {kind}")
+    for cls, tag, our_tag, our_id, their_tag, their_id, our_ent, their_ent, shared in sorted(rows, key=str):
+        print(f"{cls} {tag}: rvt-rs {our_ent} Tag {our_tag} names {our_id if our_id is not None else '?'}"
+              f" | Revit {their_ent} Tag {their_tag} names {their_id if their_id is not None else '?'} | {shared}")
 
 
 if __name__ == "__main__":
