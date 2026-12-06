@@ -617,8 +617,11 @@ pub fn parse(index: &[u8], registry: &Registry, episodes: &[String]) -> Result<P
         table.fields[2].name == "m_pSource" && table.fields[2].raw_descriptor == 0x20e,
         "unsupported index source field"
     );
+    // The source is written inline after its pointer word: `u32::MAX` (an
+    // unshared object) from Revit 2015, a shared-object token before it
+    // (2 on Revit 2014's files). Null (0) is not read.
     ensure!(
-        read_u32(&mut pos)? == u32::MAX,
+        read_u32(&mut pos)? != 0,
         "unsupported identifier source pointer"
     );
     let source_tag =

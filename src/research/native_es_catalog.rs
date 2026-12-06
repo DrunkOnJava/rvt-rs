@@ -54,7 +54,17 @@ pub fn document(bytes: &[u8]) -> Result<&[u8]> {
 /// The catalog of the global stream `bytes` and what is known of where it
 /// was read from. Global object streams carry a fixed u32 footer after the
 /// deferred graph.
+///
+/// A schema with no `ESSchemaStorage` class (Revit 2008 to 2011, before
+/// extensible storage) can hold no stored schema: its catalog is empty, and
+/// the stream is not read for it.
 pub fn decode(bytes: &[u8], registry: &Registry) -> Result<(Catalog, Value)> {
+    if registry.named("ESSchemaStorage").is_none() {
+        return Ok((
+            Catalog::default(),
+            json!({"stream":"Global/Latest","scope":"no ESSchemaStorage class in the schema: no extensible storage"}),
+        ));
+    }
     let (graph, _) = native_parameters::decode_graph_projected(
         document(bytes)?,
         registry,
