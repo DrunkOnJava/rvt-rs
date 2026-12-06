@@ -804,6 +804,14 @@ cent of the see-through area Revit's own export gives them; the housing's doors
 read 9 of 17, its 7 UO-5 doors being record boxes whose saved graphics pass the
 default graph value budget. The IFC export is unchanged
 (`reports/element-framing/RE-500-glass-parts.md`).
+**RE-509 (2026-12-06)** writes a railing whose saved mesh is not drawn with
+no body, where it was its record box: the 8 such railings measured (the BIM4LCA
+office's `KAI-6`, the R2025 spiral stair's 2, Snowdon Towers Architectural's 5)
+had boxes holding 0.04% to 3.5% of Revit's body, and each stair holding one was
+66 to 277 times Revit's volume, now 79% to 89% of it where its other parts are
+drawn. A railing whose mesh is drawn is unchanged: Revit's body of a railing is
+its own mesh, which already places its rails, within 1% on 35 of the office's 41
+(`reports/element-framing/RE-509-railings-without-a-box.md`).
 **RE-66 (2026-09-24)** reads a railing type's name from its type object
 when the type has no element data. On Snowdon all 131 railings now carry
 Revit's name, up from 101
