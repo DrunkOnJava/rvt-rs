@@ -149,13 +149,33 @@ fn main() -> anyhow::Result<()> {
             (Some(_), Some(_)) => ("none", "copies disagree"),
             _ => ("none", "no value"),
         };
+        let length = copies
+            .iter()
+            .filter(|(e, partition, ..)| {
+                e == element && Some(partition) == by_partition.keys().next_back()
+            })
+            .map(|(_, _, length, ..)| *length)
+            .max()
+            .unwrap_or(0);
         println!(
-            "slot {element} partitions {} highest {} takes {takes} because {because}",
+            "slot {element} partitions {} highest {} highest-length {length} takes {takes} because {because}",
             partitions.join(" "),
             listed.join(",")
         );
     }
     println!("symbols {}", symbols.len());
+    // What the schema declares for `GElement`: a member that can be long
+    // would say what makes some objects tens of times longer (#2299).
+    if let Ok(schema) = rf.schema() {
+        for class in schema.classes.iter().filter(|c| c.name == "GElement") {
+            let fields: Vec<String> = class
+                .fields
+                .iter()
+                .map(|field| format!("{}:{:?}", field.name, field.field_type))
+                .collect();
+            println!("gelement-fields {}", fields.join(" "));
+        }
+    }
     let mut own = 0;
     let mut symbol = 0;
     for (element, partition, length, value, tail) in &copies {
