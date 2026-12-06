@@ -15,8 +15,8 @@
 Snowdon Towers' structural sample was also exported by Revit 2026 (26.5.0.14, upgraded); it is read by count only.
 
 **Probe and scorer:** `probes/examples/probe_2283_framing_usage_by_tag.rs` (each framing element's Tag and stored `m_structUsage`), `tools/re/framing_usage_vs_ifc.py` (the join with an export by Tag); `probes/examples/probe_1841_framing_usage.rs` for counts only
-**Runs:** Measure [47593676698](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47593676698) (the probe on `rst_basic` 2024 and `rst_advanced` 2019), [47604623962](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47604623962) (the probe on `rst_basic` 2026), [47594418117](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47594418117) (the census, counts only), [47595230432](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47595230432) (the scorer on every model with a Revit export in Measure)
-**Status:** measured. Usage 12 is written as `IfcMember` `BRACE` from #2283's change; usage 4, 5 and 11 are left as they are, because Revit 2024 and Revit 2026 disagree on them.
+**Runs:** Measure [47593676698](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47593676698) (the probe on `rst_basic` 2024 and `rst_advanced` 2019), [47604623962](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47604623962) (the probe on `rst_basic` 2026), [47594418117](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47594418117) (the census, counts only), [47595230432](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47595230432) (the scorer on every model with a Revit export in Measure); for §6, [47613416439](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47613416439), [47614342671](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47614342671) and [47614348542](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47614348542)
+**Status:** measured. Usage 12 is written as `IfcMember` `BRACE` from #2283's change. On a Revit 2026 save, usage 4 is written as `IfcBeam` `JOIST` (§6, 2026-12-06). Usage 5 and 11, and usage 4 on other saves, are left as they are, because Revit 2024 and Revit 2026 disagree on them.
 
 ## 1. The reading
 
@@ -66,7 +66,7 @@ Measured on #2283's change, by Tag against `main` (Measure [47604802760](https:/
 - **What carries over:** every value of their beam sets reappears in their member sets, unchanged. `Pset_ReinforcementBarPitchOfBeam`, a beam's set in IFC4 that holds only `Reference`, is left off them, as Revit 2024's export leaves it off its members; their `Pset_MemberCommon.Reference` holds the same value. Bodies and placements are identical, and the member types take `Pset_MemberCommon.LoadBearing` as Revit's do.
 - **Against Revit 2024's export:** `IsExternal`, `LoadBearing` and `Reference` are equal on all 22. `Length` and `Span` are equal on 8 and within 0.03% on 14. `Slope` is equal on the 12 sloped braces, and 90 degrees against Revit's 0 on the 10 vertical ones (#2285). (2026-12-06: since #2285's change, those 10 get no `Slope`; RE-428 §8.) Those 10 are vertical in Revit's own export too: each body's principal axis stands at 90.0 degrees. `Roll` and the mesh quantities aren't written for these braces, as on `main` before the move.
 
-Usage 4, 5 and 11 stay `IfcBeam` `BEAM`, which Revit 2024's exports write. The two engines disagree on them. Whether a rule follows each file's release, and from which release, is open: no Revit 2025 export of these samples is here, and the Revit 2025 models' exports in Measure came from Revit 25.0.2 (RE-266), which no tag covers.
+Usage 4, 5 and 11 stay `IfcBeam` `BEAM`, which Revit 2024's exports write. The two engines disagree on them. (2026-12-06: on a Revit 2026 save, usage 4 is `JOIST`; §6.) Whether a rule follows each file's release, and from which release, is open: no Revit 2025 export of these samples is here, and the Revit 2025 models' exports in Measure came from Revit 25.0.2 (RE-266), which no tag covers.
 
 ## 5. Reproduce
 
@@ -76,3 +76,15 @@ python3 tools/re/framing_usage_vs_ifc.py <the run's probe.txt> <a Revit export o
 ```
 
 `504d308d` is #2284's landing, which holds the probe and the scorer. On it the probe's rvt-rs column shows usage 12 as `IfcBeam`, the class before this rule; the reading uses only the usage and the exports' classes.
+
+## 6. Revit 2026 saves: usage 4 as `JOIST` (2026-12-06)
+
+A file saved by Revit 2026 can be opened, and so exported, only by Revit 2026 or later: Autodesk's support article ["Backward compatibility of Revit with earlier releases of the software"](https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/Backwards-compatibility-of-Revit-with-earlier-releases-of-the-software.html) says an earlier release can't work with a later release's file format. No run here opened a 2026 save in an earlier Revit. So Revit 2026's export is the one its users get. On a Revit 2026 save, framing of usage 4 is written as `IfcBeam` `JOIST`, on the occurrence and on its `IfcBeamType`, as Revit 2026's export of `rst_basic`'s own 2026 save writes all 198 of them. Saves of every other release keep §4's `IfcBeam` `BEAM`. Revit 2027 saves are not taken: no Revit 2027 export of any file has been measured here (RE-461). In the code, `framing.rs` marks a 2026 save's framing with `fields::USAGE_CLASS_RELEASE_FIELD` (the releases are `fields::USAGE_CLASS_REVIT_VERSIONS`), and the exporter maps usage 4 to `category_map::JOIST_BEAM` only where that mark is set.
+
+Measured on the change, each registered before its run:
+
+- **What moves** (Measure [47613416439](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47613416439) on `3acdbbca` against `main`, the 2024 to 2027 saves of `rst_basic` and `rac_advanced`, exports kept): only the two 2026 saves' exports, and no `diagnostics.json`. By Tag, exactly 198 framing elements on `rst_basic` 2026 (106 `Timber_50x200`, 65 `Timber_50x150`, 27 `TJL 356mm`) and 23 bar joists on `rac_advanced` 2026 move from `BEAM` to `JOIST`, on the occurrence and its type. No occurrence GlobalId or type assignment changes, and the type objects' GlobalIds are the same set.
+- **Against Revit 2026's export** of `rst_basic`'s 2026 save (a cloud export, not checked against desktop Revit), by Tag: class, `PredefinedType`, type and type GlobalId are equal on all 198. No Revit export of `rac_advanced`'s 2026 save is here, so its 23 are unchecked.
+- **Everything else** (Measure [47614342671](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47614342671) on `99828acf`, unfiltered against `main`, with the samples, the BIM4LCA models and the Revit 2025 set): 99 of 101 exports identical, the two that differ being those saves, every `diagnostics.json` identical, and the same-project gates pass. The held-out and BIMcollab models ([47614348542](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47614348542)): 26 of 26 identical, none of them a 2026 save.
+
+Usage 5 and 11 stay as §4 says on every release (#2283).

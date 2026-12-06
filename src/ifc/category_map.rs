@@ -556,6 +556,25 @@ pub static BRACE_MEMBER: Mapping = Mapping {
     predefined_type: Some("BRACE"),
 };
 
+/// The structural usage a framing instance's record stores for the joists
+/// Revit 2026's IFC4 export writes as `IfcBeam` `JOIST` (RE-507): by Tag, the
+/// 198 framing instances of `rst_basic`'s own 2026 save with usage 4 are
+/// exactly that export's 198 `JOIST`, on occurrence and type. Revit 2024's
+/// exports of the 2024 save of `rst_basic` and of `rst_advanced`'s 2019 save
+/// write their usage-4 framing as `BEAM`, so the class follows the usage only
+/// on the releases of `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`, the
+/// ones a Revit 2024 export cannot exist for.
+pub const JOIST_USAGE: u64 = 4;
+
+/// A framing instance with [`JOIST_USAGE`] on a save of
+/// `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`: `IfcBeam` `JOIST`, as
+/// Revit 2026's export of `rst_basic`'s own 2026 save writes its 198.
+pub static JOIST_BEAM: Mapping = Mapping {
+    revit_class: "StructuralFraming",
+    ifc_type: "IFCBEAM",
+    predefined_type: Some("JOIST"),
+};
+
 /// [`lookup`] for an element whose record names its own class
 /// (`record_class`, RE-76) and, for a framing instance, its structural usage:
 /// a floor of the Structural Foundations category is a slab
