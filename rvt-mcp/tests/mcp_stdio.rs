@@ -1537,6 +1537,17 @@ fn closing_stdin_at_once_is_a_clean_exit() {
     server.finish();
 }
 
+/// A client that sends only a notification and closes is leaving, as one that
+/// closes at once is: rmcp drops the notification (3.12.1, its #1506).
+#[test]
+fn a_notification_then_eof_is_a_clean_exit() {
+    let mut server = Raw::start(&[]);
+    server.send(&json!({
+        "jsonrpc": "2.0", "method": "notifications/initialized"
+    }));
+    server.finish();
+}
+
 /// rmcp drops a notification that arrives before the first request (rmcp
 /// 3.12.1, its #1506), so it neither ends the connection nor stops the
 /// `initialize` after it from starting a session.
