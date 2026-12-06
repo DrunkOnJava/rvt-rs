@@ -822,13 +822,26 @@ pub(super) fn attach_stair_run_shapes(
         .filter(|element| element.class == "StairsRun")
         .filter_map(|element| element.id.map(u64::from))
         .collect();
-    let Ok(shapes) = crate::native_stairs::native_run_shapes(rf, &runs) else {
+    let Ok((shapes, sketched)) = crate::native_stairs::native_run_reads(rf, &runs) else {
         return;
     };
     for element in products
         .iter_mut()
         .filter(|element| element.class == "StairsRun")
     {
+        if element
+            .id
+            .is_some_and(|id| sketched.contains(&u64::from(id)))
+        {
+            element.fields.push((
+                STAIR_RUN_SKETCHED_FIELD.into(),
+                InstanceField::Integer {
+                    value: 1,
+                    signed: false,
+                    size: 1,
+                },
+            ));
+        }
         if let Some(shape) = element.id.and_then(|id| shapes.get(&u64::from(id))) {
             element.fields.push((
                 STAIR_RUN_SHAPE_FIELD.into(),

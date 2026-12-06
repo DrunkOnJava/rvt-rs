@@ -69,6 +69,9 @@ pub struct TypedProductionAppend {
     /// The ElementIds of the framing elements written as `IfcMember`
     /// (`framing_sets`, #2283).
     pub framing_members: std::collections::BTreeSet<u32>,
+    /// The ElementIds of the stair runs whose native graph holds a sketched
+    /// run cell (`STAIR_RUN_SKETCHED_FIELD`, #2110).
+    pub sketched_runs: std::collections::BTreeSet<u32>,
     /// The standard property sets Revit's export gives each type object, by
     /// the type's ElementId and the STEP name of the type entity
     /// (`IFCWALLTYPE`): its common set's `FireRating` and `LoadBearing`
@@ -918,6 +921,12 @@ pub fn append_typed_production_elements(
                         && mapping.ifc_type == "IFCBEAM"
                     {
                         &category_map::JOIST_BEAM
+                    } else if usage_class_release
+                        && structural_usage == Some(category_map::PURLIN_USAGE)
+                        && decoded.class == "StructuralFraming"
+                        && mapping.ifc_type == "IFCBEAM"
+                    {
+                        &category_map::PURLIN_MEMBER
                     } else {
                         mapping
                     }
@@ -947,6 +956,14 @@ pub fn append_typed_production_elements(
             (decoded.id, framing_sets(&ifc_type, &decoded.class))
         {
             out.framing_members.insert(id);
+        }
+        if let Some(id) = decoded.id.filter(|_| {
+            decoded
+                .fields
+                .iter()
+                .any(|(name, _)| name == crate::partition_schema_mvp::STAIR_RUN_SKETCHED_FIELD)
+        }) {
+            out.sketched_runs.insert(id);
         }
         let family_space = space_by_export_value(&decoded);
         // RE-417: an element redirected to another entity than its category's
