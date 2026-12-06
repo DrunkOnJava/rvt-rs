@@ -3,7 +3,7 @@
   "private": true,
   "description": "The command-line tools .devcontainer/provision.sh installs, pinned with their dependencies by package-lock.json",
   "dependencies": {
-    "@anthropic-ai/claude-code": "2.1.335",
+    "@anthropic-ai/claude-code": "2.1.336",
     "@openai/codex": "0.173.0",
     "pnpm": "12.6.0"
   },
