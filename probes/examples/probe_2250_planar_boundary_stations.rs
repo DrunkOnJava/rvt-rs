@@ -94,17 +94,27 @@ fn main() -> Result<()> {
                     serde_json::to_vec(&ledger)?,
                 )?;
             }
-            // Scratch: edges used by one triangle of their primitive, by vertex index.
-            let mut one_sided = 0usize;
+            // Scratch: per carrier (object_index), vertices welded by position at
+            // 1e-7 ft, the edges used by exactly one triangle.
+            let mut uses = std::collections::BTreeMap::<(usize, [i64; 3], [i64; 3]), usize>::new();
             for primitive in primitives.clone() {
-                let mut uses = std::collections::BTreeMap::<(u32, u32), usize>::new();
+                let key = |i: u32| -> [i64; 3] {
+                    let v = primitive.vertices[i as usize];
+                    [
+                        (v[0] / 1e-7).round() as i64,
+                        (v[1] / 1e-7).round() as i64,
+                        (v[2] / 1e-7).round() as i64,
+                    ]
+                };
                 for t in &primitive.triangles {
                     for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
-                        *uses.entry((a.min(b), a.max(b))).or_default() += 1;
+                        let (ka, kb) = (key(a), key(b));
+                        let (lo, hi) = if ka <= kb { (ka, kb) } else { (kb, ka) };
+                        *uses.entry((primitive.object_index, lo, hi)).or_default() += 1;
                     }
                 }
-                one_sided += uses.values().filter(|&&n| n == 1).count();
             }
+            let one_sided = uses.values().filter(|&&n| n == 1).count();
             println!("scratch one-sided edges {}: {one_sided}", element.id);
             for primitive in primitives {
                 mesh_digest.update(serde_json::to_vec(primitive)?);
