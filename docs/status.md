@@ -768,7 +768,10 @@ and `ObjectType`. On Revit 2025 the same names come from the stairs' native
 records (RE-65 §6): on puzzbobb's five R2025 stair models every stair,
 flight and stringer has Revit's name and `ObjectType` and a type object
 with Revit's GlobalId, where none had either
-(`reports/element-framing/RE-65-stair-names.md`).
+(`reports/element-framing/RE-65-stair-names.md`). A stair type whose record holds its name where the read expects
+parameter entries (`rac_basic`'s Precast Stair) takes its family and name
+from its native record on Revit 2024, and the native read names
+construction 2 `Precast Stair` on 2025 to 2027 (#2309, RE-65 §9).
 **RE-491 (2026-11-19)** names the family of a landing whose type is
 monolithic, `Monolithic Landing`, where only a landing of a type that is not
 monolithic was named: on the eight BIM4LCA office and housing files (Revit
