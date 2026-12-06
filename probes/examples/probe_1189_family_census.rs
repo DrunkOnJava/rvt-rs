@@ -1,5 +1,5 @@
 //! #1189: the record classes of a family file, counted, with the root fields
-//! of each class whose name matches an optional filter.
+//! of each; with a filter, only the classes whose name contains it are read.
 //!
 //! With `ALL` set in the environment, every matching record's objects are
 //! printed, not only the first of each class.
@@ -21,7 +21,14 @@ fn main() -> anyhow::Result<()> {
     let mut file = RevitFile::open(path)?;
     let registry = schema_registry::parse(&read_single(&mut file, "Formats/Latest")?)?;
     let options = Options {
-        selected_classes: registry.classes.iter().map(|c| c.name.clone()).collect(),
+        // With a filter, only the classes it matches are read: a project's
+        // every record is more than a small machine holds.
+        selected_classes: registry
+            .classes
+            .iter()
+            .filter(|c| filter.as_ref().is_none_or(|f| c.name.contains(f.as_str())))
+            .map(|c| c.name.clone())
+            .collect(),
         releases: native_document::NATIVE_RELEASES,
         ..Default::default()
     };
