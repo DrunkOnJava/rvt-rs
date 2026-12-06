@@ -3436,7 +3436,8 @@ impl StepWriter<'_> {
                 // objects still state theirs: `type_objects` takes the enumerator
                 // from the element as before, so the types, their GlobalIds and
                 // the property sets that depend on it do not change, but for a
-                // flight type left `NOTDEFINED`, which is `USERDEFINED` (#2110).
+                // flight type left `NOTDEFINED` whose flights are all sketched runs,
+                // which is `USERDEFINED` (#2110).
                 let predefined_left_out = super::category_map::predefined_type_left_out(
                     &ifc_upper,
                     model.global_ids.revit_version,

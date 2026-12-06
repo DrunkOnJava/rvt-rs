@@ -199,15 +199,23 @@ Not changed: on the types of six other flights of CHL, Revit writes `USERDEFINED
 
 revit-ifc gives a flight type the name of its run's style (`StairsExporter.GetValidatedStairFlightType`, read at the tags `IFC_v19.2.0` and `IFC_v27.3.0.12`, CLEANROOM.md source 5): `STRAIGHT`, `WINDER` or `SPIRAL`, and `NOTDEFINED` for a style the IFC4 enumeration has no member for. The treads' `m_runType` (§10) does not give that style: the BIM4LCA timber office's two runs that Revit 24.0.5 writes `NOTDEFINED` give 0, 1 and 2 across their treads, and the three runs on a reporter's Revit 2027 model whose treads all give 2 are not spirals to Revit (#2046).
 
-Every `StairsRun` record's graph holds exactly one run cell, and its class is the style. The schema's run cell classes are `StairsStraightRunCell`, `StairsSpiralRunCell`, `StairsSketchedRunCell` and `StairsWinderRunCell` (with the bases `StairsCommonRunCell` and `StairsRunCellBase`; `docs/data/tag-drift-2016-2026.csv`). The class was found by comparing the office's three groups of runs, and checked against Revit's flight type by Tag on every model with a Revit export that holds stairs ([run 47638192794](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47638192794), `probe_2110_run_types` with `tools/re/run_cells_vs_ifc.py`; every flight paired, none against the reading):
+Every `StairsRun` record's graph holds exactly one run cell, and its class is the style. The schema's run cell classes are `StairsStraightRunCell`, `StairsSpiralRunCell`, `StairsSketchedRunCell` and `StairsWinderRunCell` (`docs/data/tag-drift-2016-2026.csv`; it also lists `StairsCommonRunCell` and `StairsRunCellBase`, which no run read here holds). The class was found by comparing the office's three groups of runs, and checked against Revit's flight type by Tag on every model with a Revit export that holds stairs ([run 47638192794](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47638192794), `probe_2110_run_types` with `tools/re/run_cells_vs_ifc.py`; every flight paired, none against the reading):
 
 | run cell | Revit's flight type | flights | models |
 |---|---|---:|---|
-| `StairsStraightRunCell` | `STRAIGHT` | 159 | BIM4LCA housing (6 incl. terrain), office and timber office (as built and permit), R2025 models 13 to 16 |
+| `StairsStraightRunCell` | `STRAIGHT` | 174 | BIM4LCA housing (6 incl. terrain), office and timber office (as built and permit), R2025 models 13 to 16 |
 | `StairsSpiralRunCell` | `SPIRAL` | 5 | BIM4LCA office and timber office (as built and permit), R2025 model 17 |
 | `StairsSketchedRunCell` | `NOTDEFINED` | 4 | BIM4LCA timber office (2 runs, as built and permit) |
 
 On Autodesk's 2024 to 2027 sample projects (20 saves, Snowdon left out; [run 47636845858](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47636845858), whose scorer step failed on an argument while the probe's output is complete) the same probe reads 52 straight cells, 4 sketched and no spiral or winder cell. Each straight run's treads give 0, as §10 reads them, and no sketched run carries a shape. The 4 sketched cells are `rac_basic`'s run 665560, on each save from 2024 to 2027, the only sketched run outside the office. So the sketched style rests on one building with a Revit export, and the 2027 model's runs' cells are not read.
 
 #2110's Revit 2027 rule (`category_map::UNNAMED_FLIGHT_TYPE_USERDEFINED_FROM`) is taken only for a flight type all of whose flights hold a sketched cell; a winder run, which rvt-rs leaves `NOTDEFINED` on every release and Revit names `WINDER`, and a run whose record is not read are left out.
+
+To reproduce the table at the change itself (both the probe and the scorer land with it):
+
+```bash
+gh workflow run measure.yml --ref main -f ref=9ce968404afc1a962b7e52b5bec95e88b5136470 -f base=none -f nordic=true -f r2025=true \
+  -f models="core-interior einhoven re1-* nordic-* r2025-*" \
+  -f probe=probe_2110_run_types -f probe_scorer=run_cells_vs_ifc -f scorers=none
+```
 
