@@ -14,19 +14,21 @@ fragments a release moves into this file.
 exports class it. `rvt-ifc --site` writes the project's site with its latitude
 and longitude, and turns its placement, as Revit's export does; the placement
 stays at the internal origin, and the export says so where Revit's
-shared-coordinates export would move it. `rvt-info --site` reports them. On structural models, braces and (on Revit 2026 saves) purlins are
-`IfcMember`s and joists `JOIST` beams, a framing element written as a member
-takes a beam's line quantities, and a vertical one no `Slope`. Sprinklers are
-read, foundation family instances are slabs and wall foundations strip
-footings. On Revit 2027 saves, flight and stair types that Revit 27.3's exporter cannot
+shared-coordinates export would move it. `rvt-info --site` reports them. On
+structural models, braces and (on Revit 2026 saves) purlins are `IfcMember`s
+and joists `JOIST` beams, a framing element written as a member takes a beam's
+line quantities, and a vertical one no `Slope`. Sprinklers are read, and
+foundation family instances are slabs and wall foundations strip footings. On
+Revit 2027 saves, flight and stair types that Revit 27.3's exporter cannot
 name are `USERDEFINED`, as it writes them, and precast stair types are typed
-and named on Revit 2024 to 2027 saves. Several saved-mesh readers close gaps that left
-bodies as boxes. IFC4 files now name an IFC4 view definition in their header.
-Thanks to puzzbobb for the foundation classes, to oguzhanakk for drawing
-framing from its saved mesh, three saved-mesh fixes and the sprinklers, to shifatrHtH for closing planar edges at trim
-stations and matching oblique plane–cylinder edges, to Pardesco for the IFC4
-header and the NOTICE licence, to HWT-25 for the Revit 2027 stair reports, and
-to prusswan for asking about georeferencing.
+and named on Revit 2024 to 2027 saves. Several saved-mesh readers close gaps
+that left bodies as boxes. IFC4 files now name an IFC4 view definition in
+their header. Thanks to puzzbobb for the foundation classes, to oguzhanakk for
+drawing framing from its saved mesh, three saved-mesh fixes and the
+sprinklers, to shifatrHtH for closing planar edges at trim stations and
+matching oblique plane–cylinder edges, to Pardesco for the IFC4 header and the
+NOTICE licence, to HWT-25 for the Revit 2027 stair reports, and to prusswan
+for asking about georeferencing.
 
 MEASURED-PLACEHOLDER
 
