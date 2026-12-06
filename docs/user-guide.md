@@ -133,8 +133,9 @@ on (clickable — it selects that storey in the tree), placement and extents
 in feet (none for an element of separate loops, whose body is several items),
 and each property set as labelled rows carrying their units, then the element's
 saved parameters (instance, then type) as read from the file when you select it:
-named ones with their value and unit, built-in ones by their id, behind a fold,
-because the file stores no name for them. The panel says when a release's
+named ones with their value and unit, and built-in ones by their id, behind a
+fold, because the file stores no name for them, except those rvt-rs has
+matched to Revit's own export (RE-507), which are named. The panel says when a release's
 parameters are not read, when an element has none and when a read failed. Host
 and hosted rows let you jump from a door or window to its wall and back.
 The schedule groups the elements by IFC type with a count per type, and each
