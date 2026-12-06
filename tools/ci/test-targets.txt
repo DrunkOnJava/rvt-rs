@@ -125,6 +125,7 @@ real      native_phases                    corpus=project,nordic needs:project=r
 real      partition_record_chain           corpus=project
 real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
 real      port_nesting                     corpus=project
+real      pre2015_native_records           corpus=none
 real      project_corpus_smoke             corpus=project
 real      proxy_ports                      corpus=project
 real      railing_type                     corpus=project
