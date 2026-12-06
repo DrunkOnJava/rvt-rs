@@ -972,6 +972,26 @@ the arc layout with both angles 0), which gives round shaft 903725 its
 outline; 154 of Snowdon's slabs now match Revit's area within 0.1%
 (`reports/element-framing/RE-100-sketch-circles.md`).
 
+**RE-508 (2026-12-06)** reads a family file's own types and their parameter
+values from its records (#1189). The family's own `Family` record holds a
+`FamilyTypeTable` with each type's name and its parameter slots, a slot read
+from the field its definition's storage type names; the family's
+`FamilySymbol` records are its nested families' types. `rvt-info` lists them
+(`family_type_records`) beside the `PartAtom` table, and on Autodesk's sample
+family of every release 2016 to 2027 (the phi-ag corpus; the 2027 file local
+only) and 11 other families and templates of 2015, 2020 and 2025 (local only)
+every type PartAtom lists is read, 59 in all, and all 279 of the values
+compared equal PartAtom's at its precision. Built-in slots have no definition
+in the file and are not read; nothing is measured yet against Revit's export
+of a family placed in a project, which W3 asks for. The native preamble no
+longer refuses those families: their increment tables open with the
+template's increments, which count no episode and forward to the first
+stored one, and a 2015 template chains 236 redirects, beyond the old bound of
+128. So a family's elements get their saved parameters where every 2016 to
+2027 Autodesk family said `saved-parameters-unread`, and the IFC of all 28
+family and template files read is unchanged
+(`reports/element-framing/RE-508-family-types-from-records.md`).
+
 **RE-207 (2026-10-22)** lists each element's saved parameters in
 `rvt-elements` and Python's `decoded_elements()`, on Revit 2023 to 2027
 files (#35; 2015 to 2022 since RE-281, experimentally). They are read from the element's native record: its typed

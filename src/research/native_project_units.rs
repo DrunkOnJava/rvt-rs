@@ -237,8 +237,9 @@ fn forge(pairs: &crate::research::graph_value::Fv) -> Result<ProjectUnits> {
 }
 
 /// The format maps the partition's string records spell out, where the
-/// native record walk does not read the file (it stops on Autodesk's sample
-/// families before any record, with `invalid increment episode range`).
+/// native record walk does not read the file (until #1189, RE-508, it
+/// stopped on Autodesk's sample families before any record, with `invalid
+/// increment episode range`).
 ///
 /// A map's entries are saved in the map's order, the spec's `ForgeTypeId`
 /// and then its `FormatOptions`, whose symbol and unit are strings too. The
