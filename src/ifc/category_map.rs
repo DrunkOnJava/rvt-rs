@@ -546,6 +546,11 @@ pub fn lookup_for_record(
     if revit_class == "StructuralFraming" && structural_usage == Some(HORIZONTAL_BRACING_USAGE) {
         return Some(&HORIZONTAL_BRACING_MEMBER);
     }
+    // SCRATCH (#2283, never to land): usage 5 as a member, to exercise the framing-member
+    // saved-mesh path on rst_basic's 102 purlins.
+    if revit_class == "StructuralFraming" && structural_usage == Some(5) {
+        return Some(&HORIZONTAL_BRACING_MEMBER);
+    }
     lookup(revit_class)
 }
 
