@@ -860,6 +860,13 @@ pub const STAIR_RUN_SHAPE_FIELD: &str = "m_stair_run_shape";
 /// is one Revit 27.3's export writes `USERDEFINED` on a Revit 2027 save.
 pub const STAIR_RUN_SKETCHED_FIELD: &str = "m_stair_run_sketched";
 
+/// Set on a stair every run of which is sketched on a path of more than one
+/// segment, where the runs whose records name the stair are its run parts
+/// ([`crate::native_stairs::RunReads::runs_of_stair`], #2110): revit-ifc
+/// counts none of them as a flight, so it types the stair `NOTDEFINED`,
+/// which Revit 27.3's export writes `USERDEFINED` on a Revit 2027 save.
+pub const STAIR_WITHOUT_FLIGHTS_FIELD: &str = "m_stair_without_flights";
+
 /// Field naming the `IfcStairTypeEnum` value a stair's runs and landings
 /// give it ([`crate::native_stairs::stair_predefined_type`], #323).
 pub const STAIR_TYPE_FIELD: &str = "m_stair_type";

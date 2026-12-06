@@ -1361,18 +1361,27 @@ pub fn predefined_type_left_out(ifc_type: &str, revit_version: Option<u32>) -> b
 /// run cell (`native_stairs::SKETCHED_RUN_CELL`, `IfcModel::sketched_runs`),
 /// the style revit-ifc leaves `NOTDEFINED`. That cell is measured on one building,
 /// the BIM4LCA timber office's two runs Revit 24.0.5 writes `NOTDEFINED`; the 2027
-/// model's runs' cells are not read (RE-217 §14). Stair types are not taken:
-/// since #2297 the BIM4LCA housing's half-turn stairs carry Revit's
-/// `HALF_TURN_STAIR` type, but the `NOTDEFINED` stair types there include
-/// floors and ladders written as `IfcStair`, and the revit-ifc path that
-/// types those, and whether it hands over `NOTDEFINED`, is not read. An exporter build
+/// model's runs' cells are not read (RE-217 §14). A stair type is taken only
+/// where every stair it types has no run `StairsExporter.GetValidatedStairType`
+/// counts as a flight (`IfcModel::stairs_without_flights`, RE-217 §16): it
+/// counts a sketched run as a flight only where its path is one segment, so a
+/// stair all of whose runs are sketched on paths of several segments falls
+/// through to `NOTDEFINED`, whatever its landings, and `StairsExporter` hands
+/// that to the same `IFCExportInfoPair` step. The path is the run's
+/// `StairsSketchedRunCell.m_oPathSegments`, the centre line of the run's body:
+/// on the BIM4LCA timber office's two such runs it sits half the run's width
+/// inside three sides of Revit's own flight body, whose stairs Revit 24.0.5
+/// writes `NOTDEFINED`. Floors and ladders written as `IfcStair` have no runs and
+/// are never taken. No Revit 2027 export of a stair with a sketched run is
+/// held; on the models Measure reads the step changes one stair type, on
+/// Autodesk's `rac_basic` 2027 save. An exporter build
 /// older than 27.3 writes `NOTDEFINED` on a 2027 save, and the file does not say
 /// which exporter read it; no such export is held. A 2027 save can only be exported
 /// by Revit 2027 or later, as #1472 found.
 pub const UNNAMED_FLIGHT_TYPE_USERDEFINED_FROM: u32 = 2027;
 
 /// The type entities [`UNNAMED_FLIGHT_TYPE_USERDEFINED_FROM`] applies to.
-pub const UNNAMED_TYPE_USERDEFINED_CLASSES: [&str; 1] = ["IFCSTAIRFLIGHTTYPE"];
+pub const UNNAMED_TYPE_USERDEFINED_CLASSES: [&str; 2] = ["IFCSTAIRFLIGHTTYPE", "IFCSTAIRTYPE"];
 
 /// Whether a `type_entity` that rvt-rs would write `NOTDEFINED` in a file Revit
 /// `revit_version` saved is written `USERDEFINED`, with `NOTDEFINED` as its
