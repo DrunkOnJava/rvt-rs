@@ -30,6 +30,15 @@ use rvt::research::partition_schema_mvp::{
     INSTANCE_GEOMETRY, ORIGINAL_SYMBOL_CLASSES, ORIGINAL_SYMBOL_FROM_END,
 };
 
+/// The BIM4LCA concrete housing's elements #2299 reads: 21 beams, 4 columns
+/// and a furniture element Revit writes as their own type, then a beam
+/// (2123311) and three columns whose type GlobalId agrees.
+const BIM4LCA_HOUSING_ELEMENTS: [u32; 30] = [
+    1610652, 1613757, 1625289, 1626919, 1626938, 1628279, 1628387, 1628408, 1628427, 1628446,
+    1628465, 1634162, 1637999, 1638068, 1638107, 1638146, 1638185, 1638224, 1638263, 1638306,
+    1913851, 1521545, 1573131, 1635009, 1650929, 2050635, 2123311, 1406153, 1799080, 2123310,
+];
+
 fn main() -> anyhow::Result<()> {
     let path = std::env::args().nth(1).expect("usage: MODEL.rvt");
     let mut rf = RevitFile::open(&path)?;
@@ -46,10 +55,16 @@ fn main() -> anyhow::Result<()> {
         .iter()
         .filter_map(|name| tag_of(name))
         .collect();
-    let named: BTreeSet<u32> = std::env::args()
+    let mut named: BTreeSet<u32> = std::env::args()
         .skip(2)
         .filter_map(|a| a.parse().ok())
         .collect();
+    if named.is_empty() {
+        // Measure passes no arguments: the BIM4LCA concrete housing's elements
+        // #2299 reads (the 26 Revit writes as their own type, and the beam and
+        // columns of their types whose type GlobalId agrees).
+        named.extend(BIM4LCA_HOUSING_ELEMENTS);
+    }
     // Each GElement copy: element, partition, length, slot value, last 64 bytes.
     let mut copies: Vec<(u32, u32, usize, u32, String)> = Vec::new();
     let mut held: BTreeMap<u32, BTreeMap<u32, BTreeSet<u32>>> = BTreeMap::new();
