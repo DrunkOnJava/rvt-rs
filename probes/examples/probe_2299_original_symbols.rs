@@ -66,7 +66,7 @@ fn main() -> anyhow::Result<()> {
         named.extend(BIM4LCA_HOUSING_ELEMENTS);
     }
     // Each GElement copy: element, partition, length, slot value, last 64 bytes.
-    let mut copies: Vec<(u32, u32, usize, u32, String)> = Vec::new();
+    let mut copies: Vec<(u32, u32, usize, u32, String, u32, String)> = Vec::new();
     let mut held: BTreeMap<u32, BTreeMap<u32, BTreeSet<u32>>> = BTreeMap::new();
     let mut symbols: BTreeSet<u32> = BTreeSet::new();
     for stream in rf.partition_stream_names() {
@@ -103,12 +103,20 @@ fn main() -> anyhow::Result<()> {
                     .iter()
                     .map(|b| format!("{b:02x}"))
                     .collect();
+                let head: Vec<String> = buf
+                    .get(p..(p + 64).min(object.end))
+                    .unwrap_or(&[])
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect();
                 copies.push((
                     object.element_id,
                     partition,
                     object.end - p,
                     value,
                     tail.join(" "),
+                    object.class,
+                    head.join(" "),
                 ));
                 held.entry(object.element_id)
                     .or_default()
@@ -178,7 +186,7 @@ fn main() -> anyhow::Result<()> {
     }
     let mut own = 0;
     let mut symbol = 0;
-    for (element, partition, length, value, tail) in &copies {
+    for (element, partition, length, value, tail, class_word, head) in &copies {
         let reference = if *value == INSTANCE_GEOMETRY && own < 5 {
             own += 1;
             true
@@ -190,7 +198,7 @@ fn main() -> anyhow::Result<()> {
         };
         if named.contains(element) || reference {
             println!(
-                "object {element} partition {partition} length {length} slot {} tail {tail}",
+                "object {element} partition {partition} length {length} slot {} class-word {class_word:#010x} head {head} tail {tail}",
                 shown(*value)
             );
         }
