@@ -467,7 +467,13 @@ accept is not caught, and the maintainers read a change to `src/` before it land
   drawn from their saved meshes on every save; and `rac_basic`'s 243274 (a saved mesh
   against the 2025 save's roof extrusion) left it when RE-458 drew it from its sketch's
   section on 2026 and 2027. A roof added back would be one more than the list holds and
-  fail. That list only shrinks too: the same CI step holds it to those five or fewer. Any other body that differs from the 2025 save fails; a difference on a release
+  fail. That list only shrinks too: the same CI step holds it to those five or fewer.
+  A third list, `CLASS_BY_RELEASE` (Griffin, 2026-12-06, "Allow those 102"), names
+  the elements a later save writes in another class than its earlier saves, as that
+  release's own export does: `rst_basic`'s 102 framing members of stored usage 5,
+  `IfcMember` `PURLIN` on its 2026 save where its 2024 and 2025 saves have `IfcBeam`
+  (RE-507 §7). Each is still compared field by field, the count must be exact, and
+  the same CI step fails on any entry, change or count it does not hold. Any other body that differs from the 2025 save fails; a difference on a release
   or sample not pinned is the maintainer's decision, not a new entry.
 - The output carries, for rac_advanced's ceiling 147534, floor 139803 and roof
   201262 and the other elements whose sketch holds an arc (`ARC_OWNERS`), the

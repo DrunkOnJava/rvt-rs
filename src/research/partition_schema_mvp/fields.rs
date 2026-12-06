@@ -882,9 +882,10 @@ pub const BRACE_TYPE_REVIT_VERSIONS: &[u32] = &[2027];
 pub const BRACE_TYPE_FIELD: &str = "m_brace_type";
 
 /// The releases on which a framing instance's stored usage
-/// ([`STRUCT_USAGE_FIELD`]) types it as a joist (RE-507): Revit 2026's IFC4
+/// ([`STRUCT_USAGE_FIELD`]) gives its class (RE-507): Revit 2026's IFC4
 /// export of `rst_basic`'s own 2026 save writes each of its 198 framing
-/// instances with usage 4 as `IfcBeam` `JOIST`, by Tag, and on its type. Revit
+/// instances with usage 4 as `IfcBeam` `JOIST` and each of its 102 with usage
+/// 5 as `IfcMember` `PURLIN`, by Tag, and on their types. Revit
 /// 2024 cannot open a 2026 save, so a 2026 exporter's is the only export such
 /// a save has; Revit 2024's exports of earlier saves write them `BEAM`. No
 /// export of a 2025 or 2027 save is held, so neither release is taken
