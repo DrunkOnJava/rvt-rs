@@ -248,6 +248,14 @@ On Autodesk's 2027 samples (Snowdon left out; [run 47664419924](https://github.c
 
 **The sketched path is in the record** (`probe_2110_run_types`, which now prints a sketched run's graph and its cell's fields; [run 47668368297](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47668368297)). A `StairsSketchedRunCell` holds `m_oPathSegments`, pointers to the path's segments, and `m_sketchId`, its sketch. Each of the three sketched runs read has three: the timber office's two (3558983 and 3561904) and `rac_basic` 2027's 665560. On the timber office (Revit 2024) the pointers' class tag, 1836, is `GLine` by `docs/data/tag-drift-2016-2026.csv`; the 2027 tag, 1973, has no column there, and `GLine` is the only curve class in that run's graph, so its three are taken to be lines too. Three segments fit Revit leaving the timber office's two stairs `NOTDEFINED`, since a sketched run with more than one segment is neither a straight nor a curved flight to the exporter. No model holds a sketched run whose path has one segment, so nothing yet shows that `m_oPathSegments` is the path the exporter tests.
 
+To reproduce the sketched-path read (the probe as extended, at the commit named):
+
+```bash
+gh workflow run measure.yml --ref main -f ref=627f91d3df14fb029c8f32a520e5468b283205f4 -f base=none -f nordic=true -f samples=true -f sample_years="2027 2027" \
+  -f models="nordic-office-timber-as-built sample-2027-racbasicsampleproject" \
+  -f probe=probe_2110_run_types -f probe_scorer=- -f scorers=none
+```
+
 To reproduce the table (the scorer is at the commit named):
 
 ```bash
