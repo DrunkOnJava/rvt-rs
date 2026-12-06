@@ -192,4 +192,5 @@ pub mod partition_type_records;
 pub mod rect_opening_index;
 pub mod revit_global_ids;
 pub mod schema_registry;
+pub mod symbol_graphics;
 pub mod views;
