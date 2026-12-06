@@ -9,8 +9,8 @@ occurrences' PredefinedType counts. Then (#2297), for each IfcStair and
 IfcStairFlight paired by Tag whose type object differs between the files,
 one row: the Tag, each side's occurrence PredefinedType, and the Tag,
 PredefinedType, ElementType and GlobalId of the type object typing it (or
-"untyped"), and per type Tag how many type objects each side writes. No
-names or places. A research lister: Measure runs it only when
+"untyped"), and per type Tag how many type objects each side writes, with
+each side's type Names where the two differ (#2297). No places. A research lister: Measure runs it only when
 a run names it.
 """
 import collections
@@ -63,6 +63,9 @@ def by_tag(rvt_rs_path, revit_path):
         split = {tag: (theirs.get(tag, 0), ours.get(tag, 0)) for tag in set(ours) | set(theirs)
                  if ours.get(tag, 0) != theirs.get(tag, 0)}
         print(f"{entity} objects per type Tag that differ (Revit, rvt-rs): {dict(sorted(split.items(), key=str))}")
+        for tag in sorted(split, key=str):
+            names = lambda model: sorted(str(t.Name) for t in model.by_type(entity) if t.Tag == tag)
+            print(f"  {entity} Tag {tag} Names: Revit {names(revit)} | rvt-rs {names(rvt_rs)}")
 
 
 def main():
