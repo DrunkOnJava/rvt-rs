@@ -3,10 +3,10 @@
   an instance drawn from its own geometry as its own type, and rvt-rs read that
   from a slot near the end of the instance's `GElement` data object; on longer
   objects the slot sits inside other data, so on the BIM4LCA files 1,543 such
-  columns, beams and furniture elements took their symbol's shared type. An
+  columns, beams and a casework element took their symbol's shared type. An
   instance whose object lists both a `GInstance` and a `Geometry` sub-object is
   now taken as using its own geometry where it is a column, a structural
-  column, structural framing or furniture: all 1,543 do, and no instance of
+  column, structural framing or casework: all 1,543 do, and no instance of
   those classes whose type Revit shares does, on every model with a Revit
   export and on Revit's cloud exports of Autodesk's `rst_basic` and `rme_basic`
   2024 saves. Other classes keep the old reading: on `rst_basic`, 26

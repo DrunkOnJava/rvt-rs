@@ -284,7 +284,7 @@ pub(super) fn attach_opening_placement_axes(
 /// ([`gelement_sub_objects`]) uses its own geometry, whatever its slot holds
 /// (#2299, RE-167 §5): on every model Measure reads with a Revit export, all
 /// 1,543 family instances Revit writes as their own type hold both (columns,
-/// beams and a furniture element on the ten BIM4LCA files, Revit 2024 saves,
+/// beams and a casework element on the ten BIM4LCA files, Revit 2024 saves,
 /// where the slot is not at that offset in their longer objects), and so do
 /// Core Interior's 164 columns whose slot holds [`INSTANCE_GEOMETRY`]. The
 /// sub-objects are necessary but not enough: revit-ifc
@@ -464,16 +464,17 @@ fn gelement_sub_objects(buf: &[u8], start: usize, end: usize) -> Option<Vec<u16>
 
 /// The classes [`attach_original_symbols`] takes as using their own geometry
 /// from their sub-objects (#2299): those where Revit's exports back it, by
-/// Tag. On the BIM4LCA files 1,426 columns, 116 beams and 1 furniture element;
-/// on Autodesk's `rst_basic` 2024 save 24 beams and a column, and on
-/// `rme_basic` 2024 four columns, against Revit's cloud exports, with none
-/// broken. Structural foundations are left out: on `rst_basic` 2024 the rule
-/// gave 26 of them their own type where Revit shares it.
+/// Tag. On the BIM4LCA files 1,426 columns, 116 beams and 1 casework element
+/// (written as `IfcFurniture`); on Autodesk's `rst_basic` 2024 save 24 beams
+/// and a column, and on `rme_basic` 2024 four columns, against Revit's cloud
+/// exports, with none broken. Other classes are left out: on `rst_basic` 2024
+/// the rule gave 26 structural foundations their own type where Revit shares
+/// it, and on the BIM4LCA office a mass written as a space.
 const OWN_GEOMETRY_SUB_OBJECT_CLASSES: [&str; 4] = [
     "Column",
     "StructuralColumn",
     "StructuralFraming",
-    "Furniture",
+    "Casework",
 ];
 
 /// The most sub-objects [`gelement_sub_objects`] reads (the most in the #2299
