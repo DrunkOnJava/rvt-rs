@@ -1943,12 +1943,40 @@ prints it from any installed build.
 
 ## Roadmap Position
 
-- **v0.27.0** (2026-11-30) is the latest release: crates.io (`rvt` and
+- **v0.28.0** (2026-12-06) is the latest release: crates.io (`rvt` and
   `rvt-rs-mcp`, both published from the tag), the `rvt` wheels and sdist on
   PyPI, GitHub Release archives for Linux, macOS and Windows, and the container
   image, each checked from its published artifacts ([`install.md`](install.md));
   docs.rs had built `rvt` when they were checked (`rvt-rs-mcp` is a binary crate
-  with no documentation there). It writes a Revit
+  with no documentation there). `rvt-ifc --site` writes the project's site with
+  its latitude and longitude and turns its placement as Revit's export does, and
+  `rvt-info --site` reports them (#2218, RE-505); on structural models braces
+  and, on Revit 2026 saves, purlins are `IfcMember`s and joists `JOIST` beams
+  (#2283, #2295, #2298, RE-507), a member takes a beam's line quantities and a
+  vertical one no `Slope`; foundation family instances are `IfcSlab` `BASESLAB`
+  and wall foundations `IfcFooting` `STRIP_FOOTING` on Revit 2024 to 2027 saves
+  (#2281, RE-512, contributed by puzzbobb); sprinklers are read (#2277,
+  contributed by oguzhanakk); several saved-mesh readers close gaps that left
+  bodies as boxes (#2276 and #2278 to #2280, contributed by oguzhanakk, and
+  #2296, by shifatrHtH); on Revit 2027 saves, flight and stair types
+  Revit 27.3's exporter cannot name are `USERDEFINED`, as it writes them (#2302,
+  #2315, both breaking); and IFC4 files name an IFC4 view definition in their header
+  (#2253). Against 0.27.0 every export's digest moves with that header; on the
+  BIM4LCA files, scored against Revit's own exports, 510 wall and 84 beam base
+  quantities are now written, all equal to Revit's, and the housing's precast
+  stairs take Revit's type and names. What it does not measure: the site's
+  placement stays at the internal origin, short of where Revit's
+  shared-coordinates export puts it; joists and purlins rest on Revit 2026's
+  cloud export of one sample's 2026 save, not checked against desktop Revit;
+  the 2027 types change one flight type and one stair type, on Autodesk's
+  `rac_basic` 2027 save, which no Revit export checks; precast stair types on Revit 2025 to 2027 saves
+  have no export to check; sprinklers were matched against Revit's export on one
+  save (`rme_basic` 2024); and foundations on saves before 2024 keep their old
+  class. `[0.28.0]` in
+  [`CHANGELOG.md`](../CHANGELOG.md) gives what each change measures and what it
+  does not.
+- **v0.27.0** (2026-11-30): published on every channel, each checked from its
+  published artifacts. It writes a Revit
   2024 ramp that Revit's export writes as a container as Revit's export does,
   with an `IfcRampFlight` carrying the ramp's body, its type's name, its width,
   its material and its volume (#2007, #2186; RE-499, RE-501, RE-502); in the GLB,
@@ -2336,7 +2364,7 @@ prints it from any installed build.
   - elements outside the export phase left out (#328);
   - doors and windows drawn from their saved meshes by default in `rvt-ifc`;
   - Revit 2008 to 2014 exported experimentally.
-- `main` has everything v0.27.0 has, and is ahead of it by the fragments
+- `main` has everything v0.28.0 has, and is ahead of it by the fragments
   under [`changelog.d/`](../changelog.d/README.md).
 
 Open work is tracked as GitHub issues; [`docs/archive/TODO.md`](archive/TODO.md) is
