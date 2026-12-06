@@ -8,8 +8,9 @@ Prints, for each file, the exporter named in its header and the counts of
 occurrences' PredefinedType counts. Then (#2297), for each IfcStair and
 IfcStairFlight paired by Tag whose type object differs between the files,
 one row: the Tag, each side's occurrence PredefinedType, and the Tag,
-PredefinedType and ElementType of the type object typing it (or "untyped").
-No names, GlobalIds or places. A research lister: Measure runs it only when
+PredefinedType, ElementType and GlobalId of the type object typing it (or
+"untyped"), and per type Tag how many type objects each side writes. No
+names or places. A research lister: Measure runs it only when
 a run names it.
 """
 import collections
@@ -34,14 +35,14 @@ def describe(label, path):
 
 
 def typed_by(model, entity):
-    """Tag -> (occurrence PredefinedType, type Tag, type PredefinedType, ElementType)."""
+    """Tag -> (occurrence PredefinedType, type Tag, type PredefinedType, ElementType, type GlobalId)."""
     rows = {}
     for element in model.by_type(entity):
         relating = None
         for rel in getattr(element, "IsTypedBy", None) or ():
             relating = rel.RelatingType
         typed = ("untyped",) if relating is None else (
-            relating.Tag, relating.PredefinedType, relating.ElementType)
+            relating.Tag, relating.PredefinedType, relating.ElementType, relating.GlobalId)
         rows.setdefault(element.Tag, []).append((element.PredefinedType, *typed))
     return rows
 
@@ -56,6 +57,12 @@ def by_tag(rvt_rs_path, revit_path):
               f"{len(differ)} whose occurrence or type object differs")
         for tag in differ:
             print(f"  Tag {tag}: Revit {theirs.get(tag, 'absent')} | rvt-rs {ours.get(tag, 'absent')}")
+    for entity in ("IfcStairType", "IfcStairFlightType"):
+        count = lambda model: collections.Counter(t.Tag for t in model.by_type(entity))
+        ours, theirs = count(rvt_rs), count(revit)
+        split = {tag: (theirs.get(tag, 0), ours.get(tag, 0)) for tag in set(ours) | set(theirs)
+                 if ours.get(tag, 0) != theirs.get(tag, 0)}
+        print(f"{entity} objects per type Tag that differ (Revit, rvt-rs): {dict(sorted(split.items(), key=str))}")
 
 
 def main():
