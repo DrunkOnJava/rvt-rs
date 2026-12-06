@@ -34,26 +34,31 @@ Measured against 0.27.0 on every model Measure holds, the 18 held-out files,
 the `rac_advanced` pairs and BIMcollab's model included (run
 [47701089846](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47701089846),
 `main` at 96d83b9b). The release adds only its notes, version strings, witness
-files and fixtures.
+files and fixtures, and one sentence of RE-512 on where a family instance's
+class comes from.
 
 - All 127 exports differ, because every IFC4 file now names `ViewDefinition
   [DesignTransferView_V1.0]` in its header (#2262), so the digests cannot say
   which changed beyond it; what they hold is read from their
   `diagnostics.json` files and the scorers. 43 of the 102 `diagnostics.json`
   files differ: the four BIM4LCA housing files, puzzbobb's six Revit 2025
-  rooms and stairs models, and Autodesk's samples named below; the BIM4LCA
-  office and terrain files gain quantities with their `diagnostics.json`
-  unchanged. BIMcollab's model and the `rac_advanced` pairs score as before.
-  The BIM4LCA files, the Revit 2025 models and the held-out files are scored
-  against Revit's own exports; Autodesk's samples have none on Measure, and
-  their changes were measured in their own pull requests.
+  rooms and stairs models, and Autodesk's samples named below; the four
+  BIM4LCA office files and the two housing terrain files gain quantities with
+  their `diagnostics.json` unchanged. BIMcollab's model and the `rac_advanced`
+  pairs score as before. The BIM4LCA files, the Revit 2025 models and the
+  held-out files are scored against Revit's own exports; Autodesk's samples
+  have none on Measure, and their changes were measured in their own pull
+  requests.
   - Saved planar faces closed across trim stations (#2296, shifatrHtH): on the
     eight BIM4LCA building files walls gain 510 base quantities equal to
     Revit's (75 each of `GrossSideArea`, `GrossVolume` and `NetSideArea`, 69
     `Height`s, 216 `NetVolume`s), and on the two concrete housing files and
     the two housing terrain files beams gain 84 (14 of each of six); on the
     six Revit 2025 models 18 proxies gain their `NetVolume`. None differs, and
-    no file gains a quantity Revit does not write.
+    none of those files gains a quantity Revit does not write. RE1
+    Architecture, whose Revit export writes no base quantities (its setup's
+    choice, RE-242), gains one wall's five (122 to 127), which `rvt-ifc
+    --no-base-quantities` leaves out.
   - Framing from its saved mesh (#2276): on each concrete housing file 6 more
     beams are drawn from their saved mesh, each within 0.01 per cent of
     Revit's volume and 0.001 ft of its vertices. On `rst_basic`'s 2025 to 2027
