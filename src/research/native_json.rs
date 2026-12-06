@@ -4,17 +4,16 @@
 use crate::graph_value::Fv;
 use std::collections::BTreeMap;
 
-/// `{"m_id":{"m_id64":n}}` as `n`.
+/// An ElementId field as `n`, in either shape ([`identifier_u64`]): reading
+/// only Revit 2024's `{"m_id":{"m_id64":n}}` left every reader built on this
+/// with no id on a save of 2015 to 2023 (#2326).
 pub(crate) fn element_id(value: &Fv) -> Option<u64> {
-    value
-        .pointer("/m_id/m_id64")
-        .and_then(Fv::as_i64)
-        .and_then(|n| u64::try_from(n).ok())
+    identifier_u64(value)
 }
 
-/// `{"m_id":{"m_id64":n}}` as `n`, signed.
+/// [`element_id`], signed ([`identifier_i64`]).
 pub(crate) fn element_id_i64(value: &Fv) -> Option<i64> {
-    value.pointer("/m_id/m_id64").and_then(Fv::as_i64)
+    identifier_i64(value)
 }
 
 /// An ElementId field as either shape of the schema saves it: the
