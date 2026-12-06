@@ -235,16 +235,18 @@ On the 15 models with a Revit export that hold stairs ([run 47662618181](https:/
 | `NOTDEFINED` | 6 | two straight (the BIM4LCA timber housing, as built and at permit) | 0 |
 | `NOTDEFINED` | 4 | one sketched (the BIM4LCA timber office, as built and at permit) | 0 |
 
-The `IfcStair`s under which rvt-rs reads no run are not stairs: on the concrete housing as built, 29 floors and 2 ladders (`Talotikkaat`), and on the office as built 2 ladders (`Seinätikas`), written as `IfcStair` by another path; the other three housing files with stairs have the same 31, and the other three office files the same 2.
+The `IfcStair`s under which rvt-rs reads no run are not stairs: on the concrete housing as built, 29 floors and 2 ladders (`Talotikkaat`), and on the office as built 2 ladders (`Seinätikas`), whose export path isn't read; the other three housing files with stairs have 31 such `IfcStair`s too, and the other three office files 2, not read further.
 
-revit-ifc's `StairsExporter.GetValidatedStairType` (at `IFC_v27.3.0.12`, CLEANROOM.md source 5) counts a straight run as a flight only where its path is one line, a sketched run as a straight flight where its path is one line and as a curved one where it is one curve, the stair's landings, and its winder runs, and names the stair from those counts and the flights' directions. Two straight runs with no landing and no winder are `NOTDEFINED` whatever their directions, as on the timber housing.
+revit-ifc's `StairsExporter.GetValidatedStairType` (at `IFC_v27.3.0.12`, CLEANROOM.md source 5) counts a straight run as a straight flight unless its path holds more than one line, a sketched run as a straight flight where its path is one line and as a curved one where it is one curve, the stair's landings, and its winder runs, and names the stair from those counts and the flights' directions. Two straight runs with no landing and no winder are `NOTDEFINED` whatever their directions, as on the timber housing.
 
 **Negative, for a Revit 2027 rule.** From 27.3 the exporter writes a stair type it leaves `NOTDEFINED` as `USERDEFINED` (#2110), as it does a flight type (§14). A rule that follows it cannot be keyed on rvt-rs writing `NOTDEFINED`:
 
 - a stair with one sketched run is `STRAIGHT_RUN_STAIR` or `CURVED_RUN_STAIR` to the exporter when the run's path is one line or one curve, and rvt-rs does not read the path's segments, so it leaves such a stair `NOTDEFINED`;
 - rvt-rs counts a stair's landings from the landing records it decodes, so a landing it does not decode reads as none.
 
-On the 2027 saves Measure reads (Autodesk's samples, Snowdon left out; [run 47664419924](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47664419924)), the only stair rvt-rs writes `NOTDEFINED` is `rac_basic`'s 665557, with one sketched run, whose path is not read. No Revit 27.3 export Measure reads holds a stair, and CHL's seven `USERDEFINED` stair types (#2110) are not measured on rvt-rs's side. Two other `rac_basic` stairs carry no type at all (#2309).
+On Autodesk's 2027 samples (Snowdon left out; [run 47664419924](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47664419924)), the only stair rvt-rs writes `NOTDEFINED` is `rac_basic`'s 665557, with one sketched run, whose path is not read; two other `rac_basic` stairs carry no type at all (#2309). The two held-out Revit 2027 exports, taken to be by 27.3 or later (#1692), hold one stair between them, `STRAIGHT_RUN_STAIR` on both sides, so no 27.3 export Measure reads holds a stair the exporter leaves unnamed. On CHL (#2110), by HWT-25's count, Revit's export types seven of the eight stairs `USERDEFINED` where rvt-rs writes `NOTDEFINED`; their runs' cells and landings are not measured.
+
+**Not read:** whether a sketched run's cell holds its path, which decides whether rvt-rs can make the exporter's test at all. That is the next step, and ours.
 
 To reproduce the table (the scorer is at the commit named):
 
