@@ -30,7 +30,57 @@ matching oblique plane–cylinder edges, to Pardesco for the IFC4 header and the
 NOTICE licence, to HWT-25 for the Revit 2027 stair reports, and to prusswan
 for asking about georeferencing.
 
-MEASURED-PLACEHOLDER
+Measured against 0.27.0 on every model Measure holds, the 18 held-out files,
+the `rac_advanced` pairs and BIMcollab's model included (run
+[47701089846](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47701089846),
+`main` at 96d83b9b). The release adds only its notes, version strings, witness
+files and fixtures.
+
+- All 127 exports differ, because every IFC4 file now names `ViewDefinition
+  [DesignTransferView_V1.0]` in its header (#2262); what they hold is read
+  from their `diagnostics.json` files and the scorers. 43 of the 102
+  `diagnostics.json` files differ: the four BIM4LCA housing files, puzzbobb's
+  six Revit 2025 rooms and stairs models, and Autodesk's samples named below.
+  BIMcollab's model and the `rac_advanced` pairs score as before. The BIM4LCA
+  files, the Revit 2025 models and the held-out files are scored against
+  Revit's own exports; Autodesk's samples have none on Measure, and their
+  changes were measured in their own pull requests.
+  - Saved planar faces closed across trim stations (#2296, shifatrHtH): on the
+    eight BIM4LCA building files walls gain 510 base quantities equal to
+    Revit's (75 each of `GrossSideArea`, `GrossVolume` and `NetSideArea`, 69
+    `Height`s, 216 `NetVolume`s), and on the two concrete housing files and
+    the two housing terrain files beams gain 84 (14 of each of six); on the
+    six Revit 2025 models 18 proxies gain their `NetVolume`. None differs, and
+    no file gains a quantity Revit does not write.
+  - Framing from its saved mesh (#2276): on each concrete housing file 6 more
+    beams are drawn from their saved mesh, each at 1.0000 of Revit's volume.
+    On `rst_basic`'s 2025 to 2027 saves the same-project body check, which
+    failed at 0.27.0 because they drew 25 beams and landings from their saved
+    mesh where the 2024 save draws 232, now passes.
+  - Precast stairs (#2300): on the four housing files the half-turn stair's
+    type is `HALF_TURN_STAIR` as Revit's is, `Pset_StairCommon.Reference` is
+    Revit's on all 38 stairs of each, where 34 (concrete) or 37 (timber) were,
+    and stairs and flights take Revit's names (on the concrete files 4 more
+    stairs and 8 more flights). The property census gains 11 equal values on
+    each concrete file and 5 on each timber file, where 2 more of Revit's
+    values are now missing on objects rvt-rs writes; "different" and the
+    values Revit does not write are unchanged.
+  - Autodesk's samples, by their pull requests' runs: #2296's and #2276's
+    bodies on several, the 2023 saves included; sprinklers on `rme_basic` and
+    `rme_advanced`, 6 on each save (#2277); braces and a vertical member's
+    `Slope` on `rst_advanced` 2015 and 2019 and `rst_basic` 2015 (#2286,
+    #2287); joists and purlins on the 2026 saves (#2295, #2298), the 102
+    purlins declared in the same-project check; the saved-mesh fixes on
+    `rac_advanced` 2023 to 2027 and Snowdon Towers Architectural (#2278 to
+    #2280); foundations' classes on `rac_basic` and `rst_basic` 2024 to 2027
+    and Snowdon Towers Structural (#2317); and `rac_basic` 2027's stair and
+    flight types (#2302, #2315).
+- Held out, by Measure's summary counts: ten files' quantities move, all from
+  #2296, and none differs. Each of the four project saves gains 24 proxy
+  `NetVolume`s and each of the four office saves 20, one file gains 15 wall
+  quantities and another 2; Revit's quantities rvt-rs leaves out fall by as
+  many, and rvt-rs writes no quantity Revit does not. The MCP server's answers
+  carry the new quantities.
 
 ### Upgrading from 0.27
 
