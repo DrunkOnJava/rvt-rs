@@ -906,13 +906,13 @@ pub fn append_typed_production_elements(
                             && matches!(value, InstanceField::Bool(true))
                     });
                     // RE-507: a joist on a release a Revit 2024 export cannot exist for.
-                    let joist_release = decoded.fields.iter().any(|(name, value)| {
-                        name == crate::partition_schema_mvp::JOIST_USAGE_RELEASE_FIELD
+                    let usage_class_release = decoded.fields.iter().any(|(name, value)| {
+                        name == crate::partition_schema_mvp::USAGE_CLASS_RELEASE_FIELD
                             && matches!(value, InstanceField::Bool(true))
                     });
                     if brace && std::ptr::eq(mapping, &category_map::HORIZONTAL_BRACING_MEMBER) {
                         &category_map::HORIZONTAL_BRACING_BRACE
-                    } else if joist_release
+                    } else if usage_class_release
                         && structural_usage == Some(category_map::JOIST_USAGE)
                         && decoded.class == "StructuralFraming"
                         && mapping.ifc_type == "IFCBEAM"

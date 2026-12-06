@@ -562,12 +562,12 @@ pub static BRACE_MEMBER: Mapping = Mapping {
 /// exactly that export's 198 `JOIST`, on occurrence and type. Revit 2024's
 /// exports of the 2024 save of `rst_basic` and of `rst_advanced`'s 2019 save
 /// write their usage-4 framing as `BEAM`, so the class follows the usage only
-/// on the releases of `partition_schema_mvp::JOIST_USAGE_REVIT_VERSIONS`, the
+/// on the releases of `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`, the
 /// ones a Revit 2024 export cannot exist for.
 pub const JOIST_USAGE: u64 = 4;
 
 /// A framing instance with [`JOIST_USAGE`] on a save of
-/// `partition_schema_mvp::JOIST_USAGE_REVIT_VERSIONS`: `IfcBeam` `JOIST`, as
+/// `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`: `IfcBeam` `JOIST`, as
 /// Revit 2026's export of `rst_basic`'s own 2026 save writes its 198.
 pub static JOIST_BEAM: Mapping = Mapping {
     revit_class: "StructuralFraming",

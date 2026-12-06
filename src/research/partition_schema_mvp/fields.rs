@@ -889,10 +889,10 @@ pub const BRACE_TYPE_FIELD: &str = "m_brace_type";
 /// a save has; Revit 2024's exports of earlier saves write them `BEAM`. No
 /// export of a 2025 or 2027 save is held, so neither release is taken
 /// (RE-353).
-pub const JOIST_USAGE_REVIT_VERSIONS: &[u32] = &[2026];
+pub const USAGE_CLASS_REVIT_VERSIONS: &[u32] = &[2026];
 
-/// Field marking a framing instance on one of [`JOIST_USAGE_REVIT_VERSIONS`].
-pub const JOIST_USAGE_RELEASE_FIELD: &str = "m_joist_usage_release";
+/// Field marking a framing instance on one of [`USAGE_CLASS_REVIT_VERSIONS`].
+pub const USAGE_CLASS_RELEASE_FIELD: &str = "m_usage_class_release";
 
 /// Fields holding the first end of a beam's location line, model feet
 /// (RE-49).

@@ -423,7 +423,7 @@ pub(super) fn attach_beam_axes(
 /// usage whose copies disagree, or whose record is not read, is not given. A
 /// horizontal bracing on [`BRACE_TYPE_REVIT_VERSIONS`] also carries
 /// [`BRACE_TYPE_FIELD`], and a framing element with a usage on
-/// [`JOIST_USAGE_REVIT_VERSIONS`] carries [`JOIST_USAGE_RELEASE_FIELD`].
+/// [`USAGE_CLASS_REVIT_VERSIONS`] carries [`USAGE_CLASS_RELEASE_FIELD`].
 pub(super) fn attach_beam_rotations(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -496,10 +496,10 @@ pub(super) fn attach_beam_rotations(
                     .fields
                     .push((BRACE_TYPE_FIELD.into(), InstanceField::Bool(true)));
             }
-            if JOIST_USAGE_REVIT_VERSIONS.contains(&revit_version) {
+            if USAGE_CLASS_REVIT_VERSIONS.contains(&revit_version) {
                 element
                     .fields
-                    .push((JOIST_USAGE_RELEASE_FIELD.into(), InstanceField::Bool(true)));
+                    .push((USAGE_CLASS_RELEASE_FIELD.into(), InstanceField::Bool(true)));
             }
         }
         if beam_column_cut(element) {
