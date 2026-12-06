@@ -22,6 +22,10 @@
 //!     `m_oPathSegments` entry, resolved to its graph object; a `GLine`'s end
 //!     points from its origin, direction and parameter range; a path chains end
 //!     to end, which is what tells it from a boundary)
+//!   run-stair <run id> stair <m_stairsId> cells <class,...|none> segments <n|->   (every
+//!     run record, the stair it names and, for a sketched run, its path's
+//!     segment count: the exporter counts a stair's runs, `Stairs.GetStairsRuns`)
+//!   stair-record <stair id> <the StairsElement root's fields as JSON, first 1,500 characters>
 //!   runs <n> with a shape <n>
 //!
 //! Usage:
@@ -43,17 +47,62 @@ fn main() -> anyhow::Result<()> {
     let path = std::env::args().nth(1).expect("usage: MODEL.rvt");
     let mut rf = RevitFile::open(&path)?;
     let options = Options {
-        selected_classes: ["StairsRun".to_string()].into(),
+        selected_classes: ["StairsRun".to_string(), "StairsElement".to_string()].into(),
         ..Options::default()
     };
     let mut runs: BTreeMap<u64, Run> = BTreeMap::new();
     extract_graphs(&mut rf, &options, |record| {
+        if record.class_name.as_deref() == Some("StairsElement") {
+            if let Some(root) = record.graph.as_ref().and_then(|g| g.objects.first()) {
+                let fields = serde_json::to_string(&root.fields).unwrap_or_default();
+                let shown: String = fields.chars().take(1500).collect();
+                println!("stair-record {} {shown}", record.identity.element_id);
+            }
+            return Ok(());
+        }
         if record.class_name.as_deref() != Some("StairsRun") {
             return Ok(());
         }
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
+        let stair = graph
+            .objects
+            .first()
+            .and_then(|root| root.fields.get("m_stairsId"))
+            .map(|value| {
+                value
+                    .get("m_id")
+                    .and_then(|id| id.get("m_id64"))
+                    .and_then(Fv::as_i64)
+                    .map_or_else(
+                        || serde_json::to_string(value).unwrap_or_default(),
+                        |id| id.to_string(),
+                    )
+            })
+            .unwrap_or_else(|| "-".into());
+        let run_cells: Vec<&str> = graph
+            .objects
+            .iter()
+            .filter(|o| o.class_name.ends_with("RunCell"))
+            .map(|o| o.class_name.as_str())
+            .collect();
+        let segments = graph
+            .objects
+            .iter()
+            .find(|o| o.class_name == "StairsSketchedRunCell")
+            .and_then(|cell| cell.fields.get("m_oPathSegments"))
+            .and_then(Fv::as_array)
+            .map_or_else(|| "-".to_string(), |list| list.len().to_string());
+        println!(
+            "run-stair {} stair {stair} cells {} segments {segments}",
+            record.identity.element_id,
+            if run_cells.is_empty() {
+                "none".to_string()
+            } else {
+                run_cells.join(",")
+            }
+        );
         let treads: Vec<&Fv> = graph
             .objects
             .iter()
