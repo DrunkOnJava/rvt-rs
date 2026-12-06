@@ -3087,8 +3087,12 @@ fn record_type_common(
             })
     };
     let manufacturer = type_text("Manufacturer");
-    // An entity outside the list is here for its Manufacturer alone.
-    let common = TYPE_COMMON_ENTITIES.contains(&upper.as_str());
+    // An entity outside the list is here for its Manufacturer alone. A framing
+    // member's type takes a beam type's common set, in `Pset_MemberCommon`: Revit
+    // 2024's export of `rst_advanced` 2019 writes `LoadBearing` true there on each
+    // of the 9 `IfcMemberType` of its 22 braces (#2283).
+    let common = TYPE_COMMON_ENTITIES.contains(&upper.as_str())
+        || framing_sets(&upper, &decoded.class).is_some_and(|framing| framing.member);
     if !common && manufacturer.is_none() {
         return;
     }
@@ -3528,11 +3532,11 @@ fn add_body_quantities(
 /// its base quantity set, by the class it is written as (#2283). A beam's are
 /// `Pset_BeamCommon` and `Qto_BeamBaseQuantities`. A framing element written as
 /// `IfcMember` (a horizontal bracing, #1841) takes `Pset_MemberCommon` and
-/// `Qto_MemberBaseQuantities`. Revit 2024's export of `rst_advanced` 2019 fills
-/// them on its 22 framing members with the six common properties and seven base
-/// quantities it gives a beam, and Revit 2026's of `rst_basic` 2024, made with
-/// base quantities off, gives its 102 framing members the same six common
-/// properties. Only a member of the Structural Framing class is one: mullions
+/// `Qto_MemberBaseQuantities`. Revit 2024's export of `rst_advanced` 2019 gives
+/// its 22 framing members the six common properties it gives a beam, and seven
+/// base quantities, the names it writes on its beams (all seven on 51 of 375),
+/// and Revit 2026's of `rst_basic` 2024, made with base quantities off, gives
+/// its 102 framing members the same six common properties. Only a member of the Structural Framing class is one: mullions
 /// and stringers are members of other classes. Every element written as
 /// `IfcBeam` keeps the sets it had before members were read.
 #[derive(Debug, Clone, Copy)]
