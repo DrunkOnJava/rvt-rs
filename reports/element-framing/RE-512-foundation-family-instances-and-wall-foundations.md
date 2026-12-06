@@ -18,7 +18,7 @@
 | Wall foundation: 4 on `rst_basic`, 9 on Snowdon Towers Structural | `ContFooting` | `IfcFooting` `STRIP_FOOTING`, all 13 | `IfcFooting`, none |
 | Floor of the category: Snowdon Towers Structural's 4 | `Floor` | `IfcSlab` `BASESLAB` | the same (RE-457) |
 
-Revit 2024's and Revit 2026's exports of `rst_basic`'s 2024 save agree on every one of its 36. Autodesk's exporter source (revit-ifc, CLEANROOM.md source 5, cited and not quoted) sends only a `WallFoundation` to `FootingExporter` in `Exporter.cs`; a family instance takes its class from the class table, whose default maps the Structural Foundations category to `IfcSlab` `BASESLAB`, which is what the exports show.
+Revit 2024's and Revit 2026's exports of `rst_basic`'s 2024 save agree on every one of its 36. Autodesk's exporter source (revit-ifc, CLEANROOM.md source 5, cited and not quoted) sends only a `WallFoundation` to `FootingExporter` in `Exporter.cs`; any other element's class comes from Revit's export class table, which is not in that source, and the exports show the category's family instances as `IfcSlab` `BASESLAB`.
 
 ## 3. The rule, and what it moves
 
