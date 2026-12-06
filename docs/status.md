@@ -1958,7 +1958,9 @@ prints it from any installed build.
   (#2281, RE-512, contributed by puzzbobb); sprinklers are read (#2277,
   contributed by oguzhanakk); several saved-mesh readers close gaps that left
   bodies as boxes (#2276 and #2278 to #2280, contributed by oguzhanakk, and
-  #2296, by shifatrHtH); and IFC4 files name an IFC4 view definition in their header
+  #2296, by shifatrHtH); on Revit 2027 saves, flight and stair types
+  Revit 27.3's exporter cannot name are `USERDEFINED`, as it writes them (#2302,
+  #2315, both breaking); and IFC4 files name an IFC4 view definition in their header
   (#2253). Against 0.27.0 every export's digest moves with that header; on the
   BIM4LCA files, scored against Revit's own exports, 510 wall and 84 beam base
   quantities are now written, all equal to Revit's, and the housing's precast
@@ -1966,7 +1968,11 @@ prints it from any installed build.
   placement stays at the internal origin, short of where Revit's
   shared-coordinates export puts it; joists and purlins rest on Revit 2026's
   cloud export of one sample's 2026 save, not checked against desktop Revit;
-  and foundations on saves before 2024 keep their old class. `[0.28.0]` in
+  the 2027 types change one flight type and one stair type, on Autodesk's
+  `rac_basic` 2027 save, which no Revit export checks; precast stair types on Revit 2025 to 2027 saves
+  have no export to check; sprinklers were matched against Revit's export on one
+  save (`rme_basic` 2024); and foundations on saves before 2024 keep their old
+  class. `[0.28.0]` in
   [`CHANGELOG.md`](../CHANGELOG.md) gives what each change measures and what it
   does not.
 - **v0.27.0** (2026-11-30): published on every channel, each checked from its

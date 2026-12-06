@@ -448,8 +448,9 @@ the four levels a file can reach are in the
   #2295, #2298); foundation family instances are `IfcSlab` `BASESLAB` and wall
   foundations `IfcFooting` `STRIP_FOOTING` on Revit 2024 to 2027 saves (#2281);
   sprinklers are read (#2277); several saved-mesh readers close gaps that left
-  bodies as boxes; and IFC4 files name an IFC4 view definition in their header
-  (#2253). Against 0.27.0 every export's digest moves with that header; on the
+  bodies as boxes; on Revit 2027 saves, flight and stair types Revit 27.3's
+  exporter cannot name are `USERDEFINED`, as it writes them (#2302, #2315); and
+  IFC4 files name an IFC4 view definition in their header (#2253). Against 0.27.0 every export's digest moves with that header; on the
   BIM4LCA files 510 wall and 84 beam base quantities are now written, all equal
   to Revit's, and the housing's precast stairs take Revit's type and names.
   `[0.28.0]` in [`CHANGELOG.md`](CHANGELOG.md) lists what each change does not
