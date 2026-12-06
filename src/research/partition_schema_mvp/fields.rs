@@ -867,8 +867,8 @@ pub const BEAM_ROTATION_FIELD: &str = "m_beam_cross_section_rotation";
 /// Field holding a framing instance's structural usage: the `m_structUsage` of
 /// its `FamilyInstance` in its native record (`InsertableInst`, a 4-byte
 /// integer, #1841). Which value is which usage is read from files, not from the
-/// API's enumeration: [`crate::ifc::category_map::HORIZONTAL_BRACING_USAGE`] is the one
-/// observed.
+/// API's enumeration: [`crate::ifc::category_map::HORIZONTAL_BRACING_USAGE`] and
+/// [`crate::ifc::category_map::BRACE_USAGE`] are the values observed to move a class.
 pub const STRUCT_USAGE_FIELD: &str = "m_struct_usage";
 
 /// Releases on which a horizontal bracing's type object is written with the
