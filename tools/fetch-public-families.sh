@@ -11,7 +11,10 @@
 # stored in this repository.
 #
 # A host that cannot be reached after the retries is NOT MEASURED: a warning,
-# and the row is skipped. A file whose hash or size differs from the pin is a
+# and the row is skipped. The retries span about two and a half minutes: in
+# Measure run 47658842883 a maker's host refused one runner (HTTP 403) for the
+# 16 seconds that three retries five seconds apart took, while it served the
+# other side of the same run a moment later (#2308). A file whose hash or size differs from the pin is a
 # failure (exit 1): the evidence the pin names is no longer what the host
 # serves.
 
@@ -33,7 +36,7 @@ while IFS=$'\t' read -r year name url zip_sha zip_bytes rfa_sha rfa_bytes _sourc
   fi
   zip="$WORK/$name.zip"
   echo "  [fetch]     $name <- $url"
-  if ! curl -fsSL --retry 3 --retry-delay 5 --retry-all-errors --max-time 600 -o "$zip" "$url"; then
+  if ! curl -fsSL --retry 5 --retry-delay 30 --retry-all-errors --max-time 600 -o "$zip" "$url"; then
     echo "::warning::$name NOT MEASURED: $url could not be fetched"
     continue
   fi
