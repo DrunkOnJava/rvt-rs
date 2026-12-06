@@ -500,10 +500,9 @@ pub fn attach_scoped_with_limits_and_control(
 
 /// Attach Saved meshes with an explicit experimental recovery policy.
 /// Available with `unstable-research`. The policy overrides the five Hermite
-/// trim and shared-edge environment switches and `RVT_AGREEING_STRIP_PLAN`
-/// on the threads doing the meshing. Only
-/// [`SavedMeshRecovery::SharedBoundaryWithAgreeingStrip`] enables the strip
-/// planner for an explicit request.
+/// trim and shared-edge environment switches, `RVT_AGREEING_STRIP_PLAN`,
+/// and `RVT_RESEARCH_RENDERED_ASSETS`. For explicit requests, the strip planner
+/// and rendered asset selection are enabled by their respective policy variants.
 /// Graph limits, cancellation, progress reporting, and other meshing controls
 /// work as in [`attach_scoped_with_limits_and_control`].
 #[cfg(feature = "unstable-research")]
