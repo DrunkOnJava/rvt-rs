@@ -160,7 +160,10 @@ railing and a roof is written without a `PredefinedType` as well: Revit's export
 of the two held-out 2027 pairs writes none on 71 elements of those classes (counts
 only), where its export of the same projects saved by 2024 to 2026 writes one;
 its proxies (`NOTDEFINED`), openings, spaces and every type object keep theirs,
-and a class the pairs do not hold (columns, beams, coverings, curtain walls,
+except a flight type rvt-rs leaves `NOTDEFINED` whose flights are all sketched
+runs (RE-217 §14), which is written `USERDEFINED` with `NOTDEFINED` as its
+`ElementType`, as three exports of a reporter's Revit 2027 model by Revit 27.3
+and 27.4 write theirs (#2110), and a class the pairs do not hold (columns, beams, coverings, curtain walls,
 plates, MEP terminals ...) is not measured on 2027 (#1692). A typed beam, column,
 plate and covering is left out as well, taken from the exporter's source and not
 from a measured export: no Revit 2027 export holds one of them, and the 2027
@@ -759,7 +762,7 @@ ramps its `ObjectType`
 **RE-65 (2026-09-24)** names stairs `Family:Stair:ElementId` and their
 runs, landings and supports after them ("Assembled Stair:Stair:620883 Run
 1"), with `ObjectType` from each type's name and a flag in its own object
-(Assembled or Cast-In-Place Stair, Monolithic or Non-Monolithic Run,
+(Assembled, Cast-In-Place or Precast Stair, Monolithic or Non-Monolithic Run,
 Stringer or Carriage). On Snowdon all 256 stair elements carry Revit's name
 and `ObjectType`. On Revit 2025 the same names come from the stairs' native
 records (RE-65 §6): on puzzbobb's five R2025 stair models every stair,
@@ -1461,6 +1464,23 @@ model Measure holds with a Revit export has a foundation or a bracing, so
 neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
+
+**RE-507 (2026-12-06)** writes a framing instance whose stored structural
+usage is 12 as an `IfcMember` with `BRACE` on the occurrence and its type (on
+a 2027 or later save on the type only, as for every member). Two cloud exports
+of `rst_advanced`'s 2019 save, by Revit 2024 and by Revit 2026, write its 22
+framing instances of usage 12 as `IfcMember` `BRACE`, exactly by Tag; `BRACE`
+on the occurrence is measured on that save alone. A framing member takes a
+beam's line and mesh values in `Pset_MemberCommon` and
+`Qto_MemberBaseQuantities` (#2284). Revit 2026 also writes usage 4 as `JOIST`,
+5 as an `IfcMember` `PURLIN` and 11 as an `IfcMember` `CHORD`, where Revit
+2024 writes `IfcBeam` `BEAM`. A Revit 2026 save can be exported only by Revit
+2026 or later, so on such a save rvt-rs writes usage 4 as `IfcBeam` `JOIST`
+and usage 5 as an `IfcMember` `PURLIN`, as Revit 2026's export of
+`rst_basic`'s 2026 save does on all 198 and all 102, by Tag; on other saves,
+and for usage 11, it keeps Revit 2024's, a disagreement reported in #2283.
+None of these cloud exports has been checked against desktop Revit
+(`reports/element-framing/RE-507-framing-usage-classes.md`).
 
 **RE-454 (2026-11-13)** puts a beam or brace in the storey of its Reference
 Level, which its record's second counted reference list holds. The storey bind

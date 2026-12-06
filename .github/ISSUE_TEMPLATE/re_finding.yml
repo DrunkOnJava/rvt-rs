@@ -1,7 +1,7 @@
 name: Reverse-engineering finding
 description: Document a reproducible clean-room observation about the RVT on-disk format.
 title: "RE: "
-labels: ["re-finding", "type:research", "needs-triage"]
+labels: ["type:research", "needs-triage"]
 body:
   - type: markdown
     attributes:
