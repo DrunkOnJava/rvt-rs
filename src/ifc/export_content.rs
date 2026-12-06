@@ -72,6 +72,10 @@ pub struct TypedProductionAppend {
     /// The ElementIds of the stair runs whose native graph holds a sketched
     /// run cell (`STAIR_RUN_SKETCHED_FIELD`, #2110).
     pub sketched_runs: std::collections::BTreeSet<u32>,
+    /// The ElementIds of the stairs with no run revit-ifc counts as a flight,
+    /// whose type no export parameter sets (`STAIR_WITHOUT_FLIGHTS_FIELD`,
+    /// #2110).
+    pub stairs_without_flights: std::collections::BTreeSet<u32>,
     /// The standard property sets Revit's export gives each type object, by
     /// the type's ElementId and the STEP name of the type entity
     /// (`IFCWALLTYPE`): its common set's `FireRating` and `LoadBearing`
@@ -964,6 +968,16 @@ pub fn append_typed_production_elements(
                 .any(|(name, _)| name == crate::partition_schema_mvp::STAIR_RUN_SKETCHED_FIELD)
         }) {
             out.sketched_runs.insert(id);
+        }
+        // revit-ifc derives a stair's type from its runs only where no export
+        // parameter of the stair or its type sets one (#2110).
+        if let Some(id) = decoded.id.filter(|_| {
+            let has = |field: &str| decoded.fields.iter().any(|(name, _)| name == field);
+            has(crate::partition_schema_mvp::STAIR_WITHOUT_FLIGHTS_FIELD)
+                && !has(crate::partition_schema_mvp::IFC_PREDEFINED_TYPE_FIELD)
+                && !has(crate::partition_schema_mvp::IFC_EXPORT_AS_FIELD)
+        }) {
+            out.stairs_without_flights.insert(id);
         }
         let family_space = space_by_export_value(&decoded);
         // RE-417: an element redirected to another entity than its category's
