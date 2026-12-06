@@ -335,12 +335,15 @@ fn public_structural_sample_obeys_the_graph_budget_boundary() {
     let scope = SavedMeshScope::All;
     let defaults = SavedMeshLimits::default();
     let limit = |values| defaults.with_max_graph_values(NonZeroUsize::new(values).unwrap());
-    // The sample's largest Saved graph holds 20,292 values: one under it leaves
-    // that graph's bodies to the normal refusal and keeps the others; at it,
-    // the attach is the default one. What is held is how the counts relate,
-    // not the counts, which move with the saved-mesh decoder.
-    let incomplete = attach(&mut file, &body, scope, limit(20_291));
-    let complete = attach(&mut file, &body, scope, limit(20_292));
+    // The largest Saved graph whose refusal changes the attach holds 47,659
+    // values on this sample (probes/examples/probe_2276_saved_graph_boundary.rs
+    // finds it): one under it, the attach replaces fewer bodies; at it, the
+    // attach is the default one. Until #2273 drew framing whose section is not
+    // its rectangle from its saved mesh, refusing that graph changed nothing,
+    // and the boundary was 20,292. What is held is how the counts relate, not
+    // the counts, which move with the saved-mesh decoder.
+    let incomplete = attach(&mut file, &body, scope, limit(47_658));
+    let complete = attach(&mut file, &body, scope, limit(47_659));
     assert!(
         incomplete.1.replaced > 0,
         "a graph under the limit still attaches"
@@ -352,7 +355,7 @@ fn public_structural_sample_obeys_the_graph_budget_boundary() {
     let legacy = legacy(&mut file, &body, scope);
     assert_same_attach(&complete, &legacy);
     assert_same_attach(&attach(&mut file, &body, scope, defaults), &legacy);
-    assert_same_attach(&attach(&mut file, &body, scope, limit(20_291)), &incomplete);
+    assert_same_attach(&attach(&mut file, &body, scope, limit(47_658)), &incomplete);
 }
 
 #[test]
@@ -385,7 +388,7 @@ fn public_structural_sample_retries_after_saved_graphics_cancellation() {
     };
     let scope = SavedMeshScope::All;
     let limits =
-        SavedMeshLimits::default().with_max_graph_values(NonZeroUsize::new(20_292).unwrap());
+        SavedMeshLimits::default().with_max_graph_values(NonZeroUsize::new(47_659).unwrap());
     let token = CancelToken::new();
     let signal = token.clone();
     let control = WalkerControl::default()
@@ -436,8 +439,8 @@ fn public_structural_whole_export_applies_the_saved_graph_limit() {
             _ => None,
         })
     };
-    let under_limit = export(&with_limit(20_291));
-    let at_limit = export(&with_limit(20_292));
+    let under_limit = export(&with_limit(47_658));
+    let at_limit = export(&with_limit(47_659));
     let incomplete = replaced(&under_limit).expect("Saved attach report at the lower limit");
     let complete = replaced(&at_limit).expect("Saved attach report at the boundary");
     assert!(incomplete > 0 && incomplete < complete);
@@ -446,7 +449,7 @@ fn public_structural_whole_export_applies_the_saved_graph_limit() {
         serde_json::to_vec(&at_limit.model).unwrap() == serde_json::to_vec(&default.model).unwrap(),
         "the explicit admitting limit must reproduce the default model"
     );
-    let disabled = export(&with_limit(20_292).with_saved_meshes(SavedMeshChoice::Off));
+    let disabled = export(&with_limit(47_659).with_saved_meshes(SavedMeshChoice::Off));
     assert_eq!(replaced(&disabled), None);
 }
 
@@ -485,8 +488,8 @@ fn public_structural_ifc_cli_uses_the_default_and_explicit_saved_limits() {
     };
     let default = export("default", None);
     let explicit_default = export("explicit-default", Some("1000000"));
-    let below_boundary = export("below-boundary", Some("20291"));
-    let at_boundary = export("at-boundary", Some("20292"));
+    let below_boundary = export("below-boundary", Some("47658"));
+    let at_boundary = export("at-boundary", Some("47659"));
     fs::remove_dir_all(folder).expect("remove the Saved graph CLI test outputs");
     let saved_count = |bytes: &[u8]| {
         let diagnostics: serde_json::Value = serde_json::from_slice(bytes).unwrap();
