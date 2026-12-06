@@ -19,8 +19,9 @@ Usage:
 
 For the elements in a different storey from Revit's it also counts, by
 class, the `LevelBindSource` rvt-rs wrote and how many storeys above (+) or
-below (-) Revit's it put them, each file's storeys ranked by `Elevation`
-(#1842). Counts only: no names or Tags.
+below (-) Revit's it put them, both storeys ranked in Revit's own list by
+`Elevation`; an rvt-rs storey whose name Revit's file does not have counts as
+`not in Revit's` (#1842). Counts only: no names or Tags.
 
 `-v` prints the elements whose storeys differ. Revit writes a multistory
 stair and its railings once per storey under one `Tag`; `--any-copy`
@@ -108,7 +109,7 @@ def main():
         return
     revit_model = ifcopenshell.open(args[1])
     theirs = storeys(revit_model, every=any_copy)
-    our_ranks, their_ranks = storey_ranks(ours), storey_ranks(revit_model)
+    their_ranks = storey_ranks(revit_model)
     verdicts = collections.Counter()
     differ = collections.Counter()
     by_source = collections.Counter()
@@ -129,9 +130,9 @@ def main():
             verdicts["a different storey from Revit's"] += 1
             differ[element.is_a()] += 1
             offset = (
-                f"{our_ranks[mine] - their_ranks[revit]:+d}"
-                if mine in our_ranks and revit in their_ranks
-                else "?"
+                f"{their_ranks[mine] - their_ranks[revit]:+d}"
+                if mine in their_ranks and revit in their_ranks
+                else "not in Revit's"
             )
             by_source[(element.is_a(), bind_source(element), offset)] += 1
             if verbose:
