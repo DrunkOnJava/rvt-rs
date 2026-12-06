@@ -855,6 +855,10 @@ pub const LANDING_LINE_TOLERANCE_FEET: f64 = 1e-6;
 /// flight's predefined type
 /// ([`crate::native_stairs::flight_predefined_type`]).
 pub const STAIR_RUN_SHAPE_FIELD: &str = "m_stair_run_shape";
+/// Set on a stair run whose native graph holds one run cell, a sketched one
+/// ([`crate::native_stairs::SKETCHED_RUN_CELL`], #2110): its flight's type
+/// is one Revit 27.3's export writes `USERDEFINED` on a Revit 2027 save.
+pub const STAIR_RUN_SKETCHED_FIELD: &str = "m_stair_run_sketched";
 
 /// Field naming the `IfcStairTypeEnum` value a stair's runs and landings
 /// give it ([`crate::native_stairs::stair_predefined_type`], #323).
@@ -882,9 +886,10 @@ pub const BRACE_TYPE_REVIT_VERSIONS: &[u32] = &[2027];
 pub const BRACE_TYPE_FIELD: &str = "m_brace_type";
 
 /// The releases on which a framing instance's stored usage
-/// ([`STRUCT_USAGE_FIELD`]) types it as a joist (RE-507): Revit 2026's IFC4
+/// ([`STRUCT_USAGE_FIELD`]) gives its class (RE-507): Revit 2026's IFC4
 /// export of `rst_basic`'s own 2026 save writes each of its 198 framing
-/// instances with usage 4 as `IfcBeam` `JOIST`, by Tag, and on its type. Revit
+/// instances with usage 4 as `IfcBeam` `JOIST` and each of its 102 with usage
+/// 5 as `IfcMember` `PURLIN`, by Tag, and on their types. Revit
 /// 2024 cannot open a 2026 save, so a 2026 exporter's is the only export such
 /// a save has; Revit 2024's exports of earlier saves write them `BEAM`. No
 /// export of a 2025 or 2027 save is held, so neither release is taken
