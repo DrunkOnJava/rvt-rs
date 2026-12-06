@@ -13,8 +13,9 @@ answer. New issues arrive from the issue forms with `needs-triage`.
 
 1. Questions go to [Discussions](https://github.com/DrunkOnJava/rvt-rs/discussions),
    with a link. An issue that duplicates another is closed with a link to it.
-2. Every open issue carries a `type:*`, an `area:*` and a `priority:*` label.
-   `needs-triage` comes off when they are set.
+2. Every open issue carries a `type:*` and a `priority:*` label, and an `area:*`
+   label unless its type is `type:ci`, `type:docs`, `type:release` or
+   `type:project-management`. `needs-triage` comes off when they are set.
 3. An issue with a user-facing acceptance criterion (an element, a property, a
    geometry residual against Revit's own export) goes into the milestone it
    serves. Format research with no such criterion stays open and unscheduled, so
@@ -36,16 +37,26 @@ answer. New issues arrive from the issue forms with `needs-triage`.
 
 | Label | Meaning |
 |---|---|
-| `type:bug`, `type:feature`, `type:research`, `type:docs`, `type:test`, `type:ci`, `type:release`, `type:security`, `type:project-management` | What kind of work it is. |
-| `area:*` | The part of the code it touches: `elements`, `partitions`, `geometry`, `ifc`, `reader`, `writer`, `walker`, `python`, `cli`, `viewer`, `corpus`, `docs`, `ci`, `github`, `product`. |
-| `priority:P0` to `priority:P3` | P0 is reserved for immediate release or security impact. P1 is work the beta path needs, P2 quality and hardening, P3 follow-up after the core milestones. |
-| `re-finding`, `research-critical` | A new on-disk format finding. `research-critical` is gated on format evidence or an oracle, and is not a release or security blocker. |
+| `type:bug` | Something rvt-rs does wrong: a wrong value, a crash, a regression. |
+| `type:feature` | A capability rvt-rs doesn't have yet. |
+| `type:research` | Reverse engineering of the file format, or a measurement that has no output change yet. New on-disk findings use it too. |
+| `type:docs` | Documentation and user guidance. |
+| `type:test` | Tests, fixtures, corpora and validation. |
+| `type:ci` | CI, workflows, repository automation and settings, and the container image. |
+| `type:release` | Release packaging, provenance and checking what ships. |
+| `type:security` | Security, supply chain, privacy and network safety. |
+| `type:project-management` | Planning, triage and how contributions work. |
+| `area:*` | The part of the code it touches: `elements`, `partitions`, `geometry`, `ifc`, `reader`, `writer`, `walker`, `python`, `cli`, `viewer`, `corpus`, `product`. |
+| `priority:P0` to `priority:P3` | P0 is reserved for immediate release or security impact. P1 is work the beta path needs, P2 quality and hardening, P3 follow-up after the core milestones. Format research with no user-facing criterion stays unscheduled (rule 3). |
 | `good first issue`, `help wanted` | Small, self-contained tasks for newcomers, and work where outside help is wanted. |
-| `needs-triage` | Not yet triaged. |
+| `needs-triage` | Not yet triaged; the issue forms set it. |
 | `community` | A pull request or issue from outside the maintainers. |
 | `needs-split` | Too large to review whole; to be split into per-capability pull requests. |
-| `dependencies` with an ecosystem label | Dependabot's pull requests. |
-| `question`, `duplicate`, `invalid`, `wontfix` | How an issue was resolved without work. |
+| `dependencies` | Dependabot's pull requests, with `area:viewer`, `area:python` or `type:ci` where the dependency belongs to one. |
+| `ready-when-green`, `land` | Workflow labels the maintainer's scripts set: a draft whose code is complete, and the go-ahead to land. |
+| `fuzz-crash`, `scheduled:*` | Opened by automation: a crash the nightly fuzz run found, and a scheduled check that failed. |
+
+An issue closed without work says why in its closing comment: GitHub's "not planned" or "duplicate" close, with a link.
 
 ### Milestones
 
@@ -456,7 +467,13 @@ accept is not caught, and the maintainers read a change to `src/` before it land
   drawn from their saved meshes on every save; and `rac_basic`'s 243274 (a saved mesh
   against the 2025 save's roof extrusion) left it when RE-458 drew it from its sketch's
   section on 2026 and 2027. A roof added back would be one more than the list holds and
-  fail. That list only shrinks too: the same CI step holds it to those five or fewer. Any other body that differs from the 2025 save fails; a difference on a release
+  fail. That list only shrinks too: the same CI step holds it to those five or fewer.
+  A third list, `CLASS_BY_RELEASE` (Griffin, 2026-12-06, "Allow those 102"), names
+  the elements a later save writes in another class than its earlier saves, as that
+  release's own export does: `rst_basic`'s 102 framing members of stored usage 5,
+  `IfcMember` `PURLIN` on its 2026 save where its 2024 and 2025 saves have `IfcBeam`
+  (RE-507 §7). Each is still compared field by field, the count must be exact, and
+  the same CI step fails on any entry, change or count it does not hold. Any other body that differs from the 2025 save fails; a difference on a release
   or sample not pinned is the maintainer's decision, not a new entry.
 - The output carries, for rac_advanced's ceiling 147534, floor 139803 and roof
   201262 and the other elements whose sketch holds an arc (`ARC_OWNERS`), the
@@ -1141,7 +1158,7 @@ At every release, and at least monthly, run
 below against the repository and exits 1 if any check fails, and each failing
 line names what to fix (its rulesets check needs an admin token). The list:
 
-1. Every open issue has its labels and, where it has acceptance criteria, a
+1. Every open issue has its labels (rule 2 of Triage) and, where it has acceptance criteria, a
    milestone; closed milestones have no open issues.
 2. No stale branches remain on the remote (`delete_branch_on_merge` is on; a
    branch of a closed pull request is deleted with a note where its commits

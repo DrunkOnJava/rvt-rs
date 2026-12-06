@@ -498,7 +498,9 @@ pub static FOUNDATION_SLAB: Mapping = Mapping {
 /// reporter's Revit 2027 structural model (counts only), of 915 framing
 /// instances the 485 with stored usage 3 (Girder in Revit's schedule) and the
 /// 429 with 6 (Other) are `IfcBeam` in Revit's export, and the one with 8
-/// (Horizontal Bracing) is `IfcMember`. No other value is observed to move.
+/// (Horizontal Bracing) is `IfcMember`. The only evidence is that Revit 2027
+/// save; the rule has no release gate. [`BRACE_USAGE`] is the one other value
+/// observed to move (#2283).
 pub const HORIZONTAL_BRACING_USAGE: u64 = 8;
 
 /// A horizontal bracing, which Revit's export writes as `IfcMember` and not as
@@ -528,13 +530,77 @@ pub static HORIZONTAL_BRACING_BRACE: Mapping = Mapping {
     predefined_type: Some("BRACE"),
 };
 
+/// The structural usage a framing instance's record stores for the braces
+/// Revit's IFC4 exports write as `IfcMember` `BRACE` (#2283, RE-507). Read from the
+/// files, not from the API's enumeration: by Tag, `rst_advanced` 2019's 22
+/// framing instances with usage 12 are exactly the 22 `IfcMember` `BRACE` of
+/// Revit 2024's export (24.3.60) and of Revit 2026's (26.5.0.14, upgrading the
+/// file), all of one hollow-section type. The two engines disagree on other
+/// usages: the 4 of that type with usage 11 are `IfcBeam` in Revit 2024's and
+/// `IfcMember` `CHORD` in Revit 2026's, so usage 11 stays a beam. How Revit
+/// 2024 classes a brace is a native call that isn't open source; Autodesk's
+/// exporter source of 2025 on swaps a framing instance's category for its
+/// usage's sub-category (`ExporterUtil.GetSpecificCategoryForElement`). The only
+/// other files that hold usage 12 are `rst_advanced` 2015 and `rst_basic` 2015
+/// (22 each), which no Revit IFC4 export here covers.
+pub const BRACE_USAGE: u64 = 12;
+
+/// A framing instance with [`BRACE_USAGE`], written as Revit 2024's export of
+/// `rst_advanced` 2019 writes its 22: `IfcMember` with `BRACE` on the
+/// occurrence and on its `IfcMemberType` (#2283). On a save of
+/// [`PREDEFINED_TYPE_LEFT_OUT_FROM`] or later the occurrence of a member
+/// writes none ([`predefined_type_left_out`]) and only the type takes it.
+pub static BRACE_MEMBER: Mapping = Mapping {
+    revit_class: "StructuralFraming",
+    ifc_type: "IFCMEMBER",
+    predefined_type: Some("BRACE"),
+};
+
+/// The structural usage a framing instance's record stores for the joists
+/// Revit 2026's IFC4 export writes as `IfcBeam` `JOIST` (RE-507): by Tag, the
+/// 198 framing instances of `rst_basic`'s own 2026 save with usage 4 are
+/// exactly that export's 198 `JOIST`, on occurrence and type. Revit 2024's
+/// exports of the 2024 save of `rst_basic` and of `rst_advanced`'s 2019 save
+/// write their usage-4 framing as `BEAM`, so the class follows the usage only
+/// on the releases of `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`, the
+/// ones a Revit 2024 export cannot exist for.
+pub const JOIST_USAGE: u64 = 4;
+
+/// A framing instance with [`JOIST_USAGE`] on a save of
+/// `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`: `IfcBeam` `JOIST`, as
+/// Revit 2026's export of `rst_basic`'s own 2026 save writes its 198.
+pub static JOIST_BEAM: Mapping = Mapping {
+    revit_class: "StructuralFraming",
+    ifc_type: "IFCBEAM",
+    predefined_type: Some("JOIST"),
+};
+
+/// The structural usage a framing instance's record stores for the purlins
+/// Revit 2026's IFC4 export writes as `IfcMember` `PURLIN` (RE-507): by Tag,
+/// the 102 framing instances of `rst_basic`'s own 2026 save with usage 5 are
+/// exactly that export's 102 `PURLIN` members, on occurrence and type. Revit
+/// 2024's export of `rst_basic`'s 2024 save writes them `IfcBeam` `BEAM`, so
+/// the class follows the usage only on the releases of
+/// `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`.
+pub const PURLIN_USAGE: u64 = 5;
+
+/// A framing instance with [`PURLIN_USAGE`] on a save of
+/// `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`: `IfcMember` `PURLIN`,
+/// as Revit 2026's export of `rst_basic`'s own 2026 save writes its 102.
+pub static PURLIN_MEMBER: Mapping = Mapping {
+    revit_class: "StructuralFraming",
+    ifc_type: "IFCMEMBER",
+    predefined_type: Some("PURLIN"),
+};
+
 /// [`lookup`] for an element whose record names its own class
 /// (`record_class`, RE-76) and, for a framing instance, its structural usage:
 /// a floor of the Structural Foundations category is a slab
 /// ([`FOUNDATION_SLAB`]), where an isolated or wall footing, a family instance
 /// or a `ContFooting`, stays the category's footing; a framing instance whose
 /// usage is [`HORIZONTAL_BRACING_USAGE`] is a member
-/// ([`HORIZONTAL_BRACING_MEMBER`]), where every other stays a beam (#1841).
+/// ([`HORIZONTAL_BRACING_MEMBER`], #1841), and so is one whose usage is
+/// [`BRACE_USAGE`] ([`BRACE_MEMBER`], #2283), where every other stays a beam.
 pub fn lookup_for_record(
     revit_class: &str,
     record_class: Option<&str>,
@@ -545,6 +611,9 @@ pub fn lookup_for_record(
     }
     if revit_class == "StructuralFraming" && structural_usage == Some(HORIZONTAL_BRACING_USAGE) {
         return Some(&HORIZONTAL_BRACING_MEMBER);
+    }
+    if revit_class == "StructuralFraming" && structural_usage == Some(BRACE_USAGE) {
+        return Some(&BRACE_MEMBER);
     }
     lookup(revit_class)
 }
@@ -1239,6 +1308,56 @@ pub fn predefined_type_left_out(ifc_type: &str, revit_version: Option<u32>) -> b
             .iter()
             .chain(PREDEFINED_TYPE_LEFT_OUT_CLASSES_FROM_SOURCE.iter())
             .any(|class| class.eq_ignore_ascii_case(ifc_type))
+}
+
+/// The first release whose saves have a flight type that rvt-rs would write
+/// `NOTDEFINED` written `USERDEFINED` instead, with `NOTDEFINED` as its
+/// `ElementType` (#2110). Three IFC4 exports of a Revit 2027 structural model, by
+/// Revit 27.3 and 27.4, write every such type so (#2110, counts only: 1 flight type
+/// of 3, and 2 stair types of 3). Autodesk's public exporter source (revit-ifc,
+/// `Source/Revit.IFC.Export/Utility/IFCExportInfoPair.cs`, CLEANROOM.md source 5,
+/// cited and not quoted) turns a predefined type assigned as `NOTDEFINED` into
+/// `USERDEFINED` and keeps the value, which `IFCInstanceExporter.SetElementType`
+/// writes as `ElementType`, from its tag `IFC_v27.3.0.12`; the tags `IFC_v24.3.40`
+/// to `IFC_v27.0.1.1` read do not. It applies only where the exporter assigns
+/// `NOTDEFINED`: a type with no value set keeps none, and
+/// `GetPredefinedTypeOrDefault` writes `NOTDEFINED` without that step, which is why
+/// the held-out 2027 exports keep `NOTDEFINED` on wall, railing, furniture and
+/// proxy types (their exporter is taken to be 27.3 or later from a separate change at
+/// the same tag, which leaves their occurrences without a `PredefinedType`, #1692;
+/// their headers are not read). `StairsExporter.ExportStairsAsContainer` assigns a
+/// flight type the shape `GetValidatedStairFlightType` names, `NOTDEFINED` for a run
+/// style it cannot name. On the 15 stair models Measure scores, every stair flight's
+/// `PredefinedType` equals Revit's, paired by Tag (`predefined_types_vs_ifc`), and the
+/// flight type objects' tallies are equal (Measure 47625249630); on the 2027 model the
+/// 9 flights whose types rvt-rs writes `NOTDEFINED` are the 9 Revit writes
+/// `USERDEFINED`. rvt-rs reads a run's style only as straight or spiral, so a winder
+/// run, which revit-ifc names `WINDER`, would be `NOTDEFINED` too: the step is taken
+/// only for a type all of whose flights are runs whose native graph holds a sketched
+/// run cell (`native_stairs::SKETCHED_RUN_CELL`, `IfcModel::sketched_runs`),
+/// the style revit-ifc leaves `NOTDEFINED`. That cell is measured on one building,
+/// the BIM4LCA timber office's two runs Revit 24.0.5 writes `NOTDEFINED`; the 2027
+/// model's runs' cells are not read (RE-217 §14). Stair types are not taken:
+/// since #2297 the BIM4LCA housing's half-turn stairs carry Revit's
+/// `HALF_TURN_STAIR` type, but the `NOTDEFINED` stair types there include
+/// floors and ladders written as `IfcStair`, and the revit-ifc path that
+/// types those, and whether it hands over `NOTDEFINED`, is not read. An exporter build
+/// older than 27.3 writes `NOTDEFINED` on a 2027 save, and the file does not say
+/// which exporter read it; no such export is held. A 2027 save can only be exported
+/// by Revit 2027 or later, as #1472 found.
+pub const UNNAMED_FLIGHT_TYPE_USERDEFINED_FROM: u32 = 2027;
+
+/// The type entities [`UNNAMED_FLIGHT_TYPE_USERDEFINED_FROM`] applies to.
+pub const UNNAMED_TYPE_USERDEFINED_CLASSES: [&str; 1] = ["IFCSTAIRFLIGHTTYPE"];
+
+/// Whether a `type_entity` that rvt-rs would write `NOTDEFINED` in a file Revit
+/// `revit_version` saved is written `USERDEFINED`, with `NOTDEFINED` as its
+/// `ElementType` (#2110).
+pub fn unnamed_type_written_userdefined(type_entity: &str, revit_version: Option<u32>) -> bool {
+    revit_version.is_some_and(|version| version >= UNNAMED_FLIGHT_TYPE_USERDEFINED_FROM)
+        && UNNAMED_TYPE_USERDEFINED_CLASSES
+            .iter()
+            .any(|class| class.eq_ignore_ascii_case(type_entity))
 }
 
 /// Look up the IFC entity type a "IFC Export As" override value names.
