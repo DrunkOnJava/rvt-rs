@@ -457,6 +457,9 @@ pub struct TypeObject {
     type_id: u32,
     tail: String,
     predefined: String,
+    /// Made `USERDEFINED` from `NOTDEFINED` (#2110): its `ElementType` is
+    /// `NOTDEFINED`, the value it was given.
+    userdefined_from_notdefined: bool,
     global_id: Option<String>,
     first_element: u32,
 }
@@ -557,11 +560,22 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
         ) else {
             continue;
         };
-        let Some((entity_name, tail)) =
+        let Some((entity_name, mut tail)) =
             type_entity_for(&ifc_type.to_ascii_uppercase(), predefined_type.as_deref())
         else {
             continue;
         };
+        // #2110: from 2027 a stair or flight type left `NOTDEFINED` is
+        // `USERDEFINED`, as Revit 27.3's export writes it; its `ElementType`
+        // is set where the type is emitted.
+        let unnamed_userdefined = tail == ".NOTDEFINED."
+            && super::category_map::unnamed_type_written_userdefined(
+                &entity_name,
+                model.global_ids.revit_version,
+            );
+        if unnamed_userdefined {
+            tail = ".USERDEFINED.".into();
+        }
         // RE-167: Revit writes a type object per original symbol, with
         // that symbol's GlobalId and the instance's symbol's Tag.
         let global_id = type_guid
@@ -654,10 +668,15 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
                     elements: vec![entity_idx],
                     type_id: *type_id,
                     tail,
-                    predefined: predefined_type
-                        .as_deref()
-                        .and_then(step_enum_token)
-                        .unwrap_or_else(|| "NOTDEFINED".into()),
+                    userdefined_from_notdefined: unnamed_userdefined,
+                    predefined: if unnamed_userdefined {
+                        "USERDEFINED".into()
+                    } else {
+                        predefined_type
+                            .as_deref()
+                            .and_then(step_enum_token)
+                            .unwrap_or_else(|| "NOTDEFINED".into())
+                    },
                     global_id,
                     first_element: element_id,
                 });
@@ -704,6 +723,7 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
             type_id: 0,
             tail: String::new(),
             predefined: String::new(),
+            userdefined_from_notdefined: false,
             global_id: None,
             first_element: u32::MAX,
         });
@@ -4889,6 +4909,7 @@ impl StepWriter<'_> {
                 tag,
                 tail,
                 predefined,
+                userdefined_from_notdefined,
                 global_id,
                 elements,
                 property_sets,
@@ -4948,7 +4969,12 @@ impl StepWriter<'_> {
             // An unnamed type (an `IfcSpaceType` whose type name is empty)
             // still states it, as an empty label, since the rule asks that
             // the attribute exist.
-            let element_type = if predefined == "USERDEFINED" {
+            // #2110: a stair or flight type made `USERDEFINED` from
+            // `NOTDEFINED` states the value it was given, as Revit 27.3's
+            // export does.
+            let element_type = if *userdefined_from_notdefined {
+                "'NOTDEFINED'".into()
+            } else if predefined == "USERDEFINED" {
                 format!("'{}'", escape(name))
             } else {
                 "$".into()

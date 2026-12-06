@@ -1292,6 +1292,37 @@ pub fn predefined_type_left_out(ifc_type: &str, revit_version: Option<u32>) -> b
             .any(|class| class.eq_ignore_ascii_case(ifc_type))
 }
 
+/// The first release whose saves have a stair or flight type that rvt-rs would
+/// write `NOTDEFINED` written `USERDEFINED` instead, with `NOTDEFINED` as its
+/// `ElementType` (#2110). Three IFC4 exports of a Revit 2027 structural model, by
+/// Revit 27.3 and 27.4, write every such type so (#2110, counts only: 2 stair types
+/// and 1 flight type, of 3 each). Autodesk's public exporter source (revit-ifc,
+/// `Source/Revit.IFC.Export/Utility/IFCExportInfoPair.cs`, CLEANROOM.md source 5,
+/// cited and not quoted) turns a predefined type given as `NOTDEFINED` into
+/// `USERDEFINED` and keeps the value it was given, which `SetElementType` writes as
+/// `ElementType`, from its tag `IFC_v27.3.0.12`; the tags `IFC_v24.3.40` to
+/// `IFC_v27.0.1.1` read do not. `StairsExporter.ExportStairsAsContainer` gives a
+/// stair type with no predefined type set the shape `GetValidatedStairType` names,
+/// and a flight type the one `GetValidatedStairFlightType` names, each `NOTDEFINED`
+/// for a shape it cannot name. The 2027 exports Measure holds out (the same 27.3
+/// step leaves their occurrences without a `PredefinedType`, #1692) name every stair
+/// and flight type they hold, so they do not contradict it. A 2027 save can only be
+/// exported by Revit 2027 or later, as #1472 found.
+pub const UNNAMED_STAIR_TYPE_USERDEFINED_FROM: u32 = 2027;
+
+/// The type entities [`UNNAMED_STAIR_TYPE_USERDEFINED_FROM`] applies to.
+pub const UNNAMED_STAIR_TYPE_CLASSES: [&str; 2] = ["IFCSTAIRTYPE", "IFCSTAIRFLIGHTTYPE"];
+
+/// Whether a `type_entity` that rvt-rs would write `NOTDEFINED` in a file Revit
+/// `revit_version` saved is written `USERDEFINED`, with `NOTDEFINED` as its
+/// `ElementType` (#2110).
+pub fn unnamed_type_written_userdefined(type_entity: &str, revit_version: Option<u32>) -> bool {
+    revit_version.is_some_and(|version| version >= UNNAMED_STAIR_TYPE_USERDEFINED_FROM)
+        && UNNAMED_STAIR_TYPE_CLASSES
+            .iter()
+            .any(|class| class.eq_ignore_ascii_case(type_entity))
+}
+
 /// Look up the IFC entity type a "IFC Export As" override value names.
 ///
 /// The comparison is case-insensitive because the parameter value is
