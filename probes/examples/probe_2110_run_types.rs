@@ -10,8 +10,14 @@
 //! winder run `WINDER` (CLEANROOM.md source 5), while rvt-rs writes every run
 //! whose shape it does not read as `NOTDEFINED`.
 //!
+//! The run's own record is printed too: revit-ifc reads a flight's style
+//! from the run (`StairsRun.StairsRunStyle`), not its treads, so each root
+//! member holding an integer is listed, to find one that splits the
+//! office's straight, spiral and `NOTDEFINED` runs.
+//!
 //! Output, per `StairsRun` record, then a count:
 //!   run <id> treads <n> run_types <value,...|none> shape <run_type|none>
+//!   root <id> <member>=<integer> ...
 //!   runs <n> with a shape <n>
 //!
 //! Usage:
@@ -35,6 +41,7 @@ fn main() -> anyhow::Result<()> {
         ..Options::default()
     };
     let mut runs: BTreeMap<u64, Run> = BTreeMap::new();
+    let mut roots: BTreeMap<u64, Vec<String>> = BTreeMap::new();
     extract_graphs(&mut rf, &options, |record| {
         if record.class_name.as_deref() != Some("StairsRun") {
             return Ok(());
@@ -53,6 +60,16 @@ fn main() -> anyhow::Result<()> {
             .map(|t| t.get("m_runType").and_then(Fv::as_i64))
             .collect();
         runs.insert(record.identity.element_id, (treads.len(), values));
+        if let Some(root) = graph.objects.first() {
+            let members: Vec<String> = root
+                .fields
+                .as_object()
+                .into_iter()
+                .flat_map(|object| object.iter())
+                .filter_map(|(name, value)| Some(format!("{name}={}", value.as_i64()?)))
+                .collect();
+            roots.insert(record.identity.element_id, members);
+        }
         Ok(())
     })?;
     let ids: BTreeSet<u64> = runs.keys().copied().collect();
@@ -73,6 +90,9 @@ fn main() -> anyhow::Result<()> {
             "run {id} treads {treads} run_types {} shape {shape}",
             values.join(",")
         );
+        if let Some(members) = roots.get(id) {
+            println!("root {id} {}", members.join(" "));
+        }
     }
     println!("runs {} with a shape {}", runs.len(), shapes.len());
     Ok(())
