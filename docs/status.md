@@ -1442,6 +1442,19 @@ neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
 
+**RE-507 (2026-12-06)** writes a framing instance whose stored structural
+usage is 12 as an `IfcMember` with `BRACE` on the occurrence and its type (on
+a 2027 or later save on the type only, as for every member). Two cloud exports
+of `rst_advanced`'s 2019 save, by Revit 2024 and by Revit 2026, write its 22
+framing instances of usage 12 as `IfcMember` `BRACE`, exactly by Tag; `BRACE`
+on the occurrence is measured on that save alone. A framing member takes a
+beam's line and mesh values in `Pset_MemberCommon` and
+`Qto_MemberBaseQuantities` (#2284). Revit 2026 also writes usage 4 as `JOIST`,
+5 as an `IfcMember` `PURLIN` and 11 as an `IfcMember` `CHORD`, where Revit 2024
+writes `IfcBeam` `BEAM`; rvt-rs keeps Revit 2024's for those, a disagreement
+reported in #2283. Neither cloud export has been checked against desktop Revit
+(`reports/element-framing/RE-507-framing-usage-classes.md`).
+
 **RE-454 (2026-11-13)** puts a beam or brace in the storey of its Reference
 Level, which its record's second counted reference list holds. The storey bind
 read the first list alone, so on each BIM4LCA timber office file 63 beams were
