@@ -1331,7 +1331,13 @@ pub fn predefined_type_left_out(ifc_type: &str, revit_version: Option<u32>) -> b
 /// `PredefinedType` equals Revit's, paired by Tag (`predefined_types_vs_ifc`), and the
 /// flight type objects' tallies are equal (Measure 47625249630); on the 2027 model the
 /// 9 flights whose types rvt-rs writes `NOTDEFINED` are the 9 Revit writes
-/// `USERDEFINED`. Stair types are not taken: on four BIM4LCA housing files rvt-rs
+/// `USERDEFINED`. rvt-rs reads a run's style only as straight or spiral, so a winder
+/// run, which revit-ifc names `WINDER`, would be `NOTDEFINED` too: the step is taken
+/// only for a type all of whose flights are runs whose native graph holds a sketched
+/// run cell ([`crate::native_stairs::SKETCHED_RUN_CELL`], `IfcModel::sketched_runs`),
+/// the style revit-ifc leaves `NOTDEFINED`. That cell is measured on one building,
+/// the BIM4LCA timber office's two runs Revit 24.0.5 writes `NOTDEFINED`; the 2027
+/// model's runs' cells are not read (RE-217 §14). Stair types are not taken: on four BIM4LCA housing files rvt-rs
 /// writes no `HALF_TURN_STAIR` type object and one more `NOTDEFINED` one than
 /// Revit's export (#2297), and a 2027 save would make that one a wrong
 /// `USERDEFINED`. An exporter build

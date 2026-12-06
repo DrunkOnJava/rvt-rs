@@ -855,6 +855,10 @@ pub const LANDING_LINE_TOLERANCE_FEET: f64 = 1e-6;
 /// flight's predefined type
 /// ([`crate::native_stairs::flight_predefined_type`]).
 pub const STAIR_RUN_SHAPE_FIELD: &str = "m_stair_run_shape";
+/// Set on a stair run whose native graph holds one run cell, a sketched one
+/// ([`crate::native_stairs::SKETCHED_RUN_CELL`], #2110): its flight's type
+/// is one Revit 27.3's export writes `USERDEFINED` on a Revit 2027 save.
+pub const STAIR_RUN_SKETCHED_FIELD: &str = "m_stair_run_sketched";
 
 /// Field naming the `IfcStairTypeEnum` value a stair's runs and landings
 /// give it ([`crate::native_stairs::stair_predefined_type`], #323).

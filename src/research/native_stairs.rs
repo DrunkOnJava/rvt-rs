@@ -257,8 +257,30 @@ pub fn native_run_shapes(
     rf: &mut RevitFile,
     runs: &BTreeSet<u64>,
 ) -> anyhow::Result<BTreeMap<u64, RunShape>> {
+    Ok(native_run_reads(rf, runs)?.0)
+}
+
+/// The run cell class of a sketched run (#2110): a `StairsRun` record's
+/// graph holds one run cell, whose class is the run's style
+/// (`StairsStraightRunCell`, `StairsSpiralRunCell`, `StairsSketchedRunCell`
+/// or `StairsWinderRunCell`). On the 15 models with a Revit export that hold
+/// stairs, every run with a straight cell is a `STRAIGHT` flight, every one
+/// with a spiral cell `SPIRAL` (5), and every one with a sketched cell
+/// `NOTDEFINED` (the BIM4LCA timber office's 2, as built and at permit;
+/// Measure 47638192794, RE-217 §14). revit-ifc's
+/// `StairsExporter.GetValidatedStairFlightType` names a flight by its run's
+/// style and has no name for a sketched one (CLEANROOM.md source 5).
+pub const SKETCHED_RUN_CELL: &str = "StairsSketchedRunCell";
+
+/// [`native_run_shapes`], and the runs in `runs` whose graph holds one run
+/// cell, a [`SKETCHED_RUN_CELL`], read in the same pass.
+pub fn native_run_reads(
+    rf: &mut RevitFile,
+    runs: &BTreeSet<u64>,
+) -> anyhow::Result<(BTreeMap<u64, RunShape>, BTreeSet<u64>)> {
+    let mut sketched = BTreeSet::new();
     if runs.is_empty() {
-        return Ok(BTreeMap::new());
+        return Ok((BTreeMap::new(), sketched));
     }
     let options = Options {
         selected_ids: runs.clone(),
@@ -272,6 +294,15 @@ pub fn native_run_shapes(
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
+        let cells: Vec<&str> = graph
+            .objects
+            .iter()
+            .filter(|o| o.class_name.ends_with("RunCell"))
+            .map(|o| o.class_name.as_str())
+            .collect();
+        if cells == [SKETCHED_RUN_CELL] {
+            sketched.insert(record.identity.element_id);
+        }
         let treads: Vec<&Fv> = graph
             .objects
             .iter()
@@ -328,7 +359,7 @@ pub fn native_run_shapes(
         }
         Ok(())
     })?;
-    Ok(out)
+    Ok((out, sketched))
 }
 
 /// The `IfcStairTypeEnum` values [`stair_predefined_type`] gives.

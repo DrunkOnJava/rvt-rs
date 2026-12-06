@@ -830,6 +830,7 @@ fn step_writer_handles_adversarial_model_strings() {
             element_type_materials: Default::default(),
             element_type_ids: Default::default(),
             framing_members: Default::default(),
+            sketched_runs: Default::default(),
             type_property_sets: Default::default(),
             type_entity_sets: Default::default(),
             material_constituent_sets: Vec::new(),

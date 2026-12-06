@@ -560,22 +560,11 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
         ) else {
             continue;
         };
-        let Some((entity_name, mut tail)) =
+        let Some((entity_name, tail)) =
             type_entity_for(&ifc_type.to_ascii_uppercase(), predefined_type.as_deref())
         else {
             continue;
         };
-        // #2110: from 2027 a flight type left `NOTDEFINED` is
-        // `USERDEFINED`, as Revit 27.3's export writes it; its `ElementType`
-        // is set where the type is emitted.
-        let unnamed_userdefined = tail == ".NOTDEFINED."
-            && super::category_map::unnamed_type_written_userdefined(
-                &entity_name,
-                model.global_ids.revit_version,
-            );
-        if unnamed_userdefined {
-            tail = ".USERDEFINED.".into();
-        }
         // RE-167: Revit writes a type object per original symbol, with
         // that symbol's GlobalId and the instance's symbol's Tag.
         let global_id = type_guid
@@ -668,19 +657,43 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
                     elements: vec![entity_idx],
                     type_id: *type_id,
                     tail,
-                    userdefined_from_notdefined: unnamed_userdefined,
-                    predefined: if unnamed_userdefined {
-                        "USERDEFINED".into()
-                    } else {
-                        predefined_type
-                            .as_deref()
-                            .and_then(step_enum_token)
-                            .unwrap_or_else(|| "NOTDEFINED".into())
-                    },
+                    userdefined_from_notdefined: false,
+                    predefined: predefined_type
+                        .as_deref()
+                        .and_then(step_enum_token)
+                        .unwrap_or_else(|| "NOTDEFINED".into()),
                     global_id,
                     first_element: element_id,
                 });
             }
+        }
+    }
+    // #2110: from 2027 a flight type left `NOTDEFINED` is `USERDEFINED`, as
+    // Revit 27.3's export writes it, where every flight it types is a run
+    // whose native graph holds a sketched run cell; its `ElementType` is set
+    // where the type is emitted. A type with a flight of another or unread
+    // style stays `NOTDEFINED` (fail closed).
+    let element_id_of = |index: usize| match &model.entities[index] {
+        IfcEntity::BuildingElement {
+            type_guid: Some(tag),
+            ..
+        } => tag.parse::<u32>().ok(),
+        _ => None,
+    };
+    for group in &mut groups {
+        if group.tail == ".NOTDEFINED."
+            && super::category_map::unnamed_type_written_userdefined(
+                &group.entity,
+                model.global_ids.revit_version,
+            )
+            && !group.elements.is_empty()
+            && group.elements.iter().all(|&index| {
+                element_id_of(index).is_some_and(|id| model.sketched_runs.contains(&id))
+            })
+        {
+            group.tail = ".USERDEFINED.".into();
+            group.predefined = "USERDEFINED".into();
+            group.userdefined_from_notdefined = true;
         }
     }
     let mut rooms: Vec<TypeObject> = Vec::new();
