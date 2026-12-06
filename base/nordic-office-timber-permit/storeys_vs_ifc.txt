@@ -1,0 +1,16 @@
+10521 elements, 391 not on a storey
+    141  IfcSanitaryTerminal
+     98  IfcFurniture
+     58  IfcWasteTerminal
+     51  IfcElectricAppliance
+     40  IfcFireSuppressionTerminal
+      2  IfcBuildingElementProxy
+      1  IfcAirTerminal
+against Revit's export:
+  10464  same storey as Revit's
+     44  on a storey; Revit contains it in <IfcSpace>
+      4  a different storey from Revit's
+  different, by type: IfcRamp 4
+  different, by type, LevelBindSource and storeys from Revit's:
+        4  IfcRamp | partition_element_record_reference_list | +1
+exit 0

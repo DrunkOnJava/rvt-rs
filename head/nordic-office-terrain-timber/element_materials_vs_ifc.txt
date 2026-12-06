@@ -1,0 +1,14 @@
+elements Revit gives materials: 17
+of those, rvt-rs gives materials: 15, the same set: 14
+different sets by Revit entity: {'IfcRailing': 1}
+no materials from rvt-rs, by Revit entity: {'IfcBuildingElementProxy': 1, 'IfcGeographicElement': 1}
+different sets, how: apart 1
+elements sharing an earlier element's Tag, not compared, rvt-rs by entity: {'IfcRampFlight': 5}
+elements sharing an earlier element's Tag, not compared, Revit by entity: {'IfcRampFlight': 5}
+sharing a Tag, paired by Tag and entity, where Revit gives materials: IfcRampFlight same 5
+  IfcRampFlight 1385462: Revit ['<Unnamed>'], rvt-rs ['<Unnamed>']
+  IfcRampFlight 1385641: Revit ['<Unnamed>'], rvt-rs ['<Unnamed>']
+  IfcRampFlight 1385926: Revit ['<Unnamed>'], rvt-rs ['<Unnamed>']
+  IfcRampFlight 1386050: Revit ['<Unnamed>'], rvt-rs ['<Unnamed>']
+  IfcRampFlight 1387294: Revit ['<Unnamed>'], rvt-rs ['<Unnamed>']
+exit 0

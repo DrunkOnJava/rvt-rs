@@ -1,0 +1,10 @@
+glb see-through: 0 elements drawn with both an opaque and a see-through part
+glb see-through: other IFCBUILDINGELEMENTPROXY: 1 nodes, 1 primitives; Category IFCBUILDINGELEMENTPROXY 1
+glb see-through: other IFCGEOGRAPHICELEMENT: 1 nodes, 1 primitives; Category IFCGEOGRAPHICELEMENT 1
+glb see-through: other IFCRAILING: 1 nodes, 1 primitives; Category IFCRAILING 1
+glb see-through: other IFCRAMP: 1 nodes, 1 primitives; Category IFCRAMP 1
+glb see-through: other IFCRAMPFLIGHT: 5 nodes, 5 primitives; <Unnamed> 5
+glb see-through: other IFCSPACE: 9 nodes, 9 primitives; Category IFCSPACE 7, Parking Stripe 2
+glb see-through: other IFCWALL: 2 nodes, 2 primitives; Layer 7f7f7f 1, Layer c0c0c0 1
+glb see-through: other IFCWASTETERMINAL: 11 nodes, 11 primitives; Category IFCWASTETERMINAL 11
+exit 0

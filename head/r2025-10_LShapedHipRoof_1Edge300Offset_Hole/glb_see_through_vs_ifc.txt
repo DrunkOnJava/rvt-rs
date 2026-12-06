@@ -1,0 +1,4 @@
+glb see-through: 0 elements drawn with both an opaque and a see-through part
+glb see-through: other IFCROOF: 1 nodes, 1 primitives; Category IFCROOF 1
+glb see-through: other IFCWALL: 7 nodes, 7 primitives; Layer 7f7f7f 7
+exit 0

@@ -1,0 +1,8 @@
+glb see-through: 0 elements drawn with both an opaque and a see-through part
+glb see-through: other IFCAIRTERMINAL: 7 nodes, 7 primitives; Category IFCAIRTERMINAL 7
+glb see-through: other IFCBUILDINGELEMENTPROXY: 1 nodes, 1 primitives; Category IFCBUILDINGELEMENTPROXY 1
+glb see-through: other IFCDUCTFITTING: 32 nodes, 32 primitives; Category IFCDUCTFITTING 32
+glb see-through: other IFCDUCTSEGMENT: 25 nodes, 25 primitives; Category IFCDUCTSEGMENT 25
+glb see-through: other IFCPIPEFITTING: 3 nodes, 3 primitives; Category IFCPIPEFITTING 3
+glb see-through: other IFCPIPESEGMENT: 6 nodes, 6 primitives; Category IFCPIPESEGMENT 6
+exit 0

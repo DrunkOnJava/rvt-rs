@@ -1,0 +1,1 @@
+96d83b9b10e7eb87a8b2e62d667ba404cf809260 fix(ifc): write a Structural Foundations family instance as IfcSlab #2281 (#2317)

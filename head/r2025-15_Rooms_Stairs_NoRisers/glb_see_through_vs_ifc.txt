@@ -1,0 +1,15 @@
+glb see-through: 0 elements drawn with both an opaque and a see-through part
+glb see-through: other IFCBUILDINGELEMENTPROXY: 9 nodes, 9 primitives; Category IFCBUILDINGELEMENTPROXY 3, Clad - White 3, Wood - Stained 3
+glb see-through: other IFCMEMBER: 2 nodes, 2 primitives; Category IFCMEMBER 2
+glb see-through: other IFCRAILING: 2 nodes, 2 primitives; Category IFCRAILING 2
+glb see-through: other IFCROOF: 1 nodes, 1 primitives; Category IFCROOF 1
+glb see-through: other IFCSPACE: 2 nodes, 2 primitives; Category IFCSPACE 2
+glb see-through: other IFCSTAIRFLIGHT: 1 nodes, 1 primitives; Category IFCSTAIRFLIGHT 1
+glb see-through: other IFCWALL: 5 nodes, 5 primitives; Layer 7f7f7f 5
+glb see-through: door row 1: 0 of 1 within 10 per cent of Revit's see-through area
+glb see-through:   miss door tag=6644 GLB 0.000 ft2 Revit 22.986 ft2
+glb see-through: window row 1: 0 of 3 within 10 per cent of Revit's see-through area
+glb see-through:   miss window tag=12538 GLB 40.748 ft2 Revit 19.625 ft2
+glb see-through:   miss window tag=12560 GLB 40.748 ft2 Revit 19.625 ft2
+glb see-through:   miss window tag=12573 GLB 40.748 ft2 Revit 19.625 ft2
+exit 0

@@ -1,0 +1,11 @@
+arity:
+  schema: IFC4
+  PredefinedType populated: IfcBeam=137, IfcColumn=70, IfcMember=22, IfcSlab=2, IfcWall=4
+  placement composition: 235 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+validate:
+findings 0
+rules:
+findings 0
+property sets:
+sets 696 on 248 objects and types
+findings 0

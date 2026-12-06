@@ -1,0 +1,15 @@
+glb see-through: 0 elements drawn with both an opaque and a see-through part
+glb see-through: other IFCBEAM: 8 nodes, 8 primitives; Wood - Dimensional Lumber 8
+glb see-through: other IFCBUILDINGELEMENTPROXY: 4 nodes, 4 primitives; Category IFCBUILDINGELEMENTPROXY 4
+glb see-through: other IFCCOLUMN: 5 nodes, 5 primitives; M24.10 Sahatavara, määrittelemätön 5
+glb see-through: other IFCGEOGRAPHICELEMENT: 23 nodes, 23 primitives; Category IFCGEOGRAPHICELEMENT 21, Kestopuu 1, Layer 7f7f7f 1
+glb see-through: other IFCMEMBER: 414 nodes, 414 primitives; Aluminium 14, Puu, maalattu valkoinen 400
+glb see-through: other IFCRAILING: 2 nodes, 2 primitives; Category IFCRAILING 2
+glb see-through: other IFCRAMPFLIGHT: 1 nodes, 1 primitives; M15.10 Asfalttipäällysteet, määrittelemätön 1
+glb see-through: other IFCROOF: 1 nodes, 1 primitives; Category IFCROOF 1
+glb see-through: other IFCSLAB: 2 nodes, 2 primitives; Category IFCSLAB 2
+glb see-through: other IFCSPACE: 8 nodes, 8 primitives; Category IFCSPACE 8
+glb see-through: other IFCSTAIRFLIGHT: 1 nodes, 1 primitives; Category IFCSTAIRFLIGHT 1
+glb see-through: other IFCWALL: 22 nodes, 22 primitives; Layer 797773 10, Layer 7f7f7f 2, Layer c3e1ff 4, Layer c49343 2, Layer ded0b1 4
+glb see-through: other IFCWASTETERMINAL: 25 nodes, 25 primitives; Category IFCWASTETERMINAL 25
+exit 0

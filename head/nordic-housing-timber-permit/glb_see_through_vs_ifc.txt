@@ -1,0 +1,40 @@
+glb see-through: 75 elements drawn with both an opaque and a see-through part
+glb see-through: other IFCBEAM: 41 nodes, 41 primitives; Wood - Dimensional Lumber 41
+glb see-through: other IFCBUILDINGELEMENTPROXY: 3 nodes, 3 primitives; Category IFCBUILDINGELEMENTPROXY 1, Parking Stripe 2
+glb see-through: other IFCCOLUMN: 54 nodes, 54 primitives; M21.30 Paikallavalubetonit 5, M22.10 Terästuotteet, ruostumattomat 2, M24.10 Sahatavara, määrittelemätön 47
+glb see-through: other IFCCOVERING: 129 nodes, 129 primitives; Category IFCCOVERING 37, Layer 474644 17, Layer 763a3a 15, Layer c3e1ff 13, Layer d2c197 17, Layer ded0b1 13, Layer f4e30b 13, Metalli, vaaleanharmaa 4
+glb see-through: other IFCELECTRICAPPLIANCE: 41 nodes, 41 primitives; Category IFCELECTRICAPPLIANCE 41
+glb see-through: other IFCFLOWSEGMENT: 3 nodes, 3 primitives; Category IFCFLOWSEGMENT 3
+glb see-through: other IFCFURNITURE: 106 nodes, 106 primitives; Category IFCFURNITURE 91, Luonnosmateriaali - yleinen 6, M43.41 Höylätyt sisäverhouslaudat, vaaka 9
+glb see-through: other IFCMEMBER: 452 nodes, 452 primitives; Category IFCMEMBER 8, M22.13 Terästuotteet, levyt 156, Puu, maalattu valkoinen 288
+glb see-through: other IFCPLATE: 78 nodes, 78 primitives; M31.60 Lasilevyt, kirkas 78
+glb see-through: other IFCRAILING: 56 nodes, 56 primitives; Category IFCRAILING 56
+glb see-through: other IFCRAMPFLIGHT: 1 nodes, 1 primitives; M21.30 Paikallavalubetonit 1
+glb see-through: other IFCROOF: 5 nodes, 5 primitives; Category IFCROOF 5
+glb see-through: other IFCSANITARYTERMINAL: 54 nodes, 54 primitives; Category IFCSANITARYTERMINAL 43, Chrome - Satin Screen 11
+glb see-through: other IFCSLAB: 99 nodes, 99 primitives; Category IFCSLAB 16, Layer 6f6e6d 11, Layer 7f7f7f 4, Layer a4acb0 3, Layer c0c0c0 6, Layer c3e1ff 15, Layer c49243 6, Layer d6dac3 12, Layer d7d5cc 3, Layer ddd9c3 6, Layer e0e30b 3, Layer eac793 9, Layer f4e30b 3, Layer ffffff 2
+glb see-through: other IFCSOLARDEVICE: 1 nodes, 1 primitives; Category IFCSOLARDEVICE 1
+glb see-through: other IFCSPACE: 125 nodes, 125 primitives; Category IFCSPACE 116, Luonnosmateriaali - yleinen 9
+glb see-through: other IFCSTAIR: 31 nodes, 31 primitives; Category IFCSTAIR 29, Metalli, vaaleanharmaa 2
+glb see-through: other IFCSTAIRFLIGHT: 11 nodes, 11 primitives; Category IFCSTAIRFLIGHT 11
+glb see-through: other IFCTRANSPORTELEMENT: 1 nodes, 1 primitives; Luonnosmateriaali - yleinen 1
+glb see-through: other IFCWALL: 1119 nodes, 1119 primitives; Category IFCWALL 14, Layer 505050 6, Layer 777675 13, Layer 7f7f7f 171, Layer 897b5c 52, Layer c0c0c0 82, Layer c3e1ff 152, Layer d6dac3 338, Layer ded0b1 65, Layer eac793 20, Layer f4e30b 203, M23.112 Väliseinätiilet, kalkkihiekka 1, Phase - Temporary 2
+glb see-through: other IFCWASTETERMINAL: 14 nodes, 14 primitives; Category IFCWASTETERMINAL 14
+glb see-through: door row 1: 9 of 17 within 10 per cent of Revit's see-through area
+glb see-through:   miss door tag=1526131 GLB 0.000 ft2 Revit 301.883 ft2
+glb see-through:   miss door tag=1555223 GLB 27.349 ft2 Revit 0.000 ft2
+glb see-through:   miss door tag=1666619 GLB 0.000 ft2 Revit 276.344 ft2
+glb see-through:   miss door tag=2304237 GLB 0.000 ft2 Revit 301.883 ft2
+glb see-through:   miss door tag=2304587 GLB 0.000 ft2 Revit 301.883 ft2
+glb see-through:   miss door tag=2304639 GLB 0.000 ft2 Revit 301.883 ft2
+glb see-through:   miss door tag=2304652 GLB 0.000 ft2 Revit 301.883 ft2
+glb see-through:   miss door tag=2304653 GLB 0.000 ft2 Revit 301.883 ft2
+glb see-through: door row 2: 57 of 57 drawn with nothing see-through, as Revit does
+glb see-through: window row 1: 65 of 65 within 10 per cent of Revit's see-through area
+glb see-through: door: of 10 split elements, 10 draw their opaque parts in rvt-rs's category colour as main draws the element, 0 in that colour at full alpha as the category draws translucent
+glb see-through: door row 7: 10 of 10 split elements carry one identity, the element's, on every node
+glb see-through: window: of 65 split elements, 0 draw their opaque parts in rvt-rs's category colour as main draws the element, 65 in that colour at full alpha as the category draws translucent
+glb see-through: window row 7: 65 of 65 split elements carry one identity, the element's, on every node
+glb see-through: door row 6: 10 of 10 see-through part materials of split elements are style names Revit's export gives the element
+glb see-through: window row 6: 65 of 65 see-through part materials of split elements are style names Revit's export gives the element
+exit 0

@@ -1,0 +1,11 @@
+27 elements, 0 not on a storey
+against Revit's export:
+     16  same storey as Revit's
+     11  a different storey from Revit's
+  different, by type: IfcRamp 6, IfcRampFlight 5
+  different, by type, LevelBindSource and storeys from Revit's:
+        5  IfcRamp | partition_element_record_reference_list | -1
+        4  IfcRampFlight | partition_element_record_reference_list | -1
+        1  IfcRamp | partition_element_record_reference_list | -2
+        1  IfcRampFlight | partition_element_record_reference_list | -2
+exit 0

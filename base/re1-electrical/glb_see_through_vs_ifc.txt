@@ -1,0 +1,5 @@
+glb see-through: 0 elements drawn with both an opaque and a see-through part
+glb see-through: other IFCALARM: 5 nodes, 5 primitives; Category IFCALARM 5
+glb see-through: other IFCBUILDINGELEMENTPROXY: 30 nodes, 30 primitives; Category IFCBUILDINGELEMENTPROXY 29, SHEV 6 AP Compact Control Unit - shev-6-ap - RAL7035 1
+glb see-through: other IFCELECTRICAPPLIANCE: 2 nodes, 2 primitives; Category IFCELECTRICAPPLIANCE 2
+exit 0

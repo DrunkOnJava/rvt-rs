@@ -1,0 +1,5 @@
+glb see-through: 0 elements drawn with both an opaque and a see-through part
+glb see-through: other IFCPIPEFITTING: 54 nodes, 54 primitives; Category IFCPIPEFITTING 54
+glb see-through: other IFCPIPESEGMENT: 63 nodes, 63 primitives; Category IFCPIPESEGMENT 63
+glb see-through: other IFCSANITARYTERMINAL: 6 nodes, 6 primitives; Category IFCSANITARYTERMINAL 6
+exit 0

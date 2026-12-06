@@ -1,0 +1,29 @@
+saved_graphics_mesh bodies scored: 19; in Revit's export 19
+class                             n  vol 1% vol .01%  0.01 ft 0.001 ft ref on ours  median volume ratio
+IfcWasteTerminal                 11      11        0       11        0          11  1.0008
+       11      11        0       11        0          11  Hulevesikaivo:HVK-1
+IfcRampFlight                     5       5        5        5        4           5  1.0000
+        4       4        4        4        3           4  Ramp:AP-ajoramppi
+        1       1        1        1        1           1  Ramp:AP-ulkoluiska
+IfcBuildingElementProxy           1       1        1        1        1           1  1.0000
+        1       1        1        1        1           1  Kohdistuskappale:3x2x1
+IfcRailing                        1       1        0        1        1           1  1.0003
+        1       1        0        1        1           1  Railing:KAI-3
+IfcRamp                           1       1        1        1        1           1  1.0000
+        1       1        1        1        1           1  Ramp:AP-ajoramppi
+  1386050 IfcRampFlight 'Ramp:AP-ajoramppi': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 0.0008773 ft, rvt-rs's to Revit's 0.004776 ft
+  1395257 IfcWasteTerminal 'Hulevesikaivo:HVK-1': volume ratio 1.0008, Revit's vertices to rvt-rs's surface 0.0008707 ft, rvt-rs's to Revit's 0.001581 ft
+  1395111 IfcWasteTerminal 'Hulevesikaivo:HVK-1': volume ratio 1.0008, Revit's vertices to rvt-rs's surface 0.0008707 ft, rvt-rs's to Revit's 0.001581 ft
+  1394993 IfcWasteTerminal 'Hulevesikaivo:HVK-1': volume ratio 1.0008, Revit's vertices to rvt-rs's surface 0.0008705 ft, rvt-rs's to Revit's 0.001581 ft
+  1395023 IfcWasteTerminal 'Hulevesikaivo:HVK-1': volume ratio 1.0008, Revit's vertices to rvt-rs's surface 0.0008705 ft, rvt-rs's to Revit's 0.001581 ft
+  1395237 IfcWasteTerminal 'Hulevesikaivo:HVK-1': volume ratio 1.0008, Revit's vertices to rvt-rs's surface 0.0008706 ft, rvt-rs's to Revit's 0.001581 ft
+  1395137 IfcWasteTerminal 'Hulevesikaivo:HVK-1': volume ratio 1.0008, Revit's vertices to rvt-rs's surface 0.0008705 ft, rvt-rs's to Revit's 0.001581 ft
+  1395171 IfcWasteTerminal 'Hulevesikaivo:HVK-1': volume ratio 1.0008, Revit's vertices to rvt-rs's surface 0.0008705 ft, rvt-rs's to Revit's 0.001581 ft
+  1395083 IfcWasteTerminal 'Hulevesikaivo:HVK-1': volume ratio 1.0008, Revit's vertices to rvt-rs's surface 0.0008705 ft, rvt-rs's to Revit's 0.001581 ft
+  1395203 IfcWasteTerminal 'Hulevesikaivo:HVK-1': volume ratio 1.0008, Revit's vertices to rvt-rs's surface 0.0008705 ft, rvt-rs's to Revit's 0.001581 ft
+  1395053 IfcWasteTerminal 'Hulevesikaivo:HVK-1': volume ratio 1.0008, Revit's vertices to rvt-rs's surface 0.0008702 ft, rvt-rs's to Revit's 0.001581 ft
+  1394736 IfcWasteTerminal 'Hulevesikaivo:HVK-1': volume ratio 1.0008, Revit's vertices to rvt-rs's surface 0.0008699 ft, rvt-rs's to Revit's 0.001581 ft
+  1351842 IfcRailing 'Railing:KAI-3': volume ratio 1.0003, Revit's vertices to rvt-rs's surface 2.892e-06 ft, rvt-rs's to Revit's 0.0005566 ft
+  1386524 IfcRamp 'Ramp:AP-ajoramppi': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 2.929e-06 ft, rvt-rs's to Revit's 5.478e-06 ft
+  1337610 IfcBuildingElementProxy 'Kohdistuskappale:3x2x1': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 3.551e-06 ft, rvt-rs's to Revit's 2.153e-06 ft
+exit 0

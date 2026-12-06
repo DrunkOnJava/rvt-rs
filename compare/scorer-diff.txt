@@ -1,0 +1,461 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt	2026-12-06 20:50:15.862949079 +0000
++++ measure-head/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt	2026-12-06 20:50:00.290745584 +0000
+@@ -1 +1 @@
+-IfcBeamType PredefinedType: rvt-rs {'BEAM': 3}, Revit {'BEAM': 22}
++IfcBeamType PredefinedType: rvt-rs {'BEAM': 22}, Revit {'BEAM': 22}
+@@ -3 +3 @@
+-IfcColumnType PredefinedType: rvt-rs {'COLUMN': 4}, Revit {'COLUMN': 6}
++IfcColumnType PredefinedType: rvt-rs {'COLUMN': 6}, Revit {'COLUMN': 6}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/schema.txt measure-head/nordic-housing-concrete-as-built/schema.txt
+--- measure-base/nordic-housing-concrete-as-built/schema.txt	2026-12-06 20:50:15.862949079 +0000
++++ measure-head/nordic-housing-concrete-as-built/schema.txt	2026-12-06 20:50:00.290745584 +0000
+@@ -10 +10 @@
+-sets 3639 on 1654 objects and types
++sets 3658 on 1673 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/type_objects_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/type_objects_vs_ifc.txt	2026-12-06 20:50:15.862949079 +0000
++++ measure-head/nordic-housing-concrete-as-built/type_objects_vs_ifc.txt	2026-12-06 20:50:00.290745584 +0000
+@@ -6 +6 @@
+-  global_id agrees: 1339 of 1383
++  global_id agrees: 1365 of 1383
+@@ -9 +9 @@
+-disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 369, ('name', 'IfcDoor'): 74, ('name', 'IfcColumn'): 7, ('name', 'IfcSlab'): 44, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 356, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 88, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 20, ('global_id', 'IfcColumn'): 4, ('name', 'IfcWindow'): 64, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 107, ('entity', 'IfcSlab'): 2, ('global_id', 'IfcWindow'): 7, ('name', 'IfcRoof'): 2, ('name', 'IfcBeam'): 22, ('global_id', 'IfcBeam'): 21, ('name', 'IfcSolarDevice'): 1, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2, ('global_id', 'IfcFurniture'): 1}
++disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 369, ('name', 'IfcDoor'): 74, ('name', 'IfcColumn'): 7, ('name', 'IfcSlab'): 44, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 356, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 88, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 20, ('name', 'IfcWindow'): 64, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 107, ('entity', 'IfcSlab'): 2, ('global_id', 'IfcWindow'): 7, ('name', 'IfcRoof'): 2, ('name', 'IfcBeam'): 22, ('name', 'IfcSolarDevice'): 1, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2}
+@@ -12 +12 @@
+-type objects in ours: 441
++type objects in ours: 462
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt measure-head/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt	2026-12-06 20:50:15.875949252 +0000
++++ measure-head/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt	2026-12-06 20:50:00.264745233 +0000
+@@ -1 +1 @@
+-IfcBeamType PredefinedType: rvt-rs {'BEAM': 3}, Revit {'BEAM': 22}
++IfcBeamType PredefinedType: rvt-rs {'BEAM': 22}, Revit {'BEAM': 22}
+@@ -3 +3 @@
+-IfcColumnType PredefinedType: rvt-rs {'COLUMN': 5}, Revit {'COLUMN': 7}
++IfcColumnType PredefinedType: rvt-rs {'COLUMN': 7}, Revit {'COLUMN': 7}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/schema.txt measure-head/nordic-housing-concrete-permit/schema.txt
+--- measure-base/nordic-housing-concrete-permit/schema.txt	2026-12-06 20:50:15.875949252 +0000
++++ measure-head/nordic-housing-concrete-permit/schema.txt	2026-12-06 20:50:00.264745233 +0000
+@@ -10 +10 @@
+-sets 3515 on 1608 objects and types
++sets 3534 on 1627 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/type_objects_vs_ifc.txt measure-head/nordic-housing-concrete-permit/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/type_objects_vs_ifc.txt	2026-12-06 20:50:15.877949278 +0000
++++ measure-head/nordic-housing-concrete-permit/type_objects_vs_ifc.txt	2026-12-06 20:50:00.265745246 +0000
+@@ -6 +6 @@
+-  global_id agrees: 1297 of 1339
++  global_id agrees: 1322 of 1339
+@@ -9 +9 @@
+-disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 345, ('name', 'IfcDoor'): 74, ('name', 'IfcColumn'): 7, ('name', 'IfcSlab'): 40, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 356, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 71, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 20, ('global_id', 'IfcColumn'): 4, ('name', 'IfcWindow'): 65, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 107, ('entity', 'IfcSlab'): 2, ('name', 'IfcRoof'): 2, ('name', 'IfcBeam'): 22, ('global_id', 'IfcBeam'): 21, ('global_id', 'IfcWindow'): 6, ('name', 'IfcSolarDevice'): 1, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2}
++disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 345, ('name', 'IfcDoor'): 74, ('name', 'IfcColumn'): 7, ('name', 'IfcSlab'): 40, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 356, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 71, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 20, ('name', 'IfcWindow'): 65, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 107, ('entity', 'IfcSlab'): 2, ('name', 'IfcRoof'): 2, ('name', 'IfcBeam'): 22, ('global_id', 'IfcWindow'): 6, ('name', 'IfcSolarDevice'): 1, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2}
+@@ -12 +12 @@
+-type objects in ours: 421
++type objects in ours: 442
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/predefined_types_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/predefined_types_vs_ifc.txt	2026-12-06 20:50:15.766947800 +0000
++++ measure-head/nordic-housing-terrain-concrete/predefined_types_vs_ifc.txt	2026-12-06 20:50:00.248745017 +0000
+@@ -1 +1 @@
+-IfcBeamType PredefinedType: rvt-rs {'BEAM': 1}, Revit {'BEAM': 8}
++IfcBeamType PredefinedType: rvt-rs {'BEAM': 8}, Revit {'BEAM': 8}
+@@ -3 +3 @@
+-IfcColumnType PredefinedType: rvt-rs {'COLUMN': 2}, Revit {'COLUMN': 5}
++IfcColumnType PredefinedType: rvt-rs {'COLUMN': 5}, Revit {'COLUMN': 5}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/schema.txt measure-head/nordic-housing-terrain-concrete/schema.txt
+--- measure-base/nordic-housing-terrain-concrete/schema.txt	2026-12-06 20:50:15.766947800 +0000
++++ measure-head/nordic-housing-terrain-concrete/schema.txt	2026-12-06 20:50:00.248745017 +0000
+@@ -10 +10 @@
+-sets 1037 on 526 objects and types
++sets 1044 on 533 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/type_objects_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/type_objects_vs_ifc.txt	2026-12-06 20:50:15.766947800 +0000
++++ measure-head/nordic-housing-terrain-concrete/type_objects_vs_ifc.txt	2026-12-06 20:50:00.249745030 +0000
+@@ -6 +6 @@
+-  global_id agrees: 488 of 501
++  global_id agrees: 501 of 501
+@@ -9 +9 @@
+-disagreements: {('name', 'IfcBuildingElementProxy'): 1, ('name', 'IfcSlab'): 2, ('name', 'IfcWall'): 14, ('name', 'IfcWasteTerminal'): 25, ('entity', 'IfcFlowTerminal'): 3, ('name', 'IfcFlowTerminal'): 3, ('name', 'IfcGeographicElement'): 23, ('name', 'IfcStair'): 1, ('name', 'IfcStairFlight'): 1, ('name', 'IfcColumn'): 5, ('global_id', 'IfcColumn'): 5, ('name', 'IfcBeam'): 8, ('global_id', 'IfcBeam'): 8, ('name', 'IfcMember'): 414, ('name', 'IfcCurtainWall'): 4}
++disagreements: {('name', 'IfcBuildingElementProxy'): 1, ('name', 'IfcSlab'): 2, ('name', 'IfcWall'): 14, ('name', 'IfcWasteTerminal'): 25, ('entity', 'IfcFlowTerminal'): 3, ('name', 'IfcFlowTerminal'): 3, ('name', 'IfcGeographicElement'): 23, ('name', 'IfcStair'): 1, ('name', 'IfcStairFlight'): 1, ('name', 'IfcColumn'): 5, ('name', 'IfcBeam'): 8, ('name', 'IfcMember'): 414, ('name', 'IfcCurtainWall'): 4}
+@@ -11 +11 @@
+-type objects in ours: 69
++type objects in ours: 79
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/predefined_types_vs_ifc.txt measure-head/nordic-housing-terrain-timber/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/predefined_types_vs_ifc.txt	2026-12-06 20:50:16.039951436 +0000
++++ measure-head/nordic-housing-terrain-timber/predefined_types_vs_ifc.txt	2026-12-06 20:50:00.447747707 +0000
+@@ -1 +1 @@
+-IfcBeamType PredefinedType: rvt-rs {'BEAM': 1}, Revit {'BEAM': 8}
++IfcBeamType PredefinedType: rvt-rs {'BEAM': 8}, Revit {'BEAM': 8}
+@@ -3 +3 @@
+-IfcColumnType PredefinedType: rvt-rs {'COLUMN': 2}, Revit {'COLUMN': 5}
++IfcColumnType PredefinedType: rvt-rs {'COLUMN': 5}, Revit {'COLUMN': 5}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/schema.txt measure-head/nordic-housing-terrain-timber/schema.txt
+--- measure-base/nordic-housing-terrain-timber/schema.txt	2026-12-06 20:50:16.040951450 +0000
++++ measure-head/nordic-housing-terrain-timber/schema.txt	2026-12-06 20:50:00.447747707 +0000
+@@ -10 +10 @@
+-sets 1039 on 527 objects and types
++sets 1046 on 534 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/type_objects_vs_ifc.txt measure-head/nordic-housing-terrain-timber/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/type_objects_vs_ifc.txt	2026-12-06 20:50:16.040951450 +0000
++++ measure-head/nordic-housing-terrain-timber/type_objects_vs_ifc.txt	2026-12-06 20:50:00.447747707 +0000
+@@ -6 +6 @@
+-  global_id agrees: 489 of 502
++  global_id agrees: 502 of 502
+@@ -9 +9 @@
+-disagreements: {('name', 'IfcBuildingElementProxy'): 1, ('name', 'IfcSlab'): 3, ('name', 'IfcWall'): 14, ('name', 'IfcWasteTerminal'): 25, ('entity', 'IfcFlowTerminal'): 3, ('name', 'IfcFlowTerminal'): 3, ('name', 'IfcGeographicElement'): 23, ('name', 'IfcStair'): 1, ('name', 'IfcStairFlight'): 1, ('name', 'IfcColumn'): 5, ('global_id', 'IfcColumn'): 5, ('name', 'IfcBeam'): 8, ('global_id', 'IfcBeam'): 8, ('name', 'IfcMember'): 414, ('name', 'IfcCurtainWall'): 4, ('entity', 'IfcSlab'): 1}
++disagreements: {('name', 'IfcBuildingElementProxy'): 1, ('name', 'IfcSlab'): 3, ('name', 'IfcWall'): 14, ('name', 'IfcWasteTerminal'): 25, ('entity', 'IfcFlowTerminal'): 3, ('name', 'IfcFlowTerminal'): 3, ('name', 'IfcGeographicElement'): 23, ('name', 'IfcStair'): 1, ('name', 'IfcStairFlight'): 1, ('name', 'IfcColumn'): 5, ('name', 'IfcBeam'): 8, ('name', 'IfcMember'): 414, ('name', 'IfcCurtainWall'): 4, ('entity', 'IfcSlab'): 1}
+@@ -11 +11 @@
+-type objects in ours: 70
++type objects in ours: 80
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt measure-head/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt	2026-12-06 20:50:15.849948906 +0000
++++ measure-head/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt	2026-12-06 20:50:00.168743935 +0000
+@@ -1 +1 @@
+-IfcBeamType PredefinedType: rvt-rs {'BEAM': 7}, Revit {'BEAM': 34}
++IfcBeamType PredefinedType: rvt-rs {'BEAM': 34}, Revit {'BEAM': 34}
+@@ -3 +3 @@
+-IfcColumnType PredefinedType: rvt-rs {'COLUMN': 8}, Revit {'COLUMN': 54}
++IfcColumnType PredefinedType: rvt-rs {'COLUMN': 54}, Revit {'COLUMN': 54}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/schema.txt measure-head/nordic-housing-timber-as-built/schema.txt
+--- measure-base/nordic-housing-timber-as-built/schema.txt	2026-12-06 20:50:15.850948919 +0000
++++ measure-head/nordic-housing-timber-as-built/schema.txt	2026-12-06 20:50:00.168743935 +0000
+@@ -10 +10 @@
+-sets 4101 on 1865 objects and types
++sets 4131 on 1895 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/type_objects_vs_ifc.txt measure-head/nordic-housing-timber-as-built/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/type_objects_vs_ifc.txt	2026-12-06 20:50:15.850948919 +0000
++++ measure-head/nordic-housing-timber-as-built/type_objects_vs_ifc.txt	2026-12-06 20:50:00.168743935 +0000
+@@ -6 +6 @@
+-  global_id agrees: 1486 of 1588
++  global_id agrees: 1567 of 1588
+@@ -9 +9 @@
+-disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 367, ('name', 'IfcDoor'): 76, ('name', 'IfcColumn'): 54, ('global_id', 'IfcColumn'): 52, ('name', 'IfcSlab'): 38, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 452, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 129, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 27, ('name', 'IfcWindow'): 64, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 106, ('name', 'IfcRoof'): 4, ('global_id', 'IfcWindow'): 10, ('name', 'IfcBeam'): 41, ('global_id', 'IfcBeam'): 29, ('entity', 'IfcSlab'): 1, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2, ('name', 'IfcSolarDevice'): 1}
++disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 367, ('name', 'IfcDoor'): 76, ('name', 'IfcColumn'): 54, ('name', 'IfcSlab'): 38, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 452, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 129, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 27, ('name', 'IfcWindow'): 64, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 106, ('name', 'IfcRoof'): 4, ('global_id', 'IfcWindow'): 10, ('name', 'IfcBeam'): 41, ('entity', 'IfcSlab'): 1, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2, ('name', 'IfcSolarDevice'): 1}
+@@ -12 +12 @@
+-type objects in ours: 458
++type objects in ours: 531
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/predefined_types_vs_ifc.txt measure-head/nordic-housing-timber-permit/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/predefined_types_vs_ifc.txt	2026-12-06 20:50:15.933950024 +0000
++++ measure-head/nordic-housing-timber-permit/predefined_types_vs_ifc.txt	2026-12-06 20:50:00.126743367 +0000
+@@ -1 +1 @@
+-IfcBeamType PredefinedType: rvt-rs {'BEAM': 6}, Revit {'BEAM': 33}
++IfcBeamType PredefinedType: rvt-rs {'BEAM': 33}, Revit {'BEAM': 33}
+@@ -3 +3 @@
+-IfcColumnType PredefinedType: rvt-rs {'COLUMN': 8}, Revit {'COLUMN': 54}
++IfcColumnType PredefinedType: rvt-rs {'COLUMN': 54}, Revit {'COLUMN': 54}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/schema.txt measure-head/nordic-housing-timber-permit/schema.txt
+--- measure-base/nordic-housing-timber-permit/schema.txt	2026-12-06 20:50:15.933950024 +0000
++++ measure-head/nordic-housing-timber-permit/schema.txt	2026-12-06 20:50:00.131743434 +0000
+@@ -10 +10 @@
+-sets 3948 on 1793 objects and types
++sets 3978 on 1823 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/type_objects_vs_ifc.txt measure-head/nordic-housing-timber-permit/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/type_objects_vs_ifc.txt	2026-12-06 20:50:15.934950037 +0000
++++ measure-head/nordic-housing-timber-permit/type_objects_vs_ifc.txt	2026-12-06 20:50:00.131743434 +0000
+@@ -6 +6 @@
+-  global_id agrees: 1419 of 1519
++  global_id agrees: 1500 of 1519
+@@ -9 +9 @@
+-disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 355, ('name', 'IfcDoor'): 76, ('name', 'IfcColumn'): 54, ('global_id', 'IfcColumn'): 52, ('name', 'IfcSlab'): 38, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 452, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 71, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 27, ('name', 'IfcWindow'): 65, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 106, ('name', 'IfcRoof'): 4, ('name', 'IfcBeam'): 41, ('global_id', 'IfcBeam'): 29, ('entity', 'IfcSlab'): 1, ('global_id', 'IfcWindow'): 8, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2, ('name', 'IfcSolarDevice'): 1}
++disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 355, ('name', 'IfcDoor'): 76, ('name', 'IfcColumn'): 54, ('name', 'IfcSlab'): 38, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 452, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 71, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 27, ('name', 'IfcWindow'): 65, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 106, ('name', 'IfcRoof'): 4, ('name', 'IfcBeam'): 41, ('entity', 'IfcSlab'): 1, ('global_id', 'IfcWindow'): 8, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2, ('name', 'IfcSolarDevice'): 1}
+@@ -12 +12 @@
+-type objects in ours: 447
++type objects in ours: 520
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/predefined_types_vs_ifc.txt measure-head/nordic-office-as-built/predefined_types_vs_ifc.txt
+--- measure-base/nordic-office-as-built/predefined_types_vs_ifc.txt	2026-12-06 20:50:17.470970496 +0000
++++ measure-head/nordic-office-as-built/predefined_types_vs_ifc.txt	2026-12-06 20:50:01.715764853 +0000
+@@ -4 +4 @@
+-IfcColumnType PredefinedType: rvt-rs {'COLUMN': 11}, Revit {'COLUMN': 279}
++IfcColumnType PredefinedType: rvt-rs {'COLUMN': 279}, Revit {'COLUMN': 279}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/schema.txt measure-head/nordic-office-as-built/schema.txt
+--- measure-base/nordic-office-as-built/schema.txt	2026-12-06 20:50:17.470970496 +0000
++++ measure-head/nordic-office-as-built/schema.txt	2026-12-06 20:50:01.715764853 +0000
+@@ -10 +10 @@
+-sets 27590 on 13195 objects and types
++sets 27858 on 13463 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/type_objects_vs_ifc.txt measure-head/nordic-office-as-built/type_objects_vs_ifc.txt
+--- measure-base/nordic-office-as-built/type_objects_vs_ifc.txt	2026-12-06 20:50:17.470970496 +0000
++++ measure-head/nordic-office-as-built/type_objects_vs_ifc.txt	2026-12-06 20:50:01.715764853 +0000
+@@ -6 +6 @@
+-  global_id agrees: 12310 of 12624
++  global_id agrees: 12588 of 12624
+@@ -9 +9 @@
+-disagreements: {('name', 'IfcBuildingElementProxy'): 12, ('name', 'IfcWall'): 607, ('name', 'IfcColumn'): 279, ('global_id', 'IfcColumn'): 278, ('name', 'IfcDoor'): 269, ('name', 'IfcSlab'): 63, ('name', 'IfcSanitaryTerminal'): 144, ('name', 'IfcPlate'): 260, ('global_id', 'IfcDoor'): 29, ('name', 'IfcMember'): 10003, ('name', 'IfcCurtainWall'): 220, ('name', 'IfcRamp'): 4, ('global_id', 'IfcRamp'): 3, ('name', 'IfcStair'): 16, ('name', 'IfcStairFlight'): 35, ('name', 'IfcWindow'): 269, ('name', 'IfcCovering'): 111, ('name', 'IfcFurniture'): 98, ('name', 'IfcElectricAppliance'): 51, ('name', 'IfcWasteTerminal'): 78, ('name', 'IfcFlowTerminal'): 1, ('name', 'IfcBeam'): 8, ('name', 'IfcAirTerminal'): 1, ('global_id', 'IfcFurniture'): 2, ('name', 'IfcPipeSegment'): 12, ('name', 'IfcLightFixture'): 43, ('name', 'IfcFireSuppressionTerminal'): 40, ('global_id', 'IfcWall'): 2}
++disagreements: {('name', 'IfcBuildingElementProxy'): 12, ('name', 'IfcWall'): 607, ('name', 'IfcColumn'): 279, ('name', 'IfcDoor'): 269, ('name', 'IfcSlab'): 63, ('name', 'IfcSanitaryTerminal'): 144, ('name', 'IfcPlate'): 260, ('global_id', 'IfcDoor'): 29, ('name', 'IfcMember'): 10003, ('name', 'IfcCurtainWall'): 220, ('name', 'IfcRamp'): 4, ('global_id', 'IfcRamp'): 3, ('name', 'IfcStair'): 16, ('name', 'IfcStairFlight'): 35, ('name', 'IfcWindow'): 269, ('name', 'IfcCovering'): 111, ('name', 'IfcFurniture'): 98, ('name', 'IfcElectricAppliance'): 51, ('name', 'IfcWasteTerminal'): 78, ('name', 'IfcFlowTerminal'): 1, ('name', 'IfcBeam'): 8, ('name', 'IfcAirTerminal'): 1, ('global_id', 'IfcFurniture'): 2, ('name', 'IfcPipeSegment'): 12, ('name', 'IfcLightFixture'): 43, ('name', 'IfcFireSuppressionTerminal'): 40, ('global_id', 'IfcWall'): 2}
+@@ -12 +12 @@
+-type objects in ours: 1410
++type objects in ours: 1678
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-permit/predefined_types_vs_ifc.txt measure-head/nordic-office-permit/predefined_types_vs_ifc.txt
+--- measure-base/nordic-office-permit/predefined_types_vs_ifc.txt	2026-12-06 20:50:17.331968644 +0000
++++ measure-head/nordic-office-permit/predefined_types_vs_ifc.txt	2026-12-06 20:50:01.739765178 +0000
+@@ -4 +4 @@
+-IfcColumnType PredefinedType: rvt-rs {'COLUMN': 6}, Revit {'COLUMN': 345}
++IfcColumnType PredefinedType: rvt-rs {'COLUMN': 346}, Revit {'COLUMN': 345}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-permit/schema.txt measure-head/nordic-office-permit/schema.txt
+--- measure-base/nordic-office-permit/schema.txt	2026-12-06 20:50:17.331968644 +0000
++++ measure-head/nordic-office-permit/schema.txt	2026-12-06 20:50:01.741765205 +0000
+@@ -10 +10 @@
+-sets 27698 on 13224 objects and types
++sets 28038 on 13564 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-permit/type_objects_vs_ifc.txt measure-head/nordic-office-permit/type_objects_vs_ifc.txt
+--- measure-base/nordic-office-permit/type_objects_vs_ifc.txt	2026-12-06 20:50:17.332968658 +0000
++++ measure-head/nordic-office-permit/type_objects_vs_ifc.txt	2026-12-06 20:50:01.739765178 +0000
+@@ -6 +6 @@
+-  global_id agrees: 12289 of 12669
++  global_id agrees: 12633 of 12669
+@@ -9 +9 @@
+-disagreements: {('name', 'IfcBuildingElementProxy'): 12, ('name', 'IfcWall'): 589, ('name', 'IfcColumn'): 345, ('global_id', 'IfcColumn'): 344, ('name', 'IfcDoor'): 269, ('name', 'IfcSlab'): 63, ('name', 'IfcSanitaryTerminal'): 144, ('name', 'IfcPlate'): 269, ('global_id', 'IfcDoor'): 31, ('name', 'IfcMember'): 10031, ('name', 'IfcCurtainWall'): 220, ('name', 'IfcRamp'): 4, ('global_id', 'IfcRamp'): 3, ('name', 'IfcStair'): 16, ('name', 'IfcStairFlight'): 35, ('name', 'IfcWindow'): 265, ('name', 'IfcCovering'): 75, ('name', 'IfcFurniture'): 98, ('name', 'IfcElectricAppliance'): 51, ('name', 'IfcWasteTerminal'): 78, ('name', 'IfcFlowTerminal'): 1, ('name', 'IfcBeam'): 8, ('name', 'IfcAirTerminal'): 1, ('global_id', 'IfcFurniture'): 2, ('name', 'IfcPipeSegment'): 12, ('name', 'IfcLightFixture'): 43, ('name', 'IfcFireSuppressionTerminal'): 40}
++disagreements: {('name', 'IfcBuildingElementProxy'): 12, ('name', 'IfcWall'): 589, ('name', 'IfcColumn'): 345, ('name', 'IfcDoor'): 269, ('name', 'IfcSlab'): 63, ('name', 'IfcSanitaryTerminal'): 144, ('name', 'IfcPlate'): 269, ('global_id', 'IfcDoor'): 31, ('name', 'IfcMember'): 10031, ('name', 'IfcCurtainWall'): 220, ('name', 'IfcRamp'): 4, ('global_id', 'IfcRamp'): 3, ('name', 'IfcStair'): 16, ('name', 'IfcStairFlight'): 35, ('name', 'IfcWindow'): 265, ('name', 'IfcCovering'): 75, ('name', 'IfcFurniture'): 98, ('name', 'IfcElectricAppliance'): 51, ('name', 'IfcWasteTerminal'): 78, ('name', 'IfcFlowTerminal'): 1, ('name', 'IfcBeam'): 8, ('name', 'IfcAirTerminal'): 1, ('global_id', 'IfcFurniture'): 2, ('name', 'IfcPipeSegment'): 12, ('name', 'IfcLightFixture'): 43, ('name', 'IfcFireSuppressionTerminal'): 40}
+@@ -12 +12 @@
+-type objects in ours: 1345
++type objects in ours: 1685
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-as-built/predefined_types_vs_ifc.txt measure-head/nordic-office-timber-as-built/predefined_types_vs_ifc.txt
+--- measure-base/nordic-office-timber-as-built/predefined_types_vs_ifc.txt	2026-12-06 20:50:17.363969070 +0000
++++ measure-head/nordic-office-timber-as-built/predefined_types_vs_ifc.txt	2026-12-06 20:50:01.602763325 +0000
+@@ -4 +4 @@
+-IfcColumnType PredefinedType: rvt-rs {'COLUMN': 9}, Revit {'COLUMN': 344}
++IfcColumnType PredefinedType: rvt-rs {'COLUMN': 344}, Revit {'COLUMN': 344}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-as-built/schema.txt measure-head/nordic-office-timber-as-built/schema.txt
+--- measure-base/nordic-office-timber-as-built/schema.txt	2026-12-06 20:50:17.363969070 +0000
++++ measure-head/nordic-office-timber-as-built/schema.txt	2026-12-06 20:50:01.602763325 +0000
+@@ -10 +10 @@
+-sets 23500 on 11091 objects and types
++sets 23835 on 11426 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-as-built/type_objects_vs_ifc.txt measure-head/nordic-office-timber-as-built/type_objects_vs_ifc.txt
+--- measure-base/nordic-office-timber-as-built/type_objects_vs_ifc.txt	2026-12-06 20:50:17.363969070 +0000
++++ measure-head/nordic-office-timber-as-built/type_objects_vs_ifc.txt	2026-12-06 20:50:01.603763339 +0000
+@@ -6 +6 @@
+-  global_id agrees: 10141 of 10518
++  global_id agrees: 10484 of 10518
+@@ -9 +9 @@
+-disagreements: {('name', 'IfcBuildingElementProxy'): 11, ('name', 'IfcWall'): 611, ('name', 'IfcColumn'): 344, ('global_id', 'IfcColumn'): 343, ('name', 'IfcDoor'): 266, ('name', 'IfcSlab'): 59, ('name', 'IfcPlate'): 269, ('global_id', 'IfcDoor'): 29, ('name', 'IfcMember'): 7876, ('name', 'IfcCurtainWall'): 100, ('name', 'IfcRamp'): 4, ('global_id', 'IfcRamp'): 3, ('name', 'IfcStair'): 16, ('name', 'IfcStairFlight'): 31, ('name', 'IfcSanitaryTerminal'): 141, ('name', 'IfcWindow'): 265, ('name', 'IfcCovering'): 88, ('name', 'IfcFurniture'): 98, ('name', 'IfcWasteTerminal'): 76, ('name', 'IfcElectricAppliance'): 51, ('entity', 'IfcSlab'): 1, ('name', 'IfcBeam'): 71, ('name', 'IfcAirTerminal'): 1, ('global_id', 'IfcFurniture'): 2, ('name', 'IfcPipeSegment'): 12, ('name', 'IfcShadingDevice'): 44, ('name', 'IfcLightFixture'): 44, ('name', 'IfcFireSuppressionTerminal'): 40}
++disagreements: {('name', 'IfcBuildingElementProxy'): 11, ('name', 'IfcWall'): 611, ('name', 'IfcColumn'): 344, ('name', 'IfcDoor'): 266, ('name', 'IfcSlab'): 59, ('name', 'IfcPlate'): 269, ('global_id', 'IfcDoor'): 29, ('name', 'IfcMember'): 7876, ('name', 'IfcCurtainWall'): 100, ('name', 'IfcRamp'): 4, ('global_id', 'IfcRamp'): 3, ('name', 'IfcStair'): 16, ('name', 'IfcStairFlight'): 31, ('name', 'IfcSanitaryTerminal'): 141, ('name', 'IfcWindow'): 265, ('name', 'IfcCovering'): 88, ('name', 'IfcFurniture'): 98, ('name', 'IfcWasteTerminal'): 76, ('name', 'IfcElectricAppliance'): 51, ('entity', 'IfcSlab'): 1, ('name', 'IfcBeam'): 71, ('name', 'IfcAirTerminal'): 1, ('global_id', 'IfcFurniture'): 2, ('name', 'IfcPipeSegment'): 12, ('name', 'IfcShadingDevice'): 44, ('name', 'IfcLightFixture'): 44, ('name', 'IfcFireSuppressionTerminal'): 40}
+@@ -12 +12 @@
+-type objects in ours: 1434
++type objects in ours: 1769
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-permit/predefined_types_vs_ifc.txt measure-head/nordic-office-timber-permit/predefined_types_vs_ifc.txt
+--- measure-base/nordic-office-timber-permit/predefined_types_vs_ifc.txt	2026-12-06 20:50:17.293968138 +0000
++++ measure-head/nordic-office-timber-permit/predefined_types_vs_ifc.txt	2026-12-06 20:50:01.572762920 +0000
+@@ -4 +4 @@
+-IfcColumnType PredefinedType: rvt-rs {'COLUMN': 8}, Revit {'COLUMN': 340}
++IfcColumnType PredefinedType: rvt-rs {'COLUMN': 340}, Revit {'COLUMN': 340}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-permit/schema.txt measure-head/nordic-office-timber-permit/schema.txt
+--- measure-base/nordic-office-timber-permit/schema.txt	2026-12-06 20:50:17.293968138 +0000
++++ measure-head/nordic-office-timber-permit/schema.txt	2026-12-06 20:50:01.572762920 +0000
+@@ -10 +10 @@
+-sets 23353 on 11031 objects and types
++sets 23685 on 11363 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-permit/type_objects_vs_ifc.txt measure-head/nordic-office-timber-permit/type_objects_vs_ifc.txt
+--- measure-base/nordic-office-timber-permit/type_objects_vs_ifc.txt	2026-12-06 20:50:17.293968138 +0000
++++ measure-head/nordic-office-timber-permit/type_objects_vs_ifc.txt	2026-12-06 20:50:01.572762920 +0000
+@@ -6 +6 @@
+-  global_id agrees: 10096 of 10469
++  global_id agrees: 10435 of 10469
+@@ -9 +9 @@
+-disagreements: {('name', 'IfcBuildingElementProxy'): 11, ('name', 'IfcWall'): 586, ('name', 'IfcColumn'): 340, ('global_id', 'IfcColumn'): 339, ('name', 'IfcDoor'): 266, ('name', 'IfcSlab'): 59, ('name', 'IfcPlate'): 269, ('global_id', 'IfcDoor'): 29, ('name', 'IfcMember'): 7872, ('name', 'IfcCurtainWall'): 98, ('name', 'IfcRamp'): 4, ('global_id', 'IfcRamp'): 3, ('name', 'IfcStair'): 16, ('name', 'IfcStairFlight'): 31, ('name', 'IfcSanitaryTerminal'): 141, ('name', 'IfcWindow'): 265, ('name', 'IfcCovering'): 74, ('name', 'IfcFurniture'): 98, ('name', 'IfcWasteTerminal'): 76, ('name', 'IfcElectricAppliance'): 51, ('entity', 'IfcSlab'): 1, ('name', 'IfcBeam'): 71, ('name', 'IfcAirTerminal'): 1, ('global_id', 'IfcFurniture'): 2, ('name', 'IfcPipeSegment'): 12, ('name', 'IfcShadingDevice'): 44, ('name', 'IfcLightFixture'): 44, ('name', 'IfcFireSuppressionTerminal'): 40}
++disagreements: {('name', 'IfcBuildingElementProxy'): 11, ('name', 'IfcWall'): 586, ('name', 'IfcColumn'): 340, ('name', 'IfcDoor'): 266, ('name', 'IfcSlab'): 59, ('name', 'IfcPlate'): 269, ('global_id', 'IfcDoor'): 29, ('name', 'IfcMember'): 7872, ('name', 'IfcCurtainWall'): 98, ('name', 'IfcRamp'): 4, ('global_id', 'IfcRamp'): 3, ('name', 'IfcStair'): 16, ('name', 'IfcStairFlight'): 31, ('name', 'IfcSanitaryTerminal'): 141, ('name', 'IfcWindow'): 265, ('name', 'IfcCovering'): 74, ('name', 'IfcFurniture'): 98, ('name', 'IfcWasteTerminal'): 76, ('name', 'IfcElectricAppliance'): 51, ('entity', 'IfcSlab'): 1, ('name', 'IfcBeam'): 71, ('name', 'IfcAirTerminal'): 1, ('global_id', 'IfcFurniture'): 2, ('name', 'IfcPipeSegment'): 12, ('name', 'IfcShadingDevice'): 44, ('name', 'IfcLightFixture'): 44, ('name', 'IfcFireSuppressionTerminal'): 40}
+@@ -12 +12 @@
+-type objects in ours: 1407
++type objects in ours: 1739
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-racadvancedsampleproject/schema.txt measure-head/sample-2024-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2024-racadvancedsampleproject/schema.txt	2026-12-06 20:50:16.906962984 +0000
++++ measure-head/sample-2024-racadvancedsampleproject/schema.txt	2026-12-06 20:50:01.239758417 +0000
+@@ -10 +10 @@
+-sets 11637 on 5737 objects and types
++sets 11699 on 5799 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-racbasicsampleproject/schema.txt measure-head/sample-2024-racbasicsampleproject/schema.txt
+--- measure-base/sample-2024-racbasicsampleproject/schema.txt	2026-12-06 20:50:17.373969204 +0000
++++ measure-head/sample-2024-racbasicsampleproject/schema.txt	2026-12-06 20:50:01.644763893 +0000
+@@ -3 +3 @@
+-  PredefinedType populated: IfcColumn=3, IfcCovering=2, IfcDoor=16, IfcMember=144, IfcSlab=34, IfcWall=47, IfcWindow=17
++  PredefinedType populated: IfcColumn=3, IfcCovering=2, IfcDoor=16, IfcMember=144, IfcSlab=12, IfcWall=47, IfcWindow=17
+@@ -10 +10 @@
+-sets 1048 on 507 objects and types
++sets 1004 on 507 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-rmeadvancedsampleproject/schema.txt measure-head/sample-2024-rmeadvancedsampleproject/schema.txt
+--- measure-base/sample-2024-rmeadvancedsampleproject/schema.txt	2026-12-06 20:50:18.108978993 +0000
++++ measure-head/sample-2024-rmeadvancedsampleproject/schema.txt	2026-12-06 20:50:02.415773975 +0000
+@@ -10 +10 @@
+-sets 13829 on 6751 objects and types
++sets 13832 on 6754 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-rmebasicsampleproject/schema.txt measure-head/sample-2024-rmebasicsampleproject/schema.txt
+--- measure-base/sample-2024-rmebasicsampleproject/schema.txt	2026-12-06 20:50:18.772987837 +0000
++++ measure-head/sample-2024-rmebasicsampleproject/schema.txt	2026-12-06 20:50:03.126783097 +0000
+@@ -10 +10 @@
+-sets 13917 on 6795 objects and types
++sets 13920 on 6798 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-rstbasicsampleproject/schema.txt measure-head/sample-2024-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2024-rstbasicsampleproject/schema.txt	2026-12-06 20:50:18.841988756 +0000
++++ measure-head/sample-2024-rstbasicsampleproject/schema.txt	2026-12-06 20:50:03.178783765 +0000
+@@ -3 +3 @@
+-  PredefinedType populated: IfcBeam=370, IfcColumn=30, IfcMember=2, IfcSlab=37, IfcWall=9
++  PredefinedType populated: IfcBeam=370, IfcColumn=30, IfcMember=2, IfcSlab=5, IfcWall=9
+@@ -10 +10 @@
+-sets 1393 on 499 objects and types
++sets 1351 on 521 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-snowdon_towers_sample_structural/schema.txt measure-head/sample-2024-snowdon_towers_sample_structural/schema.txt
+--- measure-base/sample-2024-snowdon_towers_sample_structural/schema.txt	2026-12-06 20:50:22.393034639 +0000
++++ measure-head/sample-2024-snowdon_towers_sample_structural/schema.txt	2026-12-06 20:50:07.229835985 +0000
+@@ -3 +3 @@
+-  PredefinedType populated: IfcBeam=942, IfcColumn=74, IfcSlab=108, IfcWall=58
++  PredefinedType populated: IfcBeam=942, IfcColumn=74, IfcSlab=31, IfcWall=58
+@@ -10 +10 @@
+-sets 4068 on 1606 objects and types
++sets 3966 on 1658 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racadvancedsampleproject/schema.txt measure-head/sample-2025-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2025-racadvancedsampleproject/schema.txt	2026-12-06 20:50:22.740039115 +0000
++++ measure-head/sample-2025-racadvancedsampleproject/schema.txt	2026-12-06 20:50:07.676841751 +0000
+@@ -10 +10 @@
+-sets 11637 on 5737 objects and types
++sets 11699 on 5799 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racbasicsampleproject/schema.txt measure-head/sample-2025-racbasicsampleproject/schema.txt
+--- measure-base/sample-2025-racbasicsampleproject/schema.txt	2026-12-06 20:50:22.888041024 +0000
++++ measure-head/sample-2025-racbasicsampleproject/schema.txt	2026-12-06 20:50:07.859844112 +0000
+@@ -3 +3 @@
+-  PredefinedType populated: IfcColumn=3, IfcCovering=2, IfcDoor=16, IfcMember=144, IfcSlab=34, IfcWall=47, IfcWindow=17
++  PredefinedType populated: IfcColumn=3, IfcCovering=2, IfcDoor=16, IfcMember=144, IfcSlab=12, IfcWall=47, IfcWindow=17
+@@ -10 +10 @@
+-sets 1040 on 503 objects and types
++sets 996 on 503 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-rmeadvancedsampleproject/schema.txt measure-head/sample-2025-rmeadvancedsampleproject/schema.txt
+--- measure-base/sample-2025-rmeadvancedsampleproject/schema.txt	2026-12-06 20:50:23.303046377 +0000
++++ measure-head/sample-2025-rmeadvancedsampleproject/schema.txt	2026-12-06 20:50:07.860844125 +0000
+@@ -10 +10 @@
+-sets 13829 on 6751 objects and types
++sets 13832 on 6754 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-rmebasicsampleproject/schema.txt measure-head/sample-2025-rmebasicsampleproject/schema.txt
+--- measure-base/sample-2025-rmebasicsampleproject/schema.txt	2026-12-06 20:50:23.744052065 +0000
++++ measure-head/sample-2025-rmebasicsampleproject/schema.txt	2026-12-06 20:50:08.880857283 +0000
+@@ -10 +10 @@
+-sets 13917 on 6795 objects and types
++sets 13920 on 6798 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-rstbasicsampleproject/schema.txt measure-head/sample-2025-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2025-rstbasicsampleproject/schema.txt	2026-12-06 20:50:23.785052594 +0000
++++ measure-head/sample-2025-rstbasicsampleproject/schema.txt	2026-12-06 20:50:08.937858019 +0000
+@@ -3 +3 @@
+-  PredefinedType populated: IfcBeam=370, IfcColumn=30, IfcMember=2, IfcSlab=37, IfcWall=9
++  PredefinedType populated: IfcBeam=370, IfcColumn=30, IfcMember=2, IfcSlab=5, IfcWall=9
+@@ -10 +10 @@
+-sets 1393 on 499 objects and types
++sets 1351 on 521 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racadvancedsampleproject/schema.txt measure-head/sample-2026-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2026-racadvancedsampleproject/schema.txt	2026-12-06 20:50:24.134057095 +0000
++++ measure-head/sample-2026-racadvancedsampleproject/schema.txt	2026-12-06 20:50:09.408864095 +0000
+@@ -10 +10 @@
+-sets 11637 on 5737 objects and types
++sets 11699 on 5799 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2026-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-racbasicsampleproject/bodies_across_saves.txt	2026-12-06 20:50:24.135057108 +0000
++++ measure-head/sample-2026-racbasicsampleproject/bodies_across_saves.txt	2026-12-06 20:50:09.408864095 +0000
+@@ -18 +18 @@
+-properties: compared 709 values (not counting Areas) the release lists add on 467 paired elements against the 2025 save (equal 709, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 13; Tags shared by more than one product, not paired: 0 here, 0 there)
++properties: compared 687 values (not counting Areas) the release lists add on 467 paired elements against the 2025 save (equal 687, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 13; Tags shared by more than one product, not paired: 0 here, 0 there)
+@@ -31,0 +32 @@
++properties not added by the lists, not scored: IfcFooting RvtElementRecordGeometry.SourceStream: equal 0, differ 22, only here 0, only there 0
+@@ -45,2 +46,2 @@
+-properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 32, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcSlab RvtElementRecordGeometry.SourceStream: equal 0, differ 34, only here 0, only there 0
++properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 10, differ 0, only here 0, only there 0
++properties not added by the lists, not scored: IfcSlab RvtElementRecordGeometry.SourceStream: equal 0, differ 12, only here 0, only there 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racbasicsampleproject/schema.txt measure-head/sample-2026-racbasicsampleproject/schema.txt
+--- measure-base/sample-2026-racbasicsampleproject/schema.txt	2026-12-06 20:50:24.135057108 +0000
++++ measure-head/sample-2026-racbasicsampleproject/schema.txt	2026-12-06 20:50:09.678867578 +0000
+@@ -3 +3 @@
+-  PredefinedType populated: IfcColumn=3, IfcCovering=2, IfcDoor=16, IfcMember=144, IfcSlab=34, IfcWall=47, IfcWindow=17
++  PredefinedType populated: IfcColumn=3, IfcCovering=2, IfcDoor=16, IfcMember=144, IfcSlab=12, IfcWall=47, IfcWindow=17
+@@ -10 +10 @@
+-sets 1040 on 503 objects and types
++sets 996 on 503 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-rmeadvancedsampleproject/schema.txt measure-head/sample-2026-rmeadvancedsampleproject/schema.txt
+--- measure-base/sample-2026-rmeadvancedsampleproject/schema.txt	2026-12-06 20:50:24.716064602 +0000
++++ measure-head/sample-2026-rmeadvancedsampleproject/schema.txt	2026-12-06 20:50:10.385876698 +0000
+@@ -10 +10 @@
+-sets 13829 on 6751 objects and types
++sets 13832 on 6754 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-rmebasicsampleproject/schema.txt measure-head/sample-2026-rmebasicsampleproject/schema.txt
+--- measure-base/sample-2026-rmebasicsampleproject/schema.txt	2026-12-06 20:50:25.154070252 +0000
++++ measure-head/sample-2026-rmebasicsampleproject/schema.txt	2026-12-06 20:50:11.119886167 +0000
+@@ -10 +10 @@
+-sets 13917 on 6795 objects and types
++sets 13920 on 6798 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-rstbasicsampleproject/bodies_across_saves.txt measure-head/sample-2026-rstbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-rstbasicsampleproject/bodies_across_saves.txt	2026-12-06 20:50:25.155070265 +0000
++++ measure-head/sample-2026-rstbasicsampleproject/bodies_across_saves.txt	2026-12-06 20:50:11.120886180 +0000
+@@ -14 +14 @@
+-properties: compared 594 values (not counting Areas) the release lists add on 455 paired elements against the 2025 save (equal 594, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
++properties: compared 562 values (not counting Areas) the release lists add on 455 paired elements against the 2025 save (equal 562, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
+@@ -20 +20 @@
+-properties not added by the lists, not scored: IfcFooting RvtElementRecordGeometry.SourceStream: equal 0, differ 4, only here 0, only there 0
++properties not added by the lists, not scored: IfcFooting RvtElementRecordGeometry.SourceStream: equal 0, differ 36, only here 0, only there 0
+@@ -26,2 +26,2 @@
+-properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 37, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcSlab RvtElementRecordGeometry.SourceStream: equal 0, differ 37, only here 0, only there 0
++properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 5, differ 0, only here 0, only there 0
++properties not added by the lists, not scored: IfcSlab RvtElementRecordGeometry.SourceStream: equal 0, differ 5, only here 0, only there 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-rstbasicsampleproject/schema.txt measure-head/sample-2026-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2026-rstbasicsampleproject/schema.txt	2026-12-06 20:50:25.197070806 +0000
++++ measure-head/sample-2026-rstbasicsampleproject/schema.txt	2026-12-06 20:50:11.223887509 +0000
+@@ -3 +3 @@
+-  PredefinedType populated: IfcBeam=268, IfcColumn=30, IfcMember=104, IfcSlab=37, IfcWall=9
++  PredefinedType populated: IfcBeam=268, IfcColumn=30, IfcMember=104, IfcSlab=5, IfcWall=9
+@@ -10 +10 @@
+-sets 1292 on 500 objects and types
++sets 1250 on 522 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racadvancedsampleproject/schema.txt measure-head/sample-2027-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2027-racadvancedsampleproject/schema.txt	2026-12-06 20:50:25.535075166 +0000
++++ measure-head/sample-2027-racadvancedsampleproject/schema.txt	2026-12-06 20:50:11.821895256 +0000
+@@ -10 +10 @@
+-sets 11637 on 5737 objects and types
++sets 11699 on 5799 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2027-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-racbasicsampleproject/bodies_across_saves.txt	2026-12-06 20:50:25.536075179 +0000
++++ measure-head/sample-2027-racbasicsampleproject/bodies_across_saves.txt	2026-12-06 20:50:11.822895270 +0000
+@@ -18 +18 @@
+-properties: compared 709 values (not counting Areas) the release lists add on 467 paired elements against the 2025 save (equal 709, differ 0, only here 0, only there 13; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
++properties: compared 687 values (not counting Areas) the release lists add on 467 paired elements against the 2025 save (equal 687, differ 0, only here 0, only there 13; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
+@@ -31,0 +32 @@
++properties not added by the lists, not scored: IfcFooting RvtElementRecordGeometry.SourceStream: equal 0, differ 22, only here 0, only there 0
+@@ -46,2 +47,2 @@
+-properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 32, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcSlab RvtElementRecordGeometry.SourceStream: equal 0, differ 34, only here 0, only there 0
++properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 10, differ 0, only here 0, only there 0
++properties not added by the lists, not scored: IfcSlab RvtElementRecordGeometry.SourceStream: equal 0, differ 12, only here 0, only there 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racbasicsampleproject/schema.txt measure-head/sample-2027-racbasicsampleproject/schema.txt
+--- measure-base/sample-2027-racbasicsampleproject/schema.txt	2026-12-06 20:50:25.686077114 +0000
++++ measure-head/sample-2027-racbasicsampleproject/schema.txt	2026-12-06 20:50:12.127899332 +0000
+@@ -10 +10 @@
+-sets 1040 on 503 objects and types
++sets 996 on 503 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-rmeadvancedsampleproject/schema.txt measure-head/sample-2027-rmeadvancedsampleproject/schema.txt
+--- measure-base/sample-2027-rmeadvancedsampleproject/schema.txt	2026-12-06 20:50:26.113082622 +0000
++++ measure-head/sample-2027-rmeadvancedsampleproject/schema.txt	2026-12-06 20:50:12.754907683 +0000
+@@ -10 +10 @@
+-sets 13829 on 6751 objects and types
++sets 13832 on 6754 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-rmebasicsampleproject/schema.txt measure-head/sample-2027-rmebasicsampleproject/schema.txt
+--- measure-base/sample-2027-rmebasicsampleproject/schema.txt	2026-12-06 20:50:26.565088452 +0000
++++ measure-head/sample-2027-rmebasicsampleproject/schema.txt	2026-12-06 20:50:13.573918591 +0000
+@@ -10 +10 @@
+-sets 13917 on 6795 objects and types
++sets 13920 on 6798 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-rstbasicsampleproject/bodies_across_saves.txt measure-head/sample-2027-rstbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-rstbasicsampleproject/bodies_across_saves.txt	2026-12-06 20:50:26.567088477 +0000
++++ measure-head/sample-2027-rstbasicsampleproject/bodies_across_saves.txt	2026-12-06 20:50:13.574918605 +0000
+@@ -14 +14 @@
+-properties: compared 492 values (not counting Areas) the release lists add on 455 paired elements against the 2025 save (equal 492, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
++properties: compared 460 values (not counting Areas) the release lists add on 455 paired elements against the 2025 save (equal 460, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
+@@ -20 +20 @@
+-properties not added by the lists, not scored: IfcFooting RvtElementRecordGeometry.SourceStream: equal 0, differ 4, only here 0, only there 0
++properties not added by the lists, not scored: IfcFooting RvtElementRecordGeometry.SourceStream: equal 0, differ 36, only here 0, only there 0
+@@ -24,2 +24,2 @@
+-properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 37, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcSlab RvtElementRecordGeometry.SourceStream: equal 0, differ 37, only here 0, only there 0
++properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 5, differ 0, only here 0, only there 0
++properties not added by the lists, not scored: IfcSlab RvtElementRecordGeometry.SourceStream: equal 0, differ 5, only here 0, only there 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-rstbasicsampleproject/schema.txt measure-head/sample-2027-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2027-rstbasicsampleproject/schema.txt	2026-12-06 20:50:26.611089045 +0000
++++ measure-head/sample-2027-rstbasicsampleproject/schema.txt	2026-12-06 20:50:13.648919590 +0000
+@@ -10 +10 @@
+-sets 1393 on 499 objects and types
++sets 1351 on 521 objects and types
