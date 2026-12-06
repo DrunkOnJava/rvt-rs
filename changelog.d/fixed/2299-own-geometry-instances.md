@@ -5,7 +5,12 @@
   objects the slot sits inside other data, so on the BIM4LCA files 1,543 such
   columns, beams and furniture elements took their symbol's shared type. An
   instance whose object lists both a `GInstance` and a `Geometry` sub-object is
-  now taken as using its own geometry: all 1,543 do, and no family instance
-  whose type Revit shares does, on every model with a Revit export. Every
-  element's verdict is the same on Autodesk's samples' 2024 to 2027 saves; only
-  the 2024 files have Revit's export behind it.
+  now taken as using its own geometry where it is a column, a structural
+  column, structural framing or furniture: all 1,543 do, and no instance of
+  those classes whose type Revit shares does, on every model with a Revit
+  export and on Revit's cloud exports of Autodesk's `rst_basic` and `rme_basic`
+  2024 saves. Other classes keep the old reading: on `rst_basic`, 26
+  foundation piles and pile caps hold both while Revit shares their type, as
+  Revit's exporter also compares the instance's geometry with its symbol's,
+  which isn't read. Every element's verdict is the same on Autodesk's samples'
+  2024 to 2027 saves.

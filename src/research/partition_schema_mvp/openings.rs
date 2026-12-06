@@ -279,14 +279,20 @@ pub(super) fn attach_opening_placement_axes(
 /// itself for most, another FamilySymbol (often the instance's id plus one)
 /// for many furniture, fittings, mullions and panels. Revit 2024 and later.
 ///
-/// An instance whose copies there all hold both a `GInstance` and a
-/// `Geometry` sub-object ([`gelement_sub_objects`]) uses its own geometry,
-/// whatever its slot holds (#2299): on every model Measure reads with a Revit
-/// export, all 1,543 family instances Revit writes as their own type hold
-/// both (on the ten BIM4LCA files, Revit 2024 saves, where the slot is not
-/// at that offset in their longer objects), and so do Core Interior's 164
-/// columns whose slot holds [`INSTANCE_GEOMETRY`]; no other element of a
-/// family-instance class does.
+/// An instance of an [`OWN_GEOMETRY_SUB_OBJECT_CLASSES`] class whose copies
+/// there all hold both a `GInstance` and a `Geometry` sub-object
+/// ([`gelement_sub_objects`]) uses its own geometry, whatever its slot holds
+/// (#2299, RE-167 §5): on every model Measure reads with a Revit export, all
+/// 1,543 family instances Revit writes as their own type hold both (columns,
+/// beams and a furniture element on the ten BIM4LCA files, Revit 2024 saves,
+/// where the slot is not at that offset in their longer objects), and so do
+/// Core Interior's 164 columns whose slot holds [`INSTANCE_GEOMETRY`]. The
+/// sub-objects are necessary but not enough: revit-ifc
+/// (`GeometryUtil.UsesInstanceGeometry`, CLEANROOM.md source 5) also compares
+/// the instance's solids, faces and edges with its symbol's, which is not read
+/// here, and on Autodesk's `rst_basic` 2024 save 26 foundation family instances
+/// hold both while Revit's exports share their type, so the rule is held to
+/// the classes where Revit's exports back it.
 pub(super) fn attach_original_symbols<const N: usize>(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -386,11 +392,12 @@ pub(super) fn attach_original_symbols<const N: usize>(
         }
     }
     for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
-        let own_geometry = element
-            .id
-            .and_then(|id| own.get(&id))
-            .and_then(|by_partition| by_partition.iter().next_back())
-            .is_some_and(|(_, held_own)| held_own.len() == 1 && held_own.contains(&true));
+        let own_geometry = OWN_GEOMETRY_SUB_OBJECT_CLASSES.contains(&element.class.as_str())
+            && element
+                .id
+                .and_then(|id| own.get(&id))
+                .and_then(|by_partition| by_partition.iter().next_back())
+                .is_some_and(|(_, held_own)| held_own.len() == 1 && held_own.contains(&true));
         if own_geometry {
             element.fields.push((
                 ORIGINAL_SYMBOL_FIELD.into(),
@@ -454,6 +461,20 @@ fn gelement_sub_objects(buf: &[u8], start: usize, end: usize) -> Option<Vec<u16>
         })
         .collect()
 }
+
+/// The classes [`attach_original_symbols`] takes as using their own geometry
+/// from their sub-objects (#2299): those where Revit's exports back it, by
+/// Tag. On the BIM4LCA files 1,426 columns, 116 beams and 1 furniture element;
+/// on Autodesk's `rst_basic` 2024 save 24 beams and a column, and on
+/// `rme_basic` 2024 four columns, against Revit's cloud exports, with none
+/// broken. Structural foundations are left out: on `rst_basic` 2024 the rule
+/// gave 26 of them their own type where Revit shares it.
+const OWN_GEOMETRY_SUB_OBJECT_CLASSES: [&str; 4] = [
+    "Column",
+    "StructuralColumn",
+    "StructuralFraming",
+    "Furniture",
+];
 
 /// The most sub-objects [`gelement_sub_objects`] reads (the most in the #2299
 /// census is 11, on a slab).
