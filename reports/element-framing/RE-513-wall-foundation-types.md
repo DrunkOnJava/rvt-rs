@@ -26,7 +26,7 @@ Native names alone, at `4d47a386` against `main` ([run 47695362241](https://gith
 
 `Reference` did not: Revit's exports write the type's name as `Pset_FootingCommon.Reference` on every footing they hold (4 in each of three `rst_basic` exports, 9 on Snowdon Towers Structural, all wall foundations), equal to rvt-rs's type name on each by Tag, and rvt-rs wrote none, since that set was not among those a Revit export had confirmed (`CONFIRMED_REFERENCE_SETS`). It joins them for `STRIP_FOOTING` only. Revit's two exports of `rst_advanced`'s 2019 save (by 24.3 and 26.5, each upgrading the file on open, so neither is Revit 2019's own export) write its 294 foundations as `IfcSlab` `BASESLAB` and no footing, where rvt-rs writes them as `IfcFooting` with no predefined type on saves before 2024 (RE-512's rule covers 2024 to 2027), so a footing set on them would be one Revit doesn't write.
 
-With the `Reference`: PENDING.
+With the `Reference`, at `6435f192` against `main` ([run 47699752682](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47699752682), exports kept): the same 5 exports differ, and against the first run's, with ids left out, each `rst_basic` save from 2024 to 2027 gains exactly 4 `Pset_FootingCommon` sets, each with its `Reference` and relation, and Snowdon Towers Structural 9, with nothing removed; `rst_advanced`'s 2015 and 2019 saves stay identical. By Tag the `Reference` equals Revit's on all 4 in 24.3's and 26.5's exports of the 2024 save, and on Snowdon's 9 in 26.5's. The same-project gates pass; held out, 25 of 25 exports and 7 of 7 diagnostics are identical ([run 47699762503](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47699762503)).
 
 ## 4. Reproduce
 
