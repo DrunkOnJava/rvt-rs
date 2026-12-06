@@ -104,4 +104,12 @@ On the four BIM4LCA housing files (Revit 2024, exported by Revit 24.0.5), Revit'
 - **Construction 2 is Precast Stair.** Type 462868's tagged record holds construction 2, the value this report left unnamed when it was seen only on Snowdon's unused type named "Precast Stair". It is now read as Precast Stair, measured on this one type across the four housing files.
 - **A parameter entry can name a project parameter.** The record's two parameter entries are `-1140422` (a BuiltInParameter, text "1237") and `403070`, a positive id that fits an ElementId (taken to be a project or shared parameter's, not traced further), with an empty string. The name read stopped at any parameter that was not negative. Walked past such an entry, the name is "POR-1" on the concrete files and "POR-4.kellari" on the timber ones, Revit's type Names for Tag 462868. A positive value too large for an ElementId still stops the read: type 460352's first entry is one, and that record is already rejected at its component slots.
 
-Probes: `probe_2297_stair_types` (each stair's reference list, the stair types it names and its native `m_typeId`) and `probe_2297_stair_type_records` (each copy of each stair type record, which of `component_type_at`'s checks it passes, and its parameter entries), on branch `research/2110-run-types` at `6dc86c09`; runs [47633769516](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47633769516) and [47636183073](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47636183073), with `tools/re/stair_types_vs_ifc.py` (branch `research/2297-stair-types` at `102dded1`) for Revit's names. The change's measurement against `main` is in the pull request.
+Probes: `probe_2297_stair_types` (each stair's reference list, the stair types it names and its native `m_typeId`) and `probe_2297_stair_type_records` (each copy of each stair type record, which of `component_type_at`'s checks it passes, and its parameter entries walked as `stair_type_name` walks them), which land with this change. Measured before it on a research branch, with the same reads: runs [47633769516](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47633769516) and [47636183073](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47636183073), with Revit's names from a lister of the housing's stair types and their occurrences' `Name` and `ObjectType`. To reproduce on the change itself:
+
+```bash
+gh workflow run measure.yml --ref main -f ref=e92c32bdc1e9998f04b9b84697cb5bd2793b28ef -f base=none -f nordic=true \
+  -f models="nordic-housing-concrete-as-built nordic-housing-timber-as-built" \
+  -f probe="probe_2297_stair_types probe_2297_stair_type_records" -f scorers=none
+```
+
+The change's measurement against `main` is in the pull request.
