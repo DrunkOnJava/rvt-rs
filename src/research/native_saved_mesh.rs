@@ -2712,6 +2712,39 @@ fn conform_used_planar_stations(
     let local = |a: u32, b: u32| {
         std::array::from_fn(|axis| positions[b as usize][axis] - positions[a as usize][axis])
     };
+    // Scratch #2256 (never lands): stations off a boundary edge by more than
+    // 1e-10 ft and at most 1e-7 ft, which the conform step leaves unsplit.
+    {
+        const WIDE_FT: f64 = 1e-7;
+        let mut between = 0usize;
+        for &(a, b) in &boundary {
+            let run = local(a, b);
+            let length2 = dot(run, run);
+            if length2 <= WIDE_FT * WIDE_FT {
+                continue;
+            }
+            let margin = WIDE_FT * length2.sqrt();
+            for &p in &stations {
+                if p == a || p == b {
+                    continue;
+                }
+                let toward = local(a, p);
+                let along = dot(toward, run);
+                if along > margin && along < length2 - margin {
+                    let off = vector_cross(toward, run);
+                    let distance = (dot(off, off) / length2).sqrt();
+                    if distance > DISTANCE_FT && distance <= WIDE_FT {
+                        between += 1;
+                    }
+                }
+            }
+        }
+        if between > 0 {
+            eprintln!(
+                "scratch-2256 stations between 1e-10 and 1e-7 ft off an edge: {between} on one planar face"
+            );
+        }
+    }
     let mut splits = BTreeMap::new();
     for (a, b) in boundary {
         let run = local(a, b);
