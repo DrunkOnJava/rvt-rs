@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | `rst_basic` 2024 | Revit 2024 (IFC 24.3.60.12) | v1.0.0 | no |
 | `rst_basic` 2024 | Revit 2026 (26.5.0.14) | v1.2.0 | yes |
-| `rst_basic` 2026 | Revit 2026 (26.5.0.14) | v1.2.0 | no |
+| `rst_basic` 2026 | Revit 2026 (26.5.0.14) | v1.2.0 | no (same release; the engine logs 0.2 s of document upgrade, against 3.1 s for the 2024 save) |
 | `rst_advanced` 2019 | Revit 2024 (IFC 24.3.60.12) | v1.0.0 | no |
 | `rst_advanced` 2019 | Revit 2026 (26.5.0.14) | v1.2.0 | yes |
 
@@ -34,7 +34,7 @@ By Tag, every framing element of each file pairs one to one with a beam or membe
 | | 11 | 4 | `IfcBeam` `BEAM` | `IfcMember` `CHORD` |
 | | 12 | 22 | `IfcMember` `BRACE` | `IfcMember` `BRACE` |
 
-`rst_basic`'s 2 stringers have no usage, and every export writes them as `IfcMember` `STRINGER`. Revit 2026 writes the same classes for `rst_basic`'s own 2026 save as for the upgraded 2024 save, so the upgrade isn't what moves them. Snowdon Towers' Revit 2026 export writes 315 `IfcBeam` `BEAM`, 602 `IfcBeam` `JOIST` and 25 `IfcMember` `PURLIN`, against RE-457's counts of its framing by usage: 313 with 3, 602 with 4, 25 with 5 and 2 with 6. That matches by count only; no probe runs on Snowdon (#2232).
+`rst_basic`'s 2 stringers have no usage, and every export writes them as `IfcMember` `STRINGER`. Revit 2026 writes the same classes for `rst_basic`'s own 2026 save as for the upgraded 2024 save, so the upgrade from 2024 isn't what moves them. Snowdon Towers' Revit 2026 export writes 315 `IfcBeam` `BEAM`, 602 `IfcBeam` `JOIST` and 25 `IfcMember` `PURLIN`, against RE-457's counts of its framing by usage: 313 with 3, 602 with 4, 25 with 5 and 2 with 6. That matches by count only; no probe runs on Snowdon (#2232).
 
 ## 2. Where the values appear
 
