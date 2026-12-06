@@ -486,10 +486,28 @@ pub fn lookup(revit_class: &str) -> Option<&'static Mapping> {
 /// four types of them and none on the occurrences, which is what rvt-rs's
 /// 2027 rule for slabs gives ([`predefined_type_left_out`]). No model with a
 /// Revit export that Measure holds has a foundation of any kind.
+///
+/// A family instance of the category takes the same mapping (#2281, RE-512):
+/// the exporter's source gives it its class from that table too, and three
+/// IFC4 exports of two Autodesk samples write every one of their 109 (piles,
+/// round foundations and pile caps) as `IfcSlab` `BASESLAB`: `rst_basic`'s
+/// 2024 save by Revit 24.3 and by 26.5, and Snowdon Towers Structural by 26.5
+/// (the issue's counts, paired by Tag). No isolated pad footing is in them.
 pub static FOUNDATION_SLAB: Mapping = Mapping {
     revit_class: "StructuralFoundation",
     ifc_type: "IFCSLAB",
     predefined_type: Some("BASESLAB"),
+};
+
+/// A wall foundation (`ContFooting`) of the Structural Foundations category,
+/// the one kind the exporter's source sends to `FootingExporter`
+/// (`Exporter.cs`, cited and not quoted), and which the same three exports
+/// write as `IfcFooting` with `STRIP_FOOTING`: all 13 of the two samples
+/// (#2281, RE-512).
+pub static FOUNDATION_STRIP_FOOTING: Mapping = Mapping {
+    revit_class: "StructuralFoundation",
+    ifc_type: "IFCFOOTING",
+    predefined_type: Some("STRIP_FOOTING"),
 };
 
 /// The structural usage a framing instance's record stores (the field
@@ -596,8 +614,10 @@ pub static PURLIN_MEMBER: Mapping = Mapping {
 /// [`lookup`] for an element whose record names its own class
 /// (`record_class`, RE-76) and, for a framing instance, its structural usage:
 /// a floor of the Structural Foundations category is a slab
-/// ([`FOUNDATION_SLAB`]), where an isolated or wall footing, a family instance
-/// or a `ContFooting`, stays the category's footing; a framing instance whose
+/// ([`FOUNDATION_SLAB`]), and so is a family instance of the category (#2281);
+/// a wall foundation, a `ContFooting`, is a strip footing
+/// ([`FOUNDATION_STRIP_FOOTING`], #2281); a record that names no class keeps the
+/// category's footing; a framing instance whose
 /// usage is [`HORIZONTAL_BRACING_USAGE`] is a member
 /// ([`HORIZONTAL_BRACING_MEMBER`], #1841), and so is one whose usage is
 /// [`BRACE_USAGE`] ([`BRACE_MEMBER`], #2283), where every other stays a beam.
@@ -606,8 +626,12 @@ pub fn lookup_for_record(
     record_class: Option<&str>,
     structural_usage: Option<u64>,
 ) -> Option<&'static Mapping> {
-    if revit_class == "StructuralFoundation" && record_class == Some("Floor") {
-        return Some(&FOUNDATION_SLAB);
+    if revit_class == "StructuralFoundation" {
+        match record_class {
+            Some("Floor" | "FamilyInstance") => return Some(&FOUNDATION_SLAB),
+            Some("ContFooting") => return Some(&FOUNDATION_STRIP_FOOTING),
+            _ => {}
+        }
     }
     if revit_class == "StructuralFraming" && structural_usage == Some(HORIZONTAL_BRACING_USAGE) {
         return Some(&HORIZONTAL_BRACING_MEMBER);

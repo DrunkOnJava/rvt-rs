@@ -882,8 +882,10 @@ pub fn append_typed_production_elements(
         }
 
         // #1841: a floor of the Structural Foundations category is a slab, not a
-        // footing, and a horizontal bracing is a member, not a beam; the record
-        // names its own class (RE-76) and a framing instance its usage.
+        // footing, and a horizontal bracing is a member, not a beam; #2281: so is
+        // a family instance of the category, and a wall foundation is a strip
+        // footing. The record names its own class (RE-76) and a framing instance
+        // its usage.
         let record_class = decoded.fields.iter().find_map(|(name, value)| match value {
             InstanceField::String(text)
                 if name == crate::partition_schema_mvp::REVIT_CLASS_FIELD =>
