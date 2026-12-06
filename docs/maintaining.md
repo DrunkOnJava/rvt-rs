@@ -14,7 +14,8 @@ answer. New issues arrive from the issue forms with `needs-triage`.
 1. Questions go to [Discussions](https://github.com/DrunkOnJava/rvt-rs/discussions),
    with a link. An issue that duplicates another is closed with a link to it.
 2. Every open issue carries a `type:*` and a `priority:*` label, and an `area:*`
-   label when it touches code. `needs-triage` comes off when they are set.
+   label unless its type is `type:ci`, `type:docs`, `type:release` or
+   `type:project-management`. `needs-triage` comes off when they are set.
 3. An issue with a user-facing acceptance criterion (an element, a property, a
    geometry residual against Revit's own export) goes into the milestone it
    serves. Format research with no such criterion stays open and unscheduled, so
@@ -1151,7 +1152,7 @@ At every release, and at least monthly, run
 below against the repository and exits 1 if any check fails, and each failing
 line names what to fix (its rulesets check needs an admin token). The list:
 
-1. Every open issue has its labels and, where it has acceptance criteria, a
+1. Every open issue has its labels (rule 2 of Triage) and, where it has acceptance criteria, a
    milestone; closed milestones have no open issues.
 2. No stale branches remain on the remote (`delete_branch_on_merge` is on; a
    branch of a closed pull request is deleted with a note where its commits
