@@ -70,7 +70,10 @@ def main():
     ours_path = os.path.join(os.path.dirname(os.path.abspath(paths[0])), "model.ifc")
     ours = {}
     if os.path.exists(ours_path):
-        for stair in ifcopenshell.open(ours_path).by_type("IfcStair"):
+        # Held for the loop: an instance whose file is collected loses its
+        # inverse attributes ("Instance #N not found").
+        ours_file = ifcopenshell.open(ours_path)
+        for stair in ours_file.by_type("IfcStair"):
             if stair.Tag:
                 ours[stair.Tag] = stair_type(stair)
     else:
