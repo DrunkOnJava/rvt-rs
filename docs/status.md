@@ -1452,12 +1452,13 @@ framing instances of usage 12 as `IfcMember` `BRACE`, exactly by Tag; `BRACE`
 on the occurrence is measured on that save alone. A framing member takes a
 beam's line and mesh values in `Pset_MemberCommon` and
 `Qto_MemberBaseQuantities` (#2284). Revit 2026 also writes usage 4 as `JOIST`,
-5 as an `IfcMember` `PURLIN` and 11 as an `IfcMember` `CHORD`, where Revit 2024
-writes `IfcBeam` `BEAM`. A Revit 2026 save can be exported only by Revit 2026 or
-later, so on such a save rvt-rs writes usage 4 as `IfcBeam` `JOIST`, as Revit
-2026's export of `rst_basic`'s 2026 save does on all 198, by Tag; on other
-saves, and for usage 5 and 11, it keeps Revit 2024's, a disagreement reported
-in #2283. Neither cloud export has been checked against desktop Revit
+5 as an `IfcMember` `PURLIN` and 11 as an `IfcMember` `CHORD`, where Revit
+2024 writes `IfcBeam` `BEAM`. A Revit 2026 save can be exported only by Revit
+2026 or later, so on such a save rvt-rs writes usage 4 as `IfcBeam` `JOIST`
+and usage 5 as an `IfcMember` `PURLIN`, as Revit 2026's export of
+`rst_basic`'s 2026 save does on all 198 and all 102, by Tag; on other saves,
+and for usage 11, it keeps Revit 2024's, a disagreement reported in #2283.
+None of these cloud exports has been checked against desktop Revit
 (`reports/element-framing/RE-507-framing-usage-classes.md`).
 
 **RE-454 (2026-11-13)** puts a beam or brace in the storey of its Reference

@@ -575,6 +575,24 @@ pub static JOIST_BEAM: Mapping = Mapping {
     predefined_type: Some("JOIST"),
 };
 
+/// The structural usage a framing instance's record stores for the purlins
+/// Revit 2026's IFC4 export writes as `IfcMember` `PURLIN` (RE-507): by Tag,
+/// the 102 framing instances of `rst_basic`'s own 2026 save with usage 5 are
+/// exactly that export's 102 `PURLIN` members, on occurrence and type. Revit
+/// 2024's export of `rst_basic`'s 2024 save writes them `IfcBeam` `BEAM`, so
+/// the class follows the usage only on the releases of
+/// `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`.
+pub const PURLIN_USAGE: u64 = 5;
+
+/// A framing instance with [`PURLIN_USAGE`] on a save of
+/// `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`: `IfcMember` `PURLIN`,
+/// as Revit 2026's export of `rst_basic`'s own 2026 save writes its 102.
+pub static PURLIN_MEMBER: Mapping = Mapping {
+    revit_class: "StructuralFraming",
+    ifc_type: "IFCMEMBER",
+    predefined_type: Some("PURLIN"),
+};
+
 /// [`lookup`] for an element whose record names its own class
 /// (`record_class`, RE-76) and, for a framing instance, its structural usage:
 /// a floor of the Structural Foundations category is a slab
