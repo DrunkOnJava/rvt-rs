@@ -129,7 +129,7 @@ The fix: `native_stairs::stair_family` names construction 2 `Precast Stair`, mea
 To reproduce the reads (the probes as extended, at the fix's commit; Snowdon is never probed):
 
 ```bash
-gh workflow run measure.yml --ref main -f ref=FIXSHA -f base=none -f samples=true -f sample_years="2024 2027" -f nordic=true \
+gh workflow run measure.yml --ref main -f ref=4a66f29e4d0fadb6c11d51b5ab3e854771416035 -f base=none -f samples=true -f sample_years="2024 2027" -f nordic=true \
   -f models="sample-2024-racbasicsampleproject sample-2027-racbasicsampleproject nordic-housing-concrete-as-built" \
   -f probe="probe_2297_stair_types probe_2297_stair_type_records" -f probe_scorer="- -" -f scorers=none
 ```
