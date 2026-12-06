@@ -225,7 +225,22 @@ fn main() -> anyhow::Result<()> {
                 .map(|field| format!("{}:{:?}", field.name, field.field_type))
                 .collect();
             println!("gelement-fields {}", fields.join(" "));
+            println!(
+                "gelement-schema declared {:?} parent-only {} fields-read {}",
+                class.declared_field_count,
+                class.was_parent_only,
+                class.fields.len()
+            );
         }
+    }
+    // The grammar's own count of GElement's members (#2299: the field table
+    // above is best effort, and an entry made from a parent reference carries
+    // none).
+    for class in classes.classes.iter().filter(|c| c.name == "GElement") {
+        println!(
+            "gelement-grammar tag {} version {} field_count {}",
+            class.tag, class.version, class.field_count
+        );
     }
     let mut own = 0;
     let mut symbol = 0;
