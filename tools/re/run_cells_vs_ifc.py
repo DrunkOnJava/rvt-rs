@@ -14,7 +14,7 @@ Needs IfcOpenShell.
 
 Usage:
 
-    python3 tools/re/run_cells_vs_ifc.py <probe.txt> <revit.ifc>
+    python3 tools/re/run_cells_vs_ifc.py <probe.txt> <revit.ifc> [--list]
 """
 
 import collections
@@ -32,14 +32,16 @@ EXPECTED = {
 
 
 def main():
-    if len(sys.argv) != 3:
+    # Measure passes a probe scorer `--list` after its two paths.
+    paths = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+    if len(paths) != 2:
         sys.exit(__doc__)
     cells = {}
-    for line in open(sys.argv[1], encoding="utf-8"):
+    for line in open(paths[0], encoding="utf-8"):
         match = re.match(r"run (\d+) .* cells (\S+)$", line.strip())
         if match:
             cells[match[1]] = match[2]
-    model = ifcopenshell.open(sys.argv[2])
+    model = ifcopenshell.open(paths[1])
     tally = collections.Counter()
     breaks = []
     unpaired = 0
