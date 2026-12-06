@@ -7,9 +7,9 @@
   instance whose object lists both a `GInstance` and a `Geometry` sub-object is
   now taken as using its own geometry where it is a column, a structural
   column, structural framing or casework: all 1,543 do, and no instance of
-  those classes whose type Revit shares does, on every model with a Revit
-  export and on Revit's cloud exports of Autodesk's `rst_basic` and `rme_basic`
-  2024 saves. Other classes keep the old reading: on `rst_basic`, 26
+  those classes whose type Revit shares does, on every model Measure holds a
+  Revit export of and on Revit's cloud exports of Autodesk's `rst_basic` and
+  `rme_basic` 2024 saves. The casework entry rests on one element. Other classes keep the old reading: on `rst_basic`, 26
   foundation piles and pile caps hold both while Revit shares their type, as
   Revit's exporter also compares the instance's geometry with its symbol's,
   which isn't read. Every element's verdict is the same on Autodesk's samples'
