@@ -546,6 +546,11 @@ pub fn lookup_for_record(
     if revit_class == "StructuralFraming" && structural_usage == Some(HORIZONTAL_BRACING_USAGE) {
         return Some(&HORIZONTAL_BRACING_MEMBER);
     }
+    // SCRATCH (#2283, never to land): usage 6 as a member, to exercise the framing-member
+    // line, tube and saved-mesh quantity paths on the BIM4LCA beams.
+    if revit_class == "StructuralFraming" && structural_usage == Some(6) {
+        return Some(&HORIZONTAL_BRACING_MEMBER);
+    }
     lookup(revit_class)
 }
 
