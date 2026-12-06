@@ -44,7 +44,7 @@ The census read 101 files with no failure: the default reference models, the BIM
 - **Usage 11 and 12** (4 and 22): only `rst_advanced` 2015 and 2019 and `rst_basic` 2015.
 - **Usage 8** (RE-457's horizontal bracing): none of these files.
 
-No model with a Revit IFC4 export in Measure holds usage 4, 5, 11 or 12. On the BIM4LCA models, the scorer pairs usage 6 one to one with `IfcBeam` `BEAM`.
+None of the models read that has a Revit IFC4 export in Measure holds usage 4, 5, 11 or 12. On the BIM4LCA models, the scorer pairs usage 6 one to one with `IfcBeam` `BEAM`.
 
 ## 3. What the two routes differ in
 
@@ -52,7 +52,7 @@ No model with a Revit IFC4 export in Measure holds usage 4, 5, 11 or 12. On the 
   - Revit 2024 through v1.0.0 wrote base quantities and dropped the map settings.
   - Revit 2026 through v1.2.0 wrote the map settings and no base quantities.
   - v1.2.0 declares a `CategoryMapping` setting these setups don't set. How the bundle passes it isn't read.
-- **Exporter source** (revit-ifc, CLEANROOM.md source 5, cited, not quoted). `ExporterUtil.GetSpecificCategoryForElement` swaps a family instance's category for the sub-category of its structural usage. It is in `Source/Revit.IFC.Export/Utility/ExporterUtil.cs` at the tags `IFC_v25.2.0` to `IFC_v26.4.1` read and on the default branch (7fe314fd), and not at `IFC_v24.3.40` or on `Release_24.x.x` (887c3d3e). There the class comes from a native call (`ExporterIFCUtils.GetIFCClassName`) that isn't open source. The mapping rows for the sub-categories aren't in that source. No tag covers the exporters that ran (24.3.60, 26.5.0.14).
+- **Exporter source** (revit-ifc, CLEANROOM.md source 5, cited, not quoted). `ExporterUtil.GetSpecificCategoryForElement` swaps a family instance's category for the sub-category of its structural usage. It is in `Source/Revit.IFC.Export/Utility/ExporterUtil.cs` at the tags `IFC_v25.2.0` to `IFC_v26.4.1` read and on the default branch (7fe314fd), and not at `IFC_v24.3.40` or on `Release_24.x.x` (887c3d3e). There the class comes from a native call (`ExporterIFCUtils.GetIFCClassName`) that isn't open source. The mapping rows for the sub-categories were not found in that source (two searches of the default branch). No tag covers the exporters that ran (24.3.60, 26.5.0.14).
 
 So the newer exporter writes framing by usage, and how Revit 2024 picks the 22 braces isn't read.
 
@@ -60,11 +60,11 @@ So the newer exporter writes framing by usage, and how Revit 2024 picks the 22 b
 
 Usage 12 (`category_map::BRACE_USAGE`) is written as `IfcMember` `BRACE`, with `BRACE` on the occurrence and on its `IfcMemberType`. On a 2027 or later save only the type takes it, as for every member. Both engines write the 22 so, and the census finds usage 12 nowhere but on the three files that hold the 22. It stands in for what Revit reads, which for Revit 2024 isn't open.
 
-Measured on #2283's change, by Tag against `main`:
+Measured on #2283's change, by Tag against `main` (Measure [47604802760](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47604802760), exports kept; the unfiltered run is cited in that change):
 
 - **What moves:** exactly 22 elements on each of `rst_advanced` 2015 and 2019 and `rst_basic` 2015, and nothing else in the three files.
 - **What carries over:** every value of their beam sets reappears in their member sets, unchanged. Bodies and placements are identical, and the member types take `Pset_MemberCommon.LoadBearing` as Revit's do.
-- **Against Revit 2024's export:** `IsExternal`, `LoadBearing` and `Reference` are equal on all 22. `Length` and `Span` are equal on 8 and within 0.03% on 14. `Slope` is equal on the 12 sloped braces, and 90 degrees against Revit's 0 on the 10 vertical ones. `Roll` and the mesh quantities aren't written for these braces, as on `main` before the move.
+- **Against Revit 2024's export:** `IsExternal`, `LoadBearing` and `Reference` are equal on all 22. `Length` and `Span` are equal on 8 and within 0.03% on 14. `Slope` is equal on the 12 sloped braces, and 90 degrees against Revit's 0 on the 10 vertical ones (#2285). Those 10 are vertical in Revit's own export too: each body's principal axis stands at 90.0 degrees. `Roll` and the mesh quantities aren't written for these braces, as on `main` before the move.
 
 Usage 4, 5 and 11 stay `IfcBeam` `BEAM`, which Revit 2024's exports write. The two engines disagree on them. Whether a rule follows each file's release, and from which release, is open: no Revit 2025 export of these samples is here, and the Revit 2025 models' exports in Measure came from Revit 25.0.2 (RE-266), which no tag covers.
 
