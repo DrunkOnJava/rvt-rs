@@ -762,7 +762,7 @@ ramps its `ObjectType`
 **RE-65 (2026-09-24)** names stairs `Family:Stair:ElementId` and their
 runs, landings and supports after them ("Assembled Stair:Stair:620883 Run
 1"), with `ObjectType` from each type's name and a flag in its own object
-(Assembled or Cast-In-Place Stair, Monolithic or Non-Monolithic Run,
+(Assembled, Cast-In-Place or Precast Stair, Monolithic or Non-Monolithic Run,
 Stringer or Carriage). On Snowdon all 256 stair elements carry Revit's name
 and `ObjectType`. On Revit 2025 the same names come from the stairs' native
 records (RE-65 §6): on puzzbobb's five R2025 stair models every stair,
