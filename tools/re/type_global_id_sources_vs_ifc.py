@@ -79,11 +79,15 @@ def main():
     by_class = collections.Counter()
     by_kind = collections.Counter()
     rows = []
+    agreeing = []
     for tag, (element, revit_type) in theirs.items():
         if tag not in mine:
             continue
         our_type = mine[tag][1]
         if our_type.GlobalId == revit_type.GlobalId:
+            # The elements whose type GlobalId agrees, to set beside a probe's
+            # per-element reading (#2299).
+            agreeing.append((element.is_a(), tag, our_type.Tag))
             continue
         ours_names = names(our_type.GlobalId, known)
         revit_names = names(revit_type.GlobalId, known)
@@ -128,6 +132,12 @@ def main():
     for cls, tag, our_tag, our_id, their_tag, their_id, our_ent, their_ent, shared in sorted(rows, key=str):
         print(f"{cls} {tag}: rvt-rs {our_ent} Tag {our_tag} names {our_id if our_id is not None else '?'}"
               f" | Revit {their_ent} Tag {their_tag} names {their_id if their_id is not None else '?'} | {shared}")
+    print_agreeing(agreeing)
+
+
+def print_agreeing(agreeing):
+    for cls, tag, type_tag in sorted(agreeing, key=str):
+        print(f"agree {cls} {tag} type {type_tag}")
 
 
 if __name__ == "__main__":
