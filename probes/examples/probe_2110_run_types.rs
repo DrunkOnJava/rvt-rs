@@ -16,6 +16,8 @@
 //!
 //! Output, per `StairsRun` record, then a count:
 //!   run <id> treads <n> run_types <value,...|none> shape <run_type|none> cells <class,...|none>
+//!   sketched-objects <run id> <class:count ...>   (a run holding a sketched cell)
+//!   sketched-cell <run id> <the cell's fields as JSON, first 2,000 characters>
 //!   runs <n> with a shape <n>
 //!
 //! Usage:
@@ -63,6 +65,29 @@ fn main() -> anyhow::Result<()> {
             .filter(|o| o.class_name.ends_with("RunCell"))
             .map(|o| o.class_name.clone())
             .collect();
+        // What a sketched run's graph holds beside its cell, and the cell's
+        // own fields: whether the run's path is there to read (#2110).
+        if cells.iter().any(|c| c == "StairsSketchedRunCell") {
+            let mut classes: BTreeMap<&str, usize> = BTreeMap::new();
+            for object in &graph.objects {
+                *classes.entry(object.class_name.as_str()).or_default() += 1;
+            }
+            let listed: Vec<String> = classes.iter().map(|(c, n)| format!("{c}:{n}")).collect();
+            println!(
+                "sketched-objects {} {}",
+                record.identity.element_id,
+                listed.join(" ")
+            );
+            for object in graph
+                .objects
+                .iter()
+                .filter(|o| o.class_name == "StairsSketchedRunCell")
+            {
+                let fields = serde_json::to_string(&object.fields).unwrap_or_default();
+                let shown: String = fields.chars().take(2000).collect();
+                println!("sketched-cell {} {shown}", record.identity.element_id);
+            }
+        }
         runs.insert(record.identity.element_id, (treads.len(), values, cells));
         Ok(())
     })?;
