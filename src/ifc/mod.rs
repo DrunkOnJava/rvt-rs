@@ -186,6 +186,16 @@ pub struct IfcModel {
     /// every element named `Family:Type` by an IFC type object of its type.
     #[serde(default)]
     pub element_type_ids: std::collections::BTreeMap<u32, u32>,
+    /// The ElementIds of the framing elements written as `IfcMember`
+    /// (#2283): the saved-mesh pass gives them a beam's quantities, in the
+    /// member's set, where it would give a mullion its own.
+    #[serde(default)]
+    pub framing_members: std::collections::BTreeSet<u32>,
+    /// The ElementIds of the stair runs whose native graph holds a sketched
+    /// run cell (#2110): the type writer takes the Revit 2027 `USERDEFINED`
+    /// step only for a flight type all of whose flights are such runs.
+    #[serde(default)]
+    pub sketched_runs: std::collections::BTreeSet<u32>,
     /// Further property sets of each type object, by its type's ElementId:
     /// Revit's own sets of the type's parameters (RE-210,
     /// [`revit_property_sets`]). The writer adds each to the type object's
@@ -1346,6 +1356,8 @@ impl Exporter for PlaceholderExporter {
             material_layer_usages: Default::default(),
             element_type_materials: Default::default(),
             element_type_ids: Default::default(),
+            framing_members: Default::default(),
+            sketched_runs: Default::default(),
             type_property_sets: Default::default(),
             type_entity_sets: Default::default(),
             material_constituent_sets: Vec::new(),
@@ -1709,6 +1721,8 @@ fn export_rvt_doc_reporting(
         port_joins_left_out,
         container_ramps,
         ramp_flight_widths,
+        framing_members,
+        sketched_runs,
     ) = append_production_walker_elements(
         rf,
         &mut entities,
@@ -1920,6 +1934,8 @@ fn export_rvt_doc_reporting(
         material_layer_usages,
         element_type_materials,
         element_type_ids,
+        framing_members,
+        sketched_runs,
         type_property_sets: Default::default(),
         type_entity_sets,
         material_constituent_sets,
@@ -4237,6 +4253,8 @@ type WalkerElementData = (
     std::collections::BTreeMap<String, usize>,
     std::collections::BTreeSet<usize>,
     std::collections::BTreeMap<usize, f64>,
+    std::collections::BTreeSet<u32>,
+    std::collections::BTreeSet<u32>,
 );
 
 fn append_production_walker_elements(
@@ -4283,10 +4301,14 @@ fn append_production_walker_elements(
             append.port_joins_left_out,
             append.container_ramps,
             append.ramp_flight_widths,
+            append.framing_members,
+            append.sketched_runs,
         ));
     }
-    // Rust implements Default for tuples of up to 12 elements; this one has 13.
+    // Rust implements Default for tuples of up to 12 elements; this one has 15.
     Ok((
+        Default::default(),
+        Default::default(),
         Default::default(),
         Default::default(),
         Default::default(),
