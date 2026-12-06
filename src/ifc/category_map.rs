@@ -1337,11 +1337,11 @@ pub fn predefined_type_left_out(ifc_type: &str, revit_version: Option<u32>) -> b
 /// run cell (`native_stairs::SKETCHED_RUN_CELL`, `IfcModel::sketched_runs`),
 /// the style revit-ifc leaves `NOTDEFINED`. That cell is measured on one building,
 /// the BIM4LCA timber office's two runs Revit 24.0.5 writes `NOTDEFINED`; the 2027
-/// model's runs' cells are not read (RE-217 §14). Stair types are not taken: on four
-/// BIM4LCA housing files rvt-rs gives the half-turn stairs no type object (#2297), and
-/// the `NOTDEFINED` stair types there include floors and ladders written as `IfcStair`,
-/// and the revit-ifc path that types those, and whether it hands over
-/// `NOTDEFINED`, is not read. An exporter build
+/// model's runs' cells are not read (RE-217 §14). Stair types are not taken:
+/// since #2297 the BIM4LCA housing's half-turn stairs carry Revit's
+/// `HALF_TURN_STAIR` type, but the `NOTDEFINED` stair types there include
+/// floors and ladders written as `IfcStair`, and the revit-ifc path that
+/// types those, and whether it hands over `NOTDEFINED`, is not read. An exporter build
 /// older than 27.3 writes `NOTDEFINED` on a 2027 save, and the file does not say
 /// which exporter read it; no such export is held. A 2027 save can only be exported
 /// by Revit 2027 or later, as #1472 found.
