@@ -136,11 +136,14 @@ pub const SYSTEM_TYPE_LINKS: [(&str, &str, &str); 7] = [
     ("Roof", "m_roofAttributesId", "RoofAttributes"),
 ];
 
-/// The releases saved parameters are read on: Revit 2011 to 2027. On 2011 to
+/// The releases saved parameters are read on: Revit 2008 to 2027. On 2011 to
 /// 2014 they are measured against a later save of the same model only on
 /// Autodesk's 2013 `rac_advanced` (its 2015 copy: every one of the 6,262
-/// values both hold is equal, RE-510); a reader that names parameters for a
-/// property keeps [`native_document::NATIVE_RELEASES`].
+/// values both hold is equal, RE-510). On 2008 to 2010 no later save of a
+/// model was held: the records frame and their graphs name their own ids
+/// (RE-511), and the values are read as on later releases, unmeasured. A
+/// reader that names parameters for a property keeps
+/// [`native_document::NATIVE_RELEASES`].
 pub const PARAMETER_RELEASES: std::ops::RangeInclusive<u32> = native_document::FRAMED_RELEASES;
 
 /// Read the saved parameters of `ids` (ElemTable element ids). Elements

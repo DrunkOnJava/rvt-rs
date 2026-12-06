@@ -804,6 +804,16 @@ cent of the see-through area Revit's own export gives them; the housing's doors
 read 9 of 17, its 7 UO-5 doors being record boxes whose saved graphics pass the
 default graph value budget. The IFC export is unchanged
 (`reports/element-framing/RE-500-glass-parts.md`).
+**RE-511 (2026-12-06)** reads the native records of Revit 2008 to 2010. A
+partition of these releases is one gzip member holding its channels'
+sections one after the other, channels 101, 102 and 103, framed as from
+2011 on, with no id on 2008's channels 102 and 103, whose records are
+channel 101's in the same order. On the four local files held, all 10
+partitions frame, 98.7 to 100 per cent of the graphs decode, and every
+decoded graph names its record's id. `rvt-elements` and Python give their
+elements their saved parameters, with no later save of these models to
+check the values against; the default export is unchanged
+(`reports/element-framing/RE-511-native-records-2008-2010.md`).
 **RE-510 (2026-12-06)** reads the native records of Revit 2011 to 2014,
 and their saved parameters. Five things stopped them: a schema of 2008 to
 2013 has no GUID list after a class, the element table's identifier source is

@@ -1032,13 +1032,14 @@ pub fn extract_graphs(
 /// [`FRAMED_RELEASES`] names them in [`Options::releases`].
 pub const NATIVE_RELEASES: std::ops::RangeInclusive<u32> = 2015..=2027;
 
-/// The releases whose native records frame: Revit 2011 to 2027. A record
-/// group frames as Revit 2023 does from 2011 to 2023 (a 4-byte id) and with
-/// an 8-byte id from 2024 (RE-280, RE-510). Revit 2011 writes its partition
-/// segments with no class tag (`native_segments`), and 2008 to 2010 store a
-/// partition as one gzip member with no record channels, which is not read.
-/// [`Options::releases`] says which of them a reader is measured on.
-pub const FRAMED_RELEASES: std::ops::RangeInclusive<u32> = 2011..=2027;
+/// The releases whose native records frame: Revit 2008 to 2027. A record
+/// group frames as Revit 2023 does from 2008 to 2023 (a 4-byte id) and with
+/// an 8-byte id from 2024 (RE-280, RE-510, RE-511). Revit 2011 writes its
+/// partition segments with no class tag, and 2008 to 2010 store a partition
+/// as one gzip member whose three sections are its channels' groups
+/// (`native_segments`). [`Options::releases`] says which of them a reader is
+/// measured on.
+pub const FRAMED_RELEASES: std::ops::RangeInclusive<u32> = 2008..=2027;
 
 /// A record group's records, `(id, offset, body start, body end)`: a
 /// 4-byte (Revit 2015 to 2023) or 8-byte id, a header, the body and its

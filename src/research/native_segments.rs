@@ -16,9 +16,27 @@ use std::{borrow::Cow, io::Read};
 /// `m_uncompressedSize` and `m_objectCount` (the last two in the other order
 /// from 2012's), the channel and the gzip member, then its size again as a
 /// checkback; a word of 0 where the flags would be starts the opaque
-/// terminal. Revit 2008 to 2010 (words 4 and 5) store a partition as one gzip
-/// member with no segments, which this does not read.
+/// terminal.
 const TAGLESS_HEADER: u32 = 6;
+
+/// The partition header words of Revit 2008 (4) and of 2009 and 2010 (5),
+/// whose schemas have no marker classes either (RE-511). After the header a
+/// partition is one gzip member, then an opaque terminal under one storage
+/// page. The member holds the partition's records as three sections, those
+/// of channels 101, 102 and 103 in that order, each listing the same
+/// elements in the same order and closed by an empty record:
+///
+/// - channel 101: `id`, `length`, the body, `length`; closed by an `id` of
+///   `u32::MAX`;
+/// - channels 102 and 103: on 2009 and 2010 `id`, a word, `length`, the body,
+///   `length`, closed by an `id` of `u32::MAX` and a word of 1; on 2008 the
+///   same with no `id`, closed by a word of 1. Such a record's id is that
+///   of channel 101's record in the same place.
+///
+/// and a word of 0 after the last. [`walk_selected`] gives each section as
+/// one group, framed as from 2011 on ([`crate::native_document`]'s
+/// `group_records`), with the ids of a 2008 section written in.
+const SINGLE_MEMBER_HEADERS: [u32; 2] = [4, 5];
 
 #[derive(Debug, Clone, Serialize)]
 pub struct GroupSource {
@@ -164,6 +182,20 @@ pub fn walk_selected(
     mut callback: impl FnMut(&GroupSource, &[u8]) -> Result<()>,
 ) -> Result<Statistics> {
     ensure!(max_group_bytes > 0, "zero partition group budget");
+    if registry.named("SegmentMarker").is_none() {
+        if let Some(header) =
+            le_bytes::u32_at(prepared, 0).filter(|header| SINGLE_MEMBER_HEADERS.contains(header))
+        {
+            return walk_single_member(
+                prepared,
+                inflated,
+                max_group_bytes,
+                header == SINGLE_MEMBER_HEADERS[1],
+                wanted,
+                callback,
+            );
+        }
+    }
     let tag = |name: &str| {
         registry
             .named(name)
@@ -429,4 +461,194 @@ pub fn walk_selected(
             anyhow::bail!("unsupported partition marker {next} at {offset}");
         }
     }
+}
+
+/// One section of a Revit 2008 to 2010 partition's member: where its
+/// records' bytes start and end (without the closing record), their count
+/// and their bodies' bytes.
+struct Section {
+    start: usize,
+    end: usize,
+    records: u64,
+    body_bytes: u64,
+}
+
+/// The records of the section at `pos` of `member`, `with_id` saying whether
+/// each opens with its id (channel 101 always; 102 and 103 from 2009) and
+/// `word` whether a word follows the id (channels 102 and 103). With
+/// `expected`, the section holds exactly that many records, and with
+/// `ids` their ids are those of channel 101's records in order.
+fn section(
+    member: &[u8],
+    mut pos: usize,
+    with_id: bool,
+    word: bool,
+    expected: Option<&[u32]>,
+    ids: &mut Vec<u32>,
+) -> Result<(Section, usize)> {
+    let at = |pos: usize| {
+        le_bytes::u32_at(member, pos)
+            .ok_or_else(|| anyhow::anyhow!("truncated partition record at {pos}"))
+    };
+    let start = pos;
+    let header = 4 * (usize::from(with_id) + usize::from(word) + 1);
+    let mut records = 0u64;
+    let mut body_bytes = 0u64;
+    loop {
+        let id = with_id.then(|| at(pos)).transpose()?;
+        let length = at(pos + header - 4)? as usize;
+        let end = pos
+            .checked_add(header)
+            .and_then(|start| start.checked_add(length))
+            .ok_or_else(|| anyhow::anyhow!("partition record size overflow"))?;
+        ensure!(
+            at(end)? as usize == length,
+            "partition record dual lengths disagree at {pos}"
+        );
+        let index = usize::try_from(records)?;
+        let closing = match expected {
+            // The section is as long as channel 101's: the record after the
+            // last is its closing record.
+            Some(expected) => index == expected.len(),
+            None => id == Some(u32::MAX),
+        };
+        if closing {
+            ensure!(
+                length == 0
+                    && (!with_id || id == Some(u32::MAX))
+                    && (!word || at(pos + 4 * usize::from(with_id))? == 1),
+                "partition section does not close at {pos}"
+            );
+            return Ok((
+                Section {
+                    start,
+                    end: pos,
+                    records,
+                    body_bytes,
+                },
+                end + 4,
+            ));
+        }
+        match (expected, id) {
+            (Some(expected), Some(id)) => ensure!(
+                expected[index] == id,
+                "partition section lists another element at {pos}"
+            ),
+            (None, Some(id)) => ids.push(id),
+            _ => {}
+        }
+        records += 1;
+        body_bytes += length as u64;
+        pos = end + 4;
+    }
+}
+
+/// [`walk_selected`] on a Revit 2008 to 2010 partition
+/// ([`SINGLE_MEMBER_HEADERS`]): its member inflated, each of its three
+/// sections a group of its channel. `with_ids` is whether the sections of
+/// channels 102 and 103 write their ids (2009 and 2010); without, each
+/// record is given channel 101's id in the same place, in a copy.
+fn walk_single_member(
+    prepared: &[u8],
+    inflated: Option<&InflatedStream>,
+    max_group_bytes: usize,
+    with_ids: bool,
+    mut wanted: impl FnMut(&GroupSource) -> bool,
+    mut callback: impl FnMut(&GroupSource, &[u8]) -> Result<()>,
+) -> Result<Statistics> {
+    const MEMBER_AT: usize = 8;
+    let compressed = prepared
+        .get(MEMBER_AT..)
+        .ok_or_else(|| anyhow::anyhow!("truncated partition header"))?;
+    // The handle's copy of the member, where it holds it whole.
+    let shared = inflated.and_then(|stream| {
+        let (index, _) = stream.member_index(MEMBER_AT)?;
+        let length = stream.member_consumed(index)?.checked_add(8)?;
+        let (index, member) = whole_member(
+            stream,
+            MEMBER_AT,
+            compressed.get(..length)?,
+            max_group_bytes,
+        )?;
+        Some((member, length, stream.member_start(index)))
+    });
+    let (member, consumed, base): (Cow<'_, [u8]>, usize, Option<usize>) = match shared {
+        Some((member, length, base)) => (Cow::Borrowed(member), length, base),
+        None => {
+            let mut decoder = flate2::bufread::GzDecoder::new(compressed);
+            let mut bytes = Vec::new();
+            (&mut decoder)
+                .take((max_group_bytes as u64).saturating_add(1))
+                .read_to_end(&mut bytes)?;
+            ensure!(
+                bytes.len() <= max_group_bytes,
+                "inflated partition member budget exceeded"
+            );
+            let consumed = compressed.len() - decoder.get_ref().len();
+            (Cow::Owned(bytes), consumed, None)
+        }
+    };
+    let tail = &compressed[consumed..];
+    ensure!(
+        tail.len() <= crate::compression::REVIT_STORED_PAGE_BYTES,
+        "partition opaque terminal exceeds one storage page"
+    );
+    let mut ids = Vec::new();
+    let (first, pos) = section(&member, 0, true, false, None, &mut ids)?;
+    let (second, pos) = section(&member, pos, with_ids, true, Some(&ids), &mut Vec::new())?;
+    let (third, pos) = section(&member, pos, with_ids, true, Some(&ids), &mut Vec::new())?;
+    ensure!(
+        member.len().checked_sub(pos) == Some(4) && le_bytes::u32_at(&member, pos) == Some(0),
+        "partition member does not end after its third section"
+    );
+    let mut stats = Statistics {
+        segments: 1,
+        inflated_bytes: member.len() as u64,
+        trailing_padding_bytes: tail.iter().take_while(|&&v| v == 0).count(),
+        opaque_terminal_bytes: tail.len(),
+        opaque_terminal_sha256: Sha256::digest(tail)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>(),
+        ..Default::default()
+    };
+    for (channel, section) in [(101u64, first), (102, second), (103, third)] {
+        let written = channel == 101 || with_ids;
+        let source = GroupSource {
+            content_key: None,
+            content_element_count: None,
+            channel,
+            // Distinct for each section and the same on every walk.
+            first_marker_offset: MEMBER_AT + section.start,
+            segment_count: 1,
+            declared_objects: section.records,
+            declared_body_bytes: section.body_bytes,
+            inflated_offset: base
+                .filter(|_| written)
+                .and_then(|base| base.checked_add(section.start)),
+        };
+        stats.groups += 1;
+        if !wanted(&source) {
+            continue;
+        }
+        let bytes = &member[section.start..section.end];
+        if written {
+            callback(&source, bytes)?;
+            continue;
+        }
+        // Revit 2008: each record given its id, as 2009 writes it.
+        let mut copy = Vec::with_capacity(bytes.len() + 4 * ids.len());
+        let mut pos = 0;
+        for id in &ids {
+            let length = le_bytes::u32_at(bytes, pos + 4)
+                .ok_or_else(|| anyhow::anyhow!("truncated partition record"))?
+                as usize;
+            let next = pos + 8 + length + 4;
+            copy.extend_from_slice(&id.to_le_bytes());
+            copy.extend_from_slice(&bytes[pos..next]);
+            pos = next;
+        }
+        callback(&source, &copy)?;
+    }
+    Ok(stats)
 }

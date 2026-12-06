@@ -99,7 +99,7 @@ This is the only pair. The values of the other files of 2011 to 2014 are checked
 
 ## 6. Revit 2008 to 2010
 
-The preamble now reads on all four files (§2.1 to §2.4). Their partitions have no segments: after the 8-byte header (4 or 5) a partition is one gzip member, 9.5 MB inflated on the 2008 file, with no channel, count or size around it. RE-260 reads element records in them by their markers. The native framing, a group of channel 101, 102 or 103 records with declared counts, is not there to read, and how the records are laid out inside the member is not studied here. `extract` refuses these releases as before ("native record framing is unvalidated").
+The preamble now reads on all four files (§2.1 to §2.4). Their partitions have no segments: after the 8-byte header (4 or 5) a partition is one gzip member, 9.5 MB inflated on the 2008 file, with no channel, count or size around it. RE-260 reads element records in them by their markers. The native framing, a group of channel 101, 102 or 103 records with declared counts, is not there to read, and how the records are laid out inside the member is not studied here. `extract` refuses these releases as before ("native record framing is unvalidated"). RE-511 reads them: the member is the three channels' sections, one after the other.
 
 ## 7. Reproduce
 
