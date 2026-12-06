@@ -21,6 +21,10 @@
 //!   entry <type id> <index> parameter <i64> length <u32> text <string|unreadable>
 //!   note <type id> <index> parameter <id> is not negative   (an ElementId, walked past)
 //!   name <type id> length <u32> text <string|unreadable> | stop <type id> <why>
+//!   as-string <type id> length <u32> text <string>   (where entry 0 is not a parameter, #2309)
+//!   after-string <type id> <48 bytes in hex>
+//!   between <type id> <the bytes from the construction word to the parameter area>
+//!   after-name <type id> <48 bytes in hex>
 //!   kept <type id> <ComponentType>
 //!
 //! Usage:
@@ -54,6 +58,16 @@ fn i64_at(buf: &[u8], at: usize) -> Option<i64> {
     ))
 }
 
+/// `len` bytes from `at` in hex, as many as there are.
+fn hex(buf: &[u8], at: usize, len: usize) -> String {
+    buf.get(at.min(buf.len())..(at + len).min(buf.len()))
+        .unwrap_or(&[])
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn utf16(buf: &[u8], at: usize, length: usize) -> String {
     let units: Option<Vec<u16>> = (0..length)
         .map(|i| {
@@ -71,6 +85,7 @@ fn utf16(buf: &[u8], at: usize, length: usize) -> String {
 /// Walks the parameter entries at `at` as `stair_type_name` does and prints
 /// each entry, then the name or where the walk stops.
 fn walk_parameters(buf: &[u8], id: u32, at: usize) {
+    let start = at;
     let Some(count) = u32_at(buf, at) else {
         println!("stop {id} no count");
         return;
@@ -90,6 +105,15 @@ fn walk_parameters(buf: &[u8], id: u32, at: usize) {
         // that fits an ElementId is walked past and noted.
         if parameter == 0 || (parameter > 0 && u32::try_from(parameter).is_err()) {
             println!("stop {id} entry {index} parameter is zero or too large for an ElementId");
+            // #2309: the area read instead as one length-prefixed UTF-16
+            // string, and the 48 bytes after that string.
+            let chars = usize::try_from(count).unwrap_or(0).min(256);
+            println!(
+                "as-string {id} length {count} text {}",
+                utf16(buf, start + 4, chars)
+            );
+            let after = start + 4 + 2 * chars;
+            println!("after-string {id} {}", hex(buf, after, 48));
             return;
         }
         if parameter >= 0 {
@@ -102,10 +126,16 @@ fn walk_parameters(buf: &[u8], id: u32, at: usize) {
         at += 12 + 2 * usize::try_from(length).unwrap_or(0);
     }
     match u32_at(buf, at) {
-        Some(length) => println!(
-            "name {id} length {length} text {}",
-            utf16(buf, at + 4, usize::try_from(length).unwrap_or(0).min(256))
-        ),
+        Some(length) => {
+            let chars = usize::try_from(length).unwrap_or(0).min(256);
+            println!(
+                "name {id} length {length} text {}",
+                utf16(buf, at + 4, chars)
+            );
+            // #2309: the bytes after a name that reads, to set beside those
+            // after 141749's string.
+            println!("after-name {id} {}", hex(buf, at + 4 + 2 * chars, 48));
+        }
         None => println!("stop {id} no name length"),
     }
 }
@@ -148,6 +178,15 @@ fn main() -> anyhow::Result<()> {
                 slots.join(",")
             );
             if tag == "ok" {
+                // #2309: from the construction word to the parameter area.
+                println!(
+                    "between {id} {}",
+                    hex(
+                        buf,
+                        at + STAIR_TYPE_CONSTRUCTION_OFFSET,
+                        STAIR_TYPE_PARAMETERS_OFFSET - STAIR_TYPE_CONSTRUCTION_OFFSET
+                    )
+                );
                 walk_parameters(buf, id, at + STAIR_TYPE_PARAMETERS_OFFSET);
             }
         }
