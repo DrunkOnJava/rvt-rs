@@ -15,9 +15,13 @@
 //! Output, one line per element with a `GElement` object:
 //!   slot <element> partitions <n:value[,value],...> highest <value,...> takes <symbol|instance-geometry|none> because <reason>
 //!   symbols <count>
+//!   object <element> partition <n> length <bytes> slot <value> tail <the object's last 64 bytes in hex>
+//!     for each element named after the model, and for the first five whose
+//!     slot holds `0xffffffff` and the first five whose slot holds a symbol,
+//!     as references (#2299: is a 0 the value, or has the slot moved?)
 //!
 //! Usage:
-//!   cargo run --profile ci -p rvt-probes --example probe_2299_original_symbols -- MODEL.rvt
+//!   cargo run --profile ci -p rvt-probes --example probe_2299_original_symbols -- MODEL.rvt [ELEMENT ...]
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -42,6 +46,12 @@ fn main() -> anyhow::Result<()> {
         .iter()
         .filter_map(|name| tag_of(name))
         .collect();
+    let named: BTreeSet<u32> = std::env::args()
+        .skip(2)
+        .filter_map(|a| a.parse().ok())
+        .collect();
+    // Each GElement copy: element, partition, length, slot value, last 64 bytes.
+    let mut copies: Vec<(u32, u32, usize, u32, String)> = Vec::new();
     let mut held: BTreeMap<u32, BTreeMap<u32, BTreeSet<u32>>> = BTreeMap::new();
     let mut symbols: BTreeSet<u32> = BTreeSet::new();
     for stream in rf.partition_stream_names() {
@@ -72,6 +82,19 @@ fn main() -> anyhow::Result<()> {
                     continue;
                 };
                 let value = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+                let tail: Vec<String> = buf
+                    .get(object.end.saturating_sub(64)..object.end)
+                    .unwrap_or(&[])
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect();
+                copies.push((
+                    object.element_id,
+                    partition,
+                    object.end - p,
+                    value,
+                    tail.join(" "),
+                ));
                 held.entry(object.element_id)
                     .or_default()
                     .entry(partition)
@@ -118,5 +141,24 @@ fn main() -> anyhow::Result<()> {
         );
     }
     println!("symbols {}", symbols.len());
+    let mut own = 0;
+    let mut symbol = 0;
+    for (element, partition, length, value, tail) in &copies {
+        let reference = if *value == INSTANCE_GEOMETRY && own < 5 {
+            own += 1;
+            true
+        } else if symbols.contains(value) && symbol < 5 {
+            symbol += 1;
+            true
+        } else {
+            false
+        };
+        if named.contains(element) || reference {
+            println!(
+                "object {element} partition {partition} length {length} slot {} tail {tail}",
+                shown(*value)
+            );
+        }
+    }
     Ok(())
 }
