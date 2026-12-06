@@ -278,6 +278,15 @@ pub(super) fn attach_opening_placement_axes(
 /// gives the type of every one of 162 family instances; it is the symbol
 /// itself for most, another FamilySymbol (often the instance's id plus one)
 /// for many furniture, fittings, mullions and panels. Revit 2024 and later.
+///
+/// An instance whose copies there all hold both a `GInstance` and a
+/// `Geometry` sub-object ([`gelement_sub_objects`]) uses its own geometry,
+/// whatever its slot holds (#2299): on every model Measure reads with a Revit
+/// export, all 1,543 family instances Revit writes as their own type hold
+/// both (on the ten BIM4LCA files, Revit 2024 saves, where the slot is not
+/// at that offset in their longer objects), and so do Core Interior's 164
+/// columns whose slot holds [`INSTANCE_GEOMETRY`]; no other element of a
+/// family-instance class does.
 pub(super) fn attach_original_symbols<const N: usize>(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -317,13 +326,15 @@ pub(super) fn attach_original_symbols<const N: usize>(
     let Some(element_tag) = tag_of("GElement") else {
         return;
     };
+    let own_geometry_tags = (tag_of("GInstance"), tag_of("Geometry"));
     let symbol_tags: BTreeSet<u32> = ORIGINAL_SYMBOL_CLASSES
         .iter()
         .filter_map(|name| tag_of(name))
         .collect();
     // Each instance's GElement values, by the number of the partition stream
-    // holding the copy.
+    // holding the copy, and whether each copy holds its own geometry.
     let mut held: BTreeMap<u32, BTreeMap<u32, BTreeSet<u32>>> = BTreeMap::new();
+    let mut own: BTreeMap<u32, BTreeMap<u32, BTreeSet<bool>>> = BTreeMap::new();
     let mut symbols: BTreeSet<u32> = BTreeSet::new();
     for stream in rf.partition_stream_names() {
         let Ok(inflated) = rf.inflated_partition(&stream) else {
@@ -343,6 +354,20 @@ pub(super) fn attach_original_symbols<const N: usize>(
             if symbol_tags.contains(&class) {
                 symbols.insert(object.element_id);
             } else if class == element_tag && instances.contains(&object.element_id) {
+                let holds_own = match own_geometry_tags {
+                    (Some(instance), Some(geometry)) => gelement_sub_objects(buf, p, object.end)
+                        .is_some_and(|tags| {
+                            let holds =
+                                |wanted: u32| tags.iter().any(|&tag| u32::from(tag) == wanted);
+                            holds(instance) && holds(geometry)
+                        }),
+                    _ => false,
+                };
+                own.entry(object.element_id)
+                    .or_default()
+                    .entry(partition)
+                    .or_default()
+                    .insert(holds_own);
                 let Some(at) = object.end.checked_sub(ORIGINAL_SYMBOL_FROM_END) else {
                     continue;
                 };
@@ -361,6 +386,21 @@ pub(super) fn attach_original_symbols<const N: usize>(
         }
     }
     for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
+        let own_geometry = element
+            .id
+            .and_then(|id| own.get(&id))
+            .and_then(|by_partition| by_partition.iter().next_back())
+            .is_some_and(|(_, held_own)| held_own.len() == 1 && held_own.contains(&true));
+        if own_geometry {
+            element.fields.push((
+                ORIGINAL_SYMBOL_FIELD.into(),
+                InstanceField::ElementId {
+                    tag: 0,
+                    id: INSTANCE_GEOMETRY,
+                },
+            ));
+            continue;
+        }
         // Copies in two partitions can disagree; the copy in the highest-
         // numbered one is the one Revit's export goes by (Core Interior's
         // doors: Partitions/59 over 46 and 51).
@@ -385,6 +425,39 @@ pub(super) fn attach_original_symbols<const N: usize>(
         }
     }
 }
+
+/// The class tags of the sub-objects a `GElement` data object starting at
+/// `start` holds (#2299): after its ElementId, a stamp and its class word, the
+/// object holds `04 80` at +34, a u32 count at +38 and that many entries of a
+/// u32 index and a u16 class tag from +42: one entry in a 320-byte object,
+/// several in the long objects of instances that use their own geometry.
+/// `None` where the object does not read that way (a different opening, a
+/// count of 0 or over [`GELEMENT_SUB_OBJECTS_MAX`], or a list running past
+/// `end`): about two thirds of the elements' highest copies on the BIM4LCA
+/// housing files, a third to two fifths on the office files, none of the
+/// family instances typed in both rvt-rs's and Revit's exports.
+fn gelement_sub_objects(buf: &[u8], start: usize, end: usize) -> Option<Vec<u16>> {
+    if buf.get(start.checked_add(34)?..start.checked_add(36)?)? != [0x04, 0x80] {
+        return None;
+    }
+    let count = le_bytes::u32_at(buf, start.checked_add(38)?)?;
+    if count == 0 || count > GELEMENT_SUB_OBJECTS_MAX {
+        return None;
+    }
+    (0..count as usize)
+        .map(|i| {
+            let at = start.checked_add(42 + 6 * i)?;
+            if at.checked_add(6)? > end {
+                return None;
+            }
+            le_bytes::u16_at(buf, at + 4)
+        })
+        .collect()
+}
+
+/// The most sub-objects [`gelement_sub_objects`] reads (the most in the #2299
+/// census is 11, on a slab).
+const GELEMENT_SUB_OBJECTS_MAX: u32 = 32;
 
 /// Give each family instance ([`REVIT_CLASS_FIELD`] `FamilyInstance`) with
 /// a vertical axis that is turned off the model's axes by at least
