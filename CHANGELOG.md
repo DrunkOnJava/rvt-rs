@@ -37,14 +37,16 @@ the `rac_advanced` pairs and BIMcollab's model included (run
 files and fixtures.
 
 - All 127 exports differ, because every IFC4 file now names `ViewDefinition
-  [DesignTransferView_V1.0]` in its header (#2262); what they hold is read
-  from their `diagnostics.json` files and the scorers. 43 of the 102
-  `diagnostics.json` files differ: the four BIM4LCA housing files, puzzbobb's
-  six Revit 2025 rooms and stairs models, and Autodesk's samples named below.
-  BIMcollab's model and the `rac_advanced` pairs score as before. The BIM4LCA
-  files, the Revit 2025 models and the held-out files are scored against
-  Revit's own exports; Autodesk's samples have none on Measure, and their
-  changes were measured in their own pull requests.
+  [DesignTransferView_V1.0]` in its header (#2262), so the digests cannot say
+  which changed beyond it; what they hold is read from their
+  `diagnostics.json` files and the scorers. 43 of the 102 `diagnostics.json`
+  files differ: the four BIM4LCA housing files, puzzbobb's six Revit 2025
+  rooms and stairs models, and Autodesk's samples named below; the BIM4LCA
+  office and terrain files gain quantities with their `diagnostics.json`
+  unchanged. BIMcollab's model and the `rac_advanced` pairs score as before.
+  The BIM4LCA files, the Revit 2025 models and the held-out files are scored
+  against Revit's own exports; Autodesk's samples have none on Measure, and
+  their changes were measured in their own pull requests.
   - Saved planar faces closed across trim stations (#2296, shifatrHtH): on the
     eight BIM4LCA building files walls gain 510 base quantities equal to
     Revit's (75 each of `GrossSideArea`, `GrossVolume` and `NetSideArea`, 69
@@ -53,10 +55,15 @@ files and fixtures.
     six Revit 2025 models 18 proxies gain their `NetVolume`. None differs, and
     no file gains a quantity Revit does not write.
   - Framing from its saved mesh (#2276): on each concrete housing file 6 more
-    beams are drawn from their saved mesh, each at 1.0000 of Revit's volume.
-    On `rst_basic`'s 2025 to 2027 saves the same-project body check, which
-    failed at 0.27.0 because they drew 25 beams and landings from their saved
-    mesh where the 2024 save draws 232, now passes.
+    beams are drawn from their saved mesh, each within 0.01 per cent of
+    Revit's volume and 0.001 ft of its vertices. On `rst_basic`'s 2025 to 2027
+    saves, today's same-project body check, which expects at least 232 beams
+    and landings drawn from their saved mesh there, fails on 0.27.0's exports
+    (25) and passes now, as it did in #2276's own run. One fit moves the other
+    way: on the two concrete housing files the median distance in the fit of
+    rvt-rs's frame to Revit's rises from 0.0539 to 0.0542 ft as built and from
+    0.0531 to 0.0534 ft at permit, while the largest falls by 0.0003 to 0.0004
+    ft.
   - Precast stairs (#2300): on the four housing files the half-turn stair's
     type is `HALF_TURN_STAIR` as Revit's is, `Pset_StairCommon.Reference` is
     Revit's on all 38 stairs of each, where 34 (concrete) or 37 (timber) were,
@@ -73,14 +80,15 @@ files and fixtures.
     purlins declared in the same-project check; the saved-mesh fixes on
     `rac_advanced` 2023 to 2027 and Snowdon Towers Architectural (#2278 to
     #2280); foundations' classes on `rac_basic` and `rst_basic` 2024 to 2027
-    and Snowdon Towers Structural (#2317); and `rac_basic` 2027's stair and
-    flight types (#2302, #2315).
+    and Snowdon Towers Structural (#2317); `rac_basic` 2024 to 2027's Precast
+    Stair type (#2312); and `rac_basic` 2027's stair and flight types (#2302,
+    #2315).
 - Held out, by Measure's summary counts: ten files' quantities move, all from
-  #2296, and none differs. Each of the four project saves gains 24 proxy
-  `NetVolume`s and each of the four office saves 20, one file gains 15 wall
-  quantities and another 2; Revit's quantities rvt-rs leaves out fall by as
-  many, and rvt-rs writes no quantity Revit does not. The MCP server's answers
-  carry the new quantities.
+  #2296, and none differs; the other eight files' counts are unchanged. Each
+  of the four project saves gains 24 proxy `NetVolume`s and each of the four
+  office saves 20, one file gains 15 wall quantities and another 2; Revit's
+  quantities rvt-rs leaves out fall by as many, and rvt-rs writes no quantity
+  Revit does not. The MCP server's answers carry the new quantities.
 
 ### Upgrading from 0.27
 
