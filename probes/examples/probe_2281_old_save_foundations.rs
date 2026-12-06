@@ -16,6 +16,9 @@
 //!   foundations <n> native <class>=<n> ...
 //!   cont-footing-records <n> decoded <n>   (every ContFooting record, and how
 //!     many of them rvt-rs decodes in the category)
+//!   wall-foundation <id> type <id|-> type-name <name|->   (each ContFooting
+//!     record's `m_typeId` and that ContFootingType's SymbolInfo name: RE-513
+//!     names a wall foundation from them, read there on 2024 to 2027 only)
 //!   native-error <message>                 (when the release is refused)
 //!
 //! Usage:
@@ -24,6 +27,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rvt::RevitFile;
+use rvt::research::graph_value::Fv;
 use rvt::research::native_document::{NATIVE_RELEASES, Options, extract_graphs};
 use rvt::research::partition_schema_mvp as mvp;
 use rvt::walker::InstanceField;
@@ -54,19 +58,52 @@ fn main() -> anyhow::Result<()> {
     }
     let mut native_class: BTreeMap<u64, String> = BTreeMap::new();
     let mut cont_footings: BTreeSet<u64> = BTreeSet::new();
+    let mut footing_types: BTreeMap<u64, Option<i64>> = BTreeMap::new();
+    let mut type_names: BTreeMap<u64, String> = BTreeMap::new();
     let read = extract_graphs(
         &mut rf,
         &Options {
             selected_ids: record_class.keys().copied().collect(),
-            selected_classes: std::iter::once("ContFooting".to_string()).collect(),
+            selected_classes: ["ContFooting", "ContFootingType"]
+                .iter()
+                .map(|class| class.to_string())
+                .collect(),
             releases: NATIVE_RELEASES,
             ..Options::default()
         },
         |record| {
             let id = record.identity.element_id;
             let class = record.class_name.unwrap_or_else(|| "-".to_string());
+            let objects = record
+                .graph
+                .as_ref()
+                .map(|g| g.objects.as_slice())
+                .unwrap_or(&[]);
             if class == "ContFooting" {
                 cont_footings.insert(id);
+                let type_id = objects
+                    .iter()
+                    .filter(|object| object.class_name == "ContFooting")
+                    .find_map(|object| {
+                        object
+                            .fields
+                            .get("m_typeId")
+                            .and_then(|v| v.get("m_id"))
+                            .and_then(|v| v.get("m_id64"))
+                            .and_then(Fv::as_i64)
+                    });
+                footing_types.insert(id, type_id);
+            }
+            if class == "ContFootingType" {
+                if let Some(name) = objects
+                    .iter()
+                    .find(|object| object.class_name == "SymbolInfo")
+                    .and_then(|object| object.fields.get("m_name"))
+                    .and_then(Fv::as_str)
+                {
+                    type_names.insert(id, name.to_string());
+                }
+                return Ok(());
             }
             native_class.insert(id, class);
             Ok(())
@@ -95,5 +132,15 @@ fn main() -> anyhow::Result<()> {
         "cont-footing-records {} decoded {decoded}",
         cont_footings.len()
     );
+    for (id, type_id) in &footing_types {
+        let name = type_id
+            .and_then(|t| u64::try_from(t).ok())
+            .and_then(|t| type_names.get(&t))
+            .map_or("-", String::as_str);
+        println!(
+            "wall-foundation {id} type {} type-name {name:?}",
+            type_id.map_or("-".to_string(), |t| t.to_string())
+        );
+    }
     Ok(())
 }
