@@ -106,6 +106,22 @@ def main():
     print("by what rvt-rs's type GlobalId names:")
     for kind, count in by_kind.most_common():
         print(f"  {count:4d}  {kind}")
+    # A type written more than once: the same type Tag on several type objects.
+    def objects_by_tag(model):
+        out = collections.defaultdict(set)
+        for rel in model.by_type("IfcRelDefinesByType"):
+            relating = rel.RelatingType
+            tag = getattr(relating, "Tag", None)
+            if tag:
+                out[tag].add(relating.GlobalId)
+        return out
+    mine_objects, theirs_objects = objects_by_tag(ours), objects_by_tag(revit)
+    involved = sorted({row[2] for row in rows} | {row[4] for row in rows}, key=str)
+    print("type objects per type Tag among them (rvt-rs, Revit; elements whose type GlobalId differs):")
+    for type_tag in involved:
+        differing = sum(1 for row in rows if row[2] == type_tag)
+        typed_both = sum(1 for tag, (_, t) in theirs.items() if t.Tag == type_tag and tag in mine)
+        print(f"  {type_tag}: {len(mine_objects.get(type_tag, ()))}, {len(theirs_objects.get(type_tag, ()))}; {differing} of {typed_both}")
     print("by whether the two GlobalIds share an episode:")
     for kind, count in collections.Counter(row[-1].split(",")[0] for row in rows).most_common():
         print(f"  {count:4d}  {kind}")
