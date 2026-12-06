@@ -38,17 +38,20 @@ def typed(model):
     out = {}
     for rel in model.by_type("IfcRelDefinesByType"):
         for element in rel.RelatedObjects:
-            if element.Tag:
-                out[element.Tag] = (element, rel.RelatingType)
+            tag = getattr(element, "Tag", None)
+            if tag:
+                out[tag] = (element, rel.RelatingType)
     return out
 
 
 def episodes(*models):
-    """Episode prefix -> its last four bytes, from every element whose Tag is
-    an ElementId and whose GlobalId follows Revit's rule."""
+    """Episode prefix -> its last four bytes, from every occurrence whose Tag
+    is an ElementId and whose GlobalId follows Revit's rule. Type objects are
+    left out: a type whose episode no occurrence shares would seed its own
+    entry and always decode to its own Tag."""
     out = {}
     for model in models:
-        for element in model.by_type("IfcRoot"):
+        for element in model.by_type("IfcProduct"):
             tag = getattr(element, "Tag", None)
             if not tag or not str(tag).isdigit():
                 continue
