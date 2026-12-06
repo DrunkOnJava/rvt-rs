@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | `rst_basic` 2024 | Revit 2024 (IFC 24.3.60.12) | v1.0.0 | no |
 | `rst_basic` 2024 | Revit 2026 (26.5.0.14) | v1.2.0 | yes |
-| `rst_basic` 2026 | Revit 2026 (26.5.0.14) | v1.2.0 | no (same release; the engine logs 0.2 s of document upgrade, against 3.1 s for the 2024 save) |
+| `rst_basic` 2026 | Revit 2026 (26.5.0.14) | v1.2.0 | no (same release: its document-upgrade time, 0.2 s, is in the range same-release opens show here, 0.2 to 2.0 s, against 3.1 s for the 2024 save) |
 | `rst_advanced` 2019 | Revit 2024 (IFC 24.3.60.12) | v1.0.0 | no |
 | `rst_advanced` 2019 | Revit 2026 (26.5.0.14) | v1.2.0 | yes |
 
