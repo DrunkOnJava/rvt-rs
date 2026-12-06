@@ -2744,6 +2744,22 @@ fn conform_used_planar_stations(
                 "scratch-2256 stations between 1e-10 and 1e-7 ft off an edge: {between} on one planar face"
             );
         }
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static FACES: AtomicU64 = AtomicU64::new(0);
+        static EDGES: AtomicU64 = AtomicU64::new(0);
+        static STATIONS: AtomicU64 = AtomicU64::new(0);
+        static BETWEEN: AtomicU64 = AtomicU64::new(0);
+        let faces = FACES.fetch_add(1, Ordering::Relaxed) + 1;
+        let edges =
+            EDGES.fetch_add(boundary.len() as u64, Ordering::Relaxed) + boundary.len() as u64;
+        let checked =
+            STATIONS.fetch_add(stations.len() as u64, Ordering::Relaxed) + stations.len() as u64;
+        let found = BETWEEN.fetch_add(between as u64, Ordering::Relaxed) + between as u64;
+        if faces.is_power_of_two() {
+            eprintln!(
+                "scratch-2256 coverage: faces {faces}, boundary edges {edges}, stations {checked}, between {found}"
+            );
+        }
     }
     let mut splits = BTreeMap::new();
     for (a, b) in boundary {
