@@ -14,6 +14,7 @@
 //!   stair-type-definitions <ids>
 //!   stair <id> refs <ids> stair-types <ids> own-type <id|None>
 //!   native <id> <class> m_typeId <id|none>
+//!   native-type <type id> <class> m_constructionMethod <value|none> name <SymbolInfo name|none>
 //!
 //! Usage:
 //!   cargo run --profile ci -p rvt-probes --example probe_2297_stair_types -- MODEL.rvt
@@ -79,6 +80,7 @@ fn main() -> anyhow::Result<()> {
         selected_ids: stairs,
         ..Options::default()
     };
+    let mut type_ids = BTreeSet::new();
     extract_graphs(&mut rf, &options, |record| {
         let class = record.class_name.as_deref().unwrap_or("?");
         let type_id = record
@@ -89,6 +91,9 @@ fn main() -> anyhow::Result<()> {
             .and_then(|field| field.get("m_id"))
             .and_then(|field| field.get("m_id64"))
             .and_then(Fv::as_i64);
+        if let Some(type_id) = type_id.and_then(|id| u64::try_from(id).ok()) {
+            type_ids.insert(type_id);
+        }
         match type_id {
             Some(type_id) => println!(
                 "native {} {class} m_typeId {type_id}",
@@ -99,6 +104,40 @@ fn main() -> anyhow::Result<()> {
                 record.identity.element_id
             ),
         }
+        Ok(())
+    })?;
+    // #2309: each stair's own native type record, its construction method
+    // and its name.
+    let options = Options {
+        selected_ids: type_ids,
+        ..Options::default()
+    };
+    extract_graphs(&mut rf, &options, |record| {
+        let class = record.class_name.as_deref().unwrap_or("?");
+        let Some(graph) = record.graph.as_ref() else {
+            println!(
+                "native-type {} {class} no graph",
+                record.identity.element_id
+            );
+            return Ok(());
+        };
+        let construction = graph
+            .objects
+            .iter()
+            .find_map(|object| object.fields.get("m_constructionMethod"))
+            .map(|value| format!("{value:?}"))
+            .unwrap_or_else(|| "none".to_string());
+        let name = graph
+            .objects
+            .iter()
+            .find(|object| object.class_name == "SymbolInfo")
+            .and_then(|object| object.fields.get("m_name"))
+            .and_then(Fv::as_str)
+            .unwrap_or("none");
+        println!(
+            "native-type {} {class} m_constructionMethod {construction} name {name}",
+            record.identity.element_id
+        );
         Ok(())
     })?;
     Ok(())

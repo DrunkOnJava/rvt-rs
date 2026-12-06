@@ -23,6 +23,8 @@
 //!   name <type id> length <u32> text <string|unreadable> | stop <type id> <why>
 //!   as-string <type id> length <u32> text <string>   (where entry 0 is not a parameter, #2309)
 //!   after-string <type id> <48 bytes in hex>
+//!   between <type id> <the bytes from the construction word to the parameter area>
+//!   after-name <type id> <48 bytes in hex>
 //!   kept <type id> <ComponentType>
 //!
 //! Usage:
@@ -54,6 +56,16 @@ fn i64_at(buf: &[u8], at: usize) -> Option<i64> {
     Some(i64::from_le_bytes(
         buf.get(at..at.checked_add(8)?)?.try_into().ok()?,
     ))
+}
+
+/// `len` bytes from `at` in hex, as many as there are.
+fn hex(buf: &[u8], at: usize, len: usize) -> String {
+    buf.get(at.min(buf.len())..(at + len).min(buf.len()))
+        .unwrap_or(&[])
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn utf16(buf: &[u8], at: usize, length: usize) -> String {
@@ -101,13 +113,7 @@ fn walk_parameters(buf: &[u8], id: u32, at: usize) {
                 utf16(buf, start + 4, chars)
             );
             let after = start + 4 + 2 * chars;
-            let tail: Vec<String> = buf
-                .get(after..(after + 48).min(buf.len()))
-                .unwrap_or(&[])
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect();
-            println!("after-string {id} {}", tail.join(" "));
+            println!("after-string {id} {}", hex(buf, after, 48));
             return;
         }
         if parameter >= 0 {
@@ -120,10 +126,16 @@ fn walk_parameters(buf: &[u8], id: u32, at: usize) {
         at += 12 + 2 * usize::try_from(length).unwrap_or(0);
     }
     match u32_at(buf, at) {
-        Some(length) => println!(
-            "name {id} length {length} text {}",
-            utf16(buf, at + 4, usize::try_from(length).unwrap_or(0).min(256))
-        ),
+        Some(length) => {
+            let chars = usize::try_from(length).unwrap_or(0).min(256);
+            println!(
+                "name {id} length {length} text {}",
+                utf16(buf, at + 4, chars)
+            );
+            // #2309: the bytes after a name that reads, to set beside those
+            // after 141749's string.
+            println!("after-name {id} {}", hex(buf, at + 4 + 2 * chars, 48));
+        }
         None => println!("stop {id} no name length"),
     }
 }
@@ -166,6 +178,15 @@ fn main() -> anyhow::Result<()> {
                 slots.join(",")
             );
             if tag == "ok" {
+                // #2309: from the construction word to the parameter area.
+                println!(
+                    "between {id} {}",
+                    hex(
+                        buf,
+                        at + STAIR_TYPE_CONSTRUCTION_OFFSET,
+                        STAIR_TYPE_PARAMETERS_OFFSET - STAIR_TYPE_CONSTRUCTION_OFFSET
+                    )
+                );
                 walk_parameters(buf, id, at + STAIR_TYPE_PARAMETERS_OFFSET);
             }
         }
