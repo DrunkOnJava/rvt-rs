@@ -478,10 +478,9 @@ pub fn lookup(revit_class: &str) -> Option<&'static Mapping> {
 /// as `IfcSlab` with `BASESLAB` and not as `IfcFooting` (#1841). Autodesk's
 /// exporter source (revit-ifc, CLEANROOM.md source 5, cited and not quoted)
 /// sends every `Floor` to `FloorExporter` whatever its category in
-/// `Exporter.cs`, and only a `WallFoundation` to `FootingExporter`; any other
-/// element's class comes from Revit's export class table, which is not in that
-/// source, and the exports read write Floors as `IfcSlab` and the Structural
-/// Foundations category as `IfcSlab` `BASESLAB`. A reporter's
+/// `Exporter.cs`, and only a `WallFoundation` to `FootingExporter`; the class
+/// then comes from the class table, whose default maps Floors to `IfcSlab` and
+/// the Structural Foundations category to `IfcSlab` `BASESLAB`. A reporter's
 /// Revit 2027 structural model, read with its Revit export (counts only),
 /// has 59 such floors that Revit writes as `IfcSlab`, with `BASESLAB` on the
 /// four types of them and none on the occurrences, which is what rvt-rs's
@@ -489,7 +488,7 @@ pub fn lookup(revit_class: &str) -> Option<&'static Mapping> {
 /// Revit export that Measure holds has a foundation of any kind.
 ///
 /// A family instance of the category takes the same mapping (#2281, RE-512):
-/// it takes its class from that table too, and three
+/// the exporter's source gives it its class from that table too, and three
 /// IFC4 exports of two Autodesk samples write every one of their 109 (piles,
 /// round foundations and pile caps) as `IfcSlab` `BASESLAB`: `rst_basic`'s
 /// 2024 save by Revit 24.3 and by 26.5, and Snowdon Towers Structural by 26.5
