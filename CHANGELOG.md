@@ -17,13 +17,13 @@ stays at the internal origin, and the export says so where Revit's
 shared-coordinates export would move it. `rvt-info --site` reports them. On structural models, braces and (on Revit 2026 saves) purlins are
 `IfcMember`s and joists `JOIST` beams, a framing element written as a member
 takes a beam's line quantities, and a vertical one no `Slope`. Sprinklers are
-read.
-On Revit 2027 saves, flight and stair types that Revit 27.3's exporter cannot
+read, foundation family instances are slabs and wall foundations strip
+footings. On Revit 2027 saves, flight and stair types that Revit 27.3's exporter cannot
 name are `USERDEFINED`, as it writes them, and precast stair types are typed
 and named on Revit 2024 to 2027 saves. Several saved-mesh readers close gaps that left
 bodies as boxes. IFC4 files now name an IFC4 view definition in their header.
-Thanks to oguzhanakk for drawing framing from its saved mesh, three saved-mesh
-fixes and the sprinklers, to shifatrHtH for closing planar edges at trim
+Thanks to puzzbobb for the foundation classes, to oguzhanakk for drawing
+framing from its saved mesh, three saved-mesh fixes and the sprinklers, to shifatrHtH for closing planar edges at trim
 stations and matching oblique plane–cylinder edges, to Pardesco for the IFC4
 header and the NOTICE licence, to HWT-25 for the Revit 2027 stair reports, and
 to prusswan for asking about georeferencing.
@@ -56,6 +56,10 @@ MEASURED-PLACEHOLDER
   `USERDEFINED` with `NOTDEFINED` as their `ElementType`.
 - On Revit 2024 to 2027 saves, stairs of a Precast Stair type are typed and
   named `Precast Stair:…`, where they were untyped or named `Stair-<id>`.
+- On Revit 2024 to 2027 saves, a family instance of the Structural
+  Foundations category is an `IfcSlab` `BASESLAB` where it was an
+  `IfcFooting`, and a wall foundation an `IfcFooting` `STRIP_FOOTING`;
+  `category_map::FOUNDATION_STRIP_FOOTING` is new.
 
 ### Added
 
@@ -356,6 +360,19 @@ MEASURED-PLACEHOLDER
   `rst_advanced`'s 2019 save, by Revit 2024 and by Revit 2026, write 0 on its
   10 vertical members, and the line's angle on its 12 sloped ones. Where
   Revit's 0 comes from isn't read, so the value is left out (#2285).
+
+- **Foundation family instances are `IfcSlab` `BASESLAB`, and wall
+  foundations `IfcFooting` `STRIP_FOOTING`.** Every element of the
+  Structural Foundations category that was not a floor was written as an
+  `IfcFooting` with no `PredefinedType`. Three Revit IFC4 exports of
+  Autodesk's `rst_basic` and Snowdon Towers Structural samples (made on
+  Autodesk's cloud engines) write all 109 piles, round foundations and pile
+  caps as `IfcSlab` `BASESLAB` and all 13 wall foundations as `IfcFooting`
+  `STRIP_FOOTING`, and rvt-rs now does the same on saves of 2024 to 2027,
+  whose records name their class. Their bodies are unchanged; a slab gains
+  `Pset_SlabCommon`'s `Reference` and `IsExternal`, and on a 2027 save its
+  `BASESLAB` is on its type only, as for other slabs. Saves of 2015 to 2023
+  are as before (#2281, RE-512).
 
 ### Research
 
