@@ -2671,6 +2671,10 @@ pub(super) fn reference_set_kinds(
         .iter()
         .filter(|set| set.applies_to(ifc_type, predefined_type))
         .filter(|set| CONFIRMED_REFERENCE_SETS.contains(&set.name))
+        // RE-513: Revit's exports write a footing's Reference only on wall
+        // foundations; the foundations rvt-rs writes as footings on saves
+        // before 2024 are slabs to Revit, with no footing set.
+        .filter(|set| set.name != "Pset_FootingCommon" || predefined_type == Some("STRIP_FOOTING"))
         .filter_map(|set| Some((set.name, set.property_kind("Reference")?)))
         .collect()
 }
@@ -2689,6 +2693,12 @@ pub(super) fn reference_set_kinds(
 /// such flight its ramp type's name there. On the 12 BIM4LCA models rvt-rs's
 /// value is Revit's on all 20 flights it writes, where W7 counted them missing
 /// before (Measure run 46288255591).
+/// `Pset_FootingCommon` joins for wall foundations (`STRIP_FOOTING`, #2318,
+/// RE-513): Revit's IFC4 exports write their type's name there on every
+/// footing they hold, all wall foundations, and rvt-rs's value is Revit's on
+/// each by Tag: `rst_basic`'s 4 in Revit 24.3's and 26.5's exports of its
+/// 2024 save and 26.5's of its 2026 save, and Snowdon Towers Structural's 9
+/// in 26.5's (exports kept local).
 const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_AirTerminalTypeCommon",
     "Pset_BeamCommon",
@@ -2702,6 +2712,7 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_ElectricApplianceTypeCommon",
     "Pset_EnvironmentalImpactIndicators",
     "Pset_FireSuppressionTerminalTypeCommon",
+    "Pset_FootingCommon",
     "Pset_FurnitureTypeCommon",
     "Pset_LightFixtureTypeCommon",
     "Pset_MemberCommon",

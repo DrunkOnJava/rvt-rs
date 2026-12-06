@@ -3,6 +3,7 @@
   `ContFootingType`'s `SymbolInfo`), which rvt-rs didn't read, so each wall
   foundation was written `StructuralFoundation-<id>` with no type object and no
   `Reference`. It now takes the type's name and the family `Wall Foundation`,
-  as Revit's IFC4 exports of Autodesk's `rst_basic` 2024 save write them
+  and the type's name as its `Pset_FootingCommon` `Reference`, as Revit's IFC4
+  exports of Autodesk's `rst_basic` 2024 save write them
   (`Wall Foundation:Bearing Footing - 900 x 300:<id>`, typed by one
   `IfcFootingType`).

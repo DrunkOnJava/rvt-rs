@@ -22,7 +22,11 @@ The fix reads the name there: `native_element_types` gains a `ContFooting` that 
 
 ## 3. Measured
 
-PENDING.
+Native names alone, at `4d47a386` against `main` ([run 47695362241](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47695362241), exports kept): exports moved on `rst_basic`'s 2024 to 2027 saves and Snowdon Towers Structural only, and its 2015 to 2023 saves stay identical; held out, 25 of 25 exports and 7 of 7 diagnostics are identical ([run 47695371422](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47695371422)). By Tag on the 2024 save, each of the 4 wall foundations' name, type, type GlobalId and `STRIP_FOOTING` equal both exports', and its `ObjectType` equals 24.3's.
+
+`Reference` did not: Revit's exports write the type's name as `Pset_FootingCommon.Reference` on every footing they hold (4 in each of three `rst_basic` exports, 9 on Snowdon Towers Structural, all wall foundations), equal to rvt-rs's type name on each by Tag, and rvt-rs wrote none, since that set was not among those a Revit export had confirmed (`CONFIRMED_REFERENCE_SETS`). It joins them for `STRIP_FOOTING` only. Revit's two exports of `rst_advanced`'s 2019 save (by 24.3 and 26.5) write its 294 foundations as `IfcSlab` `BASESLAB` and no footing, where rvt-rs writes them as `IfcFooting` with no predefined type on saves before 2024 (RE-512's rule covers 2024 to 2027), so a footing set on them would be one Revit doesn't write.
+
+With the `Reference`: PENDING.
 
 ## 4. Reproduce
 
