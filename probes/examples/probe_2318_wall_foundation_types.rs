@@ -15,7 +15,8 @@
 //!   wall-foundation <id> type-id <id|-> type-name <name|-> family <name|->
 //!     refs <ids> type-records <ids> definitions <ids> pick <id|->
 //!   named <id> <name>             (element-data names of referenced ids)
-//!   native <id> <member>=<id> ... (ElementId members of the native root)
+//!   native <id> class <class> symbol-name <name> <member>=<id> ... (each wall
+//!     foundation's and each type definition's native record)
 //!   wall-foundations <n>
 //!
 //! Usage:
@@ -158,7 +159,9 @@ fn main() -> anyhow::Result<()> {
     for (id, name) in &named {
         println!("named {id} {name}");
     }
-    let ids: BTreeSet<u64> = found.iter().map(|(id, ..)| u64::from(*id)).collect();
+    let mut ids: BTreeSet<u64> = found.iter().map(|(id, ..)| u64::from(*id)).collect();
+    // The picked type definitions too, for their native class and name.
+    ids.extend(definitions.iter().map(|&id| u64::from(id)));
     extract_graphs(
         &mut rf,
         &Options {
@@ -181,10 +184,19 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
             }
+            let symbol_name = record
+                .graph
+                .as_ref()
+                .and_then(|g| g.objects.iter().find(|o| o.class_name == "SymbolInfo"))
+                .and_then(|o| o.fields.get("m_name"))
+                .and_then(Fv::as_str)
+                .unwrap_or("-")
+                .to_string();
             println!(
-                "native {} class {} {}",
+                "native {} class {} symbol-name {:?} {}",
                 record.identity.element_id,
                 record.class_name.as_deref().unwrap_or("-"),
+                symbol_name,
                 members.join(" ")
             );
             Ok(())
