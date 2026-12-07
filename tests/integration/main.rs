@@ -81,6 +81,8 @@ mod field_type_coverage;
 mod fitting_nominal_diameter;
 #[path = "../fuzz_regressions.rs"]
 mod fuzz_regressions;
+#[path = "../gltf_opening_cuts.rs"]
+mod gltf_opening_cuts;
 #[path = "../history_hardening.rs"]
 mod history_hardening;
 #[path = "../ifc_export_overrides.rs"]
