@@ -1163,7 +1163,7 @@ pub(super) fn attach_native_foundation_classes(
                 .iter()
                 .any(|(name, _)| name == REVIT_CLASS_FIELD)
     };
-    let wanted: std::collections::BTreeSet<u64> = products
+    let wanted: BTreeSet<u64> = products
         .iter()
         .chain(slabs.iter())
         .filter(|element| unclassed(element))
@@ -1176,11 +1176,10 @@ pub(super) fn attach_native_foundation_classes(
     let options = crate::native_document::Options {
         selected_ids: wanted.clone(),
         releases: crate::native_document::NATIVE_RELEASES,
-        graph_classes: Some(std::collections::BTreeSet::new()),
+        graph_classes: Some(BTreeSet::new()),
         ..crate::native_document::Options::default()
     };
-    let mut classes: std::collections::BTreeMap<u64, Option<String>> =
-        std::collections::BTreeMap::new();
+    let mut classes: BTreeMap<u64, Option<String>> = BTreeMap::new();
     let read = crate::native_document::extract_graphs(rf, &options, |record| {
         let id = record.identity.element_id;
         if !wanted.contains(&id) {
