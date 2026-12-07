@@ -44,7 +44,7 @@ At commit `e2c77165` against `main`:
 What this leaves:
 
 - Only Revit 2023 has a contemporary export agreeing (one project, 4 instances). For 2015 to 2022 the evidence is the two upgraded exports of `rst_advanced`'s 2019 save and the exporter's source; no held-out save before 2023 moved its classes.
-- A wall foundation before 2024 still has no type object and a generic name, since the steps that name types do not run on those saves (#2333).
+- A wall foundation on a 2015 to 2022 save still has no type object and a generic name, since the steps that name types do not run there; on 2023, #2337 names it (#2333).
 - `IsExternal` on these slabs is not written.
 
 ## Reproduce
