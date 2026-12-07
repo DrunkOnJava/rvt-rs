@@ -77,6 +77,17 @@ pub fn select_graphics_with_resolver_at_detail<'a>(
 ) -> GraphicsSelection {
     select_graphics_impl(graph, resolver, detail_level, false, false, false, false)
 }
+/// [`select_graphics_with_resolver_at_detail`] with the rendered-asset reading
+/// on: a filter the `GImposter` rule (RE-300) sets aside has its typed
+/// render-library asset's display mesh selected, as the rendered-content pass
+/// of the Saved mesh export does.
+pub fn select_rendered_assets_with_resolver_at_detail<'a>(
+    graph: &'a ObjectGraph,
+    resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
+    detail_level: i64,
+) -> GraphicsSelection {
+    select_graphics_impl(graph, resolver, detail_level, false, false, true, false)
+}
 /// [`select_graphics_with_resolver_at_detail`] for the graphics of a file of
 /// Revit 2015 to 2022, which no export reads: an `InstanceInfo` with no
 /// `m_GRepId` (exactly `m_Trf`, `m_symbolId` and `m_cda`) is read there as the
@@ -126,20 +137,22 @@ pub fn select_graphics_including_filtered_at_detail<'a>(
 ) -> GraphicsSelection {
     select_graphics_impl(graph, resolver, detail_level, true, true, false, false)
 }
-/// The walk behind every `select_graphics*` entry point. `keep_imposter_meshes`
-/// walks the shapes of a filter the `GImposter` rule (RE-300) sets aside, its
-/// `GImposter` and curves still left out: the decoded rendered content (trees,
-/// shrubs, people) a coarse saved mesh draws. Off on every public route.
+/// The walk behind every `select_graphics*` entry point. `rendered_assets`
+/// reads, in a filter the `GImposter` rule (RE-300) sets aside, the display mesh
+/// of a typed render-library asset ([`Walker::rendered_asset_mesh`]): the
+/// rendered content (trees, shrubs, people) Revit draws at Fine. Off on every
+/// route but the rendered-content pass and
+/// [`select_rendered_assets_with_resolver_at_detail`].
 pub(crate) fn select_graphics_impl<'a>(
     graph: &'a ObjectGraph,
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
     include_hidden: bool,
     include_filtered: bool,
-    keep_imposter_meshes: bool,
+    rendered_assets: bool,
     pre2023: bool,
 ) -> GraphicsSelection {
-    let rendered_assets = !pre2023 && crate::native_saved_mesh::recovery::rendered_assets_enabled();
+    let rendered_assets = !pre2023 && rendered_assets;
     select_graphics_profile(
         graph,
         resolver,
@@ -173,7 +186,6 @@ fn select_graphics_profile<'a>(
         hidden_depth: 0,
         include_filtered,
         filtered_depth: 0,
-        keep_imposter_meshes,
         pre2023,
         rendered_assets,
     };
@@ -251,12 +263,11 @@ struct Walker<'a, 'r> {
     hidden_depth: usize,
     include_filtered: bool,
     filtered_depth: usize,
-    /// Whether a filter of a `GImposter` and the shapes and curves that draw
-    /// it has its shapes walked rather than set aside (RE-300).
-    keep_imposter_meshes: bool,
     /// Whether the graphics are a file of Revit 2015 to 2022's, the only ones
     /// a set `m_bHasScale` is read in (RE-342).
     pre2023: bool,
+    /// Whether a light-source-shaped filter holding a typed render-library
+    /// asset's display mesh has that mesh read ([`Self::rendered_asset_mesh`]).
     rendered_assets: bool,
 }
 impl Walker<'_, '_> {
@@ -366,10 +377,9 @@ impl Walker<'_, '_> {
                     // rendering asset of scalar properties) with the shape and
                     // lines that draw it, no part of the fixture's body
                     // (RE-300). Only a filter of such leaves is one; any
-                    // other child is walked as before. Asked to keep its
-                    // shapes (`keep_imposter_meshes`), the walk drops only the
-                    // `GImposter`: the curves are set aside as anywhere else
-                    // and the shapes walked under the filter's conditions.
+                    // other child is walked as before. On the rendered-asset
+                    // route a filter that holds a library asset's display mesh
+                    // has that mesh read, under the filter's conditions.
                     let classes: Vec<&str> = children
                         .iter()
                         .map(|&i| self.graph.objects[i].class_name.as_str())

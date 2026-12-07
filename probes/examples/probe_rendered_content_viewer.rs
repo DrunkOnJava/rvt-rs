@@ -2,38 +2,30 @@
 //! export, with and without `SavedMeshFidelity::viewer()`.
 //!
 //! For every element whose `Other.Category` is Planting or Entourage, prints
-//! what the export draws for it: its record's box or a saved mesh, the
-//! triangle count, and `SavedMeshDetail` where the mesh was read at native
-//! detail 1. Each family is then summed. Run it once as is (the default
-//! export), once with `--viewer`, and once with `--coarse-only` (the viewer's
-//! settings without the detail-3 reading, so that every candidate goes to the
-//! detail-1 one).
+//! what the export draws for it: its record's box or a saved mesh, and the
+//! triangle count. Each family is then summed. Run it once as is (the default
+//! export) and once with `--viewer`; `RVT_RESEARCH_RENDERED_ASSETS=1` without
+//! `--viewer` must give the `--viewer` figures.
 //!
-//! Usage: cargo run --profile ci -p rvt-probes --example probe_rendered_content_viewer -- MODEL.rvt [--viewer | --coarse-only]
+//! Usage: cargo run --profile ci -p rvt-probes --example probe_rendered_content_viewer -- MODEL.rvt [--viewer]
 
 use anyhow::{Context, Result};
 use rvt::RevitFile;
 use rvt::ifc::element_meshes::{ElementBody, for_each_element_mesh};
 use rvt::ifc::entities::IfcEntity;
-use rvt::ifc::saved_meshes::{SAVED_MESH_DETAIL_PROPERTY, SavedMeshFidelity};
+use rvt::ifc::saved_meshes::SavedMeshFidelity;
 use rvt::ifc::{ExportOptions, run_export_with_limits_and_control};
 use std::collections::BTreeMap;
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let path = args
-        .first()
-        .context("usage: MODEL.rvt [--viewer | --coarse-only]")?;
-    let coarse_only = args.iter().any(|a| a == "--coarse-only");
-    let viewer = coarse_only || args.iter().any(|a| a == "--viewer");
-    let mut fidelity = if viewer {
+    let path = args.first().context("usage: MODEL.rvt [--viewer]")?;
+    let viewer = args.iter().any(|a| a == "--viewer");
+    let fidelity = if viewer {
         SavedMeshFidelity::viewer()
     } else {
         SavedMeshFidelity::default()
     };
-    if coarse_only {
-        fidelity.rendered_content_fine = false;
-    }
     let mut rf = RevitFile::open(path)?;
     let options = ExportOptions::default().with_saved_mesh_fidelity(fidelity);
     let run = run_export_with_limits_and_control(
@@ -44,9 +36,8 @@ fn main() -> Result<()> {
     )?;
     let model = &run.model;
 
-    // Each element's `Category` and `SavedMeshDetail`, from its property sets.
+    // Each element's `Category`, from its property sets.
     let mut category: BTreeMap<usize, String> = BTreeMap::new();
-    let mut detail: BTreeMap<usize, String> = BTreeMap::new();
     for entity in &model.entities {
         let IfcEntity::ElementPropertySet { element, set } = entity else {
             continue;
@@ -54,8 +45,6 @@ fn main() -> Result<()> {
         for p in &set.properties {
             if p.name == "Category" {
                 category.insert(*element, format!("{:?}", p.value));
-            } else if p.name == SAVED_MESH_DETAIL_PROPERTY {
-                detail.insert(*element, format!("{:?}", p.value));
             }
         }
     }
@@ -69,27 +58,17 @@ fn main() -> Result<()> {
         if !(cat.contains("Planting") || cat.contains("Entourage")) {
             return;
         }
-        let IfcEntity::BuildingElement {
-            name, property_set, ..
-        } = &model.entities[m.entity_index]
-        else {
+        let IfcEntity::BuildingElement { name, .. } = &model.entities[m.entity_index] else {
             return;
         };
-        let own_detail = property_set.as_ref().and_then(|set| {
-            set.properties
-                .iter()
-                .find(|p| p.name == SAVED_MESH_DETAIL_PROPERTY)
-                .map(|p| format!("{:?}", p.value))
-        });
         let (boxed, triangles) = match m.body {
             ElementBody::UnitCube => (true, 12),
             ElementBody::Mesh { indices, .. } => (false, indices.len() / 3),
         };
         println!(
-            "{:?} {name:?} {} triangles {triangles} detail {:?}",
+            "{:?} {name:?} {} triangles {triangles}",
             m.element_id,
             if boxed { "box" } else { "mesh" },
-            own_detail.or_else(|| detail.get(&m.entity_index).cloned())
         );
         let family = name.split(':').next().unwrap_or("").trim().to_string();
         let e = families.entry(family).or_default();
@@ -106,11 +85,7 @@ fn main() -> Result<()> {
     }
     println!(
         "TOTAL ({}) elements {n} boxes {boxes} triangles {triangles}",
-        match (viewer, coarse_only) {
-            (_, true) => "coarse only",
-            (true, false) => "viewer",
-            _ => "default",
-        }
+        if viewer { "viewer" } else { "default" }
     );
     Ok(())
 }

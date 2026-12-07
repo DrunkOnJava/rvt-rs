@@ -83,13 +83,6 @@ use std::num::NonZeroUsize;
 
 /// `BodySource` of a body drawn from the element's saved graphics.
 pub const SAVED_MESH_BODY_SOURCE: &str = "saved_graphics_mesh";
-/// The property naming the detail level a saved-mesh body was read at, set
-/// only on a body read below the export's level 3.
-pub const SAVED_MESH_DETAIL_PROPERTY: &str = "SavedMeshDetail";
-/// [`SAVED_MESH_DETAIL_PROPERTY`] of rendered content (planting, entourage)
-/// read at native detail 1 because its detail-3 graphics draw nothing
-/// ([`SavedMeshFidelity::rendered_content_coarse`]).
-pub const SAVED_MESH_DETAIL_COARSE: &str = "coarse";
 
 /// The record-geometry property that says an element of the Roofs category is
 /// written as another entity than `IfcRoof` by its "Export to IFC As" value
@@ -317,52 +310,36 @@ fn local_mesh(
 /// Releases on which a saved part's render style is read as a material's
 /// ElementId (#2112): 2024, the release of the BIM4LCA files that measured it
 /// (42,020 of the office's 42,068 door, window and light parts).
-const DEFAULT_PART_STYLE_RELEASES: &[u32] = &[2024];
+const PART_STYLE_REVIT_VERSIONS: &[u32] = &[2024];
 
-/// What the Saved mesh pass reads beyond what the export measured on public
-/// files. The default is the export's behaviour, byte for byte; each switch is
-/// off (or at its measured value) until a front end asks for it, so a
-/// consumer that wants more fidelity opts in without changing the others'
-/// output. [`SavedMeshFidelity::viewer`] is what the web viewer asks for.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// What the Saved mesh pass reads beyond what the export measured against
+/// Revit's own. The default is the export as it is, byte for byte; a switch
+/// is off until a front end asks for it, so a consumer that wants more opts
+/// in without changing the others' output. Available with
+/// `unstable-research` on [`crate::ifc::ExportOptions`] and
+/// [`attach_scoped_with_limits_recovery_fidelity_and_control`], until it has
+/// been measured with its switch on.
+#[cfg(feature = "unstable-research")]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SavedMeshFidelity {
-    /// Read again at native detail 1 the planting and entourage candidates
-    /// whose detail-3 graphics draw nothing, walking the shapes of their
-    /// `GImposter` filters (RE-300); each body so drawn carries
-    /// [`SAVED_MESH_DETAIL_PROPERTY`] = [`SAVED_MESH_DETAIL_COARSE`].
-    pub rendered_content_coarse: bool,
-    /// Read again at detail 3, walking the shapes of their `GImposter`
-    /// filters, the planting and entourage candidates whose detail-3 graphics
-    /// draw nothing, before any coarse reading: the shape Revit draws at Fine
-    /// for rendered content is the mesh beside its imposter (a tree's
-    /// silhouette, where detail 1 draws a crown and a trunk). A candidate this
-    /// reading leaves empty goes on to the coarse one.
-    pub rendered_content_fine: bool,
-    /// Releases on which a saved part's render style is read as a material's
-    /// ElementId. Defaults to the one release that measured it.
-    pub part_style_releases: Vec<u32>,
+    /// Read again, at detail 3 with the rendered-asset reading on
+    /// ([`crate::native_graphics_traversal::select_rendered_assets_with_resolver_at_detail`]),
+    /// the Planting and Entourage elements whose detail-3 graphics draw
+    /// nothing and decoded whole: a tree's, a shrub's or a person's display
+    /// mesh sits beside its `GImposter` in a filter RE-300 sets aside as a
+    /// light source's. A body the ordinary pass draws is never read again.
+    /// `RVT_RESEARCH_RENDERED_ASSETS=1` sets it on an export.
+    pub rendered_content: bool,
 }
 
-impl Default for SavedMeshFidelity {
-    fn default() -> Self {
-        Self {
-            rendered_content_coarse: false,
-            rendered_content_fine: false,
-            part_style_releases: DEFAULT_PART_STYLE_RELEASES.to_vec(),
-        }
-    }
-}
-
+#[cfg(feature = "unstable-research")]
 impl SavedMeshFidelity {
-    /// The settings the viewer's reader enables. Filled in as each switch
-    /// gains an effect.
+    /// The settings a viewer asks for: [`Self::rendered_content`].
     #[must_use]
     pub fn viewer() -> Self {
         Self {
-            rendered_content_coarse: true,
-            rendered_content_fine: true,
-            ..Self::default()
+            rendered_content: true,
         }
     }
 }
@@ -370,15 +347,11 @@ impl SavedMeshFidelity {
 /// Each material's index in the model's materials, by its ElementId, where the
 /// model holds a material of that name whose colour it read (#2112), as the glTF
 /// writer takes a type's one material only where its colour was read.
-fn part_style_materials(
-    rf: &mut crate::RevitFile,
-    model: &IfcModel,
-    fidelity: &SavedMeshFidelity,
-) -> BTreeMap<i64, usize> {
+fn part_style_materials(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap<i64, usize> {
     let Some(release) = model
         .global_ids
         .revit_version
-        .filter(|release| fidelity.part_style_releases.contains(release))
+        .filter(|release| PART_STYLE_REVIT_VERSIONS.contains(release))
     else {
         return BTreeMap::new();
     };
@@ -554,35 +527,29 @@ pub fn attach_scoped_with_limits_and_control(
     limits: SavedMeshLimits,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
-    attach_impl(
-        rf,
-        model,
-        scope,
-        limits,
-        None,
-        &SavedMeshFidelity::default(),
-        control,
-    )
+    attach_impl(rf, model, scope, limits, None, false, control)
 }
 
-/// Same as [`attach_scoped_with_limits_and_control`], with the fidelity
-/// switches of [`SavedMeshFidelity`].
-pub fn attach_scoped_with_fidelity_and_control(
+/// The export's attach ([`crate::ifc::run_export_with_limits_and_control`]):
+/// [`attach_scoped_with_limits_and_control`] with the rendered-content pass on
+/// where its options ask for it.
+pub(crate) fn attach_for_export(
     rf: &mut crate::RevitFile,
     model: &mut IfcModel,
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
-    fidelity: &SavedMeshFidelity,
+    rendered_content: bool,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
-    attach_impl(rf, model, scope, limits, None, fidelity, control)
+    attach_impl(rf, model, scope, limits, None, rendered_content, control)
 }
 
 /// Attach Saved meshes with an explicit experimental recovery policy.
 /// Available with `unstable-research`. The policy overrides the five Hermite
-/// trim and shared-edge environment switches, `RVT_AGREEING_STRIP_PLAN`,
-/// and `RVT_RESEARCH_RENDERED_ASSETS`. For explicit requests, the strip planner
-/// and rendered asset selection are enabled by their respective policy variants.
+/// trim and shared-edge environment switches and `RVT_AGREEING_STRIP_PLAN`
+/// on the threads doing the meshing. Only
+/// [`SavedMeshRecovery::SharedBoundaryWithAgreeingStrip`] enables the strip
+/// planner for an explicit request.
 /// Graph limits, cancellation, progress reporting, and other meshing controls
 /// work as in [`attach_scoped_with_limits_and_control`].
 #[cfg(feature = "unstable-research")]
@@ -594,13 +561,29 @@ pub fn attach_scoped_with_limits_recovery_and_control(
     recovery: SavedMeshRecovery,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
+    attach_impl(rf, model, scope, limits, Some(recovery), false, control)
+}
+
+/// [`attach_scoped_with_limits_recovery_and_control`] with the switches of
+/// [`SavedMeshFidelity`] as well: the one entry point that takes both, with
+/// the caller's limits and control. Available with `unstable-research`.
+#[cfg(feature = "unstable-research")]
+pub fn attach_scoped_with_limits_recovery_fidelity_and_control(
+    rf: &mut crate::RevitFile,
+    model: &mut IfcModel,
+    scope: SavedMeshScope,
+    limits: SavedMeshLimits,
+    recovery: SavedMeshRecovery,
+    fidelity: &SavedMeshFidelity,
+    control: &crate::control::WalkerControl,
+) -> anyhow::Result<SavedMeshReport> {
     attach_impl(
         rf,
         model,
         scope,
         limits,
         Some(recovery),
-        &SavedMeshFidelity::default(),
+        fidelity.rendered_content,
         control,
     )
 }
@@ -611,9 +594,13 @@ fn attach_impl(
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
     recovery: Option<SavedMeshRecovery>,
-    fidelity: &SavedMeshFidelity,
+    rendered_content: bool,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
+    // `RVT_RESEARCH_RENDERED_ASSETS=1` turns the rendered-content pass on in
+    // any attach, as Measure can set no option.
+    let rendered_content =
+        rendered_content || crate::native_saved_mesh::recovery::rendered_assets_requested();
     let mut report = SavedMeshReport::default();
     // Read the source record's category, never the possibly overridden IFC class.
     // An attach without a production walk cannot qualify a collapsed body.
@@ -851,21 +838,21 @@ fn attach_impl(
     let mut seen: BTreeSet<u64> = BTreeSet::new();
     // #2112: each saved part's render style is a material's ElementId; its
     // transparency is that material's, as the model read it by name.
-    let style_materials = part_style_materials(rf, model, fidelity);
+    let style_materials = part_style_materials(rf, model);
     let part_material_info = model.materials.clone();
     let mut part_runs: Vec<(usize, Vec<super::PartRun>)> = Vec::new();
-    // The planting and entourage candidates (rendered content: trees, shrubs,
-    // people) whose detail-3 graphics draw nothing, read again at detail 1
-    // when `rendered_content_coarse` asks for them. On Snowdon Towers
-    // Architectural 2026 all 127 have no detail-3 primitive: a tree's shapes
-    // sit under detail-level filters that reject level 3, a person's under a
-    // `GImposter` filter (RE-300), and both decode at detail 1.
-    let coarse_retry = std::cell::RefCell::new(BTreeSet::<u64>::new());
-    // One element's placement, shared by the detail-3 pass and the coarse
-    // pass (`coarse`), so an element the coarse pass draws is drawn exactly
-    // as any other and keeps no refusal from the first.
+    // The Planting and Entourage candidates (rendered content: trees, shrubs,
+    // people) whose detail-3 graphics draw nothing and decoded whole, read
+    // again with the rendered-asset reading on when `rendered_content` asks
+    // for them. On Snowdon Towers Architectural 2026 all 127 have no detail-3
+    // primitive: their display mesh sits beside a `GImposter` (RE-300). A
+    // partial one keeps its own refusal (a graph budget's, say).
+    let rendered_retry = std::cell::RefCell::new(BTreeSet::<u64>::new());
+    // One element's placement, shared by the ordinary pass and the
+    // rendered-content pass (`rendered`), so an element the second draws is
+    // drawn exactly as any other.
     let mut place = |element: crate::native_saved_scene::SavedElement,
-                     coarse: bool|
+                     rendered: bool|
      -> anyhow::Result<()> {
         if by_id.contains_key(&element.identity.element_id) {
             seen.insert(element.identity.element_id);
@@ -873,9 +860,10 @@ fn attach_impl(
         let category = u32::try_from(element.identity.element_id)
             .ok()
             .and_then(|id| categories.get(&id).copied().flatten());
-        if !coarse
-            && (fidelity.rendered_content_coarse || fidelity.rendered_content_fine)
+        if !rendered
+            && rendered_content
             && element.meshes.primitives.is_empty()
+            && !is_partial(&element.meshes)
             && by_id.contains_key(&element.identity.element_id)
             && !hosts.contains_key(&element.identity.element_id)
             && matches!(
@@ -886,8 +874,8 @@ fn attach_impl(
                 )
             )
         {
-            // No refusal noted yet: the coarse pass notes its own.
-            coarse_retry
+            // No refusal noted yet: the rendered-content pass notes its own.
+            rendered_retry
                 .borrow_mut()
                 .insert(element.identity.element_id);
             return Ok(());
@@ -1189,13 +1177,15 @@ fn attach_impl(
                     | "ProfileVertexCount"
                     | "ProfileVoidCount"
                     | SLAB_SHAPE_REFUSAL_PROPERTY
-                    | SAVED_MESH_DETAIL_PROPERTY
             )
         });
-        if coarse {
-            set.properties.push(Property {
-                name: SAVED_MESH_DETAIL_PROPERTY.into(),
-                value: PropertyValue::Text(SAVED_MESH_DETAIL_COARSE.into()),
+        if rendered {
+            // Attached after an export that turned the pass off, the box said
+            // no pass was offered (#1645); this one drew it.
+            let not_offered = format!("{SAVED_MESH_NOT_OFFERED_PREFIX}saved_meshes_off");
+            set.properties.retain(|property| {
+                !(property.name == SAVED_MESH_REFUSAL_PROPERTY
+                    && matches!(&property.value, PropertyValue::Text(t) if *t == not_offered))
             });
         }
         Ok(())
@@ -1212,75 +1202,37 @@ fn attach_impl(
         false,
         |element| place(element, false),
     )?;
-    // The candidates read again at detail 3 with their imposters'
-    // shapes; one this reading leaves empty is set aside again by `place` for
-    // the coarse reading, as is every candidate it does not reach.
-    let fine_ids = coarse_retry.take();
-    if fidelity.rendered_content_fine && !fine_ids.is_empty() {
-        let fine_options = crate::native_document::Options {
-            selected_ids: fine_ids.clone(),
+    // The candidates read again at detail 3 with the rendered-asset reading
+    // on. One this reading leaves empty is refused as it was at detail 3 (no
+    // primitive), as is every candidate it does not reach.
+    let candidates = rendered_retry.take();
+    let mut drawn = BTreeSet::new();
+    if !candidates.is_empty() {
+        let rendered_options = crate::native_document::Options {
+            selected_ids: candidates.clone(),
             ..options.clone()
         };
-        let mut visited = BTreeSet::new();
-        let fine = crate::native_saved_scene::extract_in_batches_with_recovery(
+        let pass = crate::native_saved_scene::extract_in_batches_with_recovery(
             rf,
-            &fine_options,
+            &rendered_options,
             3,
             control,
             recovery,
             true,
             |element| {
-                visited.insert(element.identity.element_id);
-                place(element, false)
+                let id = element.identity.element_id;
+                let empty = element.meshes.primitives.is_empty();
+                place(element, true)?;
+                if !empty {
+                    drawn.insert(id);
+                }
+                Ok(())
             },
         );
-        if let Err(error) = fine {
-            let cancelled = control.check().is_err()
-                || matches!(
-                    error.downcast_ref::<crate::Error>(),
-                    Some(crate::Error::Cancelled)
-                );
-            if cancelled {
-                return Err(error);
-            }
-        }
-        coarse_retry
-            .borrow_mut()
-            .extend(fine_ids.difference(&visited).copied());
-    } else {
-        coarse_retry.borrow_mut().extend(fine_ids);
-    }
-    let mut coarse_ids = coarse_retry.take();
-    // Without the coarse reading, the candidates left keep their boxes as at
-    // detail 3 (no primitive).
-    let unread = if fidelity.rendered_content_coarse {
-        BTreeSet::new()
-    } else {
-        std::mem::take(&mut coarse_ids)
-    };
-    if !coarse_ids.is_empty() {
-        let coarse_options = crate::native_document::Options {
-            selected_ids: coarse_ids.clone(),
-            ..options.clone()
-        };
-        let mut visited = BTreeSet::new();
-        let coarse = crate::native_saved_scene::extract_in_batches_with_recovery(
-            rf,
-            &coarse_options,
-            1,
-            control,
-            recovery,
-            true,
-            |element| {
-                visited.insert(element.identity.element_id);
-                place(element, true)
-            },
-        );
-        if let Err(error) = coarse {
+        if let Err(error) = pass {
             // A cancellation ends the attach as the first pass's does. Any
-            // other failure of this optional pass leaves the first pass's
-            // bodies as they are: the coarse candidates it did not reach keep
-            // their boxes, refused as they were before the pass existed.
+            // other failure of this optional pass leaves the candidates it did
+            // not draw with their boxes.
             let cancelled = control.check().is_err()
                 || matches!(
                     error.downcast_ref::<crate::Error>(),
@@ -1290,25 +1242,16 @@ fn attach_impl(
                 return Err(error);
             }
         }
-        // A candidate the coarse pass never handed back is refused as it was
-        // at detail 3 (no primitive), not left with no reason.
-        for id in coarse_ids.difference(&visited) {
-            if let Some(indices) = by_id.get(id) {
-                refusals.extend(
-                    indices
-                        .iter()
-                        .map(|index| (*index, SAVED_MESH_NO_MESH.to_string())),
-                );
-            }
-        }
     }
-    for id in &unread {
+    // A candidate the pass did not hand back is refused as at detail 3. One it
+    // handed back empty was refused by `place` already.
+    for id in candidates.difference(&drawn) {
         if let Some(indices) = by_id.get(id) {
-            refusals.extend(
-                indices
-                    .iter()
-                    .map(|index| (*index, SAVED_MESH_NO_MESH.to_string())),
-            );
+            for index in indices {
+                if !refusals.iter().any(|(i, _)| i == index) {
+                    refusals.push((*index, SAVED_MESH_NO_MESH.to_string()));
+                }
+            }
         }
     }
     drop_column_box_quantities(model, &column_volumes);

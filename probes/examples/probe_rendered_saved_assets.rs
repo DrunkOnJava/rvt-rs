@@ -39,57 +39,68 @@ fn main() -> Result<()> {
     let mut file =
         rvt::RevitFile::open_with_limits(input, rvt::cli::open_limits(None, None, true))?;
     let mut found = BTreeSet::new();
-    native_saved_scene::extract_in_batches_with_control(
-        &mut file,
-        &options,
-        3,
-        &WalkerControl::default(),
-        |element| {
-            ensure!(found.insert(element.id), "duplicate owner");
-            let primitives = element
-                .meshes
-                .primitives
-                .iter()
-                .filter(|primitive| !primitive.hidden && !primitive.filtered);
-            let mut digest = Sha256::new();
-            let mut triangles = 0;
-            let mut vertices = Vec::new();
-            let mut indices = Vec::new();
-            for primitive in primitives {
-                digest.update(serde_json::to_vec(primitive)?);
-                triangles += primitive.triangles.len();
-                if emit_mesh {
-                    let offset = u32::try_from(vertices.len())?;
-                    vertices.extend_from_slice(&primitive.vertices);
-                    indices.extend(
-                        primitive
-                            .triangles
-                            .iter()
-                            .map(|triangle| triangle.map(|i| i + offset)),
-                    );
-                }
-            }
-            let mut row = serde_json::json!({
-                "id": element.id,
-                "status": element.status,
-                "diagnostics": element.meshes.diagnostics,
-                "unbounded": element.meshes.unbounded_faces,
-                "triangles": triangles,
-                "geometryHash": digest.finalize().iter().map(|byte| format!("{byte:02x}")).collect::<String>(),
-            });
+    let mut visit = |element: native_saved_scene::SavedElement| -> Result<()> {
+        ensure!(found.insert(element.id), "duplicate owner");
+        let primitives = element
+            .meshes
+            .primitives
+            .iter()
+            .filter(|primitive| !primitive.hidden && !primitive.filtered);
+        let mut digest = Sha256::new();
+        let mut triangles = 0;
+        let mut vertices = Vec::new();
+        let mut indices = Vec::new();
+        for primitive in primitives {
+            digest.update(serde_json::to_vec(primitive)?);
+            triangles += primitive.triangles.len();
             if emit_mesh {
-                row["mesh"] = serde_json::json!({"vertices": vertices, "triangles": indices});
+                let offset = u32::try_from(vertices.len())?;
+                vertices.extend_from_slice(&primitive.vertices);
+                indices.extend(
+                    primitive
+                        .triangles
+                        .iter()
+                        .map(|triangle| triangle.map(|i| i + offset)),
+                );
             }
-            println!("{row}");
-            Ok(())
-        },
-    )?;
+        }
+        let mut row = serde_json::json!({
+            "id": element.id,
+            "status": element.status,
+            "diagnostics": element.meshes.diagnostics,
+            "unbounded": element.meshes.unbounded_faces,
+            "triangles": triangles,
+            "geometryHash": digest.finalize().iter().map(|byte| format!("{byte:02x}")).collect::<String>(),
+        });
+        if emit_mesh {
+            row["mesh"] = serde_json::json!({"vertices": vertices, "triangles": indices});
+        }
+        println!("{row}");
+        Ok(())
+    };
+    let control = WalkerControl::default();
+    if rendered_assets_requested() {
+        native_saved_scene::extract_rendered_assets_with_control(
+            &mut file, &options, 3, &control, &mut visit,
+        )?;
+    } else {
+        native_saved_scene::extract_in_batches_with_control(
+            &mut file, &options, 3, &control, &mut visit,
+        )?;
+    }
     ensure!(found == expected_ids, "missing or unexpected owners");
     Ok(())
 }
 
+/// The switch the export reads, read here the same way for the probe's arm.
+fn rendered_assets_requested() -> bool {
+    std::env::var_os("RVT_RESEARCH_RENDERED_ASSETS").is_some_and(|value| value == "1")
+}
+
 fn check_contract() -> Result<()> {
-    use rvt::research::native_graphics_traversal::select_graphics_with_resolver_at_detail;
+    use rvt::research::native_graphics_traversal::{
+        select_graphics_with_resolver_at_detail, select_rendered_assets_with_resolver_at_detail,
+    };
     use rvt::research::native_parameters::ObjectGraph;
     use serde_json::json;
 
@@ -125,12 +136,15 @@ fn check_contract() -> Result<()> {
             "edges": [edge(0, 1), edge(0, 2), edge(0, 3), edge(0, 4), edge(1, 5), edge(2, 6)],
         }))?)
     };
+    let enabled = rendered_assets_requested();
     let select = |graph: &ObjectGraph, detail| {
-        select_graphics_with_resolver_at_detail(graph, &|_| None, detail)
+        if enabled {
+            select_rendered_assets_with_resolver_at_detail(graph, &|_| None, detail)
+        } else {
+            select_graphics_with_resolver_at_detail(graph, &|_| None, detail)
+        }
     };
     let asset = graph(5, false, "FacetedTopology8", 0)?;
-    let enabled =
-        std::env::var_os("RVT_RESEARCH_RENDERED_ASSETS").is_some_and(|value| value == "1");
     let fine = select(&asset, 3);
     ensure!(
         fine.diagnostics.is_empty() && fine.selected.len() == usize::from(enabled),

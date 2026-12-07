@@ -4158,7 +4158,7 @@ pub fn graphics_including_filtered<'a>(
     graphics_impl(g, resolver, detail_level, true, true, false, false)
 }
 /// The decoder behind every `graphics*` entry point. `include_filtered`
-/// implies `include_hidden`, as on each route; `keep_imposter_meshes` is as in
+/// implies `include_hidden`, as on each route; `rendered_assets` is as in
 /// [`crate::native_graphics_traversal::select_graphics_impl`].
 pub(crate) fn graphics_impl<'a>(
     g: &'a ObjectGraph,
@@ -4166,7 +4166,7 @@ pub(crate) fn graphics_impl<'a>(
     detail_level: i64,
     include_hidden: bool,
     include_filtered: bool,
-    keep_imposter_meshes: bool,
+    rendered_assets: bool,
     pre2023: bool,
 ) -> GraphicsMeshes {
     let selection = crate::native_graphics_traversal::select_graphics_impl(
@@ -4175,7 +4175,7 @@ pub(crate) fn graphics_impl<'a>(
         detail_level,
         include_hidden || include_filtered,
         include_filtered,
-        keep_imposter_meshes,
+        rendered_assets,
         pre2023,
     );
     let mut out = GraphicsMeshes {
@@ -4291,13 +4291,12 @@ pub(crate) fn graphics_impl<'a>(
                 // the same `m_edgeVisFlagsArr`, not read either (RE-342): its
                 // stored normals under binding 2 are within 0.1 degree of the
                 // winding on 183,078 of 183,078 facets measured. It is read on
-                // every release, but only on the route that keeps the shapes
-                // of `GImposter` filters (`keep_imposter_meshes`, the rendered
-                // content reading: Snowdon Towers Architectural 2026's shrubs
-                // and people are drawn with it), so no default export changes;
-                // under binding 2 only and only where every stored normal, one
-                // per facet, follows the winding. Every other class, binding
-                // and release stays refused.
+                // every release, but only for a typed render-library asset's
+                // display mesh (`selected.rendered_asset_mesh`, the
+                // rendered-asset route), so no default export changes; under
+                // binding 2 only and only where every stored normal, one per
+                // facet, follows the winding. Every other class, binding and
+                // release stays refused.
                 let topology_class = topology.class_name.as_str();
                 ensure!(
                     topology_class == "FacetedTopology0"

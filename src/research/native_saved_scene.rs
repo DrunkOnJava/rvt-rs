@@ -113,7 +113,7 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
     "m_yVec",
     "m_zVec",
 ];
-// Reading assets adds these fields only on the research path. The normal
+// Reading assets adds these fields only on the rendered-asset route. The normal
 // traversal keeps the same projection and consumes the same graph budget.
 const SAVED_RENDERED_ASSET_FIELDS: &[&str] = &["m_eAssetType", "m_oAsset", "m_pEdges", "m_sName"];
 
@@ -132,8 +132,8 @@ fn rendered_asset_graphics_fields(_class: &str) -> Option<&'static [&'static str
     }))
 }
 
-fn graphics_fields(policy: Option<SavedMeshRecovery>) -> native_document::GraphFields {
-    if native_saved_mesh::recovery::rendered_assets_enabled_for(policy) {
+fn graphics_fields(rendered_assets: bool) -> native_document::GraphFields {
+    if rendered_assets {
         rendered_asset_graphics_fields
     } else {
         saved_graphics_fields
@@ -207,9 +207,9 @@ struct MeshRun<'a> {
     detail_level: i64,
     include_hidden: bool,
     include_filtered: bool,
-    /// Whether the shapes of a filter the `GImposter` rule sets aside are
-    /// walked (RE-300): the rendered content of a coarse saved mesh.
-    keep_imposter_meshes: bool,
+    /// Whether a typed render-library asset's display mesh, in a filter the
+    /// `GImposter` rule sets aside (RE-300), is read: the rendered content.
+    rendered_assets: bool,
     /// Whether the file is of Revit 2015 to 2022, whose saved graphics no
     /// export reads: only then are they meshed by
     /// [`native_saved_mesh::graphics_pre2023`] (RE-342).
@@ -243,7 +243,7 @@ fn mesh_elements(
                     run.detail_level,
                     run.include_hidden,
                     run.include_filtered,
-                    run.keep_imposter_meshes,
+                    run.rendered_assets,
                     run.pre2023,
                 ),
                 None => GraphicsMeshes::default(),
@@ -399,7 +399,7 @@ fn extract_impl(
     opts.channels = BTreeSet::from([103]);
     // Each element's `source` below carries its record's body digest.
     opts.record_extras = true;
-    opts.graph_fields = Some(graphics_fields(None));
+    opts.graph_fields = Some(graphics_fields(false));
     let mut records = BTreeMap::<u64, Record>::new();
     let first = native_document::extract_graphs(file, &opts, |r| {
         ensure!(
@@ -445,7 +445,7 @@ fn extract_impl(
         detail_level,
         include_hidden,
         include_filtered,
-        keep_imposter_meshes: false,
+        rendered_assets: false,
         pre2023: file.layout_release()? < 2023,
         recovery: None,
         control,
@@ -647,42 +647,29 @@ pub fn extract_in_batches_with_control(
     extract_in_batches_with_recovery(file, options, detail_level, control, None, false, visit)
 }
 
-/// The selected elements' graphics at `detail_level` as the viewer meshes
-/// them, with the shapes of `GImposter` filters walked when
-/// `keep_imposter_meshes` is set, for probes.
-pub fn extract_for_viewer_with_imposters(
+/// [`extract_in_batches_with_control`] with the rendered-asset reading on
+/// ([`crate::native_graphics_traversal::select_rendered_assets_with_resolver_at_detail`]),
+/// as the rendered-content pass of the Saved mesh export reads its candidates.
+pub fn extract_rendered_assets_with_control(
     file: &mut RevitFile,
     options: &Options,
     detail_level: i64,
-    keep_imposter_meshes: bool,
-) -> Result<Vec<SavedElement>> {
-    let mut out = Vec::new();
-    extract_in_batches_with_recovery(
-        file,
-        options,
-        detail_level,
-        &WalkerControl::default(),
-        None,
-        keep_imposter_meshes,
-        |element| {
-            out.push(element);
-            Ok(())
-        },
-    )?;
-    Ok(out)
+    control: &WalkerControl,
+    visit: impl FnMut(SavedElement) -> Result<()>,
+) -> Result<()> {
+    extract_in_batches_with_recovery(file, options, detail_level, control, None, true, visit)
 }
 
-/// [`extract_in_batches_with_control`] under a recovery request, and with the
-/// shapes of a filter the `GImposter` rule sets aside walked when
-/// `keep_imposter_meshes` is set (RE-300; the rendered content of a coarse
-/// saved mesh, [`native_saved_mesh::graphics_impl`]).
+/// [`extract_in_batches_with_control`] under a recovery request, and with a
+/// typed render-library asset's display mesh read when `rendered_assets` is
+/// set ([`native_saved_mesh::graphics_impl`]).
 pub(crate) fn extract_in_batches_with_recovery(
     file: &mut RevitFile,
     options: &Options,
     detail_level: i64,
     control: &WalkerControl,
     recovery: Option<SavedMeshRecovery>,
-    keep_imposter_meshes: bool,
+    rendered_assets: bool,
     mut visit: impl FnMut(SavedElement) -> Result<()>,
 ) -> Result<()> {
     ensure!(
@@ -694,7 +681,7 @@ pub(crate) fn extract_in_batches_with_recovery(
     let mut opts = options.clone();
     opts.channels = BTreeSet::from([103]);
     opts.record_extras = true;
-    opts.graph_fields = Some(graphics_fields(recovery));
+    opts.graph_fields = Some(graphics_fields(rendered_assets));
     // The pass walks the partitions once for each batch it reads. It inflates
     // them as it walks and the handle keeps no copy of them, which at this
     // stage was 36% to 43% of the largest files' peak resident memory (#1694).
@@ -785,7 +772,7 @@ pub(crate) fn extract_in_batches_with_recovery(
         detail_level,
         include_hidden: false,
         include_filtered: false,
-        keep_imposter_meshes,
+        rendered_assets,
         pre2023: file.layout_release()? < 2023,
         recovery,
         control,
