@@ -36,7 +36,7 @@ What Revit's exporter does with the two classes is the same in Autodesk's `revit
 At commit `e2c77165` against `main`:
 
 - **Unfiltered**, every scorer, Autodesk's samples of every year and the BIM4LCA and Revit 2025 files ([Measure run 47732092977](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47732092977)): 19 of 101 exports move, all saves before 2024. They are `rst_basic` 2016 to 2023 (32 more slabs with a PredefinedType each; the 4 wall foundations become `IfcFooting` `STRIP_FOOTING`), `rst_advanced` 2015 and 2019 (294 more slabs each), and `rac_basic` 2015 to 2023 (22 more slabs each). `rst_basic` 2015, which decodes no foundation, does not move. No scorer line moves but `schema.txt`'s counts, and the same-project gates pass on `e2c77165`.
-- **By Tag on `rst_advanced` 2019**, against Revit 24.3's and 26.5's exports (each upgrading the file on opening; local only): 294 of 294 paired. Entity, `BASESLAB`, `Name`, `Reference` and the type's entity, PredefinedType and GlobalId are equal against both; `ObjectType` equals 24.3's, and 26.5 writes none on any slab, as on 2024 saves. Both exports write `IsExternal` False on all 294, and rvt-rs writes none: a value left out, not a different one.
+- **By Tag on `rst_advanced` 2019**, against Revit 24.3's and 26.5's exports (each upgrading the file on opening; local only): 294 of 294 paired. Entity, `BASESLAB`, `Name`, `Reference` and the type's entity, PredefinedType and GlobalId are equal against both; `ObjectType` equals 24.3's, and 26.5 writes none on any slab, as on 2024 saves. Both exports write `IsExternal` False on all 294, and rvt-rs wrote none at first: a value left out, not a different one (#2336; equal since #2340).
 - **Held out** ([run 47732102447](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47732102447)): 2 of 25 move.
   - The project saved in Revit 2023, whose Revit export is Revit 2023's own: its 4 foundations go from `IfcFooting` (unpaired by class) to `IfcSlab` `BASESLAB`, equal by Tag, with `Pset_SlabCommon.Reference` and `Pset_ReinforcementBarPitchOfSlab.Reference` each 4 more equal. Revit values equal go from 139 to 147, "different" and "values Revit does not write" stay 0.
   - The project saved in Revit 2021: `probe_2281_attach_check` at `70d06e03` ([run 47733959837](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47733959837), counts only) finds its 11 foundations all `ContFooting`. They stay `IfcFooting`, as Revit 2021's export writes 11 of its 12, and gain `STRIP_FOOTING`, which no held-out scorer reads; `revit-ifc`'s `FootingExporter` at `IFC_v21.4.3.0` writes `STRIP_FOOTING` for a wall foundation.
@@ -45,7 +45,7 @@ What this leaves:
 
 - Only Revit 2023 has a contemporary export agreeing (one project, 4 instances). For 2015 to 2022 the evidence is the two upgraded exports of `rst_advanced`'s 2019 save and the exporter's source; no held-out save before 2023 moved its classes.
 - A wall foundation before 2024 had no type object and a generic name, since the steps that name types did not run on those saves; #2337 and #2338 name it (#2333).
-- `IsExternal` on these slabs is not written.
+- `IsExternal` on these slabs was not written; since #2340 they take the calculated value (#2336), False on all 294 of `rst_advanced` 2019 as both exports write it and on the held-out 2023 project's 4 as Revit 2023's does (Measure runs 47760225416 and 47760234633).
 
 ## Reproduce
 
