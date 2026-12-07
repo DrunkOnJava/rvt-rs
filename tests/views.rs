@@ -116,6 +116,72 @@ fn office_views_sheets_and_viewports_are_read() {
         .count();
     eprintln!("3D cameras {cameras}, targets on the looking axis {targets}");
     assert!(cameras > 0, "the office has a 3D camera");
+
+    // #2289: what a sheet printer reads, counted where `rvt-prt`'s reader of
+    // the same records agrees field by field. Every placed view has its
+    // viewer's frame (17 of the 21 viewers have a higher id than their view,
+    // and were missed before), every placed viewport's type names its title
+    // family, and each of the 51 sheets carries the office's project
+    // parameters (138 values). The office sets no revision on a sheet.
+    let placed: Vec<_> = catalog
+        .viewports
+        .iter()
+        .filter(|viewport| viewport.sheet_id.is_some())
+        .collect();
+    let framed = placed
+        .iter()
+        .filter(|viewport| {
+            viewport
+                .view_id
+                .and_then(|id| catalog.view(id))
+                .and_then(|view| view.viewer.as_ref())
+                .is_some_and(|viewer| viewer.frame.is_some())
+        })
+        .count();
+    assert_eq!(framed, 21, "every placed view's frame");
+    assert_eq!(
+        placed
+            .iter()
+            .filter(|viewport| viewport.title_family.is_some())
+            .count(),
+        21,
+        "every placed viewport's title family"
+    );
+    assert_eq!(
+        catalog
+            .sheets
+            .iter()
+            .map(|sheet| sheet.parameters.len())
+            .sum::<usize>(),
+        138,
+        "the sheets' project parameters"
+    );
+    assert!(
+        catalog
+            .sheets
+            .iter()
+            .all(|sheet| !sheet.parameters.is_empty())
+    );
+    assert!(
+        catalog
+            .sheets
+            .iter()
+            .all(|sheet| sheet.revision_ids.is_empty())
+    );
+    // A crop box keeps each side's own flag: on the office 23 crop boxes have
+    // a side that does not bound the view. Twelve are sections with no near
+    // bound (three of them bounded only at the far clip), and eleven plans
+    // and 3D views are bounded in neither depth.
+    let partial = catalog
+        .views
+        .iter()
+        .filter_map(|view| view.viewer.as_ref()?.crop)
+        .filter(|crop| {
+            let a = crop.active;
+            !(a.x_min && a.x_max && a.y_min && a.y_max && a.z_min && a.z_max)
+        })
+        .count();
+    assert_eq!(partial, 23, "crop boxes with an inactive side");
 }
 
 #[test]
