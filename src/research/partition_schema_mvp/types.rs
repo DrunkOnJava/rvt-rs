@@ -1172,9 +1172,11 @@ pub(super) fn attach_native_foundation_classes(
     if wanted.is_empty() {
         return;
     }
+    // Only the record's class is read, so no record's graph is decoded.
     let options = crate::native_document::Options {
         selected_ids: wanted.clone(),
         releases: crate::native_document::NATIVE_RELEASES,
+        graph_classes: Some(std::collections::BTreeSet::new()),
         ..crate::native_document::Options::default()
     };
     let mut classes: std::collections::BTreeMap<u64, Option<String>> =
