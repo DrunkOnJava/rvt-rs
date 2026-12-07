@@ -8,9 +8,10 @@
 //! with its class both with no graph decoded (`graph_classes` empty) and with
 //! graphs decoded.
 //!
-//! Output:
-//!   foundations <n> revit-class <n> native-record-class <n>
-//!   extract graph_classes=<empty|none> ok|error <msg> records <n> wanted-ids <n> classes <class>=<n> ...
+//! Output, counts and schema class names only, so the held-out results'
+//! scrubber keeps its `native readers:` lines (no ElementId, no error text):
+//!   native readers: foundations <n> revit-class <n> native-record-class <n>
+//!   native readers: extract graph_classes=<empty|none> ok|error records <n> wanted-ids <n> classes <class>=<n> ...
 //!
 //! Usage:
 //!   cargo run --profile ci -p rvt-probes --example probe_2281_attach_check -- MODEL.rvt
@@ -36,7 +37,7 @@ fn main() -> anyhow::Result<()> {
     let has =
         |e: &&rvt::walker::DecodedElement, field: &str| e.fields.iter().any(|(n, _)| n == field);
     println!(
-        "foundations {} revit-class {} native-record-class {}",
+        "native readers: foundations {} revit-class {} native-record-class {}",
         foundations.len(),
         foundations
             .iter()
@@ -76,11 +77,11 @@ fn main() -> anyhow::Result<()> {
         );
         let state = match read {
             Ok(_) => "ok".to_string(),
-            Err(error) => format!("error {error}"),
+            Err(_) => "error".to_string(),
         };
         let shown: Vec<String> = classes.iter().map(|(c, n)| format!("{c}={n}")).collect();
         println!(
-            "extract graph_classes={} {state} records {records} wanted-ids {} classes {}",
+            "native readers: extract graph_classes={} {state} records {records} wanted-ids {} classes {}",
             if skip { "empty" } else { "none" },
             ids.len(),
             shown.join(" ")
