@@ -11,9 +11,13 @@ pub(crate) fn element_id(value: &Fv) -> Option<u64> {
     identifier_u64(value)
 }
 
-/// [`element_id`], signed ([`identifier_i64`]).
+/// `{"m_id":{"m_id64":n}}` as `n`, signed: Revit 2024's shape only, for the
+/// readers that leave the older one unread on purpose. The walls reader takes a
+/// wall's join ids through this, and reading them on 2015 to 2023 moved
+/// `rme_basic`'s walls to a flat cover where its 2024 save steps them (#1584,
+/// and again with #2326); [`identifier_i64`] reads both shapes.
 pub(crate) fn element_id_i64(value: &Fv) -> Option<i64> {
-    identifier_i64(value)
+    value.pointer("/m_id/m_id64").and_then(Fv::as_i64)
 }
 
 /// An ElementId field as either shape of the schema saves it: the
