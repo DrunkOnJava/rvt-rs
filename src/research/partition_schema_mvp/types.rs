@@ -608,7 +608,15 @@ pub(super) fn attach_native_type_names(
     if wanted.is_empty() {
         return;
     }
-    let Ok(found) = crate::native_element_types::system_type_names(rf, &wanted) else {
+    // Every native release, for a wall foundation on 2015 to 2022 (#2333):
+    // wall sweeps and ramps are kept to 2024 above, and recovery's 2015 to 2023
+    // branch types its pipes before this (`attach_native_pipes`). Levels keep
+    // the default releases.
+    let Ok(found) = crate::native_element_types::system_type_names_in(
+        rf,
+        &wanted,
+        crate::native_document::NATIVE_RELEASES,
+    ) else {
         return;
     };
     for element in products.iter_mut() {

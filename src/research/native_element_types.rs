@@ -48,12 +48,23 @@ pub fn system_type_names(
     rf: &mut RevitFile,
     elements: &BTreeMap<u64, String>,
 ) -> anyhow::Result<BTreeMap<u64, (u64, String)>> {
+    system_type_names_in(rf, elements, native_document::Options::default().releases)
+}
+
+/// [`system_type_names`] on `releases` rather than the default 2023 to 2027:
+/// a caller widens it only for the classes it has measured there (#2333).
+pub fn system_type_names_in(
+    rf: &mut RevitFile,
+    elements: &BTreeMap<u64, String>,
+    releases: std::ops::RangeInclusive<u32>,
+) -> anyhow::Result<BTreeMap<u64, (u64, String)>> {
     if elements.is_empty() {
         return Ok(BTreeMap::new());
     }
     let options = native_document::Options {
         selected_ids: elements.keys().copied().collect(),
         selected_classes: KINDS.iter().map(|kind| kind.3.to_string()).collect(),
+        releases,
         ..native_document::Options::default()
     };
     let mut types: BTreeMap<u64, Option<(u64, &'static str)>> = BTreeMap::new();
