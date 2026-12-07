@@ -75,7 +75,7 @@ jobs:
         uses: $/.github/actions/setup-rust
       # The versions ci.yml pins for the same two checks.
       - name: Install cargo-audit and cargo-deny
-        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: cargo-audit@0.22.2,cargo-deny@0.20.2
       # Through tools/ci/advisory_check.py: an advisory (or any other failure)
