@@ -374,6 +374,9 @@ pub fn recover_partition_schema_mvp(
                 &mut out.products,
             ],
         );
+        // --- A Structural Foundations element's class, from its native
+        // record, where the element record names none (#2281) ---
+        attach_native_foundation_classes(rf, revit_version, &mut out.products, &mut out.slabs);
         return Ok(out);
     }
 

@@ -890,14 +890,16 @@ pub fn append_typed_production_elements(
         // a family instance of the category, and a wall foundation is a strip
         // footing. The record names its own class (RE-76) and a framing instance
         // its usage.
-        let record_class = decoded.fields.iter().find_map(|(name, value)| match value {
-            InstanceField::String(text)
-                if name == crate::partition_schema_mvp::REVIT_CLASS_FIELD =>
-            {
-                Some(text.as_str())
-            }
-            _ => None,
-        });
+        // Before 2024 a record names no class, and a foundation takes its native
+        // record's (#2281).
+        let text_field = |field: &str| {
+            decoded.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::String(text) if name == field => Some(text.as_str()),
+                _ => None,
+            })
+        };
+        let record_class = text_field(crate::partition_schema_mvp::REVIT_CLASS_FIELD)
+            .or_else(|| text_field(crate::partition_schema_mvp::NATIVE_RECORD_CLASS_FIELD));
         let structural_usage = decoded.fields.iter().find_map(|(name, value)| match value {
             InstanceField::Integer { value, .. }
                 if name == crate::partition_schema_mvp::STRUCT_USAGE_FIELD =>
