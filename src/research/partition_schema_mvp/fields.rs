@@ -66,6 +66,12 @@ pub const CLASS_TAG_FIELD: &str = "m_class_tag";
 /// Field carrying the name of that class in the file's own schema (RE-76).
 pub const REVIT_CLASS_FIELD: &str = "m_revit_class";
 
+/// Field carrying a Structural Foundations element's class from its native
+/// record (`ContFooting` or `FamilyInstance`), on a save of 2015 to 2023 whose
+/// element records name no class (#2281); read only where
+/// [`REVIT_CLASS_FIELD`] is absent.
+pub const NATIVE_RECORD_CLASS_FIELD: &str = "m_native_record_class";
+
 /// Fields holding the three axes of a curtain mullion or panel turned or
 /// tilted off the model's axes (RE-106), from its transform: X, then Y,
 /// then Z, each as model x, y and z.
