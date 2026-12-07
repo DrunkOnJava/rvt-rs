@@ -1092,7 +1092,11 @@ pub(super) const IS_EXTERNAL_UNKNOWN_CLASSES: &[&str] = &["CurtainWallMullion", 
 /// 2023), where no parameter or type Function says otherwise (RE-285). Only
 /// the classes measured against a Revit export of such a release: the
 /// structural framing and columns of BIMcollab's Revit 2015 example and of
-/// modelo_bim. Any other class gets none there.
+/// modelo_bim. Any other class gets none there, but for a family instance of
+/// the Structural Foundations category, which takes the same last step in its
+/// own call once its native class is read (#2336): measured on modelo_bim's 4
+/// foundation slabs against Revit 2023's export, and on `rst_advanced`'s 2019
+/// save against Revit 24.3's and 26.5's, which upgrade it on opening.
 pub(super) const IS_EXTERNAL_LAST_STEP_RECORD_CLASSES: &[&str] =
     &["StructuralColumn", "StructuralFraming"];
 
