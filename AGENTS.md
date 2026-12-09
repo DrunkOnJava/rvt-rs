@@ -13,8 +13,9 @@ Guidance for AI coding agents working in the `rvt-rs` repository.
 
 Three hosted environments set the repository up with the same script,
 `.cursor/install.sh`, and start the viewer dev server in a terminal named
-`viewer-dev-server` (port 5173). If setup already ran, the steps below are
-already done and you can skip straight to the build/run commands.
+`viewer-dev-server` (port 5173; on Antigravity that terminal builds the viewer
+first). If setup already ran, the steps below are already done and you can
+skip straight to the build/run commands.
 
 | Environment | Configuration | Build profile | Binaries |
 |---|---|---|---|
@@ -30,14 +31,24 @@ pnpm through corepack, then runs `.cursor/install.sh`. The commands below use
 `--profile ci` and `target/ci/` instead, or Cargo starts a fat-LTO release
 build from scratch.
 
-On Antigravity the setup took 767 seconds (2026-12-08, a fresh remote
-environment): `wasm-pack` compiled `wasm-bindgen-cli` from source there (its
-cache held a `cargo install` build, not the prebuilt binary; why was not
-established), where a GitHub-hosted container uses the prebuilt one and
-finishes the same setup in about 4.5 minutes. When an image
-ships rustup, its stable toolchain is kept if it meets the MSRV, because
-updating it in place fails on the image's filesystem. Antigravity's documents
-state no time limit for the install command, and none was measured.
+Antigravity stopped the install command about 590 seconds into a fresh
+two-core environment (2026-12-09 UTC, measured once; its documents state no
+limit), while `wasm-pack` was compiling `wasm-bindgen-cli` from source, so the
+viewer was never built and its terminal never started. There the install now
+builds only the Rust workspace and the Python bindings
+(`RVT_SETUP_STEPS=workspace`), and `.cursor/install.sh` installs the prebuilt
+`wasm-bindgen` CLI that `Cargo.lock` pins; the `viewer-dev-server` terminal
+runs `.agents/viewer.sh`, which builds the WASM package and the viewer and then
+serves it. On a fresh two-core environment (2026-12-09 UTC, measured once) the
+install took 357 seconds, and the viewer's build finished 227 seconds after its
+script started, with the viewer served by the 278-second check, 584 seconds in
+all against the 767 of the by-hand setup that built `wasm-bindgen-cli` (the
+prebuilt binary installs in a second). The install's output is in `~/env-setup.log` and the viewer
+build's in `~/viewer-setup.log`, each step headed with the clock time. If the
+install was cut off, run `bash .agents/install.sh` again (it skips what is
+done), then `bash .agents/viewer.sh` for the viewer. When an image ships
+rustup, its stable toolchain is kept if it meets the MSRV, because updating it
+in place fails on the image's filesystem.
 
 ### Toolchain requirements (skip the discovery step)
 
@@ -126,7 +137,8 @@ pnpm run build         # static site -> viewer/dist
 pnpm run dev --host    # dev server on port 5173 (the viewer-dev-server terminal)
 ```
 
-The `viewer-dev-server` terminal runs `pnpm run dev --host`, so the viewer is
+The `viewer-dev-server` terminal runs `pnpm run dev --host` (on Antigravity,
+after building the viewer), so the viewer is
 reachable through Cursor Cloud's preview (`ports` in `.cursor/environment.json`),
 Antigravity's live app preview, or a Codespace's forwarded port.
 `vite.config.ts` pins `strictPort: true`, so if `5173` is taken the server fails
