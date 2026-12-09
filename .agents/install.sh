@@ -8,7 +8,7 @@
 # to `.cursor/install.sh`.
 #
 # Antigravity stopped this install about 590 s in on its two-core image
-# (measured 2026-12-08, before the viewer was built), so here it builds only
+# (measured 2026-12-09 UTC, before the viewer was built), so here it builds only
 # the Rust workspace and the Python bindings (RVT_SETUP_STEPS=workspace); the
 # viewer-dev-server terminal builds the viewer and then serves it
 # (.agents/viewer.sh). Set RVT_SETUP_STEPS=all to build everything here.

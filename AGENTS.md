@@ -32,14 +32,14 @@ pnpm through corepack, then runs `.cursor/install.sh`. The commands below use
 build from scratch.
 
 Antigravity stopped the install command about 590 seconds into a fresh
-two-core environment (2026-12-08, measured once; its documents state no
+two-core environment (2026-12-09 UTC, measured once; its documents state no
 limit), while `wasm-pack` was compiling `wasm-bindgen-cli` from source, so the
 viewer was never built and its terminal never started. There the install now
 builds only the Rust workspace and the Python bindings
 (`RVT_SETUP_STEPS=workspace`), and `.cursor/install.sh` installs the prebuilt
 `wasm-bindgen` CLI that `Cargo.lock` pins; the `viewer-dev-server` terminal
 runs `.agents/viewer.sh`, which builds the WASM package and the viewer and then
-serves it. On a fresh two-core environment (2026-12-09, measured once) the
+serves it. On a fresh two-core environment (2026-12-09 UTC, measured once) the
 install took 357 seconds, and the viewer's build finished 227 seconds after its
 script started, with the viewer served by the 278-second check, 584 seconds in
 all against the 767 of the by-hand setup that built `wasm-bindgen-cli` (the

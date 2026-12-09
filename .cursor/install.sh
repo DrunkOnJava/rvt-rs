@@ -116,14 +116,18 @@ wasm-pack --version
 # cores took its setup past its time limit (a by-hand setup that built it took
 # 767 s in all; split, with the prebuilt binary, 584 s). Install
 # the prebuilt binary instead, as CI does (.github/actions/wasm-tools), checked
-# against the SHA-256 the release publishes. When Cargo.lock has moved past
-# the version pinned here, wasm-pack builds it as before and setup only takes
-# longer: update the version and both checksums.
+# against the SHA-256 the release publishes. Whatever stops that (Cargo.lock
+# moved past the version pinned here, an architecture with no pinned binary,
+# a failed download or checksum, no way to write the binary next to cargo),
+# setup prints why and goes on: wasm-pack then builds the CLI itself, as
+# before, and setup only takes longer. On a lock bump, update the version and
+# both checksums.
 WASM_BINDGEN_VERSION="0.2.118"
 log "wasm-bindgen ${WASM_BINDGEN_VERSION}"
+bindgen_from_source() { echo "$1: wasm-pack will build wasm-bindgen ${locked_bindgen:-(none)} from source, which takes minutes"; }
 locked_bindgen="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)"
 if [ "$locked_bindgen" != "$WASM_BINDGEN_VERSION" ]; then
-  echo "Cargo.lock pins wasm-bindgen ${locked_bindgen:-(none)} and this script ${WASM_BINDGEN_VERSION}: wasm-pack will build ${locked_bindgen} from source, which takes minutes (update WASM_BINDGEN_VERSION and its checksums here)"
+  bindgen_from_source "Cargo.lock pins wasm-bindgen ${locked_bindgen:-(none)} and this script ${WASM_BINDGEN_VERSION} (update WASM_BINDGEN_VERSION and its checksums here)"
 elif command -v wasm-bindgen >/dev/null 2>&1 && \
      [ "$(wasm-bindgen --version)" = "wasm-bindgen ${WASM_BINDGEN_VERSION}" ]; then
   echo "already installed"
@@ -132,26 +136,26 @@ else
   case "$arch" in
     x86_64) sha256="00b519c9fc2d6e087265da1a00f29160bfcc6a823993482bc2e691910287427b" ;;
     aarch64) sha256="9e24def44a4af4e976555637d310398ed1ac2875ab501c2eb1d434fd85904ea9" ;;
-    *) echo "no pinned wasm-bindgen ${WASM_BINDGEN_VERSION} for ${arch}" >&2; exit 1 ;;
+    *) sha256="" ;;
   esac
   pkg="wasm-bindgen-${WASM_BINDGEN_VERSION}-${arch}-unknown-linux-musl"
   url="https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/${pkg}.tar.gz"
+  dest_dir="$(dirname "$(command -v cargo)")"
   tmp="$(mktemp -d)"
-  if curl -fsSL "$url" -o "$tmp/wasm-bindgen.tar.gz" \
-     && echo "${sha256}  $tmp/wasm-bindgen.tar.gz" | sha256sum -c - \
-     && tar -xzf "$tmp/wasm-bindgen.tar.gz" -C "$tmp"; then
-    dest_dir="$(dirname "$(command -v cargo)")"
-    if [ -w "$dest_dir" ]; then
-      install -m 0755 "$tmp/$pkg/wasm-bindgen" "$dest_dir/wasm-bindgen"
-    else
-      sudo install -m 0755 "$tmp/$pkg/wasm-bindgen" "$dest_dir/wasm-bindgen"
-    fi
-    rm -rf "$tmp"
+  if [ -z "$sha256" ]; then
+    bindgen_from_source "no pinned wasm-bindgen ${WASM_BINDGEN_VERSION} for ${arch}"
+  elif ! { curl -fsSL "$url" -o "$tmp/wasm-bindgen.tar.gz" \
+           && echo "${sha256}  $tmp/wasm-bindgen.tar.gz" | sha256sum -c - \
+           && tar -xzf "$tmp/wasm-bindgen.tar.gz" -C "$tmp"; }; then
+    bindgen_from_source "the wasm-bindgen ${WASM_BINDGEN_VERSION} download failed or its SHA-256 differs"
+  elif [ -w "$dest_dir" ] && install -m 0755 "$tmp/$pkg/wasm-bindgen" "$dest_dir/wasm-bindgen"; then
+    wasm-bindgen --version
+  elif command -v sudo >/dev/null 2>&1 && sudo install -m 0755 "$tmp/$pkg/wasm-bindgen" "$dest_dir/wasm-bindgen"; then
+    wasm-bindgen --version
   else
-    echo "wasm-bindgen ${WASM_BINDGEN_VERSION}: the download failed or its SHA-256 differs" >&2
-    exit 1
+    bindgen_from_source "wasm-bindgen could not be written to ${dest_dir}"
   fi
-  wasm-bindgen --version
+  rm -rf "$tmp"
 fi
 
 if builds workspace; then
