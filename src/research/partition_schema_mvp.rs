@@ -374,6 +374,29 @@ pub fn recover_partition_schema_mvp(
                 &mut out.products,
             ],
         );
+        // --- Wall foundations typed in their own native record (#2322), as on
+        // 2024 saves (#2333). The reader keeps its default releases, so this
+        // names 2023's; wall sweeps and ramps stay on 2024 alone (#1945) and
+        // pipes are typed above. ---
+        attach_native_type_names(rf, revit_version, &mut out.products);
+        // --- A Structural Foundations element's class, from its native
+        // record, where the element record names none (#2281) ---
+        attach_native_foundation_classes(rf, revit_version, &mut out.products, &mut out.slabs);
+        // --- A foundation family instance's IsExternal, the calculation's
+        // last step where no parameter says otherwise, as a 2024 save's
+        // foundation slabs take it (#2336). Not a wall foundation: Revit's
+        // exports write none on a footing. ---
+        attach_calculated_is_external(
+            out.products.iter_mut().chain(out.slabs.iter_mut()).filter(|element| {
+                element.class == "StructuralFoundation"
+                    && element.fields.iter().any(|(name, value)| {
+                        name == NATIVE_RECORD_CLASS_FIELD
+                            && matches!(value, InstanceField::String(class) if class == "FamilyInstance")
+                    })
+                    && !element.fields.iter().any(|(name, _)| name == IS_EXTERNAL_FIELD)
+            }),
+            true,
+        );
         return Ok(out);
     }
 

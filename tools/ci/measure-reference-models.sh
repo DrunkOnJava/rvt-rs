@@ -662,10 +662,19 @@ pair_key() {
 # RE-341, RE-345, RE-346: bodies_across_saves.py holds the 2025, 2026 and 2027 saves
 # of the five projects below to their earlier 2024 and 2025 saves, so those saves
 # keep their exports until it has run, after every sample item.
-# Whether this run's exports take a flag. A value of only spaces is no flag:
-# export_ifc passes it unquoted, so rvt-ifc gets none.
+# Whether this run's exports take a flag, or research switches (#2265:
+# MEASURE_RESEARCH_ENV, the head side's `research_env`). A value of only spaces is
+# neither: export_ifc passes the flags unquoted, so rvt-ifc gets none.
 flagged_export() {
-  [[ ${RVT_IFC_FLAGS:-} == *[![:space:]]* ]]
+  [[ ${RVT_IFC_FLAGS:-} == *[![:space:]]* || ${MEASURE_RESEARCH_ENV:-} == *[![:space:]]* ]]
+}
+# What flagged_export found, for the notices.
+export_flags() {
+  if [[ ${RVT_IFC_FLAGS:-} == *[![:space:]]* ]]; then
+    printf 'ifc_flags (%s)' "$RVT_IFC_FLAGS"
+  else
+    printf 'research switches (%s)' "$MEASURE_RESEARCH_ENV"
+  fi
 }
 saves_gate_keeps() { # sample
   wanted bodies_across_saves || return 1
@@ -760,8 +769,8 @@ bodies_across_saves() {
     # The check is about the default export: a flag such as --phase changes
     # what a save writes, or refuses a save that has no such phase.
     if flagged_export; then
-      echo "::notice::$(basename "$dir"): this run's exports used ifc_flags ($RVT_IFC_FLAGS), so bodies_across_saves compared nothing"
-      printf 'bodies across saves: SKIPPED (the exports of this run used ifc_flags: %s)\nexit 0\n' "$RVT_IFC_FLAGS" > "$dir/bodies_across_saves.txt"
+      echo "::notice::$(basename "$dir"): this run's exports used $(export_flags), so bodies_across_saves compared nothing"
+      printf 'bodies across saves: SKIPPED (the exports of this run used %s)\nexit 0\n' "$(export_flags)" > "$dir/bodies_across_saves.txt"
       continue
     fi
     if [ "${#references[@]}" -eq 0 ]; then
@@ -808,7 +817,8 @@ areas_across_saves() {
   # The gates are about the default export: a flag such as --phase changes what
   # a save writes, or refuses a save that has no such phase.
   if flagged_export; then
-    local skipped="areas across saves: skipped: the exports of this run used ifc_flags ($RVT_IFC_FLAGS), so nothing was compared"
+    local skipped
+    skipped="areas across saves: skipped: the exports of this run used $(export_flags), so nothing was compared"
     echo "$skipped" > "$OUT/areas_across_saves.txt"
     echo "$skipped" > "$OUT/areas_across_saves_2021.txt"
     return 0
@@ -965,6 +975,11 @@ while IFS='|' read -r name rvt ref; do
 $rank|measure_model|$name|$rvt|$ref"
 done <<< "$MODELS_LIST"
 if [ -d "${FAMILY_DIR:-}" ]; then
+  # The families the fetch could not get (tools/fetch-public-families.sh), as
+  # model names, for the verdict to say they were not measured on this side.
+  if [ -f "$FAMILY_DIR/not-fetched.txt" ]; then
+    sed 's/\.rfa$//; s/^/family-/' "$FAMILY_DIR/not-fetched.txt" >> "$OUT/not-fetched.txt"
+  fi
   for family in "$FAMILY_DIR"/*.rfa; do
     [ -f "$family" ] || continue
     items="$items

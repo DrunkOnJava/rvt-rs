@@ -1,6 +1,6 @@
 # Roadmap
 
-Last reviewed: 2026-11-13
+Last reviewed: 2026-12-08
 
 This roadmap is the public, contributor-facing view of where rvt-rs is headed.
 The support boundary lives in [`docs/status.md`](docs/status.md) and the
@@ -18,22 +18,25 @@ uploading private models to a third-party service.
 
 It is not a production Revit-to-IFC converter yet, and the matrix says so
 (`converter-grade-rvt-ifc` is unsupported). It opens every Revit file from 2016
-to 2026 and reads its metadata, previews and embedded schema, and Revit 2015
-and 2027 files too, measured on Autodesk's sample projects. On Revit 2024 and
+to 2027 and reads its metadata, previews and embedded schema. Revit 2015
+project files open on Autodesk's sample projects, where PartAtom and previews
+are not measured, and Revit 2008 to 2014 files open and their schema reads,
+experimentally, on local files only. On Revit 2024 and
 2025 project files it reads the building: each element's ElementId, category,
 name, type, storey, materials, layers and GlobalId, and a body that is exact
 where the element's data is decoded and its bounding box where it is not. It
 writes that as IFC4, glTF, plan SVG and CSV from the CLIs and the
 zero-upload browser viewer, as IFC4 and CSV from Python, and as IFC4 and glTF
 from a local, read-only MCP server. Revit 2023 projects get a narrower version of the
-same, and Revit 2015 to 2022, 2026 and 2027 projects are experimental. Every
+same, and Revit 2008 to 2022, 2026 and 2027 projects are experimental. Every
 recovery claim is measured against the oracle its report names: Revit's own
 IFC export of the same model wherever one is measured, and for 2015 to 2018,
 2019 to 2022 and 2027, which have no measured same-release export (except two
 projects, BIMcollab's 2015 example, RE-198, and Vitoria's 2018 `ALD26 Before`,
 RE-315), the same
 sample projects saved by Revit
-2019, 2023 and 2026 (but 2015's `rst_basic`, another model than its 2019 copy).
+2019, 2023 and 2026 (but 2015's `rst_basic`, another model than its 2019 copy);
+2008 to 2014 are measured on local files only.
 What is not decoded
 (most parameters in IFC, family geometry, openings whose symbol cuts no outline, the room phase rule against a Revit export made with the default setup, RE-326) is listed in [`docs/status.md`](docs/status.md), and
 the four levels a file can reach are in the
@@ -43,11 +46,11 @@ the four levels a file can reach are in the
 
 | Area | Status | Current state | Next decision point |
 |---|---|---|---|
-| Container, compression, metadata | Verified | MS-CFB container, Revit's truncated-gzip streams and PartAtom open on every release from 2016 to 2027, and a preview is checked on the 2024 family; 2015 project files open on Autodesk's sample projects, where PartAtom and previews are not measured. | Maintain compatibility and bounds checks against hostile input. |
+| Container, compression, metadata | Verified | MS-CFB container, Revit's truncated-gzip streams and PartAtom open on every release from 2016 to 2027, and a preview is checked on the 2024 family; 2015 project files open on Autodesk's sample projects, where PartAtom and previews are not measured, and 2008 to 2014 files on local files only. | Maintain compatibility and bounds checks against hostile input. |
 | `Formats/Latest` schema | Verified | The whole schema is read (#410: 4,126 classes on Revit 2024, where 395 were read before). A class's tag is its definition ordinal (#154), and element records name their class by it (RE-76). | Classify the three fields still unclassified (`ClassDefinitionRef::m_ref`, `VarParam::m_pSubst`, `VarSketchDimObj::m_dimValue`: no instance, or only null pointers), only with byte evidence (RE-323). |
 | ADocument walker | Partial | Document-level metadata for triage; the root ADocument walk is validated on 2024 to 2026. | Expand confidence across project releases and older files. |
-| Typed project elements | Partial | Elements come from their partition element records, typed by `BuiltInCategory` and matched against Revit's own exports. On Revit 2024 walls, doors, windows, columns, floor slabs and building pads match element for element (verified, RE-21); 2025 and 2023 are partial; 2026 is experimental (one local model), and so are 2015 to 2022 and 2027, measured against the same sample projects saved by Revit 2019, 2023 and 2026 (RE-181, RE-180, RE-179), but 2015's `rst_basic`, another model. Schema-field walls and opening-index doors and windows stay unsupported (RE-19). | A Revit export of a 2016 to 2022 or 2027 project to measure against, and a second 2015 one (#421, #878, #879), instance and type parameters in IFC (#155, 0.28.0), held-out models (#408). |
-| IFC writer | Partial | IFC4 with storeys, IFC type objects, material layer sets, materials and stable generated GlobalIds. Bodies are exact where the element's data is decoded and the record's bounding box elsewhere, and the diagnostics count each (#409). | The geometry issues open under the 0.28.0 milestone (below). |
+| Typed project elements | Partial | Elements come from their partition element records, typed by `BuiltInCategory` and matched against Revit's own exports. On Revit 2024 walls, doors, windows, columns, floor slabs and building pads match element for element (verified, RE-21); 2025 and 2023 are partial; 2026 is experimental (one local model), and so are 2015 to 2022 and 2027, measured against the same sample projects saved by Revit 2019, 2023 and 2026 (RE-181, RE-180, RE-179), but 2015's `rst_basic`, another model, and 2008 to 2014, measured on local files only. Schema-field walls and opening-index doors and windows stay unsupported (RE-19). | A Revit export of a 2016 to 2022 or 2027 project to measure against, and a second 2015 one (#421, #878, #879), instance and type parameters in IFC (#155, 0.30.0), held-out models (#408). |
+| IFC writer | Partial | IFC4 with storeys, IFC type objects, material layer sets, materials and stable generated GlobalIds. Bodies are exact where the element's data is decoded and the record's bounding box elsewhere, and the diagnostics count each (#409). | The geometry issues open under the 0.30.0 milestone (below). |
 | Browser viewer | Partial | Zero-upload WebAssembly viewer over the same decode; its file status shows how much of a model is a stand-in box. | Keep the journey test, which since 0.7.0 opens, inspects, schedules, exports and checks the diagnostics of the six redistributable reference models, green as the viewer grows. |
 | Python and CLI | Partial | The `rvt` wheel on PyPI and prebuilt CLI archives on GitHub Releases, sharing the core's honesty bounds. | Stabilize JSON schemas and the one-shot inspect workflow. |
 | Write path | Partial | Stream-level patching only. Field-level semantic writes are unsupported and gated by [ADR-002](docs/decisions/ADR-002-semantic-write-api-gate.md). | Stay gated until openability can be proven. |
@@ -387,34 +390,6 @@ the four levels a file can reach are in the
   ceiling's piece `GrossArea` rests on one building, a multistory stair's
   copies are inferred from three groups of one building, and `[0.24.0]` in
   [`CHANGELOG.md`](CHANGELOG.md) lists what each change does not measure.
-- **0.27.0, 2026-11-30.** It writes Revit's container ramps as Revit's own
-  export does, with an `IfcRampFlight` carrying the body and the ramp type's
-  name, width, material and volume (#2007, #2186); in the GLB, doors, windows
-  and lamps draw their glass see-through (#2112); the coordinated join and the
-  plane anchor are on by default (#2085); and research callers can choose
-  saved-mesh recovery for each attachment (#2206). Against 0.26.0, 18 of the
-  127 measured exports differ and no held-out export moves; on the twelve
-  BIM4LCA files the 20 flights' `Reference`, `Width`, `NetVolume`, material,
-  `PredefinedType` and name all equal Revit's, and 16 of them sit on a
-  different storey from Revit's, as their ramps do. `[0.27.0]` in
-  [`CHANGELOG.md`](CHANGELOG.md) lists what each change does not measure.
-- **0.26.0, 2026-11-27.** It draws more of the geometry Revit saves in the
-  file: faces whose profile is a Hermite spline (#2094) and cylinder faces
-  bounded by two trim loops (#2102) are drawn from the saved graphics, and round
-  faces that share an edge meet (#2104, #2111). It reads more of what Revit's
-  own export has: a monolithic landing's family and type object (#2046), the
-  area of a ceiling in pieces (#1209), a ceiling written as a covering (#2074)
-  and a wall end whose join names an omitted target (#2068); a beam whose record
-  box holds far more than the beam is drawn from its saved mesh (#2164); the
-  saved-graphics value limit can be raised (#2157, #2166); and a research
-  catalog reads views, sheets and placed viewports (#2159). Against 0.25.0, 38
-  of the 126 measured exports differ, and 35 of the 102 `diagnostics.json`
-  files; 24 of the 38 have no Revit export on Measure, and on the other 14 the
-  property, quantity, element name and `PredefinedType` censuses lose no value
-  equal to Revit's and gain none that differs. Most newly drawn bodies are on
-  Autodesk's samples, which no Revit export checks, the beam rule fires on no
-  measured model, and `[0.26.0]` in [`CHANGELOG.md`](CHANGELOG.md) lists what
-  each change does not measure.
 - **0.25.0, 2026-11-15.** It fixes a way to take unbounded memory with a crafted
   stream (the partition scanner stops at 16,777,216 candidates, #1833) and reads
   more of what Revit's own export has: beams whose copies in several partitions
@@ -441,11 +416,69 @@ the four levels a file can reach are in the
   export: on the 112 models measured, each file equals 0.14.0's but for the
   version it records. It is not the latest release, which stays 0.25.0, and it
   was not run on the reporter's own model before it shipped.
+- **0.26.0, 2026-11-27.** It draws more of the geometry Revit saves in the
+  file: faces whose profile is a Hermite spline (#2094) and cylinder faces
+  bounded by two trim loops (#2102) are drawn from the saved graphics, and round
+  faces that share an edge meet (#2104, #2111). It reads more of what Revit's
+  own export has: a monolithic landing's family and type object (#2046), the
+  area of a ceiling in pieces (#1209), a ceiling written as a covering (#2074)
+  and a wall end whose join names an omitted target (#2068); a beam whose record
+  box holds far more than the beam is drawn from its saved mesh (#2164); the
+  saved-graphics value limit can be raised (#2157, #2166); and a research
+  catalog reads views, sheets and placed viewports (#2159). Against 0.25.0, 38
+  of the 126 measured exports differ, and 35 of the 102 `diagnostics.json`
+  files; 24 of the 38 have no Revit export on Measure, and on the other 14 the
+  property, quantity, element name and `PredefinedType` censuses lose no value
+  equal to Revit's and gain none that differs. Most newly drawn bodies are on
+  Autodesk's samples, which no Revit export checks, the beam rule fires on no
+  measured model, and `[0.26.0]` in [`CHANGELOG.md`](CHANGELOG.md) lists what
+  each change does not measure.
+- **0.27.0, 2026-11-30.** It writes Revit's container ramps as Revit's own
+  export does, with an `IfcRampFlight` carrying the body and the ramp type's
+  name, width, material and volume (#2007, #2186); in the GLB, doors, windows
+  and lamps draw their glass see-through (#2112); the coordinated join and the
+  plane anchor are on by default (#2085); and research callers can choose
+  saved-mesh recovery for each attachment (#2206). Against 0.26.0, 18 of the
+  127 measured exports differ and no held-out export moves; on the twelve
+  BIM4LCA files the 20 flights' `Reference`, `Width`, `NetVolume`, material,
+  `PredefinedType` and name all equal Revit's, and 16 of them sit on a
+  different storey from Revit's, as their ramps do. `[0.27.0]` in
+  [`CHANGELOG.md`](CHANGELOG.md) lists what each change does not measure.
+- **0.28.0, 2026-12-06.** `rvt-ifc --site` writes the project's site with its
+  latitude and longitude and turns its placement as Revit's export does, and
+  `rvt-info --site` reports them (#2218); on structural models braces and, on
+  Revit 2026 saves, purlins are `IfcMember`s and joists `JOIST` beams (#2283,
+  #2295, #2298); foundation family instances are `IfcSlab` `BASESLAB` and wall
+  foundations `IfcFooting` `STRIP_FOOTING` on Revit 2024 to 2027 saves (#2281);
+  sprinklers are read (#2277); several saved-mesh readers close gaps that left
+  bodies as boxes; on Revit 2027 saves, flight and stair types Revit 27.3's
+  exporter cannot name are `USERDEFINED`, as it writes them (#2302, #2315); and
+  IFC4 files name an IFC4 view definition in their header (#2253). Against 0.27.0 every export's digest moves with that header; on the
+  BIM4LCA files 510 wall and 84 beam base quantities are now written, all equal
+  to Revit's, and the housing's precast stairs take Revit's type and names.
+  `[0.28.0]` in [`CHANGELOG.md`](CHANGELOG.md) lists what each change does not
+  measure.
+- **0.29.0, 2026-12-09.** It ships serde_json 1.0.157, closing three
+  advisories in the 1.0.154 that 0.28.0 was built with, so `cargo install
+  rvt-rs-mcp --locked` no longer installs it. On Revit 2015 to 2023 saves,
+  foundation family instances are `IfcSlab` `BASESLAB` and wall foundations
+  `IfcFooting` `STRIP_FOOTING`, as from 2024, and foundation slabs write
+  `IsExternal` (#2281, #2336); wall foundations are named and typed from their
+  native record on every release (#2318, #2333); a Revit 2023 save's storeys take their Level type as
+  `Reference` (#2326); columns, beams and casework drawn from their own geometry
+  take their own type GlobalId (#2299); and two research readers serve a sheet
+  printer (#2288, #2289). Against 0.28.0, 57 of the 127 measured exports differ,
+  each traced to one of these; on the BIM4LCA files 1,543 more type GlobalIds
+  equal Revit's, and on the held-out project saved in Revit 2023, 16 more values
+  equal Revit's and none differs. BIMcollab's Revit 2015 export writes its 16
+  foundation family instances as `IfcFooting`, as 0.28.0 did, where they are
+  now slabs (#2281 stays open). `[0.29.0]` in [`CHANGELOG.md`](CHANGELOG.md)
+  lists what each change does not measure.
 
-### 0.28.0: IFC geometry and element data
+### 0.30.0: IFC geometry and element data
 
-The geometry and element-data work that continues after 0.27.0, moved from the
-0.27.0 milestone when 0.27.0 shipped. Each
+The geometry and element-data work that continues after 0.29.0, moved from the
+0.29.0 milestone when 0.29.0 shipped. Each
 slice records a baseline, an improvement and a residual against Revit's own
 exports on the reference pack (#407), approximations stay labelled (#409), and
 a slice ships in the next release that contains it. Geometry open now: wall
@@ -453,8 +486,9 @@ bodies thicker or thinner than their type's layers (#358) and the tops of walls 
 ends at different heights (#1067), stair flights
 (#357), roofs Revit splits into slab parts (#323), hip roofs over T and U footprints and roof cases
 with no oracle (#884, #885), the openings on releases other than 2024 and 2025
-(#227), the outlines of stepped rooms (#1589), beams (#94), MEP equipment and routes (#96) and ports and pipes outside
-Revit 2024 and 2025 (#869), the sketch-to-solid pipeline (#156), and the Snowdon slab
+(#227), the outlines of stepped rooms (#1589), beams (#94), MEP equipment and routes (#96) and ports and pipes on
+Revit 2015 to 2023 and 2027 (#869 for 2027), with 2026 held to one cloud export of one sample, the
+sketch-to-solid pipeline (#156), and the Snowdon slab
 that is not in Revit's export (#309); and the export time on Revit 2015 to 2023
 (#1335). Element data: instance and type parameters with units and precedence
 (#35, #155) and the element-record fields that carry them (#223), written to

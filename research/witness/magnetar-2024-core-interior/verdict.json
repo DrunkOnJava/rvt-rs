@@ -101,7 +101,7 @@
     "rvt-rs": {
       "input_hash_sha256": "c805df445d613b408e37337765572021265e3f5dfdc7d1fa53b22ba1600b8014",
       "role": "source",
-      "witness_version": "0.27.0"
+      "witness_version": "0.29.0"
     }
   },
   "insufficient_witnesses": false,
@@ -120,7 +120,7 @@
     "storeys.IFCBUILDINGSTOREY"
   ],
   "status": "PASS",
-  "verdict_hash_sha256": "3f92aae9e43ababe469b91d722ba365d6ccdd2fc0ef04a1babbc45e53ea83d59",
+  "verdict_hash_sha256": "c22c1d9e88775161181c522f303979b852b40c873a585b9ed844f5356caa94ff",
   "witnesses_compared": [
     "ifc-lite",
     "ifcopenshell",

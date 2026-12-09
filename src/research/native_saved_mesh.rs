@@ -1150,13 +1150,30 @@ fn refined_plane_edge(
         if kind == "SurfRev" && shared_plane_anchor_enabled() {
             return Ok((shared_endpoint == Some(i)).then_some(original[i]));
         }
-        if project(samples[i]).is_ok() {
+        // An end sample that lies on the plane where the plane's own saved sample
+        // is needs no anchor.
+        let on_plane = project(samples[i]);
+        if on_plane.as_ref().is_ok_and(|p| close(*p, original[i])) {
             return Ok(None);
         }
         let q = evaluate(samples[i])?;
         let own: [f64; 3] =
             std::array::from_fn(|k| origin[k] + original[i][0] * x[k] + original[i][1] * y[k]);
         let apart = (0..3).map(|k| (q[k] - own[k]).powi(2)).sum::<f64>().sqrt();
+        // One that lies on the plane but off that sample (a plane's corner rounded
+        // differently from the curved face's) is anchored only where the gap runs
+        // along the curve the two faces meet on: the plane's sample lies on the
+        // curved surface to within a tenth of the gap, so the two differ in where
+        // along that curve the edge ends, not across it. On Snowdon Towers
+        // Architectural (2024) such gaps are 1.2e-5 to 1.2e-4 ft, with 1.4% to 5.4%
+        // of each off the curved surface. A gap within the plane and across the
+        // curve is refused, as `single_saved_plane_endpoint` refuses every gap
+        // within the plane.
+        if on_plane.is_ok()
+            && !surface_distance(&*evaluate, samples[i], own).is_ok_and(|off| off <= apart / 10.)
+        {
+            return Ok(None);
+        }
         Ok((apart <= PLANE_ANCHOR_LIMIT).then_some(original[i]))
     };
     let anchors = [anchor(0)?, anchor(last)?];
@@ -1296,10 +1313,53 @@ fn refined_plane_edge(
         .collect()
 }
 
+/// How far `target` lies from a curved surface near `uv`: Gauss-Newton steps from `uv` to
+/// the surface point nearest it, with central differences for the tangents. Meant for a
+/// target within a small gap of the surface point at `uv`; one the steps do not reach
+/// is as far as the last step left it.
+fn surface_distance(
+    evaluate: &dyn Fn([f64; 2]) -> Result<[f64; 3]>,
+    mut uv: [f64; 2],
+    target: [f64; 3],
+) -> Result<f64> {
+    let dot = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
+    const H: f64 = 1e-6;
+    for _ in 0..8 {
+        let p = evaluate(uv)?;
+        let r: [f64; 3] = std::array::from_fn(|k| target[k] - p[k]);
+        let tangent = |k: usize| -> Result<[f64; 3]> {
+            let mut lo = uv;
+            let mut hi = uv;
+            lo[k] -= H;
+            hi[k] += H;
+            let (a, b) = (evaluate(lo)?, evaluate(hi)?);
+            Ok(std::array::from_fn(|j| (b[j] - a[j]) / (2. * H)))
+        };
+        let (du, dv) = (tangent(0)?, tangent(1)?);
+        let (a, b, c) = (dot(du, du), dot(du, dv), dot(dv, dv));
+        let det = a * c - b * b;
+        if !det.is_finite() || det <= 1e-24 {
+            break;
+        }
+        let (ru, rv) = (dot(du, r), dot(dv, r));
+        let step = [(c * ru - b * rv) / det, (a * rv - b * ru) / det];
+        uv = [uv[0] + step[0], uv[1] + step[1]];
+        if step[0].hypot(step[1]) <= 1e-15 {
+            break;
+        }
+    }
+    let p = evaluate(uv)?;
+    Ok((0..3)
+        .map(|k| (target[k] - p[k]).powi(2))
+        .sum::<f64>()
+        .sqrt())
+}
+
 /// How far, in feet, a curved face's end sample may lie from the plane's saved sample that
 /// the anchor takes: just over the 3.88e-4 ft a contributor's chairs part by at their four
 /// plane edges (#2085), fitted to one family on one save.
 const PLANE_ANCHOR_LIMIT: f64 = 3.9e-4;
+
 fn inside(p: [f64; 2], r: &[[f64; 2]]) -> bool {
     let mut hit = false;
     for i in 0..r.len() {
@@ -2050,8 +2110,7 @@ pub fn ring_gaps(g: &ObjectGraph, fi: usize) -> Result<Vec<RingGaps>> {
     }
     let limit = match (refine, loops.len()) {
         (EdgeSide::Cylinder, 1) => CYLINDER_RING_POINT_BUDGET,
-        (EdgeSide::Cylinder, 2) => CYLINDER_RING_POINT_BUDGET / 2,
-        (EdgeSide::Cylinder, _) => bail!("multiple cylinder trim loops unsupported"),
+        (EdgeSide::Cylinder, n) => CYLINDER_RING_POINT_BUDGET / n.max(1),
         _ => PLANAR_FACE_POINT_BUDGET,
     };
     let step = step_length(g, &index, fi)?;
@@ -2550,13 +2609,31 @@ fn face_indexed(
             None => break,
         }
     }
-    let (vertices, triangles) = match plane_mesh(&loops, orient, origin, x, y, &mut work) {
+    let mut station_pairs_left = PLANAR_STATION_PAIR_BUDGET;
+    let (vertices, triangles) = match plane_mesh(
+        &loops,
+        orient,
+        origin,
+        x,
+        y,
+        &mut work,
+        &mut station_pairs_left,
+    ) {
         Err(error) if error.to_string().starts_with(AREA_MISMATCH) => {
             // The outline of two lobes that touch at a vertex is one ring that visits
             // it twice, which earcut covers a sliver beside (#1732): split, once.
             match split_pinched_rings(&loops, &mut work, PLANAR_WORK_BUDGET)? {
                 Some(split) => {
-                    plane_mesh(&split, orient, origin, x, y, &mut work).map_err(|second| {
+                    plane_mesh(
+                        &split,
+                        orient,
+                        origin,
+                        x,
+                        y,
+                        &mut work,
+                        &mut station_pairs_left,
+                    )
+                    .map_err(|second| {
                         // A face the second try runs out of budget on says so.
                         if second.to_string().starts_with(PLANAR_BUDGET_EXCEEDED) {
                             second
@@ -2605,10 +2682,14 @@ const PLANAR_FACE_POINT_BUDGET: usize = 10_000;
 /// (for each point earcut left out, every triangle edge is tested against every
 /// boundary edge, so the work grows with the cube of a face's points where a ring has
 /// many collinear ones) and by [`split_pinched_rings`] (every pair of points of a
-/// ring it compares). The most any one call of the first asks of the corpus is
+/// ring it compares) and by [`conform_used_planar_stations`] (each candidate
+/// edge and station pair it tests). The most any one call of the first asks of the corpus is
 /// 14,597,894 (the `rme` samples), so this is 17 times it, about two seconds of one
 /// face; no face of the corpus is refused by it.
 const PLANAR_WORK_BUDGET: u64 = 250_000_000;
+
+/// Limit the optional conform pass within the shared planar work budget.
+const PLANAR_STATION_PAIR_BUDGET: u64 = 1_000_000;
 
 /// The text a planar face is refused with when its rings hold more points than
 /// [`PLANAR_FACE_POINT_BUDGET`], before any of them is triangulated.
@@ -2621,6 +2702,12 @@ const PLANAR_BUDGET_EXCEEDED: &str = "planar face budget exceeded";
 /// such edge could hold [`EDGE_POINT_BUDGET`] points and a loop of many the sum,
 /// all of which the face's tessellation then walks.
 const CYLINDER_RING_POINT_BUDGET: usize = 2 * PLANAR_FACE_POINT_BUDGET;
+
+/// The most trim loops a cylinder face is meshed with. [`crossing_trim_rings`] compares
+/// every pair of loops in each strip, so its work grows with their square; the point
+/// budget alone would let one face hold thousands. A face with more is refused and
+/// falls back as one with loops the mesher cannot read does.
+const CYLINDER_TRIM_LOOP_LIMIT: usize = 64;
 
 /// The text a cylinder face is refused with when its trim ring would hold more
 /// points than [`CYLINDER_RING_POINT_BUDGET`], counted before each edge is refined.
@@ -2638,6 +2725,152 @@ fn planar_points_with(points: usize, ring: usize) -> Option<usize> {
 /// The vertices of a planar face and the triangles on them, by their indices.
 type PlaneMesh = (Vec<[f64; 3]>, Vec<[u32; 3]>);
 
+/// Split a one-sided triangle edge at an already-used boundary station of
+/// this face. Earcut can use that station in other triangles while leaving
+/// the longer edge intact. All inserted vertices keep their authored UVs.
+fn conform_used_planar_stations(
+    points: &[[f64; 2]],
+    plane_x: [f64; 3],
+    plane_y: [f64; 3],
+    triangles: &[[u32; 3]],
+    work: &mut u64,
+    station_pairs_left: &mut u64,
+) -> Result<Option<Vec<[u32; 3]>>> {
+    use crate::vector_math::{cross as vector_cross, dot};
+    const DISTANCE_FT: f64 = 1e-10;
+    if *work >= PLANAR_WORK_BUDGET || *station_pairs_left == 0 {
+        return Ok(None);
+    }
+    let key = |a: u32, b: u32| (a.min(b), a.max(b));
+    let mut incidences = BTreeMap::<_, usize>::new();
+    for &[a, b, c] in triangles {
+        for (u, v) in [(a, b), (b, c), (c, a)] {
+            *incidences.entry(key(u, v)).or_default() += 1;
+        }
+    }
+    let boundary: Vec<_> = incidences
+        .iter()
+        .filter_map(|(&edge, &count)| (count == 1).then_some(edge))
+        .collect();
+    let stations: BTreeSet<_> = boundary.iter().flat_map(|&(a, b)| [a, b]).collect();
+    let [u0, v0] = points[0];
+    let positions: Vec<[f64; 3]> = points
+        .iter()
+        .map(|&[u, v]| std::array::from_fn(|k| (u - u0) * plane_x[k] + (v - v0) * plane_y[k]))
+        .collect();
+    ensure!(
+        positions
+            .iter()
+            .flatten()
+            .all(|coordinate| coordinate.is_finite()),
+        "invalid planar boundary positions"
+    );
+    let by_axis: [Vec<u32>; 3] = std::array::from_fn(|axis| {
+        let mut order: Vec<_> = stations.iter().copied().collect();
+        order.sort_unstable_by(|&a, &b| {
+            positions[a as usize][axis]
+                .total_cmp(&positions[b as usize][axis])
+                .then(a.cmp(&b))
+        });
+        order
+    });
+    let local = |a: u32, b: u32| {
+        std::array::from_fn(|axis| positions[b as usize][axis] - positions[a as usize][axis])
+    };
+    let mut splits = BTreeMap::new();
+    for (a, b) in boundary {
+        let run = local(a, b);
+        let length2 = dot(run, run);
+        if length2 <= DISTANCE_FT * DISTANCE_FT {
+            continue;
+        }
+        let limit2 = DISTANCE_FT * DISTANCE_FT * length2;
+        let margin = DISTANCE_FT * length2.sqrt();
+        let mut ordered = Vec::new();
+        // A point within the collinearity tolerance lies within this
+        // coordinate interval. Use the longest axis of the edge to reduce
+        // the station search before doing the physical distance test.
+        let axis = (0..3)
+            .max_by(|&x, &y| run[x].abs().total_cmp(&run[y].abs()))
+            .expect("three physical axes");
+        let pa = positions[a as usize][axis];
+        let pb = positions[b as usize][axis];
+        let lo = pa.min(pb) - DISTANCE_FT;
+        let hi = pa.max(pb) + DISTANCE_FT;
+        let first = by_axis[axis].partition_point(|&p| positions[p as usize][axis] < lo);
+        let end = by_axis[axis].partition_point(|&p| positions[p as usize][axis] <= hi);
+        for &p in &by_axis[axis][first..end] {
+            if *work >= PLANAR_WORK_BUDGET || *station_pairs_left == 0 {
+                return Ok(None);
+            }
+            *work += 1;
+            *station_pairs_left -= 1;
+            let toward = local(a, p);
+            let along = dot(toward, run);
+            if along > margin && along < length2 - margin {
+                let off = vector_cross(toward, run);
+                if dot(off, off) <= limit2 {
+                    ordered.push((along, p));
+                }
+            }
+        }
+        if ordered.is_empty() {
+            continue;
+        }
+        ordered.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        ensure!(
+            ordered
+                .windows(2)
+                .all(|pair| pair[1].0 - pair[0].0 > margin),
+            "ambiguous coincident planar boundary stations"
+        );
+        splits.insert(
+            (a, b),
+            ordered.into_iter().map(|(_, p)| p).collect::<Vec<_>>(),
+        );
+    }
+    if splits.is_empty() {
+        return Ok(None);
+    }
+    let mut result = Vec::with_capacity(triangles.len() + splits.len());
+    for &triangle in triangles {
+        let mut pending = vec![triangle];
+        while let Some(t) = pending.pop() {
+            let edge = (0..3).find(|&i| splits.contains_key(&key(t[i], t[(i + 1) % 3])));
+            if let Some(i) = edge {
+                let (a, b, c) = (t[i], t[(i + 1) % 3], t[(i + 2) % 3]);
+                let mut chain = splits
+                    .remove(&key(a, b))
+                    .context("planar split edge disappeared")?;
+                if a > b {
+                    chain.reverse();
+                }
+                let winding =
+                    cross(points[a as usize], points[b as usize], points[c as usize]).signum();
+                let mut previous = a;
+                for next in chain.into_iter().chain([b]) {
+                    let tri = [previous, next, c];
+                    let signed_area = cross(
+                        points[previous as usize],
+                        points[next as usize],
+                        points[c as usize],
+                    );
+                    ensure!(
+                        signed_area * winding > 1e-12,
+                        "planar boundary split degenerates or reverses a triangle"
+                    );
+                    pending.push(tri);
+                    previous = next;
+                }
+            } else {
+                result.push(t);
+            }
+        }
+    }
+    ensure!(splits.is_empty(), "unapplied planar boundary split");
+    Ok(Some(result))
+}
+
 /// The vertices on the plane (`origin + u x + v y`) and the triangles of a planar face's
 /// rings `loops`, in the plane's own coordinates: every ring at an even nesting depth is
 /// an outer ring and the rings one level in are its holes. The triangles must add up to
@@ -2649,6 +2882,7 @@ fn plane_mesh(
     x: [f64; 3],
     y: [f64; 3],
     work: &mut u64,
+    station_pairs_left: &mut u64,
 ) -> Result<PlaneMesh> {
     // A face can contain multiple disconnected outer rings, with nested holes.
     let depths: Vec<_> = loops
@@ -2714,6 +2948,12 @@ fn plane_mesh(
             cross(pts[t[0] as usize], pts[t[1] as usize], pts[t[2] as usize]).abs() > 1e-12
         });
         retain_boundary_points(&pts, &boundary_edges, &mut earcut_triangles, work)?;
+        // Keep the validated triangulation if the safe split cannot be proved.
+        if let Ok(Some(conformed)) =
+            conform_used_planar_stations(&pts, x, y, &earcut_triangles, work, station_pairs_left)
+        {
+            earcut_triangles = conformed;
+        }
         let mut sum = 0.;
         let base = vertices.len() as u32;
         for t in &mut earcut_triangles {
@@ -3158,29 +3398,33 @@ fn cylinder_face_with_shared_edges(
             ),
             None => (ring(g, &index, fi, loop_index)?, None),
             Some(second) => {
-                ensure!(
-                    index
-                        .resolve(second, &g.objects[second].fields["m_nextLoop"])?
-                        .is_none(),
-                    "multiple cylinder trim loops unsupported"
-                );
+                // Two or more loops (an outer boundary and the holes cut in it, or
+                // several pieces) share the face's point budget, which bounds the
+                // work however many there are: a loop given too few points for its
+                // edges is refused as the budget's own error.
+                let mut loops = vec![loop_index, second];
+                let mut seen: BTreeSet<usize> = loops.iter().copied().collect();
+                while let Some(next) = index.resolve(
+                    *loops.last().unwrap(),
+                    &g.objects[*loops.last().unwrap()].fields["m_nextLoop"],
+                )? {
+                    ensure!(seen.insert(next), "loop-list cycle");
+                    loops.push(next);
+                    ensure!(
+                        loops.len() <= CYLINDER_TRIM_LOOP_LIMIT,
+                        "cylinder trim loop count exceeded"
+                    );
+                }
                 ensure!(
                     (u_range[1] - u_range[0] - std::f64::consts::TAU).abs() > 1e-7,
                     "two cylinder trim loops on a full turn unsupported"
                 );
-                let pair = [loop_index, second].map(|li| {
-                    ring_impl(
-                        g,
-                        &index,
-                        fi,
-                        li,
-                        EdgeSide::Cylinder,
-                        CYLINDER_RING_POINT_BUDGET / 2,
-                    )
-                });
-                let [first, other] = pair;
-                let pair = vec![first?, other?];
-                (pair.iter().flatten().copied().collect(), Some(pair))
+                let budget = CYLINDER_RING_POINT_BUDGET / loops.len();
+                let rings = loops
+                    .iter()
+                    .map(|&li| ring_impl(g, &index, fi, li, EdgeSide::Cylinder, budget))
+                    .collect::<Result<Vec<_>>>()?;
+                (rings.iter().flatten().copied().collect(), Some(rings))
             }
         };
     ensure!(!trim_uv.is_empty(), "empty cylinder trim");
@@ -3503,6 +3747,11 @@ fn strip_mesh(
 /// fall on every ring point (`tessellation_axis` takes them), so each ring edge crosses
 /// a strip whole or not at all, and the strip is covered between its crossings taken
 /// in pairs by height (even-odd): a hole and separate regions alike.
+///
+/// Even-odd fills the part two crossing rings share, so rings that cross are first
+/// found ([`crossing_trim_rings`]): those enclosed together by a ring none of them
+/// crosses (cutouts that overlap, #2248) are drawn as their union; any other crossing
+/// (a cutout across the outer boundary, pieces that overlap) is refused.
 fn band_mesh(
     rings: &[Vec<[f64; 2]>],
     u_values: &[f64],
@@ -3511,41 +3760,33 @@ fn band_mesh(
     eval: impl Fn(f64, f64) -> [f64; 3],
     [x_vec, y_vec]: [[f64; 3]; 2],
 ) -> Result<CylinderStrips> {
-    const TOL: f64 = 1e-9;
     let edges: usize = rings.iter().map(Vec::len).sum();
     // Each strip reads every edge: bound the work a hostile file can ask.
     ensure!(
         u_values.len().saturating_mul(edges) <= 20_000_000,
         "cylinder trim strip budget exceeded"
     );
+    let groups = crossing_trim_rings(rings, u_values)?;
     let sign = if orient { handed } else { -handed };
     let mut vertices = Vec::new();
     let mut normals = Vec::new();
     let mut triangles = Vec::new();
     for w in u_values.windows(2) {
         let (w0, w1) = (w[0], w[1]);
-        let mid = w0 + (w1 - w0) / 2.;
+        let by_ring = strip_crossings(rings, w0, w1);
         let mut crossings: Vec<[f64; 2]> = Vec::new();
-        for ring in rings {
-            for (a, b) in ring
-                .iter()
-                .zip(ring.iter().cycle().skip(1))
-                .take(ring.len())
-            {
-                let (lo, hi) = if a[0] <= b[0] { (*a, *b) } else { (*b, *a) };
-                // Endpoint tolerance checks that the edge spans the strip.
-                // The midpoint keeps nearby edges outside a narrow strip from
-                // contributing a crossing through that tolerance.
-                if lo[0] > w0 + TOL || hi[0] < w1 - TOL || lo[0] >= mid || hi[0] <= mid {
-                    continue;
-                }
-                // A strip edge can fall up to the grid's 1e-12 join outside the ring edge,
-                // which on an edge that narrow in U is a large share of its height: the
-                // crossing is kept on the edge.
-                let at = |u: f64| {
-                    lo[1] + (hi[1] - lo[1]) * ((u - lo[0]) / (hi[0] - lo[0])).clamp(0., 1.)
-                };
-                crossings.push([at(w0), at(w1)]);
+        for (ring, found) in by_ring.iter().enumerate() {
+            if !groups.iter().any(|group| group.contains(&ring)) {
+                crossings.extend_from_slice(found);
+            }
+        }
+        for group in &groups {
+            let mut spans = Vec::new();
+            for &ring in group {
+                spans.extend(ring_spans(&by_ring[ring])?);
+            }
+            for [below, above] in union_of_spans(spans)? {
+                crossings.extend([below, above]);
             }
         }
         ensure!(
@@ -3555,7 +3796,8 @@ fn band_mesh(
         crossings.sort_by(|a, b| (a[0] + a[1]).total_cmp(&(b[0] + b[1])));
         for pair in crossings.chunks_exact(2) {
             let (below, above) = (pair[0], pair[1]);
-            if (above[0] - below[0]).abs() <= TOL && (above[1] - below[1]).abs() <= TOL {
+            if (above[0] - below[0]).abs() <= STRIP_TOL && (above[1] - below[1]).abs() <= STRIP_TOL
+            {
                 continue;
             }
             let base = u32::try_from(vertices.len()).context("cylinder vertex count overflow")?;
@@ -3589,6 +3831,191 @@ fn band_mesh(
     }
     ensure!(!triangles.is_empty(), "empty cylinder trim");
     Ok((vertices, normals, triangles))
+}
+
+/// The height tolerance of [`band_mesh`]'s strips.
+const STRIP_TOL: f64 = 1e-9;
+
+/// Where each ring's edges cross the strip from `w0` to `w1`, as heights at its two
+/// sides, by ring.
+fn strip_crossings(rings: &[Vec<[f64; 2]>], w0: f64, w1: f64) -> Vec<Vec<[f64; 2]>> {
+    let mid = w0 + (w1 - w0) / 2.;
+    rings
+        .iter()
+        .map(|ring| {
+            let mut found = Vec::new();
+            for (a, b) in ring
+                .iter()
+                .zip(ring.iter().cycle().skip(1))
+                .take(ring.len())
+            {
+                let (lo, hi) = if a[0] <= b[0] { (*a, *b) } else { (*b, *a) };
+                // Endpoint tolerance checks that the edge spans the strip.
+                // The midpoint keeps nearby edges outside a narrow strip from
+                // contributing a crossing through that tolerance.
+                if lo[0] > w0 + STRIP_TOL || hi[0] < w1 - STRIP_TOL || lo[0] >= mid || hi[0] <= mid
+                {
+                    continue;
+                }
+                // A strip edge can fall up to the grid's 1e-12 join outside the ring edge,
+                // which on an edge that narrow in U is a large share of its height: the
+                // crossing is kept on the edge.
+                let at = |u: f64| {
+                    lo[1] + (hi[1] - lo[1]) * ((u - lo[0]) / (hi[0] - lo[0])).clamp(0., 1.)
+                };
+                found.push([at(w0), at(w1)]);
+            }
+            found
+        })
+        .collect()
+}
+
+/// The spans of one strip a single ring covers: its crossings taken in pairs by
+/// height, each as `[below, above]`.
+fn ring_spans(crossings: &[[f64; 2]]) -> Result<Vec<[[f64; 2]; 2]>> {
+    ensure!(
+        crossings.len().is_multiple_of(2),
+        "cylinder trim ring crosses a strip an odd number of times"
+    );
+    let mut sorted = crossings.to_vec();
+    sorted.sort_by(|a, b| (a[0] + a[1]).total_cmp(&(b[0] + b[1])));
+    Ok(sorted.chunks_exact(2).map(|p| [p[0], p[1]]).collect())
+}
+
+/// The rings of a cylinder face that cross, in groups each to be drawn as its union;
+/// an error where a crossing has no such reading. Two rings cross where they share
+/// area and neither lies inside the other, read strip by strip at both sides of each
+/// strip, where the spans are exact: a ring that lies inside another in one strip and
+/// beside it in the next crosses it, though no single strip shows it. A group is drawn
+/// as its union only where one ring that crosses none of it encloses every ring of it
+/// (cutouts of one boundary, or pieces in one cutout): of rings that cross with
+/// nothing round them, which is an outer boundary and which a cutout is not known.
+fn crossing_trim_rings(rings: &[Vec<[f64; 2]>], u_values: &[f64]) -> Result<Vec<Vec<usize>>> {
+    // `flags[i * n + j]`: a span of ring `i` shares height with one of ring `j`
+    // (`SHARES`), or lies inside none of ring `j`'s (`OUTSIDE`).
+    const SHARES: u8 = 1;
+    const OUTSIDE: u8 = 2;
+    let n = rings.len();
+    if n < 2 {
+        return Ok(Vec::new());
+    }
+    ensure!(
+        n <= CYLINDER_TRIM_LOOP_LIMIT,
+        "cylinder trim loop count exceeded"
+    );
+    let mut flags = vec![0u8; n * n];
+    // Every ring and pair visited counts, a pair as many steps as it compares spans
+    // (at least one), so the strips' work stays within the budget `band_mesh` holds.
+    let mut work = 0usize;
+    for w in u_values.windows(2) {
+        let by_ring = strip_crossings(rings, w[0], w[1]);
+        let spans = by_ring
+            .iter()
+            .map(|c| ring_spans(c))
+            .collect::<Result<Vec<_>>>()?;
+        for side in 0..2 {
+            for i in 0..n {
+                work += 1;
+                ensure!(work <= 20_000_000, "cylinder trim strip budget exceeded");
+                if spans[i].is_empty() {
+                    continue;
+                }
+                for j in 0..n {
+                    if i == j {
+                        continue;
+                    }
+                    work += spans[i].len() * spans[j].len().max(1);
+                    ensure!(work <= 20_000_000, "cylinder trim strip budget exceeded");
+                    for a in &spans[i] {
+                        let (a0, a1) = (a[0][side], a[1][side]);
+                        let mut inside = false;
+                        for b in &spans[j] {
+                            let (b0, b1) = (b[0][side], b[1][side]);
+                            if a1.min(b1) - a0.max(b0) > STRIP_TOL {
+                                flags[i * n + j] |= SHARES;
+                            }
+                            inside |= b0 <= a0 + STRIP_TOL && a1 <= b1 + STRIP_TOL;
+                        }
+                        if !inside {
+                            flags[i * n + j] |= OUTSIDE;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let crosses = |i: usize, j: usize| {
+        flags[i * n + j] & SHARES != 0
+            && flags[i * n + j] & OUTSIDE != 0
+            && flags[j * n + i] & OUTSIDE != 0
+    };
+    let encloses = |outer: usize, ring: usize| flags[ring * n + outer] & OUTSIDE == 0;
+    // Rings joined by crossings, smallest index as each group's root.
+    let mut root: Vec<usize> = (0..n).collect();
+    fn find(root: &mut [usize], mut i: usize) -> usize {
+        while root[i] != i {
+            root[i] = root[root[i]];
+            i = root[i];
+        }
+        i
+    }
+    for i in 0..n {
+        for j in i + 1..n {
+            if crosses(i, j) {
+                let (a, b) = (find(&mut root, i), find(&mut root, j));
+                root[a.max(b)] = a.min(b);
+            }
+        }
+    }
+    let mut groups: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for i in 0..n {
+        let r = find(&mut root, i);
+        groups.entry(r).or_default().push(i);
+    }
+    let groups: Vec<Vec<usize>> = groups.into_values().filter(|g| g.len() > 1).collect();
+    for group in &groups {
+        ensure!(
+            (0..n)
+                .any(|outer| !group.contains(&outer)
+                    && group.iter().all(|&ring| encloses(outer, ring))),
+            "cylinder trim rings cross"
+        );
+    }
+    Ok(groups)
+}
+
+/// The union of spans of one strip, `[below, above]` each, as disjoint spans; an error
+/// where two of them change order inside the strip, which a span of the strip cannot
+/// draw.
+fn union_of_spans(mut spans: Vec<[[f64; 2]; 2]>) -> Result<Vec<[[f64; 2]; 2]>> {
+    // Whether `a` is at or below `b` on both sides of the strip; an error where it is
+    // on one side only.
+    let at_or_below = |a: [f64; 2], b: [f64; 2]| -> Result<bool> {
+        let sides = [a[0] <= b[0] + STRIP_TOL, a[1] <= b[1] + STRIP_TOL];
+        ensure!(
+            sides[0] == sides[1],
+            "cylinder trim rings cross inside a strip"
+        );
+        Ok(sides[0])
+    };
+    spans.sort_by(|a, b| (a[0][0] + a[0][1]).total_cmp(&(b[0][0] + b[0][1])));
+    let mut out: Vec<[[f64; 2]; 2]> = Vec::new();
+    for span in spans {
+        if let Some(last) = out.last_mut() {
+            ensure!(
+                at_or_below(last[0], span[0])?,
+                "cylinder trim rings cross inside a strip"
+            );
+            if at_or_below(span[0], last[1])? {
+                if !at_or_below(span[1], last[1])? {
+                    last[1] = span[1];
+                }
+                continue;
+            }
+        }
+        out.push(span);
+    }
+    Ok(out)
 }
 
 /// The part of `ring` on one side of `u = at`: `u >= at` where `lower`, else
@@ -4901,6 +5328,67 @@ mod tests {
         let square = vec![[0.5, 0.5], [1.5, 0.5], [1.5, 1.5], [0.5, 1.5]];
         let covered = band_area(&[square], 0.5, 2.).unwrap();
         assert!((covered - 1.).abs() < 1e-12, "covered area {covered}");
+    }
+
+    // Rings that cross (#2248): even-odd fills the part they share, so the ones a ring
+    // that crosses none of them encloses are drawn as their union, and the others are
+    // refused, as is a union whose spans change order inside a strip. The ways it can
+    // fail: a crossing seen in no single strip, a cutout across the outer boundary
+    // (which ring is the cutout is not known), and two edges crossing between knots.
+
+    /// A rectangle in the surface's parameters: counterclockwise, or clockwise as a
+    /// cutout.
+    fn rectangle([u0, v0]: [f64; 2], [u1, v1]: [f64; 2], cutout: bool) -> Vec<[f64; 2]> {
+        let mut ring = vec![[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+        if cutout {
+            ring.reverse();
+        }
+        ring
+    }
+
+    #[test]
+    fn overlapping_cutouts_are_cut_as_their_union() {
+        // shifatrHtH's rings (#2248): even-odd fills the 0.3 by 0.7 the cutouts share,
+        // 3.84 for the 3.63 the outer ring less their union leaves.
+        let outer = rectangle([0., 0.], [1.7, 3.], false);
+        let first = rectangle([0.2, 0.3], [0.8, 1.5], true);
+        let second = rectangle([0.5, 0.8], [1.3, 2.0], true);
+        let covered = band_area(&[outer.clone(), first.clone(), second], 0.125, 1.7).unwrap();
+        assert!((covered - 3.63).abs() < 1e-9, "covered area {covered}");
+        // Apart, the same cutouts are cut as before.
+        let apart = rectangle([1., 1.6], [1.3, 2.1], true);
+        let covered = band_area(&[outer, first, apart], 0.125, 1.7).unwrap();
+        assert!((covered - 4.23).abs() < 1e-9, "covered area {covered}");
+    }
+
+    #[test]
+    fn cutouts_that_cross_where_no_strip_shows_it_are_cut_as_their_union() {
+        // Between u = 1.5 and 2.5 the second cutout lies inside the first in every
+        // strip; past 2.5 it lies beside it. 8 less a union of 2.4, where even-odd
+        // leaves 6.
+        let outer = rectangle([0., 0.], [4., 2.], false);
+        let first = rectangle([0.5, 0.5], [2.5, 1.5], true);
+        let second = rectangle([1.5, 0.8], [3.5, 1.2], true);
+        let covered = band_area(&[outer, first, second], 0.25, 4.).unwrap();
+        assert!((covered - 5.6).abs() < 1e-9, "covered area {covered}");
+    }
+
+    #[test]
+    fn crossings_without_a_union_to_draw_are_refused() {
+        // A cutout across the outer boundary, with nothing round them.
+        let outer = rectangle([0., 0.], [2., 2.], false);
+        let across = rectangle([1.5, 0.5], [2.5, 1.5], true);
+        let error = band_area(&[outer, across], 0.25, 2.5).unwrap_err();
+        assert_eq!(error.to_string(), "cylinder trim rings cross");
+        // Two enclosed cutouts whose edges cross at u = 2, between the knots 1.8 and 2.1.
+        let outer = rectangle([0., 0.], [4., 4.], false);
+        let first = vec![[1., 3.], [3., 2.], [3., 1.], [1., 1.]];
+        let second = vec![[1., 3.5], [3., 3.5], [3., 2.8], [1., 2.2]];
+        let error = band_area(&[outer, first, second], 0.3, 4.).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "cylinder trim rings cross inside a strip"
+        );
     }
     // #2085's touching join (`joined_ring`, `joined_within`), failure modes first:
     // a gap at or over `RING_TOUCHING` must stay refused; a step across a seam, whose

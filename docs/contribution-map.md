@@ -13,7 +13,7 @@ AEC users without overstating current capability.
 | Tests | Add fixture assertions that prevent false-positive decode claims | `tests/project_corpus_smoke.rs`, `tests/walker_to_ifc_integration.rs` |
 | Viewer UX | Make unsupported-file states clearer and accessible | `viewer/`, [`docs/viewer-privacy-posture.md`](viewer-privacy-posture.md) |
 
-## Open Remainders (as of 2026-11-30)
+## Open Remainders (as of 2026-12-09)
 
 The issue tracker is the source of truth; this is its state today, by
 milestone, with each issue's own title. Pick one rather than re-opening a
@@ -21,10 +21,20 @@ solved carrier: the reports under `reports/element-framing/` say what each
 negative result ruled out, and [`ROADMAP.md`](../ROADMAP.md) says what each
 milestone is for.
 
-### 0.28.0: IFC geometry and element data
+### 0.30.0: IFC geometry and element data
 
 | Issue | Remainder |
 |---|---|
+| [#2339](https://github.com/DrunkOnJava/rvt-rs/issues/2339) | System family names in files saved outside ENU and PTB: rvt-rs writes the English family where Revit's export gives another |
+| [#2331](https://github.com/DrunkOnJava/rvt-rs/issues/2331) | Views reader: which fields move out of research into the stable API (#2289's stable-field list) |
+| [#2330](https://github.com/DrunkOnJava/rvt-rs/issues/2330) | symbol_graphics: 43 faces left untessellated and 8 HermiteSurf faces, from #2324's comparison with rvt-prt |
+| [#2311](https://github.com/DrunkOnJava/rvt-rs/issues/2311) | Stairs holding a sketched run get no stair type, where Revit's exporter names some from the run's path |
+| [#2308](https://github.com/DrunkOnJava/rvt-rs/issues/2308) | Measure: a family's host refused one side's download (HTTP 403), leaving the only 2014 file unmeasured at the head |
+| [#2299](https://github.com/DrunkOnJava/rvt-rs/issues/2299) | Type objects: 44 elements on the BIM4LCA concrete housing have a type GlobalId other than Revit's; one type is written once per ladder |
+| [#2290](https://github.com/DrunkOnJava/rvt-rs/issues/2290) | Linked models: follow a host's links and write one IFC with each link placed |
+| [#2282](https://github.com/DrunkOnJava/rvt-rs/issues/2282) | A beam along its line whose saved graphics are refused keeps its rectangle and says nothing |
+| [#2281](https://github.com/DrunkOnJava/rvt-rs/issues/2281) | IFC class: Structural Foundations family instances are written as IfcFooting where Revit's exports write IfcSlab BASESLAB, and wall foundations lack STRIP_FOOTING |
+| [#2257](https://github.com/DrunkOnJava/rvt-rs/issues/2257) | Two public MEP curtain panel bodies have self-crossing Saved planar caps |
 | [#2218](https://github.com/DrunkOnJava/rvt-rs/issues/2218) | Georeferencing: read a model's site location and shared coordinates, and write them as Revit's export does |
 | [#2213](https://github.com/DrunkOnJava/rvt-rs/issues/2213) | Triangulated bodies: 19,824 use an edge twice the same way, and 8,492 are open within the census's 1e-5 |
 | [#2168](https://github.com/DrunkOnJava/rvt-rs/issues/2168) | Blends: 6 whose corners miss the saved mesh, 15 with another volume and 10 with no volume to compare (RE-490 follow-up) |
@@ -58,7 +68,6 @@ milestone is for.
 | [#1478](https://github.com/DrunkOnJava/rvt-rs/issues/1478) | Walls under a read roof: cut along its sloped underside, as Revit does (RE-351 follow-up) |
 | [#1474](https://github.com/DrunkOnJava/rvt-rs/issues/1474) | Walls 2056705 and 2056770: Revit cuts their ends back above 182.087 ft and steps them, and neither office file draws that |
 | [#1427](https://github.com/DrunkOnJava/rvt-rs/issues/1427) | Semantic check: recalibrate on real pull requests, and settle fails that noise can cross (#1334 follow-up) |
-| [#1357](https://github.com/DrunkOnJava/rvt-rs/issues/1357) | Doors and windows: decode hand flip and facing flip |
 | [#1261](https://github.com/DrunkOnJava/rvt-rs/issues/1261) | Revit 2018 and 2021 projects decode with no rooms (Revit's IFC has 73 and 8) |
 | [#1247](https://github.com/DrunkOnJava/rvt-rs/issues/1247) | v0.12.0 vs v0.6.1: some meshes export as bounding boxes; some doors as IfcOpeningElement |
 | [#1197](https://github.com/DrunkOnJava/rvt-rs/issues/1197) | Help wanted: outputs only Revit can produce (a DWG export for the second witness edge, API fixtures for extensible storage) |
@@ -69,7 +78,7 @@ milestone is for.
 | [#1067](https://github.com/DrunkOnJava/rvt-rs/issues/1067) | Walls drawn taller than Revit's body on 78 of the BIM4LCA office's walls (RE-257) |
 | [#885](https://github.com/DrunkOnJava/rvt-rs/issues/885) | Roof cases with no oracle: 2024 gables and hips, a square two-cut with a fascia, a slope arrow stopping short (RE-199 follow-up) |
 | [#884](https://github.com/DrunkOnJava/rvt-rs/issues/884) | Hip roofs over T and U footprints stay level blocks: straight-skeleton split events (RE-199 follow-up) |
-| [#869](https://github.com/DrunkOnJava/rvt-rs/issues/869) | MEP ports and pipe cylinders outside Revit 2024 and 2025: no 2026 or 2027 MEP model has a Revit export to measure against |
+| [#869](https://github.com/DrunkOnJava/rvt-rs/issues/869) | MEP ports and pipe cylinders on Revit 2027: no 2027 MEP model has a Revit export to measure against |
 | [#834](https://github.com/DrunkOnJava/rvt-rs/issues/834) | A port's SystemType (its connector's system classification) and an electrical port's Flow=Source/Sink description are not written (RE-212 follow-up) |
 | [#358](https://github.com/DrunkOnJava/rvt-rs/issues/358) | Wall bodies thicker or thinner than their type's layers: 165 Snowdon walls drawn whole (RE-53) |
 | [#357](https://github.com/DrunkOnJava/rvt-rs/issues/357) | Stair flights not yet drawn: monolithic spiral runs, riserless runs with a nosing, and nosing profiles |
@@ -98,7 +107,7 @@ The requirements these serve, each with its bar, status and evidence, are in
 | [#1191](https://github.com/DrunkOnJava/rvt-rs/issues/1191) | W6: draw family instances from their saved meshes by default (decode the remaining saved-graphics faces) |
 | [#1190](https://github.com/DrunkOnJava/rvt-rs/issues/1190) | W2, W6, W7: geometry and properties on Revit 2015 to 2023, 2026 and 2027 projects, beyond each element's box |
 | [#1189](https://github.com/DrunkOnJava/rvt-rs/issues/1189) | W3: read family (.rfa) and template (.rte, .rft) files like projects: types, parameters and geometry |
-| [#1075](https://github.com/DrunkOnJava/rvt-rs/issues/1075) | Bug: models with a partition stream over 256 MiB open empty, with no error |
+| [#1075](https://github.com/DrunkOnJava/rvt-rs/issues/1075) | Large models: the 438 MB model's export peaks at 10.3 GiB, and the 1.13 GB model is killed at 16 GB |
 | [#1046](https://github.com/DrunkOnJava/rvt-rs/issues/1046) | W7: base quantities Revit computes from its joined geometry (wall areas and volumes, mullion surfaces) |
 | [#1016](https://github.com/DrunkOnJava/rvt-rs/issues/1016) | W7: Revit's base quantities: the census runs, and what is left is on #1046, #1165, #1203, #1207, #1208 and #1209 |
 | [#792](https://github.com/DrunkOnJava/rvt-rs/issues/792) | BIM4LCA office: fixture 3095244 is IfcSanitaryTerminal where Revit writes IfcFlowTerminal, and the permit model writes a column Revit's export leaves out |
@@ -125,7 +134,7 @@ earlier year as a supported release.
 | [#1603](https://github.com/DrunkOnJava/rvt-rs/issues/1603) | Revit 2015 to 2023: family instances' materials: 70 windows and 14 railings lack Revit's, the default material is written on 72 elements Revit gives none (Vitoria); the type material map is on every 2015 to 2023 save in the older id shape, and the 70 windows and 14 railings name no type for it to be read from (RE-473); the windows' native records name Revit's own type, its name and its family, which the scan's reference-list join cannot see (RE-475); the doors and windows the join leaves untyped are typed from them (RE-477); the symbol whose type material map equals Revit's materials for them is the one the record draws, and the map alone is wrong on 387 of the 846 doors and windows of Revit 2015 to 2023 (the unset material, hidden forms and one more material: RE-478); the family forms decode on every release from 2015 with the material in the older id shape before 2024, for 367 of 429 families (the others give no decode, the same on both sides of 2024: RE-479); the rules RE-204 to RE-206 read from them bring 1 of those 387 to Revit's set and take 37 of the 459 that agree away from it, so they are not applied before 2024 (RE-481); none of the facts read of the host family's forms decides `<Unnamed>` before 2024, a `Visible` bound to a family parameter read from the parameter's value included (RE-482, RE-483); on the one project where any family writes it (the spent Revit 2018 project) it is constant within each of its 7 window families (RE-485), and neither the type map's total geometry tags nor the maps of the types its nested instances draw say which (RE-487); which families, and the railings, are what is left |
 | [#1584](https://github.com/DrunkOnJava/rvt-rs/issues/1584) | Revit 2015 to 2023 walls: the control joins are read (RE-364 section 11) and Length is written for curtain walls and where a wall's curve is not cut back (section 12); side areas, footprint, volumes and angled walls' line bodies stay out |
 | [#1158](https://github.com/DrunkOnJava/rvt-rs/issues/1158) | Native records on Revit 2015 to 2022: types, materials, stairs, cut loops, mullion hosts, connectors, family forms and saved meshes are read only from 2023 |
-| [#879](https://github.com/DrunkOnJava/rvt-rs/issues/879) | Revit 2015 BIMcollab example: 3 air terminals Revit's export leaves out, and 16 footings on no storey |
+| [#879](https://github.com/DrunkOnJava/rvt-rs/issues/879) | Revit 2015 BIMcollab example: 16 footings on no storey |
 
 ### Unscheduled
 

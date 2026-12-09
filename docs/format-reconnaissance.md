@@ -2904,3 +2904,7 @@ inclined underside faces in four published Revit saves to the existing
 native flight meshes in the same stair aggregate. A full-width contact
 on both meshes establishes where each plane can extend into the landing.
 The public probe and same-save IFC scorer are linked from the report.
+
+## Addendum — RE-506 a beam a column cuts holds a location line the reader skips (2026-12-05)
+
+On Revit 2023 and earlier the record path cuts a beam at the columns its reference list names (RE-122), and `attach_beam_axes` then reads no line for it, so it gets no `Length`, `Span`, `Slope` or `Roll`. Each of the held-out `modelo_bim`'s 8 beams (Revit 2023) holds a line all the same, longer than the cut box's run; RE-428's probe printed none there only because it reads lines on 2024 to 2027. On that file, counts only, Revit's `Span` is the line's length and its `Length` the cut run's, on 8 of 8 each (within 1e-9 ft; all 8 are level, and the export's `Axis` on them, a trimmed line, is the line and `Span`, not `Length`), so RE-428's `Length` equal to `Span` parts on a cut beam. Revit 2024's cloud exports of Autodesk's two structural samples (local only, RE-506 §6) then give the line as `Span` on all their correctly read cut lines and as `Length` too, against `modelo_bim`'s cut run, and show the cut bodies, and uncut beams drawn along their line, longer or shorter than Revit's bodies at its join cutbacks (#1839). The reader is unchanged. Report: `reports/element-framing/RE-506-cut-beam-lines.md`.
