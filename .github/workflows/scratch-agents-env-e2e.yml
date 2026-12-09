@@ -1,0 +1,109 @@
+# Scratch check for PR #2345, never merged: runs the install command and the
+# first terminal command of .agents/environment.json the way Antigravity
+# Remote Agents would, in a bare node:24-bookworm image (Node and Python, no
+# Rust), as root, as a user with passwordless sudo, and as a user without it.
+name: scratch agents env e2e
+on:
+  push:
+    branches: ["scratch/2345-agents-env-e2e"]
+permissions:
+  contents: read
+jobs:
+  bootstrap:
+    name: .agents/install.sh as ${{ matrix.user }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    container: node:24-bookworm
+    strategy:
+      fail-fast: false
+      matrix:
+        user: [root, sudo, nosudo]
+    env:
+      USER_MODE: ${{ matrix.user }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image baseline and user
+        run: |
+          set -eu
+          for t in node corepack python3 git git-lfs curl sudo rustup cargo pnpm; do
+            printf '%s: %s\n' "$t" "$(command -v "$t" || echo absent)"
+          done
+          node --version
+          python3 --version
+          mkdir -p "$GITHUB_WORKSPACE/_evidence"
+          git rev-parse HEAD > "$GITHUB_WORKSPACE/_evidence/source-sha.txt"
+          if [ "$USER_MODE" = root ]; then
+            echo "REPO=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          useradd -m -s /bin/bash antigravity
+          if [ "$USER_MODE" = sudo ]; then
+            apt-get update -y
+            apt-get install -y --no-install-recommends sudo
+            echo 'antigravity ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/antigravity
+          fi
+          cp -a "$GITHUB_WORKSPACE" /home/antigravity/rvt-rs
+          chown -R antigravity:antigravity /home/antigravity/rvt-rs
+          echo "REPO=/home/antigravity/rvt-rs" >> "$GITHUB_ENV"
+      - name: Run the install command
+        run: |
+          set -u
+          cd "$REPO"
+          install_cmd=$(node -p 'require("./.agents/environment.json").install')
+          echo "install: $install_cmd"
+          start=$(date +%s)
+          set +e
+          if [ "$USER_MODE" = root ]; then
+            bash -c "$install_cmd" 2>&1 | tee "$GITHUB_WORKSPACE/_evidence/install.log"
+            status=${PIPESTATUS[0]}
+          else
+            runuser -u antigravity -- env -i HOME=/home/antigravity \
+              PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+              bash -c "cd $REPO && $install_cmd" 2>&1 | tee "$GITHUB_WORKSPACE/_evidence/install.log"
+            status=${PIPESTATUS[0]}
+          fi
+          set -e
+          seconds=$(( $(date +%s) - start ))
+          printf '{"user":"%s","status":%s,"seconds":%s}\n' "$USER_MODE" "$status" "$seconds" \
+            | tee "$GITHUB_WORKSPACE/_evidence/install.json" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$USER_MODE" = nosudo ]; then
+            # Without root or sudo the script must either find every package
+            # present or stop with its own message, never half-install.
+            if [ "$status" -ne 0 ]; then
+              grep -q 'neither root nor sudo is available' "$GITHUB_WORKSPACE/_evidence/install.log"
+              echo "nosudo stopped as designed after ${seconds}s"
+              echo "STOPPED=1" >> "$GITHUB_ENV"
+            fi
+            exit 0
+          fi
+          exit "$status"
+      - name: Start the viewer terminal and fetch the page
+        if: env.STOPPED != '1'
+        run: |
+          set -eu
+          cd "$REPO"
+          term_cmd=$(node -p 'require("./.agents/environment.json").terminals[0].command')
+          echo "terminal: $term_cmd"
+          if [ "$USER_MODE" = root ]; then
+            nohup bash -c "$term_cmd" > "$GITHUB_WORKSPACE/_evidence/server.log" 2>&1 &
+          else
+            nohup runuser -u antigravity -- env -i HOME=/home/antigravity \
+              PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+              bash -c "cd $REPO && $term_cmd" > "$GITHUB_WORKSPACE/_evidence/server.log" 2>&1 &
+          fi
+          for _ in $(seq 1 90); do
+            if curl -fsS http://localhost:5173/ -o "$GITHUB_WORKSPACE/_evidence/page.html"; then break; fi
+            sleep 2
+          done
+          cat "$GITHUB_WORKSPACE/_evidence/server.log"
+          grep -o '<title>[^<]*</title>' "$GITHUB_WORKSPACE/_evidence/page.html"
+          echo "viewer answered on 5173" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agents-env-e2e-${{ matrix.user }}
+          path: _evidence
+          if-no-files-found: warn
