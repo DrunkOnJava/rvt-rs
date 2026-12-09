@@ -47,6 +47,12 @@ What this leaves:
 - A wall foundation before 2024 had no type object and a generic name, since the steps that name types did not run on those saves; #2337 and #2338 name it (#2333).
 - `IsExternal` on these slabs was not written; since #2340 they take the calculated value (#2336), False on all 294 of `rst_advanced` 2019 as both exports write it and on the held-out 2023 project's 4 as Revit 2023's does (Measure runs 47760225416 and 47760234633).
 
+## Addendum, 2026-12-09: a Revit 2015 export that disagrees
+
+The release Measure for 0.29.0 ([run 48219598438](https://github.com/DrunkOnJava/rvt-rs/actions/runs/48219598438), `main` at `f7eb8d99` against v0.28.0) holds BIMcollab's structural model saved in Revit 2015 (`bimcollab-str-2015`), which the runs above left out. Its export is Revit 2015's own IFC2X3 (`CoordinationView_V2.0`, written 2014-10-08) run through Solibri's optimizer, so it is counted apart (`docs/counted-apart.md`). It writes 16 foundation family instances, each named "Footing foundation", as `IfcFooting` `NOTDEFINED`. Since #2335 rvt-rs writes them as `IfcSlab`: the class-set line for `IfcFooting` goes from 16 of 16 the same to 16 other, and the 16 gain 48 values that export does not write (`IsExternal`, `Pset_SlabCommon.Reference` and `Pset_ReinforcementBarPitchOfSlab.Reference`, 16 each).
+
+They moved because their native records name `FamilyInstance`, as `rst_advanced`'s 294 do, so the record does not tell the two files apart. The one export Revit itself wrote of foundation family instances in a save before 2023 therefore disagrees with the rule, while the upgraded exports of `rst_advanced` 2019 and the held-out 2023 project agree with it. A family instance's class comes from Revit's category mapping (§3), which no file holds; if Revit 2015's sent these instances to `IfcFooting`, the class follows the exporter's year rather than anything in the save. Not yet established. 0.29.0's notes state the disagreement, and #2281 stays open for it.
+
 ## Reproduce
 
 ```bash
