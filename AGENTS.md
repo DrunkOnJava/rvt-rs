@@ -30,6 +30,14 @@ pnpm through corepack, then runs `.cursor/install.sh`. The commands below use
 `--profile ci` and `target/ci/` instead, or Cargo starts a fat-LTO release
 build from scratch.
 
+On Antigravity the setup took 767 seconds (2026-12-08, a fresh remote
+environment): `wasm-pack` could not download its prebuilt `wasm-bindgen` there
+and compiled `wasm-bindgen-cli` from source, where a GitHub-hosted container
+downloads it and finishes the same setup in about 4.5 minutes. When an image
+ships rustup, its stable toolchain is kept if it meets the MSRV, because
+updating it in place fails on the image's filesystem. Antigravity's documents
+state no time limit for the install command, and none was measured.
+
 ### Toolchain requirements (skip the discovery step)
 
 - **Rust must be stable ≥ 1.87.** The crate is `edition = "2024"`
