@@ -33,7 +33,10 @@ jobs:
           node --version
           python3 --version
           mkdir -p "$GITHUB_WORKSPACE/_evidence"
-          git rev-parse HEAD > "$GITHUB_WORKSPACE/_evidence/source-sha.txt"
+          echo "$GITHUB_SHA" > "$GITHUB_WORKSPACE/_evidence/source-sha.txt"
+          # The checkout is mounted from the host under another uid; in a real
+          # environment the user who clones the repository owns it.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           if [ "$USER_MODE" = root ]; then
             echo "REPO=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
             exit 0
