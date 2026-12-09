@@ -1,0 +1,119 @@
+# Scratch check for PR #2352, never merged: runs .agents/environment.json's
+# install command and terminal the way Antigravity Remote Agents does, in a bare
+# node:24-bookworm image (Node and Python, no Rust): the split setup as root and
+# as a user with passwordless sudo, the whole setup in the install (the path
+# Cursor Cloud and Codespaces take, RVT_SETUP_STEPS=all), and the split setup
+# with the prebuilt wasm-bindgen download made to fail.
+name: scratch agents env e2e
+on:
+  push:
+    branches: ["scratch/2352-agents-env-e2e"]
+permissions:
+  contents: read
+jobs:
+  bootstrap:
+    name: setup (${{ matrix.leg }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    container: node:24-bookworm
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [root, sudo, sudo-all, fallback]
+    env:
+      LEG: ${{ matrix.leg }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image baseline and user
+        run: |
+          set -eu
+          mkdir -p "$GITHUB_WORKSPACE/_evidence"
+          echo "$GITHUB_SHA" > "$GITHUB_WORKSPACE/_evidence/source-sha.txt"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          if [ "$LEG" = root ]; then
+            echo "REPO=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          useradd -m -s /bin/bash antigravity
+          apt-get update -y
+          apt-get install -y --no-install-recommends sudo
+          echo 'antigravity ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/antigravity
+          cp -a "$GITHUB_WORKSPACE" /home/antigravity/rvt-rs
+          chown -R antigravity:antigravity /home/antigravity/rvt-rs
+          echo "REPO=/home/antigravity/rvt-rs" >> "$GITHUB_ENV"
+          if [ "$LEG" = fallback ]; then
+            # A curl that refuses wasm-bindgen's release download and runs the
+            # real curl for everything else.
+            mkdir -p /home/antigravity/shim
+            printf '%s\n' '#!/bin/bash' \
+              'for a in "$@"; do case "$a" in *wasm-bindgen/releases*) echo "shim: refusing $a" >&2; exit 22;; esac; done' \
+              'exec /usr/bin/curl "$@"' > /home/antigravity/shim/curl
+            chmod 0755 /home/antigravity/shim/curl
+            chown -R antigravity:antigravity /home/antigravity/shim
+          fi
+      - name: Run the install command
+        run: |
+          set -u
+          cd "$REPO"
+          install_cmd=$(node -p 'require("./.agents/environment.json").install')
+          steps=""
+          [ "$LEG" = sudo-all ] && steps="RVT_SETUP_STEPS=all"
+          shim=""
+          [ "$LEG" = fallback ] && shim="/home/antigravity/shim:"
+          echo "install: $steps $install_cmd"
+          start=$(date +%s)
+          set +e
+          if [ "$LEG" = root ]; then
+            HOME=/root bash -c "$install_cmd" 2>&1 | tee "$GITHUB_WORKSPACE/_evidence/install.log"
+            status=${PIPESTATUS[0]}
+          else
+            runuser -u antigravity -- env -i HOME=/home/antigravity $steps \
+              PATH=${shim}/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+              bash -c "cd $REPO && $install_cmd" 2>&1 | tee "$GITHUB_WORKSPACE/_evidence/install.log"
+            status=${PIPESTATUS[0]}
+          fi
+          set -e
+          seconds=$(( $(date +%s) - start ))
+          printf '{"leg":"%s","status":%s,"seconds":%s}\n' "$LEG" "$status" "$seconds" \
+            | tee "$GITHUB_WORKSPACE/_evidence/install.json" >> "$GITHUB_STEP_SUMMARY"
+          grep '^===' "$GITHUB_WORKSPACE/_evidence/install.log" >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"
+      - name: Start the viewer terminal and fetch the page
+        run: |
+          set -eu
+          cd "$REPO"
+          term_cmd=$(node -p 'require("./.agents/environment.json").terminals[0].command')
+          shim=""
+          [ "$LEG" = fallback ] && shim="/home/antigravity/shim:"
+          echo "terminal: $term_cmd"
+          start=$(date +%s)
+          if [ "$LEG" = root ]; then
+            HOME=/root nohup bash -c "$term_cmd" > "$GITHUB_WORKSPACE/_evidence/server.log" 2>&1 &
+          else
+            nohup runuser -u antigravity -- env -i HOME=/home/antigravity \
+              PATH=${shim}/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+              bash -c "cd $REPO && $term_cmd" > "$GITHUB_WORKSPACE/_evidence/server.log" 2>&1 &
+          fi
+          for _ in $(seq 1 600); do
+            if curl -fsS http://localhost:5173/ -o "$GITHUB_WORKSPACE/_evidence/page.html" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          seconds=$(( $(date +%s) - start ))
+          cat "$GITHUB_WORKSPACE/_evidence/server.log"
+          grep -o '<title>[^<]*</title>' "$GITHUB_WORKSPACE/_evidence/page.html"
+          echo "viewer answered on 5173 after ${seconds}s" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$LEG" = fallback ]; then
+            grep -h 'wasm-pack will build wasm-bindgen' "$GITHUB_WORKSPACE/_evidence/install.log" "$GITHUB_WORKSPACE/_evidence/server.log" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agents-env-e2e-${{ matrix.leg }}
+          path: _evidence
+          if-no-files-found: warn
