@@ -119,12 +119,12 @@ wasm-pack --version
 # against the SHA-256 the release publishes. Whatever stops that (Cargo.lock
 # moved past the version pinned here, an architecture with no pinned binary,
 # a failed download or checksum, no way to write the binary next to cargo),
-# setup prints why and goes on: wasm-pack then builds the CLI itself, as
-# before, and setup only takes longer. On a lock bump, update the version and
+# setup prints why and goes on: wasm-pack then fetches or builds the CLI
+# itself, as before (on Antigravity it builds it), and setup only takes longer. On a lock bump, update the version and
 # both checksums.
 WASM_BINDGEN_VERSION="0.2.118"
 log "wasm-bindgen ${WASM_BINDGEN_VERSION}"
-bindgen_from_source() { echo "$1: wasm-pack will build wasm-bindgen ${locked_bindgen:-(none)} from source, which takes minutes"; }
+bindgen_from_source() { echo "$1: wasm-pack will fetch or build wasm-bindgen ${locked_bindgen:-(none)} itself (building it takes minutes)"; }
 locked_bindgen="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)"
 if [ "$locked_bindgen" != "$WASM_BINDGEN_VERSION" ]; then
   bindgen_from_source "Cargo.lock pins wasm-bindgen ${locked_bindgen:-(none)} and this script ${WASM_BINDGEN_VERSION} (update WASM_BINDGEN_VERSION and its checksums here)"
