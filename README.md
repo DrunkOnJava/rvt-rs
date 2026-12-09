@@ -102,7 +102,7 @@ Every deploy checks the viewer's privacy posture in two ways. `viewer/scripts/au
 
 ```bash
 cargo install rvt-rs-mcp --locked
-claude mcp add rvt -- rvt-rs-mcp --root /path/to/models
+claude mcp add rvt -- rvt-rs-mcp
 ```
 
 - `open_model` decodes a file once, with the decode `rvt-ifc` runs, and every tool (`get_summary`, `list_elements`, `get_element`, `explain_element`, `list_rooms`, `list_levels`, `get_diagnostics`) answers from that same model, each element with its provenance, so an answer and the IFC export cannot disagree; `export_ifc` and `export_gltf` write to a path the agent names.
