@@ -109,6 +109,7 @@ real      family_2014_extrusions           corpus=family-2014
 real      family_blends                    corpus=none,family-blend needs:family-blend=blends_agree_with_their_saved_meshes
 real      family_instance_ports            corpus=project
 real      fitting_nominal_diameter         corpus=project
+real      gltf_opening_cuts                corpus=project
 real      ifc_export_overrides             corpus=project
 real      ifc_roundtrip                    corpus=samples
 real      invert_elevation                 corpus=project

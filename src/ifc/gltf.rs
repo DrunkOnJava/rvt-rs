@@ -558,6 +558,13 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
     // Per-element: a node carrying the entity's identity, with the
     // shared cube or its own mesh.
     let mut scene_nodes: Vec<usize> = Vec::new();
+    // The openings each element is voided by, cut out of its body: the GLB
+    // has no void relation for a viewer to subtract.
+    let openings = super::opening_voids::openings_by_host(model);
+    let cut = |entity_index: usize, mesh: body_geometry::Mesh| match openings.get(&entity_index) {
+        Some(voids) => super::opening_voids::subtract(&mesh, voids).unwrap_or(mesh),
+        None => mesh,
+    };
     for (entity_index, ent) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
             ifc_type,
@@ -624,6 +631,10 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                 _ => None,
             };
             if let Some(meshes) = meshes {
+                let meshes: Vec<body_geometry::Mesh> = meshes
+                    .into_iter()
+                    .map(|mesh| cut(entity_index, mesh))
+                    .collect();
                 for (mesh, band) in meshes.iter().zip(&layers.layers) {
                     let Some((position, indices)) = push_mesh(&mut doc, &mut bin, mesh) else {
                         continue;
@@ -686,6 +697,7 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
         let drawn: Option<Drawn> = match body {
             Some(Body::Extrusion(ex))
                 if ex.profile_override.is_none()
+                    && !openings.contains_key(&entity_index)
                     && [ex.width_feet, ex.depth_feet, ex.height_feet]
                         .iter()
                         .all(|v| v.is_finite() && *v > 0.0) =>
@@ -720,14 +732,19 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                     Vec::new(),
                 ))
             }
-            Some(body) => body_mesh(body).and_then(|mut mesh| {
+            Some(body) => body_mesh(body).and_then(|mesh| {
                 // #2112: a door, window or lamp whose parts are of glass and of
                 // other materials, each part drawn at its own material's alpha.
-                let runs = model
-                    .part_materials
-                    .get(&entity_index)
-                    .map(|runs| order_by_material(&mut mesh, runs))
-                    .unwrap_or_default();
+                // Its runs are of its triangles as read, so a body drawn in
+                // parts is not cut.
+                let (mesh, runs) = match model.part_materials.get(&entity_index) {
+                    Some(runs) => {
+                        let mut mesh = mesh;
+                        let runs = order_by_material(&mut mesh, runs);
+                        (mesh, runs)
+                    }
+                    None => (cut(entity_index, mesh), Vec::new()),
+                };
                 let accessors = push_mesh(&mut doc, &mut bin, &mesh)?;
                 Some((accessors, body_matrix, runs))
             }),
