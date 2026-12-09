@@ -551,11 +551,9 @@ fn build_shell(
     shell.finish(anchor)
 }
 
-use super::{LANDING_SLAB_BODY_SOURCE, STAIR_RUN_BODY_SOURCE};
+use super::{JOINED_LANDING_BODY_SOURCE, LANDING_SLAB_BODY_SOURCE, STAIR_RUN_BODY_SOURCE};
 use crate::ifc::body_geometry::{Placement, body_mesh, element_body};
 use crate::ifc::entities::{BrepTriangle, IfcEntity, PropertyValue, SolidShape};
-
-const JOINED_LANDING_BODY_SOURCE: &str = "native_landing_soffit_join";
 
 fn source(entity: &IfcEntity) -> Option<&str> {
     let IfcEntity::BuildingElement {

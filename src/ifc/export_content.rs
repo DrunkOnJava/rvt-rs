@@ -6504,6 +6504,9 @@ pub const LANDING_TREAD_BODY_SOURCE: &str = "native_landing_tread";
 /// from its top down its type's thickness (#824).
 pub const LANDING_SLAB_BODY_SOURCE: &str = "partition_landing_slab";
 
+/// `BodySource` of a monolithic landing rebuilt from its cap and adjacent flights.
+pub(crate) const JOINED_LANDING_BODY_SOURCE: &str = "native_landing_soffit_join";
+
 /// `BodySource` of a shed roof drawn along its slope (RE-56).
 pub const ROOF_SLOPE_BODY_SOURCE: &str = "partition_roof_slope";
 
