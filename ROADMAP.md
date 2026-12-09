@@ -49,8 +49,8 @@ the four levels a file can reach are in the
 | Container, compression, metadata | Verified | MS-CFB container, Revit's truncated-gzip streams and PartAtom open on every release from 2016 to 2027, and a preview is checked on the 2024 family; 2015 project files open on Autodesk's sample projects, where PartAtom and previews are not measured, and 2008 to 2014 files on local files only. | Maintain compatibility and bounds checks against hostile input. |
 | `Formats/Latest` schema | Verified | The whole schema is read (#410: 4,126 classes on Revit 2024, where 395 were read before). A class's tag is its definition ordinal (#154), and element records name their class by it (RE-76). | Classify the three fields still unclassified (`ClassDefinitionRef::m_ref`, `VarParam::m_pSubst`, `VarSketchDimObj::m_dimValue`: no instance, or only null pointers), only with byte evidence (RE-323). |
 | ADocument walker | Partial | Document-level metadata for triage; the root ADocument walk is validated on 2024 to 2026. | Expand confidence across project releases and older files. |
-| Typed project elements | Partial | Elements come from their partition element records, typed by `BuiltInCategory` and matched against Revit's own exports. On Revit 2024 walls, doors, windows, columns, floor slabs and building pads match element for element (verified, RE-21); 2025 and 2023 are partial; 2026 is experimental (one local model), and so are 2015 to 2022 and 2027, measured against the same sample projects saved by Revit 2019, 2023 and 2026 (RE-181, RE-180, RE-179), but 2015's `rst_basic`, another model, and 2008 to 2014, measured on local files only. Schema-field walls and opening-index doors and windows stay unsupported (RE-19). | A Revit export of a 2016 to 2022 or 2027 project to measure against, and a second 2015 one (#421, #878, #879), instance and type parameters in IFC (#155, 0.29.0), held-out models (#408). |
-| IFC writer | Partial | IFC4 with storeys, IFC type objects, material layer sets, materials and stable generated GlobalIds. Bodies are exact where the element's data is decoded and the record's bounding box elsewhere, and the diagnostics count each (#409). | The geometry issues open under the 0.29.0 milestone (below). |
+| Typed project elements | Partial | Elements come from their partition element records, typed by `BuiltInCategory` and matched against Revit's own exports. On Revit 2024 walls, doors, windows, columns, floor slabs and building pads match element for element (verified, RE-21); 2025 and 2023 are partial; 2026 is experimental (one local model), and so are 2015 to 2022 and 2027, measured against the same sample projects saved by Revit 2019, 2023 and 2026 (RE-181, RE-180, RE-179), but 2015's `rst_basic`, another model, and 2008 to 2014, measured on local files only. Schema-field walls and opening-index doors and windows stay unsupported (RE-19). | A Revit export of a 2016 to 2022 or 2027 project to measure against, and a second 2015 one (#421, #878, #879), instance and type parameters in IFC (#155, 0.30.0), held-out models (#408). |
+| IFC writer | Partial | IFC4 with storeys, IFC type objects, material layer sets, materials and stable generated GlobalIds. Bodies are exact where the element's data is decoded and the record's bounding box elsewhere, and the diagnostics count each (#409). | The geometry issues open under the 0.30.0 milestone (below). |
 | Browser viewer | Partial | Zero-upload WebAssembly viewer over the same decode; its file status shows how much of a model is a stand-in box. | Keep the journey test, which since 0.7.0 opens, inspects, schedules, exports and checks the diagnostics of the six redistributable reference models, green as the viewer grows. |
 | Python and CLI | Partial | The `rvt` wheel on PyPI and prebuilt CLI archives on GitHub Releases, sharing the core's honesty bounds. | Stabilize JSON schemas and the one-shot inspect workflow. |
 | Write path | Partial | Stream-level patching only. Field-level semantic writes are unsupported and gated by [ADR-002](docs/decisions/ADR-002-semantic-write-api-gate.md). | Stay gated until openability can be proven. |
@@ -458,11 +458,27 @@ the four levels a file can reach are in the
   to Revit's, and the housing's precast stairs take Revit's type and names.
   `[0.28.0]` in [`CHANGELOG.md`](CHANGELOG.md) lists what each change does not
   measure.
+- **0.29.0, 2026-12-09.** It ships serde_json 1.0.157, closing three
+  advisories in the 1.0.154 that 0.28.0 was built with, so `cargo install
+  rvt-rs-mcp --locked` no longer installs it. On Revit 2015 to 2023 saves,
+  foundation family instances are `IfcSlab` `BASESLAB` and wall foundations
+  `IfcFooting` `STRIP_FOOTING`, as from 2024, and foundation slabs write
+  `IsExternal` (#2281, #2336); wall foundations are named and typed from their
+  native record on every release (#2318, #2333); a Revit 2023 save's storeys take their Level type as
+  `Reference` (#2326); columns, beams and casework drawn from their own geometry
+  take their own type GlobalId (#2299); and two research readers serve a sheet
+  printer (#2288, #2289). Against 0.28.0, 57 of the 127 measured exports differ,
+  each traced to one of these; on the BIM4LCA files 1,543 more type GlobalIds
+  equal Revit's, and on the held-out project saved in Revit 2023, 16 more values
+  equal Revit's and none differs. BIMcollab's Revit 2015 export writes its 16
+  foundation family instances as `IfcFooting`, as 0.28.0 did, where they are
+  now slabs (#2281 stays open). `[0.29.0]` in [`CHANGELOG.md`](CHANGELOG.md)
+  lists what each change does not measure.
 
-### 0.29.0: IFC geometry and element data
+### 0.30.0: IFC geometry and element data
 
-The geometry and element-data work that continues after 0.28.0, moved from the
-0.28.0 milestone when 0.28.0 shipped. Each
+The geometry and element-data work that continues after 0.29.0, moved from the
+0.29.0 milestone when 0.29.0 shipped. Each
 slice records a baseline, an improvement and a residual against Revit's own
 exports on the reference pack (#407), approximations stay labelled (#409), and
 a slice ships in the next release that contains it. Geometry open now: wall
