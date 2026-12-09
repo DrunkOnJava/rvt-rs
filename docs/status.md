@@ -993,9 +993,32 @@ instance does not hold. On the BIM4LCA office every parameter named
 on the element, 7,606 of 7,606 as built and 7,592 of 7,592 at building
 permit, and on the R2025 models a window's `FireRating` is its type's `Fire
 Rating`, 18 of 18 (`reports/element-framing/RE-207-element-parameters.md`).
-Built-in parameters have no name (the built-in catalog is not shipped,
-#255), a family's built-in slots such as a window type's Width are not
-resolved, and nothing new is written to IFC.
+Built-in parameters had no name (the built-in catalog is not shipped,
+#255), a family's built-in slots such as a window type's Width were not
+resolved, and nothing new was written to IFC; RE-515 below names some.
+
+**RE-515 (2026-12-05)** names the built-in parameters rvt-rs reads that
+Revit's own export names (#1962). The file holds no definition for a
+negative id, so each built-in value is paired, by Tag and by value, with the
+properties of Revit's IFC export with "Export Revit property sets", and an id
+is named only where one property is its best match, contradicted on at most
+5% of its records, told apart from the runner-up by a record, and (unless a
+text) matched on two values or more; an id Revit names differently by
+element class, or whose values equal another id's everywhere, is not. On
+puzzbobb's 19 Revit 2025 models and Autodesk's Snowdon Towers HVAC and
+Architectural (2025, local only), 49 of the 549 ids and slot fields read are
+named (`src/research/builtin_parameter_names.rs`): 29 of them with a family slot field,
+whose holding field (`m_value`, `m_int`, `m_str`) is the one Revit's export
+showed, so a window type's Width (−1001301) and Height (−1001300) are read
+from `m_value`, 88 and 93 types with Revit's value and none contradicted.
+`rvt-elements`, Python and the viewer give them their name and, for a
+length, area, volume or angle, the SI value; `rvt-ifc --revit-property-sets`
+writes them in the set and on the IFC classes Revit's export showed them in.
+Properties equal to Revit's: Snowdon Architectural 59,204 → 78,057, HVAC
+49,925 → 53,594, the R2025 models 2,502 → 3,300, whose 84 more that differ
+are Revit 2025's 1/304.8² lengths
+(`reports/element-framing/RE-515-builtin-parameter-names.md`). Built-ins
+rvt-rs does not read, or that the exports do not tell apart, have no name.
 
 **RE-256 (2026-10-27)** gives a wall, floor, ceiling and roof its type's
 saved parameters after its own in the same lists, through the member its
@@ -1010,7 +1033,7 @@ which name no type this way)
 **The viewer's saved parameters (#35, 2026-11-05)**: selecting an element
 lists the same saved parameters in the info panel, instance and type apart,
 named ones first and the nameless ones behind a fold that groups them by why
-they have no name (#255), each row saying in words where its parameter is
+they have no name (#255; RE-515 names some built-ins since), each row saying in words where its parameter is
 defined. The `savedParameters` binding reads them for the selected element
 only, in a worker of its own that ends with the answer, so the open is not
 changed and nothing of the file stays resident. Nothing is requested once the

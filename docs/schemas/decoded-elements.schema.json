@@ -73,7 +73,7 @@
       }
     },
     "savedParameter": {
-      "description": "research::native_element_parameters::ElementParameter: one saved value, in Revit's internal units, named by its definition's caption (null for a built-in or undefined id).",
+      "description": "research::native_element_parameters::ElementParameter: one saved value, in Revit's internal units, named by its definition's caption, or a built-in by the name Revit's own export showed for it (RE-515; null for an undefined id or a built-in not named).",
       "type": "object",
       "required": [
         "name",

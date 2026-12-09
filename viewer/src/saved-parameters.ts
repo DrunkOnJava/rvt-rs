@@ -94,7 +94,7 @@ export function releasesText(reading: SavedParametersResult): string {
 }
 
 export const BUILT_IN_WHY =
-  "A Revit built-in parameter. The file stores its id and value but no name, and rvt-rs does not ship Revit's catalog of built-in names (#255).";
+  "A Revit built-in parameter. The file stores its id and value but no name; rvt-rs names only the built-ins it has matched to Revit's own export (RE-515), and this is not one of them.";
 export const UNDEFINED_WHY =
   'The file holds no definition for this id, so it has no name here.';
 

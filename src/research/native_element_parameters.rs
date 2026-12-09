@@ -6,10 +6,10 @@
 //! (`m_pParamValueSet*`), the family parameter slots of its own
 //! `FamilyParams` (`FamilyInstance.m_pInstParams`, `FamilySymbol.m_pParams`)
 //! that a definition resolves, and the native fields validated as built-in
-//! parameters. A parameter is named only by its definition's `m_caption`:
-//! a family, shared, project or global parameter. Built-in parameters keep
-//! their negative id and no name, as the built-in catalog is not shipped
-//! (#255).
+//! parameters. A family, shared, project or global parameter is named by its
+//! definition's `m_caption`. A built-in parameter (a negative id, which no
+//! definition names) is named by [`crate::builtin_parameter_names`], where
+//! Revit's own export named it (RE-515); any other keeps its id and no name.
 //!
 //! A family instance's list is its own values, then its type's
 //! (`m_masterSymbolId`) type parameters it does not hold itself. A wall,
@@ -23,11 +23,12 @@
 //! feet, radians), not evaluated: a formula's or a reporting parameter's
 //! saved value is what is read. Lengths, areas, volumes and angles also get
 //! the SI value. A Yes/No value is a boolean. An ElementId value that names a
-//! material or a family type also gets that element's name.
+//! material, a family type, a level or a phase also gets that element's name.
 //!
 //! Revit 2015 to 2027, as [`crate::native_document::extract`] reads them (RE-280).
 
 use crate::RevitFile;
+use crate::builtin_parameter_names::Kind;
 use crate::graph_value::Fv;
 use crate::native_document::{self, Options};
 use crate::native_parameter_definitions::Definition;
@@ -39,7 +40,8 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ParameterKind {
-    /// Revit's own: a negative BuiltInParameter id, not named here.
+    /// Revit's own: a negative BuiltInParameter id, named where RE-515
+    /// measured its name.
     BuiltIn,
     /// A loaded family's parameter (`ParamElemFamily`).
     Family,
@@ -64,7 +66,9 @@ pub enum ParameterLevel {
 /// One saved parameter value of an element.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ElementParameter {
-    /// The definition's caption; `None` for a built-in or undefined id.
+    /// The definition's caption, or a built-in's measured name
+    /// ([`crate::builtin_parameter_names`]); `None` for an undefined id or a
+    /// built-in not named.
     pub name: Option<String>,
     pub parameter_id: i64,
     pub kind: ParameterKind,
@@ -204,8 +208,8 @@ pub fn read_own_defined(
 
 /// Which records besides those of the selected ids a read selects by class.
 enum Types {
-    /// Types, for their values, and families and materials, which name
-    /// ElementId values.
+    /// Types, for their values, and families, materials, levels and phases,
+    /// which name ElementId values.
     Named,
     /// Types, for their values.
     Values,
@@ -224,7 +228,7 @@ fn read_selected(
         return Ok(ElementParameters::default());
     }
     let naming: &[&str] = match types {
-        Types::Named => &["Family", "MaterialElem"],
+        Types::Named => &["Family", "MaterialElem", "Level", "ProjectPhase"],
         Types::Values | Types::None => &[],
     };
     // A values read takes its types from what its elements name, after them.
@@ -248,6 +252,9 @@ fn read_selected(
     let mut materials: BTreeMap<i64, String> = BTreeMap::new();
     let mut families: BTreeMap<i64, String> = BTreeMap::new();
     let mut symbols: BTreeMap<i64, (Option<i64>, String)> = BTreeMap::new();
+    // Levels and the project's phases, by id: what Revit shows for an
+    // ElementId naming one (RE-515).
+    let mut datums: BTreeMap<i64, String> = BTreeMap::new();
     // `records` is passed in, so the types its elements name can be read
     // from it between the two extractions.
     let mut visit =
@@ -277,6 +284,23 @@ fn read_selected(
                 "Family" => {
                     if let Some(name) = string_field("Family", "m_name") {
                         families.insert(id, name);
+                    }
+                }
+                "Level" => {
+                    if let Some(name) = root.fields.get("m_text").and_then(Fv::as_str) {
+                        datums.insert(id, name.to_string());
+                    }
+                }
+                // An embedded family's own phases are not the project's.
+                "ProjectPhase"
+                    if root
+                        .fields
+                        .get("m_famId")
+                        .and_then(|value| crate::native_metadata::identifier(value).ok())
+                        .is_none_or(|family| family == -1) =>
+                {
+                    if let Some(name) = root.fields.get("m_name").and_then(Fv::as_str) {
+                        datums.insert(id, name.to_string());
                     }
                 }
                 "FamilySymbol" => {
@@ -444,7 +468,7 @@ fn read_selected(
             else {
                 continue;
             };
-            if let Some(name) = materials.get(&target) {
+            if let Some(name) = materials.get(&target).or_else(|| datums.get(&target)) {
                 value.target_name = Some(name.clone());
             } else if let Some((family, name)) = symbols.get(&target) {
                 value.target_name = Some(name.clone());
@@ -473,16 +497,31 @@ fn parameter(
         Some(_) => ParameterKind::Project,
     };
     let spec = definition.and_then(|definition| definition.spec_type_id.clone());
-    let value = match (spec.as_deref(), raw.as_i64()) {
-        (Some(spec), Some(n)) if spec.starts_with("autodesk.spec:spec.bool-") => Fv::Bool(n != 0),
+    // A built-in has no definition: its kind, where measured, says what the
+    // spec would (RE-515).
+    let built_in = (parameter_id < 0)
+        .then(|| crate::builtin_parameter_names::lookup(parameter_id))
+        .flatten()
+        .filter(|name| name.kind.storage_type() == storage_type);
+    let is_bool = |spec: Option<&str>| {
+        spec.is_some_and(|spec| spec.starts_with("autodesk.spec:spec.bool-"))
+            || built_in.is_some_and(|name| name.kind == Kind::Boolean)
+    };
+    let value = match raw.as_i64() {
+        Some(n) if is_bool(spec.as_deref()) => Fv::Bool(n != 0),
         _ => raw.clone(),
     };
     let (si_value, si_unit) = match (spec.as_deref(), raw.as_f64()) {
         (Some(spec), Some(n)) if storage_type == "Double" => si(spec, n),
+        (None, Some(n)) if storage_type == "Double" => {
+            built_in.map_or((None, None), |name| si_of_kind(name.kind, n))
+        }
         _ => (None, None),
     };
     ElementParameter {
-        name: definition.map(|definition| definition.caption.clone()),
+        name: definition
+            .map(|definition| definition.caption.clone())
+            .or_else(|| built_in.map(|name| name.name.to_string())),
         parameter_id,
         kind,
         storage_type: storage_type.to_string(),
@@ -498,6 +537,18 @@ fn parameter(
         level: ParameterLevel::Instance,
         source_element_id,
         source_class: source_class.to_string(),
+    }
+}
+
+/// A built-in's value in SI, by its measured [`Kind`].
+fn si_of_kind(kind: Kind, value: f64) -> (Option<f64>, Option<&'static str>) {
+    const FOOT: f64 = 0.3048;
+    match kind {
+        Kind::Length => (Some(value * FOOT), Some("m")),
+        Kind::Area => (Some(value * FOOT * FOOT), Some("m2")),
+        Kind::Volume => (Some(value * FOOT * FOOT * FOOT), Some("m3")),
+        Kind::Angle => (Some(value), Some("rad")),
+        _ => (None, None),
     }
 }
 

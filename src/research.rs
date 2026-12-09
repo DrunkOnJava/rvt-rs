@@ -50,6 +50,7 @@
 //!
 //! ## Element records
 //!
+//! - [`builtin_parameter_names`]: The names of the built-in parameters rvt-rs reads, measured against Revit's own IFC export (#1962, RE-515)
 //! - [`element_record_beam_cuts`]: Beam bodies on Revit 2023
 //! - [`element_record_column_cuts`]: Column bodies
 //! - [`element_record_level_refs`]: Level ElementId binding from a partition element record's counted reference list (#219, RE-27)
@@ -65,7 +66,7 @@
 //! - [`native_document`]: Streaming current-record extraction with structural schemas and native IDs
 //! - [`native_duct_shapes`]: A duct type's shape, from its native record
 //! - [`native_element`]: Bounded native Element base fields, using the structurally decoded schema
-//! - [`native_element_parameters`]: An element's saved parameter values, named by the file's definitions, type values after its own (#35, RE-207)
+//! - [`native_element_parameters`]: An element's saved parameter values, named by the file's definitions and built-ins by [`builtin_parameter_names`], type values after its own (#35, RE-207, RE-515)
 //! - [`native_element_types`]: The type a pipe, wall sweep or ramp names in its own native record (RE-240)
 //! - [`native_empty_faces`]: Strict classifier for the observed empty-trim saved-graphics records
 //! - [`native_es_catalog`]: File-local Extensible Storage catalog from the owned Global/Latest graph
@@ -107,6 +108,7 @@
 //! - [`views`]: Views, sheets and the viewports placed on them, from a project's native records (#1117)
 // Tracker: D20, B66, B44, B33, M3-03, M3-04, B54, B59, B43, L5B-10.
 
+pub mod builtin_parameter_names;
 pub mod element_record_beam_cuts;
 pub mod element_record_column_cuts;
 pub mod element_record_level_refs;
