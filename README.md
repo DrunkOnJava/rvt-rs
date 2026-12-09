@@ -120,6 +120,9 @@ Built something on rvt-rs? Open a [discussion](https://github.com/DrunkOnJava/rv
 
 Use the [Codespaces development environment](docs/codespaces.md) for remote
 Linux builds and the viewer from VS Code, a terminal, Codex or Claude Code.
+Cursor Cloud and Antigravity Remote Agents set up the same environment from
+`.cursor/environment.json` and `.agents/environment.json`, and
+[`AGENTS.md`](AGENTS.md) holds the guidance coding agents read first.
 
 rvt-rs is a clean-room reader for Revit files: an Apache-2.0 Rust core with
 Python bindings and a WebAssembly viewer, with no Revit install or Autodesk
