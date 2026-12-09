@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use rvt-rs in academic or archival work, please cite it using this metadata."
 title: "rvt-rs: Clean-room Rust reader for Autodesk Revit files"
 type: software
-version: 0.28.0
-date-released: "2026-12-06"
+version: 0.29.0
+date-released: "2026-12-08"
 license: Apache-2.0
 repository-code: "https://github.com/DrunkOnJava/rvt-rs"
 url: "https://github.com/DrunkOnJava/rvt-rs"
