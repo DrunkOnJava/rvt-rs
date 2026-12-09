@@ -1,0 +1,25 @@
+# Editor defaults that match the files as they are. rustfmt, the CI gates and
+# the PII guard stay the rules; this only keeps an editor from fighting them.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{rs,py,pyi,toml}]
+indent_style = space
+indent_size = 4
+
+[*.{sh,yml,yaml,json,ts,mjs,js,css,html,cff}]
+indent_style = space
+indent_size = 2
+
+# Two trailing spaces are a line break in Markdown, and a trailing tab is an
+# empty last field in a TSV or CSV row.
+[*.{md,tsv,csv}]
+trim_trailing_whitespace = false
+
+[*.tsv]
+indent_style = tab
