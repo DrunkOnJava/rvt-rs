@@ -41,8 +41,9 @@ builds only the Rust workspace and the Python bindings
 runs `.agents/viewer.sh`, which builds the WASM package and the viewer and then
 serves it. On a fresh two-core environment (2026-12-09, measured once) the
 install took 357 seconds, and the viewer's build finished 227 seconds after its
-script started, with the viewer served by the 278-second check; the prebuilt
-`wasm-bindgen` took a second where its build had taken minutes. The install's output is in `~/env-setup.log` and the viewer
+script started, with the viewer served by the 278-second check, 584 seconds in
+all against the 767 of the by-hand setup that built `wasm-bindgen-cli` (the
+prebuilt binary installs in a second). The install's output is in `~/env-setup.log` and the viewer
 build's in `~/viewer-setup.log`, each step headed with the clock time. If the
 install was cut off, run `bash .agents/install.sh` again (it skips what is
 done), then `bash .agents/viewer.sh` for the viewer. When an image ships

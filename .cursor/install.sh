@@ -112,8 +112,9 @@ wasm-pack --version
 
 # --- 3b. wasm-bindgen ------------------------------------------------------
 # wasm-pack builds the wasm-bindgen CLI that Cargo.lock pins with `cargo
-# install` when none of that version is on PATH: about four minutes on
-# Antigravity's two cores, which took its setup past its time limit. Install
+# install` when none of that version is on PATH, which on Antigravity's two
+# cores took its setup past its time limit (a by-hand setup that built it took
+# 767 s in all; split, with the prebuilt binary, 584 s). Install
 # the prebuilt binary instead, as CI does (.github/actions/wasm-tools), checked
 # against the SHA-256 the release publishes. When Cargo.lock has moved past
 # the version pinned here, wasm-pack builds it as before and setup only takes
