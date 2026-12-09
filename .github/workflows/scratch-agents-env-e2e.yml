@@ -20,6 +20,10 @@ jobs:
         user: [root, sudo, nosudo]
     env:
       USER_MODE: ${{ matrix.user }}
+    # A container job's steps default to sh; the PIPESTATUS reads need bash.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,7 +63,8 @@ jobs:
           start=$(date +%s)
           set +e
           if [ "$USER_MODE" = root ]; then
-            bash -c "$install_cmd" 2>&1 | tee "$GITHUB_WORKSPACE/_evidence/install.log"
+            # GitHub sets HOME=/github/home in a container; a root shell has /root.
+            HOME=/root bash -c "$install_cmd" 2>&1 | tee "$GITHUB_WORKSPACE/_evidence/install.log"
             status=${PIPESTATUS[0]}
           else
             runuser -u antigravity -- env -i HOME=/home/antigravity \
@@ -90,7 +95,7 @@ jobs:
           term_cmd=$(node -p 'require("./.agents/environment.json").terminals[0].command')
           echo "terminal: $term_cmd"
           if [ "$USER_MODE" = root ]; then
-            nohup bash -c "$term_cmd" > "$GITHUB_WORKSPACE/_evidence/server.log" 2>&1 &
+            HOME=/root nohup bash -c "$term_cmd" > "$GITHUB_WORKSPACE/_evidence/server.log" 2>&1 &
           else
             nohup runuser -u antigravity -- env -i HOME=/home/antigravity \
               PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
