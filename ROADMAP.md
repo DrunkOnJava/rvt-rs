@@ -18,9 +18,10 @@ uploading private models to a third-party service.
 
 It is not a production Revit-to-IFC converter yet, and the matrix says so
 (`converter-grade-rvt-ifc` is unsupported). It opens every Revit file from 2016
-to 2027 and reads its metadata, previews and embedded schema, Revit 2015 files
-too, measured on Autodesk's sample projects, and Revit 2008 to 2014 files
-experimentally, measured on local files only. On Revit 2024 and
+to 2027 and reads its metadata, previews and embedded schema. Revit 2015
+project files open on Autodesk's sample projects, where PartAtom and previews
+are not measured, and Revit 2008 to 2014 files open and their schema reads,
+experimentally, on local files only. On Revit 2024 and
 2025 project files it reads the building: each element's ElementId, category,
 name, type, storey, materials, layers and GlobalId, and a body that is exact
 where the element's data is decoded and its bounding box where it is not. It
