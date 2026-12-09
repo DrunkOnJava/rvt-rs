@@ -6,6 +6,12 @@
 # defaults to the fast optimized build profiles (`ci` native, `dev` WASM) used
 # by Codespaces, and delegates the shared Rust/Python/WASM build and smoke test
 # to `.cursor/install.sh`.
+#
+# Antigravity stopped this install about 590 s in on its two-core image
+# (measured 2026-12-09 UTC, before the viewer was built), so here it builds only
+# the Rust workspace and the Python bindings (RVT_SETUP_STEPS=workspace); the
+# viewer-dev-server terminal builds the viewer and then serves it
+# (.agents/viewer.sh). Set RVT_SETUP_STEPS=all to build everything here.
 
 set -euo pipefail
 
@@ -15,8 +21,9 @@ cd "$REPO_ROOT"
 export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
 export RVT_BUILD_PROFILE="${RVT_BUILD_PROFILE:-ci}"
 export RVT_WASM_PROFILE="${RVT_WASM_PROFILE:-dev}"
+export RVT_SETUP_STEPS="${RVT_SETUP_STEPS:-workspace}"
 
-log() { printf '\n=== %s ===\n' "$1"; }
+log() { printf '\n=== %s (%s) ===\n' "$1" "$(date -u +%H:%M:%S)"; }
 
 # --- 1. System packages on Debian/Ubuntu -----------------------------------
 if command -v apt-get >/dev/null 2>&1; then
