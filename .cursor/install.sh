@@ -49,7 +49,7 @@ log "Rust toolchain (stable + wasm32 target)"
 keep_toolchain=""
 if [ -n "${RVT_KEEP_RUST_TOOLCHAIN:-}" ]; then
   need_minor="$(sed -n 's/^rust-version = "1\.\([0-9]*\)"/\1/p' Cargo.toml | head -n 1)"
-  have_minor="$(rustup run stable rustc --version 2>/dev/null | sed -n 's/^rustc 1\.\([0-9]*\)\..*/\1/p')"
+  have_minor="$(rustup run stable rustc --version 2>/dev/null | sed -n 's/^rustc 1\.\([0-9]*\)\..*/\1/p' || true)"
   if [ -n "$need_minor" ] && [ -n "$have_minor" ] && [ "$have_minor" -ge "$need_minor" ]; then
     keep_toolchain=1
     echo "keeping the installed stable toolchain ($(rustup run stable rustc --version))"
