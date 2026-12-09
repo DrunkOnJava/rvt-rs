@@ -1161,6 +1161,11 @@ office's one landing that is not monolithic, beside its spiral run, as the
 tread it is: its native outline loop, arc and all, one run tread thick,
 Revit's body to 0.0000022 ft (RE-214 §7).
 
+The RE-214 research option `RVT_RESEARCH_LANDING_SOFFIT=1` reconstructs the
+sloped underside joins between the slab and two verified native straight
+flights. The four public BIM4LCA Office pairs measure 51 closed landings.
+The default export keeps the flat slab.
+
 **RE-220 (2026-10-25)** gives the project, site and building the
 GlobalIds the file stores, which Revit's export writes: under the project
 information's IfcGUID parameters on BIMcollab's Revit 2015 example, and as

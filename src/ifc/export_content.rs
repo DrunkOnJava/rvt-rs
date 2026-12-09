@@ -33,6 +33,8 @@ use crate::walker::{DecodedElement, InstanceField};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 mod column_quantities;
+#[cfg(feature = "unstable-research")]
+mod landing_soffit;
 mod wall_areas;
 mod wall_profile;
 mod wall_tops;
@@ -2132,6 +2134,10 @@ pub fn append_typed_production_elements(
                 door_symbol_flipped(opening.location, host.location, turn, *facing),
             );
         }
+    }
+    #[cfg(feature = "unstable-research")]
+    if std::env::var_os("RVT_RESEARCH_LANDING_SOFFIT").is_some_and(|flag| flag == "1") {
+        landing_soffit::rebuild_stair_landings(entities, &parts_by_whole);
     }
     for (whole, parts) in parts_by_whole {
         entities.push(entities::IfcEntity::Aggregate { whole, parts });
@@ -6497,6 +6503,9 @@ pub const LANDING_TREAD_BODY_SOURCE: &str = "native_landing_tread";
 /// `BodySource` of a monolithic stair landing drawn as its slab, its outline
 /// from its top down its type's thickness (#824).
 pub const LANDING_SLAB_BODY_SOURCE: &str = "partition_landing_slab";
+
+/// `BodySource` of a monolithic landing rebuilt from its cap and adjacent flights.
+pub(crate) const JOINED_LANDING_BODY_SOURCE: &str = "native_landing_soffit_join";
 
 /// `BodySource` of a shed roof drawn along its slope (RE-56).
 pub const ROOF_SLOPE_BODY_SOURCE: &str = "partition_roof_slope";
