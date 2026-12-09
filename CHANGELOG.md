@@ -130,9 +130,12 @@ gates pass on the run: 15 samples held to their earlier saves, and the Areas.
   disagrees: BIMcollab's model saved in Revit 2015, whose export is Revit
   2015's own IFC2X3 run through Solibri's optimizer, writes its 16 foundations,
   family instances named "Footing foundation", as `IfcFooting`, as 0.28.0
-  did; they are now `IfcSlab`. It is the only export Measure holds of
-  foundation family instances in a save before 2023, and #2281 stays open
-  for it.
+  did; they are now `IfcSlab`. Of the other Revit exports Measure holds,
+  only the held-out project saved in Revit 2021 writes any `IfcFooting`: its
+  11 wall foundations, and a twelfth that rvt-rs does not export, of a kind
+  not known. #2281 stays open for it. (Corrected after the tag: the tagged
+  notes called BIMcollab's the only export of foundation family instances in
+  a save before 2023, which the twelfth leaves unestablished.)
 
 - **`rvt::research::views` reads ids on Revit 2015 to 2023 files, every
   viewer, and large schedules (#2289).** An `ElementId` before Revit 2024 is
