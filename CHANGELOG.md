@@ -8,7 +8,7 @@ fragments a release moves into this file.
 
 ## [Unreleased]
 
-## [0.29.0] — 2026-12-08
+## [0.29.0] — 2026-12-09
 
 0.29.0 ships serde_json 1.0.157, which closes three advisories in the 1.0.154
 that 0.28.0 was built with, and the fixes that landed since 0.28.0. The CLIs,
@@ -24,6 +24,68 @@ readers serve a sheet printer: `rvt::research::symbol_graphics`, new, and
 `rvt::research::views`, which now reads Revit 2015 to 2023 files. Thanks to
 puzzbobb for both readers.
 
+Measured against 0.28.0 on every model Measure holds, the 18 held-out files,
+the `rac_advanced` pairs and BIMcollab's model included (run
+[48219598438](https://github.com/DrunkOnJava/rvt-rs/actions/runs/48219598438),
+`main` at f7eb8d99). The release adds only its notes, version strings, witness
+files and fixtures; the two changes merged after the run (#2352, #2353) touch
+the cloud setup scripts and the evidence page, and no export. The same-project
+gates pass on the run: 15 samples held to their earlier saves, and the Areas.
+
+- 57 of the 127 exports differ, and 49 of the 102 `diagnostics.json` files.
+  Core Interior, RE1's four models, puzzbobb's 24 Revit 2025 models, the
+  BIM4LCA office terrain files, 16 of the 18 held-out files and the
+  `rac_advanced` pairs are unchanged, byte for byte. Each move traces to a
+  fix below. The eleven sample exports whose scorers did not show what moved
+  were diffed element by element against 0.28.0's (run
+  [48226190422](https://github.com/DrunkOnJava/rvt-rs/actions/runs/48226190422)).
+  - Type GlobalIds (#2299): on the ten BIM4LCA files 1,543 more type
+    GlobalIds equal Revit's (26 and 25 on the concrete housing, 13 on each
+    housing terrain file, 81 on each timber housing file, 278 and 344 on the
+    office, 343 and 339 on the timber office). No column or beam type
+    GlobalId differs from Revit's on any of them, nor the concrete housing's
+    one casework element's. Each file's `IfcColumnType` and `IfcBeamType`
+    count now equals Revit's, except the office at permit, which writes 346
+    column types to Revit's 345 (6 before): every column the two files share
+    has Revit's type GlobalId, and the extra type is not yet traced. The
+    concrete housing as built keeps 18 type GlobalIds that differ for other
+    reasons, which #2299 stays open for. On Autodesk's 2024 to 2027 samples,
+    which Measure has no Revit export of, the rule gives columns and beams
+    their own types (on the 2024 saves 61 column types and a beam type on
+    `rac_advanced`, 22 beam types on `rst_basic`, 3 column types on
+    `rme_basic`, and 11 and 52 types on Snowdon Towers' architectural and
+    structural models), and on `rac_basic` one casework element, a kitchen
+    island, takes its own type GlobalId. The property census keys a type
+    object by its Tag, which an own type shares with its symbol, so the new
+    types' sets are not compared one by one; its counts did not move on any
+    BIM4LCA file.
+  - Foundations on Revit 2015 to 2023 saves (#2281, #2336): on the held-out
+    project saved in Revit 2023, whose export is Revit 2023's own, its 4
+    foundations are `IfcSlab` `BASESLAB` as Revit's are, and 16 more values
+    equal Revit's (139 to 155) with none different: `IsExternal`, `Reference`
+    and the reinforcement pitch set's `Reference` on the 4 slabs, and the 4
+    storeys' `Reference` (#2326). On Autodesk's samples 22 foundations become
+    slabs on each `rac_basic` save from 2015 to 2023, 32 on each `rst_basic`
+    save from 2016 to 2023 and 294 on `rst_advanced`'s 2015 and 2019 saves,
+    each with two more property sets.
+  - BIMcollab's Revit 2015 model moves the other way. Its export, counted
+    apart, writes the 16 foundations as `IfcFooting`; they are now `IfcSlab`,
+    with 48 values that export does not write (16 each of `IsExternal`,
+    `Reference` and the reinforcement pitch set's `Reference`), and on a
+    storey where they had none, though not on Revit's, like the file's other
+    225 elements.
+  - Wall foundations (#2318, #2333): on `rst_basic`'s 2024 save its 4 wall
+    foundations, and on Snowdon Towers Structural its 9, take their type's
+    name, family and `Reference`, with one `IfcFootingType` on each file; on
+    `rst_basic`'s 2016 to 2023 saves the 4 take their type too. On the
+    held-out project saved in Revit 2021 (an IFC2X3 export), 11 more
+    `Pset_EnvironmentalImpactIndicators.Reference` values equal Revit's (160
+    to 171), and the 11 wall foundations take Revit's type, with the family
+    #2339 tracks.
+  - Storeys (#2326): Einhoven's one storey gains its `Reference`, with no
+    Revit export to check, and on the 2023 saves of `rac_advanced` and
+    `rme_basic` their 5 and 4 storeys take their Level type as `Reference`.
+
 ### Upgrading from 0.28
 
 - The stable API is unchanged; every public item added is in
@@ -32,7 +94,9 @@ puzzbobb for both readers.
   Rust is still 1.87.
 - The `rvt` and `rvt-rs-mcp` crates require serde_json 1.0.157 or later.
 - Exports change where Revit's exports differ from 0.28.0's: a foundation's
-  class and predefined type on Revit 2015 to 2023 saves, a wall foundation's
+  class and predefined type on Revit 2015 to 2023 saves (where Revit 2023's
+  and later exports differ; Revit 2015's IFC2X3 export of BIMcollab's model
+  writes its foundations as `IfcFooting`, as 0.28.0 did), a wall foundation's
   name (`Wall Foundation:<type>:<id>` where it was
   `StructuralFoundation-<id>`) and its `IfcFootingType`, and the type GlobalId
   of family instances drawn from their own geometry. Code that matches
@@ -62,7 +126,13 @@ puzzbobb for both readers.
   export is Revit 2023's own, its 4 foundations equal Revit's by Tag, with
   their `Reference`. On `rst_advanced`'s 2019 save all 294 equal Revit 24.3's
   and 26.5's exports of it by Tag, but both upgrade the file on opening, so
-  2015 to 2022 rest on those and on the exporter's source.
+  2015 to 2022 rest on those and on the exporter's source. One export
+  disagrees: BIMcollab's model saved in Revit 2015, whose export is Revit
+  2015's own IFC2X3 run through Solibri's optimizer, writes its 16 foundations,
+  family instances named "Footing foundation", as `IfcFooting`, as 0.28.0
+  did; they are now `IfcSlab`. It is the only export Measure holds of
+  foundation family instances in a save before 2023, and #2281 stays open
+  for it.
 
 - **`rvt::research::views` reads ids on Revit 2015 to 2023 files, every
   viewer, and large schedules (#2289).** An `ElementId` before Revit 2024 is

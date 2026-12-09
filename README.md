@@ -51,7 +51,7 @@ The measured detail behind each row is in [`docs/evidence.md`](docs/evidence.md)
 
 ## Install and quick start
 
-The latest release is [v0.29.0](https://github.com/DrunkOnJava/rvt-rs/releases/tag/v0.29.0) (2026-12-08). Install it with any of:
+The latest release is [v0.29.0](https://github.com/DrunkOnJava/rvt-rs/releases/tag/v0.29.0) (2026-12-09). Install it with any of:
 
 - the prebuilt Linux, macOS and Windows binaries on [GitHub Releases](https://github.com/DrunkOnJava/rvt-rs/releases), or the container image `ghcr.io/drunkonjava/rvt-rs`;
 - `cargo install rvt --locked`;
