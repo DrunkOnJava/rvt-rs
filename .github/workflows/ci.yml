@@ -2082,10 +2082,10 @@ jobs:
         uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: shellcheck@0.11.0
-      - name: ShellCheck .cursor/install.sh and the devcontainer's scripts
+      - name: ShellCheck .cursor/install.sh, .agents/install.sh and the devcontainer's scripts
         run: |
           test "$(shellcheck --version | sed -n 's/^version: //p')" = 0.11.0
-          shellcheck .cursor/install.sh .devcontainer/*.sh
+          shellcheck .cursor/install.sh .agents/*.sh .devcontainer/*.sh
       # actionlint, pinned to a release and to the sha256 its checksums file
       # gives for the Linux tarball (taiki-e/install-action carries shellcheck
       # but no actionlint). A new version is a new tag and a new hash from
@@ -2151,6 +2151,23 @@ jobs:
           config = json.load(open(".cursor/environment.json"))
           jsonschema.validate(config, schema)
           print(".cursor/environment.json validates against the Cursor environment schema")
+          PY
+      - name: Validate .agents/environment.json
+        run: |
+          python - <<'PY'
+          import json
+
+          config = json.load(open(".agents/environment.json"))
+          assert isinstance(config, dict), "root must be an object"
+          assert set(config) <= {"install", "terminals"}, f"unexpected keys: {sorted(set(config))}"
+          assert isinstance(config.get("install"), str) and config["install"].strip(), "install must be a non-empty string"
+          terminals = config.get("terminals", [])
+          assert isinstance(terminals, list), "terminals must be a list"
+          for item in terminals:
+              assert isinstance(item, dict) and set(item) == {"name", "command"}, f"invalid terminal entry: {item!r}"
+              assert isinstance(item["name"], str) and item["name"].strip()
+              assert isinstance(item["command"], str) and item["command"].strip()
+          print(".agents/environment.json validates against the Remote Agents environment contract")
           PY
       # The workflows' own rules, which no linter knows: every job that runs
       # steps sets `timeout-minutes`, no runner label is `-latest`, every
