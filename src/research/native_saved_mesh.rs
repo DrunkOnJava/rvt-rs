@@ -4106,7 +4106,7 @@ pub fn graphics_with_resolver_at_detail<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsMeshes {
-    graphics_impl(g, resolver, detail_level, false, false, false)
+    graphics_impl(g, resolver, detail_level, false, false, false, false)
 }
 /// [`graphics_with_resolver_at_detail`] for the graphics of a file of Revit
 /// 2015 to 2022, the releases no export reads saved graphics of: a
@@ -4133,6 +4133,7 @@ pub fn graphics_pre2023<'a>(
         detail_level,
         include_hidden,
         include_filtered,
+        false,
         true,
     )
 }
@@ -4144,7 +4145,7 @@ pub fn graphics_including_hidden<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsMeshes {
-    graphics_impl(g, resolver, detail_level, true, false, false)
+    graphics_impl(g, resolver, detail_level, true, false, false, false)
 }
 /// [`graphics_including_hidden`], also decoding the children of a filter
 /// whose conditions reject the context or are not read; each [`Primitive`]
@@ -4154,43 +4155,29 @@ pub fn graphics_including_filtered<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsMeshes {
-    graphics_impl(g, resolver, detail_level, true, true, false)
+    graphics_impl(g, resolver, detail_level, true, true, false, false)
 }
-fn graphics_impl<'a>(
+/// The decoder behind every `graphics*` entry point. `include_filtered`
+/// implies `include_hidden`, as on each route; `rendered_assets` is as in
+/// [`crate::native_graphics_traversal::select_graphics_impl`].
+pub(crate) fn graphics_impl<'a>(
     g: &'a ObjectGraph,
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
     include_hidden: bool,
     include_filtered: bool,
+    rendered_assets: bool,
     pre2023: bool,
 ) -> GraphicsMeshes {
-    let selection = if pre2023 {
-        crate::native_graphics_traversal::select_graphics_pre2023_at_detail(
-            g,
-            resolver,
-            detail_level,
-            include_hidden || include_filtered,
-            include_filtered,
-        )
-    } else if include_filtered {
-        crate::native_graphics_traversal::select_graphics_including_filtered_at_detail(
-            g,
-            resolver,
-            detail_level,
-        )
-    } else if include_hidden {
-        crate::native_graphics_traversal::select_graphics_including_hidden_at_detail(
-            g,
-            resolver,
-            detail_level,
-        )
-    } else {
-        crate::native_graphics_traversal::select_graphics_with_resolver_at_detail(
-            g,
-            resolver,
-            detail_level,
-        )
-    };
+    let selection = crate::native_graphics_traversal::select_graphics_impl(
+        g,
+        resolver,
+        detail_level,
+        include_hidden || include_filtered,
+        include_filtered,
+        rendered_assets,
+        pre2023,
+    );
     let mut out = GraphicsMeshes {
         diagnostics: selection
             .diagnostics
@@ -4299,12 +4286,22 @@ fn graphics_impl<'a>(
                 // only in the graphics of a file of Revit 2015 to 2022
                 // (`pre2023`, `graphics_pre2023`: no export reads those), under
                 // normal binding 2 only, and only where every stored normal
-                // follows the winding; every other class, binding and release
-                // stays refused.
+                // follows the winding.
+                // FacetedTopology8 derives from FacetedTopology0 itself and adds
+                // the same `m_edgeVisFlagsArr`, not read either (RE-342): its
+                // stored normals under binding 2 are within 0.1 degree of the
+                // winding on 183,078 of 183,078 facets measured. It is read on
+                // every release, but only for a typed render-library asset's
+                // display mesh (`selected.rendered_asset_mesh`, the
+                // rendered-asset route), so no default export changes; under
+                // binding 2 only and only where every stored normal, one per
+                // facet, follows the winding. Every other class, binding and
+                // release stays refused.
                 let topology_class = topology.class_name.as_str();
                 ensure!(
                     topology_class == "FacetedTopology0"
-                        || (pre2023 && topology_class == "FacetedTopology9"),
+                        || (pre2023 && topology_class == "FacetedTopology9")
+                        || (selected.rendered_asset_mesh && topology_class == "FacetedTopology8"),
                     "unsupported faceted topology"
                 );
                 let f = &topology.fields;
@@ -4323,7 +4320,8 @@ fn graphics_impl<'a>(
                 ensure!(
                     matches!(
                         (topology_class, f["m_normalsFlag"].as_u64()),
-                        ("FacetedTopology0", Some(0)) | ("FacetedTopology9", Some(2))
+                        ("FacetedTopology0", Some(0))
+                            | ("FacetedTopology9" | "FacetedTopology8", Some(2))
                     ),
                     "unsupported normal binding"
                 );
@@ -4342,7 +4340,7 @@ fn graphics_impl<'a>(
                         Ok(t)
                     })
                     .collect::<Result<Vec<_>>>()?;
-                if topology_class == "FacetedTopology9" {
+                if matches!(topology_class, "FacetedTopology9" | "FacetedTopology8") {
                     ensure!(
                         normals_follow_winding(&vertices, &triangles, &normals),
                         "stored normals do not follow the winding"
@@ -4352,6 +4350,31 @@ fn graphics_impl<'a>(
                         normals.is_empty() || normals.len() == triangles.len(),
                         "unsupported normal cardinality"
                     );
+                }
+                if selected.rendered_asset_mesh && topology_class == "FacetedTopology8" {
+                    // Binding 2 stores normals per facet, whereas Primitive
+                    // normals are per vertex. Their validated winding already
+                    // encodes face direction. Keep the authored indexed facets.
+                    decoded.push(Primitive {
+                        source_owner_id: selected.source_owner_id,
+                        object_index: oi,
+                        face_tag: obj.fields["m_GInfo"]["m_tag"].as_i64().unwrap_or(-1),
+                        render_style_id: crate::native_metadata::identifier(
+                            &obj.fields["m_interiorGStyleID"],
+                        )
+                        .context("rendered mesh style")?,
+                        material_id: Some(
+                            crate::native_metadata::identifier(&obj.fields["m_materialID"])
+                                .context("rendered mesh material")?,
+                        )
+                        .filter(|value| *value >= 0),
+                        vertices,
+                        normals: Vec::new(),
+                        triangles,
+                        hidden: selected.hidden,
+                        filtered: selected.filtered,
+                    });
+                    return transform(&mut decoded[0], selected.world_transform);
                 }
                 let facet_normals = !normals.is_empty();
 

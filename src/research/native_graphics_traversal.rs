@@ -29,6 +29,9 @@ pub struct SelectedGraphics {
     /// anyway. Only a selection made including filtered branches holds any
     /// (RE-318).
     pub filtered: bool,
+    /// The selected carrier belongs to a validated render-library asset filter.
+    #[serde(skip)]
+    pub(crate) rendered_asset_mesh: bool,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct TraversalDiagnostic {
@@ -72,7 +75,18 @@ pub fn select_graphics_with_resolver_at_detail<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsSelection {
-    select_graphics_impl(graph, resolver, detail_level, false, false, false)
+    select_graphics_impl(graph, resolver, detail_level, false, false, false, false)
+}
+/// [`select_graphics_with_resolver_at_detail`] with the rendered-asset reading
+/// on: a filter the `GImposter` rule (RE-300) sets aside has its typed
+/// render-library asset's display mesh selected, as the rendered-content pass
+/// of the Saved mesh export does.
+pub fn select_rendered_assets_with_resolver_at_detail<'a>(
+    graph: &'a ObjectGraph,
+    resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
+    detail_level: i64,
+) -> GraphicsSelection {
+    select_graphics_impl(graph, resolver, detail_level, false, false, true, false)
 }
 /// [`select_graphics_with_resolver_at_detail`] for the graphics of a file of
 /// Revit 2015 to 2022, which no export reads: an `InstanceInfo` with no
@@ -97,6 +111,7 @@ pub fn select_graphics_pre2023_at_detail<'a>(
         detail_level,
         include_hidden,
         include_filtered,
+        false,
         true,
     )
 }
@@ -109,7 +124,7 @@ pub fn select_graphics_including_hidden_at_detail<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsSelection {
-    select_graphics_impl(graph, resolver, detail_level, true, false, false)
+    select_graphics_impl(graph, resolver, detail_level, true, false, false, false)
 }
 /// [`select_graphics_including_hidden_at_detail`], also walking the children
 /// of a filter whose conditions reject the context or are not read, each
@@ -120,15 +135,43 @@ pub fn select_graphics_including_filtered_at_detail<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsSelection {
-    select_graphics_impl(graph, resolver, detail_level, true, true, false)
+    select_graphics_impl(graph, resolver, detail_level, true, true, false, false)
 }
-fn select_graphics_impl<'a>(
+/// The walk behind every `select_graphics*` entry point. `rendered_assets`
+/// reads, in a filter the `GImposter` rule (RE-300) sets aside, the display mesh
+/// of a typed render-library asset ([`Walker::rendered_asset_mesh`]): the
+/// rendered content (trees, shrubs, people) Revit draws at Fine. Off on every
+/// route but the rendered-content pass and
+/// [`select_rendered_assets_with_resolver_at_detail`].
+pub(crate) fn select_graphics_impl<'a>(
+    graph: &'a ObjectGraph,
+    resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
+    detail_level: i64,
+    include_hidden: bool,
+    include_filtered: bool,
+    rendered_assets: bool,
+    pre2023: bool,
+) -> GraphicsSelection {
+    let rendered_assets = !pre2023 && rendered_assets;
+    select_graphics_profile(
+        graph,
+        resolver,
+        detail_level,
+        include_hidden,
+        include_filtered,
+        pre2023,
+        rendered_assets,
+    )
+}
+
+fn select_graphics_profile<'a>(
     graph: &'a ObjectGraph,
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
     include_hidden: bool,
     include_filtered: bool,
     pre2023: bool,
+    rendered_assets: bool,
 ) -> GraphicsSelection {
     let mut walk = Walker {
         graph,
@@ -144,6 +187,7 @@ fn select_graphics_impl<'a>(
         include_filtered,
         filtered_depth: 0,
         pre2023,
+        rendered_assets,
     };
     if !(1..=3).contains(&detail_level) {
         walk.fail(0, "detail level must be1,2,or3");
@@ -222,6 +266,9 @@ struct Walker<'a, 'r> {
     /// Whether the graphics are a file of Revit 2015 to 2022's, the only ones
     /// a set `m_bHasScale` is read in (RE-342).
     pre2023: bool,
+    /// Whether a light-source-shaped filter holding a typed render-library
+    /// asset's display mesh has that mesh read ([`Self::rendered_asset_mesh`]).
+    rendered_assets: bool,
 }
 impl Walker<'_, '_> {
     fn fail(&mut self, index: usize, message: &str) {
@@ -315,11 +362,13 @@ impl Walker<'_, '_> {
                 path: path.clone(),
                 hidden: self.hidden_depth > 0,
                 filtered: self.filtered_depth > 0,
+                rendered_asset_mesh: false,
             }),
             // A `GGTag` is a group of one `GPoint`, a point with a test point for
             // selecting it: walked as a group, its point is no surface (RE-401).
             "GElement" | "GGroup" | "GFilter" | "GGTag" => {
                 let children = self.children(index)?;
+                let mut rendered_mesh = None;
                 if obj.class_name == "GFilter" {
                     if children.is_empty() {
                         return Ok(());
@@ -328,7 +377,9 @@ impl Walker<'_, '_> {
                     // rendering asset of scalar properties) with the shape and
                     // lines that draw it, no part of the fixture's body
                     // (RE-300). Only a filter of such leaves is one; any
-                    // other child is walked as before.
+                    // other child is walked as before. On the rendered-asset
+                    // route a filter that holds a library asset's display mesh
+                    // has that mesh read, under the filter's conditions.
                     let classes: Vec<&str> = children
                         .iter()
                         .map(|&i| self.graph.objects[i].class_name.as_str())
@@ -351,8 +402,13 @@ impl Walker<'_, '_> {
                             )
                         })
                     {
-                        self.result.excluded_non_surface_branches += 1;
-                        return Ok(());
+                        if self.rendered_assets {
+                            rendered_mesh = self.rendered_asset_mesh(&children);
+                        }
+                        if rendered_mesh.is_none() {
+                            self.result.excluded_non_surface_branches += 1;
+                            return Ok(());
+                        }
                     }
                     // Curves are deliberately outside this surface-only selector.
                     let mut walk = CurveWalk::default();
@@ -411,16 +467,12 @@ impl Walker<'_, '_> {
                     }
                     if rejected {
                         self.filtered_depth += 1;
-                        for child in children {
-                            self.visit(child, matrix, path)
-                        }
+                        self.visit_filter_carriers(children, rendered_mesh, matrix, path);
                         self.filtered_depth -= 1;
                         return Ok(());
                     }
                 }
-                for child in children {
-                    self.visit(child, matrix, path)
-                }
+                self.visit_filter_carriers(children, rendered_mesh, matrix, path);
             }
             "GComponentRef" => {
                 // Component visibility depends on serialized symbol and view context.
@@ -539,6 +591,62 @@ impl Walker<'_, '_> {
         }
         Ok(())
     }
+    fn rendered_asset_mesh(&self, children: &[usize]) -> Option<usize> {
+        let [_, _, _] = children else {
+            return None;
+        };
+        let child = |class| {
+            children
+                .iter()
+                .copied()
+                .find(|&index| self.graph.objects[index].class_name == class)
+        };
+        let imposter = child("GImposter")?;
+        let shell = &self.graph.objects[child("Geometry")?].fields;
+        let mesh = child("GPolyMesh")?;
+        let topology = self
+            .target(mesh, &self.graph.objects[mesh].fields["m_pFacetedTopology"])
+            .ok()?;
+        let asset = self
+            .target(imposter, &self.graph.objects[imposter].fields["m_oAsset"])
+            .ok()?;
+        let asset = &self.graph.objects[asset];
+        // A rendered library asset is type 5. Light sources use type 3.
+        // The empty Geometry sibling proves this is the asset's own display
+        // mesh and keeps a mixed solid/asset group on the existing path.
+        (self.graph.objects[topology].class_name == "FacetedTopology8"
+            && asset.class_name == "Asset"
+            && asset.fields["m_eAssetType"].as_i64() == Some(5)
+            && asset.fields["m_sName"]
+                .as_str()
+                .is_some_and(|name| !name.is_empty())
+            && shell["m_pFaces"].as_array().is_some_and(<[Fv]>::is_empty)
+            && shell["m_pEdges"].as_array().is_some_and(<[Fv]>::is_empty))
+        .then_some(mesh)
+    }
+
+    fn visit_filter_carriers(
+        &mut self,
+        children: Vec<usize>,
+        rendered_mesh: Option<usize>,
+        matrix: GraphicsTransform,
+        path: &mut Vec<usize>,
+    ) {
+        if let Some(mesh) = rendered_mesh {
+            let start = self.result.selected.len();
+            // The imposter has its own transform. The sibling mesh is already
+            // in the symbol frame and should take only the graphics placement.
+            self.visit(mesh, matrix, path);
+            for selected in &mut self.result.selected[start..] {
+                selected.rendered_asset_mesh = true;
+            }
+        } else {
+            for child in children {
+                self.visit(child, matrix, path);
+            }
+        }
+    }
+
     /// Whether a `GInstance` whose `m_bHasScale` is set names an
     /// `InstanceInfo` of the older schema (no `m_GRepId`, the three fields
     /// `default_representation` accepts) whose 3x3 matrix is a rotation, the

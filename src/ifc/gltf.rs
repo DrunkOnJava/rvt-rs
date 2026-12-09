@@ -30,8 +30,7 @@
 //! ```
 // Tracker: VW1-04, VW1-06.
 
-use super::body_geometry::{self, Body, Placement, body_mesh, element_body};
-use super::entities::IfcEntity;
+use super::element_meshes::{DrawGeometry, MaterialKey, MeshData, visit_elements};
 use super::pbr::PbrMaterial;
 use super::{IfcModel, MaterialInfo};
 use serde::{Deserialize, Serialize};
@@ -301,6 +300,9 @@ pub const Z_UP_FEET_TO_Y_UP_METRES: [f32; 16] = [
 /// its placement: the shared unit cube scaled, turned and moved for a
 /// plain rectangular extrusion, a per-element mesh turned and moved for
 /// any other body, and no mesh for an element with none.
+/// The elements and their meshes are the ones
+/// [`super::element_meshes::for_each_element_mesh`] visits: both walk
+/// `model.entities` the same way.
 // Tracker: VW1-04.
 pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
     let mut bin = Vec::<u8>::new();
@@ -367,514 +369,139 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
     });
 
     // Materials — one per model.materials entry via PbrMaterial.
-    for m in &model.materials {
-        let pbr = PbrMaterial::from_material_info(m);
-        let mat = Material {
-            name: Some(m.name.clone()),
-            pbr_metallic_roughness: PbrMetallicRoughness {
-                base_color_factor: [
-                    pbr.base_color_rgb[0],
-                    pbr.base_color_rgb[1],
-                    pbr.base_color_rgb[2],
-                    pbr.alpha,
-                ],
-                metallic_factor: pbr.metallic,
-                roughness_factor: pbr.roughness,
-            },
-            double_sided: pbr.double_sided,
-            alpha_mode: if pbr.alpha < 1.0 {
-                Some("BLEND".into())
-            } else {
-                None
-            },
-            // A walker-decoded material reads its colour and its transparency
-            // from two fields, so either may be read without the other.
-            extras: sources(
-                read_or_chosen(m.color_packed.is_some()),
-                read_or_chosen(m.transparency.is_some()),
-            ),
-        };
-        doc.materials.push(mat);
-    }
+    doc.materials
+        .extend(model.materials.iter().map(model_material));
 
-    // An element with no material of its own takes its category's colour,
-    // one material per category, after the model's own.
+    // Materials the export makes, after the model's own, each made once:
+    // a category's colour for an element with no material of its own; the
+    // same at the alpha of a body made only of transparent materials (#2109),
+    // keyed by category and alpha bits so two elements in one category cannot
+    // overwrite each other, and opaque for the opaque parts of a body whose
+    // category draws translucent (#2112); a layer's colour (RE-53).
     let mut category_materials: std::collections::BTreeMap<String, usize> = Default::default();
-    // The same, for a body that keeps its category's colour but takes its
-    // alpha from the materials it is made of, every one of them transparent
-    // (#2109). Keyed by category and alpha bits so two elements in one category
-    // cannot overwrite each other.
     let mut category_alpha_materials: std::collections::BTreeMap<(String, u32), usize> =
         Default::default();
-    // Layer colours (RE-53), one material per colour and alpha.
     let mut layer_materials: std::collections::BTreeMap<(u32, u32), usize> = Default::default();
-    // A family instance whose type draws in one material (RE-82) takes that
-    // material's colour, when the colour was read (RE-53). One drawn in
-    // several keeps its category's: a single body cannot show which part is
-    // which.
-    let single_material: std::collections::BTreeMap<usize, usize> = model
-        .material_constituent_sets
-        .iter()
-        .filter_map(|set| match set.material_indices.as_slice() {
-            [material]
-                if model
-                    .materials
-                    .get(*material)
-                    .is_some_and(|info| info.color_packed.is_some()) =>
-            {
-                Some(
-                    set.elements
-                        .iter()
-                        .map(move |&element| (element, *material)),
-                )
-            }
-            _ => None,
-        })
-        .flatten()
-        // A member written with a material profile set of one material
-        // (RE-105) takes it the same way.
-        .chain(
-            model
-                .entities
-                .iter()
-                .enumerate()
-                .filter_map(|(index, entity)| match entity {
-                    IfcEntity::BuildingElement {
-                        material_profile_set_index: Some(set),
-                        ..
-                    } => match model.material_profile_sets.get(*set)?.profiles.as_slice() {
-                        [profile]
-                            if model
-                                .materials
-                                .get(profile.material_index)
-                                .is_some_and(|info| info.color_packed.is_some()) =>
-                        {
-                            Some((index, profile.material_index))
-                        }
-                        _ => None,
-                    },
-                    _ => None,
-                }),
-        )
-        .collect();
-
-    // A body this exporter draws whole, the shared box or its own mesh, cannot
-    // show one material per part. One made only of transparent materials, a
-    // glass panel, keeps its category's colour and takes their alpha instead of
-    // the category's (#2109). One that also holds an opaque material, or a
-    // material whose transparency was not read, keeps its category's alpha:
-    // drawn at its glass's, a door with a glass panel would look all glass.
-    let mut element_alpha: std::collections::BTreeMap<usize, f32> = Default::default();
-    for set in &model.material_constituent_sets {
-        // An index past the model's materials names no material, so its
-        // elements keep their category's alpha.
-        let Some(materials) = set
-            .material_indices
-            .iter()
-            .map(|index| model.materials.get(*index))
-            .collect::<Option<Vec<&MaterialInfo>>>()
-        else {
-            continue;
+    let mut material_index = |doc: &mut GltfDocument, key: &MaterialKey<'_>| -> usize {
+        let make = || {
+            doc.materials.push(material_for(key, model));
+            doc.materials.len() - 1
         };
-        // A set of one material whose colour was read is used outright by
-        // `single_material` above, alpha included. Every other shape (several
-        // materials, or one whose colour was not read) keeps the category's
-        // colour and takes the alpha here.
-        let used_outright =
-            matches!(materials.as_slice(), [material] if material.color_packed.is_some());
-        if used_outright {
-            continue;
-        }
-        if let Some(alpha) = all_transparent_alpha(materials) {
-            for &element in &set.elements {
-                element_alpha.insert(element, alpha);
+        match key {
+            MaterialKey::Model(index) => *index,
+            MaterialKey::Category(ifc_type) => *category_materials
+                .entry((*ifc_type).to_owned())
+                .or_insert_with(make),
+            MaterialKey::CategoryAlpha(ifc_type, alpha) => *category_alpha_materials
+                .entry(((*ifc_type).to_owned(), *alpha))
+                .or_insert_with(make),
+            MaterialKey::OpaqueCategory(ifc_type) => *category_alpha_materials
+                .entry(((*ifc_type).to_owned(), 1.0f32.to_bits()))
+                .or_insert_with(make),
+            MaterialKey::Layer(rgb, alpha) => {
+                *layer_materials.entry((*rgb, *alpha)).or_insert_with(make)
             }
         }
-    }
-    // A member with a single-profile material set whose colour was not read
-    // takes the same alpha (RE-105); a set of several profiles cannot name one
-    // part, so it keeps the category's opaque material.
-    for (index, entity) in model.entities.iter().enumerate() {
-        let IfcEntity::BuildingElement {
-            material_profile_set_index: Some(set),
-            ..
-        } = entity
-        else {
-            continue;
-        };
-        let Some(profile) =
-            model
-                .material_profile_sets
-                .get(*set)
-                .and_then(|set| match set.profiles.as_slice() {
-                    [profile] => Some(profile),
-                    _ => None,
-                })
-        else {
-            continue;
-        };
-        let Some(material) = model.materials.get(profile.material_index) else {
-            continue;
-        };
-        if material.color_packed.is_some() {
-            continue;
-        }
-        if let Some(alpha) = all_transparent_alpha([material]) {
-            element_alpha.entry(index).or_insert(alpha);
-        }
-    }
-    // A layered element whose body is not drawn in layers takes the same
-    // opacity from its layer set's materials.
-    for (index, entity) in model.entities.iter().enumerate() {
-        let IfcEntity::BuildingElement {
-            material_layer_set_index: Some(set),
-            ..
-        } = entity
-        else {
-            continue;
-        };
-        let Some(set) = model.material_layer_sets.get(*set) else {
-            continue;
-        };
-        // A layer with no material, or one past the model's, keeps the
-        // element at its category's alpha.
-        let Some(materials) = set
-            .layers
-            .iter()
-            .map(|layer| {
-                layer
-                    .material_index
-                    .and_then(|index| model.materials.get(index))
-            })
-            .collect::<Option<Vec<&MaterialInfo>>>()
-        else {
-            continue;
-        };
-        if let Some(alpha) = all_transparent_alpha(materials) {
-            element_alpha.entry(index).or_insert(alpha);
-        }
-    }
+    };
 
-    // Per-element: a node carrying the entity's identity, with the
-    // shared cube or its own mesh.
+    // Per-element: a node carrying the entity's identity, with the shared
+    // cube or its own mesh, as `visit_elements` lists them.
     let mut scene_nodes: Vec<usize> = Vec::new();
-    for (entity_index, ent) in model.entities.iter().enumerate() {
-        let IfcEntity::BuildingElement {
-            ifc_type,
-            name,
-            type_guid,
-            material_index,
-            location_feet,
-            rotation_radians,
-            ..
-        } = ent
-        else {
-            continue;
+    visit_elements(model, |draw| {
+        let extras = || {
+            Some(NodeExtras {
+                entity_index: draw.entity_index,
+                ifc_type: draw.ifc_type.to_owned(),
+            })
         };
-        // An opening is a void in its host, not a solid (RE-84).
-        if ifc_type == "IFCOPENINGELEMENT" {
-            continue;
-        }
-        let placement = Placement::new(*location_feet, *rotation_radians);
-        let body = element_body(ent, &model.representation_maps);
-        let (c, s) = (placement.cos as f32, placement.sin as f32);
-        let [tx, ty, tz] = placement.origin.map(|v| v as f32);
-        let body_matrix = [
-            c,
-            s,
-            0.0,
-            0.0,
-            if s == 0.0 { 0.0 } else { -s },
-            c,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            1.0,
-            0.0,
-            tx,
-            ty,
-            tz,
-            1.0,
-        ];
-        // RE-53: a layered element is one node per layer, each in its
-        // material's colour, all carrying the element's identity.
-        let layered = type_guid
-            .as_deref()
-            .and_then(|tag| tag.parse::<u32>().ok())
-            .and_then(|id| model.element_layers.get(&id));
-        if let (Some(layers), Some(body)) = (layered, body) {
-            let [nx, ny] = layers.exterior_normal;
-            let local = [
-                nx * placement.cos + ny * placement.sin,
-                -nx * placement.sin + ny * placement.cos,
-            ];
-            let widths: Vec<f64> = layers.layers.iter().map(|l| l.width_feet).collect();
-            let meshes = match body {
-                Body::Extrusion(extrusion) if layers.stacked => {
-                    body_geometry::stacked_extrusion_meshes(extrusion, &widths)
-                }
-                Body::Extrusion(extrusion) => {
-                    body_geometry::layered_extrusion_meshes(extrusion, local, &widths)
-                }
-                Body::Solid(shape) if !layers.stacked => {
-                    body_geometry::layered_stepped_meshes(shape, local, &widths)
-                        .or_else(|| body_geometry::one_layer_solid_meshes(shape, local, &widths))
-                }
-                _ => None,
-            };
-            if let Some(meshes) = meshes {
-                for (mesh, band) in meshes.iter().zip(&layers.layers) {
-                    let Some((position, indices)) = push_mesh(&mut doc, &mut bin, mesh) else {
-                        continue;
-                    };
-                    let material = match band.color_packed {
-                        Some(packed) => {
-                            let rgb = ((packed & 0xff) << 16)
-                                | (packed & 0xff00)
-                                | ((packed >> 16) & 0xff);
-                            let alpha = (1.0 - band.transparency.clamp(0.0, 1.0)) as f32;
-                            *layer_materials
-                                .entry((rgb, alpha.to_bits()))
-                                .or_insert_with(|| {
-                                    doc.materials.push(colour_material(
-                                        format!("Layer {rgb:06x}"),
-                                        rgb,
-                                        alpha,
-                                        SOURCE_FILE,
-                                    ));
-                                    doc.materials.len() - 1
-                                })
-                        }
-                        None => *category_materials
-                            .entry(ifc_type.clone())
-                            .or_insert_with(|| {
-                                doc.materials.push(category_material(ifc_type));
-                                doc.materials.len() - 1
-                            }),
-                    };
-                    let mut attributes = std::collections::BTreeMap::new();
-                    attributes.insert("POSITION".into(), position);
-                    let mesh_idx = doc.meshes.len();
-                    doc.meshes.push(Mesh {
-                        primitives: vec![Primitive {
-                            attributes,
-                            indices: Some(indices),
-                            material: Some(material),
-                            mode: 4,
-                        }],
-                        name: Some(name.clone()),
-                    });
-                    let node_idx = doc.nodes.len();
-                    doc.nodes.push(Node {
-                        name: Some(name.clone()),
-                        mesh: Some(mesh_idx),
-                        matrix: Some(body_matrix),
-                        children: Vec::new(),
-                        extras: Some(NodeExtras {
-                            entity_index,
-                            ifc_type: ifc_type.clone(),
-                        }),
-                    });
-                    scene_nodes.push(node_idx);
-                }
-                continue;
-            }
-        }
-        // (accessor pair, matrix, the body's runs of triangles by alpha: empty
-        // for one material over the whole body)
-        let drawn: Option<Drawn> = match body {
-            Some(Body::Extrusion(ex))
-                if ex.profile_override.is_none()
-                    && [ex.width_feet, ex.depth_feet, ex.height_feet]
-                        .iter()
-                        .all(|v| v.is_finite() && *v > 0.0) =>
-            {
-                let (sx, sy, sz) = (
-                    ex.width_feet as f32,
-                    ex.depth_feet as f32,
-                    ex.height_feet as f32,
-                );
-                // Translate · rotate about Z · scale the unit cube, whose
-                // base sits half its height below its centre.
-                Some((
-                    (0, 1),
-                    [
-                        c * sx,
-                        s * sx,
-                        0.0,
-                        0.0,
-                        if s == 0.0 { 0.0 } else { -s * sy },
-                        c * sy,
-                        0.0,
-                        0.0,
-                        0.0,
-                        0.0,
-                        sz,
-                        0.0,
-                        tx,
-                        ty,
-                        tz + sz * 0.5,
-                        1.0,
-                    ],
-                    Vec::new(),
-                ))
-            }
-            Some(body) => body_mesh(body).and_then(|mut mesh| {
-                // #2112: a door, window or lamp whose parts are of glass and of
-                // other materials, each part drawn at its own material's alpha.
-                let runs = model
-                    .part_materials
-                    .get(&entity_index)
-                    .map(|runs| order_by_material(&mut mesh, runs))
-                    .unwrap_or_default();
-                let accessors = push_mesh(&mut doc, &mut bin, &mesh)?;
-                Some((accessors, body_matrix, runs))
-            }),
+        let name = || Some(draw.name.to_owned());
+        let accessors = match &draw.geometry {
             None => None,
+            Some(DrawGeometry::UnitCube) => Some((0, 1)),
+            Some(DrawGeometry::Mesh(mesh)) => Some(push_mesh(&mut doc, &mut bin, mesh)),
         };
-        // The one place every element's transform reaches the file: a matrix
-        // that is not finite is drawn as no geometry, as `push_mesh` refuses
-        // positions that are not, whatever upstream made it (#1845).
-        let drawn = drawn.filter(|(_, matrix, _)| matrix.iter().all(|v| v.is_finite()));
-        let (mesh, matrix) = match drawn {
-            Some(((position, indices), matrix, runs)) => {
-                // An index past the model's materials names none, as the STEP
-                // writer drops it: in glTF it would point past `materials[]`
-                // and make the whole file invalid.
-                let own_material = material_index
-                    .filter(|&index| index < model.materials.len())
-                    .or_else(|| single_material.get(&entity_index).copied());
-                let material =
-                    match own_material {
-                        Some(material) => Some(material),
-                        None => {
-                            // Windows and curtain panels already draw in a translucent
-                            // category colour, and keep it, as rooms keep theirs.
-                            let alpha = element_alpha
-                                .get(&entity_index)
-                                .copied()
-                                .filter(|_| category_colour(ifc_type).1 >= 1.0);
-                            Some(match alpha {
-                                None => *category_materials.entry(ifc_type.clone()).or_insert_with(
-                                    || {
-                                        doc.materials.push(category_material(ifc_type));
-                                        doc.materials.len() - 1
-                                    },
-                                ),
-                                Some(alpha) => *category_alpha_materials
-                                    .entry((ifc_type.clone(), alpha.to_bits()))
-                                    .or_insert_with(|| {
-                                        doc.materials
-                                            .push(transparent_category_material(ifc_type, alpha));
-                                        doc.materials.len() - 1
-                                    }),
-                            })
-                        }
-                    };
+        let (mesh, matrix) = match accessors {
+            Some((position, indices)) if draw.drawn => {
+                if let Some(key) = &draw.element_material {
+                    material_index(&mut doc, key);
+                }
                 let mut attributes = std::collections::BTreeMap::new();
                 attributes.insert("POSITION".into(), position);
-                let primitives = if runs.is_empty() {
-                    vec![Primitive {
-                        attributes,
-                        indices: Some(indices),
-                        material,
-                        mode: 4, // TRIANGLES
-                    }]
-                } else {
-                    // One primitive per run over the shared positions, each
-                    // reading its own span of the body's indices.
-                    // The first run reads the body's own index accessor, narrowed to its
-                    // span, so that no accessor is left unused.
-                    let template = doc.accessors[indices].clone();
-                    runs.iter()
-                        .enumerate()
-                        .map(|(i, run)| {
-                            let mut accessor = template.clone();
-                            accessor.byte_offset = run.first * 12;
-                            accessor.count = run.count * 3;
-                            let accessor_index = if i == 0 {
-                                doc.accessors[indices] = accessor;
-                                indices
-                            } else {
-                                doc.accessors.push(accessor);
-                                doc.accessors.len() - 1
-                            };
-                            // A see-through part in its own material, at its alpha;
-                            // every other part keeps the element's, drawn opaque in its
-                            // category's colour where that is see-through (a window's).
-                            let blended = |m: usize| {
-                                doc.materials
-                                    .get(m)
-                                    .is_some_and(|m| m.alpha_mode.as_deref() == Some("BLEND"))
-                            };
-                            let material = match run.material {
-                                Some(m) if m < model.materials.len() => Some(m),
-                                _ if material.is_some_and(blended) => Some(
-                                    *category_alpha_materials
-                                        .entry((ifc_type.clone(), 1.0f32.to_bits()))
-                                        .or_insert_with(|| {
-                                            doc.materials.push(opaque_category_material(ifc_type));
-                                            doc.materials.len() - 1
-                                        }),
-                                ),
-                                _ => material,
-                            };
-                            Primitive {
-                                attributes: attributes.clone(),
-                                indices: Some(accessor_index),
-                                material,
-                                mode: 4, // TRIANGLES
+                // One primitive per part over the shared positions, each
+                // reading its own span of the body's indices. The first part
+                // reads the body's own index accessor, narrowed to its span,
+                // so that no accessor is left unused.
+                let template = doc.accessors[indices].clone();
+                let primitives: Vec<Primitive> = draw
+                    .parts
+                    .iter()
+                    .enumerate()
+                    .map(|(i, part)| {
+                        let accessor_index = match part.span {
+                            None => indices,
+                            Some((first, count)) => {
+                                let mut accessor = template.clone();
+                                accessor.byte_offset = first * 12;
+                                accessor.count = count * 3;
+                                if i == 0 {
+                                    doc.accessors[indices] = accessor;
+                                    indices
+                                } else {
+                                    doc.accessors.push(accessor);
+                                    doc.accessors.len() - 1
+                                }
                             }
-                        })
-                        .collect()
-                };
-                // One node per run, as a layered element is drawn (RE-53), each
-                // carrying the element's identity: the viewer picks and hides an
-                // element by the node a mesh hangs on.
+                        };
+                        Primitive {
+                            attributes: attributes.clone(),
+                            indices: Some(accessor_index),
+                            material: Some(material_index(&mut doc, &part.material)),
+                            mode: 4, // TRIANGLES
+                        }
+                    })
+                    .collect();
+                // One node per part, as a layered element is drawn (RE-53),
+                // each carrying the element's identity: the viewer picks and
+                // hides an element by the node a mesh hangs on. The parts
+                // after the first come first; the first is the element's own
+                // node, below.
                 let mut primitives = primitives.into_iter();
                 let first = primitives.next();
                 for primitive in primitives {
                     let mesh_idx = doc.meshes.len();
                     doc.meshes.push(Mesh {
                         primitives: vec![primitive],
-                        name: Some(name.clone()),
+                        name: name(),
                     });
                     let node_idx = doc.nodes.len();
                     doc.nodes.push(Node {
-                        name: Some(name.clone()),
+                        name: name(),
                         mesh: Some(mesh_idx),
-                        matrix: Some(matrix),
+                        matrix: Some(draw.matrix),
                         children: Vec::new(),
-                        extras: Some(NodeExtras {
-                            entity_index,
-                            ifc_type: ifc_type.clone(),
-                        }),
+                        extras: extras(),
                     });
                     scene_nodes.push(node_idx);
                 }
                 let mesh_idx = doc.meshes.len();
                 doc.meshes.push(Mesh {
                     primitives: first.into_iter().collect(),
-                    name: Some(name.clone()),
+                    name: name(),
                 });
-                (Some(mesh_idx), Some(matrix))
+                (Some(mesh_idx), Some(draw.matrix))
             }
-            None => (None, None),
+            _ => (None, None),
         };
         let node_idx = doc.nodes.len();
         doc.nodes.push(Node {
-            name: Some(name.clone()),
+            name: name(),
             mesh,
             matrix,
             children: Vec::new(),
-            extras: Some(NodeExtras {
-                entity_index,
-                ifc_type: ifc_type.clone(),
-            }),
+            extras: extras(),
         });
         scene_nodes.push(node_idx);
-    }
+    });
 
     // Buffer (singular — GLB embeds the whole bin chunk as buffer 0).
     doc.buffers.push(Buffer {
@@ -920,6 +547,55 @@ pub fn category_colour(ifc_type: &str) -> (u32, f32) {
     }
 }
 
+/// The glTF material of one of the model's own materials, via PbrMaterial.
+fn model_material(m: &MaterialInfo) -> Material {
+    let pbr = PbrMaterial::from_material_info(m);
+    Material {
+        name: Some(m.name.clone()),
+        pbr_metallic_roughness: PbrMetallicRoughness {
+            base_color_factor: [
+                pbr.base_color_rgb[0],
+                pbr.base_color_rgb[1],
+                pbr.base_color_rgb[2],
+                pbr.alpha,
+            ],
+            metallic_factor: pbr.metallic,
+            roughness_factor: pbr.roughness,
+        },
+        double_sided: pbr.double_sided,
+        alpha_mode: if pbr.alpha < 1.0 {
+            Some("BLEND".into())
+        } else {
+            None
+        },
+        // A walker-decoded material reads its colour and its transparency
+        // from two fields, so either may be read without the other.
+        extras: sources(
+            read_or_chosen(m.color_packed.is_some()),
+            read_or_chosen(m.transparency.is_some()),
+        ),
+    }
+}
+
+/// The glTF material `key` names. `MaterialKey::Model` must index
+/// `model.materials`.
+pub(crate) fn material_for(key: &MaterialKey<'_>, model: &IfcModel) -> Material {
+    match key {
+        MaterialKey::Model(index) => model_material(&model.materials[*index]),
+        MaterialKey::Category(ifc_type) => category_material(ifc_type),
+        MaterialKey::CategoryAlpha(ifc_type, alpha) => {
+            transparent_category_material(ifc_type, f32::from_bits(*alpha))
+        }
+        MaterialKey::OpaqueCategory(ifc_type) => opaque_category_material(ifc_type),
+        MaterialKey::Layer(rgb, alpha) => colour_material(
+            format!("Layer {rgb:06x}"),
+            *rgb,
+            f32::from_bits(*alpha),
+            SOURCE_FILE,
+        ),
+    }
+}
+
 /// The material a category's colour makes, named for the category.
 fn category_material(ifc_type: &str) -> Material {
     let (rgb, alpha) = category_colour(ifc_type);
@@ -950,24 +626,6 @@ fn colour_material(name: String, rgb: u32, alpha: f32, source: &str) -> Material
     }
 }
 
-/// The alpha a body drawn whole takes from the materials it is made of, where
-/// every one was read as transparent: the least transparent one's, so no part is
-/// drawn fainter than it is (#2109). `None` for no material, for one whose
-/// transparency was not read or lies outside 0 to 1, and for one read as
-/// opaque: that body keeps its category's alpha.
-fn all_transparent_alpha<'a>(materials: impl IntoIterator<Item = &'a MaterialInfo>) -> Option<f32> {
-    let mut alpha: Option<f32> = None;
-    for material in materials {
-        let transparency = material.transparency.filter(|t| (0.0..=1.0).contains(t))?;
-        if transparency <= 0.0 {
-            return None;
-        }
-        let candidate = PbrMaterial::from_material_info(material).alpha;
-        alpha = Some(alpha.map_or(candidate, |current: f32| current.max(candidate)));
-    }
-    alpha.filter(|alpha| *alpha < 1.0)
-}
-
 /// A category's colour at the alpha of the transparent materials an element is
 /// made of ([`all_transparent_alpha`]): the colour is rvt-rs's, the alpha one
 /// minus a Revit material's own transparency, so the two are marked apart.
@@ -995,107 +653,20 @@ fn opaque_category_material(ifc_type: &str) -> Material {
     )
 }
 
-/// An element's drawn body: its (POSITION, indices) accessors, its matrix, and
-/// its runs of triangles by alpha, empty for one material over the whole body.
-type Drawn = ((usize, usize), [f32; 16], Vec<MaterialRun>);
-
-/// A span of a body's triangles drawn in one material (#2112): `material` is
-/// the model material its parts' render style names, `None` for the element's
-/// own.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct MaterialRun {
-    first: usize,
-    count: usize,
-    material: Option<usize>,
-}
-
-/// Reorder `mesh`'s triangles part by part into one span per material its parts
-/// name (each part's triangles and material,
-/// [`super::IfcModel::part_materials`]), and return the spans. Empty, and
-/// `mesh` left as it was, when the runs do not cover its triangles exactly or
-/// name one material only.
-fn order_by_material(mesh: &mut body_geometry::Mesh, runs: &[super::PartRun]) -> Vec<MaterialRun> {
-    let total: usize = runs.iter().map(|run| run.triangles).sum();
-    // A face set is drawn two-sided: its triangles, then each again wound the
-    // other way, in the same order (`body_geometry::solid_mesh`).
-    let copies = if total == 0 {
-        0
-    } else if mesh.triangles.len() == total {
-        1
-    } else if mesh.triangles.len() == 2 * total {
-        2
-    } else {
-        0
-    };
-    if copies == 0 {
-        return Vec::new();
-    }
-    let mut groups: std::collections::BTreeMap<Option<usize>, Vec<[u32; 3]>> = Default::default();
-    for copy in 0..copies {
-        let mut at = copy * total;
-        for run in runs {
-            groups
-                .entry(run.material_index)
-                .or_default()
-                .extend_from_slice(&mesh.triangles[at..at + run.triangles]);
-            at += run.triangles;
-        }
-    }
-    if groups.len() < 2 {
-        return Vec::new();
-    }
-    let mut triangles = Vec::with_capacity(total * copies);
-    let mut spans = Vec::with_capacity(groups.len());
-    for (material, group) in groups {
-        spans.push(MaterialRun {
-            first: triangles.len(),
-            count: group.len(),
-            material,
-        });
-        triangles.extend(group);
-    }
-    mesh.triangles = triangles;
-    spans
-}
-
 /// Append `mesh` to the binary buffer as f32 positions and u32 indices,
 /// with a buffer view and an accessor for each. Returns the
-/// `(POSITION, indices)` accessor indices, or `None` for an empty mesh or
-/// one past `u32` indexing.
-fn push_mesh(
-    doc: &mut GltfDocument,
-    bin: &mut Vec<u8>,
-    mesh: &body_geometry::Mesh,
-) -> Option<(usize, usize)> {
-    if mesh.is_empty() || u32::try_from(mesh.vertices.len()).is_err() {
-        return None;
-    }
-    let mut min = [f32::INFINITY; 3];
-    let mut max = [f32::NEG_INFINITY; 3];
-    let positions: Vec<f32> = mesh
-        .vertices
-        .iter()
-        .flat_map(|v| {
-            let p = v.map(|c| c as f32);
-            for axis in 0..3 {
-                min[axis] = min[axis].min(p[axis]);
-                max[axis] = max[axis].max(p[axis]);
-            }
-            p
-        })
-        .collect();
-    if !positions.iter().all(|v| v.is_finite()) {
-        return None;
-    }
+/// `(POSITION, indices)` accessor indices. [`MeshData`] holds only meshes
+/// that can be written: not empty, within `u32` indexing, finite.
+fn push_mesh(doc: &mut GltfDocument, bin: &mut Vec<u8>, mesh: &MeshData) -> (usize, usize) {
+    let (positions, min, max) = (&mesh.positions, mesh.min, mesh.max);
     let indices: Vec<u8> = mesh
-        .triangles
+        .indices()
         .iter()
-        .flatten()
         .flat_map(|i| i.to_le_bytes())
         .collect();
 
     let position_offset = bin.len();
-    bin.extend_from_slice(&bytemuck_cast_f32(&positions));
+    bin.extend_from_slice(&bytemuck_cast_f32(positions));
     let position_view = doc.buffer_views.len();
     doc.buffer_views.push(BufferView {
         buffer: 0,
@@ -1120,7 +691,7 @@ fn push_mesh(
         buffer_view: position_view,
         byte_offset: 0,
         component_type: 5126, // f32
-        count: mesh.vertices.len(),
+        count: mesh.vertex_count(),
         type_: "VEC3".into(),
         min: min.to_vec(),
         max: max.to_vec(),
@@ -1135,7 +706,7 @@ fn push_mesh(
         min: Vec::new(),
         max: Vec::new(),
     });
-    Some((position, index))
+    (position, index)
 }
 
 /// Write a GLB (binary glTF) file to `out` given a JSON document
@@ -1388,7 +959,8 @@ mod tests {
 // transparency outside 0 to 1, or not a number, taken as read. No I/O.
 #[cfg(test)]
 mod all_transparent_alpha_tests {
-    use super::{MaterialInfo, all_transparent_alpha};
+    use super::MaterialInfo;
+    use crate::ifc::element_meshes::all_transparent_alpha;
 
     fn material(transparency: Option<f64>) -> MaterialInfo {
         MaterialInfo {

@@ -42,6 +42,17 @@ pub(crate) fn agreeing_strip_enabled() -> bool {
     false
 }
 
+/// `RVT_RESEARCH_RENDERED_ASSETS=1`: the switch Measure sets to turn the
+/// rendered-content pass on in an export
+/// (`SavedMeshFidelity::rendered_content`), as it
+/// can set no field of `ExportOptions`. Read only with `unstable-research`.
+pub(crate) fn rendered_assets_requested() -> bool {
+    #[cfg(feature = "unstable-research")]
+    return std::env::var_os("RVT_RESEARCH_RENDERED_ASSETS").is_some_and(|value| value == "1");
+    #[cfg(not(feature = "unstable-research"))]
+    false
+}
+
 #[cfg(not(feature = "unstable-research"))]
 pub(crate) fn with_recovery<T>(_mode: Option<SavedMeshRecovery>, mesh: impl FnOnce() -> T) -> T {
     mesh()

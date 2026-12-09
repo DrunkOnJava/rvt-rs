@@ -57,6 +57,8 @@ mod elem_table_corpus;
 mod elem_table_frame;
 #[path = "../element_materials.rs"]
 mod element_materials;
+#[path = "../element_meshes.rs"]
+mod element_meshes;
 #[path = "../element_names.rs"]
 mod element_names;
 #[path = "../element_parameters.rs"]

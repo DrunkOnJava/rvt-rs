@@ -10,9 +10,10 @@
 //! limit kept unread. What each front end adds on top (writing the file,
 //! refusing an incomplete export, checking the quality mode) stays with it.
 
+#[cfg(feature = "unstable-research")]
+use super::saved_meshes::SavedMeshFidelity;
 use super::saved_meshes::{
-    SavedMeshLimits, SavedMeshScope, attach_scoped_with_limits_and_control, default_scope,
-    note_not_offered,
+    SavedMeshLimits, SavedMeshScope, attach_for_export, default_scope, note_not_offered,
 };
 use super::{
     DiagnosticRvtDocExporter, ExportDiagnostics, ExportQualityMode, IfcModel, PlaceholderExporter,
@@ -80,6 +81,11 @@ pub struct ExportOptions {
     pub saved_meshes: SavedMeshChoice,
     /// Per-graph resource limits for the Saved mesh pass.
     pub saved_mesh_limits: SavedMeshLimits,
+    /// What the Saved mesh pass reads beyond the export's own measured
+    /// behaviour ([`SavedMeshFidelity`], off by default). Available with
+    /// `unstable-research`.
+    #[cfg(feature = "unstable-research")]
+    pub saved_mesh_fidelity: SavedMeshFidelity,
     /// Draw a family instance from its family's own extrusions where they
     /// reproduce its saved mesh (`--family-extrusions`): implies the saved
     /// graphics of every boxed element.
@@ -150,6 +156,8 @@ impl Default for ExportOptions {
             mode: ExportQualityMode::Scaffold,
             saved_meshes: SavedMeshChoice::Default,
             saved_mesh_limits: SavedMeshLimits::default(),
+            #[cfg(feature = "unstable-research")]
+            saved_mesh_fidelity: SavedMeshFidelity::default(),
             family_extrusions: false,
             revit_property_sets: false,
             revit_set_placement: false,
@@ -181,6 +189,15 @@ impl ExportOptions {
     #[must_use]
     pub fn with_saved_meshes(mut self, saved_meshes: SavedMeshChoice) -> Self {
         self.saved_meshes = saved_meshes;
+        self
+    }
+
+    /// Set the fidelity switches of this export's Saved mesh pass. Available
+    /// with `unstable-research`.
+    #[cfg(feature = "unstable-research")]
+    #[must_use]
+    pub fn with_saved_mesh_fidelity(mut self, fidelity: SavedMeshFidelity) -> Self {
+        self.saved_mesh_fidelity = fidelity;
         self
     }
 
@@ -803,11 +820,16 @@ fn run_export_steps(
         }
     };
     if let Some(scope) = scope {
-        match attach_scoped_with_limits_and_control(
+        #[cfg(feature = "unstable-research")]
+        let rendered_content = options.saved_mesh_fidelity.rendered_content;
+        #[cfg(not(feature = "unstable-research"))]
+        let rendered_content = false;
+        match attach_for_export(
             rf,
             &mut model,
             scope,
             options.saved_mesh_limits,
+            rendered_content,
             control,
         ) {
             Ok(report) => {

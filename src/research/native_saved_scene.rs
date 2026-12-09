@@ -22,7 +22,8 @@ use std::sync::Mutex;
 /// included, and `m_id`. A decode that keeps a field reads it, and checks it, as
 /// the full decode does, so a graph that is refused is refused for the same
 /// reason; what is left out reads as absent. A reader added to those modules
-/// that takes another field of these graphs must add its name here: CI fails
+/// that takes another field of these graphs must add it to the matching
+/// projection list: CI fails
 /// when the names differ (`tools/ci/saved-graphics-fields.py` holds the `m_`
 /// literals of the seven modules against this list), and Measure's
 /// `ifc.sha256` of the 126 exports moves when it does not, on the routes an
@@ -112,9 +113,31 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
     "m_yVec",
     "m_zVec",
 ];
-/// [`SAVED_GRAPHICS_FIELDS`] for a record of any class.
+// Reading assets adds these fields only on the rendered-asset route. The normal
+// traversal keeps the same projection and consumes the same graph budget.
+const SAVED_RENDERED_ASSET_FIELDS: &[&str] = &["m_eAssetType", "m_oAsset", "m_pEdges", "m_sName"];
+
 fn saved_graphics_fields(_class: &str) -> Option<&'static [&'static str]> {
     Some(SAVED_GRAPHICS_FIELDS)
+}
+
+fn rendered_asset_graphics_fields(_class: &str) -> Option<&'static [&'static str]> {
+    static FIELDS: std::sync::OnceLock<Vec<&str>> = std::sync::OnceLock::new();
+    Some(FIELDS.get_or_init(|| {
+        SAVED_GRAPHICS_FIELDS
+            .iter()
+            .chain(SAVED_RENDERED_ASSET_FIELDS)
+            .copied()
+            .collect()
+    }))
+}
+
+fn graphics_fields(rendered_assets: bool) -> native_document::GraphFields {
+    if rendered_assets {
+        rendered_asset_graphics_fields
+    } else {
+        saved_graphics_fields
+    }
 }
 #[derive(Debug, Serialize)]
 pub struct SavedElement {
@@ -184,6 +207,9 @@ struct MeshRun<'a> {
     detail_level: i64,
     include_hidden: bool,
     include_filtered: bool,
+    /// Whether a typed render-library asset's display mesh, in a filter the
+    /// `GImposter` rule sets aside (RE-300), is read: the rendered content.
+    rendered_assets: bool,
     /// Whether the file is of Revit 2015 to 2022, whose saved graphics no
     /// export reads: only then are they meshed by
     /// [`native_saved_mesh::graphics_pre2023`] (RE-342).
@@ -211,23 +237,14 @@ fn mesh_elements(
         // here, before `build` calls the progress callback.
         let mut meshes =
             native_saved_mesh::recovery::with_recovery(run.recovery, || match &r.graph {
-                Some(g) if run.pre2023 => native_saved_mesh::graphics_pre2023(
+                Some(g) => native_saved_mesh::graphics_impl(
                     g,
                     &resolver,
                     run.detail_level,
-                    run.include_hidden || run.include_filtered,
+                    run.include_hidden,
                     run.include_filtered,
-                ),
-                Some(g) if run.include_filtered => {
-                    native_saved_mesh::graphics_including_filtered(g, &resolver, run.detail_level)
-                }
-                Some(g) if run.include_hidden => {
-                    native_saved_mesh::graphics_including_hidden(g, &resolver, run.detail_level)
-                }
-                Some(g) => native_saved_mesh::graphics_with_resolver_at_detail(
-                    g,
-                    &resolver,
-                    run.detail_level,
+                    run.rendered_assets,
+                    run.pre2023,
                 ),
                 None => GraphicsMeshes::default(),
             });
@@ -382,7 +399,7 @@ fn extract_impl(
     opts.channels = BTreeSet::from([103]);
     // Each element's `source` below carries its record's body digest.
     opts.record_extras = true;
-    opts.graph_fields = Some(saved_graphics_fields);
+    opts.graph_fields = Some(graphics_fields(false));
     let mut records = BTreeMap::<u64, Record>::new();
     let first = native_document::extract_graphs(file, &opts, |r| {
         ensure!(
@@ -428,6 +445,7 @@ fn extract_impl(
         detail_level,
         include_hidden,
         include_filtered,
+        rendered_assets: false,
         pre2023: file.layout_release()? < 2023,
         recovery: None,
         control,
@@ -626,15 +644,32 @@ pub fn extract_in_batches_with_control(
     control: &WalkerControl,
     visit: impl FnMut(SavedElement) -> Result<()>,
 ) -> Result<()> {
-    extract_in_batches_with_recovery(file, options, detail_level, control, None, visit)
+    extract_in_batches_with_recovery(file, options, detail_level, control, None, false, visit)
 }
 
+/// [`extract_in_batches_with_control`] with the rendered-asset reading on
+/// ([`crate::native_graphics_traversal::select_rendered_assets_with_resolver_at_detail`]),
+/// as the rendered-content pass of the Saved mesh export reads its candidates.
+pub fn extract_rendered_assets_with_control(
+    file: &mut RevitFile,
+    options: &Options,
+    detail_level: i64,
+    control: &WalkerControl,
+    visit: impl FnMut(SavedElement) -> Result<()>,
+) -> Result<()> {
+    extract_in_batches_with_recovery(file, options, detail_level, control, None, true, visit)
+}
+
+/// [`extract_in_batches_with_control`] under a recovery request, and with a
+/// typed render-library asset's display mesh read when `rendered_assets` is
+/// set ([`native_saved_mesh::graphics_impl`]).
 pub(crate) fn extract_in_batches_with_recovery(
     file: &mut RevitFile,
     options: &Options,
     detail_level: i64,
     control: &WalkerControl,
     recovery: Option<SavedMeshRecovery>,
+    rendered_assets: bool,
     mut visit: impl FnMut(SavedElement) -> Result<()>,
 ) -> Result<()> {
     ensure!(
@@ -646,7 +681,7 @@ pub(crate) fn extract_in_batches_with_recovery(
     let mut opts = options.clone();
     opts.channels = BTreeSet::from([103]);
     opts.record_extras = true;
-    opts.graph_fields = Some(saved_graphics_fields);
+    opts.graph_fields = Some(graphics_fields(rendered_assets));
     // The pass walks the partitions once for each batch it reads. It inflates
     // them as it walks and the handle keeps no copy of them, which at this
     // stage was 36% to 43% of the largest files' peak resident memory (#1694).
@@ -737,6 +772,7 @@ pub(crate) fn extract_in_batches_with_recovery(
         detail_level,
         include_hidden: false,
         include_filtered: false,
+        rendered_assets,
         pre2023: file.layout_release()? < 2023,
         recovery,
         control,
