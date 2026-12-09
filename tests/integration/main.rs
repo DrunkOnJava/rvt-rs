@@ -75,6 +75,8 @@ mod family_2014_extrusions;
 mod family_blends;
 #[path = "../family_instance_ports.rs"]
 mod family_instance_ports;
+#[path = "../family_types.rs"]
+mod family_types;
 #[path = "../field_type_coverage.rs"]
 mod field_type_coverage;
 #[path = "../fitting_nominal_diameter.rs"]

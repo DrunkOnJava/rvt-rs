@@ -107,6 +107,7 @@ real      element_records_2025             corpus=project
 real      export_decisions_counts          corpus=project,nordic needs:project=project_corpus_ needs:nordic=nordic_office_
 real      family_2014_extrusions           corpus=family-2014
 real      family_blends                    corpus=none,family-blend needs:family-blend=blends_agree_with_their_saved_meshes
+real      family_types                     corpus=samples
 real      family_instance_ports            corpus=project
 real      fitting_nominal_diameter         corpus=project
 real      ifc_export_overrides             corpus=project

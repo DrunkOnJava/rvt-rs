@@ -810,6 +810,15 @@
       "user_impact": "Scripts, the CLI and the viewer's info panel can read the family, shared and project parameters a Revit 2023 to 2027 model saves on each element and its type (2015 to 2022 experimentally, RE-281), by name, with units."
     },
     {
+      "id": "family-types-from-records",
+      "area": "parameters",
+      "name": "A family file's own types and their parameter values, read from its records (RE-508)",
+      "status": "partial",
+      "evidence": "elements::parameters::family_types_lossy over research::native_family_types::read; rvt-info --json family_type_records (docs/schemas/summary.schema.json); tests/family_types.rs (RVT_SAMPLES_DIR, Autodesk's sample family of every release 2016 to 2027, against its PartAtom type table and the summary schema); probes/examples/probe_1189_family_types.rs; tools/re/family_types_vs_partatom.py; reports/element-framing/RE-508-family-types-from-records.md",
+      "notes": "Revit 2015 to 2027 family files (.rfa, and a family template .rft). The family's own Family record (the one no FamilySurrogate names, with an empty m_name) holds a FamilyTypeTable whose m_pairs give each type's name and FamilyParams slots; a family with no named type holds one blank entry, its one type, which PartAtom names after the family. A slot is read from the field its definition's storage type names. Measured against each family's PartAtom type table on 23 family files of 2015 to 2027 (the phi-ag corpus's Autodesk sample family of 2016 to 2026, Autodesk's 2027 sample family, and, local only, a 2015 family template, four 2020 families and six 2025 ones): all 59 types PartAtom lists are read, under its names, and all 279 values compared are equal at PartAtom's precision (lengths in mm or feet and inches, materials and nested family types by name, texts, Yes/No); 8 voltages are not compared. Not read: built-in slots (178 of the values PartAtom prints), which have no definition in the file, and 16 electrical values whose definitions give no storage type. A length saved before Revit 2021 gets its SI value from m_unitType 0, the only code seen. Not measured against Revit's export of the family placed in a project, which W3 asks for.",
+      "user_impact": "rvt-info lists a family's types and their parameter values from the family's own records, not only the PartAtom text Revit writes at save."
+    },
+    {
       "id": "ifc-revit-property-sets",
       "area": "parameters",
       "name": "Revit's own property sets, one per parameter group, in rvt-ifc --revit-property-sets (RE-210)",

@@ -65,6 +65,7 @@
 //! - [`native_document`]: Streaming current-record extraction with structural schemas and native IDs
 //! - [`native_duct_shapes`]: A duct type's shape, from its native record
 //! - [`native_element`]: Bounded native Element base fields, using the structurally decoded schema
+//! - [`native_family_types`]: A family file's own types and their parameter values, from its `FamilyTypeTable` (#1189, RE-508)
 //! - [`native_element_parameters`]: An element's saved parameter values, named by the file's definitions, type values after its own (#35, RE-207)
 //! - [`native_element_types`]: The type a pipe, wall sweep or ramp names in its own native record (RE-240)
 //! - [`native_empty_faces`]: Strict classifier for the observed empty-trim saved-graphics records
@@ -131,6 +132,7 @@ pub mod native_empty_faces;
 pub mod native_es_catalog;
 pub mod native_extensible_storage;
 pub mod native_family_forms;
+pub mod native_family_types;
 pub mod native_form_geometry;
 pub mod native_graphics_traversal;
 pub mod native_index;
