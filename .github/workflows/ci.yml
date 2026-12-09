@@ -1730,7 +1730,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: viewer/package.json
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
@@ -2039,12 +2039,12 @@ jobs:
       - name: The version files agree with each other
         run: python3 tools/ci/release_preflight.py check --event workflow_dispatch --ref-type branch --ref-name checkout --sha HEAD
       # Last in the job: a failing step skips the ones after it, and a page edit that adds a bare number should not hide the other checks.
-      # W10 (#1192): every number on the README and the supported profile
-      # names a model of docs/reference-models.md's model index, and says so
-      # when nobody else can fetch it. A number added to either page without
-      # its model fails here (docs/maintaining.md, "Numbers on the README and
-      # the supported profile").
-      - name: Numbers on the README and the supported profile name their model
+      # W10 (#1192): every number on the README, the supported profile and the
+      # evidence page names a model of docs/reference-models.md's model index,
+      # and says so when nobody else can fetch it. A number added to one of
+      # them without its model fails here (docs/maintaining.md, "Numbers on the
+      # README and the evidence pages").
+      - name: Numbers on the README, the supported profile and the evidence page name their model
         run: python3 tools/ci/measured_numbers.py
       # The check's refusals, run on copies of the real pages with one
       # offending line appended (or one index row broken): a number with no
@@ -2079,13 +2079,13 @@ jobs:
       # that moves with the image, and actionlint below runs whichever
       # shellcheck it finds first on PATH.
       - name: Install shellcheck
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: shellcheck@0.11.0
-      - name: ShellCheck .cursor/install.sh and the devcontainer's scripts
+      - name: ShellCheck .cursor/install.sh, .agents/install.sh and the devcontainer's scripts
         run: |
           test "$(shellcheck --version | sed -n 's/^version: //p')" = 0.11.0
-          shellcheck .cursor/install.sh .devcontainer/*.sh
+          shellcheck .cursor/install.sh .agents/*.sh .devcontainer/*.sh
       # actionlint, pinned to a release and to the sha256 its checksums file
       # gives for the Linux tarball (taiki-e/install-action carries shellcheck
       # but no actionlint). A new version is a new tag and a new hash from
@@ -2121,7 +2121,7 @@ jobs:
         run: |
           actionlint -version
           actionlint .github/workflows/*.yml
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
@@ -2151,6 +2151,23 @@ jobs:
           config = json.load(open(".cursor/environment.json"))
           jsonschema.validate(config, schema)
           print(".cursor/environment.json validates against the Cursor environment schema")
+          PY
+      - name: Validate .agents/environment.json
+        run: |
+          python - <<'PY'
+          import json
+
+          config = json.load(open(".agents/environment.json"))
+          assert isinstance(config, dict), "root must be an object"
+          assert set(config) <= {"install", "terminals"}, f"unexpected keys: {sorted(set(config))}"
+          assert isinstance(config.get("install"), str) and config["install"].strip(), "install must be a non-empty string"
+          terminals = config.get("terminals", [])
+          assert isinstance(terminals, list), "terminals must be a list"
+          for item in terminals:
+              assert isinstance(item, dict) and set(item) == {"name", "command"}, f"invalid terminal entry: {item!r}"
+              assert isinstance(item["name"], str) and item["name"].strip()
+              assert isinstance(item["command"], str) and item["command"].strip()
+          print(".agents/environment.json validates against the Remote Agents environment contract")
           PY
       # The workflows' own rules, which no linter knows: every job that runs
       # steps sets `timeout-minutes`, no runner label is `-latest`, every

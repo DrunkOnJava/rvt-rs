@@ -29,6 +29,8 @@ Exits 1 with an `::error` line for each of:
 * The MSRV in prose. README.md, CONTRIBUTING.md, .cursor/install.sh, AGENTS.md, docs/python.md,
   RELEASE.md and docs/install.md each state it and each must state Cargo.toml's `rust-version`.
   docs/install.md also states the MCP server's minimum, which must be rvt-mcp's `rust-version`.
+* NOTICE's copies. Each file in NOTICE_COPIES (rvt-mcp/NOTICE, which the `rvt-rs-mcp` crate packages)
+  equals NOTICE byte for byte (issue #2254: the root file's licence fix missed the copy).
 * The release page's files (issue #1466). In release-binaries.yml, the `checksums` job downloads
   the archives, the wheels and the sdist (the wheels and the sdist only for a release or a
   `python` rehearsal, since any other run builds none); the `attest` job downloads the same and
@@ -68,6 +70,9 @@ ALL = "*"
 # that is not listed fails like any other. Empty since every job has a timeout and no runner is
 # `-latest` (issue #1457); a file maps to {job name: why} or {ALL: why}.
 PENDING = {}
+
+# Copies of NOTICE that a crate packages beside its code (its Cargo.toml `include`), kept equal to the root file.
+NOTICE_COPIES = ["rvt-mcp/NOTICE"]
 
 # Crates whose rust-version is not the workspace's, and the version each declares.
 DELIBERATE_MSRV = {
@@ -675,6 +680,11 @@ def main():
 
     errors += release_page_problems(workflows.get(RELEASE_WORKFLOW), workflows.get("publish.yml"))
     print(f"release page: {RELEASE_WORKFLOW}'s checksums, attest and upload jobs describe the same files")
+
+    # #2254: the MCP crate packages its own copy of NOTICE, which the root file's licence fix (#2263) missed.
+    copies = [path for path in NOTICE_COPIES if (ROOT / path).read_bytes() != (ROOT / "NOTICE").read_bytes()]
+    errors += [f"{path}: differs from NOTICE, which every packaged copy repeats word for word" for path in copies]
+    print(f"NOTICE copies: {len(NOTICE_COPIES) - len(copies)} of {len(NOTICE_COPIES)} equal to NOTICE")
 
     for error in errors:
         print(annotation("error", error))

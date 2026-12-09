@@ -112,7 +112,14 @@
 # name), the `beam lines:` count lines of probe_1719_beam_line_copies (#1719:
 # how many structural-framing elements read a location line, and how many of the
 # rest fall under each of the four reasons the reader gives none, never an id, a
-# length or a partition), the `site` lines of tools/re/site_vs_ifc.py (#2218:
+# length or a partition), the `beam lines:` count lines of
+# tools/re/beam_lines_vs_ifc.py (RE-428, RE-506: beams by group, how many of
+# Revit's `Length`, `Span`, `Slope` and `Roll` equal the line's or a cut beam's
+# run, each distance as a power of ten, and the IFC classes of the Axis items
+# (a trimmed curve's with its basis class and its trims' kinds),
+# never an id or a length) and the `native readers: beam lines:` count line of
+# probe_2044_cut_beam_lines (RE-506: how many beams a column cuts and how many of
+# those hold a line, never an id), the `site` lines of tools/re/site_vs_ifc.py (#2218:
 # whether each side writes the site's latitude, longitude, turn and north and
 # whether they agree, never an angle of the site), and
 # ifc.sha256, the hash of rvt-rs's own export; every other file is deleted.

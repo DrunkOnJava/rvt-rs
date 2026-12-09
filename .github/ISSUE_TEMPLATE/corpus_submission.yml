@@ -1,7 +1,7 @@
 name: Corpus submission
 description: Offer a redistributable Revit file for inclusion in the public rvt-rs test corpus.
 title: "Corpus: "
-labels: ["corpus", "area:corpus", "type:test", "needs-triage"]
+labels: ["area:corpus", "type:test", "needs-triage"]
 body:
   - type: markdown
     attributes:

@@ -1,7 +1,7 @@
 //! Recover small, witnessed trim gaps in an otherwise closed planar carrier.
 use super::{
-    FaceMesh, PointerIndex, face_loops, loop_edges, plane_mesh, point, point_distance,
-    validate_face_loop,
+    FaceMesh, PLANAR_STATION_PAIR_BUDGET, PointerIndex, face_loops, loop_edges, plane_mesh, point,
+    point_distance, validate_face_loop,
 };
 use crate::native_parameters::ObjectGraph;
 use anyhow::{Context, Result, ensure};
@@ -364,6 +364,7 @@ pub(super) fn repair(
             }
             uv_rings.push(uv_ring);
         }
+        let mut station_pairs_left = PLANAR_STATION_PAIR_BUDGET;
         let (vertices, triangles) = plane_mesh(
             &uv_rings,
             plane.orient,
@@ -371,6 +372,7 @@ pub(super) fn repair(
             plane.x,
             plane.y,
             &mut 0,
+            &mut station_pairs_left,
         )?;
         let vertices = vertices
             .iter()
