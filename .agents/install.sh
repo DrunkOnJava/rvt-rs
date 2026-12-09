@@ -90,6 +90,11 @@ if ! command -v rustup >/dev/null 2>&1; then
     exit 1
   fi
   export PATH="$HOME/.cargo/bin:$PATH"
+else
+  # A rustup the image ships keeps its stable toolchain when that meets the
+  # MSRV: updating it in place fails on the image's overlay filesystem
+  # ("Invalid cross-device link", seen on Antigravity Remote Agents).
+  export RVT_KEEP_RUST_TOOLCHAIN="${RVT_KEEP_RUST_TOOLCHAIN:-1}"
 fi
 
 # --- 4. Delegate to the single shared build & smoke script -----------------

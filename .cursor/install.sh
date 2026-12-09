@@ -41,7 +41,21 @@ fi
 # The crate is edition 2024 with rust-version = 1.87; install and default to
 # the stable channel and make sure the wasm target + fmt/clippy are present.
 log "Rust toolchain (stable + wasm32 target)"
-rustup toolchain install stable --profile minimal --no-self-update
+# RVT_KEEP_RUST_TOOLCHAIN (set by .agents/install.sh when the image ships
+# rustup) keeps an installed stable toolchain that meets Cargo.toml's
+# rust-version instead of updating it: updating a toolchain that lives in a
+# container image's own layer fails on overlayfs with "Invalid cross-device
+# link" while rustup moves the old component aside (Antigravity Remote Agents).
+keep_toolchain=""
+if [ -n "${RVT_KEEP_RUST_TOOLCHAIN:-}" ]; then
+  need_minor="$(sed -n 's/^rust-version = "1\.\([0-9]*\)"/\1/p' Cargo.toml | head -n 1)"
+  have_minor="$(rustup run stable rustc --version 2>/dev/null | sed -n 's/^rustc 1\.\([0-9]*\)\..*/\1/p')"
+  if [ -n "$need_minor" ] && [ -n "$have_minor" ] && [ "$have_minor" -ge "$need_minor" ]; then
+    keep_toolchain=1
+    echo "keeping the installed stable toolchain ($(rustup run stable rustc --version))"
+  fi
+fi
+[ -n "$keep_toolchain" ] || rustup toolchain install stable --profile minimal --no-self-update
 rustup default stable
 rustup component add rustfmt clippy
 rustup target add wasm32-unknown-unknown
