@@ -1,5 +1,8 @@
 //! Recover small, witnessed trim gaps in an otherwise closed planar carrier.
-use super::{FaceMesh, PointerIndex, face_loops, loop_edges, plane_mesh, point, point_distance};
+use super::{
+    FaceMesh, PointerIndex, face_loops, loop_edges, plane_mesh, point, point_distance,
+    validate_face_loop,
+};
 use crate::native_parameters::ObjectGraph;
 use anyhow::{Context, Result, ensure};
 use std::collections::{BTreeMap, BTreeSet};
@@ -219,6 +222,7 @@ pub(super) fn repair(
         let plane = Plane::read(graph, index, face)?;
         let mut rings = Vec::new();
         for ring in face_loops(graph, index, face)? {
+            validate_face_loop(graph, index, face, ring)?;
             let ring = loop_edges(graph, index, face, ring)?;
             ensure!(ring.len() >= 3, "short planar ring");
             for &(edge, side) in &ring {

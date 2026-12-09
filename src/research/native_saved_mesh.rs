@@ -1723,17 +1723,13 @@ fn step_length(g: &ObjectGraph, index: &PointerIndex<'_>, face: usize) -> Result
         other => bail!("unsupported surface {other}"),
     }
 }
-/// The edges of the loop `li` of `face` in the loop's order, each as its points in the
-/// surface's parameters, refined as `refine` says and bounded as [`ring_impl`] says.
-fn ring_segments_recorded(
+/// Check the recorded loop header before walking or repairing its edges.
+fn validate_face_loop(
     g: &ObjectGraph,
     index: &PointerIndex<'_>,
     face: usize,
     li: usize,
-    refine: EdgeSide,
-    limit: usize,
-    mut recorded: Option<&mut Vec<RecordedCylinderEdge>>,
-) -> Result<Vec<Vec<[f64; 2]>>> {
+) -> Result<()> {
     let l = &g.objects[li];
     ensure!(
         ["EdgeLoop", "EdgeLoopWithChainEnvelopes"].contains(&l.class_name.as_str()),
@@ -1745,6 +1741,22 @@ fn ring_segments_recorded(
         index.resolve(li, &l.fields["m_pFace"])? == Some(face),
         "loop owner mismatch"
     );
+    Ok(())
+}
+
+/// The edges of the loop `li` of `face` in the loop's order, each as its points in the
+/// surface's parameters, refined as `refine` says and bounded as [`ring_impl`] says.
+fn ring_segments_recorded(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    face: usize,
+    li: usize,
+    refine: EdgeSide,
+    limit: usize,
+    mut recorded: Option<&mut Vec<RecordedCylinderEdge>>,
+) -> Result<Vec<Vec<[f64; 2]>>> {
+    validate_face_loop(g, index, face, li)?;
+    let l = &g.objects[li];
     let mut cur = index
         .resolve(li, &l.fields["m_next"])?
         .context("empty loop")?;
