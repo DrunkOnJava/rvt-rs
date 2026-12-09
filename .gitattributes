@@ -1,0 +1,15 @@
+# Text files are stored and checked out with LF line endings on every OS, so a
+# Windows clone runs the shell scripts under Git Bash or WSL and builds the
+# crate from the same bytes as Linux (it embeds data files with include_str!).
+# Git already tells binary files apart; the formats below are named so no
+# setting of core.autocrlf can ever convert one. CI's `core.autocrlf false`
+# steps stay: they guard the external corpus clones, which this file does not
+# reach.
+* text=auto eol=lf
+
+*.rvt binary
+*.rfa binary
+*.rte binary
+*.rft binary
+*.bin binary
+*.png binary
