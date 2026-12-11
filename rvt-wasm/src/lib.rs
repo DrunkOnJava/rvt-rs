@@ -29,7 +29,7 @@ use rvt::control::{ProgressEvent, Stage, WalkerControl};
 use rvt::ifc::{
     ExportDiagnostics, ExportNote, ExportOptions, ExportQualityMode, ExportRun, IfcModel,
     SavedMeshChoice,
-    gltf::model_to_glb,
+    gltf::{build_gltf, write_glb_to},
     record_unread_streams, run_export_with_limits_and_control,
     scene_graph::{
         ElementInfoPanel, SceneNode, Schedule, build_scene_graph, build_schedule,
@@ -594,10 +594,37 @@ pub fn js_build_schedule(model: JsValue) -> Result<JsValue, JsValue> {
 /// Render `model` as a glTF 2.0 binary. Returns a `Uint8Array`
 /// the frontend feeds into Three.js's `GLTFLoader`.
 #[wasm_bindgen(js_name = modelToGlb)]
-pub fn js_model_to_glb(model: JsValue) -> Result<Vec<u8>, JsValue> {
+pub fn js_model_to_glb(model: JsValue) -> Result<js_sys::Uint8Array, JsValue> {
     install_panic_hook();
     let model: IfcModel = serde_wasm_bindgen::from_value(model).map_err(err_str)?;
-    Ok(model_to_glb(&model))
+    let (document, binary) = build_gltf(&model);
+    drop(model);
+    // Keep the output chunks in JavaScript memory. The binary buffer is
+    // already resident in WASM and can be too large to duplicate there.
+    let mut output = GlbChunks::default();
+    write_glb_to(&document, &binary, &mut output).map_err(err_str)?;
+    drop(binary);
+    let bytes = js_sys::Uint8Array::new_with_length(output.0.iter().map(|c| c.length()).sum());
+    let mut offset = 0;
+    for chunk in output.0 {
+        bytes.set(&chunk, offset);
+        offset += chunk.length();
+    }
+    Ok(bytes)
+}
+
+#[derive(Default)]
+struct GlbChunks(Vec<js_sys::Uint8Array>);
+
+impl std::io::Write for GlbChunks {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.push(js_sys::Uint8Array::from(bytes));
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 /// Render `model` as an IFC4 STEP document. Returns the ISO-10303-21

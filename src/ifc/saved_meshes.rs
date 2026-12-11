@@ -309,10 +309,10 @@ fn local_mesh<'a>(
     (vertices, triangles)
 }
 
-fn describe_saved_mesh(set: &mut PropertySet) {
+fn describe_saved_mesh(set: &mut PropertySet, body_source: &str) {
     for property in &mut set.properties {
         if property.name == "BodySource" {
-            property.value = PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into());
+            property.value = PropertyValue::Text(body_source.into());
         } else if property.name == SPACE_OUTLINE_SOURCE_PROPERTY {
             property.value = PropertyValue::Text(SPACE_OUTLINE_SAVED_MESH.into());
         } else if property.name == "ProfileResolved" {
@@ -947,15 +947,24 @@ fn attach_impl(
             };
             let primitives = &element.meshes.primitives;
             let partial = partial_refusal(&element.meshes);
+            use crate::partition_element_records::{OST_GENERIC_MODEL, OST_STRUCTURAL_FRAMING};
             if primitives.is_empty() {
                 let mut refusal = partial.unwrap_or_else(|| SAVED_MESH_NO_MESH.to_string());
-                if category == Some(crate::partition_element_records::OST_STRUCTURAL_FRAMING) {
+                if matches!(category, Some(OST_STRUCTURAL_FRAMING | OST_GENERIC_MODEL)) {
                     if let Some(ids) = components::document_components(&element.meshes)
                         .filter(|ids| !ids.is_empty())
                     {
-                        component_owners.insert(element.identity.element_id, (*index, ids));
+                        component_owners.insert(
+                            element.identity.element_id,
+                            components::ComponentOwner {
+                                index: *index,
+                                references: ids,
+                                aggregate: category == Some(OST_GENERIC_MODEL),
+                                has_mesh: false,
+                            },
+                        );
                         refusal = format!(
-                            "{SAVED_MESH_PARTIAL_PREFIX}nested framing component bodies not verified"
+                            "{SAVED_MESH_PARTIAL_PREFIX}nested component bodies not verified"
                         );
                     }
                 }
@@ -1096,7 +1105,22 @@ fn attach_impl(
             }
             // What describes a body that is no longer the outline block or the
             // box: where its outline came from and why its shape was not drawn.
-            describe_saved_mesh(set);
+            describe_saved_mesh(set, SAVED_MESH_BODY_SOURCE);
+            if category == Some(OST_GENERIC_MODEL) {
+                if let Some(references) =
+                    components::document_components(&element.meshes).filter(|ids| !ids.is_empty())
+                {
+                    component_owners.insert(
+                        element.identity.element_id,
+                        components::ComponentOwner {
+                            index: *index,
+                            references,
+                            aggregate: true,
+                            has_mesh: true,
+                        },
+                    );
+                }
+            }
             Ok(())
         },
     )?;
@@ -1107,17 +1131,13 @@ fn attach_impl(
                 // A separate component read can fail after the ordinary Saved
                 // bodies were attached. Its framing owners keep their refusals.
                 control.check()?;
-                Vec::new()
+                components::ComponentRecovery::default()
             }
         };
-    if !recovered.is_empty() {
-        report.replaced += recovered.len();
-        report.triangles += recovered
-            .iter()
-            .map(|(_, triangles)| triangles)
-            .sum::<usize>();
-        let recovered: BTreeSet<_> = recovered.into_iter().map(|(index, _)| index).collect();
-        refusals.retain(|(index, _)| !recovered.contains(index));
+    report.replaced += recovered.replaced.len();
+    report.triangles += recovered.triangles;
+    if !recovered.replaced.is_empty() {
+        refusals.retain(|(index, _)| !recovered.replaced.contains(index));
     }
     drop_column_box_quantities(model, &column_volumes);
     shorten_column_box_lengths(model, &column_heights);
