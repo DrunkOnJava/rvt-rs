@@ -5307,9 +5307,9 @@ mod tests {
         // A trim knot can coincide with the strip midpoint when the grid
         // merged it with a nearby knot. Only one of its incident edges crosses.
         let ring = vec![[0., 0.], [2., 0.], [2., 1.], [1., 1.], [0., 1.]];
-        let crossings = strip_crossings(&[ring], 1. - 2e-12, 1. + 2e-12);
+        let crossings = super::strip_crossings(&[ring], 1. - 2e-12, 1. + 2e-12);
         assert_eq!(
-            ring_spans(&crossings[0]).unwrap(),
+            super::ring_spans(&crossings[0]).unwrap(),
             vec![[[0., 0.], [1., 1.]]]
         );
     }
