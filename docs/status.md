@@ -266,6 +266,16 @@ drawn round as the file saves them, are 1.11 of Revit's volume and miss the
 has the reads, and those of the 1,153 bodies on Autodesk's samples, which
 have no Revit export in Measure.
 
+### Saved meshes for nested framing (RE-515)
+
+A boxed framing family can draw its nested surfaces when its Saved graphics
+and the reciprocal native instance records agree on their ownership. On the
+Revit 2024 project from #2357, this replaces 13 boxes. The planar search and
+cylinder trim changes replace another 30 with a Saved graph limit of
+1,200,000 field values. This is a local comparison between rvt-rs exports of
+one RVT. [RE-515](../reports/element-framing/RE-515-saved-nested-framing.md)
+has the counts and reproduction commands.
+
 ## Finding history
 
 The paragraphs below record, finding by finding, how that came to be. They

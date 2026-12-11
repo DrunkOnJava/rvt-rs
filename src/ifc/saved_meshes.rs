@@ -81,6 +81,8 @@ use crate::native_wall_cuts::WallCutKind;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
 
+mod components;
+
 /// `BodySource` of a body drawn from the element's saved graphics.
 pub const SAVED_MESH_BODY_SOURCE: &str = "saved_graphics_mesh";
 
@@ -282,8 +284,8 @@ fn note_refusal(model: &mut IfcModel, index: usize, reason: String) {
 
 /// The vertices and triangles of `primitives`, in the frame of an element at
 /// `origin` turned `rotation_radians`, feet.
-fn local_mesh(
-    primitives: &[Primitive],
+fn local_mesh<'a>(
+    primitives: impl IntoIterator<Item = &'a Primitive>,
     origin: [f64; 3],
     rotation_radians: Option<f64>,
 ) -> (Vec<[f64; 3]>, Vec<BrepTriangle>) {
@@ -305,6 +307,27 @@ fn local_mesh(
         );
     }
     (vertices, triangles)
+}
+
+fn describe_saved_mesh(set: &mut PropertySet) {
+    for property in &mut set.properties {
+        if property.name == "BodySource" {
+            property.value = PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into());
+        } else if property.name == SPACE_OUTLINE_SOURCE_PROPERTY {
+            property.value = PropertyValue::Text(SPACE_OUTLINE_SAVED_MESH.into());
+        } else if property.name == "ProfileResolved" {
+            property.value = PropertyValue::Boolean(false);
+        }
+    }
+    set.properties.retain(|property| {
+        !matches!(
+            property.name.as_str(),
+            "ProfileSource"
+                | "ProfileVertexCount"
+                | "ProfileVoidCount"
+                | SLAB_SHAPE_REFUSAL_PROPERTY
+        )
+    });
 }
 
 /// Releases on which a saved part's render style is read as a material's
@@ -766,6 +789,7 @@ fn attach_impl(
     let style_materials = part_style_materials(rf, model);
     let part_material_info = model.materials.clone();
     let mut part_runs: Vec<(usize, Vec<super::PartRun>)> = Vec::new();
+    let mut component_owners = BTreeMap::new();
     // Each element is taken as it is meshed and its decoded graphs freed with
     // its batch of shared symbols, rather than all held until the last one is
     // meshed (#1075).
@@ -924,10 +948,18 @@ fn attach_impl(
             let primitives = &element.meshes.primitives;
             let partial = partial_refusal(&element.meshes);
             if primitives.is_empty() {
-                refusals.push((
-                    *index,
-                    partial.unwrap_or_else(|| SAVED_MESH_NO_MESH.to_string()),
-                ));
+                let mut refusal = partial.unwrap_or_else(|| SAVED_MESH_NO_MESH.to_string());
+                if category == Some(crate::partition_element_records::OST_STRUCTURAL_FRAMING) {
+                    if let Some(ids) = components::document_components(&element.meshes)
+                        .filter(|ids| !ids.is_empty())
+                    {
+                        component_owners.insert(element.identity.element_id, (*index, ids));
+                        refusal = format!(
+                            "{SAVED_MESH_PARTIAL_PREFIX}nested framing component bodies not verified"
+                        );
+                    }
+                }
+                refusals.push((*index, refusal));
                 return Ok(());
             }
             if let Some(partial) = partial {
@@ -1062,29 +1094,31 @@ fn attach_impl(
             if let Some(width) = plate_width {
                 plate_widths.push((*index, width));
             }
-            for property in &mut set.properties {
-                if property.name == "BodySource" {
-                    property.value = PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into());
-                } else if property.name == SPACE_OUTLINE_SOURCE_PROPERTY {
-                    property.value = PropertyValue::Text(SPACE_OUTLINE_SAVED_MESH.into());
-                } else if property.name == "ProfileResolved" {
-                    property.value = PropertyValue::Boolean(false);
-                }
-            }
             // What describes a body that is no longer the outline block or the
             // box: where its outline came from and why its shape was not drawn.
-            set.properties.retain(|property| {
-                !matches!(
-                    property.name.as_str(),
-                    "ProfileSource"
-                        | "ProfileVertexCount"
-                        | "ProfileVoidCount"
-                        | SLAB_SHAPE_REFUSAL_PROPERTY
-                )
-            });
+            describe_saved_mesh(set);
             Ok(())
         },
     )?;
+    let recovered =
+        match components::attach(rf, model, &options, recovery, control, component_owners) {
+            Ok(recovered) => recovered,
+            Err(_) => {
+                // A separate component read can fail after the ordinary Saved
+                // bodies were attached. Its framing owners keep their refusals.
+                control.check()?;
+                Vec::new()
+            }
+        };
+    if !recovered.is_empty() {
+        report.replaced += recovered.len();
+        report.triangles += recovered
+            .iter()
+            .map(|(_, triangles)| triangles)
+            .sum::<usize>();
+        let recovered: BTreeSet<_> = recovered.into_iter().map(|(index, _)| index).collect();
+        refusals.retain(|(index, _)| !recovered.contains(index));
+    }
     drop_column_box_quantities(model, &column_volumes);
     shorten_column_box_lengths(model, &column_heights);
     model.part_materials.extend(part_runs);
