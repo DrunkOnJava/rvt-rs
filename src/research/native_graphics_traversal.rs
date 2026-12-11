@@ -39,6 +39,8 @@ pub struct TraversalDiagnostic {
 pub struct GraphicsSelection {
     pub selected: Vec<SelectedGraphics>,
     pub diagnostics: Vec<TraversalDiagnostic>,
+    #[serde(skip)]
+    pub(crate) document_components: Vec<u64>,
     pub excluded_non_surface_branches: usize,
     pub rejected_filters: usize,
     pub excluded_visibility_branches: usize,
@@ -432,7 +434,7 @@ impl Walker<'_, '_> {
                     return Err("unsupported component instance-info class".into());
                 }
                 let fields = &info_object.fields;
-                let _transform = read_transform(&fields["m_Trf"])?;
+                let transform = read_transform(&fields["m_Trf"])?;
                 if !default_representation(fields, self.pre2023)
                     || fields["m_cda"]["m_pDoc"]["pointer_token"].as_u64() != Some(1)
                     || !fields["m_cda"]["m_pDoc"]["class_tag"].is_null()
@@ -462,6 +464,14 @@ impl Walker<'_, '_> {
                 if curves_only {
                     self.result.excluded_non_surface_branches += 1;
                 } else {
+                    if self.source_owner_id.is_none()
+                        && matrix == IDENTITY
+                        && transform == IDENTITY
+                        && self.hidden_depth == 0
+                        && self.filtered_depth == 0
+                    {
+                        self.result.document_components.push(symbol);
+                    }
                     return Err(VIEW_COMPONENT_DIAGNOSTIC.into());
                 }
             }
