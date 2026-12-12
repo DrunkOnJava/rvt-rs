@@ -69,6 +69,13 @@ pub struct TypedProductionAppend {
     /// The ElementIds of the framing elements written as `IfcMember`
     /// (`framing_sets`, #2283).
     pub framing_members: std::collections::BTreeSet<u32>,
+    /// The ElementIds of the stair runs whose native graph holds a sketched
+    /// run cell (`STAIR_RUN_SKETCHED_FIELD`, #2110).
+    pub sketched_runs: std::collections::BTreeSet<u32>,
+    /// The ElementIds of the stairs with no run revit-ifc counts as a flight,
+    /// whose type no export parameter sets (`STAIR_WITHOUT_FLIGHTS_FIELD`,
+    /// #2110).
+    pub stairs_without_flights: std::collections::BTreeSet<u32>,
     /// The standard property sets Revit's export gives each type object, by
     /// the type's ElementId and the STEP name of the type entity
     /// (`IFCWALLTYPE`): its common set's `FireRating` and `LoadBearing`
@@ -879,16 +886,20 @@ pub fn append_typed_production_elements(
         }
 
         // #1841: a floor of the Structural Foundations category is a slab, not a
-        // footing, and a horizontal bracing is a member, not a beam; the record
-        // names its own class (RE-76) and a framing instance its usage.
-        let record_class = decoded.fields.iter().find_map(|(name, value)| match value {
-            InstanceField::String(text)
-                if name == crate::partition_schema_mvp::REVIT_CLASS_FIELD =>
-            {
-                Some(text.as_str())
-            }
-            _ => None,
-        });
+        // footing, and a horizontal bracing is a member, not a beam; #2281: so is
+        // a family instance of the category, and a wall foundation is a strip
+        // footing. The record names its own class (RE-76) and a framing instance
+        // its usage.
+        // Before 2024 a record names no class, and a foundation takes its native
+        // record's (#2281).
+        let text_field = |field: &str| {
+            decoded.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::String(text) if name == field => Some(text.as_str()),
+                _ => None,
+            })
+        };
+        let record_class = text_field(crate::partition_schema_mvp::REVIT_CLASS_FIELD)
+            .or_else(|| text_field(crate::partition_schema_mvp::NATIVE_RECORD_CLASS_FIELD));
         let structural_usage = decoded.fields.iter().find_map(|(name, value)| match value {
             InstanceField::Integer { value, .. }
                 if name == crate::partition_schema_mvp::STRUCT_USAGE_FIELD =>
@@ -918,6 +929,12 @@ pub fn append_typed_production_elements(
                         && mapping.ifc_type == "IFCBEAM"
                     {
                         &category_map::JOIST_BEAM
+                    } else if usage_class_release
+                        && structural_usage == Some(category_map::PURLIN_USAGE)
+                        && decoded.class == "StructuralFraming"
+                        && mapping.ifc_type == "IFCBEAM"
+                    {
+                        &category_map::PURLIN_MEMBER
                     } else {
                         mapping
                     }
@@ -947,6 +964,24 @@ pub fn append_typed_production_elements(
             (decoded.id, framing_sets(&ifc_type, &decoded.class))
         {
             out.framing_members.insert(id);
+        }
+        if let Some(id) = decoded.id.filter(|_| {
+            decoded
+                .fields
+                .iter()
+                .any(|(name, _)| name == crate::partition_schema_mvp::STAIR_RUN_SKETCHED_FIELD)
+        }) {
+            out.sketched_runs.insert(id);
+        }
+        // revit-ifc derives a stair's type from its runs only where no export
+        // parameter of the stair or its type sets one (#2110).
+        if let Some(id) = decoded.id.filter(|_| {
+            let has = |field: &str| decoded.fields.iter().any(|(name, _)| name == field);
+            has(crate::partition_schema_mvp::STAIR_WITHOUT_FLIGHTS_FIELD)
+                && !has(crate::partition_schema_mvp::IFC_PREDEFINED_TYPE_FIELD)
+                && !has(crate::partition_schema_mvp::IFC_EXPORT_AS_FIELD)
+        }) {
+            out.stairs_without_flights.insert(id);
         }
         let family_space = space_by_export_value(&decoded);
         // RE-417: an element redirected to another entity than its category's
@@ -2638,6 +2673,11 @@ pub(super) fn reference_set_kinds(
         .iter()
         .filter(|set| set.applies_to(ifc_type, predefined_type))
         .filter(|set| CONFIRMED_REFERENCE_SETS.contains(&set.name))
+        // RE-513: Revit's exports write a footing's Reference only on wall
+        // foundations. Before 2024 rvt-rs writes every foundation as a
+        // footing, where on the one such save an export holds (`rst_advanced`
+        // 2019, upgraded by Revit 2024 and 2026) Revit writes slabs.
+        .filter(|set| set.name != "Pset_FootingCommon" || predefined_type == Some("STRIP_FOOTING"))
         .filter_map(|set| Some((set.name, set.property_kind("Reference")?)))
         .collect()
 }
@@ -2656,6 +2696,12 @@ pub(super) fn reference_set_kinds(
 /// such flight its ramp type's name there. On the 12 BIM4LCA models rvt-rs's
 /// value is Revit's on all 20 flights it writes, where W7 counted them missing
 /// before (Measure run 46288255591).
+/// `Pset_FootingCommon` joins for wall foundations (`STRIP_FOOTING`, #2318,
+/// RE-513): Revit's IFC4 exports write their type's name there on every
+/// footing they hold, all wall foundations, and rvt-rs's value is Revit's on
+/// each by Tag: `rst_basic`'s 4 in Revit 24.3's and 26.5's exports of its
+/// 2024 save and 26.5's of its 2026 save, and Snowdon Towers Structural's 9
+/// in 26.5's (exports kept local).
 const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_AirTerminalTypeCommon",
     "Pset_BeamCommon",
@@ -2669,6 +2715,7 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_ElectricApplianceTypeCommon",
     "Pset_EnvironmentalImpactIndicators",
     "Pset_FireSuppressionTerminalTypeCommon",
+    "Pset_FootingCommon",
     "Pset_FurnitureTypeCommon",
     "Pset_LightFixtureTypeCommon",
     "Pset_MemberCommon",

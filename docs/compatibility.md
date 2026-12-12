@@ -152,8 +152,8 @@ Column definitions:
 | Ramp | IfcRamp | yes | no helper | yes | no helper | n/a |
 | Column | IfcColumn (COLUMN) | yes | no helper | yes | no helper | n/a |
 | StructuralColumn | IfcColumn (COLUMN) | yes | no helper | yes | no helper | n/a |
-| StructuralFraming | IfcBeam (BEAM); of stored usage 8 or 12, IfcMember (12 with BRACE: #2283, RE-507); of usage 4 on a Revit 2026 save, JOIST (RE-507) | yes | no helper | yes | no helper | n/a |
-| StructuralFoundation | IfcFooting; a floor of the category is `IfcSlab` (`BASESLAB`, #1841, RE-457) | yes | no helper | yes | no helper | n/a |
+| StructuralFraming | IfcBeam (BEAM); of stored usage 8 or 12, IfcMember (12 with BRACE: #2283, RE-507); on a Revit 2026 save, of usage 4 JOIST and of usage 5 IfcMember PURLIN (RE-507) | yes | no helper | yes | no helper | n/a |
+| StructuralFoundation | IfcFooting; a floor or a family instance of the category is `IfcSlab` (`BASESLAB`, #1841, RE-457; #2281, RE-512), and a wall foundation `IfcFooting` `STRIP_FOOTING` (RE-512), on saves of 2024 to 2027 | yes | no helper | yes | no helper | n/a |
 | Rebar | IfcReinforcingBar | yes | no helper | yes | no helper | n/a |
 | Room | IfcSpace (SPACE) | yes | no helper | n/a | no helper | n/a |
 | Area | IfcSpace | yes | no helper | n/a | no helper | n/a |

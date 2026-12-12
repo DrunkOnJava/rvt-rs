@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use rvt-rs in academic or archival work, please cite it using this metadata."
 title: "rvt-rs: Clean-room Rust reader for Autodesk Revit files"
 type: software
-version: 0.27.0
-date-released: "2026-11-30"
+version: 0.29.0
+date-released: "2026-12-09"
 license: Apache-2.0
 repository-code: "https://github.com/DrunkOnJava/rvt-rs"
 url: "https://github.com/DrunkOnJava/rvt-rs"
@@ -11,10 +11,12 @@ abstract: >-
   rvt-rs is an open-source, Apache-2.0 toolkit for reading Autodesk
   Revit project, family and template files (.rvt, .rfa, .rte, .rft)
   without Autodesk's software. It reads a file's metadata, preview
-  images and embedded schema, and on Revit 2023 to 2025 projects (2026
-  experimentally) it recovers the building's elements and exports them
-  as IFC4, glTF, plan SVG and CSV schedules, measured against Revit's
-  own IFC export of the same models. It comes as command-line tools, a
+  images and embedded schema (verified on Revit 2016 to 2027 files). On
+  Revit 2023 to 2025 projects it recovers the building's elements and
+  exports them as IFC4, glTF, plan SVG and CSV schedules, measured
+  against Revit's own IFC export of the same models, and on 2008 to
+  2022, 2026 and 2027 projects it does so experimentally. It comes as
+  command-line tools, a
   Rust library, Python bindings and a browser viewer, is built from
   public observations of the file format, and is not affiliated with
   Autodesk.

@@ -1,8 +1,10 @@
-"""Fail when a number in the README or the supported profile does not name its model.
+"""Fail when a number in the README, the supported profile or the evidence page does not
+name its model.
 
-W10 of docs/release-1.0-criteria.md: every measured number on those two pages
-names the model it was measured on, and says when nobody else can fetch that
-model, so that a reader can tell which figures they can re-run. The models and
+W10 of docs/release-1.0-criteria.md: every measured number on the README and the
+supported profile names the model it was measured on, and says when nobody else can fetch that
+model, so that a reader can tell which figures they can re-run. docs/evidence.md,
+where the README sends readers for the measured detail, is held to the same rule. The models and
 the names the pages use for them are the "Model index" table of
 docs/reference-models.md, with one of four fetchability words each:
 
@@ -12,7 +14,7 @@ docs/reference-models.md, with one of four fetchability words each:
   not shared          files their owner has not shared; the numbers are a report
 
 The rule is closed, not a list of what counts as a measurement. Every number
-on the two pages needs a model, and what is exempt is what a reader cannot
+on the pages needs a model, and what is exempt is what a reader cannot
 mistake for a measurement, by its spelling alone:
 
   - code spans (but not one that is only a number, `4,321 walls`), fenced
@@ -61,7 +63,7 @@ import shutil
 import sys
 import tempfile
 
-PAGES = ("README.md", "docs/supported-profile.md")
+PAGES = ("README.md", "docs/supported-profile.md", "docs/evidence.md")
 INDEX = "docs/reference-models.md"
 HEADING = "## Model index"
 COLUMNS = ("Model", "Names the pages use", "Who can fetch it", "How")
@@ -354,7 +356,7 @@ def check_page(page, text, models):
 
 
 def check(root):
-    """(problems, counts) of the two pages under root."""
+    """(problems, counts) of the pages under root."""
     root = pathlib.Path(root)
     problems = []
     try:
@@ -386,7 +388,7 @@ def report(problems, totals):
     for page, line, message in problems:
         print(f"::error file={page},line={line}::{message}")
     if problems:
-        print(f"{len(problems)} problems; see docs/maintaining.md, \"Numbers on the README and the supported profile\"")
+        print(f"{len(problems)} problems; see docs/maintaining.md, \"Numbers on the README and the evidence pages\"")
     else:
         print(
             f"Measured numbers: {totals['named']} of {totals['numbers']} numbers name a model of the index "

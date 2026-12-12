@@ -149,6 +149,7 @@ real      space_common                     corpus=project
 real      space_containment                corpus=project
 real      space_types                      corpus=project
 real      spatial_property_sets            corpus=project
+real      symbol_graphics                  corpus=nordic
 real      type_global_ids                  corpus=project
 real      typed_no_geometry_types          corpus=project
 real      unfilled_openings                corpus=project

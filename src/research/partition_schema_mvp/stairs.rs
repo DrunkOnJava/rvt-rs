@@ -126,13 +126,37 @@ pub(super) fn attach_stair_names(
             }
         }
     }
-    let stair_types = ps::scan_component_types(
+    let mut stair_types = ps::scan_component_types(
         rf,
         revit_version,
         ps::ComponentKind::Stair,
         &stair_type_of.values().copied().collect(),
     )
     .unwrap_or_default();
+    // #2309: a stair type whose record holds its name where the read expects
+    // parameter entries (`rac_basic`'s Precast Stair, 141749) is not read
+    // from its record. Its native record gives its family and name, as it
+    // gives the same as the partition read on every type both read; its
+    // components stay unread, so its parts are typed as before.
+    let unread: BTreeSet<u64> = stair_type_of
+        .values()
+        .filter(|type_id| !stair_types.contains_key(*type_id))
+        .map(|&type_id| u64::from(type_id))
+        .collect();
+    if let Ok(native) = crate::native_stairs::native_stair_types(rf, &unread) {
+        for (type_id, (family, name)) in native {
+            if let Ok(type_id) = u32::try_from(type_id) {
+                stair_types.insert(
+                    type_id,
+                    ps::ComponentType {
+                        family: Some(family),
+                        name,
+                        components: BTreeSet::new(),
+                    },
+                );
+            }
+        }
+    }
     let stair_ids: BTreeSet<u32> = products
         .iter()
         .filter(|element| element.class == "Stair")

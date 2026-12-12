@@ -608,7 +608,15 @@ pub(super) fn attach_native_type_names(
     if wanted.is_empty() {
         return;
     }
-    let Ok(found) = crate::native_element_types::system_type_names(rf, &wanted) else {
+    // Every native release, for a wall foundation on 2015 to 2022 (#2333):
+    // wall sweeps and ramps are kept to 2024 above, and recovery's 2015 to 2023
+    // branch types its pipes before this (`attach_native_pipes`). Levels keep
+    // the default releases.
+    let Ok(found) = crate::native_element_types::system_type_names_in(
+        rf,
+        &wanted,
+        crate::native_document::NATIVE_RELEASES,
+    ) else {
         return;
     };
     for element in products.iter_mut() {
@@ -628,10 +636,17 @@ pub(super) fn attach_native_type_names(
         element
             .fields
             .push((TYPE_NAME_FIELD.into(), InstanceField::String(name.clone())));
-        if element.class == "WallSweep" {
+        // A system family's name is not in the file (`system_family`); Revit's
+        // exports name a wall foundation's family `Wall Foundation` (#2318).
+        let family = match element.class.as_str() {
+            "WallSweep" => Some("Wall Sweep"),
+            "StructuralFoundation" => Some("Wall Foundation"),
+            _ => None,
+        };
+        if let Some(family) = family {
             element.fields.push((
                 FAMILY_NAME_FIELD.into(),
-                InstanceField::String("Wall Sweep".into()),
+                InstanceField::String(family.into()),
             ));
             element.fields.push((
                 FAMILY_NAME_SOURCE_FIELD.into(),
@@ -1129,5 +1144,81 @@ pub(super) fn attach_wall_type_functions<'a>(
                 },
             ));
         }
+    }
+}
+
+/// Give each Structural Foundations element of a save whose element records
+/// name no class (2015 to 2023, RE-76) its native record's class
+/// ([`NATIVE_RECORD_CLASS_FIELD`]), where that is `ContFooting` (a wall
+/// foundation) or `FamilyInstance`, so the export classes it as it classes a
+/// 2024 to 2027 record (#2281). On `rst_basic`'s 2016 to 2023 saves the native
+/// class splits its 4 wall foundations from its 32 family instances, as the
+/// records do from 2024 (`probe_2281_old_save_foundations`). An element whose
+/// copies disagree is left as it was.
+pub(super) fn attach_native_foundation_classes(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    products: &mut [DecodedElement],
+    slabs: &mut [DecodedElement],
+) {
+    if revit_version >= 2024 {
+        return;
+    }
+    let unclassed = |element: &DecodedElement| {
+        element.class == "StructuralFoundation"
+            && !element
+                .fields
+                .iter()
+                .any(|(name, _)| name == REVIT_CLASS_FIELD)
+    };
+    let wanted: BTreeSet<u64> = products
+        .iter()
+        .chain(slabs.iter())
+        .filter(|element| unclassed(element))
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    if wanted.is_empty() {
+        return;
+    }
+    // Only the record's class is read, so no record's graph is decoded.
+    let options = crate::native_document::Options {
+        selected_ids: wanted.clone(),
+        releases: crate::native_document::NATIVE_RELEASES,
+        graph_classes: Some(BTreeSet::new()),
+        ..crate::native_document::Options::default()
+    };
+    let mut classes: BTreeMap<u64, Option<String>> = BTreeMap::new();
+    let read = crate::native_document::extract_graphs(rf, &options, |record| {
+        let id = record.identity.element_id;
+        if !wanted.contains(&id) {
+            return Ok(());
+        }
+        let class = record
+            .class_name
+            .filter(|class| matches!(class.as_str(), "ContFooting" | "FamilyInstance"));
+        classes
+            .entry(id)
+            .and_modify(|seen| {
+                if *seen != class {
+                    *seen = None;
+                }
+            })
+            .or_insert(class);
+        Ok(())
+    });
+    if read.is_err() {
+        return;
+    }
+    for element in products.iter_mut().chain(slabs.iter_mut()) {
+        if !unclassed(element) {
+            continue;
+        }
+        let Some(Some(class)) = element.id.and_then(|id| classes.get(&u64::from(id))) else {
+            continue;
+        };
+        element.fields.push((
+            NATIVE_RECORD_CLASS_FIELD.into(),
+            InstanceField::String(class.clone()),
+        ));
     }
 }

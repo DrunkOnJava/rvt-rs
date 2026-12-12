@@ -147,19 +147,21 @@ when a release ships.
   ([`changelog.d/`](../changelog.d/README.md)) change in the same pull request
   as the capability they describe.
 
-## Numbers on the README and the supported profile
+## Numbers on the README and the evidence pages
 
 W10 of the [1.0 criteria](release-1.0-criteria.md) asks that a reader can tell,
 for every number on the [README](../README.md) and the
 [supported profile](supported-profile.md), which model it was measured on and
-whether they can fetch that model (#1192). `tools/ci/measured_numbers.py` checks
-it in CI's PII guard job, on every pull request, draft or ready:
+whether they can fetch that model (#1192). The [evidence page](evidence.md),
+where the README sends readers for the measured detail, is held to the same
+rule. `tools/ci/measured_numbers.py` checks the three pages in CI's PII guard
+job, on every pull request, draft or ready:
 
-    python3 tools/ci/measured_numbers.py             # the two pages as they are
+    python3 tools/ci/measured_numbers.py             # the three pages as they are
     python3 tools/ci/measured_numbers.py --refusals  # shows it failing on copies of them
     python3 tools/ci/test_measured_numbers.py        # the pure judgement's failure-first tests
 
-**The rule.** Every number on either page, in a heading as in a table cell,
+**The rule.** Every number on any of the three pages, in a heading as in a table cell,
 has a name from the [model index](reference-models.md#model-index) within 300
 characters of it in its own clause: the text between semicolons and sentence
 ends, never split inside parentheses, with each table cell, list item and
@@ -221,19 +223,19 @@ number is true, that it belongs to that model, or that it was measured on the
 current head; the figures still name their run or report. A number placed near
 the wrong model's name passes, and so does a measured count inside a code span
 that is more than a number. Spelled-out counts ("two projects") are not read, so
-name the model there too. The tables of other pages (`docs/evidence.md`, the
-criteria) are not read.
+name the model there too. The tables of other pages (the criteria, the status
+page) are not read.
 
 **A pull request that moves a figure edits the page.** The check cannot tell
 that a figure is stale, only that it has a model. A pull request whose change
-moves a figure on either page (a count, a run, a tolerance) edits that figure in
+moves a figure on one of the three pages (a count, a run, a tolerance) edits that figure in
 the same pull request, with the run and head it was measured on, or labels it as
 not re-run on the new head. A figure measured on the models that anyone can fetch
 is re-measured by the [re-run command](reference-models.md#re-run-the-numbers); one
 on a local-only model is labelled as not re-run since its run.
 
-**Other pull requests editing these two pages.** The check reads the whole of
-both pages, so a pull request opened before it landed passes its own CI, and its
+**Other pull requests editing these pages.** The check reads the whole of
+all three pages, so a pull request opened before it landed passes its own CI, and its
 next run after it merges `main` fails the PII guard job if it adds a number with
 no model. The fix is the model's name beside the number (or a row in the index);
 a marker is only for a number that is not a measurement. `CI passed` waits on the
@@ -467,7 +469,13 @@ accept is not caught, and the maintainers read a change to `src/` before it land
   drawn from their saved meshes on every save; and `rac_basic`'s 243274 (a saved mesh
   against the 2025 save's roof extrusion) left it when RE-458 drew it from its sketch's
   section on 2026 and 2027. A roof added back would be one more than the list holds and
-  fail. That list only shrinks too: the same CI step holds it to those five or fewer. Any other body that differs from the 2025 save fails; a difference on a release
+  fail. That list only shrinks too: the same CI step holds it to those five or fewer.
+  A third list, `CLASS_BY_RELEASE` (Griffin, 2026-12-06, "Allow those 102"), names
+  the elements a later save writes in another class than its earlier saves, as that
+  release's own export does: `rst_basic`'s 102 framing members of stored usage 5,
+  `IfcMember` `PURLIN` on its 2026 save where its 2024 and 2025 saves have `IfcBeam`
+  (RE-507 §7). Each is still compared field by field, the count must be exact, and
+  the same CI step fails on any entry, change or count it does not hold. Any other body that differs from the 2025 save fails; a difference on a release
   or sample not pinned is the maintainer's decision, not a new entry.
 - The output carries, for rac_advanced's ceiling 147534, floor 139803 and roof
   201262 and the other elements whose sketch holds an arc (`ARC_OWNERS`), the

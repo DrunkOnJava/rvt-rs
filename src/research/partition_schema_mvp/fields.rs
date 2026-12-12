@@ -66,6 +66,12 @@ pub const CLASS_TAG_FIELD: &str = "m_class_tag";
 /// Field carrying the name of that class in the file's own schema (RE-76).
 pub const REVIT_CLASS_FIELD: &str = "m_revit_class";
 
+/// Field carrying a Structural Foundations element's class from its native
+/// record (`ContFooting` or `FamilyInstance`), on a save of 2015 to 2023 whose
+/// element records name no class (#2281); read only where
+/// [`REVIT_CLASS_FIELD`] is absent.
+pub const NATIVE_RECORD_CLASS_FIELD: &str = "m_native_record_class";
+
 /// Fields holding the three axes of a curtain mullion or panel turned or
 /// tilted off the model's axes (RE-106), from its transform: X, then Y,
 /// then Z, each as model x, y and z.
@@ -855,6 +861,17 @@ pub const LANDING_LINE_TOLERANCE_FEET: f64 = 1e-6;
 /// flight's predefined type
 /// ([`crate::native_stairs::flight_predefined_type`]).
 pub const STAIR_RUN_SHAPE_FIELD: &str = "m_stair_run_shape";
+/// Set on a stair run whose native graph holds one run cell, a sketched one
+/// ([`crate::native_stairs::SKETCHED_RUN_CELL`], #2110): its flight's type
+/// is one Revit 27.3's export writes `USERDEFINED` on a Revit 2027 save.
+pub const STAIR_RUN_SKETCHED_FIELD: &str = "m_stair_run_sketched";
+
+/// Set on a stair every run of which is sketched on a path of more than one
+/// segment, where the runs whose records name the stair are its run parts
+/// ([`crate::native_stairs::RunReads::runs_of_stair`], #2110): revit-ifc
+/// counts none of them as a flight, so it types the stair `NOTDEFINED`,
+/// which Revit 27.3's export writes `USERDEFINED` on a Revit 2027 save.
+pub const STAIR_WITHOUT_FLIGHTS_FIELD: &str = "m_stair_without_flights";
 
 /// Field naming the `IfcStairTypeEnum` value a stair's runs and landings
 /// give it ([`crate::native_stairs::stair_predefined_type`], #323).
@@ -882,9 +899,10 @@ pub const BRACE_TYPE_REVIT_VERSIONS: &[u32] = &[2027];
 pub const BRACE_TYPE_FIELD: &str = "m_brace_type";
 
 /// The releases on which a framing instance's stored usage
-/// ([`STRUCT_USAGE_FIELD`]) types it as a joist (RE-507): Revit 2026's IFC4
+/// ([`STRUCT_USAGE_FIELD`]) gives its class (RE-507): Revit 2026's IFC4
 /// export of `rst_basic`'s own 2026 save writes each of its 198 framing
-/// instances with usage 4 as `IfcBeam` `JOIST`, by Tag, and on its type. Revit
+/// instances with usage 4 as `IfcBeam` `JOIST` and each of its 102 with usage
+/// 5 as `IfcMember` `PURLIN`, by Tag, and on their types. Revit
 /// 2024 cannot open a 2026 save, so a 2026 exporter's is the only export such
 /// a save has; Revit 2024's exports of earlier saves write them `BEAM`. No
 /// export of a 2025 or 2027 save is held, so neither release is taken
@@ -1074,7 +1092,11 @@ pub(super) const IS_EXTERNAL_UNKNOWN_CLASSES: &[&str] = &["CurtainWallMullion", 
 /// 2023), where no parameter or type Function says otherwise (RE-285). Only
 /// the classes measured against a Revit export of such a release: the
 /// structural framing and columns of BIMcollab's Revit 2015 example and of
-/// modelo_bim. Any other class gets none there.
+/// modelo_bim. Any other class gets none there, but for a family instance of
+/// the Structural Foundations category, which takes the same last step in its
+/// own call once its native class is read (#2336): measured on modelo_bim's 4
+/// foundation slabs against Revit 2023's export, and on `rst_advanced`'s 2019
+/// save against Revit 24.3's and 26.5's, which upgrade it on opening.
 pub(super) const IS_EXTERNAL_LAST_STEP_RECORD_CLASSES: &[&str] =
     &["StructuralColumn", "StructuralFraming"];
 
