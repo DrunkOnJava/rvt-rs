@@ -125,6 +125,10 @@ mod partition_scanner;
 mod phase_filter;
 #[path = "../port_nesting.rs"]
 mod port_nesting;
+#[path = "../pre2011_native_records.rs"]
+mod pre2011_native_records;
+#[path = "../pre2015_native_records.rs"]
+mod pre2015_native_records;
 #[path = "../project_corpus_smoke.rs"]
 mod project_corpus_smoke;
 #[path = "../project_count_fixtures.rs"]

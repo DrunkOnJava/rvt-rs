@@ -447,9 +447,15 @@ pub fn project(graph: &ObjectGraph) -> Result<SavedMetadata> {
                 stored_instance_flag: value["m_instance"]
                     .as_bool()
                     .ok_or_else(|| anyhow::anyhow!("instance flag absent"))?,
-                reporting: value["m_reporting"]
-                    .as_bool()
-                    .ok_or_else(|| anyhow::anyhow!("reporting flag absent"))?,
+                // `NamedParam.m_reporting` came with Revit 2011: a slot of
+                // 2008 to 2010, whose schema has no such field, is not a
+                // reporting parameter (RE-511).
+                reporting: match value.get("m_reporting") {
+                    None => false,
+                    Some(flag) => flag
+                        .as_bool()
+                        .ok_or_else(|| anyhow::anyhow!("reporting flag absent"))?,
+                },
                 double_slot: required("m_value")?,
                 integer_slot: required("m_int")?,
                 string_slot: required("m_str")?,
