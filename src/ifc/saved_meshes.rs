@@ -121,7 +121,10 @@ const EMBED_HOST_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2024..=2027;
 #[derive(Debug, Default, Clone, PartialEq, Eq, serde::Serialize)]
 #[non_exhaustive]
 pub struct SavedMeshReport {
-    /// Elements whose body was the record's bounding box.
+    /// Elements whose body was the record's bounding box, and the beams
+    /// drawn along their line and the columns whose body is another section
+    /// than their saved mesh's, which are drawn from it as a box is (#1710,
+    /// #2158, section fill).
     pub candidates: usize,
     /// Of those, elements now drawn from their saved mesh.
     pub replaced: usize,
@@ -676,7 +679,8 @@ fn attach_impl(
     // RE-423: the beams drawn along their location line, whose base quantities
     // their saved mesh gives, whether or not the beam's own body is drawn from
     // it: that body is the extrusion of a resolved section and stays so, as a
-    // wall's does.
+    // wall's does. A framing element written as `IfcMember` is one (#2283).
+    let framing_members = model.framing_members.clone();
     let mut beam_lines: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
         if wholes.contains(&index) {
@@ -695,7 +699,9 @@ fn attach_impl(
             property.name == "BodySource"
                 && matches!(&property.value, PropertyValue::Text(text) if text == BEAM_AXIS_BODY_SOURCE)
         });
-        if !ifc_type.eq_ignore_ascii_case("IFCBEAM") || !along_its_line || !scope.includes(ifc_type)
+        if framing_quantity_set(ifc_type, Some(tag.as_str()), &framing_members).is_none()
+            || !along_its_line
+            || !scope.includes(ifc_type)
         {
             continue;
         }
@@ -886,8 +892,17 @@ fn attach_impl(
                 // #2158: a body many times the beam's own mesh across its line
                 // is a record box that holds more than the beam: drawn from its
                 // mesh, as a box is.
+                let hollow = whole
+                    && box_holds_hollow_mesh(&model.entities[*index], &element.meshes.primitives);
+                // A beam whose saved graphics hold no surface (a family of
+                // void forms only, which cuts its hosts and which Revit does
+                // not draw) keeps its body, and says so.
+                if whole && element.meshes.primitives.is_empty() {
+                    refusals.push((*index, SAVED_MESH_NO_MESH.to_string()));
+                }
                 if whole
-                    && box_section_holds_more(&model.entities[*index], &element.meshes.primitives)
+                    && (box_section_holds_more(&model.entities[*index], &element.meshes.primitives)
+                        || hollow)
                 {
                     report.candidates += 1;
                     mesh_body = Some([*index]);
@@ -1029,8 +1044,13 @@ fn attach_impl(
                 .filter(|height| height.is_finite() && *height > 0.0);
             // RE-418: the mullion's own axis, from its record, turned into the
             // element's frame as its mesh is.
+            let framing = framing_quantity_set(
+                ifc_type,
+                Some(&element.identity.element_id.to_string()),
+                &framing_members,
+            );
             let member = volume
-                .filter(|_| ifc_type.eq_ignore_ascii_case("IFCMEMBER"))
+                .filter(|_| ifc_type.eq_ignore_ascii_case("IFCMEMBER") && framing.is_none())
                 .and_then(|_| {
                     let id = u32::try_from(element.identity.element_id).ok()?;
                     let axis = *mullion_axes.as_deref()?.get(&id)?;
@@ -1068,7 +1088,7 @@ fn attach_impl(
             // RE-423: a beam's mesh, where it is a closed solid of flat faces, as
             // the prism Revit's export extrudes its profile into.
             let beam = volume
-                .filter(|_| ifc_type.eq_ignore_ascii_case("IFCBEAM"))
+                .filter(|_| framing.is_some())
                 .and_then(|_| beam_quantities(&vertices, &triangles));
             // RE-424: a column's mesh, where it is a closed solid of flat faces, as
             // the vertical prism Revit's export extrudes its profile into.
@@ -1276,6 +1296,131 @@ fn box_section_holds_more(entity: &IfcEntity, primitives: &[Primitive]) -> bool 
     exceeds(width, extent(across)) || exceeds(depth, extent(up))
 }
 
+/// How much of the rectangle a beam drawn along its line is swept as its own
+/// saved mesh must fill, section for section, for the rectangle to
+/// stay its body. A hollow, open or arched section modelled as structural
+/// framing (a tunnel lining's ring, an arched end wall, a segment-shaped fill,
+/// a light-gauge or open-web joist) fills well under that, and Revit draws the
+/// ring, the arch or the joist. A plain rectangular beam's mesh can fill under
+/// it too: on Snowdon Towers' structural sample, 35 rectangular concrete beams
+/// do, for a reason not read yet (their meshes are also 0.9 to 6.2 ft shorter
+/// than their lines). A cloud export of that sample by Revit 2026 draws them as
+/// their meshes do; the changelog entry states that check's limits.
+const BEAM_SECTION_FILL_MIN: f64 = 0.9;
+
+/// The volume of a mesh, cubic feet, measured from its vertices' centre.
+fn mesh_volume(primitives: &[Primitive]) -> Option<f64> {
+    let (mut sum, mut n) = ([0.0; 3], 0.0);
+    for v in primitives.iter().flat_map(|p| p.vertices.iter()) {
+        sum = [sum[0] + v[0], sum[1] + v[1], sum[2] + v[2]];
+        n += 1.0;
+    }
+    if n == 0.0 {
+        return None;
+    }
+    oriented_mesh_volume(primitives, [sum[0] / n, sum[1] / n, sum[2] / n])
+}
+
+/// How much of the rectangle `entity` (a beam drawn along its line as a plain
+/// `SectionWidth` by `SectionDepth` rectangle) its mesh `primitives` fills:
+/// the mesh's volume over its run along the line, divided by the rectangle's
+/// area. The line runs at the beam's rotation in plan for a level extrusion,
+/// along its directrix for a sweep and along its axis for a placed extrusion.
+/// None where the body is not such a rectangle, or where the width, the
+/// depth, the line or the mesh's volume is missing.
+fn beam_section_fill(entity: &IfcEntity, primitives: &[Primitive]) -> Option<f64> {
+    let IfcEntity::BuildingElement {
+        property_set: Some(set),
+        extrusion,
+        solid_shape,
+        rotation_radians,
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    let rectangle = |profile: &ProfileDef| matches!(profile, ProfileDef::Rectangle { .. });
+    let unit = |v: [f64; 3]| {
+        let norm = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        (norm.is_finite() && norm > 0.0).then(|| [v[0] / norm, v[1] / norm, v[2] / norm])
+    };
+    let d = match solid_shape {
+        Some(SolidShape::SweptPath {
+            profile,
+            directrix_points_feet,
+            ..
+        }) if rectangle(profile) => match directrix_points_feet.as_slice() {
+            [a, b] => unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]])?,
+            _ => return None,
+        },
+        Some(SolidShape::PlacedExtrusion { profile, axis, .. }) if rectangle(profile) => {
+            unit(*axis)?
+        }
+        None if extrusion
+            .as_ref()
+            .is_some_and(|e| e.profile_override.as_ref().is_none_or(rectangle)) =>
+        {
+            let (sin, cos) = rotation_radians.unwrap_or(0.0).sin_cos();
+            [cos, sin, 0.0]
+        }
+        _ => return None,
+    };
+    let length = |name: &str| {
+        set.properties
+            .iter()
+            .find(|property| property.name == name)
+            .and_then(|property| match property.value {
+                PropertyValue::LengthFeet(value) => Some(value),
+                _ => None,
+            })
+    };
+    let area = length("SectionWidth")? * length("SectionDepth")?;
+    let (low, high) = primitives
+        .iter()
+        .flat_map(|primitive| primitive.vertices.iter())
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
+            let along = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
+            (low.min(along), high.max(along))
+        });
+    let run = high - low;
+    let volume = mesh_volume(primitives)?;
+    let fill = volume / (run * area);
+    (fill.is_finite() && area > 0.0 && run > 0.0).then_some(fill)
+}
+
+/// Whether `entity`, a beam drawn along its line as a plain rectangle, holds
+/// a mesh that fills less than [`BEAM_SECTION_FILL_MIN`] of that rectangle
+/// ([`beam_section_fill`]): its section is another shape (a ring, a
+/// horseshoe, an arch, a joist's), which the mesh draws and the rectangle
+/// does not, or its mesh is not the rectangle for a reason not read yet
+/// ([`BEAM_SECTION_FILL_MIN`]). A beam drawn as an I or tube
+/// section, or any other profile, keeps that form, Revit's own for its
+/// section.
+///
+/// A beam not drawn as a level extrusion (swept along a sloped line, or
+/// extruded along a placed axis) is taken only when every face of its mesh
+/// is flat ([`all_faces_flat`]). A level beam is cut at its joins across its
+/// faces, and a cut across a curved face (a hollow section's, a fillet's)
+/// leaves the vertices its profile already has. A sloped beam is cut plumb,
+/// across its faces at a slant, and the curve that cut leaves on a curved
+/// face is drawn by the release that saved the file: on Autodesk's
+/// `rst_basic` sample, 14 braces of a universal-beam type at 45 degrees hold
+/// meshes whose cut ends Revit 2025, 2026 and 2027 save with about 70 fewer
+/// vertices than Revit 2024, up to 0.0032 ft from them, so their bodies would
+/// differ by release. Flat faces cut at a slant give the same vertices in
+/// every save.
+fn box_holds_hollow_mesh(entity: &IfcEntity, primitives: &[Primitive]) -> bool {
+    let level = matches!(
+        entity,
+        IfcEntity::BuildingElement {
+            solid_shape: None,
+            ..
+        }
+    );
+    (level || all_faces_flat(primitives))
+        && beam_section_fill(entity, primitives).is_some_and(|fill| fill < BEAM_SECTION_FILL_MIN)
+}
+
 /// How far a column's box volume may differ from the volume of the mesh Revit
 /// saved for it, as a fraction of the mesh's, and still be its solid (RE-416):
 /// the mesh of a cylinder drawn with chords is within 1% of it, and a round
@@ -1481,9 +1626,22 @@ fn add_mesh_volumes(
         }
     }
     for &(index, volume) in volumes {
-        let Some(IfcEntity::BuildingElement { ifc_type, .. }) = model.entities.get(index) else {
+        let Some(IfcEntity::BuildingElement {
+            ifc_type,
+            type_guid,
+            ..
+        }) = model.entities.get(index)
+        else {
             continue;
         };
+        // #2283: a framing member's volume comes with a beam's quantities
+        // ([`add_beam_quantities`]), as a beam's does.
+        if ifc_type.eq_ignore_ascii_case("IFCMEMBER")
+            && framing_quantity_set(ifc_type, type_guid.as_deref(), &model.framing_members)
+                .is_some()
+        {
+            continue;
+        }
         let (set_name, names): (&str, &[&str]) = match ifc_type.to_ascii_uppercase().as_str() {
             "IFCMEMBER" => ("Qto_MemberBaseQuantities", &["NetVolume"]),
             "IFCPLATE" => ("Qto_PlateBaseQuantities", &["NetVolume"]),
@@ -1687,6 +1845,23 @@ fn column_mesh_quantities(primitives: &[Primitive]) -> Option<ColumnQuantities> 
     column_quantities(&vertices, &triangles)
 }
 
+/// The base quantity set a framing element's mesh gives values to (#2283): a
+/// beam's `Qto_BeamBaseQuantities`, or `Qto_MemberBaseQuantities` for a framing
+/// element written as `IfcMember` (`IfcModel::framing_members`, `tag` its
+/// ElementId). `None` for any other element.
+fn framing_quantity_set(
+    ifc_type: &str,
+    tag: Option<&str>,
+    framing_members: &BTreeSet<u32>,
+) -> Option<&'static str> {
+    if ifc_type.eq_ignore_ascii_case("IFCBEAM") {
+        return Some("Qto_BeamBaseQuantities");
+    }
+    let id = tag?.parse::<u32>().ok()?;
+    (ifc_type.eq_ignore_ascii_case("IFCMEMBER") && framing_members.contains(&id))
+        .then_some("Qto_MemberBaseQuantities")
+}
+
 /// Give each beam of `found` (an index into the entities and what its mesh gives
 /// of its base quantities) the quantities Revit's export writes for it, in the
 /// base quantity set it holds or a new one, where that holds none of them
@@ -1699,15 +1874,31 @@ fn add_beam_quantities(model: &mut IfcModel, found: &mut [(usize, BeamQuantities
         return;
     }
     found.sort_by_key(|(index, _)| *index);
+    // #2283: a framing member's go in its own set.
+    let set_of: BTreeMap<usize, &'static str> = found
+        .iter()
+        .filter_map(|(index, _)| match model.entities.get(*index) {
+            Some(IfcEntity::BuildingElement {
+                ifc_type,
+                type_guid,
+                ..
+            }) => framing_quantity_set(ifc_type, type_guid.as_deref(), &model.framing_members)
+                .map(|name| (*index, name)),
+            _ => None,
+        })
+        .collect();
     let mut held: BTreeMap<usize, usize> = BTreeMap::new();
     for (position, entity) in model.entities.iter().enumerate() {
         if let IfcEntity::ElementPropertySet { element, set } = entity {
-            if set.name == "Qto_BeamBaseQuantities" {
+            if set_of.get(element) == Some(&set.name.as_str()) {
                 held.entry(*element).or_insert(position);
             }
         }
     }
     for (index, quantities) in found.iter() {
+        let Some(&set_name) = set_of.get(index) else {
+            continue;
+        };
         let values = [
             (
                 "CrossSectionArea",
@@ -1754,7 +1945,7 @@ fn add_beam_quantities(model: &mut IfcModel, found: &mut [(usize, BeamQuantities
                 model.entities.push(IfcEntity::ElementPropertySet {
                     element: *index,
                     set: PropertySet {
-                        name: "Qto_BeamBaseQuantities".into(),
+                        name: set_name.into(),
                         properties: values
                             .into_iter()
                             .map(|(name, value)| Property {

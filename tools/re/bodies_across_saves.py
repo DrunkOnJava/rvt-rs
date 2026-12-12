@@ -165,6 +165,11 @@ COLUMN_LENGTH_LEAST = {"rmeadvancedsampleproject": 135, "rmebasicsampleproject":
 # along their lines (`partition_beam_box_along_axis`) stayed boxes because a plane met a
 # cylinder in each along an edge across both its parameters (#1706); that edge is meshed
 # now and they are IfcBeams drawn from their saved meshes, 9 on every save of 2025 to 2027.
+# #2273 draws rst_basic's beams whose saved mesh fills less than 0.9 of their rectangle
+# from that mesh: 207 more, so 138 along their lines and 232 from saved meshes on every
+# save of 2025 to 2027 (Measure run 47544946149, head d1b35ec6). The floor of 232 fails
+# a change that puts one of them back on its line, and the floor of 138 one that takes any
+# of the 138.
 MINIMUMS = {
     "racadvancedsampleproject": {
         BEAMS_AND_LANDINGS: {
@@ -175,7 +180,7 @@ MINIMUMS = {
         STAIR_RUNS: {"partition_stair_run_sketch": 10},
     },
     "rstbasicsampleproject": {
-        BEAMS_AND_LANDINGS: {"partition_beam_axis": 345, SAVED_MESH: 9},
+        BEAMS_AND_LANDINGS: {"partition_beam_axis": 138, SAVED_MESH: 232},
         STAIR_RUNS: {"partition_stair_run_sketch": 1},
     },
     "racbasicsampleproject": {STAIR_RUNS: {"partition_stair_run_sketch": 2}},
@@ -351,7 +356,9 @@ def group_of(element, source, resolved, named=False):
         return NAMED_ELEMENTS
     if source in SOURCE_GROUP:
         return SOURCE_GROUP[source]
-    if source == SAVED_MESH and element.is_a() == "IfcBeam":
+    # A framing member a later save writes as a purlin (readers_across_saves.CLASS_BY_RELEASE)
+    # is held to the beam its earlier save drew from the same saved mesh.
+    if source == SAVED_MESH and (element.is_a() == "IfcBeam" or (element.is_a() == "IfcMember" and element.PredefinedType == "PURLIN")):
         return BEAMS_AND_LANDINGS
     if element.is_a() in OUTLINE_CLASSES and resolved:
         return SKETCH_OUTLINES
@@ -579,6 +586,10 @@ def main():
     named_tags = NAMED_TAGS.get(project, frozenset())
     failures = []
     not_compared = []
+    from readers_across_saves import CLASS_BY_RELEASE
+
+    declared_classes = CLASS_BY_RELEASE.get((project, own_number), {})
+    moved_classes = collections.Counter()
 
     def fail(text):
         failures.append(text)
@@ -653,6 +664,10 @@ def main():
             ok = True
             for left, right in zip(chosen[tag], selected):
                 for field, mine, theirs in differences(settings, (scale_candidate, scale_earlier), left, right, how):
+                    change = (mine, getattr(left[0], "PredefinedType", None), theirs)
+                    if field == "class" and change in declared_classes:
+                        moved_classes[change] += 1
+                        continue
                     ok = False
                     detail = f"{mine} here, {theirs} in the {year} save" if theirs != "" else mine
                     fail(f"{group}: {tag} {left[0].is_a()} differs in {field}: {detail}")
@@ -750,6 +765,11 @@ def main():
         )
     elif READERS_YEAR not in earlier_paths:
         not_compared.append(f"cut openings, ports and properties (the {READERS_YEAR} save is not in this run)")
+    for pair, count in sorted(declared_classes.items()):
+        if moved_classes[pair] != count:
+            fail(f"{moved_classes[pair]} products are {pair[0]} {pair[1]} here and {pair[2]} in an earlier save, where {count} are declared (readers_across_saves.CLASS_BY_RELEASE)")
+        else:
+            print(f"declared class changes: {count} {pair[0]} {pair[1]} here and {pair[2]} in an earlier save, as declared")
     if total == 0:
         fail("nothing was compared")
     report_and_exit(failures, not_compared)
