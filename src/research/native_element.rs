@@ -59,6 +59,18 @@ const BASE_IDS: [&str; 8] = [
     "m_designOptionId",
 ];
 
+/// The Element fields Revit 2008 to 2013 hold beside those of 2014 on:
+/// `m_famParamDrivenData` (2008 to 2013) and, on 2008 to 2010, three helper
+/// pointers and `m_groupMemberships`. [`decode_base`] reads such an Element
+/// through the graph decoder, which reads every field the schema declares.
+const OLDER_FIELDS: [&str; 5] = [
+    "m_oInternalElementExtrusionHelper",
+    "m_oInternalElementGroupHelper",
+    "m_oInternalElementPatternHelper",
+    "m_groupMemberships",
+    "m_famParamDrivenData",
+];
+
 /// Decode the base prefix of an independently bounded record body. Checks its
 /// declared class inherits Element and the registry's base-field layout matches
 /// the measured contract. Derived fields and deferred pointer bodies are not
@@ -101,18 +113,23 @@ pub fn decode_base(body: &[u8], registry: &Registry) -> Result<ElementBase> {
     );
     let pointers = BASE_POINTERS;
     let ids = BASE_IDS;
-    ensure!(
-        element.fields.len() == 20,
-        "unsupported Element field count"
-    );
+    // Revit 2014 on: the 20 fields of `BASE_POINTERS`, the document access,
+    // `BASE_IDS` and three flags. Revit 2008 to 2013 hold some of
+    // `OLDER_FIELDS` among them too, which the graph decoder reads past.
+    let known: Vec<&Field> = element
+        .fields
+        .iter()
+        .filter(|f| !OLDER_FIELDS.contains(&f.name.as_str()))
+        .collect();
+    ensure!(known.len() == 20, "unsupported Element field count");
     for (i, name) in pointers.iter().enumerate() {
-        let f = &element.fields[i];
+        let f = known[i];
         ensure!(
             f.name == *name && f.base == 14 && f.modifier == if i == 6 { 81 } else { 1 },
             "unsupported Element pointer field {i}"
         );
     }
-    let doc = &element.fields[8];
+    let doc = known[8];
     ensure!(
         doc.name == "m_docAccess" && doc.raw_descriptor == 14 && doc.references.len() == 1,
         "unsupported document access field"
@@ -127,7 +144,7 @@ pub fn decode_base(body: &[u8], registry: &Registry) -> Result<ElementBase> {
         "unsupported document pointer contract"
     );
     for (i, name) in ids.iter().enumerate() {
-        let f = &element.fields[9 + i];
+        let f = known[9 + i];
         ensure!(
             f.name == *name && f.raw_descriptor == 14 && f.references.len() == 1,
             "unsupported Element identity field {i}"
@@ -156,7 +173,7 @@ pub fn decode_base(body: &[u8], registry: &Registry) -> Result<ElementBase> {
     }
     for (i, name) in ["m_locked", "m_moribund", "m_dummy"].iter().enumerate() {
         ensure!(
-            element.fields[17 + i].name == *name && element.fields[17 + i].raw_descriptor == 1,
+            known[17 + i].name == *name && known[17 + i].raw_descriptor == 1,
             "unsupported Element flag layout"
         );
     }

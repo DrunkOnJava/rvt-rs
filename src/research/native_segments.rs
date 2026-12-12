@@ -10,6 +10,16 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{borrow::Cow, io::Read};
 
+/// The partition header word of Revit 2011 (RE-510): its segments are those
+/// of 2012 on with no class tag before them, the marker classes being absent
+/// from its schema. Each is `m_continuationBits`, `m_segmentSize`,
+/// `m_uncompressedSize` and `m_objectCount` (the last two in the other order
+/// from 2012's), the channel and the gzip member, then its size again as a
+/// checkback; a word of 0 where the flags would be starts the opaque
+/// terminal. Revit 2008 to 2010 (words 4 and 5) store a partition as one gzip
+/// member with no segments, which this does not read.
+const TAGLESS_HEADER: u32 = 6;
+
 #[derive(Debug, Clone, Serialize)]
 pub struct GroupSource {
     pub content_key: Option<[u8; 16]>,
@@ -160,10 +170,20 @@ pub fn walk_selected(
             .map(|c| c.tag)
             .ok_or_else(|| anyhow::anyhow!("partition schema class absent: {name}"))
     };
-    let content_tag = tag("ContentMarker")?;
-    let content_key_tag = tag("ContentKey")?;
-    let segment_tag = tag("SegmentMarker")?;
-    let checkback_tag = tag("SegmentCheckback")?;
+    // Revit 2011's schema has none of the marker classes: its partitions
+    // write the same segments with no class tag (see `TAGLESS_HEADER`).
+    let tagless = registry.named("SegmentMarker").is_none()
+        && le_bytes::u32_at(prepared, 0) == Some(TAGLESS_HEADER);
+    let (content_tag, content_key_tag, segment_tag, checkback_tag) = if tagless {
+        (None, None, None, None)
+    } else {
+        (
+            Some(tag("ContentMarker")?),
+            Some(tag("ContentKey")?),
+            Some(tag("SegmentMarker")?),
+            Some(tag("SegmentCheckback")?),
+        )
+    };
     // The 2016 and 2017 schemas have no `SignatureMarker` class and their
     // partitions write none (#421); it is required only where it is met.
     let signature_tag = registry.named("SignatureMarker").map(|c| c.tag);
@@ -177,10 +197,36 @@ pub fn walk_selected(
     let mut content_element_count = None;
     let mut last_size = None;
     let mut active: Option<(GroupSource, Group<'_>)> = None;
+    let mut pending_tagless: Option<(u32, u32, u32, u32)> = None;
     loop {
         let offset = r.pos;
-        let next = r.u16()?;
-        if next == content_tag {
+        if tagless {
+            let flags = r.u32()?;
+            if flags == 0 {
+                // The terminal: what follows is opaque, as after 2012's
+                // terminal content marker.
+                ensure!(active.is_none(), "partition ends in a continued segment");
+                let tail = &prepared[offset..];
+                ensure!(
+                    tail.len() <= crate::compression::REVIT_STORED_PAGE_BYTES,
+                    "partition opaque terminal exceeds one storage page"
+                );
+                stats.trailing_padding_bytes = tail.iter().take_while(|&&v| v == 0).count();
+                stats.opaque_terminal_bytes = tail.len();
+                stats.opaque_terminal_sha256 = Sha256::digest(tail)
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<String>();
+                return Ok(stats);
+            }
+            let size = r.u32()?;
+            let raw = r.u32()?;
+            let count = r.u32()?;
+            // Read below as a tagged segment is, from these four words.
+            pending_tagless = Some((flags, count, size, raw));
+        }
+        let next = if tagless { 0 } else { r.u16()? };
+        if pending_tagless.is_none() && Some(next) == content_tag {
             ensure!(
                 active.is_none(),
                 "content boundary interrupts continued segment"
@@ -192,7 +238,7 @@ pub fn walk_selected(
                 r.u32()?
             } else {
                 ensure!(
-                    token == u32::MAX && r.u16()? == content_key_tag,
+                    token == u32::MAX && Some(r.u16()?) == content_key_tag,
                     "unsupported content key pointer"
                 );
                 let count = r.u32()?;
@@ -215,11 +261,11 @@ pub fn walk_selected(
                 return Ok(stats);
             }
             stats.content_sections += 1;
-        } else if next == segment_tag {
-            let flags = r.u32()?;
-            let count = r.u32()?;
-            let size = r.u32()?;
-            let raw = r.u32()?;
+        } else if pending_tagless.is_some() || Some(next) == segment_tag {
+            let (flags, count, size, raw) = match pending_tagless.take() {
+                Some(words) => words,
+                None => (r.u32()?, r.u32()?, r.u32()?, r.u32()?),
+            };
             if size == 0 {
                 ensure!(
                     flags == 0 && count == 0 && raw == 0 && active.is_none(),
@@ -353,7 +399,15 @@ pub fn walk_selected(
                 }
                 stats.groups += 1;
             }
-        } else if next == checkback_tag {
+            // A tagless segment is followed by its checkback at once.
+            if tagless {
+                ensure!(
+                    last_size == Some(r.u32()?),
+                    "segment checkback mismatch after {offset}"
+                );
+                last_size = None;
+            }
+        } else if Some(next) == checkback_tag {
             ensure!(
                 last_size == Some(r.u32()?),
                 "segment checkback mismatch at {offset}"
