@@ -85,8 +85,9 @@
 //! the `agreeing` rule every copy holds the same value, so any of them is; for
 //! `current` the choice is `native_document::current_partitions`, whose
 //! correctness this test does not measure. Every `BodySource` of the models
-//! has a reader that notes its copy (#1368): a body with none would have to be
-//! added to `COVERAGE` and is reported until it is.
+//! has a reader that notes its copy (#1368), but a railing's that writes no
+//! body (#1635): a body with none would have to be added to `COVERAGE` and
+//! is reported until it is.
 //!
 //! Per model, the counts by body source and reader go to
 //! `value-sources/<model>.json` and `summary.txt` under `CARGO_TARGET_TMPDIR`,
@@ -158,6 +159,9 @@ enum Coverage {
         readers: &'static [&'static str],
         rules: &'static [&'static str],
     },
+    /// The element is written with no body (#1635, RE-509): nothing is drawn,
+    /// so no value needs a source.
+    NoBody,
 }
 
 use Coverage::Recorded;
@@ -185,6 +189,7 @@ const COVERAGE: &[(&str, Coverage)] = &[
     ("partition_element_record_join_trimmed", FRAME),
     ("partition_element_record_join_cut", FRAME),
     ("partition_element_record_column_cut", FRAME),
+    ("none_railing_record_box_withheld", Coverage::NoBody),
     ("partition_wall_centreline", LINE),
     ("partition_wall_centreline_layer_joins", LINE),
     ("partition_wall_tapered_section", LINE),

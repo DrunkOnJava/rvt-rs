@@ -131,6 +131,8 @@ mod project_corpus_smoke;
 mod project_count_fixtures;
 #[path = "../proxy_ports.rs"]
 mod proxy_ports;
+#[path = "../railing_bodies.rs"]
+mod railing_bodies;
 #[path = "../railing_type.rs"]
 mod railing_type;
 #[path = "../re15_geometry_invariants.rs"]
