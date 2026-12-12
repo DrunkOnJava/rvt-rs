@@ -23,7 +23,7 @@ The reporter's model has 60 elements whose IFC class differs from Revit's export
 
 ## 4. The change
 
-- A floor of the Structural Foundations category (`RevitClass` `Floor`) is written as `IfcSlab` with `BASESLAB` (`category_map::FOUNDATION_SLAB`); a family instance or a `ContFooting` of the category stays `IfcFooting`.
+- A floor of the Structural Foundations category (`RevitClass` `Floor`) is written as `IfcSlab` with `BASESLAB` (`category_map::FOUNDATION_SLAB`); a family instance or a `ContFooting` of the category stays `IfcFooting`. Since RE-512 (#2281) a family instance is `IfcSlab` `BASESLAB` too and a `ContFooting` `IfcFooting` `STRIP_FOOTING`, as three Revit exports of `rst_basic` and Snowdon Towers Structural write them.
 - A framing instance whose stored structural usage is 8 is written as `IfcMember` (`category_map::HORIZONTAL_BRACING_MEMBER`), with no `PredefinedType` of its own, since none is measured; every other value stays `IfcBeam`. The usage is read in the pass that already reads the beams' rotations, so the export makes no further pass over the file.
 
 ## 5. Rows, registered on #1841 before the Measure of this change was dispatched, and what the runs read

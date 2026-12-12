@@ -194,3 +194,95 @@ The office's two `NOTDEFINED` stairs were already Revit's and stay so. Revit wri
 Measure run [44589336915](https://github.com/DrunkOnJava/rvt-rs/actions/runs/44589336915), `5e36af9f` against `main` (`69ac3a26`), nordic, r2025, samples, holdout, every scorer: all 120 exports and all 102 `diagnostics.json` are byte-identical, and the same-project gates pass. In `predefined_types_vs_ifc` the office as built and at permit keep 35 of 35 flights (34 `STRAIGHT`, 1 `SPIRAL`) and 16 of 16 stairs with Revit's value, and model 17 keeps `SPIRAL` and `SPIRAL_STAIR`: both measured spiral runs pass the test, model 17's saved by Revit 2025. No open model has a run the narrowing changes, so whether CHL's three now come out `NOTDEFINED` is the reporter's count, with a build of `5e36af9f` (Release binaries run [44589401715](https://github.com/DrunkOnJava/rvt-rs/actions/runs/44589401715)).
 
 Not changed: on the types of six other flights of CHL, Revit writes `USERDEFINED` with an `ElementType` of `NOTDEFINED` where rvt-rs writes `NOTDEFINED`. That rests on one export and is not read on an open model.
+
+## 14. Addendum (2026-12-06): a run's style is its run cell (#2110)
+
+revit-ifc gives a flight type the name of its run's style (`StairsExporter.GetValidatedStairFlightType`, read at the tags `IFC_v19.2.0` and `IFC_v27.3.0.12`, CLEANROOM.md source 5): `STRAIGHT`, `WINDER` or `SPIRAL`, and `NOTDEFINED` for a style the IFC4 enumeration has no member for. The treads' `m_runType` (§10) does not give that style: the BIM4LCA timber office's two runs that Revit 24.0.5 writes `NOTDEFINED` give 0, 1 and 2 across their treads, and the three runs on a reporter's Revit 2027 model whose treads all give 2 are not spirals to Revit (#2046).
+
+Every `StairsRun` record's graph holds exactly one run cell, and its class is the style. The schema's run cell classes are `StairsStraightRunCell`, `StairsSpiralRunCell`, `StairsSketchedRunCell` and `StairsWinderRunCell` (`docs/data/tag-drift-2016-2026.csv`; it also lists `StairsCommonRunCell` and `StairsRunCellBase`, which no run read here holds). The class was found by comparing the office's three groups of runs, and checked against Revit's flight type by Tag on every model with a Revit export that holds stairs ([run 47638192794](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47638192794), `probe_2110_run_types` with `tools/re/run_cells_vs_ifc.py`; every flight paired, none against the reading):
+
+| run cell | Revit's flight type | flights | models |
+|---|---|---:|---|
+| `StairsStraightRunCell` | `STRAIGHT` | 174 | BIM4LCA housing (6 incl. terrain), office and timber office (as built and permit), R2025 models 13 to 16 |
+| `StairsSpiralRunCell` | `SPIRAL` | 5 | BIM4LCA office and timber office (as built and permit), R2025 model 17 |
+| `StairsSketchedRunCell` | `NOTDEFINED` | 4 | BIM4LCA timber office (2 runs, as built and permit) |
+
+On Autodesk's 2024 to 2027 sample projects (20 saves, Snowdon left out; [run 47636845858](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47636845858), whose scorer step failed on an argument while the probe's output is complete) the same probe reads 52 straight cells, 4 sketched and no spiral or winder cell. Each straight run's treads give 0, as §10 reads them, and no sketched run carries a shape. The 4 sketched cells are `rac_basic`'s run 665560, on each save from 2024 to 2027, the only sketched run outside the office. So the sketched style rests on one building with a Revit export, and the 2027 model's runs' cells are not read.
+
+#2110's Revit 2027 rule (`category_map::UNNAMED_FLIGHT_TYPE_USERDEFINED_FROM`) is taken only for a flight type all of whose flights hold a sketched cell; a winder run, which rvt-rs leaves `NOTDEFINED` on every release and Revit names `WINDER`, and a run whose record is not read are left out.
+
+To reproduce the table at the change itself (both the probe and the scorer land with it):
+
+```bash
+gh workflow run measure.yml --ref main -f ref=9ce968404afc1a962b7e52b5bec95e88b5136470 -f base=none -f nordic=true -f r2025=true \
+  -f models="core-interior einhoven re1-* nordic-* r2025-*" \
+  -f probe=probe_2110_run_types -f probe_scorer=run_cells_vs_ifc -f scorers=none
+```
+
+
+## 15. Addendum (2026-12-06): the stair's type, by its runs and landings (#2110)
+
+`tools/re/stair_shapes_vs_ifc.py` takes `probe_2110_run_types`'s output and Revit's export, and reads rvt-rs's export of the same model from beside the probe output (Measure's `keep_ifc`). For every `IfcStair` of Revit's export it counts Revit's stair type, rvt-rs's, the cells of the runs rvt-rs reads under it and the slabs Revit aggregates under it.
+
+On the 15 models with a Revit export that hold stairs ([run 47662618181](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47662618181), the ten BIM4LCA files with stairs and R2025's models 13 to 17), rvt-rs's stair type equals Revit's on every one of the 91 stairs whose runs it reads:
+
+| Revit's and rvt-rs's type | stairs | runs | slabs |
+|---|---:|---|---:|
+| `DOUBLE_RETURN_STAIR` | 36 | three straight | 2 |
+| `STRAIGHT_RUN_STAIR` | 26 | one straight | 0 or 1 |
+| `HALF_TURN_STAIR` | 14 | two straight | 1 |
+| `SPIRAL_STAIR` | 5 | one spiral | 0 or 1 |
+| `NOTDEFINED` | 6 | two straight (the BIM4LCA timber housing, as built and at permit) | 0 |
+| `NOTDEFINED` | 4 | one sketched (the BIM4LCA timber office, as built and at permit) | 0 |
+
+The `IfcStair`s under which rvt-rs reads no run are not stairs: on the concrete housing as built, 29 floors and 2 ladders (`Talotikkaat`), and on the office as built 2 ladders (`Seinätikas`), whose export path isn't read; the other three housing files with stairs have 31 such `IfcStair`s too, and the other three office files 2, not read further.
+
+revit-ifc's `StairsExporter.GetValidatedStairType` (at `IFC_v27.3.0.12`, CLEANROOM.md source 5) counts a straight run as a straight flight unless its path holds more than one line, a sketched run as a straight flight where its path is one line and as a curved one where it is one curve, the stair's landings, and its winder runs, and names the stair from those counts and the flights' directions. Two straight runs with no landing and no winder are `NOTDEFINED` whatever their directions, as on the timber housing.
+
+**Negative, for a Revit 2027 rule.** From 27.3 the exporter writes a stair type it leaves `NOTDEFINED` as `USERDEFINED` (#2110), as it does a flight type (§14). A rule that follows it cannot be keyed on rvt-rs writing `NOTDEFINED`:
+
+- a stair with one sketched run is `STRAIGHT_RUN_STAIR` or `CURVED_RUN_STAIR` to the exporter when the run's path is one line or one curve; the run's record holds its path (below), but rvt-rs's reader doesn't use it to name a flight, so it leaves such a stair `NOTDEFINED` (§16 reads the path's segment count, for the narrower rule a stair with no flight takes);
+- rvt-rs counts a stair's landings from the landing records it decodes, so a landing it does not decode reads as none.
+
+On Autodesk's 2027 samples (Snowdon left out; [run 47664419924](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47664419924)), of the stairs whose runs rvt-rs reads, the only one it writes `NOTDEFINED` is `rac_basic`'s 665557, with one sketched run, whose path §16 reads; two other `rac_basic` stairs carry no type at all (#2309). The two held-out Revit 2027 exports, taken to be by 27.3 or later (#1692), hold one stair between them, `STRAIGHT_RUN_STAIR` on both sides, so no 27.3 export Measure reads holds a stair the exporter leaves unnamed. On CHL (#2110), by HWT-25's count, Revit's export types seven of the eight stairs `USERDEFINED` where rvt-rs writes `NOTDEFINED`; their runs' cells and landings are not measured.
+
+**The sketched path is in the record** (`probe_2110_run_types`, which now prints a sketched run's graph and its cell's fields; [run 47668368297](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47668368297)). A `StairsSketchedRunCell` holds `m_oPathSegments`, pointers to the path's segments, and `m_sketchId`, its sketch. Each of the eight sketched runs §14 counts has three: the timber office's two (3558983 and 3561904) on both its files, and `rac_basic`'s 665560 on its four saves ([run 47671547346](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47671547346) for the timber office at permit and `rac_basic` 2024 to 2026). On the timber office (Revit 2024) the pointers' class tag, 1836, is `GLine` by `docs/data/tag-drift-2016-2026.csv`; the 2027 tag, 1973, has no column there, and `GLine` is the only curve class in any of these runs' graphs, so those are taken to be lines too. Three segments fit Revit leaving the timber office's two stairs `NOTDEFINED`, since a sketched run with more than one segment is neither a straight nor a curved flight to the exporter. No sketched run read has a path of one segment, so nothing yet shows that `m_oPathSegments` is the path the exporter tests.
+
+To reproduce the sketched-path read (the probe as extended, at the commit named):
+
+```bash
+gh workflow run measure.yml --ref main -f ref=627f91d3df14fb029c8f32a520e5468b283205f4 -f base=none -f nordic=true -f samples=true -f sample_years="2027 2027" \
+  -f models="nordic-office-timber-as-built sample-2027-racbasicsampleproject" \
+  -f probe=probe_2110_run_types -f probe_scorer=- -f scorers=none
+```
+
+To reproduce the table (the scorer is at the commit named):
+
+```bash
+gh workflow run measure.yml --ref main -f ref=ec00b2d1276d129b3ab9bd7545c6db2e2c71b4d0 -f base=none -f nordic=true -f r2025=true \
+  -f models="nordic-* r2025-* core-interior einhoven re1-*" \
+  -f probe=probe_2110_run_types -f probe_scorer=stair_shapes_vs_ifc -f keep_ifc=true -f scorers=none
+```
+
+## 16. Addendum (2026-12-06): a stair with no flight, on Revit 2027 saves (#2110)
+
+**Status: positive, narrow.** revit-ifc's `StairsExporter.GetValidatedStairType` (at `IFC_v27.3.0.12`, CLEANROOM.md source 5) names a stair from the flights it counts among the runs `Stairs.GetStairsRuns` lists. A sketched run counts only where its path is one line or one curve, and a straight run only where its path is not several lines. A stair none of whose runs counts, and none spiral, matches none of its cases and stays `NOTDEFINED`, whatever its landings and winders, and `StairsExporter` hands that to the same `IFCExportInfoPair` step that writes it `USERDEFINED` from 27.3 (§14). rvt-rs now writes a stair type `USERDEFINED`, with `NOTDEFINED` as its `ElementType`, on a Revit 2027 save where every stair it types has runs that are all sketched on paths of two or more segments, and no export parameter of the stair or its type sets its type.
+
+Three reads stand behind it:
+
+- **The stored path is the run's centre line.** Each of the eight sketched runs §14 counts holds three lines in `m_oPathSegments` that join end to end into an open chain ([run 47677788692](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47677788692)). Against Revit's own flight body for the BIM4LCA timber office's two runs (`tools/re/sketched_paths_vs_ifc.py`, [run 47679156011](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47679156011)), each line sits 0.670 m, half the run's 1.34 m, inside one of three sides of the body's box, both ends lie on the fourth side, and the inside of the turn is empty. Revit 24.0.5 writes those two stairs `NOTDEFINED`, as a three-segment path gives. On `rac_basic`'s run 665560 the same holds against the body rvt-rs writes (0.598 m from three sides, the turn empty); no Revit export of that file is held.
+- **Every run of a stair is read.** The runs whose records name a stair (`m_stairsId`) are exactly the flights Revit's export aggregates under it on all 91 stairs with flights of the 15 models with a Revit export that hold stairs, with none differing (`tools/re/stair_runs_vs_ifc.py`, [run 47678154339](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47678154339)). A stair's own record does not list its runs (`m_runsAndLandings` is empty on all 103 read), so the rule requires those runs to be exactly the stair's run parts rvt-rs decodes.
+- **Floors and ladders are never taken.** They are written as `IfcStair` but have no runs (§15).
+
+What exercises it: on the models Measure reads, one stair, `rac_basic`'s 665557 on its 2027 save, which no Revit export checks. Its type, 141734, types it alone, and its one run is the sketched 665560. No Revit 2027 export of a stair with a sketched run is held. On #2046's reporter's Revit 2027 model (confidential and not read here), the export they reported on 2026-11-20 writes 7 of its 8 stairs `USERDEFINED` where rvt-rs writes `NOTDEFINED`; their runs' cells are not read, so whether this rule reaches them is not known. A run record whose graph is not decoded, or that names no stair, is counted for no stair, so a stair holding one would look complete to the rule; none of the 91 stairs measured above has one.
+
+To reproduce the two reads (the probe and scorers at the commits named):
+
+```bash
+gh workflow run measure.yml --ref main -f ref=82a809598b2617e01ec3a6c66dbaafa2dbd341ea -f base=none -f nordic=true \
+  -f models="nordic-office-timber-as-built" \
+  -f probe=probe_2110_run_types -f probe_scorer=sketched_paths_vs_ifc -f scorers=none
+gh workflow run measure.yml --ref main -f ref=480d75ce9ea0a0c724d2b26ddbbeb0fc3983e5bb -f base=none -f nordic=true -f r2025=true \
+  -f models="nordic-* r2025-* core-interior einhoven re1-*" \
+  -f probe=probe_2110_run_types -f probe_scorer=stair_runs_vs_ifc -f scorers=none
+```

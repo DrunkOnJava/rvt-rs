@@ -152,8 +152,8 @@ or roots), so it works with a client that offers none of them.
 - stdout carries only JSON-RPC. Logs go to stderr (`--log-level`). The server
   exits with status 0 when the client closes stdin, whenever that happens: after
   a session, after a lone `server/discover` probe (answered before any session
-  exists) or `initialize`, or before anything was sent. A first message that is
-  not a request is a failed start and exits 1.
+  exists) or `initialize`, or before anything was sent. A notification sent
+  before the first request is dropped (rmcp 3.12.1), so it doesn't change that.
 
 ## Handles
 
