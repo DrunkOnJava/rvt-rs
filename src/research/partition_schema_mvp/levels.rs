@@ -11,9 +11,8 @@ pub fn level_element_ids(rf: &mut RevitFile, revit_version: u32) -> Result<BTree
     if !crate::partition_level_records::supports_revit_version(revit_version) {
         return Ok(BTreeSet::new());
     }
-    let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-        Ok(records) => crate::elem_table::declared_ids(&records),
-        Err(_) => return Ok(BTreeSet::new()),
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+        return Ok(BTreeSet::new());
     };
     crate::partition_level_records::scan_partition_level_ids(rf, revit_version, &declared)
 }

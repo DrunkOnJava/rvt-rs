@@ -94,15 +94,21 @@ impl Obj {
 
     /// The field `name`, or none where there is no such field.
     pub fn get(&self, name: &str) -> Option<&Fv> {
-        self.names
-            .iter()
-            .position(|candidate| &**candidate == name)
-            .map(|index| &self.values[index])
+        let index = if self.names.len() <= 8 {
+            self.names
+                .iter()
+                .position(|candidate| &**candidate == name)?
+        } else {
+            self.names
+                .binary_search_by(|candidate| candidate.as_ref().cmp(name))
+                .ok()?
+        };
+        Some(&self.values[index])
     }
 
     /// Whether there is a field `name`.
     pub fn contains_key(&self, name: &str) -> bool {
-        self.names.iter().any(|candidate| &**candidate == name)
+        self.get(name).is_some()
     }
 
     /// The fields, name and value, in order.
