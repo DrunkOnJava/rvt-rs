@@ -344,6 +344,41 @@ pub fn layout(rf: &mut RevitFile) -> Result<ElemTableLayout> {
     Ok(detect_layout(&d))
 }
 
+/// Dense bitset over a `BTreeSet<u32>` of ElementIds for O(1) membership
+/// checks in hot byte-scanner loops. Returns `None` if `ids` is empty or the
+/// `max - min` span exceeds 64M ids (8 MiB), in which case callers fall back
+/// to `BTreeSet::contains`.
+pub(crate) struct IdBitSet {
+    min: u32,
+    max: u32,
+    words: Vec<u64>,
+}
+
+impl IdBitSet {
+    pub(crate) fn from_set(ids: &std::collections::BTreeSet<u32>) -> Option<Self> {
+        let (&min, &max) = (ids.first()?, ids.last()?);
+        let span = (max - min) as usize;
+        if span > 64 * 1024 * 1024 {
+            return None;
+        }
+        let mut words = vec![0u64; (span >> 6) + 1];
+        for &id in ids {
+            let bit = (id - min) as usize;
+            words[bit >> 6] |= 1u64 << (bit & 63);
+        }
+        Some(Self { min, max, words })
+    }
+
+    #[inline]
+    pub(crate) fn contains(&self, id: u32) -> bool {
+        if id < self.min || id > self.max {
+            return false;
+        }
+        let bit = (id - self.min) as usize;
+        (self.words[bit >> 6] >> (bit & 63)) & 1 != 0
+    }
+}
+
 /// Parse all records from Global/ElemTable: the `u32` count at `0x02`
 /// records from `0x06`, at the record size [`detect_layout`] finds, or from
 /// `0x30` on the implicit fallback layout, which reads the same count.

@@ -29,6 +29,7 @@ fn scalars(fields: &Fv) -> String {
     map.iter()
         .map(|(key, value)| {
             let text = match value {
+                Fv::Pointer(_) => "->".to_string(),
                 Fv::Object(inner) if inner.contains_key("pointer_token") => "->".to_string(),
                 Fv::Array(items) => format!("[{}]", items.len()),
                 Fv::Object(_) => {
