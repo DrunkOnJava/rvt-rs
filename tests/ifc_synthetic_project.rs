@@ -502,10 +502,11 @@ fn synthetic_project_emits_valid_ifc4() {
         7,
         "expect 7 extruded solids"
     );
+    // Each of the 4 walls also gets an `Axis` representation.
     assert_eq!(
         step.matches("IFCSHAPEREPRESENTATION(").count(),
-        7,
-        "expect 7 shape representations"
+        11,
+        "expect 11 shape representations (7 bodies + 4 wall axes)"
     );
     assert_eq!(
         step.matches("IFCPRODUCTDEFINITIONSHAPE(").count(),

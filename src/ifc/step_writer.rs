@@ -1265,6 +1265,52 @@ impl StepWriter<'_> {
         );
     }
 
+    /// A wall's `Axis` representation, written as Revit's IFC4 export
+    /// writes it: an `IfcIndexedPolyCurve` of an `IfcCartesianPointList3D`
+    /// in the `Axis` subcontext, `Curve3D`, along the wall's local X axis.
+    /// The profile is centred on the wall's placement, so the line runs
+    /// from minus half to plus half its length. A wall read from its
+    /// record's box can lie along local Y, where the box has no direction
+    /// to say which way its location line runs, so the longer side decides.
+    /// `None` for a non-rectangular profile.
+    fn emit_wall_axis(&mut self, ex: &Extrusion, axis_ctx: usize) -> Option<usize> {
+        use super::entities::ProfileDef;
+
+        let (w_ft, d_ft) = match ex.profile_override {
+            None => (ex.width_feet, ex.depth_feet),
+            Some(ProfileDef::Rectangle {
+                width_feet,
+                depth_feet,
+            }) => (width_feet, depth_feet),
+            Some(_) => return None,
+        };
+        let half = w_ft.max(d_ft) * 0.3048 / 2.0;
+        if half <= 0.0 {
+            return None;
+        }
+        let (a, b) = if w_ft >= d_ft {
+            ((-half, 0.0), (half, 0.0))
+        } else {
+            ((0.0, -half), (0.0, half))
+        };
+        let points = self.id();
+        self.emit_entity(
+            points,
+            format!(
+                "IFCCARTESIANPOINTLIST3D((({:.6},{:.6},0.),({:.6},{:.6},0.)))",
+                a.0, a.1, b.0, b.1
+            ),
+        );
+        let curve = self.id();
+        self.emit_entity(curve, format!("IFCINDEXEDPOLYCURVE(#{points},$,.F.)"));
+        let rep = self.id();
+        self.emit_entity(
+            rep,
+            format!("IFCSHAPEREPRESENTATION(#{axis_ctx},'Axis','Curve3D',(#{curve}))"),
+        );
+        Some(rep)
+    }
+
     /// Emit one `IfcProfileDef` subclass from an [`Extrusion`],
     /// dispatching on [`Extrusion::profile_override`]. Returns the
     /// entity ID of the emitted profile so the caller can wire it
@@ -2701,6 +2747,32 @@ impl StepWriter<'_> {
             ),
         );
 
+        // Revit's `Axis` subcontext, which a wall's `Axis` curve is in; written
+        // only where a wall has a body to give one.
+        let axis_ctx = model
+            .entities
+            .iter()
+            .any(|entity| {
+                matches!(
+                    entity,
+                    super::entities::IfcEntity::BuildingElement {
+                        ifc_type,
+                        extrusion: Some(_),
+                        ..
+                    }
+                        if ifc_type.eq_ignore_ascii_case("IFCWALL")
+                )
+            })
+            .then(|| self.id());
+        if let Some(axis_ctx) = axis_ctx {
+            self.emit_entity(
+                axis_ctx,
+                format!(
+                    "IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Axis','Model',*,*,*,*,#{geom_ctx},$,.GRAPH_VIEW.,$)"
+                ),
+            );
+        }
+
         // Root project.
         let project_name = escape(model.project_name.as_deref().unwrap_or("Untitled"));
         let project_desc = escape(model.description.as_deref().unwrap_or("Exported by rvt-rs"));
@@ -3803,10 +3875,20 @@ impl StepWriter<'_> {
                             items.join(",")
                         ),
                     );
+                    // A wall also gets its `Axis`: consumers that lay walls
+                    // out from their location lines (joins, outlines, room
+                    // bounds) read it rather than guess it from the body.
+                    let axis_rep = axis_ctx
+                        .filter(|_| ifc_type.eq_ignore_ascii_case("IFCWALL"))
+                        .and_then(|axis_ctx| self.emit_wall_axis(ex, axis_ctx));
+                    let reps = match axis_rep {
+                        Some(axis_id) => format!("#{rep_id},#{axis_id}"),
+                        None => format!("#{rep_id}"),
+                    };
                     let prod_shape_id = self.id();
                     self.emit_entity(
                         prod_shape_id,
-                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_ref}))"),
+                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,({reps}{footprint_ref}))"),
                     );
                     Some(prod_shape_id)
                 } else {
