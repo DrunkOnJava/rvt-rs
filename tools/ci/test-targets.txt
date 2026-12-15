@@ -199,6 +199,7 @@ real      value_sources_offsets            corpus=project,nordic,r2025 needs:pro
 real      viewports_against_api            corpus=none
 real      views                            corpus=nordic
 real      walker_to_ifc_integration        corpus=samples,project needs:samples=every_family_release,export_diagnostics_sidecar,export_quality_modes needs:project=einhoven_,production_iter_elements_,diagnostic_ifc_export_,arcwall_2024_
+real      wall_axis                        corpus=project
 real      wall_columns                     corpus=nordic
 real      wall_ends                        corpus=nordic
 real      wall_parameters_2019             corpus=none
