@@ -172,8 +172,9 @@ fn retain_boundary_points(
 
 /// [`retain_boundary_points`] charging its work to `work`, the face's, and refusing the
 /// face once that is past `budget` (#1748): one unit for each edge of a triangle it
-/// tests against a point, and as many more as there are boundary edges where that edge
-/// has to be tested against all of them.
+/// tests against a point, and as many more as there are boundary edges only when that
+/// edge actually contains the omitted point and must be checked against the original
+/// boundary (#2357).
 fn retain_boundary_points_within(
     points: &[[f64; 2]],
     boundary_edges: &BTreeSet<(u32, u32)>,
@@ -200,16 +201,28 @@ fn retain_boundary_points_within(
                 let a = t[edge] as usize;
                 let b = t[(edge + 1) % 3] as usize;
                 let c = t[(edge + 2) % 3];
+                *work += 1;
+                ensure!(*work <= budget, PLANAR_BUDGET_EXCEEDED);
+                let ab = [points[b][0] - points[a][0], points[b][1] - points[a][1]];
+                let ap = [p[0] - points[a][0], p[1] - points[a][1]];
+                let length2 = ab[0] * ab[0] + ab[1] * ab[1];
+                let dot = ap[0] * ab[0] + ap[1] * ab[1];
+                if !(length2 > 1e-24
+                    && cross(points[a], points[b], p).abs() <= 1e-8
+                    && dot > 1e-12
+                    && dot < length2 - 1e-12)
+                {
+                    continue;
+                }
                 let edge_key = (
                     t[edge].min(t[(edge + 1) % 3]),
                     t[edge].max(t[(edge + 1) % 3]),
                 );
-                *work += 1;
                 let on_edge = boundary_edges.contains(&edge_key);
                 if !on_edge {
                     *work += boundary_edges.len() as u64;
+                    ensure!(*work <= budget, PLANAR_BUDGET_EXCEEDED);
                 }
-                ensure!(*work <= budget, PLANAR_BUDGET_EXCEEDED);
                 let boundary_line = on_edge
                     || boundary_edges.iter().any(|(u, v)| {
                         cross(points[*u as usize], points[*v as usize], points[a]).abs() <= 1e-8
@@ -220,22 +233,12 @@ fn retain_boundary_points_within(
                 if !boundary_line {
                     continue;
                 }
-                let ab = [points[b][0] - points[a][0], points[b][1] - points[a][1]];
-                let ap = [p[0] - points[a][0], p[1] - points[a][1]];
-                let length2 = ab[0] * ab[0] + ab[1] * ab[1];
-                let dot = ap[0] * ab[0] + ap[1] * ab[1];
-                if length2 > 1e-24
-                    && cross(points[a], points[b], p).abs() <= 1e-8
-                    && dot > 1e-12
-                    && dot < length2 - 1e-12
-                {
-                    split = Some((
-                        ti,
-                        [t[edge], pi as u32, c],
-                        [pi as u32, t[(edge + 1) % 3], c],
-                    ));
-                    break;
-                }
+                split = Some((
+                    ti,
+                    [t[edge], pi as u32, c],
+                    [pi as u32, t[(edge + 1) % 3], c],
+                ));
+                break;
             }
             if split.is_some() {
                 break;
@@ -3851,10 +3854,11 @@ fn strip_crossings(rings: &[Vec<[f64; 2]>], w0: f64, w1: f64) -> Vec<Vec<[f64; 2
             {
                 let (lo, hi) = if a[0] <= b[0] { (*a, *b) } else { (*b, *a) };
                 // Endpoint tolerance checks that the edge spans the strip.
-                // The midpoint keeps nearby edges outside a narrow strip from
-                // contributing a crossing through that tolerance.
-                if lo[0] > w0 + STRIP_TOL || hi[0] < w1 - STRIP_TOL || lo[0] >= mid || hi[0] <= mid
-                {
+                // The half-open interval [lo, hi) at the midpoint keeps nearby
+                // edges outside a narrow strip from contributing a crossing
+                // through that tolerance while counting a vertex landing
+                // exactly on `mid` once (#2357).
+                if lo[0] > w0 + STRIP_TOL || hi[0] < w1 - STRIP_TOL || lo[0] > mid || hi[0] <= mid {
                     continue;
                 }
                 // A strip edge can fall up to the grid's 1e-12 join outside the ring edge,
@@ -5207,6 +5211,25 @@ mod tests {
             })
             .sum();
         assert!((total - 1.0).abs() < 1e-12);
+        // Skipping the boundary-edge scan for triangle edges that cannot contain
+        // the omitted point keeps work linear in boundary edges per split (#2357).
+        let mut shifted = vec![[0, 5, 6], [0, 4, 5]];
+        let mut shifted_work = 0;
+        retain_boundary_points_within(
+            &points,
+            &edges,
+            &mut shifted,
+            &mut shifted_work,
+            PLANAR_WORK_BUDGET,
+        )
+        .unwrap();
+        // Each omitted point tests the non-matching triangle's 3 edges for 1 unit
+        // each (not 1 + 7 each), so adding a non-matching triangle ahead of the
+        // split triangle adds far less than 3 * 3 * edges.len() work.
+        assert!(
+            shifted_work < used + 20,
+            "shifted_work={shifted_work}, used={used}"
+        );
     }
 
     #[test]
@@ -5321,6 +5344,18 @@ mod tests {
         .unwrap();
         assert!(!triangles.is_empty());
         assert!(vertices.iter().all(|v| (-1e-9..=1. + 1e-9).contains(&v[1])));
+        // A ring vertex landing exactly on a narrow strip's midpoint must be
+        // counted once by the half-open interval [lo, hi), not dropped by both
+        // incident edges (#2357).
+        let mid_vertex_ring = vec![
+            [0., 0.],
+            [1., 0.],
+            [1. + 0.75e-12, 0.5],
+            [1. + 1.5e-12, 1.],
+            [0., 1.],
+        ];
+        let covered = band_area(&[mid_vertex_ring], 0.5, 2.).unwrap();
+        assert!((covered - 1.).abs() < 1e-9, "covered area {covered}");
     }
 
     #[test]
