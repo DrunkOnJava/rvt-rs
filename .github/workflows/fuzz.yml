@@ -123,7 +123,7 @@ jobs:
       # A prebuilt, checksummed binary: compiling cargo-fuzz from source took
       # a large part of each job's setup (C4).
       - name: Install cargo-fuzz
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-fuzz@0.13.2
 
