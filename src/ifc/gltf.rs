@@ -32,9 +32,11 @@
 
 use super::body_geometry::{self, Body, Placement, body_mesh, element_body};
 use super::entities::IfcEntity;
+use super::opening_voids::{Cut, Steps, openings_by_host, subtract};
 use super::pbr::PbrMaterial;
 use super::{IfcModel, MaterialInfo};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 /// Top-level glTF 2.0 JSON document.
 ///
@@ -560,11 +562,21 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
     let mut scene_nodes: Vec<usize> = Vec::new();
     // The openings each element is voided by, cut out of its body: the GLB
     // has no void relation for a viewer to subtract.
-    let openings = super::opening_voids::openings_by_host(model);
-    let steps = super::opening_voids::Steps::new(openings.len());
-    let cut = |entity_index: usize, mesh: body_geometry::Mesh| match openings.get(&entity_index) {
-        Some(voids) => super::opening_voids::subtract(&mesh, voids, &steps).unwrap_or(mesh),
-        None => mesh,
+    let openings = openings_by_host(model);
+    let steps = Steps::new(openings.len());
+    let mut not_cut: BTreeSet<usize> = BTreeSet::new();
+    let mut cut = |entity_index: usize, mesh: body_geometry::Mesh| {
+        let Some(voids) = openings.get(&entity_index) else {
+            return mesh;
+        };
+        match subtract(&mesh, voids, &steps) {
+            Cut::Body(cut) => cut,
+            Cut::Untouched => mesh,
+            Cut::Stopped => {
+                not_cut.insert(entity_index);
+                mesh
+            }
+        }
     };
     for (entity_index, ent) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
@@ -910,7 +922,39 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
     doc.scenes.push(Scene { nodes: vec![root] });
     doc.scene = Some(0);
 
+    for node in &doc.nodes {
+        let (Some(extras), Some(mesh)) = (&node.extras, node.mesh) else {
+            continue;
+        };
+        if not_cut.contains(&extras.entity_index) {
+            if let Some(mesh) = doc.meshes.get_mut(mesh) {
+                let name = node.name.as_deref().unwrap_or_default();
+                mesh.name = Some(format!("{name}{OPENINGS_NOT_CUT}"));
+            }
+        }
+    }
+
     (doc, bin)
+}
+
+/// What the mesh's name ends with where a body is drawn whole because cutting
+/// its openings out would take more work than one body may (#2341). No model
+/// measured has such a body; a file built to make a reader work without end
+/// does, and the GLB says so rather than leave the openings out quietly.
+pub const OPENINGS_NOT_CUT: &str = " (openings not cut: past the work limit)";
+
+/// How many elements of `document` are drawn whole for [`OPENINGS_NOT_CUT`].
+pub fn bodies_not_cut(document: &GltfDocument) -> usize {
+    document
+        .nodes
+        .iter()
+        .filter_map(|node| {
+            let name = document.meshes.get(node.mesh?)?.name.as_deref()?;
+            let element = node.extras.as_ref()?.entity_index;
+            name.ends_with(OPENINGS_NOT_CUT).then_some(element)
+        })
+        .collect::<BTreeSet<_>>()
+        .len()
 }
 
 /// The sRGB colour, and the alpha, an element with no material of its own

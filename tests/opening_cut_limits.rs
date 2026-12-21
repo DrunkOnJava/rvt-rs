@@ -3,12 +3,12 @@
 //! The openings of a body, and their outlines, come from the file. The pieces
 //! they cut a face into grow with the square of their number, so a hostile
 //! file can ask for any amount of work. Past a limit far above what any real
-//! model takes, a body is drawn whole, as one whose openings do not
-//! triangulate is, and every other body of the model is still cut.
+//! model takes, a body is drawn whole and the GLB says so, and every other
+//! body of the model is still cut.
 
 use rvt::ifc::IfcModel;
 use rvt::ifc::entities::{Extrusion, IfcEntity};
-use rvt::ifc::gltf::build_gltf;
+use rvt::ifc::gltf::{GltfDocument, bodies_not_cut, build_gltf};
 
 /// The triangles of a plain box.
 const BOX: usize = 12;
@@ -50,8 +50,7 @@ fn opening(host: usize, [x, y]: [f64; 2], [width, depth]: [f64; 2]) -> IfcEntity
 }
 
 /// The triangles the element at `index` is drawn with.
-fn triangles(model: &IfcModel, index: usize) -> usize {
-    let (doc, _) = build_gltf(model);
+fn triangles(doc: &GltfDocument, index: usize) -> usize {
     doc.nodes
         .iter()
         .filter(|node| {
@@ -88,9 +87,10 @@ fn a_slab_crossed_by_a_thousand_slits_is_drawn_whole() {
             ]
         })
         .collect();
-    let model = model(slits);
-    assert_eq!(triangles(&model, 0), BOX, "the crossed slab is drawn whole");
-    assert!(triangles(&model, 1) > BOX, "the other slab is still cut");
+    let (doc, _) = build_gltf(&model(slits));
+    assert_eq!(triangles(&doc, 0), BOX, "the crossed slab is drawn whole");
+    assert!(triangles(&doc, 1) > BOX, "the other slab is still cut");
+    assert_eq!(bodies_not_cut(&doc), 1, "and the GLB says which");
 }
 
 #[test]
@@ -101,7 +101,8 @@ fn a_slab_with_more_openings_than_are_compared_is_drawn_whole() {
             opening(0, [column * 5.0 - 250.0, row * 5.0 - 125.0], [1.0, 1.0])
         })
         .collect();
-    let model = model(holes);
-    assert_eq!(triangles(&model, 0), BOX, "the crowded slab is drawn whole");
-    assert!(triangles(&model, 1) > BOX, "the other slab is still cut");
+    let (doc, _) = build_gltf(&model(holes));
+    assert_eq!(triangles(&doc, 0), BOX, "the crowded slab is drawn whole");
+    assert!(triangles(&doc, 1) > BOX, "the other slab is still cut");
+    assert_eq!(bodies_not_cut(&doc), 1, "and the GLB says which");
 }

@@ -20,7 +20,7 @@ use super::body_geometry::{Mesh, Placement, Point2, exact_section};
 use super::entities::{Extrusion, IfcEntity, OpeningCut, ProfileDef};
 use crate::vector_math::{cross, dot, sub};
 use std::cell::Cell as Counter;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// Distance within which a point lies on a plane, feet (0.03 mm). Revit
 /// saves an opening that ends at its wall's face a few hundred-thousandths of
@@ -573,12 +573,36 @@ fn push_polygon(mesh: &mut Mesh, polygon: &[[f64; 3]]) {
     }
 }
 
-/// `mesh` with `openings` cut out of it, or `None` where no opening reaches
-/// it or the cut takes more than its steps ([`MAX_BODY_STEPS`]). Every piece a
-/// triangle is clipped into is convex, so it is drawn as a fan; the mesh's
-/// vertices are no longer shared between triangles.
-pub(crate) fn subtract(mesh: &Mesh, openings: &[OpeningPrism], steps: &Steps) -> Option<Mesh> {
+/// What cutting its openings out of a body gave.
+#[derive(Debug)]
+pub(crate) enum Cut {
+    /// The body, cut.
+    Body(Mesh),
+    /// No opening takes anything from the body.
+    Untouched,
+    /// The body has more openings than are compared ([`MAX_BODY_OPENINGS`]), or
+    /// cutting them takes more than its steps ([`MAX_BODY_STEPS`]).
+    Stopped,
+}
+
+/// Cut `openings` out of `mesh`. Every piece a triangle is clipped into is
+/// convex, so it is drawn as a fan; the mesh's vertices are no longer shared
+/// between triangles.
+pub(crate) fn subtract(mesh: &Mesh, openings: &Openings, steps: &Steps) -> Cut {
+    let Openings::Kept(openings) = openings else {
+        return Cut::Stopped;
+    };
     steps.body.set(MAX_BODY_STEPS);
+    match cut(mesh, openings, steps) {
+        Some(Some(mesh)) => Cut::Body(mesh),
+        Some(None) => Cut::Untouched,
+        None => Cut::Stopped,
+    }
+}
+
+/// [`subtract`]: `None` where the steps run out, `Some(None)` where nothing is
+/// taken.
+fn cut(mesh: &Mesh, openings: &[OpeningPrism], steps: &Steps) -> Option<Option<Mesh>> {
     let (mesh_min, mesh_max) = bounds(&mesh.vertices);
     let reaching: Vec<&OpeningPrism> = openings
         .iter()
@@ -589,7 +613,7 @@ pub(crate) fn subtract(mesh: &Mesh, openings: &[OpeningPrism], steps: &Steps) ->
         })
         .collect();
     if reaching.is_empty() {
-        return None;
+        return Some(None);
     }
     let cells: usize = reaching.iter().map(|o| o.cells.len()).sum();
     let mut out = Mesh::default();
@@ -623,7 +647,7 @@ pub(crate) fn subtract(mesh: &Mesh, openings: &[OpeningPrism], steps: &Steps) ->
     // An opening that removes nothing (a hole the body's own profile
     // already has) leaves the body as it was drawn.
     if removed <= REMOVED_SQUARE_FEET {
-        return None;
+        return Some(None);
     }
     // The openings' faces inside the body, facing into the void, less what
     // lies inside another opening.
@@ -648,7 +672,7 @@ pub(crate) fn subtract(mesh: &Mesh, openings: &[OpeningPrism], steps: &Steps) ->
     let unchanged = (signed_volume(&out) - signed_volume(mesh)).abs()
         <= REMOVED_SQUARE_FEET * surface(mesh).max(1.0)
         && (surface(&out) - surface(mesh)).abs() <= REMOVED_SQUARE_FEET * surface(mesh).max(1.0);
-    (!unchanged).then_some(out)
+    Some((!unchanged).then_some(out))
 }
 
 fn triangles_of(mesh: &Mesh) -> impl Iterator<Item = [[f64; 3]; 3]> + '_ {
@@ -671,14 +695,20 @@ fn surface(mesh: &Mesh) -> f64 {
     triangles_of(mesh).map(|t| area(&t)).sum()
 }
 
+/// The openings of one body.
+#[derive(Debug)]
+pub(crate) enum Openings {
+    Kept(Vec<OpeningPrism>),
+    /// More than [`MAX_BODY_OPENINGS`].
+    TooMany,
+}
+
 /// The openings that void each building element, by the element's index in
 /// `model.entities`, in that element's own frame: every opening the STEP
 /// writer writes, where it writes it. A host whose openings coincide keeps
-/// one of each, and one with more than [`MAX_BODY_OPENINGS`] is left out: its
-/// body is drawn whole.
-pub(crate) fn openings_by_host(model: &IfcModel) -> BTreeMap<usize, Vec<OpeningPrism>> {
-    let mut by_host: BTreeMap<usize, Vec<OpeningPrism>> = BTreeMap::new();
-    let mut crowded: BTreeSet<usize> = BTreeSet::new();
+/// one of each.
+pub(crate) fn openings_by_host(model: &IfcModel) -> BTreeMap<usize, Openings> {
+    let mut by_host: BTreeMap<usize, Openings> = BTreeMap::new();
     let placement_of = |index: usize| match model.entities.get(index) {
         Some(IfcEntity::BuildingElement {
             location_feet,
@@ -756,16 +786,17 @@ pub(crate) fn openings_by_host(model: &IfcModel) -> BTreeMap<usize, Vec<OpeningP
             _ => None,
         };
         if let Some((host, prism)) = found {
-            if crowded.contains(&host) {
+            let openings = by_host
+                .entry(host)
+                .or_insert_with(|| Openings::Kept(Vec::new()));
+            let Openings::Kept(list) = openings else {
                 continue;
-            }
-            let list = by_host.entry(host).or_default();
+            };
             if list.iter().any(|known| known.same_as(&prism)) {
                 continue;
             }
             if list.len() == MAX_BODY_OPENINGS {
-                by_host.remove(&host);
-                crowded.insert(host);
+                *openings = Openings::TooMany;
                 continue;
             }
             list.push(prism);
