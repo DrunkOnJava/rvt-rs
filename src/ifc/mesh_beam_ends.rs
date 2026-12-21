@@ -12,9 +12,9 @@
 //!
 //! So such a beam keeps its line, its section and its extrusion, and only its
 //! ends move to the mesh's ([`end_shifts`], [`move_ends`]). A mesh says where
-//! the ends are only where it is the same beam: one closed piece, every corner
-//! of it at one end or the other (a prism cut square, which all 511 are), of
-//! the body's own section.
+//! the ends are only where it is the same beam: one closed piece, a prism cut
+//! square at both ends (which all 511 are), of the body's own section (which
+//! 501 are; the other 10 are sloped beams).
 
 use super::IfcModel;
 use super::body_geometry::Placement;
@@ -24,12 +24,17 @@ use super::entities::{
 use super::mesh_wall_quantities::{one_piece_volume, oriented};
 use super::saved_meshes::{BEAM_ENDS_SOURCE_PROPERTY, SAVED_MESH_BODY_SOURCE};
 use crate::native_saved_mesh::Primitive;
-use crate::vector_math::{dot, sub};
+use crate::vector_math::{cross, dot, sub};
 
 /// How far apart, feet, two ends or two faces may lie and be one: the bar the
 /// scorers hold a body to, ten times what the single precision of a saved
 /// corner can move it 1,000 ft from the origin.
 const SAME_FEET: f64 = 1e-3;
+
+/// A face runs along the beam where its normal's cosine with the beam's
+/// direction is under this (0.06 degrees). The largest on the 511 beams is
+/// 4.4e-6.
+const ALONG_COSINE: f64 = 1e-3;
 
 /// The run of a beam's body, feet: the centre of its section where it starts,
 /// in the model's frame, the direction it runs in, a unit vector, and its
@@ -161,9 +166,15 @@ pub(super) fn end_shifts(entity: &IfcEntity, primitives: &[Primitive]) -> Option
         }
     }
     let (first, last) = span(direction);
-    let square = corners().all(|p| {
-        let along = dot(p, direction);
-        same(along, first) || same(along, last)
+    // Every face is one of the two ends or runs along the beam. Its corners
+    // are not enough to say so: a curved face, a rolled section's fillet, is
+    // saved with corners along its length too.
+    let square = triangles.iter().all(|&(a, b, c)| {
+        let along = [a, b, c].map(|p| dot(sub(p, start), direction));
+        let normal = cross(sub(b, a), sub(c, a));
+        along.iter().all(|&at| same(at, first))
+            || along.iter().all(|&at| same(at, last))
+            || dot(normal, direction).abs() <= ALONG_COSINE * dot(normal, normal).sqrt()
     });
     // Read last: it is the test that costs the most.
     if !square || last - first <= SAME_FEET || one_piece_volume(&triangles).is_none() {
