@@ -570,6 +570,9 @@ pub const SECTION_HEIGHT_PARAMETER: i64 = -1_005_503;
 pub const SECTION_WEB_THICKNESS_PARAMETER: i64 = -1_005_525;
 /// An I-shaped section type's flange thickness (RE-103).
 pub const SECTION_FLANGE_THICKNESS_PARAMETER: i64 = -1_005_524;
+/// The radius of the fillet between an I-shaped section type's web and each
+/// flange (RE-519).
+pub const SECTION_WEB_FILLET_PARAMETER: i64 = -1_005_528;
 /// A section type's centroid, from its left edge (RE-103).
 pub const SECTION_CENTROID_HORIZONTAL_PARAMETER: i64 = -1_005_508;
 /// A section type's centroid, from its bottom edge (RE-103).
@@ -589,6 +592,9 @@ pub struct ISection {
     pub web_feet: f64,
     /// Each flange's thickness.
     pub flange_feet: f64,
+    /// The radius of the fillet between the web and each flange (RE-519); zero
+    /// where the type stores none that fits between them.
+    pub fillet_feet: f64,
 }
 
 /// The I section of each type in `types` (RE-103): a type whose Width,
@@ -669,18 +675,28 @@ pub fn type_i_sections_at(
         return (BTreeMap::new(), ParameterPlaces::new());
     };
     let declared = crate::elem_table::declared_ids(&records);
-    let parameters = BTreeSet::from(I_SECTION_PARAMETERS);
+    let mut parameters = BTreeSet::from(I_SECTION_PARAMETERS);
+    parameters.insert(SECTION_WEB_FILLET_PARAMETER);
     let (lengths, places) = type_lengths_at(rf, &declared, types, &parameters, want_places, narrow);
     let sections = lengths
         .into_iter()
         .filter_map(|(owner, held)| {
             let value = |parameter: i64| held.get(&parameter).copied();
-            let section = ISection {
+            let mut section = ISection {
                 width_feet: value(SECTION_WIDTH_PARAMETER)?,
                 depth_feet: value(SECTION_HEIGHT_PARAMETER)?,
                 web_feet: value(SECTION_WEB_THICKNESS_PARAMETER)?,
                 flange_feet: value(SECTION_FLANGE_THICKNESS_PARAMETER)?,
+                fillet_feet: 0.0,
             };
+            if let Some(fillet) = value(SECTION_WEB_FILLET_PARAMETER) {
+                let fits = fillet > 0.0
+                    && section.web_feet + 2.0 * fillet <= section.width_feet
+                    && 2.0 * (section.flange_feet + fillet) <= section.depth_feet;
+                if fits {
+                    section.fillet_feet = fillet;
+                }
+            }
             let centred = |centroid: f64, extent: f64| {
                 (centroid - extent / 2.0).abs() <= SECTION_CENTROID_TOLERANCE_FEET
             };
