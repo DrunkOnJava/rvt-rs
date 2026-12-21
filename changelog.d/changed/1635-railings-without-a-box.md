@@ -6,5 +6,5 @@
   railing keeps its placement, storey, stair and properties; its `BodySource`
   is `none_railing_record_box_withheld` and its `SavedMeshRefusal` says why
   the mesh was not drawn. Railings of Revit 2022 and earlier, whose saved
-  graphics are not read, have no body either. Nothing else in the export
-  changes.
+  graphics are not read, have no body either, and with `--no-saved-meshes` no
+  railing has one. Nothing else in the export changes.
