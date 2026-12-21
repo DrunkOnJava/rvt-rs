@@ -74,7 +74,7 @@ use super::mesh_volume::{
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
     partner_ends, partners_the_boxes_missed, prism_along,
 };
-use super::mesh_wall_ends::{self, WallPrism};
+use super::mesh_wall_ends::{self, WallMesh, WallPrism};
 use super::mesh_wall_quantities::{
     OpeningBox, WallFrame, WallMeshQuantities, wall_mesh_quantities,
 };
@@ -757,8 +757,10 @@ fn attach_impl(
     let mut column_heights: Vec<(usize, f64)> = Vec::new();
     // RE-388: what the mesh of each wall gives of its quantities.
     let mut wall_quantities: Vec<(usize, WallMeshQuantities)> = Vec::new();
-    // RE-520: where the mesh of each one-layer wall stands it.
+    // RE-520: where the mesh of each one-layer wall stands it, and the walls an
+    // opening is written in.
     let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
+    let opened_walls = opened_hosts(model);
     // #1046: what a wall's mesh needs besides itself to be read as a vertical
     // prism less the openings rvt-rs cuts in it, the wall's own axes and the
     // boxes of those openings, and whether its base is joined to a roof, floor
@@ -812,6 +814,7 @@ fn attach_impl(
                 }
                 return Ok(());
             }
+            let mut mesh_body: Option<[usize; 1]> = None;
             if let Some([index]) = walls.get(&element.identity.element_id).map(Vec::as_slice) {
                 let held = wall_openings.get(index);
                 let frame = held.map_or(WallFrame { turn: 0.0 }, |held| held.frame);
@@ -827,12 +830,22 @@ fn attach_impl(
                     if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
                         wall_quantities.push((*index, found));
                     }
-                    if let Some(stands) = mesh_wall_ends::read(model, *index, primitives) {
-                        wall_stands.push((*index, stands));
+                    let opened = opened_walls.contains(index);
+                    match mesh_wall_ends::read(model, *index, primitives, opened) {
+                        Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
+                        // Never a wall that embeds a curtain wall, which has a
+                        // rule of its own.
+                        Some(WallMesh::Other)
+                            if partial_refusal(&element.meshes).is_none()
+                                && !hosts.contains_key(&element.identity.element_id) =>
+                        {
+                            report.candidates += 1;
+                            mesh_body = Some([*index]);
+                        }
+                        _ => {}
                     }
                 }
             }
-            let mut mesh_body: Option<[usize; 1]> = None;
             if let Some([index]) = beam_lines
                 .get(&element.identity.element_id)
                 .map(Vec::as_slice)
@@ -1111,7 +1124,7 @@ fn attach_impl(
     move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
     add_wall_quantities(model, &wall_quantities);
-    mesh_wall_ends::stand(model, wall_stands);
+    mesh_wall_ends::stand(model, &wall_stands);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
@@ -2770,6 +2783,26 @@ fn plain_or_stepped(solid_shape: &Option<SolidShape>, property_set: &Option<Prop
         }
         _ => false,
     }
+}
+
+/// The elements an opening is written in, by index: whatever another element is
+/// hosted in, and whatever an opening of its own cuts.
+fn opened_hosts(model: &IfcModel) -> BTreeSet<usize> {
+    model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::BuildingElement {
+                host_element_index: Some(host),
+                ..
+            }
+            | IfcEntity::VoidOpening { host, .. }
+            | IfcEntity::WallProfileOpening { host, .. }
+            | IfcEntity::HostedCutOpening { host, .. }
+            | IfcEntity::WallCutOpening { host, .. } => Some(*host),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The walls that embed a curtain wall (`WallEmbedWallGStep`), ElementId to

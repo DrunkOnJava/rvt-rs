@@ -7,20 +7,29 @@
 //! the export cuts each layer at its own place at a corner (RE-71), where the
 //! mesh ends flat, so such a wall keeps the body it has.
 //!
-//! So where the mesh of a one-layer wall drawn as a plain box is one closed
-//! piece with upright sides, between the box's own two faces, the wall stands
-//! where the mesh does ([`read`]): each end on the mesh's end face, square or
-//! slanted, and its base and top at the mesh's. An end moves only where the
-//! mesh ends in one whole face, over the wall's full thickness and height. One
-//! that is cut away over a part of its height would be drawn too long.
+//! So where the mesh of a one-layer wall is one closed piece, between the two
+//! faces of the wall's own box ([`read`]):
+//!
+//! - **A mesh with upright sides and straight ends** stands a wall drawn as a
+//!   plain box where the mesh does: each end on the mesh's end face, square or
+//!   slanted, and its base and top at the mesh's. An end moves only where the
+//!   mesh ends in one whole face, over the wall's full thickness and height. One
+//!   that is cut away over a part of its height would be drawn too long.
+//! - **Any other mesh** that is not the body drawn (a sloped top, a stepped end,
+//!   a hole nothing explains) is the wall's body, and the wall is drawn from it.
+//!   Not where an opening is written in the wall for a door, a window or
+//!   anything else: the mesh has that hole already, and the wall would be cut
+//!   twice.
 //!
 //! On the eight large BIM4LCA models, Snowdon Towers and Autodesk's `rst_basic`
 //! and `rme_basic` samples saved by Revit 2023, 2024 and 2026, against Revit's
-//! own exports, that moves 208 walls. 193 of them become Revit's within
-//! 0.001 ft at five heights, and none ends further from Revit's than before.
+//! own exports, the first moves 208 walls. 193 of them become Revit's within
+//! 0.001 ft at five heights, and none ends further from Revit's than before. Of
+//! the 77 other walls whose mesh is one closed piece, the mesh is Revit's body
+//! in every cut and in volume on 71, and has its volume on five of the rest.
 
 use super::IfcModel;
-use super::body_geometry::{Placement, Point2};
+use super::body_geometry::{Placement, Point2, body_mesh, element_body};
 use super::entities::{IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
 use super::export_content::WALL_CENTRELINE_BODY_SOURCE;
 use super::mesh_wall_quantities::{Triangle, one_piece_volume, oriented};
@@ -42,17 +51,44 @@ const LEVEL_COSINE: f64 = 1.0 - 1e-6;
 /// wall to end there over its whole thickness and height.
 const WHOLE_FACE: f64 = 1.0 - 1e-3;
 
-/// Where the saved mesh stands a wall, feet, in the wall's own axes.
+/// How far apart, relative, the volumes of two bodies may be and be one.
+const SAME_VOLUME: f64 = 1e-3;
+
+/// What the saved mesh of a one-layer wall says of a body that is not it.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum WallMesh {
+    /// The same wall, standing elsewhere.
+    Stands(WallPrism),
+    /// Another shape: the mesh itself is the wall's body.
+    Other,
+}
+
+/// Where the saved mesh stands a wall between two straight ends, feet: along the
+/// wall from the middle of its box, on its right face and on its left one, and
+/// above its base. What is within [`SAME_FEET`] of the box is the box's.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct WallPrism {
-    /// The corners of its plan, anticlockwise, where an end of it is not the
-    /// box's.
-    plan: Option<Vec<Point2>>,
-    /// Its base and its top above the wall's placement.
+    start: [f64; 2],
+    end: [f64; 2],
     heights: [f64; 2],
 }
 
-/// A wall drawn as a plain box, and the run of it: along its longer side, from
+impl WallPrism {
+    fn is_box(&self, wall: &WallBox) -> bool {
+        self.plan_is_box(wall) && self.heights == [0.0, wall.height]
+    }
+
+    fn plan_is_box(&self, wall: &WallBox) -> bool {
+        self.start == [-wall.half_length; 2] && self.end == [wall.half_length; 2]
+    }
+
+    fn volume(&self, wall: &WallBox) -> f64 {
+        let along = (self.end[0] - self.start[0] + self.end[1] - self.start[1]) / 2.0;
+        along * 2.0 * wall.half_width * (self.heights[1] - self.heights[0])
+    }
+}
+
+/// The box a wall is drawn from, and the run of it: along its longer side, from
 /// its middle.
 struct WallBox {
     placement: Placement,
@@ -60,17 +96,19 @@ struct WallBox {
     half_length: f64,
     half_width: f64,
     height: f64,
+    /// Whether the box is the body, with nothing cut from it.
+    plain: bool,
 }
 
 impl WallBox {
-    /// The box of the wall at `index`, or none for one that is not drawn as a
-    /// plain box from its line or its record, or whose type is not one layer.
+    /// The box of the wall at `index`, or none for one that is not drawn from
+    /// its line or its record as a box, or whose type is not one layer.
     fn of(model: &IfcModel, index: usize) -> Option<WallBox> {
         let IfcEntity::BuildingElement {
             location_feet,
             rotation_radians,
             extrusion: Some(body),
-            solid_shape: None,
+            solid_shape,
             material_layer_set_index: Some(set),
             property_set: Some(own),
             ..
@@ -78,7 +116,7 @@ impl WallBox {
         else {
             return None;
         };
-        let plain = body.profile_override.is_none()
+        let one_layer = body.profile_override.is_none()
             && model.material_layer_sets.get(*set)?.layers.len() == 1
             && own.properties.iter().any(|property| {
                 property.name == "BodySource"
@@ -95,12 +133,13 @@ impl WallBox {
         let sized = [length, width, body.height_feet]
             .iter()
             .all(|size| size.is_finite() && *size > SAME_FEET);
-        (plain && sized).then(|| WallBox {
+        (one_layer && sized).then(|| WallBox {
             placement: Placement::new(*location_feet, *rotation_radians),
             along_x,
             half_length: length / 2.0,
             half_width: width / 2.0,
             height: body.height_feet,
+            plain: solid_shape.is_none(),
         })
     }
 
@@ -135,10 +174,26 @@ fn settled(value: f64, held: f64) -> f64 {
     }
 }
 
-/// Where the saved mesh `primitives` stands the wall at `index` (see the
-/// module's documentation), or none where the mesh cannot say, or says what the
-/// wall's box has already.
-pub(super) fn read(model: &IfcModel, index: usize, primitives: &[Primitive]) -> Option<WallPrism> {
+fn same(a: f64, b: f64) -> bool {
+    (a - b).abs() <= SAME_FEET
+}
+
+/// The least and the greatest of `values`.
+fn span(values: impl Iterator<Item = f64>) -> (f64, f64) {
+    values.fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
+        (low.min(v), high.max(v))
+    })
+}
+
+/// What the saved mesh `primitives` of the wall at `index` says of the body it
+/// is drawn as (see the module's documentation): none where the mesh cannot
+/// say, or is that body. `opened` says that an opening is written in the wall.
+pub(super) fn read(
+    model: &IfcModel,
+    index: usize,
+    primitives: &[Primitive],
+    opened: bool,
+) -> Option<WallMesh> {
     let wall = WallBox::of(model, index)?;
     let mut triangles: Vec<Triangle> = Vec::new();
     for primitive in primitives {
@@ -146,31 +201,90 @@ pub(super) fn read(model: &IfcModel, index: usize, primitives: &[Primitive]) -> 
             triangles.push((wall.local(a), wall.local(b), wall.local(c)));
         }
     }
-    let corners = || triangles.iter().flat_map(|&(a, b, c)| [a, b, c]);
-    let span = |points: &mut dyn Iterator<Item = f64>| {
-        points.fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
-            (low.min(v), high.max(v))
-        })
-    };
-    let same = |a: f64, b: f64| (a - b).abs() <= SAME_FEET;
-    let half = wall.half_width;
-    let (right, left) = span(&mut corners().map(|p| p[1]));
-    if !same(right, -half) || !same(left, half) {
+    let (right, left) = span(corners(&triangles).map(|p| p[1]));
+    if !same(right, -wall.half_width) || !same(left, wall.half_width) {
         return None;
     }
+    let stands = prism(&wall, &triangles).filter(|_| wall.plain);
+    if opened && stands.as_ref().is_none_or(|found| found.is_box(&wall)) {
+        return None;
+    }
+    // Asked once the rest leaves something to say: it costs the most.
+    let volume = one_piece_volume(&triangles)?;
+    match stands {
+        // The mesh is less what its openings take, so its volume says nothing.
+        Some(found) if opened => Some(WallMesh::Stands(found)),
+        Some(found) if same_volume(found.volume(&wall), volume) => {
+            (!found.is_box(&wall)).then_some(WallMesh::Stands(found))
+        }
+        _ => (!drawn_as(model, index, &wall, &triangles, volume)).then_some(WallMesh::Other),
+    }
+}
+
+fn same_volume(held: f64, volume: f64) -> bool {
+    (held - volume).abs() <= SAME_VOLUME * volume
+}
+
+fn corners(triangles: &[Triangle]) -> impl Iterator<Item = [f64; 3]> + '_ {
+    triangles.iter().flat_map(|&(a, b, c)| [a, b, c])
+}
+
+/// Whether the body the wall is drawn as has the mesh's volume and its extents.
+fn drawn_as(
+    model: &IfcModel,
+    index: usize,
+    wall: &WallBox,
+    triangles: &[Triangle],
+    volume: f64,
+) -> bool {
+    let Some(body) = model
+        .entities
+        .get(index)
+        .and_then(|entity| element_body(entity, &model.representation_maps))
+        .and_then(body_mesh)
+    else {
+        return false;
+    };
+    let at = |i: u32| {
+        body.vertices
+            .get(i as usize)
+            .map(|p| wall.local(wall.placement.apply(*p)))
+    };
+    let drawn: Option<Vec<Triangle>> = body
+        .triangles
+        .iter()
+        .map(|&[a, b, c]| Some((at(a)?, at(b)?, at(c)?)))
+        .collect();
+    let Some(drawn) = drawn else {
+        return false;
+    };
+    let held: f64 = drawn
+        .iter()
+        .map(|&(a, b, c)| dot(a, cross(b, c)))
+        .sum::<f64>()
+        / 6.0;
+    same_volume(held.abs(), volume)
+        && (0..3).all(|axis| {
+            let (low, high) = span(corners(triangles).map(|p| p[axis]));
+            let (from, to) = span(corners(&drawn).map(|p| p[axis]));
+            same(low, from) && same(high, to)
+        })
+}
+
+/// Where `triangles`, the mesh of `wall` in the wall's own axes, stand it: none
+/// where a side is not upright, an end is not straight, or one that is not the
+/// box's is not one whole face.
+fn prism(wall: &WallBox, triangles: &[Triangle]) -> Option<WallPrism> {
+    let corners = || corners(triangles);
+    let half = wall.half_width;
     // Where the two faces start and end along the wall: the ends run straight
     // between them.
-    let on_right = span(&mut corners().filter(|p| same(p[1], -half)).map(|p| p[0]));
-    let on_left = span(&mut corners().filter(|p| same(p[1], half)).map(|p| p[0]));
-    let (low, high) = span(&mut corners().map(|p| p[2]));
+    let on_right = span(corners().filter(|p| same(p[1], -half)).map(|p| p[0]));
+    let on_left = span(corners().filter(|p| same(p[1], half)).map(|p| p[0]));
+    let (low, high) = span(corners().map(|p| p[2]));
     let start = [on_right.0, on_left.0].map(|at| settled(at, -wall.half_length));
     let end = [on_right.1, on_left.1].map(|at| settled(at, wall.half_length));
     let heights = [settled(low, 0.0), settled(high, wall.height)];
-    let start_moves = start != [-wall.half_length; 2];
-    let end_moves = end != [wall.half_length; 2];
-    if !(start_moves || end_moves || heights != [0.0, wall.height]) {
-        return None;
-    }
     let at =
         |line: [f64; 2], p: [f64; 3]| line[0] + (p[1] + half) / (2.0 * half) * (line[1] - line[0]);
     if corners().any(|p| p[0] < at(start, p) - SAME_FEET || p[0] > at(end, p) + SAME_FEET) {
@@ -178,7 +292,7 @@ pub(super) fn read(model: &IfcModel, index: usize, primitives: &[Primitive]) -> 
     }
     let mut on_start = 0.0;
     let mut on_end = 0.0;
-    for &(a, b, c) in &triangles {
+    for &(a, b, c) in triangles {
         let normal = cross(sub(b, a), sub(c, a));
         let doubled = dot(normal, normal).sqrt();
         let rise = normal[2].abs();
@@ -195,49 +309,52 @@ pub(super) fn read(model: &IfcModel, index: usize, primitives: &[Primitive]) -> 
             on_end += doubled / 2.0;
         }
     }
-    let whole = |line: [f64; 2], held: f64| {
-        held >= WHOLE_FACE * (line[1] - line[0]).hypot(2.0 * half) * (high - low)
+    let whole = |line: [f64; 2], boxed: f64, held: f64| {
+        line == [boxed; 2]
+            || held >= WHOLE_FACE * (line[1] - line[0]).hypot(2.0 * half) * (high - low)
     };
-    if (start_moves && !whole(start, on_start)) || (end_moves && !whole(end, on_end)) {
-        return None;
-    }
-    // The closed piece is asked last: it is the test that costs the most.
-    one_piece_volume(&triangles)?;
-    Some(WallPrism {
-        plan: (start_moves || end_moves).then(|| {
-            vec![
-                wall.plan_point(start[0], -half),
-                wall.plan_point(end[0], -half),
-                wall.plan_point(end[1], half),
-                wall.plan_point(start[1], half),
-            ]
-        }),
-        heights,
-    })
+    (whole(start, -wall.half_length, on_start) && whole(end, wall.half_length, on_end)).then_some(
+        WallPrism {
+            start,
+            end,
+            heights,
+        },
+    )
 }
 
 /// Stand each wall of `found`, an index into the entities and what [`read`]
 /// gave for it, where its mesh does, and say so in its record's properties. The
 /// wall keeps its placement, which its openings are placed by, and its
 /// quantities, which the mesh gives already (RE-388).
-pub(super) fn stand(model: &mut IfcModel, found: Vec<(usize, WallPrism)>) {
-    for (index, WallPrism { plan, heights }) in found {
+pub(super) fn stand(model: &mut IfcModel, found: &[(usize, WallPrism)]) {
+    for (index, stands) in found {
+        let Some(wall) = WallBox::of(model, *index).filter(|wall| wall.plain) else {
+            continue;
+        };
         let Some(IfcEntity::BuildingElement {
             extrusion: Some(body),
-            solid_shape: solid @ None,
+            solid_shape,
             property_set: Some(own),
             ..
-        }) = model.entities.get_mut(index)
+        }) = model.entities.get_mut(*index)
         else {
             continue;
         };
-        let [base, top] = heights;
-        let outline = plan.map(|points| ProfileDef::ArbitraryClosed { points });
+        let half = wall.half_width;
+        let outline = (!stands.plan_is_box(&wall)).then(|| ProfileDef::ArbitraryClosed {
+            points: vec![
+                wall.plan_point(stands.start[0], -half),
+                wall.plan_point(stands.end[0], -half),
+                wall.plan_point(stands.end[1], half),
+                wall.plan_point(stands.start[1], half),
+            ],
+        });
+        let [base, top] = stands.heights;
         if base == 0.0 {
             body.height_feet = top;
             body.profile_override = outline;
         } else {
-            *solid = Some(SolidShape::PlacedExtrusion {
+            *solid_shape = Some(SolidShape::PlacedExtrusion {
                 profile: outline.unwrap_or(ProfileDef::Rectangle {
                     width_feet: body.width_feet,
                     depth_feet: body.depth_feet,
