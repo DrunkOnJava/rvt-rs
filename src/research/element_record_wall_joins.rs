@@ -1284,8 +1284,9 @@ pub enum CornerEnd {
 ///   element but a wall cuts `wall`;
 /// - the deciding walls' faces agree;
 /// - `wall` has one layer, or has several and stops against walls of one
-///   layer each: against a layered wall, Revit's layers nest and a rule for
-///   the outermost does not give the others (RE-322 section 5).
+///   layer each, or meets the wall that continues it flush (RE-521): against a
+///   layered wall, Revit's layers nest and a rule for the outermost does not
+///   give the others (RE-322 section 5).
 ///
 /// A mitre (`m_wallJoinType` 1) of two single-layer walls whose lines end at
 /// one point at right angles ends each on the line through the outer corner,
@@ -1458,9 +1459,6 @@ fn corner_end(
             partner,
         });
     }
-    if layered_wall {
-        return None;
-    }
     let later = &corner[itself + 1..];
     let first_perpendicular = itself
         + 1
@@ -1478,6 +1476,10 @@ fn corner_end(
             reach_feet: 0.0,
             partner: None,
         });
+    }
+    // Run through a layered corner, each layer ends on its own line.
+    if layered_wall {
+        return None;
     }
     let later_walls: Vec<&CornerMember> = later
         .iter()
