@@ -51,7 +51,7 @@ Structured schema metrics do **not** show a 48% loss under control. Inflate-leng
 
 ## Prior maintainer note (2026-08-28) — updated interpretation
 
-The 2026-08-28 probe correctly observed Formats length regression under naive strip and deferred default enablement. Wave 1 adds the **partition chunk oracle**, which independently confirms Steffen/reviter on redistributable data. Default wiring remains a Wave 2 change under the framing contract.
+The 2026-08-28 probe correctly observed Formats length regression under naive strip and deferred default enablement. Wave 1 adds the **partition chunk oracle**, which independently confirms Steffen's report on redistributable data. Default wiring remains a Wave 2 change under the framing contract.
 
 ## Artifacts
 

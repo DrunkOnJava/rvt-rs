@@ -122,19 +122,29 @@ forbidden source, the reviewer:
 
 ## Correction notes
 
-**2026-12-21: the size of a stored page.** A comment in
-`src/compression.rs` and four notes of August 2026 cited another
-project's analysis of ODA's loader as support for the size of a stored
-page (65,249 bytes, the last 353 not data), and two of them and the
-comment named a class of ODA's library. An analysis of that library is
-not an accepted source, so it should not have been cited. rvt-rs's code
-was written from @STE1200's report in
-[Discussion #112](https://github.com/DrunkOnJava/rvt-rs/discussions/112),
-which checked the layout against the checksums that two Revit files hold
-of their own data. The citations are gone, and
-[RE-518](reports/element-framing/RE-518-stored-pages-from-bytes.md)
-derives the layout again from the bytes of two public files, with none
-assumed. No other rule in rvt-rs cites that analysis.
+**2026-12-21: how rvt-rs knows that streams are stored in pages.** The
+commit that added this rule (`5fba7ec9`, 2026-08-28) and four notes of
+that week cited another project's analysis of ODA's loader, and named a
+class of ODA's library. An analysis of that library is not an accepted
+source, so it should not have been used. It was cited for three things:
+
+- the size of a page, 65,249 bytes of which the last 353 are not data.
+  @STE1200 had reported the same a week earlier in
+  [Discussion #112](https://github.com/DrunkOnJava/rvt-rs/discussions/112),
+  checked against the checksums that two Revit files hold of their own
+  data;
+- that a last, shorter page has no such tail;
+- which streams are stored in pages.
+
+[RE-518](reports/element-framing/RE-518-stored-pages-from-bytes.md) now
+derives all three from the bytes of public files: the size by trying 5.7
+million layouts blind on each of two files, the last page and the
+streams by the files' own checksums. The code that picks the streams is
+rewritten from that report, and the citations are gone. Two streams,
+`Global/History` and `Global/PartitionTable`, are shorter than a page in
+every file we have, so the rule does nothing to them and nothing tests
+it there. A search of the repository finds that analysis cited nowhere
+else.
 
 ## Why this matters
 

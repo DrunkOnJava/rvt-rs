@@ -153,39 +153,31 @@ fn clean_stream_path(path: &str) -> &str {
     clean.trim_start_matches('/')
 }
 
-/// Whether production inflate wrappers strip checksum-page trailers.
+/// Whether a stream is stored in pages, so that the inflate wrappers strip the
+/// tail of each full one: `Formats/Latest`, every stream of the `Global`
+/// storage and every partition, the streams that hold gzip members.
 ///
-/// `Partitions/*`, the listed `Global/*` streams and, since #410,
-/// `Formats/Latest` (issue #151 / Discussion #112). `Formats/Latest` was left
-/// out at first because stripping it lowered an opportunistic class-name
-/// count; that count was drift garbage. With the strip, every file of one
-/// Revit release inflates to the byte-identical schema, family or project,
-/// and without it no two do (`probes/examples/probe_schema_page_strip.rs`).
-///
-/// `ProjectInformation`, `PartAtom`, `BasicFileInfo`, and preview streams are
-/// never gated — they are not routed through the paged gzip reader.
+/// The files say so themselves (RE-518). A member that crosses a tail matches
+/// its own CRC32 and length only with the tail left out, and in 26 public files
+/// that holds of every stream of these longer than a page. `Global/History` and
+/// `Global/PartitionTable` are never that long there, so for them the rule has
+/// had nothing to act on. A file's other streams (`BasicFileInfo`, `PartAtom`,
+/// the preview) hold no gzip member and are left as they are.
 ///
 /// Raw [`inflate_at`] / [`inflate_all_chunks`] never strip; only
 /// [`prepare_stream_for_inflate`] / [`inflate_stream_at`] /
-/// [`inflate_stream_auto`] / [`inflate_all_chunks_for_stream`] consult this gate.
+/// [`inflate_stream_auto`] / [`inflate_all_chunks_for_stream`] ask this.
 pub fn is_checksum_paged_stream(path: &str) -> bool {
     let clean = clean_stream_path(path);
-    if let Some(rest) = clean
-        .strip_prefix("Partitions/")
-        .or_else(|| clean.strip_prefix("partitions/"))
-    {
-        return !rest.is_empty() && !rest.contains('/');
-    }
-    matches!(
-        clean,
-        "Formats/Latest"
-            | "Global/ContentDocuments"
-            | "Global/DocumentIncrementTable"
-            | "Global/ElemTable"
-            | "Global/History"
-            | "Global/Latest"
-            | "Global/PartitionTable"
-    )
+    let stream_of = |storage: &str| {
+        clean
+            .strip_prefix(storage)
+            .is_some_and(|name| !name.is_empty() && !name.contains('/'))
+    };
+    clean == "Formats/Latest"
+        || stream_of("Global/")
+        || stream_of("Partitions/")
+        || stream_of("partitions/")
 }
 
 /// The streams [`is_checksum_paged_stream`] names, for the probes and research
@@ -202,9 +194,9 @@ pub fn is_revit_paged_loader_candidate(path: &str) -> bool {
 
 /// Remove each complete stored page's checksum trailer.
 ///
-/// The last short page has no trailer and is kept in full: every member that
-/// ends in one matches its own CRC32 so (RE-518). Call this on **stored** CFB
-/// bytes for [`is_checksum_paged_stream`] paths **before** [`inflate_at`] /
+/// The last short page has no tail and is kept in full: a member that ends in
+/// one matches its own CRC32 so (RE-518). Call this on **stored** CFB bytes
+/// for [`is_checksum_paged_stream`] paths **before** [`inflate_at`] /
 /// [`inflate_all_chunks`]. Do **not** run this on writer identity copies —
 /// [`crate::reader::RevitFile::read_stream`] returns stored bytes unchanged.
 pub fn strip_revit_page_checksums(data: &[u8]) -> Vec<u8> {

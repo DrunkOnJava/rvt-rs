@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-21
 **Issues:** #151 and Discussion #112 (the first report, by @STE1200), #410 (`Formats/Latest`)
-**Status:** positive. The layout rvt-rs has read since August is the only one of 5.7 million that fits, on each of two files.
+**Status:** positive. The layout rvt-rs has read since August is the only one of 5.7 million that fits, on each of two files, and the files' own checksums say which streams have it.
 **Tool:** `tools/re/stored_page_from_bytes.py`
 
 ## 1. The question
@@ -22,25 +22,29 @@ Take a stream a little longer than one page, so that one tail lies in it. Leave 
 
 64,896 and 353 make the page of 65,249 bytes. The two files are of different releases and kinds, and the streams hold different things.
 
-## 3. Which streams are stored in pages
+## 3. Which streams are stored in pages, and the last short page
 
-In 19 files (11 releases of Autodesk's family sample, Core Interior, Einhoven, the four RE1 models, the `rst_basic` sample above and the BIM4LCA office as built), the gzip members that match their own CRC32 and length, in streams longer than a page and up to 24 MB:
+In 26 public files (11 releases of Autodesk's family sample, Core Interior, Einhoven, the four RE1 models, the `rst_basic` sample above and the eight large BIM4LCA models), the gzip members that match their own CRC32 and length, in streams longer than a page and up to 24 MB:
 
 | stream | streams | members that match as stored | with the tails left out |
 |---|---:|---:|---:|
-| `Formats/Latest` | 19 | 0 | 19 |
-| `Global/ContentDocuments` | 7 | 0 | 7 |
-| `Global/ElemTable` | 3 | 0 | 3 |
-| `Global/Latest` | 8 | 0 | 8 |
-| `Partitions/NN` | 27 | 3,237 | 4,205 |
+| `Formats/Latest` | 26 | 0 | 26 |
+| `Global/ContentDocuments` | 14 | 0 | 14 |
+| `Global/DocumentIncrementTable` | 4 | 0 | 4 |
+| `Global/ElemTable` | 10 | 0 | 10 |
+| `Global/Latest` | 15 | 0 | 15 |
+| `Partitions/NN` | 144 | 7,455 | 10,018 |
 
-The four kinds with one member each go from none to all. A partition holds many members, and those that lie inside one page match either way.
+The five kinds with one member each go from none to all. A partition holds many members, and those that lie inside one page match either way.
 
-`is_checksum_paged_stream` also names `Global/History`, `Global/PartitionTable` and `Global/DocumentIncrementTable`. In these 19 files none of them is longer than a page, so this check says nothing about them, and leaving out the tails changes nothing in them.
+- **Which streams.** These are the streams that hold gzip members: `Formats/Latest`, the six of the `Global` storage and the partitions. Each kind that is ever longer than a page is stored in pages. The other two of `Global`, `History` and `PartitionTable`, are never that long in any file we have (at most 36,591 and 187 bytes), so for them there is nothing to leave out and nothing to test.
+- **The last page.** All 69 members of the five kinds end in the stream's last, shorter page, and they match with that page kept whole.
+
+`is_checksum_paged_stream` is written from this table: `Formats/Latest`, every stream of `Global`, every partition.
 
 ## 4. What this replaces
 
-A comment in `compression.rs`, two of the reports on Discussion #112, a draft reply and a framing note cited another project's analysis of ODA's loader as support for these numbers. That is not an accepted source (`CLEANROOM.md`), and the citations are gone. `CLEANROOM.md` holds the correction note.
+The commit that added the rule (`5fba7ec9`, 2026-08-28) and four notes of that week cited another project's analysis of ODA's loader. That is not an accepted source (`CLEANROOM.md`). The commit cites it for the size of a page, beside @STE1200's report, and for keeping the last short page whole, and a comment of the next day says that the list of streams follows that project's loader. This report puts file bytes under all three, and the citations are gone. `CLEANROOM.md` holds the correction note.
 
 ## 5. Not covered
 
@@ -53,7 +57,7 @@ The family file is `phi-ag/rvt`'s copy of Autodesk's sample, the `RVT_SAMPLES_DI
 ```bash
 python3 tools/re/stored_page_from_bytes.py blind racbasicsamplefamily-2026.rfa Global/Latest
 python3 tools/re/stored_page_from_bytes.py blind rstbasicsampleproject.rvt Global/ElemTable
-python3 tools/re/stored_page_from_bytes.py kinds <the 19 files>
+python3 tools/re/stored_page_from_bytes.py kinds <the 26 files>
 ```
 
 | file | sha256 |
