@@ -1,0 +1,78 @@
+step	tool	what
+2	read_file	BRIEF.md
+3	run_command	ls -la .
+5	update_steps	in_progress: Inspect manifest and stream directory; pending: Analyze gzip members and corruption pattern; pending: Exhaustively search and verify layout parameters; pending: Audit all stream kinds across all files; pending: Write Rust module and test suite; pending: Write findings report and verify everything
+6	read_file	MANIFEST.tsv
+7	run_command	python3 --version && rustc --version && ls -1 streams && wc -l MANIFEST.tsv
+9	read_file	MANIFEST.tsv
+11	update_steps	done: Inspect manifest and stream directory; in_progress: Analyze gzip members and corruption pattern; pending: Exhaustively search and verify layout parameters; pending: Audit all stream kinds across all files; pending: Write Rust module and test suite; pending: Write findings report and verify everything
+12	write_file	work/survey.py
+13	run_command	python3 work/survey.py
+15	read_file	<its own notes>/c46abe78-e4d3-4b08-81ac-59a0174a44a4/.system_generated/steps/13/output.txt
+17	write_file	work/inspect_members.py
+18	run_command	python3 work/inspect_members.py
+20	read_file	<its own notes>/c46abe78-e4d3-4b08-81ac-59a0174a44a4/.system_generated/tasks/task-18.log
+22	manage_task	kill
+23	write_file	work/inspect_failing.py
+24	run_command	python3 work/inspect_failing.py
+27	write_file	work/compare_formats.py
+28	run_command	python3 work/compare_formats.py
+30	write_file	work/pinpoint.py
+31	run_command	python3 work/pinpoint.py
+33	write_file	work/test_skip.py
+34	run_command	python3 work/test_skip.py
+36	update_steps	done: Inspect manifest and stream directory; done: Analyze gzip members and corruption pattern; in_progress: Exhaustively search and verify layout parameters; pending: Audit all stream kinds across all files; pending: Write Rust module and test suite; pending: Write findings report and verify everything
+37	write_file	work/check_periodic.py
+38	run_command	python3 work/check_periodic.py
+41	write_file	work/deep_audit.py
+42	run_command	python3 work/deep_audit.py
+44	read_file	<its own notes>/c46abe78-e4d3-4b08-81ac-59a0174a44a4/.system_generated/steps/42/output.txt
+46	write_file	work/inspect_gaps_and_ends.py
+47	run_command	python3 work/inspect_gaps_and_ends.py
+49	write_file	work/analyze_gaps.py
+50	run_command	python3 work/analyze_gaps.py
+52	write_file	work/inspect_ends.py
+53	run_command	python3 work/inspect_ends.py
+55	write_file	work/check_rem.py
+56	run_command	python3 work/check_rem.py
+58	write_file	work/check_tail_ratio.py
+59	run_command	python3 work/check_tail_ratio.py
+61	write_file	work/check_nz_formula.py
+62	run_command	python3 work/check_nz_formula.py
+64	read_file	<its own notes>/c46abe78-e4d3-4b08-81ac-59a0174a44a4/.system_generated/steps/62/output.txt
+66	write_file	work/solve_tail.py
+67	run_command	python3 work/solve_tail.py
+69	write_file	work/check_exact_tail.py
+70	run_command	python3 work/check_exact_tail.py
+72	read_file	<its own notes>/c46abe78-e4d3-4b08-81ac-59a0174a44a4/.system_generated/steps/70/output.txt
+74	write_file	work/check_padding_and_nz.py
+75	run_command	python3 work/check_padding_and_nz.py
+77	write_file	work/audit_all_kinds.py
+78	run_command	python3 work/audit_all_kinds.py
+80	update_steps	done: Inspect manifest and stream directory; done: Analyze gzip members and corruption pattern; in_progress: Exhaustively search and verify layout parameters; done: Audit all stream kinds across all files; pending: Write Rust module and test suite; pending: Write findings report and verify everything
+81	write_file	work/exhaustive_search.py
+82	run_command	python3 work/exhaustive_search.py
+84	write_file	work/check_extra_details.py
+85	run_command	python3 work/check_extra_details.py
+87	manage_task	status
+88	run_command	python3 -c ' import csv, os, zlib ROOT = "." for m in sorted(os.listdir(os.path.join(ROOT, "streams"))): d = open(os.path.join(ROOT, "streams", m, "Contents"), "rb").read() # Check 62 19 22 05 ... print(f"{m:28s} len={len(d):3d} hdr={d[:28].hex(\" \")}") '
+91	run_command	python3 -c ' import re txt = open("<its own notes>/c46abe78-e4d3-4b08-81ac-59a0174a44a4/.system_generated/steps/82/output.txt").read() for line in txt.splitlines(): if not line.startswith("Phase 1 ") and not line.startswith("Phase 3 "): print(line[:300]) else: print(line[:140] + " ... " + line[-60:]) '
+93	write_file	work/verify_p3.py
+94	run_command	python3 work/verify_p3.py
+96	write_file	work/verify_summary_counts.py
+97	run_command	python3 work/verify_summary_counts.py
+99	update_steps	done: Inspect manifest and stream directory; done: Analyze gzip members and corruption pattern; done: Exhaustively search and verify layout parameters; done: Audit all stream kinds across all files; in_progress: Write Rust module and test suite; pending: Write findings report and verify everything
+100	write_file	stream_layout.rs
+101	write_file	stream_layout_test.rs
+103	run_command	rustc --edition 2024 -D warnings --crate-type lib stream_layout.rs -o work/libstream_layout.rlib && rustc --edition 2024 -D warnings --test stream_layout_test.rs -o work/stream_layout_test && ./work/stream_layout_test
+105	edit_file	stream_layout_test.rs
+107	run_command	rustc --edition 2024 -D warnings --test stream_layout_test.rs && ./stream_layout_test && rm -f stream_layout_test
+109	write_file	FINDINGS.md
+112	update_steps	done: Inspect manifest and stream directory; done: Analyze gzip members and corruption pattern; done: Exhaustively search and verify layout parameters; done: Audit all stream kinds across all files; done: Write Rust module and test suite; in_progress: Write findings report and verify everything
+113	edit_file	FINDINGS.md
+114	edit_file	stream_layout_test.rs
+116	edit_file	FINDINGS.md
+117	edit_file	FINDINGS.md
+118	write_file	work/verify_real.rs
+119	run_command	rm -f work/libstream_layout.rlib && rustc --edition 2024 -D warnings --test stream_layout_test.rs && ./stream_layout_test && rm -f stream_layout_test && rustc --edition 2024 -O work/verify_real.rs -o work/verify_real && ./work/verify_real && rm -f work/verify_real && ls -la && ls -la work
+121	update_steps	done: Inspect manifest and stream directory; done: Analyze gzip members and corruption pattern; done: Exhaustively search and verify layout parameters; done: Audit all stream kinds across all files; done: Write Rust module and test suite; done: Write findings report and verify everything
