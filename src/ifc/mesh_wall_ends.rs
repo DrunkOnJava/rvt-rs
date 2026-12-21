@@ -17,9 +17,10 @@
 //!   that is cut away over a part of its height would be drawn too long.
 //! - **Any other mesh** that is not the body drawn (a sloped top, a stepped end,
 //!   a hole nothing explains) is the wall's body, and on Revit 2023 to 2025 the
-//!   wall is drawn from it. Not where an opening is written in the wall for a
-//!   door, a window or anything else: the mesh has that hole already, and the
-//!   wall would be cut twice.
+//!   wall is drawn from it. So is a wall whose body is right but in several
+//!   pieces, as one cut along a sloped roof is: Revit's export writes one mesh.
+//!   Not where an opening is written in the wall for a door, a window or anything
+//!   else: the mesh has that hole already, and the wall would be cut twice.
 //!
 //! On the eight large BIM4LCA models, Snowdon Towers and Autodesk's `rst_basic`
 //! and `rme_basic` samples saved by Revit 2023, 2024 and 2026, against Revit's
@@ -231,7 +232,8 @@ fn corners(triangles: &[Triangle]) -> impl Iterator<Item = [f64; 3]> + '_ {
     triangles.iter().flat_map(|&(a, b, c)| [a, b, c])
 }
 
-/// Whether the body the wall is drawn as has the mesh's volume and its extents.
+/// Whether the body the wall is drawn as is one piece with the mesh's volume and
+/// its extents.
 fn drawn_as(
     model: &IfcModel,
     index: usize,
@@ -239,12 +241,19 @@ fn drawn_as(
     triangles: &[Triangle],
     volume: f64,
 ) -> bool {
-    let Some(body) = model
-        .entities
-        .get(index)
-        .and_then(|entity| element_body(entity, &model.representation_maps))
-        .and_then(body_mesh)
-    else {
+    let Some(entity) = model.entities.get(index) else {
+        return false;
+    };
+    if let IfcEntity::BuildingElement {
+        solid_shape: Some(SolidShape::Compound(pieces)),
+        ..
+    } = entity
+    {
+        if pieces.len() > 1 {
+            return false;
+        }
+    }
+    let Some(body) = element_body(entity, &model.representation_maps).and_then(body_mesh) else {
         return false;
     };
     let at = |i: u32| {

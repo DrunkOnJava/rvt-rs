@@ -48,7 +48,7 @@ pub type Names = Arc<[Box<str>]>;
     unnameable_types,
     reason = "rustc counts the `IntoIterator` impl on `&Obj` as public, so this type reads as reachable in a build without `unstable-research`; no stable item hands it out (made crate-private, nothing in the public API names it)"
 )]
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, Default)]
 pub enum Fv {
     #[default]
     Null,
@@ -62,6 +62,37 @@ pub enum Fv {
     Str(Box<str>),
     Array(Box<[Fv]>),
     Object(Box<Obj>),
+    /// A pointer object `{"class_tag", "offset", "pointer_token"}` stored in a
+    /// single allocation without an `Obj` wrapper or `Names` refcount bump.
+    Pointer(Box<[Fv; 3]>),
+}
+
+const POINTER_KEYS: [&str; 3] = ["class_tag", "offset", "pointer_token"];
+
+impl PartialEq for Fv {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Fv::Null, Fv::Null) => true,
+            (Fv::Bool(a), Fv::Bool(b)) => a == b,
+            (Fv::U64(a), Fv::U64(b)) => a == b,
+            (Fv::I64(a), Fv::I64(b)) => a == b,
+            (Fv::F64(a), Fv::F64(b)) => a == b,
+            (Fv::Str(a), Fv::Str(b)) => a == b,
+            (Fv::Array(a), Fv::Array(b)) => a == b,
+            (Fv::Object(a), Fv::Object(b)) => a == b,
+            (Fv::Pointer(a), Fv::Pointer(b)) => a == b,
+            (Fv::Pointer(fields), Fv::Object(obj)) | (Fv::Object(obj), Fv::Pointer(fields)) => {
+                obj.names.len() == 3
+                    && obj
+                        .names
+                        .iter()
+                        .zip(POINTER_KEYS)
+                        .all(|(name, key)| &**name == key)
+                    && obj.values.as_ref() == fields.as_slice()
+            }
+            _ => false,
+        }
+    }
 }
 
 /// An object: its names (shared) and its values, in the same order.
@@ -94,15 +125,21 @@ impl Obj {
 
     /// The field `name`, or none where there is no such field.
     pub fn get(&self, name: &str) -> Option<&Fv> {
-        self.names
-            .iter()
-            .position(|candidate| &**candidate == name)
-            .map(|index| &self.values[index])
+        let index = if self.names.len() <= 8 {
+            self.names
+                .iter()
+                .position(|candidate| &**candidate == name)?
+        } else {
+            self.names
+                .binary_search_by(|candidate| candidate.as_ref().cmp(name))
+                .ok()?
+        };
+        Some(&self.values[index])
     }
 
     /// Whether there is a field `name`.
     pub fn contains_key(&self, name: &str) -> bool {
-        self.names.iter().any(|candidate| &**candidate == name)
+        self.get(name).is_some()
     }
 
     /// The fields, name and value, in order.
@@ -255,6 +292,12 @@ impl FvIndex for str {
     fn index_into<'v>(&self, value: &'v Fv) -> Option<&'v Fv> {
         match value {
             Fv::Object(object) => object.get(self),
+            Fv::Pointer(fields) => match self {
+                "class_tag" => Some(&fields[0]),
+                "offset" => Some(&fields[1]),
+                "pointer_token" => Some(&fields[2]),
+                _ => None,
+            },
             _ => None,
         }
     }
@@ -346,6 +389,13 @@ impl Fv {
                     .map(|(name, item)| (name.to_string(), item.to_json()))
                     .collect::<Map<String, Value>>(),
             ),
+            Fv::Pointer(fields) => Value::Object(
+                POINTER_KEYS
+                    .iter()
+                    .zip(fields.iter())
+                    .map(|(name, item)| ((*name).to_string(), item.to_json()))
+                    .collect::<Map<String, Value>>(),
+            ),
         }
     }
 
@@ -395,16 +445,11 @@ impl Fv {
 
     /// The value of a pointer field: `{"class_tag", "offset", "pointer_token"}`.
     pub fn pointer_value(token: u32, class_tag: Option<u16>, offset: usize) -> Fv {
-        static NAMES: OnceLock<Names> = OnceLock::new();
-        let names = NAMES.get_or_init(|| intern_names(&["class_tag", "offset", "pointer_token"]));
-        Fv::Object(Box::new(Obj {
-            names: Arc::clone(names),
-            values: Box::new([
-                class_tag.map_or(Fv::Null, |tag| Fv::U64(u64::from(tag))),
-                Fv::U64(offset as u64),
-                Fv::U64(u64::from(token)),
-            ]),
-        }))
+        Fv::Pointer(Box::new([
+            class_tag.map_or(Fv::Null, |tag| Fv::U64(u64::from(tag))),
+            Fv::U64(offset as u64),
+            Fv::U64(u64::from(token)),
+        ]))
     }
 
     /// The field `index` names of an object, or the item it names of an array.
@@ -430,6 +475,12 @@ impl Fv {
             .map(|token| token.replace("~1", "/").replace("~0", "~"))
             .try_fold(self, |target, token| match target {
                 Fv::Object(object) => object.get(&token),
+                Fv::Pointer(fields) => match token.as_str() {
+                    "class_tag" => Some(&fields[0]),
+                    "offset" => Some(&fields[1]),
+                    "pointer_token" => Some(&fields[2]),
+                    _ => None,
+                },
                 Fv::Array(items) => parse_index(&token).and_then(|index| items.get(index)),
                 _ => None,
             })
@@ -471,7 +522,7 @@ impl Fv {
     }
 
     pub fn is_object(&self) -> bool {
-        matches!(self, Fv::Object(_))
+        matches!(self, Fv::Object(_) | Fv::Pointer(_))
     }
 
     pub fn as_bool(&self) -> Option<bool> {
@@ -534,6 +585,7 @@ impl Fv {
         1 + match self {
             Fv::Array(items) => items.iter().map(Fv::node_count).sum(),
             Fv::Object(object) => object.values.iter().map(Fv::node_count).sum(),
+            Fv::Pointer(fields) => fields.iter().map(Fv::node_count).sum(),
             _ => 0,
         }
     }
@@ -618,6 +670,13 @@ impl Serialize for Fv {
             Fv::Object(object) => {
                 let mut map = serializer.serialize_map(Some(object.len()))?;
                 for (name, item) in object.iter() {
+                    map.serialize_entry(name, item)?;
+                }
+                map.end()
+            }
+            Fv::Pointer(fields) => {
+                let mut map = serializer.serialize_map(Some(3))?;
+                for (name, item) in POINTER_KEYS.iter().zip(fields.iter()) {
                     map.serialize_entry(name, item)?;
                 }
                 map.end()

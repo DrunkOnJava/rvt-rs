@@ -23,7 +23,7 @@ The November census on #1474 found the second line's trouble without its cause: 
 For a wall whose type has one layer and that is drawn from its record or its line (`partition_element_record_join_trimmed`, `partition_wall_centreline`), where the mesh is one closed piece between the two faces of the wall's own box:
 
 - **A mesh with upright sides and straight ends** stands the wall where it does (Revit 2023 to 2027): each end on the mesh's end, square or slanted, and the base and the top at the mesh's. The wall stays an extrusion and keeps its placement, which its openings are placed by. Its record says `BodyEndsSource` `saved_graphics_mesh`. Where an opening is written in the wall, an end moves only if the mesh ends there in one whole face. Where none is, the extrusion must have the mesh's volume too.
-- **Any other mesh** (a sloped top, a stepped end, a cut nothing explains) is the wall's body, and the wall is drawn from it, `BodySource` `saved_graphics_mesh` (Revit 2023 to 2025). Not where an opening is written in the wall: the mesh has that hole already.
+- **Any other mesh** (a sloped top, a stepped end, a cut nothing explains) is the wall's body, and the wall is drawn from it, `BodySource` `saved_graphics_mesh` (Revit 2023 to 2025). A body of the same shape but in several pieces is drawn from it too. Not where an opening is written in the wall: the mesh has that hole already.
 
 The whole face matters because the extents alone hide a cut that takes only a part of an end's height. By extents alone one wall would have moved off a body that is Revit's today, and another further away.
 
@@ -48,8 +48,10 @@ Every wall that changes, before and after, against Revit's body: its extents, an
 | `rme_basic` 2024 (local only) | 133 | 12 | 5 | 5 | 0 | 2 | 0 |
 | `rst_basic` 2023, against the 2024 export (local only) | 9 | 4 | 4 | 0 | 0 | 0 | 0 |
 | `rst_basic` 2024 (local only) | 9 | 3 | 3 | 0 | 0 | 0 | 0 |
+| Thirteen Revit 2025 roof models (puzzbobb's R2025), against Revit 2025's exports | 71 | 27 | 2 | 25 | 0 | 0 | 0 |
 
-- **By volume** (within 0.1%) 255 of these 262 walls are Revit's after, where 22 were before. The rest: 6 walls of `rst_basic` that Revit writes as two stacked parts, 2% smaller than the mesh, all nearer than before; and one office wall no nearer and no further.
+- **On the Revit 2025 models** all 27 walls that change are drawn from the mesh (Measure [50922154200](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50922154200)). 25 were Revit's shape already, each in 2 to 15 pieces along its sloped top; now each is one mesh, as Revit's export writes it.
+- **By volume** (within 0.1%) 282 of these 289 walls are Revit's after, where 47 were before. The rest: 6 walls of `rst_basic` that Revit writes as two stacked parts, 2% smaller than the mesh, all nearer than before; and one office wall no nearer and no further.
 - **#1474's two walls,** 2056705 and 2056770, are Revit's on all four office files that hold them.
 - **On Revit 2026 saves** the first half holds: 3 walls of `rst_basic` and 4 of `rme_basic`, all Revit's against Revit 2026's own exports. The second doesn't always. Of the 8 walls of `rme_basic` that it would draw from the mesh, Revit 2026 writes 5 as the mesh and 3 as their uncut box, where Revit 2024 writes all 8 as the mesh. So a 2026 or 2027 save keeps those walls as they were.
 

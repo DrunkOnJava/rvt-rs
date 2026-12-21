@@ -22,6 +22,16 @@ pub fn find_id_objects(buf: &[u8], ids: &BTreeSet<u32>) -> Vec<(u32, usize)> {
     let (Some(&low), Some(&high)) = (ids.first(), ids.last()) else {
         return out;
     };
+    if low == high {
+        let mut needle = [0u8; 12];
+        needle[..4].copy_from_slice(&OBJECT_PREFIX);
+        needle[4..8].copy_from_slice(&low.to_le_bytes());
+        for at in memchr::memmem::find_iter(buf, &needle) {
+            out.push((low, at + OBJECT_PREFIX.len()));
+        }
+        return out;
+    }
+    let bitset = crate::elem_table::IdBitSet::from_set(ids);
     for at in memchr::memmem::find_iter(buf, &OBJECT_PREFIX) {
         let id_at = at + OBJECT_PREFIX.len();
         let Some(raw) = buf.get(id_at..id_at + 8) else {
@@ -33,7 +43,11 @@ pub fn find_id_objects(buf: &[u8], ids: &BTreeSet<u32>) -> Vec<(u32, usize)> {
         let Some(id) = le_bytes::u32_at(raw, 0) else {
             continue;
         };
-        if (low..=high).contains(&id) && ids.contains(&id) {
+        let wanted = match &bitset {
+            Some(bits) => bits.contains(id),
+            None => (low..=high).contains(&id) && ids.contains(&id),
+        };
+        if wanted {
             out.push((id, id_at));
         }
     }
