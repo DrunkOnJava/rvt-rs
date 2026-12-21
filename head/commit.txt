@@ -1,0 +1,1 @@
+ff5095c6972a397730b0ee2c2d745afdd1789658 docs(research): RE-517: a beam ends where the mesh Revit saved for it ends, with its probe, scorer and real-file test (#1839)
