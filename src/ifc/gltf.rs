@@ -561,8 +561,9 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
     // The openings each element is voided by, cut out of its body: the GLB
     // has no void relation for a viewer to subtract.
     let openings = super::opening_voids::openings_by_host(model);
+    let steps = super::opening_voids::Steps::new();
     let cut = |entity_index: usize, mesh: body_geometry::Mesh| match openings.get(&entity_index) {
-        Some(voids) => super::opening_voids::subtract(&mesh, voids).unwrap_or(mesh),
+        Some(voids) => super::opening_voids::subtract(&mesh, voids, &steps).unwrap_or(mesh),
         None => mesh,
     };
     for (entity_index, ent) in model.entities.iter().enumerate() {
