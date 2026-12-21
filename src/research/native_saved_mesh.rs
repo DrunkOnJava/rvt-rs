@@ -5210,6 +5210,25 @@ mod tests {
             })
             .sum();
         assert!((total - 1.0).abs() < 1e-12);
+        // Skipping the boundary-edge scan for triangle edges that cannot contain
+        // the omitted point keeps work linear in boundary edges per split (#2357).
+        let mut shifted = vec![[0, 5, 6], [0, 4, 5]];
+        let mut shifted_work = 0;
+        retain_boundary_points_within(
+            &points,
+            &edges,
+            &mut shifted,
+            &mut shifted_work,
+            PLANAR_WORK_BUDGET,
+        )
+        .unwrap();
+        // Each omitted point tests the non-matching triangle's 3 edges for 1 unit
+        // each (not 1 + 7 each), so adding a non-matching triangle ahead of the
+        // split triangle adds far less than 3 * 3 * edges.len() work.
+        assert!(
+            shifted_work < used + 20,
+            "shifted_work={shifted_work}, used={used}"
+        );
     }
 
     #[test]
@@ -5333,6 +5352,18 @@ mod tests {
         .unwrap();
         assert!(!triangles.is_empty());
         assert!(vertices.iter().all(|v| (-1e-9..=1. + 1e-9).contains(&v[1])));
+        // A ring vertex landing exactly on a narrow strip's midpoint must be
+        // counted once by the half-open interval [lo, hi), not dropped by both
+        // incident edges (#2357).
+        let mid_vertex_ring = vec![
+            [0., 0.],
+            [1., 0.],
+            [1. + 0.75e-12, 0.5],
+            [1. + 1.5e-12, 1.],
+            [0., 1.],
+        ];
+        let covered = band_area(&[mid_vertex_ring], 0.5, 2.).unwrap();
+        assert!((covered - 1.).abs() < 1e-9, "covered area {covered}");
     }
 
     #[test]
