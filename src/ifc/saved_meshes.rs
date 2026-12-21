@@ -68,6 +68,7 @@ use super::export_content::{
     SPACE_OUTLINE_SOURCE_PROPERTY, WALL_BASE_SOURCE_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
     WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE,
 };
+use super::mesh_beam_ends::{end_shifts, move_ends};
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
@@ -83,6 +84,11 @@ use std::num::NonZeroUsize;
 
 /// `BodySource` of a body drawn from the element's saved graphics.
 pub const SAVED_MESH_BODY_SOURCE: &str = "saved_graphics_mesh";
+
+/// The record property that says where the ends of a beam drawn along its line
+/// come from, on one whose ends are not its line's: [`SAVED_MESH_BODY_SOURCE`],
+/// where Revit cut the beam at its joins, or ran it past its line (#1839).
+pub const BEAM_ENDS_SOURCE_PROPERTY: &str = "BodyEndsSource";
 
 /// The record-geometry property that says an element of the Roofs category is
 /// written as another entity than `IfcRoof` by its "Export to IFC As" value
@@ -739,6 +745,9 @@ fn attach_impl(
     let kept_ends = rf.mullion_kept_ends();
     // RE-423: what each beam's mesh gives of its base quantities.
     let mut beams: Vec<(usize, BeamQuantities)> = Vec::new();
+    // #1839: how far each beam drawn along its line has to move its ends to be
+    // the beam its mesh shows, cut where it joins other elements.
+    let mut beam_ends: Vec<(usize, [f64; 2])> = Vec::new();
     // RE-424: what each column's mesh gives of its base quantities.
     let mut columns: Vec<(usize, ColumnQuantities)> = Vec::new();
     // RE-416: the volume of each column's mesh, whatever its faces.
@@ -846,11 +855,14 @@ fn attach_impl(
                 {
                     report.candidates += 1;
                     mesh_body = Some([*index]);
-                } else if let Some(found) = whole
-                    .then(|| beam_mesh_quantities(&element.meshes.primitives))
-                    .flatten()
-                {
-                    beams.push((*index, found));
+                } else if whole {
+                    let primitives = &element.meshes.primitives;
+                    if let Some(found) = beam_mesh_quantities(primitives) {
+                        beams.push((*index, found));
+                    }
+                    if let Some(shifts) = end_shifts(&model.entities[*index], primitives) {
+                        beam_ends.push((*index, shifts));
+                    }
                 }
             }
             // #1710: a column whose mesh is a vertical prism of another section
@@ -1092,6 +1104,7 @@ fn attach_impl(
     follow_mesh_span(model, &moved);
     add_mullion_surface_areas(model, &members);
     add_beam_quantities(model, &mut beams);
+    move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
     add_wall_quantities(model, &wall_quantities);
     add_plate_widths(model, &plate_widths);

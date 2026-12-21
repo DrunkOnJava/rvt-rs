@@ -1,0 +1,240 @@
+//! Where a beam ends, from the mesh Revit saved for it (#1839, RE-517).
+//!
+//! rvt-rs draws a beam along its location line (RE-49), which runs to the
+//! centre of the column, or the beam, it frames into. Revit cuts the beam back
+//! where it joins that element, and sometimes runs it a little past its line;
+//! no record read so far says by how much. The mesh Revit saves for a beam is
+//! the beam as it last drew it, joins cut. On Autodesk's `rst_basic` and
+//! Snowdon Towers structural samples (Revit 2024), against Revit's own exports
+//! of them, that mesh closes on 1,285 beams and ends where Revit's body does on
+//! 1,284. The body along the line ends elsewhere on 511 of them, and the mesh's
+//! ends are Revit's on 510 of those and nearer to Revit's on the last.
+//!
+//! So such a beam keeps its line, its section and its extrusion, and only its
+//! ends move to the mesh's ([`end_shifts`], [`move_ends`]). A mesh says where
+//! the ends are only where it is the same beam: one closed piece, every corner
+//! of it at one end or the other (a prism cut square, which all 511 are), of
+//! the body's own section.
+
+use super::IfcModel;
+use super::body_geometry::Placement;
+use super::entities::{
+    Extrusion, IfcEntity, ProfileDef, Property, PropertySet, PropertyValue, SolidShape,
+};
+use super::mesh_wall_quantities::{one_piece_volume, oriented};
+use super::saved_meshes::{BEAM_ENDS_SOURCE_PROPERTY, SAVED_MESH_BODY_SOURCE};
+use crate::native_saved_mesh::Primitive;
+use crate::vector_math::{dot, sub};
+
+/// How far apart, feet, two ends or two faces may lie and be one: the bar the
+/// scorers hold a body to, ten times what the single precision of a saved
+/// corner can move it 1,000 ft from the origin.
+const SAME_FEET: f64 = 1e-3;
+
+/// The run of a beam's body, feet: the centre of its section where it starts,
+/// in the model's frame, the direction it runs in, a unit vector, and its
+/// length. `None` for an element with a body of another form than those a beam
+/// is drawn in along its line: a level rectangle turned to it, a section
+/// extruded along it or a section swept along it.
+fn run(entity: &IfcEntity) -> Option<([f64; 3], [f64; 3], f64)> {
+    let IfcEntity::BuildingElement {
+        location_feet,
+        rotation_radians,
+        extrusion,
+        solid_shape,
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    let placement = Placement::new(*location_feet, *rotation_radians);
+    let (start, end) = match solid_shape {
+        None => {
+            let body = extrusion.as_ref().filter(|e| plain_rectangle(e))?;
+            let half = body.width_feet / 2.0;
+            let up = body.height_feet / 2.0;
+            ([-half, 0.0, up], [half, 0.0, up])
+        }
+        Some(SolidShape::PlacedExtrusion {
+            origin_feet,
+            axis,
+            depth_feet,
+            ..
+        }) => {
+            let axis = unit(*axis)?;
+            (*origin_feet, moved(*origin_feet, axis, *depth_feet))
+        }
+        Some(SolidShape::SweptPath {
+            directrix_points_feet,
+            ..
+        }) => match directrix_points_feet.as_slice() {
+            [a, b] => (*a, *b),
+            _ => return None,
+        },
+        Some(_) => return None,
+    };
+    let (start, end) = (placement.apply(start), placement.apply(end));
+    let along = sub(end, start);
+    let length = dot(along, along).sqrt();
+    Some((start, unit(along)?, length))
+}
+
+fn plain_rectangle(body: &Extrusion) -> bool {
+    body.profile_override
+        .as_ref()
+        .is_none_or(|profile| matches!(profile, ProfileDef::Rectangle { .. }))
+}
+
+fn unit(v: [f64; 3]) -> Option<[f64; 3]> {
+    let length = dot(v, v).sqrt();
+    (length.is_finite() && length > 0.0).then(|| v.map(|component| component / length))
+}
+
+fn moved(p: [f64; 3], direction: [f64; 3], by: f64) -> [f64; 3] {
+    [
+        p[0] + direction[0] * by,
+        p[1] + direction[1] * by,
+        p[2] + direction[2] * by,
+    ]
+}
+
+fn length_property(set: &PropertySet, name: &str) -> Option<f64> {
+    set.properties
+        .iter()
+        .find(|property| property.name == name)
+        .and_then(|property| match property.value {
+            PropertyValue::LengthFeet(feet) => Some(feet),
+            _ => None,
+        })
+}
+
+/// How far, feet along the beam's own direction, the first and the last end of
+/// the body of `entity`, a beam drawn along its line, have to move to be the
+/// ends of its saved mesh `primitives`: 0 for an end that is there already.
+/// `None` where neither moves, and where the mesh is not the beam cut square
+/// (see the module's documentation).
+pub(super) fn end_shifts(entity: &IfcEntity, primitives: &[Primitive]) -> Option<[f64; 2]> {
+    let IfcEntity::BuildingElement {
+        property_set: Some(set),
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    let width = length_property(set, "SectionWidth")?;
+    let depth = length_property(set, "SectionDepth")?;
+    let (start, direction, length) = run(entity)?;
+    let plan = direction[0].hypot(direction[1]);
+    if plan <= 1e-6 {
+        return None;
+    }
+    // The axes the section was solved on (`partition_beam_axes`): across the
+    // line level, and across it in the line's vertical plane.
+    let across = [-direction[1] / plan, direction[0] / plan, 0.0];
+    let up = [
+        -direction[2] * direction[0] / plan,
+        -direction[2] * direction[1] / plan,
+        plan,
+    ];
+    let mut triangles = Vec::new();
+    for primitive in primitives {
+        triangles.extend(oriented(primitive)?);
+    }
+    let corners = || {
+        triangles
+            .iter()
+            .flat_map(|&(a, b, c)| [a, b, c])
+            .map(move |p| sub(p, start))
+    };
+    let span = |axis: [f64; 3]| {
+        corners()
+            .map(|p| dot(p, axis))
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
+                (low.min(v), high.max(v))
+            })
+    };
+    let same = |a: f64, b: f64| (a - b).abs() <= SAME_FEET;
+    for (axis, size) in [(across, width), (up, depth)] {
+        let (low, high) = span(axis);
+        if !(same(low, -size / 2.0) && same(high, size / 2.0)) {
+            return None;
+        }
+    }
+    let (first, last) = span(direction);
+    let square = corners().all(|p| {
+        let along = dot(p, direction);
+        same(along, first) || same(along, last)
+    });
+    // Read last: it is the test that costs the most.
+    if !square || last - first <= SAME_FEET || one_piece_volume(&triangles).is_none() {
+        return None;
+    }
+    let shifts = [first, last - length].map(|shift| if same(shift, 0.0) { 0.0 } else { shift });
+    (shifts != [0.0; 2]).then_some(shifts)
+}
+
+/// Move the ends of each beam of `found`, an index into the entities and what
+/// [`end_shifts`] gave for it, and say so in its record's properties. The
+/// element keeps its placement: a level rectangle becomes its section extruded
+/// along the line, as Revit writes a beam, from where the beam now starts.
+pub(super) fn move_ends(model: &mut IfcModel, found: &[(usize, [f64; 2])]) {
+    for &(index, [first, last]) in found {
+        let Some(IfcEntity::BuildingElement {
+            extrusion,
+            solid_shape,
+            property_set: Some(set),
+            ..
+        }) = model.entities.get_mut(index)
+        else {
+            continue;
+        };
+        match solid_shape {
+            Some(SolidShape::PlacedExtrusion {
+                origin_feet,
+                axis,
+                depth_feet,
+                ..
+            }) => {
+                let Some(axis) = unit(*axis) else {
+                    continue;
+                };
+                *origin_feet = moved(*origin_feet, axis, first);
+                *depth_feet += last - first;
+            }
+            Some(SolidShape::SweptPath {
+                directrix_points_feet,
+                ..
+            }) => {
+                let [a, b] = directrix_points_feet.as_mut_slice() else {
+                    continue;
+                };
+                let Some(direction) = unit(sub(*b, *a)) else {
+                    continue;
+                };
+                *a = moved(*a, direction, first);
+                *b = moved(*b, direction, last);
+            }
+            Some(_) => continue,
+            None => {
+                let Some(body) = extrusion.as_ref() else {
+                    continue;
+                };
+                *solid_shape = Some(SolidShape::PlacedExtrusion {
+                    // The profile's X axis runs across the line and its Y axis up.
+                    profile: ProfileDef::Rectangle {
+                        width_feet: body.depth_feet,
+                        depth_feet: body.height_feet,
+                    },
+                    origin_feet: [first - body.width_feet / 2.0, 0.0, body.height_feet / 2.0],
+                    axis: [1.0, 0.0, 0.0],
+                    ref_direction: [0.0, 1.0, 0.0],
+                    depth_feet: body.width_feet + last - first,
+                });
+            }
+        }
+        set.properties.push(Property {
+            name: BEAM_ENDS_SOURCE_PROPERTY.into(),
+            value: PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into()),
+        });
+    }
+}
