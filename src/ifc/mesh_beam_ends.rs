@@ -10,17 +10,24 @@
 //! 1,284. The body along the line ends elsewhere on 511 of them, and the mesh's
 //! ends are Revit's on 510 of those and nearer to Revit's on the last.
 //!
-//! So such a beam keeps its line, its section and its extrusion, and only its
-//! ends move to the mesh's ([`end_shifts`], [`move_ends`]). A mesh says where
-//! the ends are only where it is the same beam: one closed piece, a prism cut
-//! square at both ends (which all 511 are), of the body's own section (which
-//! 501 are; the other 10 are sloped beams).
+//! So where that mesh is one closed piece and not the body ([`read`]):
+//!
+//! - a prism cut square at both ends, of the body's own section, is the same
+//!   beam between other ends (501 of the 511). It keeps its line, its section
+//!   and its extrusion, and only its ends move to the mesh's ([`move_ends`]);
+//! - any other mesh is another body, which the beam is drawn from as a box is:
+//!   the other 10, sloped beams whose record box is over twice their width.
+//!
+//! A mesh that does not close says nothing. On `rst_basic` 14 braces at 45
+//! degrees hold one: it runs on past the end Revit cuts, where a face with no
+//! boundary stands.
 
 use super::IfcModel;
 use super::body_geometry::Placement;
 use super::entities::{
     Extrusion, IfcEntity, ProfileDef, Property, PropertySet, PropertyValue, SolidShape,
 };
+use super::mesh_volume::all_faces_flat;
 use super::mesh_wall_quantities::{one_piece_volume, oriented};
 use super::saved_meshes::{BEAM_ENDS_SOURCE_PROPERTY, SAVED_MESH_BODY_SOURCE};
 use crate::native_saved_mesh::Primitive;
@@ -113,12 +120,22 @@ fn length_property(set: &PropertySet, name: &str) -> Option<f64> {
         })
 }
 
-/// How far, feet along the beam's own direction, the first and the last end of
-/// the body of `entity`, a beam drawn along its line, have to move to be the
-/// ends of its saved mesh `primitives`: 0 for an end that is there already.
-/// `None` where neither moves, and where the mesh is not the beam cut square
-/// (see the module's documentation).
-pub(super) fn end_shifts(entity: &IfcEntity, primitives: &[Primitive]) -> Option<[f64; 2]> {
+/// What the saved mesh of a beam drawn along its line says of its body, where
+/// the body is not that mesh.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum BeamMesh {
+    /// The same beam between other ends: how far each end of the body has to
+    /// move along the beam's own direction to be the mesh's, feet, 0 for one
+    /// that is there already.
+    Ends([f64; 2]),
+    /// Another body: another section, or ends that are not square to the line.
+    Other,
+}
+
+/// Read the saved mesh `primitives` of `entity`, a beam drawn along its line
+/// (see the module's documentation). `None` where the mesh is not one closed
+/// piece, or fills the body's own box.
+pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamMesh> {
     let IfcEntity::BuildingElement {
         property_set: Some(set),
         ..
@@ -159,13 +176,19 @@ pub(super) fn end_shifts(entity: &IfcEntity, primitives: &[Primitive]) -> Option
             })
     };
     let same = |a: f64, b: f64| (a - b).abs() <= SAME_FEET;
-    for (axis, size) in [(across, width), (up, depth)] {
-        let (low, high) = span(axis);
-        if !(same(low, -size / 2.0) && same(high, size / 2.0)) {
-            return None;
-        }
-    }
     let (first, last) = span(direction);
+    if last - first <= SAME_FEET {
+        return None;
+    }
+    let same_section = [(across, width), (up, depth)].iter().all(|&(axis, size)| {
+        let (low, high) = span(axis);
+        same(low, -size / 2.0) && same(high, size / 2.0)
+    });
+    let shifts = [first, last - length].map(|shift| if same(shift, 0.0) { 0.0 } else { shift });
+    // The closed piece is asked last: it is the test that costs the most.
+    if (same_section && shifts == [0.0; 2]) || one_piece_volume(&triangles).is_none() {
+        return None;
+    }
     // Every face is one of the two ends or runs along the beam. Its corners
     // are not enough to say so: a curved face, a rolled section's fillet, is
     // saved with corners along its length too.
@@ -176,16 +199,17 @@ pub(super) fn end_shifts(entity: &IfcEntity, primitives: &[Primitive]) -> Option
             || along.iter().all(|&at| same(at, last))
             || dot(normal, direction).abs() <= ALONG_COSINE * dot(normal, normal).sqrt()
     });
-    // Read last: it is the test that costs the most.
-    if !square || last - first <= SAME_FEET || one_piece_volume(&triangles).is_none() {
-        return None;
+    if same_section && square {
+        return Some(BeamMesh::Ends(shifts));
     }
-    let shifts = [first, last - length].map(|shift| if same(shift, 0.0) { 0.0 } else { shift });
-    (shifts != [0.0; 2]).then_some(shifts)
+    // A cut at a slant across a curved face is drawn by the release that saved
+    // the file (see `saved_meshes::box_holds_hollow_mesh`), so a sloped beam is
+    // drawn from its mesh only where that cannot be.
+    (direction[2].abs() <= 1e-6 || square || all_faces_flat(primitives)).then_some(BeamMesh::Other)
 }
 
-/// Move the ends of each beam of `found`, an index into the entities and what
-/// [`end_shifts`] gave for it, and say so in its record's properties. The
+/// Move the ends of each beam of `found`, an index into the entities and the
+/// shifts [`read`] gave for it, and say so in its record's properties. The
 /// element keeps its placement: a level rectangle becomes its section extruded
 /// along the line, as Revit writes a beam, from where the beam now starts.
 pub(super) fn move_ends(model: &mut IfcModel, found: &[(usize, [f64; 2])]) {

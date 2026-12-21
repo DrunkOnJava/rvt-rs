@@ -68,7 +68,7 @@ use super::export_content::{
     SPACE_OUTLINE_SOURCE_PROPERTY, WALL_BASE_SOURCE_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
     WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE,
 };
-use super::mesh_beam_ends::{end_shifts, move_ends};
+use super::mesh_beam_ends::{self, BeamMesh, move_ends};
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
@@ -857,10 +857,14 @@ fn attach_impl(
                     mesh_body = Some([*index]);
                 } else if whole {
                     let primitives = &element.meshes.primitives;
-                    if let Some(found) = beam_mesh_quantities(primitives) {
+                    let read = mesh_beam_ends::read(&model.entities[*index], primitives);
+                    if read == Some(BeamMesh::Other) {
+                        report.candidates += 1;
+                        mesh_body = Some([*index]);
+                    } else if let Some(found) = beam_mesh_quantities(primitives) {
                         beams.push((*index, found));
                     }
-                    if let Some(shifts) = end_shifts(&model.entities[*index], primitives) {
+                    if let Some(BeamMesh::Ends(shifts)) = read {
                         beam_ends.push((*index, shifts));
                     }
                 }
