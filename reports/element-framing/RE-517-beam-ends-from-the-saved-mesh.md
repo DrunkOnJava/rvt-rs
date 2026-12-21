@@ -39,18 +39,19 @@ A sloped beam whose curved faces are cut at a slant keeps its body, since the ve
 
 ## 4. What it changes
 
-Beams and members (curtain mullions included) whose extents are all within 0.001 ft of Revit's, before and after, from the exports of Measure [50909353597](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50909353597):
+Beams and members (curtain mullions included) whose extents are all within 0.001 ft of Revit's, before and after, from the exports of Measure [50909353597](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50909353597) and, for the 2023 save, [50912207453](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50912207453):
 
 | model | before | after | ends moved | drawn from the mesh |
 |---|---:|---:|---:|---:|
 | Snowdon Towers Structural 2024 (local only) | 555 of 942 | 941 of 942 | 377 | 10 |
 | `rst_basic` 2024 (local only) | 216 of 372 | 340 of 372 | 124 | 0 |
+| `rst_basic` 2023, against the 2024 export (local only) | 208 of 372 | 317 of 372 | 109 | 0 |
 | BIM4LCA housing, concrete, as built | 374 of 378 | 375 of 378 | 1 | 0 |
 | BIM4LCA housing, concrete, at permit | 374 of 378 | 375 of 378 | 1 | 0 |
 | BIM4LCA housing, timber, as built | 488 of 493 | 493 of 493 | 3 | 2 |
 | BIM4LCA housing, timber, at permit | 488 of 493 | 493 of 493 | 3 | 2 |
 
-No beam on these models is further from Revit's body than before. `tests/beam_ends.rs` holds one of them, a beam of the concrete housing whose line is 7.6 ft too long.
+No beam on these models is further from Revit's body than before. On the ten BIM4LCA models with beams, all 300 that are drawn along their line now end where Revit's do (Measure [50913343223](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50913343223), kept, by the probe and the scorer named above). `tests/beam_ends.rs` holds one of them, a beam of the concrete housing whose line is 7.6 ft too long.
 
 ## 5. What is still wrong
 
