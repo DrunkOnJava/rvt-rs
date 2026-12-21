@@ -39,13 +39,14 @@ A sloped beam whose curved faces are cut at a slant keeps its body, since the ve
 
 ## 4. What it changes
 
-Beams and members (curtain mullions included) whose extents are all within 0.001 ft of Revit's, before and after, from the exports of Measure [50909353597](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50909353597) and, for the 2023 save, [50912207453](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50912207453):
+Beams and members (curtain mullions included) whose extents are all within 0.001 ft of Revit's, before and after, from the exports of Measure [50909353597](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50909353597) and, for the 2023 and 2026 saves, [50912207453](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50912207453) and [50917236018](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50917236018):
 
 | model | before | after | ends moved | drawn from the mesh |
 |---|---:|---:|---:|---:|
 | Snowdon Towers Structural 2024 (local only) | 555 of 942 | 941 of 942 | 377 | 10 |
 | `rst_basic` 2024 (local only) | 216 of 372 | 340 of 372 | 124 | 0 |
 | `rst_basic` 2023, against the 2024 export (local only) | 208 of 372 | 317 of 372 | 109 | 0 |
+| `rst_basic` 2026, against Revit 2026's export of that save (local only) | 216 of 372 | 340 of 372 | 124 | 0 |
 | BIM4LCA housing, concrete, as built | 374 of 378 | 375 of 378 | 1 | 0 |
 | BIM4LCA housing, concrete, at permit | 374 of 378 | 375 of 378 | 1 | 0 |
 | BIM4LCA housing, timber, as built | 488 of 493 | 493 of 493 | 3 | 2 |
@@ -59,6 +60,7 @@ No beam on these models is further from Revit's body than before. On the ten BIM
 - **The 14 braces** of `rst_basic` keep the body along their line.
 - **Beams that a column cuts on a 2023 save** (RE-122) keep that cut: 31 on `rst_basic`, 0.04 to 0.22 ft too long (RE-506). Their closed meshes end where Revit does too, so the same rule could take them.
 - **Saves of 2015 to 2022.** Their saved meshes aren't read.
+- **Saves of 2025 and 2027.** The rule runs on them, and no Revit export of one that holds beams is here to check it. The same project's later saves agree with its 2024 save (Measure's same-project gates).
 - **A concrete frame whose columns stand at an angle to its beams,** HWT-25's case, is in no model that can be checked here.
 
 ## Reproduce
