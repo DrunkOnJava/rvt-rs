@@ -909,6 +909,8 @@ pub fn scan_room_parameter_entries(
         let text = String::from_utf16(&units).ok()?;
         (!text.chars().any(char::is_control)).then_some((text, at + 4 + 2 * n))
     };
+    let room_bits = crate::elem_table::IdBitSet::from_set(rooms);
+    let number_finder = memchr::memmem::Finder::new(&number_tag);
     let mut found = LatestCopy::default();
     for stream in rf.partition_stream_names() {
         let Ok(inflated) = rf.inflated_partition(&stream) else {
@@ -917,7 +919,10 @@ pub fn scan_room_parameter_entries(
         let partition = partition_number(&stream);
         let buf = inflated.bytes();
         for hit in memchr::memmem::find_iter(buf, &[1u8, 0, 0, 0]) {
-            let Some(id) = layout.id_at(buf, hit + 4).filter(|id| rooms.contains(id)) else {
+            let Some(id) = layout.id_at(buf, hit + 4).filter(|id| match &room_bits {
+                Some(bits) => bits.contains(*id),
+                None => rooms.contains(id),
+            }) else {
                 continue;
             };
             let start = hit + 4 + id_len;
@@ -925,7 +930,7 @@ pub fn scan_room_parameter_entries(
             let Some(window) = buf.get(start..end) else {
                 continue;
             };
-            let pair = memchr::memmem::find_iter(window, &number_tag).find_map(|at| {
+            let pair = number_finder.find_iter(window).find_map(|at| {
                 let at = start + at;
                 let (number, after) = string_at(buf, at + number_tag.len(), 64)?;
                 (buf.get(after..after + name_tag.len())? == &name_tag[..]).then_some(())?;

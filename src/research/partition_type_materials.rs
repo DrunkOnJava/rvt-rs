@@ -185,7 +185,8 @@ fn map_at(
     if map_end > end {
         return None;
     }
-    let mut found = Vec::with_capacity(count);
+    let mut found = [0u32; MAX_ENTRIES];
+    let mut found_len = 0usize;
     let mut unset = 0;
     for entry in 0..count {
         let value_at = at + 4 + entry * entry_len + 4;
@@ -200,13 +201,14 @@ fn map_at(
             continue;
         }
         let material = id_at(buf, value_at, id_len).filter(|m| materials.contains(m))?;
-        found.push(material);
+        found[found_len] = material;
+        found_len += 1;
     }
-    if found.is_empty() {
+    if found_len == 0 {
         return None;
     }
     Some(MaterialMap {
-        materials: found,
+        materials: found[..found_len].to_vec(),
         end: map_end,
         partial: unset > 0,
     })
@@ -220,10 +222,9 @@ pub fn type_material_names(rf: &mut RevitFile, revit_version: u32) -> BTreeMap<u
     if !supports_revit_version(revit_version) {
         return BTreeMap::new();
     }
-    let Ok(records) = crate::elem_table::parse_records(rf) else {
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
         return BTreeMap::new();
     };
-    let declared = crate::elem_table::declared_ids(&records);
     let Ok(names) = crate::partition_materials::scan_material_names(rf, revit_version, &declared)
     else {
         return BTreeMap::new();
@@ -276,6 +277,7 @@ const MAX_GEOMETRY_TAG: u32 = 0xffff;
 /// a type draws its geometry with no material: Revit's export gives its
 /// instances [`UNNAMED_MATERIAL`].
 fn opens_unset_map(buf: &[u8], start: usize, end: usize, materials: &BTreeSet<u32>) -> bool {
+    let mut keys = [0u32; MAX_ENTRIES];
     let mut at = start;
     while at + 4 <= end {
         let Some(count) = le_bytes::u32_at(buf, at) else {
@@ -285,26 +287,37 @@ fn opens_unset_map(buf: &[u8], start: usize, end: usize, materials: &BTreeSet<u3
         // The count is checked before it sizes the map: on a 32-bit target a
         // count read from arbitrary bytes would overflow `count * 12` (#836).
         if (1..=MAX_ENTRIES).contains(&count) && at + 4 + count * 12 <= end {
-            let mut keys = Vec::with_capacity(count);
             let (mut unset, mut material) = (0usize, 0usize);
-            for entry in 0..count {
+            let mut valid = true;
+            for (entry, key_slot) in keys[..count].iter_mut().enumerate() {
                 let e = at + 4 + entry * 12;
                 let (Some(key), Some(value)) = (le_bytes::u32_at(buf, e), buf.get(e + 4..e + 12))
                 else {
                     return false;
                 };
-                keys.push(key);
-                if value.iter().all(|&b| b == 0xff) {
+                if key > MAX_GEOMETRY_TAG {
+                    valid = false;
+                    break;
+                }
+                *key_slot = key;
+                if value == [0xff; 8] {
                     unset += 1;
                 } else if id_at(value, 0, 8).is_some_and(|id| materials.contains(&id)) {
                     material += 1;
+                } else {
+                    valid = false;
+                    break;
                 }
             }
-            let small = keys.iter().all(|&k| k <= MAX_GEOMETRY_TAG);
-            keys.sort_unstable();
-            keys.dedup();
-            if small && keys.len() == count && unset + material == count {
-                return material == 0;
+            if valid && unset + material == count {
+                if count == 1 {
+                    return material == 0;
+                }
+                let slice = &mut keys[..count];
+                slice.sort_unstable();
+                if slice.windows(2).all(|w| w[0] != w[1]) {
+                    return material == 0;
+                }
             }
         }
         at += 1;
@@ -324,10 +337,9 @@ pub fn unset_material_types(rf: &mut RevitFile, revit_version: u32) -> BTreeSet<
     if with_materials.is_empty() {
         return BTreeSet::new();
     }
-    let Ok(records) = crate::elem_table::parse_records(rf) else {
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
         return BTreeSet::new();
     };
-    let declared = crate::elem_table::declared_ids(&records);
     let Ok(names) = crate::partition_materials::scan_material_names(rf, revit_version, &declared)
     else {
         return BTreeSet::new();
@@ -382,10 +394,9 @@ pub fn type_material_names_32(
     rf: &mut RevitFile,
     revit_version: u32,
 ) -> BTreeMap<u32, Vec<String>> {
-    let Ok(records) = crate::elem_table::parse_records(rf) else {
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
         return BTreeMap::new();
     };
-    let declared = crate::elem_table::declared_ids(&records);
     let (tagged, names) =
         crate::partition_materials::scan_materials_32(rf, revit_version, &declared);
     let streams = rf.partition_stream_names();

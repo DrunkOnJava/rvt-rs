@@ -225,16 +225,16 @@ fn scan_material_appearances_uncached(
         let buf = inflated.bytes();
         for at in memchr::memmem::find_iter(buf, &[1u8, 0, 0, 0]) {
             let id_at = at + 4;
+            let tag_at = id_at + MATERIAL_TAG_OFFSET;
+            if buf.get(tag_at..tag_at + 2) != Some(&tag[..]) {
+                continue;
+            }
             let Some(id) = le_bytes::u64_at(buf, id_at)
                 .and_then(|id| u32::try_from(id).ok())
                 .filter(|id| declared.contains(id))
             else {
                 continue;
             };
-            let tag_at = id_at + MATERIAL_TAG_OFFSET;
-            if buf.get(tag_at..tag_at + 2) != Some(&tag[..]) {
-                continue;
-            }
             let Some(appearance) = appearance_at(buf, id_at) else {
                 continue;
             };
@@ -436,16 +436,16 @@ fn scan_material_names_uncached(
         let buf = inflated.bytes();
         for at in memchr::memmem::find_iter(buf, &[1u8, 0, 0, 0]) {
             let id_at = at + 4;
+            let tag_at = id_at + MATERIAL_TAG_OFFSET;
+            if buf.get(tag_at..tag_at + 2) != Some(&tag[..]) {
+                continue;
+            }
             let Some(id) = le_bytes::u64_at(buf, id_at)
                 .and_then(|id| u32::try_from(id).ok())
                 .filter(|id| declared.contains(id))
             else {
                 continue;
             };
-            let tag_at = id_at + MATERIAL_TAG_OFFSET;
-            if buf.get(tag_at..tag_at + 2) != Some(&tag[..]) {
-                continue;
-            }
             let Some(name) = name_at(buf, id_at, revit_version) else {
                 continue;
             };

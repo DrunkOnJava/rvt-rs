@@ -299,9 +299,8 @@ pub fn compute_design_options(rf: &mut RevitFile) -> Result<DesignOptions> {
         let Some((_, header_tag)) = crate::partition_element_records_2023::record_marker(rf) else {
             return Ok(out);
         };
-        let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-            Ok(records) => crate::elem_table::declared_ids(&records),
-            Err(_) => return Ok(out),
+        let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+            return Ok(out);
         };
         for stream in &streams {
             let Ok(inflated) = rf.inflated_partition(stream) else {
@@ -421,9 +420,8 @@ pub fn scan_non_primary_option_instances(
     let records = if filtered_32bit {
         crate::partition_element_records_2023::scan_records(rf, revit_version)
     } else {
-        let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-            Ok(records) => crate::elem_table::declared_ids(&records),
-            Err(_) => return Ok(left_out),
+        let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+            return Ok(left_out);
         };
         let categories: Vec<i64> = RECOVERED_CATEGORIES.iter().map(|(c, _)| *c).collect();
         scan_category_records_multi(rf, revit_version, &categories, &declared)?
