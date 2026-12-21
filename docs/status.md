@@ -1451,6 +1451,15 @@ neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
 
+**RE-519 (2026-12-21)** draws a rolled steel section with the fillets between web
+and flanges that its type stores (BuiltInParameter -1005528), as the profile's
+`FilletRadius`, on the beams and columns drawn as their type's I section on Revit
+2017 to 2027. Against Revit's own exports, both local only, the volume is Revit's
+to four decimals on all 35 such members of `rst_basic`'s 2024 save and 416 of the
+417 of Snowdon Towers Structural, where square corners left it up to 13% short.
+Tees, channels and angles are drawn from the saved mesh or the record's box, as
+before (`reports/element-framing/RE-519-steel-section-fillets.md`).
+
 **RE-517 (2026-12-21)** ends a beam where the mesh Revit saved for it ends, on
 Revit 2023 to 2027 (#1839). Revit cuts a beam back where it joins a column or
 another beam, and rvt-rs drew it to the end of its location line. Where the
