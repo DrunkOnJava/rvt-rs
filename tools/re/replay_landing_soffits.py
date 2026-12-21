@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay the opt-in RE-214 soffit repair on four published BIM4LCA pairs.
+"""Replay the RE-214 landing soffits on four published BIM4LCA pairs.
 
 Build the probe with `cargo build --locked --release -p rvt-probes --example
 probe_re214_landing_soffits`. Run this script with the probe path and the
@@ -14,7 +14,6 @@ from collections import Counter, defaultdict
 from hashlib import file_digest
 from itertools import product
 import json
-import os
 from pathlib import Path
 import subprocess
 
@@ -25,7 +24,6 @@ import numpy as np
 from ifc_common import body_leaves, site_frame
 
 
-FLAT = "partition_landing_slab"
 JOINED = "native_landing_soffit_join"
 TOLERANCE_FEET = 0.0033
 COUNTS = {"Concrete_As-Built": 21, "Timber_As-Built": 5,
@@ -39,9 +37,8 @@ def verify_fixture(path, registry):
         raise ValueError(f"Public fixture checksum or size mismatch for {path.name}")
 
 
-def probe(binary, rvt, enabled):
-    env = {**os.environ, "RVT_RESEARCH_LANDING_SOFFIT": str(int(enabled))}
-    output = subprocess.check_output([binary, rvt], env=env, timeout=120)
+def probe(binary, rvt):
+    output = subprocess.check_output([binary, rvt], timeout=120)
     result = {}
     for line in output.splitlines():
         row = json.loads(line)
@@ -113,39 +110,36 @@ def authored_shell(row):
 
 
 def replay(binary, rvt, ifc_path, expected):
-    _, baseline = probe(binary, rvt, False)
-    candidate_bytes, candidate = probe(binary, rvt, True)
-    repeat, _ = probe(binary, rvt, True)
-    if candidate_bytes != repeat or baseline.keys() != candidate.keys():
-        raise ValueError("Nondeterministic results or changed native owner set")
-    flat = {key for key, row in baseline.items() if row["source"] == FLAT}
-    touched = {key for key in baseline if baseline[key] != candidate[key]}
-    if len(flat) != expected or touched != flat:
-        raise ValueError(f"Expected {expected} changed landings and found {len(touched)}")
-    for key in flat:
-        a, b = baseline[key], candidate[key]
-        if b["source"] != JOINED or (a["parent"], a.get("globalId")) != (b["parent"], b.get("globalId")):
-            raise ValueError(f"Changed aggregation or source provenance on {key}")
+    first, rows = probe(binary, rvt)
+    repeat, _ = probe(binary, rvt)
+    if first != repeat:
+        raise ValueError("Nondeterministic results")
+    joined = {key for key, row in rows.items() if row["source"] == JOINED}
+    if len(joined) != expected:
+        raise ValueError(f"Expected {expected} joined landings and found {len(joined)}")
+    for key in joined:
+        if rows[key]["parent"] is None:
+            raise ValueError(f"Landing {key} is in no stair")
 
     ifc = ifcopenshell.open(str(ifc_path))
     reference_owners = defaultdict(list)
     for slab in ifc.by_type("IfcSlab"):
-        if slab.Tag in flat and body_leaves(slab):
+        if slab.Tag in joined and body_leaves(slab):
             reference_owners[slab.Tag].append(slab)
     transform = site_frame(ifc)
     settings = ifcopenshell.geom.settings()
     settings.set("use-world-coords", True)
     result = []
-    for key in sorted(flat):
+    for key in sorted(joined):
         (owner,) = reference_owners[key]
         ref = reference(owner, settings, transform)
-        new = authored_shell(candidate[key])
+        new = authored_shell(rows[key])
         forward = squared_distance_to_mesh(samples(*new), *ref)**0.5
         reverse = squared_distance_to_mesh(samples(*ref), *new)**0.5
         if max(forward, reverse) > TOLERANCE_FEET:
             raise ValueError(f"Landing {key} exceeds {TOLERANCE_FEET} ft")
         result.append({"id": key, "towardRevitFt": forward, "fromRevitFt": reverse})
-    return {"fixture": rvt.stem, "unchangedControls": len(baseline) - len(flat), "landings": result}
+    return {"fixture": rvt.stem, "otherParts": len(rows) - len(joined), "landings": result}
 
 
 def main():

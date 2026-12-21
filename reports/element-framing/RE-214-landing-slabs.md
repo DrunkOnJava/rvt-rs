@@ -94,7 +94,15 @@ The as-built file's last slab outline off is roof 2991742, whose four hatch open
 
 ### Monolithic soffits at attached straight flights (2026-12-04)
 
-The monolithic landing slab now has an opt-in research reconstruction. One
+**On by default since 2026-12-21** (#2258, by shifatrHtH), after a Measure run
+with it on ([50531887935](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50531887935)):
+of 120 exports only the four office files moved, and every landing with a body
+there is Revit's within 0.001 ft, 27 of 27 on each concrete file and 23 of 23 on
+each timber one, where 6 and 18 or 19 were. `tests/landing_soffits.rs` holds the
+21 of the as-built office to Revit's volumes. What follows is the report of the
+research option it was before.
+
+The monolithic landing slab has an opt-in research reconstruction. One
 adjacent flight alone is insufficient. The two joins must come from separate
 native straight flights in the same stair aggregate. Along each flight end,
 both the landing perimeter and the flight's actual soffit triangles must

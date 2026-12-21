@@ -33,7 +33,6 @@ use crate::walker::{DecodedElement, InstanceField};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 mod column_quantities;
-#[cfg(feature = "unstable-research")]
 mod landing_soffit;
 mod wall_areas;
 mod wall_profile;
@@ -2135,10 +2134,9 @@ pub fn append_typed_production_elements(
             );
         }
     }
-    #[cfg(feature = "unstable-research")]
-    if std::env::var_os("RVT_RESEARCH_LANDING_SOFFIT").is_some_and(|flag| flag == "1") {
-        landing_soffit::rebuild_stair_landings(entities, &parts_by_whole);
-    }
+    // RE-214: the underside of a monolithic landing follows the soffits of the
+    // flights that meet it.
+    landing_soffit::rebuild_stair_landings(entities, &parts_by_whole);
     for (whole, parts) in parts_by_whole {
         entities.push(entities::IfcEntity::Aggregate { whole, parts });
     }
@@ -6504,8 +6502,10 @@ pub const LANDING_TREAD_BODY_SOURCE: &str = "native_landing_tread";
 /// from its top down its type's thickness (#824).
 pub const LANDING_SLAB_BODY_SOURCE: &str = "partition_landing_slab";
 
-/// `BodySource` of a monolithic landing rebuilt from its cap and adjacent flights.
-pub(crate) const JOINED_LANDING_BODY_SOURCE: &str = "native_landing_soffit_join";
+/// `BodySource` of a monolithic landing whose underside follows the soffits of
+/// the two straight flights that meet it (RE-214); its top, its outline and the
+/// rest of its underside are [`LANDING_SLAB_BODY_SOURCE`]'s.
+pub const JOINED_LANDING_BODY_SOURCE: &str = "native_landing_soffit_join";
 
 /// `BodySource` of a shed roof drawn along its slope (RE-56).
 pub const ROOF_SLOPE_BODY_SOURCE: &str = "partition_roof_slope";

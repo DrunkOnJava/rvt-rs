@@ -12,6 +12,10 @@ type EdgeHeights = ([i64; 2], [i64; 2]);
 const GRID: f64 = 1e-9;
 const CONTACT: f64 = 2e-7;
 const MAX_CELLS: usize = 4096;
+/// How far, feet, a plane may put a point from the landing's underside: a plane
+/// close to vertical, which only a file built for it holds, puts it past what a
+/// grid coordinate can hold.
+const REACH: f64 = 1e6;
 
 #[derive(Clone)]
 struct Mesh {
@@ -454,10 +458,13 @@ fn build_shell(
         if let Some(i) = selected {
             used[i] = true;
         }
-        let z_at = |p: Point| selected.map_or(bottom, |i| joins[i].height(p));
+        let z_at = |p: Point| {
+            let height = selected.map_or(bottom, |i| joins[i].height(p));
+            ((height - bottom).abs() <= REACH).then(|| quantize(height))
+        };
         let mut values = Vec::new();
         for &p in &ring {
-            let z = quantize(z_at(point(p)));
+            let z = z_at(point(p))?;
             let z = if (z - z_bottom).abs() <= 8 {
                 z_bottom
             } else {
@@ -469,7 +476,8 @@ fn build_shell(
             heights.entry(p).or_default().insert(z);
             values.push(z);
         }
-        faces.push((ring, values, quantize(z_at(center))));
+        let z_center = z_at(center)?;
+        faces.push((ring, values, z_center));
     }
     if !used.into_iter().all(|x| x) {
         return None;
