@@ -1163,8 +1163,8 @@ Revit's body to 0.0000022 ft (RE-214 §7).
 
 Since 2026-12-21 (#2258, by shifatrHtH) the underside of a monolithic landing
 follows the soffits of the two straight flights that meet it. All 51 such
-landings of the four BIM4LCA office files are Revit's body, to a billionth of a
-foot, and no other model Measure reads has one. A landing met by another number
+landings of the four BIM4LCA office files are Revit's body, to 0.000004 ft in the
+written IFC, and no other model Measure reads has one. A landing met by another number
 of flights, or whose joined shell does not close, keeps the flat underside.
 
 **RE-220 (2026-10-25)** gives the project, site and building the
