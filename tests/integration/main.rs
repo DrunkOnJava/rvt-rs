@@ -9,6 +9,8 @@
 
 #[path = "../arc_wall_corpus.rs"]
 mod arc_wall_corpus;
+#[path = "../beam_ends.rs"]
+mod beam_ends;
 #[path = "../binary_inventory.rs"]
 mod binary_inventory;
 #[path = "../category_type_phase.rs"]
