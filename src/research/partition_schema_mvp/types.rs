@@ -232,19 +232,28 @@ pub(super) fn attach_system_type_names(
         Ok(records) => crate::elem_table::declared_ids(&records),
         Err(_) => return,
     };
-    let mut type_ids_by_category: BTreeMap<i64, BTreeSet<u32>> = BTreeMap::new();
-    let mut picks: Vec<(usize, u32)> = Vec::new();
+    let mut element_refs: Vec<(usize, Vec<u64>, i64)> = Vec::new();
+    let mut categories: BTreeSet<i64> = BTreeSet::new();
     for (index, element) in elements.iter().enumerate() {
         let Some((references, category)) = record_references(rf, element) else {
             continue;
         };
-        let type_ids = type_ids_by_category.entry(category).or_insert_with(|| {
-            let records =
-                ptr::scan_type_records(rf, revit_version, category, &declared).unwrap_or_default();
-            ptr::type_definition_ids(&records)
-        });
-        if let Some(type_id) = ptr::unique_type_reference(&references, type_ids) {
-            picks.push((index, type_id));
+        categories.insert(category);
+        element_refs.push((index, references, category));
+    }
+    let categories_vec: Vec<i64> = categories.into_iter().collect();
+    let scanned = ptr::scan_type_records_multi(rf, revit_version, &categories_vec, &declared)
+        .unwrap_or_default();
+    let type_ids_by_category: BTreeMap<i64, BTreeSet<u32>> = scanned
+        .into_iter()
+        .map(|(cat, records)| (cat, ptr::type_definition_ids(&records)))
+        .collect();
+    let mut picks: Vec<(usize, u32)> = Vec::new();
+    for (index, references, category) in element_refs {
+        if let Some(type_ids) = type_ids_by_category.get(&category) {
+            if let Some(type_id) = ptr::unique_type_reference(&references, type_ids) {
+                picks.push((index, type_id));
+            }
         }
     }
     // B45: a railing whose reference list names no type definition holds its
