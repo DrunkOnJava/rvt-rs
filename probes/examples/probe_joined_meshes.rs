@@ -14,9 +14,10 @@
 //!
 //!   joined <id> type=<IFCWALL|..> parts=<n> source=<BodySource|-> status=<status|none> why=<kind|->
 //!     loopless=<n> empty_trim=<n> closed=<fine|coarse|no|-> volume=<ft3|-> z=<lo>,<hi>|-
-//!     hull=<x,y;..>|- body_z=<lo>,<hi>|- body=<x,y;..>|-
+//!     hull=<x,y;..>|- body_z=<lo>,<hi>|- body=<x,y;..>|- layers=<n> pieces=<n>
 //!
-//! `parts` counts the exported entities with the element's Tag; `body` is the plan hull of them all
+//! `layers` counts the layers of the element's material layer set, 0 where it has none, and `pieces`
+//! the separate surfaces of the saved mesh. `parts` counts the exported entities with the element's Tag; `body` is the plan hull of them all
 //! and `hull` that of the saved mesh. `closed` is `fine` where, the triangles wound as their saved
 //! normals point and their points welded at 1e-6 ft as the export's own quantities weld them, as many
 //! run along every edge one way as the other, and `coarse` where they do welded at 1e-3 ft. `why` is
@@ -26,6 +27,10 @@
 //!
 //! `RVT_PROBE_TYPES` names other exported classes than walls and beams, comma separated.
 //!
+//! With a second argument it also writes every saved mesh and every exported body there, one JSON
+//! object a line (`id`, `mesh` and `body`, each `v` points and `t` triangles): the shapes themselves,
+//! for a model that may be looked at element by element.
+//!
 //! `tools/re/joined_meshes_vs_ifc.py` holds both bodies against Revit's export of the same save and
 //! prints counts only.
 //!
@@ -34,6 +39,7 @@
 //! ```
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::io::Write;
 
 use rvt::RevitFile;
 use rvt::ifc::body_geometry::{Placement, body_mesh, element_body};
@@ -57,6 +63,8 @@ struct Drawn {
     parts: usize,
     source: String,
     points: Vec<P3>,
+    triangles: Vec<[usize; 3]>,
+    layers: usize,
 }
 
 fn drawn(model: &IfcModel, types: &BTreeSet<String>) -> BTreeMap<u64, Drawn> {
@@ -68,6 +76,7 @@ fn drawn(model: &IfcModel, types: &BTreeSet<String>) -> BTreeMap<u64, Drawn> {
             property_set,
             location_feet,
             rotation_radians,
+            material_layer_set_index,
             ..
         } = entity
         else {
@@ -93,10 +102,16 @@ fn drawn(model: &IfcModel, types: &BTreeSet<String>) -> BTreeMap<u64, Drawn> {
         {
             one.source = text;
         }
+        if let Some(set) = material_layer_set_index.and_then(|i| model.material_layer_sets.get(i)) {
+            one.layers = set.layers.len();
+        }
         let placement = Placement::new(*location_feet, *rotation_radians);
         if let Some(mesh) = element_body(entity, &model.representation_maps).and_then(body_mesh) {
+            let base = one.points.len();
             one.points
                 .extend(mesh.vertices.iter().map(|p| placement.apply(*p)));
+            one.triangles
+                .extend(mesh.triangles.iter().map(|t| t.map(|i| base + i as usize)));
         }
     }
     out
@@ -171,6 +186,42 @@ fn enclosed(points: &[P3], triangles: &[[usize; 3]], weld: f64) -> Option<f64> {
     }
     let volume = volume.abs() / 6.0;
     (!edges.is_empty() && edges.values().all(|&n| n == 0) && volume > 0.0).then_some(volume)
+}
+
+/// How many separate surfaces the triangles make, their points welded at a thousandth of a foot.
+fn pieces(points: &[P3], triangles: &[[usize; 3]]) -> usize {
+    fn root(parent: &mut [usize], mut i: usize) -> usize {
+        while parent[i] != i {
+            parent[i] = parent[parent[i]];
+            i = parent[i];
+        }
+        i
+    }
+    let mut welded: HashMap<[i64; 3], usize> = HashMap::new();
+    let ids: Vec<usize> = points
+        .iter()
+        .map(|p| {
+            let next = welded.len();
+            *welded
+                .entry(p.map(|v| (v / COARSE_FEET).round() as i64))
+                .or_insert(next)
+        })
+        .collect();
+    let mut parent: Vec<usize> = (0..welded.len()).collect();
+    for t in triangles {
+        let [a, b, c] = t.map(|i| ids[i]);
+        for (from, to) in [(a, b), (b, c)] {
+            let (x, y) = (root(&mut parent, from), root(&mut parent, to));
+            parent[x] = y;
+        }
+    }
+    let used: BTreeSet<usize> = triangles.iter().flatten().map(|&i| ids[i]).collect();
+    let roots: BTreeSet<usize> = used.iter().map(|&i| root(&mut parent, i)).collect();
+    roots.len()
+}
+
+fn shape(points: &[P3], triangles: &[[usize; 3]]) -> serde_json::Value {
+    serde_json::json!({ "v": points, "t": triangles })
 }
 
 fn cross(a: P3, b: P3) -> P3 {
@@ -291,6 +342,10 @@ fn main() -> anyhow::Result<()> {
     for element in &scene.elements {
         saved.insert(element.id, element);
     }
+    let mut shapes = match std::env::args().nth(2) {
+        Some(out) => Some(std::io::BufWriter::new(std::fs::File::create(out)?)),
+        None => None,
+    };
     let mut totals: BTreeMap<(String, &str, bool), usize> = BTreeMap::new();
     for (id, one) in &elements {
         let element = saved.get(id);
@@ -306,7 +361,7 @@ fn main() -> anyhow::Result<()> {
         };
         let loopless = element.map_or(0, |e| e.meshes.unbounded_faces);
         println!(
-            "joined {id} type={} parts={} source={} status={} why={} loopless={loopless} empty_trim={} closed={closed} volume={} z={} hull={} body_z={} body={}",
+            "joined {id} type={} parts={} source={} status={} why={} loopless={loopless} empty_trim={} closed={closed} volume={} z={} hull={} body_z={} body={} layers={} pieces={}",
             one.ifc_type,
             one.parts,
             if one.source.is_empty() {
@@ -324,7 +379,17 @@ fn main() -> anyhow::Result<()> {
             outline(&points),
             span(&one.points),
             outline(&one.points),
+            one.layers,
+            pieces(&points, &triangles),
         );
+        if let Some(out) = shapes.as_mut() {
+            let line = serde_json::json!({
+                "id": id,
+                "mesh": shape(&points, &triangles),
+                "body": shape(&one.points, &one.triangles),
+            });
+            writeln!(out, "{line}")?;
+        }
         *totals
             .entry((one.ifc_type.clone(), closed, loopless > 0))
             .or_default() += 1;
