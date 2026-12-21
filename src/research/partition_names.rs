@@ -101,11 +101,14 @@ pub fn name_entries_2023(rf: &mut RevitFile, declared: &BTreeSet<u32>) -> BTreeM
             let Some(raw) = buf.get(at + 12..at + 12 + 2 * units) else {
                 continue;
             };
-            // Reject control / PUA / specials before allocating a Vec<u16> + String.
+            // Reject control, surrogate, private-use and special units before
+            // allocating a Vec<u16> and a String. A surrogate is half of a
+            // character past U+FFFF, which no name taken here holds: this shape
+            // also frames stray bytes, so only plain text counts.
             if le_bytes::u16_units(raw).any(|u| {
                 u < 0x20
                     || (0x7f..=0x9f).contains(&u)
-                    || (0xe000..=0xf8ff).contains(&u)
+                    || (0xd800..=0xf8ff).contains(&u)
                     || u >= 0xfff0
             }) {
                 continue;
