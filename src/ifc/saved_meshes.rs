@@ -86,6 +86,13 @@ use std::num::NonZeroUsize;
 /// `BodySource` of a body drawn from the element's saved graphics.
 pub const SAVED_MESH_BODY_SOURCE: &str = "saved_graphics_mesh";
 
+/// The releases a one-layer wall that is no straight prism is drawn from its
+/// saved mesh on (RE-520). Revit 2026's own export of a 2026 save writes some of
+/// these walls as their plain box, though the mesh saved in the file is cut: 3 of
+/// 8 on Autodesk's `rme_basic`, all 8 of which Revit 2024's export of the 2024
+/// save writes as the mesh. Nothing read so far tells the two apart.
+const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2025;
+
 /// The record property that says where a body's ends come from, on a beam drawn
 /// along its line or a wall drawn from its own that Revit cut at its joins, or
 /// ran on, elsewhere: [`SAVED_MESH_BODY_SOURCE`] (#1839, RE-520).
@@ -761,6 +768,9 @@ fn attach_impl(
     // opening is written in.
     let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
     let opened_walls = opened_hosts(model);
+    let mesh_walls = rf
+        .basic_file_info()
+        .is_ok_and(|info| MESH_WALL_REVIT_VERSIONS.contains(&info.version));
     // #1046: what a wall's mesh needs besides itself to be read as a vertical
     // prism less the openings rvt-rs cuts in it, the wall's own axes and the
     // boxes of those openings, and whether its base is joined to a roof, floor
@@ -836,7 +846,8 @@ fn attach_impl(
                         // Never a wall that embeds a curtain wall, which has a
                         // rule of its own.
                         Some(WallMesh::Other)
-                            if partial_refusal(&element.meshes).is_none()
+                            if mesh_walls
+                                && partial_refusal(&element.meshes).is_none()
                                 && !hosts.contains_key(&element.identity.element_id) =>
                         {
                             report.candidates += 1;

@@ -16,10 +16,10 @@
 //!   mesh ends in one whole face, over the wall's full thickness and height. One
 //!   that is cut away over a part of its height would be drawn too long.
 //! - **Any other mesh** that is not the body drawn (a sloped top, a stepped end,
-//!   a hole nothing explains) is the wall's body, and the wall is drawn from it.
-//!   Not where an opening is written in the wall for a door, a window or
-//!   anything else: the mesh has that hole already, and the wall would be cut
-//!   twice.
+//!   a hole nothing explains) is the wall's body, and on Revit 2023 to 2025 the
+//!   wall is drawn from it. Not where an opening is written in the wall for a
+//!   door, a window or anything else: the mesh has that hole already, and the
+//!   wall would be cut twice.
 //!
 //! On the eight large BIM4LCA models, Snowdon Towers and Autodesk's `rst_basic`
 //! and `rme_basic` samples saved by Revit 2023, 2024 and 2026, against Revit's
