@@ -209,6 +209,8 @@ mod value_sources_offsets;
 mod views;
 #[path = "../walker_to_ifc_integration.rs"]
 mod walker_to_ifc_integration;
+#[path = "../wall_ends.rs"]
+mod wall_ends;
 #[path = "../wall_profile_openings.rs"]
 mod wall_profile_openings;
 

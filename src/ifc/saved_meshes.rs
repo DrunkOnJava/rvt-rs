@@ -74,6 +74,7 @@ use super::mesh_volume::{
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
     partner_ends, partners_the_boxes_missed, prism_along,
 };
+use super::mesh_wall_ends::{self, WallPrism};
 use super::mesh_wall_quantities::{
     OpeningBox, WallFrame, WallMeshQuantities, wall_mesh_quantities,
 };
@@ -85,10 +86,10 @@ use std::num::NonZeroUsize;
 /// `BodySource` of a body drawn from the element's saved graphics.
 pub const SAVED_MESH_BODY_SOURCE: &str = "saved_graphics_mesh";
 
-/// The record property that says where the ends of a beam drawn along its line
-/// come from, on one whose ends are not its line's: [`SAVED_MESH_BODY_SOURCE`],
-/// where Revit cut the beam at its joins, or ran it past its line (#1839).
-pub const BEAM_ENDS_SOURCE_PROPERTY: &str = "BodyEndsSource";
+/// The record property that says where a body's ends come from, on a beam drawn
+/// along its line or a wall drawn from its own that Revit cut at its joins, or
+/// ran on, elsewhere: [`SAVED_MESH_BODY_SOURCE`] (#1839, RE-520).
+pub const BODY_ENDS_SOURCE_PROPERTY: &str = "BodyEndsSource";
 
 /// The record-geometry property that says an element of the Roofs category is
 /// written as another entity than `IfcRoof` by its "Export to IFC As" value
@@ -756,6 +757,8 @@ fn attach_impl(
     let mut column_heights: Vec<(usize, f64)> = Vec::new();
     // RE-388: what the mesh of each wall gives of its quantities.
     let mut wall_quantities: Vec<(usize, WallMeshQuantities)> = Vec::new();
+    // RE-520: where the mesh of each one-layer wall stands it.
+    let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
     // #1046: what a wall's mesh needs besides itself to be read as a vertical
     // prism less the openings rvt-rs cuts in it, the wall's own axes and the
     // boxes of those openings, and whether its base is joined to a roof, floor
@@ -818,18 +821,15 @@ fn attach_impl(
                 // quantities would be that solid's alone: refused, as a
                 // beam's and a column's are (#1947), unless all that failed is
                 // a view-resolved instance (#2020).
-                let found = (!wall_mesh_partial(&element.meshes))
-                    .then(|| {
-                        wall_mesh_quantities(
-                            &element.meshes.primitives,
-                            &frame,
-                            boxes,
-                            !no_base_join.contains(&element.identity.element_id),
-                        )
-                    })
-                    .flatten();
-                if let Some(found) = found {
-                    wall_quantities.push((*index, found));
+                if !wall_mesh_partial(&element.meshes) {
+                    let primitives = &element.meshes.primitives;
+                    let based = !no_base_join.contains(&element.identity.element_id);
+                    if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
+                        wall_quantities.push((*index, found));
+                    }
+                    if let Some(stands) = mesh_wall_ends::read(model, *index, primitives) {
+                        wall_stands.push((*index, stands));
+                    }
                 }
             }
             let mut mesh_body: Option<[usize; 1]> = None;
@@ -1111,6 +1111,7 @@ fn attach_impl(
     move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
     add_wall_quantities(model, &wall_quantities);
+    mesh_wall_ends::stand(model, wall_stands);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.

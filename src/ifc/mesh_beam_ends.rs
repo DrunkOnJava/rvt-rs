@@ -27,7 +27,7 @@ use super::body_geometry::{Placement, body_mesh, element_body};
 use super::entities::{Extrusion, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
 use super::mesh_volume::all_faces_flat;
 use super::mesh_wall_quantities::{one_piece_volume, oriented};
-use super::saved_meshes::{BEAM_ENDS_SOURCE_PROPERTY, SAVED_MESH_BODY_SOURCE};
+use super::saved_meshes::{BODY_ENDS_SOURCE_PROPERTY, SAVED_MESH_BODY_SOURCE};
 use crate::native_saved_mesh::Primitive;
 use crate::vector_math::{cross, dot, sub};
 
@@ -265,7 +265,7 @@ pub(super) fn move_ends(model: &mut IfcModel, found: &[(usize, [f64; 2])]) {
             }
         }
         set.properties.push(Property {
-            name: BEAM_ENDS_SOURCE_PROPERTY.into(),
+            name: BODY_ENDS_SOURCE_PROPERTY.into(),
             value: PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into()),
         });
     }

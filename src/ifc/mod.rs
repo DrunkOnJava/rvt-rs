@@ -97,6 +97,7 @@ pub mod from_decoded;
 pub mod gltf;
 mod mesh_beam_ends;
 mod mesh_volume;
+mod mesh_wall_ends;
 mod mesh_wall_quantities;
 mod multistory_stairs;
 pub mod pbr;
