@@ -1154,12 +1154,18 @@ landing type's `m_thickness`, the type its own element record names. On
 the BIM4LCA office all 21 monolithic landings on each file are slabs with
 Revit's top and outline, and the office's slab outlines within 0.01 ft of
 Revit's go from 40 to 60 of 63. Revit's underside also follows a flight's
-soffit where the flight meets the landing, which is drawn flat: the slabs
-are 100.4% to 104.7% of Revit's volume
+soffit where the flight meets the landing, drawn flat until 2026-12-21, when
+the slabs were 100.4% to 104.7% of Revit's volume
 (`reports/element-framing/RE-214-landing-slabs.md`). Its addendum draws the
 office's one landing that is not monolithic, beside its spiral run, as the
 tread it is: its native outline loop, arc and all, one run tread thick,
 Revit's body to 0.0000022 ft (RE-214 §7).
+
+Since 2026-12-21 (#2258, by shifatrHtH) the underside of a monolithic landing
+follows the soffits of the two straight flights that meet it. All 51 such
+landings of the four BIM4LCA office files are Revit's body, to 0.000004 ft in the
+written IFC, and no other model Measure reads has one. A landing met by another number
+of flights, or whose joined shell does not close, keeps the flat underside.
 
 **RE-220 (2026-10-25)** gives the project, site and building the
 GlobalIds the file stores, which Revit's export writes: under the project

@@ -101,6 +101,8 @@ mod is_external;
 mod iter_elements_typed;
 #[path = "../json_schema_contracts.rs"]
 mod json_schema_contracts;
+#[path = "../landing_soffits.rs"]
+mod landing_soffits;
 #[path = "../level_names.rs"]
 mod level_names;
 #[path = "../level_parameters.rs"]
