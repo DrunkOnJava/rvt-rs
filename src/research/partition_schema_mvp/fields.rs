@@ -615,6 +615,13 @@ pub const WALL_JOIN_LAYER_REACH_FIELDS: [&str; 2] = [
     "m_wall_join_end_layer_reaches",
 ];
 
+/// Fields holding, at a corner of two layered walls where this one stands above
+/// or below the other, the heights between which its layers interlock with the
+/// other's, lowest and highest, then how far past the start and the end of its
+/// centreline each layer reaches there, exterior first, feet (RE-521).
+pub const WALL_JOIN_LAYER_BAND_FIELDS: [&str; 2] =
+    ["m_wall_join_start_layer_band", "m_wall_join_end_layer_band"];
+
 /// Fields holding, at an angled join, how far past the start and the end of
 /// its centreline each of a wall's layers reaches along its exterior-side
 /// and its interior-side edge, exterior first, two values per layer, feet

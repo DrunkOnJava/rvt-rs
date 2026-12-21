@@ -67,10 +67,10 @@ use super::export_content::{
     SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY, SPACE_OUTLINE_SAVED_MESH,
     SPACE_OUTLINE_SOURCE_PROPERTY, WALL_BASE_REFUSAL_PROPERTY, WALL_BASE_SOURCE_PROPERTY,
     WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY, WALL_END_REFUSAL_PROPERTY,
-    WALL_END_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY, WALL_PROFILE_CUT_PROPERTY,
-    WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY, WALL_PROFILE_TOP_PROPERTY,
-    WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE, WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE,
-    WALL_TOP_STUB_PROPERTY,
+    WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY,
+    WALL_PROFILE_CUT_PROPERTY, WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY,
+    WALL_PROFILE_TOP_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
+    WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE, WALL_TOP_STUB_PROPERTY,
 };
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
 use super::mesh_volume::{
@@ -2782,13 +2782,15 @@ fn has_text_property(set: &PropertySet, name: &str, text: &str) -> bool {
     })
 }
 
-/// Whether a wall's body is a plain extrusion or one with RE-320's stepped top,
-/// which a saved mesh includes. A base cut at a floor (#1384) is neither.
+/// Whether a wall's body is a plain extrusion, one with RE-320's stepped top,
+/// which a saved mesh includes, or one whose layers interlock with another wall's
+/// over a part of its height (RE-521). A base cut at a floor (#1384) is neither.
 fn plain_or_stepped(solid_shape: &Option<SolidShape>, property_set: &Option<PropertySet>) -> bool {
     match (solid_shape, property_set) {
         (None, Some(set)) => !has_property(set, WALL_BASE_SOURCE_PROPERTY),
         (Some(_), Some(set)) => {
-            has_text_property(set, "BodyHeightSource", WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE)
+            (has_text_property(set, "BodyHeightSource", WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE)
+                || has_property(set, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY))
                 && !has_property(set, WALL_BASE_SOURCE_PROPERTY)
         }
         _ => false,
@@ -2815,10 +2817,10 @@ const BUILT_WALL_PROPERTIES: [&str; 13] = [
 ];
 
 /// The height of the body of the wall at `index`, where it is the extrusion of
-/// its box, or where its top is cut along a sloped roof (#1478): that solid keeps
-/// the box's extrusion, whose height is the record's, and Revit's export writes
-/// that height as the wall's `Height` (25 of 25 on the R2025 models, which matched
-/// it before the cut).
+/// its box, that extrusion in pieces (RE-521), or where its top is cut along a
+/// sloped roof (#1478): that solid keeps the box's extrusion, whose height is the
+/// record's, and Revit's export writes that height as the wall's `Height` (25 of
+/// 25 on the R2025 models, which matched it before the cut).
 fn wall_body_height(model: &IfcModel, index: usize) -> Option<f64> {
     let IfcEntity::BuildingElement {
         extrusion: Some(body),
@@ -2832,6 +2834,7 @@ fn wall_body_height(model: &IfcModel, index: usize) -> Option<f64> {
     let built = solid_shape.is_none()
         || property_set.as_ref().is_some_and(|own| {
             has_text_property(own, "BodyHeightSource", WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE)
+                || has_property(own, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY)
         });
     built.then_some(body.height_feet)
 }

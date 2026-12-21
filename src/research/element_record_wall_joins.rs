@@ -397,6 +397,11 @@ pub struct ButtJoin {
     /// where both walls are layered (RE-71, RE-521) or where this wall is
     /// layered and stops at a T joint (RE-73). `None` otherwise.
     pub layer_reach_feet: Option<Vec<f64>>,
+    /// The heights, lowest and highest, between which `layer_reach_feet` holds,
+    /// where this wall stands above or below its partner: its layers interlock
+    /// with the partner's over the height the two share, and elsewhere the end is
+    /// flat (RE-521). `None` where it holds over the wall's whole height.
+    pub layer_heights_feet: Option<[f64; 2]>,
     /// Where the two walls meet at an angle, how far past the line's end
     /// each layer reaches along its exterior-side and its interior-side
     /// edge, exterior first: its end is a slanted line (RE-74). A
@@ -431,7 +436,8 @@ pub struct ButtJoin {
 /// layer it pairs up with, and one of the wall that stops, its inner edge.
 /// The layers pair up by function, shell with shell and core with core
 /// (RE-521), which on two walls of one type is rank for rank. Those ends get
-/// `layer_reach_feet`, unless this wall stands above or below its partner.
+/// `layer_reach_feet`, and `layer_heights_feet` where this wall stands above or
+/// below its partner.
 ///
 /// Where the wall that stops names an omitted target in its end's
 /// `JoinEndGStep` (`m_omittedTarget`, [`WallLine::omitted`]), Revit does not
@@ -532,6 +538,7 @@ pub fn butt_joins(
                     runs_through,
                     reach_feet: None,
                     layer_reach_feet: None,
+                    layer_heights_feet: None,
                     layer_edge_reach_feet: angled_layer_edges(
                         wall,
                         other,
@@ -560,6 +567,9 @@ pub fn butt_joins(
                 partner: other.element_id,
                 runs_through,
                 reach_feet: single.then_some(if runs_through { half } else { -half }),
+                layer_heights_feet: layer_reach_feet
+                    .as_ref()
+                    .and_then(|_| shared_heights(wall, other)),
                 layer_reach_feet,
                 layer_edge_reach_feet: None,
             });
@@ -624,6 +634,7 @@ fn joined_stop(
         runs_through: false,
         reach_feet: Some(reach),
         layer_reach_feet: (wall.layers.len() > 1).then(|| vec![reach; wall.layers.len()]),
+        layer_heights_feet: None,
         layer_edge_reach_feet: None,
     })
 }
@@ -706,6 +717,7 @@ pub fn tee_join(
             runs_through: false,
             reach_feet: None,
             layer_reach_feet: None,
+            layer_heights_feet: None,
             layer_edge_reach_feet: Some(angled_tee_edges(wall, host, point, into)?),
         });
     }
@@ -716,6 +728,7 @@ pub fn tee_join(
             runs_through: false,
             reach_feet: Some(-half),
             layer_reach_feet: None,
+            layer_heights_feet: None,
             layer_edge_reach_feet: None,
         });
     }
@@ -761,6 +774,7 @@ pub fn tee_join(
         runs_through: false,
         reach_feet: None,
         layer_reach_feet: Some(reaches),
+        layer_heights_feet: None,
         layer_edge_reach_feet: None,
     })
 }
@@ -959,11 +973,10 @@ pub fn angled_tee_edges(
 /// order ([`corner_order`]), and each of `wall`'s reaches the partner's layer
 /// boundary that lies after the partner's layers before it.
 ///
-/// `None` unless both walls have several layers and neither is tapered. `None`
-/// too where `wall` stands above or below `other`: the layers interlock only
-/// over the height the two share, and past it `wall` ends flat, which one
-/// outline cannot say. Without both types' cores only walls whose layers have the
-/// same functions in the same order are read, rank for rank (RE-71).
+/// `None` unless both walls have several layers and neither is tapered. Without
+/// both types' cores only walls whose layers have the same functions in the same
+/// order are read, rank for rank (RE-71). The layers interlock only over the
+/// height the two walls share ([`shared_heights`]).
 pub fn layer_reaches(
     wall: &WallLine,
     other: &WallLine,
@@ -976,8 +989,6 @@ pub fn layer_reaches(
         || !several.contains(&other.layers.len())
         || wall.tapered
         || other.tapered
-        || wall.base_feet < other.base_feet - LAYER_JOIN_HEIGHT_EPS_FEET
-        || wall.top_feet > other.top_feet + LAYER_JOIN_HEIGHT_EPS_FEET
     {
         return None;
     }
@@ -1045,6 +1056,19 @@ pub fn layer_reaches(
         reaches.into_iter().rev().collect()
     } else {
         reaches
+    })
+}
+
+/// The heights, lowest and highest, that `wall` shares with `other`, where it
+/// stands above or below it. `None` where it is within the other's height.
+pub fn shared_heights(wall: &WallLine, other: &WallLine) -> Option<[f64; 2]> {
+    let below = wall.base_feet < other.base_feet - LAYER_JOIN_HEIGHT_EPS_FEET;
+    let above = wall.top_feet > other.top_feet + LAYER_JOIN_HEIGHT_EPS_FEET;
+    (below || above).then(|| {
+        [
+            wall.base_feet.max(other.base_feet),
+            wall.top_feet.min(other.top_feet),
+        ]
     })
 }
 
@@ -1187,8 +1211,8 @@ fn corner_order(
     );
 }
 
-/// How far a wall may stand out of its partner's height for the layered join
-/// between them to be read ([`layer_reaches`]), in feet.
+/// How far a wall may stand out of its partner's height and be within it
+/// ([`shared_heights`]), in feet.
 pub const LAYER_JOIN_HEIGHT_EPS_FEET: f64 = 1e-3;
 
 /// What a wall's native record says about the joins at its two ends, for
