@@ -7,9 +7,12 @@ wall's centreline, exterior side, layers and core, its join at each end as
 rvt-rs reads it (RE-70) and as its native record lists it.
 
 Every layered wall's end is measured in Revit's body: along the middle of each
-layer, at three heights of the range the wall shares with the walls it meets
+layer, at five heights of the range the wall shares with the walls it meets
 there, and at one height above and one below that range where the wall goes on.
-The end is then compared with the rule of
+A slab, a beam or an opening near the end may cut the wall further at some of
+them. So an end is right where it is the expected one at every height, `cut`
+where it is at one height or more and shorter at the others, and wrong
+otherwise. The expected end is the rule of
 `element_record_wall_joins::layer_reaches`, computed here from the same data:
 
 - at a square corner of two layered walls, the layers pair up by function, outer
@@ -21,9 +24,9 @@ The end is then compared with the rule of
 - where a wall that continues this one across the joint is listed before the
   walls that cross it, this one ends flat at the joint.
 
-Prints, for each kind of end, how many there are, on how many the rule is Revit's
-at every height, how many it leaves alone, and on how many rvt-rs's own export is
-Revit's; then whether the ends that go on above or below the other wall are flat
+Prints, for each kind of end, how many there are, on how many the rule is right,
+cut or wrong and how many it leaves alone, and on how many rvt-rs's own export is
+Revit's at every height; then whether the ends that go on above or below the other wall are flat
 there; then the ends the rule misses.
 
 Usage:
@@ -50,6 +53,7 @@ SAME_POINT_FT = 1e-3
 SQUARE = 1e-6
 SHELL_FT = 1e-6
 HEIGHT_FT = 1e-3
+HEIGHTS = (0.09, 0.31, 0.52, 0.73, 0.94)
 LISTED = 40
 
 
@@ -137,12 +141,12 @@ def corner_rule(wall, other, point, into, through):
     ours = [f for _, f in wall["layers"]][:: -1 if other_on_exterior else 1]
     partner_layers = other["layers"][:: 1 if other_outside_first else -1]
     theirs = [f for _, f in partner_layers]
-    if ours == theirs:
+    own, their = shells(wall, not other_on_exterior), shells(other, other_outside_first)
+    if own is None or their is None:
+        if ours != theirs:
+            return None, "a type without a core"
         passed = [rank + (0 if through else 1) for rank in range(len(ours))]
     else:
-        own, their = shells(wall, not other_on_exterior), shells(other, other_outside_first)
-        if own is None or their is None:
-            return None, "a type without a core"
         passed, before = [0] * len(ours), 0
         for a, b in zip(own, their):
             for mine, rank in order(ours, theirs, a, b, through):
@@ -282,6 +286,14 @@ def agree(got, want):
     return all(g is not None and w is not None and abs(g - w) <= TOLERANCE_FT for g, w in zip(got, want))
 
 
+def verdict(measured, want):
+    """`right`, `cut` or `wrong`, from the reaches at each height."""
+    if all(agree(got, want) for got in measured):
+        return "right"
+    shorter = all(g is None or g <= w + TOLERANCE_FT for got in measured for g, w in zip(got, want))
+    return "cut" if shorter and any(agree(got, want) for got in measured) else "wrong"
+
+
 def main():
     args = sys.argv[1:]
     if len(args) not in (2, 3):
@@ -300,7 +312,7 @@ def main():
             low, high = shared_height(wall, others)
             if high - low <= HEIGHT_FT:
                 continue
-            heights = [low + (high - low) * part for part in (0.13, 0.52, 0.87)]
+            heights = [low + (high - low) * part for part in HEIGHTS]
             got = [measure(revit[tag], wall, slot, height) for height in heights]
             row = table[kind]
             row["ends"] += 1
@@ -314,10 +326,10 @@ def main():
                 if why:
                     row[f"left alone: {why}"] += 1
                 continue
-            right = all(agree(g, reaches) for g in got)
-            row["the rule is Revit's"] += right
-            if not right:
-                missed.append((kind, tag, others[0]["id"], reaches, got[1]))
+            state = verdict(got, reaches)
+            row[f"the rule is {state}"] += 1
+            if state == "wrong":
+                missed.append((kind, tag, others[0]["id"], reaches, got[2]))
             box, further = wall["box"], []
             if low - box[2] > 0.1:
                 further.append(("below", box[2] + 0.4 * (low - box[2])))
@@ -328,22 +340,20 @@ def main():
                 flat = all(t is not None for t in there) and max(there) - min(there) <= TOLERANCE_FT
                 outside[(where, "gone" if None in there else "flat" if flat else "layer by layer")] += 1
     print("layered walls' ends, by what meets them there:")
-    print(f"  {'ends':>6} {'rule right':>10} {'rule wrong':>10} {'left alone':>10} {'rvt-rs right':>12}  kind")
+    print(f"  {'ends':>6} {'rule right':>10} {'cut':>6} {'wrong':>6} {'left alone':>10} {'rvt-rs right':>12}  kind")
     for kind, row in sorted(table.items(), key=lambda item: -item[1]["ends"]):
-        wrong = row["ends"] - row["left alone"] - row["the rule is Revit's"]
-        own = f"{row['rvt-rs is Revit' + chr(39) + 's']}" if row["measured in rvt-rs's export"] else "-"
-        print(
-            f"  {row['ends']:>6} {row['the rule is Revit' + chr(39) + 's']:>10} {wrong:>10} {row['left alone']:>10} {own:>12}  {kind}"
-        )
+        own = row["rvt-rs is Revit's"] if row["measured in rvt-rs's export"] else "-"
+        states = " ".join(f"{row['the rule is ' + state]:>{wide}}" for state, wide in (("right", 10), ("cut", 6), ("wrong", 6)))
+        print(f"  {row['ends']:>6} {states} {row['left alone']:>10} {own:>12}  {kind}")
         for key, count in sorted(row.items()):
             if key.startswith("left alone: "):
-                print(f"  {'':>6} {'':>10} {'':>10} {count:>10} {'':>12}    {key[12:]}")
+                print(f"  {'':>6} {'':>10} {'':>6} {'':>6} {count:>10} {'':>12}    {key[12:]}")
     if outside:
         print("ends the rule reads, above or below the walls they meet, in Revit's body:")
         for (where, state), count in sorted(outside.items()):
             print(f"  {count:>6}  {where}, {state}")
     if missed:
-        print(f"ends the rule misses ({len(missed)}), the wall, the wall it meets, the rule and Revit's body:")
+        print(f"ends the rule misses ({len(missed)}), the wall, the wall it meets, the rule and Revit's body half way up:")
         for kind, tag, other, want, got in missed[:LISTED]:
             shown = ["-" if g is None else f"{g:.4f}" for g in got]
             print(f"  {tag} at {other}: {' '.join(f'{w:.4f}' for w in want)} | {' '.join(shown)} | {kind}")

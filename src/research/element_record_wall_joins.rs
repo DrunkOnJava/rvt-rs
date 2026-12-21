@@ -429,9 +429,8 @@ pub struct ButtJoin {
 /// The layers then nest like concentric Ls ([`layer_reaches`], RE-71): a
 /// layer of the wall that runs through reaches the outer edge of the partner's
 /// layer it pairs up with, and one of the wall that stops, its inner edge.
-/// Where both walls show the same layer functions in the same order from the
-/// corner, the layers pair up rank for rank; where they do not, by function,
-/// shell with shell and core with core (RE-521). Those ends get
+/// The layers pair up by function, shell with shell and core with core
+/// (RE-521), which on two walls of one type is rank for rank. Those ends get
 /// `layer_reach_feet`, unless this wall stands above or below its partner.
 ///
 /// Where the wall that stops names an omitted target in its end's
@@ -963,7 +962,8 @@ pub fn angled_tee_edges(
 /// `None` unless both walls have several layers and neither is tapered. `None`
 /// too where `wall` stands above or below `other`: the layers interlock only
 /// over the height the two share, and past it `wall` ends flat, which one
-/// outline cannot say. Walls whose layers are not alike need both types' cores.
+/// outline cannot say. Without both types' cores only walls whose layers have the
+/// same functions in the same order are read, rank for rank (RE-71).
 pub fn layer_reaches(
     wall: &WallLine,
     other: &WallLine,
@@ -998,14 +998,9 @@ pub fn layer_reaches(
     let theirs = outside_first(other, partner_outside_first);
     let functions = |layers: &[(f64, u32)]| layers.iter().map(|(_, f)| *f).collect::<Vec<u32>>();
     let (our_functions, their_functions) = (functions(&ours), functions(&theirs));
-    let passed: Vec<usize> = if our_functions == their_functions {
-        // Alike, they nest like concentric Ls, rank for rank.
-        (0..ours.len())
-            .map(|rank| rank + usize::from(!runs_through))
-            .collect()
-    } else {
-        let our_shells = shell_layers(wall, !partner_on_exterior)?;
-        let their_shells = shell_layers(other, partner_outside_first)?;
+    let shells =
+        shell_layers(wall, !partner_on_exterior).zip(shell_layers(other, partner_outside_first));
+    let passed: Vec<usize> = if let Some((our_shells, their_shells)) = shells {
         let mut order = Vec::with_capacity(ours.len() + theirs.len());
         for (a, b) in our_shells.into_iter().zip(their_shells) {
             corner_order(
@@ -1026,6 +1021,13 @@ pub fn layer_reaches(
             }
         }
         passed
+    } else if our_functions == their_functions {
+        // Alike, they nest like concentric Ls, rank for rank.
+        (0..ours.len())
+            .map(|rank| rank + usize::from(!runs_through))
+            .collect()
+    } else {
+        return None;
     };
     // How far past the joint each of the partner's layer boundaries lies, from
     // the outside of the corner in.
