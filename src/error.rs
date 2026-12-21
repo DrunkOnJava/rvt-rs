@@ -133,6 +133,20 @@ pub enum Error {
     /// file has.
     #[error("{0}")]
     InvalidInput(String),
+
+    /// A stream's bytes end, or cannot be read on, before the length the file
+    /// gives it: the file is damaged, or was not copied or downloaded whole.
+    #[error(
+        "stream {name:?} ends after {read} of its {stored} bytes: the file is damaged or was not copied whole"
+    )]
+    StreamCutShort {
+        /// The stream, such as `Partitions/189`.
+        name: String,
+        /// The length the file gives it, in bytes.
+        stored: u64,
+        /// How many of them could be read.
+        read: u64,
+    },
 }
 
 fn for_path(path: &Option<String>) -> String {

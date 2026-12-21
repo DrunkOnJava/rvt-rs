@@ -433,13 +433,13 @@ fn held_or_read_partition<'a>(
 /// Partition `name` as it is stored with its checksum pages stripped
 /// ([`compression::prepare_stream_for_inflate`]), under the file's own stream
 /// limit ([`crate::reader::OpenLimits::max_stream_bytes`], which
-/// `--large-model` raises). `None` when it is over the limit:
-/// [`RevitFile::read_stream`] names it in [`RevitFile::unread_streams`], and
+/// `--large-model` raises). `None` when it is over the limit, or cut short in the
+/// file: [`RevitFile::read_stream`] names it in [`RevitFile::unread_streams`], and
 /// the rest of the file is still read (#1075).
 fn read_partition(file: &mut RevitFile, name: &str) -> Result<Option<Vec<u8>>> {
     match file.read_prepared_stream(name) {
         Ok(prepared) => Ok(Some(prepared)),
-        Err(crate::Error::TooLarge { .. }) => Ok(None),
+        Err(crate::Error::TooLarge { .. } | crate::Error::StreamCutShort { .. }) => Ok(None),
         Err(err) => Err(err.into()),
     }
 }

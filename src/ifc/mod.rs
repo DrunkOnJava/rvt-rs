@@ -5400,7 +5400,7 @@ pub const WORK_BUDGET_REASON: &str = "work_budget_reached";
 /// that stopped at its work budget.
 const WORK_BUDGET_WARNING: &str = "Work budget reached: ";
 
-/// Put the streams a resource limit kept from being read whole
+/// Put the streams that were not read whole
 /// ([`crate::RevitFile::unread_streams`], #1075) into `diagnostics`: one
 /// skipped item ([`UNREAD_STREAMS_REASON`]) and a warning per stream, in
 /// place of any an earlier call wrote. The export built every element it
@@ -5429,6 +5429,12 @@ pub fn record_unread_streams(
             sample_names: Vec::new(),
         });
         for stream in unread {
+            if stream.kind == crate::reader::UnreadKind::CutShort {
+                diagnostics.warnings.push(format!(
+                    "{UNREAD_STREAM_WARNING}{stream}; the export is incomplete. Copy or download the file again."
+                ));
+                continue;
+            }
             diagnostics.warnings.push(format!(
                 "{UNREAD_STREAM_WARNING}{stream}; the export is incomplete. Raise the limit to read it: rvt-ifc --large-model (or --max-stream-bytes / --max-inflate-bytes), or OpenLimits / RevitFile(max_stream_bytes=..., max_inflate_bytes=...) from Rust and Python."
             ));

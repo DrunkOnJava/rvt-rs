@@ -581,13 +581,13 @@ The type object an element is typed by.
 
 ### UnreadOut
 
-A stream a resource limit kept from being read whole.
+A stream not read whole, over a resource limit or cut short in the file.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `description` | string | yes | The same, in words. |
-| `kind` | string | yes | `stream_too_large`, `inflated_member_too_large` or `inflated_total_too_large`. |
-| `limit` | integer | yes | That limit in bytes. |
+| `kind` | string | yes | `stream_too_large`, `inflated_member_too_large`, `inflated_total_too_large` or `stream_cut_short`. |
+| `limit` | integer | yes | That limit in bytes; for `stream_cut_short`, how many of its bytes the file holds. |
 | `name` | string | yes | The stream, such as `Partitions/189`. |
 | `stored_bytes` | integer | yes |  |
 
