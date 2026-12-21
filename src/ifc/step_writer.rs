@@ -5223,11 +5223,6 @@ impl StepWriter<'_> {
     }
 }
 
-/// Whether `body`, an entity's attribute list, holds a number formatted from
-/// a non-finite `f64` (`NaN`, `inf`, `-inf`). ISO 10303-21's REAL has no such
-/// form, and IfcOpenShell refuses the file. Text inside a STEP string literal
-/// (single quotes, a quote doubled within) is skipped, so a name that reads
-/// `NaN` is not one.
 /// Push `n` in base 10 onto `out` without going through `core::fmt`.
 fn push_u32(out: &mut String, mut n: u32) {
     let mut buf = [0u8; 10];
@@ -5276,6 +5271,11 @@ fn push_f64_6(out: &mut String, v: f64) {
     let _ = write!(out, "{v:.6}");
 }
 
+/// Whether `body`, an entity's attribute list, holds a number formatted from
+/// a non-finite `f64` (`NaN`, `inf`, `-inf`). ISO 10303-21's REAL has no such
+/// form, and IfcOpenShell refuses the file. Text inside a STEP string literal
+/// (single quotes, a quote doubled within) is skipped, so a name that reads
+/// `NaN` is not one.
 fn holds_non_finite(body: &str) -> bool {
     let bad = |token: &str| matches!(token, "NaN" | "inf" | "-inf" | "+inf");
     let mut in_string = false;
