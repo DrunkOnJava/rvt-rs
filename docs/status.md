@@ -1943,12 +1943,38 @@ prints it from any installed build.
 
 ## Roadmap Position
 
-- **v0.28.0** (2026-12-06) is the latest release: crates.io (`rvt` and
+- **v0.29.0** (2026-12-09) is the latest release: crates.io (`rvt` and
   `rvt-rs-mcp`, both published from the tag), the `rvt` wheels and sdist on
   PyPI, GitHub Release archives for Linux, macOS and Windows, and the container
   image, each checked from its published artifacts ([`install.md`](install.md));
   docs.rs had built `rvt` when they were checked (`rvt-rs-mcp` is a binary crate
-  with no documentation there). `rvt-ifc --site` writes the project's site with
+  with no documentation there). It ships serde_json 1.0.157, closing
+  RUSTSEC-2026-0649, -0650 and -0659 in the 1.0.154 that 0.28.0 was built with:
+  the published `rvt-rs-mcp` 0.29.0 crate's packed `Cargo.lock` pins 1.0.157,
+  so `cargo install rvt-rs-mcp --locked` no longer installs 1.0.154. On Revit
+  2015 to 2023 saves, foundation family instances are `IfcSlab` `BASESLAB` and
+  wall foundations `IfcFooting` `STRIP_FOOTING`, as from 2024, and foundation
+  slabs write `IsExternal` (#2281, #2336, RE-514); wall foundations are named and
+  typed from their native record on every release (#2318, #2333, RE-513); a
+  Revit 2023 save's storeys take their Level type as `Reference` (#2326);
+  columns, beams and casework drawn from their own geometry take their own type
+  GlobalId (#2299, RE-167); and two research readers serve a sheet printer,
+  `rvt::research::symbol_graphics` and the views reader on Revit 2015 to 2023
+  files (#2288, #2289, both contributed by puzzbobb). Against 0.28.0, 57 of the
+  127 measured exports differ, each traced to one of these; on the BIM4LCA files,
+  scored against Revit's own exports, 1,543 more type GlobalIds equal Revit's,
+  and on the held-out project saved in Revit 2023, 16 more values equal Revit's
+  and none differs. What it does not measure: foundations on saves from 2015 to
+  2022 rest on two upgraded exports of `rst_advanced`'s 2019 save and the
+  exporter's source, and BIMcollab's Revit 2015 export writes its 16 foundation
+  family instances as `IfcFooting`, as 0.28.0 did (#2281 stays open); the
+  own-type rule on Autodesk's 2024 to 2027 samples has no Revit export on
+  Measure, and the casework entry rests on one element; the office at permit
+  writes one column type more than Revit's, not yet traced. `[0.29.0]` in
+  [`CHANGELOG.md`](../CHANGELOG.md) gives what each change measures and what it
+  does not.
+- **v0.28.0** (2026-12-06): published on every channel, each checked from its
+  published artifacts. `rvt-ifc --site` writes the project's site with
   its latitude and longitude and turns its placement as Revit's export does, and
   `rvt-info --site` reports them (#2218, RE-505); on structural models braces
   and, on Revit 2026 saves, purlins are `IfcMember`s and joists `JOIST` beams
@@ -2364,7 +2390,7 @@ prints it from any installed build.
   - elements outside the export phase left out (#328);
   - doors and windows drawn from their saved meshes by default in `rvt-ifc`;
   - Revit 2008 to 2014 exported experimentally.
-- `main` has everything v0.28.0 has, and is ahead of it by the fragments
+- `main` has everything v0.29.0 has, and is ahead of it by the fragments
   under [`changelog.d/`](../changelog.d/README.md).
 
 Open work is tracked as GitHub issues; [`docs/archive/TODO.md`](archive/TODO.md) is

@@ -24,6 +24,6 @@ runs:
         fi
         echo "version=${version}" >> "$GITHUB_OUTPUT"
     - name: Install wasm-pack and wasm-bindgen
-      uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+      uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
       with:
         tool: wasm-pack@0.14.0,wasm-bindgen@${{ steps.wasm-bindgen.outputs.version }}

@@ -186,7 +186,8 @@ pub struct RevitFile {
     /// the handle — `RevitFile` never writes — so one inflate serves
     /// all of them.
     inflated: std::collections::HashMap<String, Arc<compression::InflatedStream>>,
-    /// The inflated bytes `inflated` holds, kept under
+    /// The inflated bytes `inflated` holds, and the prepared streams the
+    /// native record walks keep with them, kept under
     /// [`INFLATED_MEMO_BUDGET_BYTES`].
     inflated_bytes: u64,
     /// Every `Partitions/*` stream inflated so far, held or not: the
@@ -963,6 +964,12 @@ impl RevitFile {
     pub fn release_inflated_partitions(&mut self) {
         self.inflated.clear();
         self.inflated_bytes = 0;
+    }
+
+    /// Count `bytes` a native record walk has held with an inflated copy
+    /// ([`compression::InflatedStream::hold_prepared`]) in the memo's budget.
+    pub(crate) fn count_held_partition_bytes(&mut self, bytes: usize) {
+        self.inflated_bytes = self.inflated_bytes.saturating_add(bytes as u64);
     }
 
     /// Read and inflate every gzip member of `name`, memoised.

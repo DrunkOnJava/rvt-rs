@@ -1,0 +1,9 @@
+{
+  "install": "bash .agents/install.sh",
+  "terminals": [
+    {
+      "name": "viewer-dev-server",
+      "command": "bash .agents/viewer.sh"
+    }
+  ]
+}
