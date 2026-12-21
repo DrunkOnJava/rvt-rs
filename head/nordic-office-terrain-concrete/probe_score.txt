@@ -1,0 +1,11 @@
+joined meshes: 2 elements in the probe, 2 with a body in Revit's export
+joined meshes: IFCWALL, saved mesh closed fine, every face has a loop: 2 elements
+joined meshes:   mesh ends: Revit's 2; near 0; off 0
+joined meshes:   mesh faces: Revit's 2; near 0; off 0
+joined meshes:   mesh heights: Revit's 2; near 0; off 0
+joined meshes:   body ends: Revit's 2; near 0; off 0
+joined meshes:   body faces: Revit's 2; near 0; off 0
+joined meshes:   body heights: Revit's 2; near 0; off 0
+joined meshes:   mesh and body within 0.001 ft of each other in plan, Revit's is both 2
+joined meshes:   closed mesh, Revit's volume 2
+exit 0

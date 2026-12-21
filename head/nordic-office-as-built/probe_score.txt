@@ -1,0 +1,121 @@
+joined meshes: 615 elements in the probe, 615 with a body in Revit's export
+joined meshes: IFCBEAM, saved mesh closed fine, every face has a loop: 8 elements
+joined meshes:   mesh ends: Revit's 8; near 0; off 0
+joined meshes:   mesh faces: Revit's 8; near 0; off 0
+joined meshes:   mesh heights: Revit's 8; near 0; off 0
+joined meshes:   body ends: Revit's 8; near 0; off 0
+joined meshes:   body faces: Revit's 8; near 0; off 0
+joined meshes:   body heights: Revit's 8; near 0; off 0
+joined meshes:   mesh and body within 0.001 ft of each other in plan, Revit's is both 8
+joined meshes:   closed mesh, another volume 8
+joined meshes: IFCWALL, saved mesh closed -, every face has a loop: 2 elements
+joined meshes:   mesh: none 2
+joined meshes:   body ends: Revit's 0; near 0; off 2
+joined meshes:   body faces: Revit's 2; near 0; off 0
+joined meshes:   body heights: Revit's 2; near 0; off 0
+joined meshes: IFCWALL, saved mesh closed -, faces with no loop: 2 elements
+joined meshes:   mesh: none 2
+joined meshes:   body ends: Revit's 2; near 0; off 0
+joined meshes:   body faces: Revit's 2; near 0; off 0
+joined meshes:   body heights: Revit's 2; near 0; off 0
+joined meshes: IFCWALL, saved mesh closed coarse, faces with no loop: 25 elements
+joined meshes:   mesh ends: Revit's 22; near 2; off 1
+joined meshes:   mesh faces: Revit's 25; near 0; off 0
+joined meshes:   mesh heights: Revit's 25; near 0; off 0
+joined meshes:   body ends: Revit's 22; near 0; off 3
+joined meshes:   body faces: Revit's 25; near 0; off 0
+joined meshes:   body heights: Revit's 25; near 0; off 0
+joined meshes:   mesh and body over 5 cm of each other in plan, Revit's is the body 1
+joined meshes:   mesh and body over 5 cm of each other in plan, Revit's is the mesh 3
+joined meshes:   mesh and body within 0.001 ft of each other in plan, Revit's is both 19
+joined meshes:   mesh and body within 5 cm of each other in plan, Revit's is the body 2
+joined meshes:   closed mesh, Revit's volume 18
+joined meshes:   closed mesh, another volume 7
+joined meshes: IFCWALL, saved mesh closed fine, every face has a loop: 6 elements
+joined meshes:   mesh ends: Revit's 6; near 0; off 0
+joined meshes:   mesh faces: Revit's 6; near 0; off 0
+joined meshes:   mesh heights: Revit's 6; near 0; off 0
+joined meshes:   body ends: Revit's 6; near 0; off 0
+joined meshes:   body faces: Revit's 6; near 0; off 0
+joined meshes:   body heights: Revit's 6; near 0; off 0
+joined meshes:   mesh and body within 0.001 ft of each other in plan, Revit's is both 6
+joined meshes:   closed mesh, Revit's volume 6
+joined meshes: IFCWALL, saved mesh closed fine, faces with no loop: 569 elements
+joined meshes:   mesh ends: Revit's 429; near 55; off 85
+joined meshes:   mesh faces: Revit's 569; near 0; off 0
+joined meshes:   mesh heights: Revit's 569; near 0; off 0
+joined meshes:   body ends: Revit's 484; near 4; off 81
+joined meshes:   body faces: Revit's 568; near 0; off 1
+joined meshes:   body heights: Revit's 569; near 0; off 0
+joined meshes:   mesh and body over 5 cm of each other in plan, Revit's is neither, the body nearer 14
+joined meshes:   mesh and body over 5 cm of each other in plan, Revit's is neither, the mesh nearer 3
+joined meshes:   mesh and body over 5 cm of each other in plan, Revit's is the body 52
+joined meshes:   mesh and body over 5 cm of each other in plan, Revit's is the mesh 47
+joined meshes:   mesh and body within 0.001 ft of each other in plan, Revit's is both 380
+joined meshes:   mesh and body within 0.001 ft of each other in plan, Revit's is neither, the body nearer 17
+joined meshes:   mesh and body within 5 cm of each other in plan, Revit's is neither, the body nearer 2
+joined meshes:   mesh and body within 5 cm of each other in plan, Revit's is the body 52
+joined meshes:   mesh and body within 5 cm of each other in plan, Revit's is the mesh 2
+joined meshes:   closed mesh, Revit's volume 388
+joined meshes:   closed mesh, another volume 181
+joined meshes: IFCWALL, saved mesh closed no, faces with no loop: 3 elements
+joined meshes:   mesh ends: Revit's 3; near 0; off 0
+joined meshes:   mesh faces: Revit's 3; near 0; off 0
+joined meshes:   mesh heights: Revit's 3; near 0; off 0
+joined meshes:   body ends: Revit's 2; near 0; off 1
+joined meshes:   body faces: Revit's 3; near 0; off 0
+joined meshes:   body heights: Revit's 3; near 0; off 0
+joined meshes:   mesh and body over 5 cm of each other in plan, Revit's is the mesh 1
+joined meshes:   mesh and body within 0.001 ft of each other in plan, Revit's is both 2
+joined meshes: IFCWALL, closed coarse, mesh and body over 5 cm of each other, Revit's is the body, by body: partition_wall_centreline_layer_joins 1
+joined meshes: IFCWALL, closed coarse, mesh and body over 5 cm of each other, Revit's is the mesh, by body: partition_wall_centreline_layer_joins 1; partition_wall_centreline 1; partition_element_record_join_trimmed 1
+joined meshes: IFCWALL, closed coarse, mesh and body within 5 cm of each other, Revit's is the body, by body: partition_wall_centreline_layer_joins 2
+joined meshes: IFCWALL, closed fine, mesh and body over 5 cm of each other, Revit's is neither, the body nearer, by body: partition_wall_centreline_layer_joins 11; partition_element_record_join_trimmed 2; partition_wall_centreline 1
+joined meshes: IFCWALL, closed fine, mesh and body over 5 cm of each other, Revit's is neither, the mesh nearer, by body: partition_wall_centreline_layer_joins 3
+joined meshes: IFCWALL, closed fine, mesh and body over 5 cm of each other, Revit's is the body, by body: partition_wall_centreline_layer_joins 52
+joined meshes: IFCWALL, closed fine, mesh and body over 5 cm of each other, Revit's is the mesh, by body: partition_wall_centreline 23; partition_element_record_join_trimmed 13; partition_wall_centreline_layer_joins 11
+joined meshes: IFCWALL, closed fine, mesh and body within 5 cm of each other, Revit's is neither, the body nearer, by body: partition_wall_centreline_layer_joins 2
+joined meshes: IFCWALL, closed fine, mesh and body within 5 cm of each other, Revit's is the body, by body: partition_wall_centreline_layer_joins 52
+joined meshes: IFCWALL, closed fine, mesh and body within 5 cm of each other, Revit's is the mesh, by body: partition_wall_centreline_layer_joins 1; partition_element_record_join_trimmed 1
+joined meshes: IFCWALL, closed no, mesh and body over 5 cm of each other, Revit's is the mesh, by body: partition_wall_centreline_layer_joins 1
+   1.6061 1457415 IFCWALL fine 10 the mesh partition_element_record_join_trimmed [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(1.6061), np.float64(0.0), np.float64(0.0)]
+   1.4928 3054728 IFCWALL fine 7 neither, the body nearer partition_wall_centreline_layer_joins [np.float64(1.4928), np.float64(0.0), np.float64(0.0)] [np.float64(0.6135), np.float64(0.0), np.float64(0.0)]
+   1.4928 2991697 IFCWALL fine 8 neither, the body nearer partition_wall_centreline_layer_joins [np.float64(1.4928), np.float64(0.0), np.float64(0.0)] [np.float64(0.3281), np.float64(0.0), np.float64(0.0)]
+   1.4928 2984730 IFCWALL fine 6 neither, the body nearer partition_wall_centreline_layer_joins [np.float64(1.4928), np.float64(0.0), np.float64(0.0)] [np.float64(0.3281), np.float64(0.0), np.float64(0.0)]
+   1.4928 2984235 IFCWALL fine 6 neither, the body nearer partition_wall_centreline_layer_joins [np.float64(1.4928), np.float64(0.0), np.float64(0.0)] [np.float64(0.3281), np.float64(0.0), np.float64(0.0)]
+   1.4928 1630903 IFCWALL fine 4 the body partition_wall_centreline_layer_joins [np.float64(1.4928), np.float64(0.0), np.float64(0.0)] [np.float64(0.0), np.float64(0.0), np.float64(0.0)]
+   1.4928 1491862 IFCWALL fine 7 neither, the body nearer partition_wall_centreline_layer_joins [np.float64(1.4928), np.float64(0.0), np.float64(0.0)] [np.float64(1.4829), np.float64(0.0), np.float64(0.0)]
+   1.4928 1347199 IFCWALL fine 31 neither, the body nearer partition_element_record_join_trimmed [np.float64(0.9843), np.float64(0.0), np.float64(0.0)] [np.float64(0.5429), np.float64(0.0), np.float64(0.0)]
+   1.4829 3074316 IFCWALL fine 6 the body partition_wall_centreline_layer_joins [np.float64(1.4829), np.float64(0.0), np.float64(0.0)] [np.float64(0.0), np.float64(0.0), np.float64(0.0)]
+   1.3862 1347201 IFCWALL fine 7 neither, the body nearer partition_wall_centreline [np.float64(0.9843), np.float64(0.0), np.float64(0.0)] [np.float64(0.4019), np.float64(0.0), np.float64(0.0)]
+   1.3287 1348326 IFCWALL no 3 the mesh partition_wall_centreline_layer_joins [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(1.3287), np.float64(0.0), np.float64(0.0)]
+   1.3287 1348325 IFCWALL fine 9 the mesh partition_wall_centreline_layer_joins [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(1.3287), np.float64(0.0), np.float64(0.0)]
+   1.3287 1348324 IFCWALL fine 3 neither, the body nearer partition_wall_centreline_layer_joins [np.float64(1.3287), np.float64(0.0), np.float64(0.0)] [np.float64(1.3287), np.float64(0.0), np.float64(0.0)]
+   1.2533 3054557 IFCWALL fine 4 the mesh partition_wall_centreline_layer_joins [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(1.2533), np.float64(0.0), np.float64(0.0)]
+   1.2467 3020409 IFCWALL fine 14 the mesh partition_wall_centreline [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(1.2467), np.float64(0.0), np.float64(0.0)]
+   1.1614 2181428 IFCWALL fine 5 the mesh partition_wall_centreline_layer_joins [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(1.1614), np.float64(0.0), np.float64(0.0)]
+   1.1161 3490650 IFCWALL fine 15 the mesh partition_wall_centreline_layer_joins [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(1.0827), np.float64(1.1161), np.float64(0.0)]
+   1.0827 3490932 IFCWALL fine 8 the body partition_wall_centreline_layer_joins [np.float64(1.0827), np.float64(0.0), np.float64(0.0)] [np.float64(0.0), np.float64(0.0), np.float64(0.0)]
+   1.0827 3020463 IFCWALL fine 10 the mesh partition_wall_centreline [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(1.0827), np.float64(0.0), np.float64(0.0)]
+   1.0532 2181501 IFCWALL fine 8 the mesh partition_wall_centreline [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(1.0532), np.float64(0.0), np.float64(0.0)]
+   1.0327 3011915 IFCWALL fine 12 the mesh partition_element_record_join_trimmed [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(1.0327), np.float64(0.0), np.float64(0.0)]
+   0.9843 2723562 IFCWALL fine 4 the body partition_wall_centreline_layer_joins [np.float64(0.9843), np.float64(0.0), np.float64(0.0)] [np.float64(0.0), np.float64(0.0), np.float64(0.0)]
+   0.9402 3066118 IFCWALL fine 5 the mesh partition_wall_centreline [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.9402), np.float64(0.0), np.float64(0.0)]
+   0.9402 1436343 IFCWALL fine 12 the mesh partition_wall_centreline [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.9402), np.float64(0.0), np.float64(0.0)]
+   0.8596 1746324 IFCWALL fine 7 the mesh partition_wall_centreline_layer_joins [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.8596), np.float64(0.0), np.float64(0.0)]
+   0.8596 1660027 IFCWALL fine 9 the mesh partition_wall_centreline_layer_joins [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.8596), np.float64(0.0), np.float64(0.0)]
+   0.7792 2215053 IFCWALL fine 6 the mesh partition_element_record_join_trimmed [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.7792), np.float64(0.0), np.float64(0.0)]
+   0.7792 1727582 IFCWALL fine 3 the mesh partition_wall_centreline [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.7792), np.float64(0.0), np.float64(0.0)]
+   0.7792 1488456 IFCWALL fine 11 the mesh partition_wall_centreline [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.7792), np.float64(0.0), np.float64(0.0)]
+   0.7546 3020444 IFCWALL fine 15 the mesh partition_element_record_join_trimmed [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.7546), np.float64(0.0), np.float64(0.0)]
+   0.7546 2182047 IFCWALL fine 9 the mesh partition_wall_centreline [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.7546), np.float64(0.0), np.float64(0.0)]
+   0.7546 2176481 IFCWALL fine 6 the mesh partition_wall_centreline_layer_joins [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.7546), np.float64(0.0), np.float64(0.0)]
+   0.7546 1746098 IFCWALL fine 6 the mesh partition_wall_centreline [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.7546), np.float64(0.0), np.float64(0.0)]
+   0.7546 1457511 IFCWALL coarse 6 the mesh partition_wall_centreline_layer_joins [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.7546), np.float64(0.0), np.float64(0.0)]
+   0.7136 3490093 IFCWALL fine 7 neither, the body nearer partition_element_record_join_trimmed [np.float64(1.0827), np.float64(0.0), np.float64(0.0)] [np.float64(0.4601), np.float64(0.0), np.float64(0.0)]
+   0.6562 3040919 IFCWALL fine 3 the body partition_wall_centreline_layer_joins [np.float64(0.6562), np.float64(0.0), np.float64(0.0)] [np.float64(0.0), np.float64(0.0), np.float64(0.0)]
+   0.6562 2984879 IFCWALL fine 3 the body partition_wall_centreline_layer_joins [np.float64(0.6562), np.float64(0.0), np.float64(0.0)] [np.float64(0.0), np.float64(0.0), np.float64(0.0)]
+   0.6562 1626263 IFCWALL fine 4 the body partition_wall_centreline_layer_joins [np.float64(0.6562), np.float64(0.0), np.float64(0.0)] [np.float64(0.0), np.float64(0.0), np.float64(0.0)]
+   0.6562 1494012 IFCWALL fine 5 the mesh partition_wall_centreline [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.6562), np.float64(0.0), np.float64(0.0)]
+   0.4921 1728013 IFCWALL fine 5 the mesh partition_wall_centreline [np.float64(0.0), np.float64(0.0), np.float64(0.0)] [np.float64(0.4921), np.float64(0.0), np.float64(0.0)]
+exit 0

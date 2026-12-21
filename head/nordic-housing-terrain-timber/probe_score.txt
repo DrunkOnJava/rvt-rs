@@ -1,0 +1,24 @@
+joined meshes: 22 elements in the probe, 22 with a body in Revit's export
+joined meshes: IFCBEAM, saved mesh closed fine, faces with no loop: 8 elements
+joined meshes:   mesh ends: Revit's 8; near 0; off 0
+joined meshes:   mesh faces: Revit's 8; near 0; off 0
+joined meshes:   mesh heights: Revit's 8; near 0; off 0
+joined meshes:   body ends: Revit's 8; near 0; off 0
+joined meshes:   body faces: Revit's 8; near 0; off 0
+joined meshes:   body heights: Revit's 8; near 0; off 0
+joined meshes:   mesh and body within 0.001 ft of each other in plan, Revit's is both 8
+joined meshes:   closed mesh, Revit's volume 8
+joined meshes: IFCWALL, saved mesh closed fine, faces with no loop: 14 elements
+joined meshes:   mesh ends: Revit's 13; near 0; off 1
+joined meshes:   mesh faces: Revit's 14; near 0; off 0
+joined meshes:   mesh heights: Revit's 14; near 0; off 0
+joined meshes:   body ends: Revit's 14; near 0; off 0
+joined meshes:   body faces: Revit's 14; near 0; off 0
+joined meshes:   body heights: Revit's 14; near 0; off 0
+joined meshes:   mesh and body over 5 cm of each other in plan, Revit's is the body 1
+joined meshes:   mesh and body within 0.001 ft of each other in plan, Revit's is both 13
+joined meshes:   closed mesh, Revit's volume 12
+joined meshes:   closed mesh, another volume 2
+joined meshes: IFCWALL, closed fine, mesh and body over 5 cm of each other, Revit's is the body, by body: partition_wall_centreline_layer_joins 1
+   0.9121 1471677 IFCWALL fine 7 the body partition_wall_centreline_layer_joins [np.float64(0.9121), np.float64(0.0), np.float64(0.0)] [np.float64(0.0), np.float64(0.0), np.float64(0.0)]
+exit 0
