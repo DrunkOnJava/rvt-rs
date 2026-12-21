@@ -68,6 +68,10 @@ impl Steps {
         }
     }
 
+    pub(crate) fn left(&self) -> u64 {
+        self.model.get()
+    }
+
     /// Take `steps`; `None` once the body or the model has none left.
     fn take(&self, steps: usize) -> Option<()> {
         let steps = u64::try_from(steps).ok()?;
