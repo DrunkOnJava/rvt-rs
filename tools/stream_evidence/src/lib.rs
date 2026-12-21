@@ -20,7 +20,7 @@ use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-/// Stored bytes in a full checksum page (Discussion #112 / reviter).
+/// Stored bytes in a full checksum page (Discussion #112, RE-518).
 pub const REVIT_STORED_PAGE_BYTES: usize = 65_249;
 /// Payload bytes kept from each full page after stripping the trailer.
 pub const REVIT_PAGE_PAYLOAD_BYTES: usize = 64_896;

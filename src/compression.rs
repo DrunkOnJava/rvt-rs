@@ -130,11 +130,13 @@ pub struct InflateShortfall {
     pub stopped_at_total: bool,
 }
 
-/// Stored bytes in a full checksum page (`PagedStreamImplReader<..., 65249>`).
+/// Stored bytes in a full page of a stream: 64_896 bytes of payload, then a
+/// 353-byte tail that is not part of the compressed data.
 ///
-/// Independently documented by ahzs645/reviter's ODA loader analysis and
-/// Discussion #112: each complete stored page is 64_896 payload bytes plus a
-/// 353-byte checksum/ECC trailer.
+/// Reported by @STE1200 in Discussion #112. RE-518 derives it from the bytes of
+/// two public files with no layout assumed: of 5.7 million places and lengths
+/// tried in each, this is the only one that gives the stream's own CRC32 and
+/// length.
 pub const REVIT_STORED_PAGE_BYTES: usize = 65_249;
 
 /// Original payload bytes recovered from a full checksum page.
@@ -186,8 +188,8 @@ pub fn is_checksum_paged_stream(path: &str) -> bool {
     )
 }
 
-/// Broader candidate set aligned with reviter's paged loader (includes
-/// `Formats/Latest`) for probes and research — **not** the production strip gate.
+/// The streams [`is_checksum_paged_stream`] names, for the probes and research
+/// that asked for `Formats/Latest` before that gate took it in (#410).
 ///
 /// Prefer [`is_checksum_paged_stream`] at decode call sites.
 pub fn is_revit_paged_loader_candidate(path: &str) -> bool {
@@ -200,9 +202,9 @@ pub fn is_revit_paged_loader_candidate(path: &str) -> bool {
 
 /// Remove each complete stored page's checksum trailer.
 ///
-/// The last short page is retained in full (matching reviter's
-/// `stripRevitPageChecksums`). Call this on **stored** CFB bytes for
-/// [`is_checksum_paged_stream`] paths **before** [`inflate_at`] /
+/// The last short page has no trailer and is kept in full: every member that
+/// ends in one matches its own CRC32 so (RE-518). Call this on **stored** CFB
+/// bytes for [`is_checksum_paged_stream`] paths **before** [`inflate_at`] /
 /// [`inflate_all_chunks`]. Do **not** run this on writer identity copies —
 /// [`crate::reader::RevitFile::read_stream`] returns stored bytes unchanged.
 pub fn strip_revit_page_checksums(data: &[u8]) -> Vec<u8> {

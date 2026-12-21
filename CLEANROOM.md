@@ -120,6 +120,22 @@ forbidden source, the reviewer:
    code paths are re-derived clean-room by a different
    contributor, and the project posts a correction note.
 
+## Correction notes
+
+**2026-12-21: the size of a stored page.** A comment in
+`src/compression.rs` and four notes of August 2026 cited another
+project's analysis of ODA's loader as support for the size of a stored
+page (65,249 bytes, the last 353 not data), and two of them and the
+comment named a class of ODA's library. An analysis of that library is
+not an accepted source, so it should not have been cited. rvt-rs's code
+was written from @STE1200's report in
+[Discussion #112](https://github.com/DrunkOnJava/rvt-rs/discussions/112),
+which checked the layout against the checksums that two Revit files hold
+of their own data. The citations are gone, and
+[RE-518](reports/element-framing/RE-518-stored-pages-from-bytes.md)
+derives the layout again from the bytes of two public files, with none
+assumed. No other rule in rvt-rs cites that analysis.
+
 ## Why this matters
 
 - Trust with the Autodesk / ODA / buildingSMART ecosystem. A

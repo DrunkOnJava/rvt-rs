@@ -1,4 +1,4 @@
-//! Probe Discussion #112 / reviter `stripRevitPageChecksums`.
+//! Probe Discussion #112: the tail of each stored page.
 //!
 //! Compare inflate outcomes on checksum-paged streams with and without
 //! stripping each full 65_249-byte stored page's 353-byte trailer.

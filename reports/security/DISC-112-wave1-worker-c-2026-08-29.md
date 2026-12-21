@@ -7,7 +7,7 @@ Scope: reproduce / narrow / refute checksum-paged decompression; **no production
 
 | Item | Reported (@STE1200) | Independently reproduced here? |
 |---|---|---|
-| Page layout 65,249 = 64,896 + 353 | Yes | **Yes** (constants + real stream page alignment; matches reviter) |
+| Page layout 65,249 = 64,896 + 353 | Yes | **Yes** (constants + real stream page alignment) |
 | Must strip before inflate | Yes | **Yes** on large partitions; synthetic fixtures require strip for round-trip |
 | Silent clean terminate + drift | Yes | **Yes** (synthetic); partitions show failed members under control that succeed after strip |
 | Formats/Latest ~48% schema loss | Yes (reporter sample) | **No** on redistributable corpus — schema classes/fields unchanged |
@@ -64,4 +64,4 @@ The 2026-08-28 probe correctly observed Formats length regression under naive st
 - **High** that checksum paging is real and that strip-before-inflate is required for large paged partitions.
 - **High** that current `main` callers are exposed on those streams.
 - **Low** that the reporter’s Formats ~48% figure applies to our redistributable samples (different oracle / different file).
-- **Medium** on exact fail-closed rules for short-page tails (retain-full matches reviter; ECC still unknown).
+- **Medium** on exact fail-closed rules for short-page tails (retain-full; ECC still unknown).
