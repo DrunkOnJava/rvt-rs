@@ -77,6 +77,7 @@ pub fn lone_non_ascii(name: &str) -> bool {
 }
 
 pub fn name_entries_2023(rf: &mut RevitFile, declared: &BTreeSet<u32>) -> BTreeMap<u32, String> {
+    let declared_bits = crate::elem_table::IdBitSet::from_set(declared);
     let mut names: BTreeMap<u32, Option<String>> = BTreeMap::new();
     for stream in rf.partition_stream_names() {
         let Ok(inflated) = rf.inflated_partition(&stream) else {
@@ -90,20 +91,33 @@ pub fn name_entries_2023(rf: &mut RevitFile, declared: &BTreeSet<u32>) -> BTreeM
                 continue;
             };
             let units = units as usize;
-            if !(1..=NAME_MAX_UNITS_2023).contains(&units) || !declared.contains(&id) {
+            let is_declared = match &declared_bits {
+                Some(bits) => bits.contains(id),
+                None => declared.contains(&id),
+            };
+            if !(1..=NAME_MAX_UNITS_2023).contains(&units) || !is_declared {
                 continue;
             }
             let Some(raw) = buf.get(at + 12..at + 12 + 2 * units) else {
                 continue;
             };
+            // Reject control, surrogate, private-use and special units before
+            // allocating a Vec<u16> and a String. A surrogate is half of a
+            // character past U+FFFF, which no name taken here holds: this shape
+            // also frames stray bytes, so only plain text counts.
+            if le_bytes::u16_units(raw).any(|u| {
+                u < 0x20
+                    || (0x7f..=0x9f).contains(&u)
+                    || (0xd800..=0xf8ff).contains(&u)
+                    || u >= 0xfff0
+            }) {
+                continue;
+            }
             let code: Vec<u16> = le_bytes::u16_units(raw).collect();
             let Ok(name) = String::from_utf16(&code) else {
                 continue;
             };
-            let printable = name.chars().all(|c| {
-                !c.is_control() && !('\u{e000}'..='\u{f8ff}').contains(&c) && c < '\u{fff0}'
-            });
-            if !printable || lone_non_ascii(&name) {
+            if lone_non_ascii(&name) {
                 continue;
             }
             names
@@ -130,6 +144,15 @@ pub fn name_entries_2023(rf: &mut RevitFile, declared: &BTreeSet<u32>) -> BTreeM
 /// and a declared `u64` ElementId before that. A name with a control
 /// character, an unpaired surrogate or only whitespace is rejected.
 pub fn find_name_entries(buf: &[u8], declared_ids: &BTreeSet<u32>) -> Vec<NameEntry> {
+    let bits = crate::elem_table::IdBitSet::from_set(declared_ids);
+    find_name_entries_with(buf, declared_ids, bits.as_ref())
+}
+
+fn find_name_entries_with(
+    buf: &[u8],
+    declared_ids: &BTreeSet<u32>,
+    declared_bits: Option<&crate::elem_table::IdBitSet>,
+) -> Vec<NameEntry> {
     let mut out = Vec::new();
     for hit in memchr::memmem::find_iter(buf, &[0xff; 5]) {
         let Some(at) = hit.checked_sub(3) else {
@@ -158,10 +181,18 @@ pub fn find_name_entries(buf: &[u8], declared_ids: &BTreeSet<u32>) -> Vec<NameEn
             else {
                 continue;
             };
-            if !declared_ids.contains(&element_id) {
+            let is_declared = match declared_bits {
+                Some(bits) => bits.contains(element_id),
+                None => declared_ids.contains(&element_id),
+            };
+            if !is_declared {
                 continue;
             }
-            let code_units: Vec<u16> = le_bytes::u16_units(&buf[start..at]).collect();
+            let raw = &buf[start..at];
+            if le_bytes::u16_units(raw).any(|u| u < 0x20 || (0x7f..=0x9f).contains(&u)) {
+                continue;
+            }
+            let code_units: Vec<u16> = le_bytes::u16_units(raw).collect();
             let Ok(name) = String::from_utf16(&code_units) else {
                 continue;
             };
@@ -230,6 +261,7 @@ pub fn compute_element_names(rf: &mut RevitFile) -> Result<ElementNames> {
         Ok(ids) => ids,
         Err(_) => return Ok(out),
     };
+    let declared_bits = crate::elem_table::IdBitSet::from_set(&declared);
     let mut found = Vec::new();
     let mut spans: Vec<(String, PartitionRecordSpan)> = Vec::new();
     for stream in rf.partition_stream_names() {
@@ -239,7 +271,7 @@ pub fn compute_element_names(rf: &mut RevitFile) -> Result<ElementNames> {
         let buf = inflated.bytes();
         let partition = crate::partition_room_parameters::partition_number(&stream);
         found.extend(
-            find_name_entries(buf, &declared)
+            find_name_entries_with(buf, &declared, declared_bits.as_ref())
                 .into_iter()
                 .map(|entry| (partition, entry)),
         );
