@@ -34,7 +34,6 @@ updates:
           - patch
     labels:
       - dependencies
-      - rust
     commit-message:
       prefix: build
       include: scope
@@ -56,7 +55,7 @@ updates:
           - patch
     labels:
       - dependencies
-      - github-actions
+      - type:ci
     commit-message:
       prefix: build
       include: scope
@@ -84,8 +83,7 @@ updates:
           - patch
     labels:
       - dependencies
-      - viewer
-      - javascript
+      - area:viewer
     commit-message:
       prefix: build
       include: scope
@@ -102,7 +100,7 @@ updates:
       interval: weekly
     labels:
       - dependencies
-      - docker
+      - type:ci
     commit-message:
       prefix: build
       include: scope

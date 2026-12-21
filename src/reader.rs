@@ -186,7 +186,8 @@ pub struct RevitFile {
     /// the handle — `RevitFile` never writes — so one inflate serves
     /// all of them.
     inflated: std::collections::HashMap<String, Arc<compression::InflatedStream>>,
-    /// The inflated bytes `inflated` holds, kept under
+    /// The inflated bytes `inflated` holds, and the prepared streams the
+    /// native record walks keep with them, kept under
     /// [`INFLATED_MEMO_BUDGET_BYTES`].
     inflated_bytes: u64,
     /// Every `Partitions/*` stream inflated so far, held or not: the
@@ -306,6 +307,16 @@ pub struct RevitFile {
         (u32, u64),
         Arc<BTreeMap<u32, crate::partition_materials::MaterialAppearance>>,
     >,
+    /// Memoised type-definition records (`partition_type_records::scan_type_records`),
+    /// by release, category and the hash of the declared ids they were read for.
+    type_records: std::collections::HashMap<
+        (u32, i64, u64),
+        Arc<Vec<crate::partition_type_records::PartitionTypeRecord>>,
+    >,
+    /// Memoised parsed `Global/ElemTable` records (`elem_table::parse_records`).
+    elem_table_records: Option<Arc<Vec<crate::elem_table::ElemRecord>>>,
+    /// Memoised declared ElementId set from `Global/ElemTable`.
+    elem_table_declared_ids: Option<Arc<BTreeSet<u32>>>,
     /// Memoised materials each category's graphics styles name (RE-206).
     category_style_materials: Option<Arc<BTreeMap<i64, BTreeSet<u32>>>>,
     /// Streams a resource limit kept from being read whole (#1075).
@@ -583,6 +594,9 @@ impl RevitFile {
             project_units_memo: None,
             material_names: std::collections::HashMap::new(),
             material_appearances: std::collections::HashMap::new(),
+            type_records: std::collections::HashMap::new(),
+            elem_table_records: None,
+            elem_table_declared_ids: None,
             category_style_materials: None,
             unread_streams: Vec::new(),
             budget_stops: crate::budget::Stops::new(),
@@ -965,6 +979,12 @@ impl RevitFile {
         self.inflated_bytes = 0;
     }
 
+    /// Count `bytes` a native record walk has held with an inflated copy
+    /// ([`compression::InflatedStream::hold_prepared`]) in the memo's budget.
+    pub(crate) fn count_held_partition_bytes(&mut self, bytes: usize) {
+        self.inflated_bytes = self.inflated_bytes.saturating_add(bytes as u64);
+    }
+
     /// Read and inflate every gzip member of `name`, memoised.
     ///
     /// Repeat calls return the same shared buffer instead of reading
@@ -1307,6 +1327,48 @@ impl RevitFile {
         appearances: Arc<BTreeMap<u32, crate::partition_materials::MaterialAppearance>>,
     ) {
         self.material_appearances.insert(key, appearances);
+    }
+
+    /// The memoised type-definition records for `(revit_version, category, declared_hash)`.
+    pub(crate) fn cached_type_records(
+        &self,
+        key: (u32, i64, u64),
+    ) -> Option<Arc<Vec<crate::partition_type_records::PartitionTypeRecord>>> {
+        self.type_records.get(&key).cloned()
+    }
+
+    /// Memoise the type-definition records for `(revit_version, category, declared_hash)`.
+    pub(crate) fn cache_type_records(
+        &mut self,
+        key: (u32, i64, u64),
+        records: Arc<Vec<crate::partition_type_records::PartitionTypeRecord>>,
+    ) {
+        self.type_records.insert(key, records);
+    }
+
+    /// The memoised `Global/ElemTable` records, if already parsed.
+    pub(crate) fn cached_elem_table_records(
+        &self,
+    ) -> Option<Arc<Vec<crate::elem_table::ElemRecord>>> {
+        self.elem_table_records.clone()
+    }
+
+    /// Memoise the parsed `Global/ElemTable` records.
+    pub(crate) fn cache_elem_table_records(
+        &mut self,
+        records: Arc<Vec<crate::elem_table::ElemRecord>>,
+    ) {
+        self.elem_table_records = Some(records);
+    }
+
+    /// The memoised declared ElementId set from `Global/ElemTable`.
+    pub(crate) fn cached_elem_table_declared_ids(&self) -> Option<Arc<BTreeSet<u32>>> {
+        self.elem_table_declared_ids.clone()
+    }
+
+    /// Memoise the declared ElementId set from `Global/ElemTable`.
+    pub(crate) fn cache_elem_table_declared_ids(&mut self, ids: Arc<BTreeSet<u32>>) {
+        self.elem_table_declared_ids = Some(ids);
     }
 
     /// The memoised materials each category's graphics styles name (RE-206).

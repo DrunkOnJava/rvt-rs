@@ -33,7 +33,7 @@ A stair type, a landing type and a support type are serialised as a run type is 
 
 A run's family is Monolithic Run or Non-Monolithic Run, by RE-52's monolithic flag: the 3 monolithic runs are Revit's 3 Monolithic Runs.
 
-- **Unmeasured values stay unnamed.** A value not measured against Revit gives no family: construction 2, and a landing flag of 1. With no family the element keeps its `Class-ElementId` name.
+- **Unmeasured values stay unnamed.** A value not measured against Revit gives no family: construction 2, and a landing flag of 1. With no family the element keeps its `Class-ElementId` name. (Construction 2 was measured on 2026-12-06 as Precast Stair, §8.)
 - **Stairs.** A stair's family comes from its type, and Revit names the stair `Family:Stair:ElementId`. The middle word is "Stair" on 29 of Revit's 30 stair entities, whatever the type. The 30th is family instance 1603717 (§4).
 - **Provenance.** The property set records `FamilyNameSource` `system_family_by_type_kind`.
 
@@ -96,3 +96,40 @@ Measure run [40179287273](https://github.com/DrunkOnJava/rvt-rs/actions/runs/401
 | 16, 17 (Cast-In-Place, no supports) | 0 → 2 of 2 each | 21 → 23 of 23 each | 17 of 21 → 19 of 23 each |
 
 Each model gains its `IfcStairType`, `IfcStairFlightType` (with #962's `STRAIGHT` or `SPIRAL`) and, on 13 to 15, its `IfcMemberType`, each with Revit's name and GlobalId (RE-167). No other R2025 model changes, nor Core Interior, Einhoven or the RE1 models; the office's door sizes differ in that run only because the branch predated #972.
+
+## 8. Precast stairs and project-parameter entries (2026-12-06, #2297)
+
+On the four BIM4LCA housing files (Revit 2024, exported by Revit 24.0.5), Revit's export types the half-turn stairs (4 on the concrete files, 1 on the timber ones) by `IfcStairType` Tag 462868 and names them `Precast Stair:Stair:<ElementId>`, with `ObjectType` `Precast Stair:POR-1` (concrete) or `Precast Stair:POR-4.kellari` (timber). rvt-rs gave them no type: their reference lists name exactly 462868 and their native `StairsElement` records hold `m_typeId` 462868, but `component_type_at` did not read the type.
+
+- **Construction 2 is Precast Stair.** Type 462868's tagged record holds construction 2, the value this report left unnamed when it was seen only on Snowdon's unused type named "Precast Stair". It is now read as Precast Stair, measured on this one type across the four housing files.
+- **A parameter entry can name a project parameter.** The record's two parameter entries are `-1140422` (a BuiltInParameter, text "1237") and `403070`, a positive id that fits an ElementId (taken to be a project or shared parameter's, not traced further), with an empty string. The name read stopped at any parameter that was not negative. Walked past such an entry, the name is "POR-1" on the concrete files and "POR-4.kellari" on the timber ones, Revit's type Names for Tag 462868. A positive value too large for an ElementId still stops the read: type 460352's first entry is one, and that record is already rejected at its component slots.
+
+**Releases.** This is the partition record read, which reads stair types on Revit 2024 saves (`partition_stairs::STAIR_DIMENSIONS_SUPPORTED_REVIT_VERSIONS`). On Revit 2025 to 2027 a stair type's family comes from its native `StairsType.m_constructionMethod` (§6), which still names only 0 and 1: no Revit export of a precast stair on those releases is held, so construction 2 stays unnamed there.
+
+Probes: `probe_2297_stair_types` (each stair's reference list, the stair types it names and its native `m_typeId`) and `probe_2297_stair_type_records` (each copy of each stair type record, which of `component_type_at`'s checks it passes, and its parameter entries walked as `stair_type_name` walks them), which land with this change. Measured before it on a research branch, with the same reads: runs [47633769516](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47633769516) and [47636183073](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47636183073), with Revit's names from a lister of the housing's stair types and their occurrences' `Name` and `ObjectType`. To reproduce on the change itself:
+
+```bash
+gh workflow run measure.yml --ref main -f ref=e92c32bdc1e9998f04b9b84697cb5bd2793b28ef -f base=none -f nordic=true \
+  -f models="nordic-housing-concrete-as-built nordic-housing-timber-as-built" \
+  -f probe="probe_2297_stair_types probe_2297_stair_type_records" -f scorers=none
+```
+
+The change's measurement against `main` is in the pull request.
+
+## 9. A Precast Stair type whose record the read can't name (2026-12-06, #2309)
+
+On Autodesk's `rac_basic` sample project, stairs 513254 and 725045 had no type object, and the name `Stair-<id>`, on every save from 2024 to 2027. `probe_2297_stair_types` shows the join is right: both name type 141749, in their element record's reference list and in their native record's `m_typeId`, on every save ([run 47666312092](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47666312092)).
+
+- **Revit 2024, the record read.** `probe_2297_stair_type_records` now prints, for each type record copy with the object tag, the bytes from its construction word (+0x129) to its parameter area (+0x13f), the area read as one string where its parameter walk stops, and the bytes after a name ([run 47668251732](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47668251732)). Type 141749's record has two component slots (171672, 171671) and construction 2, and the 18 bytes between them match those of 141734 and 141748, which read. At +0x13f, where those two hold an entry count of 2, two entries (−1002501 and −1002500, empty) and then their names, 141749 holds 13 and the UTF-16 text `Precast Stair`. After it come a word under 0x200, a second word (here 171672, one of its components) and four zero bytes, as after the names of 141734 and 141748, whose second words are not components. So the string sits where a name sits, with no entry count before it; the native record (below) gives the same name. No field seen marks that layout: #2297's type 462868, on the BIM4LCA housing, also has construction 2 and holds its count where the read expects it.
+- **The native records.** `probe_2297_stair_types` now prints each stair's own `StairsType` record. Type 141749's has `m_constructionMethod` 2 and `SymbolInfo.m_name` `Precast Stair` on the 2024 and 2027 saves. On every type both reads give, the native record gives the record read's construction and name: 141734 (0, `190mm max riser 250mm going`) on `rac_basic`, and 461551 (0, `POR-3.ulkoporras`), 461554 (1, `POR-2.ulkoporras`) and 462868 (2, `POR-1`) on the BIM4LCA housing, the last of which Revit's export names `Precast Stair:POR-1`.
+- **Revit 2025 to 2027.** `native_stair_parts` gave a stair a family only for constructions 0 and 1, and left a stair with no family untyped, so 141749's stairs were untyped there too.
+
+The fix: `native_stairs::stair_family` names construction 2 `Precast Stair`, measured on 462868; and on Revit 2024 a stair type a stair names that the record read leaves out takes its family and name from `native_stairs::native_stair_types`, with no components, so its runs, landings and supports are typed as before. Any other construction stays unnamed. No Revit export of `rac_basic` is read by Measure, so the new types are checked against each other across the four saves.
+
+To reproduce the reads (the probes as extended, at the fix's commit; Snowdon is never probed):
+
+```bash
+gh workflow run measure.yml --ref main -f ref=4a66f29e4d0fadb6c11d51b5ab3e854771416035 -f base=none -f samples=true -f sample_years="2024 2027" -f nordic=true \
+  -f models="sample-2024-racbasicsampleproject sample-2027-racbasicsampleproject nordic-housing-concrete-as-built" \
+  -f probe="probe_2297_stair_types probe_2297_stair_type_records" -f probe_scorer="- -" -f scorers=none
+```

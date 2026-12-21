@@ -226,8 +226,8 @@ pub fn compute_element_names(rf: &mut RevitFile) -> Result<ElementNames> {
     let Some(marker) = file_bbox_marker(rf, version) else {
         return Ok(out);
     };
-    let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-        Ok(records) => crate::elem_table::declared_ids(&records),
+    let declared = match crate::elem_table::cached_declared_ids(rf) {
+        Ok(ids) => ids,
         Err(_) => return Ok(out),
     };
     let mut found = Vec::new();

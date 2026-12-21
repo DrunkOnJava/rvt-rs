@@ -20,6 +20,8 @@ set -euo pipefail
 TARGET_DIR="${1:?usage: fetch-public-families.sh target-dir}"
 PINS="$(dirname "$0")/../research/public-families.tsv"
 mkdir -p "$TARGET_DIR"
+# This run's list of families not fetched (#2308), never a stale one.
+rm -f "$TARGET_DIR/not-fetched.txt"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -35,6 +37,9 @@ while IFS=$'\t' read -r year name url zip_sha zip_bytes rfa_sha rfa_bytes _sourc
   echo "  [fetch]     $name <- $url"
   if ! curl -fsSL --retry 3 --retry-delay 5 --retry-all-errors --max-time 600 -o "$zip" "$url"; then
     echo "::warning::$name NOT MEASURED: $url could not be fetched"
+    # Measure's verdict says such a family was not measured on this side,
+    # rather than missing (#2308).
+    echo "$name" >> "$TARGET_DIR/not-fetched.txt"
     continue
   fi
   got_sha="$(sha256sum "$zip" | cut -d' ' -f1)"

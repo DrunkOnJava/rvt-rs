@@ -28,7 +28,7 @@ the names the pages use for it, and whether anyone else can fetch it.
 `tools/ci/measured_numbers.py` reads it in CI (the PII guard job), so a number
 on either page that names no model listed here, or a model whose row does not
 say who can fetch it, fails the check
-([how a new number keeps to the rule](maintaining.md#numbers-on-the-readme-and-the-supported-profile)).
+([how a new number keeps to the rule](maintaining.md#numbers-on-the-readme-and-the-evidence-pages)).
 
 Who can fetch it is one of four words:
 
@@ -57,6 +57,8 @@ Who can fetch it is one of four words:
 | BIMcollab's example structural model, Revit 2015 | BIMcollab | fetched by Measure | `-f bimcollab=true`, [`research/bimcollab-models.tsv`](../research/bimcollab-models.tsv); no licence stated, so only its summary counts are uploaded; with Revit 2015's IFC2X3 export |
 | BIM-Speed Vitoria, Frigento, Gdynia and Warmond, Revit 2018 to 2021 | Vitoria, Frigento, Gdynia, Warmond | fetched by Measure | `-f holdout=true`, [`research/holdout-archive-models.tsv`](../research/holdout-archive-models.tsv); CC BY 4.0; Frigento, Gdynia, Warmond and `ALD26 Project` are held out and keep only their counts, while `ALD26 Before` is spent and measured in full, which is where the pages' Vitoria figures come from (#1261) |
 | BIM Whale `AdvancedProject`, Revit 2021 | BIM Whale | fetched by Measure | `-f holdout=true`; counts only, held out |
+| hemanth1986's held-out pairs, a two-storey house and a one-storey office, each saved by Revit 2022, 2024, 2025, 2026 and 2027 | hemanth1986 | fetched by Measure | `-f holdout=true`, [`research/holdout-models.tsv`](../research/holdout-models.tsv); the modelling is CC BY 4.0 and its families Autodesk's template content, so counts only, held out |
+| the 2026-04-21 corpus hunt's files from DynamoDS's DynamoRevit, RevitTestFramework, DynamoWorkshops, RefineryToolkits and RefineryPrimer and chuongmep's OpenMEP | corpus hunt | redistributable | `tools/fetch-corpus.sh`, [`docs/corpus-hunt-2026-04-21.md`](corpus-hunt-2026-04-21.md); MIT |
 | Autodesk's Snowdon Towers sample files alone (Architectural, Structural, Plumbing, HVAC, Electrical), Revit 2024 | Snowdon Towers samples, Snowdon Towers 2024 samples | fetched by Measure | `-f samples=true`, [`research/autodesk-sample-projects.tsv`](../research/autodesk-sample-projects.tsv); a number that rests on the files alone (their records, what rvt-rs reads from them) can be re-run |
 | Revit's exports of Snowdon Towers (the IFC4 export of the Architectural, the VIM of the Structural, Plumbing, HVAC and Electrical), Revit 2024 | Snowdon | local only | the exports are not available to a Measure run (the IFC4 is from bldrs-ai/test-models with no licence), so nothing scored against them can be re-run: a page that gives a Snowdon number says "local only" |
 | the Revit 2018 export of `rac_basic_sample_project` that a user posted on the IFC for Revit wiki (SourceForge `ifcexporter`, 2018-01-04) | posted on the IFC for Revit wiki | fetched by Measure | a forum attachment with no licence stated, pinned in `research/rac-basic-2018-export.tsv` and fetched when a run measures the 2018 save with the default scorers; never committed, stored or cached, and Measure writes only how many rooms pair by GlobalId (#2148; [RE-326](../reports/element-framing/RE-326-room-phases.md), section 5) |
@@ -115,7 +117,7 @@ What it does not cover:
 - Whether a figure is current. A run gives the numbers of the commit it
   measures. A figure on a page is the number of the run it names, at that run's
   head, until the pull request that moves it edits the page, which
-  [`docs/maintaining.md`](maintaining.md#numbers-on-the-readme-and-the-supported-profile)
+  [`docs/maintaining.md`](maintaining.md#numbers-on-the-readme-and-the-evidence-pages)
   requires of it.
 
 The pages' numbers were last compared with this command's output on

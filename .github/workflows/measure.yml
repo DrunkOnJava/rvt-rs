@@ -1745,7 +1745,7 @@ jobs:
           # #1334's merge check), megabytes on the office: in the artifact,
           # not in this diff. Made first, for the verdict.
           if [ -d measure-base ]; then
-            diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json \
+            diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt \
               -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base measure-head > scorer-diff.txt || true
           fi
           {

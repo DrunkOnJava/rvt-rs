@@ -257,10 +257,9 @@ pub(super) fn instance_parameter_material_names(
     if instances.is_empty() {
         return BTreeMap::new();
     }
-    let Ok(records) = crate::elem_table::parse_records(rf) else {
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
         return BTreeMap::new();
     };
-    let declared = crate::elem_table::declared_ids(&records);
     let Ok(names) = crate::partition_materials::scan_material_names(rf, revit_version, &declared)
     else {
         return BTreeMap::new();

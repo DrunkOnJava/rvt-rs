@@ -10,7 +10,7 @@ list in several places, which must agree or the verdict does not see a sample (R
                                      the year case of saves_gate_keeps and the `202[...]` globs of bodies_across_saves
   bodies_across_saves.py             the keys of MINIMUMS, OUTLINE_LEAST, REQUIRED and CYLINDER_LEAST
   readers_across_saves.py            the keys of MINIMUMS, PINNED_WALLS and
-                                     ROOFS_NOT_THE_2025_BODY
+                                     ROOFS_NOT_THE_2025_BODY, and CLASS_BY_RELEASE's entries
 
 PINNED_WALLS was the one list of bodies allowed to differ from the 2025 save (Griffin, 2026-11-05). It could only
 shrink, and it is empty since #1471 healed its 16 walls: PINNED_MOST is 0, no project has more than the walls
@@ -22,6 +22,12 @@ does. Griffin approved 201262 and 243274 on 2026-11-05 and 165755, 167036 and 16
 these 4 as meshes"); #1612 drew the 2025 save's three from their meshes too and they left the list, 201262 left with
 #1706, and 243274 with RE-458, which drew it from its sketch's section on 2026 and 2027: the list is empty. It can only
 shrink: no project has a tag ORIGINAL_ROOF_TAGS does not hold, and none is added.
+
+CLASS_BY_RELEASE is the third: the elements a later save writes in another class than its earlier saves, as that
+release's own export writes them, each named by its class and PredefinedType here, its class there and an exact count.
+Griffin approved its one entry on 2026-12-06 ("Allow those 102"): rst_basic's 102 framing instances of stored usage 5,
+IfcMember PURLIN on its 2026 save where its 2024 and 2025 saves write IfcBeam (RE-507). Every other field of each is
+still compared. It can only shrink: no entry, change or count that ORIGINAL_CLASS_BY_RELEASE does not hold is added.
 
 Run from the repository root; exits 1 and says which file differs.
 """
@@ -62,6 +68,7 @@ ORIGINAL_ROOF_TAGS = {
     "racadvancedsampleproject": frozenset({"201262", "165755", "167036", "167158"}),
     "racbasicsampleproject": frozenset({"243274"}),
 }
+ORIGINAL_CLASS_BY_RELEASE = {("rstbasicsampleproject", 2026): {("IfcMember", "PURLIN", "IfcBeam"): 102}}
 REFERENCE_YEAR = 2025
 FIRST_YEAR = 2024
 # The Areas gate's 2021 save against its 2022 save (#1434) is rac_advanced's alone.
@@ -221,6 +228,14 @@ def main():
             problems.append(
                 f"tools/re/readers_across_saves.py, ROOFS_NOT_THE_2025_BODY[{project}]: {sorted(extra)} were never approved, and none is added"
             )
+    declared = ast.literal_eval(readers["CLASS_BY_RELEASE"])
+    for key, pairs in declared.items():
+        approved = ORIGINAL_CLASS_BY_RELEASE.get(key, {})
+        for pair, count in pairs.items():
+            if approved.get(pair) != count:
+                problems.append(
+                    f"tools/re/readers_across_saves.py, CLASS_BY_RELEASE[{key}][{pair}] = {count} was never approved, and none is added"
+                )
 
     bad = bool(problems)
     for where, held in sorted(found.items()):

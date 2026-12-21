@@ -17,6 +17,7 @@
 //! dependency, fully `#![deny(unsafe_code)]`-clean.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt::Write as _;
 
 use super::IfcModel;
 use super::entities::{Extrusion, OpeningCut, PropertySet, SolidShape};
@@ -457,6 +458,9 @@ pub struct TypeObject {
     type_id: u32,
     tail: String,
     predefined: String,
+    /// Made `USERDEFINED` from `NOTDEFINED` (#2110): its `ElementType` is
+    /// `NOTDEFINED`, the value it was given.
+    userdefined_from_notdefined: bool,
     global_id: Option<String>,
     first_element: u32,
 }
@@ -654,6 +658,7 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
                     elements: vec![entity_idx],
                     type_id: *type_id,
                     tail,
+                    userdefined_from_notdefined: false,
                     predefined: predefined_type
                         .as_deref()
                         .and_then(step_enum_token)
@@ -662,6 +667,42 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
                     first_element: element_id,
                 });
             }
+        }
+    }
+    // #2110: from 2027 a flight type left `NOTDEFINED` is `USERDEFINED`, as
+    // Revit 27.3's export writes it, where every flight it types is a run
+    // whose native graph holds a sketched run cell; its `ElementType` is set
+    // where the type is emitted. A type with a flight of another or unread
+    // style stays `NOTDEFINED` (fail closed).
+    let element_id_of = |index: usize| match &model.entities[index] {
+        IfcEntity::BuildingElement {
+            type_guid: Some(tag),
+            ..
+        } => tag.parse::<u32>().ok(),
+        _ => None,
+    };
+    // #2110: the same for a stair type every stair of which has no run
+    // revit-ifc counts as a flight (`IfcModel::stairs_without_flights`).
+    for group in &mut groups {
+        let typed = if group.entity.eq_ignore_ascii_case("IFCSTAIRTYPE") {
+            &model.stairs_without_flights
+        } else {
+            &model.sketched_runs
+        };
+        if group.tail == ".NOTDEFINED."
+            && super::category_map::unnamed_type_written_userdefined(
+                &group.entity,
+                model.global_ids.revit_version,
+            )
+            && !group.elements.is_empty()
+            && group
+                .elements
+                .iter()
+                .all(|&index| element_id_of(index).is_some_and(|id| typed.contains(&id)))
+        {
+            group.tail = ".USERDEFINED.".into();
+            group.predefined = "USERDEFINED".into();
+            group.userdefined_from_notdefined = true;
         }
     }
     let mut rooms: Vec<TypeObject> = Vec::new();
@@ -704,6 +745,7 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
             type_id: 0,
             tail: String::new(),
             predefined: String::new(),
+            userdefined_from_notdefined: false,
             global_id: None,
             first_element: u32::MAX,
         });
@@ -1028,10 +1070,11 @@ impl StepWriter<'_> {
     }
 
     fn emit_entity<S: AsRef<str>>(&mut self, id: usize, body: S) {
-        if self.non_finite.is_none() && holds_non_finite(body.as_ref()) {
+        let body = body.as_ref();
+        if self.non_finite.is_none() && holds_non_finite(body) {
             self.non_finite = Some(id);
         }
-        self.out.push_str(&format!("#{id}={};\n", body.as_ref()));
+        let _ = writeln!(self.out, "#{id}={body};");
         if self.out.len() >= SPILL_BYTES {
             self.spill();
         }
@@ -1883,29 +1926,58 @@ impl StepWriter<'_> {
                 vertices_feet,
                 triangles,
             } => {
-                let points = vertices_feet
-                    .iter()
-                    .map(|[x, y, z]| {
-                        format!("({:.6},{:.6},{:.6})", x * 0.3048, y * 0.3048, z * 0.3048)
-                    })
-                    .collect::<Vec<_>>()
-                    .join(",");
                 let list_id = self.id();
-                self.emit_entity(list_id, format!("IFCCARTESIANPOINTLIST3D(({points}))"));
+                let _ = write!(self.out, "#{list_id}=IFCCARTESIANPOINTLIST3D((");
+                for (i, [x, y, z]) in vertices_feet.iter().enumerate() {
+                    let (xm, ym, zm) = (x * 0.3048, y * 0.3048, z * 0.3048);
+                    if self.non_finite.is_none()
+                        && (!xm.is_finite() || !ym.is_finite() || !zm.is_finite())
+                    {
+                        self.non_finite = Some(list_id);
+                    }
+                    if i > 0 {
+                        self.out.push(',');
+                    }
+                    self.out.push('(');
+                    push_f64_6(&mut self.out, xm);
+                    self.out.push(',');
+                    push_f64_6(&mut self.out, ym);
+                    self.out.push(',');
+                    push_f64_6(&mut self.out, zm);
+                    self.out.push(')');
+                }
+                self.out.push_str("));\n");
+                if self.out.len() >= SPILL_BYTES {
+                    self.spill();
+                }
                 // `CoordIndex` is 1-based; triangles pointing outside the
                 // list are left out rather than written dangling.
                 let count = vertices_feet.len();
-                let indices = triangles
-                    .iter()
-                    .filter(|t| [t.0, t.1, t.2].iter().all(|&i| (i as usize) < count))
-                    .map(|t| format!("({},{},{})", t.0 + 1, t.1 + 1, t.2 + 1))
-                    .collect::<Vec<_>>()
-                    .join(",");
                 let set_id = self.id();
-                self.emit_entity(
-                    set_id,
-                    format!("IFCTRIANGULATEDFACESET(#{list_id},$,$,({indices}),$)"),
+                let _ = write!(
+                    self.out,
+                    "#{set_id}=IFCTRIANGULATEDFACESET(#{list_id},$,$,("
                 );
+                let mut first = true;
+                for t in triangles {
+                    if (t.0 as usize) < count && (t.1 as usize) < count && (t.2 as usize) < count {
+                        if !first {
+                            self.out.push(',');
+                        }
+                        first = false;
+                        self.out.push('(');
+                        push_u32(&mut self.out, t.0 + 1);
+                        self.out.push(',');
+                        push_u32(&mut self.out, t.1 + 1);
+                        self.out.push(',');
+                        push_u32(&mut self.out, t.2 + 1);
+                        self.out.push(')');
+                    }
+                }
+                self.out.push_str("),$);\n");
+                if self.out.len() >= SPILL_BYTES {
+                    self.spill();
+                }
                 (set_id, "Tessellation")
             }
             SolidShape::SweptPath {
@@ -3402,7 +3474,9 @@ impl StepWriter<'_> {
                 // all, as Revit's own export does (#1692, #1716), where its type
                 // objects still state theirs: `type_objects` takes the enumerator
                 // from the element as before, so the types, their GlobalIds and
-                // the property sets that depend on it do not change.
+                // the property sets that depend on it do not change, but for a
+                // flight type left `NOTDEFINED` whose flights are all sketched runs,
+                // which is `USERDEFINED` (#2110).
                 let predefined_left_out = super::category_map::predefined_type_left_out(
                     &ifc_upper,
                     model.global_ids.revit_version,
@@ -4889,6 +4963,7 @@ impl StepWriter<'_> {
                 tag,
                 tail,
                 predefined,
+                userdefined_from_notdefined,
                 global_id,
                 elements,
                 property_sets,
@@ -4948,7 +5023,12 @@ impl StepWriter<'_> {
             // An unnamed type (an `IfcSpaceType` whose type name is empty)
             // still states it, as an empty label, since the rule asks that
             // the attribute exist.
-            let element_type = if predefined == "USERDEFINED" {
+            // #2110: a flight type made `USERDEFINED` from
+            // `NOTDEFINED` states the value it was given, as Revit 27.3's
+            // export does.
+            let element_type = if *userdefined_from_notdefined {
+                "'NOTDEFINED'".into()
+            } else if predefined == "USERDEFINED" {
                 format!("'{}'", escape(name))
             } else {
                 "$".into()
@@ -5141,6 +5221,54 @@ impl StepWriter<'_> {
             None => Ok(written),
         }
     }
+}
+
+/// Push `n` in base 10 onto `out` without going through `core::fmt`.
+fn push_u32(out: &mut String, mut n: u32) {
+    let mut buf = [0u8; 10];
+    let mut pos = buf.len();
+    loop {
+        pos -= 1;
+        buf[pos] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    if let Ok(s) = std::str::from_utf8(&buf[pos..]) {
+        out.push_str(s);
+    }
+}
+
+/// Push `v` formatted as `{v:.6}` onto `out`, taking a fast integer path when
+/// `v` is finite, within ±100 km, and safely away from a halfway tie so `f64`
+/// scaling error cannot change the last digit; falls back to `write!("{v:.6}")`
+/// otherwise so output is bit-for-bit identical to `std`.
+fn push_f64_6(out: &mut String, v: f64) {
+    let abs = v.abs();
+    if abs < 100_000.0 {
+        let scaled = abs * 1_000_000.0;
+        let frac = scaled - scaled.floor();
+        if (frac - 0.5).abs() > 1e-3 {
+            let rounded = scaled.round() as u64;
+            if v.is_sign_negative() {
+                out.push('-');
+            }
+            push_u32(out, (rounded / 1_000_000) as u32);
+            let mut frac_buf = [b'0'; 7];
+            frac_buf[0] = b'.';
+            let mut f = (rounded % 1_000_000) as u32;
+            for slot in frac_buf[1..].iter_mut().rev() {
+                *slot = b'0' + (f % 10) as u8;
+                f /= 10;
+            }
+            if let Ok(s) = std::str::from_utf8(&frac_buf) {
+                out.push_str(s);
+            }
+            return;
+        }
+    }
+    let _ = write!(out, "{v:.6}");
 }
 
 /// Whether `body`, an entity's attribute list, holds a number formatted from

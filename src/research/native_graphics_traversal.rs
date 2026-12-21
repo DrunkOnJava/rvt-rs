@@ -530,9 +530,12 @@ impl Walker<'_, '_> {
                 }
             }
             // A flip control is a grip drawn in a view: an origin, a base and a
-            // length, and no pointer, so no surface (RE-303, RE-397).
+            // length, and no pointer, so no surface (RE-303, RE-397). The
+            // single-arrow grip, `GFlipControl`, is the same control: the nine
+            // fields a file's schema gives it (2024 and 2025) are numbers,
+            // flags and vectors, and none is a pointer (#2373).
             "GLine" | "GArc" | "GEllipse" | "GCurve" | "GNurbSpline" | "GPolyLine"
-            | "GPolyline" | "GPoint" | "GBiFlipControl" => {
+            | "GPolyline" | "GPoint" | "GBiFlipControl" | "GFlipControl" => {
                 self.result.excluded_non_surface_branches += 1
             }
             other => return Err(format!("unsupported reachable graphics class {other}")),

@@ -518,9 +518,8 @@ pub fn scan_phase_excluded_instances(
     let records = if filtered_32bit {
         crate::partition_element_records_2023::scan_records(rf, revit_version)
     } else {
-        let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-            Ok(records) => crate::elem_table::declared_ids(&records),
-            Err(_) => return Ok(counted),
+        let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+            return Ok(counted);
         };
         let categories: Vec<i64> = RECOVERED_CATEGORIES.iter().map(|(c, _)| *c).collect();
         scan_category_records_multi(rf, revit_version, &categories, &declared)?

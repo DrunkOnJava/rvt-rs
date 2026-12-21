@@ -17,6 +17,12 @@ Usage:
 
     python3 tools/re/storeys_vs_ifc.py [-v] [--any-copy] <rvt-rs.ifc> [<revit-export.ifc>]
 
+For the elements in a different storey from Revit's it also counts, by
+class, the `LevelBindSource` rvt-rs wrote and how many storeys above (+) or
+below (-) Revit's it put them, both storeys ranked in Revit's own list by
+`Elevation`; an rvt-rs storey whose name Revit's file does not have counts as
+`not in Revit's` (#1842). Counts only: no names or Tags.
+
 `-v` prints the elements whose storeys differ. Revit writes a multistory
 stair and its railings once per storey under one `Tag`; `--any-copy`
 counts a storey equal when it is the storey of any element sharing its
@@ -64,6 +70,24 @@ def storeys(model, every=False):
     return out
 
 
+def storey_ranks(model):
+    """Each storey's name -> its rank by `Elevation`, lowest 0."""
+    found = sorted(model.by_type("IfcBuildingStorey"), key=lambda s: (s.Elevation or 0.0, s.id()))
+    return {storey.Name: rank for rank, storey in enumerate(found)}
+
+
+def bind_source(element):
+    """The `LevelBindSource` rvt-rs wrote on `element`, or `-`."""
+    for rel in getattr(element, "IsDefinedBy", None) or ():
+        if not rel.is_a("IfcRelDefinesByProperties"):
+            continue
+        definition = rel.RelatingPropertyDefinition
+        for prop in getattr(definition, "HasProperties", None) or ():
+            if prop.Name == "LevelBindSource" and getattr(prop, "NominalValue", None) is not None:
+                return str(prop.NominalValue.wrappedValue)
+    return "-"
+
+
 def on_storey(name):
     return name is not None and not name.startswith("<")
 
@@ -83,9 +107,12 @@ def main():
         print(f"  {count:>5}  {kind}")
     if len(args) == 1:
         return
-    theirs = storeys(ifcopenshell.open(args[1]), every=any_copy)
+    revit_model = ifcopenshell.open(args[1])
+    theirs = storeys(revit_model, every=any_copy)
+    their_ranks = storey_ranks(revit_model)
     verdicts = collections.Counter()
     differ = collections.Counter()
+    by_source = collections.Counter()
     for element in elements:
         key = tag(element)
         if key not in theirs:
@@ -102,6 +129,12 @@ def main():
         else:
             verdicts["a different storey from Revit's"] += 1
             differ[element.is_a()] += 1
+            offset = (
+                f"{their_ranks[mine] - their_ranks[revit]:+d}"
+                if mine in their_ranks and revit in their_ranks
+                else "not in Revit's"
+            )
+            by_source[(element.is_a(), bind_source(element), offset)] += 1
             if verbose:
                 print(f"    {key} {element.is_a()}: {mine} vs Revit's {revit}")
     print("against Revit's export:")
@@ -109,6 +142,9 @@ def main():
         print(f"  {count:>5}  {what}")
     if differ:
         print("  different, by type: " + ", ".join(f"{k} {v}" for k, v in differ.most_common()))
+        print("  different, by type, LevelBindSource and storeys from Revit's:")
+        for (kind, source, offset), count in sorted(by_source.items(), key=lambda x: (-x[1], x[0])):
+            print(f"    {count:>5}  {kind} | {source} | {offset}")
 
 
 if __name__ == "__main__":

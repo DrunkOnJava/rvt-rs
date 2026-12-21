@@ -422,7 +422,8 @@ pub(super) fn attach_beam_axes(
 /// [`STRUCT_USAGE_FIELD`] (#1841), the `m_structUsage` of its record's root: a
 /// usage whose copies disagree, or whose record is not read, is not given. A
 /// horizontal bracing on [`BRACE_TYPE_REVIT_VERSIONS`] also carries
-/// [`BRACE_TYPE_FIELD`].
+/// [`BRACE_TYPE_FIELD`], and a framing element with a usage on
+/// [`USAGE_CLASS_REVIT_VERSIONS`] carries [`USAGE_CLASS_RELEASE_FIELD`].
 pub(super) fn attach_beam_rotations(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -494,6 +495,11 @@ pub(super) fn attach_beam_rotations(
                 element
                     .fields
                     .push((BRACE_TYPE_FIELD.into(), InstanceField::Bool(true)));
+            }
+            if USAGE_CLASS_REVIT_VERSIONS.contains(&revit_version) {
+                element
+                    .fields
+                    .push((USAGE_CLASS_RELEASE_FIELD.into(), InstanceField::Bool(true)));
             }
         }
         if beam_column_cut(element) {

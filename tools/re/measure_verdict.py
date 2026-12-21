@@ -15,7 +15,9 @@ diff leaves out `ifc.sha256` and `diagnostics.json`. This prints, above that lis
   each model's `schema.txt`) and how many they did not read at all (#2103).
 
 It judges nothing against a pull request's registered rows; those stay the
-reader's. A directory or file that is missing is said to be missing.
+reader's. A directory or file that is missing is said to be missing, except a
+model a side's `not-fetched.txt` names (a family whose host refused the
+download, #2308), which is said to be not measured on that side.
 
 Usage: python3 -I measure_verdict.py <measure-head> [<measure-base> [<scorer-diff.txt>]]
 """
@@ -58,7 +60,8 @@ def compare(head, base, name, label):
     # Over both sides' models: a model the base wrote and the head did not is
     # an export that disappeared, the regression this line most needs to show.
     same, differ, no_base, no_head, held = 0, [], [], [], 0
-    for model in sorted(set(models(head)) | set(models(base))):
+    unfetched_head, unfetched_base = not_fetched(head), not_fetched(base)
+    for model in sorted(set(models(head)) | set(models(base)) | unfetched_head | unfetched_base):
         mine = read(os.path.join(head, model, name))
         theirs = read(os.path.join(base, model, name))
         if mine is None and theirs is None:
@@ -78,11 +81,29 @@ def compare(head, base, name, label):
     line = f"- {label}: **{same} of {held} identical**"
     if differ:
         line += f"; **{len(differ)} differ**: {named(differ)}"
+    refused_head = [m for m in no_head if m in unfetched_head]
+    refused_base = [m for m in no_base if m in unfetched_base]
+    no_head = [m for m in no_head if m not in unfetched_head]
+    no_base = [m for m in no_base if m not in unfetched_base]
     if no_head:
         line += f"; **{len(no_head)} missing at head**: {named(no_head)}"
+    if refused_head:
+        line += f"; {len(refused_head)} not measured at head (the file was not fetched): {named(refused_head)}"
     if no_base:
         line += f"; {len(no_base)} with no base: {named(no_base)}"
+    if refused_base:
+        line += f"; {len(refused_base)} not measured at base (the file was not fetched): {named(refused_base)}"
     print(line)
+
+
+def not_fetched(side):
+    """The models a side's `not-fetched.txt` names, if it wrote one."""
+    if not side:
+        return set()
+    try:
+        return {line.strip() for line in open(os.path.join(side, "not-fetched.txt")) if line.strip()}
+    except OSError:
+        return set()
 
 
 def scorer_residue(path):

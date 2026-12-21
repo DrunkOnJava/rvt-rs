@@ -1,7 +1,7 @@
 name: Decoder work
 description: Propose or claim work on a Revit class, partition record, or geometry decoder.
 title: "Decoder: "
-labels: ["re-finding", "area:reader", "type:research", "needs-triage"]
+labels: ["area:reader", "type:research", "needs-triage"]
 body:
   - type: markdown
     attributes:

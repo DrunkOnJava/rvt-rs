@@ -86,7 +86,12 @@ def age_days(stamp):
     return (datetime.now(timezone.utc) - datetime.fromisoformat(stamp.replace("Z", "+00:00"))).days
 
 
-@check("every open issue has one type, an area and a priority, and no needs-triage")
+# Work on the repository itself rather than the code carries no area label
+# (docs/maintaining.md, triage rule 2).
+NO_AREA_TYPES = {"type:ci", "type:docs", "type:release", "type:project-management"}
+
+
+@check("every open issue has one type, a priority, an area unless its type is repository work, and no needs-triage")
 def issue_labels(repo):
     problems = []
     for issue in pages(f"repos/{repo}/issues?state=open&per_page=100"):
@@ -94,7 +99,8 @@ def issue_labels(repo):
             continue
         names = [l["name"] for l in issue["labels"]]
         types = [n for n in names if n.startswith("type:")]
-        if len(types) != 1 or not any(n.startswith("area:") for n in names) or not any(n.startswith("priority:") for n in names):
+        needs_area = not (types and types[0] in NO_AREA_TYPES)
+        if len(types) != 1 or (needs_area and not any(n.startswith("area:") for n in names)) or not any(n.startswith("priority:") for n in names):
             problems.append(f"#{issue['number']} has {names}")
         elif "needs-triage" in names:
             problems.append(f"#{issue['number']} is triaged but still needs-triage")

@@ -93,6 +93,18 @@ ADDED = [
 ]
 ADDED = [tuple(re.compile(part) for part in rule) for rule in ADDED]
 
+# Elements a later save writes in another class than its earlier saves, as that
+# release's own export writes them, by (project, year): {(class here, its
+# PredefinedType here, class there): how many}. Griffin, 2026-12-06 ("Allow those 102"): `rst_basic`'s 102
+# framing instances of stored structural usage 5 are `IfcMember` `PURLIN` on its
+# 2026 save, as Revit 2026's export of that save writes them (RE-507), where its
+# 2024 and 2025 saves write `IfcBeam`. Each is still compared field by field, its
+# member sets under their beam names; the count must be exact. Only a decision of
+# his adds an entry here.
+CLASS_BY_RELEASE = {("rstbasicsampleproject", 2026): {("IfcMember", "PURLIN", "IfcBeam"): 102}}
+# The member sets compared under the beam sets' names for those elements.
+MEMBER_AS_BEAM_SETS = {"Pset_MemberCommon": "Pset_BeamCommon", "Qto_MemberBaseQuantities": "Qto_BeamBaseQuantities"}
+
 # No body may differ from the 2025 save's (ROOFS_NOT_THE_2025_BODY is empty). The 16
 # walls of rac_basic pinned here on 2026-11-05 (Griffin; their source pair,
 # volumes and world boxes, at most PINNED_MOST) all became the 2025 save's with
@@ -385,11 +397,18 @@ def check_properties(candidate, reference, fail, year, project, own_year):
     tally = collections.defaultdict(lambda: [0, 0, 0, 0])
     first = {}
     paired = 0
+    declared = CLASS_BY_RELEASE.get((project, own_year), {})
+    predefined = {getattr(e, "Tag", None): getattr(e, "PredefinedType", None) for e in candidate.by_type("IfcProduct")} if declared else {}
+    moved = collections.Counter()
     for key, (cls, values) in here.items():
         if key not in there:
             continue
         paired += 1
         theirs = there[key][1]
+        change = (cls, predefined.get(key), there[key][0])
+        if change in declared:
+            moved[change] += 1
+            values = {(MEMBER_AS_BEAM_SETS.get(pset, pset), name): value for (pset, name), value in values.items()}
         for name in set(values) | set(theirs):
             row = tally[(cls, *name)]
             if name in values and name in theirs:
@@ -403,6 +422,9 @@ def check_properties(candidate, reference, fail, year, project, own_year):
                 first.setdefault((cls, *name), f"{cls} {key}: {values[name]!r} here, none in the {year} save")
             else:
                 row[3] += 1
+    for pair, count in sorted(declared.items()):
+        if moved[pair] != count:
+            fail(f"{PROPERTIES}: {moved[pair]} paired elements are {pair[0]} {pair[1]} here and {pair[2]} in the {year} save, where {count} are declared")
     equal = differ = only_here = only_there = areas = 0
     for (cls, pset, name), (same, diff, here_only, there_only) in sorted(tally.items()):
         if not is_added(cls, pset, name):

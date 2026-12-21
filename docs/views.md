@@ -22,16 +22,30 @@ accepted only when the basis is orthonormal and agrees with the view plane's
 own axes, so a set of fields that does not describe one frame is not reported
 as one.
 
+Every view whose `Viewer` stores a bounded space, plans, sections and
+elevations as well as 3D views, also carries that frame as stored
+(`ViewFrame`): `m_orig` and the rows of `m_basis`, the view's right, up and
+looking directions. The crop box is in its coordinates. The crop box keeps
+each of its six sides' own `m_boundActive` flag (`CropBox::active`): a side
+that is not active does not bound the view, and a section whose far clip is
+off has `z_max` inactive.
+
 A sheet is a `DBViewDrafting` record with an `m_sheetNumber`: its number, name,
 date, drawn-by, checked-by, designed-by, approved-by and issue-date fields,
-whether it is scheduled, and the viewport ids its record lists.
+whether it is scheduled, the viewport ids its record lists, the revisions
+set on it (`m_explicitlyPresentRevisionIds`), and its project and shared
+parameters that hold text or an integer (a Yes/No is an integer): the
+`m_paramSet` entries of its graph's `ParamValueSetAString` and
+`ParamValueSetInt` whose parameter id is an element's (positive). Built-in
+parameters and values with units are not read.
 
 A viewport is a `Viewport` record. Every view carries one internally; a
 viewport placed on a sheet also carries `m_ownerDBViewId` (the sheet's view)
 and `m_dbViewId` (the view it shows). The catalog reports its detail number,
 offset, scale, orientation, label origin and length, the view's crop box, the
-title settings of its `ViewportAttributes` type, and its box centre where one
-is measured:
+title settings of its `ViewportAttributes` type (whether the title shows,
+whether its extension line does, and the view title family `m_familyTagId`,
+none where the type has none), and its box centre where one is measured:
 
 ```text
 centre = m_offset + m_scale * ((crop.x_min + crop.x_max) / 2,
@@ -93,6 +107,22 @@ cargo run --profile ci -p rvt-probes --example probe_1117_views -- project.rvt
   reader; the 2020 and 2018 projects read their view records and no sheets.
   The reader follows the native record framing on 2015 to 2027; the element
   data around it is only measured on 2023 to 2025.
+- #2289 compared the catalog field by field with an independent Python
+  reader of the same records, the sheet printer `rvt-prt`, on Autodesk's
+  Snowdon Towers (seven Revit 2025 models), the three BIM4LCA models,
+  Autodesk's `rac_advanced` of 2017, 2019, 2021, 2026 and 2027, `rac_basic`
+  of 2023 and 2024, `rst_basic` of 2021, and two models with no sheets
+  (Einhoven 2023, Core Interior 2024): 20 files. Every view,
+  sheet and placed viewport both read agrees: names, scales, view planes and
+  ranges, templates, sheet fields, revisions and parameters, viewport
+  placement and title settings, each placed view's frame, reflection, crop
+  sides and depth. Where they differ, the views are not the same set: the
+  catalog leaves out `DBViewProject` (the project's own view record), and
+  `rvt-prt` also reads elements the file's element index no longer holds
+  (eleven plans and one viewport of the BIM4LCA office's building-permit
+  model, six plans and a section of its housing model, kept in older
+  partitions); the catalog reads only current records. No sheet lists those
+  viewports.
 - The synthetic `corpus/tier1/` files are writer-generated and hold no native
   partition records, so `read` returns their stream error rather than an empty
   catalog. A test uses the office model under `RVT_NORDIC_LCA_DIR` instead.

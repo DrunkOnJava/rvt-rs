@@ -106,11 +106,36 @@ fn reconcile_increment_rows(
     // unrelated stream revision counters are not routing equivalence evidence.
     let increments = decode_increment_rows(global)?;
     let local_increments = decode_increment_rows(local)?;
-    ensure!(
-        increments == local_increments,
-        "global/local increment routing tables differ"
-    );
-    Ok(increments)
+    if increments == local_increments {
+        return Ok(increments);
+    }
+    // A workshared local save can keep the central model's multi-increment
+    // history in `m_increments` while compacting this file's own physical
+    // storage into a single `Partitions/0` increment in `m_localIncrements`.
+    // Accept `m_localIncrements` only when it holds one stored, unredirected
+    // increment whose episode range matches the global table's terminal row;
+    // any other divergence remains refused.
+    if is_compacted_single_local_increment(&increments, &local_increments) {
+        return Ok(local_increments);
+    }
+    anyhow::bail!("global/local increment routing tables differ")
+}
+
+/// Whether `local` is a single compacted increment (such as a workshared local
+/// save storing everything in `Partitions/0`) covering the same episode range
+/// as `global`'s terminal row, with stored elements and no redirects.
+fn is_compacted_single_local_increment(global: &[Increment], local: &[Increment]) -> bool {
+    let ([local_row], Some(last_global)) = (local, global.last()) else {
+        return false;
+    };
+    local_row.stored_elements > 0
+        && local_row.greatest_episode == last_global.greatest_episode
+        && local_row.total_episodes == last_global.total_episodes
+        && local_row.redirects.iter().all(|(target, _)| *target == -1)
+        && local_row
+            .redirects
+            .last()
+            .is_none_or(|&(_, count)| count == local_row.stored_elements)
 }
 
 fn decode_increment_rows(value: &crate::graph_value::Fv) -> Result<Vec<Increment>> {

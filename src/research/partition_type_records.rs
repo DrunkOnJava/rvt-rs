@@ -372,6 +372,7 @@ pub fn find_type_records_with_marker(
     use crate::partition_element_records as per;
 
     let needle = (builtin_category as u64).to_le_bytes();
+    let finder = memchr::memmem::Finder::new(&needle);
     let mut out = Vec::new();
     if buf.len() < RECORD_MIN_LEN {
         return out;
@@ -379,7 +380,7 @@ pub fn find_type_records_with_marker(
     let mut chain: Option<Vec<per::PartitionRecordSpan>> = None;
     let mut cursor = 0usize;
     while cursor + needle.len() <= buf.len() {
-        let Some(found) = memchr::memmem::find(&buf[cursor..], &needle) else {
+        let Some(found) = finder.find(&buf[cursor..]) else {
             break;
         };
         let hit = cursor + found;
@@ -414,6 +415,145 @@ pub fn find_type_records_with_marker(
     out
 }
 
+/// Multi-category [`find_type_records_with_marker`]: groups `builtin_categories`
+/// by their high 6 bytes (`e1 ff ff ff ff ff` for every `OST_*` category) so
+/// every category in a group shares a single `memmem` pass and a single lazy
+/// `partition_record_chain` over `buf`.
+pub fn find_categories_type_records_with_marker(
+    stream: &str,
+    buf: &[u8],
+    builtin_categories: &[i64],
+    declared_ids: &BTreeSet<u32>,
+    bbox_marker: &[u8; 8],
+) -> Vec<Vec<PartitionTypeRecord>> {
+    use crate::partition_element_records as per;
+
+    let mut out: Vec<Vec<PartitionTypeRecord>> = vec![Vec::new(); builtin_categories.len()];
+    if buf.len() < RECORD_MIN_LEN || builtin_categories.is_empty() {
+        return out;
+    }
+    let mut groups: std::collections::BTreeMap<[u8; 6], Vec<(usize, [u8; 2])>> =
+        std::collections::BTreeMap::new();
+    for (index, category) in builtin_categories.iter().enumerate() {
+        let bytes = (*category as u64).to_le_bytes();
+        let suffix: [u8; 6] = bytes[2..].try_into().expect("6 bytes");
+        groups
+            .entry(suffix)
+            .or_default()
+            .push((index, [bytes[0], bytes[1]]));
+    }
+    let mut chain: Option<Vec<per::PartitionRecordSpan>> = None;
+    for (suffix, members) in &groups {
+        let finder = memchr::memmem::Finder::new(suffix);
+        let mut cursor = 2usize;
+        while cursor + suffix.len() <= buf.len() {
+            let Some(found) = finder.find(&buf[cursor..]) else {
+                break;
+            };
+            let hit = cursor + found - 2;
+            cursor += found + 1;
+            let low = [buf[hit], buf[hit + 1]];
+            for &(index, _) in members.iter().filter(|(_, bytes)| *bytes == low) {
+                if hit < per::CATEGORY_OFFSET {
+                    continue;
+                }
+                let offset = hit - per::CATEGORY_OFFSET;
+                if let Some(record) =
+                    decode_at_with_marker(stream, buf, offset, declared_ids, bbox_marker)
+                {
+                    out[index].push(record);
+                    continue;
+                }
+                // RE-35: a second-prologue type record takes the id of the
+                // partition record it sits in.
+                let chain =
+                    chain.get_or_insert_with(|| per::partition_record_chain(buf, bbox_marker));
+                let Some(span) = per::enclosing_record(chain, offset) else {
+                    continue;
+                };
+                let Ok(element_id) = u32::try_from(span.element_id) else {
+                    continue;
+                };
+                if !declared_ids.contains(&element_id) {
+                    continue;
+                }
+                if let Some(record) =
+                    decode_second_prologue_at(stream, buf, offset, element_id, bbox_marker)
+                {
+                    out[index].push(record);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Scan every `Partitions/*` stream for type records in every category of
+/// `builtin_categories`, returning one `Vec<PartitionTypeRecord>` per category
+/// and populating the handle's per-category memo in a single pass.
+pub fn scan_type_records_multi(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    builtin_categories: &[i64],
+    declared_ids: &BTreeSet<u32>,
+) -> Result<std::collections::BTreeMap<i64, Vec<PartitionTypeRecord>>> {
+    let mut result = std::collections::BTreeMap::new();
+    if !supports_revit_version(revit_version)
+        || declared_ids.is_empty()
+        || builtin_categories.is_empty()
+    {
+        return Ok(result);
+    }
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    declared_ids.hash(&mut hasher);
+    let declared_hash = hasher.finish();
+
+    let mut missing = Vec::new();
+    let mut seen = BTreeSet::new();
+    for &category in builtin_categories {
+        if !seen.insert(category) {
+            continue;
+        }
+        if let Some(cached) = rf.cached_type_records((revit_version, category, declared_hash)) {
+            result.insert(category, (*cached).clone());
+        } else {
+            missing.push(category);
+        }
+    }
+    if missing.is_empty() {
+        return Ok(result);
+    }
+    let Some(bbox_marker) = crate::partition_element_records::file_bbox_marker(rf, revit_version)
+    else {
+        return Ok(result);
+    };
+    let mut per_category: Vec<Vec<PartitionTypeRecord>> = vec![Vec::new(); missing.len()];
+    for stream in rf.partition_stream_names() {
+        let Ok(inflated) = rf.inflated_partition(&stream) else {
+            continue;
+        };
+        let found = find_categories_type_records_with_marker(
+            &stream,
+            inflated.bytes(),
+            &missing,
+            declared_ids,
+            &bbox_marker,
+        );
+        for (dst, src) in per_category.iter_mut().zip(found) {
+            dst.extend(src);
+        }
+    }
+    for (category, records) in missing.into_iter().zip(per_category) {
+        rf.cache_type_records(
+            (revit_version, category, declared_hash),
+            std::sync::Arc::new(records.clone()),
+        );
+        result.insert(category, records);
+    }
+    Ok(result)
+}
+
 /// Scan every `Partitions/*` stream for type records in
 /// `builtin_category`.
 ///
@@ -426,6 +566,13 @@ pub fn scan_type_records(
 ) -> Result<Vec<PartitionTypeRecord>> {
     if !supports_revit_version(revit_version) || declared_ids.is_empty() {
         return Ok(Vec::new());
+    }
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    declared_ids.hash(&mut hasher);
+    let key = (revit_version, builtin_category, hasher.finish());
+    if let Some(cached) = rf.cached_type_records(key) {
+        return Ok((*cached).clone());
     }
     let Some(bbox_marker) = crate::partition_element_records::file_bbox_marker(rf, revit_version)
     else {
@@ -444,6 +591,7 @@ pub fn scan_type_records(
             &bbox_marker,
         ));
     }
+    rf.cache_type_records(key, std::sync::Arc::new(out.clone()));
     Ok(out)
 }
 

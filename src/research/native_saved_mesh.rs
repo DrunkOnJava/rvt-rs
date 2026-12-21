@@ -199,17 +199,30 @@ fn retain_boundary_points_within(
             for edge in 0..3 {
                 let a = t[edge] as usize;
                 let b = t[(edge + 1) % 3] as usize;
-                let c = t[(edge + 2) % 3];
+                *work += 1;
+                ensure!(*work <= budget, PLANAR_BUDGET_EXCEEDED);
+                // Only an edge that contains this sample can restore it.
+                // Check that before scanning the original boundary edges.
+                let ab = [points[b][0] - points[a][0], points[b][1] - points[a][1]];
+                let ap = [p[0] - points[a][0], p[1] - points[a][1]];
+                let length2 = ab[0] * ab[0] + ab[1] * ab[1];
+                let dot = ap[0] * ab[0] + ap[1] * ab[1];
+                if !(length2 > 1e-24
+                    && dot > 1e-12
+                    && dot < length2 - 1e-12
+                    && cross(points[a], points[b], p).abs() <= 1e-8)
+                {
+                    continue;
+                }
                 let edge_key = (
                     t[edge].min(t[(edge + 1) % 3]),
                     t[edge].max(t[(edge + 1) % 3]),
                 );
-                *work += 1;
                 let on_edge = boundary_edges.contains(&edge_key);
                 if !on_edge {
                     *work += boundary_edges.len() as u64;
+                    ensure!(*work <= budget, PLANAR_BUDGET_EXCEEDED);
                 }
-                ensure!(*work <= budget, PLANAR_BUDGET_EXCEEDED);
                 let boundary_line = on_edge
                     || boundary_edges.iter().any(|(u, v)| {
                         cross(points[*u as usize], points[*v as usize], points[a]).abs() <= 1e-8
@@ -217,18 +230,8 @@ fn retain_boundary_points_within(
                                 <= 1e-8
                             && cross(points[*u as usize], points[*v as usize], p).abs() <= 1e-8
                     });
-                if !boundary_line {
-                    continue;
-                }
-                let ab = [points[b][0] - points[a][0], points[b][1] - points[a][1]];
-                let ap = [p[0] - points[a][0], p[1] - points[a][1]];
-                let length2 = ab[0] * ab[0] + ab[1] * ab[1];
-                let dot = ap[0] * ab[0] + ap[1] * ab[1];
-                if length2 > 1e-24
-                    && cross(points[a], points[b], p).abs() <= 1e-8
-                    && dot > 1e-12
-                    && dot < length2 - 1e-12
-                {
+                if boundary_line {
+                    let c = t[(edge + 2) % 3];
                     split = Some((
                         ti,
                         [t[edge], pi as u32, c],
@@ -2609,13 +2612,31 @@ fn face_indexed(
             None => break,
         }
     }
-    let (vertices, triangles) = match plane_mesh(&loops, orient, origin, x, y, &mut work) {
+    let mut station_pairs_left = PLANAR_STATION_PAIR_BUDGET;
+    let (vertices, triangles) = match plane_mesh(
+        &loops,
+        orient,
+        origin,
+        x,
+        y,
+        &mut work,
+        &mut station_pairs_left,
+    ) {
         Err(error) if error.to_string().starts_with(AREA_MISMATCH) => {
             // The outline of two lobes that touch at a vertex is one ring that visits
             // it twice, which earcut covers a sliver beside (#1732): split, once.
             match split_pinched_rings(&loops, &mut work, PLANAR_WORK_BUDGET)? {
                 Some(split) => {
-                    plane_mesh(&split, orient, origin, x, y, &mut work).map_err(|second| {
+                    plane_mesh(
+                        &split,
+                        orient,
+                        origin,
+                        x,
+                        y,
+                        &mut work,
+                        &mut station_pairs_left,
+                    )
+                    .map_err(|second| {
                         // A face the second try runs out of budget on says so.
                         if second.to_string().starts_with(PLANAR_BUDGET_EXCEEDED) {
                             second
@@ -2661,13 +2682,16 @@ const PLANAR_FACE_POINT_BUDGET: usize = 10_000;
 
 /// The most work one planar face may ask in all (#1748): its outer rings and the
 /// second try after a split share it. It is counted by [`retain_boundary_points_within`]
-/// (for each point earcut left out, every triangle edge is tested against every
-/// boundary edge, so the work grows with the cube of a face's points where a ring has
-/// many collinear ones) and by [`split_pinched_rings`] (every pair of points of a
-/// ring it compares). The most any one call of the first asks of the corpus is
-/// 14,597,894 (the `rme` samples), so this is 17 times it, about two seconds of one
-/// face; no face of the corpus is refused by it.
+/// (for each point earcut left out, a triangle edge containing that point may
+/// need a scan of all boundary edges), by [`split_pinched_rings`] (every pair of
+/// points of a ring it compares) and by [`conform_used_planar_stations`] (each
+/// candidate edge and station pair it tests). When the limit was introduced,
+/// the boundary search used up to 14,597,894 units on the `rme` samples, so this
+/// is 17 times that, about two seconds of one face.
 const PLANAR_WORK_BUDGET: u64 = 250_000_000;
+
+/// Limit the optional conform pass within the shared planar work budget.
+const PLANAR_STATION_PAIR_BUDGET: u64 = 1_000_000;
 
 /// The text a planar face is refused with when its rings hold more points than
 /// [`PLANAR_FACE_POINT_BUDGET`], before any of them is triangulated.
@@ -2703,6 +2727,152 @@ fn planar_points_with(points: usize, ring: usize) -> Option<usize> {
 /// The vertices of a planar face and the triangles on them, by their indices.
 type PlaneMesh = (Vec<[f64; 3]>, Vec<[u32; 3]>);
 
+/// Split a one-sided triangle edge at an already-used boundary station of
+/// this face. Earcut can use that station in other triangles while leaving
+/// the longer edge intact. All inserted vertices keep their authored UVs.
+fn conform_used_planar_stations(
+    points: &[[f64; 2]],
+    plane_x: [f64; 3],
+    plane_y: [f64; 3],
+    triangles: &[[u32; 3]],
+    work: &mut u64,
+    station_pairs_left: &mut u64,
+) -> Result<Option<Vec<[u32; 3]>>> {
+    use crate::vector_math::{cross as vector_cross, dot};
+    const DISTANCE_FT: f64 = 1e-10;
+    if *work >= PLANAR_WORK_BUDGET || *station_pairs_left == 0 {
+        return Ok(None);
+    }
+    let key = |a: u32, b: u32| (a.min(b), a.max(b));
+    let mut incidences = BTreeMap::<_, usize>::new();
+    for &[a, b, c] in triangles {
+        for (u, v) in [(a, b), (b, c), (c, a)] {
+            *incidences.entry(key(u, v)).or_default() += 1;
+        }
+    }
+    let boundary: Vec<_> = incidences
+        .iter()
+        .filter_map(|(&edge, &count)| (count == 1).then_some(edge))
+        .collect();
+    let stations: BTreeSet<_> = boundary.iter().flat_map(|&(a, b)| [a, b]).collect();
+    let [u0, v0] = points[0];
+    let positions: Vec<[f64; 3]> = points
+        .iter()
+        .map(|&[u, v]| std::array::from_fn(|k| (u - u0) * plane_x[k] + (v - v0) * plane_y[k]))
+        .collect();
+    ensure!(
+        positions
+            .iter()
+            .flatten()
+            .all(|coordinate| coordinate.is_finite()),
+        "invalid planar boundary positions"
+    );
+    let by_axis: [Vec<u32>; 3] = std::array::from_fn(|axis| {
+        let mut order: Vec<_> = stations.iter().copied().collect();
+        order.sort_unstable_by(|&a, &b| {
+            positions[a as usize][axis]
+                .total_cmp(&positions[b as usize][axis])
+                .then(a.cmp(&b))
+        });
+        order
+    });
+    let local = |a: u32, b: u32| {
+        std::array::from_fn(|axis| positions[b as usize][axis] - positions[a as usize][axis])
+    };
+    let mut splits = BTreeMap::new();
+    for (a, b) in boundary {
+        let run = local(a, b);
+        let length2 = dot(run, run);
+        if length2 <= DISTANCE_FT * DISTANCE_FT {
+            continue;
+        }
+        let limit2 = DISTANCE_FT * DISTANCE_FT * length2;
+        let margin = DISTANCE_FT * length2.sqrt();
+        let mut ordered = Vec::new();
+        // A point within the collinearity tolerance lies within this
+        // coordinate interval. Use the longest axis of the edge to reduce
+        // the station search before doing the physical distance test.
+        let axis = (0..3)
+            .max_by(|&x, &y| run[x].abs().total_cmp(&run[y].abs()))
+            .expect("three physical axes");
+        let pa = positions[a as usize][axis];
+        let pb = positions[b as usize][axis];
+        let lo = pa.min(pb) - DISTANCE_FT;
+        let hi = pa.max(pb) + DISTANCE_FT;
+        let first = by_axis[axis].partition_point(|&p| positions[p as usize][axis] < lo);
+        let end = by_axis[axis].partition_point(|&p| positions[p as usize][axis] <= hi);
+        for &p in &by_axis[axis][first..end] {
+            if *work >= PLANAR_WORK_BUDGET || *station_pairs_left == 0 {
+                return Ok(None);
+            }
+            *work += 1;
+            *station_pairs_left -= 1;
+            let toward = local(a, p);
+            let along = dot(toward, run);
+            if along > margin && along < length2 - margin {
+                let off = vector_cross(toward, run);
+                if dot(off, off) <= limit2 {
+                    ordered.push((along, p));
+                }
+            }
+        }
+        if ordered.is_empty() {
+            continue;
+        }
+        ordered.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        ensure!(
+            ordered
+                .windows(2)
+                .all(|pair| pair[1].0 - pair[0].0 > margin),
+            "ambiguous coincident planar boundary stations"
+        );
+        splits.insert(
+            (a, b),
+            ordered.into_iter().map(|(_, p)| p).collect::<Vec<_>>(),
+        );
+    }
+    if splits.is_empty() {
+        return Ok(None);
+    }
+    let mut result = Vec::with_capacity(triangles.len() + splits.len());
+    for &triangle in triangles {
+        let mut pending = vec![triangle];
+        while let Some(t) = pending.pop() {
+            let edge = (0..3).find(|&i| splits.contains_key(&key(t[i], t[(i + 1) % 3])));
+            if let Some(i) = edge {
+                let (a, b, c) = (t[i], t[(i + 1) % 3], t[(i + 2) % 3]);
+                let mut chain = splits
+                    .remove(&key(a, b))
+                    .context("planar split edge disappeared")?;
+                if a > b {
+                    chain.reverse();
+                }
+                let winding =
+                    cross(points[a as usize], points[b as usize], points[c as usize]).signum();
+                let mut previous = a;
+                for next in chain.into_iter().chain([b]) {
+                    let tri = [previous, next, c];
+                    let signed_area = cross(
+                        points[previous as usize],
+                        points[next as usize],
+                        points[c as usize],
+                    );
+                    ensure!(
+                        signed_area * winding > 1e-12,
+                        "planar boundary split degenerates or reverses a triangle"
+                    );
+                    pending.push(tri);
+                    previous = next;
+                }
+            } else {
+                result.push(t);
+            }
+        }
+    }
+    ensure!(splits.is_empty(), "unapplied planar boundary split");
+    Ok(Some(result))
+}
+
 /// The vertices on the plane (`origin + u x + v y`) and the triangles of a planar face's
 /// rings `loops`, in the plane's own coordinates: every ring at an even nesting depth is
 /// an outer ring and the rings one level in are its holes. The triangles must add up to
@@ -2714,6 +2884,7 @@ fn plane_mesh(
     x: [f64; 3],
     y: [f64; 3],
     work: &mut u64,
+    station_pairs_left: &mut u64,
 ) -> Result<PlaneMesh> {
     // A face can contain multiple disconnected outer rings, with nested holes.
     let depths: Vec<_> = loops
@@ -2779,6 +2950,12 @@ fn plane_mesh(
             cross(pts[t[0] as usize], pts[t[1] as usize], pts[t[2] as usize]).abs() > 1e-12
         });
         retain_boundary_points(&pts, &boundary_edges, &mut earcut_triangles, work)?;
+        // Keep the validated triangulation if the safe split cannot be proved.
+        if let Ok(Some(conformed)) =
+            conform_used_planar_stations(&pts, x, y, &earcut_triangles, work, station_pairs_left)
+        {
+            earcut_triangles = conformed;
+        }
         let mut sum = 0.;
         let base = vertices.len() as u32;
         for t in &mut earcut_triangles {
@@ -3677,9 +3854,10 @@ fn strip_crossings(rings: &[Vec<[f64; 2]>], w0: f64, w1: f64) -> Vec<Vec<[f64; 2
                 let (lo, hi) = if a[0] <= b[0] { (*a, *b) } else { (*b, *a) };
                 // Endpoint tolerance checks that the edge spans the strip.
                 // The midpoint keeps nearby edges outside a narrow strip from
-                // contributing a crossing through that tolerance.
-                if lo[0] > w0 + STRIP_TOL || hi[0] < w1 - STRIP_TOL || lo[0] >= mid || hi[0] <= mid
-                {
+                // contributing a crossing through that tolerance. Use a half-open
+                // interval so a ring vertex merged into a nearby knot still counts
+                // once when it falls exactly at the midpoint (#2357).
+                if lo[0] > w0 + STRIP_TOL || hi[0] < w1 - STRIP_TOL || lo[0] > mid || hi[0] <= mid {
                     continue;
                 }
                 // A strip edge can fall up to the grid's 1e-12 join outside the ring edge,
@@ -5032,6 +5210,25 @@ mod tests {
             })
             .sum();
         assert!((total - 1.0).abs() < 1e-12);
+        // Skipping the boundary-edge scan for triangle edges that cannot contain
+        // the omitted point keeps work linear in boundary edges per split (#2357).
+        let mut shifted = vec![[0, 5, 6], [0, 4, 5]];
+        let mut shifted_work = 0;
+        retain_boundary_points_within(
+            &points,
+            &edges,
+            &mut shifted,
+            &mut shifted_work,
+            PLANAR_WORK_BUDGET,
+        )
+        .unwrap();
+        // Each omitted point tests the non-matching triangle's 3 edges for 1 unit
+        // each (not 1 + 7 each), so adding a non-matching triangle ahead of the
+        // split triangle adds far less than 3 * 3 * edges.len() work.
+        assert!(
+            shifted_work < used + 20,
+            "shifted_work={shifted_work}, used={used}"
+        );
     }
 
     #[test]
@@ -5120,6 +5317,15 @@ mod tests {
             (covered - 3.000_000_000_6).abs() < 1e-10,
             "covered area {covered}"
         );
+
+        // A trim knot can coincide with the strip midpoint when the grid
+        // merged it with a nearby knot. Only one of its incident edges crosses.
+        let ring = vec![[0., 0.], [2., 0.], [2., 1.], [1., 1.], [0., 1.]];
+        let crossings = super::strip_crossings(&[ring], 1. - 2e-12, 1. + 2e-12);
+        assert_eq!(
+            super::ring_spans(&crossings[0]).unwrap(),
+            vec![[[0., 0.], [1., 1.]]]
+        );
     }
 
     #[test]
@@ -5146,6 +5352,18 @@ mod tests {
         .unwrap();
         assert!(!triangles.is_empty());
         assert!(vertices.iter().all(|v| (-1e-9..=1. + 1e-9).contains(&v[1])));
+        // A ring vertex landing exactly on a narrow strip's midpoint must be
+        // counted once by the half-open interval [lo, hi), not dropped by both
+        // incident edges (#2357).
+        let mid_vertex_ring = vec![
+            [0., 0.],
+            [1., 0.],
+            [1. + 0.75e-12, 0.5],
+            [1. + 1.5e-12, 1.],
+            [0., 1.],
+        ];
+        let covered = band_area(&[mid_vertex_ring], 0.5, 2.).unwrap();
+        assert!((covered - 1.).abs() < 1e-9, "covered area {covered}");
     }
 
     #[test]
