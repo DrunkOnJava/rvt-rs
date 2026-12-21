@@ -417,7 +417,12 @@ pub fn recover_partition_schema_mvp(
         select_instance_records(wall_records.clone())
             .into_values()
             .collect();
-    out.walls = wall_instances_from_records(wall_records, &level_ids);
+    let schema_classes = rf.memoised_schema_classes().ok();
+    out.walls = wall_instances_from_records_with_classes(
+        wall_records,
+        &level_ids,
+        schema_classes.as_deref(),
+    );
     let symbol_frames = rf
         .recording_value_sources()
         .then(|| type_symbol_frames(&column_records));

@@ -344,18 +344,77 @@ pub fn layout(rf: &mut RevitFile) -> Result<ElemTableLayout> {
     Ok(detect_layout(&d))
 }
 
+/// Cached `Arc<Vec<ElemRecord>>` for crate-internal callers that do not need
+/// an owned clone.
+pub(crate) fn parse_records_cached(rf: &mut RevitFile) -> Result<std::sync::Arc<Vec<ElemRecord>>> {
+    if let Some(cached) = rf.cached_elem_table_records() {
+        return Ok(cached);
+    }
+    let d = inflate(rf)?;
+    parse_header_bytes(&d)?;
+    let layout = detect_layout(&d);
+    let records = std::sync::Arc::new(parse_records_from_bytes(
+        &d,
+        layout,
+        stated_count(&d).unwrap_or(0),
+    ));
+    rf.cache_elem_table_records(std::sync::Arc::clone(&records));
+    Ok(records)
+}
+
+/// Cached `Arc<BTreeSet<u32>>` of [`declared_ids`] for crate-internal callers.
+pub(crate) fn cached_declared_ids(
+    rf: &mut RevitFile,
+) -> Result<std::sync::Arc<std::collections::BTreeSet<u32>>> {
+    if let Some(cached) = rf.cached_elem_table_declared_ids() {
+        return Ok(cached);
+    }
+    let records = parse_records_cached(rf)?;
+    let ids = std::sync::Arc::new(declared_ids(&records));
+    rf.cache_elem_table_declared_ids(std::sync::Arc::clone(&ids));
+    Ok(ids)
+}
+
+/// Dense bitset over a `BTreeSet<u32>` of ElementIds for O(1) membership
+/// checks in hot byte-scanner loops. Returns `None` if `ids` is empty or the
+/// `max - min` span exceeds 64M ids (8 MiB), in which case callers fall back
+/// to `BTreeSet::contains`.
+pub(crate) struct IdBitSet {
+    min: u32,
+    max: u32,
+    words: Vec<u64>,
+}
+
+impl IdBitSet {
+    pub(crate) fn from_set(ids: &std::collections::BTreeSet<u32>) -> Option<Self> {
+        let (&min, &max) = (ids.first()?, ids.last()?);
+        let span = (max - min) as usize;
+        if span > 64 * 1024 * 1024 {
+            return None;
+        }
+        let mut words = vec![0u64; (span >> 6) + 1];
+        for &id in ids {
+            let bit = (id - min) as usize;
+            words[bit >> 6] |= 1u64 << (bit & 63);
+        }
+        Some(Self { min, max, words })
+    }
+
+    #[inline]
+    pub(crate) fn contains(&self, id: u32) -> bool {
+        if id < self.min || id > self.max {
+            return false;
+        }
+        let bit = (id - self.min) as usize;
+        (self.words[bit >> 6] >> (bit & 63)) & 1 != 0
+    }
+}
+
 /// Parse all records from Global/ElemTable: the `u32` count at `0x02`
 /// records from `0x06`, at the record size [`detect_layout`] finds, or from
 /// `0x30` on the implicit fallback layout, which reads the same count.
 pub fn parse_records(rf: &mut RevitFile) -> Result<Vec<ElemRecord>> {
-    let d = inflate(rf)?;
-    parse_header_bytes(&d)?;
-    let layout = detect_layout(&d);
-    Ok(parse_records_from_bytes(
-        &d,
-        layout,
-        stated_count(&d).unwrap_or(0),
-    ))
+    Ok((*parse_records_cached(rf)?).clone())
 }
 
 /// Index ElemTable records by `id_primary` for ElementId lookups.
