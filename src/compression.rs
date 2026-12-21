@@ -331,6 +331,9 @@ pub struct InflatedStream {
     /// Each member's CRC-32, computed the first time a reader checks it:
     /// every native pass checks the same members.
     crcs: Vec<std::sync::OnceLock<u32>>,
+    /// The prepared stream the members were inflated from, once a native
+    /// record walk has read it ([`Self::hold_prepared`]).
+    prepared: std::sync::OnceLock<Vec<u8>>,
 }
 
 impl InflatedStream {
@@ -420,9 +423,24 @@ impl InflatedStream {
                 chunk_ends,
                 members,
                 crcs,
+                prepared: std::sync::OnceLock::new(),
             },
             shortfall,
         )
+    }
+
+    /// Keep `prepared`, the prepared stream the members were inflated from,
+    /// for the next native record walk of the stream, which reads the segment
+    /// framing between the members ([`Self::prepared`]). Returns the bytes
+    /// held, `prepared` itself unless another walk set them first.
+    pub(crate) fn hold_prepared(&self, prepared: Vec<u8>) -> &[u8] {
+        self.prepared.get_or_init(|| prepared)
+    }
+
+    /// The prepared stream the members were inflated from, where a walk has
+    /// held it ([`Self::hold_prepared`]).
+    pub(crate) fn prepared(&self) -> Option<&[u8]> {
+        self.prepared.get().map(Vec::as_slice)
     }
 
     /// The inflated member whose gzip header starts at `offset` of the
