@@ -1,9 +1,7 @@
 //! Wave 1 evidence probe for Discussion #112 / issue #151 (checksum-paged streams).
 //!
 //! Compares **control** (bare inflate on stored CFB bytes) vs **experiment**
-//! (strip each full 65_249-byte page's 353-byte trailer, then inflate).
-//!
-//! Does not change production inflate paths — probe-only.
+//! (inflate what `rvt::stream_layout` leaves of them).
 //!
 //! Usage:
 //! ```text
@@ -19,11 +17,9 @@ use std::env;
 use std::io::Read;
 use std::path::PathBuf;
 
-use rvt::compression::{
-    self, REVIT_PAGE_CHECKSUM_BYTES, REVIT_PAGE_PAYLOAD_BYTES, REVIT_STORED_PAGE_BYTES,
-    is_checksum_paged_stream, strip_revit_page_checksums,
-};
+use rvt::compression;
 use rvt::formats;
+use rvt::stream_layout::{DATA_LEN, GAP_LEN, UNIT_LEN, strip_layout_gaps, uses_chunked_layout};
 use serde_json::{Value, json};
 
 fn main() {
@@ -52,7 +48,7 @@ fn main() {
                 .replace('\\', "/")
                 .trim_start_matches('/')
                 .to_string();
-            if is_checksum_paged_stream(&clean) {
+            if uses_chunked_layout(&clean) {
                 names.push(clean);
             }
         }
@@ -98,9 +94,9 @@ fn probe_one(
         .read_to_end(&mut raw)
         .map_err(|e| format!("read: {e}"))?;
 
-    let full_pages = raw.len() / REVIT_STORED_PAGE_BYTES;
-    let rem = raw.len() % REVIT_STORED_PAGE_BYTES;
-    let stripped = strip_revit_page_checksums(&raw);
+    let full_pages = raw.len() / UNIT_LEN;
+    let rem = raw.len() % UNIT_LEN;
+    let stripped = strip_layout_gaps(&raw);
 
     let control = inflate_bundle(&raw);
     let experiment = inflate_bundle(&stripped);
@@ -121,16 +117,16 @@ fn probe_one(
     Ok(json!({
         "file": path.display().to_string(),
         "stream": stream,
-        "is_checksum_paged_path": is_checksum_paged_stream(stream),
+        "is_checksum_paged_path": uses_chunked_layout(stream),
         "stored_len": raw.len(),
         "stripped_len": stripped.len(),
         "removed": raw.len() - stripped.len(),
         "full_pages": full_pages,
         "remainder": rem,
         "page_constants": {
-            "stored_page": REVIT_STORED_PAGE_BYTES,
-            "payload": REVIT_PAGE_PAYLOAD_BYTES,
-            "checksum_tail": REVIT_PAGE_CHECKSUM_BYTES,
+            "stored_page": UNIT_LEN,
+            "payload": DATA_LEN,
+            "checksum_tail": GAP_LEN,
         },
         "control": control,
         "experiment_stripped": experiment,
@@ -138,8 +134,8 @@ fn probe_one(
         "inflated_bytes_delta": bytes_delta,
         "schema": schema,
         "notes": [
-            "control = bare inflate on stored CFB bytes (current main callers)",
-            "experiment = strip_revit_page_checksums then inflate (Wave 2 candidate)",
+            "control = bare inflate on stored CFB bytes",
+            "experiment = stream_layout::strip_layout_gaps then inflate, as the readers do",
             "Positive ok_chunk_delta on multi-member partitions is the primary oracle",
             "Formats/Latest length alone is a weak oracle — prefer schema field parity + synthetic round-trip",
         ],

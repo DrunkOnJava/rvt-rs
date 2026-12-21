@@ -119,32 +119,48 @@ forbidden source, the reviewer:
    source after merging, the commit is reverted, the affected
    code paths are re-derived clean-room by a different
    contributor, and the project posts a correction note.
+   The different contributor can be an AI agent in a session of its
+   own that has seen neither the source nor the code it replaces, as
+   long as what it was given and what it did are on record (the
+   maintainer's decision of 2026-12-21).
 
 ## Correction notes
 
 **2026-12-21: how rvt-rs knows that streams are stored in pages.** The
 commit that added this rule (`5fba7ec9`, 2026-08-28) and four notes of
 that week cited another project's analysis of ODA's loader, and named a
-class of ODA's library. An analysis of that library is not an accepted
-source, so it should not have been used. It was cited for three things:
+class of ODA's library. The function that cut the pages had that
+project's name for it. An analysis of that library is not an accepted
+source, so neither it nor code written with it at hand should have come
+in. It was cited for three things:
 
 - the size of a page, 65,249 bytes of which the last 353 are not data.
   @STE1200 had reported the same a week earlier in
   [Discussion #112](https://github.com/DrunkOnJava/rvt-rs/discussions/112),
   checked against the checksums that two Revit files hold of their own
   data;
-- that a last, shorter page has no such tail;
+- that a last, shorter page is kept whole;
 - which streams are stored in pages.
 
 [RE-518](reports/element-framing/RE-518-stored-pages-from-bytes.md) now
 derives all three from the bytes of public files: the size by trying 5.7
 million layouts blind on each of two files, the last page and the
-streams by the files' own checksums. The code that picks the streams is
-rewritten from that report, and the citations are gone. Two streams,
-`Global/History` and `Global/PartitionTable`, are shorter than a page in
-every file we have, so the rule does nothing to them and nothing tests
-it there. A search of the repository finds that analysis cited nowhere
-else.
+streams by the files' own checksums.
+
+The code is written again too. A separate AI agent, Google's Gemini
+Helium, worked the layout out from the stored bytes of 15 public files
+and wrote `src/stream_layout.rs`. It had not seen the August code or its
+source: the system kept it from reading this repository, and the log of
+its steps shows no use of the web. RE-518 holds its brief and links its
+record. The August code and the citations are gone. Releases 0.2.0 to
+0.29.0 hold that code.
+
+Two streams, `Global/History` and `Global/PartitionTable`, are shorter
+than a page in every file we have, so the rule does nothing to them and
+nothing tests it there. A search of the repository finds that analysis
+cited nowhere else. The project it belongs to is also listed as a
+possible second reader, from its README alone, in
+`research/witness-registry.json` and `docs/verification-protocol.md`.
 
 ## Why this matters
 

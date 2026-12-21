@@ -1,5 +1,9 @@
 # Wave 2 — Checksum-paged stream framing contract (narrowed)
 
+> **2026-12-21:** the functions this note names were replaced by
+> `rvt::stream_layout`, written again from file bytes alone (RE-518).
+> `Formats/Latest` has been stored in pages like the rest since #410.
+
 Date: 2026-08-29  
 Issue: [#151](https://github.com/DrunkOnJava/rvt-rs/issues/151)  
 Discussion: [#112](https://github.com/DrunkOnJava/rvt-rs/discussions/112)  

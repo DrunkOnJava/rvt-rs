@@ -6,9 +6,10 @@ checksum-paged Revit CFB streams. Finding reported by
 [Discussion #112](https://github.com/DrunkOnJava/rvt-rs/discussions/112);
 tracked as [#151](https://github.com/DrunkOnJava/rvt-rs/issues/151).
 
-This harness **does not change production inflate**. Experimental stripping
-lives in `tools/stream_evidence` so probes can A/B compare without wiring
-production readers.
+The control arm inflates the bytes as they are stored. The experimental arm
+inflates what `rvt::stream_layout` leaves of them, which is what the crate's
+readers inflate. Until 2026-12-21 the harness held its own copy of that code
+(RE-518).
 
 ## Package
 
@@ -18,12 +19,12 @@ production readers.
 | `examples/stream_evidence.rs` | Discoverability shim → same CLI |
 | `docs/recon/stream-evidence-harness.md` | This note |
 
-## Reported layout (hypothesis under test)
+## The layout
 
-Each full stored page = **64,896** payload bytes + **353** checksum/ECC
-trailer (**65,249** total). Short final pages keep all remaining bytes.
-Tails must be removed before RFC 1951 inflate; leaving them in place can
-terminate cleanly while drifting after the first page boundary.
+Each full stored page is **64,896** bytes of data and **353** that are not
+(**65,249** in all). The 353 are left out before the inflate; with them in, it can
+end without an error and give garbage from there on. RE-518 derives the layout
+from file bytes.
 
 ## Run
 
@@ -55,19 +56,14 @@ Top-level `EvidenceReport`:
     per-member decompressed lengths, consumed-byte counts, trailer results,
     parser results (`Formats/Latest` schema summary), failure offsets
   - `comparison`: equality, length delta, first divergence offset
-  - `production_strip_matches_experimental`: whether
-    `rvt::compression::strip_revit_page_checksums` matches the harness strip
 
 ## Library use from probes
 
 ```rust
-use stream_evidence::{
-    analyze_file, analyze_stored_stream, experimental_strip_page_checksums,
-};
+use stream_evidence::{analyze_file, analyze_stored_stream};
 
 let report = analyze_file(path, Some(&["Formats/Latest".into()]), false, false)?;
 let stream = analyze_stored_stream("Formats/Latest", &stored_bytes);
-let stripped = experimental_strip_page_checksums(&stored_bytes);
 ```
 
 ## Provenance / clean-room
@@ -76,4 +72,3 @@ let stripped = experimental_strip_page_checksums(&stored_bytes);
   `corpus/tier1/`.
 - External corpora (`_project_corpus/`, `_corpus/`): probe locally only;
   do not commit Autodesk sample bytes (see `SECURITY.md`).
-- No production `src/compression.rs` behavior is changed by this crate.

@@ -1,12 +1,19 @@
-//! Truncated-gzip decompression for Revit streams.
+//! Gzip decompression for Revit streams.
 //!
-//! Revit writes standard gzip file headers (magic `1F 8B 08` + 10-byte
-//! minimum header) but omits the trailing 8-byte CRC32 + ISIZE that
-//! RFC 1952 requires. `flate2::read::GzDecoder` validates those trailing
-//! bytes and refuses truncated streams, so we skip the gzip header manually
-//! and pump the raw DEFLATE body through `flate2::read::DeflateDecoder`.
+//! A Revit stream holds one or more gzip members, each with the 10-byte header
+//! and the CRC32 and length trailer of RFC 1952. A long stream is stored in
+//! pages, with blocks between its data that are no part of the members
+//! ([`crate::stream_layout`]), as @STE1200 first reported (Discussion #112). With
+//! those left out, every member matches its own trailer (RE-518).
+//!
+//! The inflate here skips the header and reads the raw DEFLATE body through
+//! `flate2::read::DeflateDecoder`, so a member whose trailer is missing or cut
+//! off still gives its data.
 
 use crate::le_bytes;
+use crate::stream_layout::{
+    DATA_LEN, strip_layout_gaps, strip_layout_gaps_in_place, uses_chunked_layout,
+};
 use crate::{Error, Result};
 use flate2::read::DeflateDecoder;
 use std::io::{Read, Write};
@@ -130,144 +137,37 @@ pub struct InflateShortfall {
     pub stopped_at_total: bool,
 }
 
-/// Stored bytes in a full page of a stream: 64_896 bytes of payload, then a
-/// 353-byte tail that is not part of the compressed data.
-///
-/// Reported by @STE1200 in Discussion #112. RE-518 derives it from the bytes of
-/// two public files with no layout assumed: of 5.7 million places and lengths
-/// tried in each, this is the only one that gives the stream's own CRC32 and
-/// length.
-pub const REVIT_STORED_PAGE_BYTES: usize = 65_249;
-
-/// Original payload bytes recovered from a full checksum page.
-pub const REVIT_PAGE_PAYLOAD_BYTES: usize = 64_896;
-
-/// Trailer length cut from each complete stored page before inflate.
-pub const REVIT_PAGE_CHECKSUM_BYTES: usize = REVIT_STORED_PAGE_BYTES - REVIT_PAGE_PAYLOAD_BYTES;
-
-/// Normalize a CFB stream path for gate comparisons.
-fn clean_stream_path(path: &str) -> &str {
-    let clean = path
-        .trim_start_matches('/')
-        .trim_start_matches("Root Entry/");
-    clean.trim_start_matches('/')
-}
-
-/// Whether a stream is stored in pages, so that the inflate wrappers strip the
-/// tail of each full one: `Formats/Latest`, every stream of the `Global`
-/// storage and every partition, the streams that hold gzip members.
-///
-/// The files say so themselves (RE-518). A member that crosses a tail matches
-/// its own CRC32 and length only with the tail left out, and in 26 public files
-/// that holds of every stream of these longer than a page. `Global/History` and
-/// `Global/PartitionTable` are never that long there, so for them the rule has
-/// had nothing to act on. A file's other streams (`BasicFileInfo`, `PartAtom`,
-/// the preview) hold no gzip member and are left as they are.
-///
-/// Raw [`inflate_at`] / [`inflate_all_chunks`] never strip; only
-/// [`prepare_stream_for_inflate`] / [`inflate_stream_at`] /
-/// [`inflate_stream_auto`] / [`inflate_all_chunks_for_stream`] ask this.
-pub fn is_checksum_paged_stream(path: &str) -> bool {
-    let clean = clean_stream_path(path);
-    let stream_of = |storage: &str| {
-        clean
-            .strip_prefix(storage)
-            .is_some_and(|name| !name.is_empty() && !name.contains('/'))
-    };
-    clean == "Formats/Latest"
-        || stream_of("Global/")
-        || stream_of("Partitions/")
-        || stream_of("partitions/")
-}
-
-/// The streams [`is_checksum_paged_stream`] names, for the probes and research
-/// that asked for `Formats/Latest` before that gate took it in (#410).
-///
-/// Prefer [`is_checksum_paged_stream`] at decode call sites.
-pub fn is_revit_paged_loader_candidate(path: &str) -> bool {
-    let clean = clean_stream_path(path);
-    if clean.eq_ignore_ascii_case("Formats/Latest") {
-        return true;
-    }
-    is_checksum_paged_stream(path)
-}
-
-/// Remove each complete stored page's checksum trailer.
-///
-/// The last short page has no tail and is kept in full: a member that ends in
-/// one matches its own CRC32 so (RE-518). Call this on **stored** CFB bytes
-/// for [`is_checksum_paged_stream`] paths **before** [`inflate_at`] /
-/// [`inflate_all_chunks`]. Do **not** run this on writer identity copies —
-/// [`crate::reader::RevitFile::read_stream`] returns stored bytes unchanged.
-pub fn strip_revit_page_checksums(data: &[u8]) -> Vec<u8> {
-    let full_pages = data.len() / REVIT_STORED_PAGE_BYTES;
-    if full_pages == 0 {
-        return data.to_vec();
-    }
-    let remainder = data.len() - full_pages * REVIT_STORED_PAGE_BYTES;
-    let mut out = Vec::with_capacity(full_pages * REVIT_PAGE_PAYLOAD_BYTES + remainder);
-    for page in 0..full_pages {
-        let start = page * REVIT_STORED_PAGE_BYTES;
-        out.extend_from_slice(&data[start..start + REVIT_PAGE_PAYLOAD_BYTES]);
-    }
-    out.extend_from_slice(&data[full_pages * REVIT_STORED_PAGE_BYTES..]);
-    out
-}
-
-/// [`strip_revit_page_checksums`] on bytes the caller owns: the payloads are
-/// moved down over the trailers in the same buffer, so a stream the caller has
-/// just read is not held twice while it is stripped (#1075).
-pub(crate) fn strip_revit_page_checksums_in_place(mut data: Vec<u8>) -> Vec<u8> {
-    let full_pages = data.len() / REVIT_STORED_PAGE_BYTES;
-    if full_pages == 0 {
-        return data;
-    }
-    let remainder_start = full_pages * REVIT_STORED_PAGE_BYTES;
-    let remainder = data.len() - remainder_start;
-    for page in 1..full_pages {
-        let from = page * REVIT_STORED_PAGE_BYTES;
-        data.copy_within(
-            from..from + REVIT_PAGE_PAYLOAD_BYTES,
-            page * REVIT_PAGE_PAYLOAD_BYTES,
-        );
-    }
-    let stripped = full_pages * REVIT_PAGE_PAYLOAD_BYTES;
-    data.copy_within(remainder_start.., stripped);
-    data.truncate(stripped + remainder);
-    data
-}
-
-/// [`prepare_stream_for_inflate`] on stored bytes the caller owns, which are
-/// stripped in place rather than copied (#1075).
+/// [`prepare_stream_for_inflate`] on stored bytes the caller owns, which are cut
+/// in place rather than copied (#1075).
 pub(crate) fn prepare_stream_owned(stream_name: &str, stored: Vec<u8>) -> Vec<u8> {
-    if is_checksum_paged_stream(stream_name) {
-        strip_revit_page_checksums_in_place(stored)
+    if uses_chunked_layout(stream_name) {
+        strip_layout_gaps_in_place(stored)
     } else {
         stored
     }
 }
 
-/// Return checksum-clean bytes ready for inflate when `stream_name` is gated.
+/// The bytes of a stored stream to inflate. A stream that
+/// [`uses_chunked_layout`] names comes without the blocks Revit writes between
+/// its data ([`crate::stream_layout`]); any other comes as it is stored.
 ///
-/// Does **not** mutate writer identity copies: [`crate::reader::RevitFile::read_stream`]
-/// still returns stored CFB bytes unchanged. Decode-path only.
+/// [`crate::reader::RevitFile::read_stream`] still returns the stored bytes
+/// unchanged, which is what the writer copies.
 pub fn prepare_stream_for_inflate<'a>(
     stream_name: &str,
     stored: &'a [u8],
 ) -> std::borrow::Cow<'a, [u8]> {
-    if is_checksum_paged_stream(stream_name) {
-        std::borrow::Cow::Owned(strip_revit_page_checksums(stored))
+    if uses_chunked_layout(stream_name) {
+        strip_layout_gaps(stored)
     } else {
         std::borrow::Cow::Borrowed(stored)
     }
 }
 
-/// Inflate a named stored stream, stripping page checksums when
-/// [`is_checksum_paged_stream`] says so.
+/// Inflate a named stored stream, after [`prepare_stream_for_inflate`].
 ///
-/// Prefer this over bare [`inflate_at`] whenever the CFB stream path is known.
-/// Raw [`inflate_at`] remains a path-agnostic codec and **never** strips — so
-/// Formats/Latest, tiny streams, and already-clean buffers stay untouched.
+/// Prefer this over bare [`inflate_at`] whenever the stream's path is known:
+/// [`inflate_at`] knows no path and takes the bytes it is given.
 pub fn inflate_stream_at(stream_name: &str, stored: &[u8], offset: usize) -> Result<Vec<u8>> {
     inflate_stream_at_with_limits(stream_name, stored, offset, InflateLimits::default())
 }
@@ -283,7 +183,8 @@ pub fn inflate_stream_at_with_limits(
     inflate_at_with_limits(prepared.as_ref(), offset, limits)
 }
 
-/// Auto-offset inflate for a named stored stream (page-stripped when gated).
+/// Auto-offset inflate for a named stored stream, after
+/// [`prepare_stream_for_inflate`].
 pub fn inflate_stream_auto(stream_name: &str, stored: &[u8]) -> Result<(usize, Vec<u8>)> {
     inflate_stream_auto_with_limits(stream_name, stored, InflateLimits::default())
 }
@@ -298,7 +199,8 @@ pub fn inflate_stream_auto_with_limits(
     inflate_at_auto_with_limits(prepared.as_ref(), limits)
 }
 
-/// Inflate every gzip member in a named stored stream (page-stripped when gated).
+/// Inflate every gzip member in a named stored stream, after
+/// [`prepare_stream_for_inflate`].
 ///
 /// Primary production entry for multi-member `Partitions/*` recovery (#151).
 pub fn inflate_all_chunks_for_stream(stream_name: &str, stored: &[u8]) -> Vec<Vec<u8>> {
@@ -518,7 +420,8 @@ impl InflatedStream {
     }
 }
 
-/// Whether production inflate strips checksum-page trailers for a stream.
+/// Whether the inflate leaves out the blocks Revit writes between a long
+/// stream's data ([`crate::stream_layout`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
@@ -529,18 +432,16 @@ pub enum ChecksumTailStripping {
     Enabled,
 }
 
-/// Coarse integrity verdict for `Formats/Latest` after production inflate.
-///
-/// Multipage streams stay [`FormatsIntegrityStatus::Uncertain`] while strip
-/// remains disabled — do **not** treat inflate success as completeness proof
-/// (Discussion #112 / #151 residual).
+/// Coarse integrity verdict for `Formats/Latest` after the inflate. An inflate
+/// that ends without an error does not prove the data right (Discussion #112);
+/// the member's own CRC32 and length do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum FormatsIntegrityStatus {
-    /// Stored length is under one full checksum page and inflate succeeded.
+    /// The stream inflated, and matches its own CRC32 and length.
     Ok,
-    /// At least one full page boundary is present; completeness unverified.
+    /// The stream inflated, and does not match its own CRC32 and length.
     Uncertain,
     /// Stream missing or production inflate failed.
     Incomplete,
@@ -605,16 +506,17 @@ impl FormatsLatestIntegrity {
     }
 }
 
-/// Diagnose `Formats/Latest`: its size, whether it spans checksum pages,
-/// and whether it inflates once they are stripped (#410).
+/// Diagnose `Formats/Latest`: its size, whether it is longer than one stored
+/// page, and whether it inflates once the blocks between its data are left out
+/// (#410).
 pub fn diagnose_formats_latest_integrity(stored: &[u8]) -> FormatsLatestIntegrity {
     let stored_bytes = stored.len();
-    let page_boundary_detected = stored_bytes >= REVIT_STORED_PAGE_BYTES;
+    let page_boundary_detected = stored_bytes > DATA_LEN;
     let inflate = inflate_stream_at(crate::streams::FORMATS_LATEST, stored, 0);
     let inflated_bytes = inflate.as_ref().ok().map(|b| b.len());
-    // The stream ends in a real gzip trailer: after the strip its CRC32 and
-    // ISIZE verify on every file measured (#410), so a stream is `Ok` only
-    // when they do. Accepting the strip on that condition is rosejn's (#255).
+    // The member ends in a real gzip trailer: with the blocks between its data
+    // left out, its CRC32 and ISIZE verify on every file measured (#410), so a
+    // stream is `Ok` only when they do. That condition is rosejn's (#255).
     let (integrity_status, diagnostic_code) = match &inflate {
         Err(_) => (FormatsIntegrityStatus::Incomplete, None),
         Ok(_)
@@ -732,9 +634,9 @@ pub fn gzip_header_len(data: &[u8], offset: usize) -> Option<usize> {
 /// Inflate the DEFLATE stream that follows a gzip header starting at
 /// `offset`, with an output-size ceiling enforced.
 ///
-/// Returns the decompressed bytes. Unused tail (any garbage / next
-/// chunk / missing CRC+ISIZE) is silently ignored — which is exactly
-/// what we need for Revit's truncated-gzip streams.
+/// Returns the decompressed bytes. What follows the DEFLATE stream (the
+/// member's CRC32 and ISIZE, the next member, Revit's own bytes) is not read,
+/// and its absence is no error.
 ///
 /// The output size is capped by `limits.max_output_bytes`. If a
 /// DEFLATE block would expand beyond that cap, the function returns
@@ -848,9 +750,8 @@ fn inflate_member_into(
 ///
 /// ```
 /// # use rvt::compression;
-/// // Revit omits the trailing CRC+ISIZE, so standard gzip decoders refuse
-/// // these streams. Our `inflate_at` returns the decompressed bytes
-/// // regardless.
+/// // A gzip member cut off before its CRC32 and ISIZE, which a standard gzip
+/// // decoder refuses. `inflate_at` returns the decompressed bytes regardless.
 /// let empty_truncated_gzip = [
 ///     0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, // 10-byte header
 ///     0x03, 0x00, // empty deflate block
@@ -984,13 +885,12 @@ pub fn inflate_all_chunks(data: &[u8]) -> Vec<Vec<u8>> {
     inflate_all_chunks_with_limits(data, limits, limits.max_stream_total_bytes_for(data.len()))
 }
 
-/// Encode `bytes` as Revit's "truncated-gzip" stream format: a minimal
-/// 10-byte gzip header (magic `1F 8B 08`, no FNAME / FCOMMENT / FHCRC),
-/// followed by raw DEFLATE output, and **without** the conforming
-/// trailing CRC32+ISIZE that a true gzip writer would append.
+/// Encode `bytes` as a gzip member without its trailer: a minimal 10-byte gzip
+/// header (magic `1F 8B 08`, no FNAME / FCOMMENT / FHCRC) followed by raw DEFLATE
+/// output, and **without** the CRC32 and ISIZE a gzip writer appends.
 ///
-/// This is the inverse of `inflate_at(_, 0)` and is what Revit writes
-/// for streams like `Formats/Latest`.
+/// `inflate_at(_, 0)` reads it back. Revit's own members do end in a CRC32 and
+/// ISIZE (RE-518), as [`gzip_member_encode`]'s do.
 pub fn truncated_gzip_encode(bytes: &[u8]) -> Result<Vec<u8>> {
     use flate2::{Compression, write::DeflateEncoder};
     let mut out = Vec::with_capacity(bytes.len());

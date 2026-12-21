@@ -13,10 +13,15 @@ prints the runs whose result has the member's own CRC32 and length.
 members that match their own CRC32 and length as stored, and with the last 353 bytes of every 65,249
 left out.
 
+`last` checks how a stream's last page ends. The page's length alone gives k, the number of 512-byte
+blocks it is made of, and k gives the length of its data (509 k - 256) and of the block after it. The
+first two bytes of that block must then say how many zeros stand before it.
+
 Usage:
 
     python3 tools/re/stored_page_from_bytes.py blind <file> <stream> [<first> <last>]
     python3 tools/re/stored_page_from_bytes.py kinds <file>...
+    python3 tools/re/stored_page_from_bytes.py last <file>...
 
 Needs olefile (the version tools/ci pins). `blind` over its default range takes a minute or two on
 eight cores.
@@ -148,12 +153,49 @@ def kinds(paths):
         print(f"  {kind}: {row[0]}; {row[1]}; {row[2]}")
 
 
+def last(paths):
+    """A page under 17,000 bytes is left out: its block does not follow the formula."""
+    fits, off, short = collections.Counter(), [], 0
+    for path in paths:
+        ole = olefile.OleFileIO(path)
+        for entry in ole.listdir():
+            name = "/".join(entry)
+            if entry[0] not in ("Global", "Partitions") and name != "Formats/Latest":
+                continue
+            raw = ole.openstream(entry).read()
+            length = len(raw) % PAGE or min(len(raw), PAGE)
+            if length < 17_000:
+                short += 1
+                continue
+            blocks = next((k for k in range(1, 129) if 512 * k - 256 - (k - 1) // 4 == length), None)
+            if blocks is None:
+                off.append(f"{path} {name}: a last page of {length} bytes")
+                continue
+            page = raw[len(raw) - length :]
+            data = page[: 509 * blocks - 256]
+            zeros = len(data) - len(data.rstrip(b"\0"))
+            said = int.from_bytes(page[len(data) : len(data) + 2], "little") & 0xFFF
+            # A member's own length ends in one or two zero bytes, which the block does not count.
+            if said % 8 == 0 and 0 <= zeros - said // 8 <= 2:
+                fits["Partitions/NN" if entry[0] == "Partitions" else name] += 1
+            else:
+                off.append(f"{path} {name}: the block says {said / 8} zeros, there are {zeros}")
+    print(f"{len(paths)} files. Last pages of 17,000 bytes or more that end as the formula says: {sum(fits.values())}")
+    for name, n in sorted(fits.items()):
+        print(f"  {name}: {n}")
+    print(f"  not so: {len(off)}; shorter ones, not tested: {short}")
+    for line in off:
+        print("  " + line)
+
+
 def main():
     args = sys.argv[1:]
     if len(args) in (3, 5) and args[0] == "blind":
         blind(args[1], args[2], *map(int, args[3:]))
     elif len(args) > 1 and args[0] == "kinds":
         kinds(args[1:])
+    elif len(args) > 1 and args[0] == "last":
+        last(args[1:])
     else:
         raise SystemExit(__doc__)
 
