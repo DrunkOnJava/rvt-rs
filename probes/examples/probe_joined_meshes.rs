@@ -17,9 +17,10 @@
 //!     hull=<x,y;..>|- body_z=<lo>,<hi>|- body=<x,y;..>|-
 //!
 //! `parts` counts the exported entities with the element's Tag; `body` is the plan hull of them all
-//! and `hull` that of the saved mesh. `closed` is `fine` where the triangles, their points welded at
-//! 1e-6 ft as the export's own quantities weld them, meet in pairs along every edge, `coarse` where
-//! they do welded at 1e-3 ft. `why` is the mesh's first diagnostic, its digits masked. Then counts:
+//! and `hull` that of the saved mesh. `closed` is `fine` where, the triangles wound as their saved
+//! normals point and their points welded at 1e-6 ft as the export's own quantities weld them, as many
+//! run along every edge one way as the other, and `coarse` where they do welded at 1e-3 ft. `why` is
+//! the mesh's first diagnostic, its digits masked. Then counts:
 //!
 //!   joined_total type=<..> closed=<..> loopless=<yes|no> elements=<n>
 //!
@@ -135,8 +136,8 @@ fn hull(points: &[P3]) -> Vec<[f64; 2]> {
     hull
 }
 
-/// The volume the triangles enclose where, their points welded at `weld` feet, every edge has two
-/// triangles and they run along it opposite ways.
+/// The volume the triangles enclose where, their points welded at `weld` feet, as many of them run
+/// along every edge one way as the other: one closed surface, or several that touch.
 fn enclosed(points: &[P3], triangles: &[[usize; 3]], weld: f64) -> Option<f64> {
     let first = points.first()?;
     let mut welded: HashMap<[i64; 3], usize> = HashMap::new();
@@ -152,29 +153,40 @@ fn enclosed(points: &[P3], triangles: &[[usize; 3]], weld: f64) -> Option<f64> {
                 .or_insert(next),
         );
     }
-    let mut edges: HashMap<(usize, usize), usize> = HashMap::new();
+    // Each edge from its lower point to its higher: the triangles that run along it that way, less
+    // those that run back.
+    let mut edges: HashMap<(usize, usize), i64> = HashMap::new();
     let mut volume = 0.0;
     for t in triangles {
         let [a, b, c] = t.map(|i| ids[i]);
         if a == b || b == c || c == a {
             continue;
         }
-        for edge in [(a, b), (b, c), (c, a)] {
-            *edges.entry(edge).or_default() += 1;
+        for (from, to) in [(a, b), (b, c), (c, a)] {
+            *edges.entry((from.min(to), from.max(to))).or_default() +=
+                if from < to { 1 } else { -1 };
         }
         let [p, q, r] = t.map(|i| [0, 1, 2].map(|k| points[i][k] - first[k]));
-        volume += p[0] * (q[1] * r[2] - q[2] * r[1])
-            + p[1] * (q[2] * r[0] - q[0] * r[2])
-            + p[2] * (q[0] * r[1] - q[1] * r[0]);
+        volume += dot(p, cross(q, r));
     }
-    let paired = edges
-        .iter()
-        .all(|(&(from, to), &seen)| seen == 1 && edges.get(&(to, from)) == Some(&1));
     let volume = volume.abs() / 6.0;
-    (!edges.is_empty() && paired && volume > 0.0).then_some(volume)
+    (!edges.is_empty() && edges.values().all(|&n| n == 0) && volume > 0.0).then_some(volume)
 }
 
-/// The visible points and triangles of a saved mesh.
+fn cross(a: P3, b: P3) -> P3 {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn dot(a: P3, b: P3) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// The visible points and triangles of a saved mesh, each triangle wound as its saved normals
+/// point: the triangles' own winding is not kept the same from one face to the next.
 fn visible(meshes: &GraphicsMeshes) -> (Vec<P3>, Vec<[usize; 3]>) {
     let (mut points, mut triangles) = (Vec::new(), Vec::new());
     for primitive in &meshes.primitives {
@@ -183,13 +195,26 @@ fn visible(meshes: &GraphicsMeshes) -> (Vec<P3>, Vec<[usize; 3]>) {
         }
         let base = points.len();
         points.extend_from_slice(&primitive.vertices);
-        triangles.extend(
-            primitive
-                .triangles
-                .iter()
-                .filter(|t| t.iter().all(|&i| (i as usize) < primitive.vertices.len()))
-                .map(|t| t.map(|i| base + i as usize)),
-        );
+        let known = primitive.normals.len() == primitive.vertices.len();
+        for t in &primitive.triangles {
+            let [a, mut b, mut c] = t.map(|i| i as usize);
+            let at = |i: usize| primitive.vertices.get(i).copied();
+            let (Some(p), Some(q), Some(r)) = (at(a), at(b), at(c)) else {
+                continue;
+            };
+            if known {
+                let less = |u: P3, v: P3| [u[0] - v[0], u[1] - v[1], u[2] - v[2]];
+                let normal = cross(less(q, p), less(r, p));
+                let outward = [a, b, c].iter().fold([0.0; 3], |sum, &i| {
+                    let n = primitive.normals[i];
+                    [sum[0] + n[0], sum[1] + n[1], sum[2] + n[2]]
+                });
+                if dot(normal, outward) < 0.0 {
+                    std::mem::swap(&mut b, &mut c);
+                }
+            }
+            triangles.push([base + a, base + b, base + c]);
+        }
     }
     (points, triangles)
 }

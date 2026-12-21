@@ -9,10 +9,12 @@ the saved mesh's and rvt-rs's. A body's ends are Revit's where both lie within 0
 `near` where the worse one lies within 5 cm.
 
 It prints, for each class and for each way the saved mesh closes, how many of the elements have
-their ends, faces and heights where Revit has them, from the mesh and from the body; then, where a
-closed mesh and the body end more than 0.001 ft apart, which of the two is Revit's; and how many of
-the closed meshes hold Revit's volume (1 in 10,000). Counts only, unless `--list` names the
-elements, which then needs a model whose ElementIds may be shown.
+their ends, faces and heights where Revit has them, from the mesh and from the body; then how far
+apart in plan the mesh and the body are (within 0.001 ft, within 5 cm, over 5 cm) and, in each band,
+which of the two is Revit's; and how many of the closed meshes hold Revit's volume (1 in 10,000).
+"Revit's is the body" over 5 cm counts the elements a rule that takes the mesh would make worse
+against Revit's export. Counts only, unless `--list` names the elements, which then needs a model
+whose ElementIds may be shown.
 
 Usage:
 
@@ -156,9 +158,7 @@ def main():
             max(abs((row["hull"] @ axis).min() - (row["body"] @ axis).min()), abs((row["hull"] @ axis).max() - (row["body"] @ axis).max()))
             for axis in (d, n)
         )
-        if parted <= EXACT:
-            choice[head]["mesh and body agree in plan"] += 1
-            continue
+        band = "within 0.001 ft" if parted <= EXACT else "within 5 cm" if parted <= NEAR else "over 5 cm"
         mesh, body = max(far["mesh"][:2]), max(far["body"][:2])
         verdict = (
             "both" if mesh <= EXACT and body <= EXACT
@@ -167,9 +167,11 @@ def main():
             else "neither, the mesh nearer" if mesh < body
             else "neither, the body nearer"
         )
-        choice[head][f"apart in plan, Revit's is {verdict}"] += 1
-        kinds[(row["type"], row["closed"], verdict)][row["source"]] += 1
-        listed.append((round(abs(mesh - body), 4), tag, row["type"], row["closed"], row["loopless"], verdict, row["source"],
+        choice[head][f"mesh and body {band} of each other in plan, Revit's is {verdict}"] += 1
+        if parted <= EXACT:
+            continue
+        kinds[(row["type"], row["closed"], band, verdict)][row["source"]] += 1
+        listed.append((round(parted, 4), tag, row["type"], row["closed"], row["loopless"], verdict, row["source"],
                        [round(v, 4) for v in far["mesh"]], [round(v, 4) for v in far["body"]]))
     print(f"joined meshes: {len(rows)} elements in the probe, {sum(c['elements'] for c in counts.values())} with a body in Revit's export")
     for what, n in sorted(unpaired.items()):
@@ -189,8 +191,11 @@ def main():
             print(f"joined meshes:   {what} {n}")
         for what, n in sorted(volumes[head].items()):
             print(f"joined meshes:   closed mesh, {what} {n}")
-    for (kind, closed, verdict), sources in sorted(kinds.items()):
-        print(f"joined meshes: {kind}, closed {closed}, apart, Revit's is {verdict}, by body: " + "; ".join(f"{s} {n}" for s, n in sources.most_common()))
+    for (kind, closed, band, verdict), sources in sorted(kinds.items()):
+        print(
+            f"joined meshes: {kind}, closed {closed}, mesh and body {band} of each other, Revit's is {verdict}, by body: "
+            + "; ".join(f"{s} {n}" for s, n in sources.most_common())
+        )
     for row in sorted(listed, reverse=True)[:listing]:
         print("  ", *row)
 
