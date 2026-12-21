@@ -31,7 +31,9 @@
 use super::IfcModel;
 use super::body_geometry::{Placement, Point2, body_mesh, element_body};
 use super::entities::{IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
-use super::export_content::WALL_CENTRELINE_BODY_SOURCE;
+use super::export_content::{
+    WALL_BASE_REFUSAL_PROPERTY, WALL_CENTRELINE_BODY_SOURCE, WALL_END_REFUSAL_PROPERTY,
+};
 use super::mesh_wall_quantities::{Triangle, one_piece_volume, oriented};
 use super::saved_meshes::{BODY_ENDS_SOURCE_PROPERTY, SAVED_MESH_BODY_SOURCE};
 use crate::element_record_wall_joins::WALL_BODY_JOIN_TRIMMED;
@@ -365,6 +367,12 @@ pub(super) fn stand(model: &mut IfcModel, found: &[(usize, WallPrism)]) {
                 depth_feet: top - base,
             });
         }
+        // Why the box kept its ends or its base no longer holds: the mesh gives
+        // both.
+        own.properties.retain(|property| {
+            property.name != WALL_END_REFUSAL_PROPERTY
+                && property.name != WALL_BASE_REFUSAL_PROPERTY
+        });
         own.properties.push(Property {
             name: BODY_ENDS_SOURCE_PROPERTY.into(),
             value: PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into()),

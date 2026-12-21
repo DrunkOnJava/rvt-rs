@@ -65,8 +65,12 @@ use super::export_content::{
     SAVED_MESH_NO_GRAPHICS, SAVED_MESH_NO_MESH, SAVED_MESH_NO_TRIANGLES,
     SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_OFFERED_PREFIX, SAVED_MESH_PARTIAL_PREFIX,
     SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY, SPACE_OUTLINE_SAVED_MESH,
-    SPACE_OUTLINE_SOURCE_PROPERTY, WALL_BASE_SOURCE_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
-    WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE,
+    SPACE_OUTLINE_SOURCE_PROPERTY, WALL_BASE_REFUSAL_PROPERTY, WALL_BASE_SOURCE_PROPERTY,
+    WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY, WALL_END_REFUSAL_PROPERTY,
+    WALL_END_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY, WALL_PROFILE_CUT_PROPERTY,
+    WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY, WALL_PROFILE_TOP_PROPERTY,
+    WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE, WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE,
+    WALL_TOP_STUB_PROPERTY,
 };
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
 use super::mesh_volume::{
@@ -768,6 +772,9 @@ fn attach_impl(
     // opening is written in.
     let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
     let opened_walls = opened_hosts(model);
+    // The height of the box of each wall drawn from its mesh, which its
+    // quantities are still held to.
+    let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
     let mesh_walls = rf
         .basic_file_info()
         .is_ok_and(|info| MESH_WALL_REVIT_VERSIONS.contains(&info.version));
@@ -851,6 +858,9 @@ fn attach_impl(
                                 && !hosts.contains_key(&element.identity.element_id) =>
                         {
                             report.candidates += 1;
+                            if let Some(height) = wall_body_height(model, *index) {
+                                box_heights.insert(*index, height);
+                            }
                             mesh_body = Some([*index]);
                         }
                         _ => {}
@@ -1113,7 +1123,11 @@ fn attach_impl(
             }
             // What describes a body that is no longer the outline block or the
             // box: where its outline came from and why its shape was not drawn.
+            let wall = matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE");
             set.properties.retain(|property| {
+                if wall && BUILT_WALL_PROPERTIES.contains(&property.name.as_str()) {
+                    return false;
+                }
                 !matches!(
                     property.name.as_str(),
                     "ProfileSource"
@@ -1134,7 +1148,7 @@ fn attach_impl(
     add_beam_quantities(model, &mut beams);
     move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
-    add_wall_quantities(model, &wall_quantities);
+    add_wall_quantities(model, &wall_quantities, &box_heights);
     mesh_wall_ends::stand(model, &wall_stands);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
@@ -2307,7 +2321,14 @@ fn outline_rectangle(outline: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
 /// `Height` is the box's, and is written for a wall that gets its areas, where
 /// the mesh's vertical span confirms it and is dropped where the span does not
 /// (a wall whose lower part a door as wide as the wall cuts away).
-fn add_wall_quantities(model: &mut IfcModel, found: &[(usize, WallMeshQuantities)]) {
+///
+/// `box_heights` gives that height for a wall whose box the mesh has replaced
+/// (RE-520), so that its quantities are those it would have as the box.
+fn add_wall_quantities(
+    model: &mut IfcModel,
+    found: &[(usize, WallMeshQuantities)],
+    box_heights: &BTreeMap<usize, f64>,
+) {
     if found.is_empty() {
         return;
     }
@@ -2323,32 +2344,10 @@ fn add_wall_quantities(model: &mut IfcModel, found: &[(usize, WallMeshQuantities
         let Some(&position) = held.get(index) else {
             continue;
         };
-        // The height of the wall's body, where it is the extrusion of its box,
-        // or where its top is cut along a sloped roof (#1478): that solid keeps
-        // the box's extrusion, whose height is the record's, and Revit's export
-        // writes that height as the wall's `Height` (25 of 25 on the R2025
-        // models, which matched it before the cut).
-        let body_height = match model.entities.get(*index) {
-            Some(IfcEntity::BuildingElement {
-                extrusion: Some(body),
-                solid_shape: None,
-                ..
-            }) => Some(body.height_feet),
-            Some(IfcEntity::BuildingElement {
-                extrusion: Some(body),
-                solid_shape: Some(_),
-                property_set: Some(own),
-                ..
-            }) if has_text_property(
-                own,
-                "BodyHeightSource",
-                WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
-            ) =>
-            {
-                Some(body.height_feet)
-            }
-            _ => None,
-        };
+        let body_height = box_heights
+            .get(index)
+            .copied()
+            .or_else(|| wall_body_height(model, *index));
         let Some(IfcEntity::ElementPropertySet { set, .. }) = model.entities.get_mut(position)
         else {
             continue;
@@ -2794,6 +2793,47 @@ fn plain_or_stepped(solid_shape: &Option<SolidShape>, property_set: &Option<Prop
         }
         _ => false,
     }
+}
+
+/// What a wall's record says of the body rvt-rs builds for it: where its ends,
+/// its base, its top and its profile come from, and why one was kept. None of it
+/// holds of the mesh the wall is drawn from instead (RE-520).
+const BUILT_WALL_PROPERTIES: [&str; 13] = [
+    "BodyHeightSource",
+    WALL_BASE_SOURCE_PROPERTY,
+    WALL_BASE_REFUSAL_PROPERTY,
+    WALL_END_SOURCE_PROPERTY,
+    WALL_END_REFUSAL_PROPERTY,
+    WALL_END_ORDER_DEPENDENT_PROPERTY,
+    WALL_END_NOT_MARKED_PROPERTY,
+    WALL_TOP_STUB_PROPERTY,
+    WALL_PROFILE_CHECK_PROPERTY,
+    WALL_PROFILE_SOURCE_PROPERTY,
+    WALL_PROFILE_REFUSAL_PROPERTY,
+    WALL_PROFILE_TOP_PROPERTY,
+    WALL_PROFILE_CUT_PROPERTY,
+];
+
+/// The height of the body of the wall at `index`, where it is the extrusion of
+/// its box, or where its top is cut along a sloped roof (#1478): that solid keeps
+/// the box's extrusion, whose height is the record's, and Revit's export writes
+/// that height as the wall's `Height` (25 of 25 on the R2025 models, which matched
+/// it before the cut).
+fn wall_body_height(model: &IfcModel, index: usize) -> Option<f64> {
+    let IfcEntity::BuildingElement {
+        extrusion: Some(body),
+        solid_shape,
+        property_set,
+        ..
+    } = model.entities.get(index)?
+    else {
+        return None;
+    };
+    let built = solid_shape.is_none()
+        || property_set.as_ref().is_some_and(|own| {
+            has_text_property(own, "BodyHeightSource", WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE)
+        });
+    built.then_some(body.height_feet)
 }
 
 /// The elements an opening is written in, by index: whatever another element is
