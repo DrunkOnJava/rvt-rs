@@ -13,4 +13,6 @@
   is unchanged. On Core Interior exactly the 93 walls Revit voids change,
   each losing its openings' volume. A body drawn in parts of several
   materials (#2112) is not cut, and an opening whose outline does not
-  triangulate as it stands leaves its host whole.
+  triangulate as it stands leaves its host whole. The work is bounded, since
+  a hostile file sets how many openings there are: a body past a limit over
+  100 times the most any measured body takes is drawn whole.

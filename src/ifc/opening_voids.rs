@@ -19,7 +19,8 @@ use super::IfcModel;
 use super::body_geometry::{Mesh, Placement, Point2, exact_section};
 use super::entities::{Extrusion, IfcEntity, OpeningCut, ProfileDef};
 use crate::vector_math::{cross, dot, sub};
-use std::collections::BTreeMap;
+use std::cell::Cell as Counter;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Distance within which a point lies on a plane, feet (0.03 mm). Revit
 /// saves an opening that ends at its wall's face a few hundred-thousandths of
@@ -37,6 +38,57 @@ const BEHIND_FEET: f64 = ON_PLANE_FEET / 100.0;
 
 /// Area below which a clipped piece is dropped, square feet.
 const SLIVER_SQUARE_FEET: f64 = 1e-10;
+
+/// Steps [`subtract`] may take on one body: a corner of a piece set against a
+/// plane, a piece set against an opening's box, or a triangle of the body read
+/// for a point. The pieces grow with the square of the openings' sides and each
+/// reveal is tested against every triangle, and a hostile file sets both, so a
+/// body past them is drawn whole, as one whose openings do not triangulate is.
+/// Over the 101 models Measure exports, no body takes more than 286,388 (a wall
+/// of Core Interior; run 50903032067).
+const MAX_BODY_STEPS: u64 = 1 << 25;
+
+/// Steps the bodies of one model may take together: [`MODEL_STEPS`], twice what
+/// one body may, so that one body drawn whole leaves the others their cuts, and
+/// [`MODEL_STEPS_PER_BODY`] for each body with an opening, so that the work
+/// stays in proportion to the model however large it is. The most one of those
+/// models takes is 7.3 million, 46,822 a body (Core Interior).
+const MODEL_STEPS: u64 = 2 * MAX_BODY_STEPS;
+const MODEL_STEPS_PER_BODY: u64 = 1 << 18;
+
+/// Openings one body may have and still be cut: each is set against the ones
+/// before it, to keep one of those that coincide. The most a body of those
+/// models has is 33.
+const MAX_BODY_OPENINGS: usize = 4096;
+
+/// The steps left to one body ([`MAX_BODY_STEPS`]) and to its model
+/// ([`MODEL_STEPS`]).
+#[derive(Debug)]
+pub(crate) struct Steps {
+    body: Counter<u64>,
+    model: Counter<u64>,
+}
+
+impl Steps {
+    /// The steps of a model that has openings in `bodies` of its bodies.
+    pub(crate) fn new(bodies: usize) -> Self {
+        let bodies = u64::try_from(bodies).unwrap_or(u64::MAX);
+        Self {
+            body: Counter::new(MAX_BODY_STEPS),
+            model: Counter::new(
+                MODEL_STEPS.saturating_add(MODEL_STEPS_PER_BODY.saturating_mul(bodies)),
+            ),
+        }
+    }
+
+    /// Take `steps`; `None` once the body or the model has none left.
+    fn take(&self, steps: usize) -> Option<()> {
+        let steps = u64::try_from(steps).ok()?;
+        self.body.set(self.body.get().checked_sub(steps)?);
+        self.model.set(self.model.get().checked_sub(steps)?);
+        Some(())
+    }
+}
 
 /// A plane: points `p` with `dot(normal, p) <= offset` lie inside.
 #[derive(Debug, Clone, Copy)]
@@ -357,13 +409,16 @@ fn overlaps(cell: &Cell, (min, max): ([f64; 3], [f64; 3])) -> bool {
     (0..3).all(|k| min[k] <= cell.max[k] + ON_PLANE_FEET && max[k] >= cell.min[k] - ON_PLANE_FEET)
 }
 
-/// The parts of `polygon` outside every cell.
+/// The parts of `polygon` outside every cell, or `None` where the steps run
+/// out.
 fn outside_cells<'a>(
     polygon: Vec<[f64; 3]>,
     cells: impl Iterator<Item = &'a Cell>,
-) -> Vec<Vec<[f64; 3]>> {
+    steps: &Steps,
+) -> Option<Vec<Vec<[f64; 3]>>> {
     let mut pieces = vec![polygon];
     for cell in cells {
+        steps.take(pieces.len())?;
         let mut next = Vec::with_capacity(pieces.len());
         for piece in pieces {
             if !overlaps(cell, bounds(&piece)) {
@@ -372,6 +427,7 @@ fn outside_cells<'a>(
             }
             let mut rest = piece;
             for plane in &cell.planes {
+                steps.take(rest.len())?;
                 let (outside, inside) = split(&rest, plane);
                 if !outside.is_empty() {
                     next.push(outside);
@@ -384,7 +440,7 @@ fn outside_cells<'a>(
         }
         pieces = next;
     }
-    pieces
+    Some(pieces)
 }
 
 /// The generalised winding number of a closed mesh about `p`: 1 inside, 0
@@ -408,8 +464,9 @@ fn winding_number(mesh: &Mesh, p: [f64; 3]) -> f64 {
     total / (4.0 * std::f64::consts::PI)
 }
 
-/// The distinct planes of a mesh's triangles.
-fn mesh_planes(mesh: &Mesh) -> Vec<Plane> {
+/// The distinct planes of a mesh's triangles, or `None` where the steps run
+/// out.
+fn mesh_planes(mesh: &Mesh, steps: &Steps) -> Option<Vec<Plane>> {
     let mut planes: Vec<Plane> = Vec::new();
     for &[a, b, c] in &mesh.triangles {
         let (Some(&a), Some(&b), Some(&c)) = (
@@ -426,6 +483,7 @@ fn mesh_planes(mesh: &Mesh) -> Vec<Plane> {
             normal,
             offset: dot(normal, a),
         };
+        steps.take(planes.len())?;
         let known = planes.iter().any(|q| {
             let same = dot(q.normal, plane.normal);
             (same > 1.0 - 1e-9 && (q.offset - plane.offset).abs() <= ON_PLANE_FEET)
@@ -435,18 +493,24 @@ fn mesh_planes(mesh: &Mesh) -> Vec<Plane> {
             planes.push(plane);
         }
     }
-    planes
+    Some(planes)
 }
 
 /// The parts of `polygon` with `mesh` behind them: the polygon is cut by
 /// every plane of the mesh's triangles that crosses it, so each part lies
 /// wholly inside or wholly outside, and a part is kept where the mesh winds
-/// about a point just behind its centre.
-fn inside_mesh(polygon: Vec<[f64; 3]>, mesh: &Mesh, planes: &[Plane]) -> Vec<Vec<[f64; 3]>> {
+/// about a point just behind its centre. `None` where the steps run out.
+fn inside_mesh(
+    polygon: Vec<[f64; 3]>,
+    mesh: &Mesh,
+    planes: &[Plane],
+    steps: &Steps,
+) -> Option<Vec<Vec<[f64; 3]>>> {
     let mut pieces = vec![polygon];
     for plane in planes {
         let mut next = Vec::with_capacity(pieces.len());
         for piece in pieces {
+            steps.take(piece.len())?;
             let crossed = piece.iter().any(|&p| plane.distance(p) > ON_PLANE_FEET)
                 && piece.iter().any(|&p| plane.distance(p) < -ON_PLANE_FEET);
             if !crossed {
@@ -462,19 +526,21 @@ fn inside_mesh(polygon: Vec<[f64; 3]>, mesh: &Mesh, planes: &[Plane]) -> Vec<Vec
     // [`ON_PLANE_FEET`], is where that face was cut away with the opening: it
     // is dropped. Any other piece faces into the void with the body's
     // material behind it, tested just behind its centre.
-    pieces
-        .into_iter()
-        .filter(|piece| {
-            let Some(normal) = unit(newell(piece)) else {
-                return false;
-            };
-            let centre = polygon_centre(piece);
-            if on_surface(mesh, centre, normal) {
-                return false;
-            }
-            winding_number(mesh, sub(centre, scale(normal, BEHIND_FEET))) > 0.5
-        })
-        .collect()
+    let mut kept = Vec::new();
+    for piece in pieces {
+        // Both tests read every triangle.
+        steps.take(mesh.triangles.len().saturating_mul(2))?;
+        let Some(normal) = unit(newell(&piece)) else {
+            continue;
+        };
+        let centre = polygon_centre(&piece);
+        if !on_surface(mesh, centre, normal)
+            && winding_number(mesh, sub(centre, scale(normal, BEHIND_FEET))) > 0.5
+        {
+            kept.push(piece);
+        }
+    }
+    Some(kept)
 }
 
 /// Whether `p`, on a plane facing `normal`, lies on a triangle of `mesh` in
@@ -508,9 +574,11 @@ fn push_polygon(mesh: &mut Mesh, polygon: &[[f64; 3]]) {
 }
 
 /// `mesh` with `openings` cut out of it, or `None` where no opening reaches
-/// it. Every piece a triangle is clipped into is convex, so it is drawn as a
-/// fan; the mesh's vertices are no longer shared between triangles.
-pub(crate) fn subtract(mesh: &Mesh, openings: &[OpeningPrism]) -> Option<Mesh> {
+/// it or the cut takes more than its steps ([`MAX_BODY_STEPS`]). Every piece a
+/// triangle is clipped into is convex, so it is drawn as a fan; the mesh's
+/// vertices are no longer shared between triangles.
+pub(crate) fn subtract(mesh: &Mesh, openings: &[OpeningPrism], steps: &Steps) -> Option<Mesh> {
+    steps.body.set(MAX_BODY_STEPS);
     let (mesh_min, mesh_max) = bounds(&mesh.vertices);
     let reaching: Vec<&OpeningPrism> = openings
         .iter()
@@ -523,6 +591,7 @@ pub(crate) fn subtract(mesh: &Mesh, openings: &[OpeningPrism]) -> Option<Mesh> {
     if reaching.is_empty() {
         return None;
     }
+    let cells: usize = reaching.iter().map(|o| o.cells.len()).sum();
     let mut out = Mesh::default();
     let mut removed = 0.0;
     for &[a, b, c] in &mesh.triangles {
@@ -534,6 +603,7 @@ pub(crate) fn subtract(mesh: &Mesh, openings: &[OpeningPrism]) -> Option<Mesh> {
             continue;
         };
         let triangle = vec![a, b, c];
+        steps.take(cells)?;
         let reached = reaching
             .iter()
             .flat_map(|o| &o.cells)
@@ -543,7 +613,7 @@ pub(crate) fn subtract(mesh: &Mesh, openings: &[OpeningPrism]) -> Option<Mesh> {
             continue;
         }
         let before = area(&triangle);
-        let pieces = outside_cells(triangle, reaching.iter().flat_map(|o| &o.cells));
+        let pieces = outside_cells(triangle, reaching.iter().flat_map(|o| &o.cells), steps)?;
         let after: f64 = pieces.iter().map(|p| area(p)).sum();
         removed += before - after;
         for piece in &pieces {
@@ -557,7 +627,7 @@ pub(crate) fn subtract(mesh: &Mesh, openings: &[OpeningPrism]) -> Option<Mesh> {
     }
     // The openings' faces inside the body, facing into the void, less what
     // lies inside another opening.
-    let planes = mesh_planes(mesh);
+    let planes = mesh_planes(mesh, steps)?;
     for (i, opening) in reaching.iter().enumerate() {
         for mut face in opening.faces() {
             face.reverse();
@@ -566,8 +636,8 @@ pub(crate) fn subtract(mesh: &Mesh, openings: &[OpeningPrism]) -> Option<Mesh> {
                 .enumerate()
                 .filter(|&(j, _)| j != i)
                 .flat_map(|(_, o)| &o.cells);
-            for part in outside_cells(face, others) {
-                for piece in inside_mesh(part, mesh, &planes) {
+            for part in outside_cells(face, others, steps)? {
+                for piece in inside_mesh(part, mesh, &planes, steps)? {
                     push_polygon(&mut out, &piece);
                 }
             }
@@ -604,9 +674,11 @@ fn surface(mesh: &Mesh) -> f64 {
 /// The openings that void each building element, by the element's index in
 /// `model.entities`, in that element's own frame: every opening the STEP
 /// writer writes, where it writes it. A host whose openings coincide keeps
-/// one of each.
+/// one of each, and one with more than [`MAX_BODY_OPENINGS`] is left out: its
+/// body is drawn whole.
 pub(crate) fn openings_by_host(model: &IfcModel) -> BTreeMap<usize, Vec<OpeningPrism>> {
     let mut by_host: BTreeMap<usize, Vec<OpeningPrism>> = BTreeMap::new();
+    let mut crowded: BTreeSet<usize> = BTreeSet::new();
     let placement_of = |index: usize| match model.entities.get(index) {
         Some(IfcEntity::BuildingElement {
             location_feet,
@@ -684,10 +756,19 @@ pub(crate) fn openings_by_host(model: &IfcModel) -> BTreeMap<usize, Vec<OpeningP
             _ => None,
         };
         if let Some((host, prism)) = found {
-            let list = by_host.entry(host).or_default();
-            if !list.iter().any(|known| known.same_as(&prism)) {
-                list.push(prism);
+            if crowded.contains(&host) {
+                continue;
             }
+            let list = by_host.entry(host).or_default();
+            if list.iter().any(|known| known.same_as(&prism)) {
+                continue;
+            }
+            if list.len() == MAX_BODY_OPENINGS {
+                by_host.remove(&host);
+                crowded.insert(host);
+                continue;
+            }
+            list.push(prism);
         }
     }
     by_host

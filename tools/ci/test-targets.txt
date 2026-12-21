@@ -73,6 +73,7 @@
 
 hardening fuzz_regressions
 hardening history_hardening
+hardening opening_cut_limits
 
 local     category_type_phase
 local     phase_filter
