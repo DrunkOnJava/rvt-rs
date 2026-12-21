@@ -1,0 +1,353 @@
+#!/usr/bin/env python3
+"""Where each layer of a wall ends at a corner, against Revit's body (RE-521).
+
+Research tool for `reports/element-framing/RE-521-layered-corners.md`. Its input
+is the JSON-lines output of `probes/examples/probe_re521_layer_corners.rs`: each
+wall's centreline, exterior side, layers and core, its join at each end as
+rvt-rs reads it (RE-70) and as its native record lists it.
+
+Every layered wall's end is measured in Revit's body: along the middle of each
+layer, at three heights of the range the wall shares with the walls it meets
+there, and at one height above and one below that range where the wall goes on.
+The end is then compared with the rule of
+`element_record_wall_joins::layer_reaches`, computed here from the same data:
+
+- at a square corner of two layered walls, the layers pair up by function, outer
+  shell with outer shell, core with core and inner shell with inner shell; a
+  layer of the wall that runs through reaches the outer edge of its partner, and
+  one of the wall that stops, its inner edge;
+- the wall that runs through is the one the join lists name (RE-70), else the
+  one the record's own join lists first;
+- where a wall that continues this one across the joint is listed before the
+  walls that cross it, this one ends flat at the joint.
+
+Prints, for each kind of end, how many there are, on how many the rule is Revit's
+at every height, how many it leaves alone, and on how many rvt-rs's own export is
+Revit's; then whether the ends that go on above or below the other wall are flat
+there; then the ends the rule misses.
+
+Usage:
+
+    python3 tools/re/wall_layer_corners_vs_ifc.py <probe output> <revit.ifc> [<rvt-rs.ifc>]
+
+Without the third argument, `model.ifc` beside the probe output is used if a
+Measure run kept it there. Needs IfcOpenShell and numpy.
+"""
+
+import collections
+import json
+import math
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mesh_bodies_vs_ifc import meshes  # noqa: E402
+
+TOLERANCE_FT = 0.002
+SAME_POINT_FT = 1e-3
+SQUARE = 1e-6
+SHELL_FT = 1e-6
+HEIGHT_FT = 1e-3
+LISTED = 40
+
+
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1]
+
+
+def unit(v):
+    length = math.hypot(*v)
+    return (v[0] / length, v[1] / length)
+
+
+def near(a, b, within=SAME_POINT_FT):
+    return math.hypot(a[0] - b[0], a[1] - b[1]) <= within
+
+
+def order(ours, theirs, a, b, first):
+    """The layers `a` of one wall and `b` of the other, outside first, in the order the corner takes them:
+    (True, rank) for one of ours, (False, rank) for one of theirs."""
+    own, other = [(True, i) for i in a], [(False, i) for i in b]
+    shared = {ours[i] for i in a} & {theirs[i] for i in b}
+    if not shared:
+        best_own = min((ours[i] for i in a), default=math.inf)
+        best_other = min((theirs[i] for i in b), default=math.inf)
+        return own + other if best_own < best_other else other + own
+    function = min(shared)
+
+    def last_run(layers, functions):
+        end = max(k for k, i in enumerate(layers) if functions[i] == function) + 1
+        start = end - 1
+        while start and functions[layers[start - 1]] == function:
+            start -= 1
+        return start, end
+
+    (start_a, end_a), (start_b, end_b) = last_run(a, ours), last_run(b, theirs)
+    pairs = min(end_a - start_a, end_b - start_b)
+
+    def shares(tagged, start, end):
+        over = end - start - pairs
+        return [tagged[start : start + over + 1]] + [[x] for x in tagged[start + over + 1 : end]]
+
+    middle = []
+    for x, y in zip(shares(own, start_a, end_a), shares(other, start_b, end_b)):
+        middle += x + y if first else y + x
+    return (
+        order(ours, theirs, a[:start_a], b[:start_b], first)
+        + middle
+        + order(ours, theirs, a[end_a:], b[end_b:], first)
+    )
+
+
+def shells(row, exterior_first):
+    """The ranks of a wall's layers in its outer shell, its core and its inner shell, outside first."""
+    if not row["shells"]:
+        return None
+    widths = [width for width, _ in row["layers"]]
+    outer, inner = row["shells"]
+    if not exterior_first:
+        widths.reverse()
+        outer, inner = inner, outer
+
+    def count(shell, layers):
+        total, n = 0.0, 0
+        while total < shell - SHELL_FT and n < len(layers):
+            total += layers[n]
+            n += 1
+        return n if abs(total - shell) <= SHELL_FT else None
+
+    lead, tail = count(outer, widths), count(inner, widths[::-1])
+    if lead is None or tail is None or lead + tail > len(widths):
+        return None
+    ranks, core_end = list(range(len(widths))), len(widths) - tail
+    return ranks[:lead], ranks[lead:core_end], ranks[core_end:]
+
+
+def corner_rule(wall, other, point, into, through):
+    """How far past the joint each layer reaches, exterior first, or None with the reason."""
+    if len(wall["layers"]) < 2 or len(other["layers"]) < 2:
+        return None, "a wall of one layer"
+    if wall["tapered"] or other["tapered"]:
+        return None, "a tapered wall"
+    far = other["end"] if near(other["start"], point) else other["start"]
+    other_on_exterior = dot((far[0] - point[0], far[1] - point[1]), wall["exterior"]) > 0
+    other_outside_first = dot(other["exterior"], (-into[0], -into[1])) >= 0
+    ours = [f for _, f in wall["layers"]][:: -1 if other_on_exterior else 1]
+    partner_layers = other["layers"][:: 1 if other_outside_first else -1]
+    theirs = [f for _, f in partner_layers]
+    if ours == theirs:
+        passed = [rank + (0 if through else 1) for rank in range(len(ours))]
+    else:
+        own, their = shells(wall, not other_on_exterior), shells(other, other_outside_first)
+        if own is None or their is None:
+            return None, "a type without a core"
+        passed, before = [0] * len(ours), 0
+        for a, b in zip(own, their):
+            for mine, rank in order(ours, theirs, a, b, through):
+                if mine:
+                    passed[rank] = before
+                else:
+                    before += 1
+    bounds = [other["thickness"] / 2]
+    for width, _ in partner_layers:
+        bounds.append(bounds[-1] - width)
+    reaches = [bounds[n] for n in passed]
+    return (reaches[::-1] if other_on_exterior else reaches), None
+
+
+def members(wall, point):
+    """The walls the native record joins at `point`, in its order, each with the end it joins by."""
+    if not wall["native"]:
+        return None
+    return wall["native"][0 if near(wall["native_start"], point) else 1]
+
+
+def shared_height(wall, others):
+    low = max([wall["box"][2]] + [other["box"][2] for other in others])
+    high = min([wall["box"][5]] + [other["box"][5] for other in others])
+    return low, high
+
+
+def read_end(rows, wall, slot):
+    """The kind of end, the rule's reaches (or None and why) and the walls it meets."""
+    point, far = (wall["start"], wall["end"])[:: 1 if slot == 0 else -1]
+    into = unit((far[0] - point[0], far[1] - point[1]))
+    listed = members(wall, point)
+    if not listed:
+        return "no wall joined", None, None, []
+    live = []
+    for other_id, end in listed:
+        if other_id == wall["id"]:
+            live.append((None, end))
+            continue
+        other = rows.get(other_id)
+        if other is None or not other["box"]:
+            return "joined to a wall without a line", None, None, []
+        low, high = shared_height(wall, [other])
+        if high - low > HEIGHT_FT:
+            live.append((other, end))
+    others = [other for other, _ in live if other is not None]
+    if not others:
+        return "no wall joined at its height", None, None, []
+    if len(others) == len(live) or any(end > 1 for other, end in live if other is not None):
+        return "meets another wall's middle", None, None, others
+
+    def runs(other):
+        joint, beyond = (other["start"], other["end"])[:: 1 if near(other["start"], point) else -1]
+        if not near(joint, point):
+            return None
+        return dot(into, unit((beyond[0] - joint[0], beyond[1] - joint[1])))
+
+    itself = next(i for i, (other, _) in enumerate(live) if other is None)
+    if len(others) == 1:
+        other = others[0]
+        along = runs(other)
+        if along is None or abs(along) > SQUARE:
+            return "corner of two walls, not square", None, None, others
+        join = wall["joins"][slot]
+        through = join[1] if join and join[0] == other["id"] else itself == 0
+        reaches, why = corner_rule(wall, other, point, into, through)
+        alike = "alike" if wall["layers"] == other["layers"] or why is None and same_functions(
+            wall, other, point, into
+        ) else "not alike"
+        taller = (
+            wall["box"][2] < other["box"][2] - HEIGHT_FT or wall["box"][5] > other["box"][5] + HEIGHT_FT
+        )
+        kind = f"corner of two walls, layers {alike}, {'taller than' if taller else 'within'} the other"
+        return kind, reaches, why, others
+    along = [runs(other) if other is not None else 0.0 for other, _ in live]
+    continues = [a is not None and a < -(1 - SQUARE) for a in along]
+    crosses = [other is not None and a is not None and abs(a) <= SQUARE for a, (other, _) in zip(along, live)]
+    first_cross = crosses.index(True) if True in crosses else None
+    flush = (
+        first_cross is not None
+        and first_cross > itself
+        and any(continues[:first_cross])
+        and all(c or x or i == itself for i, (c, x) in enumerate(zip(continues, crosses)))
+    )
+    if flush:
+        return "continued by another wall past a corner", [0.0] * len(wall["layers"]), None, others
+    return "corner of three walls or more, other", None, None, others
+
+
+def same_functions(wall, other, point, into):
+    far = other["end"] if near(other["start"], point) else other["start"]
+    ours = [f for _, f in wall["layers"]]
+    theirs = [f for _, f in other["layers"]]
+    if dot((far[0] - point[0], far[1] - point[1]), wall["exterior"]) > 0:
+        ours.reverse()
+    if dot(other["exterior"], (-into[0], -into[1])) < 0:
+        theirs.reverse()
+    return ours == theirs
+
+
+def measure(triangles, wall, slot, height):
+    """How far past the end of its line each layer of a body reaches at one height."""
+    low, high = triangles[:, :, 2].min(axis=1), triangles[:, :, 2].max(axis=1)
+    cut = triangles[(low < height) & (high > height)]
+    segments = []
+    for triangle in cut:
+        ends = []
+        for i, j in ((0, 1), (1, 2), (2, 0)):
+            a, b = triangle[i], triangle[j]
+            if (a[2] < height) != (b[2] < height):
+                ends.append(a[:2] + (height - a[2]) / (b[2] - a[2]) * (b[:2] - a[:2]))
+        if len(ends) == 2:
+            segments.append(ends)
+    if not segments:
+        return [None] * len(wall["layers"])
+    segments = np.array(segments)
+    point, far = (wall["start"], wall["end"])[:: 1 if slot == 0 else -1]
+    into, across = np.array(unit((far[0] - point[0], far[1] - point[1]))), np.array(unit(wall["exterior"]))
+    local = segments - np.array(point)
+    along, off = local @ into, local @ across
+    at, out = wall["thickness"] / 2, []
+    for width, _ in wall["layers"]:
+        middle = at - width / 2
+        at -= width
+        a, b = off[:, 0] - middle, off[:, 1] - middle
+        crossed = (a < 0) != (b < 0)
+        if not crossed.any():
+            out.append(None)
+            continue
+        part = a[crossed] / (a[crossed] - b[crossed])
+        where = along[crossed, 0] + part * (along[crossed, 1] - along[crossed, 0])
+        out.append(float(-where.min()))
+    return out
+
+
+def agree(got, want):
+    return all(g is not None and w is not None and abs(g - w) <= TOLERANCE_FT for g, w in zip(got, want))
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) not in (2, 3):
+        raise SystemExit(__doc__)
+    kept = os.path.join(os.path.dirname(os.path.abspath(args[0])), "model.ifc")
+    model = args[2] if len(args) == 3 else kept if os.path.exists(kept) else None
+    rows = {row["id"]: row for row in (json.loads(line) for line in open(args[0]) if line.startswith("{"))}
+    layered = {str(i) for i, row in rows.items() if len(row["layers"]) > 1 and row["box"]}
+    revit = {tag: body[2] for tag, body in meshes(args[1], tags=layered).items()}
+    ours = {tag: body[2] for tag, body in meshes(model, tags=layered).items()} if model else {}
+    table, outside, missed = collections.defaultdict(collections.Counter), collections.Counter(), []
+    for tag in sorted(layered & set(revit), key=int):
+        wall = rows[int(tag)]
+        for slot in (0, 1):
+            kind, reaches, why, others = read_end(rows, wall, slot)
+            low, high = shared_height(wall, others)
+            if high - low <= HEIGHT_FT:
+                continue
+            heights = [low + (high - low) * part for part in (0.13, 0.52, 0.87)]
+            got = [measure(revit[tag], wall, slot, height) for height in heights]
+            row = table[kind]
+            row["ends"] += 1
+            if tag in ours:
+                row["measured in rvt-rs's export"] += 1
+                row["rvt-rs is Revit's"] += all(
+                    agree(g, m) for g, m in zip(got, (measure(ours[tag], wall, slot, h) for h in heights))
+                )
+            if reaches is None:
+                row["left alone"] += 1
+                if why:
+                    row[f"left alone: {why}"] += 1
+                continue
+            right = all(agree(g, reaches) for g in got)
+            row["the rule is Revit's"] += right
+            if not right:
+                missed.append((kind, tag, others[0]["id"], reaches, got[1]))
+            box, further = wall["box"], []
+            if low - box[2] > 0.1:
+                further.append(("below", box[2] + 0.4 * (low - box[2])))
+            if box[5] - high > 0.1:
+                further.append(("above", high + 0.6 * (box[5] - high)))
+            for where, height in further:
+                there = measure(revit[tag], wall, slot, height)
+                flat = all(t is not None for t in there) and max(there) - min(there) <= TOLERANCE_FT
+                outside[(where, "gone" if None in there else "flat" if flat else "layer by layer")] += 1
+    print("layered walls' ends, by what meets them there:")
+    print(f"  {'ends':>6} {'rule right':>10} {'rule wrong':>10} {'left alone':>10} {'rvt-rs right':>12}  kind")
+    for kind, row in sorted(table.items(), key=lambda item: -item[1]["ends"]):
+        wrong = row["ends"] - row["left alone"] - row["the rule is Revit's"]
+        own = f"{row['rvt-rs is Revit' + chr(39) + 's']}" if row["measured in rvt-rs's export"] else "-"
+        print(
+            f"  {row['ends']:>6} {row['the rule is Revit' + chr(39) + 's']:>10} {wrong:>10} {row['left alone']:>10} {own:>12}  {kind}"
+        )
+        for key, count in sorted(row.items()):
+            if key.startswith("left alone: "):
+                print(f"  {'':>6} {'':>10} {'':>10} {count:>10} {'':>12}    {key[12:]}")
+    if outside:
+        print("ends the rule reads, above or below the walls they meet, in Revit's body:")
+        for (where, state), count in sorted(outside.items()):
+            print(f"  {count:>6}  {where}, {state}")
+    if missed:
+        print(f"ends the rule misses ({len(missed)}), the wall, the wall it meets, the rule and Revit's body:")
+        for kind, tag, other, want, got in missed[:LISTED]:
+            shown = ["-" if g is None else f"{g:.4f}" for g in got]
+            print(f"  {tag} at {other}: {' '.join(f'{w:.4f}' for w in want)} | {' '.join(shown)} | {kind}")
+
+
+if __name__ == "__main__":
+    main()
