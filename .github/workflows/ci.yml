@@ -2032,6 +2032,13 @@ jobs:
       # real script, against a stub gh).
       - name: The wait for CI on a commit (failure-first)
         run: python3 tests/tools/test_wait_for_check.py
+      # What the semver gate's listing comparison must fail and the one kind of
+      # line it only reports (the real script's comparison, on listings holding
+      # the two lines that failed #2359): a removed or changed item and a lost
+      # Send, Sync, Unpin, UnwindSafe or RefUnwindSafe still fail, alone or
+      # beside a `core::marker::Freeze` flip, and a Freeze flip alone does not.
+      - name: The semver gate's listing comparison (failure-first)
+        run: python3 tests/tools/test_semver_gate_listings.py
       # The same reader the preflight runs on the tagged commit, on this tree:
       # every version file agrees (a half-finished bump fails the release pull
       # request, not the tag) and a change to a file's layout that the reader
@@ -2079,7 +2086,7 @@ jobs:
       # that moves with the image, and actionlint below runs whichever
       # shellcheck it finds first on PATH.
       - name: Install shellcheck
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: shellcheck@0.11.0
       - name: ShellCheck .cursor/install.sh, .agents/install.sh and the devcontainer's scripts

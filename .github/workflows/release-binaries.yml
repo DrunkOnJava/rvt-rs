@@ -118,7 +118,7 @@ jobs:
       # `cargo audit bin` and other scanners can check a shipped binary
       # against advisories (C10).
       - name: Install cargo-auditable
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-auditable@0.7.7
       # The root crate's CLIs and the MCP server (rvt-mcp/, `rvt-rs-mcp`), which
