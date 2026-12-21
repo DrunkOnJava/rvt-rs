@@ -1451,6 +1451,21 @@ neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
 
+**RE-517 (2026-12-21)** ends a beam where the mesh Revit saved for it ends, on
+Revit 2023 to 2027 (#1839). Revit cuts a beam back where it joins a column or
+another beam, and rvt-rs drew it to the end of its location line. Where the
+beam's saved mesh is one closed piece, of the beam's own section and cut square,
+its ends move to the mesh's and its record says `BodyEndsSource`; its line, its
+section and its `Length` stay. All 300 beams drawn along their line on the ten
+BIM4LCA models with beams end where Revit's do; on Autodesk's samples (local
+only) the beams and members with Revit's extents go from 555 to 941 of 942 on
+Snowdon Towers Structural and from 216 to 340 of 372 on `rst_basic`, and none is
+further from Revit's than before. On `rst_basic` 14 braces whose saved mesh has a
+gap keep their old ends. Saves of 2015 to 2022 are as before, and no model here
+has a concrete frame whose columns stand at an angle to its beams, the case #1839
+was reported on
+(`reports/element-framing/RE-517-beam-ends-from-the-saved-mesh.md`).
+
 **RE-507 (2026-12-06)** writes a framing instance whose stored structural
 usage is 12 as an `IfcMember` with `BRACE` on the occurrence and its type (on
 a 2027 or later save on the type only, as for every member). Two cloud exports
