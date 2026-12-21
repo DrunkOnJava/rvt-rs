@@ -343,6 +343,7 @@ fn wall_lines(
                 exterior: [ex, ey],
                 base_feet: base,
                 top_feet: base + float(wall, "m_bboxHeight")?,
+                tapered: wall_is_tapered(&wall.fields),
                 shells: native
                     .get(&u64::from(wall.id?))
                     .and_then(|native| native.shells),
@@ -352,26 +353,14 @@ fn wall_lines(
         .collect()
 }
 
-/// Where three or more walls meet end to end at a butt join, the end of each
-/// wall the record's join order decides
-/// ([`crate::element_record_wall_joins::corner_joins`], RE-322): how far past
-/// its line's end the body reaches, every layer alike, in place of the reach a
-/// join list or a T joint gave that end. It names the wall it stops at or runs
-/// through only where one perpendicular wall alone decides it; at a corner
-/// where several do, or where it meets a wall that continues it flush, there
-/// is no one partner and none is named. Two single-layer walls that meet at a
-/// mitre get the slanted end it makes, along their exterior-side and
-/// interior-side edges, and no partner.
-pub(super) fn attach_wall_corner_reaches(
-    walls: &mut [DecodedElement],
-    type_layers: &BTreeMap<u32, Vec<crate::partition_compound_structure::CompoundLayer>>,
+/// What each wall's native record says about the joins at its two ends, by the
+/// ends of its axis, for [`crate::element_record_wall_joins::corner_joins`]
+/// (RE-322) and [`crate::element_record_wall_joins::butt_joins`] (RE-521).
+fn native_ends(
+    lines: &[crate::element_record_wall_joins::WallLine],
     native: &BTreeMap<u64, crate::native_walls::NativeWall>,
-) {
+) -> BTreeMap<u32, crate::element_record_wall_joins::NativeEnds> {
     use crate::element_record_wall_joins as joins;
-    let lines = wall_lines(walls, type_layers, native);
-    if lines.len() < 3 {
-        return;
-    }
     let near = |a: [f64; 2], b: [f64; 2]| {
         (a[0] - b[0]).hypot(a[1] - b[1]) <= NATIVE_WALL_LINE_TOLERANCE_FEET
     };
@@ -407,7 +396,7 @@ pub(super) fn attach_wall_corner_reaches(
             })
             .collect()
     };
-    let ends: BTreeMap<u32, joins::NativeEnds> = native
+    native
         .iter()
         .filter_map(|(&id, wall)| {
             let id = u32::try_from(id).ok()?;
@@ -425,7 +414,30 @@ pub(super) fn attach_wall_corner_reaches(
                 },
             ))
         })
-        .collect();
+        .collect()
+}
+
+/// Where three or more walls meet end to end at a butt join, the end of each
+/// wall the record's join order decides
+/// ([`crate::element_record_wall_joins::corner_joins`], RE-322): how far past
+/// its line's end the body reaches, every layer alike, in place of the reach a
+/// join list or a T joint gave that end. It names the wall it stops at or runs
+/// through only where one perpendicular wall alone decides it; at a corner
+/// where several do, or where it meets a wall that continues it flush, there
+/// is no one partner and none is named. Two single-layer walls that meet at a
+/// mitre get the slanted end it makes, along their exterior-side and
+/// interior-side edges, and no partner.
+pub(super) fn attach_wall_corner_reaches(
+    walls: &mut [DecodedElement],
+    type_layers: &BTreeMap<u32, Vec<crate::partition_compound_structure::CompoundLayer>>,
+    native: &BTreeMap<u64, crate::native_walls::NativeWall>,
+) {
+    use crate::element_record_wall_joins as joins;
+    let lines = wall_lines(walls, type_layers, native);
+    if lines.len() < 3 {
+        return;
+    }
+    let ends = native_ends(&lines, native);
     let found = joins::corner_joins(&lines, &ends);
     let layer_counts: BTreeMap<u32, usize> = lines
         .iter()
@@ -522,7 +534,7 @@ pub(super) fn attach_wall_butt_joins(
         &read,
     )
     .unwrap_or_default();
-    let found = joins::butt_joins(&lines, &partners, &joined);
+    let found = joins::butt_joins(&lines, &partners, &joined, &native_ends(&lines, native));
     for wall in walls.iter_mut() {
         let Some(ends) = wall.id.and_then(|id| found.get(&id)) else {
             continue;
