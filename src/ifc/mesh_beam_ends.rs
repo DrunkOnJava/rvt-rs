@@ -23,10 +23,8 @@
 //! boundary stands.
 
 use super::IfcModel;
-use super::body_geometry::Placement;
-use super::entities::{
-    Extrusion, IfcEntity, ProfileDef, Property, PropertySet, PropertyValue, SolidShape,
-};
+use super::body_geometry::{Placement, body_mesh, element_body};
+use super::entities::{Extrusion, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
 use super::mesh_volume::all_faces_flat;
 use super::mesh_wall_quantities::{one_piece_volume, oriented};
 use super::saved_meshes::{BEAM_ENDS_SOURCE_PROPERTY, SAVED_MESH_BODY_SOURCE};
@@ -110,13 +108,12 @@ fn moved(p: [f64; 3], direction: [f64; 3], by: f64) -> [f64; 3] {
     ]
 }
 
-fn length_property(set: &PropertySet, name: &str) -> Option<f64> {
-    set.properties
-        .iter()
-        .find(|property| property.name == name)
-        .and_then(|property| match property.value {
-            PropertyValue::LengthFeet(feet) => Some(feet),
-            _ => None,
+/// The first and the last of `points` along `axis`.
+fn span(points: impl Iterator<Item = [f64; 3]>, axis: [f64; 3]) -> (f64, f64) {
+    points
+        .map(|p| dot(p, axis))
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
+            (low.min(v), high.max(v))
         })
 }
 
@@ -137,21 +134,25 @@ pub(super) enum BeamMesh {
 /// piece, or fills the body's own box.
 pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamMesh> {
     let IfcEntity::BuildingElement {
-        property_set: Some(set),
+        location_feet,
+        rotation_radians,
         ..
     } = entity
     else {
         return None;
     };
-    let width = length_property(set, "SectionWidth")?;
-    let depth = length_property(set, "SectionDepth")?;
     let (start, direction, length) = run(entity)?;
+    let placement = Placement::new(*location_feet, *rotation_radians);
+    let body: Vec<[f64; 3]> = body_mesh(element_body(entity, &[])?)?
+        .vertices
+        .iter()
+        .map(|p| sub(placement.apply(*p), start))
+        .collect();
     let plan = direction[0].hypot(direction[1]);
     if plan <= 1e-6 {
         return None;
     }
-    // The axes the section was solved on (`partition_beam_axes`): across the
-    // line level, and across it in the line's vertical plane.
+    // Across the line level, and across it in the line's vertical plane.
     let across = [-direction[1] / plan, direction[0] / plan, 0.0];
     let up = [
         -direction[2] * direction[0] / plan,
@@ -168,21 +169,17 @@ pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamM
             .flat_map(|&(a, b, c)| [a, b, c])
             .map(move |p| sub(p, start))
     };
-    let span = |axis: [f64; 3]| {
-        corners()
-            .map(|p| dot(p, axis))
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
-                (low.min(v), high.max(v))
-            })
-    };
     let same = |a: f64, b: f64| (a - b).abs() <= SAME_FEET;
-    let (first, last) = span(direction);
+    let (first, last) = span(corners(), direction);
     if last - first <= SAME_FEET {
         return None;
     }
-    let same_section = [(across, width), (up, depth)].iter().all(|&(axis, size)| {
-        let (low, high) = span(axis);
-        same(low, -size / 2.0) && same(high, size / 2.0)
+    // The section as the body draws it, a rolled one's from its type: the size
+    // solved from the record box (`SectionWidth`, `SectionDepth`) can be a hair
+    // off it.
+    let same_section = [across, up].iter().all(|&axis| {
+        let ((low, high), (from, to)) = (span(corners(), axis), span(body.iter().copied(), axis));
+        same(low, from) && same(high, to)
     });
     let shifts = [first, last - length].map(|shift| if same(shift, 0.0) { 0.0 } else { shift });
     // The closed piece is asked last: it is the test that costs the most.
