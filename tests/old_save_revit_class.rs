@@ -1,15 +1,10 @@
-//! On Revit 2015 to 2023 an element keeps the Revit class its record names:
-//! the 32-bit path now attaches it as the 2024 path does, so an element
-//! carries `RevitClass` where before this the class was absent on every old
-//! save.
+//! #2430: on Revit 2015 to 2023 an element carries the Revit class its record
+//! names, as from 2024 on, and no room contains an element: a contributor's
+//! Revit 2019 project showed that too many would be in another room than in
+//! Revit's own export.
 //!
-//! #2430: those releases leave every element on its storey. A room contains
-//! no furniture or proxy there: measured against Revit's own IFC4 export on
-//! the 2019 model, both classes put elements in another room, and a wrong
-//! room counts for more than a missing one.
-//!
-//! Runs against `RVT_SAMPLE_PROJECTS_DIR`'s public 2023 sample
-//! (tools/fetch-autodesk-samples.sh). Skips when absent.
+//! Runs against `RVT_SAMPLE_PROJECTS_DIR` (tools/fetch-autodesk-samples.sh).
+//! Skips when absent.
 
 use rvt::RevitFile;
 use rvt::ifc::entities::IfcEntity;
