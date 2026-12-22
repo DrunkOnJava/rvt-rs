@@ -79,6 +79,7 @@
 //! - [`native_grids`]: A project's grid lines: each one's name, its line in plan and how far up and down it reaches (RE-539)
 //! - [`native_index`]: Native project identities and creation-episode UniqueIds
 //! - [`native_instance_materials`]: The materials a family instance's own parameters give it (RE-200, #355)
+//! - [`native_instance_rooms`]: The room Revit has a family instance in, stored or by a point (RE-551)
 //! - [`native_instance_types`]: The type and family of a Revit 2015 to 2023 family instance, from its own native record and the symbol and family records it names (RE-477, #1603)
 //! - [`native_metadata`]: Lossless projections of selected saved metadata from a complete native graph
 //! - [`native_mullion_hosts`]: Which curtain mullions Revit's export draws as an extrusion of their section (RE-243)
@@ -89,12 +90,15 @@
 //! - [`native_parametric_surface`]: Typed evaluators for the non-planar surfaces observed in saved graphs
 //! - [`native_phases`]: The project's phase order, and the elements a last-phase export leaves out (RE-184, #328)
 //! - [`native_project_units`]: The project's display unit for every spec, from its `UnitsElem` (RE-445)
+//! - [`native_railing_materials`]: The materials a railing's rails, balusters and hand rails are drawn in (RE-548)
 //! - [`native_rebar`]: Reinforcing bars, their centre lines, types and places in a set (RE-543)
 //! - [`native_rendered_content`]: Family types whose family is rendered content (RE-202, #355)
 //! - [`native_saved_mesh`]: Tessellation of bounded saved planar and cylindrical BRep faces
 //! - [`native_saved_scene`]: Current native saved-graphics extraction with explicit shared-symbol closure
+//! - [`native_solid_materials`]: What each solid of an element's saved body is drawn in (RE-550)
 //! - [`native_segments`]: Forward-only physical partition markers and continuation groups
 //! - [`native_symbol_cuts`]: The outline a door or window cuts in its host, from the native record of the symbol that draws it (RE-215)
+//! - [`native_stair_materials`]: The materials a stair's runs, landings and supports are drawn in (RE-548)
 //! - [`native_stairs`]: A Revit 2025 stair run's sketch and type, read by member name from its native records (#357)
 //! - [`native_type_materials`]: The materials a family type's geometry is drawn in (RE-203, #355)
 //! - [`native_wall_cuts`]: The elements a wall's native record names as cutting it, and the boxes of those that cut an opening (RE-321, #1165)
@@ -145,6 +149,7 @@ pub mod native_graphics_traversal;
 pub mod native_grids;
 pub mod native_index;
 pub mod native_instance_materials;
+pub mod native_instance_rooms;
 pub mod native_instance_types;
 pub(crate) mod native_json;
 pub mod native_metadata;
@@ -156,11 +161,14 @@ pub mod native_parametric_mesh;
 pub mod native_parametric_surface;
 pub mod native_phases;
 pub mod native_project_units;
+pub mod native_railing_materials;
 pub mod native_rebar;
 pub mod native_rendered_content;
 pub mod native_saved_mesh;
 pub mod native_saved_scene;
 pub mod native_segments;
+pub mod native_solid_materials;
+pub mod native_stair_materials;
 pub mod native_stairs;
 pub mod native_symbol_cuts;
 pub mod native_type_materials;

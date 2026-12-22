@@ -43,6 +43,7 @@ mod assemblies;
 mod curtain;
 mod fields;
 mod framing;
+mod instance_rooms;
 mod layers;
 mod levels;
 mod materials;
@@ -67,6 +68,7 @@ use assemblies::*;
 pub use curtain::*;
 pub use fields::*;
 pub use framing::*;
+use instance_rooms::*;
 pub use layers::*;
 pub use levels::*;
 pub use materials::*;
@@ -397,10 +399,27 @@ pub fn recover_partition_schema_mvp(
         // names 2023's; wall sweeps and ramps stay on 2024 alone (#1945) and
         // pipes are typed above. ---
         attach_native_type_names(rf, revit_version, &mut out.products);
+        // --- A wall foundation's material, which its type names (RE-547) ---
+        attach_foundation_materials(rf, &mut out.products);
+        // --- What each solid of a family instance is drawn in, over its type's (RE-550) ---
+        attach_solid_materials(
+            rf,
+            revit_version,
+            [
+                &mut out.walls,
+                &mut out.slabs,
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.products,
+            ],
+        );
         // --- Building pads typed in their own record (RE-534) ---
         attach_native_type_names(rf, revit_version, &mut out.slabs);
         // --- Stairs and their parts named and typed (RE-534) ---
         attach_old_stair_names(rf, &references, &mut out.products);
+        // --- Stair parts' and railings' materials (RE-548) ---
+        attach_stair_and_railing_materials(rf, revit_version, &mut out.products);
         // --- Beam systems and trusses, with their beams under them (RE-537) ---
         attach_assemblies(rf, revit_version, &mut out.products);
         // --- Electrical equipment named by its panel name (RE-535) ---
@@ -440,6 +459,22 @@ pub fn recover_partition_schema_mvp(
                 &mut out.products,
             ],
         );
+        // --- The Revit class each record names at +0x4a, as from 2024 on (RE-76, #2430) ---
+        if let Ok(classes) = rf.memoised_schema_classes() {
+            for elements in [
+                &mut out.walls,
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.slabs,
+                &mut out.rooms,
+                &mut out.products,
+            ] {
+                attach_revit_classes(&classes, elements);
+            }
+        }
+        // --- The room each family instance is in (RE-551) ---
+        attach_instance_rooms(rf, &out.rooms, &mut out.products);
         return Ok(out);
     }
 
@@ -1109,6 +1144,22 @@ pub fn recover_partition_schema_mvp(
         }
     }
 
+    // --- A wall foundation's material, which its type names (RE-547) ---
+    attach_foundation_materials(rf, &mut out.products);
+    // --- What each solid of a family instance is drawn in, over its type's (RE-550) ---
+    attach_solid_materials(
+        rf,
+        revit_version,
+        [
+            &mut out.walls,
+            &mut out.slabs,
+            &mut out.columns,
+            &mut out.doors,
+            &mut out.windows,
+            &mut out.products,
+        ],
+    );
+
     rf.report_recovery_section(69, RECOVERY_SECTIONS);
     // --- Curtain mullions' and panels' materials, from their types (RE-166, B66) ---
     attach_curtain_materials(rf, revit_version, &mut out.products);
@@ -1116,6 +1167,10 @@ pub fn recover_partition_schema_mvp(
     rf.report_recovery_section(70, RECOVERY_SECTIONS);
     // --- Rendered content (RPC, planting) is `<Unnamed>` (RE-202, #355) ---
     attach_rendered_content_materials(rf, &mut out.products);
+    // --- Stair parts' and railings' materials (RE-548) ---
+    attach_stair_and_railing_materials(rf, revit_version, &mut out.products);
+    // --- The materials of a wall that is a curtain panel (RE-548) ---
+    attach_panel_wall_materials(rf, revit_version, &mut out.products);
 
     rf.report_recovery_section(71, RECOVERY_SECTIONS);
     // --- Each window's opening from its type and transform (RE-93, #227) ---
@@ -1236,6 +1291,9 @@ pub fn recover_partition_schema_mvp(
         revit_version,
         out.slabs.iter_mut().chain(out.products.iter_mut()),
     );
+    // --- The room each family instance is in, by its family where that has a room
+    // calculation point, so after every type is attached (RE-551) ---
+    attach_instance_rooms(rf, &out.rooms, &mut out.products);
     rf.report_recovery_section(RECOVERY_SECTIONS, RECOVERY_SECTIONS);
     Ok(out)
 }

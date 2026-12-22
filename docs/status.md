@@ -641,8 +641,8 @@ same work bounds materials: the
 real carrier is a record family, **86** `OST_Materials` records in the
 same bbox-less shape, a closed byte-derived set against the 102 the
 string heuristic yields. RE-28 recovered no name from them; RE-58 names
-78 of the 86. The element → material join is still incomplete, and the
-manifest row stays `known_gap` (#34, #86).
+78 of the 86 and RE-547 all of them. The element → material join is still
+incomplete, and the manifest row stays `known_gap` (#34, #86).
 **RE-53 (2026-09-23) found the layers** in the type's own element data,
 not near its record, which is where RE-28 swept. On Core Interior each of
 the four types is one layer by category. On Snowdon Towers, 42 of 42
@@ -717,9 +717,22 @@ Of the elements rvt-rs gives a material, all 5,134 on Snowdon Towers have
 Revit's set (3,457 of 4,042 before), 71 of 71 on RE1 Architecture and 49 of
 49 on RE1 Electrical. On the 22 R2025 models, 195 have Revit's set (24
 before) and none another. Core Interior is unchanged. Elements whose
-material is not read at all still get none: 407 on Snowdon (members,
-railings, stair flights), 12 slabs on Core Interior and a railing on RE1
-Architecture (`reports/element-framing/RE-200-…` to `RE-206-…`).
+material was not read at all still got none until RE-548: 407 on Snowdon
+(members, railings, stair flights), 12 slabs on Core Interior and a railing on
+RE1 Architecture (`reports/element-framing/RE-200-…` to `RE-206-…`).
+
+**RE-547 (2026-12-22)** reads each material's name, colour and transparency
+from its own record, on Revit 2015 and later. The 47 files measured have one
+for every material, where up to 146 of a file's had no name before, and all 210
+that Revit's exports of 18 files style have Revit's colour and transparency
+(`reports/element-framing/RE-547-materials-from-their-records.md`). **RE-548** adds
+those of stairs' runs, landings and supports, of railings, and of floors, roofs and
+foundation slabs whose layers don't fill their box, and **RE-550** gives a family
+element the material of each of its solids, paint included, as Revit's export does.
+With the three, 46,107 of the 46,237 elements that rvt-rs and Revit both export from 19
+projects have exactly Revit's materials (99.7 %), where 43,061 had
+(`reports/element-framing/RE-548-stair-and-railing-materials.md`,
+`reports/element-framing/RE-550-materials-of-each-solid.md`).
 
 **RE-59 (2026-09-23)** contains an element whose record names two Levels,
 its base and top constraint, in the base constraint: the higher of the two
@@ -1516,10 +1529,15 @@ Autodesk's `rme_basic` and `rme_advanced` they are the 87 spaces of Revit's own
 exports, by GlobalId, with Revit's numbers, names and storeys. A space whose record
 names a linked model among what bounds it is left out, as Revit's exports leave out all
 215 of six MEP files that link their architecture, and counted
-(`element_record_space_bounded_by_link`). Revit's exports put
-some elements in a space where a room lies in the same place, and which it chooses
-wasn't found, so elements still go into rooms alone
+(`element_record_space_bounded_by_link`)
 (`reports/element-framing/RE-528-mep-spaces.md`).
+
+**RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
+Revit's own export has it in, on Revit 2015 and later. An element's own record may store
+both, and for the others it's the room around the centre of their box. On eight projects
+5,405 elements are in Revit's room or space, where 1,829 were, none is in another one,
+where 326 were, and 7 are in one where Revit has them on their storey. A ceiling isn't
+read, 79 there (`reports/element-framing/RE-551-rooms-of-elements.md`).
 
 **RE-530 (2026-12-22)** gives a pipe's and an electrical port their `SystemType`
 (#834). RE-371 wrote it for supply, return and exhaust air and supply hydronic pipes.

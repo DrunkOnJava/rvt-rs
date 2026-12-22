@@ -2870,7 +2870,7 @@ impl StepWriter<'_> {
                 // is then left unset rather than written as opaque (#1820).
                 let transparency = mat
                     .transparency
-                    .map_or_else(|| "$".to_string(), |t| format!("{t:.6}"));
+                    .map_or_else(|| "$".to_string(), |t| format!("{:.6}", whole_percent(t)));
                 self.emit_entity(
                     rendering_id,
                     format!(
@@ -5780,6 +5780,12 @@ fn holds_non_finite(body: &str) -> bool {
         }
     }
     start.is_some_and(|from| bad(&body[from..]))
+}
+
+/// A material's transparency as Revit's export writes it, in whole percent: its value times
+/// 100 in single precision, the fraction dropped (RE-547).
+fn whole_percent(transparency: f64) -> f64 {
+    f64::from((transparency as f32 * 100.0).trunc()) / 100.0
 }
 
 /// STEP-style string escape per ISO-10303-21:

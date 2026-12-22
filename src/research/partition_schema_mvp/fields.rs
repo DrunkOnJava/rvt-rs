@@ -66,6 +66,9 @@ pub const CLASS_TAG_FIELD: &str = "m_class_tag";
 /// Field carrying the name of that class in the file's own schema (RE-76).
 pub const REVIT_CLASS_FIELD: &str = "m_revit_class";
 
+/// Field naming the room, or the MEP space, a family instance is in (RE-551).
+pub const ROOM_ID_FIELD: &str = "m_in_room";
+
 /// Field carrying a Structural Foundations element's class from its native
 /// record (`ContFooting` or `FamilyInstance`), on a save of 2015 to 2023 whose
 /// element records name no class (#2281); read only where
@@ -641,6 +644,10 @@ pub const WALL_JOIN_THROUGH_FIELDS: [&str; 2] =
 /// Field holding a floor's, roof's or ceiling's layers, top first, in the
 /// form of [`WALL_LAYERS_FIELD`] (RE-57).
 pub const SLAB_LAYERS_FIELD: &str = "m_slab_layers";
+
+/// Field holding, in the form of [`SLAB_LAYERS_FIELD`], the type's layers of a floor, roof,
+/// building pad or foundation slab whose body isn't their stack, for their materials (RE-548).
+pub const SLAB_UNPLACED_LAYERS_FIELD: &str = "m_slab_unplaced_layers";
 
 /// Field holding the total thickness of a floor's type's layers, feet,
 /// whether or not the floor's record box is that deep (RE-295).

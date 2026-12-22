@@ -143,6 +143,8 @@ mod native_partitions_walk;
 mod native_phases;
 #[path = "../old_add_in_data.rs"]
 mod old_add_in_data;
+#[path = "../old_save_revit_class.rs"]
+mod old_save_revit_class;
 #[path = "../old_wall_types.rs"]
 mod old_wall_types;
 #[path = "../opening_cut_limits.rs"]

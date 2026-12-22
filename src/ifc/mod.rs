@@ -1870,9 +1870,8 @@ fn export_rvt_doc_reporting(
         no_building_story,
     );
     put_parts_with_their_wholes(&mut entities);
-    // B63: a room's furniture, fixtures and equipment are contained in its
-    // space, which needs both on their storeys.
-    export_content::contain_in_spaces(&mut entities);
+    // B63: the family instances in a room are contained in its space (RE-551).
+    export_content::contain_in_spaces(&mut entities, &record_handoffs);
     // B54: a family instance's connectors are ports, joined or not.
     attach_family_instance_ports(rf, &mut entities, &element_type_ids, &carrier_joins);
     // RE-541: the zones that group its spaces.
@@ -2528,6 +2527,7 @@ fn material_constituent_sets_from_types(
     let mut set_of: std::collections::BTreeMap<Vec<usize>, usize> = Default::default();
     for (entity_index, entity) in entities.iter().enumerate() {
         let entities::IfcEntity::BuildingElement {
+            ifc_type,
             type_guid,
             material_index: None,
             material_layer_set_index: None,
@@ -2544,6 +2544,12 @@ fn material_constituent_sets_from_types(
         else {
             continue;
         };
+        // RE-550: revit-ifc gives a covering one material, its first solid's, or none where
+        // that has none. Which solid is the first isn't read, so one of several gets none.
+        let unnamed = |name: &String| name == crate::partition_type_materials::UNNAMED_MATERIAL;
+        if ifc_type == "IFCCOVERING" && (names.len() != 1 || names.iter().any(unnamed)) {
+            continue;
+        }
         let mut sorted: Vec<&String> = names.iter().collect();
         sorted.sort();
         sorted.dedup();

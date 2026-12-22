@@ -107,7 +107,7 @@ real      duct_segment_shape               corpus=project
 real      duct_segment_type_common         corpus=project
 real      elem_table_corpus                corpus=none,samples,project needs:samples=family_files_ needs:project=project_2023_,project_2024_,owner_ids_,declared_element_ids_
 real      elem_table_frame                 corpus=samples,project needs:samples=family_tables_ needs:project=project_tables_ local=snowdon_tables_rise_by_element_id
-real      element_materials                corpus=project,r2025 needs:project=core_interior_ needs:r2025=r2025_
+real      element_materials                corpus=project,r2025,sample-projects,nordic needs:project=core_interior_ needs:r2025=r2025_ needs:sample-projects=rst_basic_ needs:nordic=nordic_
 real      element_meshes                   corpus=none,sample-projects needs:sample-projects=visitor_matches_build_gltf_samples
 real      element_names                    corpus=none,project needs:project=core_interior_,re1_
 real      element_parameters               corpus=nordic,r2025 needs:nordic=nordic_parameters_ needs:r2025=r2025_ local=nordic_office_parameters_
@@ -139,6 +139,7 @@ real      native_current_records           corpus=project
 real      native_partitions_walk           corpus=samples
 real      native_phases                    corpus=project,nordic needs:project=re1_family_,a_handle_exported_again_,a_handle_exported_at_one_phase_ needs:nordic=a_handle_exported_twice_keeps_
 real      old_add_in_data                  corpus=sample-projects
+real      old_save_revit_class             corpus=sample-projects
 real      old_wall_types                   corpus=sample-projects
 real      partition_record_chain           corpus=project
 real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
@@ -166,7 +167,7 @@ real      serial_number                    corpus=project
 real      site_location                    corpus=project,nordic,samples,sample-projects needs:project=site_location_equals,site_location_needs needs:nordic=site_location_turned needs:samples=site_location_absent needs:sample-projects=site_location_offset
 real      site_objects                     corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rac_basic_
 real      space_common                     corpus=project
-real      space_containment                corpus=project
+real      space_containment                corpus=project,sample-projects needs:sample-projects=rac_basic_ needs:project=elements_are_,spaces_
 real      space_types                      corpus=project
 real      spatial_property_sets            corpus=project
 real      stairs_before_2024               corpus=sample-projects

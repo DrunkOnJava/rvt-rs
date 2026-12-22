@@ -49,16 +49,22 @@ FEET = 0.3048
 VERBOSE = False
 
 
+def name_of(material):
+    """A material's name, or None; the white space around it is dropped: Revit 2018's
+    exports write " <Unnamed>", later ones "<Unnamed>"."""
+    return material.Name.strip() if material else None
+
+
 def names_of(element):
     material = ifcopenshell.util.element.get_material(element, should_skip_usage=True)
     if material is None:
         return None
     if material.is_a("IfcMaterialConstituentSet"):
-        return [k.Material.Name for k in material.MaterialConstituents]
+        return [name_of(k.Material) for k in material.MaterialConstituents]
     if material.is_a("IfcMaterialLayerSet"):
-        return [layer.Material.Name if layer.Material else None for layer in material.MaterialLayers]
+        return [name_of(layer.Material) for layer in material.MaterialLayers]
     if material.is_a("IfcMaterial"):
-        return [material.Name]
+        return [name_of(material)]
     return None
 
 
@@ -104,7 +110,7 @@ def main():
             continue
         stats["layer sets written"] += 1
         layers = usage.ForLayerSet.MaterialLayers
-        our_names = [layer.Material.Name if layer.Material else None for layer in layers]
+        our_names = [name_of(layer.Material) for layer in layers]
         revit = by_tag.get(element.Tag)
         if revit is None:
             stats["not in Revit's export"] += 1
@@ -138,7 +144,7 @@ def main():
                 revit_set = ifcopenshell.util.element.get_material(revit, should_skip_usage=True)
                 if revit_set is not None and revit_set.is_a("IfcMaterialLayerSet"):
                     kept = [
-                        layer.Material.Name if layer.Material else None
+                        name_of(layer.Material)
                         for layer in revit_set.MaterialLayers
                         if layer.LayerThickness > 0
                     ]
@@ -158,7 +164,7 @@ def main():
         for layer in layers:
             t = layer.LayerThickness * ours_unit / FEET
             lo, hi = sorted((base + at, base + at + sense * t))
-            spans.append((layer.Material.Name if layer.Material else None, lo, hi))
+            spans.append((name_of(layer.Material), lo, hi))
             at += sense * t
         revit_usage_at = None
         revit_usage = ifcopenshell.util.element.get_material(revit)
@@ -176,7 +182,7 @@ def main():
             for layer in revit_usage.ForLayerSet.MaterialLayers:
                 t = layer.LayerThickness * t_unit / FEET
                 ends = sorted((r_base + along * r_at, r_base + along * (r_at + r_sense * t)))
-                revit_layers.append((layer.Material.Name if layer.Material else None, *ends))
+                revit_layers.append((name_of(layer.Material), *ends))
                 r_at += r_sense * t
             if abs(abs(along) - 1.0) > 1e-6 or len(revit_layers) != len(spans):
                 stats["Revit's usage: another axis or layer count"] += 1

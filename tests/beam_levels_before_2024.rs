@@ -2,8 +2,8 @@
 //! record's second id list names, as on 2024 (RE-454).
 //!
 //! The Levels below are those of the project's 2024 save. The first list names another
-//! Level for these beams. The last beam lies on a sketch plane that lies on no Level, where
-//! the second list can't be told right from wrong, and is given none.
+//! Level for these beams. The last beam lies on a sketch plane that lies on no Level, and is
+//! on the Level at height 0, the file's first.
 //!
 //! Runs against `RVT_SAMPLE_PROJECTS_DIR`, a folder holding the files
 //! (tools/fetch-autodesk-samples.sh). Skips when absent.
@@ -17,7 +17,7 @@ use std::path::PathBuf;
 const BEAMS: [(&str, Option<i64>, Option<&str>); 3] = [
     ("1046278", Some(196629), Some("Top of Parapet")),
     ("1437215", Some(196629), Some("Top of Parapet")),
-    ("1417469", None, None),
+    ("1417469", Some(311), Some("Level 1")),
 ];
 
 #[test]

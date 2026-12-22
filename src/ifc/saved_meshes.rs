@@ -650,18 +650,10 @@ pub struct SavedMeshLimits {
     max_graph_values: NonZeroUsize,
 }
 
-/// The field values read from one graph by default (#2373): fewer in a 32-bit
-/// build, such as the browser's, whose memory ends at 4 GiB.
-const DEFAULT_GRAPH_VALUES: usize = if cfg!(target_pointer_width = "32") {
-    1_000_000
-} else {
-    8_000_000
-};
-
 impl Default for SavedMeshLimits {
     fn default() -> Self {
         Self {
-            max_graph_values: NonZeroUsize::new(DEFAULT_GRAPH_VALUES).unwrap(),
+            max_graph_values: NonZeroUsize::new(crate::native_saved_scene::GRAPH_VALUES).unwrap(),
         }
     }
 }
