@@ -209,26 +209,26 @@ fn objects(record: &Record) -> impl Iterator<Item = &GraphObject> {
     record.graph.iter().flat_map(|graph| &graph.objects)
 }
 
-/// Those of `instances` with a Structural Material, their own or their type's. Where such an
-/// element has a solid with no material, revit-ifc gives that solid this one
-/// (`BodyExporter.CalcBestMaterialIdFromParameter`). No file at hand has one, so what Revit
-/// writes for it isn't measured.
-pub fn with_structural_material(
+/// The Structural Material of each of `instances` that has one, its own or else its type's.
+/// Revit's exports give it to a solid of the element that has no material
+/// (`BodyExporter.CalcBestMaterialIdFromParameter` of revit-ifc).
+pub fn structural_materials(
     rf: &mut RevitFile,
     instances: &BTreeSet<u64>,
-) -> anyhow::Result<BTreeSet<u64>> {
-    let mut found = BTreeSet::new();
+) -> anyhow::Result<BTreeMap<u64, u32>> {
+    let mut found = BTreeMap::new();
     let mut of_type: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
-    let has_one = |record: &Record| {
+    let material = |record: &Record| {
         objects(record)
             .filter(|object| object.class_name == "FamilyParams")
             .filter_map(|object| object.fields.get("m_params")?.as_array())
             .flatten()
-            .any(|value| {
+            .find_map(|value| {
                 let id = |name: &str| value.get(name).and_then(identifier_i64);
-                id("m_paramId") == Some(STRUCTURAL_MATERIAL)
-                    && id("m_elemId").is_some_and(|id| id > 0)
+                let set = id("m_elemId").filter(|id| *id > 0)?;
+                (id("m_paramId") == Some(STRUCTURAL_MATERIAL)).then_some(set)
             })
+            .and_then(|id| u32::try_from(id).ok())
     };
     let options = |selected_ids: BTreeSet<u64>| Options {
         selected_ids,
@@ -245,8 +245,8 @@ pub fn with_structural_material(
             .next()
             .and_then(|root| identifier_i64(root.fields.get("m_masterSymbolId")?))
             .and_then(|id| u64::try_from(id).ok());
-        if has_one(&record) {
-            found.insert(id);
+        if let Some(material) = material(&record) {
+            found.insert(id, material);
         } else if let Some(master) = master.filter(|id| *id > 0) {
             of_type.entry(master).or_default().push(id);
         }
@@ -256,13 +256,9 @@ pub fn with_structural_material(
         return Ok(found);
     }
     extract_graphs(rf, &options(of_type.keys().copied().collect()), |record| {
-        if has_one(&record) {
-            found.extend(
-                of_type
-                    .remove(&record.identity.element_id)
-                    .into_iter()
-                    .flatten(),
-            );
+        if let Some(material) = material(&record) {
+            let of = of_type.remove(&record.identity.element_id);
+            found.extend(of.into_iter().flatten().map(|id| (id, material)));
         }
         Ok(())
     })?;

@@ -442,12 +442,12 @@ const SYSTEM_PART_CLASSES: [&str; 7] = [
 
 /// Give each family instance the materials its solids are drawn in
 /// ([`crate::native_solid_materials`], RE-550), in place of what its type's map and its
-/// parameters gave. A solid with none is `<Unnamed>`, as in Revit's exports; the one Revit 2018
-/// export at hand writes that only for a material of Revit's own, so on a file from before
-/// 2024 a solid with none adds nothing. Where revit-ifc would give that solid a parameter's
-/// material, the element's Structural Material or its duct or pipe system's, which no file at
-/// hand shows, the element keeps what it had. A curtain wall's mullions and panels keep
-/// their type's or their category's (RE-166, RE-377).
+/// parameters gave. A solid with none has the element's Structural Material, and where that
+/// is unset too it's `<Unnamed>`, as in Revit's exports; the one Revit 2018 export at hand
+/// writes that only for a material of Revit's own, so on a file from before 2024 such a solid
+/// adds nothing. Where revit-ifc would give it the material of its duct or pipe system's
+/// type, which no file at hand has, the element keeps what it had. A curtain wall's mullions
+/// and panels keep their type's or their category's (RE-166, RE-377).
 pub(super) fn attach_solid_materials(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -471,7 +471,7 @@ pub(super) fn attach_solid_materials(
         .filter(|(_, found)| found.unset || found.built_in);
     let unset: BTreeSet<u64> = unset.map(|(id, _)| *id).collect();
     let (Ok(structural), Ok(in_systems)) = (
-        solids::with_structural_material(rf, &unset),
+        solids::structural_materials(rf, &unset),
         solids::a_system_has_a_material(rf),
     ) else {
         return;
@@ -482,15 +482,17 @@ pub(super) fn attach_solid_materials(
             continue;
         };
         let in_system = in_systems && SYSTEM_PART_CLASSES.contains(&element.class.as_str());
-        if structural.contains(&id) || (in_system && unset.contains(&id)) {
+        if in_system && unset.contains(&id) {
             continue;
         }
         let Some(found) = found.get(&id) else {
             continue;
         };
-        let unnamed = found.built_in || (found.unset && revit_version >= 2024);
-        let names: Option<Vec<String>> = found
-            .materials
+        let own = structural.get(&id);
+        let unnamed = own.is_none() && (found.built_in || (found.unset && revit_version >= 2024));
+        let mut materials = found.materials.clone();
+        materials.extend(own);
+        let names: Option<Vec<String>> = materials
             .iter()
             .map(|id| Some(records.get(id)?.name.clone()))
             .chain(unnamed.then(|| Some(UNNAMED_MATERIAL.to_string())))
