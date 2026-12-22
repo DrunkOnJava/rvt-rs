@@ -3,6 +3,7 @@
 **Date:** 2026-12-22
 **Issues:** #2424.
 **Artefacts:** a private Revit 2019 architectural model (sha256 `acfb7880ea58c10a9ac49015763ec03e3a7f056e21d4c0e96f25bc985efcc1b9`, local only) and its Revit 2019 IFC4 export after turning "Export 2D plan view elements" on (sha256 `b43620d009c80146c26478211c87ce31c998735ebd678b4ab4158181aa8e4049`, 158,110,153 bytes, Creation date 2026-12-22 22:39:35, local only). Both are private and not on Measure; only counts and geometry are reported here.
+**Probe:** `probes/examples/probe_re552_site_lines.rs`, counts only
 **Status:** positive on this model. With `--site-lines` on, both `OST_SITE` saved-graphics elements that carry model lines get a `FootPrint` representation: one `IfcGeometricSet` of 10 `IfcIndexedPolyCurve` items (6 arcs as one `IfcArcIndex` each, one full circle as two half-circle `IfcArcIndex`es, 3 lines). Revit's own export gives the same two instances 10 items each (6 `IfcTrimmedCurve`, 1 `IfcCircle`, 3 `IfcPolyline`): the 3 lines are identical, the 6 trimmed arcs agree in centre (worst 1.471e-6 m), radius (worst 1.040e-6 m) and endpoints (worst sum 8.704e-14 m), and our two half-arcs draw the radius-3 full circle at the origin. With the option off (default) nothing is emitted for these elements.
 
 ## 1. What the file holds
