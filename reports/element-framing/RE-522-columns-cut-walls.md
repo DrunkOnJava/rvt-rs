@@ -52,6 +52,7 @@ Every wall that changes, against Revit's body (`bodies_by_class_vs_ifc`, Measure
 
 - **193 walls take Revit's shape and 120 come nearer.** The other five are cut where Revit cuts them, and have another error that the uncut end used to make up for: wall 1621552 is too short at two corners, and walls 1746098 and 1746303 (each on both timber files, nearer in box and further in volume) at one.
 - The four housing models, Core Interior, RE1 and the Revit 2025 models don't change.
+- **Both ends of a wall within 0.001 ft of Revit's:** 1,972 of the four files' 2,393 walls, from 1,771 (`wall_ends_cv_vs_ifc`, the unfiltered Measure [50978291004](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50978291004), on top of RE-529). It finds no other export changed: 122 of 126 are identical, the samples' and the held-out models' among them.
 - Most of those walls are layered. Revit writes each layer as a solid of its own, so by surface area as well only 22 are the same body.
 
 **On other releases** nothing is known. The exports of Autodesk's 58 sample projects of Revit 2015 to 2027, of Core Interior and of RE1 Architecture are the same with the rule and without it on every release (Measure [50951957483](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50951957483)): none has a wall that runs into a column its record is cut by. So the rule is limited to Revit 2024 (`WALL_COLUMN_CUT_REVIT_VERSIONS`).
@@ -61,6 +62,7 @@ Every wall that changes, against Revit's body (`bodies_by_class_vs_ifc`, Measure
 - **An opening the size of a room.** The largest errors left on these walls are glazed partitions whose host wall rvt-rs leaves whole, up to 574 cubic feet on one wall.
 - **Corners of unlike walls,** which end flat where Revit ends each layer at its own place.
 - **Columns that are no plain box** (20 of 462), since something else is cut out of them.
+- **One wall's layers in the GLB:** a wall of the timber office as built that is now in parts is drawn there in one colour.
 
 ## Reproduce
 
