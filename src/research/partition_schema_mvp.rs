@@ -185,7 +185,10 @@ pub fn recover_partition_schema_mvp(
     // identity, category, box and the readers called here; nothing else 2024
     // decodes on top of records is read. ---
     if crate::partition_element_records_2023::is_32bit_release(revit_version) {
-        let references = recover_2023_records(rf, revit_version, &mut out, &mut wall_reads);
+        let OldRecords {
+            references,
+            listed_framing,
+        } = recover_2023_records(rf, revit_version, &mut out, &mut wall_reads);
         without_spaces_bounded_by_links(rf, &mut out.rooms);
         attach_room_outlines(rf, revit_version, &mut out.rooms);
         // --- Pipes' types and centrelines, from their own native record
@@ -223,7 +226,7 @@ pub fn recover_partition_schema_mvp(
             &mut out.rooms,
             &mut out.products,
         ];
-        resolve_framing_top_levels(&level_elevations, &mut record_backed);
+        resolve_framing_top_levels(&level_elevations, &listed_framing, &mut record_backed);
         resolve_base_constraint_levels(revit_version, &level_elevations, &mut record_backed);
         resolve_base_at_level(&level_elevations, &mut record_backed);
         // --- An element's Level from what its record names, a railing's from its stair or
@@ -265,6 +268,7 @@ pub fn recover_partition_schema_mvp(
             rf,
             revit_version,
             &levels,
+            &listed_framing,
             [
                 &mut out.walls,
                 &mut out.columns,
@@ -419,6 +423,19 @@ pub fn recover_partition_schema_mvp(
         );
         // --- The duct or pipe each insulation element covers (#2392) ---
         attach_insulation_hosts(rf, &mut out.products);
+        // --- The symbol that draws each family instance, by which Revit's
+        // export splits its type (RE-545) ---
+        attach_original_symbols_before_2024(
+            rf,
+            revit_version,
+            [
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.slabs,
+                &mut out.products,
+            ],
+        );
         return Ok(out);
     }
 

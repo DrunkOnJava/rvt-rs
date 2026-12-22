@@ -351,6 +351,7 @@ pub(super) fn attach_stair_names(
             }
         }
     }
+    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
     for (index, (family, name)) in found {
         let element = &mut products[index];
         if has(element, FAMILY_NAME_FIELD) {
@@ -377,7 +378,7 @@ pub(super) fn attach_stair_names(
         if let (Some(family), true) = (family, has(element, TYPE_NAME_FIELD)) {
             element.fields.push((
                 FAMILY_NAME_FIELD.into(),
-                InstanceField::String(family.into()),
+                InstanceField::String(localized_system_family(family, locale.as_deref()).into()),
             ));
             element.fields.push((
                 FAMILY_NAME_SOURCE_FIELD.into(),
@@ -1008,6 +1009,7 @@ fn name_stairs(
             members.entry((part.stair, word)).or_default().insert(id);
         }
     }
+    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
     let stair_names: BTreeMap<u64, String> = native
         .iter()
         .filter(|(id, part)| part.stair == **id)
@@ -1059,7 +1061,7 @@ fn name_stairs(
         }
         element.fields.push((
             FAMILY_NAME_FIELD.into(),
-            InstanceField::String(part.family.into()),
+            InstanceField::String(localized_system_family(part.family, locale.as_deref()).into()),
         ));
         element.fields.push((
             FAMILY_NAME_SOURCE_FIELD.into(),

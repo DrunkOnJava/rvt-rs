@@ -2,6 +2,15 @@
 
 use super::*;
 
+/// What [`recover_2023_records`] read of the records, besides the elements.
+pub(super) struct OldRecords {
+    /// Each record's first reference list, for the readers it names (RE-366).
+    pub(super) references: BTreeMap<u32, Vec<u64>>,
+    /// The beams and braces whose second list names a Level, which is their Reference
+    /// Level (RE-544).
+    pub(super) listed_framing: BTreeSet<u32>,
+}
+
 /// Revit 2023 elements from their partition element records (RE-81): each
 /// placed instance of a [`crate::partition_element_records::RECOVERED_CATEGORIES`]
 /// category, with its box as its body, into the bucket its category
@@ -16,7 +25,7 @@ pub(super) fn recover_2023_records(
     revit_version: u32,
     out: &mut PartitionSchemaMvp,
     wall_reads: &mut crate::native_walls::WallReads,
-) -> BTreeMap<u32, Vec<u64>> {
+) -> OldRecords {
     use crate::partition_element_records as per;
     // The frames that stop are listed only for the log of decisions.
     let want_frames = rf.recording_frame_decisions();
@@ -220,11 +229,21 @@ pub(super) fn recover_2023_records(
     if CURTAIN_WALL_2023_REVIT_VERSIONS.contains(&revit_version) {
         attach_curtain_walls_2023(rf, &selected, &mut out.walls, &mut out.products, wall_reads);
     }
-    // Each record's reference list, as read, for the readers it names (RE-366).
-    selected
-        .into_iter()
-        .map(|(id, record)| (id, record.references))
-        .collect()
+    let listed_framing = framing
+        .iter()
+        .filter(|record| {
+            !crate::element_record_level_refs::named_levels(&record.second_references, &level_ids)
+                .is_empty()
+        })
+        .map(|record| record.element_id)
+        .collect();
+    OldRecords {
+        references: selected
+            .into_iter()
+            .map(|(id, record)| (id, record.references))
+            .collect(),
+        listed_framing,
+    }
 }
 
 /// Give each wall the type its own native record names

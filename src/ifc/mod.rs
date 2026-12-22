@@ -3007,6 +3007,8 @@ fn revit_model_global_ids(
     // (B72). An instance that uses its own geometry has no original symbol;
     // its type, a door's too, is a sub-element of it (`InstanceAsType`).
     let mut doors_and_windows: std::collections::BTreeSet<u32> = Default::default();
+    // RE-545: a family written as a covering, a stair or a slab keeps its one type.
+    let mut of_one_type: std::collections::BTreeSet<u32> = Default::default();
     // The doors and windows set in a host: RE-167 says only that a door with
     // no host is not flipped.
     let mut hosted: std::collections::BTreeSet<u32> = Default::default();
@@ -3020,6 +3022,11 @@ fn revit_model_global_ids(
         else {
             continue;
         };
+        if revit_version < 2024
+            && matches!(ifc_type.as_str(), "IFCCOVERING" | "IFCSTAIR" | "IFCSLAB")
+        {
+            of_one_type.extend(tag.parse::<u32>());
+        }
         if ifc_type != "IFCDOOR" && ifc_type != "IFCWINDOW" {
             continue;
         }
@@ -3031,6 +3038,9 @@ fn revit_model_global_ids(
         }
     }
     for (element, original) in element_original_symbols {
+        if of_one_type.contains(element) {
+            continue;
+        }
         if *original == crate::partition_schema_mvp::INSTANCE_GEOMETRY {
             if let Some(global_id) = ids.get(element).and_then(|own| {
                 crate::revit_global_ids::sub_element_global_id(own, INSTANCE_AS_TYPE)
@@ -3042,7 +3052,19 @@ fn revit_model_global_ids(
         let Some(global_id) = ids.get(original) else {
             continue;
         };
-        if doors_and_windows.contains(element) {
+        if doors_and_windows.contains(element) && revit_version < 2024 {
+            // RE-545: before 2024 the symbol that draws a door or window is of one side
+            // already. Up to 2021 its type is a sub-element of it. Revit 2022's and 2023's
+            // exporters don't agree on theirs, so its GlobalId is one of rvt-rs's own.
+            let style = if revit_version <= 2021 {
+                crate::revit_global_ids::sub_element_global_id(global_id, DOOR_STYLE)
+            } else {
+                let key = format!("rvt-rs: the type drawn by {global_id}");
+                Some(crate::revit_global_ids::hashed_global_id(&key))
+            };
+            out.element_types
+                .extend(style.map(|style| (*element, style)));
+        } else if doors_and_windows.contains(element) {
             // A hosted door whose flip was not read (its host's frame or its
             // facing) gets no Revit GlobalId for its type rather than one
             // hashed with a guessed flip; the writer derives one (#1947).
@@ -3065,6 +3087,12 @@ fn revit_model_global_ids(
 /// revit-ifc's sub-element index for a family instance written as its own
 /// type (`IFCFamilyInstanceSubElements.InstanceAsType`).
 const INSTANCE_AS_TYPE: u16 = 2048;
+
+/// revit-ifc's sub-element index for the type of a door or window
+/// (`IFCDoorSubElements.DoorStyle`, `IFCWindowSubElements.WindowStyle`), up to its 22.5
+/// and in its 23.1. Its 22.6 and 23.2.3 hash the type's GlobalId, as later ones do
+/// (`door_type_global_id`).
+const DOOR_STYLE: u16 = 21;
 
 /// How far, in feet, a cut solid's corner may lie from its plan footprint's
 /// and its ends from the host's faces (#824).
@@ -3424,23 +3452,27 @@ fn attach_family_instance_ports(
     // RE-526: a conduit or cable tray joined to equipment at a connector with a port.
     for join in carrier_joins {
         let ((element, id, index), (_, other, other_index)) = (join.carrier, join.equipment);
-        let ported = read
-            .instances
-            .get(&u64::from(other))
-            .is_some_and(|ports| ports.iter().any(|port| port.index == other_index));
-        if !ported {
+        let ported = |id: u32, index: u32| {
+            read.instances
+                .get(&u64::from(id))
+                .is_some_and(|ports| ports.iter().any(|port| port.index == index))
+        };
+        if !ported(other, other_index) {
             continue;
         }
-        entities.push(entities::IfcEntity::Port {
-            element,
-            id,
-            index,
-            predefined_type: Some(crate::native_connectors::CABLE_CARRIER_PORT.to_string()),
-            flow_direction: Some("SOURCEANDSINK".to_string()),
-            location_feet: None,
-            direction: None,
-            system_type: Some(crate::native_connectors::CABLE_CARRIER_SYSTEM.to_string()),
-        });
+        // A fitting is an instance, whose ports are written above.
+        if !ported(id, index) {
+            entities.push(entities::IfcEntity::Port {
+                element,
+                id,
+                index,
+                predefined_type: Some(crate::native_connectors::CABLE_CARRIER_PORT.to_string()),
+                flow_direction: Some("SOURCEANDSINK".to_string()),
+                location_feet: None,
+                direction: None,
+                system_type: Some(crate::native_connectors::CABLE_CARRIER_SYSTEM.to_string()),
+            });
+        }
         let mut ends = [join.carrier, join.equipment];
         ends.sort();
         let [(a, a_id, a_index), (b, b_id, b_index)] = ends;
