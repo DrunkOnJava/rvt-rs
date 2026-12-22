@@ -4,7 +4,7 @@
 //! (Revit 2024; CC BY-SA 4.0, <https://cris.vtt.fi/en/publications/bim-files-to-download/>)
 //! has walls that rvt-rs drew through the columns joined to them. The boxes and
 //! volumes below are Revit's own, in feet, read from the bodies of its IFC4
-//! export.
+//! export. None of the four walls has a door or window.
 //!
 //! Runs against `RVT_NORDIC_LCA_DIR`, a folder holding that `.rvt`. Skips when
 //! absent.
@@ -26,10 +26,10 @@ const REVIT_WALLS: [(&str, [f64; 3], [f64; 3], f64); 4] = [
         318.8914,
     ),
     (
-        "2114950",
-        [163.1519, 33.9567, 182.0866],
-        [192.0233, 34.4488, 194.3898],
-        96.3137,
+        "1445086",
+        [259.7726, 33.9567, 182.0866],
+        [279.9498, 34.4488, 194.3898],
+        114.2209,
     ),
     // Two that end at a column, and ran 1.31 ft into it.
     (
