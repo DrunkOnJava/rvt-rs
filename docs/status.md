@@ -1575,6 +1575,14 @@ RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elemen
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
+**RE-545 (2026-12-22)** splits a family's type on Revit 2015 to 2023 files as Revit's export
+does: one type object for each symbol that draws its instances, and one for each instance
+with a shape of its own. A Revit 2018 project has 353, as in Revit 2018's own export, where
+it had 107. A door type is one for each side, so it can say which way it opens, as from
+2024 on. Up to Revit 2021 most of these GlobalIds are ones Revit makes up for each export,
+and a door's or window's of 2022 and 2023 is rvt-rs's own
+(`reports/element-framing/RE-545-older-files-types-by-symbol.md`).
+
 **RE-542 (2026-12-22)** gives a door type the `OperationType` Revit's export gives it, such
 as `SINGLE_SWING_LEFT`. rvt-rs wrote `NOTDEFINED` on every one. In ten files with
 Revit's exports all 859 doors whose operation those say have it, and none has one they

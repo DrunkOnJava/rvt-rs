@@ -19,6 +19,9 @@
 //! - the family is the `Family` record the master symbol's `m_familyId` names,
 //!   and its name `Family.m_name`.
 //!
+//! [`original_symbols`] reads the symbol that draws each instance, by which Revit's export
+//! splits a type into its type objects (RE-545).
+//!
 //! An ElementId is read in either shape the schema saves it, `{"m_id":{"m_id64":n}}`
 //! from Revit 2024 and `{"m_id":{"m_id":n}}` before (RE-280).
 
@@ -173,4 +176,73 @@ pub fn instance_types(
             ))
         })
         .collect())
+}
+
+/// What [`original_symbols`] reads of an instance's record.
+const DRAWN_BY_FIELDS: &[&str] = &["m_id", "m_masterSymbolId", "m_symbolId"];
+
+/// What draws a family instance (RE-545).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DrawnBy {
+    /// Its type, the symbol its record names in `m_masterSymbolId`.
+    pub master: u64,
+    /// The symbol that draws it, Revit's original symbol: the one its `InstanceInfo` names,
+    /// which is its type or a variant Revit made of it for a wall's thickness, a side or a
+    /// size.
+    pub symbol: u64,
+    /// Whether it keeps a copy of its shape for itself, as a column a slab cuts does: its
+    /// record has a `CopyGeomToInstGStep`.
+    pub own_shape: bool,
+}
+
+/// What draws each of `instances`, family instances' ElementIds. One whose record is not a
+/// `FamilyInstance`, or doesn't name its type and one symbol, is left out.
+pub fn original_symbols(
+    rf: &mut RevitFile,
+    instances: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeMap<u64, DrawnBy>> {
+    let mut drawn_by = BTreeMap::new();
+    if instances.is_empty() {
+        return Ok(drawn_by);
+    }
+    let options = native_document::Options {
+        selected_ids: instances.clone(),
+        graph_classes: Some(BTreeSet::from(["FamilyInstance".to_string()])),
+        graph_fields: Some(|class| (class == "FamilyInstance").then_some(DRAWN_BY_FIELDS)),
+        releases: native_document::NATIVE_RELEASES,
+        ..native_document::Options::default()
+    };
+    native_document::extract_graphs(rf, &options, |record| {
+        let (Some("FamilyInstance"), Some(graph)) =
+            (record.class_name.as_deref(), record.graph.as_ref())
+        else {
+            return Ok(());
+        };
+        let of_class = |class: &'static str| {
+            graph
+                .objects
+                .iter()
+                .filter(move |object| object.class_name == class)
+        };
+        let mut symbols = of_class("InstanceInfo").map(|info| {
+            info.fields
+                .get("m_symbolId")
+                .and_then(identifier_u64)
+                .filter(|symbol| *symbol != 0)
+        });
+        if let (Some(master), Some(Some(symbol)), None) = (
+            root_id(graph, "m_masterSymbolId"),
+            symbols.next(),
+            symbols.next(),
+        ) {
+            let drawn = DrawnBy {
+                master,
+                symbol,
+                own_shape: of_class("CopyGeomToInstGStep").next().is_some(),
+            };
+            drawn_by.insert(record.identity.element_id, drawn);
+        }
+        Ok(())
+    })?;
+    Ok(drawn_by)
 }
