@@ -33,7 +33,17 @@ A material's transparency is written in whole percent, as in Revit's exports: it
 
 ## 4. What it gives
 
-TABLE547
+Elements in rvt-rs's export and in Revit's, and those with exactly Revit's materials:
+
+| | elements | before | after |
+|---|---:|---:|---:|
+| `rst_advanced` 2019 | 920 | 288 | 366 |
+| `rst_basic` 2024 and 2026, each | 816 | 596 | 635 |
+| Snowdon Towers Structural | 1,261 | 1,240 | 1,249 |
+| `modelo_bim` 2023 | 37 | 31 | 35 |
+| the other 13 projects | 41,949 | 40,003 | 40,003 |
+
+None of them lost Revit's.
 
 Every material Revit's exports style has Revit's colour and transparency, 210 of 210.
 
