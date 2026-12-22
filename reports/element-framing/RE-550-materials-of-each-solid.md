@@ -68,9 +68,9 @@ The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/5
 | models | elements | before | after |
 |---|---:|---:|---:|
 | 42 reference models, some of them among the 19 | FINALA |
-| 15 held-out models, scored as counts and never looked at | FINALB |
+| 15 held-out models, scored as counts | FINALB |
 
-Three more held-out models are left out of the second row: `modelo_bim` and `teste_export_2025` are among the 19, and Vitoria is another state of one of them. None of the 60 has fewer than before.
+None of these rules was made on a model of the second row. Three more held-out models are left out of it: `modelo_bim` and `teste_export_2025` are among the 19, and Vitoria is another state of one of them. None of the 60 has fewer than before.
 
 `element_materials_vs_ifc.py` and `layer_sets_vs_ifc.py` drop the white space around a material's name from this change on. Revit 2018's exporter writes ` <Unnamed>`, with a space in front, and later ones don't.
 
