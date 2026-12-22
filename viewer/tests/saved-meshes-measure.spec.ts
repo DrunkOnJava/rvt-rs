@@ -95,6 +95,8 @@ interface Measurement {
   buildingElements: number;
   doors: number;
   windows: number;
+  /** Elements that say where their body comes from, or that they have none. */
+  bodies: number;
   savedMeshBodies: number;
   boundingBoxBodies: number;
 }
@@ -180,9 +182,21 @@ async function read(
     buildingElements: exported.building_elements,
     doors: exported.by_ifc_type.IFCDOOR ?? 0,
     windows: exported.by_ifc_type.IFCWINDOW ?? 0,
+    bodies: Object.values(exported.body_sources ?? {}).reduce((sum, count) => sum + count, 0),
     savedMeshBodies: exported.body_sources?.saved_graphics_mesh ?? 0,
     boundingBoxBodies: exported.bounding_box_bodies ?? 0,
   };
+}
+
+// The option changes how elements are drawn, never which are there: each has one
+// body source either way. A saved mesh takes the place of a box, of a body built
+// for a wall or a beam, or of nothing, on a railing, which is never drawn as its
+// box (#1635).
+function expectSameElements(off: Measurement, on: Measurement): void {
+  expect(off.savedMeshBodies).toBe(0);
+  expect(on.buildingElements).toBe(off.buildingElements);
+  expect(on.bodies).toBe(off.bodies);
+  expect(on.boundingBoxBodies).toBeLessThanOrEqual(off.boundingBoxBodies);
 }
 
 function loadReport(): Report | null {
@@ -335,12 +349,7 @@ for (const [index, model] of models.entries()) {
 
     const off = runs.get(false)!;
     const on = runs.get(true)!;
-    // Off keeps every box.
-    expect(off.savedMeshBodies).toBe(0);
-    // On replaces boxes one for one: the elements are the same, and the boxes
-    // that went are the meshes that came.
-    expect(on.buildingElements).toBe(off.buildingElements);
-    expect(off.boundingBoxBodies - on.boundingBoxBodies).toBe(on.savedMeshBodies);
+    expectSameElements(off, on);
     if (model.drawsSavedMeshes) expect(on.savedMeshBodies).toBeGreaterThan(0);
   });
 }
@@ -378,10 +387,7 @@ toggleTest('the toggle reopens the open file with the option changed', async ({ 
   await expect(toggle).not.toBeChecked();
   await expect(page.locator('#file-meta')).toContainText(coreInterior.file);
   const withoutMeshes = await read(page, coreInterior, false, 0);
-  expect(withoutMeshes.savedMeshBodies).toBe(0);
-  expect(withoutMeshes.boundingBoxBodies - withMeshes.boundingBoxBodies).toBe(
-    withMeshes.savedMeshBodies,
-  );
+  expectSameElements(withoutMeshes, withMeshes);
 
   // On again draws the same meshes.
   await toggle.check();
