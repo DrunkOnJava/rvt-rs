@@ -15,7 +15,7 @@ An MEP model groups its spaces into the zones its air handling serves. Revit's I
 
 A zone is a `ZoneElement` record. It lists its spaces in `m_spaceIds`, and its name is a saved built-in parameter of its own (-1114300).
 
-Each file has 53. Revit leaves out two: the project's default zone (`m_bDefault`), which holds the spaces put in no other, and one without a space.
+`rme_basic` and `rme_advanced` are one building with the same 53 zones. Revit leaves out two: the project's default zone (`m_bDefault`), which holds the spaces put in no other, and one without a space.
 
 ## 3. What is written
 
