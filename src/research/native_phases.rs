@@ -98,6 +98,9 @@ pub struct PhaseFilter {
     /// The placed rooms in [`Self::room_fallback`]'s phase, each counted once:
     /// the rooms the fallback brings in. Zero when there is no fallback.
     pub room_fallback_rooms: usize,
+    /// The rooms and MEP spaces that an element of a linked model bounds, by
+    /// ElementId (RE-528). Read here because this pass holds every such record.
+    pub(crate) bounded_by_link: BTreeSet<u64>,
     /// Why the phases could not be read, where a read of a release the
     /// native record path reads failed. The filter is empty then, so the
     /// export writes every element, and the export diagnostics say so.
@@ -398,6 +401,7 @@ pub fn compute_phase_filter(rf: &mut RevitFile) -> anyhow::Result<PhaseFilter> {
     let mut names: BTreeMap<i64, String> = BTreeMap::new();
     let mut phases: Vec<(u64, i64, i64)> = Vec::new();
     let mut rooms: BTreeMap<u64, Option<i64>> = BTreeMap::new();
+    let mut bounded_by_link: BTreeSet<u64> = BTreeSet::new();
     native_document::extract_graphs(rf, &options, |record| {
         if let Some(base) = &record.base {
             if base.created_phase_id != -1 {
@@ -440,6 +444,9 @@ pub fn compute_phase_filter(rf: &mut RevitFile) -> anyhow::Result<PhaseFilter> {
                 phases.push((id, created, phase("m_demolishedPhaseId").unwrap_or(-1)));
             }
             agree(&mut rooms, id, phase("m_phaseId").filter(|p| *p != -1));
+            if record.graph.as_ref().is_some_and(names_linked_bound) {
+                bounded_by_link.insert(id);
+            }
             return Ok(());
         }
         let fields = &root.fields;
@@ -475,7 +482,29 @@ pub fn compute_phase_filter(rf: &mut RevitFile) -> anyhow::Result<PhaseFilter> {
         room_phases,
         room_fallback,
         room_fallback_rooms,
+        bounded_by_link,
         read_error: None,
+    })
+}
+
+/// Whether anything that bounds a `RoomElem`, a `RoomBoundingItem` or an entry of its
+/// `m_volumeBoundingElems`, is an element of a linked model: its `m_linkRef` is then that
+/// element's id in the link, and -1 for an element of the file itself.
+fn names_linked_bound(graph: &crate::native_parameters::ObjectGraph) -> bool {
+    use crate::graph_value::Fv;
+    let linked = |item: &Fv| {
+        item.get("m_linkRef")
+            .and_then(|id| id.get("m_id64").or_else(|| id.get("m_id")))
+            .and_then(Fv::as_i64)
+            .is_some_and(|id| id != -1)
+    };
+    graph.objects.iter().any(|object| {
+        linked(&object.fields)
+            || object
+                .fields
+                .get("m_volumeBoundingElems")
+                .and_then(Fv::as_array)
+                .is_some_and(|items| items.iter().any(linked))
     })
 }
 
