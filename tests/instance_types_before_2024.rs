@@ -48,6 +48,10 @@ fn rac_basic_2023_furniture_and_fixtures_have_their_types() {
     assert_typed(&step, lavatory, 698859);
     let chair = "Seating - Artemis - Lounge chair:Seating - Artemis - Lounge chair";
     assert_typed(&step, chair, 735739);
+    // RE-534: a building pad's, from its own record too.
+    for pad in [490319, 523064] {
+        assert_typed(&step, "Pad:Pad 2", pad);
+    }
     for untyped in ["'PlumbingFixture-", "'Furniture-"] {
         assert!(!step.contains(untyped), "{untyped} has no type");
     }
