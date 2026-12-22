@@ -1,4 +1,4 @@
-# RE-547: site model lines as an IFC `FootPrint` representation, behind an option
+# RE-552: site model lines as an IFC `FootPrint` representation, behind an option
 
 **Date:** 2026-12-22
 **Issues:** #2424.
