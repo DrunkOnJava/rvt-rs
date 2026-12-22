@@ -470,8 +470,8 @@ fn native_ends(
 /// join list or a T joint gave that end. It names the wall it stops at or runs
 /// through only where one perpendicular wall alone decides it; at a corner
 /// where several do, or where it meets a wall that continues it flush, there
-/// is no one partner and none is named. Two single-layer walls that meet at a
-/// mitre get the slanted end it makes, along their exterior-side and
+/// is no one partner and none is named. Two walls of the same layers that meet at
+/// a mitre get the slanted end it makes, along each layer's exterior-side and
 /// interior-side edges, and no partner.
 pub(super) fn attach_wall_corner_reaches(
     walls: &mut [DecodedElement],
@@ -494,7 +494,7 @@ pub(super) fn attach_wall_corner_reaches(
             continue;
         };
         for (slot, cut) in reaches.iter().enumerate() {
-            let Some(cut) = *cut else {
+            let Some(cut) = cut.clone() else {
                 continue;
             };
             let replaced = [
@@ -539,7 +539,7 @@ pub(super) fn attach_wall_corner_reaches(
                 joins::CornerEnd::Mitre(edges) => {
                     wall.fields.push((
                         WALL_JOIN_LAYER_EDGE_REACH_FIELDS[slot].into(),
-                        InstanceField::Vector(edges.into_iter().map(float).collect()),
+                        InstanceField::Vector(edges.into_iter().flatten().map(float).collect()),
                     ));
                 }
             }
