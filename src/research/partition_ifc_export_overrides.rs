@@ -331,6 +331,28 @@ fn export_parameter_value(buf: &[u8], at: usize, key: i64) -> Option<String> {
     Some(value)
 }
 
+/// The value a family gives one of the export parameters of its types, where `hit`
+/// is the parameter's id in the type's `FamilyParams` (RE-536): there the value stands
+/// before the id, `u32 n · n UTF-16 units · f64 · i32 · i64 ElementId · i64
+/// BuiltInParameter`, and a text's number, integer and ElementId are 0, 0 and -1. A
+/// family that leaves the parameter empty has `n` 0, which is no value.
+fn family_parameter_value(buf: &[u8], hit: usize, key: i64) -> Option<String> {
+    const NO_NUMBERS: [u8; 20] = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    ];
+    let end = hit.checked_sub(NO_NUMBERS.len())?;
+    if buf.get(end..hit)? != NO_NUMBERS {
+        return None;
+    }
+    // No unit of an identifier is as small as a length can be, so at most one length
+    // stands exactly its own number of units before the end.
+    (1..=MAX_VALUE_CHARS).find_map(|units| {
+        let at = end.checked_sub(4 + units * 2)?;
+        (le_bytes::u32_at(buf, at)? as usize == units)
+            .then(|| export_parameter_value(buf, at, key))?
+    })
+}
+
 /// Every IFC export parameter in one inflated partition, by the ElementId
 /// whose serialised data holds it (RE-45).
 ///
@@ -343,6 +365,9 @@ fn export_parameter_value(buf: &[u8], at: usize, key: i64) -> Option<String> {
 /// be declared in `Global/ElemTable`. A key an element sets to two
 /// different values is dropped. Revit 2024 and later read the owner from
 /// the data object instead ([`find_export_parameters_in_objects`]).
+///
+/// A family whose own parameters include one of them gives it to each of its types in
+/// the type's `FamilyParams` instead, the value before the id (RE-536).
 pub fn find_export_parameters(
     buf: &[u8],
     header: &[u8; 10],
@@ -418,7 +443,9 @@ fn collect_export_parameters(
         IFC_EXPORT_PREDEFINEDTYPE_TYPE,
     ] {
         for hit in memchr::memmem::find_iter(buf, &key.to_le_bytes()) {
-            let Some(value) = export_parameter_value(buf, hit + 8, key) else {
+            let Some(value) = export_parameter_value(buf, hit + 8, key)
+                .or_else(|| family_parameter_value(buf, hit, key))
+            else {
                 continue;
             };
             let Some(owner) = owner_of(hit).filter(|owner| declared.contains(owner)) else {
