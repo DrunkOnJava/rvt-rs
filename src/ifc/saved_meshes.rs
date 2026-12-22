@@ -63,15 +63,15 @@ use super::export_content::{
     BEAM_AXIS_BODY_SOURCE, BEAM_BOX_BODY_SOURCE, INSTANCE_ORIENTED_BODY_SOURCE,
     INSTANCE_TURNED_BODY_SOURCE, RECORD_BBOX_BODY_SOURCE, SAVED_MESH_ELEMENT_ID_SHARED,
     SAVED_MESH_NO_GRAPHICS, SAVED_MESH_NO_MESH, SAVED_MESH_NO_TRIANGLES,
-    SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_OFFERED_PREFIX, SAVED_MESH_PARTIAL_PREFIX,
-    SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY, SPACE_OUTLINE_SAVED_MESH,
-    SPACE_OUTLINE_SOURCE_PROPERTY, SPACE_OUTLINE_STORED_SOLID, SPACE_OUTLINE_STORED_SOLID_EDGES,
-    SPACE_OUTLINE_STORED_SOLID_FACES, WALL_BASE_REFUSAL_PROPERTY, WALL_BASE_SOURCE_PROPERTY,
-    WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY, WALL_END_REFUSAL_PROPERTY,
-    WALL_END_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY, WALL_PROFILE_CUT_PROPERTY,
-    WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY, WALL_PROFILE_TOP_PROPERTY,
-    WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE, WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE,
-    WALL_TOP_STUB_PROPERTY,
+    SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_CLOSED, SAVED_MESH_NOT_OFFERED_PREFIX,
+    SAVED_MESH_PARTIAL_PREFIX, SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY,
+    SPACE_OUTLINE_SAVED_MESH, SPACE_OUTLINE_SOURCE_PROPERTY, SPACE_OUTLINE_STORED_SOLID,
+    SPACE_OUTLINE_STORED_SOLID_EDGES, SPACE_OUTLINE_STORED_SOLID_FACES, WALL_BASE_REFUSAL_PROPERTY,
+    WALL_BASE_SOURCE_PROPERTY, WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY,
+    WALL_END_REFUSAL_PROPERTY, WALL_END_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY,
+    WALL_PROFILE_CUT_PROPERTY, WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY,
+    WALL_PROFILE_TOP_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
+    WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE, WALL_TOP_STUB_PROPERTY,
 };
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
 use super::mesh_volume::{
@@ -244,6 +244,44 @@ const EXACT_SPACE_OUTLINES: [&str; 3] = [
     SPACE_OUTLINE_STORED_SOLID_FACES,
     SPACE_OUTLINE_STORED_SOLID_EDGES,
 ];
+
+/// Why the room at `index` keeps the block its outline draws, `None` where its saved
+/// mesh stands for it (RE-529). An outline that is only approximate yields to a
+/// closed mesh alone: on the BIM4LCA office at permit an open one lacks the notch of
+/// a column that room 2302311's approximate outline has, as Revit's does.
+fn room_mesh_refusal(
+    model: &IfcModel,
+    index: usize,
+    meshes: &GraphicsMeshes,
+    strict: bool,
+) -> Option<String> {
+    if let Some(partial) = partial_refusal(meshes, strict) {
+        return Some(partial);
+    }
+    if meshes.primitives.is_empty() {
+        return Some(SAVED_MESH_NO_MESH.to_string());
+    }
+    let Some(IfcEntity::BuildingElement {
+        property_set: Some(set),
+        ..
+    }) = model.entities.get(index)
+    else {
+        return Some(SAVED_MESH_NO_MESH.to_string());
+    };
+    let (vertices, triangles) = local_mesh(&meshes.primitives, [0.0; 3], None);
+    let stands =
+        has_exact_outline(&set.properties) || closed_mesh_volume(&vertices, &triangles).is_some();
+    (!stands).then(|| SAVED_MESH_NOT_CLOSED.to_string())
+}
+
+/// Whether a space's outline is Revit's own ([`EXACT_SPACE_OUTLINES`]).
+fn has_exact_outline(properties: &[Property]) -> bool {
+    properties.iter().any(|property| {
+        property.name == SPACE_OUTLINE_SOURCE_PROPERTY
+            && matches!(&property.value, PropertyValue::Text(source)
+                if EXACT_SPACE_OUTLINES.contains(&source.as_str()))
+    })
+}
 
 /// Whether an element of `ifc_type` with `properties` is drawn as a box that
 /// the pass can replace with its saved mesh: its record's box, a beam's box
@@ -934,7 +972,9 @@ fn attach_impl(
         control,
         recovery,
         |element| {
-            if by_id.contains_key(&element.identity.element_id) {
+            if by_id.contains_key(&element.identity.element_id)
+                || rooms.contains_key(&element.identity.element_id)
+            {
                 seen.insert(element.identity.element_id);
             }
             let category = u32::try_from(element.identity.element_id)
@@ -1095,11 +1135,12 @@ fn attach_impl(
                 return Ok(());
             }
             if let Some([index]) = rooms.get(&element.identity.element_id).map(Vec::as_slice) {
-                if !element.meshes.primitives.is_empty()
-                    && partial_refusal(&element.meshes, strict).is_none()
-                {
-                    report.candidates += 1;
-                    mesh_body = Some([*index]);
+                match room_mesh_refusal(model, *index, &element.meshes, strict) {
+                    None => {
+                        report.candidates += 1;
+                        mesh_body = Some([*index]);
+                    }
+                    Some(why) => refusals.push((*index, why)),
                 }
             }
             let indices: &[usize] = match &mesh_body {
@@ -1261,11 +1302,7 @@ fn attach_impl(
                 plate_widths.push((*index, width));
             }
             // The outline of an uneven room is still its stored solid's (RE-529).
-            let outlined = set.properties.iter().any(|property| {
-                property.name == SPACE_OUTLINE_SOURCE_PROPERTY
-                    && matches!(&property.value, PropertyValue::Text(source)
-                        if EXACT_SPACE_OUTLINES.contains(&source.as_str()))
-            });
+            let outlined = has_exact_outline(&set.properties);
             for property in &mut set.properties {
                 if property.name == "BodySource" {
                     property.value = PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into());
@@ -1309,7 +1346,7 @@ fn attach_impl(
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
-    for (id, indices) in &by_id {
+    for (id, indices) in by_id.iter().chain(&rooms) {
         if !seen.contains(id) {
             refusals.extend(
                 indices

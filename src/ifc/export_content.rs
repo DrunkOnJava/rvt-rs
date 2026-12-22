@@ -5681,6 +5681,10 @@ pub const SAVED_MESH_NO_GRAPHICS: &str = "no_saved_graphics";
 /// no surface and report nothing they could not read.
 pub const SAVED_MESH_NO_MESH: &str = "no_saved_mesh";
 
+/// [`SAVED_MESH_REFUSAL_PROPERTY`] of a room whose outline is approximate and whose
+/// saved mesh is no closed solid (RE-529).
+pub const SAVED_MESH_NOT_CLOSED: &str = "not_a_closed_solid";
+
 /// [`SAVED_MESH_REFUSAL_PROPERTY`] of an element whose saved mesh holds no
 /// triangle.
 pub const SAVED_MESH_NO_TRIANGLES: &str = "no_triangles";
