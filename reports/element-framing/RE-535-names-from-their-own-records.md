@@ -36,4 +36,17 @@ RE-67 found a model text's type by its font, on Revit 2024 alone. This reads it 
 
 ## 4. What it gives
 
-RESULT
+Names that weren't Revit's and are now:
+
+| model | names |
+|---|---:|
+| `rme_basic`, `rme_advanced` | 38 each, the last ones |
+| Snowdon Towers Electrical (local only) | 195 of 200 |
+| BIM4LCA office, each of four files | 52 |
+| BIM4LCA housing, each of four files | 41 |
+| RE1 Electrical | 1 of 3 |
+| three held-out projects | 13, 6 and 2, all that were left on proxies |
+
+No name that was Revit's changed.
+
+FULLRUN
