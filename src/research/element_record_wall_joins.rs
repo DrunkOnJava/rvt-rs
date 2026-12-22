@@ -591,9 +591,10 @@ pub fn butt_joins(
 }
 
 /// Whether the butt join at `wall`'s end `slot` lists `wall` before `other`, the
-/// one other wall in it at `wall`'s height, which also joins by its end. The walls
-/// it lists above and below don't count. `None` for any other join, and where the
-/// height of a wall it lists isn't known.
+/// one other wall in it at `wall`'s height whose line ends at the joint too. The walls
+/// it lists above and below don't count, nor does one that ends beside the joint, as
+/// a partition does that stops at a corner of two outside walls. `None` for any other
+/// join, and where the line of a wall it lists isn't known.
 fn listed_first(
     ends: &NativeEnds,
     slot: usize,
@@ -601,10 +602,16 @@ fn listed_first(
     other: &WallLine,
     lines: &[&WallLine],
 ) -> Option<bool> {
+    let point = [wall.start, wall.end][slot];
     let mut members = Vec::new();
     for &(id, end) in ends.members[slot].as_ref()? {
         let line = lines.iter().find(|line| line.element_id == id)?;
-        if wall.top_feet.min(line.top_feet) - wall.base_feet.max(line.base_feet) > JOIN_EPS_FEET {
+        let shared = wall.top_feet.min(line.top_feet) - wall.base_feet.max(line.base_feet);
+        let beside = end <= 1 && {
+            let joint = if end == 0 { line.start } else { line.end };
+            (joint[0] - point[0]).hypot(joint[1] - point[1]) > JOIN_EPS_FEET
+        };
+        if shared > JOIN_EPS_FEET && !beside {
             members.push((id, end));
         }
     }
@@ -1366,7 +1373,8 @@ pub enum CornerEnd {
 /// meet: half the other wall's thickness past the line's end along the outer
 /// edge, and as much short of it along the inner. Every layer of a wall ends on
 /// that line. It's read where both walls have one layer, or the same layers from the
-/// outer corner to the inner.
+/// outer corner to the inner. A wall of the join whose line ends beside the joint is
+/// passed over.
 pub fn corner_joins(
     walls: &[WallLine],
     native: &BTreeMap<u32, NativeEnds>,
@@ -1485,11 +1493,12 @@ fn corner_end(
     }
     let itself = itself?;
     if mitred {
-        let [first, second] = corner[..] else {
-            return None;
-        };
-        let other = if itself == 0 { second } else { first };
-        return mitre_end(wall, into, &other, by_id.get(&other.id)?);
+        // A wall that ends beside the joint takes no part in it.
+        let mut others = corner
+            .iter()
+            .filter(|member| member.on_line && member.meets != Meets::Itself);
+        let other = others.next().filter(|_| others.next().is_none())?;
+        return mitre_end(wall, into, other, by_id.get(&other.id)?);
     }
     if corner.len() < 3 || !corner.iter().any(|member| member.meets == Meets::Across) {
         return None;
