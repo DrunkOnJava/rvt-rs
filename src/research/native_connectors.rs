@@ -33,8 +33,18 @@ fn element_id(value: &crate::graph_value::Fv) -> Option<u64> {
 }
 
 /// The domains whose connectors Revit's export writes ports for: HVAC,
-/// electrical and piping.
+/// electrical and piping. Of those in [`CABLE_CARRIER_DOMAIN`] it writes a
+/// conduit's or cable tray's own and its fittings', and no equipment's (RE-169,
+/// RE-526).
 const PORT_DOMAINS: std::ops::RangeInclusive<i64> = 1..=3;
+
+/// Revit's `Domain` of a cable tray or conduit connector.
+pub const CABLE_CARRIER_DOMAIN: i64 = 4;
+/// The IFC4 `PredefinedType` and `SystemType` Revit's exports give every port of a
+/// conduit, a cable tray and their fittings, `SOURCEANDSINK` all: 1,451 of 1,451 on
+/// `rme_basic`, `rme_advanced` and Snowdon Towers Electrical (RE-526).
+pub const CABLE_CARRIER_PORT: &str = "CABLECARRIER";
+pub const CABLE_CARRIER_SYSTEM: &str = "CONVEYING";
 
 /// The connection type of a connector reference that is a join (RE-171);
 /// type 4 names the connector's system.
@@ -44,13 +54,13 @@ const JOIN: u64 = 1;
 /// (#828): HVAC `DUCT`, electrical `CABLE`, piping `PIPE`, as Revit's IFC4
 /// export types the ports of the BIM4LCA office, and `NOTDEFINED` for an
 /// undefined domain, as Revit's exporter types it (revit-ifc
-/// `ConnectorExporter`; a cable tray or conduit connector, which it types
-/// `CABLECARRIER`, has no port, RE-169).
+/// `ConnectorExporter`).
 pub fn port_type_of_domain(domain: i64) -> &'static str {
     match domain {
         1 => "DUCT",
         2 => "CABLE",
         3 => "PIPE",
+        CABLE_CARRIER_DOMAIN => CABLE_CARRIER_PORT,
         _ => "NOTDEFINED",
     }
 }
@@ -287,8 +297,8 @@ fn calculations(graph: &crate::native_parameters::ObjectGraph) -> BTreeMap<u32, 
 pub struct ConnectorPorts {
     /// For each family instance whose symbol has connectors, the ports
     /// Revit's export writes for it, in the symbol's order: every connector
-    /// outside the cable tray and conduit domain, with its domain and flow
-    /// direction.
+    /// outside the cable tray and conduit domain, and in it those of
+    /// `carriers`, with its domain and flow direction.
     pub instances: BTreeMap<u64, Vec<InstancePort>>,
     /// Each duct's and pipe's connector's calculation, by ElementId and
     /// connector index: its direction, numbered as a family's Flow
@@ -298,12 +308,14 @@ pub struct ConnectorPorts {
 }
 
 /// The ports of `instances` (a family instance's ElementId and its
-/// symbol's) and the calculated directions of the connectors of `segments`
+/// symbol's), those of `carriers` being conduit and cable tray fittings, and the
+/// calculated directions of the connectors of `segments`
 /// (ducts and pipes), in one pass over the partitions. Errs where the native
 /// record path does not read the file's release.
 pub fn connector_ports(
     rf: &mut RevitFile,
     instances: &BTreeMap<u64, u64>,
+    carriers: &BTreeSet<u64>,
     segments: &BTreeSet<u64>,
 ) -> anyhow::Result<ConnectorPorts> {
     let mut connectors: BTreeMap<u64, (u64, Vec<i64>)> = BTreeMap::new();
@@ -419,7 +431,8 @@ pub fn connector_ports(
                 .iter()
                 .filter_map(|&index| {
                     let domain = *domains.get(&index)?;
-                    PORT_DOMAINS.contains(&domain).then_some(())?;
+                    let carrier = domain == CABLE_CARRIER_DOMAIN && carriers.contains(&instance);
+                    (PORT_DOMAINS.contains(&domain) || carrier).then_some(())?;
                     let index_u32 = u32::try_from(index).ok()?;
                     let calculation = calculations
                         .and_then(|c| c.get(&index_u32).copied())

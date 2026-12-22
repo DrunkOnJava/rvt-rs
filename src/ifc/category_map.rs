@@ -362,16 +362,63 @@ pub const MAPPINGS: &[Mapping] = &[
     // supertypes). The same export types them by the IFC4 entities these are:
     // `IfcCableCarrierSegmentType` (102 of 102), `IfcCableCarrierFittingType`
     // (74 of 74) and `IfcPipeSegmentType` with `PredefinedType` `GUTTER` (2 of
-    // 2). No IFC4 export of one is measured, so the occurrence's
-    // `PredefinedType` stays unset, as a pipe's does.
+    // 2). RE-526: Revit 2026's IFC4 exports of `rme_advanced` and Snowdon Towers
+    // Electrical, and Revit 2024's of `rme_basic`, write a conduit as
+    // `CONDUITSEGMENT` (19, 530 and 20) and the first its 17 cable trays as
+    // `CABLETRAYSEGMENT`, the 14 tray fittings like conduit fittings with
+    // `NOTDEFINED`.
     Mapping {
         revit_class: "Conduit",
         ifc_type: "IFCCABLECARRIERSEGMENT",
-        predefined_type: None,
+        predefined_type: Some("CONDUITSEGMENT"),
     },
     Mapping {
         revit_class: "ConduitFitting",
         ifc_type: "IFCCABLECARRIERFITTING",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "CableTray",
+        ifc_type: "IFCCABLECARRIERSEGMENT",
+        predefined_type: Some("CABLETRAYSEGMENT"),
+    },
+    Mapping {
+        revit_class: "CableTrayFitting",
+        ifc_type: "IFCCABLECARRIERFITTING",
+        predefined_type: None,
+    },
+    // RE-526: a flexible duct as Revit 2024's and 2026's IFC4 exports write all
+    // 113 of `rme_basic` and `rme_advanced` and 31 of Snowdon Towers HVAC.
+    Mapping {
+        revit_class: "FlexDuct",
+        ifc_type: "IFCDUCTSEGMENT",
+        predefined_type: Some("FLEXIBLESEGMENT"),
+    },
+    // RE-526: a pipe accessory, a valve or not (the 126 of Snowdon Towers
+    // Plumbing hold water meters), as Revit 2024's IFC4 export writes all 126.
+    Mapping {
+        revit_class: "PipeAccessory",
+        ifc_type: "IFCVALVE",
+        predefined_type: None,
+    },
+    // RE-526: a duct accessory and a communication device as Revit 2019's IFC4
+    // export of a contributor's MEP project writes them, all 1,805 and all 96
+    // (#2400).
+    Mapping {
+        revit_class: "DuctAccessory",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "CommunicationDevice",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    // RE-526: the 31 water heaters and 4 mains connections of Snowdon Towers
+    // Plumbing, as Revit 2024's IFC4 export writes them.
+    Mapping {
+        revit_class: "PlumbingEquipment",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
         predefined_type: None,
     },
     // #1989: Revit's IFC4 export writes a gutter whose own "Export to IFC As"
