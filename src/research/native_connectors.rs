@@ -90,17 +90,15 @@ const ELECTRICAL_SYSTEM_TYPE: i64 = -1_140_018;
 /// needed value is not read. An electrical connector whose description sets
 /// `Flow=Source` or `Flow=Sink` is exported with that direction by Revit;
 /// rvt-rs does not read the description (#834), so such a port is written
-/// `SOURCEANDSINK`. A connector in an Exhaust Air system (`system`, its
-/// calculation's `m_eSystemType`) is `SOURCEANDSINK` whatever its
-/// direction: every one of the 1,004 Exhaust Air ports of Revit's export of
-/// Snowdon Towers HVAC is (RE-371).
+/// `SOURCEANDSINK`. A duct connector whose air is `still` (RE-533) is
+/// `SOURCEANDSINK` whatever its direction.
 pub fn port_flow_direction(
     domain: i64,
     family: Option<i64>,
     calculated: Option<i64>,
-    system: Option<i64>,
+    still: bool,
 ) -> Option<&'static str> {
-    if !matches!(domain, 1 | 3) || system == Some(EXHAUST_AIR) {
+    if !matches!(domain, 1 | 3) || still {
         return Some("SOURCEANDSINK");
     }
     match family? {
@@ -112,6 +110,13 @@ pub fn port_flow_direction(
 /// The system classification of a connector in an Exhaust Air system, as a
 /// connector calculation's `m_eSystemType` numbers it (RE-371).
 pub const EXHAUST_AIR: i64 = 3;
+/// The classifications of air, Supply, Return and Exhaust.
+const AIR: [i64; 3] = [1, 2, EXHAUST_AIR];
+/// The bit of a duct system's `RbsHvacSystem.m_systemState` that is set on every
+/// one of Snowdon Towers HVAC's 148 systems and on none of `rme_basic`'s or
+/// `rme_advanced`'s (RE-533). What Revit's export says of the flagged systems is
+/// what working their flow out again on opening would give.
+const FLOW_TO_CALCULATE: i64 = 0x20;
 
 /// The IFC4 `SystemType` of a duct's or pipe's port (`IfcDistributionSystemEnum`)
 /// whose connector calculation's `m_eSystemType` is `system` (RE-371): the
@@ -262,11 +267,48 @@ fn family_connector_values(graph: &crate::native_parameters::ObjectGraph) -> BTr
 }
 
 /// What a connector's calculation holds: its direction (`m_eDirection`,
-/// RE-212) and its system's classification (`m_eSystemType`, RE-371).
+/// RE-212), its system's classification (`m_eSystemType`, RE-371), the system
+/// itself (`m_idSystem`) and whether anything flows through it (`m_dFlow`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Calculation {
     pub direction: Option<i64>,
     pub system_type: Option<i64>,
+    pub system: Option<i64>,
+    pub flows: Option<bool>,
+}
+
+/// Which duct systems carry air, for telling a connector whose air is still
+/// (RE-533). The file keeps the direction such a connector had, and Revit's
+/// export writes `SOURCEANDSINK`:
+///
+/// - with no flow in an Exhaust Air system, on all 1,004 such connectors of
+///   Snowdon Towers HVAC;
+/// - with no flow in a system that has some elsewhere and whose state says it is
+///   to be worked out again ([`FLOW_TO_CALCULATE`]), on all 219 there.
+///
+/// A connector in no system keeps its direction, as the two such Exhaust Air ones
+/// of `rme_basic` do.
+#[derive(Debug, Default)]
+struct Flows {
+    /// The systems a connector with some flow is in.
+    flowing: BTreeSet<i64>,
+    /// The systems whose flow is to be worked out again.
+    to_calculate: BTreeSet<i64>,
+}
+
+impl Flows {
+    fn still(&self, calculation: &Calculation) -> bool {
+        let (Some(kind), Some(system), Some(false)) = (
+            calculation.system_type,
+            calculation.system.filter(|system| *system > 0),
+            calculation.flows,
+        ) else {
+            return false;
+        };
+        AIR.contains(&kind)
+            && (kind == EXHAUST_AIR
+                || (self.to_calculate.contains(&system) && self.flowing.contains(&system)))
+    }
 }
 
 /// Each connector's calculation in a family instance's or a duct's or pipe's
@@ -305,6 +347,15 @@ fn calculations(graph: &crate::native_parameters::ObjectGraph) -> BTreeMap<u32, 
                 Calculation {
                     direction: value("m_eDirection"),
                     system_type: value("m_eSystemType"),
+                    system: calculation
+                        .fields
+                        .get("m_idSystem")
+                        .and_then(identifier_i64),
+                    flows: calculation
+                        .fields
+                        .get("m_dFlow")
+                        .and_then(|flow| flow.as_f64())
+                        .map(|flow| flow != 0.0),
                 },
             ))
         })
@@ -321,8 +372,8 @@ pub struct ConnectorPorts {
     pub instances: BTreeMap<u64, Vec<InstancePort>>,
     /// Each duct's and pipe's connector's calculation, by ElementId and
     /// connector index: its direction, numbered as a family's Flow
-    /// Direction, 1 In, 2 Out, 0 bidirectional (RE-212), and its system's
-    /// classification (RE-371).
+    /// Direction, 1 In, 2 Out, 0 bidirectional (RE-212) or still (RE-533), and its
+    /// system's classification (RE-371).
     pub segments: BTreeMap<(u64, u32), Calculation>,
 }
 
@@ -344,6 +395,7 @@ pub fn connector_ports(
     let mut family_values: BTreeMap<u64, BTreeMap<i64, i64>> = BTreeMap::new();
     let mut calculated: BTreeMap<u64, BTreeMap<u32, Calculation>> = BTreeMap::new();
     let mut segment_calculations: BTreeMap<(u64, u32), Calculation> = BTreeMap::new();
+    let mut flows = Flows::default();
     // Tracker: B79.
     // One pass reads the instances, their symbols, the segments and every
     // family:
@@ -355,7 +407,9 @@ pub fn connector_ports(
     selected.extend(segments.iter().copied());
     let options = native_document::Options {
         selected_ids: selected,
-        selected_classes: BTreeSet::from(["Family".to_string(), "FamilySymbol".to_string()]),
+        selected_classes: ["Family", "FamilySymbol", "RbsHvacSystem"]
+            .map(String::from)
+            .into(),
         // Revit 2015 to 2027 (RE-371): measured on Autodesk's MEP samples of
         // 2015 and 2019 against the same projects saved by 2024.
         releases: native_document::NATIVE_RELEASES,
@@ -413,6 +467,17 @@ pub fn connector_ports(
                 }
                 family_values.insert(id, family_connector_values(graph));
             }
+            Some("RbsHvacSystem") => {
+                let state = graph
+                    .objects
+                    .first()
+                    .and_then(|root| root.fields.get("m_systemState")?.as_i64());
+                if let (Some(state), Ok(system)) = (state, i64::try_from(id)) {
+                    if state & FLOW_TO_CALCULATE != 0 {
+                        flows.to_calculate.insert(system);
+                    }
+                }
+            }
             Some("FamilyInstance") if instances.contains_key(&id) => {
                 calculated.insert(id, calculations(graph));
                 // The symbol that draws the instance (RE-215), whose
@@ -436,6 +501,18 @@ pub fn connector_ports(
         }
         Ok(())
     })?;
+    flows.flowing = calculated
+        .values()
+        .flat_map(|by_index| by_index.values())
+        .chain(segment_calculations.values())
+        .filter(|calculation| calculation.flows == Some(true))
+        .filter_map(|calculation| calculation.system)
+        .collect();
+    for calculation in segment_calculations.values_mut() {
+        if flows.still(calculation) {
+            calculation.direction = Some(0);
+        }
+    }
     let instance_ports = instances
         .iter()
         .filter_map(|(&instance, symbol)| {
@@ -469,7 +546,7 @@ pub fn connector_ports(
                             domain,
                             value,
                             calculation.direction,
-                            calculation.system_type,
+                            flows.still(&calculation),
                         ),
                         system_type,
                         frame: drawn_frames.and_then(|f| f.get(&index)).copied(),
