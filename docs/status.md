@@ -1579,6 +1579,11 @@ Revit 2015 to 2023, as from 2024 on, with their names and types (#2395). On Auto
 2015, 2019 and 2023 samples every one of them is as on the same project's 2024 save
 (`reports/element-framing/RE-534-stairs-before-2024.md`).
 
+**RE-536 (2026-12-22)** reads the IFC class a family gives its types among its own
+parameters, which are stored in another form than a type's. On a held-out house all six
+plumbing fixtures have Revit's class and predefined type through it; no export of an open
+model changes (`reports/element-framing/RE-536-a-familys-own-export-class.md`).
+
 **RE-527 (2026-12-22)** reads an element's own record past the data an add-in stored on
 it (Extensible Storage) on Revit 2015 to 2020, where any such data in the file had
 hidden every record that holds some (#2394, #2395). On Autodesk's 2015 and 2019
