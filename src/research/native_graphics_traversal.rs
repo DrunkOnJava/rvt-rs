@@ -539,9 +539,7 @@ impl Walker<'_, '_> {
             | "GPolyline" | "GPoint" | "GBiFlipControl" | "GFlipControl" => {
                 self.result.excluded_non_surface_branches += 1
             }
-            "GText" => {
-                self.result.excluded_non_surface_branches += 1
-            }
+            "GText" => self.result.excluded_non_surface_branches += 1,
             other => return Err(format!("unsupported reachable graphics class {other}")),
         }
         Ok(())
@@ -583,7 +581,10 @@ impl Walker<'_, '_> {
         };
         let info = &self.graph.objects[info];
         info.class_name == "InstanceInfo"
-            && info.fields.get("m_GRepId").is_some_and(|id| id.as_u64() == Some(0))
+            && info
+                .fields
+                .get("m_GRepId")
+                .is_some_and(|id| id.as_u64() == Some(0))
             && read_transform(&info.fields["m_Trf"]).is_ok_and(|t| rotation(&t))
     }
     fn only_curves(&self, index: usize, walk: &mut CurveWalk) -> bool {
