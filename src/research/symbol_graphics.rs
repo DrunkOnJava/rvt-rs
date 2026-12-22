@@ -316,7 +316,7 @@ pub fn decode(graph: &ObjectGraph) -> SymbolGraphics {
         },
         conditions: HashMap::new(),
         chains: HashMap::from([(Vec::new(), 0)]),
-        solids: HashSet::new(),
+        walked: HashSet::new(),
     };
     if !graph.objects.is_empty() {
         walk.visit(0, &[], IDENTITY, 0, false, false);
@@ -330,8 +330,9 @@ struct Walk<'a> {
     /// Condition objects already in `out.conditions`, by object index.
     conditions: HashMap<usize, u32>,
     chains: HashMap<Vec<u32>, u32>,
-    /// Solids already read: a `Geometry` reached twice is read once.
-    solids: HashSet<usize>,
+    /// Objects already walked. Each is drawn once, where it is first met: a damaged file
+    /// may name one from many others, and its drawing would then never end.
+    walked: HashSet<usize>,
 }
 
 impl Walk<'_> {
@@ -409,6 +410,10 @@ impl Walk<'_> {
             self.note(index, "nesting limit");
             return;
         }
+        if !self.walked.insert(index) {
+            self.note(index, "met again");
+            return;
+        }
         let object = &self.graph.objects[index];
         let class = object.class_name.as_str();
         let flags = object.fields["m_GInfo"]["m_flags"].as_u64().unwrap_or(0);
@@ -427,9 +432,7 @@ impl Walk<'_> {
                 return;
             }
             "Geometry" => {
-                if self.solids.insert(index) {
-                    self.solid(index, &chain, matrix, not_printed, embedded);
-                }
+                self.solid(index, &chain, matrix, not_printed, embedded);
                 return;
             }
             "GInstance" => {
@@ -595,6 +598,9 @@ impl Walk<'_> {
 fn curve_points(class: &str, f: &Fv) -> Option<(PrimitiveKind, Vec<[f64; 3]>)> {
     let ends = f["m_endParams"].as_array()?;
     let (t0, t1) = (ends.first()?.as_f64()?, ends.get(1)?.as_f64()?);
+    if !(t0.is_finite() && t1.is_finite()) {
+        return None;
+    }
     if class == "GLine" {
         let o = vector(&f["m_origin"])?;
         let d = vector(&f["m_dirVec"])?;
@@ -608,8 +614,9 @@ fn curve_points(class: &str, f: &Fv) -> Option<(PrimitiveKind, Vec<[f64; 3]>)> {
     } else {
         t1
     };
-    // An empty range, or one that is not a number.
-    if a1.partial_cmp(&a0) != Some(std::cmp::Ordering::Greater) {
+    // An empty range, or one of more than a whole turn, which no curve needs and whose
+    // samples would have no bound.
+    if a1 <= a0 || a1 - a0 > 2.0 * std::f64::consts::PI + 1e-6 {
         return None;
     }
     let c = vector(&f["m_center"])?;
@@ -644,6 +651,10 @@ fn curve_points(class: &str, f: &Fv) -> Option<(PrimitiveKind, Vec<[f64; 3]>)> {
 /// A `GArc`'s circle and axes, placed by `matrix`.
 fn arc(fields: &Fv, matrix: &Transform) -> Option<Arc> {
     let ends = fields["m_endParams"].as_array()?;
+    let radius = fields["m_radius"].as_f64()?;
+    if !(radius.is_finite() && radius > 0.0) {
+        return None;
+    }
     let center = vector(&fields["m_center"])?;
     let at = apply(matrix, center);
     let turned = |axis: [f64; 3]| {
@@ -661,7 +672,7 @@ fn arc(fields: &Fv, matrix: &Transform) -> Option<Arc> {
         center: at,
         x: turned(vector(&fields["m_xVec"])?),
         y: turned(vector(&fields["m_yVec"])?),
-        radius: fields["m_radius"].as_f64()?,
+        radius,
         range: [ends.first()?.as_f64()?, ends.get(1)?.as_f64()?],
     })
 }
@@ -682,7 +693,8 @@ fn vector(value: &Fv) -> Option<[f64; 3]> {
     if items.len() != 3 {
         return None;
     }
-    Some([items[0].as_f64()?, items[1].as_f64()?, items[2].as_f64()?])
+    let vector = [items[0].as_f64()?, items[1].as_f64()?, items[2].as_f64()?];
+    vector.iter().all(|v| v.is_finite()).then_some(vector)
 }
 
 /// `m_Trf`: `m_3x3` rows and `m_or`.

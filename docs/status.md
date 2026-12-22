@@ -1575,7 +1575,7 @@ a type, all 383 with the type name of the same project's 2024 save, and no other
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
 **RE-542 (2026-12-22)** gives a door type the `OperationType` Revit's export gives it, such
-as `SINGLE_SWING_LEFT`. rvt-rs wrote `NOTDEFINED` on every one. On ten projects with
+as `SINGLE_SWING_LEFT`. rvt-rs wrote `NOTDEFINED` on every one. In ten files with
 Revit's exports all 859 doors whose operation those say have it, and none has one they
 don't say. Whole turns and double doors that swing both ways are left `NOTDEFINED`, since
 no export at hand holds one (`reports/element-framing/RE-542-door-operations.md`).

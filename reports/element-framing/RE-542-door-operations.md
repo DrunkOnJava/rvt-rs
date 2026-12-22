@@ -10,14 +10,14 @@
 
 ## 1. What was missing
 
-An `IfcDoorType` says how its doors work: `SINGLE_SWING_LEFT`, `DOUBLE_DOOR_SLIDING`. Revit's exports say it of 859 of the 1,202 doors of ten projects. rvt-rs wrote `NOTDEFINED` on every one.
+An `IfcDoorType` says how its doors work: `SINGLE_SWING_LEFT`, `DOUBLE_DOOR_SLIDING`. Revit's exports say it of 859 of the 1,202 doors in ten files. rvt-rs wrote `NOTDEFINED` on every one.
 
 ## 2. Where Revit's export takes it from
 
 revit-ifc's `DoorWindowInfo.cs` and `GeometryUtil.cs` (CLEANROOM.md source 5, read and cited, not copied) look in two places:
 
 - **text on the door's type**: a parameter named "Operation", or the built-in `DOOR_OPERATION_TYPE` (-1001211). On the housing 7 of 20 types hold one, `DOUBLE_DOOR_SLIDING` or `SLIDING_TO_RIGHT`, and are sliding doors with no swing to draw. On a door flipped one way and not the other, left and right change places;
-- else **the swing the type draws in plan**: the arcs, where each is hinged and how far it turns.
+- else **the swing the type draws in plan**: the arcs, where each is hinged and how far it turns. Only the type's own curves count, and only its own solids for the size of the door, not those of parts nested in it.
 
 ## 3. What the arcs say
 
@@ -28,11 +28,13 @@ Each family type has its saved graphics (`symbol_graphics`, #2288), arcs and all
 | the drawing | the type's, not the door's | a door set to 15 degrees by hand is drawn so, and Revit's export still sees 90 |
 | the plan | the first floor plan or structural plan of the Level of the type's first door, for all its doors | the sauna doors' whole circles are drawn at fine detail only. That plan is at medium, and Revit's export doesn't count them |
 | the cut | an arc drawn "only where cut" is seen where the plan's cut plane passes through the type as it stands at height zero | on `rac_advanced` a type first placed on the ground floor has its swing, one first placed two floors up has none. On Core Interior no type has one: all 132 doors are `NOTDEFINED` |
-| mirrored | the door's own drawing is the mirror image of its type's | in a plain wall that is `m_flippedX` and not `m_flippedY`, or the reverse. In a curtain wall 61 of 178 doors differ from that |
+| mirrored | the door's own drawing is the mirror image of its type's: every level arc runs the other way round | in a plain wall that is `m_flippedX` and not `m_flippedY`, or the reverse. In a curtain wall 61 of 178 doors differ from that |
 | left or right | the hinge is within half a foot of the door's left edge, or not | seven doors are "right" with the hinge 0.525 ft from it |
 | both ways | the arc's ends are on both sides of the wall's line | 26 office doors whose arc starts 2e-8 of its radius past the line are `DOUBLE_SWING_LEFT` or `_RIGHT`, though they are drawn as a quarter turn |
 
-A door's left edge is half its `OverallWidth` from its type's origin. In a curtain wall it is half the width of its largest solid.
+A door's left edge is half its `OverallWidth` from its type's origin. In a curtain wall it is half the largest width any of its type's solids has.
+
+An arc counts where it lies level and its hinge is within half a foot of the door's box, and it turns 30 to 170 degrees from the wall's line or crosses it with more than 60. A leaf narrower than half the door has a fixed one beside it (`SWING_FIXED_LEFT`). Arcs hinged in three places or more say nothing.
 
 The last two rows say what Revit's export says, not always how the door works. It is the value a reader of that export has, so it is the one written.
 
@@ -42,8 +44,9 @@ The `OperationType` of the `IfcDoorType`, where every door of the type object ha
 
 Nothing is said, and `NOTDEFINED` stays, where
 
-- a value is so near a limit that the exporter's own arithmetic decides (1e-6 ft or degrees);
-- a condition on an arc is of a kind not measured, or a record doesn't read;
+- a value is so near a limit that the exporter's own arithmetic decides: 1e-6 ft or degrees, and for an arc's end on the wall's line 1e-10 to 1e-8 of its radius;
+- a condition on an arc that counts is of a kind not measured, or a record doesn't read;
+- the type's text says `USERDEFINED`, or a door flipped one way and not the other has text for a fixed leaf, or stands in a curtain wall;
 - a parameter of the family's own names an operation, since which one is called "Operation" isn't read;
 - the arcs come to `REVOLVING` or `DOUBLE_DOOR_DOUBLE_SWING`: no export at hand holds one.
 
@@ -68,11 +71,11 @@ It was 0 of 859. RE1 Architecture (Revit 2025, exported to IFC2X3 by Revit 26.2)
 
 The exporter's versions agree with each other where one file was exported by several: the office by 24.0.5 and 24.3.60, and `rac_basic` by 24.3.60 and 2026.
 
-The read takes no measurable time: the office exports in 14 to 15 s of processor time with it and without.
+The read adds up to a second: Snowdon Towers Architectural exports in 18.8 s of processor time with it and 17.8 s without, the office in 15.2 s and 14.8 s (two runs each).
 
 FULLRUN
 
 ## 6. What is left
 
 - **A door type whose operation is typed into the family's own "Operation" parameter** is left `NOTDEFINED`.
-- **Windows** have the same attribute in their partitioning. Revit's exports at hand write `NOTDEFINED` there.
+- **Windows** have a like attribute, `PartitioningType`. Revit's exports at hand write `NOTDEFINED` there.

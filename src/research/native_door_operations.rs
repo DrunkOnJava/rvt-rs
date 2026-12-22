@@ -7,7 +7,8 @@
 //! copied). [`door_operations`] works out what that comes to from the file's own records:
 //!
 //! - **The drawing** is the type's saved graphics, not the door's. A door opened by hand
-//!   to 15 degrees is drawn that way; its type still draws 90.
+//!   to 15 degrees is drawn that way; its type still draws 90. What the parts nested in it
+//!   draw doesn't count: the exporter reads the type's own curves and solids.
 //! - **The plan** is the first floor or structural plan of a Level, and one plan serves a
 //!   whole type: that of its first door on a Level with one. It decides which arcs are
 //!   seen, since some are drawn at fine detail only, and some only where the plan's cut
@@ -28,8 +29,8 @@
 use crate::graph_value::Fv;
 use crate::native_json::{identifier_i64, identifier_u64};
 use crate::native_parameters::ObjectGraph;
-use crate::symbol_graphics::{self, Arc, BOUNDED_CURVE, Condition, PrimitiveKind};
-use crate::vector_math::cross;
+use crate::symbol_graphics::{self, Arc, BOUNDED_CURVE, Condition, PrimitiveKind, SymbolGraphics};
+use crate::vector_math::{cross, dot};
 use crate::{RevitFile, native_document};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -113,8 +114,11 @@ struct DrawnArc {
 
 /// A type's saved graphics, as far as the exporter reads them.
 struct Drawing {
-    /// Half the largest extent of its solids along each axis.
+    /// Along each axis, half the largest extent any of its solids has.
     half: [f64; 3],
+    /// Whether every face of those solids was read. One that wasn't may stand out of the
+    /// others.
+    whole_box: bool,
     arcs: Vec<DrawnArc>,
 }
 
@@ -157,29 +161,51 @@ fn shown(condition: &Condition, plan: &Plan) -> Option<bool> {
     if condition.negate {
         return None;
     }
-    let up = condition.direction.map(|direction| direction[2]);
+    // Up, down or level: how one that slopes is seen isn't measured.
+    let up = condition.direction.and_then(|direction| {
+        [1.0, 0.0, -1.0]
+            .into_iter()
+            .find(|way| (direction[2] - way).abs() < TOO_CLOSE)
+    });
     match (condition.class.as_str(), condition.comparison?) {
         // Seen from the side its direction points to: a plan looks down.
-        ("GConditionDir", 6) => Some(up? > 0.999_999),
-        ("GConditionDir", 7) => Some(up? < -0.999_999),
+        ("GConditionDir", 6) => Some(up? > 0.5),
+        ("GConditionDir", 7) => Some(up? < -0.5),
         ("GConditionInt", 3) if condition.parameter == Some(3) => {
             Some(plan.detail? == condition.value?)
         }
-        ("GConditionCut", 6) if up? > 0.999_999 => {
+        ("GConditionCut", 6) if up? > 0.5 => {
             let ([low, high], cut) = (condition.range?, plan.cut?);
             Some(!under(cut, low)? && under(cut, high)?)
         }
-        ("GConditionCut", 7) if up? > 0.999_999 => Some(false),
+        ("GConditionCut", 7) if up? > 0.5 => Some(false),
         _ => None,
     }
 }
 
+/// Whether two values are within [`REACH`] of each other, or `None` where that is too
+/// close to call.
+fn near(a: f64, b: f64) -> Option<bool> {
+    under((a - b).abs(), REACH)
+}
+
+/// Whether an arc lies level on axes of one length and square to each other, as every arc
+/// of a drawing does.
+fn is_level(arc: &Arc) -> bool {
+    let length = |v: [f64; 3]| dot(v, v).sqrt();
+    let square = (length(arc.x) - 1.0).abs() < 1e-9
+        && (length(arc.y) - 1.0).abs() < 1e-9
+        && dot(arc.x, arc.y).abs() < 1e-9;
+    square && (cross(arc.x, arc.y)[2].abs() - 1.0).abs() <= 1e-9
+}
+
 /// What `arcs` come to in a door whose box is `half` about its middle, with its left edge
-/// `shift` to the left of its type's origin; `None` where that is too close to call. The
-/// exporter's `REVOLVING` and `DOUBLE_DOOR_DOUBLE_SWING` are left out: no export at hand
-/// holds one it took from arcs.
+/// `shift` to the left of its type's origin; `None` where that is too close to call, or
+/// where it isn't known whether the plan shows an arc that counts. Each comes with whether
+/// it does. The exporter's `REVOLVING` and `DOUBLE_DOOR_DOUBLE_SWING` are left out: no
+/// export at hand holds one it took from arcs.
 fn swing(
-    arcs: &[&DrawnArc],
+    arcs: &[(&DrawnArc, Option<bool>)],
     half: [f64; 3],
     shift: f64,
     mirrored: bool,
@@ -188,9 +214,8 @@ fn swing(
     let mut leaves = [Leaf::default(); 2];
     let mut hinges: Vec<[f64; 2]> = Vec::new();
     let mut widest = 0.0_f64;
-    for DrawnArc { arc, whole, .. } in arcs {
-        let normal = cross(arc.x, arc.y)[2];
-        if (normal.abs() - 1.0).abs() > 1e-9 {
+    for (DrawnArc { arc, whole, .. }, seen) in arcs {
+        if *seen == Some(false) || !is_level(arc) {
             continue;
         }
         let across = turn * arc.center[0];
@@ -198,9 +223,10 @@ fn swing(
             continue;
         }
         if *whole {
-            return Some(None);
+            return (*seen).map(|_| None);
         }
-        // Where the arc ends, seen from its hinge: along the wall and out of it.
+        // Where the arc ends, seen from its hinge: along the wall and out of it. The
+        // exporter takes 1e-9 for nothing.
         let end = |t: f64| -> Option<[f64; 2]> {
             let (sin, cos) = t.sin_cos();
             let out = cos * arc.x[1] + sin * arc.y[1];
@@ -212,22 +238,30 @@ fn swing(
             Some([turn * (cos * arc.x[0] + sin * arc.y[0]), out])
         };
         let (a, b) = (end(arc.range[0])?, end(arc.range[1])?);
+        // The angle between its two ends, which is what the exporter takes too.
         let sweep = (a[0] * b[0] + a[1] * b[1])
             .clamp(-1.0, 1.0)
             .acos()
             .to_degrees();
+        let along_wall = |end: [f64; 2]| -> Option<bool> {
+            let off = (end[0].abs() - 1.0).abs();
+            ((off - 1e-4).abs() > TOO_CLOSE).then_some(off < 1e-4)
+        };
         let hinge = [across + shift, arc.center[1]];
-        let leaf = &mut leaves[usize::from(!under(hinge[0].abs(), REACH)?)];
+        let side = usize::from(!near(hinge[0], 0.0)?);
+        let mut leaf = leaves[side];
         if a[1] * b[1] < 0.0 && !under(sweep, 60.0)? {
             leaf.both_ways = true;
-        } else if !under(sweep, 30.0)?
-            && under(sweep, 170.0)?
-            && [a, b].iter().any(|end| (end[0].abs() - 1.0).abs() <= 1e-4)
+        } else if !under(sweep, 30.0)? && under(sweep, 170.0)? && (along_wall(a)? || along_wall(b)?)
         {
             // The exporter holds the leaf's free end against the arc's own Y axis, so the
             // way the family's author drew the arc counts beside the way it turns.
             let free = if a[1].abs() > b[1].abs() { a } else { b };
-            if free[1] * arc.y[1] * normal > 0.0 {
+            let way = free[1] * arc.y[1] * cross(arc.x, arc.y)[2];
+            if way.abs() < TOO_CLOSE {
+                return None;
+            }
+            if way > 0.0 {
                 leaf.one_way = true;
             } else {
                 leaf.other_way = true;
@@ -235,11 +269,15 @@ fn swing(
         } else {
             continue;
         }
+        // It counts, so whether the plan shows it has to be known.
+        (*seen)?;
+        leaves[side] = leaf;
         widest = widest.max(arc.radius);
-        if !hinges
-            .iter()
-            .any(|h| (h[0] - hinge[0]).abs() <= REACH && (h[1] - hinge[1]).abs() <= REACH)
-        {
+        let mut met = false;
+        for known in &hinges {
+            met |= near(known[0], hinge[0])? && near(known[1], hinge[1])?;
+        }
+        if !met {
             hinges.push(hinge);
         }
     }
@@ -267,37 +305,37 @@ fn swing(
 }
 
 impl Drawing {
+    /// `None` where any part that counts doesn't read.
     fn read(graph: &ObjectGraph) -> Option<Self> {
         let graphics = symbol_graphics::decode(graph);
-        let mut half = [0.0_f64; 3];
-        let mut arcs = Vec::new();
+        // A face that doesn't mesh is noted too, and is `whole_box`'s to say.
+        if graphics
+            .diagnostics
+            .iter()
+            .any(|note| !note.contains(": face: "))
+        {
+            return None;
+        }
+        let mut drawing = Self {
+            half: [0.0; 3],
+            whole_box: true,
+            arcs: Vec::new(),
+        };
         for primitive in graphics.primitives.iter().filter(|p| !p.embedded) {
             match primitive.kind {
                 PrimitiveKind::Solid => {
-                    let [first, last] = primitive.faces.map(|n| n as usize);
-                    let mut low = [f64::INFINITY; 3];
-                    let mut high = [f64::NEG_INFINITY; 3];
-                    for face in graphics.faces.get(first..last)? {
-                        let [first, last] = face.triangles.map(|n| n as usize);
-                        for corner in graphics.triangles.get(first..last)?.iter().flatten() {
-                            let point = graphics.vertices.get(*corner as usize)?;
-                            for axis in 0..3 {
-                                low[axis] = low[axis].min(point[axis]);
-                                high[axis] = high[axis].max(point[axis]);
-                            }
-                        }
-                    }
-                    let size = [0, 1, 2].map(|axis| high[axis] - low[axis]);
+                    drawing.whole_box &= primitive.faces_unread == 0;
+                    let size = extent(&graphics, primitive.faces)?;
                     // A flat one has no volume, and the exporter passes it over.
                     if size.iter().all(|extent| *extent > TOO_CLOSE) {
-                        for axis in 0..3 {
-                            half[axis] = half[axis].max(size[axis] / 2.0);
+                        for (half, size) in drawing.half.iter_mut().zip(size) {
+                            *half = half.max(size / 2.0);
                         }
                     }
                 }
                 PrimitiveKind::Arc => {
                     let chain = graphics.chains.get(primitive.chain as usize)?;
-                    arcs.push(DrawnArc {
+                    drawing.arcs.push(DrawnArc {
                         arc: primitive.arc?,
                         whole: primitive.flags & BOUNDED_CURVE == 0,
                         hidden: primitive.flags & HIDDEN != 0 || primitive.not_printed_branch,
@@ -310,27 +348,43 @@ impl Drawing {
                 _ => {}
             }
         }
-        (half[0] > 0.0).then_some(Self { half, arcs })
+        (drawing.half[0] > 0.0).then_some(drawing)
     }
 
     /// What the exporter makes of a door of this type, `width` wide where a plain wall
     /// hosts it and `None` where a curtain wall does; `None` where that isn't known.
     fn operation(&self, plan: &Plan, width: Option<f64>, mirrored: bool) -> Option<&'static str> {
-        let shift = width.map_or(self.half[0], |width| width / 2.0);
-        // Whether an arc is seen isn't always known. The answer has to be the same
-        // either way, and the same with the arcs that aren't shown as without them.
+        if width.is_some_and(|width| !(width.is_finite() && width > 0.0)) {
+            return None;
+        }
+        let arcs: Vec<(&DrawnArc, Option<bool>)> = self
+            .arcs
+            .iter()
+            .map(|arc| {
+                let shown: Vec<_> = arc.conditions.iter().map(|c| shown(c, plan)).collect();
+                let seen = if shown.contains(&Some(false)) {
+                    Some(false)
+                } else {
+                    (!shown.contains(&None)).then_some(true)
+                };
+                (arc, seen)
+            })
+            .collect();
+        let plain: Vec<_> = arcs
+            .iter()
+            .filter(|(arc, _)| !arc.hidden)
+            .copied()
+            .collect();
+        // Arcs that aren't drawn mustn't change the answer, nor may a box a little larger
+        // where a face of a solid didn't read.
+        let boxes = [0.0, if self.whole_box { 0.0 } else { REACH }];
         let mut answers = BTreeSet::new();
-        for (unknown, hidden) in [(false, false), (false, true), (true, false), (true, true)] {
-            let seen: Vec<&DrawnArc> = self
-                .arcs
-                .iter()
-                .filter(|arc| hidden || !arc.hidden)
-                .filter(|arc| {
-                    let shown: Vec<_> = arc.conditions.iter().map(|c| shown(c, plan)).collect();
-                    !shown.contains(&Some(false)) && (unknown || !shown.contains(&None))
-                })
-                .collect();
-            answers.insert(swing(&seen, self.half, shift, mirrored)?);
+        for arcs in [&arcs, &plain] {
+            for more in boxes {
+                let half = self.half.map(|half| half + more);
+                let shift = width.map_or(half[0], |width| width / 2.0);
+                answers.insert(swing(arcs, half, shift, mirrored)?);
+            }
         }
         if answers.len() == 1 {
             answers.pop_first()?
@@ -338,6 +392,32 @@ impl Drawing {
             None
         }
     }
+}
+
+/// How far a solid's read faces reach along each axis; nothing where none was read.
+/// `None` where a corner isn't a number.
+fn extent(graphics: &SymbolGraphics, faces: [u32; 2]) -> Option<[f64; 3]> {
+    let [first, last] = faces.map(|n| n as usize);
+    let mut low = [f64::INFINITY; 3];
+    let mut high = [f64::NEG_INFINITY; 3];
+    for face in graphics.faces.get(first..last)? {
+        let [first, last] = face.triangles.map(|n| n as usize);
+        for corner in graphics.triangles.get(first..last)?.iter().flatten() {
+            let point = graphics.vertices.get(*corner as usize)?;
+            if !point.iter().all(|v| v.is_finite()) {
+                return None;
+            }
+            for axis in 0..3 {
+                low[axis] = low[axis].min(point[axis]);
+                high[axis] = high[axis].max(point[axis]);
+            }
+        }
+    }
+    if low[0] > high[0] {
+        return Some([0.0; 3]);
+    }
+    let size = [0, 1, 2].map(|axis| high[axis] - low[axis]);
+    size.iter().all(|extent| extent.is_finite()).then_some(size)
 }
 
 /// Which way round each level arc of a drawing runs, in the order it holds them: the same
@@ -375,24 +455,19 @@ fn mirror_image(of_type: &[bool], of_door: &[bool]) -> Option<bool> {
     }
 }
 
-/// The entry of [`OPERATIONS`] a text names, as the exporter compares them: with no regard
-/// to case, spaces and underscores.
-fn named(text: &str) -> Option<usize> {
-    let plain = |text: &str| -> String {
-        text.chars()
-            .filter(|c| !c.is_whitespace() && *c != '_')
-            .flat_map(char::to_uppercase)
-            .collect()
-    };
-    let wanted = plain(text);
-    OPERATIONS
-        .iter()
-        .position(|(name, _)| plain(name) == wanted)
+/// A text as the exporter compares it with the names of operations: with no regard to
+/// case, spaces and underscores.
+fn plain(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_whitespace() && *c != '_')
+        .flat_map(char::to_uppercase)
+        .collect()
 }
 
 /// What a type's record says of its operation in words. The exporter also takes a
 /// parameter named "Operation". Which of a family's own parameters that is isn't read
-/// here, so any of them that names an operation leaves it unsure.
+/// here, so any of them that names an operation leaves it unsure. Text that names none
+/// counts for nothing, and the arcs decide.
 fn typed(graph: &ObjectGraph) -> Typed {
     let mut found = Typed::Nothing;
     for object in &graph.objects {
@@ -409,14 +484,20 @@ fn typed(graph: &ObjectGraph) -> Typed {
             ) else {
                 continue;
             };
-            let user_defined = text
-                .trim()
-                .replace([' ', '_'], "")
-                .eq_ignore_ascii_case("USERDEFINED");
-            match (id == DOOR_OPERATION_TYPE, named(text)) {
-                (true, Some(operation)) => found = Typed::Says(operation),
-                (true, None) if user_defined => return Typed::Unsure,
-                (false, Some(_)) if id > 0 => return Typed::Unsure,
+            let text = plain(text);
+            let named = OPERATIONS
+                .iter()
+                .position(|(name, _)| plain(name) == text)
+                .map(Typed::Says)
+                .or_else(|| (text == "USERDEFINED").then_some(Typed::Unsure));
+            match named {
+                Some(said) if id == DOOR_OPERATION_TYPE => {
+                    if said == Typed::Unsure || (found != Typed::Nothing && found != said) {
+                        return Typed::Unsure;
+                    }
+                    found = said;
+                }
+                Some(_) if id > 0 => return Typed::Unsure,
                 _ => {}
             }
         }
@@ -436,12 +517,16 @@ fn id_field(graph: &ObjectGraph, name: &str) -> Option<u64> {
 fn door(graph: &ObjectGraph) -> Option<Door> {
     let root = &graph.objects.first()?.fields;
     let flag = |name: &str| root.get(name).and_then(Fv::as_bool);
-    let drawn_by = graph
+    // A door's record holds one. Were there several, which is its own wouldn't be known.
+    let mut symbols = graph
         .objects
         .iter()
-        .find(|object| object.class_name == "InstanceInfo")
-        .and_then(|info| info.fields.get("m_symbolId"))
-        .and_then(identifier_u64)?;
+        .filter(|object| object.class_name == "InstanceInfo")
+        .map(|info| info.fields.get("m_symbolId").and_then(identifier_u64));
+    let drawn_by = symbols.next()??;
+    if symbols.any(|other| other != Some(drawn_by)) {
+        return None;
+    }
     Some(Door {
         type_id: id_field(graph, "m_masterSymbolId")?,
         drawn_by,
@@ -453,8 +538,8 @@ fn door(graph: &ObjectGraph) -> Option<Door> {
     })
 }
 
-/// A `DBViewPlan`: the Level it is of, its view type and what it shows. A template is
-/// `Some(None)`.
+/// A `DBViewPlan`: the Level it is of, its view type and what it shows. A template, and a
+/// plan of no Level, is `Some(None)`; one that doesn't read is `None`.
 fn plan(graph: &ObjectGraph) -> Option<Option<(u64, u64, Plan)>> {
     let root = &graph.objects.first()?.fields;
     if root.get("m_isTemplate")?.as_bool()? {
@@ -468,18 +553,19 @@ fn plan(graph: &ObjectGraph) -> Option<Option<(u64, u64, Plan)>> {
         .flatten()
         .find(|entry| entry.get("m_paramId").and_then(identifier_i64) == Some(VIEW_DETAIL_LEVEL))
         .and_then(|entry| entry.get("m_value")?.as_i64());
-    let (Some(level), Some(view_type)) = (
-        id_field(graph, "m_genElemId"),
-        id_field(graph, "m_dbViewTypeId"),
-    ) else {
-        // Of no Level.
+    let named = |name: &str| root.get(name).and_then(identifier_i64);
+    let (level, view_type) = (named("m_genElemId")?, named("m_dbViewTypeId")?);
+    let (Ok(level), Ok(view_type)) = (u64::try_from(level), u64::try_from(view_type)) else {
         return Some(None);
     };
     Some(Some((
         level,
         view_type,
         Plan {
-            cut: root.get("m_cutPlaneElev").and_then(Fv::as_f64),
+            cut: root
+                .get("m_cutPlaneElev")
+                .and_then(Fv::as_f64)
+                .filter(|cut| cut.is_finite()),
             detail,
         },
     )))
@@ -522,8 +608,12 @@ pub fn door_operations(
                 let family = graph
                     .and_then(|graph| graph.objects.first()?.fields.get("m_systemFamilyIdx"))
                     .and_then(Fv::as_i64);
-                if family.is_some_and(|family| PLAN_FAMILIES.contains(&family)) {
-                    plan_types.insert(id);
+                match family {
+                    Some(family) if PLAN_FAMILIES.contains(&family) => {
+                        plan_types.insert(id);
+                    }
+                    Some(_) => {}
+                    None => every_plan_read = false,
                 }
             }
             Some("DBViewPlan") => match graph.and_then(plan) {

@@ -2,7 +2,7 @@
 //!
 //! The counts are those of the `IfcDoorType`s of Revit's exports: BIM4LCA's own of the
 //! housing (CC BY-SA 4.0, <https://cris.vtt.fi/en/publications/bim-files-to-download/>),
-//! and one of `rme_basic`'s 2024 save.
+//! and for `rme_basic`'s 2023 save, one of the same project's 2024 save.
 //!
 //! Runs against `RVT_NORDIC_LCA_DIR` and `RVT_SAMPLE_PROJECTS_DIR`, folders holding the
 //! files. Skips where they are absent.
