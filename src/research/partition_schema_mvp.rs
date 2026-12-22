@@ -224,7 +224,21 @@ pub fn recover_partition_schema_mvp(
         resolve_framing_top_levels(&level_elevations, &mut record_backed);
         resolve_base_constraint_levels(revit_version, &level_elevations, &mut record_backed);
         resolve_base_at_level(&level_elevations, &mut record_backed);
+        // --- An element's Level from what its record names, a railing's from its stair or
+        // ramp, as from 2024 on (RE-60, #2395) ---
+        resolve_hosted_levels(rf, &level_elevations, &mut record_backed);
         resolve_remaining_levels(&level_elevations, &mut record_backed);
+<<<<<<< fix/834-port-directions
+||||||| 69a801cb3^
+        // --- Stairs' runs, landings, supports and railings under them (RE-534) ---
+        attach_stair_members(rf, &mut out.products);
+=======
+        // --- Stairs' runs, landings, supports and railings under them, by each part's own
+        // native record (RE-534), and by the stair its element record lists where that one
+        // isn't read (#2395) ---
+        attach_stair_members(rf, &mut out.products);
+        attach_aggregate_wholes(rf, &mut out.products);
+>>>>>>> 69a801cb3
         // --- Curtain walls, their parts and those parts' axes (RE-46, RE-106,
         // RE-366), then doors and windows in the nearest wall that is not a
         // curtain wall (#439) ---
