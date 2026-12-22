@@ -4844,13 +4844,29 @@ impl StepWriter<'_> {
             );
         }
 
-        // RE-162 (#528): each MEP system, an `IfcSystem` grouping its members
-        // and serving the building.
-        for entity in &model.entities {
-            let super::entities::IfcEntity::System { id, name, members } = entity else {
-                continue;
+        // RE-162 (#528), RE-538: each MEP system, grouping its members, its ports
+        // among them, and serving the building.
+        for (index, entity) in model.entities.iter().enumerate() {
+            let (id, name, members, distribution) = match entity {
+                super::entities::IfcEntity::System { id, name, members } => {
+                    (id, name, members, None)
+                }
+                super::entities::IfcEntity::DistributionSystem {
+                    id,
+                    name,
+                    object_type,
+                    predefined_type,
+                    members,
+                    ports,
+                } => (
+                    id,
+                    name,
+                    members,
+                    Some((object_type, predefined_type, ports)),
+                ),
+                _ => continue,
             };
-            let member_refs: Vec<String> = members
+            let mut member_refs: Vec<String> = members
                 .iter()
                 .filter(|member| is_building_element(**member))
                 .filter_map(|member| entity_index_to_el_id.get(*member).and_then(|slot| *slot))
@@ -4860,18 +4876,61 @@ impl StepWriter<'_> {
                 continue;
             }
             let id_text = id.to_string();
-            let name = name
-                .as_deref()
-                .map(|n| format!("'{}'", escape(n)))
-                .unwrap_or_else(|| "$".into());
+            let quoted = |text: &Option<String>| {
+                text.as_deref()
+                    .map_or_else(|| "$".into(), |text| format!("'{}'", escape(text)))
+            };
+            let name_text = quoted(name);
             let system = self.id();
-            self.emit_entity(
-                system,
-                format!(
-                    "IFCSYSTEM('{}',#{owner_hist},{name},$,$)",
-                    gid(&["system", &id_text]),
-                ),
-            );
+            let system_gid = model
+                .global_ids
+                .elements
+                .get(&index)
+                .cloned()
+                .unwrap_or_else(|| gid(&["system", &id_text]));
+            if let Some((object_type, predefined_type, system_ports)) = distribution {
+                member_refs.extend(
+                    system_ports
+                        .iter()
+                        .filter_map(|port| ports.get(port))
+                        .map(|port| format!("#{port}")),
+                );
+                // `IfcDistributionSystem` and a port share one enumeration.
+                let predefined = predefined_type
+                    .as_deref()
+                    .and_then(|value| step_enum_of(value, &PORT_SYSTEM_TYPES))
+                    .map_or_else(|| "$".into(), |value| format!(".{value}."));
+                self.emit_entity(
+                    system,
+                    format!(
+                        "IFCDISTRIBUTIONSYSTEM('{system_gid}',#{owner_hist},{name_text},$,{},$,{predefined})",
+                        quoted(object_type),
+                    ),
+                );
+                // Revit names the system's type here, and a circuit, which has none, by
+                // its number.
+                if let Some(reference) = object_type.as_ref().or(name.as_ref()) {
+                    let set = PropertySet {
+                        name: "Pset_DistributionSystemCommon".into(),
+                        properties: vec![super::entities::Property {
+                            name: "Reference".into(),
+                            value: super::entities::PropertyValue::Identifier(reference.clone()),
+                        }],
+                    };
+                    self.emit_property_set(
+                        owner_hist,
+                        system,
+                        &set,
+                        &stable_guid(&system_gid, &["property-set", &set.name]),
+                        &stable_guid(&system_gid, &["defines-by-properties", &set.name]),
+                    );
+                }
+            } else {
+                self.emit_entity(
+                    system,
+                    format!("IFCSYSTEM('{system_gid}',#{owner_hist},{name_text},$,$)"),
+                );
+            }
             let group = self.id();
             self.emit_entity(
                 group,

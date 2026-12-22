@@ -220,7 +220,8 @@ pub enum IfcEntity {
         #[serde(default)]
         system_type: Option<String>,
     },
-    /// An MEP system (RE-162, #528): the Revit system element `id`, named
+    /// An MEP system (RE-162, #528) whose own native record is not read; one that is
+    /// is an [`IfcEntity::DistributionSystem`]: the Revit system element `id`, named
     /// `name`, grouping the building elements at `members` (indices into
     /// `IfcModel::entities`). The writer emits an `IfcSystem` with an
     /// `IfcRelAssignsToGroup` of its members and an `IfcRelServicesBuildings`
@@ -350,6 +351,24 @@ pub enum IfcEntity {
     /// `IfcRelCoversBldgElements`, as Revit's export relates them; each covering
     /// stays in its storey.
     HostCoverings { host: usize, coverings: Vec<usize> },
+    /// An MEP system as Revit's IFC4 exports write it (RE-538): the Revit system
+    /// element `id`, named `name`, of the system type `object_type`, grouping the
+    /// building elements at `members` (indices into `IfcModel::entities`) and those of
+    /// their ports in it (`ports`, each an ElementId and a connector index, as
+    /// [`IfcEntity::Port`] holds them). Written as an `IfcDistributionSystem` with its
+    /// `Pset_DistributionSystemCommon`, an `IfcRelAssignsToGroup` and an
+    /// `IfcRelServicesBuildings`, where [`IfcEntity::System`] gives an `IfcSystem`.
+    DistributionSystem {
+        id: u32,
+        name: Option<String>,
+        /// A duct or pipe system's type; a circuit has none.
+        object_type: Option<String>,
+        /// The IFC4 `IfcDistributionSystemEnum`, where its classification is one
+        /// measured on Revit's exports.
+        predefined_type: Option<String>,
+        members: Vec<usize>,
+        ports: Vec<(u32, u32)>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
