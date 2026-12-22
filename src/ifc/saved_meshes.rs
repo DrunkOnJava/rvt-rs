@@ -156,17 +156,24 @@ pub struct SavedMeshReport {
 /// Whether some face or branch of `meshes` did not decode (RE-224): on the
 /// BIM4LCA office 357 such meshes, none of them Revit's body. Only branches
 /// left out for their view semantics leave a mesh whole.
-fn is_partial(meshes: &GraphicsMeshes) -> bool {
+///
+/// `strict` counts every diagnostic as partial. A file of Revit 2015 to 2022
+/// is read with it (#1158): the two diagnostics the pass tolerates were
+/// measured on 2023 to 2027 alone, and RE-342 §5.6 names 271 owners of 24
+/// older files that stop at one of them without a measured whole mesh.
+fn is_partial(meshes: &GraphicsMeshes, strict: bool) -> bool {
     meshes
         .diagnostics
         .iter()
-        .any(|diagnostic| leaves_partial(diagnostic))
+        .any(|diagnostic| leaves_partial(diagnostic, strict))
 }
 
 /// Whether a decoder diagnostic leaves its mesh partial (see [`is_partial`]).
-fn leaves_partial(diagnostic: &str) -> bool {
-    !diagnostic.ends_with(crate::native_graphics_traversal::NESTED_DETAIL_FILTER_DIAGNOSTIC)
-        && !diagnostic.ends_with(crate::native_graphics_traversal::VIEW_COMPONENT_DIAGNOSTIC)
+fn leaves_partial(diagnostic: &str, strict: bool) -> bool {
+    strict
+        || (!diagnostic
+            .ends_with(crate::native_graphics_traversal::NESTED_DETAIL_FILTER_DIAGNOSTIC)
+            && !diagnostic.ends_with(crate::native_graphics_traversal::VIEW_COMPONENT_DIAGNOSTIC))
 }
 
 /// Whether a wall's saved mesh failed to decode in a way that can leave out part
@@ -174,11 +181,12 @@ fn leaves_partial(diagnostic: &str) -> bool {
 /// [`leaves_partial`] counts but a view-resolved instance, which on every
 /// measured wall leaves the wall's own solid whole (#2020). Bodies, beams and
 /// columns keep [`partial_refusal`]'s wider test.
-fn wall_mesh_partial(meshes: &GraphicsMeshes) -> bool {
+fn wall_mesh_partial(meshes: &GraphicsMeshes, strict: bool) -> bool {
     meshes.diagnostics.iter().any(|diagnostic| {
-        leaves_partial(diagnostic)
-            && !diagnostic
-                .ends_with(crate::native_graphics_traversal::VIEW_RESOLVED_INSTANCE_DIAGNOSTIC)
+        leaves_partial(diagnostic, strict)
+            && (strict
+                || !diagnostic
+                    .ends_with(crate::native_graphics_traversal::VIEW_RESOLVED_INSTANCE_DIAGNOSTIC))
     })
 }
 
@@ -196,11 +204,11 @@ fn diagnostic_kind(message: &str) -> String {
 /// whole: [`SAVED_MESH_PARTIAL_PREFIX`] and the distinct kinds of the
 /// diagnostics that left it partial, in order, joined by `; `. None where
 /// [`is_partial`] is false.
-fn partial_refusal(meshes: &GraphicsMeshes) -> Option<String> {
+fn partial_refusal(meshes: &GraphicsMeshes, strict: bool) -> Option<String> {
     let kinds: BTreeSet<String> = meshes
         .diagnostics
         .iter()
-        .filter(|diagnostic| leaves_partial(diagnostic))
+        .filter(|diagnostic| leaves_partial(diagnostic, strict))
         .map(|diagnostic| diagnostic_kind(diagnostic))
         .collect();
     (!kinds.is_empty()).then(|| {
@@ -594,6 +602,12 @@ fn attach_impl(
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
     let mut report = SavedMeshReport::default();
+    // #1158: `SavedMeshScope::All` (`rvt-ifc --saved-meshes`) names every
+    // release. The native reader is measured on 2015 to 2027 (RE-342); on a
+    // file of 2015 to 2022 every diagnostic makes a mesh partial, because the
+    // diagnostics the pass tolerates were measured on 2023 to 2027 alone.
+    let release = rf.layout_release()?;
+    let strict = release < 2023;
     // Read the source record's category, never the possibly overridden IFC class.
     // An attach without a production walk cannot qualify a collapsed body.
     let categories = rf.walked_builtin_categories();
@@ -780,7 +794,7 @@ fn attach_impl(
         }
         return Ok(report);
     }
-    let options = crate::native_document::Options {
+    let mut options = crate::native_document::Options {
         selected_ids: by_id
             .keys()
             .chain(hosts.keys())
@@ -796,6 +810,13 @@ fn attach_impl(
         value_source: Some("saved_graphics"),
         ..Default::default()
     };
+    // #1158: the scope names the bodies; the reader gate names the releases
+    // it is measured on. `All` is measured on every native release
+    // (`NATIVE_RELEASES`, 2015 to 2027), so the switch reaches the releases
+    // `default_scope` leaves out. The default scope stays 2023 to 2027.
+    if scope == SavedMeshScope::All {
+        options.releases = crate::native_document::NATIVE_RELEASES;
+    }
     // RE-387: the volume of each body drawn from a mesh of flat faces.
     let mut volumes: Vec<(usize, f64)> = Vec::new();
     // RE-418, RE-404: each curtain mullion's mesh read as a prism along its own axis.
@@ -858,7 +879,7 @@ fn attach_impl(
                 // Preserve an existing decoder refusal for a body already partial.
                 // Complete bodies outside the measured category keep their boxes;
                 // their meshes must not supply quantities or raised wall bodies either.
-                let reason = partial_refusal(&element.meshes)
+                let reason = partial_refusal(&element.meshes, strict)
                     .unwrap_or_else(|| COLLAPSED_RULED_CATEGORY_REFUSAL.into());
                 if let Some(indices) = by_id.get(&element.identity.element_id) {
                     report.partial += indices.len();
@@ -879,7 +900,7 @@ fn attach_impl(
                 // quantities would be that solid's alone: refused, as a
                 // beam's and a column's are (#1947), unless all that failed is
                 // a view-resolved instance (#2020).
-                let found = (!wall_mesh_partial(&element.meshes))
+                let found = (!wall_mesh_partial(&element.meshes, strict))
                     .then(|| {
                         wall_mesh_quantities(
                             &element.meshes.primitives,
@@ -898,7 +919,7 @@ fn attach_impl(
                 .get(&element.identity.element_id)
                 .map(Vec::as_slice)
             {
-                let whole = partial_refusal(&element.meshes).is_none();
+                let whole = partial_refusal(&element.meshes, strict).is_none();
                 // #2158: a body many times the beam's own mesh across its line
                 // is a record box that holds more than the beam: drawn from its
                 // mesh, as a box is.
@@ -936,7 +957,7 @@ fn attach_impl(
                 .get(&element.identity.element_id)
                 .map(Vec::as_slice)
             {
-                let found = partial_refusal(&element.meshes)
+                let found = partial_refusal(&element.meshes, strict)
                     .is_none()
                     .then(|| column_mesh_quantities(&element.meshes.primitives))
                     .flatten();
@@ -954,7 +975,7 @@ fn attach_impl(
                 .and_then(|indices| indices.first())
             {
                 let primitives = &element.meshes.primitives;
-                let found = partial_refusal(&element.meshes)
+                let found = partial_refusal(&element.meshes, strict)
                     .is_none()
                     .then(|| {
                         one_piece_face_area(primitives)
@@ -969,7 +990,7 @@ fn attach_impl(
                 .get(&element.identity.element_id)
                 .map(Vec::as_slice)
             {
-                let found = (partial_refusal(&element.meshes).is_none()
+                let found = (partial_refusal(&element.meshes, strict).is_none()
                     && one_part(&element.meshes.primitives))
                 .then(|| one_piece_face_area(&element.meshes.primitives))
                 .flatten();
@@ -978,7 +999,7 @@ fn attach_impl(
                 }
             }
             if let Some(&index) = hosts.get(&element.identity.element_id) {
-                raise_embed_host(model, index, &element.meshes, &mut report);
+                raise_embed_host(model, index, &element.meshes, &mut report, strict);
                 return Ok(());
             }
             let indices: &[usize] = match &mesh_body {
@@ -999,7 +1020,7 @@ fn attach_impl(
                 return Ok(());
             };
             let primitives = &element.meshes.primitives;
-            let partial = partial_refusal(&element.meshes);
+            let partial = partial_refusal(&element.meshes, strict);
             if primitives.is_empty() {
                 refusals.push((
                     *index,
@@ -2962,11 +2983,12 @@ fn raise_embed_host(
     index: usize,
     meshes: &GraphicsMeshes,
     report: &mut SavedMeshReport,
+    strict: bool,
 ) {
     if meshes.primitives.is_empty() {
         return;
     }
-    if is_partial(meshes) {
+    if is_partial(meshes, strict) {
         report.embed_partial += 1;
         return;
     }
