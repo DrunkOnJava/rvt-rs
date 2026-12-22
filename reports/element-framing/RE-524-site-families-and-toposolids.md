@@ -21,8 +21,12 @@ The rule is the one every category recovered so far keeps (RE-21): a placed inst
 | BIM4LCA housing terrain, concrete and timber (each) | 10 | the same 10 | 35 | the same 35 |
 | Snowdon Towers Architectural (local only) | 75 | the same 75 | 0 | 0 |
 | `rac_basic`, 2024 save | 3 | the same 3 | 0 | 0 |
+| BIM4LCA housing, its four buildings (each) | 4 | the same 4 | 0 | 0 |
+| a Revit 2026 house, AA-SingleDwellingHouse (local only) | 0 | 0 | 1 | the same 1 |
 
 A sub-division of a toposolid is a toposolid with no type whose record names the one it divides: 3 of the office's 6 and 31 of the housing's 35.
+
+In the terrain's category the record's class decides too. Every toposolid above is of the class `Toposolid`. The Revit 2026 house has one more record of the category, a family instance as wide as the house, which the toposolid names and which names the toposolid. Revit's export doesn't write it. So a family instance of that category is left out, and the export diagnostics count it as `element_record_family_instance_in_terrain`.
 
 ## 3. As what
 

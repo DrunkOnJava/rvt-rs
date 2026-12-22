@@ -1105,6 +1105,11 @@ fn property_readers(name: &str, value: &str) -> &'static [&'static str] {
             super::saved_meshes::SAVED_MESH_BODY_SOURCE => &["saved_graphics"],
             _ => &[],
         },
+        // RE-522: the columns a wall gives way to are named in its own record.
+        super::wall_columns::WALL_CUT_SOURCE_PROPERTY => match value {
+            super::wall_columns::WALL_CUT_AT_JOINED_COLUMNS => &["native_wall"],
+            _ => &[],
+        },
         // RE-358: a wall's elevation profile carried on to its end is drawn
         // from the profile's sketch, its lines and its Sketch's curve list.
         // So are the wall's top at the profile's highest point (RE-378) and

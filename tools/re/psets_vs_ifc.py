@@ -207,6 +207,9 @@ IFC4_TYPE_SETS = {
 # IfcElementQuantity this scorer does not read, so those lengths are counted
 # apart here and scored by qtos_vs_ifc.py (#1016).
 IFC2X3_INVERT = ("Pset_FlowSegmentPipeSegment", "InvertElevation")
+# Counts that IFC4X3 types IfcCountMeasure and IFC4 IfcInteger (buildingSMART's
+# definitions of the two; RE-263 §7): an IFC4X3 export's is compared as IFC4's.
+IFC4X3_COUNTS = {("Pset_BuildingCommon", "NumberOfStoreys")}
 # Values Revit's export writes that are known to be wrong (RE-235 §5): left out
 # of rvt-rs's export, so counted apart here, not as missing. A stair's or
 # flight's WalkingLineOffset is half the run's width in feet read as
@@ -340,6 +343,7 @@ def properties(path):
     their IFC4 set."""
     f = ifcopenshell.open(path)
     ifc2x3 = f.schema == "IFC2X3"
+    ifc4x3 = f.schema.startswith("IFC4X3")
     metres_per_unit = ifcopenshell.util.unit.calculate_unit_scale(f)
     # A plane angle is compared in radians, whatever unit each file writes.
     radians_per_unit = ifcopenshell.util.unit.calculate_unit_scale(f, "PLANEANGLEUNIT")
@@ -379,7 +383,10 @@ def properties(path):
             if ifc2x3 and (name, prop.Name) in IFC2X3_OWN_SET:
                 name = "own:" + name
             if prop.is_a("IfcPropertySingleValue"):
-                put(key, name, prop.Name, value_of(prop.NominalValue, metres_per_unit, radians_per_unit), owner)
+                value = value_of(prop.NominalValue, metres_per_unit, radians_per_unit)
+                if ifc4x3 and (name, prop.Name) in IFC4X3_COUNTS and value and value[0] == "IfcCountMeasure":
+                    value = ("IfcInteger", int(value[1]))
+                put(key, name, prop.Name, value, owner)
             elif prop.is_a("IfcPropertyEnumeratedValue"):
                 values = tuple(
                     value_of(v, metres_per_unit, radians_per_unit) for v in prop.EnumerationValues or ()
