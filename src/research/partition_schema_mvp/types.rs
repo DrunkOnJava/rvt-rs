@@ -956,9 +956,9 @@ pub fn system_family(class: &str, has_layers: bool) -> Option<&'static str> {
 /// in Revit's own export, 28 walls, 3 floors and 1 roof, and no other
 /// system family occurs in them (RE-123). One Revit 2019 file saved in
 /// `CHS` names 2,193 walls 基本墙, 145 floors 楼板 and 9 curtain walls 幕墙
-/// in the type name the Revit API gives our add-in (#2339). Every other
-/// family, and every other locale, keeps the `ENU` name [`system_family`]
-/// gives, which is what the `ENU` files measure.
+/// in the Revit API, as its owner reports (#2397). Every other family, and
+/// every other locale, keeps the `ENU` name [`system_family`] gives, which is
+/// what the `ENU` files measure.
 pub fn localized_system_family(family: &'static str, locale: Option<&str>) -> &'static str {
     match (locale, family) {
         (Some("PTB"), "Basic Wall") => "Parede básica",
