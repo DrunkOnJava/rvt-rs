@@ -529,16 +529,16 @@ pub fn butt_joins(
                 .get(&wall.element_id)
                 .filter(|_| square && layered)
                 .and_then(|ends| listed_first(ends, slot, wall, other, &lines));
-            let runs_through = match (first, names(wall, other), names(other, wall)) {
-                (Some(first), _, _) => first,
-                (None, true, false) => true,
-                (None, false, true) => false,
-                _ => {
-                    if square {
-                        joins[slot] = joined_stop(joined, wall, other);
-                    }
-                    continue;
-                }
+            let named = match (names(wall, other), names(other, wall)) {
+                (true, false) => Some(true),
+                (false, true) => Some(false),
+                _ => None,
+            };
+            if square && named.is_none() {
+                joins[slot] = joined_stop(joined, wall, other);
+            }
+            let Some(runs_through) = first.or(named).filter(|_| joins[slot].is_none()) else {
+                continue;
             };
             if cosine.abs() > PERPENDICULAR_EPS {
                 joins[slot] = Some(ButtJoin {
