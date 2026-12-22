@@ -1531,6 +1531,12 @@ nearer. It rests on that one building (`docs/one-project-rules.md`), so it is
 limited to Revit 2024, and it leaves alone a wall or a column that is no plain block
 (`reports/element-framing/RE-522-columns-cut-walls.md`).
 
+**RE-532 (2026-12-22)** gives a family instance of a Revit 2015 to 2023 file its type
+from its own native record where its element record names none, whatever its category;
+RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elements gain
+a type, all 383 with the type name of the same project's 2024 save, and no other type
+changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
+
 **RE-527 (2026-12-22)** reads an element's own record past the data an add-in stored on
 it (Extensible Storage) on Revit 2015 to 2020, where any such data in the file had
 hidden every record that holds some (#2394, #2395). On Autodesk's 2015 and 2019
