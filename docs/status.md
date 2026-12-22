@@ -717,15 +717,22 @@ Of the elements rvt-rs gives a material, all 5,134 on Snowdon Towers have
 Revit's set (3,457 of 4,042 before), 71 of 71 on RE1 Architecture and 49 of
 49 on RE1 Electrical. On the 22 R2025 models, 195 have Revit's set (24
 before) and none another. Core Interior is unchanged. Elements whose
-material is not read at all still get none: 407 on Snowdon (members,
-railings, stair flights), 12 slabs on Core Interior and a railing on RE1
-Architecture (`reports/element-framing/RE-200-…` to `RE-206-…`).
+material was not read at all still got none until RE-548: 407 on Snowdon
+(members, railings, stair flights), 12 slabs on Core Interior and a railing on
+RE1 Architecture (`reports/element-framing/RE-200-…` to `RE-206-…`).
 
 **RE-547 (2026-12-22)** reads each material's name, colour and transparency
 from its own record, on Revit 2015 and later. The 47 files measured have one
 for every material, where up to 146 of a file's had no name before, and all 210
 that Revit's exports of 18 files style have Revit's colour and transparency
-(`reports/element-framing/RE-547-materials-from-their-records.md`).
+(`reports/element-framing/RE-547-materials-from-their-records.md`). **RE-548** adds
+those of stairs' runs, landings and supports, of railings, and of floors, roofs and
+foundation slabs whose layers don't fill their box, and **RE-550** gives a family
+element the material of each of its solids, paint included, as Revit's export does.
+With the three, 46,107 of the 46,237 elements that rvt-rs and Revit both export from 19
+projects have exactly Revit's materials (99.7 %), where 43,061 had
+(`reports/element-framing/RE-548-stair-and-railing-materials.md`,
+`reports/element-framing/RE-550-materials-of-each-solid.md`).
 
 **RE-59 (2026-09-23)** contains an element whose record names two Levels,
 its base and top constraint, in the base constraint: the higher of the two
