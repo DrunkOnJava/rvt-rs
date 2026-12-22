@@ -1,0 +1,51 @@
+# RE-537: a beam system or truss is one element holding its beams
+
+**Date:** 2026-12-22
+**Issues:** #1444, #2395; follows RE-350 (the element frames of categories no export held)
+**Artefacts:** Autodesk's sample projects, as `research/autodesk-sample-projects.tsv` pins them: `rst_basic` (2019, 2023 and 2024 saves), `rst_advanced` (2019), `rac_advanced` (2019, 2023 and 2024), and Snowdon Towers Structural (Revit 2024)
+**Reference exports:** IFC4 exports that Autodesk's cloud Revit made of `rst_basic` (2024 save), `rst_advanced` (2019), `rac_advanced` (2024) and Snowdon Towers Structural, kept local
+**Probe:** `probes/examples/probe_native_records.rs --class JoistSystem --class TrussElement`
+**Status:** RESULTSTATUS
+
+## 1. What was missing
+
+A beam system is a grid of joists that Revit lays out and keeps as one element. A truss is the same with chords and web. Revit's IFC4 exports write each as an `IfcElementAssembly` with its beams under it:
+
+| project | beam systems | trusses | beams and members in them |
+|---|---|---|---|
+| `rst_basic` | 16 | | 198 |
+| `rst_advanced` | 13 | 2 | 69 |
+| `rac_advanced` | 1 | | 23 |
+| Snowdon Towers Structural | 76 | | 578 |
+
+rvt-rs wrote the 868 beams and members loose, each in a storey of its own. RE-350 had seen the element frames of both categories and left them, since no export then at hand held one.
+
+It also put some of those beams on the wrong storey. On `rac_advanced` Revit has the 23 joists of a roof on `01 - Entry Level`, through their system. rvt-rs had them on `03 - Floor`, the highest Level their records list.
+
+## 2. Where it is
+
+A beam system is a `JoistSystem` record and a truss a `TrussElement`. Each names its beams:
+
+- `JoistSystem.m_heldBeams`, an entry for each place in the grid: the beam there (`m_existingBeamId`, -1 where there is none) and the two ends of its line (`m_ends`);
+- `TrussElement.m_heldElems`, an entry for each chord and web member (`m_elemId`).
+
+These are the parts of Revit's assembly on all 108, with no beam more or less.
+
+**Its type.** A beam system names a `JoistSystemAttr` (`m_symbolId`), whose name is in its `SymbolInfo`. Its family, "Structural Beam System", is a system family, so its name isn't in the file (RE-63). A truss keeps a family instance of its own (`FamilyInstanceKeeper.m_famInstId`) with its type and family.
+
+**Its storey.** Neither record holds a Level a beam system is on: `m_assocLevelId` is -1 on all of them. Revit's is the highest storey Level at or below the lowest end of its beams' lines, 90 of 90 on the three projects with storeys (`rst_basic` has none, and Revit puts its systems in the site). A truss names the Level its line is drawn from, `TrussCurveDriver.m_refLevelId`, which is Revit's storey for both.
+
+## 3. What is written
+
+An `IfcElementAssembly` with Revit's GlobalId and name (`Structural Beam System:<type>:<id>`), `AssemblyPlace` `NOTDEFINED`, `BEAM_GRID` or `TRUSS`, no body and no type object, as in Revit's exports. Its beams are its parts and are in no storey themselves. `Pset_ElementAssemblyCommon.Reference` is its type's name.
+
+A beam system on a file saved in another language keeps the English family name, as every system family but a few does (RE-123).
+
+## 4. What it gives
+
+RESULT
+
+## 5. What is left
+
+- **A beam system that holds no exported beam** isn't written.
+- **The family's name in other languages** needs an export from a Revit in that language.

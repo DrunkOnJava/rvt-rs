@@ -13,6 +13,8 @@
 Runs C and D were dispatched from commits on a side branch, which are in this pull request's history.
 **Status:** measured. Nothing is written and `PRODUCT_RECORD_CATEGORIES` is unchanged. Furniture Systems now meet the rule that a category is added only where a Revit export holds it with matching ids and no false positive (section 3.4), and are held for a pull request of their own; Rebar and Structural Beam Systems do not. Nothing here rests on RvtIO's names. Only the five sources of `CLEANROOM.md` are used, and revit-ifc (source 5) is cited by file and class, nothing copied.
 
+**Superseded in part, 2026-12-22:** four IFC4 exports that hold beam systems and trusses have been read since, and RE-537 writes them. Rebar is still unread.
+
 ## 1. Questions and the rule
 
 #1444: do Revit's own exports write Rebar, Structural Beam Systems (RvtIO's "Structural Framing Systems") and Furniture Systems, and does a rule reproduce their ids with no false positive? The RE-33 rule is the test: a decoded frame that is a standalone placed instance (no container reference, the placed kind), has a 3D body, is outside a non-primary design option and is in the export phase, each a `Tag` of Revit's export. A category is added only where an export holds it. #1445: which of the 199 extra elements are in the files, and are they elements Revit would export?
