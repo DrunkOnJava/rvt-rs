@@ -500,10 +500,11 @@ pub const RECORD_LEN_40: usize = 40;
 /// its `id_primary` otherwise.
 ///
 /// The two agree on every record of the 2016-2023 projects, the family
-/// files and the 2024 to 2027 projects measured, except Autodesk's Snowdon
-/// Towers samples and a contributor's Revit 2019 project, where 29,538 of 134,320
-/// differ and the first is the element's (#2392). There they differ on 84 records (Architectural) and 27
-/// (Structural). `id_secondary` is the id the element's partition record
+/// files and the 2024 to 2027 projects measured, except in three files. In a
+/// contributor's Revit 2019 project they differ on 29,538 of 134,320 records, and
+/// the first is the element's (#2392). In Autodesk's Snowdon Towers samples
+/// they differ on 84 records (Architectural) and 27 (Structural). There
+/// `id_secondary` is the id the element's partition record
 /// carries (RE-35) and the `Tag` Revit's own IFC export writes, and
 /// `id_primary` is the id the element was created with, which only its
 /// GlobalId still uses (`research::revit_global_ids`, RE-48). No element
