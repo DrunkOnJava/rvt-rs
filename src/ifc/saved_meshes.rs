@@ -533,7 +533,7 @@ pub struct SavedMeshLimits {
 impl Default for SavedMeshLimits {
     fn default() -> Self {
         Self {
-            max_graph_values: NonZeroUsize::new(1_000_000).unwrap(),
+            max_graph_values: NonZeroUsize::new(8_000_000).unwrap(),
         }
     }
 }
