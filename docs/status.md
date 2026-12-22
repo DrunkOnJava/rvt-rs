@@ -1574,6 +1574,12 @@ RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elemen
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
+**RE-541 (2026-12-22)** writes each HVAC zone as an `IfcZone` that groups its MEP spaces.
+On `rme_basic` and `rme_advanced` all 51 zones of each have Revit's GlobalId, name, spaces
+and property values. Both are one building. Revit 2027 keeps its zones another way, and
+none is written there
+(`reports/element-framing/RE-541-hvac-zones.md`, `docs/one-project-rules.md`).
+
 **RE-540 (2026-12-22)** gives an element the GlobalId it stores itself, as Revit's export
 does, unless an element of a lower id has it. On three disciplines of Snowdon Towers (local
 only) 121 split pipes, ducts and conduits had another, and now all 11,464 elements have
