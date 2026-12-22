@@ -1127,10 +1127,10 @@ impl RevitFile {
         Ok(objects)
     }
 
-    /// Stored stream `name` as the inflate and the native readers take it, its
-    /// checksum pages stripped where the stream has them
-    /// ([`compression::prepare_stream_for_inflate`]): one buffer, stripped in
-    /// place, not the stored bytes and a stripped copy of them (#1075).
+    /// Stored stream `name` as the inflate and the native readers take it,
+    /// without the blocks between its data where it is stored in pages
+    /// ([`compression::prepare_stream_for_inflate`]): one buffer, cut in place,
+    /// not the stored bytes and a second copy of them (#1075).
     pub(crate) fn read_prepared_stream(&mut self, name: &str) -> Result<Vec<u8>> {
         Ok(compression::prepare_stream_owned(
             name,

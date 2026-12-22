@@ -162,8 +162,8 @@ closed-source.
   proprietary, licensed, and Windows-only. Wall-clock parity numbers
   against that path are therefore not published here.
 - **What is measurable** — file read throughput against a generic
-  gzip/DEFLATE baseline. Revit streams are truncated-gzip (10-byte
-  header + raw DEFLATE, no trailing CRC/ISIZE); `flate2::read::DeflateDecoder`
+  gzip/DEFLATE baseline. Revit streams hold gzip members (10-byte header, raw
+  DEFLATE, CRC32 and ISIZE); `flate2::read::DeflateDecoder`
   handles the body. A `bench_identify` + `bench_schema` pair against a
   same-size generic `.gz` payload gives an apples-to-apples decode
   comparison. Not yet wired up.

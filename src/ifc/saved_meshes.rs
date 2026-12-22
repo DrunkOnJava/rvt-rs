@@ -909,14 +909,14 @@ fn attach_impl(
                         wall_quantities.push((*index, found));
                     }
                     let opened = opened_walls.contains(index);
-                    match mesh_wall_ends::read(model, *index, primitives, opened) {
+                    match mesh_wall_ends::read(model, *index, primitives, opened, mesh_walls) {
                         Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
                         // Never a wall that embeds a curtain wall, which has a
-                        // rule of its own.
+                        // rule of its own. A view-resolved instance leaves the
+                        // wall's own solid whole (#2020), and `read` asks for one
+                        // closed piece.
                         Some(WallMesh::Other)
-                            if mesh_walls
-                                && partial_refusal(&element.meshes).is_none()
-                                && !hosts.contains_key(&element.identity.element_id) =>
+                            if mesh_walls && !hosts.contains_key(&element.identity.element_id) =>
                         {
                             report.candidates += 1;
                             if let Some(height) = wall_body_height(model, *index) {
@@ -1033,7 +1033,7 @@ fn attach_impl(
                 return Ok(());
             };
             let primitives = &element.meshes.primitives;
-            let partial = partial_refusal(&element.meshes);
+            let partial = partial_refusal(&element.meshes).filter(|_| mesh_body.is_none());
             if primitives.is_empty() {
                 refusals.push((
                     *index,
@@ -2859,7 +2859,7 @@ fn plain_or_stepped(solid_shape: &Option<SolidShape>, property_set: &Option<Prop
 /// What a wall's record says of the body rvt-rs builds for it: where its ends,
 /// its base, its top and its profile come from, and why one was kept. None of it
 /// holds of the mesh the wall is drawn from instead (RE-520).
-const BUILT_WALL_PROPERTIES: [&str; 13] = [
+pub(super) const BUILT_WALL_PROPERTIES: [&str; 13] = [
     "BodyHeightSource",
     WALL_BASE_SOURCE_PROPERTY,
     WALL_BASE_REFUSAL_PROPERTY,
