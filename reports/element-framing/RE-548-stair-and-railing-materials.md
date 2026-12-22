@@ -50,7 +50,7 @@ A part of a stair or railing whose material is unset is `<Unnamed>` in Revit's e
 
 The rule was found on six projects and holds on all 19, on releases from 2018 to 2026.
 
-FULLRUN
+The full measurement covers this change with RE-547 and RE-550 and is in RE-550 §4.
 
 Revit splits 18 of these roofs and 3 floors into pieces and gives each piece the material. rvt-rs draws them whole and gives it to the whole, so the scorer counts them as different. On 19 the pieces have exactly what rvt-rs gives the whole. On `rac_basic` 2018's they also have the roof's two membranes, which have no thickness, and one of the housing's has a type whose layers rvt-rs doesn't read. 11 of the 18 roofs had none before, as in Revit's export of the whole.
 

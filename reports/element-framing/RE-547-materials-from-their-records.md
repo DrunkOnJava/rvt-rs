@@ -47,6 +47,6 @@ None of them lost Revit's.
 
 Every material Revit's exports style has Revit's colour and transparency, 210 of 210.
 
-FULLRUN
+The full measurement covers this change with RE-548 and RE-550 and is in RE-550 §4.
 
 What an element is drawn in, where its type or the element itself says it, is RE-548's (stairs, railings and layers) and RE-550's (family elements).
