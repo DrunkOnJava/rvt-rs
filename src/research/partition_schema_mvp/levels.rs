@@ -794,73 +794,46 @@ pub(super) fn resolve_ramp_levels(
     }
 }
 
-/// The Level each of `ids` is on by its own native record, or `None` for one that's on none. An
-/// element whose record isn't read is left out.
-fn own_levels(rf: &mut RevitFile, ids: BTreeSet<u64>) -> BTreeMap<u32, Option<u32>> {
-    let options = crate::native_document::Options {
-        selected_ids: ids,
-        graph_fields: Some(|_| Some(&["m_id", "m_assocLevelId"])),
-        releases: crate::native_document::NATIVE_RELEASES,
-        ..crate::native_document::Options::default()
-    };
-    let mut found = BTreeMap::new();
-    let read = crate::native_document::extract_graphs(rf, &options, |record| {
-        let own = record
-            .graph
-            .as_ref()
-            .and_then(|graph| graph.objects.first())
-            .and_then(|own| own.fields.get("m_assocLevelId"))
-            .and_then(|level| crate::native_metadata::identifier(level).ok());
-        if let (Ok(id), Some(level)) = (u32::try_from(record.identity.element_id), own) {
-            found.insert(id, u32::try_from(level).ok());
-        }
-        Ok(())
-    });
-    if read.is_err() {
-        return BTreeMap::new();
-    }
-    found
+/// The elements of `elements` that have a record box and no Level yet, but for the parts of
+/// another element, which are where their whole is.
+pub(super) fn unplaced_elements(elements: &[&[DecodedElement]]) -> BTreeSet<u32> {
+    elements
+        .iter()
+        .flat_map(|list| list.iter())
+        .filter(|element| {
+            record_level(element).is_none()
+                && record_base_feet(element).is_some()
+                && !STAIR_PART_CLASSES.contains(&element.class.as_str())
+                && !element
+                    .fields
+                    .iter()
+                    .any(|(name, _)| name == AGGREGATE_WHOLE_FIELD)
+        })
+        .filter_map(|element| element.id)
+        .collect()
 }
 
-/// RE-553: give each element that has no Level yet the one its own native record is on, or,
-/// where it's on none, the storey its bottom gives
-/// ([`crate::element_record_level_refs::storey_at_base`]), as in Revit's exports. A part of
-/// another element is where its whole is, and one whose record isn't read stays without.
+/// RE-553: put each of the [`unplaced_elements`] on the Level its own native record is on, or,
+/// where it's on none, on the storey its bottom gives
+/// ([`crate::element_record_level_refs::storey_at_base`]), as in Revit's exports. `own` holds
+/// what those records say; an element whose record isn't read isn't in it and stays without.
 pub(super) fn place_on_storeys(
     rf: &mut RevitFile,
     revit_version: u32,
+    own: &BTreeMap<u32, Option<u32>>,
     elements: &mut [&mut Vec<DecodedElement>],
 ) {
     use crate::element_record_level_refs as refs;
+    if own.is_empty() {
+        return;
+    }
     let levels = crate::partition_level_records::recover_partition_levels(rf, revit_version)
         .unwrap_or_default();
     let storeys = storeys_of(&levels);
     if storeys.is_empty() {
         return;
     }
-    let placed = |element: &DecodedElement| {
-        record_level(element).is_some()
-            || record_base_feet(element).is_none()
-            || STAIR_PART_CLASSES.contains(&element.class.as_str())
-            || element
-                .fields
-                .iter()
-                .any(|(name, _)| name == AGGREGATE_WHOLE_FIELD)
-    };
-    let ids: BTreeSet<u64> = elements
-        .iter()
-        .flat_map(|list| list.iter())
-        .filter(|element| !placed(element))
-        .filter_map(|element| element.id.map(u64::from))
-        .collect();
-    if ids.is_empty() {
-        return;
-    }
-    let own = own_levels(rf, ids);
     for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
-        if placed(element) {
-            continue;
-        }
         let (level, source) = match element.id.and_then(|id| own.get(&id)) {
             None => continue,
             Some(Some(level)) => (

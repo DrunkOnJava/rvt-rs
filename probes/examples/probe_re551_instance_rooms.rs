@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rvt::RevitFile;
 use rvt::research::native_document::{NATIVE_RELEASES, Options, extract_graphs};
-use rvt::research::native_instance_rooms::stored_rooms;
+use rvt::research::native_instance_rooms::stored_places;
 use rvt::research::partition_schema_mvp::{ROOM_ID_FIELD, recover_partition_schema_mvp};
 use rvt::walker::WalkerLimits;
 
@@ -42,7 +42,8 @@ fn main() -> anyhow::Result<()> {
         instances.insert(record.identity.element_id);
         Ok(())
     })?;
-    let stored = stored_rooms(&mut rf, &instances)?;
+    let mut stored = stored_places(&mut rf, &instances)?;
+    stored.retain(|_, place| place.room.is_some());
     let decoded = recover_partition_schema_mvp(&mut rf, release, WalkerLimits::default())?;
     let mut classes: BTreeMap<&str, [usize; 3]> = BTreeMap::new();
     for element in &decoded.products {

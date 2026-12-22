@@ -475,12 +475,21 @@ pub fn recover_partition_schema_mvp(
                 attach_revit_classes(&classes, elements);
             }
         }
-        // --- The room each family instance is in (RE-551) ---
-        attach_instance_rooms(rf, &out.rooms, &mut out.products);
-        // --- What's still on no Level, on the storey its bottom gives (RE-553) ---
+        // --- The room each family instance is in (RE-551), and what's still on no Level, on
+        // the storey its bottom gives (RE-553) ---
+        let unplaced = unplaced_elements(&[
+            &out.walls,
+            &out.columns,
+            &out.doors,
+            &out.windows,
+            &out.slabs,
+            &out.products,
+        ]);
+        let own = attach_instance_rooms(rf, &out.rooms, &mut out.products, unplaced);
         place_on_storeys(
             rf,
             revit_version,
+            &own,
             &mut [
                 &mut out.walls,
                 &mut out.columns,
@@ -1309,12 +1318,21 @@ pub fn recover_partition_schema_mvp(
         out.slabs.iter_mut().chain(out.products.iter_mut()),
     );
     // --- The room each family instance is in, by its family where that has a room
-    // calculation point, so after every type is attached (RE-551) ---
-    attach_instance_rooms(rf, &out.rooms, &mut out.products);
-    // --- What's still on no Level, on the storey its bottom gives (RE-553) ---
+    // calculation point, so after every type is attached (RE-551), and what's still on no
+    // Level, on the storey its bottom gives (RE-553) ---
+    let unplaced = unplaced_elements(&[
+        &out.walls,
+        &out.columns,
+        &out.doors,
+        &out.windows,
+        &out.slabs,
+        &out.products,
+    ]);
+    let own = attach_instance_rooms(rf, &out.rooms, &mut out.products, unplaced);
     place_on_storeys(
         rf,
         revit_version,
+        &own,
         &mut [
             &mut out.walls,
             &mut out.columns,
