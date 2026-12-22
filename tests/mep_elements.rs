@@ -9,6 +9,8 @@
 //!
 //! RE-528: the 87 MEP spaces, beside the 76 rooms.
 //!
+//! RE-535: the names of its panels, its sketched stairs and its model text.
+//!
 //! Runs against `RVT_SAMPLE_PROJECTS_DIR`, a folder holding the file
 //! (tools/fetch-autodesk-samples.sh). Skips when absent.
 
@@ -126,4 +128,20 @@ fn rme_basic_2023_spaces_are_revits() {
             .iter()
             .any(|line| line.contains("('0H0lczwkLFt9QlUmlO0LTA',") && line.contains(",'66',$,$,"))
     );
+}
+
+#[test]
+fn rme_basic_2023_panels_stairs_and_model_text_have_revits_names() {
+    let Some(step) = step() else {
+        return;
+    };
+    let panel = "'M_Lighting and Appliance Panelboard - 208V MLO - Surface:EP-2:471580'";
+    assert_eq!(lines(step, "IFCBUILDINGELEMENTPROXY", panel).len(), 1);
+    let stair = "'Stair:Massiv - Stufen Naturstein:576198'";
+    assert_eq!(lines(step, "IFCSTAIR", stair).len(), 1);
+    let text = "'Model Text:Logo:577821'";
+    assert_eq!(lines(step, "IFCBUILDINGELEMENTPROXY", text).len(), 1);
+    for unnamed in ["'ElectricalEquipment-", "'Stair-", "'GenericModel-"] {
+        assert!(!step.contains(unnamed), "{unnamed} has no name");
+    }
 }

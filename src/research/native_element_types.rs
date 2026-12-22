@@ -1,6 +1,6 @@
 //! The type a pipe, conduit, cable tray, flexible duct, wall sweep, ramp, railing,
-//! building pad, Level or wall foundation names in its own native record (RE-240,
-//! RE-275, #2318, RE-526, RE-534).
+//! building pad, sketched stair, model text, Level or wall foundation names in its own
+//! native record (RE-240, RE-275, #2318, RE-526, RE-534, RE-535).
 //!
 //! A pipe's `RbsPipeCurve` record names its type in `m_idType`, a wall
 //! sweep's `WallSweep` record in `m_typeId` and a ramp's `Ramp` record in
@@ -17,7 +17,9 @@
 //!
 //! A railing's `BaseRailing` record names its type in `m_stairsRailingAttrId`, a
 //! `StairsRailingAttr`, and a building pad's `BuildingPad` in `m_buildingPadTypeId`, a
-//! `BuildingPadType` (RE-534).
+//! `BuildingPadType` (RE-534). A stair drawn as a sketch (`Stairs`) names a
+//! `StairsAttributes` in `m_stairsAttrId`, and model text (`Text3dElem`) a
+//! `Text3dAttrSymbol` in `m_attrId` (RE-535).
 //!
 //! A conduit, a cable tray and a flexible duct name theirs as a pipe does
 //! (RE-526): on Autodesk's `rme_advanced` (2015, 2019 and 2024 saves) all 19, 17
@@ -32,7 +34,7 @@ use std::collections::BTreeMap;
 
 /// For each decoded class read here: the element's record class, the member
 /// naming its type, and the type's record class.
-const KINDS: [(&str, &str, &str, &str); 10] = [
+const KINDS: [(&str, &str, &str, &str); 12] = [
     ("Pipe", "RbsPipeCurve", "m_idType", "RbsPipeType"),
     ("Conduit", "RbsConduitCurve", "m_idType", "RbsConduitType"),
     ("CableTray", "CableTray", "m_idType", "RbsCableTrayType"),
@@ -50,6 +52,10 @@ const KINDS: [(&str, &str, &str, &str); 10] = [
         "m_stairsRailingAttrId",
         "StairsRailingAttr",
     ),
+    // A stair of components has a `StairsElement` record, so only one drawn as a
+    // sketch matches.
+    ("Stair", "Stairs", "m_stairsAttrId", "StairsAttributes"),
+    ("GenericModel", "Text3dElem", "m_attrId", "Text3dAttrSymbol"),
     ("Level", "Level", "m_attrId", "LevelAttributes"),
     (
         "BuildingPad",
@@ -97,6 +103,8 @@ fn family_of_type(
         ("RbsCableTrayType", Some(true)) => Some("Cable Tray with Fittings"),
         ("StairsRailingAttr", _) => Some("Railing"),
         ("BuildingPadType", _) => Some("Pad"),
+        ("StairsAttributes", _) => Some("Stair"),
+        ("Text3dAttrSymbol", _) => Some("Model Text"),
         ("AbsFlexDuctType", _) => {
             let mut shapes = graph
                 .objects
