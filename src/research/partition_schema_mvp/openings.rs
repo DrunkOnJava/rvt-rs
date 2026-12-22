@@ -441,7 +441,7 @@ pub(super) fn attach_original_symbols<const N: usize>(
 /// lowest ElementId, the type's own GlobalId and make up the others'. There the first takes
 /// the type in place of its symbol. Where another group is drawn by the type itself, it takes
 /// that symbol, so that no two have one GlobalId. A door's or window's type is made from its
-/// symbol on every release.
+/// symbol on every release. Those exporters give a beam no type of its own.
 pub(super) fn attach_original_symbols_before_2024<const N: usize>(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -455,7 +455,11 @@ pub(super) fn attach_original_symbols_before_2024<const N: usize>(
     let Ok(drawn_by) = crate::native_instance_types::original_symbols(rf, &ids) else {
         return;
     };
-    let of_element = |element: &DecodedElement| drawn_by.get(&u64::from(element.id?)).copied();
+    let of_element = |element: &DecodedElement| {
+        let mut drawn = *drawn_by.get(&u64::from(element.id?))?;
+        drawn.own_shape &= revit_version > 2021 || element.class != "StructuralFraming";
+        Some(drawn)
+    };
     // Each type's first instance and the symbol that draws it.
     let mut first: BTreeMap<(String, u64), (u32, u64)> = BTreeMap::new();
     if revit_version <= 2021 {
@@ -463,17 +467,14 @@ pub(super) fn attach_original_symbols_before_2024<const N: usize>(
             let (Some(id), Some(drawn)) = (element.id, of_element(element)) else {
                 continue;
             };
-            let Some(symbol) = drawn.symbol else {
-                continue;
-            };
-            if matches!(element.class.as_str(), "Door" | "Window") {
+            if drawn.own_shape || matches!(element.class.as_str(), "Door" | "Window") {
                 continue;
             }
             let lowest = first
                 .entry((element.class.clone(), drawn.master))
-                .or_insert((id, symbol));
+                .or_insert((id, drawn.symbol));
             if id < lowest.0 {
-                *lowest = (id, symbol);
+                *lowest = (id, drawn.symbol);
             }
         }
     }
@@ -481,17 +482,15 @@ pub(super) fn attach_original_symbols_before_2024<const N: usize>(
         let Some(drawn) = of_element(&*element) else {
             continue;
         };
-        let symbol =
-            drawn.symbol.map(
-                |symbol| match first.get(&(element.class.clone(), drawn.master)) {
-                    Some((_, of_first)) if symbol == *of_first => drawn.master,
-                    Some((_, of_first)) if symbol == drawn.master => *of_first,
-                    _ => symbol,
-                },
-            );
-        let id = match symbol {
-            Some(symbol) => u32::try_from(symbol).ok(),
-            None => Some(INSTANCE_GEOMETRY),
+        let symbol = match first.get(&(element.class.clone(), drawn.master)) {
+            Some((_, of_first)) if drawn.symbol == *of_first => drawn.master,
+            Some((_, of_first)) if drawn.symbol == drawn.master => *of_first,
+            _ => drawn.symbol,
+        };
+        let id = if drawn.own_shape {
+            Some(INSTANCE_GEOMETRY)
+        } else {
+            u32::try_from(symbol).ok()
         };
         if let Some(id) = id {
             element.fields.push((

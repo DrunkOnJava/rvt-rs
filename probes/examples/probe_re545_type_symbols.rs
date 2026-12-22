@@ -46,13 +46,13 @@ fn main() -> anyhow::Result<()> {
     for (id, drawn) in &drawn_by {
         let tally = tallies.entry(classes[id]).or_default();
         tally.instances += 1;
-        let Some(symbol) = drawn.symbol else {
+        if drawn.own_shape {
             tally.own_shape += 1;
             continue;
-        };
-        tally.symbols.insert(symbol);
-        if symbol != drawn.master {
-            tally.variants.insert(symbol);
+        }
+        tally.symbols.insert(drawn.symbol);
+        if drawn.symbol != drawn.master {
+            tally.variants.insert(drawn.symbol);
         }
     }
     for (class, tally) in &tallies {

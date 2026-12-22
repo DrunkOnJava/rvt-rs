@@ -72,8 +72,8 @@ fn rme_basic_2023_heat_pumps_have_their_types() {
 /// shape of its own has a type of its own. The counts and GlobalIds are those of Revit
 /// 2024's own export of the project's 2024 save.
 #[test]
-fn rst_basic_2019_types_are_split_as_revits() {
-    let Some(step) = step("2019-rst_basic_sample_project.rvt") else {
+fn rst_basic_2023_types_are_split_as_revits() {
+    let Some(step) = step("2023-rstbasicsampleproject.rvt") else {
         return;
     };
     let types = |entity: &str| -> Vec<&str> {
