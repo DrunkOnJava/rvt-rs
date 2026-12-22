@@ -3140,22 +3140,6 @@ impl StepWriter<'_> {
             if folded_pieces.contains(&entity_idx) {
                 continue;
             }
-            // #2392: an insulation covering is written only with the host its
-            // source record and saved graphics verified. Without one (no
-            // saved-graphics pass, or a host of another category) no covering
-            // is written for the insulation.
-            if matches!(
-                entity,
-                super::entities::IfcEntity::BuildingElement {
-                    ifc_type,
-                    predefined_type,
-                    ..
-                } if ifc_type == "IFCCOVERING"
-                    && predefined_type.as_deref() == Some("INSULATION")
-                    && !model.covering_hosts.contains_key(&entity_idx)
-            ) {
-                continue;
-            }
             if let super::entities::IfcEntity::BuildingElement {
                 ifc_type,
                 name,
@@ -4436,40 +4420,6 @@ impl StepWriter<'_> {
             );
         }
 
-        // #2392: IfcRelCoversBldgElements, one per host, for the insulation
-        // coverings whose host this export's saved graphics verified: the host
-        // pipe, fitting or accessory, and the coverings that insulate it.
-        // Resolved here for the same reason as the void chain: every element's
-        // STEP id is known only once the element loop is over.
-        let mut covers_by_host: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-        for (&covering_idx, &host_idx) in &model.covering_hosts {
-            let covering = entity_index_to_el_id
-                .get(covering_idx)
-                .and_then(|slot| *slot);
-            let host = entity_index_to_el_id.get(host_idx).and_then(|slot| *slot);
-            if let (Some(covering), Some(host)) = (covering, host) {
-                covers_by_host.entry(host).or_default().push(covering);
-            }
-        }
-        for (host_id, coverings) in covers_by_host {
-            let Some(host_gid) = el_id_to_gid.get(&host_id).copied() else {
-                continue;
-            };
-            let related = coverings
-                .iter()
-                .map(|covering| format!("#{covering}"))
-                .collect::<Vec<_>>()
-                .join(",");
-            let covers_rel = self.id();
-            self.emit_entity(
-                covers_rel,
-                format!(
-                    "IFCRELCOVERSBLDGELEMENTS('{}',#{owner_hist},$,$,#{host_id},({related}))",
-                    stable_guid(host_gid, &["covers", host_gid]),
-                ),
-            );
-        }
-
         // #323: one IfcRelAggregates per aggregate, whole to parts. Resolved
         // after the element loop for the same reason as the void chain.
         for entity in &model.entities {
@@ -4501,6 +4451,35 @@ impl StepWriter<'_> {
                         &["aggregates", el_id_to_gid[&whole_el_id]]
                     ),
                     part_refs.join(","),
+                ),
+            );
+        }
+
+        // #2392: one IfcRelCoversBldgElements per insulated duct or pipe, after
+        // the element loop for the same reason.
+        for entity in &model.entities {
+            let super::entities::IfcEntity::HostCoverings { host, coverings } = entity else {
+                continue;
+            };
+            let el_id = |index: usize| entity_index_to_el_id.get(index).and_then(|slot| *slot);
+            let Some(host) = el_id(*host) else {
+                continue;
+            };
+            let coverings: Vec<String> = coverings
+                .iter()
+                .filter_map(|&covering| el_id(covering))
+                .map(|id| format!("#{id}"))
+                .collect();
+            if coverings.is_empty() {
+                continue;
+            }
+            let gid = stable_guid(el_id_to_gid[&host], &["covers", el_id_to_gid[&host]]);
+            let rel_id = self.id();
+            self.emit_entity(
+                rel_id,
+                format!(
+                    "IFCRELCOVERSBLDGELEMENTS('{gid}',#{owner_hist},$,$,#{host},({}))",
+                    coverings.join(","),
                 ),
             );
         }

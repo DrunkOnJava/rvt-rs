@@ -170,6 +170,7 @@ Column definitions:
 | DuctFitting | IfcDuctFitting | yes | no helper | yes | no helper | n/a |
 | Pipe | IfcPipeSegment | yes | no helper | yes | no helper | n/a |
 | PipeFitting | IfcPipeFitting | yes | no helper | yes | no helper | n/a |
+| PipeInsulation, DuctInsulation | IfcCovering (INSULATION), tied to what it covers by an `IfcRelCoversBldgElements` (#2392) | yes | no helper | n/a | no helper | n/a |
 | PlumbingFixture | IfcSanitaryTerminal | yes | no helper | yes | no helper | n/a |
 | SpecialtyEquipment | IfcBuildingElementProxy | yes | no helper | yes | no helper | n/a |
 | Mass | IfcBuildingElementProxy | only with an "Export to IFC As" value | no helper | n/a | no helper | n/a |
