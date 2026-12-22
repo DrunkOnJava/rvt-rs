@@ -4,7 +4,7 @@
 **Issues:** #2394 (WallanceLee's report, which this answers); follows RE-111 (a wall's type picked from its reference list), RE-180 and RE-451 (a list of one id read as a name), RE-185 (`m_WallAttributesId`), RE-230 (a curtain wall type's name), RE-440 and RE-462 (a curtain wall by its type)
 **Artefacts:** Autodesk's sample projects saved by Revit 2015 to 2024, as `research/autodesk-sample-projects.tsv` pins them, and Einhoven (Revit 2023, MIT). The project of the report, saved by Revit 2019, is not shared; what is said of it is its owner's count.
 **Probe:** `probes/examples/probe_2394_wall_types_pre2024.rs`
-**Status:** positive. Every wall of 33 old saves has the type and the name the same project's 2024 save gives it, but for one that was edited in between. That no list of ids is read as a name any more rests on hand-made bytes and on the owner's file, since no public file holds one where a name is looked for.
+**Status:** positive. On three held-out projects of Revit 2018, 2020 and 2021 every one of 834 walls has the type name Revit's own export gives it, where 667 had. In 33 old saves of Autodesk's samples every wall has the name a later save of the project gives it, but for one that was edited in between. That no list of ids is read as a name any more rests on hand-made bytes and on the owner's file, since no public file holds one where a name is looked for.
 
 ## 1. The report
 
@@ -51,9 +51,22 @@ The probe on 33 saves and Einhoven (Measure [50946473906](https://github.com/Dru
 
 No list of ids was read as a name in any of them.
 
-## 5. Against the 2024 saves
+## 5. Before and after
 
-The exported family and type name of each wall, against the export of the same project's 2024 save (`rst_advanced`: 2019), by ElementId (Measure [50946457121](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50946457121)):
+Both tables are of one run, Measure [50950202678](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50950202678).
+
+**Against Revit's own exports,** on the three held-out projects with walls that Measure holds, counts only:
+
+| held-out project | walls | Revit's type name before | after |
+|---|---:|---:|---:|
+| Vitoria, Revit 2018 | 367 | 343 | 367 |
+| Frigento, Revit 2020 | 77 | 64 | 77 |
+| BIMWhale Advanced, Revit 2021 | 390 | 260 | 390 |
+| all | 834 | 667 | 834 |
+
+With its type a wall has its layers too: on BIMWhale 389 of the 390 walls now stand between Revit's own two faces, within 0.001 ft, where 259 did. No value that Revit's exports contradict was added on any of them.
+
+**Against a later save.** The exported family and type name of each wall of Autodesk's samples, against the export of the same project's 2024 save (`rst_advanced`: 2019), by ElementId:
 
 | | walls | the same name before | after |
 |---|---:|---:|---:|
@@ -64,7 +77,7 @@ The exported family and type name of each wall, against the export of the same p
 | `rst_basic`, 2016 to 2023, and `rst_advanced`, 2015 | 78 | 78 | 78 |
 | all | 3,032 | 2,524 | 3,031 |
 
-The one left is wall 418079 of `rac_basic`'s 2015 save, a `Cavity wall_sliders` there and a `Wall - Timber Clad` from 2016 on: the wall's own record and the old pick say so alike, so the model was edited. A later save is read by the same reader, so this can't catch an error the two share. That a wall record's type is Revit's is what RE-185 and RE-230 measured on 2024.
+The one left is wall 418079 of `rac_basic`'s 2015 save, a `Cavity wall_sliders` there and a `Wall - Timber Clad` from 2016 on: the wall's own record and the old pick say so alike, so the model was edited. A later save is read by the same reader, so this table can't catch an error the two share. The one above can.
 
 A wall that now has its type also has what comes with it: its layers and material, its type object and its type's parameters.
 
@@ -78,4 +91,6 @@ A wall that now has its type also has what comes with it: its layers and materia
 ```bash
 gh workflow run measure.yml --ref main -f ref=879bb573bddd8f5c1ee3ba82f28d81363a0174cc -f base=none -f samples=true -f sample_years="2015 2023" \
   -f models="einhoven sample-*" -f scorers=none -f probe=probe_2394_wall_types_pre2024
+gh workflow run measure.yml --ref main -f ref=af94138e82438c8f4157eee926006b3c1c57570b -f base=986791aaacc52e6bfc31ebb9b97314e371d13a68 \
+  -f nordic=true -f r2025=true -f samples=true -f holdout=true -f keep_ifc=true
 ```

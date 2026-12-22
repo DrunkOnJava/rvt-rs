@@ -1490,9 +1490,10 @@ record names (`m_WallAttributesId`) and that type's name, where rvt-rs picked on
 by name among the elements the wall refers to (#2394). The pick gave a curtain
 wall no type, three walls of `rac_basic` a material's name, and on a contributor's
 Revit 2019 project 48 walls a name of unrelated characters, a list of ElementIds
-read as text. In 33 saves of Autodesk's samples 3,031 of 3,032 walls have the type
-name of their project's 2024 save, where 2,524 had; no Revit export of those saves
-is held (`reports/element-framing/RE-523-wall-types-from-their-own-record.md`).
+read as text. On three held-out projects of Revit 2018, 2020 and 2021 all 834 walls
+have the type name Revit's own export gives them, where 667 had. In 33 saves of
+Autodesk's samples 3,031 of 3,032 have the name a later save of the project gives,
+where 2,524 had (`reports/element-framing/RE-523-wall-types-from-their-own-record.md`).
 
 **RE-519 (2026-12-21)** draws a rolled steel section with the fillets between web
 and flanges that its type stores (BuiltInParameter -1005528), as the profile's
