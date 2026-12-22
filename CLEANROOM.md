@@ -119,6 +119,57 @@ forbidden source, the reviewer:
    source after merging, the commit is reverted, the affected
    code paths are re-derived clean-room by a different
    contributor, and the project posts a correction note.
+   The different contributor can be an AI agent in a session of its
+   own that is given neither the source nor the code it replaces and
+   cannot reach them there, as long as what it was given and what it
+   did are on record (the maintainer's decision of 2026-12-21).
+
+## Correction notes
+
+**2026-12-21: how rvt-rs knows that streams are stored in pages.** The
+commit that added this rule (`5fba7ec9`, 2026-08-28) and four notes of
+that week cited another project's analysis of ODA's loader, and named a
+class of ODA's library. The function that cut the pages had that
+project's name for it. An analysis of that library is not an accepted
+source, so neither it nor code written with it at hand should have come
+in. It was cited for three things:
+
+- the size of a page, 65,249 bytes of which the last 353 are not data.
+  @STE1200 had reported the same a week earlier in
+  [Discussion #112](https://github.com/DrunkOnJava/rvt-rs/discussions/112),
+  checked against the checksums that two Revit files hold of their own
+  data. That report says the numbers also agree with that other
+  project's, so nothing below rests on it;
+- that a last, shorter page is kept whole;
+- which streams are stored in pages.
+
+[RE-518](reports/element-framing/RE-518-stored-pages-from-bytes.md) now
+derives all three from the bytes of public files: the size by trying 5.7
+million layouts blind on each of two files, the last page and the
+streams by the files' own checksums.
+
+The code is written again too. A separate AI agent, Google's Gemini
+Helium, worked the layout out from the stored bytes of 15 public files
+and wrote `src/stream_layout.rs`. It was given neither the August code
+nor its source, the system kept it from reading this repository, and the
+log of its steps shows no use of the web. The August code has been public
+since 0.2.0, so it can't be shown that the model never met it in
+training; it says it did not recognise the layout. Its brief was written
+by the maintainer's agent, which had read the August code. RE-518 prints
+the brief and links a list of the agent's steps.
+
+The August code that held the layout is gone, with the citations. The
+functions from that week that say when to apply it
+(`prepare_stream_for_inflate` and the `inflate_stream_*` functions)
+stay. Releases 0.2.0 to 0.29.0 hold the August code.
+
+Two streams, `Global/History` and `Global/PartitionTable`, are shorter
+than a page in every file we have, so the rule does nothing to them and
+nothing tests it there. A search of the repository for that project, for
+ODA and for its class names finds that analysis cited nowhere else. The
+project it belongs to is also listed as a
+possible second reader, from its README alone, in
+`research/witness-registry.json` and `docs/verification-protocol.md`.
 
 ## Why this matters
 

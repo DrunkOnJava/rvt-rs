@@ -265,7 +265,8 @@ def mesh_parts(model, settings, parts, path=None):
     todo = [i for i in ids if i not in known]
     cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
     workers = min(int(os.environ.get("RVT_MESH_WORKERS") or cpus), len(todo))
-    if len(todo) < POOL_FROM:
+    # The workers read the open model through a fork, which Windows does not have.
+    if len(todo) < POOL_FROM or "fork" not in multiprocessing.get_all_start_methods():
         workers = 1
     _MESHING.update(model=model, settings=settings)
     meshes = None

@@ -16,7 +16,9 @@
 use clap::Parser;
 use rvt::RevitFile;
 use rvt::ifc::{
-    ExportOptions, SavedMeshChoice, gltf::model_to_glb, run_export_with_limits_and_control,
+    ExportOptions, SavedMeshChoice,
+    gltf::{bodies_not_cut, build_gltf, write_glb},
+    run_export_with_limits_and_control,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -231,7 +233,15 @@ fn run(cli: &Cli) -> Result<(), Failure> {
         }
         eprintln!("rvt-gltf: writing the incomplete model (--allow-partial)");
     }
-    let glb = model_to_glb(&model);
+    let (document, binary) = build_gltf(&model);
+    let not_cut = bodies_not_cut(&document);
+    if not_cut > 0 {
+        eprintln!(
+            "rvt-gltf: warning: {not_cut} element(s) drawn whole: cutting their openings out would take more work than one body may"
+        );
+    }
+    let mut glb = Vec::new();
+    write_glb(&document, &binary, &mut glb);
     fs::write(&output, &glb).map_err(|e| format!("write {}: {e}", output.display()))?;
     if cli.verbose {
         println!(

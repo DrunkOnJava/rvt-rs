@@ -59,6 +59,12 @@ fn describe(g: &ObjectGraph, oi: usize, depth: usize) -> String {
 
 fn value_text(g: &ObjectGraph, oi: usize, v: &Fv, depth: usize) -> String {
     match v {
+        Fv::Pointer(_) => match pointer(g, oi, v) {
+            Ok(Some(t)) if depth > 0 => describe(g, t, depth - 1),
+            Ok(Some(t)) => format!("->{}#{t}", g.objects[t].class_name),
+            Ok(None) => "null".into(),
+            Err(_) => "->?".into(),
+        },
         Fv::Object(m) if m.contains_key("pointer_token") => match pointer(g, oi, v) {
             Ok(Some(t)) if depth > 0 => describe(g, t, depth - 1),
             Ok(Some(t)) => format!("->{}#{t}", g.objects[t].class_name),

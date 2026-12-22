@@ -387,7 +387,7 @@ fn decode_single(prepared: &[u8], offset: usize) -> Result<(Vec<u8>, StreamEnvel
     );
     let suffix = *decoder.get_ref();
     ensure!(
-        suffix.len() <= compression::REVIT_STORED_PAGE_BYTES,
+        suffix.len() <= crate::stream_layout::UNIT_LEN,
         "native stream opaque suffix exceeds one storage page"
     );
     Ok((
@@ -403,7 +403,34 @@ fn decode_single(prepared: &[u8], offset: usize) -> Result<(Vec<u8>, StreamEnvel
     ))
 }
 
-/// Partition `name` as it is stored with its checksum pages stripped
+/// [`read_partition`], held with `inflated`, the handle's inflated copy of
+/// the stream, where there is one ([`compression::InflatedStream::prepared`]):
+/// each walk of an export read and stripped the same stored stream again, a
+/// tenth of a Scaffold export of the seven Snowdon Towers samples (55.5 s
+/// against 50.6). It is held from the first walk, not from the inflate, so
+/// the scans before it, which read only the inflated bytes, run without it
+/// and the export peaks no higher.
+fn held_or_read_partition<'a>(
+    file: &mut RevitFile,
+    name: &str,
+    inflated: Option<&'a compression::InflatedStream>,
+) -> Result<Option<std::borrow::Cow<'a, [u8]>>> {
+    let Some(inflated) = inflated else {
+        return Ok(read_partition(file, name)?.map(std::borrow::Cow::Owned));
+    };
+    if let Some(held) = inflated.prepared() {
+        return Ok(Some(std::borrow::Cow::Borrowed(held)));
+    }
+    let Some(read) = read_partition(file, name)? else {
+        return Ok(None);
+    };
+    file.count_held_partition_bytes(read.len());
+    Ok(Some(std::borrow::Cow::Borrowed(
+        inflated.hold_prepared(read),
+    )))
+}
+
+/// Partition `name`'s stored bytes without the blocks between its data
 /// ([`compression::prepare_stream_for_inflate`]), under the file's own stream
 /// limit ([`crate::reader::OpenLimits::max_stream_bytes`], which
 /// `--large-model` raises). `None` when it is over the limit:
@@ -457,6 +484,7 @@ pub(crate) fn class_names(file: &mut RevitFile) -> Result<Vec<String>> {
 /// routing readers built on it; with it set (the research route of RE-342,
 /// [`Options::deferred_history_episodes`]) the pointers are read.
 pub(crate) fn read_preamble(file: &mut RevitFile, deferred: bool) -> Result<(Preamble, usize)> {
+    let release = file.layout_release()?;
     let mut global_streams = BTreeMap::new();
     let mut read = |name: &str| -> Result<Vec<u8>> {
         let (bytes, envelope) = read_single_envelope(file, name)?;
@@ -470,7 +498,7 @@ pub(crate) fn read_preamble(file: &mut RevitFile, deferred: bool) -> Result<(Pre
     } else {
         (native_index::creation_episodes(&history, &registry)?, 0)
     };
-    let index = native_index::parse(&read("Global/ElemTable")?, &registry, &episodes)?;
+    let index = native_index::parse(&read("Global/ElemTable")?, &registry, &episodes, release)?;
     let increments =
         native_index::storage_increments(&read("Global/DocumentIncrementTable")?, &registry)?;
     let es_catalog = read("Global/Latest")
@@ -1248,10 +1276,10 @@ fn extract_records(
     });
     for name in names.iter().filter(|_| walked.is_none()) {
         let partition: u32 = name[11..].parse()?;
-        let Some(prepared) = read_partition(file, name)? else {
+        let inflated = shared_inflated(file, name, options);
+        let Some(prepared) = held_or_read_partition(file, name, inflated.as_deref())? else {
             continue;
         };
-        let inflated = shared_inflated(file, name, options);
         let stats = native_segments::walk_inflated(
             &prepared,
             inflated.as_deref(),
@@ -1309,10 +1337,10 @@ fn extract_records(
         {
             continue;
         }
-        let Some(prepared) = read_partition(file, &name)? else {
+        let inflated = shared_inflated(file, &name, options);
+        let Some(prepared) = held_or_read_partition(file, &name, inflated.as_deref())? else {
             continue;
         };
-        let inflated = shared_inflated(file, &name, options);
         // The embedded-content groups the walk does not inflate, counted as
         // the walk of every group counts them.
         let mut refused_content_groups = 0;

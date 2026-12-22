@@ -887,6 +887,7 @@ struct Pre {
 }
 
 fn preamble(rf: &mut RevitFile, out: &Out) -> Option<Pre> {
+    let release = rf.layout_release().ok()?;
     let bytes = global(rf, out, "Formats/Latest")?;
     let registry = match schema_registry::parse(&bytes) {
         Ok(registry) => registry,
@@ -956,7 +957,7 @@ fn preamble(rf: &mut RevitFile, out: &Out) -> Option<Pre> {
         step(
             out,
             "Global/ElemTable",
-            native_index::parse(&bytes, &registry, given),
+            native_index::parse(&bytes, &registry, given, release),
             |index| {
                 format!(
                     "identities={} graveyard={} stride={} {label}",

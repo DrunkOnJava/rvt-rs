@@ -813,6 +813,14 @@ cent of the see-through area Revit's own export gives them; the housing's doors
 read 9 of 17, its 7 UO-5 doors being record boxes whose saved graphics pass the
 default graph value budget. The IFC export is unchanged
 (`reports/element-framing/RE-500-glass-parts.md`).
+**RE-509 (2026-12-06)** writes a railing whose saved mesh is not drawn with
+no body, where it was its record box: the 8 such railings measured (the BIM4LCA
+office's `KAI-6`, the R2025 spiral stair's 2, Snowdon Towers Architectural's 5)
+had boxes holding 0.04% to 3.5% of Revit's body, and each stair holding one was
+66 to 277 times Revit's volume, now 79% to 89% of it where its other parts are
+drawn. A railing whose mesh is drawn is unchanged: Revit's body of a railing is
+its own mesh, which already places its rails, within 1% on 35 of the office's 41
+(`reports/element-framing/RE-509-railings-without-a-box.md`).
 **RE-510 (2026-12-06)** reads the native records of Revit 2011 to 2014,
 and their saved parameters. Five things stopped them: a schema of 2008 to
 2013 has no GUID list after a class, the element table's identifier source is
@@ -993,6 +1001,26 @@ the arc layout with both angles 0), which gives round shaft 903725 its
 outline; 154 of Snowdon's slabs now match Revit's area within 0.1%
 (`reports/element-framing/RE-100-sketch-circles.md`).
 
+**RE-508 (2026-12-06)** reads a family file's own types and their parameter
+values from its records (#1189). The family's own `Family` record holds a
+`FamilyTypeTable` with each type's name and its parameter slots, a slot read
+from the field its definition's storage type names; the family's
+`FamilySymbol` records are its nested families' types. `rvt-info` lists them
+(`family_type_records`) beside the `PartAtom` table, and on Autodesk's sample
+family of every release 2016 to 2027 (the phi-ag corpus; the 2027 file local
+only) and 11 other families and templates of 2015, 2020 and 2025 (local only)
+every type PartAtom lists is read, 59 in all, and all 279 of the values
+compared equal PartAtom's at its precision. Built-in slots have no definition
+in the file and are not read; nothing is measured yet against Revit's export
+of a family placed in a project, which W3 asks for. The native preamble no
+longer refuses those families: their increment tables open with the
+template's increments, which count no episode and forward to the first
+stored one, and a 2015 template chains 236 redirects, beyond the old bound of
+128. So a family's elements get their saved parameters where every 2016 to
+2027 Autodesk family said `saved-parameters-unread`, and the IFC of all 28
+family and template files read is unchanged
+(`reports/element-framing/RE-508-family-types-from-records.md`).
+
 **RE-207 (2026-10-22)** lists each element's saved parameters in
 `rvt-elements` and Python's `decoded_elements()`, on Revit 2023 to 2027
 files (#35; 2015 to 2022 since RE-281, experimentally). They are read from the element's native record: its typed
@@ -1166,12 +1194,18 @@ landing type's `m_thickness`, the type its own element record names. On
 the BIM4LCA office all 21 monolithic landings on each file are slabs with
 Revit's top and outline, and the office's slab outlines within 0.01 ft of
 Revit's go from 40 to 60 of 63. Revit's underside also follows a flight's
-soffit where the flight meets the landing, which is drawn flat: the slabs
-are 100.4% to 104.7% of Revit's volume
+soffit where the flight meets the landing, drawn flat until 2026-12-21, when
+the slabs were 100.4% to 104.7% of Revit's volume
 (`reports/element-framing/RE-214-landing-slabs.md`). Its addendum draws the
 office's one landing that is not monolithic, beside its spiral run, as the
 tread it is: its native outline loop, arc and all, one run tread thick,
 Revit's body to 0.0000022 ft (RE-214 §7).
+
+Since 2026-12-21 (#2258, by shifatrHtH) the underside of a monolithic landing
+follows the soffits of the two straight flights that meet it. All 51 such
+landings of the four BIM4LCA office files are Revit's body, to 0.000004 ft in the
+written IFC, and no other model Measure reads has one. A landing met by another number
+of flights, or whose joined shell does not close, keeps the flat underside.
 
 **RE-220 (2026-10-25)** gives the project, site and building the
 GlobalIds the file stores, which Revit's export writes: under the project
@@ -1462,6 +1496,21 @@ model Measure holds with a Revit export has a foundation or a bracing, so
 neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
+
+**RE-517 (2026-12-21)** ends a beam where the mesh Revit saved for it ends, on
+Revit 2023 to 2027 (#1839). Revit cuts a beam back where it joins a column or
+another beam, and rvt-rs drew it to the end of its location line. Where the
+beam's saved mesh is one closed piece, of the beam's own section and cut square,
+its ends move to the mesh's and its record says `BodyEndsSource`; its line, its
+section and its `Length` stay. All 300 beams drawn along their line on the ten
+BIM4LCA models with beams end where Revit's do; on Autodesk's samples (local
+only) the beams and members with Revit's extents go from 555 to 941 of 942 on
+Snowdon Towers Structural and from 216 to 340 of 372 on `rst_basic`, and none is
+further from Revit's than before. On `rst_basic` 14 braces whose saved mesh has a
+gap keep their old ends. Saves of 2015 to 2022 are as before, and no model here
+has a concrete frame whose columns stand at an angle to its beams, the case #1839
+was reported on
+(`reports/element-framing/RE-517-beam-ends-from-the-saved-mesh.md`).
 
 **RE-507 (2026-12-06)** writes a framing instance whose stored structural
 usage is 12 as an `IfcMember` with `BRACE` on the occurrence and its type (on

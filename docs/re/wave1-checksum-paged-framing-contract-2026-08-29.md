@@ -1,5 +1,9 @@
 # Wave 2 — Checksum-paged stream framing contract (narrowed)
 
+> **2026-12-21:** the functions this note names were replaced by
+> `rvt::stream_layout`, written again from file bytes alone (RE-518).
+> `Formats/Latest` has been stored in pages like the rest since #410.
+
 Date: 2026-08-29  
 Issue: [#151](https://github.com/DrunkOnJava/rvt-rs/issues/151)  
 Discussion: [#112](https://github.com/DrunkOnJava/rvt-rs/discussions/112)  
@@ -11,7 +15,7 @@ Wave: Worker A production wiring under the narrowed contract
 
 | Claim (as reported) | Independent status | Confidence |
 |---|---|---|
-| Full stored page = **65,249** = **64,896** payload + **353** trailer | Confirmed (reviter + helpers + synthetics) | High |
+| Full stored page = **65,249** = **64,896** payload + **353** trailer | Confirmed (helpers + synthetics; since 2026-12-21 from file bytes alone, RE-518) | High |
 | Trailers must be stripped before RFC 1951 inflate | **Reproduced** on large multi-member **Partitions/\*** | High |
 | Without strip, inflate can terminate cleanly while drifting | **Reproduced** on synthetic inject fixtures | High |
 | `Formats/Latest` loses ~**48%** of schema | **Not reproduced** on redistributable corpus; `class_names` *drops* after naive strip | Low for the 48% figure |
@@ -40,7 +44,7 @@ CFB stored bytes  (read_stream — identity; never strip here)
 **Excluded by default:** `Formats/Latest` (and all metadata / preview streams).
 Naive Formats strip regresses opportunistic `class_names` (e.g. Core Interior
 9579→8575) while SchemaTable stays flat. Use `is_revit_paged_loader_candidate`
-for research/probes that still want the broader reviter-aligned set.
+for research/probes that still want the broader set.
 
 Raw `inflate_at` / `inflate_all_chunks` **never** strip. Named wrappers
 (`prepare_stream_for_inflate`, `inflate_stream_at`, `inflate_stream_auto`,

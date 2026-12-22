@@ -4,10 +4,9 @@
 //! control (raw) vs experimental (page-stripped) inflate outcomes,
 //! gzip-trailer probes, parser summaries, and file provenance.
 //!
-//! Production inflate paths now call `rvt::compression::prepare_stream_for_inflate`
-//! / `inflate_stream_*` (issue #151). This harness still keeps an independent
-//! experimental strip so control vs experimental A/B remains meaningful even
-//! after production wiring lands.
+//! The control arm inflates the bytes as they are stored; the experimental arm
+//! inflates what `rvt::stream_layout` leaves of them, which is what the readers
+//! of the crate inflate (RE-518).
 //!
 //! Credit: finding reported by [@STE1200](https://github.com/STE1200)
 //! (Steffen) in Discussion #112.
@@ -15,115 +14,39 @@
 #![forbid(unsafe_code)]
 
 use flate2::read::DeflateDecoder;
+use rvt::stream_layout::{DATA_LEN, UNIT_LEN, strip_layout_gaps, uses_chunked_layout};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-/// Stored bytes in a full checksum page (Discussion #112 / reviter).
-pub const REVIT_STORED_PAGE_BYTES: usize = 65_249;
-/// Payload bytes kept from each full page after stripping the trailer.
-pub const REVIT_PAGE_PAYLOAD_BYTES: usize = 64_896;
-/// Checksum/ECC trailer length cut from each full stored page.
-pub const REVIT_PAGE_CHECKSUM_BYTES: usize = REVIT_STORED_PAGE_BYTES - REVIT_PAGE_PAYLOAD_BYTES;
-
 pub const GZIP_MAGIC: [u8; 3] = [0x1F, 0x8B, 0x08];
 
 /// Evidence schema version for consumers / probes.
-pub const EVIDENCE_SCHEMA_VERSION: u32 = 1;
+pub const EVIDENCE_SCHEMA_VERSION: u32 = 2;
 
-/// Hypothesis-side page strip (experimental arm). Independent copy of the
-/// Discussion #112 layout so probes do not need production wiring.
-pub fn experimental_strip_page_checksums(data: &[u8]) -> Vec<u8> {
-    let full_pages = data.len() / REVIT_STORED_PAGE_BYTES;
-    if full_pages == 0 {
-        return data.to_vec();
-    }
-    let remainder = data.len() - full_pages * REVIT_STORED_PAGE_BYTES;
-    let mut out = Vec::with_capacity(full_pages * REVIT_PAGE_PAYLOAD_BYTES + remainder);
-    for page in 0..full_pages {
-        let start = page * REVIT_STORED_PAGE_BYTES;
-        out.extend_from_slice(&data[start..start + REVIT_PAGE_PAYLOAD_BYTES]);
-    }
-    out.extend_from_slice(&data[full_pages * REVIT_STORED_PAGE_BYTES..]);
-    out
-}
-
-/// Paths suspected to use checksum-paged storage (issue #151).
-pub fn is_suspected_checksum_paged_stream(path: &str) -> bool {
-    let clean = path
-        .trim_start_matches('/')
-        .trim_start_matches("Root Entry/");
-    let clean = clean.trim_start_matches('/');
-    if clean.eq_ignore_ascii_case("Formats/Latest") {
-        return true;
-    }
-    if let Some(rest) = clean
-        .strip_prefix("Partitions/")
-        .or_else(|| clean.strip_prefix("partitions/"))
-    {
-        return !rest.is_empty() && !rest.contains('/');
-    }
-    matches!(
-        clean,
-        "Global/ContentDocuments"
-            | "Global/DocumentIncrementTable"
-            | "Global/ElemTable"
-            | "Global/History"
-            | "Global/Latest"
-            | "Global/PartitionTable"
-    )
-}
-
-/// Describe stored-page boundaries for a raw CFB stream body.
+/// Describe a raw CFB stream body's stored pages. A last, shorter page is given
+/// whole: the block Revit ends it with is not told from its data here.
 pub fn analyze_page_layout(stored: &[u8]) -> PageLayoutEvidence {
-    let full_page_count = stored.len() / REVIT_STORED_PAGE_BYTES;
-    let remainder_bytes = stored.len() % REVIT_STORED_PAGE_BYTES;
-    let mut boundaries = Vec::with_capacity(full_page_count + 1);
-    let mut pages = Vec::with_capacity(full_page_count + usize::from(remainder_bytes > 0));
-    for page in 0..full_page_count {
-        let start = page * REVIT_STORED_PAGE_BYTES;
-        boundaries.push(start);
-        pages.push(PageEvidence {
-            index: page,
-            start_offset: start,
-            stored_length: REVIT_STORED_PAGE_BYTES,
-            is_full_page: true,
-            payload_length: REVIT_PAGE_PAYLOAD_BYTES,
-            tail_length: REVIT_PAGE_CHECKSUM_BYTES,
-        });
-    }
-    if remainder_bytes > 0 || full_page_count == 0 {
-        let start = full_page_count * REVIT_STORED_PAGE_BYTES;
-        if full_page_count == 0 {
-            boundaries.push(0);
-        } else {
-            boundaries.push(start);
-        }
-        pages.push(PageEvidence {
-            index: full_page_count,
-            start_offset: start,
-            stored_length: if full_page_count == 0 {
-                stored.len()
-            } else {
-                remainder_bytes
-            },
-            is_full_page: false,
-            payload_length: if full_page_count == 0 {
-                stored.len()
-            } else {
-                remainder_bytes
-            },
-            tail_length: 0,
-        });
-    }
-    let stripped_len = experimental_strip_page_checksums(stored).len();
+    let pages: Vec<PageEvidence> = stored
+        .chunks(UNIT_LEN)
+        .enumerate()
+        .map(|(index, page)| PageEvidence {
+            index,
+            start_offset: index * UNIT_LEN,
+            stored_length: page.len(),
+            is_full_page: page.len() == UNIT_LEN,
+            payload_length: page.len().min(DATA_LEN),
+            tail_length: page.len().saturating_sub(DATA_LEN),
+        })
+        .collect();
+    let stripped_len = strip_layout_gaps(stored).len();
     PageLayoutEvidence {
         stored_length: stored.len(),
-        full_page_count,
-        remainder_bytes,
+        full_page_count: stored.len() / UNIT_LEN,
+        remainder_bytes: stored.len() % UNIT_LEN,
         suspected_page_count: pages.len(),
-        suspected_boundaries: boundaries,
+        suspected_boundaries: pages.iter().map(|page| page.start_offset).collect(),
         pages,
         experimental_stripped_length: stripped_len,
         bytes_removed_by_strip: stored.len().saturating_sub(stripped_len),
@@ -222,9 +145,6 @@ pub struct StreamEvidence {
     pub control: ArmEvidence,
     pub experimental: ArmEvidence,
     pub comparison: ComparisonEvidence,
-    /// Whether production `rvt::compression::strip_revit_page_checksums`
-    /// matches this harness's experimental strip (byte-identical).
-    pub production_strip_matches_experimental: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -576,9 +496,7 @@ fn compare_arms(control_prepared: &[u8], experimental_prepared: &[u8]) -> Compar
 /// Analyze one stored stream body under control vs experimental strip.
 pub fn analyze_stored_stream(stream_name: &str, stored: &[u8]) -> StreamEvidence {
     let page_layout = analyze_page_layout(stored);
-    let experimental_prepared = experimental_strip_page_checksums(stored);
-    let production_strip = rvt::compression::strip_revit_page_checksums(stored);
-    let production_strip_matches_experimental = production_strip == experimental_prepared;
+    let experimental_prepared = strip_layout_gaps(stored);
 
     let control = run_arm("control", stored, stream_name);
     let experimental = run_arm("experimental", &experimental_prepared, stream_name);
@@ -586,12 +504,11 @@ pub fn analyze_stored_stream(stream_name: &str, stored: &[u8]) -> StreamEvidence
 
     StreamEvidence {
         stream_name: stream_name.to_string(),
-        suspected_checksum_paged: is_suspected_checksum_paged_stream(stream_name),
+        suspected_checksum_paged: uses_chunked_layout(stream_name),
         page_layout,
         control,
         experimental,
         comparison,
-        production_strip_matches_experimental,
     }
 }
 
@@ -675,7 +592,7 @@ pub fn analyze_file(
                 return filter.iter().any(|f| f.eq_ignore_ascii_case(name));
             }
             if all_paged {
-                return is_suspected_checksum_paged_stream(name);
+                return uses_chunked_layout(name);
             }
             // Default: Formats/Latest only.
             name.eq_ignore_ascii_case("Formats/Latest")
@@ -766,28 +683,16 @@ pub fn default_output_path(input: &Path) -> PathBuf {
 mod tests {
     use super::*;
     use rvt::compression::truncated_gzip_encode;
-
-    #[test]
-    fn experimental_strip_removes_full_page_trailers() {
-        let mut stored = vec![0xABu8; REVIT_PAGE_PAYLOAD_BYTES];
-        stored.extend(vec![0xCDu8; REVIT_PAGE_CHECKSUM_BYTES]);
-        stored.extend(vec![0xEFu8; 100]);
-        let clean = experimental_strip_page_checksums(&stored);
-        assert_eq!(clean.len(), REVIT_PAGE_PAYLOAD_BYTES + 100);
-        assert!(!clean.contains(&0xCD));
-    }
+    use rvt::stream_layout::GAP_LEN;
 
     #[test]
     fn page_layout_reports_boundaries() {
-        let stored = vec![0u8; REVIT_STORED_PAGE_BYTES + 10];
+        let stored = vec![0u8; UNIT_LEN + 10];
         let layout = analyze_page_layout(&stored);
         assert_eq!(layout.full_page_count, 1);
         assert_eq!(layout.remainder_bytes, 10);
-        assert_eq!(
-            layout.suspected_boundaries,
-            vec![0, REVIT_STORED_PAGE_BYTES]
-        );
-        assert_eq!(layout.pages[0].tail_length, REVIT_PAGE_CHECKSUM_BYTES);
+        assert_eq!(layout.suspected_boundaries, vec![0, UNIT_LEN]);
+        assert_eq!(layout.pages[0].tail_length, GAP_LEN);
         assert_eq!(layout.pages[1].tail_length, 0);
     }
 
@@ -803,24 +708,23 @@ mod tests {
         }
         let gzip = truncated_gzip_encode(&payload).expect("encode");
         assert!(
-            gzip.len() > REVIT_PAGE_PAYLOAD_BYTES,
+            gzip.len() > DATA_LEN,
             "encoded gzip too small to cross a page: {}",
             gzip.len()
         );
         // Reshape into fake paged storage: 64896 payload + 353 junk per page.
         let mut stored = Vec::new();
         let mut rest = gzip.as_slice();
-        while rest.len() >= REVIT_PAGE_PAYLOAD_BYTES {
-            stored.extend_from_slice(&rest[..REVIT_PAGE_PAYLOAD_BYTES]);
-            stored.extend(vec![0x5Au8; REVIT_PAGE_CHECKSUM_BYTES]);
-            rest = &rest[REVIT_PAGE_PAYLOAD_BYTES..];
+        while rest.len() >= DATA_LEN {
+            stored.extend_from_slice(&rest[..DATA_LEN]);
+            stored.extend(vec![0x5Au8; GAP_LEN]);
+            rest = &rest[DATA_LEN..];
         }
         stored.extend_from_slice(rest);
-        assert!(stored.len() > REVIT_STORED_PAGE_BYTES);
+        assert!(stored.len() > UNIT_LEN);
 
         let report = analyze_stored_stream("Formats/Latest", &stored);
         assert!(report.page_layout.full_page_count >= 1);
-        assert!(report.production_strip_matches_experimental);
         // Stripped should restore the original gzip and inflate cleanly.
         assert_eq!(
             report.experimental.first_member_decompressed_length,
@@ -829,13 +733,5 @@ mod tests {
         // Control leaves checksum junk in the bitstream — typically shorter
         // or divergent output (silent success).
         assert!(!report.comparison.outputs_equal);
-    }
-
-    #[test]
-    fn suspected_paths() {
-        assert!(is_suspected_checksum_paged_stream("Formats/Latest"));
-        assert!(is_suspected_checksum_paged_stream("Global/ElemTable"));
-        assert!(is_suspected_checksum_paged_stream("Partitions/67"));
-        assert!(!is_suspected_checksum_paged_stream("BasicFileInfo"));
     }
 }

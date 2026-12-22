@@ -160,10 +160,12 @@ pub(super) fn recover_2023_records(
     // --- Walls cut back by the walls they join, by 2024's solver (RE-26,
     // RE-29): a 2023 record box is the untrimmed wall too, and its
     // reference list names the walls it joins (RE-120) ---
+    let schema_classes = rf.memoised_schema_classes().ok();
     let wall_records: Vec<per::PartitionElementRecord> = out
         .walls
         .iter()
         .filter_map(|wall| wall.id.and_then(|id| selected.get(&id)).cloned())
+        .filter(|record| !is_non_straight_wall_class(schema_classes.as_deref(), record.class_tag))
         .collect();
     let trims = crate::element_record_wall_joins::join_trims(&wall_records);
     for wall in out.walls.iter_mut() {

@@ -1,5 +1,9 @@
 # Wave 2 — Writer audit for checksum-paged inflate (#151)
 
+> **2026-12-21:** the functions this note names were replaced by
+> `rvt::stream_layout`, written again from file bytes alone (RE-518).
+> `Formats/Latest` has been stored in pages like the rest since #410.
+
 Date: 2026-08-29  
 Credit: Finding reported by [@STE1200](https://github.com/STE1200)  
 Judge verdict: **narrow** (`/opt/cursor/artifacts/wave1_judge_finding1/VERDICT.md`)  

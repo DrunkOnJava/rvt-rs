@@ -1800,9 +1800,8 @@ pub fn areas_from_partition_chain_records(
     let Some(layout) = Layout::of(rf, revit_version) else {
         return Vec::new();
     };
-    let declared = match crate::elem_table::parse_records(rf) {
-        Ok(records) => crate::elem_table::declared_ids(&records),
-        Err(_) => return Vec::new(),
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+        return Vec::new();
     };
     let options = rf.memoised_design_options();
     let options_read = layout.reads_design_options(revit_version);

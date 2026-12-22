@@ -6,6 +6,6 @@
 # installs it with --require-hashes; after changing a pin here, regenerate it
 # with the uv command at its top.
 jsonschema==4.26.0
-mypy==2.4.1
+mypy==2.5.0
 pytest==9.2.0
-pyyaml==6.0.4
+pyyaml==6.0.5

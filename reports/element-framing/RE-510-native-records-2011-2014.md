@@ -14,19 +14,19 @@
 
 | file | release | sha256 | declared elements |
 |---|---|---|---:|
-| `4_Cell_Road_Minor_Bridge_6337.rvt` | 2008 | `8843cc306643…` | 17,949 |
-| `6_doors__u_can_edit_7850.rvt` | 2009 | `e5210c8d8b21…` | 25,053 |
-| `BatchPrintInitial.rvt` | 2009 | `e03dc3b19faa…` | 1,133 |
-| `METALAIRE_VAV_Box_Schedule.rvt` | 2010 | `7b04b3f5feb9…` | 4,669 |
-| `143-REVIT.rvt` | 2011 | `29efe434e063…` | 10,291 |
-| `187-REVIT.rvt` | 2011 | `857099f6839b…` | 45,735 |
-| `193-REVIT.rvt` | 2011 | `68a593c977f5…` | 41,885 |
+| a road bridge | 2008 | `8843cc306643…` | 17,949 |
+| a project of six doors | 2009 | `e5210c8d8b21…` | 25,053 |
+| a small project | 2009 | `e03dc3b19faa…` | 1,133 |
+| a schedule of duct terminals | 2010 | `7b04b3f5feb9…` | 4,669 |
+| project A | 2011 | `29efe434e063…` | 10,291 |
+| project B | 2011 | `857099f6839b…` | 45,735 |
+| project C | 2011 | `68a593c977f5…` | 41,885 |
 | a generator schedule (`.rfa.rvt`) | 2011 | `8cc4fa0f7adc…` | 38,992 |
-| `DistanceToSurfaces.rvt` | 2012 | `f08a166defa6…` | 8,884 |
-| `SimpleBuilding.rvt` | 2012 | `aacf26fc56e8…` | 29,683 |
+| a small project | 2012 | `f08a166defa6…` | 8,884 |
+| a simple building | 2012 | `aacf26fc56e8…` | 29,683 |
 | `empty.rfa` (committed) | 2013 | `5f194a9a70a2…` | 2,858 |
 | `rac_advanced` 2013 save | 2013 | `b879b74eaee2…` | 54,707 |
-| `Revit2014.rvt` | 2014 | `366be21d9510…` | 24,069 |
+| a project | 2014 | `366be21d9510…` | 24,069 |
 
 No Revit IFC export of any of them is held. Autodesk's download host serves its sample projects from 2015 on only (2012 to 2014 `rac_advanced`, `rac_basic`, `rst_basic` and `rme_basic` all return 404).
 
@@ -40,11 +40,11 @@ No Revit IFC export of any of them is held. Autodesk's download host serves its 
 
 ### 2.2 The element table's identifier source is a shared object
 
-`Global/ElemTable` ends with a pointer word, `IdentifierSource`'s class tag, the flags, the source's fields and four zero bytes. Revit 2015 on writes the pointer word as `u32::MAX`, an object not shared; Revit 2008 to 2014 write a shared-object token (2 on the 2014 file). The object follows inline either way, as the graph decoder reads any token that is not 0. `native_index::parse` required `u32::MAX`, so it refused every file of 2008 to 2014. It now refuses only 0 (null). The table then reads on all thirteen files with 28-byte rows.
+`Global/ElemTable` ends with a pointer word, `IdentifierSource`'s class tag, the flags, the source's fields and four zero bytes. Revit 2015 on writes the pointer word as `u32::MAX`, an object not shared; Revit 2008 to 2014 write a shared-object token (2 on the 2014 file). The object follows inline either way, as the graph decoder reads any token that is not 0. `native_index::parse` required `u32::MAX`, so it refused every file of 2008 to 2014. It now reads any token but 0 (null) before 2015, and still requires `u32::MAX` from 2015 on. The table then reads on all thirteen files with 28-byte rows.
 
 ### 2.3 An Element of 2008 to 2013 has more fields
 
-`Element` has 20 fields from Revit 2014. 2011 to 2013 have one more, `m_famParamDrivenData` (an array of `ParamIdPair`), before `m_cellList`. 2008 to 2010 also have three helper pointers before the parameter sets and `m_groupMemberships` before `m_constrInfo`, so 25. `native_element::decode_base` checked 20 fields by position. It now checks the 20 by name and in order, and allows these five besides. An Element with them is read through the graph decoder (`read_base_by_graph`), which reads every field the schema declares. The Element base then decodes on every record of 2011 to 2014.
+`Element` has 20 fields from Revit 2014. 2011 to 2013 have one more, `m_famParamDrivenData` (an array of `ParamIdPair`), before `m_cellList`. 2008 to 2010 also have three helper pointers before the parameter sets and `m_groupMemberships` before `m_constrInfo`, so 25. `native_element::decode_base` checked 20 fields by position. It now checks the 20 by name and in order, and allows these five besides where the schema has no GUID lists, which is on every release before 2014 (§2.1). An Element with them is read through the graph decoder (`read_base_by_graph`), which reads every field the schema declares. The Element base then decodes on every record of 2011 to 2014.
 
 ### 2.4 No extensible storage before 2012
 
@@ -58,7 +58,7 @@ From Revit 2012 a partition is an 8-byte header and markers, each opening with i
 - per segment: `m_continuationBits`, `m_segmentSize`, `m_uncompressedSize`, `m_objectCount` (the last two in the other order from 2012's), the channel as a `u64`, the gzip member (`m_segmentSize` less 8 bytes), and the size again as the checkback;
 - a word of 0 where the flags would be, then an opaque terminal under one storage page (1,738 bytes on the 2011 files' 9 partitions together).
 
-`native_segments::walk_selected` reads this layout where the schema has no `SegmentMarker` and the header word is 6. On the four 2011 files, every one of their 9 partitions walks to its terminal: 830 segments, every member inflating to its end with its checkback equal to its size. The continuation flags are 2012's (flag 2 continues into the next segment, 1 from the previous). The 353-byte checksum trailer of each full stored page is stripped first, as on every release.
+`native_segments::walk_selected` reads this layout where the schema has no `SegmentMarker` and the header word is 6. On the four 2011 files, every one of their 9 partitions walks to its terminal: 830 segments, every member inflating to its end with its checkback equal to its size. The continuation flags are 2012's (flag 2 continues into the next segment, 1 from the previous). The 353 bytes after the data of each full stored page are left out first, as on every release (RE-518). `tests/tagless_segments.rs` holds the reader to this layout with hand-made bytes, since no Revit 2011 file is in the repository: groups of one and two segments, a wrong checkback or size, a group that never ends, one past its budget, a terminal past one page, and a partition cut at every byte.
 
 ## 3. The records
 
@@ -66,15 +66,15 @@ From Revit 2012 a partition is an 8-byte header and markers, each opening with i
 
 | file | release | groups framed | records framed (ch. 102) | graphs decoded | Element base | saved parameter values |
 |---|---|---:|---:|---:|---:|---:|
-| `143-REVIT` | 2011 | 50 of 50 | 10,292 | 10,188 of 10,291 | 10,291 | 6,410 |
-| `187-REVIT` | 2011 | 272 of 272 | 45,736 | 45,160 of 45,735 | 45,735 | 29,672 |
-| `193-REVIT` | 2011 | 223 of 223 | 41,886 | 41,437 of 41,885 | 41,885 | 26,916 |
+| project A | 2011 | 50 of 50 | 10,292 | 10,188 of 10,291 | 10,291 | 6,410 |
+| project B | 2011 | 272 of 272 | 45,736 | 45,160 of 45,735 | 45,735 | 29,672 |
+| project C | 2011 | 223 of 223 | 41,886 | 41,437 of 41,885 | 41,885 | 26,916 |
 | generator schedule | 2011 | 213 of 213 | 39,262 | 38,527 of 38,992 | 38,992 | 26,557 |
-| `DistanceToSurfaces` | 2012 | 40 of 40 | 8,888 | 8,832 of 8,884 | 8,884 | 6,175 |
-| `SimpleBuilding` | 2012 | 172 of 172 | 29,721 | 29,412 of 29,683 | 29,683 | 21,872 |
+| the small project | 2012 | 40 of 40 | 8,888 | 8,832 of 8,884 | 8,884 | 6,175 |
+| the simple building | 2012 | 172 of 172 | 29,721 | 29,412 of 29,683 | 29,683 | 21,872 |
 | `empty.rfa` | 2013 | 12 of 12 | 2,859 | 2,842 of 2,858 | 2,858 | 1,186 |
 | `rac_advanced` 2013 | 2013 | 529 of 529 | 54,708 | 54,042 of 54,707 | 54,707 | 37,263 |
-| `Revit2014` | 2014 | 132 of 132 | 24,072 | 23,818 of 24,069 | 24,069 | 19,168 |
+| the 2014 project | 2014 | 132 of 132 | 24,072 | 23,818 of 24,069 | 24,069 | 19,168 |
 
 Every group of channels 101 to 103 frames as on 2015 to 2017: a `u32` id, on channels 102 and 103 one more word, the length, the body and the length again. Each group's declared object count equals its records. Its declared body bytes equal its bodies plus the 4 bytes of each record's trailing length, the 2015 to 2017 rule (RE-280 §4). The owner id each decoded graph names equals the framed id on every record. Every file routes each element's current record by its stored revision.
 

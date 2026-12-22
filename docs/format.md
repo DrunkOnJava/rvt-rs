@@ -84,12 +84,15 @@ this stream layout (constant across Revit 2016 to 2027):
 └── TransmissionData              UTF-16LE transmission metadata
 ```
 
-All compressed streams use a "truncated gzip" format — the standard 10-byte
-gzip header (magic `1F 8B 08 ...`) followed by raw DEFLATE, but *without*
-the trailing 8-byte CRC32 + ISIZE that conforming gzip writers produce.
-Python's `gzip.GzipFile` and Rust's `flate2::read::GzDecoder` both refuse
-these streams. The fix is to skip the 10-byte header manually and use
-`flate2::read::DeflateDecoder` on the raw body.
+All compressed streams hold ordinary gzip members: the 10-byte header (magic
+`1F 8B 08 ...`), raw DEFLATE, and the CRC32 and length of the data. Two things
+make a general gzip reader fail on them. `Formats/Latest`, the `Global/*`
+streams and the partitions are stored in pages: after every 64,896 bytes of data
+come 353 bytes that are not part of it, and a member that crosses them inflates
+to garbage, often without an error. And the last member is followed by zeros and
+a shorter block of the same kind. Leave out the 353 bytes after each full page,
+then read one member at a time, and every member matches its own CRC32 and
+length (RE-518).
 
 ## Reverse engineering state
 
@@ -98,7 +101,7 @@ The format, layer by layer, and how far each layer is understood. Some rows reco
 | Layer | Description | Status |
 |---|---|---|
 | 1 · Container | OLE2 / Microsoft Compound File ([MS-CFB]) | **Done** |
-| 2 · Compression | Truncated gzip → raw DEFLATE | **Done** |
+| 2 · Compression | Stored pages → gzip members → raw DEFLATE | **Done** |
 | 3 · Stream framing | Per-stream custom headers, `Partitions/NN` chunk layout, `Contents` / `Preview` / `PartitionTable` wrappers | **Done** — 165/167 bytes of `PartitionTable` invariant; 44-byte `Partitions/NN` header decoded; `62 19 22 05` wrapper magic confirmed on `Contents` + `RevitPreview4.0` |
 | 4a · Schema table | Class names + fields + C++ type signatures from `Formats/Latest`; per-class tag + parent + declared field count; cross-release tag-drift map | **Done** |
 | 4b · Schema→data link | Tags from `Formats/Latest` occur at ~340× the noise rate in `Global/Latest`; schema IS the live type dictionary for the object graph | **Done** |

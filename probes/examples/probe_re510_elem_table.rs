@@ -66,7 +66,7 @@ fn main() -> anyhow::Result<()> {
     );
     let episodes =
         native_index::creation_episodes(&read_single(&mut file, "Global/History")?, &registry)?;
-    match native_index::parse(&index, &registry, &episodes) {
+    match native_index::parse(&index, &registry, &episodes, file.layout_release()?) {
         Ok(parsed) => println!(
             "parse ok: rows={} stride={} graveyard={}",
             parsed.identities.len(),
