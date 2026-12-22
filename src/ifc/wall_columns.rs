@@ -380,7 +380,6 @@ fn is_square(ring: &Ring) -> bool {
 
 /// What `rect` leaves of `ring`: `Some(None)` where they share nothing, else the
 /// outlines left, none where nothing is. `None` where it is not read.
-#[allow(clippy::option_option)]
 fn without_rect(ring: &Ring, rect: &Rect) -> Option<Option<Vec<Ring>>> {
     let [x0, x1, y0, y1] = bounds(ring);
     let shares = rect[1].min(x1) - rect[0].max(x0) > SAME_LINE_FEET
@@ -466,7 +465,6 @@ fn lines(ring: &Ring, rect: &Rect, axis: usize) -> Vec<f64> {
 
 /// [`without_rect`] of a ring whose sides all run along the axes: the plan is laid
 /// out in cells between the lines the two have, and what is left is traced round.
-#[allow(clippy::option_option)]
 fn square_without(ring: &Ring, rect: &Rect) -> Option<Option<Vec<Ring>>> {
     let (xs, ys) = (lines(ring, rect, 0), lines(ring, rect, 1));
     if xs.len() > LINES_MAX || ys.len() > LINES_MAX || xs.len() < 2 || ys.len() < 2 {

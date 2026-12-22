@@ -63,6 +63,26 @@ pub fn wall_top_cutters_from_fields(fields: &[(String, InstanceField)]) -> Vec<u
         .unwrap_or_default()
 }
 
+/// The ElementIds [`WALL_CUT_BY_FIELD`] records: the elements joined to a wall
+/// that take their volume out of it (RE-522). Empty where it holds none.
+pub fn wall_cut_by_from_fields(fields: &[(String, InstanceField)]) -> Vec<u32> {
+    fields
+        .iter()
+        .find_map(|(name, value)| match value {
+            InstanceField::Vector(items) if name == WALL_CUT_BY_FIELD => Some(
+                items
+                    .iter()
+                    .filter_map(|item| match item {
+                        InstanceField::ElementId { id, .. } => Some(*id),
+                        _ => None,
+                    })
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
 /// The ElementIds [`WALL_BASE_CUTTERS_FIELD`] records: what a wall's base join
 /// names (#1384). Empty where it holds none.
 pub fn wall_base_cutters_from_fields(fields: &[(String, InstanceField)]) -> Vec<u32> {
@@ -1204,6 +1224,23 @@ pub(super) fn attach_wall_layers(
         if let Some(joined) = wall.id.and_then(|id| top_joined.get(&u64::from(id))) {
             wall.fields
                 .push((WALL_TOP_JOINED_FIELD.into(), InstanceField::Bool(*joined)));
+        }
+        // RE-522: the elements joined to it that take their volume out of it.
+        let cut_by: Vec<InstanceField> = wall
+            .id
+            .and_then(|id| native.get(&u64::from(id)))
+            .into_iter()
+            .flat_map(|record| &record.cut_by)
+            .filter_map(|&id| {
+                Some(InstanceField::ElementId {
+                    tag: 0,
+                    id: u32::try_from(id).ok()?,
+                })
+            })
+            .collect();
+        if !cut_by.is_empty() {
+            wall.fields
+                .push((WALL_CUT_BY_FIELD.into(), InstanceField::Vector(cut_by)));
         }
         // RE-364 section 9: every wall of Autodesk's samples holds, on 2015 to
         // 2023, the step classes, so the uncut flag, of its later save. Its
