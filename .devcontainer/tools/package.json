@@ -5,7 +5,7 @@
   "dependencies": {
     "@anthropic-ai/claude-code": "2.1.352",
     "@openai/codex": "0.179.0",
-    "pnpm": "12.6.0"
+    "pnpm": "12.30.1"
   },
   "allowScripts": {
     "@anthropic-ai/claude-code": true,
