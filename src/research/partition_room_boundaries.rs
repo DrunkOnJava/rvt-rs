@@ -822,25 +822,40 @@ pub fn resolved_outline_of_solids_at(
 /// ceiling, and a horizontal face in between is the step's tread: the solid is
 /// then more than its outline's area times its height.
 pub fn faces_form_prism(faces: &[RoomFace], bbox: [f64; 6]) -> bool {
+    level_walls(faces, bbox).is_some_and(|walls| walls > 0)
+}
+
+/// How many vertical faces `faces` holds, or `None` where one of them stops short
+/// of the floor or ceiling of `bbox`, or a face slopes or lies level between the two.
+fn level_walls(faces: &[RoomFace], bbox: [f64; 6]) -> Option<usize> {
     let (floor, ceiling) = (bbox[2], bbox[5]);
     let mut walls = 0;
     for face in faces {
         match face.kind() {
             FaceKind::Horizontal(z) => {
                 if z > floor + PRISM_TOLERANCE_FEET && z < ceiling - PRISM_TOLERANCE_FEET {
-                    return false;
+                    return None;
                 }
             }
             FaceKind::Vertical { low, high } => {
                 if low > floor + PRISM_TOLERANCE_FEET || high < ceiling - PRISM_TOLERANCE_FEET {
-                    return false;
+                    return None;
                 }
                 walls += 1;
             }
-            FaceKind::Other => return false,
+            FaceKind::Other => return None,
         }
     }
-    walls > 0
+    Some(walls)
+}
+
+/// Whether a floor or ceiling of the room whose solids' headers are at `headers`
+/// steps or slopes (RE-529), so that its outline drawn to the height of `bbox` is
+/// more than the room.
+pub fn solids_are_uneven(buf: &[u8], headers: &[usize], bbox: [f64; 6]) -> bool {
+    headers
+        .iter()
+        .any(|&at| level_walls(&solid_faces(buf, at), bbox).is_none())
 }
 
 /// Whether the room's solids whose headers are at `headers` that give an
