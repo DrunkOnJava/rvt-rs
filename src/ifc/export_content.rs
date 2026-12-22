@@ -5173,9 +5173,10 @@ fn pipe_invert_height(fields: &[(String, InstanceField)]) -> Option<f64> {
 /// spaces. RE-352: and Revit's IFC4 export of Autodesk's 2018 `rac_basic`
 /// contains its 3 system furniture elements in a space (3 of 3).
 // Tracker: B63.
-const ROOM_CONTENT_TYPES: [&str; 8] = [
+const ROOM_CONTENT_TYPES: [&str; 9] = [
     "IFCFURNITURE",
     "IFCSANITARYTERMINAL",
+    "IFCFLOWTERMINAL",
     "IFCBUILDINGELEMENTPROXY",
     "IFCWASTETERMINAL",
     "IFCFIRESUPPRESSIONTERMINAL",

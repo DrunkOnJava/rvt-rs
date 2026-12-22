@@ -1119,6 +1119,7 @@ fn ifc_type_display(upper: &str) -> String {
         "IfcDuctSegment",
         "IfcElectricAppliance",
         "IfcFlowController",
+        "IfcFlowTerminal",
         "IfcFooting",
         "IfcFurniture",
         "IfcLightFixture",

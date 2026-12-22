@@ -331,7 +331,9 @@ enum ElementTail {
 /// subtype in IFC4.
 fn element_tail_for(ifc_upper: &str) -> ElementTail {
     match ifc_upper {
-        "IFCFURNISHINGELEMENT" | "IFCFLOWCONTROLLER" | "IFCFLOWSEGMENT" => ElementTail::Tag,
+        "IFCFURNISHINGELEMENT" | "IFCFLOWCONTROLLER" | "IFCFLOWSEGMENT" | "IFCFLOWTERMINAL" => {
+            ElementTail::Tag
+        }
         "IFCDOOR" | "IFCWINDOW" => ElementTail::Opening,
         "IFCSPACE" => ElementTail::Space,
         "IFCREINFORCINGBAR" => ElementTail::ReinforcingBar,
@@ -402,6 +404,11 @@ fn type_entity_for(ifc_upper: &str, predefined: Option<&str>) -> Option<(String,
     // export types by an `IfcPipeSegmentType` `GUTTER`.
     if ifc_upper == "IFCFLOWSEGMENT" {
         return Some(("IFCPIPESEGMENTTYPE".to_string(), ".GUTTER.".to_string()));
+    }
+    // RE-531: and the one `IfcFlowTerminal` a plumbing fixture, which it types by an
+    // entity with no attribute after `ElementType`.
+    if ifc_upper == "IFCFLOWTERMINAL" {
+        return Some(("IFCDISTRIBUTIONELEMENTTYPE".to_string(), String::new()));
     }
     let pt = format!(
         ".{}.",
@@ -826,6 +833,7 @@ fn revit_ifc_type_entity_name(step_name: &str) -> Option<&'static str> {
         "IFCPIPEFITTINGTYPE" => "IfcPipeFittingType",
         "IFCPIPESEGMENTTYPE" => "IfcPipeSegmentType",
         "IFCSANITARYTERMINALTYPE" => "IfcSanitaryTerminalType",
+        "IFCDISTRIBUTIONELEMENTTYPE" => "IfcDistributionElementType",
         "IFCWASTETERMINALTYPE" => "IfcWasteTerminalType",
         "IFCFIRESUPPRESSIONTERMINALTYPE" => "IfcFireSuppressionTerminalType",
         "IFCCABLECARRIERSEGMENTTYPE" => "IfcCableCarrierSegmentType",
@@ -5064,11 +5072,16 @@ impl StepWriter<'_> {
             } else {
                 format!("'{tag}'")
             };
+            let tail = if tail.is_empty() {
+                String::new()
+            } else {
+                format!(",{tail}")
+            };
             let type_el_id = self.id();
             self.emit_entity(
                 type_el_id,
                 format!(
-                    "{entity_name}('{type_gid}',#{owner_hist},{},$,$,({}),$,{tag_text},{element_type},{tail})",
+                    "{entity_name}('{type_gid}',#{owner_hist},{},$,$,({}),$,{tag_text},{element_type}{tail})",
                     quoted_or_dollar(&escape(name)),
                     set_ids.join(","),
                 ),
