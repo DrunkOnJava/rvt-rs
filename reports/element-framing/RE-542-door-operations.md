@@ -48,6 +48,7 @@ Nothing is said, and `NOTDEFINED` stays, where
 - a condition on an arc that counts is of a kind not measured, or a record doesn't read;
 - the type's text says `USERDEFINED`, or a door flipped one way and not the other has text for a fixed leaf, or stands in a curtain wall;
 - a parameter of the family's own names an operation, since which one is called "Operation" isn't read;
+- a solid of the door has a face that doesn't read, and the door would have another operation if it were half a foot wider on each side;
 - the arcs come to `REVOLVING` or `DOUBLE_DOOR_DOUBLE_SWING`: no export at hand holds one.
 
 ## 5. What it gives
