@@ -212,7 +212,9 @@ pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamM
         return None;
     }
     // The closed piece is asked last: it is the test that costs the most.
-    let closed = one_piece_volume(&triangles).is_some();
+    // Throwaway: every mesh is read as an open one, unless RVT_DEBUG_CLOSED is set.
+    let closed = std::env::var_os("RVT_DEBUG_CLOSED").is_some()
+        && one_piece_volume(&triangles).is_some();
     if !closed {
         let faces = || {
             triangles
