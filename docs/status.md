@@ -1508,6 +1508,13 @@ Duct accessories and communication devices are proxies, as a contributor counted
 in the export Revit 2019 made of their own project
 (`reports/element-framing/RE-526-cable-trays-pipe-accessories-and-flexible-ducts.md`).
 
+**RE-529 (2026-12-22)** draws a room under a ceiling that steps or slopes from the mesh
+Revit saved for it, on Revit 2023 to 2027, where it was its outline straight up to its
+highest point. On the four BIM4LCA office buildings and the four housing ones 1,756 of
+1,780 rooms have Revit's volume and surface within 0.1%, where 1,520 had. On them and
+the office's two terrain files 244 more `NetVolume`s equal Revit's and none differs
+(#1207, `reports/element-framing/RE-529-rooms-under-an-uneven-ceiling.md`).
+
 **RE-524 (2026-12-21)** exports the families of Revit's Site category (street
 furniture) and the toposolids of Revit 2024 and later, which every export left out
 (#2401). On the four BIM4LCA terrain files that is 310 elements, all with Revit's
