@@ -35,7 +35,7 @@ A type has the parameter in one place or the other. On the office and the housin
 
 ## 3. What it gives
 
-On the house all six fixtures are `IfcSanitaryTerminal` with the predefined type Revit's export gives the element and its type: three `WASHHANDBASIN`, two `TOILETPAN` and one `NOTDEFINED`. Before, all six had `NOTDEFINED`. (Exported on one machine with this change, since a held-out file leaves Measure as counts only.)
+On the house all six fixtures are `IfcSanitaryTerminal` with the predefined type Revit's export gives the element and its type: three `WASHHANDBASIN`, two `TOILETPAN` and one `NOTDEFINED`. Before, the fixtures had none and their types `NOTDEFINED`. (Exported on one machine with this change, since a held-out file leaves Measure as counts only.)
 
 On the twelve BIM4LCA files, which hold the other two rows of the table, every export is byte for byte the one before (run [50996696453](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50996696453)): their families say `DOOR` and `WINDOW`, which rvt-rs wrote already.
 
