@@ -217,6 +217,8 @@ mod space_containment;
 mod space_types;
 #[path = "../spatial_property_sets.rs"]
 mod spatial_property_sets;
+#[path = "../stairs_before_2024.rs"]
+mod stairs_before_2024;
 #[path = "../steel_sections.rs"]
 mod steel_sections;
 #[path = "../stream_layout.rs"]
