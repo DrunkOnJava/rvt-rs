@@ -1,8 +1,7 @@
 //! RE-542: a door's type says which way it opens, as in Revit's own IFC4 export.
 //!
 //! The counts are those of the `IfcDoorType`s of Revit's exports: BIM4LCA's own of the
-//! housing (CC BY-SA 4.0, <https://cris.vtt.fi/en/publications/bim-files-to-download/>),
-//! and for `rme_basic`'s 2023 save, one of the same project's 2024 save.
+//! housing (CC BY-SA 4.0, <https://cris.vtt.fi/en/publications/bim-files-to-download/>).
 //!
 //! Runs against `RVT_NORDIC_LCA_DIR` and `RVT_SAMPLE_PROJECTS_DIR`, folders holding the
 //! files. Skips where they are absent.
@@ -72,19 +71,13 @@ fn nordic_housing_door_types_open_as_revits() {
     );
 }
 
-/// A save of Revit 2023, whose curtain wall doors Revit's export leaves `NOTDEFINED`.
+/// On a save from before Revit 2024 a door type is one object for the doors of both sides,
+/// so one whose doors open both ways says nothing.
 #[test]
-fn rme_basic_2023_door_types_open_as_revits() {
+fn rme_basic_2023_door_types_of_both_sides_say_nothing() {
     let Some(found) = door_types("RVT_SAMPLE_PROJECTS_DIR", "2023-rmebasicsampleproject.rvt")
     else {
         return;
     };
-    assert_eq!(
-        found,
-        counts(&[
-            ("NOTDEFINED", 8),
-            ("SINGLE_SWING_LEFT", 9),
-            ("SINGLE_SWING_RIGHT", 9),
-        ])
-    );
+    assert_eq!(found, counts(&[("NOTDEFINED", 4)]));
 }
