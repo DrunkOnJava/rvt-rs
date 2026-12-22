@@ -499,11 +499,14 @@ pub fn butt_joins(
             } else {
                 [-along[0], -along[1]]
             };
-            if mates.is_empty() {
-                let named = natives
-                    .get(&wall.element_id)
-                    .and_then(|ends| tee_host(ends, slot));
-                joins[slot] = tee_join(wall, &lines, point, into, named);
+            // Where the record's join says this end meets one wall's middle, it's a T joint,
+            // whatever other wall ends there: one can meet the same wall from its far side.
+            let named = natives
+                .get(&wall.element_id)
+                .and_then(|ends| tee_host(ends, slot));
+            let tee = tee_join(wall, &lines, point, into, named);
+            if mates.is_empty() || tee.as_ref().is_some_and(|tee| Some(tee.partner) == named) {
+                joins[slot] = tee;
                 continue;
             }
             let [mate] = mates.into_iter().collect::<Vec<_>>()[..] else {
