@@ -115,9 +115,11 @@ fn points_of_families(
     };
     Ok(records
         .iter()
-        .filter_map(|(family, records)| match &records[..] {
-            [(_, graph)] => Some((*family, point(graph)?)),
-            _ => None,
+        .filter_map(|(family, records)| {
+            // A record may be held in several partitions, the newest copy last.
+            let copies: BTreeMap<u64, _> = records.iter().map(|(id, of)| (*id, of)).collect();
+            let graph = copies.values().next().filter(|_| copies.len() == 1)?;
+            Some((*family, point(graph)?))
         })
         .collect())
 }
@@ -205,6 +207,9 @@ pub fn own_points(
 #[derive(Debug, Clone)]
 pub struct RoomSolid {
     pub id: u32,
+    /// Whether it's only the room's outline, of one whose solid isn't even: a ceiling or a
+    /// step may end the room before the outline's top or bottom does.
+    pub uneven: bool,
     shape: Shape,
     low: [f64; 3],
     high: [f64; 3],
@@ -220,10 +225,16 @@ enum Shape {
 
 impl RoomSolid {
     /// The room of `outline` from `bottom` to `top`, for one whose saved solid isn't read.
-    pub fn prism(id: u32, outline: PlanProfile, bottom: f64, top: f64) -> Option<Self> {
+    pub fn prism(
+        id: u32,
+        uneven: bool,
+        outline: PlanProfile,
+        [bottom, top]: [f64; 2],
+    ) -> Option<Self> {
         let [low_x, low_y, high_x, high_y] = outline.plan_extent_feet()?;
         Some(Self {
             id,
+            uneven,
             shape: Shape::Prism(outline),
             low: [low_x, low_y, bottom],
             high: [high_x, high_y, top],
@@ -324,6 +335,7 @@ pub fn room_solids(rf: &mut RevitFile, rooms: &BTreeSet<u64>) -> anyhow::Result<
         (!triangles.is_empty()).then_some(())?;
         Some(RoomSolid {
             id: u32::try_from(element.identity.element_id).ok()?,
+            uneven: false,
             shape: Shape::Mesh(triangles),
             low,
             high,

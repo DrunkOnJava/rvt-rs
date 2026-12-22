@@ -44,8 +44,9 @@ struct LookedUp {
     id: u64,
     /// Its family type.
     of_type: Option<u64>,
-    /// Its Level, where its room has to be on it.
-    on_level: Option<Option<u32>>,
+    level: Option<u32>,
+    /// Whether its room has to be on its Level.
+    on_level: bool,
     /// The centre of its box.
     centre: [f64; 3],
 }
@@ -56,8 +57,9 @@ const ROOM_WORK_BUDGET: usize = 1_000_000_000;
 
 /// The room of `rooms`, or else the MEP space, around each of `elements`: around its family's
 /// room calculation point where its family carries one, else around the centre of its box. A
-/// room whose saved solid isn't read is its outline up to its height, where its solids are
-/// even. An element in two rooms has none.
+/// room whose saved solid isn't read is its outline up to its height. Where its solid isn't
+/// even that holds only what stands on its Level and isn't a fitting, which may run above its
+/// ceiling. An element in two rooms has none.
 fn rooms_around(
     rf: &mut RevitFile,
     rooms: &[DecodedElement],
@@ -83,12 +85,13 @@ fn rooms_around(
     for room in rooms {
         let id = room
             .id
-            .filter(|id| spaces.contains_key(id) && !read.contains(id) && !uneven.contains(id));
+            .filter(|id| spaces.contains_key(id) && !read.contains(id));
         let outline = crate::element_record_plan_profiles::plan_profile_from_fields(&room.fields);
         if let (Some(id), Some(outline), Some(([.., bottom], height))) =
             (id, outline, record_box(room))
         {
-            solids.extend(RoomSolid::prism(id, outline, bottom, bottom + height));
+            let ends = [bottom, bottom + height];
+            solids.extend(RoomSolid::prism(id, uneven.contains(&id), outline, ends));
         }
     }
     let types = elements
@@ -109,10 +112,12 @@ fn rooms_around(
             let Some((is_room, level)) = spaces.get(&solid.id) else {
                 continue;
             };
-            if element
-                .on_level
-                .is_some_and(|own| own.is_none() || own != *level)
-            {
+            let own_level = element.level.is_some() && element.level == *level;
+            if !own_level && (element.on_level || solid.uneven) {
+                continue;
+            }
+            // A fitting may run above the ceiling of a room whose outline is all that's read.
+            if element.on_level && solid.uneven {
                 continue;
             }
             work = work.saturating_add(solid.work());
@@ -173,7 +178,8 @@ pub(super) fn attach_instance_rooms(
                     }
                     _ => None,
                 }),
-                on_level: on_level.then(|| super::levels::record_level(element)),
+                level: super::levels::record_level(element),
+                on_level,
                 centre: [x, y, z + height / 2.0],
             })
         })
