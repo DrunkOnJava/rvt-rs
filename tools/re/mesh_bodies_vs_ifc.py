@@ -111,10 +111,11 @@ CLASS_CAP = 300
 POOL_FROM = 16
 
 
-def meshes(path, tags=None, source=None, model=None, role=None, settings=None, detect=None):
+def meshes(path, tags=None, source=None, model=None, role=None, settings=None, detect=None, parts_read=None):
     """Tag -> (class, ObjectType, triangles (T, 3, 3) in internal feet). With `detect` (True for
     every body, or the Tags to test) and a `role`, CURVES[role] says which bodies are made of
-    true curves."""
+    true curves. A caller that meshes a file a few bodies at a time passes a list as
+    `parts_read`, which takes the ids of the parts, and calls `report_lost_items` itself."""
     if model is None:
         model = ifcopenshell.open(path)
     frame = site_frame(model)
@@ -140,7 +141,11 @@ def meshes(path, tags=None, source=None, model=None, role=None, settings=None, d
     shapes = mesh_parts(model, settings, [part for _, parts in chosen for part in parts], path)
     # A body that lost an item is still scored, as a part that fails is left out and its
     # element scored on the rest; the line says how many (#2133).
-    report_lost_items(f"meshes {os.path.basename(path) if path else '(model)'}", [part.id() for _, parts in chosen for part in parts])
+    part_ids = [part.id() for _, parts in chosen for part in parts]
+    if parts_read is None:
+        report_lost_items(f"meshes {os.path.basename(path) if path else '(model)'}", part_ids)
+    else:
+        parts_read.extend(part_ids)
     out = {}
     for element, parts in chosen:
         triangles = []

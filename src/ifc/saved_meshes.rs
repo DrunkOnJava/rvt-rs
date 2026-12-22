@@ -65,8 +65,12 @@ use super::export_content::{
     SAVED_MESH_NO_GRAPHICS, SAVED_MESH_NO_MESH, SAVED_MESH_NO_TRIANGLES,
     SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_OFFERED_PREFIX, SAVED_MESH_PARTIAL_PREFIX,
     SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY, SPACE_OUTLINE_SAVED_MESH,
-    SPACE_OUTLINE_SOURCE_PROPERTY, WALL_BASE_SOURCE_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
-    WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE,
+    SPACE_OUTLINE_SOURCE_PROPERTY, WALL_BASE_REFUSAL_PROPERTY, WALL_BASE_SOURCE_PROPERTY,
+    WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY, WALL_END_REFUSAL_PROPERTY,
+    WALL_END_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY, WALL_PROFILE_CUT_PROPERTY,
+    WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY, WALL_PROFILE_TOP_PROPERTY,
+    WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE, WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE,
+    WALL_TOP_STUB_PROPERTY,
 };
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
 use super::mesh_volume::{
@@ -74,6 +78,7 @@ use super::mesh_volume::{
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
     partner_ends, partners_the_boxes_missed, prism_along,
 };
+use super::mesh_wall_ends::{self, WallMesh, WallPrism};
 use super::mesh_wall_quantities::{
     OpeningBox, WallFrame, WallMeshQuantities, wall_mesh_quantities,
 };
@@ -98,10 +103,22 @@ pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
 /// it, and the box around a thin sub-division up to 16,000 times.
 pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 
-/// The record property that says where the ends of a beam drawn along its line
-/// come from, on one whose ends are not its line's: [`SAVED_MESH_BODY_SOURCE`],
-/// where Revit cut the beam at its joins, or ran it past its line (#1839).
-pub const BEAM_ENDS_SOURCE_PROPERTY: &str = "BodyEndsSource";
+/// The releases a one-layer wall takes its shape from its saved mesh on (RE-520):
+/// those it is measured on.
+const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
+
+/// The releases on which a wall that a floor runs into through its whole thickness
+/// and out of its end keeps the body it has (`mesh_wall_ends::cut_through_end`).
+/// Revit 2026's export leaves that cut out, where Revit 2024's writes it. 2025 is
+/// held with them: no Revit 2025 export measured has such a wall, and a project
+/// has to be drawn alike on its 2025, 2026 and 2027 saves
+/// (`tools/re/readers_across_saves.py`).
+const THROUGH_CUT_LEFT_OUT_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2025..=2027;
+
+/// The record property that says where a body's ends come from, on a beam drawn
+/// along its line or a wall drawn from its own that Revit cut at its joins, or
+/// ran on, elsewhere: [`SAVED_MESH_BODY_SOURCE`] (#1839, RE-520).
+pub const BODY_ENDS_SOURCE_PROPERTY: &str = "BodyEndsSource";
 
 /// The record-geometry property that says an element of the Roofs category is
 /// written as another entity than `IfcRoof` by its "Export to IFC As" value
@@ -162,17 +179,24 @@ pub struct SavedMeshReport {
 /// Whether some face or branch of `meshes` did not decode (RE-224): on the
 /// BIM4LCA office 357 such meshes, none of them Revit's body. Only branches
 /// left out for their view semantics leave a mesh whole.
-fn is_partial(meshes: &GraphicsMeshes) -> bool {
+///
+/// `strict` counts every diagnostic as partial. A file of Revit 2015 to 2022
+/// is read with it (#1158): the two diagnostics the pass tolerates were
+/// measured on 2023 to 2027 alone, and RE-342 §5.6 names 271 owners of 24
+/// older files that stop at one of them without a measured whole mesh.
+fn is_partial(meshes: &GraphicsMeshes, strict: bool) -> bool {
     meshes
         .diagnostics
         .iter()
-        .any(|diagnostic| leaves_partial(diagnostic))
+        .any(|diagnostic| leaves_partial(diagnostic, strict))
 }
 
 /// Whether a decoder diagnostic leaves its mesh partial (see [`is_partial`]).
-fn leaves_partial(diagnostic: &str) -> bool {
-    !diagnostic.ends_with(crate::native_graphics_traversal::NESTED_DETAIL_FILTER_DIAGNOSTIC)
-        && !diagnostic.ends_with(crate::native_graphics_traversal::VIEW_COMPONENT_DIAGNOSTIC)
+fn leaves_partial(diagnostic: &str, strict: bool) -> bool {
+    strict
+        || (!diagnostic
+            .ends_with(crate::native_graphics_traversal::NESTED_DETAIL_FILTER_DIAGNOSTIC)
+            && !diagnostic.ends_with(crate::native_graphics_traversal::VIEW_COMPONENT_DIAGNOSTIC))
 }
 
 /// Whether a wall's saved mesh failed to decode in a way that can leave out part
@@ -180,11 +204,12 @@ fn leaves_partial(diagnostic: &str) -> bool {
 /// [`leaves_partial`] counts but a view-resolved instance, which on every
 /// measured wall leaves the wall's own solid whole (#2020). Bodies, beams and
 /// columns keep [`partial_refusal`]'s wider test.
-fn wall_mesh_partial(meshes: &GraphicsMeshes) -> bool {
+fn wall_mesh_partial(meshes: &GraphicsMeshes, strict: bool) -> bool {
     meshes.diagnostics.iter().any(|diagnostic| {
-        leaves_partial(diagnostic)
-            && !diagnostic
-                .ends_with(crate::native_graphics_traversal::VIEW_RESOLVED_INSTANCE_DIAGNOSTIC)
+        leaves_partial(diagnostic, strict)
+            && (strict
+                || !diagnostic
+                    .ends_with(crate::native_graphics_traversal::VIEW_RESOLVED_INSTANCE_DIAGNOSTIC))
     })
 }
 
@@ -202,11 +227,11 @@ fn diagnostic_kind(message: &str) -> String {
 /// whole: [`SAVED_MESH_PARTIAL_PREFIX`] and the distinct kinds of the
 /// diagnostics that left it partial, in order, joined by `; `. None where
 /// [`is_partial`] is false.
-fn partial_refusal(meshes: &GraphicsMeshes) -> Option<String> {
+fn partial_refusal(meshes: &GraphicsMeshes, strict: bool) -> Option<String> {
     let kinds: BTreeSet<String> = meshes
         .diagnostics
         .iter()
-        .filter(|diagnostic| leaves_partial(diagnostic))
+        .filter(|diagnostic| leaves_partial(diagnostic, strict))
         .map(|diagnostic| diagnostic_kind(diagnostic))
         .collect();
     (!kinds.is_empty()).then(|| {
@@ -625,6 +650,12 @@ fn attach_impl(
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
     let mut report = SavedMeshReport::default();
+    // #1158: `SavedMeshScope::All` (`rvt-ifc --saved-meshes`) names every
+    // release. The native reader is measured on 2015 to 2027 (RE-342); on a
+    // file of 2015 to 2022 every diagnostic makes a mesh partial, because the
+    // diagnostics the pass tolerates were measured on 2023 to 2027 alone.
+    let release = rf.layout_release()?;
+    let strict = release < 2023;
     // Read the source record's category, never the possibly overridden IFC class.
     // An attach without a production walk cannot qualify a collapsed body.
     let categories = rf.walked_builtin_categories();
@@ -811,7 +842,7 @@ fn attach_impl(
         }
         return Ok(report);
     }
-    let options = crate::native_document::Options {
+    let mut options = crate::native_document::Options {
         selected_ids: by_id
             .keys()
             .chain(hosts.keys())
@@ -827,6 +858,13 @@ fn attach_impl(
         value_source: Some("saved_graphics"),
         ..Default::default()
     };
+    // #1158: the scope names the bodies; the reader gate names the releases
+    // it is measured on. `All` is measured on every native release
+    // (`NATIVE_RELEASES`, 2015 to 2027), so the switch reaches the releases
+    // `default_scope` leaves out. The default scope stays 2023 to 2027.
+    if scope == SavedMeshScope::All {
+        options.releases = crate::native_document::NATIVE_RELEASES;
+    }
     // RE-387: the volume of each body drawn from a mesh of flat faces.
     let mut volumes: Vec<(usize, f64)> = Vec::new();
     // RE-418, RE-404: each curtain mullion's mesh read as a prism along its own axis.
@@ -848,6 +886,19 @@ fn attach_impl(
     let mut column_heights: Vec<(usize, f64)> = Vec::new();
     // RE-388: what the mesh of each wall gives of its quantities.
     let mut wall_quantities: Vec<(usize, WallMeshQuantities)> = Vec::new();
+    // RE-520: where the mesh of each one-layer wall stands it, and the walls an
+    // opening is written in.
+    let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
+    let opened_walls = opened_hosts(model);
+    // The height of the box of each wall drawn from its mesh, which its
+    // quantities are still held to.
+    let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
+    let release = rf.basic_file_info().map_or(0, |info| info.version);
+    let one_layer_walls = rf
+        .one_layer_walls()
+        .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
+        .unwrap_or_default();
+    let through_left_out = THROUGH_CUT_LEFT_OUT_REVIT_VERSIONS.contains(&release);
     // #1046: what a wall's mesh needs besides itself to be read as a vertical
     // prism less the openings rvt-rs cuts in it, the wall's own axes and the
     // boxes of those openings, and whether its base is joined to a roof, floor
@@ -889,7 +940,7 @@ fn attach_impl(
                 // Preserve an existing decoder refusal for a body already partial.
                 // Complete bodies outside the measured category keep their boxes;
                 // their meshes must not supply quantities or raised wall bodies either.
-                let reason = partial_refusal(&element.meshes)
+                let reason = partial_refusal(&element.meshes, strict)
                     .unwrap_or_else(|| COLLAPSED_RULED_CATEGORY_REFUSAL.into());
                 if let Some(indices) = by_id.get(&element.identity.element_id) {
                     report.partial += indices.len();
@@ -901,6 +952,7 @@ fn attach_impl(
                 }
                 return Ok(());
             }
+            let mut mesh_body: Option<[usize; 1]> = None;
             if let Some([index]) = walls.get(&element.identity.element_id).map(Vec::as_slice) {
                 let held = wall_openings.get(index);
                 let frame = held.map_or(WallFrame { turn: 0.0 }, |held| held.frame);
@@ -910,26 +962,50 @@ fn attach_impl(
                 // quantities would be that solid's alone: refused, as a
                 // beam's and a column's are (#1947), unless all that failed is
                 // a view-resolved instance (#2020).
-                let found = (!wall_mesh_partial(&element.meshes))
-                    .then(|| {
-                        wall_mesh_quantities(
-                            &element.meshes.primitives,
-                            &frame,
-                            boxes,
-                            !no_base_join.contains(&element.identity.element_id),
-                        )
-                    })
-                    .flatten();
-                if let Some(found) = found {
-                    wall_quantities.push((*index, found));
+                if !wall_mesh_partial(&element.meshes, strict) {
+                    let primitives = &element.meshes.primitives;
+                    let based = !no_base_join.contains(&element.identity.element_id);
+                    if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
+                        wall_quantities.push((*index, found));
+                    }
+                    let opened = opened_walls.contains(index);
+                    let one_layer = u32::try_from(element.identity.element_id)
+                        .is_ok_and(|id| one_layer_walls.contains(&id));
+                    let read = one_layer
+                        .then(|| {
+                            mesh_wall_ends::read(
+                                model,
+                                *index,
+                                primitives,
+                                opened,
+                                through_left_out,
+                            )
+                        })
+                        .flatten();
+                    match read {
+                        Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
+                        // Never a wall that embeds a curtain wall, which has a
+                        // rule of its own. A view-resolved instance leaves the
+                        // wall's own solid whole (#2020), and `read` asks for one
+                        // closed piece.
+                        Some(WallMesh::Other)
+                            if !hosts.contains_key(&element.identity.element_id) =>
+                        {
+                            report.candidates += 1;
+                            if let Some(height) = wall_body_height(model, *index) {
+                                box_heights.insert(*index, height);
+                            }
+                            mesh_body = Some([*index]);
+                        }
+                        _ => {}
+                    }
                 }
             }
-            let mut mesh_body: Option<[usize; 1]> = None;
             if let Some([index]) = beam_lines
                 .get(&element.identity.element_id)
                 .map(Vec::as_slice)
             {
-                let whole = partial_refusal(&element.meshes).is_none();
+                let whole = partial_refusal(&element.meshes, strict).is_none();
                 // #2158: a body many times the beam's own mesh across its line
                 // is a record box that holds more than the beam: drawn from its
                 // mesh, as a box is.
@@ -967,7 +1043,7 @@ fn attach_impl(
                 .get(&element.identity.element_id)
                 .map(Vec::as_slice)
             {
-                let found = partial_refusal(&element.meshes)
+                let found = partial_refusal(&element.meshes, strict)
                     .is_none()
                     .then(|| column_mesh_quantities(&element.meshes.primitives))
                     .flatten();
@@ -985,7 +1061,7 @@ fn attach_impl(
                 .and_then(|indices| indices.first())
             {
                 let primitives = &element.meshes.primitives;
-                let found = partial_refusal(&element.meshes)
+                let found = partial_refusal(&element.meshes, strict)
                     .is_none()
                     .then(|| {
                         one_piece_face_area(primitives)
@@ -1000,7 +1076,7 @@ fn attach_impl(
                 .get(&element.identity.element_id)
                 .map(Vec::as_slice)
             {
-                let found = (partial_refusal(&element.meshes).is_none()
+                let found = (partial_refusal(&element.meshes, strict).is_none()
                     && one_part(&element.meshes.primitives))
                 .then(|| one_piece_face_area(&element.meshes.primitives))
                 .flatten();
@@ -1009,7 +1085,7 @@ fn attach_impl(
                 }
             }
             if let Some(&index) = hosts.get(&element.identity.element_id) {
-                raise_embed_host(model, index, &element.meshes, &mut report);
+                raise_embed_host(model, index, &element.meshes, &mut report, strict);
                 return Ok(());
             }
             let indices: &[usize] = match &mesh_body {
@@ -1030,7 +1106,7 @@ fn attach_impl(
                 return Ok(());
             };
             let primitives = &element.meshes.primitives;
-            let partial = partial_refusal(&element.meshes);
+            let partial = partial_refusal(&element.meshes, strict).filter(|_| mesh_body.is_none());
             if primitives.is_empty() {
                 refusals.push((
                     *index,
@@ -1181,7 +1257,11 @@ fn attach_impl(
             }
             // What describes a body that is no longer the outline block or the
             // box: where its outline came from and why its shape was not drawn.
+            let wall = matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE");
             set.properties.retain(|property| {
+                if wall && BUILT_WALL_PROPERTIES.contains(&property.name.as_str()) {
+                    return false;
+                }
                 !matches!(
                     property.name.as_str(),
                     "ProfileSource"
@@ -1202,7 +1282,8 @@ fn attach_impl(
     add_beam_quantities(model, &mut beams);
     move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
-    add_wall_quantities(model, &wall_quantities);
+    add_wall_quantities(model, &wall_quantities, &box_heights);
+    mesh_wall_ends::stand(model, &wall_stands);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
@@ -2374,7 +2455,14 @@ fn outline_rectangle(outline: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
 /// `Height` is the box's, and is written for a wall that gets its areas, where
 /// the mesh's vertical span confirms it and is dropped where the span does not
 /// (a wall whose lower part a door as wide as the wall cuts away).
-fn add_wall_quantities(model: &mut IfcModel, found: &[(usize, WallMeshQuantities)]) {
+///
+/// `box_heights` gives that height for a wall whose box the mesh has replaced
+/// (RE-520), so that its quantities are those it would have as the box.
+fn add_wall_quantities(
+    model: &mut IfcModel,
+    found: &[(usize, WallMeshQuantities)],
+    box_heights: &BTreeMap<usize, f64>,
+) {
     if found.is_empty() {
         return;
     }
@@ -2390,32 +2478,10 @@ fn add_wall_quantities(model: &mut IfcModel, found: &[(usize, WallMeshQuantities
         let Some(&position) = held.get(index) else {
             continue;
         };
-        // The height of the wall's body, where it is the extrusion of its box,
-        // or where its top is cut along a sloped roof (#1478): that solid keeps
-        // the box's extrusion, whose height is the record's, and Revit's export
-        // writes that height as the wall's `Height` (25 of 25 on the R2025
-        // models, which matched it before the cut).
-        let body_height = match model.entities.get(*index) {
-            Some(IfcEntity::BuildingElement {
-                extrusion: Some(body),
-                solid_shape: None,
-                ..
-            }) => Some(body.height_feet),
-            Some(IfcEntity::BuildingElement {
-                extrusion: Some(body),
-                solid_shape: Some(_),
-                property_set: Some(own),
-                ..
-            }) if has_text_property(
-                own,
-                "BodyHeightSource",
-                WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
-            ) =>
-            {
-                Some(body.height_feet)
-            }
-            _ => None,
-        };
+        let body_height = box_heights
+            .get(index)
+            .copied()
+            .or_else(|| wall_body_height(model, *index));
         let Some(IfcEntity::ElementPropertySet { set, .. }) = model.entities.get_mut(position)
         else {
             continue;
@@ -2863,6 +2929,70 @@ fn plain_or_stepped(solid_shape: &Option<SolidShape>, property_set: &Option<Prop
     }
 }
 
+/// What a wall's record says of the body rvt-rs builds for it: where its ends,
+/// its base, its top and its profile come from, and why one was kept. None of it
+/// holds of the mesh the wall is drawn from instead (RE-520).
+pub(super) const BUILT_WALL_PROPERTIES: [&str; 13] = [
+    "BodyHeightSource",
+    WALL_BASE_SOURCE_PROPERTY,
+    WALL_BASE_REFUSAL_PROPERTY,
+    WALL_END_SOURCE_PROPERTY,
+    WALL_END_REFUSAL_PROPERTY,
+    WALL_END_ORDER_DEPENDENT_PROPERTY,
+    WALL_END_NOT_MARKED_PROPERTY,
+    WALL_TOP_STUB_PROPERTY,
+    WALL_PROFILE_CHECK_PROPERTY,
+    WALL_PROFILE_SOURCE_PROPERTY,
+    WALL_PROFILE_REFUSAL_PROPERTY,
+    WALL_PROFILE_TOP_PROPERTY,
+    WALL_PROFILE_CUT_PROPERTY,
+];
+
+/// The height of the body of the wall at `index`, where it is the extrusion of
+/// its box, or where its top is cut along a sloped roof (#1478): that solid keeps
+/// the box's extrusion, whose height is the record's, and Revit's export writes
+/// that height as the wall's `Height` (25 of 25 on the R2025 models, which matched
+/// it before the cut).
+fn wall_body_height(model: &IfcModel, index: usize) -> Option<f64> {
+    let IfcEntity::BuildingElement {
+        extrusion: Some(body),
+        solid_shape,
+        property_set,
+        ..
+    } = model.entities.get(index)?
+    else {
+        return None;
+    };
+    let built = solid_shape.is_none()
+        || property_set.as_ref().is_some_and(|own| {
+            has_text_property(own, "BodyHeightSource", WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE)
+        });
+    built.then_some(body.height_feet)
+}
+
+/// The elements an opening is written in, by index: whatever another element is
+/// hosted in, and whatever an opening of its own cuts. The region of an edited
+/// elevation profile that is cut in the wall's body has no outline left and is no
+/// opening (RE-380).
+fn opened_hosts(model: &IfcModel) -> BTreeSet<usize> {
+    model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::WallProfileOpening { outline_feet, .. } if outline_feet.is_empty() => None,
+            IfcEntity::BuildingElement {
+                host_element_index: Some(host),
+                ..
+            }
+            | IfcEntity::VoidOpening { host, .. }
+            | IfcEntity::WallProfileOpening { host, .. }
+            | IfcEntity::HostedCutOpening { host, .. }
+            | IfcEntity::WallCutOpening { host, .. } => Some(*host),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The walls that embed a curtain wall (`WallEmbedWallGStep`), ElementId to
 /// entity index: drawn as plain or stepped extrusions, alone in their Tag
 /// (no other entity of any kind has it), not in `taken`, and with nothing
@@ -2993,11 +3123,12 @@ fn raise_embed_host(
     index: usize,
     meshes: &GraphicsMeshes,
     report: &mut SavedMeshReport,
+    strict: bool,
 ) {
     if meshes.primitives.is_empty() {
         return;
     }
-    if is_partial(meshes) {
+    if is_partial(meshes, strict) {
         report.embed_partial += 1;
         return;
     }
