@@ -1,0 +1,1 @@
+af94138e82438c8f4157eee926006b3c1c57570b docs(research): RE-523: before Revit 2024 a wall's type is in its own record (#2394)
