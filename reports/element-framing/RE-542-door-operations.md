@@ -74,9 +74,18 @@ The exporter's versions agree with each other where one file was exported by sev
 
 The read adds up to a second: Snowdon Towers Architectural exports in 18.8 s of processor time with it and 17.8 s without, the office in 15.2 s and 14.8 s (two runs each).
 
-FULLRUN
+The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51022992094)) gives the same, and has these files that had no part in the rule:
+
+| files | doors Revit says it of | the same | another |
+|---|---:|---:|---:|
+| six R2025 models | 6 | 6 | 0 |
+| nine held-out files of Revit 2024 to 2027 | 39 | 39 | 0 |
+| five held-out files of Revit 2018 to 2023 | 234 | 23 | 0 |
+
+No property value moves against Revit's in it, and it passes the gates between saves of one project.
 
 ## 6. What is left
 
+- **Files from before Revit 2024.** A door is read there as well as on later ones, but rvt-rs writes one type object for the doors of both sides, where Revit writes one for each. A type whose doors open differently stays `NOTDEFINED`. That is what the last row above lacks.
 - **A door type whose operation is typed into the family's own "Operation" parameter** is left `NOTDEFINED`.
 - **Windows** have a like attribute, `PartitioningType`. Revit's exports at hand write `NOTDEFINED` there.
