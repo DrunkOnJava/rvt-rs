@@ -13,10 +13,9 @@
 //! other, and a column that is one extrusion of a rectangle whose sides run along
 //! and across the wall. Every other wall and column is left as it is.
 
+use super::IfcModel;
 use super::body_geometry::{Placement, Point2, Ring, profile_rings, signed_area};
-use super::entities::{
-    Extrusion, IfcEntity, IfcModel, ProfileDef, Property, PropertyValue, SolidShape,
-};
+use super::entities::{Extrusion, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
 use super::export_content::ELEMENT_RECORD_PROPERTY_SET;
 use std::collections::{BTreeMap, HashMap};
 
@@ -76,7 +75,9 @@ pub(super) fn cut_walls_at_columns(model: &mut IfcModel, pairs: &BTreeMap<u32, V
         let Some(named) = pairs.get(&id).filter(|named| named.len() <= COLUMNS_MAX) else {
             continue;
         };
-        changed += usize::from(cut_wall(entity, named, &columns).is_some());
+        if cut_wall(entity, named, &columns).is_some() {
+            changed += 1;
+        }
     }
     changed
 }
