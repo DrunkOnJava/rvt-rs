@@ -22,7 +22,8 @@ The rule is the one every category recovered so far keeps (RE-21): a placed inst
 | Snowdon Towers Architectural (local only) | 75 | the same 75 | 0 | 0 |
 | `rac_basic`, 2024 save | 3 | the same 3 | 0 | 0 |
 | BIM4LCA housing, its four buildings (each) | 4 | the same 4 | 0 | 0 |
-| a Revit 2026 house, AA-SingleDwellingHouse (local only) | 0 | 0 | 1 | the same 1 |
+| a Revit 2026 house, AA-SingleDwellingHouse (held out) | 0 | 0 | 1 | the same 1 |
+| BIM Whale's `AdvancedProject`, Revit 2021 (held out, counts only) | 17 | 17 | | |
 
 A sub-division of a toposolid is a toposolid with no type whose record names the one it divides: 3 of the office's 6 and 31 of the housing's 35.
 
@@ -32,7 +33,7 @@ In the terrain's category the record's class decides too. Every toposolid above 
 
 - **A toposolid** is an `IfcGeographicElement` `TERRAIN`.
 - **A site family with its own "Export to IFC As" value** follows it, as the families of other categories do. The BIM4LCA files' waste containers are `IfcWasteTerminal`.
-- **One with no value** depends on the exporter. Revit 2024's writes an `IfcSite` for each, inside a storey: the 3 of `rac_basic` and the 75 of Snowdon. IFC4 does not allow that (`IfcRelContainedInSpatialStructure` WR31: a spatial element is not contained in a storey). Autodesk's open-source exporter changed it in `IFC_v26.1.0` (`ExporterUtil.OverrideExportTypeForSites`; the five tags read from `IFC_v24.3.40` to `IFC_v25.5.20.13` don't have it), and Revit 2026's export of the same `rac_basic` file writes the three as `IfcGeographicElement`. rvt-rs writes that on every release.
+- **One with no value** depends on the exporter. Revit 2024's writes an `IfcSite` for each, inside a storey: the 3 of `rac_basic`, the 75 of Snowdon and the 4 of each BIM4LCA housing building. So does Revit 2021's, with the 17 of `AdvancedProject`. IFC4 does not allow that (`IfcRelContainedInSpatialStructure` WR31: a spatial element is not contained in a storey). Autodesk's open-source exporter changed it in `IFC_v26.1.0` (`ExporterUtil.OverrideExportTypeForSites`; the five tags read from `IFC_v24.3.40` to `IFC_v25.5.20.13` don't have it), and Revit 2026's export of the same `rac_basic` file writes the three as `IfcGeographicElement`. rvt-rs writes that on every release.
 
 A sub-division is named `Sub-Division:<ElementId>` and its `Reference` is `Sub-Division`. Its storey is not that of the toposolid it divides: it is the one its own base stands on, which gives Revit's storey for 58 of the 62 on the housing files, and gives the other 4 none.
 
@@ -54,6 +55,8 @@ Measure [50960050882](https://github.com/DrunkOnJava/rvt-rs/actions/runs/5096005
 | elements of Revit's export that rvt-rs lacks, after | 0 | 0 |
 
 **Bodies** (`bodies_by_class_vs_ifc`: `right` is a box within 0.002 ft and a volume and surface area within 0.1%). Of the 105 geographic elements with a body in the office export 17 are right, 83 are one bike rack with 0.4% less volume, one tree is drawn as its box and 4 toposolids have no body. Of the housing's 65, 27 (26 on the timber file) are right, 17 within 1%, 9 trees are drawn as their boxes and 12 (13) toposolids have no body. The trees are rendered content, which #2320 draws.
+
+Two of the housing's waste containers are drawn as their boxes too, ten times Revit's volume.
 
 On Snowdon the 75 have Revit's volume within 3.3% and its surface area within 1.6%: 49 sculptures are 2 to 3.3% larger and the other 26 within 0.9%. The three wind generators have the boxes of Revit 2026's, and 0.5% more volume.
 
