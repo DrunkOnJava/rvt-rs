@@ -423,6 +423,20 @@ pub fn recover_partition_schema_mvp(
         );
         // --- The duct or pipe each insulation element covers (#2392) ---
         attach_insulation_hosts(rf, &mut out.products);
+        // --- The Revit class each record names (RE-76), as on 2024 ---
+        if let Ok(classes) = rf.memoised_schema_classes() {
+            for elements in [
+                &mut out.walls,
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.slabs,
+                &mut out.rooms,
+                &mut out.products,
+            ] {
+                attach_revit_classes(&classes, elements);
+            }
+        }
         return Ok(out);
     }
 
