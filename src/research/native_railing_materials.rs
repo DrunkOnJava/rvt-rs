@@ -56,7 +56,7 @@ fn read(
     };
     extract_graphs(rf, &options, |record| {
         if let Some(class) = record.class_name.clone() {
-            each(&class, record);
+            each(&class, &record);
         }
         Ok(())
     })?;
