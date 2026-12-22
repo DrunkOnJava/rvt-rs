@@ -3054,8 +3054,14 @@ fn revit_model_global_ids(
         };
         if doors_and_windows.contains(element) && revit_version < 2024 {
             // RE-545: before 2024 the symbol that draws a door or window is of one side
-            // already, and its type a sub-element of it.
-            let style = crate::revit_global_ids::sub_element_global_id(global_id, DOOR_STYLE);
+            // already. Up to 2021 its type is a sub-element of it. Revit 2022's and 2023's
+            // exporters don't agree on theirs, so its GlobalId is one of rvt-rs's own.
+            let style = if revit_version <= 2021 {
+                crate::revit_global_ids::sub_element_global_id(global_id, DOOR_STYLE)
+            } else {
+                let key = format!("rvt-rs: the type drawn by {global_id}");
+                Some(crate::revit_global_ids::hashed_global_id(&key))
+            };
             out.element_types
                 .extend(style.map(|style| (*element, style)));
         } else if doors_and_windows.contains(element) {
@@ -3084,7 +3090,8 @@ const INSTANCE_AS_TYPE: u16 = 2048;
 
 /// revit-ifc's sub-element index for the type of a door or window
 /// (`IFCDoorSubElements.DoorStyle`, `IFCWindowSubElements.WindowStyle`), up to its 22.5
-/// and in its 23.1. Its later versions hash the type's GlobalId (`door_type_global_id`).
+/// and in its 23.1. Its 22.6 and 23.2.3 hash the type's GlobalId, as later ones do
+/// (`door_type_global_id`).
 const DOOR_STYLE: u16 = 21;
 
 /// How far, in feet, a cut solid's corner may lie from its plan footprint's

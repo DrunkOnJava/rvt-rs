@@ -427,6 +427,7 @@ pub fn recover_partition_schema_mvp(
         // export splits its type (RE-545) ---
         attach_original_symbols_before_2024(
             rf,
+            revit_version,
             [
                 &mut out.columns,
                 &mut out.doors,

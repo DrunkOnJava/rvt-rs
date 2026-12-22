@@ -43,18 +43,15 @@ fn main() -> anyhow::Result<()> {
         variants: BTreeSet<u64>,
     }
     let mut tallies: BTreeMap<&str, Tally> = BTreeMap::new();
-    for (id, symbol) in &drawn_by {
+    for (id, drawn) in &drawn_by {
         let tally = tallies.entry(classes[id]).or_default();
         tally.instances += 1;
-        let Some(symbol) = *symbol else {
+        let Some(symbol) = drawn.symbol else {
             tally.own_shape += 1;
             continue;
         };
         tally.symbols.insert(symbol);
-        let its_type = u32::try_from(*id)
-            .ok()
-            .and_then(|id| model.element_type_ids.get(&id));
-        if its_type.is_some_and(|its_type| u64::from(*its_type) != symbol) {
+        if symbol != drawn.master {
             tally.variants.insert(symbol);
         }
     }

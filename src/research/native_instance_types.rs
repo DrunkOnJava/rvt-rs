@@ -179,18 +179,26 @@ pub fn instance_types(
 }
 
 /// What [`original_symbols`] reads of an instance's record.
-const DRAWN_BY_FIELDS: &[&str] = &["m_id", "m_symbolId"];
+const DRAWN_BY_FIELDS: &[&str] = &["m_id", "m_masterSymbolId", "m_symbolId"];
 
-/// What draws each of `instances` (family instances' ElementIds), Revit's original symbol
-/// (RE-545): the one symbol its `InstanceInfo` names, which is its type or a variant Revit
-/// made of it for a wall's thickness, a side or a size. `None` for an instance that keeps a
-/// copy of its shape for itself, as a column a slab cuts does: its record has a
-/// `CopyGeomToInstGStep`. An instance whose record is not a `FamilyInstance`, or names no
-/// symbol or several, is left out.
+/// What draws a family instance (RE-545).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DrawnBy {
+    /// Its type, the symbol its record names in `m_masterSymbolId`.
+    pub master: u64,
+    /// The symbol that draws it, Revit's original symbol: the one its `InstanceInfo` names,
+    /// which is its type or a variant Revit made of it for a wall's thickness, a side or a
+    /// size. `None` for an instance that keeps a copy of its shape for itself, as a column a
+    /// slab cuts does: its record has a `CopyGeomToInstGStep`.
+    pub symbol: Option<u64>,
+}
+
+/// What draws each of `instances`, family instances' ElementIds. One whose record is not a
+/// `FamilyInstance`, or doesn't name its type and one symbol, is left out.
 pub fn original_symbols(
     rf: &mut RevitFile,
     instances: &BTreeSet<u64>,
-) -> anyhow::Result<BTreeMap<u64, Option<u64>>> {
+) -> anyhow::Result<BTreeMap<u64, DrawnBy>> {
     let mut drawn_by = BTreeMap::new();
     if instances.is_empty() {
         return Ok(drawn_by);
@@ -214,17 +222,21 @@ pub fn original_symbols(
                 .iter()
                 .filter(move |object| object.class_name == class)
         };
-        let drawn = if of_class("CopyGeomToInstGStep").next().is_some() {
-            None
-        } else {
-            let mut symbols = of_class("InstanceInfo")
-                .map(|info| info.fields.get("m_symbolId").and_then(identifier_u64));
-            match (symbols.next(), symbols.next()) {
-                (Some(Some(symbol)), None) if symbol != 0 => Some(symbol),
-                _ => return Ok(()),
-            }
-        };
-        drawn_by.insert(record.identity.element_id, drawn);
+        let mut symbols = of_class("InstanceInfo").map(|info| {
+            info.fields
+                .get("m_symbolId")
+                .and_then(identifier_u64)
+                .filter(|symbol| *symbol != 0)
+        });
+        if let (Some(master), Some(Some(symbol)), None) = (
+            root_id(graph, "m_masterSymbolId"),
+            symbols.next(),
+            symbols.next(),
+        ) {
+            let own_shape = of_class("CopyGeomToInstGStep").next().is_some();
+            let symbol = (!own_shape).then_some(symbol);
+            drawn_by.insert(record.identity.element_id, DrawnBy { master, symbol });
+        }
         Ok(())
     })?;
     Ok(drawn_by)
