@@ -5,8 +5,9 @@
 //! system (5 on Mechanical, 8 on Plumbing, 13 on Electrical), named as in
 //! Revit (`Mechanical Supply Air 1`, `CW 1`, the circuit `1`), each grouping
 //! its members by `IfcRelAssignsToGroup`. For each of them rvt-rs must write
-//! an `IfcSystem` of the same name grouping the same elements, among the
-//! elements both exports hold (by `Tag`).
+//! a system of the same name grouping the same elements, among the
+//! elements both exports hold (by `Tag`). Revit's exports are IFC2X3; rvt-rs writes
+//! IFC4's `IfcDistributionSystem` (RE-538).
 //!
 //! Runs against `RVT_PROJECT_CORPUS_DIR`: `RE1-<discipline>.rvt` with
 //! `RE1-<discipline>.ifc`. Skips what is absent.
@@ -86,7 +87,7 @@ fn tag_of(ents: &BTreeMap<u64, (String, String)>, id: u64) -> Option<String> {
     tag.parse::<u64>().is_ok().then_some(tag)
 }
 
-/// Each `IfcSystem`'s name and the `Tag`s of the elements it groups (one
+/// Each system's name and the `Tag`s of the elements it groups (one
 /// entry per system: Revit names several circuits `1`), and every element
 /// `Tag` in the file.
 fn systems(step: &str) -> (Vec<(String, BTreeSet<String>)>, BTreeSet<String>) {
@@ -103,7 +104,7 @@ fn systems(step: &str) -> (Vec<(String, BTreeSet<String>)>, BTreeSet<String>) {
         let Some((group_entity, group_args)) = ents.get(&group) else {
             continue;
         };
-        if group_entity != "IFCSYSTEM" {
+        if !matches!(group_entity.as_str(), "IFCSYSTEM" | "IFCDISTRIBUTIONSYSTEM") {
             continue;
         }
         let name = split_args(group_args)

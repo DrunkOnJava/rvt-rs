@@ -2945,6 +2945,14 @@ fn revit_model_global_ids(
             out.elements.insert(index, global_id.clone());
         }
     }
+    // RE-538: a system's GlobalId is its own element's.
+    for (index, entity) in entities.iter().enumerate() {
+        if let entities::IfcEntity::DistributionSystem { id, .. } = entity {
+            if let Some(global_id) = ids.get(id).filter(|_| seen.insert(*id)) {
+                out.elements.insert(index, global_id.clone());
+            }
+        }
+    }
     for type_id in element_type_ids.values() {
         if let Some(global_id) = ids.get(type_id) {
             out.types.insert(*type_id, global_id.clone());
@@ -3404,6 +3412,68 @@ fn attach_family_instance_ports(
     let segments = read.segments.keys().copied().collect();
     apply_partner_directions(entities, &segments);
     apply_partner_systems(entities);
+    write_distribution_systems(entities, &read.systems);
+}
+
+/// Write each of `systems` that has an exported member as Revit's IFC4 exports do
+/// (RE-538), in place of the `IfcSystem` its data object gave (RE-162) where there is
+/// one. That one's members are not kept: on `rme_advanced` the data objects put a curtain
+/// wall, two stairs and a duct in two air systems that Revit's export has in neither.
+fn write_distribution_systems(
+    entities: &mut Vec<entities::IfcEntity>,
+    systems: &std::collections::BTreeMap<u64, crate::native_connectors::MepSystem>,
+) {
+    let mut by_id: std::collections::HashMap<u32, usize> = Default::default();
+    let mut held: std::collections::HashMap<u32, usize> = Default::default();
+    for (index, entity) in entities.iter().enumerate() {
+        match entity {
+            entities::IfcEntity::BuildingElement {
+                type_guid: Some(tag),
+                ..
+            } => {
+                if let Ok(id) = tag.parse() {
+                    by_id.entry(id).or_insert(index);
+                }
+            }
+            entities::IfcEntity::System { id, .. } => {
+                held.insert(*id, index);
+            }
+            _ => {}
+        }
+    }
+    let narrow = |id: &u64| u32::try_from(*id).ok();
+    for (id, system) in systems {
+        let Some(id) = narrow(id) else {
+            continue;
+        };
+        let members: std::collections::BTreeSet<usize> = system
+            .members
+            .iter()
+            .filter_map(|member| by_id.get(&narrow(member)?).copied())
+            .collect();
+        // One with no exported member isn't written, and with no members here it takes
+        // the place of the one its data object gave, which isn't either.
+        let at = held.get(&id).copied();
+        if members.is_empty() && at.is_none() {
+            continue;
+        }
+        let entity = entities::IfcEntity::DistributionSystem {
+            id,
+            name: system.name.clone(),
+            object_type: system.type_name.clone(),
+            predefined_type: system.predefined_type.map(str::to_string),
+            members: members.into_iter().collect(),
+            ports: system
+                .ports
+                .iter()
+                .filter_map(|(element, index)| Some((narrow(element)?, *index)))
+                .collect(),
+        };
+        match at {
+            Some(index) => entities[index] = entity,
+            None => entities.push(entity),
+        }
+    }
 }
 
 /// A duct or pipe port whose own system is not read (a family instance
@@ -6554,6 +6624,15 @@ fn pset_property_value_count(model: &IfcModel) -> usize {
                 if is_written_element(*element) =>
             {
                 values(set)
+            }
+            // RE-538: a system's one value, its `Reference`.
+            entities::IfcEntity::DistributionSystem {
+                name,
+                object_type,
+                members,
+                ..
+            } if members.iter().any(|member| is_written_element(*member)) => {
+                usize::from(object_type.is_some() || name.is_some())
             }
             _ => 0,
         })
