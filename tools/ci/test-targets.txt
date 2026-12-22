@@ -163,6 +163,7 @@ real      spatial_property_sets            corpus=project
 real      steel_sections                   corpus=sample-projects
 real      symbol_graphics                  corpus=nordic
 real      type_global_ids                  corpus=project
+real      type_materials_from_records      corpus=sample-projects
 real      typed_no_geometry_types          corpus=project
 real      unfilled_openings                corpus=project
 real      value_sources_offsets            corpus=project,nordic,r2025 needs:project=project_corpus_value_sources_,family_extrusion_value_sources_ needs:nordic=nordic_office_ needs:r2025=r2025_value_sources_

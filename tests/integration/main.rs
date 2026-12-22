@@ -223,6 +223,8 @@ mod tagless_segments;
 mod tapered_walls_2025;
 #[path = "../type_global_ids.rs"]
 mod type_global_ids;
+#[path = "../type_materials_from_records.rs"]
+mod type_materials_from_records;
 #[path = "../typed_no_geometry_types.rs"]
 mod typed_no_geometry_types;
 #[path = "../unfilled_openings.rs"]
