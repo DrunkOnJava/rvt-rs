@@ -422,16 +422,19 @@ pub(super) fn attach_structural_materials(
     let Ok(types) = structural::structural_types(rf, &types) else {
         return;
     };
-    let instances: BTreeSet<u64> = elements
+    let instances: BTreeMap<u64, bool> = elements
         .iter()
         .flat_map(|elements| elements.iter())
-        .filter(|element| type_of(element).is_some_and(|id| types.by_parameter.contains(&id)))
-        .filter_map(|element| element.id.map(u64::from))
+        .filter_map(|element| {
+            let set = types.by_parameter.get(&type_of(element)?)?;
+            Some((element.id.map(u64::from)?, *set))
+        })
         .collect();
-    let Ok(own) = structural::own_structural_materials(rf, &instances) else {
+    let records = crate::partition_materials::material_records(rf);
+    let materials = records.keys().copied().collect();
+    let Ok(own) = structural::own_structural_materials(rf, &instances, &materials) else {
         return;
     };
-    let records = crate::partition_materials::material_records(rf);
     for element in elements.into_iter().flatten() {
         let material = element
             .id
