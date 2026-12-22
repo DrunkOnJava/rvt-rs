@@ -3213,6 +3213,7 @@ fn attach_family_instance_ports(
     entities: &mut Vec<entities::IfcEntity>,
     element_type_ids: &std::collections::BTreeMap<u32, u32>,
 ) {
+    let mut carriers = std::collections::BTreeSet::new();
     let instances: Vec<(usize, u32, u32)> = entities
         .iter()
         .enumerate()
@@ -3231,6 +3232,9 @@ fn attach_family_instance_ports(
                 return None;
             }
             let id = tag.parse::<u32>().ok()?;
+            if ifc_type == "IFCCABLECARRIERFITTING" {
+                carriers.insert(u64::from(id));
+            }
             Some((index, id, *element_type_ids.get(&id)?))
         })
         .collect();
@@ -3248,13 +3252,15 @@ fn attach_family_instance_ports(
         .iter()
         .map(|(_, id, symbol)| (u64::from(*id), u64::from(*symbol)))
         .collect();
-    let Ok(read) = crate::native_connectors::connector_ports(rf, &symbols, &segments) else {
+    let Ok(read) = crate::native_connectors::connector_ports(rf, &symbols, &carriers, &segments)
+    else {
         return;
     };
     for entity in entities.iter_mut() {
         let entities::IfcEntity::Port {
             id,
             index,
+            predefined_type,
             flow_direction,
             system_type,
             ..
@@ -3262,6 +3268,9 @@ fn attach_family_instance_ports(
         else {
             continue;
         };
+        if predefined_type.as_deref() == Some(crate::native_connectors::CABLE_CARRIER_PORT) {
+            continue;
+        }
         if let Some(calculation) = read.segments.get(&(u64::from(*id), *index)) {
             // An Exhaust Air connector is SOURCEANDSINK (RE-371).
             if calculation.system_type == Some(crate::native_connectors::EXHAUST_AIR) {
@@ -3353,10 +3362,13 @@ fn attach_family_instance_ports(
                 flow_direction: port.flow_direction.map(str::to_string),
                 location_feet: place.map(|(point, _)| point),
                 direction: place.map(|(_, axis)| axis),
-                system_type: port
-                    .system_type
-                    .and_then(crate::native_connectors::distribution_system_of)
-                    .map(str::to_string),
+                system_type: if port.domain == crate::native_connectors::CABLE_CARRIER_DOMAIN {
+                    Some(crate::native_connectors::CABLE_CARRIER_SYSTEM)
+                } else {
+                    port.system_type
+                        .and_then(crate::native_connectors::distribution_system_of)
+                }
+                .map(str::to_string),
             });
         }
     }
