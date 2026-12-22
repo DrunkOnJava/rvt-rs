@@ -30,4 +30,22 @@ A room's stored solid says where its walls run from and to (RE-296). On Revit 20
 
 `right` is a volume and a surface area within 0.1% of Revit's.
 
-RESULT
+| BIM4LCA model | rooms in both | right before | right after | `NetVolume` equal before | after |
+|---|---:|---:|---:|---:|---:|
+| office, concrete, as built | 306 | 248 | 298 | 167 of 278 | 212 |
+| office, concrete, permit | 308 | 248 | 293 | 178 of 278 | 220 |
+| office, timber, as built | 305 | 247 | 305 | 168 of 275 | 229 |
+| office, timber, permit | 305 | 246 | 305 | 166 of 275 | 229 |
+| housing, concrete, as built | 145 | 139 | 144 | 76 of 125 | 82 |
+| housing, concrete, permit | 144 | 140 | 144 | 76 of 124 | 82 |
+| housing, timber, as built | 142 | 135 | 142 | 76 of 127 | 84 |
+| housing, timber, permit | 125 | 117 | 125 | 74 of 125 | 82 |
+| all | 1,780 | 1,520 | 1,756 | | |
+
+The room score is from run [50997889718](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50997889718), the volumes from the full run [50987419654](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50987419654), where 93 of 120 exports are identical and no quantity differs from Revit's that didn't before. The office's two terrain files gain 5 more equal volumes.
+
+One room of the as-built office has its area and outline as before, but its plan boundary is now more than 0.01 ft from Revit's.
+
+## 5. What is left
+
+24 rooms, all in the concrete buildings. Most have an approximate outline and a mesh that lacks a notch of it, so they stay the straight block. The largest is a hall of the office with columns and shafts in it, whose outline takes in five times Revit's floor area.
