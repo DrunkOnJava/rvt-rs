@@ -209,6 +209,8 @@ pub(super) fn recover_2023_records(
             attach_host_candidates(record, &wall_ids, element);
         }
     }
+    // --- Each wall's type, as its own native record names it (#2394) ---
+    attach_own_wall_types(rf, &mut out.walls, wall_reads);
     // --- Curtain walls and their panels and mullions (RE-440), on the release
     // the rule is measured on ---
     if CURTAIN_WALL_2023_REVIT_VERSIONS.contains(&revit_version) {
@@ -221,6 +223,47 @@ pub(super) fn recover_2023_records(
         .collect()
 }
 
+/// Give each wall the type its own native record names
+/// (`m_WallAttributesId`), with the name that type's record holds
+/// (`SymbolInfo.m_name`), in place of the one [`system_type_names_2023`] picks
+/// among the ids its element record names (#2394).
+///
+/// The pick needs a name the type's element data frames, and a curtain wall's
+/// type frames none, so such a wall had no type, or a false one: its sketch's
+/// list of curves read as a name. A wall whose own record or whose type's is not
+/// read keeps the pick.
+fn attach_own_wall_types(
+    rf: &mut RevitFile,
+    walls: &mut [DecodedElement],
+    wall_reads: &mut crate::native_walls::WallReads,
+) {
+    let ids: BTreeSet<u64> = walls
+        .iter()
+        .filter_map(|wall| wall.id)
+        .map(u64::from)
+        .collect();
+    let types = wall_reads.types(rf, &ids).unwrap_or_default();
+    for wall in walls.iter_mut() {
+        let Some((type_id, read)) = wall.id.and_then(|id| types.get(&u64::from(id))) else {
+            continue;
+        };
+        let Ok(id) = u32::try_from(*type_id) else {
+            continue;
+        };
+        wall.fields.retain(|(field, _)| {
+            field != TYPE_ID_FIELD && field != TYPE_NAME_FIELD && field != FAMILY_NAME_FIELD
+        });
+        wall.fields.push((
+            TYPE_ID_FIELD.into(),
+            InstanceField::ElementId { tag: 0, id },
+        ));
+        if let Some(name) = &read.name {
+            wall.fields
+                .push((TYPE_NAME_FIELD.into(), InstanceField::String(name.clone())));
+        }
+    }
+}
+
 /// Releases the 32-bit curtain wall rule is measured on: Revit 2023, on
 /// `Revit_IFC5_Einhoven` and Autodesk's 2023 `rac_basic`, whose 9 curtain walls
 /// take the type name its 2024 and 2025 saves give them (RE-440). The 2015 to
@@ -228,10 +271,9 @@ pub(super) fn recover_2023_records(
 const CURTAIN_WALL_2023_REVIT_VERSIONS: &[u32] = &[2023];
 
 /// Make each 2023 wall whose native record's type (`m_WallAttributesId`) is a
-/// `NewCurtainWallType` a curtain wall, named by that type where its record
-/// holds a name (the class alone makes it a curtain wall, as on 2024), and give each
-/// panel and mullion whose reference list names exactly one of them that wall
-/// as its aggregate whole, as on 2024 (RE-46). On 2023 no mullion or grid
+/// `NewCurtainWallType` a curtain wall, and give each panel and mullion whose
+/// reference list names exactly one of them that wall as its aggregate whole,
+/// as on 2024 (RE-46). On 2023 no mullion or grid
 /// element names its wall the way 2024's do, but the wall's own type says
 /// what it is (RE-440): `Revit_IFC5_Einhoven`'s wall 7187 has a curtain grid
 /// of 24 cells whose panels name it, and its type 1937 is a
@@ -249,19 +291,12 @@ fn attach_curtain_walls_2023(
         .map(u64::from)
         .collect();
     // The walls' types come from the wall records `read_wall_records` reads
-    // too, through the one shared read (#1335); the types' own records are one
-    // pass more, over those types alone.
-    let wall_types = wall_reads.type_ids(rf, &wall_ids).unwrap_or_default();
+    // too, through the one shared read (#1335), and the types' own records from
+    // the pass `attach_own_wall_types` made.
+    let wall_types = wall_reads.types(rf, &wall_ids).unwrap_or_default();
     // RE-462: a wall that is the host panel of another curtain wall's grid is
     // no curtain wall of its own: Revit's exporter folds it into its owner.
     let host_panels = wall_reads.host_panels(rf, &wall_ids).unwrap_or_default();
-    let type_ids: BTreeSet<u64> = wall_types.values().copied().collect();
-    let curtain_types = crate::native_walls::curtain_wall_types(
-        rf,
-        &type_ids,
-        crate::native_document::NATIVE_RELEASES,
-    )
-    .unwrap_or_default();
     let mut curtain_walls = BTreeSet::new();
     for wall in walls.iter_mut() {
         let Some(id) = wall.id else {
@@ -270,30 +305,12 @@ fn attach_curtain_walls_2023(
         if host_panels.contains(&u64::from(id)) {
             continue;
         }
-        let Some((&type_id, name)) = wall_types
+        let curtain = wall_types
             .get(&u64::from(id))
-            .and_then(|type_id| Some((type_id, curtain_types.get(type_id)?)))
-        else {
-            continue;
-        };
-        let Ok(type_id) = u32::try_from(type_id) else {
-            continue;
-        };
-        curtain_walls.insert(id);
-        wall.class = CURTAIN_WALL_CLASS.into();
-        wall.fields.retain(|(field, _)| {
-            field != TYPE_ID_FIELD && field != TYPE_NAME_FIELD && field != FAMILY_NAME_FIELD
-        });
-        wall.fields.push((
-            TYPE_ID_FIELD.into(),
-            InstanceField::ElementId {
-                tag: 0,
-                id: type_id,
-            },
-        ));
-        if let Some(name) = name {
-            wall.fields
-                .push((TYPE_NAME_FIELD.into(), InstanceField::String(name.clone())));
+            .is_some_and(|(_, read)| read.curtain);
+        if curtain {
+            curtain_walls.insert(id);
+            wall.class = CURTAIN_WALL_CLASS.into();
         }
     }
     if curtain_walls.is_empty() {
@@ -368,6 +385,7 @@ pub(super) fn system_type_names_2023(
             inflated.bytes(),
             revit_version,
             &wanted,
+            &declared,
         ) {
             match names.get(&id) {
                 None => {
