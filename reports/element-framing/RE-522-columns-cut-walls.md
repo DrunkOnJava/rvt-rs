@@ -67,7 +67,7 @@ Every wall that changes, against Revit's body (`bodies_by_class_vs_ifc`, Measure
 The pairs, on a commit that has the probe and draws the walls uncut:
 
 ```bash
-gh workflow run measure.yml --ref main -f ref=PROBE_SHA -f base=none -f nordic=true -f models="nordic-office-*" -f scorers=none \
+gh workflow run measure.yml --ref main -f ref=49b98e98efb57fea792ac11fd3017c5eddb38668 -f base=none -f nordic=true -f keep_ifc=true -f models="nordic-office-*" -f scorers=none \
   -f probe=probe_re522_wall_columns -f probe_scorer=wall_columns_vs_ifc
 ```
 
