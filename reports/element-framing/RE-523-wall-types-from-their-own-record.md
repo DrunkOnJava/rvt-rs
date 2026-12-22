@@ -12,7 +12,7 @@ On one Revit 2019 project, rvt-rs's `TypeName` was Revit's on 8,139 of 8,187 ele
 
 ## 2. What was read
 
-Read as 32-bit numbers, that name is 4540605, 4540606, 4540607 and the first half of a fourth number: ElementIds, one after the other. In a file of Revit 2015 to 2023 a list of ids is framed as a name is:
+Read as 32-bit numbers, that name is 4540605, 4540606, 4540607 and the first half of a fourth: a list of ElementIds. In a file of Revit 2015 to 2023 a list of ids is framed as a name is:
 
 ```text
 a name      ff ff ff ff · u16 tag · u32 n · n UTF-16 units
@@ -21,7 +21,7 @@ a list      ff ff ff ff · u16 tag · u32 n · n u32 ElementIds
 
 So the first half of a list of `n` ids reads as `n` letters. From 2024 an id has 64 bits, and the zeros in it are no letters.
 
-The reader looked for a wall's type among the ids its element record names, by the name each one's element data frames, and took the one named by the fewest categories (RE-111). A wall with an edited profile names its sketch, the sketch lists its curves, and nothing but that wall names it. So the sketch had a "name", and won over the wall's real type. A curtain wall's type frames no name at all, so there nothing stood against it: 9 of the report's 48 are curtain walls.
+The reader looked for a wall's type among the ids its element record names, by the name each one's element data frames, and took the one named by the fewest categories (RE-111). An element that only one wall names, and whose data holds such a list, so had a "name" and won over the wall's real type. A sketch, which lists its curves, would be one; which element 4540595 is was not looked at. A curtain wall's type frames no name at all, so there nothing stood against it: 26 of the report's 48 have a curtain wall type.
 
 RE-180 met the same thing with a list of one id, and drops a name of one letter for it.
 

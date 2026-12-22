@@ -850,10 +850,10 @@ fn name_ending_at(buf: &[u8], end: usize) -> Option<String> {
 
 /// Whether the `count` `u32`s at `buf[at..]` are all ElementIds of `declared`.
 /// In 32-bit data a list of ids is framed as a name is, `u32 n · n × u32`, and
-/// its first half reads as `n` UTF-16 units: a sketch's curves 4540605 to
-/// 4540611 as `䢽E䢾E䢿E吓` (#2394). A name of `count` units is no such list,
-/// since each pair of its letters, and then each of the `count / 2` `u32`s after
-/// it, would have to be an element's id.
+/// its first half reads as `n` UTF-16 units: seven ids that open with 4540605,
+/// 4540606 and 4540607 as `䢽E䢾E䢿E吓` (#2394). A name of `count` units is no
+/// such list, since each pair of its letters, and then each of the `count / 2`
+/// `u32`s after it, would have to be an element's id.
 fn is_id_list(buf: &[u8], at: usize, count: usize, declared: &crate::elem_table::IdBitSet) -> bool {
     (0..count).all(|i| le_bytes::u32_at(buf, at + i * 4).is_some_and(|id| declared.contains(id)))
 }
