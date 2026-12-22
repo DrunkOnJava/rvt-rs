@@ -18,7 +18,7 @@
 //! The probe prints one tab-separated row per record of those categories
 //! that names no Level:
 //! - its id and class, and its base elevation;
-//! - the Level [`rvt::research::element_record_level_refs::elevation_band_level`]
+//! - the Level [`rvt::research::element_record_level_refs::storey_at_base`]
 //!   gives;
 //! - the Levels the objects it names carry.
 //!
@@ -29,7 +29,7 @@
 //!     MODEL.rvt > rows.tsv
 
 use rvt::RevitFile;
-use rvt::research::element_record_level_refs::{elevation_band_level, named_levels};
+use rvt::research::element_record_level_refs::{storey_at_base, named_levels};
 use rvt::research::partition_element_records as per;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -93,7 +93,7 @@ fn main() -> rvt::Result<()> {
         println!(
             "{}\t{class}\t{base:.3}\t{}\t{}",
             record.element_id,
-            label(elevation_band_level(&elevations, base)),
+            label(storey_at_base(&elevations, base)),
             carried.into_iter().collect::<Vec<_>>().join("|"),
         );
     }

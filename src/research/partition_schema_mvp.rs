@@ -233,10 +233,12 @@ pub fn recover_partition_schema_mvp(
         resolve_framing_top_levels(&level_elevations, &listed_framing, &mut record_backed);
         resolve_base_constraint_levels(revit_version, &level_elevations, &mut record_backed);
         resolve_base_at_level(&level_elevations, &mut record_backed);
+        let storeys = storeys_of(&levels);
+        resolve_ramp_levels(&storeys, &mut record_backed);
         // --- An element's Level from what its record names, a railing's from its stair or
         // ramp, as from 2024 on (RE-60, #2395) ---
         resolve_hosted_levels(rf, &level_elevations, &mut record_backed);
-        resolve_remaining_levels(&level_elevations, &mut record_backed);
+        resolve_remaining_levels(&storeys, &mut record_backed);
         // --- Stairs' runs, landings, supports and railings under them, by each part's own
         // native record (RE-534), and by the stair its element record lists where that one
         // isn't read (#2395) ---
@@ -475,6 +477,19 @@ pub fn recover_partition_schema_mvp(
         }
         // --- The room each family instance is in (RE-551) ---
         attach_instance_rooms(rf, &out.rooms, &mut out.products);
+        // --- What's still on no Level, on the storey its bottom gives (RE-553) ---
+        place_on_storeys(
+            rf,
+            revit_version,
+            &mut [
+                &mut out.walls,
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.slabs,
+                &mut out.products,
+            ],
+        );
         return Ok(out);
     }
 
@@ -603,8 +618,10 @@ pub fn recover_partition_schema_mvp(
     ];
     resolve_base_constraint_levels(revit_version, &level_elevations, &mut record_backed);
     resolve_base_at_level(&level_elevations, &mut record_backed);
+    let storeys = storeys_of(&levels);
+    resolve_ramp_levels(&storeys, &mut record_backed);
     resolve_hosted_levels(rf, &level_elevations, &mut record_backed);
-    resolve_remaining_levels(&level_elevations, &mut record_backed);
+    resolve_remaining_levels(&storeys, &mut record_backed);
     rf.report_recovery_section(10, RECOVERY_SECTIONS);
     // --- Stair parts under their stairs (#323) ---
     attach_aggregate_wholes(rf, &mut out.products);
@@ -1294,6 +1311,19 @@ pub fn recover_partition_schema_mvp(
     // --- The room each family instance is in, by its family where that has a room
     // calculation point, so after every type is attached (RE-551) ---
     attach_instance_rooms(rf, &out.rooms, &mut out.products);
+    // --- What's still on no Level, on the storey its bottom gives (RE-553) ---
+    place_on_storeys(
+        rf,
+        revit_version,
+        &mut [
+            &mut out.walls,
+            &mut out.columns,
+            &mut out.doors,
+            &mut out.windows,
+            &mut out.slabs,
+            &mut out.products,
+        ],
+    );
     rf.report_recovery_section(RECOVERY_SECTIONS, RECOVERY_SECTIONS);
     Ok(out)
 }

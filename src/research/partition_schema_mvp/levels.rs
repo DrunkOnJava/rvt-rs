@@ -485,9 +485,9 @@ pub(super) fn highest_level(named: &[u32], elevations: &BTreeMap<u32, f64>) -> O
     }
 }
 
-/// The releases on which a column that names three or more Levels, and a
-/// footing that names none, are given a Level by their base (#1842, RE-469):
-/// 2027, the release of the one model they were measured on (RE-353).
+/// The releases on which a column that names three or more Levels is given one
+/// by its base (#1842, RE-469): 2027, the release of the one model it was
+/// measured on (RE-353).
 const BASE_LEVEL_REVIT_VERSIONS: &[u32] = &[2027];
 
 /// RE-59: give each record-backed element whose record names two Levels
@@ -530,27 +530,13 @@ pub(super) fn resolve_base_constraint_levels(
         }
         // #1842, RE-469: on the release that is measured, a structural column
         // that names three or more Levels takes the highest at or below its
-        // base, and a footing whose record names no Level (not one, two or
-        // three or more: `named` keeps the last two kinds) the highest Level of
-        // the model at or below its base. Both rest on one model
-        // (docs/one-project-rules.md), which holds only those cases.
+        // base. It rests on one model (docs/one-project-rules.md).
         if element.class == "StructuralColumn" && named.len() > 2 {
             let level = base
                 .filter(|_| base_levels)
                 .and_then(|z| refs::below_base_level(&named, elevations, z));
             if let Some(level) = level {
                 bind_record_level(element, level, refs::COLUMN_BASE_LEVEL_SOURCE);
-            }
-            continue;
-        }
-        if base_levels
-            && element.class == "StructuralFoundation"
-            && named.is_empty()
-            && record_level(element).is_none()
-        {
-            let level = base.and_then(|z| refs::level_at_or_below(elevations, z));
-            if let Some(level) = level {
-                bind_record_level(element, level, refs::FOOTING_BASE_LEVEL_SOURCE);
             }
             continue;
         }
@@ -778,6 +764,120 @@ pub(super) fn resolve_hosted_levels(
     }
 }
 
+/// The building storeys of `levels` and their elevations.
+pub(super) fn storeys_of(
+    levels: &[crate::partition_level_records::PartitionLevel],
+) -> BTreeMap<u32, f64> {
+    levels
+        .iter()
+        .filter(|level| level.building_story != Some(false))
+        .map(|level| (level.element_id, level.elevation_feet))
+        .collect()
+}
+
+/// RE-553: put each ramp on the storey its bottom gives
+/// ([`crate::element_record_level_refs::storey_at_base`]), in place of the Level its record
+/// lists. That one is its Base Level, which can be far below it: a ramp is on no Level.
+pub(super) fn resolve_ramp_levels(
+    storeys: &BTreeMap<u32, f64>,
+    elements: &mut [&mut Vec<DecodedElement>],
+) {
+    use crate::element_record_level_refs as refs;
+    for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
+        if element.class != "Ramp" {
+            continue;
+        }
+        let storey = record_base_feet(element).and_then(|base| refs::storey_at_base(storeys, base));
+        if let Some(storey) = storey {
+            rebind_record_level(element, storey, refs::BASE_ELEVATION_SOURCE);
+        }
+    }
+}
+
+/// The Level each of `ids` is on by its own native record, or `None` for one that's on none. An
+/// element whose record isn't read is left out.
+fn own_levels(rf: &mut RevitFile, ids: BTreeSet<u64>) -> BTreeMap<u32, Option<u32>> {
+    let options = crate::native_document::Options {
+        selected_ids: ids,
+        graph_fields: Some(|_| Some(&["m_id", "m_assocLevelId"])),
+        releases: crate::native_document::NATIVE_RELEASES,
+        ..crate::native_document::Options::default()
+    };
+    let mut found = BTreeMap::new();
+    let read = crate::native_document::extract_graphs(rf, &options, |record| {
+        let own = record
+            .graph
+            .as_ref()
+            .and_then(|graph| graph.objects.first())
+            .and_then(|own| own.fields.get("m_assocLevelId"))
+            .and_then(|level| crate::native_metadata::identifier(level).ok());
+        if let (Ok(id), Some(level)) = (u32::try_from(record.identity.element_id), own) {
+            found.insert(id, u32::try_from(level).ok());
+        }
+        Ok(())
+    });
+    if read.is_err() {
+        return BTreeMap::new();
+    }
+    found
+}
+
+/// RE-553: give each element that has no Level yet the one its own native record is on, or,
+/// where it's on none, the storey its bottom gives
+/// ([`crate::element_record_level_refs::storey_at_base`]), as in Revit's exports. A part of
+/// another element is where its whole is, and one whose record isn't read stays without.
+pub(super) fn place_on_storeys(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    elements: &mut [&mut Vec<DecodedElement>],
+) {
+    use crate::element_record_level_refs as refs;
+    let levels = crate::partition_level_records::recover_partition_levels(rf, revit_version)
+        .unwrap_or_default();
+    let storeys = storeys_of(&levels);
+    if storeys.is_empty() {
+        return;
+    }
+    let placed = |element: &DecodedElement| {
+        record_level(element).is_some()
+            || record_base_feet(element).is_none()
+            || STAIR_PART_CLASSES.contains(&element.class.as_str())
+            || element
+                .fields
+                .iter()
+                .any(|(name, _)| name == AGGREGATE_WHOLE_FIELD)
+    };
+    let ids: BTreeSet<u64> = elements
+        .iter()
+        .flat_map(|list| list.iter())
+        .filter(|element| !placed(element))
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    if ids.is_empty() {
+        return;
+    }
+    let own = own_levels(rf, ids);
+    for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
+        if placed(element) {
+            continue;
+        }
+        let (level, source) = match element.id.and_then(|id| own.get(&id)) {
+            None => continue,
+            Some(Some(level)) => (
+                Some(*level).filter(|id| levels.iter().any(|level| level.element_id == *id)),
+                refs::ASSOCIATED_LEVEL_SOURCE,
+            ),
+            Some(None) => (
+                record_base_feet(element).and_then(|base| refs::storey_at_base(&storeys, base)),
+                refs::BASE_ELEVATION_SOURCE,
+            ),
+        };
+        if let Some(level) = level {
+            bind_record_level(element, level, source);
+        }
+    }
+}
+
 /// A record-backed element's base elevation, feet.
 pub(super) fn record_base_feet(element: &DecodedElement) -> Option<f64> {
     element.fields.iter().find_map(|(name, value)| match value {
@@ -818,19 +918,21 @@ pub(super) fn resolve_base_at_level(
 /// - An element takes the Level of the one element of its own class its
 ///   record names, where that has one: the parts of a nested light-fixture
 ///   family follow the fixture that holds them. Not a sub-division of a
-///   toposolid, which names the one it divides and stands on its own (RE-524).
-/// - Otherwise an element of [`ELEVATION_PLACED_CLASSES`] takes the Level
-///   its base elevation gives, within a fail-closed band
-///   ([`crate::element_record_level_refs::elevation_band_level`]).
+///   toposolid, which names the one it divides and stands on its own (RE-524),
+///   nor a foundation, which names the ones it joins (RE-553).
+/// - Otherwise an element of [`ELEVATION_PLACED_CLASSES`] takes the storey
+///   its base elevation gives
+///   ([`crate::element_record_level_refs::storey_at_base`]). The other classes
+///   are placed last ([`place_on_storeys`]).
 ///
 /// Measured on Snowdon Towers against every copy Revit writes of each
 /// element (a multistory stair and its railings appear once per storey).
 pub(super) fn resolve_remaining_levels(
-    elevations: &BTreeMap<u32, f64>,
+    storeys: &BTreeMap<u32, f64>,
     elements: &mut [&mut Vec<DecodedElement>],
 ) {
     use crate::element_record_level_refs as refs;
-    if elevations.is_empty() {
+    if storeys.is_empty() {
         return;
     }
     let leveled: BTreeMap<u32, (String, u32)> = elements
@@ -857,8 +959,8 @@ pub(super) fn resolve_remaining_levels(
                     .is_some_and(|(class, _)| *class == element.class)
             })
             .count();
-        if let (1, Some(&level), false) = (hosts, same_class.first(), element.class == "Toposolid")
-        {
+        let apart = matches!(element.class.as_str(), "Toposolid" | "StructuralFoundation");
+        if let (1, Some(&level), false) = (hosts, same_class.first(), apart) {
             bind_record_level(element, level, refs::SAME_CLASS_HOST_SOURCE);
             continue;
         }
@@ -866,7 +968,7 @@ pub(super) fn resolve_remaining_levels(
             continue;
         }
         if let Some(level) =
-            record_base_feet(element).and_then(|base| refs::elevation_band_level(elevations, base))
+            record_base_feet(element).and_then(|base| refs::storey_at_base(storeys, base))
         {
             bind_record_level(element, level, refs::BASE_ELEVATION_SOURCE);
         }
