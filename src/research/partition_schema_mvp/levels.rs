@@ -127,8 +127,9 @@ pub(super) fn attach_level_parameters(
 /// Level (`m_baseLevelId`), a stair's Base and Top Level (`m_baseLevelId` and
 /// `m_topLevelId`; `m_bottomId` and `m_topId` on a sketched `Stairs`), a
 /// family instance's Schedule Level (`m_scheduleOnlyLevelId`), a beam's or
-/// brace's Reference Level (`FamInstCurveDriver`'s `m_refLevelId`) and the sketch
-/// plane it lies on (`m_assocSketchPlaneId`), what a sketch plane lies on
+/// brace's Reference Level (`FamInstCurveDriver`'s `m_refLevelId`), the sketch
+/// plane it lies on (`m_assocSketchPlaneId`) and what it is hosted on (`m_hostId`),
+/// what a sketch plane lies on
 /// (`OnDatumPlaneRef`'s `m_datumPlaneId`), and a duct's or pipe's start Level
 /// (`m_idLevelStart`). Each list holds `m_id`, which the
 /// check of a record against its identity reads; no other field of the graph
@@ -144,6 +145,7 @@ fn level_read_fields(class: &str) -> Option<&'static [&'static str]> {
             "m_scheduleOnlyLevelId",
             "m_refLevelId",
             "m_assocSketchPlaneId",
+            "m_hostId",
         ],
         "SketchPlane" => &["m_id", "m_datumPlaneId"],
         "RbsDuctCurve" | "RbsPipeCurve" => &["m_id", "m_idLevelStart"],
@@ -154,7 +156,7 @@ fn level_read_fields(class: &str) -> Option<&'static [&'static str]> {
 /// What one record names: its Element base's Level, and from its graph a
 /// roof's or stair's base Level, a wall's or stair's top Level, a Schedule
 /// Level, an MEP curve's start Level and a framing member's reference Level, or
-/// the sketch plane it lies on.
+/// the sketch plane it lies on, and whether it is hosted on another element.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct NamedLevels {
     base: Option<u32>,
@@ -164,6 +166,7 @@ struct NamedLevels {
     curve_start: Option<u32>,
     reference: Option<u32>,
     sketch_plane: Option<u32>,
+    hosted: bool,
 }
 
 /// Keep `found` for `id`, or nothing where two copies of the record disagree.
@@ -194,7 +197,9 @@ fn agree_levels<T: PartialEq + Copy>(map: &mut BTreeMap<u32, Option<T>>, id: u32
 /// whatever its list says: the list may name the Level it reaches up from
 /// (RE-119). One whose own record names none has the Level its element record's
 /// second list names (`listed_framing`), or, where that names none, as on 2015, the
-/// one its sketch plane lies on. Either is its `Reference Level` too (RE-544).
+/// one its sketch plane lies on. Either is its `Reference Level` too (RE-544). A joist of
+/// a beam system on a sketch plane that lies on no Level is given none: two saves of one
+/// project list different Levels for the same 21.
 pub(super) fn attach_levels_32(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -268,15 +273,13 @@ pub(super) fn attach_levels_32(
         &groups,
     );
     let mut graphs: BTreeMap<u32, Option<NamedLevels>> = BTreeMap::new();
-    // The Level each sketch plane lies on, read where a beam's record lists none.
+    // The Level each sketch plane lies on.
     let mut planes: BTreeMap<u32, Option<Option<u32>>> = BTreeMap::new();
     if !graphed.is_empty() {
-        let unlisted = ids(&|element| element.class == "StructuralFraming", &groups)
-            .iter()
-            .any(|&id| !u32::try_from(id).is_ok_and(|id| listed_framing.contains(&id)));
+        let framing = !ids(&|element| element.class == "StructuralFraming", &groups).is_empty();
         let graph_options = Options {
             selected_ids: graphed,
-            selected_classes: unlisted
+            selected_classes: framing
                 .then(|| "SketchPlane".to_string())
                 .into_iter()
                 .collect(),
@@ -335,6 +338,11 @@ pub(super) fn attach_levels_32(
                         .get("m_assocSketchPlaneId")
                         .and_then(identifier_i64)
                         .and_then(|id| u32::try_from(id).ok()),
+                    hosted: root
+                        .fields
+                        .get("m_hostId")
+                        .and_then(identifier_i64)
+                        .is_some_and(|id| id > 0),
                 },
             );
             Ok(())
@@ -363,11 +371,17 @@ pub(super) fn attach_levels_32(
         } else {
             named.schedule
         };
-        let listed = record_level(element).filter(|_| listed_framing.contains(&id));
-        let lies_on = named
+        let plane_level = named
             .sketch_plane
-            .filter(|_| listed.is_none() && element.class == "StructuralFraming")
-            .and_then(|plane| planes.get(&plane).copied().flatten().flatten());
+            .filter(|_| element.class == "StructuralFraming")
+            .map(|plane| planes.get(&plane).copied().flatten().flatten());
+        if named.hosted && named.reference.is_none() && plane_level == Some(None) {
+            element.fields.retain(|(name, _)| {
+                name != refs::LEVEL_REFERENCE_FIELD && name != refs::LEVEL_BIND_SOURCE_FIELD
+            });
+        }
+        let listed = record_level(element).filter(|_| listed_framing.contains(&id));
+        let lies_on = plane_level.flatten().filter(|_| listed.is_none());
         let mut push = |field: &str, level: u32| {
             if let Some(name) = names.get(&level) {
                 // A duct's own record named its reference level (RE-371): the
