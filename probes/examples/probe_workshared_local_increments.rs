@@ -61,10 +61,12 @@ fn probe(path: &str, large_model: bool, max_stream_bytes: Option<u64>) -> Result
         &native_document::read_single(&mut rf, "Global/History")?,
         &registry,
     )?;
+    let release = rf.layout_release()?;
     let index = native_index::parse(
         &native_document::read_single(&mut rf, "Global/ElemTable")?,
         &registry,
         &episodes,
+        release,
     )?;
     let inc_bytes = native_document::read_single(&mut rf, "Global/DocumentIncrementTable")?;
     let (storage_ok, storage_len, storage_err, routed_ok, routed_err, routed_dist) =
