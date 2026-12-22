@@ -759,6 +759,11 @@ impl<'a> Cursor<'a> {
                     Some("autodesk.unit.unit:millimeters-1.0.1"),
                     "qualified_es_default_metric_length",
                 ),
+                // Revit 2015 to 2020 save a unit type instead, whose values
+                // nothing here reads.
+                None | Some("") if field.raw_metadata.get("m_unitType").is_some() => {
+                    (None, "unqualified_saved_unit_type")
+                }
                 None | Some("") => (None, "no_saved_spec"),
                 _ => (None, "unqualified_spec_storage_units"),
             };

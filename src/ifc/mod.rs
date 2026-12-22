@@ -65,6 +65,7 @@
 //! | [`clipping`] | SectionBox + ViewMode |
 //! | [`share`] | ViewerState URL-fragment decoding |
 //! | [`gltf`] | glTF 2.0 GLB binary exporter |
+//! | [`element_meshes`] | Each element's drawn meshes, as the glTF export draws them |
 //! | [`sheet`] | 2D SVG plan view emission |
 //! | [`schedule_csv`] | Element and room schedules as CSV (spreadsheets) |
 //!
@@ -85,6 +86,7 @@ pub mod category_map;
 pub mod clipping;
 pub mod compare;
 pub mod element_diff;
+pub mod element_meshes;
 pub mod element_provenance;
 pub mod element_record_stages;
 pub mod entities;
@@ -113,6 +115,7 @@ pub mod sheet;
 pub mod standard_property_sets;
 pub mod step_writer;
 mod storey_properties;
+pub mod wall_columns;
 mod wall_cut_openings;
 
 pub use export_content::{
@@ -4980,6 +4983,16 @@ pub(crate) fn build_export_diagnostics_and_decisions(
              curtain wall ({error}); they are written, though Revit's export leaves a host panel \
              out (#1975)."
         ));
+    }
+    for (reason, elements) in rf.left_out() {
+        record_left_out(
+            &mut skipped,
+            &mut decisions,
+            reason,
+            None,
+            elements.clone(),
+            ClassesBy::Class,
+        );
     }
     if !empty_panels.types_with_material.is_empty() {
         warnings.push(format!(

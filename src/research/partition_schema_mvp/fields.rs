@@ -44,10 +44,10 @@ pub const FAMILY_NAME_FIELD: &str = "m_family_name";
 /// Field carrying the type's ElementId (RE-38).
 pub const TYPE_ID_FIELD: &str = "m_type_id";
 
-/// Field set (true) on a Revit 2015 to 2023 door or window whose
+/// Field set (true) on a Revit 2015 to 2023 family instance whose
 /// [`TYPE_ID_FIELD`], [`TYPE_NAME_FIELD`] and [`FAMILY_NAME_FIELD`] come from its
 /// own native record because the reference-list join found no type
-/// ([`crate::native_instance_types`], RE-477). The scanned material map of that
+/// ([`crate::native_instance_types`], RE-477, RE-532). The scanned material map of that
 /// type id is not the type's: on the spent Revit 2018 project it names a set
 /// apart from Revit's for 53 of 55 windows, so the element takes none.
 pub const TYPE_FROM_NATIVE_RECORD_FIELD: &str = "m_type_from_native_record";
@@ -1187,6 +1187,16 @@ pub const WALL_TOP_CUTTERS_FIELD: &str = "m_wall_top_cutters";
 /// [`WALL_TOP_CUTTERS_FIELD`] that only a `CutPairGStep` names and the top
 /// join does not ([`crate::native_walls::WallRecords::pair_only`], RE-320).
 pub const WALL_TOP_PAIR_ONLY_FIELD: &str = "m_wall_top_pair_only";
+
+/// Field holding the ElementIds of the elements the cut pairs of a wall's own
+/// record name ([`crate::native_walls::NativeWall::cut_by`], RE-522): a column
+/// among them takes its volume out of the wall.
+pub const WALL_CUT_BY_FIELD: &str = "m_wall_cut_by";
+
+/// Releases on which a column is taken out of a wall whose own record is cut by
+/// it (RE-522): 2024, the release of the one building that has such walls. No
+/// sample project of Revit 2015 to 2027 has one, so no other release is measured.
+pub const WALL_COLUMN_CUT_REVIT_VERSIONS: &[u32] = &[2024];
 
 /// Field set on a wall whose native record holds no step that cuts, embeds or
 /// sweeps its solid ([`crate::native_walls::WallRecords::whole`], RE-270).
