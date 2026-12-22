@@ -65,7 +65,7 @@ A centre line is the same where every point is within 0.001 ft and the same piec
 
 The other saves of `rst_basic` agree with their neighbours: 2023 gives the 3,680 bars of 2024, and 2025 and 2027 the 346 sets of 2026, GlobalIds and all.
 
-FULLRUN
+The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51056673948)) moves the exports of those six files alone, `rst_basic` 2023 to 2027 and Snowdon Towers Structural. No score against Revit's exports moves, the held-out ones included, and the gates between saves of one project pass.
 
 ## 5. What is left
 
