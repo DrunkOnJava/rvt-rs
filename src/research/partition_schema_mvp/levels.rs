@@ -177,6 +177,11 @@ fn agree_levels<T: PartialEq + Copy>(map: &mut BTreeMap<u32, Option<T>>, id: u32
 /// record names the same one. The graphs are read only for walls and for
 /// elements whose base names no Level, projected to the fields
 /// `level_read_fields` lists.
+///
+/// The Level so written is also the one the element stands on, whose storey the
+/// export puts it in, in place of the one its element record's list or its height
+/// gave (#2395): a list may name none, and a beam's top is at a Level's height by
+/// chance too.
 pub(super) fn attach_levels_32(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -333,13 +338,13 @@ pub(super) fn attach_levels_32(
                 }
             }
         };
+        let own = named
+            .base
+            .or(named.own_base)
+            .or(schedule)
+            .or(named.curve_start);
         if !base_unrecovered {
-            if let Some(level) = named
-                .base
-                .or(named.own_base)
-                .or(schedule)
-                .or(named.curve_start)
-            {
+            if let Some(level) = own {
                 push(lp::LEVEL_PARAMETER_FIELD, level);
             } else if let Some(level) = named.reference {
                 push(REFERENCE_LEVEL_FIELD, level);
@@ -347,6 +352,13 @@ pub(super) fn attach_levels_32(
         }
         if let Some(level) = named.top {
             push(lp::TOP_LEVEL_PARAMETER_FIELD, level);
+        }
+        if let Some(level) = own.or(named.reference).filter(|_| !base_unrecovered) {
+            rebind_record_level(
+                element,
+                level,
+                crate::element_record_level_refs::NATIVE_LEVEL_SOURCE,
+            );
         }
     }
 }
@@ -512,11 +524,17 @@ pub(super) fn resolve_framing_top_levels(
         let (Some(level), None) = (at_top.next(), at_top.next()) else {
             continue;
         };
-        element.fields.retain(|(name, _)| {
-            name != refs::LEVEL_REFERENCE_FIELD && name != refs::LEVEL_BIND_SOURCE_FIELD
-        });
-        bind_record_level(element, level, FRAMING_TOP_LEVEL_SOURCE);
+        rebind_record_level(element, level, FRAMING_TOP_LEVEL_SOURCE);
     }
+}
+
+/// [`bind_record_level`], in place of any Level `element` is bound to.
+fn rebind_record_level(element: &mut DecodedElement, level: u32, source: &str) {
+    use crate::element_record_level_refs as refs;
+    element.fields.retain(|(name, _)| {
+        name != refs::LEVEL_REFERENCE_FIELD && name != refs::LEVEL_BIND_SOURCE_FIELD
+    });
+    bind_record_level(element, level, source);
 }
 
 pub(super) fn bind_record_level(element: &mut DecodedElement, level: u32, source: &str) {
