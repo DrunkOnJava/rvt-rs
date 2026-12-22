@@ -119,6 +119,7 @@ real      family_types                     corpus=samples
 real      family_instance_ports            corpus=project
 real      fitting_nominal_diameter         corpus=project
 real      gltf_opening_cuts                corpus=project
+real      grids                            corpus=sample-projects
 real      ifc_export_overrides             corpus=project
 real      ifc_roundtrip                    corpus=samples
 real      instance_types_before_2024       corpus=sample-projects

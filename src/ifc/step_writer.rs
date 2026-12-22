@@ -5239,6 +5239,106 @@ impl StepWriter<'_> {
             );
         }
 
+        // RE-539: the grids of each storey, in its plane.
+        let mut grids_on: HashMap<usize, usize> = HashMap::new();
+        for entity in &model.entities {
+            let super::entities::IfcEntity::Grid {
+                storey,
+                name,
+                axes,
+                global_id_key,
+            } = entity
+            else {
+                continue;
+            };
+            let (Some(level), true) = (
+                storeys.get(*storey),
+                matches!(axes.len(), 2 | 3) && axes.iter().all(|set| !set.is_empty()),
+            ) else {
+                continue;
+            };
+            let storey_gid = &storey_gids[*storey];
+            let nth = grids_on.entry(*storey).or_default();
+            let own_gid = gid(&["grid", storey_gid, &nth.to_string()]);
+            *nth += 1;
+            let grid_gid = global_id_key
+                .as_ref()
+                .filter(|_| model.global_ids.storeys.contains_key(storey))
+                .map(|key| {
+                    crate::revit_global_ids::hashed_global_id(&format!(
+                        "IfcGrid:{name}:{key}:{storey_gid}"
+                    ))
+                })
+                .filter(|global_id| used_gids.insert(global_id.clone()))
+                .unwrap_or(own_gid);
+            let point = self.id();
+            self.emit_entity(
+                point,
+                format!(
+                    "IFCCARTESIANPOINT((0.,0.,{:.6}))",
+                    level.elevation_feet * 0.3048
+                ),
+            );
+            let position = self.id();
+            self.emit_entity(position, format!("IFCAXIS2PLACEMENT3D(#{point},$,$)"));
+            let placement = self.id();
+            self.emit_entity(
+                placement,
+                format!(
+                    "IFCLOCALPLACEMENT(#{},#{position})",
+                    storey_placements[*storey]
+                ),
+            );
+            let mut curve_sets = Vec::new();
+            let mut sets = Vec::new();
+            for set in axes {
+                let mut ids = Vec::new();
+                for axis in set {
+                    let ends = [axis.start_feet, axis.end_feet].map(|[x, y]| (x, y));
+                    let line = super::entities::CurveSegment::Line([0, 1]);
+                    let curve = self.emit_indexed_poly_curve(&ends, &[line]);
+                    let axis_id = self.id();
+                    self.emit_entity(
+                        axis_id,
+                        format!(
+                            "IFCGRIDAXIS({},#{curve},.{}.)",
+                            quoted_or_dollar(&escape(&axis.name)),
+                            if axis.same_sense { "T" } else { "F" },
+                        ),
+                    );
+                    ids.push(format!("#{axis_id}"));
+                    let curve_set = self.id();
+                    self.emit_entity(curve_set, format!("IFCGEOMETRICCURVESET((#{curve}))"));
+                    curve_sets.push(format!("#{curve_set}"));
+                }
+                sets.push(format!("({})", ids.join(",")));
+            }
+            sets.resize(3, "$".into());
+            let representation = self.id();
+            self.emit_entity(
+                representation,
+                format!(
+                    "IFCSHAPEREPRESENTATION(#{geom_ctx},'FootPrint','GeometricCurveSet',({}))",
+                    curve_sets.join(",")
+                ),
+            );
+            let shape = self.id();
+            self.emit_entity(
+                shape,
+                format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{representation}))"),
+            );
+            let grid = self.id();
+            self.emit_entity(
+                grid,
+                format!(
+                    "IFCGRID('{grid_gid}',#{owner_hist},'{}',$,$,#{placement},#{shape},{},$)",
+                    escape(name),
+                    sets.join(","),
+                ),
+            );
+            per_storey_elements[*storey].push(grid);
+        }
+
         for (idx, element_ids) in per_storey_elements
             .iter()
             .enumerate()
