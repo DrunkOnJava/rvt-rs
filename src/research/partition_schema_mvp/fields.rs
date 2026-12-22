@@ -1534,12 +1534,12 @@ pub const FRAMING_TOP_LEVEL_SOURCE: &str = "structural_framing_top_level";
 /// Classes Revit's export places by elevation when their record names no
 /// Level of their own (RE-68): on Snowdon Towers every unplaced slab edge,
 /// light fixture, wall sweep, generic model, hardscape element and stair is
-/// on the Level [`crate::element_record_level_refs::elevation_band_level`]
+/// on the storey [`crate::element_record_level_refs::storey_at_base`]
 /// gives, while plumbing fixtures follow the Level object they name instead.
 /// A gutter is placed the same way (RE-319): both of `ALD26 Before`'s, whose
 /// records name no Level, are on the storey of Revit's export. So is a
-/// sub-division of a toposolid (RE-524): 58 of the 62 on the BIM4LCA terrain files
-/// are on the storey this gives, and it gives the other four none.
+/// sub-division of a toposolid (RE-524). Every other class is placed last, by its
+/// own native record first (RE-553).
 pub const ELEVATION_PLACED_CLASSES: &[&str] = &[
     "SlabEdge",
     "LightingFixture",
