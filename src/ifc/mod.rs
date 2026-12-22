@@ -3416,7 +3416,8 @@ fn attach_family_instance_ports(
 
 /// Write each of `systems` that has an exported member as Revit's IFC4 exports do
 /// (RE-538), in place of the `IfcSystem` its data object gave (RE-162) where there is
-/// one. The members of both reads are kept: on every system both read they are the same.
+/// one. That one's members are not kept: on `rme_advanced` the data objects put a curtain
+/// wall, two stairs and a duct in two air systems that Revit's export has in neither.
 fn write_distribution_systems(
     entities: &mut Vec<entities::IfcEntity>,
     systems: &std::collections::BTreeMap<u64, crate::native_connectors::MepSystem>,
@@ -3444,17 +3445,11 @@ fn write_distribution_systems(
         let Some(id) = narrow(id) else {
             continue;
         };
-        let mut members: std::collections::BTreeSet<usize> = system
+        let members: std::collections::BTreeSet<usize> = system
             .members
             .iter()
             .filter_map(|member| by_id.get(&narrow(member)?).copied())
             .collect();
-        let place = held.get(&id).copied();
-        if let Some(entities::IfcEntity::System { members: known, .. }) =
-            place.and_then(|index| entities.get(index))
-        {
-            members.extend(known);
-        }
         if members.is_empty() {
             continue;
         }
@@ -3470,8 +3465,8 @@ fn write_distribution_systems(
                 .filter_map(|(element, index)| Some((narrow(element)?, *index)))
                 .collect(),
         };
-        match place {
-            Some(index) => entities[index] = entity,
+        match held.get(&id) {
+            Some(&index) => entities[index] = entity,
             None => entities.push(entity),
         }
     }
