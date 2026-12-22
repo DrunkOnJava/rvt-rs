@@ -1574,6 +1574,13 @@ RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elemen
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
+**RE-539 (2026-12-22)** gives each storey the grid lines that cross it, as an `IfcGrid`
+with Revit's sets of axes and Revit's GlobalId; rvt-rs wrote none. In every IFC4 export at
+hand that holds grids all of them match: Core Interior, six BIM4LCA models, and samples of
+Autodesk's (local exports). Curved grid lines are left out and counted, and Revit 2025's
+GlobalIds aren't known
+(`reports/element-framing/RE-539-grids.md`).
+
 **RE-537 (2026-12-22)** writes each structural beam system and truss as an
 `IfcElementAssembly` holding its beams, from the list in its own record (#1444). On four
 of Autodesk's projects (local exports) the 106 beam systems and 2 trusses hold exactly
