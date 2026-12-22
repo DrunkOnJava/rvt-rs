@@ -28,7 +28,13 @@ const GRAPHICS: u64 = 103;
 const CHUNK: usize = 1000;
 const WHOLE_CHUNK: usize = 200;
 /// The detail level Revit's exports draw an element at.
-const FINE: i64 = 3;
+const FINE_: i64 = 3;
+fn fine() -> i64 {
+    std::env::var("RE550_DETAIL")
+        .ok()
+        .and_then(|d| d.parse().ok())
+        .unwrap_or(FINE_)
+}
 /// `STRUCTURAL_MATERIAL_PARAM`, the BuiltInParameter of a structural member's material.
 const STRUCTURAL_MATERIAL: i64 = -1_005_500;
 /// How near two areas are alike, as a part of their sum (`MathUtil.IsAlmostEqual`).
@@ -175,7 +181,7 @@ fn by_area(
 ) -> Option<BTreeSet<u32>> {
     let resolver = |id| graph(records, id);
     let root = graph(records, element)?;
-    let meshes = graphics_impl(root, &resolver, FINE, false, false, false, pre2023);
+    let meshes = graphics_impl(root, &resolver, fine(), false, false, false, pre2023);
     let mut measured: BTreeMap<Solid, (usize, BTreeMap<i64, f64>)> = BTreeMap::new();
     for face in &meshes.primitives {
         let solid = (face.source_owner_id, face.object_index);
