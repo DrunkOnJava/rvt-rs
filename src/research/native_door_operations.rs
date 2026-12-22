@@ -693,6 +693,13 @@ pub fn door_operations(
             type_plans.entry(door.type_id).or_insert(*plan);
         }
     }
+    for (id, drawing) in &drawings {
+        let plan = type_plans.get(id);
+        eprintln!("DBG type {id} half {:?} whole_box {} plan {:?}", drawing.half, drawing.whole_box, plan);
+        for drawn in &drawing.arcs {
+            eprintln!("DBG   arc centre {:?} x {:?} y {:?} r {} range {:?} whole {} hidden {} conditions {:?} seen {:?}", drawn.arc.center, drawn.arc.x, drawn.arc.y, drawn.arc.radius, drawn.arc.range, drawn.whole, drawn.hidden, drawn.conditions.iter().map(|c| (c.class.clone(), c.comparison, c.negate, c.direction, c.parameter, c.value, c.range)).collect::<Vec<_>>(), plan.map(|plan| drawn.conditions.iter().map(|c| shown(c, plan)).collect::<Vec<_>>()));
+        }
+    }
     for (id, door) in &read {
         let wall_type = door.host.and_then(|host| wall_types.get(&host));
         let curtain = wall_type.map(|wall_type| curtain_types.contains(wall_type));
