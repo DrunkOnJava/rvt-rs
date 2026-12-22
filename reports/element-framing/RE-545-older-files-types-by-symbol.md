@@ -4,7 +4,7 @@
 **Issues:** follows RE-167 (the same from 2024 on), RE-477 (older files' types) and RE-542 (which way a door opens)
 **Artefacts:** BIM-Speed's Vitoria project, "ALD26 Before" (Revit 2018, CC BY 4.0, pinned in `research/holdout-archive-models.tsv`, spent) with Revit 2018's own IFC2X3 export of it; Autodesk's public samples `rst_basic`, `rst_advanced`, `rac_basic`, `rac_advanced` and `rme_basic`, pinned in `research/autodesk-sample-projects.tsv`; Revit 2024's own IFC4 exports of `rst_basic` 2024 and `rst_advanced` 2019 (local only)
 **Probe:** `probes/examples/probe_re545_type_symbols.rs`
-**Status:** RESULTSTATUS
+**Status:** Positive. On four older files every element that has a type in Revit's export too is in the same type object there, but for four sketched stairs and four elements beside them.
 
 ## 1. What was missing
 
@@ -56,7 +56,26 @@ Where Revit made another GlobalId for the export, the symbol's own stands, as Re
 
 ## 5. What it gives
 
-RESULT
+Each older file held to Revit's export of the same project, by ElementId:
+
+| file | Revit's export by | typed in both | the type's GlobalId, before | after | the same elements in one type, before | after |
+|---|---|---:|---:|---:|---:|---:|
+| Vitoria 2018 | Revit 2018 | 1,278 | 538 | 759 | | |
+| `rst_basic` 2019 | Revit 2024, of its 2024 save | 454 | 54 | 454 | 94 | 454 |
+| `rst_advanced` 2019 | Revit 2024 | 905 | 305 | 905 | 319 | 905 |
+| `rme_basic` 2023 | Revit 2024, of its 2024 save | 6,884 | 2,753 | 6,756 | 2,675 | 6,876 |
+
+On the Vitoria project all 252 doors, windows and columns have it now, where none had. The 519 left are the mullions, panels, fittings and the like whose GlobalId Revit 2018 made for that export. On `rme_basic` the 124 doors have the GlobalId of an older exporter, and the 4 stairs are drawn as sketches.
+
+Which way each door opens, held to the same project's 2024 save, where rvt-rs says what Revit's export says (RE-542):
+
+| save | doors the 2024 save says it of | the same, before | after | another |
+|---|---:|---:|---:|---:|
+| `rac_advanced` 2019 and 2023 | 77 each | 8 each | 77 each | 0 |
+| `rac_basic` 2015 and 2023 | 10 each | 3 each | 10 each | 0 |
+| `rme_basic` 2023 | 107 | 0 | 107 | 0 |
+
+FULLRUN
 
 ## 6. What is left
 
