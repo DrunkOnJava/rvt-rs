@@ -1,0 +1,79 @@
+counted apart: lines kept 1
+bodies by class: IfcWall 59 9 15.3% 0 3 47 0 0 20.74%
+bodies by class: IfcWindow 16 16 100.0% 0 0 0 0 0 0.00%
+bodies by class: IfcDoor 13 10 76.9% 0 0 3 0 0 520.72%
+bodies by class: IfcSlab 8 8 100.0% 0 0 0 0 0 0.00%
+bodies by class: IfcSanitaryTerminal 6 0 0.0% 0 0 6 0 0 3000.11%
+bodies by class: IfcFurniture 6 0 0.0% 0 0 6 0 0 177.73%
+bodies by class: IfcBuildingElementProxy 5 2 40.0% 0 0 3 0 0 69.28%
+bodies by class: IfcRoof 1 1 100.0% 0 0 0 0 0 0.00%
+bodies by class: IfcGeographicElement 1 0 0.0% 0 0 0 1 0 100.00%
+bodies by class: total 115 46 40.0% 0 3 65 1 0 88.12%
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+Revit quantities on objects rvt-rs writes: 846; equal: 330; different: 0; missing: 516; rvt-rs quantities Revit does not write: 0
+Revit values known to be wrong, left out (RE-235 §5): Qto_OpeningElementBaseQuantities.Height 13
+Revit values known to be wrong, left out (RE-235 §5): Qto_OpeningElementBaseQuantities.Width 13
+Revit values known to be wrong, left out (RE-235 §5): Qto_SlabBaseQuantities.Perimeter 8
+Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut, #1165), not scored: 7
+walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 39
+walls whose Length is rvt-rs's curve's: 35; Revit's Axis's: 24; neither: 0
+walls rvt-rs gives a Length and Revit's export does not, against the length of Revit's Axis (within 1e-4 ft): equal 0; differ 0; no Axis 0
+walls the two exports give different types, their differing Width counted apart (RE-253): 0
+walls the two exports give different types, their other differing wall quantities counted apart (RE-253, RE-388): 0
+walls the two exports give different types whose record does not confirm rvt-rs's, their Width scored (RE-253): 0
+  Qto_BodyGeometryValidation.GrossSurfaceArea: 18, equal 0, different 0, missing 18
+  Qto_BodyGeometryValidation.GrossVolume: 18, equal 0, different 0, missing 18
+  Qto_BodyGeometryValidation.NetSurfaceArea: 127, equal 0, different 0, missing 127
+  Qto_BodyGeometryValidation.NetVolume: 127, equal 0, different 0, missing 127
+  Qto_BuildingElementProxyQuantities.NetSurfaceArea: 5, equal 0, different 0, missing 5
+  Qto_BuildingElementProxyQuantities.NetVolume: 5, equal 0, different 0, missing 5
+  Qto_DoorBaseQuantities.Area: 13, equal 13, different 0, missing 0
+  Qto_DoorBaseQuantities.Height: 13, equal 13, different 0, missing 0
+  Qto_DoorBaseQuantities.Width: 13, equal 13, different 0, missing 0
+  Qto_OpeningElementBaseQuantities.Depth: 15, equal 13, different 0, missing 2
+  Qto_OpeningElementBaseQuantities.Height: 2, equal 0, different 0, missing 2
+  Qto_OpeningElementBaseQuantities.Width: 2, equal 0, different 0, missing 2
+  Qto_RoofBaseQuantities.GrossArea: 1, equal 0, different 0, missing 1
+  Qto_RoofBaseQuantities.NetArea: 1, equal 0, different 0, missing 1
+  Qto_RoofBaseQuantities.ProjectedArea: 1, equal 0, different 0, missing 1
+  Qto_SlabBaseQuantities.Depth: 8, equal 0, different 0, missing 8
+  Qto_SlabBaseQuantities.GrossArea: 8, equal 8, different 0, missing 0
+  Qto_SlabBaseQuantities.GrossVolume: 8, equal 0, different 0, missing 8
+  Qto_SlabBaseQuantities.Length: 3, equal 0, different 0, missing 3
+  Qto_SlabBaseQuantities.NetArea: 8, equal 0, different 0, missing 8
+  Qto_SlabBaseQuantities.NetVolume: 8, equal 2, different 0, missing 6
+  Qto_SlabBaseQuantities.Width: 3, equal 0, different 0, missing 3
+  Qto_SpaceBaseQuantities.GrossCeilingArea: 13, equal 0, different 0, missing 13
+  Qto_SpaceBaseQuantities.GrossFloorArea: 13, equal 0, different 0, missing 13
+  Qto_SpaceBaseQuantities.GrossVolume: 8, equal 0, different 0, missing 8
+  Qto_SpaceBaseQuantities.Height: 13, equal 13, different 0, missing 0
+  Qto_SpaceBaseQuantities.NetFloorArea: 13, equal 0, different 0, missing 13
+  Qto_SpaceBaseQuantities.NetVolume: 13, equal 13, different 0, missing 0
+  Qto_WallBaseQuantities.GrossFootprintArea: 36, equal 8, different 0, missing 28
+  Qto_WallBaseQuantities.GrossSideArea: 36, equal 27, different 0, missing 9
+  Qto_WallBaseQuantities.GrossVolume: 36, equal 27, different 0, missing 9
+  Qto_WallBaseQuantities.Height: 36, equal 24, different 0, missing 12
+  Qto_WallBaseQuantities.Length: 20, equal 5, different 0, missing 15
+  Qto_WallBaseQuantities.NetSideArea: 36, equal 27, different 0, missing 9
+  Qto_WallBaseQuantities.NetVolume: 59, equal 59, different 0, missing 0
+  Qto_WallBaseQuantities.Width: 59, equal 59, different 0, missing 0
+  Qto_WindowBaseQuantities.Area: 16, equal 2, different 0, missing 14
+  Qto_WindowBaseQuantities.Height: 16, equal 2, different 0, missing 14
+  Qto_WindowBaseQuantities.Width: 16, equal 2, different 0, missing 14
+values on a key that more than one object of Revit's export holds, counted apart (#1576): 0 of Revit's on 0 such keys, and 0 of rvt-rs's with none in the object held
+exit 0
+body sources: partition_element_record_bbox 39
+body sources: partition_element_record_join_trimmed 36
+body sources: partition_wall_centreline_layer_joins 23
+body sources: saved_graphics_mesh 29

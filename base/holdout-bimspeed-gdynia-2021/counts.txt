@@ -1,0 +1,39 @@
+counted apart: lines kept 1
+bodies by class: IfcWallStandardCase 79 14 17.7% 0 0 64 1 0 9.23%
+bodies by class: IfcWall 26 0 0.0% 0 0 26 0 1 9.25%
+bodies by class: IfcWindow 21 0 0.0% 0 0 21 0 0 1517.67%
+bodies by class: IfcDoor 16 0 0.0% 0 0 16 0 0 1937.43%
+bodies by class: IfcSlab 13 3 23.1% 0 0 9 1 0 49.02%
+bodies by class: IfcFooting 12 8 66.7% 0 0 3 1 0 5.80%
+bodies by class: IfcBeam 10 2 20.0% 0 0 8 0 0 7.88%
+bodies by class: IfcStairFlight 4 0 0.0% 0 0 4 0 1 882.42%
+bodies by class: IfcStair 3 0 0.0% 0 0 3 0 0 941.51%
+bodies by class: IfcRoof 0 0 - 0 0 0 0 1 -
+bodies by class: total 184 27 14.7% 0 0 154 3 3 58.61%
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+Revit quantities on objects rvt-rs writes: 0; equal: 0; different: 0; missing: 0; rvt-rs quantities Revit does not write: 0
+Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 165, which rvt-ifc --no-base-quantities leaves out
+walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 0
+walls whose Length is rvt-rs's curve's: 0; Revit's Axis's: 0; neither: 0
+walls rvt-rs gives a Length and Revit's export does not, against the length of Revit's Axis (within 1e-4 ft): equal 0; differ 0; no Axis 0
+walls the two exports give different types, their differing Width counted apart (RE-253): 0
+walls the two exports give different types, their other differing wall quantities counted apart (RE-253, RE-388): 0
+walls the two exports give different types whose record does not confirm rvt-rs's, their Width scored (RE-253): 0
+values on a key that more than one object of Revit's export holds, counted apart (#1576): 0 of Revit's on 3 such keys, and 0 of rvt-rs's with none in the object held
+exit 0
+body sources: partition_beam_axis 3
+body sources: partition_beam_box_along_axis 6
+body sources: partition_element_record_bbox 89
+body sources: partition_element_record_join_trimmed 104
+body sources: partition_wall_centreline 1
