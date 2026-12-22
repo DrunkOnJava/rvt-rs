@@ -451,6 +451,7 @@ fn calculations(graph: &crate::native_parameters::ObjectGraph) -> BTreeMap<u32, 
                         .fields
                         .get("m_dFlow")
                         .and_then(|flow| flow.as_f64())
+                        .filter(|flow| flow.is_finite())
                         .map(|flow| flow != 0.0),
                 },
             ))
