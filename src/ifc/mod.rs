@@ -3367,13 +3367,7 @@ fn attach_family_instance_ports(
                 flow_direction: port.flow_direction.map(str::to_string),
                 location_feet: place.map(|(point, _)| point),
                 direction: place.map(|(_, axis)| axis),
-                system_type: if port.domain == crate::native_connectors::CABLE_CARRIER_DOMAIN {
-                    Some(crate::native_connectors::CABLE_CARRIER_SYSTEM)
-                } else {
-                    port.system_type
-                        .and_then(crate::native_connectors::distribution_system_of)
-                }
-                .map(str::to_string),
+                system_type: port.system_type.map(str::to_string),
             });
         }
     }
