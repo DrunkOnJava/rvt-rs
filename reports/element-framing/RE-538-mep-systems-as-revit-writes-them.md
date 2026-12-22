@@ -1,0 +1,48 @@
+# RE-538: an MEP system's name, type, class and members, from its own record
+
+**Date:** 2026-12-22
+**Issues:** #528, #834; follows RE-162 (systems and their members, Revit 2024 on), RE-530 (a port's `SystemType`)
+**Artefacts:** Autodesk's sample projects, as `research/autodesk-sample-projects.tsv` pins them: `rme_basic` and `rme_advanced` (2015, 2019, 2023 to 2027 saves), Snowdon Towers Electrical, HVAC and Plumbing (Revit 2024)
+**Reference exports:** IFC4 exports that Autodesk's cloud Revit made of those files, kept local: Revit 2024's of `rme_basic` and Plumbing, Revit 2026's of the others
+**Probe:** `probes/examples/probe_native_records.rs --class RbsHvacSystem` (and the other classes below)
+**Status:** RESULTSTATUS
+
+## 1. What was missing
+
+Revit's IFC4 exports write each duct system, pipe system and circuit as an `IfcDistributionSystem`: 1,145 of them on the five files. rvt-rs wrote as many, with the same names and elements, but as a plain `IfcSystem`, with a GlobalId of its own and nothing else. RE-162 was measured on IFC2X3 exports, which have no such class. On files of Revit 2015 to 2023 it wrote none.
+
+A name was also read by a pattern, the first ASCII text in the system's data. A system named in another script had none.
+
+## 2. Where it is
+
+Each system is a record, and names all of it by member:
+
+| | duct or pipe system (`RbsHvacSystem`, `RbsPipingSystem`) | circuit (`RbsElectricalSystem`) |
+|---|---|---|
+| its name | `m_strName` | `m_number`, or `<unnamed>` where it is empty (RE-162) |
+| its type | `m_typeId`, an `RbsHvacSystemType` or `RbsPipingSystemType` with a `SymbolInfo.m_name` | none |
+| its class | the type's `m_basicSystemType` | `m_systemType`, 6 a power circuit |
+| its elements | those with a connector whose `m_idSystem` is the system | those its own connectors refer to (`Connector.m_arrRefs`) |
+| its ports | those connectors | none |
+
+Held to Revit's groups on `rme_advanced`, HVAC, Plumbing and Electrical:
+
+- 270 duct and pipe systems hold the same 11,980 elements and the same 23,430 ports as Revit's;
+- 637 circuits hold the same elements, and no port.
+
+`m_basicSystemType` is numbered as a connector's own class is (RE-530), and gives the same `PredefinedType`: 1 and 2 `VENTILATION`, 3 `EXHAUST`, 7 and 8 `HEATING`, 16 `SEWAGE`, 19 `DOMESTICHOTWATER`, 20 `DOMESTICCOLDWATER`, 23 `FIREPROTECTION`. A class no system of these files has (vents, storm water, dry sprinklers, "Other") gets none, and so does a circuit that isn't a power circuit.
+
+## 3. What is written
+
+- `IfcDistributionSystem` with the system's own GlobalId, its name, its type's name as `ObjectType` and its `PredefinedType`;
+- `Pset_DistributionSystemCommon.Reference`: the type's name, or a circuit's number, which has no type. Revit writes the same on all 1,145;
+- the elements and ports in one `IfcRelAssignsToGroup`, and the building it serves.
+
+## 4. What it gives
+
+RESULT
+
+## 5. What is left
+
+- **Zones.** Revit writes `rme_basic`'s 51 HVAC zones as `IfcZone`.
+- **Circuits other than power** (data, telephone, fire alarm): no file here has one, so their `PredefinedType` isn't known.
