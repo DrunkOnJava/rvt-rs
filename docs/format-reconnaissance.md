@@ -131,6 +131,8 @@ Each version-line in turn sits beside the original creator's full Windows file p
 
 ### 3.3 Compression — it's DEFLATE (confirmed by raw decomp)
 
+**Corrected 2026-12-21 (RE-518):** the members do end in gzip's CRC32 and ISIZE. What breaks a general gzip reader is that a long stream is stored in pages, with 353 bytes after every 64,896 bytes of data that are no part of it, and that more bytes follow the last member. The text below is the first reading, from April.
+
 Every "high-entropy" stream is a **truncated gzip**: GZIP magic (`1F 8B 08`) + minimal header + DEFLATE body, **without the trailing 8-byte CRC32 + ISIZE that standard gzip writes.** Python's `gzip.GzipFile` refuses to parse it. `zlib.decompressobj(-15)` on the post-header bytes decompresses cleanly.
 
 Compression ratios observed (all streams):
@@ -356,7 +358,7 @@ AI changes all four:
 ### What's shipped in this repo
 
 - Layer 1 (OLE2 container): **done**, via the `cfb` crate.
-- Layer 2 (truncated-gzip compression): **done**, with a matching
+- Layer 2 (gzip compression): **done**, with a matching
   encoder so the modifying writer can round-trip.
 - Layer 3 (per-stream framing): **done** for every stream we've
   touched; 165-byte `Global/PartitionTable` invariant + 44-byte
@@ -377,7 +379,7 @@ AI changes all four:
   file's elements into an `IfcModel` and `write_step` writes IFC4 STEP
   (ISO 10303-21), as `rvt-ifc` does.
 - Layer 6 (write path): **stream-level done** — `write_with_patches`
-  round-trips through truncated-gzip re-encoding. Field-level
+  round-trips through gzip re-encoding. Field-level
   patching now unblocked by Q5.2 as well.
 
 ### Next falsifiable targets
@@ -440,7 +442,7 @@ version marker:
 
 compression:
   algorithm: DEFLATE (raw, no zlib wrapper)
-  framing: truncated-gzip (magic + 10-byte header, no trailing CRC32+ISIZE)
+  framing: gzip members with CRC32+ISIZE, in 65,249-byte pages of which the last 353 are not data (RE-518)
   access: zlib.decompressobj(-15).decompress(stream[10:])
 
 known-public parseable:

@@ -214,9 +214,9 @@ disagreement was never a CI failure because no job ran
 run. Root cause, from the bytes:
 
 **1. The decompressed length is authoritative and CRC-verified.**
-`Global/ElemTable` is a checksum-paged stream
-(`compression::is_checksum_paged_stream`), and the production path strips
-the page trailers before inflating. On this file the stored stream is
+`Global/ElemTable` is stored in pages
+(`stream_layout::uses_chunked_layout`), and the production path leaves out
+the blocks between its data before inflating. On this file the stored stream is
 125,892 B (one full 65,249 B page + a 60,643 B remainder), the stripped
 stream is 125,539 B, and it inflates to **1,057,030 bytes** — the gzip
 member's own CRC32 *and* `ISIZE` both agree with that length. Inflating
