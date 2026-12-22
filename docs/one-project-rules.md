@@ -43,7 +43,7 @@ only identifiers that exist in `src/`.
 |---|---:|
 | BIM4LCA office | 52 |
 | Snowdon Towers (local only) | 38 |
-| RE1 (IFC-ECS) | 12 |
+| RE1 (IFC-ECS) | 11 |
 | Core Interior | 6 |
 | Autodesk rac_advanced sample | 5 |
 | BIM-Speed Vitoria (held out) | 4 |
@@ -57,6 +57,8 @@ only identifiers that exist in `src/`.
 | synthetic fixtures | 2 |
 | a field reporter's Revit 2027 model (counts only) | 4 |
 | Autodesk rst_basic sample | 1 |
+| Autodesk rst_advanced sample | 1 |
+| Autodesk rme samples (one building) | 1 |
 | 255ribeiro Exemplo_data | 1 |
 | named in the report | 1 |
 | Autodesk rme_basic sample | 1 |
@@ -170,7 +172,6 @@ runs, would test the largest share of the rules below.
 | [RE-153](../reports/element-framing/RE-153-room-finishes.md) | `ROOM_FINISH_FLOOR_PARAMETER`, `scan_room_text_parameter`, `partition_room_parameters` | RE1 (IFC-ECS) | 2025 | no, it names this model only | "RE1 Architecture (Revit 2025) with Revit's own IFC2X3 export" |
 | [RE-156](../reports/element-framing/RE-156-shared-parameter-values.md) | `SerialNumber` | RE1 (IFC-ECS) | 2025 | no, it names this model only | "on RE1 Electrical 12 `IfcFlowTerminal`s and 19 `IfcBuildingElementProxy`s, on RE1 Plumbing 1 `IfcFlowTerminal`" |
 | [RE-157](../reports/element-framing/RE-157-pipe-inner-diameter.md) | `RbsPipeCurve`, `PIPE_INNER_DIAMETER_OFFSET` | RE1 (IFC-ECS) | 2025 | no, it names this model only | "The offset is 549 on every pipe shown, in both models." |
-| [RE-162](../reports/element-framing/RE-162-mep-systems.md) | `IfcSystem`, `RbsHvacSystem`, `RbsPipingSystem`, `RbsElectricalSystem` | RE1 (IFC-ECS) | 2025 | no, it names this model only | "RE1 Mechanical, RE1 Plumbing and RE1 Electrical (Revit 2025, MIT) with Revit's own IFC4 exports" |
 | [RE-165](../reports/element-framing/RE-165-fitting-nominal-diameter.md) | `NominalDiameter`, `RvtElementRecordGeometry` | RE1 (IFC-ECS) | 2025 | no, it names this model only | "Revit's export writes a `NominalDiameter` on all 42 of RE1 Plumbing's fittings (elbows, tees, a cap, a vent tee; 10 to 50 mm)." |
 | [RE-169](../reports/element-framing/RE-169-symbol-connectors.md) | `native_connectors` | RE1 (IFC-ECS) | 2025 | no, it names this model only | "on the RE1 MEP models (Revit 2025, read by the native record path since #676)" |
 | [RE-311](../reports/element-framing/RE-311-fitting-faceting-cones-splines.md) | `ConeSurf`, `native_parametric_mesh` | RE1 (IFC-ECS) | 2025 | no, it names this model only | "the cone reading is verified on the 8 RE1 transitions, and these stay unverified until a file with Revit's export covers them, as RE-304's did." |
@@ -231,6 +232,8 @@ runs, would test the largest share of the rules below.
 | [RE-499](../reports/element-framing/RE-499-ramp-flights.md) | `RailingRecords::container_ramps`, `ramp_flights::attach`, `RAMP_CONTAINER_FIELD` | BIM4LCA office | 2024 | yes | "All five plain ramps are in one project" |
 | [RE-500](../reports/element-framing/RE-500-glass-parts.md) | `PartRun`, `part_material_runs`, `order_by_material` (lamps) | BIM4LCA office | 2024 | yes | "Lamps are scored on the BIM4LCA office alone" |
 | [RE-522](../reports/element-framing/RE-522-columns-cut-walls.md) | `cut_walls_at_columns`, `NativeWall::cut_by`, `WALL_CUT_BY_FIELD` | BIM4LCA office | 2024 | yes | "positive on one building saved four times by Revit 2024" |
+| [RE-537](../reports/element-framing/RE-537-beam-systems-and-trusses.md) | `native_assemblies::truss`, `TRUSS_REFERENCE_LEVEL_SOURCE` | Autodesk rst_advanced sample | 2015 to 2027 | yes, for a truss | "A truss names the Level its line is drawn from, `TrussCurveDriver.m_refLevelId`, which is Revit's storey for both." |
+| [RE-541](../reports/element-framing/RE-541-hvac-zones.md) | `native_zones`, `attach_zones` | Autodesk rme samples (one building) | 2015 to 2026 | yes | "`rme_basic` and `rme_advanced` are one building with the same 53 zones" |
 
 
 ### Measured on another project, and wrong there: rules to fix or narrow
@@ -242,6 +245,7 @@ runs, would test the largest share of the rules below.
 
 ### Measured on another project, wrong there, and repaired or narrowed since
 
+- [RE-162](../reports/element-framing/RE-162-mep-systems.md), `partition_mep_systems`, `attach_mep_systems`: [RE-538](../reports/element-framing/RE-538-mep-systems-as-revit-writes-them.md) section 4: on Autodesk's `rme_advanced` the data objects put a curtain wall, two stairs and a duct in two air systems that Revit's export has in neither. RE-538 takes a system's elements from its own connectors, on every release, and they are Revit's there and on three disciplines of Snowdon Towers.
 - [RE-390](../reports/element-framing/RE-390-stair-railings-aggregated.md), `m_stairsComponentId`, `railing_records`, `m_stairsId`, `on_components`: RE-402 section 6.1: stair railings aggregated under their stair (RE-390) "does not hold" on the housing, where Revit also aggregates the 2 railings of its ramp. [RE-467](../reports/element-framing/RE-467-ramp-railings-aggregated.md) (#1988) aggregates a railing that names a ramp and has no level of its own, on Revit 2024: the housing's 2 per file, Snowdon Towers' 4 (131 of 131 railings under Revit's whole), and the office's 8 railings that have a level stay plain, as Revit leaves them. The stair rule needed no change.
 - [RE-319](../reports/element-framing/RE-319-conduits-conduit-fittings-gutters.md), `IfcPipeSegment`, `Gutter`: the class of the gutter rested on the type objects of Vitoria's IFC2X3 export (2 of 2). Revit's IFC4 export of the BIM4LCA housing writes its 3 gutters as `IfcFlowSegment` typed by an `IfcPipeSegmentType` `GUTTER`, and the office's 24, which carry an `IfcPipeSegment` value, as `IfcPipeSegment`. [RE-468](../reports/element-framing/RE-468-gutters-are-flow-segments.md) (#1989) writes a gutter as `IfcFlowSegment` unless its own value names `IfcPipeSegment`.
 - [RE-36](../reports/element-framing/RE-36-structural-categories.md), `OST_StructuralFraming`, `OST_StructuralColumns`, `OST_StructuralFoundation`, `OST_GenericModel`, `category_map`: RE-457 section 1: on a reporter's Revit 2027 structural model 59 foundation slabs Revit writes as `IfcSlab` are `IfcFooting` and one bracing Revit writes as `IfcMember` is `IfcBeam`; RE-457 narrows both mappings since.

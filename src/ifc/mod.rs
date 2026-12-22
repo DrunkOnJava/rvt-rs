@@ -85,6 +85,7 @@ pub mod camera;
 pub mod category_map;
 pub mod clipping;
 pub mod compare;
+mod door_operations;
 pub mod element_diff;
 pub mod element_meshes;
 pub mod element_provenance;
@@ -97,6 +98,7 @@ pub mod family_extrusions;
 mod family_revolutions;
 pub mod from_decoded;
 pub mod gltf;
+mod grids;
 mod mesh_beam_ends;
 mod mesh_volume;
 mod mesh_wall_ends;
@@ -1859,11 +1861,14 @@ fn export_rvt_doc_reporting(
         &mut storey_properties,
         no_building_story,
     );
+    put_parts_with_their_wholes(&mut entities);
     // B63: a room's furniture, fixtures and equipment are contained in its
     // space, which needs both on their storeys.
     export_content::contain_in_spaces(&mut entities);
     // B54: a family instance's connectors are ports, joined or not.
     attach_family_instance_ports(rf, &mut entities, &element_type_ids, &carrier_joins);
+    // RE-541: the zones that group its spaces.
+    attach_zones(rf, &mut entities);
     // #824: the openings a face-hosted door's or window's symbol cuts in the
     // element whose face hosts it.
     attach_hosted_cut_openings(rf, &mut entities);
@@ -1879,7 +1884,11 @@ fn export_rvt_doc_reporting(
         None => Default::default(),
     };
 
-    if !policy.include_geometry {
+    if policy.include_geometry {
+        // RE-539: the grid lines that cross each storey.
+        let revit_version = rf.basic_file_info().ok().map(|info| info.version);
+        grids::attach(rf, &mut entities, &building_storeys, revit_version);
+    } else {
         export_content::strip_building_element_geometry(&mut entities);
     }
 
@@ -1909,6 +1918,8 @@ fn export_rvt_doc_reporting(
     let opening_cuts = early_opening_cuts
         .unwrap_or_else(|| opening_cuts_through_hosts(&entities, &record_handoffs));
     let filler_sizes = filler_sizes_from_handoffs(&record_handoffs);
+    // RE-542: which way each door opens.
+    door_operations::attach(rf, &mut entities, &filler_sizes);
     let mut wall_end_reads_unmarked = std::collections::BTreeMap::<String, usize>::new();
     for property in record_handoffs.values().flatten() {
         if let (export_content::WALL_END_NOT_MARKED_PROPERTY, entities::PropertyValue::Text(why)) =
@@ -2843,6 +2854,18 @@ fn material_layer_sets_from_layers(
     (sets, usages)
 }
 
+/// The GlobalId each element of `rf` stores in its own parameters (RE-540), empty on a
+/// release whose parameters aren't read.
+fn stored_element_global_ids(rf: &mut crate::RevitFile) -> std::collections::BTreeMap<u32, String> {
+    let (Ok(release), Ok(records)) = (rf.layout_release(), crate::elem_table::parse_records(rf))
+    else {
+        return Default::default();
+    };
+    let declared = crate::elem_table::declared_ids(&records);
+    crate::partition_ifc_export_overrides::scan_element_global_ids(rf, release, &declared)
+        .unwrap_or_default()
+}
+
 /// Revit's own GlobalIds (RE-48): for each building element whose `Tag`
 /// is an ElementId the file gives one to, by entity index, and for each
 /// storey whose name is exactly one Level's (Revit keeps Level names
@@ -2925,23 +2948,53 @@ fn revit_model_global_ids(
     if ids.is_empty() {
         return out;
     }
-    let mut seen = std::collections::BTreeSet::new();
+    let mut first: std::collections::BTreeMap<u32, usize> = Default::default();
+    // Revit's exporter reads no stored GlobalId of a curtain wall.
+    let mut curtain_walls: std::collections::BTreeSet<u32> = Default::default();
     for (index, entity) in entities.iter().enumerate() {
-        let entities::IfcEntity::BuildingElement {
-            type_guid: Some(tag),
-            ..
-        } = entity
-        else {
-            continue;
+        let id = match entity {
+            entities::IfcEntity::BuildingElement {
+                type_guid: Some(tag),
+                ifc_type,
+                ..
+            } => match tag.parse::<u32>() {
+                Ok(id) => {
+                    if ifc_type == "IFCCURTAINWALL" {
+                        curtain_walls.insert(id);
+                    }
+                    id
+                }
+                Err(_) => continue,
+            },
+            // RE-538, RE-541: a system's or zone's GlobalId is its own element's.
+            entities::IfcEntity::DistributionSystem { id, .. }
+            | entities::IfcEntity::Zone { id, .. } => *id,
+            _ => continue,
         };
-        let Ok(id) = tag.parse::<u32>() else {
-            continue;
-        };
-        if !seen.insert(id) {
-            continue;
-        }
-        if let Some(global_id) = ids.get(&id) {
-            out.elements.insert(index, global_id.clone());
+        first.entry(id).or_insert(index);
+    }
+    // RE-540: an element that stores a GlobalId has that one, unless an element of a
+    // lower id has it: a pipe that is split keeps its parent's in both halves. One whose
+    // own is taken that way has none here, and the writer derives it. Nor does a stored
+    // one stand where the project, a storey or a type has it.
+    let own_ids = stored_element_global_ids(rf);
+    let types = element_type_ids.values().filter_map(|id| ids.get(id));
+    let above = [&out.project, &out.building, &out.site];
+    let reserved: std::collections::BTreeSet<String> = types
+        .chain(out.storeys.values())
+        .chain(above.into_iter().flatten())
+        .cloned()
+        .collect();
+    let mut taken: std::collections::BTreeSet<&str> = Default::default();
+    for (id, index) in &first {
+        let free = |global_id: &&String| !taken.contains(global_id.as_str());
+        let stored = own_ids
+            .get(id)
+            .filter(|own| !curtain_walls.contains(id) && !reserved.contains(*own))
+            .filter(free);
+        if let Some(global_id) = stored.or_else(|| ids.get(id).filter(free)) {
+            taken.insert(global_id);
+            out.elements.insert(*index, global_id.clone());
         }
     }
     for type_id in element_type_ids.values() {
@@ -3403,6 +3456,109 @@ fn attach_family_instance_ports(
     let segments = read.segments.keys().copied().collect();
     apply_partner_directions(entities, &segments);
     apply_partner_systems(entities);
+    write_distribution_systems(entities, &read.systems);
+}
+
+/// Write each HVAC zone that holds an exported space (RE-541). A file with no MEP space
+/// has no zone to look for.
+fn attach_zones(rf: &mut crate::RevitFile, entities: &mut Vec<entities::IfcEntity>) {
+    let is_mep_space = |set: &entities::PropertySet| {
+        set.properties.iter().any(|property| {
+            property.name == export_content::SPACE_KIND_PROPERTY
+                && matches!(&property.value, entities::PropertyValue::Text(kind)
+                    if kind == export_content::SPACE_KIND_MEP_SPACE)
+        })
+    };
+    let spaces: std::collections::BTreeMap<u64, usize> = entities
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entity)| match entity {
+            entities::IfcEntity::BuildingElement {
+                type_guid: Some(tag),
+                property_set: Some(set),
+                ..
+            } if is_mep_space(set) => Some((tag.parse().ok()?, index)),
+            _ => None,
+        })
+        .collect();
+    if spaces.is_empty() {
+        return;
+    }
+    for (id, zone) in crate::native_zones::zones(rf).unwrap_or_default() {
+        let members: Vec<usize> = zone
+            .spaces
+            .iter()
+            .filter_map(|space| spaces.get(space).copied())
+            .collect();
+        if let (Ok(id), false) = (u32::try_from(id), members.is_empty()) {
+            entities.push(entities::IfcEntity::Zone {
+                id,
+                name: zone.name,
+                spaces: members,
+            });
+        }
+    }
+}
+
+/// Write each of `systems` that has an exported member as Revit's IFC4 exports do
+/// (RE-538), in place of the `IfcSystem` its data object gave (RE-162) where there is
+/// one. That one's members are not kept: on `rme_advanced` the data objects put a curtain
+/// wall, two stairs and a duct in two air systems that Revit's export has in neither.
+fn write_distribution_systems(
+    entities: &mut Vec<entities::IfcEntity>,
+    systems: &std::collections::BTreeMap<u64, crate::native_connectors::MepSystem>,
+) {
+    let mut by_id: std::collections::HashMap<u32, usize> = Default::default();
+    let mut held: std::collections::HashMap<u32, usize> = Default::default();
+    for (index, entity) in entities.iter().enumerate() {
+        match entity {
+            entities::IfcEntity::BuildingElement {
+                type_guid: Some(tag),
+                ..
+            } => {
+                if let Ok(id) = tag.parse() {
+                    by_id.entry(id).or_insert(index);
+                }
+            }
+            entities::IfcEntity::System { id, .. } => {
+                held.insert(*id, index);
+            }
+            _ => {}
+        }
+    }
+    let narrow = |id: &u64| u32::try_from(*id).ok();
+    for (id, system) in systems {
+        let Some(id) = narrow(id) else {
+            continue;
+        };
+        let members: std::collections::BTreeSet<usize> = system
+            .members
+            .iter()
+            .filter_map(|member| by_id.get(&narrow(member)?).copied())
+            .collect();
+        // One with no exported member isn't written, and with no members here it takes
+        // the place of the one its data object gave, which isn't either.
+        let at = held.get(&id).copied();
+        if members.is_empty() && at.is_none() {
+            continue;
+        }
+        let entity = entities::IfcEntity::DistributionSystem {
+            id,
+            name: system.name.clone(),
+            object_type: system.type_name.clone(),
+            predefined_type: system.predefined_type.map(str::to_string),
+            members: members.into_iter().collect(),
+            ports: system
+                .ports
+                .iter()
+                .filter_map(|(element, index)| Some((narrow(element)?, *index)))
+                .collect(),
+        };
+        match at {
+            Some(index) => entities[index] = entity,
+            None => entities.push(entity),
+        }
+    }
 }
 
 /// A duct or pipe port whose own system is not read (a family instance
@@ -3609,6 +3765,10 @@ pub(crate) const STOREY_BIND_SOURCE_PROPERTY: &str = "StoreyBindSource";
 
 /// Value of [`STOREY_BIND_SOURCE_PROPERTY`] for the #213 join.
 pub(crate) const STOREY_BIND_RECORD_ELEVATION: &str = "record_base_elevation";
+
+/// Value of [`STOREY_BIND_SOURCE_PROPERTY`] for a part of another element, such
+/// as a stair's landing, whose record names no Level: its whole's storey (#2395).
+pub(crate) const STOREY_BIND_AGGREGATE_WHOLE: &str = "aggregate_whole";
 
 /// Value of [`STOREY_BIND_SOURCE_PROPERTY`] for the plate join —
 /// see [`STOREY_BIND_TOP_FACE_TYPES`].
@@ -4041,7 +4201,13 @@ fn apply_element_record_storeys(
         *building_storeys = recovery.storeys;
     }
 
-    for entity in entities.iter_mut() {
+    let wholes = step_writer::aggregate_wholes(entities);
+    for (index, entity) in entities.iter_mut().enumerate() {
+        // A stair's landing is a part of the stair, on the stair's storey,
+        // wherever its top is (#2395).
+        if wholes.contains_key(&index) {
+            continue;
+        }
         // An element the #219 reference join already placed keeps that
         // storey: the file states it, this join infers it.
         if matches!(
@@ -4071,6 +4237,37 @@ fn apply_element_record_storeys(
                 set.properties.push(entities::Property {
                     name: STOREY_BIND_SOURCE_PROPERTY.into(),
                     value: entities::PropertyValue::Text(bind_source.into()),
+                });
+            }
+        }
+    }
+}
+
+/// Put each part of another element that is in no storey yet, such as a stair's
+/// landing, in its whole's ([`STOREY_BIND_AGGREGATE_WHOLE`], #2395). The writer
+/// reaches a part through its whole either way; a reader of the model reads the
+/// part's own.
+fn put_parts_with_their_wholes(entities: &mut [entities::IfcEntity]) {
+    for (part, whole) in step_writer::aggregate_wholes(entities) {
+        let Some(entities::IfcEntity::BuildingElement {
+            storey_index: Some(storey),
+            ..
+        }) = entities.get(whole)
+        else {
+            continue;
+        };
+        let storey = *storey;
+        if let Some(entities::IfcEntity::BuildingElement {
+            storey_index: storey_index @ None,
+            property_set,
+            ..
+        }) = entities.get_mut(part)
+        {
+            *storey_index = Some(storey);
+            if let Some(set) = property_set.as_mut() {
+                set.properties.push(entities::Property {
+                    name: STOREY_BIND_SOURCE_PROPERTY.into(),
+                    value: entities::PropertyValue::Text(STOREY_BIND_AGGREGATE_WHOLE.into()),
                 });
             }
         }
@@ -6512,6 +6709,21 @@ fn pset_property_value_count(model: &IfcModel) -> usize {
                 if is_written_element(*element) =>
             {
                 values(set)
+            }
+            // RE-538: a system's one value, its `Reference`.
+            entities::IfcEntity::DistributionSystem {
+                name,
+                object_type,
+                members,
+                ..
+            } if members.iter().any(|member| is_written_element(*member)) => {
+                usize::from(object_type.is_some() || name.is_some())
+            }
+            // RE-541: a zone's `Reference`, `IsExternal` and air-side `Name`.
+            entities::IfcEntity::Zone { spaces, .. }
+                if spaces.iter().any(|space| is_written_element(*space)) =>
+            {
+                3
             }
             _ => 0,
         })

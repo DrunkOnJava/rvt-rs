@@ -96,6 +96,11 @@ pub const SAME_CLASS_HOST_SOURCE: &str = "partition_element_record_same_class_ho
 /// elevation (RE-68, [`elevation_band_level`]).
 pub const BASE_ELEVATION_SOURCE: &str = "partition_element_record_base_elevation";
 
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for an element of Revit 2015 to 2023
+/// given the Level its own native record names, where its element record's list
+/// names none (RE-369, #2395).
+pub const NATIVE_LEVEL_SOURCE: &str = "native_record_level";
+
 /// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a column whose record names three
 /// or more Levels, given the highest of them at or below its record box's base
 /// ([`below_base_level`], #1842, RE-469).
@@ -105,6 +110,14 @@ pub const COLUMN_BASE_LEVEL_SOURCE: &str = "partition_element_record_column_base
 /// Level, given the highest Level of the model at or below its record box's
 /// base ([`level_at_or_below`], #1842, RE-469).
 pub const FOOTING_BASE_LEVEL_SOURCE: &str = "partition_element_record_footing_base_level";
+
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a beam system given the highest storey
+/// Level at or below the lowest end of its beams' lines (RE-537).
+pub const BEAM_SYSTEM_BASE_LEVEL_SOURCE: &str = "native_beam_system_base_level";
+
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a truss given the Level its own record is
+/// drawn from (RE-537).
+pub const TRUSS_REFERENCE_LEVEL_SOURCE: &str = "native_truss_reference_level";
 
 /// How far below a Level an element's base may sit and still be on that
 /// Level (RE-68). On Snowdon Towers Revit puts on the Level just above

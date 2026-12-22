@@ -198,6 +198,18 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCMEMBER",
         predefined_type: Some("BRACE"),
     },
+    // RE-537: a beam system and a truss, each holding its beams, on the 106 and 2 of
+    // four projects' IFC4 exports by Revit 2024 and 2026.
+    Mapping {
+        revit_class: "BeamSystem",
+        ifc_type: "IFCELEMENTASSEMBLY",
+        predefined_type: Some("BEAM_GRID"),
+    },
+    Mapping {
+        revit_class: "Truss",
+        ifc_type: "IFCELEMENTASSEMBLY",
+        predefined_type: Some("TRUSS"),
+    },
     Mapping {
         revit_class: "StructuralTruss",
         ifc_type: "IFCMEMBER",
@@ -351,6 +363,18 @@ pub const MAPPINGS: &[Mapping] = &[
         revit_class: "PipeFitting",
         ifc_type: "IFCPIPEFITTING",
         predefined_type: None,
+    },
+    // #2392: pipe and duct insulation are `IfcCovering`s of the element they
+    // insulate, with the predefined type `IfcCoveringTypeEnum` gives them.
+    Mapping {
+        revit_class: "PipeInsulation",
+        ifc_type: "IFCCOVERING",
+        predefined_type: Some("INSULATION"),
+    },
+    Mapping {
+        revit_class: "DuctInsulation",
+        ifc_type: "IFCCOVERING",
+        predefined_type: Some("INSULATION"),
     },
     // Sprinklers as the `IfcFireSuppressionTerminal` Revit 2024's IFC4 export
     // of `rme_basic` (2024), run on Autodesk's cloud engine, writes for all six

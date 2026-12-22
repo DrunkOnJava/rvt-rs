@@ -287,13 +287,18 @@ fn door_symbol_flipped(door: [f64; 2], wall: [f64; 2], wall_turn: f64, facing: [
     positive_hinge_side != facing_positive
 }
 
+/// Property of an insulation covering: the ElementId of the duct or pipe, or of
+/// the fitting or accessory, that it covers, as text (#2392).
+pub const INSULATION_HOST_PROPERTY: &str = "HostElementId";
+
 /// The record properties that say what an element is rather than where it
 /// is or how it is drawn, which an export without geometry keeps,
 /// along with the type's text parameters (RE-77).
 // Tracker: B74.
-const IDENTITY_PROPERTIES: [&str; 10] = [
+const IDENTITY_PROPERTIES: [&str; 11] = [
     crate::element_record_level_refs::LEVEL_ELEMENT_ID_PROPERTY,
     "LevelBindSource",
+    INSULATION_HOST_PROPERTY,
     ROOM_ELEMENT_ID_PROPERTY,
     ROOM_NUMBER_PROPERTY,
     ROOM_NAME_PROPERTY,
@@ -320,6 +325,45 @@ fn identity_property_set(mut set: PropertySet, decoded: &DecodedElement) -> Prop
             || type_parameters.contains(&property.name.as_str())
     });
     set
+}
+
+/// What a beam system or truss is (RE-537), as the record's property set says it of an
+/// element with a box: the writer reads its storey and `ObjectType` from it.
+fn assembly_property_set(decoded: &DecodedElement) -> PropertySet {
+    use crate::element_record_level_refs as refs;
+    use crate::partition_schema_mvp as mvp;
+    let text = |wanted: &str| {
+        decoded.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::String(text) if name == wanted => {
+                Some(PropertyValue::Text(text.clone()))
+            }
+            _ => None,
+        })
+    };
+    let level = decoded.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::ElementId { id, .. } if name == refs::LEVEL_REFERENCE_FIELD => {
+            Some(PropertyValue::Integer(i64::from(*id)))
+        }
+        _ => None,
+    });
+    PropertySet {
+        name: ELEMENT_RECORD_PROPERTY_SET.into(),
+        properties: [
+            (refs::LEVEL_ELEMENT_ID_PROPERTY, level),
+            ("LevelBindSource", text(refs::LEVEL_BIND_SOURCE_FIELD)),
+            (FAMILY_NAME_PROPERTY, text(mvp::FAMILY_NAME_FIELD)),
+            ("FamilyNameSource", text(mvp::FAMILY_NAME_SOURCE_FIELD)),
+            (TYPE_NAME_PROPERTY, text(mvp::TYPE_NAME_FIELD)),
+        ]
+        .into_iter()
+        .filter_map(|(name, value)| {
+            Some(Property {
+                name: name.into(),
+                value: value?,
+            })
+        })
+        .collect(),
+    }
 }
 
 /// An Area's body (RE-317): its placement, the extrusion of its boundary and
@@ -727,6 +771,7 @@ pub fn append_typed_production_elements(
     // RE-84: doors and windows whose type draws no geometry.
     let mut without_geometry: std::collections::BTreeSet<usize> = Default::default();
     let mut pending_parts: Vec<(usize, u32)> = Vec::new();
+    let mut pending_coverings: Vec<(usize, u32)> = Vec::new();
     let mut pending_bounded: Vec<wall_areas::Pending> = Vec::new();
     // RE-291: each column whose type is a plain rectangle, and the elements its pairs name.
     let mut pending_columns: Vec<column_quantities::Pending> = Vec::new();
@@ -1128,9 +1173,9 @@ pub fn append_typed_production_elements(
             _ => None,
         });
         // Revit names electrical equipment `Family:<Panel Name>:ElementId`
-        // (RE1 Electrical: `262416-PANEL:RE-1:428352`), from an instance
-        // parameter rvt-rs does not read, so it gets no `Family:Type` name.
-        let named_by_type = decoded.class != "ElectricalEquipment";
+        // (RE1 Electrical: `262416-PANEL:RE-1:428352`): its name is read with its
+        // panel name (RE-535), and one left without is given none by its type.
+        let equipment = decoded.class == "ElectricalEquipment";
         // RE-154: the type name. A door or window whose type draws no
         // geometry is written as its opening (RE-84), which takes none.
         let opening_only = matches!(decoded.class.as_str(), "Door" | "Window")
@@ -1176,7 +1221,7 @@ pub fn append_typed_production_elements(
         let sub_division = (decoded.class == "Toposolid" && own_name.is_some())
             .then(|| crate::partition_schema_mvp::SUB_DIVISION_NAME.to_string());
         let reference_type = family_and_type(&decoded)
-            .filter(|_| own_name.is_none() && !opening_only)
+            .filter(|_| (own_name.is_none() || equipment) && !opening_only)
             .map(|(_, type_name)| type_name)
             .or(duct_type)
             .or(run_type)
@@ -1184,7 +1229,7 @@ pub fn append_typed_production_elements(
         let name = match (
             own_name,
             decoded.id,
-            family_and_type(&decoded).filter(|_| named_by_type),
+            family_and_type(&decoded).filter(|_| !equipment),
         ) {
             (Some(name), _, _) => name,
             // RE-38: `Family:Type:ElementId`, the name Revit's own export
@@ -1274,6 +1319,9 @@ pub fn append_typed_production_elements(
                             // provenance only — do not claim an extruded body.
                             property_set = Some(geom);
                         }
+                    }
+                    "BeamSystem" | "Truss" => {
+                        property_set = Some(assembly_property_set(&decoded));
                     }
                     // #763: an Area's record holds no box, but it is named as a
                     // room's is. RE-317: where its boundary lines give it a
@@ -1407,6 +1455,11 @@ pub fn append_typed_production_elements(
             _ => None,
         }) {
             pending_parts.push((entity_index, whole));
+        }
+        if let Some(host) =
+            crate::partition_schema_mvp::insulation_host_from_fields(&decoded.fields)
+        {
+            pending_coverings.push((entity_index, host));
         }
         if let Some(id) = decoded.id {
             let joins = crate::partition_schema_mvp::connector_joins_from_fields(&decoded.fields);
@@ -2168,6 +2221,16 @@ pub fn append_typed_production_elements(
     landing_soffit::rebuild_stair_landings(entities, &parts_by_whole);
     for (whole, parts) in parts_by_whole {
         entities.push(entities::IfcEntity::Aggregate { whole, parts });
+    }
+    // #2392: the insulation of each duct or pipe, in one relation.
+    let mut coverings_by_host: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (covering, host) in pending_coverings {
+        if let Some(&host) = out.id_to_entity.get(&host) {
+            coverings_by_host.entry(host).or_default().push(covering);
+        }
+    }
+    for (host, coverings) in coverings_by_host {
+        entities.push(entities::IfcEntity::HostCoverings { host, coverings });
     }
 
     // RE-138 (#528): a join is written when both elements are exported as
@@ -8543,6 +8606,12 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
             value: PropertyValue::Text(level_bind_source.unwrap_or_else(|| {
                 crate::element_record_level_refs::LEVEL_REFERENCE_SOURCE.into()
             })),
+        });
+    }
+    if let Some(host) = crate::partition_schema_mvp::insulation_host_from_fields(&decoded.fields) {
+        properties.push(Property {
+            name: INSULATION_HOST_PROPERTY.into(),
+            value: PropertyValue::Text(host.to_string()),
         });
     }
     if let Some(profile) = profile.as_ref() {

@@ -21,7 +21,7 @@
 //! end, so the instances' connectors hold every join.
 // Tracker: B54.
 
-use crate::native_json::{finite_triple, identifier_i64};
+use crate::native_json::{agree, finite_triple, identifier_i64};
 use crate::partition_connector_pairs::ConnectorPair;
 use crate::{RevitFile, native_document};
 use std::collections::{BTreeMap, BTreeSet};
@@ -151,6 +151,102 @@ pub fn electrical_system_of(system: i64) -> Option<&'static str> {
         30 | 31 => Some("ELECTRICAL"),
         _ => None,
     }
+}
+
+/// The IFC4 `PredefinedType` of a duct or pipe system whose type's
+/// `m_basicSystemType` is `classification` (RE-538): the class its connectors have
+/// ([`distribution_system_of`]), for the classifications a system of Revit's exports of
+/// `rme_basic`, `rme_advanced` and Snowdon Towers HVAC and Plumbing has.
+fn system_class_of(classification: i64) -> Option<&'static str> {
+    matches!(classification, 1..=3 | 7 | 8 | 16 | 19 | 20 | 23)
+        .then(|| distribution_system_of(classification))?
+}
+
+/// An electrical system's `m_systemType` where it is a power circuit, as all 637 of
+/// `rme_advanced` and Snowdon Towers Electrical are.
+const POWER_CIRCUIT: i64 = 6;
+
+/// An MEP system, from its own native record (RE-538).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MepSystem {
+    /// A duct or pipe system's `m_strName`, or a circuit's `m_number`.
+    pub name: Option<String>,
+    /// The name of its system type; a circuit has none.
+    pub type_name: Option<String>,
+    /// The IFC4 `IfcDistributionSystemEnum` of its type's classification, or of a power
+    /// circuit.
+    pub predefined_type: Option<&'static str>,
+    /// The elements in it, by ElementId: those with a connector that names it, or the
+    /// ones a circuit's own connectors refer to.
+    pub members: BTreeSet<u64>,
+    /// Those connectors, by ElementId and index. Revit's group of a circuit holds none.
+    pub ports: BTreeSet<(u64, u32)>,
+}
+
+/// What a system's record holds of [`MepSystem`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SystemRecord {
+    Flow {
+        name: Option<String>,
+        type_id: Option<u64>,
+    },
+    Circuit {
+        name: Option<String>,
+        kind: Option<i64>,
+        members: BTreeSet<u64>,
+    },
+}
+
+fn text(fields: &crate::graph_value::Fv, name: &str) -> Option<String> {
+    fields.get(name)?.as_str().map(str::to_string)
+}
+
+/// A duct or pipe system's record.
+fn flow_system(graph: &crate::native_parameters::ObjectGraph) -> Option<SystemRecord> {
+    let fields = &graph.objects.first()?.fields;
+    Some(SystemRecord::Flow {
+        name: text(fields, "m_strName").filter(|name| !name.is_empty()),
+        type_id: fields.get("m_typeId").and_then(element_id),
+    })
+}
+
+/// A circuit's record. One with no number is Revit's `<unnamed>` (RE-162).
+fn circuit(graph: &crate::native_parameters::ObjectGraph, id: u64) -> Option<SystemRecord> {
+    let fields = &graph.objects.first()?.fields;
+    let name = text(fields, "m_number").map(|number| match number.as_str() {
+        "" => crate::partition_mep_systems::UNNAMED_CIRCUIT.to_string(),
+        _ => number,
+    });
+    let members = graph
+        .objects
+        .iter()
+        .filter(|object| object.class_name == "Connector")
+        .filter_map(|connector| connector.fields.get("m_arrRefs")?.as_array())
+        .flatten()
+        .filter_map(|reference| reference.get("m_id").and_then(element_id))
+        .filter(|&member| member != id)
+        .collect();
+    Some(SystemRecord::Circuit {
+        name,
+        kind: fields.get("m_systemType").and_then(|kind| kind.as_i64()),
+        members,
+    })
+}
+
+/// A system type's name and classification.
+type SystemType = (Option<String>, Option<i64>);
+
+fn system_type(graph: &crate::native_parameters::ObjectGraph) -> SystemType {
+    let name = graph
+        .objects
+        .iter()
+        .find(|object| object.class_name == "SymbolInfo")
+        .and_then(|object| text(&object.fields, "m_name"));
+    let classification = graph
+        .objects
+        .first()
+        .and_then(|root| root.fields.get("m_basicSystemType")?.as_i64());
+    (name.filter(|name| !name.is_empty()), classification)
 }
 
 /// The IFC4 `FlowDirection` a connector direction numbered as a family's
@@ -375,6 +471,9 @@ pub struct ConnectorPorts {
     /// Direction, 1 In, 2 Out, 0 bidirectional (RE-212) or still (RE-533), and its
     /// system's classification (RE-371).
     pub segments: BTreeMap<(u64, u32), Calculation>,
+    /// The file's MEP systems, by ElementId (RE-538), with the elements of `instances`
+    /// and `segments` in each. One whose copies disagree is left out.
+    pub systems: BTreeMap<u64, MepSystem>,
 }
 
 /// The ports of `instances` (a family instance's ElementId and its
@@ -396,6 +495,9 @@ pub fn connector_ports(
     let mut calculated: BTreeMap<u64, BTreeMap<u32, Calculation>> = BTreeMap::new();
     let mut segment_calculations: BTreeMap<(u64, u32), Calculation> = BTreeMap::new();
     let mut flows = Flows::default();
+    let mut system_records: BTreeMap<u64, Option<SystemRecord>> = BTreeMap::new();
+    let mut system_states: BTreeMap<u64, Option<i64>> = BTreeMap::new();
+    let mut system_types: BTreeMap<u64, Option<SystemType>> = BTreeMap::new();
     // Tracker: B79.
     // One pass reads the instances, their symbols, the segments and every
     // family:
@@ -407,9 +509,17 @@ pub fn connector_ports(
     selected.extend(segments.iter().copied());
     let options = native_document::Options {
         selected_ids: selected,
-        selected_classes: ["Family", "FamilySymbol", "RbsHvacSystem"]
-            .map(String::from)
-            .into(),
+        selected_classes: [
+            "Family",
+            "FamilySymbol",
+            "RbsHvacSystem",
+            "RbsPipingSystem",
+            "RbsElectricalSystem",
+            "RbsHvacSystemType",
+            "RbsPipingSystemType",
+        ]
+        .map(String::from)
+        .into(),
         // Revit 2015 to 2027 (RE-371): measured on Autodesk's MEP samples of
         // 2015 and 2019 against the same projects saved by 2024.
         releases: native_document::NATIVE_RELEASES,
@@ -467,16 +577,22 @@ pub fn connector_ports(
                 }
                 family_values.insert(id, family_connector_values(graph));
             }
+            Some("RbsPipingSystem") => {
+                agree(&mut system_records, id, flow_system(graph));
+            }
+            Some("RbsElectricalSystem") => {
+                agree(&mut system_records, id, circuit(graph, id));
+            }
+            Some("RbsHvacSystemType" | "RbsPipingSystemType") => {
+                agree(&mut system_types, id, Some(system_type(graph)));
+            }
             Some("RbsHvacSystem") => {
+                agree(&mut system_records, id, flow_system(graph));
                 let state = graph
                     .objects
                     .first()
                     .and_then(|root| root.fields.get("m_systemState")?.as_i64());
-                if let (Some(state), Ok(system)) = (state, i64::try_from(id)) {
-                    if state & FLOW_TO_CALCULATE != 0 {
-                        flows.to_calculate.insert(system);
-                    }
-                }
+                agree(&mut system_states, id, state);
             }
             Some("FamilyInstance") if instances.contains_key(&id) => {
                 calculated.insert(id, calculations(graph));
@@ -501,6 +617,11 @@ pub fn connector_ports(
         }
         Ok(())
     })?;
+    flows.to_calculate = system_states
+        .iter()
+        .filter(|(_, state)| state.is_some_and(|state| state & FLOW_TO_CALCULATE != 0))
+        .filter_map(|(&id, _)| i64::try_from(id).ok())
+        .collect();
     flows.flowing = calculated
         .values()
         .flat_map(|by_index| by_index.values())
@@ -556,9 +677,58 @@ pub fn connector_ports(
             (!ports.is_empty()).then_some((instance, ports))
         })
         .collect();
+    let mut systems: BTreeMap<u64, MepSystem> = system_records
+        .iter()
+        .filter_map(|(&id, record)| {
+            let system = match record.as_ref()? {
+                SystemRecord::Flow { name, type_id } => {
+                    let (type_name, classification) = type_id
+                        .and_then(|type_id| system_types.get(&type_id).cloned().flatten())
+                        .unwrap_or_default();
+                    MepSystem {
+                        name: name.clone(),
+                        type_name,
+                        predefined_type: classification.and_then(system_class_of),
+                        ..MepSystem::default()
+                    }
+                }
+                SystemRecord::Circuit {
+                    name,
+                    kind,
+                    members,
+                } => MepSystem {
+                    name: name.clone(),
+                    predefined_type: (*kind == Some(POWER_CIRCUIT)).then_some("ELECTRICAL"),
+                    members: members.clone(),
+                    ..MepSystem::default()
+                },
+            };
+            Some((id, system))
+        })
+        .collect();
+    let of_instances = calculated.iter().flat_map(|(&element, by_index)| {
+        by_index
+            .iter()
+            .map(move |(&index, calculation)| ((element, index), calculation.system))
+    });
+    let of_segments = segment_calculations
+        .iter()
+        .map(|(&connector, calculation)| (connector, calculation.system));
+    for ((element, index), system) in of_instances.chain(of_segments) {
+        let Some(id) = system.and_then(|system| u64::try_from(system).ok()) else {
+            continue;
+        };
+        // A circuit's members are the ones its own record names.
+        if let Some(Some(SystemRecord::Flow { .. })) = system_records.get(&id) {
+            let system = systems.entry(id).or_default();
+            system.members.insert(element);
+            system.ports.insert((element, index));
+        }
+    }
     Ok(ConnectorPorts {
         instances: instance_ports,
         segments: segment_calculations,
+        systems,
     })
 }
 

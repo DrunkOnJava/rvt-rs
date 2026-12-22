@@ -1713,3 +1713,150 @@ fn push_joins(element: &mut DecodedElement, joins: &[(u32, u32, u32)]) {
         ));
     }
 }
+
+/// Name each piece of electrical equipment as Revit's exports do (RE-535):
+/// `Family:<Panel Name>:ElementId` where it has a panel name, its saved built-in
+/// parameter −1140078, and `Family:Type:ElementId`, as any other family instance,
+/// where it has none.
+///
+/// One with no panel name on a distribution system (−1140064) keeps no name: Revit
+/// writes the system's voltages into it (`36"x26.5", 277 V/480 V, Three Phase, 4
+/// Wires, Wye`), and those are not read.
+pub(super) fn attach_electrical_equipment_names(
+    rf: &mut RevitFile,
+    products: &mut [DecodedElement],
+) {
+    use crate::native_document::{self, NATIVE_RELEASES, Options};
+    use crate::native_json::identifier_i64;
+    const PANEL_NAME: i64 = -1_140_078;
+    const DISTRIBUTION_SYSTEM: i64 = -1_140_064;
+    let selected: BTreeSet<u64> = products
+        .iter()
+        .filter(|element| element.class == "ElectricalEquipment")
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    if selected.is_empty() {
+        return;
+    }
+    let options = Options {
+        selected_ids: selected,
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    // What stands between the family and the id: a panel name, the type (`None`), or
+    // nothing where neither is Revit's.
+    let mut named: BTreeMap<u64, Option<String>> = BTreeMap::new();
+    let read = native_document::extract_graphs(rf, &options, |record| {
+        let Some(graph) = record.graph.as_ref() else {
+            return Ok(());
+        };
+        let saved = |class: &str, parameter: i64| {
+            graph
+                .objects
+                .iter()
+                .filter(|object| object.class_name == class)
+                .filter_map(|object| object.fields.get("m_paramSet")?.as_array())
+                .flatten()
+                .find(|value| value.get("m_paramId").and_then(identifier_i64) == Some(parameter))
+                .and_then(|value| value.get("m_value"))
+        };
+        let panel = saved("ParamValueSetAString", PANEL_NAME)
+            .and_then(|name| name.as_str())
+            .filter(|name| !name.is_empty());
+        let on_system = saved("ParamValueSetElementId", DISTRIBUTION_SYSTEM)
+            .and_then(identifier_i64)
+            .is_some_and(|system| system > 0);
+        if panel.is_some() || !on_system {
+            named.insert(record.identity.element_id, panel.map(str::to_string));
+        }
+        Ok(())
+    });
+    if read.is_err() {
+        return;
+    }
+    for element in products.iter_mut() {
+        let Some(id) = element.id else {
+            continue;
+        };
+        let Some(panel) = named.get(&u64::from(id)) else {
+            continue;
+        };
+        let text = |field: &str| {
+            element.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::String(text) if name == field => Some(text.clone()),
+                _ => None,
+            })
+        };
+        let middle = panel.clone().or_else(|| text(TYPE_NAME_FIELD));
+        if let (Some(family), Some(middle)) = (text(FAMILY_NAME_FIELD), middle) {
+            let name = format!("{family}:{middle}:{id}");
+            element
+                .fields
+                .push((ELEMENT_NAME_FIELD.into(), InstanceField::String(name)));
+        }
+    }
+}
+
+/// Give each insulation element the duct or pipe it covers, or the fitting or
+/// accessory of one (#2392): the element that owns it in `Global/ElemTable`.
+/// Insulation whose owner is none of these, or is not among `products`, is left
+/// out, and the export diagnostics count it.
+pub(super) fn attach_insulation_hosts(rf: &mut RevitFile, products: &mut Vec<DecodedElement>) {
+    if !products
+        .iter()
+        .any(|product| matches!(product.class.as_str(), "PipeInsulation" | "DuctInsulation"))
+    {
+        return;
+    }
+    let ids = |classes: &[&str]| -> BTreeSet<u32> {
+        products
+            .iter()
+            .filter(|product| classes.contains(&product.class.as_str()))
+            .filter_map(|product| product.id)
+            .collect()
+    };
+    let pipes = ids(&["Pipe", "PipeFitting", "PipeAccessory"]);
+    let ducts = ids(&["Duct", "FlexDuct", "DuctFitting", "DuctAccessory"]);
+    // By a record's second id, the ElementId where the two differ (RE-189).
+    let owners: BTreeMap<u32, u32> = crate::elem_table::parse_records_cached(rf)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|record| Some((record.id_secondary, record.owner_id?)))
+        .collect();
+    let mut left_out = Vec::new();
+    products.retain_mut(|element| {
+        let hosts = match element.class.as_str() {
+            "PipeInsulation" => &pipes,
+            "DuctInsulation" => &ducts,
+            _ => return true,
+        };
+        let owner = element.id.and_then(|id| owners.get(&id).copied());
+        if let Some(id) = owner.filter(|id| hosts.contains(id)) {
+            element.fields.push((
+                INSULATION_HOST_FIELD.into(),
+                InstanceField::ElementId { tag: 0, id },
+            ));
+            return true;
+        }
+        let framed = element.provenance.record_kind.as_deref() == Some("partition_element_record");
+        left_out.push(crate::partition_element_records::LeftOutElement {
+            element_id: element.id,
+            class: element.class.clone(),
+            stream: element.provenance.source_stream.clone().filter(|_| framed),
+            offset: element.provenance.source_offset.filter(|_| framed),
+            detail: None,
+        });
+        false
+    });
+    if !left_out.is_empty() {
+        rf.note_left_out("element_record_insulation_without_host", left_out);
+    }
+}
+
+/// The host [`INSULATION_HOST_FIELD`] names.
+pub fn insulation_host_from_fields(fields: &[(String, InstanceField)]) -> Option<u32> {
+    fields.iter().find_map(|(name, value)| match value {
+        InstanceField::ElementId { id, .. } if name == INSULATION_HOST_FIELD => Some(*id),
+        _ => None,
+    })
+}

@@ -9,6 +9,12 @@
 //!
 //! RE-528: the 87 MEP spaces, beside the 76 rooms.
 //!
+//! RE-535: the names of its panels, its sketched stairs and its model text.
+//!
+//! RE-538: its 238 systems, as `IfcDistributionSystem`s.
+//!
+//! RE-541: its 51 HVAC zones.
+//!
 //! Runs against `RVT_SAMPLE_PROJECTS_DIR`, a folder holding the file
 //! (tools/fetch-autodesk-samples.sh). Skips when absent.
 
@@ -125,5 +131,61 @@ fn rme_basic_2023_spaces_are_revits() {
         lines(step, "IFCSPACE", "'Leader',.ELEMENT.,.NOTDEFINED.,$)")
             .iter()
             .any(|line| line.contains("('0H0lczwkLFt9QlUmlO0LTA',") && line.contains(",'66',$,$,"))
+    );
+}
+
+#[test]
+fn rme_basic_2023_panels_stairs_and_model_text_have_revits_names() {
+    let Some(step) = step() else {
+        return;
+    };
+    let panel = "'M_Lighting and Appliance Panelboard - 208V MLO - Surface:EP-2:471580'";
+    assert_eq!(lines(step, "IFCBUILDINGELEMENTPROXY", panel).len(), 1);
+    let stair = "'Stair:Massiv - Stufen Naturstein:576198'";
+    assert_eq!(lines(step, "IFCSTAIR", stair).len(), 1);
+    let text = "'Model Text:Logo:577821'";
+    assert_eq!(lines(step, "IFCBUILDINGELEMENTPROXY", text).len(), 1);
+    for unnamed in ["'ElectricalEquipment-", "'Stair-", "'GenericModel-"] {
+        assert!(!step.contains(unnamed), "{unnamed} has no name");
+    }
+}
+
+#[test]
+fn rme_basic_2023_systems_are_revits() {
+    let Some(step) = step() else {
+        return;
+    };
+    let systems = lines(step, "IFCDISTRIBUTIONSYSTEM", "");
+    assert_eq!(systems.len(), 238);
+    assert!(lines(step, "IFCSYSTEM", "").is_empty());
+    let of_kind = |kind: &str| systems.iter().filter(|line| line.contains(kind)).count();
+    assert_eq!(
+        (of_kind(",.ELECTRICAL.)"), of_kind(",.VENTILATION.)")),
+        (187, 42)
+    );
+    // The GlobalId, name, type and class of one of them.
+    let supply = "'Mechanical Supply Air 1',$,'Supply Air',$,.VENTILATION.)";
+    assert!(
+        systems
+            .iter()
+            .any(|line| { line.contains("('2g3pwqJVH2Q89NwiSLsbmX',") && line.contains(supply) })
+    );
+    // Each holds its elements and, but for a circuit, its ports.
+    let groups = lines(step, "IFCRELASSIGNSTOGROUP", "");
+    assert_eq!(groups.len(), 238);
+}
+
+#[test]
+fn rme_basic_2023_zones_are_revits() {
+    let Some(step) = step() else {
+        return;
+    };
+    let zones = lines(step, "IFCZONE", "");
+    assert_eq!(zones.len(), 51);
+    assert!(
+        zones
+            .iter()
+            .any(|line| line.contains("('2oBLA5YgD2FBMABn8wAmXw',")
+                && line.contains("'1:379574',$,$,$)"))
     );
 }

@@ -918,6 +918,16 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
         Gap { reason: BINDING },
     ),
     (
+        "LevelBindSource",
+        "native_beam_system_base_level",
+        Gap { reason: BINDING },
+    ),
+    (
+        "LevelBindSource",
+        "native_truss_reference_level",
+        Gap { reason: BINDING },
+    ),
+    (
         "StoreyBindSource",
         "record_base_elevation",
         Gap { reason: BINDING },
@@ -933,8 +943,18 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
         Gap { reason: BINDING },
     ),
     (
+        "StoreyBindSource",
+        "aggregate_whole",
+        Gap { reason: BINDING },
+    ),
+    (
         "LevelBindSource",
         "structural_framing_top_level",
+        Gap { reason: BINDING },
+    ),
+    (
+        "LevelBindSource",
+        "native_record_level",
         Gap { reason: BINDING },
     ),
     (

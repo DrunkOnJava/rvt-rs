@@ -25,6 +25,9 @@
 //!   which IFC4 moved to `Pset_SpaceCoveringRequirements` (RE-235). A value
 //!   of another kind is left out and counted.
 //!
+//! - `Pset_ElementAssemblyCommon`, which IFC4 does not define, with a beam system's or
+//!   truss's type name (RE-537).
+//!
 //! What a project's own user-defined property set file adds to Revit's
 //! export is not written (RE-194). Measured on the BIM4LCA office (RE-235).
 
@@ -93,6 +96,11 @@ fn parameter_placement<'a>(
     ))
 }
 
+/// The sets Revit's IFC4 export writes a `Reference` in that IFC4 does not define,
+/// each with its entity: IFC4X3's `Pset_ElementAssemblyCommon`, on all 108 beam systems
+/// and trusses of four projects (RE-537).
+const SETS_IFC4_LACKS: [(&str, &str); 1] = [("IFCELEMENTASSEMBLY", "Pset_ElementAssemblyCommon")];
+
 /// The sets and properties Revit's export writes on an element written as
 /// `ifc_type` with `predefined_type`, beyond IFC4's: each set, with the
 /// names of the properties it may take.
@@ -113,6 +121,12 @@ fn revit_placements(
                     .collect(),
             )
         })
+        .chain(
+            SETS_IFC4_LACKS
+                .iter()
+                .filter(|(entity, _)| *entity == ifc_type)
+                .map(|(_, set)| (*set, vec!["Reference"])),
+        )
         .collect()
 }
 

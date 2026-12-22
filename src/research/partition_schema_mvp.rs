@@ -39,6 +39,7 @@ use crate::walker::{DecodedElement, ElementProvenance, InstanceField, WalkerLimi
 use crate::{Result, RevitFile};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod assemblies;
 mod curtain;
 mod fields;
 mod framing;
@@ -61,6 +62,7 @@ mod types;
 mod wall_joins;
 mod walls;
 
+use assemblies::*;
 pub use curtain::*;
 pub use fields::*;
 pub use framing::*;
@@ -224,7 +226,15 @@ pub fn recover_partition_schema_mvp(
         resolve_framing_top_levels(&level_elevations, &mut record_backed);
         resolve_base_constraint_levels(revit_version, &level_elevations, &mut record_backed);
         resolve_base_at_level(&level_elevations, &mut record_backed);
+        // --- An element's Level from what its record names, a railing's from its stair or
+        // ramp, as from 2024 on (RE-60, #2395) ---
+        resolve_hosted_levels(rf, &level_elevations, &mut record_backed);
         resolve_remaining_levels(&level_elevations, &mut record_backed);
+        // --- Stairs' runs, landings, supports and railings under them, by each part's own
+        // native record (RE-534), and by the stair its element record lists where that one
+        // isn't read (#2395) ---
+        attach_stair_members(rf, &mut out.products);
+        attach_aggregate_wholes(rf, &mut out.products);
         // --- Curtain walls, their parts and those parts' axes (RE-46, RE-106,
         // RE-366), then doors and windows in the nearest wall that is not a
         // curtain wall (#439) ---
@@ -381,6 +391,14 @@ pub fn recover_partition_schema_mvp(
         // names 2023's; wall sweeps and ramps stay on 2024 alone (#1945) and
         // pipes are typed above. ---
         attach_native_type_names(rf, revit_version, &mut out.products);
+        // --- Building pads typed in their own record (RE-534) ---
+        attach_native_type_names(rf, revit_version, &mut out.slabs);
+        // --- Stairs and their parts named and typed (RE-534) ---
+        attach_old_stair_names(rf, &references, &mut out.products);
+        // --- Beam systems and trusses, with their beams under them (RE-537) ---
+        attach_assemblies(rf, revit_version, &mut out.products);
+        // --- Electrical equipment named by its panel name (RE-535) ---
+        attach_electrical_equipment_names(rf, &mut out.products);
         // --- A Structural Foundations element's class, from its native
         // record, where the element record names none (#2281) ---
         attach_native_foundation_classes(rf, revit_version, &mut out.products, &mut out.slabs);
@@ -399,6 +417,8 @@ pub fn recover_partition_schema_mvp(
             }),
             true,
         );
+        // --- The duct or pipe each insulation element covers (#2392) ---
+        attach_insulation_hosts(rf, &mut out.products);
         return Ok(out);
     }
 
@@ -750,6 +770,8 @@ pub fn recover_partition_schema_mvp(
     rf.report_recovery_section(44, RECOVERY_SECTIONS);
     // --- Pipes, wall sweeps and ramps typed in their own record (RE-240) ---
     attach_native_type_names(rf, revit_version, &mut out.products);
+    // --- Beam systems and trusses, with their beams under them (RE-537) ---
+    attach_assemblies(rf, revit_version, &mut out.products);
     // --- Toposolids' sub-divisions, which have no type (RE-524) ---
     name_sub_divisions(&mut out.products);
     rf.report_recovery_section(45, RECOVERY_SECTIONS);
@@ -819,9 +841,13 @@ pub fn recover_partition_schema_mvp(
     // grid are left out, as Revit leaves them out (#1975) ---
     without_host_panels(rf, revit_version, &mut out.products, &mut wall_reads);
     rf.report_recovery_section(58, RECOVERY_SECTIONS);
+    // --- Electrical equipment named by its panel name (RE-535) ---
+    attach_electrical_equipment_names(rf, &mut out.products);
     // --- Plumbing fixtures whose type draws nothing visible are left out, as
     // Revit leaves them out (RE-363, #1496) ---
     without_invisible_plumbing_fixture_types(rf, revit_version, &mut out.products);
+    // --- The duct or pipe each insulation element covers (#2392) ---
+    attach_insulation_hosts(rf, &mut out.products);
     rf.report_recovery_section(59, RECOVERY_SECTIONS);
     // --- Curtain panels that are walls export as curtain walls (RE-72) ---
     // Last, so every step above still sees them as panels.

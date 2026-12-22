@@ -9,6 +9,8 @@
 
 #[path = "../arc_wall_corpus.rs"]
 mod arc_wall_corpus;
+#[path = "../assemblies.rs"]
+mod assemblies;
 #[path = "../beam_ends.rs"]
 mod beam_ends;
 #[path = "../binary_inventory.rs"]
@@ -41,6 +43,8 @@ mod curtain_walls;
 mod cut_short_files;
 #[path = "../design_options.rs"]
 mod design_options;
+#[path = "../door_operations.rs"]
+mod door_operations;
 #[path = "../door_overall_sizes.rs"]
 mod door_overall_sizes;
 #[path = "../door_type_global_ids.rs"]
@@ -91,6 +95,8 @@ mod fitting_nominal_diameter;
 mod fuzz_regressions;
 #[path = "../gltf_opening_cuts.rs"]
 mod gltf_opening_cuts;
+#[path = "../grids.rs"]
+mod grids;
 #[path = "../history_hardening.rs"]
 mod history_hardening;
 #[path = "../ifc_export_overrides.rs"]
@@ -217,6 +223,8 @@ mod space_containment;
 mod space_types;
 #[path = "../spatial_property_sets.rs"]
 mod spatial_property_sets;
+#[path = "../stairs_before_2024.rs"]
+mod stairs_before_2024;
 #[path = "../steel_sections.rs"]
 mod steel_sections;
 #[path = "../stream_layout.rs"]
