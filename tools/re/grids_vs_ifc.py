@@ -4,8 +4,8 @@
 Pairs the IfcGrids of the two files by their storey (by name) and the names of the axes in each of
 their sets, and counts how many pair and how many of those have Revit's GlobalId. Then pairs the axes
 themselves by storey and name, and counts how many are Revit's line: both ends within 0.001 ft of
-its ends, either way round, in Revit's internal frame (the site placement of each file undone). A
-curved axis is counted and not compared. Prints counts alone, so the same lines are kept of a
+its ends, height included, either way round, in Revit's internal frame (the site placement of each
+file undone). A curved axis is counted and not compared. Prints counts alone, so the same lines are kept of a
 held-out model.
 
 Needs IfcOpenShell and numpy.
@@ -66,7 +66,7 @@ def read(path):
                 curved += 1
                 continue
             world = np.array([matrix @ np.array([*p[:2], 0.0, 1.0]) for p in two])[:, :3] * unit
-            lines[(storey, axis.AxisTag)] = frame(world)[:, :2]
+            lines[(storey, axis.AxisTag)] = frame(world)
     return grids, lines, curved
 
 
