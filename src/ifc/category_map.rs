@@ -401,6 +401,13 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCVALVE",
         predefined_type: None,
     },
+    // RE-526: the 31 water heaters and 4 mains connections of Snowdon Towers
+    // Plumbing, as Revit 2024's IFC4 export writes them.
+    Mapping {
+        revit_class: "PlumbingEquipment",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
     // #1989: Revit's IFC4 export writes a gutter whose own "Export to IFC As"
     // names no pipe segment as an `IfcFlowSegment`, typed by an
     // `IfcPipeSegmentType` `GUTTER` (the BIM4LCA housing's 3 gutters, in each of

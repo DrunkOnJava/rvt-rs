@@ -2446,13 +2446,13 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
     // them, Revit 2018's IFC2X3, writes no Revit parameter-group set on any
     // element. So none is written. RE-352: nor is a Furniture Systems
     // element's: the name of its Level parameter is not measured. RE-526: nor a
-    // pipe accessory's or a flexible duct's.
+    // pipe accessory's, plumbing equipment's or a flexible duct's.
     if matches!(
         ifc_type,
         "IFCCABLECARRIERSEGMENT" | "IFCCABLECARRIERFITTING"
     ) || matches!(
         decoded.class.as_str(),
-        "Gutter" | "FurnitureSystem" | "FlexDuct" | "PipeAccessory"
+        "Gutter" | "FurnitureSystem" | "FlexDuct" | "PipeAccessory" | "PlumbingEquipment"
     ) {
         return None;
     }
