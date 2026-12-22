@@ -188,9 +188,11 @@ pub struct DrawnBy {
     pub master: u64,
     /// The symbol that draws it, Revit's original symbol: the one its `InstanceInfo` names,
     /// which is its type or a variant Revit made of it for a wall's thickness, a side or a
-    /// size. `None` for an instance that keeps a copy of its shape for itself, as a column a
-    /// slab cuts does: its record has a `CopyGeomToInstGStep`.
-    pub symbol: Option<u64>,
+    /// size.
+    pub symbol: u64,
+    /// Whether it keeps a copy of its shape for itself, as a column a slab cuts does: its
+    /// record has a `CopyGeomToInstGStep`.
+    pub own_shape: bool,
 }
 
 /// What draws each of `instances`, family instances' ElementIds. One whose record is not a
@@ -233,9 +235,12 @@ pub fn original_symbols(
             symbols.next(),
             symbols.next(),
         ) {
-            let own_shape = of_class("CopyGeomToInstGStep").next().is_some();
-            let symbol = (!own_shape).then_some(symbol);
-            drawn_by.insert(record.identity.element_id, DrawnBy { master, symbol });
+            let drawn = DrawnBy {
+                master,
+                symbol,
+                own_shape: of_class("CopyGeomToInstGStep").next().is_some(),
+            };
+            drawn_by.insert(record.identity.element_id, drawn);
         }
         Ok(())
     })?;
