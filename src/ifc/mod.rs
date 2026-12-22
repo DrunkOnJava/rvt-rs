@@ -1859,6 +1859,7 @@ fn export_rvt_doc_reporting(
         &mut storey_properties,
         no_building_story,
     );
+    put_parts_with_their_wholes(&mut entities);
     // B63: a room's furniture, fixtures and equipment are contained in its
     // space, which needs both on their storeys.
     export_content::contain_in_spaces(&mut entities);
@@ -3680,6 +3681,10 @@ pub(crate) const STOREY_BIND_SOURCE_PROPERTY: &str = "StoreyBindSource";
 /// Value of [`STOREY_BIND_SOURCE_PROPERTY`] for the #213 join.
 pub(crate) const STOREY_BIND_RECORD_ELEVATION: &str = "record_base_elevation";
 
+/// Value of [`STOREY_BIND_SOURCE_PROPERTY`] for a part of another element, such
+/// as a stair's landing, whose record names no Level: its whole's storey (#2395).
+pub(crate) const STOREY_BIND_AGGREGATE_WHOLE: &str = "aggregate_whole";
+
 /// Value of [`STOREY_BIND_SOURCE_PROPERTY`] for the plate join —
 /// see [`STOREY_BIND_TOP_FACE_TYPES`].
 pub(crate) const STOREY_BIND_RECORD_TOP_ELEVATION: &str = "record_top_elevation";
@@ -4111,7 +4116,13 @@ fn apply_element_record_storeys(
         *building_storeys = recovery.storeys;
     }
 
-    for entity in entities.iter_mut() {
+    let wholes = step_writer::aggregate_wholes(entities);
+    for (index, entity) in entities.iter_mut().enumerate() {
+        // A stair's landing is a part of the stair, on the stair's storey,
+        // wherever its top is (#2395).
+        if wholes.contains_key(&index) {
+            continue;
+        }
         // An element the #219 reference join already placed keeps that
         // storey: the file states it, this join infers it.
         if matches!(
@@ -4141,6 +4152,37 @@ fn apply_element_record_storeys(
                 set.properties.push(entities::Property {
                     name: STOREY_BIND_SOURCE_PROPERTY.into(),
                     value: entities::PropertyValue::Text(bind_source.into()),
+                });
+            }
+        }
+    }
+}
+
+/// Put each part of another element that is in no storey yet, such as a stair's
+/// landing, in its whole's ([`STOREY_BIND_AGGREGATE_WHOLE`], #2395). The writer
+/// reaches a part through its whole either way; a reader of the model reads the
+/// part's own.
+fn put_parts_with_their_wholes(entities: &mut [entities::IfcEntity]) {
+    for (part, whole) in step_writer::aggregate_wholes(entities) {
+        let Some(entities::IfcEntity::BuildingElement {
+            storey_index: Some(storey),
+            ..
+        }) = entities.get(whole)
+        else {
+            continue;
+        };
+        let storey = *storey;
+        if let Some(entities::IfcEntity::BuildingElement {
+            storey_index: storey_index @ None,
+            property_set,
+            ..
+        }) = entities.get_mut(part)
+        {
+            *storey_index = Some(storey);
+            if let Some(set) = property_set.as_mut() {
+                set.properties.push(entities::Property {
+                    name: STOREY_BIND_SOURCE_PROPERTY.into(),
+                    value: entities::PropertyValue::Text(STOREY_BIND_AGGREGATE_WHOLE.into()),
                 });
             }
         }
