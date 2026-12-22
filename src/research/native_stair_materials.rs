@@ -133,8 +133,11 @@ pub fn stair_part_materials(
     rf: &mut RevitFile,
     parts: &BTreeMap<u64, u64>,
 ) -> anyhow::Result<BTreeMap<u64, PartMaterials>> {
-    let types = Types::read(rf, parts.values().copied().collect())?;
     let mut found: BTreeMap<u64, PartMaterials> = BTreeMap::new();
+    if parts.is_empty() {
+        return Ok(found);
+    }
+    let types = Types::read(rf, parts.values().copied().collect())?;
     let mut joined: BTreeMap<u64, PartMaterials> = BTreeMap::new();
     for (part, type_id) in parts {
         if let Some(own) = types.runs.get(type_id).or(types.supports.get(type_id)) {

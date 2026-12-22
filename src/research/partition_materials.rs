@@ -678,6 +678,7 @@ pub fn native_category_material(rf: &mut RevitFile, category: i64) -> anyhow::Re
 fn category_style_materials(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<i64, BTreeSet<u32>>> {
     let options = crate::native_document::Options {
         selected_classes: BTreeSet::from(["GStyleElem".to_string()]),
+        releases: NATIVE_RELEASES,
         ..crate::native_document::Options::default()
     };
     let mut out: BTreeMap<i64, BTreeSet<u32>> = BTreeMap::new();
@@ -685,11 +686,7 @@ fn category_style_materials(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<i64, 
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
-        let id = |value: Option<&crate::graph_value::Fv>| {
-            value
-                .and_then(|v| v.pointer("/m_id/m_id64"))
-                .and_then(crate::graph_value::Fv::as_i64)
-        };
+        let id = |value: Option<&Fv>| value.and_then(crate::native_json::identifier_i64);
         let Some(category) = graph
             .objects
             .first()
