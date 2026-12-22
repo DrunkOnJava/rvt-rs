@@ -57,12 +57,26 @@ So a curtain wall with any other step is left out and counted (`curtain_wall_out
 
 ## 4. What it gives
 
-RESULTS
+| | Revit's openings | written before | written now | walls that become Revit's |
+|---|---:|---:|---:|---:|
+| BIM4LCA office as built | 70 | 27 | 70 | 24 |
+| BIM4LCA office at permit | 72 | 13 | 72 | 23 |
+| BIM4LCA timber office as built | 77 | 29 | 77 | 9 |
+| BIM4LCA timber office at permit | 75 | 16 | 75 | 9 |
+| `rac_basic` 2024 (local only) | 4 | 0 | 4 | 0 |
+| `rac_advanced` 2026 (local only) | 3 | 0 | 3 | 0 |
+| Snowdon Towers Architectural 2024 (local only) | 22 | 0 | 18 | 6 |
+| all | 323 | 85 | 319 | 71 |
+
+Each of the 319 has Revit's box within 0.01 ft and its volume within 0.01 %, and Revit's GlobalId and name (`unfilled_openings_vs_ifc.py`). A wall counts as Revit's where its net volume is within 0.1 % and its box within 2 mm. No wall of the seven files that was Revit's stops being so.
+
+FULLMEASURE
+
+One wall of the timber office at permit, 2495621, only looks worse. Revit writes its body in ten pieces, already cut, with the openings beside them, and IfcOpenShell fails to cut those again. The ten pieces hold 178.3 ft³. rvt-rs's wall is 182.8 ft³ now and was 430.3.
 
 ## 5. What is left
 
 - **Three curtain walls of the office** have an opening that Revit's export of that file leaves out, and its export of the building's other state has. They're written, and counted apart (RE-338 §6).
-- **A curtain wall in a wall that rvt-rs draws in several pieces,** or that has an arc for its line. None of the six files has one.
+- **A curtain wall in a wall that rvt-rs draws in several pieces,** or that has an arc for its line. None of the seven files has one.
 - **The other openings of a turned wall.**
 - **The two curtain walls of Snowdon Towers whose outline isn't a rectangle.** Both can be read: the doors' cuts are those of any door in a wall, and the slope is the roof's.
-- **A wall whose own body is wrong** stays wrong. On the timber office at permit, wall 2495621 is a third of Revit's before its openings are cut, and further from it after.
