@@ -1574,6 +1574,11 @@ RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elemen
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
+**RE-534 (2026-12-22)** puts a stair's runs, landings, stringers and railings under it on
+Revit 2015 to 2023, as from 2024 on, with their names and types (#2395). On Autodesk's
+2015, 2019 and 2023 samples every one of them is as on the same project's 2024 save
+(`reports/element-framing/RE-534-stairs-before-2024.md`).
+
 **RE-536 (2026-12-22)** reads the IFC class a family gives its types among its own
 parameters, which are stored in another form than a type's. On a held-out house all six
 plumbing fixtures have Revit's class and predefined type through it; no export of an open

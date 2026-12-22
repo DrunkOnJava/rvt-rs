@@ -164,6 +164,7 @@ real      space_common                     corpus=project
 real      space_containment                corpus=project
 real      space_types                      corpus=project
 real      spatial_property_sets            corpus=project
+real      stairs_before_2024               corpus=sample-projects
 real      steel_sections                   corpus=sample-projects
 real      symbol_graphics                  corpus=nordic
 real      type_global_ids                  corpus=project

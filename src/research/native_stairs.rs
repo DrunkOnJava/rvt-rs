@@ -48,8 +48,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::graph_value::Fv;
 
 use crate::RevitFile;
-use crate::native_document::{Options, extract_graphs};
-use crate::native_json::finite_triple;
+use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+use crate::native_json::{finite_triple, identifier_u64};
 use crate::partition_stairs::{RunSketch, RunType};
 
 /// Releases these records are measured on: the R2025 stair models (#357);
@@ -1432,7 +1432,93 @@ pub fn native_stair_types(
 }
 
 fn element_id(v: &Fv, name: &str) -> Option<u64> {
-    v.get(name)?.get("m_id")?.get("m_id64")?.as_u64()
+    identifier_u64(v.get(name)?)
+}
+
+/// The fields of a record's graph [`stair_members`] reads, by the class of the
+/// record.
+fn stair_member_fields(class: &str) -> Option<&'static [&'static str]> {
+    Some(match class {
+        "StairsRun" | "StairsLanding" | "StairsSupport" => &["m_id", "m_stairsId", "m_groupId"],
+        "BaseRailing" => &["m_id", "m_stairsId", "m_stairsComponentId"],
+        _ => return None,
+    })
+}
+
+/// The stair each run, landing, support and railing belongs to, and the railings
+/// that sit on one component of theirs.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StairMembers {
+    pub stairs: BTreeMap<u64, u64>,
+    pub on_components: BTreeSet<u64>,
+}
+
+/// The stair each of `parts` names in its own native record (RE-534), on every
+/// release the native record path reads: the `m_stairsId` of a run, a landing or a
+/// railing, and the `m_groupId` of a support's `StairsElementMembership`. A railing
+/// whose record also names a component of the stair (`m_stairsComponentId`) sits on
+/// that component (RE-390).
+pub fn stair_members(rf: &mut RevitFile, parts: &BTreeSet<u64>) -> anyhow::Result<StairMembers> {
+    let mut members = StairMembers::default();
+    if parts.is_empty() {
+        return Ok(members);
+    }
+    let options = Options {
+        selected_ids: parts.clone(),
+        graph_fields: Some(stair_member_fields),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    extract_graphs(rf, &options, |record| {
+        let Some(graph) = record.graph.as_ref() else {
+            return Ok(());
+        };
+        let id = record.identity.element_id;
+        let named = |class: &str, field: &str| {
+            graph
+                .objects
+                .iter()
+                .find(|object| object.class_name == class)
+                .and_then(|object| identifier_u64(object.fields.get(field)?))
+                .filter(|named| *named != 0)
+        };
+        let class = record.class_name.as_deref().unwrap_or_default();
+        if let Some(stair) =
+            named(class, "m_stairsId").or_else(|| named("StairsElementMembership", "m_groupId"))
+        {
+            members.stairs.insert(id, stair);
+        }
+        if named(class, "m_stairsComponentId").is_some() {
+            members.on_components.insert(id);
+        }
+        Ok(())
+    })?;
+    Ok(members)
+}
+
+/// The ElementIds of the file's run types and landing types (`StairsRunType`,
+/// `StairsLandingType`), on every release the native record path reads (RE-534).
+pub fn component_type_ids(rf: &mut RevitFile) -> anyhow::Result<[BTreeSet<u32>; 2]> {
+    let mut ids = [BTreeSet::new(), BTreeSet::new()];
+    let options = Options {
+        selected_classes: ["StairsRunType", "StairsLandingType"]
+            .map(String::from)
+            .into(),
+        graph_classes: Some(BTreeSet::new()),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    extract_graphs(rf, &options, |record| {
+        if let Ok(id) = u32::try_from(record.identity.element_id) {
+            match record.class_name.as_deref() {
+                Some("StairsRunType") => ids[0].insert(id),
+                Some("StairsLandingType") => ids[1].insert(id),
+                _ => false,
+            };
+        }
+        Ok(())
+    })?;
+    Ok(ids)
 }
 
 /// The stair, type and family of each stair, run, landing and support in
@@ -1451,8 +1537,8 @@ fn element_id(v: &Fv, name: &str) -> Option<u64> {
 ///   whose `m_hasMonolithicSupport` names the family `Monolithic Landing` or
 ///   `Non-Monolithic Landing`, as the type byte of Revit 2024's landings gives
 ///   (RE-65, RE-491);
-/// - a `StairsSupport`'s stair is its host's (`m_hostCompId`, a run) and its
-///   type its `m_typeId`; its family is `Stringer` where every side of its
+/// - a `StairsSupport`'s stair is its host's (`m_hostCompId`, a run or a landing,
+///   RE-534) and its type its `m_typeId`; its family is `Stringer` where every side of its
 ///   stair's type that uses that type (`m_leftSideSupportTypeId`,
 ///   `m_rightSideSupportTypeId`) has support style 1.
 ///
@@ -1475,6 +1561,7 @@ pub fn native_stair_parts(
     let mut supports: BTreeMap<u64, (u64, u64)> = BTreeMap::new();
     let options = Options {
         selected_ids: parts.clone(),
+        releases: NATIVE_RELEASES,
         ..Options::default()
     };
     extract_graphs(rf, &options, |record| {
@@ -1526,6 +1613,7 @@ pub fn native_stair_parts(
     let mut monolithic: BTreeMap<u64, bool> = BTreeMap::new();
     let options = Options {
         selected_ids: type_ids,
+        releases: NATIVE_RELEASES,
         ..Options::default()
     };
     extract_graphs(rf, &options, |record| {
@@ -1614,7 +1702,8 @@ pub fn native_stair_parts(
         part(id, stair, type_id, family);
     }
     for (&id, &(host, type_id)) in &supports {
-        let Some(&stair) = run_stairs.get(&host) else {
+        let of_landing = landings.get(&host).map(|(stair, _)| stair);
+        let Some(&stair) = run_stairs.get(&host).or(of_landing) else {
             continue;
         };
         let styles: Vec<Option<i64>> = stairs

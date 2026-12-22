@@ -177,6 +177,12 @@ fn agree_levels<T: PartialEq + Copy>(map: &mut BTreeMap<u32, Option<T>>, id: u32
 /// record names the same one. The graphs are read only for walls and for
 /// elements whose base names no Level, projected to the fields
 /// `level_read_fields` lists.
+///
+/// The Level so written is also the one the element stands on, whose storey the
+/// export puts it in (#2395), where its element record's list names none and
+/// where only its height or another element gave it one. A beam or brace takes it
+/// whatever its list says: the list may name the Level it reaches up from
+/// (RE-119).
 pub(super) fn attach_levels_32(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -333,13 +339,13 @@ pub(super) fn attach_levels_32(
                 }
             }
         };
+        let own = named
+            .base
+            .or(named.own_base)
+            .or(schedule)
+            .or(named.curve_start);
         if !base_unrecovered {
-            if let Some(level) = named
-                .base
-                .or(named.own_base)
-                .or(schedule)
-                .or(named.curve_start)
-            {
+            if let Some(level) = own {
                 push(lp::LEVEL_PARAMETER_FIELD, level);
             } else if let Some(level) = named.reference {
                 push(REFERENCE_LEVEL_FIELD, level);
@@ -347,6 +353,14 @@ pub(super) fn attach_levels_32(
         }
         if let Some(level) = named.top {
             push(lp::TOP_LEVEL_PARAMETER_FIELD, level);
+        }
+        let stands_on = own.or(named.reference).filter(|_| !base_unrecovered);
+        if let Some(level) = stands_on.filter(|_| !names_its_level(element)) {
+            rebind_record_level(
+                element,
+                level,
+                crate::element_record_level_refs::NATIVE_LEVEL_SOURCE,
+            );
         }
     }
 }
@@ -489,7 +503,6 @@ pub(super) fn resolve_framing_top_levels(
     elevations: &BTreeMap<u32, f64>,
     elements: &mut [&mut Vec<DecodedElement>],
 ) {
-    use crate::element_record_level_refs as refs;
     const TOLERANCE_FEET: f64 = 1e-3;
     for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
         if element.class != "StructuralFraming" {
@@ -512,11 +525,39 @@ pub(super) fn resolve_framing_top_levels(
         let (Some(level), None) = (at_top.next(), at_top.next()) else {
             continue;
         };
-        element.fields.retain(|(name, _)| {
-            name != refs::LEVEL_REFERENCE_FIELD && name != refs::LEVEL_BIND_SOURCE_FIELD
-        });
-        bind_record_level(element, level, FRAMING_TOP_LEVEL_SOURCE);
+        rebind_record_level(element, level, FRAMING_TOP_LEVEL_SOURCE);
     }
+}
+
+/// Whether `element` is bound to a Level that its element record's list names, or
+/// that objects it names carry, and is no beam or brace.
+fn names_its_level(element: &DecodedElement) -> bool {
+    use crate::element_record_level_refs as refs;
+    let source = element.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::String(source) if name == refs::LEVEL_BIND_SOURCE_FIELD => {
+            Some(source.as_str())
+        }
+        _ => None,
+    });
+    element.class != "StructuralFraming"
+        && record_level(element).is_some()
+        && !matches!(
+            source,
+            Some(
+                refs::BASE_ELEVATION_SOURCE
+                    | refs::BASE_AT_LEVEL_SOURCE
+                    | refs::SAME_CLASS_HOST_SOURCE
+            )
+        )
+}
+
+/// [`bind_record_level`], in place of any Level `element` is bound to.
+fn rebind_record_level(element: &mut DecodedElement, level: u32, source: &str) {
+    use crate::element_record_level_refs as refs;
+    element.fields.retain(|(name, _)| {
+        name != refs::LEVEL_REFERENCE_FIELD && name != refs::LEVEL_BIND_SOURCE_FIELD
+    });
+    bind_record_level(element, level, source);
 }
 
 pub(super) fn bind_record_level(element: &mut DecodedElement, level: u32, source: &str) {
