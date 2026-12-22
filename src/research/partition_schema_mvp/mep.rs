@@ -1725,20 +1725,20 @@ pub(super) fn attach_insulation_hosts(rf: &mut RevitFile, products: &mut Vec<Dec
     {
         return;
     }
-    let ids = |classes: [&str; 3]| -> BTreeSet<u32> {
+    let ids = |classes: &[&str]| -> BTreeSet<u32> {
         products
             .iter()
             .filter(|product| classes.contains(&product.class.as_str()))
             .filter_map(|product| product.id)
             .collect()
     };
-    let pipes = ids(["Pipe", "PipeFitting", "PipeAccessory"]);
-    let ducts = ids(["Duct", "DuctFitting", "DuctAccessory"]);
+    let pipes = ids(&["Pipe", "PipeFitting", "PipeAccessory"]);
+    let ducts = ids(&["Duct", "FlexDuct", "DuctFitting", "DuctAccessory"]);
     // A record's owner belongs to the record, not to the id that names the
     // element: on 28-byte records (Revit 2015 to 2023) the two ids of a
     // record can differ as they do on 40-byte records, and several records
     // can share a secondary id. Look the element up by either id and keep
-    // the owner among the hosts.
+    // the owner among the hosts, if there is one alone.
     let mut owners: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
     for record in crate::elem_table::parse_records_cached(rf)
         .unwrap_or_default()
@@ -1761,11 +1761,13 @@ pub(super) fn attach_insulation_hosts(rf: &mut RevitFile, products: &mut Vec<Dec
             _ => return true,
         };
         let owner = element.id.and_then(|id| {
-            owners
+            let mut named = owners
                 .get(&id)?
                 .iter()
                 .copied()
-                .find(|owner| hosts.contains(owner))
+                .filter(|owner| hosts.contains(owner));
+            let first = named.next()?;
+            named.all(|other| other == first).then_some(first)
         });
         if let Some(id) = owner {
             element.fields.push((
