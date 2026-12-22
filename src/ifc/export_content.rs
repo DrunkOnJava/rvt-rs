@@ -5264,7 +5264,8 @@ const ROOM_ID_HANDOFF: &str = "RoomElementId";
 
 /// Contain each family instance in the room or MEP space it is in ([`ROOM_ID_HANDOFF`]), as
 /// Revit's exports do (RE-551), where that is exported. A part of an aggregate stays with its
-/// whole.
+/// whole. One that's an `IfcSpace` itself (#763) stays on its storey, where Revit's exports have
+/// it in the room: IFC contains no space in another (SPS002, SPS007).
 // Tracker: B63.
 pub(super) fn contain_in_spaces(
     entities: &mut Vec<entities::IfcEntity>,
@@ -5282,6 +5283,7 @@ pub(super) fn contain_in_spaces(
             _ => None,
         })
         .collect();
+    let are_spaces: std::collections::BTreeSet<usize> = spaces.values().copied().collect();
     let parts = super::step_writer::aggregate_wholes(entities);
     let mut contents: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for (index, facts) in handoffs {
@@ -5289,7 +5291,8 @@ pub(super) fn contain_in_spaces(
             PropertyValue::Integer(id) if fact.name == ROOM_ID_HANDOFF => spaces.get(id),
             _ => None,
         });
-        if let Some(space) = space.filter(|_| !parts.contains_key(index)) {
+        let apart = parts.contains_key(index) || are_spaces.contains(index);
+        if let Some(space) = space.filter(|_| !apart) {
             contents.entry(*space).or_default().push(*index);
         }
     }

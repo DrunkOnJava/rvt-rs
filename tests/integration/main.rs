@@ -235,6 +235,8 @@ mod spatial_property_sets;
 mod stairs_before_2024;
 #[path = "../steel_sections.rs"]
 mod steel_sections;
+#[path = "../storeys_without_a_level.rs"]
+mod storeys_without_a_level;
 #[path = "../stream_layout.rs"]
 mod stream_layout;
 #[path = "../support_matrix.rs"]

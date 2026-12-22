@@ -42,28 +42,49 @@ fn object<'a>(record: &'a Record, class: &str) -> Option<&'a Fv> {
         .map(|object| &object.fields)
 }
 
-/// The room each of `instances` stores, or else its MEP space, by ElementId.
-pub fn stored_rooms(
+/// Where an element's own record has it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StoredPlace {
+    /// The room a family instance stores, or else its MEP space.
+    pub room: Option<u32>,
+    /// The Level it's on (`m_assocLevelId`), RE-553. `None` for one that's on none.
+    pub level: Option<u32>,
+}
+
+/// Where each of `elements` is by its own record, by ElementId. One whose record isn't read is
+/// left out.
+pub fn stored_places(
     rf: &mut RevitFile,
-    instances: &BTreeSet<u64>,
-) -> anyhow::Result<BTreeMap<u64, u32>> {
+    elements: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeMap<u64, StoredPlace>> {
     let mut found = BTreeMap::new();
-    if instances.is_empty() {
+    if elements.is_empty() {
         return Ok(found);
     }
-    let options = options(instances.clone(), |_| {
-        Some(&["m_id", "m_idRoom", "m_idSpace"])
+    let options = options(elements.clone(), |_| {
+        Some(&["m_id", "m_assocLevelId", "m_idRoom", "m_idSpace"])
     });
     extract_graphs(rf, &options, |record| {
-        let objects = record.graph.iter().flat_map(|graph| &graph.objects);
-        let room = objects
+        let Some(graph) = &record.graph else {
+            return Ok(());
+        };
+        let room = graph
+            .objects
+            .iter()
             .filter(|object| object.class_name.ends_with("FamInstDesignPropertyManager"))
             .find_map(|object| {
                 named(&object.fields, "m_idRoom").or(named(&object.fields, "m_idSpace"))
             });
-        if let Some(room) = room.and_then(|id| u32::try_from(id).ok()) {
-            found.insert(record.identity.element_id, room);
-        }
+        let own = graph.objects.first();
+        let level = own.and_then(|own| named(&own.fields, "m_assocLevelId"));
+        let id = |id: Option<u64>| id.and_then(|id| u32::try_from(id).ok());
+        found.insert(
+            record.identity.element_id,
+            StoredPlace {
+                room: id(room),
+                level: id(level),
+            },
+        );
         Ok(())
     })?;
     Ok(found)

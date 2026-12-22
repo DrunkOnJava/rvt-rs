@@ -914,7 +914,7 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
     ),
     (
         "LevelBindSource",
-        "partition_element_record_footing_base_level",
+        "native_associated_level",
         Gap { reason: BINDING },
     ),
     (
