@@ -936,7 +936,8 @@ pub(super) fn attach_stair_run_shapes(
 /// the one `OST_StairsLandings` type definition its element record's
 /// reference list names (RE-28), its stairs' landing type on all 22 of the
 /// BIM4LCA office's. Revit's underside also follows the soffit of a flight
-/// where it meets the landing, which is not drawn. A landing whose type is
+/// where it meets the landing, which the export draws from the flights
+/// (`ifc::export_content::landing_soffit`). A landing whose type is
 /// not monolithic, whose lines do not make an outline in its record box, or
 /// whose slab leaves its record box keeps its box.
 pub(super) fn attach_landing_slabs(
