@@ -97,9 +97,9 @@ pub struct NativeWall {
     /// for a step that says their outlines overlap and their solids don't
     /// (`m_bOutlinesOverlapWithoutInt`), in ascending order. Where it is a column
     /// whose body the wall's runs into, Revit's export takes the column out of the
-    /// wall: on all 458 such pairs of the BIM4LCA office's four Revit 2024 files,
-    /// and on none of the 6 with that flag (RE-522). What the same step says of
-    /// another element, or in the column's record, is not read.
+    /// wall: on all 631 such pairs of the BIM4LCA office's four Revit 2024 files
+    /// (RE-522). What the same step says of another element, or in the column's
+    /// record, is not read.
     pub cut_by: Vec<u64>,
     /// `m_WallAttributesId`, the type the record names.
     pub type_id: Option<u64>,
