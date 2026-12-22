@@ -5,7 +5,7 @@
 **Artefacts:** Autodesk's sample projects, as `research/autodesk-sample-projects.tsv` pins them: `rme_advanced` and `rme_basic` (Revit 2024 saves), Snowdon Towers Electrical, HVAC and Plumbing (Revit 2024)
 **Reference exports:** IFC4 exports that Autodesk's cloud Revit made of those files, kept local: Revit 2026's of `rme_advanced`, Electrical and HVAC, Revit 2024's of `rme_basic` and Plumbing
 **Probe and scorers:** `probes/examples/probe_re526_mep_curve_types.rs`; `tools/re/class_sets_vs_ifc.py`, `names_vs_ifc.py`, `type_objects_vs_ifc.py`, `predefined_types_vs_ifc.py`, `storeys_vs_ifc.py`, `ports_vs_ifc.py`
-**Status:** positive for five categories. Duct accessories and communication devices stay out: no public model with a Revit export holds one
+**Status:** positive for five categories, held to Revit's exports element by element. Duct accessories and communication devices follow the counts of one Revit 2019 export that the reporter made
 
 ## 1. The report
 
@@ -27,6 +27,8 @@ The rule for which records are elements is the one every category keeps (RE-21):
 | plumbing equipment | `IfcBuildingElementProxy` `NOTDEFINED` | Snowdon Towers Plumbing | 35 | the same 35 |
 
 The 126 pipe accessories hold water meters as well as valves: Revit goes by the category. The 35 pieces of plumbing equipment are 31 water heaters and 4 connections to the mains. The category was in nobody's report; those 35 were what Plumbing's export still lacked.
+
+No model here with a Revit export holds a duct accessory or a communication device, the other two categories of the report. The reporter exported their own MEP project, of 97,545 elements, from Revit 2019 to IFC4 and counted them ([#2400](https://github.com/DrunkOnJava/rvt-rs/issues/2400#issuecomment-7938181866)): all 1,805 duct accessories and all 96 communication devices are `IfcBuildingElementProxy`, with no predefined type, as every proxy of that export is. Its 578 pipe accessories are `IfcValve`, as here. rvt-rs writes both as proxies. Which of their records are elements, their names and their ports are read by the rules of the other categories and are not held to an export.
 
 Conduits, which were exported without a type or a `PredefinedType`, are `CONDUITSEGMENT` on all 569 of the three files that have them (19, 20 and 530).
 
