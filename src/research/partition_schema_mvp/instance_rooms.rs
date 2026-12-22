@@ -112,12 +112,14 @@ fn rooms_around(
             let Some((is_room, level)) = spaces.get(&solid.id) else {
                 continue;
             };
-            let own_level = element.level.is_some() && element.level == *level;
-            if !own_level && (element.on_level || solid.uneven) {
-                continue;
-            }
-            // A fitting may run above the ceiling of a room whose outline is all that's read.
-            if element.on_level && solid.uneven {
+            // On its own Level where its class or an uneven room asks for it, and never where
+            // both do: a fitting may run above the ceiling that ends such a room.
+            let held = match (element.on_level, solid.uneven) {
+                (false, false) => true,
+                (true, true) => false,
+                _ => element.level.is_some() && element.level == *level,
+            };
+            if !held {
                 continue;
             }
             work = work.saturating_add(solid.work());
