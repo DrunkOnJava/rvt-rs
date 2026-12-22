@@ -19,12 +19,20 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rvt::RevitFile;
-use rvt::research::element_record_level_refs::storey_at_base;
+use rvt::research::element_record_level_refs::{STOREY_REACH_FEET, storey_at_base};
+use rvt::research::graph_value::Fv;
 use rvt::research::native_document::{NATIVE_RELEASES, Options, extract_graphs};
-use rvt::research::native_metadata::identifier;
 use rvt::research::partition_level_records::recover_partition_levels;
 use rvt::research::partition_schema_mvp::{element_record_bbox, recover_partition_schema_mvp};
 use rvt::walker::WalkerLimits;
+
+/// The id a saved identifier holds, on every release.
+fn id_of(value: &Fv) -> Option<i64> {
+    ["m_id", "m_id64"]
+        .into_iter()
+        .find_map(|key| value.get(key))
+        .map_or(value.as_i64(), id_of)
+}
 
 fn main() -> anyhow::Result<()> {
     let Some(path) = std::env::args().nth(1) else {
@@ -66,9 +74,9 @@ fn main() -> anyhow::Result<()> {
             .graph
             .as_ref()
             .and_then(|graph| graph.objects.first());
-        let level = own.and_then(|own| own.fields.get("m_assocLevelId"));
+        let level = own.and_then(|own| id_of(own.fields.get("m_assocLevelId")?));
         if let (Some(level), Ok(id)) = (level, u32::try_from(record.identity.element_id)) {
-            let on = if identifier(level)? > 0 {
+            let on = if level > 0 {
                 &mut on_level
             } else {
                 &mut on_none
@@ -92,7 +100,7 @@ fn main() -> anyhow::Result<()> {
         let lowest = storeys.values().all(|storey| *storey >= at);
         let how = match at - bottom {
             above if above <= 1e-3 => 3,
-            above if above <= rvt::research::element_record_level_refs::STOREY_REACH_FEET => 4,
+            above if above <= STOREY_REACH_FEET => 4,
             _ if lowest => 5,
             _ => continue,
         };
