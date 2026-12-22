@@ -1058,7 +1058,7 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                     "plumbing fixtures whose type draws nothing visible"
                 }
                 "element_record_family_space_without_body" => {
-                    "family instances written as spaces whose family draws no model form"
+                    "family instances of the site or written as spaces whose family draws no model form"
                 }
                 _ => return None,
             };

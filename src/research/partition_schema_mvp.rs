@@ -804,9 +804,9 @@ pub fn recover_partition_schema_mvp(
         ],
     );
     rf.report_recovery_section(55, RECOVERY_SECTIONS);
-    // --- Family instances written as spaces that have no 3D body are left
-    // out, as Revit leaves them out (RE-312, #1262) ---
-    without_bodiless_family_spaces(rf, &mut out.products);
+    // --- Family instances written as spaces, and those of the site, that have
+    // no 3D body are left out, as Revit leaves them out (RE-312, #1262) ---
+    without_bodiless_families(rf, &mut out.products);
     rf.report_recovery_section(56, RECOVERY_SECTIONS);
     // --- Empty curtain panels are left out, as Revit leaves them out (#309) ---
     out.products

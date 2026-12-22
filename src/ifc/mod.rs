@@ -4884,7 +4884,7 @@ pub(crate) fn build_export_diagnostics_and_decisions(
     );
     if let Some((checked, error)) = rf.bodiless_family_space_error() {
         warnings.push(format!(
-            "{checked} family instance(s) written as spaces could not be checked for a 3D body \
+            "{checked} family instance(s) of the site or written as spaces could not be checked for a 3D body \
              ({error}); they are written, though Revit's export leaves out one whose family draws \
              no model form (RE-312)."
         ));
