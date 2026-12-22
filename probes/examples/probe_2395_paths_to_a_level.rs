@@ -5,8 +5,9 @@
 //! Revit and none in any member of their own record. On Autodesk's `rac_advanced` 21
 //! joists name their Level on the 2024 save and not on the 2019 one. So the Level is
 //! reached through another element: this follows every ElementId an element's record
-//! holds, and the element table's owner, to the record it names, and one step further
-//! where that names no Level.
+//! holds, and the element table's owner, to the record it names. From one that names no
+//! Level it goes on, up to four steps, through the records that place other elements
+//! (`THROUGH`: a beam system, a sketch, a sketch plane, a stair).
 //!
 //! Every path is scored on the elements whose Level rvt-rs already has: `same` where the
 //! path ends at that Level, `other` where it ends at another, `several` where it ends at
@@ -36,6 +37,20 @@ use rvt::walker::{InstanceField, WalkerLimits};
 const KNOWN_PER_CLASS: usize = 3_000;
 /// How many paths are printed for a class.
 const PATHS_PER_CLASS: usize = 40;
+/// The classes a path goes on through after its first step.
+const THROUGH: [&str; 9] = [
+    "JoistSystem",
+    "VarSketch",
+    "Sketch",
+    "SketchPlane",
+    "RefPlane",
+    "StairsElement",
+    "Stairs",
+    "StairsRun",
+    "AssemblyInstance",
+];
+/// How many records a path goes through at most.
+const STEPS: usize = 4;
 
 /// The paths and Levels an element or a record it names leads to, by the path's number.
 type Ends = BTreeMap<u32, BTreeSet<u64>>;
@@ -186,7 +201,7 @@ fn main() -> anyhow::Result<()> {
     }
     println!("levels {} records read {}", levels.len(), held.len());
 
-    // What those name, and what they name in turn where they name no Level.
+    // What those name, and on through the records that place other elements.
     let mut classes: BTreeMap<u64, String> = BTreeMap::new();
     let mut ends: BTreeMap<u64, Ends> = BTreeMap::new();
     let mut asked: BTreeSet<u64> = levels.clone();
@@ -197,7 +212,7 @@ fn main() -> anyhow::Result<()> {
         .filter(|named| !asked.contains(named))
         .collect();
     let mut further: BTreeMap<u64, Vec<(u32, u64)>> = BTreeMap::new();
-    for step in 0..2 {
+    for step in 1..=STEPS {
         asked.extend(&wanted);
         let options = Options {
             selected_ids: std::mem::take(&mut wanted),
@@ -210,6 +225,7 @@ fn main() -> anyhow::Result<()> {
         extract_graphs(&mut rf, &options, |record| {
             let id = record.identity.element_id;
             let class = record.class_name.clone().unwrap_or_else(|| "?".into());
+            let through = THROUGH.contains(&class.as_str());
             classes.insert(id, class);
             let Some(graph) = record.graph.as_ref() else {
                 return Ok(());
@@ -219,7 +235,7 @@ fn main() -> anyhow::Result<()> {
             for (path, level) in named.iter().filter(|(_, named)| levels.contains(named)) {
                 found.entry(paths.number(path)).or_default().insert(*level);
             }
-            if found.is_empty() && step == 0 {
+            if found.is_empty() && through && step < STEPS {
                 let on: Vec<(u32, u64)> = named
                     .iter()
                     .filter(|(_, named)| *named != id && !elements.contains_key(named))
@@ -228,14 +244,14 @@ fn main() -> anyhow::Result<()> {
                 wanted.extend(
                     on.iter()
                         .map(|(_, named)| *named)
-                        .filter(|n| !asked.contains(n)),
+                        .filter(|named| !asked.contains(named)),
                 );
                 further.insert(id, on);
             }
             ends.insert(id, found);
             Ok(())
         })?;
-        println!("step {} records read {}", step + 1, classes.len());
+        println!("step {step} records read {}", classes.len());
     }
 
     // Score each path.
@@ -258,28 +274,22 @@ fn main() -> anyhow::Result<()> {
                 by_path.entry(first.clone()).or_default().insert(*named);
                 continue;
             }
-            for (end, found) in ends.get(named).into_iter().flatten() {
-                by_path
-                    .entry(format!(
-                        "{first} > {}: {}",
-                        class_of(named),
-                        paths.names[*end as usize]
-                    ))
-                    .or_default()
-                    .extend(found);
-            }
-            for (path, next) in further.get(named).into_iter().flatten() {
-                for (end, found) in ends.get(next).into_iter().flatten() {
+            // Every record reached, with the path to it.
+            let mut open = vec![(first.clone(), *named, 1)];
+            let mut seen: BTreeSet<u64> = BTreeSet::from([*id, *named]);
+            while let Some((path, record, steps)) = open.pop() {
+                let path = format!("{path} > {}", class_of(&record));
+                for (end, found) in ends.get(&record).into_iter().flatten() {
                     by_path
-                        .entry(format!(
-                            "{first} > {}: {} > {}: {}",
-                            class_of(named),
-                            paths.names[*path as usize],
-                            class_of(next),
-                            paths.names[*end as usize]
-                        ))
+                        .entry(format!("{path}: {}", paths.names[*end as usize]))
                         .or_default()
                         .extend(found);
+                }
+                for (member, next) in further.get(&record).into_iter().flatten() {
+                    if steps < STEPS && seen.insert(*next) {
+                        let member = &paths.names[*member as usize];
+                        open.push((format!("{path}: {member}"), *next, steps + 1));
+                    }
                 }
             }
         }
