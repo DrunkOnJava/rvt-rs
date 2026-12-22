@@ -106,6 +106,14 @@ pub const COLUMN_BASE_LEVEL_SOURCE: &str = "partition_element_record_column_base
 /// base ([`level_at_or_below`], #1842, RE-469).
 pub const FOOTING_BASE_LEVEL_SOURCE: &str = "partition_element_record_footing_base_level";
 
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a beam system given the highest storey
+/// Level at or below the lowest end of its beams' lines (RE-537).
+pub const BEAM_SYSTEM_BASE_LEVEL_SOURCE: &str = "native_beam_system_base_level";
+
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a truss given the Level its own record is
+/// drawn from (RE-537).
+pub const TRUSS_REFERENCE_LEVEL_SOURCE: &str = "native_truss_reference_level";
+
 /// How far below a Level an element's base may sit and still be on that
 /// Level (RE-68). On Snowdon Towers Revit puts on the Level just above
 /// their base 5 elements whose base is 0.013 to 0.233 ft below it.

@@ -39,6 +39,7 @@ use crate::walker::{DecodedElement, ElementProvenance, InstanceField, WalkerLimi
 use crate::{Result, RevitFile};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod assemblies;
 mod curtain;
 mod fields;
 mod framing;
@@ -61,6 +62,7 @@ mod types;
 mod wall_joins;
 mod walls;
 
+use assemblies::*;
 pub use curtain::*;
 pub use fields::*;
 pub use framing::*;
@@ -387,6 +389,8 @@ pub fn recover_partition_schema_mvp(
         attach_native_type_names(rf, revit_version, &mut out.slabs);
         // --- Stairs and their parts named and typed (RE-534) ---
         attach_old_stair_names(rf, &references, &mut out.products);
+        // --- Beam systems and trusses, with their beams under them (RE-537) ---
+        attach_assemblies(rf, revit_version, &mut out.products);
         // --- Electrical equipment named by its panel name (RE-535) ---
         attach_electrical_equipment_names(rf, &mut out.products);
         // --- A Structural Foundations element's class, from its native
@@ -760,6 +764,8 @@ pub fn recover_partition_schema_mvp(
     rf.report_recovery_section(44, RECOVERY_SECTIONS);
     // --- Pipes, wall sweeps and ramps typed in their own record (RE-240) ---
     attach_native_type_names(rf, revit_version, &mut out.products);
+    // --- Beam systems and trusses, with their beams under them (RE-537) ---
+    attach_assemblies(rf, revit_version, &mut out.products);
     // --- Toposolids' sub-divisions, which have no type (RE-524) ---
     name_sub_divisions(&mut out.products);
     rf.report_recovery_section(45, RECOVERY_SECTIONS);
