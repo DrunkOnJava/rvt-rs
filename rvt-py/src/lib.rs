@@ -578,8 +578,8 @@ impl PyRevitFile {
     /// Raw bytes of the named OLE stream. Accepts either a
     /// leading-slash path (`"/Formats/Latest"`) or the bare name
     /// (`"Formats/Latest"`) — both resolve the same way. Returns the
-    /// raw, *compressed* bytes on streams that use truncated-gzip
-    /// framing (most of them); callers wanting decompressed content
+    /// raw, *compressed* bytes on streams that hold gzip members
+    /// (most of them); callers wanting decompressed content
     /// should pipe through the Rust `compression::inflate_at`
     /// equivalent (pending its own Python binding).
     ///
