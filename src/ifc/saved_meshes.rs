@@ -2898,12 +2898,15 @@ fn wall_body_height(model: &IfcModel, index: usize) -> Option<f64> {
 }
 
 /// The elements an opening is written in, by index: whatever another element is
-/// hosted in, and whatever an opening of its own cuts.
+/// hosted in, and whatever an opening of its own cuts. The region of an edited
+/// elevation profile that is cut in the wall's body has no outline left and is no
+/// opening (RE-380).
 fn opened_hosts(model: &IfcModel) -> BTreeSet<usize> {
     model
         .entities
         .iter()
         .filter_map(|entity| match entity {
+            IfcEntity::WallProfileOpening { outline_feet, .. } if outline_feet.is_empty() => None,
             IfcEntity::BuildingElement {
                 host_element_index: Some(host),
                 ..
