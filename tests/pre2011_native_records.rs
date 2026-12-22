@@ -2,7 +2,7 @@
 //! partition, frame and decode, and their saved parameters are read.
 //!
 //! The four files RE-511 measures (closed source, not redistributable) are
-//! read from `RVT_PRE2011_DIR` by name: every partition's member splits into
+//! found in `RVT_PRE2011_DIR` by their SHA-256: every partition's member splits into
 //! its three channels' sections, one current record of each element the
 //! element table lists, the graphs of all but the counted refusals decode
 //! (`VarSketch`, `RefPlane`, `Viewport`, as on later releases), and the
@@ -13,23 +13,18 @@ use rvt::RevitFile;
 use rvt::research::native_document::{self, FRAMED_RELEASES, Options};
 use rvt::research::native_element_parameters::read;
 use rvt::walker::iter_elements;
-use std::collections::BTreeSet;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-/// (file, release, elements the element table lists, graphs that decode,
-/// saved parameter values of the walked elements), as RE-511 §3 and §4
-/// measured them.
+/// (the start of the file's SHA-256, release, elements the element table lists,
+/// graphs that decode, saved parameter values of the walked elements), as RE-511
+/// §1, §3 and §4 give them.
 const FILES: [(&str, u32, usize, usize, usize); 4] = [
-    (
-        "4_Cell_Road_Minor_Bridge_6337.rvt",
-        2008,
-        17_949,
-        17_769,
-        721,
-    ),
-    ("6_doors__u_can_edit_7850.rvt", 2009, 25_053, 24_793, 1_154),
-    ("BatchPrintInitial.rvt", 2009, 1_133, 1_133, 54),
-    ("METALAIRE_VAV_Box_Schedule.rvt", 2010, 4_669, 4_656, 8),
+    ("8843cc306643", 2008, 17_949, 17_769, 721),
+    ("e5210c8d8b21", 2009, 25_053, 24_793, 1_154),
+    ("e03dc3b19faa", 2009, 1_133, 1_133, 54),
+    ("7b04b3f5feb9", 2010, 4_669, 4_656, 8),
 ];
 
 #[test]
@@ -38,13 +33,22 @@ fn revit_2008_to_2010_native_records_frame_and_decode() {
         eprintln!("skip: RVT_PRE2011_DIR unset");
         return;
     };
+    let held: BTreeMap<String, PathBuf> = std::fs::read_dir(&dir)
+        .expect("RVT_PRE2011_DIR is a folder")
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path.extension().is_some_and(|extension| extension == "rvt"))
+        .map(|path| {
+            let hash = Sha256::digest(std::fs::read(&path).expect("read the file"));
+            let start = hash[..6].iter().map(|byte| format!("{byte:02x}"));
+            (start.collect(), path)
+        })
+        .collect();
     for (name, release, elements, graphs, values) in FILES {
-        let path = dir.join(name);
-        if !path.exists() {
-            eprintln!("skip: {} absent", path.display());
+        let Some(path) = held.get(name) else {
+            eprintln!("skip: the file {name}... is absent");
             continue;
-        }
-        let mut file = RevitFile::open(&path).expect("open");
+        };
+        let mut file = RevitFile::open(path).expect("open");
         assert_eq!(file.layout_release().expect("release"), release, "{name}");
         let options = Options {
             releases: FRAMED_RELEASES,
