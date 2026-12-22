@@ -1817,21 +1817,42 @@ pub(super) fn attach_insulation_hosts(rf: &mut RevitFile, products: &mut Vec<Dec
     };
     let pipes = ids(&["Pipe", "PipeFitting", "PipeAccessory"]);
     let ducts = ids(&["Duct", "FlexDuct", "DuctFitting", "DuctAccessory"]);
-    // By a record's second id, the ElementId where the two differ (RE-189).
-    let owners: BTreeMap<u32, u32> = crate::elem_table::parse_records_cached(rf)
+    // A record's owner belongs to the record, not to the id that names the
+    // element: on 28-byte records (Revit 2015 to 2023) the two ids of a
+    // record can differ as they do on 40-byte records, and several records
+    // can share a secondary id. Look the element up by either id and keep
+    // the owner among the hosts, if there is one alone.
+    let mut owners: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for record in crate::elem_table::parse_records_cached(rf)
         .unwrap_or_default()
         .iter()
-        .filter_map(|record| Some((record.id_secondary, record.owner_id?)))
-        .collect();
-    let mut left_out = Vec::new();
+    {
+        let Some(owner) = record.owner_id else {
+            continue;
+        };
+        owners.entry(record.id_primary).or_default().push(owner);
+        if record.id_secondary != record.id_primary {
+            owners.entry(record.id_secondary).or_default().push(owner);
+        }
+    }
+    let mut left_out: BTreeMap<String, Vec<crate::partition_element_records::LeftOutElement>> =
+        BTreeMap::new();
     products.retain_mut(|element| {
         let hosts = match element.class.as_str() {
             "PipeInsulation" => &pipes,
             "DuctInsulation" => &ducts,
             _ => return true,
         };
-        let owner = element.id.and_then(|id| owners.get(&id).copied());
-        if let Some(id) = owner.filter(|id| hosts.contains(id)) {
+        let owner = element.id.and_then(|id| {
+            let mut named = owners
+                .get(&id)?
+                .iter()
+                .copied()
+                .filter(|owner| hosts.contains(owner));
+            let first = named.next()?;
+            named.all(|other| other == first).then_some(first)
+        });
+        if let Some(id) = owner {
             element.fields.push((
                 INSULATION_HOST_FIELD.into(),
                 InstanceField::ElementId { tag: 0, id },
@@ -1839,17 +1860,22 @@ pub(super) fn attach_insulation_hosts(rf: &mut RevitFile, products: &mut Vec<Dec
             return true;
         }
         let framed = element.provenance.record_kind.as_deref() == Some("partition_element_record");
-        left_out.push(crate::partition_element_records::LeftOutElement {
-            element_id: element.id,
-            class: element.class.clone(),
-            stream: element.provenance.source_stream.clone().filter(|_| framed),
-            offset: element.provenance.source_offset.filter(|_| framed),
-            detail: None,
-        });
+        left_out.entry(element.class.clone()).or_default().push(
+            crate::partition_element_records::LeftOutElement {
+                element_id: element.id,
+                class: element.class.clone(),
+                stream: element.provenance.source_stream.clone().filter(|_| framed),
+                offset: element.provenance.source_offset.filter(|_| framed),
+                detail: None,
+            },
+        );
         false
     });
     if !left_out.is_empty() {
-        rf.note_left_out("element_record_insulation_without_host", left_out);
+        rf.note_left_out(
+            "element_record_insulation_without_host",
+            left_out.into_values().flatten(),
+        );
     }
 }
 
