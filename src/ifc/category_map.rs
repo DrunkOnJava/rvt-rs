@@ -434,6 +434,23 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCBUILDINGELEMENTPROXY",
         predefined_type: None,
     },
+    // RE-524: Revit's IFC4 export of the BIM4LCA terrain files writes every
+    // toposolid and sub-division as terrain.
+    Mapping {
+        revit_class: "Toposolid",
+        ifc_type: "IFCGEOGRAPHICELEMENT",
+        predefined_type: Some("TERRAIN"),
+    },
+    // RE-524, #2401: a site family whose own "Export to IFC As" and its type's
+    // name no entity. Autodesk's exporter writes such a one as this from
+    // `IFC_v26.1.0` on (`ExporterUtil.OverrideExportTypeForSites`, CLEANROOM.md
+    // source 5). Revit 2024's wrote it as a further `IfcSite` contained in a
+    // storey, which IFC4 forbids (`IfcRelContainedInSpatialStructure`, WR31).
+    Mapping {
+        revit_class: "Site",
+        ifc_type: "IFCGEOGRAPHICELEMENT",
+        predefined_type: None,
+    },
     Mapping {
         revit_class: "VerticalCirculation",
         ifc_type: "IFCTRANSPORTELEMENT",
@@ -823,7 +840,13 @@ const OVERRIDE_CLASS_LIMITS: &[(&str, &[&str])] = &[
     ("IfcTransportElement", &["SpecialtyEquipment"]),
     (
         "IfcGeographicElement",
-        &["Floor", "Furniture", "Planting", "SpecialtyEquipment"],
+        &[
+            "Floor",
+            "Furniture",
+            "Planting",
+            "Site",
+            "SpecialtyEquipment",
+        ],
     ),
     ("IfcPipeSegment", &["Gutter"]),
 ];
@@ -1136,6 +1159,13 @@ const PREDEFINED_TYPE_ENUMERATORS: &[(&str, &[&str])] = &[
             "NOTDEFINED",
         ],
     ),
+    // RE-524: the site families and toposolids of the BIM4LCA terrain files, which
+    // their categories map to it, take their own as the elements a value redirects
+    // to it do.
+    (
+        "IFCGEOGRAPHICELEMENT",
+        &["TERRAIN", "USERDEFINED", "NOTDEFINED"],
+    ),
     (
         "IFCRAILING",
         &[
@@ -1211,10 +1241,6 @@ const OVERRIDE_ONLY_ENUMERATORS: &[(&str, &[&str])] = &[
             "USERDEFINED",
             "NOTDEFINED",
         ],
-    ),
-    (
-        "IFCGEOGRAPHICELEMENT",
-        &["TERRAIN", "USERDEFINED", "NOTDEFINED"],
     ),
 ];
 

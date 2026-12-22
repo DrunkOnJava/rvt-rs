@@ -686,7 +686,8 @@ pub(super) fn resolve_base_at_level(
 ///
 /// - An element takes the Level of the one element of its own class its
 ///   record names, where that has one: the parts of a nested light-fixture
-///   family follow the fixture that holds them.
+///   family follow the fixture that holds them. Not a sub-division of a
+///   toposolid, which names the one it divides and stands on its own (RE-524).
 /// - Otherwise an element of [`ELEVATION_PLACED_CLASSES`] takes the Level
 ///   its base elevation gives, within a fail-closed band
 ///   ([`crate::element_record_level_refs::elevation_band_level`]).
@@ -725,7 +726,8 @@ pub(super) fn resolve_remaining_levels(
                     .is_some_and(|(class, _)| *class == element.class)
             })
             .count();
-        if let (1, Some(&level)) = (hosts, same_class.first()) {
+        if let (1, Some(&level), false) = (hosts, same_class.first(), element.class == "Toposolid")
+        {
             bind_record_level(element, level, refs::SAME_CLASS_HOST_SOURCE);
             continue;
         }
