@@ -66,7 +66,6 @@ pub(super) mod reason {
     pub const CURTAIN_BOX_NOT_READ: &str = "curtain_wall_box_not_read";
     pub const CURTAIN_PARTS_NOT_READ: &str = "curtain_wall_parts_not_read";
     pub const CURTAIN_LINE_NOT_READ: &str = "curtain_wall_line_not_read";
-    pub const CURTAIN_TWO_WALLS: &str = "curtain_wall_in_two_walls";
     pub const CURTAIN_OUTLINE: &str = "curtain_wall_outline_not_a_rectangle";
     pub const CABINET_SOLID_NOT_READ: &str = "cabinet_cut_solid_not_read";
     pub const CABINET_NOT_IN_WALL: &str = "cabinet_not_reaching_wall";
@@ -703,13 +702,6 @@ pub(super) fn attach_wall_cut_openings(
         .collect();
     let parts = curtain_parts(entities, &embedded);
     let lines = native_wall_cuts::wall_location_lines(rf, &framed).unwrap_or_default();
-    // How many walls' own records embed each curtain wall.
-    let mut embedded_in: BTreeMap<u64, usize> = BTreeMap::new();
-    for step in steps.values().flatten() {
-        if step.kind == WallCutKind::Embed && step.mirrors.is_none() {
-            *embedded_in.entry(step.cutter).or_default() += 1;
-        }
-    }
     let rectangles = native_wall_cuts::rect_opening_boxes(rf, &rects).unwrap_or_default();
     let boxes = native_wall_cuts::instance_cut_boxes(rf, &placed).unwrap_or_default();
     let global_ids = crate::revit_global_ids::revit_global_ids(rf).unwrap_or_default();
@@ -779,12 +771,6 @@ pub(super) fn attach_wall_cut_openings(
                             (_, _, None) => Err(reason::CURTAIN_LINE_NOT_READ),
                             _ if !line.is_some_and(|line| line.rectangle) => {
                                 Err(reason::CURTAIN_OUTLINE)
-                            }
-                            _ if embedded_in
-                                .get(&step.cutter)
-                                .is_some_and(|&walls| walls > 1) =>
-                            {
-                                Err(reason::CURTAIN_TWO_WALLS)
                             }
                             (Some(heights), Some(parts), Some(ends)) => {
                                 Ok(curtain_cut(host, heights, parts, ends, *curtain))

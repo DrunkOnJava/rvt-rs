@@ -53,7 +53,7 @@ RE-338's half foot at the wall's end and its test for other walls nearby are gon
 
 So a curtain wall with any other step is left out and counted (`curtain_wall_outline_not_a_rectangle`). That covers an edited profile too: such a wall has an `ExtrusionGStep` in place of `BaseWallGStep`, as Core Interior's wall 55840 has. None of these curtain walls is one.
 
-**One curtain wall, two walls.** On Snowdon Towers the records of two walls embed the same curtain wall. It stands in one, and dips 0.39 ft into the foundation wall under it. Revit's export has the opening in the first only. It's the only such pair in the seven files, so rvt-rs writes neither and counts them (`curtain_wall_in_two_walls`).
+**One curtain wall, two walls.** The records of two walls can embed the same curtain wall. On the timber office two curtain walls stand in two walls each, and Revit's exports have the opening in both. On Snowdon Towers one stands in a wall and dips 0.39 ft into the foundation wall under it, and Revit's has the opening in the first only. That's the one with the sloping foot, so rvt-rs writes it in neither. A curtain wall with a level foot that Revit leaves out of a second wall is in none of the seven files.
 
 ## 4. What it gives
 
