@@ -5,7 +5,7 @@
 **Artefacts:** Autodesk's sample projects, as `research/autodesk-sample-projects.tsv` pins them: `rst_basic` (2019, 2023 and 2024 saves), `rst_advanced` (2019), `rac_advanced` (2019, 2023 and 2024), and Snowdon Towers Structural (Revit 2024)
 **Reference exports:** IFC4 exports that Autodesk's cloud Revit made of `rst_basic` (2024 save), `rst_advanced` (2019), `rac_advanced` (2024) and Snowdon Towers Structural, kept local
 **Probe:** `probes/examples/probe_native_records.rs --class JoistSystem --class TrussElement`
-**Status:** RESULTSTATUS
+**Status:** positive. All 108 assemblies of the four projects have Revit's GlobalId, name, kind and parts, and Revit's storey where the project has storeys
 
 ## 1. What was missing
 
@@ -52,7 +52,7 @@ rvt-rs's export of each file, held to Revit's by `Tag`, before and after. "Right
 | Snowdon Towers Structural (local only) | 76 | 76 | 76 | 925 of 942 | 942 |
 | `rst_basic` (2024) | 16 | 16 | no storey | - | - |
 
-FULLRUN
+The other saves of these projects have them too, from 2015 to 2027: 15 on `rst_advanced`, 1 on `rac_advanced`, and 16 on `rst_basic` (7 on its 2015 save, a smaller model). No other model of the full measurement holds one ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51005749994)). No property value moves against Revit's in it, and it passes the gates between saves of one project.
 
 ## 5. What is left
 
