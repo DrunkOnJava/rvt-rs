@@ -916,7 +916,73 @@ pub(super) fn attach_native_stair_names(
             landings.insert(u64::from(id), (u64::from(stair), u64::from(type_id)));
         }
     }
-    let Ok(native) = crate::native_stairs::native_stair_parts(rf, &parts, &runs, &landings) else {
+    name_stairs(rf, &parts, &runs, &landings, products);
+}
+
+/// On Revit 2015 to 2023, name stairs and their parts and give them their types, as
+/// [`attach_native_stair_names`] does from 2025 on (RE-534). A run's type is the one
+/// run type the reference list of its element record names, a landing's the one
+/// landing type; `references` holds those lists by ElementId.
+pub(super) fn attach_old_stair_names(
+    rf: &mut RevitFile,
+    references: &BTreeMap<u32, Vec<u64>>,
+    products: &mut [DecodedElement],
+) {
+    use crate::partition_type_records::unique_type_reference;
+    let parts: BTreeSet<u64> = products
+        .iter()
+        .filter(|element| {
+            element.class == "Stair" || STAIR_PART_CLASSES.contains(&element.class.as_str())
+        })
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    if parts.is_empty() {
+        return;
+    }
+    let Ok([run_types, landing_types]) = crate::native_stairs::component_type_ids(rf) else {
+        return;
+    };
+    let mut runs: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut landings: BTreeMap<u64, (u64, u64)> = BTreeMap::new();
+    for element in products.iter() {
+        let Some((id, named)) = element.id.and_then(|id| Some((id, references.get(&id)?))) else {
+            continue;
+        };
+        match element.class.as_str() {
+            "StairsRun" => {
+                if let Some(type_id) = unique_type_reference(named, &run_types) {
+                    runs.insert(u64::from(id), u64::from(type_id));
+                }
+            }
+            "StairsLanding" => {
+                let stair = element.fields.iter().find_map(|(name, value)| match value {
+                    InstanceField::ElementId { id, .. } if name == AGGREGATE_WHOLE_FIELD => {
+                        Some(*id)
+                    }
+                    _ => None,
+                });
+                if let (Some(stair), Some(type_id)) =
+                    (stair, unique_type_reference(named, &landing_types))
+                {
+                    landings.insert(u64::from(id), (u64::from(stair), u64::from(type_id)));
+                }
+            }
+            _ => {}
+        }
+    }
+    name_stairs(rf, &parts, &runs, &landings, products);
+}
+
+/// Give each of `parts` the name, type and family its native records hold, with the
+/// type each of `runs` and `landings` has (RE-65).
+fn name_stairs(
+    rf: &mut RevitFile,
+    parts: &BTreeSet<u64>,
+    runs: &BTreeMap<u64, u64>,
+    landings: &BTreeMap<u64, (u64, u64)>,
+    products: &mut [DecodedElement],
+) {
+    let Ok(native) = crate::native_stairs::native_stair_parts(rf, parts, runs, landings) else {
         return;
     };
     let mut members: BTreeMap<(u64, &'static str), BTreeSet<u64>> = BTreeMap::new();

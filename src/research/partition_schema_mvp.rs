@@ -382,6 +382,8 @@ pub fn recover_partition_schema_mvp(
         // names 2023's; wall sweeps and ramps stay on 2024 alone (#1945) and
         // pipes are typed above. ---
         attach_native_type_names(rf, revit_version, &mut out.products);
+        // --- Stairs and their parts named and typed (RE-534) ---
+        attach_old_stair_names(rf, &references, &mut out.products);
         // --- A Structural Foundations element's class, from its native
         // record, where the element record names none (#2281) ---
         attach_native_foundation_classes(rf, revit_version, &mut out.products, &mut out.slabs);

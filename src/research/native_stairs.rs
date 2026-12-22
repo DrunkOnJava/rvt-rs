@@ -1432,7 +1432,7 @@ pub fn native_stair_types(
 }
 
 fn element_id(v: &Fv, name: &str) -> Option<u64> {
-    v.get(name)?.get("m_id")?.get("m_id64")?.as_u64()
+    identifier_u64(v.get(name)?)
 }
 
 /// The fields of a record's graph [`stair_members`] reads, by the class of the
@@ -1474,23 +1474,51 @@ pub fn stair_members(rf: &mut RevitFile, parts: &BTreeSet<u64>) -> anyhow::Resul
             return Ok(());
         };
         let id = record.identity.element_id;
-        let named = |field: &str| {
+        let named = |class: &str, field: &str| {
             graph
                 .objects
                 .iter()
-                .filter_map(|object| object.fields.get(field))
-                .filter_map(identifier_u64)
-                .find(|named| *named != 0)
+                .find(|object| object.class_name == class)
+                .and_then(|object| identifier_u64(object.fields.get(field)?))
+                .filter(|named| *named != 0)
         };
-        if let Some(stair) = named("m_stairsId").or_else(|| named("m_groupId")) {
+        let class = record.class_name.as_deref().unwrap_or_default();
+        if let Some(stair) =
+            named(class, "m_stairsId").or_else(|| named("StairsElementMembership", "m_groupId"))
+        {
             members.stairs.insert(id, stair);
         }
-        if named("m_stairsComponentId").is_some() {
+        if named(class, "m_stairsComponentId").is_some() {
             members.on_components.insert(id);
         }
         Ok(())
     })?;
     Ok(members)
+}
+
+/// The ElementIds of the file's run types and landing types (`StairsRunType`,
+/// `StairsLandingType`), on every release the native record path reads (RE-534).
+pub fn component_type_ids(rf: &mut RevitFile) -> anyhow::Result<[BTreeSet<u32>; 2]> {
+    let mut ids = [BTreeSet::new(), BTreeSet::new()];
+    let options = Options {
+        selected_classes: ["StairsRunType", "StairsLandingType"]
+            .map(String::from)
+            .into(),
+        graph_classes: Some(BTreeSet::new()),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    extract_graphs(rf, &options, |record| {
+        if let Ok(id) = u32::try_from(record.identity.element_id) {
+            match record.class_name.as_deref() {
+                Some("StairsRunType") => ids[0].insert(id),
+                Some("StairsLandingType") => ids[1].insert(id),
+                _ => false,
+            };
+        }
+        Ok(())
+    })?;
+    Ok(ids)
 }
 
 /// The stair, type and family of each stair, run, landing and support in
@@ -1533,6 +1561,7 @@ pub fn native_stair_parts(
     let mut supports: BTreeMap<u64, (u64, u64)> = BTreeMap::new();
     let options = Options {
         selected_ids: parts.clone(),
+        releases: NATIVE_RELEASES,
         ..Options::default()
     };
     extract_graphs(rf, &options, |record| {
@@ -1584,6 +1613,7 @@ pub fn native_stair_parts(
     let mut monolithic: BTreeMap<u64, bool> = BTreeMap::new();
     let options = Options {
         selected_ids: type_ids,
+        releases: NATIVE_RELEASES,
         ..Options::default()
     };
     extract_graphs(rf, &options, |record| {

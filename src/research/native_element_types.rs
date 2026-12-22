@@ -1,5 +1,6 @@
-//! The type a pipe, conduit, cable tray, flexible duct, wall sweep, ramp, Level or
-//! wall foundation names in its own native record (RE-240, RE-275, #2318, RE-526).
+//! The type a pipe, conduit, cable tray, flexible duct, wall sweep, ramp, railing,
+//! Level or wall foundation names in its own native record (RE-240, RE-275, #2318,
+//! RE-526, RE-534).
 //!
 //! A pipe's `RbsPipeCurve` record names its type in `m_idType`, a wall
 //! sweep's `WallSweep` record in `m_typeId` and a ramp's `Ramp` record in
@@ -14,6 +15,9 @@
 //! foundations name type 85113, `Bearing Footing - 900 x 300`, Revit's type in
 //! its 24.3 and 26.5 exports of the 2024 save (#2318).
 //!
+//! A railing's `BaseRailing` record names its type in `m_stairsRailingAttrId`, a
+//! `StairsRailingAttr` (RE-534).
+//!
 //! A conduit, a cable tray and a flexible duct name theirs as a pipe does
 //! (RE-526): on Autodesk's `rme_advanced` (2015, 2019 and 2024 saves) all 19, 17
 //! and 113 name Revit's type. The type's record says which system family it is
@@ -27,7 +31,7 @@ use std::collections::BTreeMap;
 
 /// For each decoded class read here: the element's record class, the member
 /// naming its type, and the type's record class.
-const KINDS: [(&str, &str, &str, &str); 8] = [
+const KINDS: [(&str, &str, &str, &str); 9] = [
     ("Pipe", "RbsPipeCurve", "m_idType", "RbsPipeType"),
     ("Conduit", "RbsConduitCurve", "m_idType", "RbsConduitType"),
     ("CableTray", "CableTray", "m_idType", "RbsCableTrayType"),
@@ -39,6 +43,12 @@ const KINDS: [(&str, &str, &str, &str); 8] = [
     ),
     ("WallSweep", "WallSweep", "m_typeId", "CorniceAttr"),
     ("Ramp", "Ramp", "m_rampAttrId", "RampAttributes"),
+    (
+        "Railing",
+        "BaseRailing",
+        "m_stairsRailingAttrId",
+        "StairsRailingAttr",
+    ),
     ("Level", "Level", "m_attrId", "LevelAttributes"),
     // A family instance of the category has a `FamilyInstance` record, so only
     // a wall foundation matches.
@@ -60,8 +70,8 @@ pub struct SystemType {
     pub family: Option<&'static str>,
 }
 
-/// The system family of a conduit, cable tray or flexible duct type, from its
-/// record (RE-526). Named as Revit's own exports name them: 530 conduits of
+/// The system family of a railing type, or of a conduit, cable tray or flexible duct
+/// type, from its record (RE-526). Named as Revit's own exports name them: 530 conduits of
 /// Snowdon Towers Electrical and 19 of `rme_advanced`, of both kinds, the
 /// latter's 17 trays with fittings, and 144 round flexible ducts. A tray without
 /// fittings and a flexible duct of another shape are in no export measured.
@@ -78,6 +88,7 @@ fn family_of_type(
         ("RbsConduitType", Some(true)) => Some("Conduit with Fittings"),
         ("RbsConduitType", Some(false)) => Some("Conduit without Fittings"),
         ("RbsCableTrayType", Some(true)) => Some("Cable Tray with Fittings"),
+        ("StairsRailingAttr", _) => Some("Railing"),
         ("AbsFlexDuctType", _) => {
             let mut shapes = graph
                 .objects
