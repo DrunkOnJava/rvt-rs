@@ -58,7 +58,7 @@ const LEVEL_COSINE: f64 = 1.0 - 1e-6;
 
 /// The share of an end's area that the mesh's faces on it must cover for the
 /// wall to end there over its whole thickness and height.
-const WHOLE_FACE: f64 = 1.0 - 1e-3;
+pub(super) const WHOLE_FACE: f64 = 1.0 - 1e-3;
 
 /// How far apart, relative, the volumes of two bodies may be and be one.
 const SAME_VOLUME: f64 = 1e-3;
