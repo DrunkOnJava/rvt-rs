@@ -77,13 +77,7 @@ fn nordic_office_curtain_walls_cut_openings_as_long_as_in_revits_export() {
             "{tag}: {found:?}, Revit's {along} by {up}"
         );
     }
-    // Revit's export has 70. One is in a wall that only mirrors the cut, and isn't written. Three
-    // more are written that Revit left out here, and has in its export of the permit model.
-    assert_eq!(sizes.values().map(Vec::len).sum::<usize>(), 72);
-    let left_out = &export.diagnostics.exported.wall_cut_openings_left_out;
-    assert_eq!(
-        left_out.get("curtain_wall_embedded_in_another_wall"),
-        Some(&1),
-        "{left_out:?}"
-    );
+    // Revit's export has 70. Three more are written that Revit left out here, and has in its
+    // export of the permit model.
+    assert_eq!(sizes.values().map(Vec::len).sum::<usize>(), 73);
 }
