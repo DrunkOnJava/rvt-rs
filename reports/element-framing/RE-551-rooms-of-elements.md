@@ -24,14 +24,16 @@ By class, on the elements that store none:
 
 | class | in the room around their point in Revit's export | point in a room, not in it in Revit's | the rule |
 |---|---:|---|---|
-| furniture, casework, furniture systems, specialty equipment, generic models, parking, entourage, electrical equipment | 411 | 2 (wall ladders written as `IfcStair`, below) | the room around the point, on any storey |
+| furniture, casework, furniture systems, specialty equipment, generic models, parking, entourage, electrical equipment | 411 | 2 (wall ladders written as `IfcStair`, section 3) | the room around the point, on any storey |
 | site families | 0 | 0 | the same |
 | plants | 0 | 0 | none |
-| duct and pipe fittings | 1,127 | 5 on their own Level, 38 on another | the same, on the element's own Level alone |
+| duct and pipe fittings | 1,127 | 5 on their own Level, 38 on another | the same, on the element's own Level alone, and none just over a laid floor (below) |
 | plumbing fixtures | 27 | 8, all on another Level | the same |
 | conduit fittings | 0 | 8 | none |
 | air terminals | 0 | 2 | none |
 | lights, electrical and lighting devices, mechanical equipment, sprinklers | 0 | 0 | none |
+
+**The five fittings** (four elements, one of them in both MEP samples) stand 0.13 to 0.29 ft over a floor that's laid 150 mm above the Level, in two rooms. The next fitting over such a floor stands 2.02 ft above it, and it's in the room in Revit's export too. Three elbows as low in an elevator shaft, which has no such floor, are in it. What Revit does there isn't known, so a fitting less than 2 ft over a laid floor stays on its storey.
 
 The site families have their rule from a contributor's Revit 2019 project, where Revit's export has 13 in rooms, and 73 parking spaces ([#2411](https://github.com/DrunkOnJava/rvt-rs/issues/2411)). No plant is in a room there or here, though all 30 here are outside every room, so nothing says what Revit does with one inside.
 
@@ -51,15 +53,15 @@ Elements that rvt-rs and Revit both export and either has in a space:
 
 | project | in Revit's space, before | after | in another, before | after | in one where Revit has none, before | after | in none where Revit has one, before | after |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `rme_basic` 2024 | 546 | 2,266 | 160 | 0 | 10 | 1 | 1,599 | 39 |
-| `rme_advanced` 2024 | 546 | 2,215 | 160 | 0 | 10 | 4 | 1,553 | 44 |
-| BIM4LCA office, concrete, as built | 391 | 440 | 6 | 0 | 0 | 2 | 43 | 0 |
+| `rme_basic` 2024 | 546 | 2,266 | 160 | 0 | 10 | 0 | 1,599 | 39 |
+| `rme_advanced` 2024 | 546 | 2,215 | 160 | 0 | 10 | 0 | 1,553 | 44 |
+| BIM4LCA office, concrete, as built | 391 | 440 | 6 | 0 | 0 | 0 | 43 | 0 |
 | BIM4LCA housing, concrete, as built | 198 | 208 | 0 | 0 | 0 | 0 | 10 | 0 |
 | `rac_advanced` 2026 | 109 | 134 | 0 | 0 | 0 | 0 | 25 | 0 |
 | `rac_basic` 2018 | 0 | 70 | 0 | 0 | 0 | 0 | 71 | 1 |
 | Vitoria 2018 | 0 | 33 | 0 | 0 | 0 | 0 | 33 | 0 |
 | RE1 Architecture | 39 | 39 | 0 | 0 | 0 | 0 | 0 | 0 |
-| all | 1,829 | 5,405 | 326 | 0 | 20 | 7 | 3,334 | 84 |
+| all | 1,829 | 5,405 | 326 | 0 | 20 | 0 | 3,334 | 84 |
 
 `rme_basic` and `rme_advanced` hold much the same model. The 2023 save of `rac_basic` has in each room what Revit 2018's export of the 2018 save has, but for the ceiling.
 
@@ -68,6 +70,6 @@ FULLRUN
 ## 5. What is left
 
 - **Ceilings:** 79 of the 84. Revit's exporter puts one in the one space it bounds (`CeilingExporter`), which rvt-rs doesn't read.
-- **Five fittings of `rme_advanced`** near the top of one space that are in it in Revit's export, and four pipe fittings there and one of `rme_basic` that aren't in the space around them, on their own Level.
-- **Two wall ladders of the office**, families made in the project, that Revit has on the storey.
+- **Five fittings of `rme_advanced`** near the top of one space, which are in it in Revit's export.
+- **Why a fitting just over a laid floor is in no room** in Revit's export, and how far up that goes: between 0.29 and 2.02 ft nothing says.
 - **An element on a release from 2015 to 2022** is held to two Revit 2018 exports only, and to what @WallanceLee measures on a Revit 2019 project.
