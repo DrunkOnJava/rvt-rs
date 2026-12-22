@@ -259,6 +259,13 @@ const COVERAGE: &[(&str, Coverage)] = &[
         },
     ),
     (
+        "native_landing_soffit_join",
+        Recorded {
+            readers: &["landing_lines", "native_landing", "native_landing_type"],
+            rules: &["agreeing", "native"],
+        },
+    ),
+    (
         "partition_area_boundary_lines",
         Recorded {
             readers: &["area_boundary_lines"],

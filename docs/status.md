@@ -1162,12 +1162,18 @@ landing type's `m_thickness`, the type its own element record names. On
 the BIM4LCA office all 21 monolithic landings on each file are slabs with
 Revit's top and outline, and the office's slab outlines within 0.01 ft of
 Revit's go from 40 to 60 of 63. Revit's underside also follows a flight's
-soffit where the flight meets the landing, which is drawn flat: the slabs
-are 100.4% to 104.7% of Revit's volume
+soffit where the flight meets the landing, drawn flat until 2026-12-21, when
+the slabs were 100.4% to 104.7% of Revit's volume
 (`reports/element-framing/RE-214-landing-slabs.md`). Its addendum draws the
 office's one landing that is not monolithic, beside its spiral run, as the
 tread it is: its native outline loop, arc and all, one run tread thick,
 Revit's body to 0.0000022 ft (RE-214 §7).
+
+Since 2026-12-21 (#2258, by shifatrHtH) the underside of a monolithic landing
+follows the soffits of the two straight flights that meet it. All 51 such
+landings of the four BIM4LCA office files are Revit's body, to 0.000004 ft in the
+written IFC, and no other model Measure reads has one. A landing met by another number
+of flights, or whose joined shell does not close, keeps the flat underside.
 
 **RE-220 (2026-10-25)** gives the project, site and building the
 GlobalIds the file stores, which Revit's export writes: under the project
@@ -1458,6 +1464,21 @@ model Measure holds with a Revit export has a foundation or a bracing, so
 neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
+
+**RE-517 (2026-12-21)** ends a beam where the mesh Revit saved for it ends, on
+Revit 2023 to 2027 (#1839). Revit cuts a beam back where it joins a column or
+another beam, and rvt-rs drew it to the end of its location line. Where the
+beam's saved mesh is one closed piece, of the beam's own section and cut square,
+its ends move to the mesh's and its record says `BodyEndsSource`; its line, its
+section and its `Length` stay. All 300 beams drawn along their line on the ten
+BIM4LCA models with beams end where Revit's do; on Autodesk's samples (local
+only) the beams and members with Revit's extents go from 555 to 941 of 942 on
+Snowdon Towers Structural and from 216 to 340 of 372 on `rst_basic`, and none is
+further from Revit's than before. On `rst_basic` 14 braces whose saved mesh has a
+gap keep their old ends. Saves of 2015 to 2022 are as before, and no model here
+has a concrete frame whose columns stand at an angle to its beams, the case #1839
+was reported on
+(`reports/element-framing/RE-517-beam-ends-from-the-saved-mesh.md`).
 
 **RE-507 (2026-12-06)** writes a framing instance whose stored structural
 usage is 12 as an `IfcMember` with `BRACE` on the occurrence and its type (on

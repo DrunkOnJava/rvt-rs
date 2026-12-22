@@ -209,6 +209,14 @@ fn flatten(prefix: &str, value: &Fv, depth: usize, out: &mut Vec<(String, String
                 }
             }
         }
+        Fv::Pointer(fields) => {
+            let state = if fields[2].as_u64() == Some(0) {
+                "ptrnull"
+            } else {
+                "ptrset"
+            };
+            out.push((prefix.to_string(), state.to_string()));
+        }
         Fv::Object(members) => {
             if let Some(token) = members.get("pointer_token") {
                 let state = if token.as_u64() == Some(0) {
