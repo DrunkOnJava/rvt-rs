@@ -50,6 +50,7 @@ import ifcopenshell
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ifc_common import ITEM_FAILURES, report_lost_items  # noqa: E402
 from mesh_bodies_vs_ifc import meshes, volume  # noqa: E402
 
 RIGHT_FT, RIGHT_SHARE = 2e-3, 1e-3
@@ -72,10 +73,15 @@ def bodies(path, tags=None):
         tags = {element.Tag for element in elements if element.Tag}
     tags = sorted(tags)
     batches = math.ceil(len(tags) / BATCH)
+    parts = []
+    # By instance id, which the other export's instances share.
+    ITEM_FAILURES.clear()
     for first in range(batches):
         # Every so many Tags: the heavy bodies of one family follow one another.
-        for tag, (kind, _, triangles) in meshes(path, tags=set(tags[first::batches]), model=model).items():
+        batch = meshes(path, tags=set(tags[first::batches]), model=model, parts_read=parts)
+        for tag, (kind, _, triangles) in batch.items():
             yield tag, kind, triangles
+    report_lost_items(f"meshes {os.path.basename(path)}", parts)
 
 
 def measures(triangles):
