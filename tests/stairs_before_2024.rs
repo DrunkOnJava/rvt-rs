@@ -7,16 +7,17 @@
 //! (tools/fetch-autodesk-samples.sh). Skips when absent.
 
 use rvt::RevitFile;
+use rvt::ifc::entities::IfcEntity;
 use rvt::ifc::step_writer::write_step;
-use rvt::ifc::{ExportOptions, run_export};
+use rvt::ifc::{ExportOptions, IfcModel, run_export};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// The names of a stair's parts, and whether it has a body of its own.
 type Stair = (Vec<String>, bool);
 
-/// The stairs of `file`'s export, by name.
-fn stairs(file: &str) -> Option<BTreeMap<String, Stair>> {
+/// The model of `file`'s export.
+fn model(file: &str) -> Option<IfcModel> {
     let Some(dir) = std::env::var_os("RVT_SAMPLE_PROJECTS_DIR").map(PathBuf::from) else {
         eprintln!("skipping: RVT_SAMPLE_PROJECTS_DIR is unset");
         return None;
@@ -28,7 +29,12 @@ fn stairs(file: &str) -> Option<BTreeMap<String, Stair>> {
     }
     let mut rf = RevitFile::open(&path).expect("open");
     let export = run_export(&mut rf, &ExportOptions::default()).expect("export");
-    let step = write_step(&export.model);
+    Some(export.model)
+}
+
+/// The stairs of `file`'s export, by name.
+fn stairs(file: &str) -> Option<BTreeMap<String, Stair>> {
+    let step = write_step(&model(file)?);
     let lines: BTreeMap<&str, &str> = step
         .lines()
         .filter_map(|line| line.strip_prefix('#')?.split_once('='))
@@ -97,4 +103,38 @@ fn rac_basic_2023_stairs_hold_their_landing_and_railings() {
         "Railing:SH_1100mm:665711".to_string(),
     ];
     assert_eq!(stairs[assembled], (parts.to_vec(), false));
+}
+
+/// A flight and a landing are on their stair's storey, whatever Level their own base or top
+/// is at.
+#[test]
+fn rac_basic_2023_flights_and_landings_are_on_their_stairs_storey() {
+    let Some(model) = model("2023-racbasicsampleproject.rvt") else {
+        return;
+    };
+    let element = |index: usize| match model.entities.get(index) {
+        Some(IfcEntity::BuildingElement {
+            ifc_type,
+            storey_index,
+            ..
+        }) => Some((ifc_type.as_str(), *storey_index)),
+        _ => None,
+    };
+    let mut held = 0;
+    for entity in &model.entities {
+        let IfcEntity::Aggregate { whole, parts } = entity else {
+            continue;
+        };
+        let Some(("IFCSTAIR", storey)) = element(*whole) else {
+            continue;
+        };
+        assert!(storey.is_some());
+        for (kind, own) in parts.iter().filter_map(|part| element(*part)) {
+            if matches!(kind, "IFCSTAIRFLIGHT" | "IFCSLAB") {
+                assert_eq!(own, storey, "{kind}");
+                held += 1;
+            }
+        }
+    }
+    assert_eq!(held, 4);
 }
