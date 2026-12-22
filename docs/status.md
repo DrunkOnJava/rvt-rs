@@ -1485,6 +1485,14 @@ neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
 
+**RE-522 (2026-12-21)** takes a column out of a wall whose own native record holds a
+cut pair with it (#1194). rvt-rs drew such a wall through the column. On the BIM4LCA
+office's four Revit 2024 files Revit does so on all 631 such pairs whose bodies
+share any space, and the rule gives 193 more walls Revit's shape and brings 120
+nearer. It rests on that one building (`docs/one-project-rules.md`), and leaves
+alone a wall or a column that is no plain block
+(`reports/element-framing/RE-522-columns-cut-walls.md`).
+
 **RE-520 (2026-12-21)** takes a wall of one layer from the mesh Revit saved for it
 (#1474). For such a wall that mesh is the body Revit's export writes; for a wall
 of several layers it often is not, since the export cuts the layers one by one at
