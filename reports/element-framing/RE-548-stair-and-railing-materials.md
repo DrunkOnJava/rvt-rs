@@ -42,6 +42,8 @@ What the type lists isn't enough. On Snowdon one railing is too short for the gl
 
 **A floor, roof or foundation slab** has its type's layers in its materials whether or not they add up to its box. They don't on a sloped one. The layers aren't placed there, so its glTF body isn't split. A floor's or pad's layer in its category's material, where the object styles give none, is `<Unnamed>`. Where the category's graphics styles name one (RE-206), it's that, now on Revit 2015 to 2023 too: the one plain wall of Einhoven (Revit 2023, with no export of Revit's own) is in "Default Wall".
 
+**A roof whose layers slope has none before Revit 2024.** Revit 2018's own IFC4 export of `rac_basic` gives such a roof the material of its structural layer alone, and Revit 2024's gives the same roof all four. What the exporters between them do isn't known. Their exports of floors don't disagree.
+
 **A wall that is a panel of a curtain wall** is an `IfcCurtainWall` in Revit's export, with a constituent for each layer of its wall type.
 
 A part of a stair or railing whose material is unset is `<Unnamed>` in Revit's exports from 2024 on. No export of an older file at hand shows one, and it adds nothing there. Where the balusters, hand rails or supports of a railing have none and the object styles give their category one, what Revit writes isn't measured, and the railing is left without.
@@ -52,7 +54,7 @@ The rule was found on six projects and holds on all 19, on releases from 2018 to
 
 The full measurement covers this change with RE-547 and RE-550 and is in RE-550 §4.
 
-Revit splits 18 of these roofs and 3 floors into pieces and gives each piece the material. rvt-rs draws them whole and gives it to the whole, so the scorer counts them as different. On 19 the pieces have exactly what rvt-rs gives the whole. On `rac_basic` 2018's they also have the roof's two membranes, which have no thickness, and one of the housing's has a type whose layers rvt-rs doesn't read. 11 of the 18 roofs had none before, as in Revit's export of the whole.
+Revit splits 16 roofs and 3 floors into pieces and gives each piece the material. rvt-rs draws them whole and gives it to the whole, so the scorer counts them as different. On 17 the pieces have exactly what rvt-rs gives the whole. On `rac_basic` 2018's they also have the roof's two membranes, which have no thickness, and one of the housing's has a type whose layers rvt-rs doesn't read. 9 of the 16 roofs had none before, as in Revit's export of the whole.
 
 ## 4. What is left
 
@@ -60,3 +62,4 @@ Revit splits 18 of these roofs and 3 floors into pieces and gives each piece the
 - The stairs of `rme_basic` and `rme_advanced`, the same 8 in each, which are from before component stairs and hold no such parts.
 - 20 walls of the BIM4LCA office with a layer in its category's material, where that has none. Revit gives them an `<Unnamed>` for it.
 - A deck under a floor's layers with no thickness of its own (`modelo_bim`, one floor).
+- Four sloped roofs of files from before Revit 2024: two of Vitoria and one each of `rac_basic` 2018 and `modelo_bim`.
