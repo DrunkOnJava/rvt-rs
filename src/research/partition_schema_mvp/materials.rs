@@ -401,13 +401,14 @@ pub(super) fn attach_unnamed_materials(
 
 /// Give each family instance that has a Structural Material of its own that one, in place of
 /// its type's, where its type draws in nothing else
-/// ([`crate::native_instance_materials::structural_material_types`], RE-547): Revit's exports
-/// write it for 1,446 of 1,446 such elements of five projects.
-pub(super) fn attach_own_structural_materials(
+/// ([`crate::native_instance_materials::structural_types`], RE-547): Revit's exports write
+/// it for 1,446 of 1,446 such elements of five projects. A wall foundation is given its
+/// type's.
+pub(super) fn attach_structural_materials(
     rf: &mut RevitFile,
     elements: [&mut Vec<DecodedElement>; 2],
 ) {
-    use crate::native_instance_materials as own;
+    use crate::native_instance_materials as structural;
     let type_of = |element: &DecodedElement| {
         element.fields.iter().find_map(|(name, value)| match value {
             InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => Some(u64::from(*id)),
@@ -418,34 +419,35 @@ pub(super) fn attach_own_structural_materials(
         .iter()
         .flat_map(|elements| elements.iter().filter_map(type_of))
         .collect();
-    let Ok(types) = own::structural_material_types(rf, &types) else {
+    let Ok(types) = structural::structural_types(rf, &types) else {
         return;
     };
     let instances: BTreeSet<u64> = elements
         .iter()
         .flat_map(|elements| elements.iter())
-        .filter(|element| type_of(element).is_some_and(|id| types.contains(&id)))
+        .filter(|element| type_of(element).is_some_and(|id| types.by_parameter.contains(&id)))
         .filter_map(|element| element.id.map(u64::from))
         .collect();
-    let Ok(materials) = own::own_structural_materials(rf, &instances) else {
+    let Ok(own) = structural::own_structural_materials(rf, &instances) else {
         return;
     };
     let records = crate::partition_materials::material_records(rf);
     for element in elements.into_iter().flatten() {
-        let name = element
+        let material = element
             .id
-            .and_then(|id| materials.get(&u64::from(id)))
-            .and_then(|material| records.get(material))
-            .map(|material| material.name.clone());
-        if let Some(name) = name {
+            .and_then(|id| own.get(&u64::from(id)))
+            .or_else(|| types.foundations.get(&type_of(element)?))
+            .and_then(|material| records.get(material));
+        if let Some(material) = material {
             // An unset type map is taken for a type without geometry (RE-84), which this
             // one isn't.
             element.fields.retain(|(field, _)| {
                 field != TYPE_MATERIAL_FIELD && field != TYPE_WITHOUT_GEOMETRY_FIELD
             });
-            element
-                .fields
-                .push((TYPE_MATERIAL_FIELD.into(), InstanceField::String(name)));
+            element.fields.push((
+                TYPE_MATERIAL_FIELD.into(),
+                InstanceField::String(material.name.clone()),
+            ));
         }
     }
 }

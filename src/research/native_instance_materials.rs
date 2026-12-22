@@ -19,14 +19,13 @@ use std::collections::{BTreeMap, BTreeSet};
 /// `STRUCTURAL_MATERIAL_PARAM`, the BuiltInParameter of a structural member's material.
 const STRUCTURAL_MATERIAL: i64 = -1_005_500;
 
-/// The fields [`structural_material_types`] and [`own_structural_materials`] read.
+/// The fields [`structural_types`] and [`own_structural_materials`] read.
 fn structural_material_fields(_: &str) -> Option<&'static [&'static str]> {
     Some(&[
         "m_id",
         "m_params",
-        "m_paramId",
-        "m_elemId",
         "m_geomTag2MaterialId",
+        "m_renderStyleId",
     ])
 }
 
@@ -47,55 +46,72 @@ fn structural_material(graph: &ObjectGraph) -> Option<i64> {
     identifier_i64(value.get("m_elemId")?)
 }
 
-/// What [`structural_material`] gives of each of `ids`, those of root class `class`, that
-/// `keep` also takes.
-fn structural_materials(
+/// Where the types of structural elements take their material from (RE-547).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct StructuralTypes {
+    /// The family types that draw everything in their Structural Material: every value of
+    /// the type's material map is the parameter's, unset ones included. An instance may have
+    /// its own.
+    pub by_parameter: BTreeSet<u64>,
+    /// The wall foundation types, with the material each is drawn in.
+    pub foundations: BTreeMap<u64, u32>,
+}
+
+/// Those of `types` that take their material from one place (RE-547).
+pub fn structural_types(
     rf: &mut RevitFile,
-    ids: &BTreeSet<u64>,
-    class: &str,
-    keep: impl Fn(&ObjectGraph, i64) -> bool,
-) -> anyhow::Result<BTreeMap<u64, i64>> {
-    let mut out = BTreeMap::new();
-    if ids.is_empty() {
-        return Ok(out);
+    types: &BTreeSet<u64>,
+) -> anyhow::Result<StructuralTypes> {
+    let mut found = StructuralTypes::default();
+    if types.is_empty() {
+        return Ok(found);
     }
     let options = native_document::Options {
-        selected_ids: ids.clone(),
+        selected_ids: types.clone(),
         graph_fields: Some(structural_material_fields),
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
     native_document::extract_graphs(rf, &options, |record| {
-        if record.class_name.as_deref() == Some(class) {
-            if let Some(graph) = record.graph.as_ref() {
-                let value = structural_material(graph).filter(|value| keep(graph, *value));
-                out.extend(value.map(|value| (record.identity.element_id, value)));
+        let id = record.identity.element_id;
+        let Some((graph, root)) = record
+            .graph
+            .as_ref()
+            .and_then(|graph| Some((graph, &graph.objects.first()?.fields)))
+        else {
+            return Ok(());
+        };
+        match record.class_name.as_deref() {
+            Some("FamilySymbol") => {
+                let map = root
+                    .get("m_geomTag2MaterialId")
+                    .and_then(|map| map.as_array());
+                let one = structural_material(graph).is_some_and(|value| {
+                    map.is_some_and(|map| {
+                        !map.is_empty()
+                            && map.iter().all(|entry| {
+                                entry.get("second").and_then(identifier_i64) == Some(value)
+                            })
+                    })
+                });
+                if one {
+                    found.by_parameter.insert(id);
+                }
             }
+            Some("ContFootingType") => {
+                let material = root
+                    .get("m_renderStyleId")
+                    .and_then(identifier_i64)
+                    .and_then(|material| u32::try_from(material).ok());
+                found
+                    .foundations
+                    .extend(material.map(|material| (id, material)));
+            }
+            _ => {}
         }
         Ok(())
     })?;
-    Ok(out)
-}
-
-/// Those of `types` that draw all their geometry in their own Structural Material (RE-547):
-/// every value of the type's material map is the parameter's, unset ones included.
-pub fn structural_material_types(
-    rf: &mut RevitFile,
-    types: &BTreeSet<u64>,
-) -> anyhow::Result<BTreeSet<u64>> {
-    let types = structural_materials(rf, types, "FamilySymbol", |graph, value| {
-        let map = graph
-            .objects
-            .first()
-            .and_then(|root| root.fields.get("m_geomTag2MaterialId")?.as_array());
-        map.is_some_and(|map| {
-            !map.is_empty()
-                && map
-                    .iter()
-                    .all(|entry| entry.get("second").and_then(identifier_i64) == Some(value))
-        })
-    })?;
-    Ok(types.into_keys().collect())
+    Ok(found)
 }
 
 /// The Structural Material each of `instances` has of its own, by the instance's ElementId
@@ -104,11 +120,28 @@ pub fn own_structural_materials(
     rf: &mut RevitFile,
     instances: &BTreeSet<u64>,
 ) -> anyhow::Result<BTreeMap<u64, u32>> {
-    let own = structural_materials(rf, instances, "FamilyInstance", |_, value| value > 0)?;
-    Ok(own
-        .into_iter()
-        .filter_map(|(id, material)| Some((id, u32::try_from(material).ok()?)))
-        .collect())
+    let mut own = BTreeMap::new();
+    if instances.is_empty() {
+        return Ok(own);
+    }
+    let options = native_document::Options {
+        selected_ids: instances.clone(),
+        graph_fields: Some(structural_material_fields),
+        releases: native_document::NATIVE_RELEASES,
+        ..native_document::Options::default()
+    };
+    native_document::extract_graphs(rf, &options, |record| {
+        if record.class_name.as_deref() == Some("FamilyInstance") {
+            let material = record
+                .graph
+                .as_ref()
+                .and_then(structural_material)
+                .and_then(|material| u32::try_from(material).ok());
+            own.extend(material.map(|material| (record.identity.element_id, material)));
+        }
+        Ok(())
+    })?;
+    Ok(own)
 }
 
 /// The materials among the instance parameter values of each of

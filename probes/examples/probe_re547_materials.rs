@@ -5,8 +5,8 @@
 //! Counts only, no name or value of the file:
 //!
 //! - `materials <n> shaded=<n>`: the materials read, and those with a colour;
-//! - `types <n> structural=<n>`: the family types placed, and those that draw everything in
-//!   their own Structural Material;
+//! - `types <n> structural=<n> foundations=<n>`: the family types placed, those that draw
+//!   everything in their own Structural Material, and the wall foundation types;
 //! - `instances <n> own=<n>`: the family instances of those last types, and those with a
 //!   Structural Material of their own.
 //!
@@ -18,9 +18,7 @@
 
 use rvt::RevitFile;
 use rvt::research::native_document::{NATIVE_RELEASES, Options, extract_graphs};
-use rvt::research::native_instance_materials::{
-    own_structural_materials, structural_material_types,
-};
+use rvt::research::native_instance_materials::{own_structural_materials, structural_types};
 use rvt::research::partition_materials::material_records;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -40,13 +38,21 @@ fn main() -> anyhow::Result<()> {
     );
     // The type each family instance is of.
     let mut type_of: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut foundations: BTreeSet<u64> = BTreeSet::new();
     let options = Options {
-        selected_classes: BTreeSet::from(["FamilyInstance".to_string()]),
+        selected_classes: ["FamilyInstance", "ContFootingType"]
+            .map(str::to_string)
+            .into(),
         graph_fields: Some(|_| Some(&["m_id", "m_masterSymbolId"])),
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
     extract_graphs(&mut rf, &options, |record| {
+        let id = record.identity.element_id;
+        if record.class_name.as_deref() == Some("ContFootingType") {
+            foundations.insert(id);
+            return Ok(());
+        }
         let master = record
             .graph
             .as_ref()
@@ -55,15 +61,21 @@ fn main() -> anyhow::Result<()> {
                 let id = id.get("m_id")?;
                 id.get("m_id64").or_else(|| id.get("m_id"))?.as_u64()
             });
-        type_of.extend(master.map(|master| (record.identity.element_id, master)));
+        type_of.extend(master.map(|master| (id, master)));
         Ok(())
     })?;
-    let types: BTreeSet<u64> = type_of.values().copied().collect();
-    let structural = structural_material_types(&mut rf, &types)?;
-    println!("types {} structural={}", types.len(), structural.len());
+    let mut types: BTreeSet<u64> = type_of.values().copied().collect();
+    let placed = types.len();
+    types.extend(foundations);
+    let found = structural_types(&mut rf, &types)?;
+    println!(
+        "types {placed} structural={} foundations={}",
+        found.by_parameter.len(),
+        found.foundations.len()
+    );
     let instances: BTreeSet<u64> = type_of
         .iter()
-        .filter(|(_, master)| structural.contains(master))
+        .filter(|(_, master)| found.by_parameter.contains(master))
         .map(|(id, _)| *id)
         .collect();
     let own = own_structural_materials(&mut rf, &instances)?;
