@@ -316,6 +316,8 @@ enum ElementTail {
     /// `Tag, NumberOfRisers, NumberOfTreads, RiserHeight,
     /// TreadLength, PredefinedType` — `IfcStairFlight`. Arity 13.
     StairFlight,
+    /// `Tag, AssemblyPlace, PredefinedType` — `IfcElementAssembly`. Arity 10.
+    Assembly,
 }
 
 /// Which tail an emitted STEP entity name takes.
@@ -338,6 +340,7 @@ fn element_tail_for(ifc_upper: &str) -> ElementTail {
         "IFCSPACE" => ElementTail::Space,
         "IFCREINFORCINGBAR" => ElementTail::ReinforcingBar,
         "IFCSTAIRFLIGHT" => ElementTail::StairFlight,
+        "IFCELEMENTASSEMBLY" => ElementTail::Assembly,
         _ => ElementTail::TagPredefined,
     }
 }
@@ -892,6 +895,8 @@ fn element_attribute_tail(
         ElementTail::Space => format!("{long_name_quoted},.ELEMENT.,{pt},$"),
         ElementTail::ReinforcingBar => format!("{tag_quoted},$,$,$,$,{pt},$"),
         ElementTail::StairFlight => format!("{tag_quoted},$,$,$,$,{pt}"),
+        // Revit's exports leave where it is put together open (RE-537).
+        ElementTail::Assembly => format!("{tag_quoted},.NOTDEFINED.,{pt}"),
     }
 }
 

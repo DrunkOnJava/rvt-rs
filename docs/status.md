@@ -1574,6 +1574,13 @@ RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elemen
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
+**RE-537 (2026-12-22)** writes each structural beam system and truss as an
+`IfcElementAssembly` holding its beams, from the list in its own record (#1444). On four
+of Autodesk's projects (local exports) the 106 beam systems and 2 trusses hold exactly
+the 868 beams and members Revit's exports give them. Each is on Revit's storey, which its
+beams follow: on `rac_advanced` 23 joists had been two floors up
+(`reports/element-framing/RE-537-beam-systems-and-trusses.md`).
+
 **RE-538 (2026-12-22)** writes each duct system, pipe system and circuit as Revit's IFC4
 exports do: an `IfcDistributionSystem` with Revit's GlobalId, its type's name, its class
 and its ports beside its elements, where it was an `IfcSystem` with a name. On
