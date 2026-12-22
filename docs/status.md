@@ -862,8 +862,8 @@ name. On Snowdon all 7 model texts carry Revit's name
 no storey. A multistory stair takes the Level its base sits at, and its
 railings follow it. The parts of a nested light fixture follow the fixture.
 Slab edges, light fixtures, wall sweeps, generic models, hardscape and
-stairs take the Level their base elevation gives, within a fail-closed
-band. 97 of the 102 are now on Revit's storey and none is on a wrong one
+stairs take the storey their base elevation gives, as every class does since
+RE-553. 97 of the 102 are now on Revit's storey and none is on a wrong one
 (`reports/element-framing/RE-68-remaining-storeys.md`). Its addendum
 (§6, #369) places the 4 plumbing fixtures left over: they take the Level
 their Level objects carry, as Revit does, whatever their base elevation
@@ -1538,6 +1538,13 @@ does where its "Export 2D plan view elements" is on. It's off by default, as the
 contributor's Revit 2019 project both families with such lines have the 10 curves of
 Revit's export each, with the same centres, radii and ends
 (`reports/element-framing/RE-552-site-footprint-lines.md`).
+
+**RE-553 (2026-12-22)** puts an element that's on no Level, such as a ramp, a wall
+foundation, a skylight or a balcony, on the building storey at or below its bottom, or up
+to 0.33 ft above it, and where there's none on the lowest. 281 elements of 19 projects are
+placed so, all on the storey of Revit's own exports. Before, a ramp was on its Base Level's
+storey, and many of the others on none
+(`reports/element-framing/RE-553-storeys-of-elements-on-no-level.md`).
 
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store
