@@ -94,6 +94,7 @@
 //! - [`native_rendered_content`]: Family types whose family is rendered content (RE-202, #355)
 //! - [`native_saved_mesh`]: Tessellation of bounded saved planar and cylindrical BRep faces
 //! - [`native_saved_scene`]: Current native saved-graphics extraction with explicit shared-symbol closure
+//! - [`native_solid_materials`]: What each solid of an element's saved body is drawn in (RE-550)
 //! - [`native_segments`]: Forward-only physical partition markers and continuation groups
 //! - [`native_symbol_cuts`]: The outline a door or window cuts in its host, from the native record of the symbol that draws it (RE-215)
 //! - [`native_stair_materials`]: The materials a stair's runs, landings and supports are drawn in (RE-548)
@@ -164,6 +165,7 @@ pub mod native_rendered_content;
 pub mod native_saved_mesh;
 pub mod native_saved_scene;
 pub mod native_segments;
+pub mod native_solid_materials;
 pub mod native_stair_materials;
 pub mod native_stairs;
 pub mod native_symbol_cuts;

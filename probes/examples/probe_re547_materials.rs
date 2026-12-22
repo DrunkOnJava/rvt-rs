@@ -1,14 +1,11 @@
 //! RE-547 FACT: from Revit 2015 on each material's own `MaterialElem` record holds its name
-//! and shading, and a family instance's own Structural Material, where it has one, takes the
-//! place of its type's.
+//! and shading, and a wall foundation's type names its material in `m_renderStyleId`.
 //!
 //! Counts only, no name or value of the file:
 //!
 //! - `materials <n> shaded=<n>`: the materials read, and those with a colour;
-//! - `types <n> structural=<n> foundations=<n>`: the family types placed, those that draw
-//!   everything in their own Structural Material, and the wall foundation types;
-//! - `instances <n> own=<n>`: the family instances of those last types, and those drawn in a
-//!   Structural Material of their own.
+//! - `declared <n>`: the `MaterialElem` records the file has, each of which should be read;
+//! - `foundation types <n>`: the wall foundation types that name one of them.
 //!
 //! Each element's material is held to Revit's by `tools/re/element_materials_vs_ifc.py`.
 //!
@@ -18,9 +15,9 @@
 
 use rvt::RevitFile;
 use rvt::research::native_document::{NATIVE_RELEASES, Options, extract_graphs};
-use rvt::research::native_instance_materials::{own_structural_materials, structural_types};
+use rvt::research::partition_curtain_materials::foundation_type_materials;
 use rvt::research::partition_materials::material_records;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 fn main() -> anyhow::Result<()> {
     let Some(path) = std::env::args().nth(1) else {
@@ -28,57 +25,25 @@ fn main() -> anyhow::Result<()> {
     };
     let mut rf = RevitFile::open(&path)?;
     let materials = material_records(&mut rf);
-    println!(
-        "materials {} shaded={}",
-        materials.len(),
-        materials
-            .values()
-            .filter(|material| material.appearance.is_some())
-            .count()
-    );
-    // The type each family instance is of.
-    let mut type_of: BTreeMap<u64, u64> = BTreeMap::new();
-    let mut foundations: BTreeSet<u64> = BTreeSet::new();
+    let shaded = materials
+        .values()
+        .filter(|material| material.appearance.is_some())
+        .count();
+    println!("materials {} shaded={shaded}", materials.len());
+    let mut declared: BTreeSet<u64> = BTreeSet::new();
     let options = Options {
-        selected_classes: ["FamilyInstance", "ContFootingType"]
-            .map(str::to_string)
-            .into(),
-        graph_fields: Some(|_| Some(&["m_id", "m_masterSymbolId"])),
+        selected_classes: BTreeSet::from(["MaterialElem".to_string()]),
+        graph_fields: Some(|_| Some(&[])),
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
     extract_graphs(&mut rf, &options, |record| {
-        let id = record.identity.element_id;
-        if record.class_name.as_deref() == Some("ContFootingType") {
-            foundations.insert(id);
-            return Ok(());
-        }
-        let master = record
-            .graph
-            .as_ref()
-            .and_then(|graph| graph.objects.first()?.fields.get("m_masterSymbolId"))
-            .and_then(|id| {
-                let id = id.get("m_id")?;
-                id.get("m_id64").or_else(|| id.get("m_id"))?.as_u64()
-            });
-        type_of.extend(master.map(|master| (id, master)));
+        declared.insert(record.identity.element_id);
         Ok(())
     })?;
-    let mut types: BTreeSet<u64> = type_of.values().copied().collect();
-    let placed = types.len();
-    types.extend(foundations);
-    let found = structural_types(&mut rf, &types)?;
-    println!(
-        "types {placed} structural={} foundations={}",
-        found.by_parameter.len(),
-        found.foundations.len()
-    );
-    let instances: BTreeMap<u64, bool> = type_of
-        .iter()
-        .filter_map(|(id, master)| Some((*id, *found.by_parameter.get(master)?)))
-        .collect();
+    println!("declared {}", declared.len());
     let ids: BTreeSet<u32> = materials.keys().copied().collect();
-    let own = own_structural_materials(&mut rf, &instances, &ids)?;
-    println!("instances {} own={}", instances.len(), own.len());
+    let foundations = foundation_type_materials(&mut rf, &ids)?;
+    println!("foundation types {}", foundations.len());
     Ok(())
 }

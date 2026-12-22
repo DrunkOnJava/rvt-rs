@@ -63,6 +63,15 @@ pub fn scan_curtain_type_materials(
     Ok(out)
 }
 
+/// Each wall foundation type's material, by the type's ElementId: its native
+/// record's `m_renderStyleId`, as a mullion type's (RE-547).
+pub fn foundation_type_materials(
+    rf: &mut RevitFile,
+    materials: &BTreeSet<u32>,
+) -> anyhow::Result<BTreeMap<u32, u32>> {
+    render_styles(rf, &["ContFootingType"], materials)
+}
+
 /// Each mullion and panel type's `m_renderStyleId`, by the type's ElementId,
 /// where it is one of `materials`. Errs where the native record path does not
 /// read the file's release.
@@ -70,12 +79,19 @@ fn native_render_styles(
     rf: &mut RevitFile,
     materials: &BTreeSet<u32>,
 ) -> anyhow::Result<BTreeMap<u32, u32>> {
+    render_styles(rf, &MATERIAL_AT.map(|(name, _)| name), materials)
+}
+
+/// The `m_renderStyleId` of each type whose native class is one of `classes`,
+/// by the type's ElementId, where it is one of `materials`.
+fn render_styles(
+    rf: &mut RevitFile,
+    classes: &[&str],
+    materials: &BTreeSet<u32>,
+) -> anyhow::Result<BTreeMap<u32, u32>> {
     let mut out = BTreeMap::new();
     let options = native_document::Options {
-        selected_classes: MATERIAL_AT
-            .iter()
-            .map(|(name, _)| name.to_string())
-            .collect(),
+        selected_classes: classes.iter().map(|name| name.to_string()).collect(),
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
@@ -87,7 +103,7 @@ fn native_render_styles(
         else {
             return Ok(());
         };
-        if !MATERIAL_AT.iter().any(|(name, _)| root.class_name == *name) {
+        if !classes.contains(&root.class_name.as_str()) {
             return Ok(());
         }
         let material = root

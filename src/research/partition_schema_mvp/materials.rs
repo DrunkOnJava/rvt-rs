@@ -399,58 +399,66 @@ pub(super) fn attach_unnamed_materials(
     }
 }
 
-/// Give each family instance that has a Structural Material of its own that one, in place of
-/// its type's, where its type draws in nothing else
-/// ([`crate::native_instance_materials::structural_types`], RE-547): Revit's exports write
-/// it for 1,471 of 1,471 such elements of six projects. A wall foundation is given its
-/// type's.
-pub(super) fn attach_structural_materials(
-    rf: &mut RevitFile,
-    elements: [&mut Vec<DecodedElement>; 2],
-) {
-    use crate::native_instance_materials as structural;
-    let type_of = |element: &DecodedElement| {
-        element.fields.iter().find_map(|(name, value)| match value {
-            InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => Some(u64::from(*id)),
-            _ => None,
-        })
-    };
-    let types: BTreeSet<u64> = elements
+/// Give each wall foundation the material its type is drawn in
+/// ([`crate::partition_curtain_materials::foundation_type_materials`], RE-547).
+pub(super) fn attach_foundation_materials(rf: &mut RevitFile, products: &mut [DecodedElement]) {
+    if !products
         .iter()
-        .flat_map(|elements| elements.iter().filter_map(type_of))
-        .collect();
-    let Ok(types) = structural::structural_types(rf, &types) else {
+        .any(|product| product.class == "StructuralFoundation")
+    {
         return;
-    };
-    let instances: BTreeMap<u64, bool> = elements
-        .iter()
-        .flat_map(|elements| elements.iter())
-        .filter_map(|element| {
-            let set = types.by_parameter.get(&type_of(element)?)?;
-            Some((element.id.map(u64::from)?, *set))
-        })
-        .collect();
+    }
     let records = crate::partition_materials::material_records(rf);
     let materials = records.keys().copied().collect();
-    let Ok(own) = structural::own_structural_materials(rf, &instances, &materials) else {
+    let Ok(types) = crate::partition_curtain_materials::foundation_type_materials(rf, &materials)
+    else {
         return;
     };
-    for element in elements.into_iter().flatten() {
-        let material = element
-            .id
-            .and_then(|id| own.get(&u64::from(id)))
-            .or_else(|| types.foundations.get(&type_of(element)?))
+    for product in products {
+        let type_id = product.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => Some(*id),
+            _ => None,
+        });
+        let material = type_id
+            .and_then(|type_id| types.get(&type_id))
             .and_then(|material| records.get(material));
         if let Some(material) = material {
-            // An unset type map is taken for a type without geometry (RE-84), which this
-            // one isn't.
-            element.fields.retain(|(field, _)| {
-                field != TYPE_MATERIAL_FIELD && field != TYPE_WITHOUT_GEOMETRY_FIELD
-            });
-            element.fields.push((
-                TYPE_MATERIAL_FIELD.into(),
-                InstanceField::String(material.name.clone()),
-            ));
+            set_type_materials(product, vec![material.name.clone()]);
+        }
+    }
+}
+
+/// Give each family instance the materials its solids are drawn in
+/// ([`crate::native_solid_materials`], RE-550), in place of what its type's map and its
+/// parameters gave: Revit's exports list those for every one of 30,238 elements of 17
+/// projects. A curtain wall's mullions and panels keep their type's or their category's
+/// (RE-166, RE-377).
+pub(super) fn attach_solid_materials(rf: &mut RevitFile, elements: [&mut Vec<DecodedElement>; 4]) {
+    use crate::native_solid_materials::{family_instances, solid_materials};
+    use crate::partition_type_materials::UNNAMED_MATERIAL;
+    let ids: BTreeSet<u64> = elements
+        .iter()
+        .flat_map(|elements| elements.iter())
+        .filter(|element| !CURTAIN_AXES_CLASSES.contains(&element.class.as_str()))
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let found = family_instances(rf, &ids).and_then(|ids| solid_materials(rf, &ids));
+    let Ok(found) = found else {
+        return;
+    };
+    let records = crate::partition_materials::material_records(rf);
+    for element in elements.into_iter().flatten() {
+        let Some(found) = element.id.and_then(|id| found.get(&u64::from(id))) else {
+            continue;
+        };
+        let names: Option<Vec<String>> = found
+            .materials
+            .iter()
+            .map(|id| Some(records.get(id)?.name.clone()))
+            .chain(found.unset.then(|| Some(UNNAMED_MATERIAL.to_string())))
+            .collect();
+        if let Some(names) = names {
+            set_type_materials(element, names);
         }
     }
 }
