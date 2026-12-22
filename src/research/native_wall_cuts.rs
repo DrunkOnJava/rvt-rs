@@ -23,10 +23,7 @@
 
 use crate::graph_value::Fv;
 use crate::native_json::{finite_triple, identifier_i64};
-use crate::{
-    RevitFile, native_document, native_saved_mesh::face, native_saved_mesh::pointer,
-    partition_element_records as per,
-};
+use crate::{RevitFile, native_document, native_saved_mesh::face, native_saved_mesh::pointer};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// An ElementId field in either shape the schema saves it: `m_id64` from
@@ -333,7 +330,10 @@ pub fn rect_opening_boxes(
     let hosts: BTreeSet<u64> = in_face.values().map(|(host, _, _)| *host).collect();
     let lines = wall_location_lines(rf, &hosts)?;
     for (id, (host, low, high)) in in_face {
-        let Some((origin, direction)) = lines.get(&host) else {
+        let Some(WallLine {
+            origin, direction, ..
+        }) = lines.get(&host)
+        else {
             continue;
         };
         let at = |[u, v]: [f64; 2]| {
@@ -360,19 +360,49 @@ fn corner_box(a: [f64; 3], b: [f64; 3]) -> [f64; 6] {
     ]
 }
 
-/// A wall's location line: its `GLine`'s `m_origin` and `m_dirVec`, in feet.
-type LocationLine = ([f64; 3], [f64; 3]);
+/// The steps of a wall's record that leave its elevation a rectangle: all that
+/// the records of the curtain walls have whose opening is one in Revit's
+/// exports of seven files (RE-554).
+const RECTANGLE_STEPS: [&str; 8] = [
+    "BaseWallGStep",
+    "CGridDivideFaceGStep",
+    "CWallGridFaceGStep",
+    "JoinEndGStep",
+    "VCWSplitFaceGStep",
+    "VerticalExtensionOfLayersGStep",
+    "WallJoinTweakGStep",
+    "WallRefPlanesGStep",
+];
 
-/// For each of `walls`, the origin and unit plan direction of the location
-/// line `VWallDriver.m_pCrv` of its record names, where that is one level
-/// `GLine` (a direction with no rise): the frame a Revit 2015 to 2018
-/// rectangular opening's face corners are saved in (RE-456). A wall whose
-/// line is an arc, rises, or is not read is left out.
-fn wall_location_lines(
+/// A wall's location line, a level `GLine`, in feet.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WallLine {
+    /// `m_origin`.
+    pub origin: [f64; 3],
+    /// The unit `m_dirVec`.
+    pub direction: [f64; 3],
+    /// Where it starts and ends, `m_endParams` along it.
+    pub ends: Option<[[f64; 3]; 2]>,
+    /// Whether the record says the wall's elevation is a rectangle: it has no
+    /// step but [`RECTANGLE_STEPS`], so no roof is joined to the wall, nothing
+    /// is cut out of it and its profile isn't an edited one, which has an
+    /// `ExtrusionGStep` in place of `BaseWallGStep`.
+    pub rectangle: bool,
+}
+
+/// For each of `walls`, the location line `VWallDriver.m_pCrv` of its record
+/// names, where that is one level `GLine` (a direction with no rise): the frame
+/// a Revit 2015 to 2018 rectangular opening's face corners are saved in
+/// (RE-456), and as far as a curtain wall's opening reaches (RE-554). A wall
+/// whose line is an arc, rises, or is not read is left out.
+pub fn wall_location_lines(
     rf: &mut RevitFile,
     walls: &BTreeSet<u64>,
-) -> anyhow::Result<BTreeMap<u64, LocationLine>> {
+) -> anyhow::Result<BTreeMap<u64, WallLine>> {
     let mut out = BTreeMap::new();
+    if walls.is_empty() {
+        return Ok(out);
+    }
     let options = native_document::Options {
         selected_ids: walls.clone(),
         releases: native_document::NATIVE_RELEASES,
@@ -397,45 +427,32 @@ fn wall_location_lines(
         if direction[2].abs() > 1e-9 || (length - 1.0).abs() > 1e-6 {
             return Ok(());
         }
-        out.insert(record.identity.element_id, (origin, direction));
+        let at = |along: f64| -> [f64; 3] {
+            std::array::from_fn(|axis| origin[axis] + along * direction[axis])
+        };
+        let ends = match line.fields.get("m_endParams").and_then(Fv::as_array) {
+            Some([start, end]) => match (start.as_f64(), end.as_f64()) {
+                (Some(start), Some(end)) if start.is_finite() && end.is_finite() => {
+                    Some([at(start), at(end)])
+                }
+                _ => None,
+            },
+            _ => None,
+        };
+        let rectangle = graph.objects.iter().all(|object| {
+            let name = object.class_name.as_str();
+            !name.ends_with("GStep") || RECTANGLE_STEPS.contains(&name)
+        });
+        let line = WallLine {
+            origin,
+            direction,
+            ends,
+            rectangle,
+        };
+        out.insert(record.identity.element_id, line);
         Ok(())
     })?;
     Ok(out)
-}
-
-/// The model bounding box of each of `ids` as its partition element record
-/// gives it, `[min_x, min_y, min_z, max_x, max_y, max_z]` in feet: one for
-/// every copy of the record found, in partition order, since an element can
-/// be framed in several partitions. An id with no decodable record is left
-/// out.
-pub fn frame_boxes(rf: &mut RevitFile, ids: &BTreeSet<u64>) -> BTreeMap<u64, Vec<[f64; 6]>> {
-    let mut out: BTreeMap<u64, Vec<[f64; 6]>> = BTreeMap::new();
-    if ids.is_empty() {
-        return out;
-    }
-    let revit = rf.layout_release().unwrap_or(0);
-    let Some(marker) = per::file_bbox_marker(rf, revit) else {
-        return out;
-    };
-    for stream in rf.partition_stream_names() {
-        let Ok(inflated) = rf.inflated_partition(&stream) else {
-            continue;
-        };
-        let buf = inflated.bytes();
-        for span in per::partition_record_chain(buf, &marker) {
-            if !ids.contains(&span.element_id) {
-                continue;
-            }
-            if let Some(frame) =
-                per::decode_frame_as(&stream, buf, span.start, span.element_id as u32, &marker)
-            {
-                out.entry(span.element_id)
-                    .or_default()
-                    .push(frame.bbox_feet);
-            }
-        }
-    }
-    out
 }
 
 /// A 3 by 3 matrix as its rows.

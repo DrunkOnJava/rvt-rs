@@ -39,6 +39,8 @@ mod covering_finish;
 mod curtain_part_materials;
 #[path = "../curtain_wall_doors.rs"]
 mod curtain_wall_doors;
+#[path = "../curtain_wall_openings.rs"]
+mod curtain_wall_openings;
 #[path = "../curtain_walls.rs"]
 mod curtain_walls;
 #[path = "../cut_short_files.rs"]
