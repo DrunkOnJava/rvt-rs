@@ -66,9 +66,9 @@ const FRAME_REASONS: [&str; 12] = [
     "element_record_family_space_without_body",
     "element_record_family_type_draws_nothing",
     "element_record_curtain_host_panel",
+    "element_record_insulation_without_host",
     "element_record_family_instance_in_terrain",
     "element_record_space_bounded_by_link",
-    "element_record_insulation_without_host",
 ];
 
 /// One export of a model, and what its log must show.
