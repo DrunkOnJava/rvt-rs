@@ -1497,10 +1497,21 @@ neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
 
+**RE-533 (2026-12-22)** gives a duct's or pipe's port the direction Revit's export
+gives it. Of a join's two connectors the one of the element with the lower ElementId
+decides, a duct's or pipe's own direction first, and an Exhaust Air port is
+`SOURCEANDSINK` only where no air flows through it. Against Revit's exports of
+`rme_basic`, `rme_advanced` and Snowdon Towers HVAC and Plumbing (all local only), 96 of
+31,684 such ports have another direction, down from 1,608 (#834,
+`reports/element-framing/RE-533-port-directions-of-a-join.md`).
+
 **RE-528 (2026-12-22)** exports MEP spaces, which every export left out. A Revit
 Space is a room's record in a category of its own, so it is read as a room is. On
 Autodesk's `rme_basic` and `rme_advanced` they are the 87 spaces of Revit's own
-exports, by GlobalId, with Revit's numbers, names and storeys. Revit's exports put
+exports, by GlobalId, with Revit's numbers, names and storeys. A space whose record
+names a linked model among what bounds it is left out, as Revit's exports leave out all
+204 of five MEP files that link their architecture, and counted
+(`element_record_space_bounded_by_link`). Revit's exports put
 some elements in a space where a room lies in the same place, and which it chooses
 wasn't found, so elements still go into rooms alone
 (`reports/element-framing/RE-528-mep-spaces.md`).
