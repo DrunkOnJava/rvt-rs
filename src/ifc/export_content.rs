@@ -118,6 +118,20 @@ pub struct TypedProductionAppend {
     /// lists do not settle which is real, by reason (RE-371, #1524). Counted
     /// in `exported.port_joins_left_out`.
     pub port_joins_left_out: BTreeMap<String, usize>,
+    /// The joins of a conduit or cable tray with equipment (RE-526), written only
+    /// where the equipment's connector has a port.
+    pub carrier_joins: std::collections::BTreeSet<CarrierJoin>,
+}
+
+/// One end of a join between two connectors: its element's entity, ElementId and
+/// connector index.
+pub type ConnectorEnd = (usize, u32, u32);
+
+/// A conduit or cable tray joined to an element that is not one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CarrierJoin {
+    pub carrier: ConnectorEnd,
+    pub equipment: ConnectorEnd,
 }
 
 /// What a quality mode allows the document exporter to emit.
@@ -2241,25 +2255,36 @@ pub fn append_typed_production_elements(
             if !takes_ports(entity) || !takes_ports(other) {
                 continue;
             }
-            // RE-526: where a conduit or cable tray meets equipment Revit's exports
-            // write neither side's port nor the join.
-            match (is_cable_carrier(entity), is_cable_carrier(other)) {
-                (true, false) => {
-                    carriers_at_equipment.insert((id, index));
-                    continue;
-                }
-                (false, true) => {
-                    carriers_at_equipment.insert((other_id, other_index));
-                    continue;
-                }
-                _ => {}
-            }
             let mut ends = [(entity, id, index), (other, other_id, other_index)];
             ends.sort();
+            // RE-526: Revit's exports write a conduit's or cable tray's join with
+            // equipment, and either side's port, only where the equipment's connector
+            // is an electrical one, which is read with the instances' ports.
+            let join = match ends.map(|(element, ..)| is_cable_carrier(element)) {
+                [true, false] => Some(CarrierJoin {
+                    carrier: ends[0],
+                    equipment: ends[1],
+                }),
+                [false, true] => Some(CarrierJoin {
+                    carrier: ends[1],
+                    equipment: ends[0],
+                }),
+                _ => None,
+            };
+            if let Some(CarrierJoin {
+                carrier: (_, id, index),
+                ..
+            }) = join
+            {
+                carriers_at_equipment.insert((id, index));
+            }
             if kept((id, index)) == Some((other_id, other_index))
                 && kept((other_id, other_index)) == Some((id, index))
             {
-                connections.insert(ends);
+                match join {
+                    Some(join) => out.carrier_joins.insert(join),
+                    None => connections.insert(ends),
+                };
             } else {
                 conflicting.insert(ends);
             }
