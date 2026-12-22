@@ -4,7 +4,7 @@
 **Issues:** #2426 (a contributor holds what the faces of an element name to the materials in Revit's own export); follows RE-82 (a family type's material map), RE-200 (an instance's material parameters), RE-547 (a material's name) and RE-548 (stairs, railings and layers)
 **Artefacts:** 19 projects with Revit's own export of each: Autodesk's `rac_basic` (2018 and 2024), `rac_advanced`, `rme_basic`, `rme_advanced`, `rst_basic` (2024 and 2026) and `rst_advanced` (2019), Snowdon Towers Architectural and Structural, the BIM4LCA office and housing, Core Interior, RE1 Architecture, 255ribeiro's four and BIM-Speed's Vitoria (2018). The exports of Autodesk's samples and of Snowdon are local only
 **Probe:** `probes/examples/probe_re550_solid_materials.rs`. **Scorer:** `tools/re/element_materials_vs_ifc.py`
-**Status:** Positive. With RE-547 and RE-548, 46,107 of the 46,237 elements of 19 projects have exactly Revit's materials, 99.7 %, where 43,061 had, 93.1 %. Of the 14,531 family elements this reads, 14,516 have them.
+**Status:** Positive. With RE-547 and RE-548, 46,106 of the 46,237 elements of 19 projects have exactly Revit's materials, 99.7 %, where 43,061 had, 93.1 %. Of the 14,531 family elements this reads, 14,516 have them.
 
 ## 1. What was missing
 
@@ -51,35 +51,41 @@ Elements in rvt-rs's export and in Revit's, and those with exactly Revit's mater
 | Core Interior | 854 | 836 | 854 |
 | RE1 Architecture | 73 | 72 | 73 |
 | Vitoria 2018 | 1,314 | 1,214 | 1,308 |
-| `modelo_bim` 2023 | 37 | 31 | 36 |
+| `modelo_bim` 2023 | 37 | 31 | 35 |
 | `Exemplo_data` 2023 | 37 | 36 | 36 |
 | `teste_export_2025` | 8 | 7 | 7 |
 | `Projeto1` | 2 | 2 | 2 |
-| all | 46,237 | 43,061 | 46,107 |
+| all | 46,237 | 43,061 | 46,106 |
 
-Of the family elements that aren't parts of a curtain wall, all but one of those in the exports are read. 14,516 of 14,531 have Revit's materials. 32 of them are coverings that Revit gives none. The other 15 are 12 solar panels in Revit 2018's export of `rac_basic`, which lists three of the five materials that Revit 2024's export of the same panels lists, and rvt-rs with it; two potted plants, whose plant is a nested part that isn't read; and a door with a solid Revit doesn't draw.
+Of the family elements that aren't parts of a curtain wall, all but one of those in the exports are read. 14,516 of 14,531 have Revit's materials. 32 of them are coverings that Revit gives none. The other 15 are 12 solar panels in Revit 2018's export of `rac_basic`; two potted plants, whose plant is a nested part that isn't read; and a door with a solid Revit doesn't draw.
 
-No element that had Revit's materials has others now, but for the 11 roofs of RE-548 that Revit splits into pieces.
+The 12 panels are drawn at another level of detail there, not in other materials. Revit 2018's export lists three materials for each, where Revit 2024's lists five. Read at Medium, the file gives those three, and then all 303 of its family elements that are in the export have Revit 2018's materials. At Fine 291 do. So that export was made from a view at Medium, where the panels' cells and rack aren't drawn. rvt-rs reads every element at Fine, as Revit's exporter does where no view says otherwise.
 
-The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51089131523)) scores the elements that Revit gives materials:
+No element that had Revit's materials has others now, but for 9 roofs that Revit splits into pieces (RE-548).
+
+The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51106144949)) scores the elements that Revit gives materials:
 
 | models | elements | before | after |
 |---|---:|---:|---:|
-| 42 reference models, some of them among the 19 | 54,609 | 50,185 | 54,421 |
-| 18 held-out models, scored as counts and never looked at | 3,918 | 3,127 | 3,797 |
+| 42 reference models, some of them among the 19 | FINALA |
+| 15 held-out models, scored as counts | FINALB |
 
-None of the 60 has fewer than before. On Vitoria the run counts 54 as different that aren't: Revit 2018's exporter writes ` <Unnamed>`, with a space in front. `element_materials_vs_ifc.py` drops the space from this change on, and Vitoria's are 546 of 546.
+None of these rules was made on a model of the second row. Three more held-out models are left out of it: `modelo_bim` and `teste_export_2025` are among the 19, and Vitoria is another state of one of them. None of the 60 has fewer than before.
+
+`element_materials_vs_ifc.py` and `layer_sets_vs_ifc.py` drop the white space around a material's name from this change on. Revit 2018's exporter writes ` <Unnamed>`, with a space in front, and later ones don't.
 
 Every material that Revit's exports style has Revit's colour and transparency there, 867 of 867, where 834 had.
+
+One stair flight in each of the office's four files is in a grating, which is 66 % see-through in Revit's export, and so in the GLB.
 
 An export takes as long as before, and more memory: on the BIM4LCA office 1,350 MB at its peak, where it was 1,120.
 
 ## 5. What is left
 
-Of the 130 elements left:
+Of the 131 elements left:
 
-- 38 glass panels and the 12 solar panels of `rac_basic` 2018, where Revit 2018's exporter and Revit 2024's differ;
-- 21 roofs and floors that Revit splits into pieces (RE-548);
+- 38 glass panels of `rac_basic` 2018 that Revit 2018 has in `<Unnamed>` and Revit 2024 in glass, and its 12 solar panels, drawn at Medium there;
+- 19 roofs and floors that Revit splits into pieces, and 4 sloped roofs of files from before Revit 2024 (RE-548);
 - 20 walls with a layer without a material, 16 stairs and parts of stairs from before component stairs, and a landing (RE-548);
 - 8 wall sweeps of `rac_advanced`. Its export gives them a material, where Revit's exports of two other projects give 267 sweeps none, so rvt-rs gives none;
-- 14 others: the two plants and the door named above; two roofs whose type's layers rvt-rs doesn't read, and one of which Revit 2018 lists one layer alone; four floors with a deck or a membrane that has no thickness; two pads and a foundation slab of `rac_basic` 2018 that get none; and a wall that Revit gives its default material.
+- 13 others: the two plants and the door named above; two roofs whose type's layers rvt-rs doesn't read; four floors with a deck or a membrane that has no thickness; two pads and a foundation slab of `rac_basic` 2018 that get none; and a wall that Revit gives its default material.

@@ -729,7 +729,7 @@ that Revit's exports of 18 files style have Revit's colour and transparency
 those of stairs' runs, landings and supports, of railings, and of floors, roofs and
 foundation slabs whose layers don't fill their box, and **RE-550** gives a family
 element the material of each of its solids, paint included, as Revit's export does.
-With the three, 46,107 of the 46,237 elements that rvt-rs and Revit both export from 19
+With the three, 46,106 of the 46,237 elements that rvt-rs and Revit both export from 19
 projects have exactly Revit's materials (99.7 %), where 43,061 had
 (`reports/element-framing/RE-548-stair-and-railing-materials.md`,
 `reports/element-framing/RE-550-materials-of-each-solid.md`).
