@@ -19,11 +19,24 @@ pub(super) fn attach_aggregate_wholes(rf: &mut RevitFile, products: &mut [Decode
         return;
     }
     for element in products.iter_mut() {
-        if !STAIR_PART_CLASSES.contains(&element.class.as_str()) {
+        if !STAIR_PART_CLASSES.contains(&element.class.as_str())
+            || element
+                .fields
+                .iter()
+                .any(|(name, _)| name == AGGREGATE_WHOLE_FIELD)
+        {
             continue;
         }
-        let Some((references, _)) = record_references(rf, element) else {
-            continue;
+        // The list a record that names no Level keeps, on every release; a longer one is
+        // read again from 2024 on.
+        let field = element_ids_field(element, crate::element_record_level_refs::REFERENCES_FIELD);
+        let references: Vec<u64> = if !field.is_empty() {
+            field.into_iter().map(u64::from).collect()
+        } else {
+            match record_references(rf, element) {
+                Some((references, _)) => references,
+                None => continue,
+            }
         };
         let named: BTreeSet<u32> = references
             .iter()
