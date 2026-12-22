@@ -214,6 +214,53 @@
         }
       }
     },
+    "family_type_records": {
+      "description": "A family's own types and their parameter values read from its records, its FamilyTypeTable (rvt::elements::parameters::family_types_lossy, #1189, RE-508), rather than PartAtom's text; absent for a file whose PartAtom lists no type, or whose records are not read.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "current",
+          "parameters",
+          "unresolved_parameter_ids"
+        ],
+        "properties": {
+          "name": {
+            "description": "The type's name; null for the one type of a family that has no named type, which Revit names after the family.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "description": "Whether it is the type the family was saved with.",
+            "type": "boolean"
+          },
+          "parameters": {
+            "description": "Its parameter values, as decoded-elements.schema.json lists a saved parameter: named by the family's definitions, in internal units with the SI value of a length, area, volume or angle; level 'type' or 'instance' (an instance parameter's value here is the type's default).",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "parameter_id",
+                "kind",
+                "storage_type",
+                "value",
+                "level"
+              ]
+            }
+          },
+          "unresolved_parameter_ids": {
+            "description": "The ids of its built-in slots, which have no definition in the file and are not read.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
     "site": {
       "description": "A project's active site (RevitFile::site_location, RE-505), only with --site; absent without it or when the file holds none this reads. With --site and --redact, the marker '<redacted: site location>'.",
       "anyOf": [

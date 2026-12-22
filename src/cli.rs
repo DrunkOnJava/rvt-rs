@@ -74,14 +74,22 @@ pub fn open_limits(
     limits
 }
 
-/// The lines a CLI prints when a resource limit kept streams from being read
-/// whole (#1075), one per stream, then how to go on.
+/// The lines a CLI prints when streams were not read whole (#1075), one per
+/// stream, then how to go on.
 pub fn unread_stream_report(unread: &[crate::reader::UnreadStream]) -> Vec<String> {
+    use crate::reader::UnreadKind;
     let mut lines: Vec<String> = unread.iter().map(|stream| format!("  {stream}")).collect();
-    lines.push(
-        "  Re-run with --large-model (or a larger --max-stream-bytes / --max-inflate-bytes) to read them, or --allow-partial to write the incomplete output anyway."
-            .to_string(),
-    );
+    let cut_short = |stream: &crate::reader::UnreadStream| stream.kind == UnreadKind::CutShort;
+    if unread.iter().any(cut_short) {
+        lines.push("  Copy or download the file again.".to_string());
+    }
+    if !unread.iter().all(cut_short) {
+        lines.push(
+            "  Re-run with --large-model (or a larger --max-stream-bytes / --max-inflate-bytes) to read them."
+                .to_string(),
+        );
+    }
+    lines.push("  --allow-partial writes the incomplete output anyway.".to_string());
     lines
 }
 

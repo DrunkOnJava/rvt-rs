@@ -93,7 +93,8 @@ impl Default for OpenLimits {
     }
 }
 
-/// A stream a resource limit kept rvt-rs from reading whole (#1075). Every
+/// A stream rvt-rs did not read whole, because of a resource limit (#1075) or
+/// because the file does not hold all of it ([`UnreadKind::CutShort`]). Every
 /// reader that needed it went on without it, so what it holds is missing from
 /// whatever the handle produced; [`RevitFile::unread_streams`] lists them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -103,9 +104,10 @@ pub struct UnreadStream {
     pub name: String,
     /// Its stored size in bytes.
     pub stored_bytes: u64,
-    /// Which limit stopped it.
+    /// Which limit stopped it, or that the file cuts it short.
     pub kind: UnreadKind,
-    /// That limit in bytes.
+    /// That limit in bytes; for [`UnreadKind::CutShort`], how many of its bytes
+    /// could be read.
     pub limit: u64,
 }
 
@@ -121,7 +123,7 @@ pub struct ProjectPhase {
     pub name: Option<String>,
 }
 
-/// Which resource limit stopped a stream ([`UnreadStream`]).
+/// What kept a stream from being read whole ([`UnreadStream`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum UnreadKind {
@@ -135,6 +137,10 @@ pub enum UnreadKind {
     /// [`compression::InflateLimits::max_stream_total_bytes_for`]; those after
     /// the cap were left out.
     InflatedTotalTooLarge,
+    /// Its bytes end, or cannot be read on, before the length the file gives
+    /// it: the file is damaged, or was not copied whole. No limit is to blame,
+    /// and raising one does not help.
+    CutShort,
 }
 
 impl UnreadKind {
@@ -144,6 +150,7 @@ impl UnreadKind {
             Self::StreamTooLarge => "stream_too_large",
             Self::MemberTooLarge => "inflated_member_too_large",
             Self::InflatedTotalTooLarge => "inflated_total_too_large",
+            Self::CutShort => "stream_cut_short",
         }
     }
 }
@@ -157,6 +164,13 @@ impl std::fmt::Display for UnreadStream {
             }
             UnreadKind::InflatedTotalTooLarge => {
                 "inflates past the limit on one stream's inflated total"
+            }
+            UnreadKind::CutShort => {
+                return write!(
+                    f,
+                    "stream {:?} ends after {} of its {} bytes (the file is damaged or was not copied whole), so what it holds is missing",
+                    self.name, self.limit, self.stored_bytes
+                );
             }
         };
         // The name is text from the file and is quoted, as the phase error's is: a
@@ -321,7 +335,7 @@ pub struct RevitFile {
     elem_table_declared_ids: Option<Arc<BTreeSet<u32>>>,
     /// Memoised materials each category's graphics styles name (RE-206).
     category_style_materials: Option<Arc<BTreeMap<i64, BTreeSet<u32>>>>,
-    /// Streams a resource limit kept from being read whole (#1075).
+    /// Streams not read whole (#1075): over a limit, or cut short in the file.
     unread_streams: Vec<UnreadStream>,
     /// The readers that stopped at a work budget under this handle's walk
     /// or exports, with how often (#1833, [`crate::budget`]).
@@ -618,8 +632,9 @@ impl RevitFile {
         })
     }
 
-    /// The streams a resource limit kept from being read whole since this
-    /// handle was opened, in the order they were met (#1075). Empty when
+    /// The streams not read whole since this handle was opened, because of a
+    /// resource limit or because the file cuts them short, in the order they
+    /// were met (#1075). Empty when
     /// nothing was cut; when not, the readers went on without them, so
     /// anything produced from this handle is missing what they hold.
     pub fn unread_streams(&self) -> &[UnreadStream] {
@@ -1800,19 +1815,29 @@ impl RevitFile {
     /// than allocating a potentially multi-GB `Vec`. Use
     /// [`Self::read_stream_with_limit`] to override per-call.
     ///
-    /// A stream refused for its size is recorded in
-    /// [`Self::unread_streams`], since the readers that ask for it go on
+    /// A stream refused for its size, or one the file cuts short, is recorded
+    /// in [`Self::unread_streams`], since the readers that ask for it go on
     /// without it.
     pub fn read_stream(&mut self, name: &str) -> Result<Vec<u8>> {
         let read = self.read_stream_with_limit(name, self.limits.max_stream_bytes);
-        if let Err(Error::TooLarge { size, limit, .. }) = &read {
-            let unread = UnreadStream {
+        let unread = match &read {
+            Err(Error::TooLarge { size, limit, .. }) => Some((
+                self.stream_size(name).unwrap_or(*size),
+                UnreadKind::StreamTooLarge,
+                *limit,
+            )),
+            Err(Error::StreamCutShort { stored, read, .. }) => {
+                Some((*stored, UnreadKind::CutShort, *read))
+            }
+            _ => None,
+        };
+        if let Some((stored_bytes, kind, limit)) = unread {
+            self.note_unread(UnreadStream {
                 name: name.trim_start_matches('/').to_string(),
-                stored_bytes: self.stream_size(name).unwrap_or(*size),
-                kind: UnreadKind::StreamTooLarge,
-                limit: *limit,
-            };
-            self.note_unread(unread);
+                stored_bytes,
+                kind,
+                limit,
+            });
         }
         read
     }
@@ -1822,7 +1847,9 @@ impl RevitFile {
     ///
     /// `max_bytes` is the ceiling on output size. A stream whose
     /// declared size (or read position) exceeds this returns
-    /// [`Error::TooLarge`].
+    /// [`Error::TooLarge`], and one that ends before its declared size
+    /// [`Error::StreamCutShort`]: a file that was not copied whole can still
+    /// open, and half a stream must not pass for all of it.
     pub fn read_stream_with_limit(&mut self, name: &str, max_bytes: u64) -> Result<Vec<u8>> {
         let path = if name.starts_with('/') {
             name.to_string()
@@ -1849,7 +1876,8 @@ impl RevitFile {
         // stream's directory-entry size is a lie (malformed CFB).
         let mut buf = [0u8; 8192];
         loop {
-            let n = stream.read(&mut buf)?;
+            // An error part way is a chain that leads out of the file.
+            let n = stream.read(&mut buf).unwrap_or(0);
             if n == 0 {
                 break;
             }
@@ -1861,6 +1889,13 @@ impl RevitFile {
                 });
             }
             out.extend_from_slice(&buf[..n]);
+        }
+        if (out.len() as u64) < stream_size {
+            return Err(Error::StreamCutShort {
+                name: name.trim_start_matches('/').to_string(),
+                stored: stream_size,
+                read: out.len() as u64,
+            });
         }
         Ok(out)
     }

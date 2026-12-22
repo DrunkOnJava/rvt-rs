@@ -151,6 +151,11 @@ struct Report<'a> {
     /// (`rvt::part_atom::PartAtom::family_types`); absent when it has none.
     #[serde(skip_serializing_if = "Option::is_none")]
     family_types: Option<Vec<rvt::part_atom::FamilyType>>,
+    /// A family's own types and their parameter values read from its records
+    /// (`rvt::elements::parameters::family_types_lossy`, RE-508); absent for
+    /// a file that is not a family or whose records are not read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    family_type_records: Option<Vec<serde_json::Value>>,
     /// A project's active site (`RevitFile::site_location`, RE-505), only with `--site`: its latitude and longitude
     /// and where its internal coordinates sit in its shared ones. Absent without `--site` or when the file holds none
     /// this reads; with `--redact`, the marker `<redacted: site location>`, since a real project's site gives its
@@ -199,11 +204,23 @@ fn report_one(cli: &Cli, format: Format) -> anyhow::Result<()> {
         .as_ref()
         .and_then(|atom| atom.family_types().ok())
         .filter(|types| !types.is_empty());
+    // Only a family's PartAtom lists types: a project's records are not read
+    // here, which would cost a large model's native pass.
+    let family_type_records = if family_types.is_some() {
+        let records = rvt::elements::parameters::family_types_lossy(&mut rf);
+        for warning in &records.diagnostics.warnings {
+            eprintln!("warning: {}", warning.message);
+        }
+        records.value.filter(|types| !types.is_empty())
+    } else {
+        None
+    };
     if format == Format::Json {
         let report = Report {
             summary: &summary,
             document: document.as_ref(),
             family_types,
+            family_type_records,
             site: site_json,
         };
         println!("{}", serde_json::to_string_pretty(&report)?);
@@ -218,6 +235,7 @@ fn report_one(cli: &Cli, format: Format) -> anyhow::Result<()> {
         &summary,
         document.as_ref(),
         family_types.as_deref(),
+        family_type_records.as_deref(),
         cli.show_classes,
     );
     print_site(site.as_ref(), cli.redact);
@@ -266,6 +284,7 @@ fn print_text(
     s: &rvt::reader::Summary,
     doc: Option<&FileMetadata>,
     family_types: Option<&[rvt::part_atom::FamilyType]>,
+    family_type_records: Option<&[serde_json::Value]>,
     show_classes: bool,
 ) {
     println!("Revit file · {name}");
@@ -354,6 +373,23 @@ fn print_text(
             for t in types {
                 println!("    - {} ({} type parameters)", t.name, t.parameters.len());
             }
+        }
+    }
+
+    if let Some(types) = family_type_records {
+        println!("\nFamily types (from the family's records) ·");
+        for t in types {
+            let name = t["name"].as_str().unwrap_or("(the family's one type)");
+            let current = if t["current"].as_bool() == Some(true) {
+                ", current"
+            } else {
+                ""
+            };
+            let read = t["parameters"].as_array().map_or(0, Vec::len);
+            let unresolved = t["unresolved_parameter_ids"].as_array().map_or(0, Vec::len);
+            println!(
+                "  - {name} ({read} parameters read, {unresolved} built-in not read{current})"
+            );
         }
     }
 

@@ -456,7 +456,7 @@ fn read_selected(
     Ok(result)
 }
 
-fn parameter(
+pub(crate) fn parameter(
     parameter_id: i64,
     storage_type: &str,
     raw: &Fv,
