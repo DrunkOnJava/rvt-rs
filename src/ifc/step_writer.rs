@@ -4485,6 +4485,35 @@ impl StepWriter<'_> {
             );
         }
 
+        // #2392: one IfcRelCoversBldgElements per insulated duct or pipe, after
+        // the element loop for the same reason.
+        for entity in &model.entities {
+            let super::entities::IfcEntity::HostCoverings { host, coverings } = entity else {
+                continue;
+            };
+            let el_id = |index: usize| entity_index_to_el_id.get(index).and_then(|slot| *slot);
+            let Some(host) = el_id(*host) else {
+                continue;
+            };
+            let coverings: Vec<String> = coverings
+                .iter()
+                .filter_map(|&covering| el_id(covering))
+                .map(|id| format!("#{id}"))
+                .collect();
+            if coverings.is_empty() {
+                continue;
+            }
+            let gid = stable_guid(el_id_to_gid[&host], &["covers", el_id_to_gid[&host]]);
+            let rel_id = self.id();
+            self.emit_entity(
+                rel_id,
+                format!(
+                    "IFCRELCOVERSBLDGELEMENTS('{gid}',#{owner_hist},$,$,#{host},({}))",
+                    coverings.join(","),
+                ),
+            );
+        }
+
         // RE-138 (#528): the joins of ducts and pipes. A connector is an
         // `IfcDistributionPort` named after its element and index, with
         // `SOURCEANDSINK` where its connector's domain gives it no direction

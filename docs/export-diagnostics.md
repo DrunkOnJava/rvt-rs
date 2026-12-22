@@ -388,7 +388,7 @@ for each, so an empty log cannot pass.
 
 | Stage | Reason | What was decided | Counted in |
 |---|---|---|---|
-| `element_skipped` | `below_min_element_confidence`, `low_confidence_schema_scan_candidate`, `element_record_without_element_id`, `element_record_frame_stopped` (`class`: the stage), `element_record_without_volume`, `element_record_in_non_primary_design_option`, `element_record_not_in_export_phase`, `room_not_in_export_phase`, `element_record_empty_curtain_panel`, `element_record_curtain_host_panel`, `element_record_family_space_without_body`, `element_record_family_type_draws_nothing`, `element_record_family_instance_in_terrain`, `element_record_space_bounded_by_link`, `area_without_proven_body`, `shaft_opening_not_cut` (`class`: `ShaftOpening`) | The element is not in the export. A shaft opening is no element of the IFC: it is counted because its cut from the floors, ceilings and roofs it passes through is read on Revit 2024 only (RE-345), so on a 2025 to 2027 file they stay whole. | the `skipped` item of the same reason |
+| `element_skipped` | `below_min_element_confidence`, `low_confidence_schema_scan_candidate`, `element_record_without_element_id`, `element_record_frame_stopped` (`class`: the stage), `element_record_without_volume`, `element_record_in_non_primary_design_option`, `element_record_not_in_export_phase`, `room_not_in_export_phase`, `element_record_empty_curtain_panel`, `element_record_curtain_host_panel`, `element_record_family_space_without_body`, `element_record_family_type_draws_nothing`, `element_record_family_instance_in_terrain`, `element_record_space_bounded_by_link`, `element_record_insulation_without_host`, `area_without_proven_body`, `shaft_opening_not_cut` (`class`: `ShaftOpening`) | The element is not in the export. A shaft opening is no element of the IFC: it is counted because its cut from the floors, ceilings and roofs it passes through is read on Revit 2024 only (RE-345), so on a 2025 to 2027 file they stay whole. | the `skipped` item of the same reason |
 | `body_not_drawn` | `unsupported_geometry_curve`, `unsupported_geometry_profile`, `unsupported_geometry_missing_dimensions` | The element is written with no body. | the `skipped` item |
 | `opening_not_cut` | `unsupported_geometry_unresolved_host` | A door or window has no host to cut. | the `skipped` item |
 | `storey_not_bound` | `unsupported_geometry_missing_level` | The element is written outside any storey. A part of an aggregate (a stair's flights and landings) reaches its storey through its whole, so it is counted only where its whole is not in one. | the `skipped` item |
@@ -437,7 +437,7 @@ What an entry's `offset` is, and what has been measured:
   Revit_IFC5_Einhoven (Revit 2023): a marker 52 bytes on and, where the entry
   has an ElementId, that id at the offset.
 - `tests/export_decisions_counts.rs` re-reads the bytes at the entries of those
-  eleven frame reasons (the six above, `element_record_family_space_without_body`, `element_record_family_type_draws_nothing`, `element_record_curtain_host_panel`, `element_record_family_instance_in_terrain` and `element_record_space_bounded_by_link`)
+  twelve frame reasons (the six above, `element_record_family_space_without_body`, `element_record_family_type_draws_nothing`, `element_record_curtain_host_panel`, `element_record_family_instance_in_terrain`, `element_record_space_bounded_by_link` and `element_record_insulation_without_host`)
   on Revit 2024 and later, and finds the element's id there or a second-prologue
   frame inside its record. It does not read the offsets of Revit 2015 to 2023
   files or of `Global/Latest`, and it checks the entries placed from the
@@ -790,6 +790,8 @@ panel set to "By Category" may store no material either (#309).
 `element_record_family_instance_in_terrain` counts the family instances of the Toposolid category, which are not written (RE-524): the terrain and its sub-divisions are of the class `Toposolid`. One file is known to have such an instance, a Revit 2026 house, and Revit's own IFC export leaves it out.
 
 `element_record_space_bounded_by_link` counts the MEP spaces that walls, floors or ceilings of a linked model bound, which are not written (RE-528). Revit's own IFC exports of six MEP files leave out all 215 of them, and write the 174 that the file's own walls bound in two others.
+
+`element_record_insulation_without_host` counts the pipe and duct insulation left out because what it covers, its owner in the file's element table, is not in the export as a pipe or duct, or as a fitting or accessory of one (#2392). An `IfcCovering` that covers nothing would say less than none.
 
 `element_record_family_type_draws_nothing` counts the plumbing fixtures left out because their type's saved graphics, at Fine detail, decode cleanly to no surface with a branch left out as not visible (RE-363). Revit's own IFC export writes such an instance only when it has a body. Other categories are written whatever their type draws: the rule is measured only on this one. A check that could not run is reported in `warnings`, and every fixture is then written.
 

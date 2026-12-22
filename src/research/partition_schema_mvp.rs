@@ -407,6 +407,8 @@ pub fn recover_partition_schema_mvp(
             }),
             true,
         );
+        // --- The duct or pipe each insulation element covers (#2392) ---
+        attach_insulation_hosts(rf, &mut out.products);
         return Ok(out);
     }
 
@@ -832,6 +834,8 @@ pub fn recover_partition_schema_mvp(
     // --- Plumbing fixtures whose type draws nothing visible are left out, as
     // Revit leaves them out (RE-363, #1496) ---
     without_invisible_plumbing_fixture_types(rf, revit_version, &mut out.products);
+    // --- The duct or pipe each insulation element covers (#2392) ---
+    attach_insulation_hosts(rf, &mut out.products);
     rf.report_recovery_section(59, RECOVERY_SECTIONS);
     // --- Curtain panels that are walls export as curtain walls (RE-72) ---
     // Last, so every step above still sees them as panels.
