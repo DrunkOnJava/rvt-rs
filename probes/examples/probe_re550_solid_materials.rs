@@ -3,55 +3,26 @@
 //! (`BodyExporter.GetBestMaterialIdForGeometry` of revit-ifc, CLEANROOM.md source 5). Each face
 //! of a saved body names its own in `m_renderStyleId`.
 //!
-//! It reads the body of every family instance, where the reader
-//! (`native_solid_materials::solid_materials`) reads one for all that a symbol draws, and
-//! counts where the two agree:
+//! It reads every family instance's body by itself, where the reader reads one for all that a
+//! symbol draws, and counts where the two agree:
 //!
-//! - `elements <n> whole=<n>`: the family instances with a saved body, and those whose body is
-//!   read whole;
-//! - `reader same=<n> different=<n> missing=<n>`: the reader's materials against each whole
-//!   body's own;
-//! - `mixed <n> by_count=<n>`: the elements with a solid of several materials, and those whose
-//!   materials would be others by the number of faces, revit-ifc's rule before.
+//! - `instances <n> read=<n>`: the family instances, and those whose solids' materials are read;
+//! - `by symbol same=<n> different=<n> missing=<n>`: the reader's against each one's own.
 //!
-//! With `--list`, one line per element, tab-separated, with names, never for a held-out model:
-//!   solids <ElementId> <status> <solids> <solids with no material> <materials> <by count>
+//! With `--list`, one line per element read, tab-separated, with names, never for a held-out
+//! model: `solids <ElementId> <none> <built in> <materials>`, where the second and third say
+//! whether a solid has no material and whether one has only one of Revit's own.
 //!
 //! ```text
 //! cargo run --release -p rvt-probes --example probe_re550_solid_materials -- model.rvt [--list]
 //! ```
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use rvt::RevitFile;
 use rvt::research::native_document::{NATIVE_RELEASES, Options, extract_graphs};
-use rvt::research::native_saved_scene::extract_at_detail;
-use rvt::research::native_solid_materials::{SolidMaterials, face_area, solid_materials};
+use rvt::research::native_solid_materials::{solid_materials, solid_materials_of_each};
 use rvt::research::partition_materials::material_records;
-
-/// The elements read at once.
-const CHUNK: usize = 1500;
-
-/// Each material's area and number of faces on one solid.
-type Faces = BTreeMap<Option<u32>, (f64, usize)>;
-
-/// The materials of `solids`, each the first by `key`.
-fn first_by(solids: &[Faces], key: impl Fn(&(f64, usize)) -> f64) -> SolidMaterials {
-    let mut found = SolidMaterials::default();
-    for faces in solids {
-        let first = faces
-            .iter()
-            .filter_map(|(material, faces)| Some(((*material)?, key(faces))))
-            .max_by(|a, b| a.1.total_cmp(&b.1));
-        match first {
-            Some((material, _)) => {
-                found.materials.insert(material);
-            }
-            None => found.unset = true,
-        }
-    }
-    found
-}
 
 fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
@@ -72,83 +43,39 @@ fn main() -> anyhow::Result<()> {
         ids.insert(record.identity.element_id);
         Ok(())
     })?;
-    let read = solid_materials(&mut rf, &ids)?;
-    let names = |found: &SolidMaterials| {
-        let mut names: Vec<String> = found
-            .materials
-            .iter()
-            .map(|id| {
-                materials
-                    .get(id)
-                    .map_or_else(|| format!("?{id}"), |material| material.name.clone())
-            })
-            .collect();
-        names.sort();
-        names.dedup();
-        names.join("|")
-    };
-    let (mut elements, mut whole, mut mixed, mut by_count) = (0, 0, 0, 0);
-    let (mut same, mut different, mut missing) = (0, 0, 0);
-    let ids: Vec<u64> = ids.into_iter().collect();
-    for chunk in ids.chunks(CHUNK) {
-        let options = Options {
-            selected_ids: chunk.iter().copied().collect(),
-            max_graph_values: 1_000_000,
-            releases: NATIVE_RELEASES,
-            ..Options::default()
-        };
-        for element in extract_at_detail(&mut rf, &options, 3)?.elements {
-            let mut solids: BTreeMap<(Option<u64>, usize), Faces> = BTreeMap::new();
-            for face in &element.meshes.primitives {
-                if face.hidden || face.filtered {
-                    continue;
-                }
-                let material = u32::try_from(face.render_style_id)
-                    .ok()
-                    .filter(|id| *id > 0);
-                let solid = solids
-                    .entry((face.source_owner_id, face.object_index))
-                    .or_default();
-                let faces = solid.entry(material).or_default();
-                faces.0 += face_area(face);
-                faces.1 += 1;
-            }
-            if solids.is_empty() {
-                continue;
-            }
-            elements += 1;
-            let solids: Vec<Faces> = solids.into_values().collect();
-            let own = first_by(&solids, |faces| faces.0);
-            let counted = first_by(&solids, |faces| faces.1 as f64);
-            if element.status == "decoded_saved_graphics" {
-                whole += 1;
-                match read.get(&element.id) {
-                    Some(read) if *read == own => same += 1,
-                    Some(_) => different += 1,
-                    None => missing += 1,
-                }
-                let several = |faces: &Faces| faces.keys().flatten().count() > 1;
-                mixed += usize::from(solids.iter().any(several));
-                by_count += usize::from(counted != own);
-            }
-            if list {
-                println!(
-                    "solids\t{}\t{}\t{}\t{}\t{}\t{}",
-                    element.id,
-                    element.status,
-                    solids.len(),
-                    solids
-                        .iter()
-                        .filter(|faces| faces.keys().all(Option::is_none))
-                        .count(),
-                    names(&own),
-                    names(&counted),
-                );
-            }
+    let by_symbol = solid_materials(&mut rf, &ids)?;
+    let each: Vec<u64> = ids.iter().copied().collect();
+    let own = solid_materials_of_each(&mut rf, &each)?;
+    println!("instances {} read={}", ids.len(), own.len());
+    let same = own
+        .iter()
+        .filter(|(id, own)| by_symbol.get(id) == Some(own));
+    let missing = own.keys().filter(|id| !by_symbol.contains_key(id)).count();
+    let same = same.count();
+    println!(
+        "by symbol same={same} different={} missing={missing}",
+        own.len() - same - missing
+    );
+    if list {
+        for (id, own) in &own {
+            let mut names: Vec<String> = own
+                .materials
+                .iter()
+                .map(|id| {
+                    materials
+                        .get(id)
+                        .map_or_else(|| format!("?{id}"), |material| material.name.clone())
+                })
+                .collect();
+            names.sort();
+            names.dedup();
+            println!(
+                "solids\t{id}\t{}\t{}\t{}",
+                u8::from(own.unset),
+                u8::from(own.built_in),
+                names.join("|")
+            );
         }
     }
-    println!("elements {elements} whole={whole}");
-    println!("reader same={same} different={different} missing={missing}");
-    println!("mixed {mixed} by_count={by_count}");
     Ok(())
 }

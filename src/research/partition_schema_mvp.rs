@@ -402,6 +402,7 @@ pub fn recover_partition_schema_mvp(
         // --- What each solid of a family instance is drawn in, over its type's (RE-550) ---
         attach_solid_materials(
             rf,
+            revit_version,
             [
                 &mut out.columns,
                 &mut out.doors,
@@ -1130,6 +1131,7 @@ pub fn recover_partition_schema_mvp(
     // --- What each solid of a family instance is drawn in, over its type's (RE-550) ---
     attach_solid_materials(
         rf,
+        revit_version,
         [
             &mut out.columns,
             &mut out.doors,

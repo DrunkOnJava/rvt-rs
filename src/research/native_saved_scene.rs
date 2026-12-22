@@ -381,25 +381,20 @@ pub fn extract_at_detail_with_control(
 ) -> Result<SavedScene> {
     extract_impl(file, options, detail_level, control, false, false)
 }
-fn extract_impl(
+/// The graphics of the elements read, by ElementId, with those of every symbol one of them is
+/// drawn by, and of the symbols that draw those.
+pub(crate) struct Graphics {
+    pub(crate) records: BTreeMap<u64, Record>,
+    /// The elements asked for.
+    roots: BTreeSet<u64>,
+    summaries: Vec<Summary>,
+}
+/// The [`Graphics`] of the elements `opts` selects, whose channel and fields the caller sets.
+fn read_graphics(
     file: &mut RevitFile,
-    options: &Options,
-    detail_level: i64,
+    mut opts: Options,
     control: &WalkerControl,
-    include_hidden: bool,
-    include_filtered: bool,
-) -> Result<SavedScene> {
-    ensure!(
-        (1..=3).contains(&detail_level),
-        "detail level must be 1, 2 or 3"
-    );
-    control.check()?;
-    control.report(Stage::SavedGraphics, 0, None);
-    let mut opts = options.clone();
-    opts.channels = BTreeSet::from([103]);
-    // Each element's `source` below carries its record's body digest.
-    opts.record_extras = true;
-    opts.graph_fields = Some(graphics_fields(false));
+) -> Result<Graphics> {
     let mut records = BTreeMap::<u64, Record>::new();
     let first = native_document::extract_graphs(file, &opts, |r| {
         ensure!(
@@ -435,6 +430,52 @@ fn extract_impl(
             Ok(())
         })?);
     }
+    Ok(Graphics {
+        records,
+        roots,
+        summaries,
+    })
+}
+/// The [`Graphics`] of `elements`, with the fields that tell rendered content from a light
+/// source, which [`crate::native_solid_materials`] reads.
+pub(crate) fn graphics_of(file: &mut RevitFile, elements: BTreeSet<u64>) -> Result<Graphics> {
+    // No ids would select every record.
+    ensure!(!elements.is_empty(), "no elements to read the graphics of");
+    let opts = Options {
+        selected_ids: elements,
+        channels: BTreeSet::from([103]),
+        graph_fields: Some(graphics_fields(true)),
+        max_graph_values: 1_000_000,
+        max_graph_objects: 1_000_000,
+        releases: native_document::NATIVE_RELEASES,
+        ..Options::default()
+    };
+    read_graphics(file, opts, &WalkerControl::default())
+}
+fn extract_impl(
+    file: &mut RevitFile,
+    options: &Options,
+    detail_level: i64,
+    control: &WalkerControl,
+    include_hidden: bool,
+    include_filtered: bool,
+) -> Result<SavedScene> {
+    ensure!(
+        (1..=3).contains(&detail_level),
+        "detail level must be 1, 2 or 3"
+    );
+    control.check()?;
+    control.report(Stage::SavedGraphics, 0, None);
+    let mut opts = options.clone();
+    opts.channels = BTreeSet::from([103]);
+    // Each element's `source` below carries its record's body digest.
+    opts.record_extras = true;
+    opts.graph_fields = Some(graphics_fields(false));
+    let Graphics {
+        records,
+        roots,
+        summaries,
+    } = read_graphics(file, opts, control)?;
     control.check()?;
     control.report(Stage::SavedGraphics, 1, Some(1));
     let roots: Vec<u64> = roots.into_iter().collect();

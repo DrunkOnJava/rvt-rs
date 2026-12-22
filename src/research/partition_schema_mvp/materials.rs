@@ -430,10 +430,15 @@ pub(super) fn attach_foundation_materials(rf: &mut RevitFile, products: &mut [De
 
 /// Give each family instance the materials its solids are drawn in
 /// ([`crate::native_solid_materials`], RE-550), in place of what its type's map and its
-/// parameters gave: Revit's exports list those for every one of 30,238 elements of 17
-/// projects. A curtain wall's mullions and panels keep their type's or their category's
-/// (RE-166, RE-377).
-pub(super) fn attach_solid_materials(rf: &mut RevitFile, elements: [&mut Vec<DecodedElement>; 4]) {
+/// parameters gave. A solid with none is `<Unnamed>`, as in Revit's exports; the one Revit 2018
+/// export at hand writes that only for a material of Revit's own, so on a file from before
+/// 2024 a solid with none adds nothing. A curtain wall's mullions and panels keep their
+/// type's or their category's (RE-166, RE-377).
+pub(super) fn attach_solid_materials(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    elements: [&mut Vec<DecodedElement>; 4],
+) {
     use crate::native_solid_materials::{family_instances, solid_materials};
     use crate::partition_type_materials::UNNAMED_MATERIAL;
     let ids: BTreeSet<u64> = elements
@@ -451,11 +456,12 @@ pub(super) fn attach_solid_materials(rf: &mut RevitFile, elements: [&mut Vec<Dec
         let Some(found) = element.id.and_then(|id| found.get(&u64::from(id))) else {
             continue;
         };
+        let unnamed = found.built_in || (found.unset && revit_version >= 2024);
         let names: Option<Vec<String>> = found
             .materials
             .iter()
             .map(|id| Some(records.get(id)?.name.clone()))
-            .chain(found.unset.then(|| Some(UNNAMED_MATERIAL.to_string())))
+            .chain(unnamed.then(|| Some(UNNAMED_MATERIAL.to_string())))
             .collect();
         if let Some(names) = names {
             set_type_materials(element, names);
