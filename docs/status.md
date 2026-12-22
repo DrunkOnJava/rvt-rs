@@ -1574,6 +1574,13 @@ RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elemen
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
+**RE-538 (2026-12-22)** writes each duct system, pipe system and circuit as Revit's IFC4
+exports do: an `IfcDistributionSystem` with Revit's GlobalId, its type's name, its class
+and its ports beside its elements, where it was an `IfcSystem` with a name. On
+`rme_advanced` and three disciplines of Snowdon Towers (local only) all of it equals
+Revit's on all 907 systems, 23,430 ports among it. Files of Revit 2015 to 2023 have their
+systems too (`reports/element-framing/RE-538-mep-systems-as-revit-writes-them.md`).
+
 **RE-527 (2026-12-22)** reads an element's own record past the data an add-in stored on
 it (Extensible Storage) on Revit 2015 to 2020, where any such data in the file had
 hidden every record that holds some (#2394, #2395). On Autodesk's 2015 and 2019
