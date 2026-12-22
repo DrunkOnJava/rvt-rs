@@ -1134,9 +1134,9 @@ pub fn append_typed_production_elements(
             _ => None,
         });
         // Revit names electrical equipment `Family:<Panel Name>:ElementId`
-        // (RE1 Electrical: `262416-PANEL:RE-1:428352`), from an instance
-        // parameter rvt-rs does not read, so it gets no `Family:Type` name.
-        let named_by_type = decoded.class != "ElectricalEquipment";
+        // (RE1 Electrical: `262416-PANEL:RE-1:428352`): its name is read with its
+        // panel name (RE-535), and one left without is given none by its type.
+        let equipment = decoded.class == "ElectricalEquipment";
         // RE-154: the type name. A door or window whose type draws no
         // geometry is written as its opening (RE-84), which takes none.
         let opening_only = matches!(decoded.class.as_str(), "Door" | "Window")
@@ -1182,7 +1182,7 @@ pub fn append_typed_production_elements(
         let sub_division = (decoded.class == "Toposolid" && own_name.is_some())
             .then(|| crate::partition_schema_mvp::SUB_DIVISION_NAME.to_string());
         let reference_type = family_and_type(&decoded)
-            .filter(|_| own_name.is_none() && !opening_only)
+            .filter(|_| (own_name.is_none() || equipment) && !opening_only)
             .map(|(_, type_name)| type_name)
             .or(duct_type)
             .or(run_type)
@@ -1190,7 +1190,7 @@ pub fn append_typed_production_elements(
         let name = match (
             own_name,
             decoded.id,
-            family_and_type(&decoded).filter(|_| named_by_type),
+            family_and_type(&decoded).filter(|_| !equipment),
         ) {
             (Some(name), _, _) => name,
             // RE-38: `Family:Type:ElementId`, the name Revit's own export
