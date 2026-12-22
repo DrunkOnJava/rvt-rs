@@ -963,6 +963,11 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
         Gap { reason: BINDING },
     ),
     (
+        "LevelBindSource",
+        "native_own_plane_first_level",
+        Gap { reason: BINDING },
+    ),
+    (
         "ProfileSource",
         "partition_element_record_join_cut",
         BY_COVERAGE,
