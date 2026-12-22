@@ -104,6 +104,12 @@ def apart(xy, z, theirs_xy, theirs_z, d):
     return out
 
 
+def slope(points):
+    """Whether a body's long axis runs level or sloped, by more than a degree."""
+    axis = np.linalg.svd(points - points.mean(axis=0), full_matrices=False)[2][0]
+    return "sloped" if abs(axis[2]) > math.sin(math.radians(1)) else "level"
+
+
 def word(distance):
     return "Revit's" if distance <= EXACT else "near" if distance <= NEAR else "off"
 
@@ -123,6 +129,7 @@ def main():
     choice = collections.defaultdict(collections.Counter)
     kinds = collections.defaultdict(collections.Counter)
     volumes = collections.defaultdict(collections.Counter)
+    held_back = collections.defaultdict(collections.Counter)
     listed = []
     unpaired = collections.Counter()
     for tag, row in rows.items():
@@ -153,6 +160,12 @@ def main():
             volumes[head]["Revit's volume" if same else "another volume"] += 1
         if len(far) < 2:
             continue
+        if far["mesh"][0] <= EXACT < far["body"][0]:
+            pieces = "one piece" if row.get("pieces") == "1" else "several pieces"
+            runs = "" if row["type"].startswith("IFCWALL") else f", {slope(revit)}"
+            held_back[(row["type"], row["closed"], row["source"])][
+                f"{row['status']}, first diagnostic {row['why']}, {pieces}{runs}"
+            ] += 1
         n = np.array([-d[1], d[0]])
         parted = max(
             max(abs((row["hull"] @ axis).min() - (row["body"] @ axis).min()), abs((row["hull"] @ axis).max() - (row["body"] @ axis).max()))
@@ -196,6 +209,9 @@ def main():
             f"joined meshes: {kind}, closed {closed}, mesh and body {band} of each other, Revit's is {verdict}, by body: "
             + "; ".join(f"{s} {n}" for s, n in sources.most_common())
         )
+    for (kind, closed, source), reasons in sorted(held_back.items()):
+        for reason, n in reasons.most_common():
+            print(f"joined meshes: {kind}, closed {closed}, body {source}, mesh ends are Revit's and body ends aren't: {reason}: {n}")
     for row in sorted(listed, reverse=True)[:listing]:
         print("  ", *row)
 
