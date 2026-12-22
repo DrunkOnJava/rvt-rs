@@ -1497,6 +1497,14 @@ neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
 
+**RE-528 (2026-12-22)** exports MEP spaces, which every export left out. A Revit
+Space is a room's record in a category of its own, so it is read as a room is. On
+Autodesk's `rme_basic` and `rme_advanced` they are the 87 spaces of Revit's own
+exports, by GlobalId, with Revit's numbers, names and storeys. Revit's exports put
+some elements in a space where a room lies in the same place, and which it chooses
+wasn't found, so elements still go into rooms alone
+(`reports/element-framing/RE-528-mep-spaces.md`).
+
 **RE-524 (2026-12-21)** exports the families of Revit's Site category (street
 furniture) and the toposolids of Revit 2024 and later, which every export left out
 (#2401). On the four BIM4LCA terrain files that is 310 elements, all with Revit's
