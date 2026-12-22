@@ -4,8 +4,9 @@
 //! (`m_baseRailingSymbolId`) and its top and hand rails (`m_continuousRailIds`). Its materials
 //! are those of the parts it has:
 //!
-//! - its other rails, the `NonContinuousRailInfo` of the type (`m_materialId`), a rail that
-//!   has none being in its category's;
+//! - its other rails, which the type lists, from Revit 2019 on in a `NonContinuousRailInfo`
+//!   each (`m_materialId`), before that together in its `RailStructure` (`m_materialIds`), a
+//!   rail that has none being in its category's;
 //! - its top rail and hand rails (`TopRail`, `HandRail`), each in its own type's
 //!   (`m_typeId`, `m_materialId`);
 //! - the supports of its hand rails (`m_supportIds`), and the balusters, posts and panels
@@ -37,6 +38,7 @@ fn fields(_: &str) -> Option<&'static [&'static str]> {
         "m_typeId",
         "m_supportIds",
         "m_materialId",
+        "m_materialIds",
         "m_masterSymbolId",
         "m_symbolId",
         "m_geomTag2MaterialId",
@@ -67,12 +69,15 @@ fn read(
     Ok(())
 }
 
-/// The ids `record`'s objects of class `class` name at `field`, -1 for one that is unset.
+/// The ids `record`'s objects of class `class` name at `field`, one each or a list, -1 for
+/// one that is unset.
 fn named(record: &Record, class: &str, field: &str) -> Vec<i64> {
     let objects = record.graph.iter().flat_map(|graph| &graph.objects);
     objects
         .filter(|object| object.class_name == class)
-        .filter_map(|object| identifier_i64(object.fields.get(field)?))
+        .filter_map(|object| object.fields.get(field))
+        .flat_map(|value| value.as_array().unwrap_or(std::slice::from_ref(value)))
+        .filter_map(identifier_i64)
         .collect()
 }
 
@@ -143,7 +148,8 @@ pub fn railing_materials(
         let id = record.identity.element_id;
         match class {
             "StairsRailingAttr" => {
-                let own = named(record, "NonContinuousRailInfo", "m_materialId");
+                let mut own = named(record, "NonContinuousRailInfo", "m_materialId");
+                own.extend(named(record, "RailStructure", "m_materialIds"));
                 rails.insert(id, own.into_iter().map(material).collect());
             }
             "BaseRailingSym" => {
@@ -201,12 +207,10 @@ pub fn railing_materials(
         };
         drawn.insert(record.identity.element_id, materials);
     })?;
-    let rails_category = native_category_material(rf, RAILS).unwrap_or(None);
+    let rails_category = native_category_material(rf, RAILS)?;
     let mut other_category = false;
     for category in OTHER_PARTS {
-        other_category |= native_category_material(rf, category)
-            .unwrap_or(None)
-            .is_some();
+        other_category |= native_category_material(rf, category)?.is_some();
     }
     let of_railing = |railing: &Railing| -> Option<PartMaterials> {
         let mut types: BTreeSet<u64> = placed.get(&railing.symbol)?.iter().copied().collect();

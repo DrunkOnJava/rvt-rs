@@ -430,10 +430,12 @@ pub(super) fn attach_foundation_materials(rf: &mut RevitFile, products: &mut [De
 
 /// Give each run, landing and support of a stair, and each railing, the materials its type
 /// and its parts are drawn in ([`crate::native_stair_materials`],
-/// [`crate::native_railing_materials`], RE-548), `<Unnamed>` for one that is unset. A railing
+/// [`crate::native_railing_materials`], RE-548). One that is unset is `<Unnamed>` from Revit
+/// 2024 on. No export of an older file at hand shows one, and it adds nothing there. A railing
 /// whose parts aren't read has none: a railing type's own data holds no map of them.
 pub(super) fn attach_stair_and_railing_materials(
     rf: &mut RevitFile,
+    revit_version: u32,
     products: &mut [DecodedElement],
 ) {
     use crate::partition_type_materials::UNNAMED_MATERIAL;
@@ -464,6 +466,7 @@ pub(super) fn attach_stair_and_railing_materials(
         let names: Option<Vec<String>> = id.and_then(|id| found.get(&id)).and_then(|materials| {
             materials
                 .iter()
+                .filter(|material| material.is_some() || revit_version >= 2024)
                 .map(|material| match material {
                     Some(id) => Some(records.get(id)?.name.clone()),
                     None => Some(UNNAMED_MATERIAL.to_string()),
