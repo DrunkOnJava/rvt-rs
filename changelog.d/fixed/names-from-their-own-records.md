@@ -4,4 +4,5 @@
   names it, and by its type where it has no panel name. On three samples that is
   Revit's name on 253 of 258. The other five stand on a distribution system without a
   panel name of their own; Revit words the system's voltages into the name, and they
-  keep the one they had.
+  keep the one they had. Stairs drawn as a sketch and model text have Revit's names and
+  types too, on every release from 2015.
