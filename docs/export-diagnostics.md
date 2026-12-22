@@ -789,7 +789,7 @@ panel set to "By Category" may store no material either (#309).
 
 `element_record_family_instance_in_terrain` counts the family instances of the Toposolid category, which are not written (RE-524): the terrain and its sub-divisions are of the class `Toposolid`. One file is known to have such an instance, a Revit 2026 house, and Revit's own IFC export leaves it out.
 
-`element_record_space_bounded_by_link` counts the MEP spaces that walls, floors or ceilings of a linked model bound, which are not written (RE-528). Revit's own IFC exports of five MEP files leave out all 204 of them, and write the 174 that the file's own walls bound in two others.
+`element_record_space_bounded_by_link` counts the MEP spaces that walls, floors or ceilings of a linked model bound, which are not written (RE-528). Revit's own IFC exports of six MEP files leave out all 215 of them, and write the 174 that the file's own walls bound in two others.
 
 `element_record_family_type_draws_nothing` counts the plumbing fixtures left out because their type's saved graphics, at Fine detail, decode cleanly to no surface with a branch left out as not visible (RE-363). Revit's own IFC export writes such an instance only when it has a body. Other categories are written whatever their type draws: the rule is measured only on this one. A check that could not run is reported in `warnings`, and every fixture is then written.
 

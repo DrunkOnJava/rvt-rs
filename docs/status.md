@@ -1510,7 +1510,7 @@ Space is a room's record in a category of its own, so it is read as a room is. O
 Autodesk's `rme_basic` and `rme_advanced` they are the 87 spaces of Revit's own
 exports, by GlobalId, with Revit's numbers, names and storeys. A space whose record
 names a linked model among what bounds it is left out, as Revit's exports leave out all
-204 of five MEP files that link their architecture, and counted
+215 of six MEP files that link their architecture, and counted
 (`element_record_space_bounded_by_link`). Revit's exports put
 some elements in a space where a room lies in the same place, and which it chooses
 wasn't found, so elements still go into rooms alone

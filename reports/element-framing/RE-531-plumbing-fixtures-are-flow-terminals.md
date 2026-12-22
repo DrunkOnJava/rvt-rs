@@ -34,7 +34,13 @@ Run [50976746740](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50976746740
 - On the office every element now has Revit's class. The sink loses `Pset_SanitaryTerminalTypeCommon.Reference`, the one property value rvt-rs wrote there on an element of Revit's that Revit does not (#792).
 - RE1 Architecture's 7 fixtures and RE1 Plumbing's 6, whose Revit exports are IFC2X3, are `IfcFlowTerminal` in both too.
 
+The scorer counts 13 values fewer as equal on those two. Revit's IFC2X3 exports write the type's name in `Pset_DistributionFlowElementCommon.Reference`, a set IFC4 doesn't have, and rvt-rs's `Pset_SanitaryTerminalTypeCommon.Reference` had been held to it. In the IFC4 exports above Revit writes neither on an `IfcFlowTerminal`.
+
 One value was nearly lost with the change. A type's `Pset_ManufacturerTypeInformation` was kept under `<entity>Type`, and the writer looks for it under the entity it writes, so RE1 Plumbing's 5 manufacturers went missing. Both now ask the same function, which also covers gutters, typed by an `IfcPipeSegmentType`.
+
+## Where the family says otherwise
+
+A Revit 2026 house measured as a held-out project has six plumbing fixtures, and Revit's export writes all six as `IfcSanitaryTerminal`. That looked like a counter-example, and isn't one: their families name the class among their own parameters, which rvt-rs didn't read. It does since RE-536, and the six keep their class: HOUSE.
 
 ## What is left
 
