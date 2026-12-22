@@ -10,8 +10,11 @@ internal feet, and says:
 
 - `right`: the two bodies' boxes agree within 0.002 ft on every side, and their
   volumes and their surfaces' areas within 0.1%;
+- `split`: their boxes and volumes agree so, and their areas don't because one body
+  is in more closed solids than the other: Revit writes each layer of a wall, floor
+  or ceiling as a solid of its own, and the faces between them count;
 - `close`: within 0.02 ft and 1%;
-- `wrong`: neither;
+- `wrong`: none of these;
 - `none`: rvt-rs writes no body for it.
 
 A body that is not closed has no volume to compare; its box and area decide. Two
@@ -45,10 +48,11 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mesh_bodies_vs_ifc import meshes, volume  # noqa: E402
+from mesh_bodies_vs_ifc import meshes, shell_volumes, volume  # noqa: E402
 
 RIGHT_FT, RIGHT_SHARE = 2e-3, 1e-3
 CLOSE_FT, CLOSE_SHARE = 2e-2, 1e-2
+VERDICTS = ("right", "split", "close", "wrong", "none", "extra")
 
 
 def measures(triangles):
@@ -64,13 +68,20 @@ def box_off(ours, revit):
     return max(float(abs(a - b).max()) for a, b in zip(ours[:2], revit[:2]))
 
 
-def verdict(ours, revit):
-    """`right`, `close` or `wrong` for two bodies' measures."""
+def verdict(ours, revit, our_triangles, their_triangles):
+    """`right`, `split`, `close` or `wrong` for two bodies, by their measures."""
     box = box_off(ours, revit)
     shares = [abs(a - b) / max(a, b) if max(a, b) > 1e-9 else 0.0 for a, b in zip(ours[2:], revit[2:])]
     if box <= RIGHT_FT and max(shares) <= RIGHT_SHARE:
         return "right"
+    if box <= RIGHT_FT and shares[0] <= RIGHT_SHARE and solids(our_triangles) != solids(their_triangles):
+        return "split"
     return "close" if box <= CLOSE_FT and max(shares) <= CLOSE_SHARE else "wrong"
+
+
+def solids(triangles):
+    """How many separate closed pieces a body is in."""
+    return len(shell_volumes(triangles))
 
 
 def main():
@@ -91,7 +102,7 @@ def main():
             listed.append((kind, theirs[2], "none", tag, 0.0, (0.0, theirs[2]), (0.0, theirs[3])))
             continue
         mine = measures(ours[tag][2])
-        word = verdict(mine, theirs)
+        word = verdict(mine, theirs, ours[tag][2], triangles)
         counts[kind][word] += 1
         apart = abs(mine[2] - theirs[2])
         off[kind] += apart
@@ -102,13 +113,12 @@ def main():
             counts[kind]["extra"] += 1
             mine = measures(triangles)
             listed.append((kind, mine[2], "extra", tag, 0.0, (mine[2], 0.0), (mine[3], 0.0)))
-    columns = ("right", "close", "wrong", "none", "extra")
-    print(f"{'class':<28}{'Revit':>8}{'right':>8}{'':>8}" + "".join(f"{c:>8}" for c in columns[1:]) + f"{'off':>9}")
+    print(f"{'class':<28}{'Revit':>8}{'right':>8}{'':>8}" + "".join(f"{v:>8}" for v in VERDICTS[1:]) + f"{'off':>9}")
     total = collections.Counter()
-    for kind in sorted(counts, key=lambda k: -sum(counts[k][c] for c in columns[:4])):
+    for kind in sorted(counts, key=lambda k: -sum(counts[k][v] for v in VERDICTS[:-1])):
         total.update(counts[kind])
-        row(kind, counts[kind], held[kind], off[kind], columns)
-    row("total", total, sum(held.values()), sum(off.values()), columns)
+        row(kind, counts[kind], held[kind], off[kind])
+    row("total", total, sum(held.values()), sum(off.values()))
     for kind, _, word, tag, box, volumes, areas in sorted(listed, key=lambda x: (x[0], -x[1], x[3])):
         print(
             f"{word} {kind} {tag} box {box:.3f} volume {volumes[0]:.3f} {volumes[1]:.3f}"
@@ -122,7 +132,7 @@ def read_list(path):
     found = {}
     for line in open(path, encoding="utf-8"):
         words = line.split()
-        if len(words) == 11 and words[0] in ("close", "wrong", "none", "extra") and words[3] == "box":
+        if len(words) == 11 and words[0] in VERDICTS[1:] and words[3] == "box":
             found[words[1], words[2]] = (words[0], float(words[4]), abs(float(words[6]) - float(words[7])))
     return found
 
@@ -148,11 +158,11 @@ def changes(before, after):
         print("no element changed")
 
 
-def row(name, count, held, off, columns):
-    bodies = sum(count[c] for c in columns[:4])
+def row(name, count, held, off):
+    bodies = sum(count[v] for v in VERDICTS[:-1])
     share = f"{100 * count['right'] / bodies:.1f}%" if bodies else "-"
     apart = f"{100 * off / held:.2f}%" if held > 1e-9 else "-"
-    print(f"{name:<28}{bodies:>8}{count['right']:>8}{share:>8}" + "".join(f"{count[c]:>8}" for c in columns[1:]) + f"{apart:>9}")
+    print(f"{name:<28}{bodies:>8}{count['right']:>8}{share:>8}" + "".join(f"{count[v]:>8}" for v in VERDICTS[1:]) + f"{apart:>9}")
 
 
 if __name__ == "__main__":

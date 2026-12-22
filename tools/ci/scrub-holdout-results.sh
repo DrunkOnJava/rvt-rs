@@ -207,7 +207,7 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     # and are dropped.
     for f in "$dir"bodies_by_class_vs_ifc.txt; do
       [ -f "$f" ] || continue
-      grep -E "^(Ifc[A-Za-z0-9]+|total) +[0-9]+ +[0-9]+ +([0-9]+\.[0-9]%|-)( +[0-9]+){4} +([0-9]+\.[0-9]{2}%|-)$" "$f" | sed -E 's/ +/ /g; s/^/bodies by class: /' || true
+      grep -E "^(Ifc[A-Za-z0-9]+|total) +[0-9]+ +[0-9]+ +([0-9]+\.[0-9]%|-)( +[0-9]+){5} +([0-9]+\.[0-9]{2}%|-)$" "$f" | sed -E 's/ +/ /g; s/^/bodies by class: /' || true
     done
     # What Revit's material for each element is against rvt-rs's (RE-82): counts
     # and IFC entity names only.
