@@ -243,9 +243,9 @@ pub(super) fn attach_panel_wall_materials(
 /// first, each with its material's shading (RE-57), where they add up to its
 /// record box's height: the plate is then exactly its layers. Where they don't, as on a
 /// sloped floor, and on a roof drawn along its slope (RE-56) and a foundation slab, they are
-/// kept for their materials alone ([`SLAB_UNPLACED_LAYERS_FIELD`], RE-548). A floor's or
-/// pad's layer that takes its category's material, where that has none, is `<Unnamed>`, as
-/// Revit's exports write it.
+/// kept for their materials alone ([`SLAB_UNPLACED_LAYERS_FIELD`], RE-548), but for a roof's
+/// before Revit 2024. A floor's or pad's layer that takes its category's material, where that
+/// has none, is `<Unnamed>`, as Revit's exports write it.
 pub(super) fn attach_slab_layers(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -361,6 +361,12 @@ pub(super) fn attach_slab_layers(
         }
         let placed = stacked(element)
             && height.is_some_and(|h| (h - total).abs() <= SLAB_LAYER_HEIGHT_TOLERANCE_FEET);
+        // Revit 2018's IFC4 export lists the structural layer's material alone for a roof
+        // whose layers slope, and Revit 2024's every layer's: before 2024 it has none.
+        let release_32bit = crate::partition_element_records_2023::is_32bit_release(revit_version);
+        if !placed && element.class == "Roof" && release_32bit {
+            continue;
+        }
         let field = if placed {
             SLAB_LAYERS_FIELD
         } else {
