@@ -135,6 +135,8 @@ mod native_phases;
 mod old_add_in_data;
 #[path = "../old_wall_types.rs"]
 mod old_wall_types;
+#[path = "../one_member_partitions.rs"]
+mod one_member_partitions;
 #[path = "../opening_cut_limits.rs"]
 mod opening_cut_limits;
 #[path = "../parameter_diagnostics.rs"]
@@ -147,6 +149,8 @@ mod partition_scanner;
 mod phase_filter;
 #[path = "../port_nesting.rs"]
 mod port_nesting;
+#[path = "../pre2011_native_records.rs"]
+mod pre2011_native_records;
 #[path = "../pre2015_native_records.rs"]
 mod pre2015_native_records;
 #[path = "../project_corpus_smoke.rs"]

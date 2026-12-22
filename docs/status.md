@@ -833,6 +833,16 @@ equal its 2015 save's. `rvt-elements` and Python give these files' elements
 their saved parameters; the default export is unchanged. Revit 2008 to 2010
 store a partition as one gzip member with no record channels, not read
 (`reports/element-framing/RE-510-native-records-2011-2014.md`).
+**RE-511 (2026-12-06)** reads the native records of Revit 2008 to 2010. A
+partition of these releases is one gzip member holding its channels'
+sections one after the other, channels 101, 102 and 103, framed as from
+2011 on, with no id on 2008's channels 102 and 103, whose records are
+channel 101's in the same order. On the four local files held, all 10
+partitions frame, 98.7 to 100 per cent of the graphs decode, and every
+decoded graph names its record's id. `rvt-elements` and Python give their
+elements their saved parameters, with no later save of these models to
+check the values against; the default export is unchanged
+(`reports/element-framing/RE-511-native-records-2008-2010.md`).
 **RE-66 (2026-09-24)** reads a railing type's name from its type object
 when the type has no element data. On Snowdon all 131 railings now carry
 Revit's name, up from 101

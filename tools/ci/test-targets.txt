@@ -75,12 +75,14 @@ hardening cut_short_files corpus=samples
 hardening fuzz_regressions
 hardening history_hardening
 hardening names_from_id_lists
+hardening one_member_partitions
 hardening opening_cut_limits
 hardening stream_layout
 hardening tagless_segments
 
 local     category_type_phase
 local     phase_filter
+local     pre2011_native_records
 local     tapered_walls_2025
 
 real      arc_wall_corpus                  corpus=project
