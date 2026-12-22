@@ -441,9 +441,11 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCGEOGRAPHICELEMENT",
         predefined_type: Some("TERRAIN"),
     },
-    // RE-524: written only where its own "Export to IFC As" or its type's names
-    // an entity, as a mass is: every site family of the BIM4LCA terrain files
-    // carries one, and what Revit writes for one that does not is not measured.
+    // RE-524, #2401: a site family whose own "Export to IFC As" and its type's
+    // name no entity. Autodesk's exporter writes such a one as this from
+    // `IFC_v26.4.0` on (`ExporterUtil.OverrideExportTypeForSites`, CLEANROOM.md
+    // source 5). Revit 2024's wrote it as a further `IfcSite` contained in a
+    // storey, which IFC4 forbids (`IfcRelContainedInSpatialStructure`, WR31).
     Mapping {
         revit_class: "Site",
         ifc_type: "IFCGEOGRAPHICELEMENT",

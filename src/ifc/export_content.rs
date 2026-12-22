@@ -956,10 +956,7 @@ pub fn append_typed_production_elements(
         // #864: Revit's export writes a mass only where its own "Export to
         // IFC As" names an entity, as the BIM4LCA office's two VOLUME masses
         // name IfcSpace.
-        // A site family is written the same way (RE-524).
-        if matches!(decoded.class.as_str(), "Mass" | "Site")
-            && ifc_export_override(&decoded).is_none()
-        {
+        if decoded.class == "Mass" && ifc_export_override(&decoded).is_none() {
             continue;
         }
         let effective = ifc_export_override(&decoded).unwrap_or(mapping);
