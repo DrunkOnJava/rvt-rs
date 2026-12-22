@@ -199,6 +199,8 @@ mod segment_length;
 mod serial_number;
 #[path = "../site_location.rs"]
 mod site_location;
+#[path = "../site_objects.rs"]
+mod site_objects;
 #[path = "../space_common.rs"]
 mod space_common;
 #[path = "../space_containment.rs"]
