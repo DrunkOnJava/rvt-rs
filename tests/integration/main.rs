@@ -13,6 +13,8 @@ mod arc_wall_corpus;
 mod assemblies;
 #[path = "../beam_ends.rs"]
 mod beam_ends;
+#[path = "../beam_levels_before_2024.rs"]
+mod beam_levels_before_2024;
 #[path = "../binary_inventory.rs"]
 mod binary_inventory;
 #[path = "../category_type_phase.rs"]
