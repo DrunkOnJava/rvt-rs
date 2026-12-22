@@ -39,15 +39,21 @@ At each end of the curtain wall:
 
 Up, the opening is the box of the curtain wall's record, also where that passes the top or the base of the wall it's in. A top rail can stand past it, by 15 mm in `rac_advanced`. Across, it's the wall's thickness and half a foot past each face, as in RE-338.
 
-RE-338's half foot at the wall's end and its test for other walls nearby are gone. So is its second reading of the curtain wall's record, which missed the layout most records of Snowdon Towers have (RE-30): none of that project's was written.
+RE-338's half foot at the wall's end and its test for other walls nearby are gone. So is its second reading of the curtain wall's record, which missed the layout most records of Snowdon Towers have (RE-30): none of that project's was written. The box now comes from the record that the curtain wall itself is exported from.
 
 **A wall that runs along no axis** gets this opening too, since nothing in the rule asks for one. The other openings of such a wall are still left out.
 
-**A mirrored cut.** A wall's record can mirror the cut that a curtain wall makes in the wall beside it (`WallShadowCutoutGStep`, RE-398). Revit's exports write the same opening for it, and so does rvt-rs. The one exception is in a turned wall of Snowdon Towers, where Revit's has another shape and stands 0.53 ft higher, so in a turned wall it's left out.
+**A mirrored cut.** A wall's record can mirror the cut that a curtain wall makes in the wall beside it (`WallShadowCutoutGStep`, RE-398). Revit's exports write the same opening for it, also where the curtain wall stands beside this wall and not in it, and so does rvt-rs. The one exception is in a turned wall of Snowdon Towers, where Revit's has another shape and stands 0.53 ft higher, so in a turned wall it's left out.
 
-**One curtain wall, two walls.** On Snowdon Towers the records of two walls embed the same curtain wall. It stands in one, and dips 0.39 ft into the foundation wall under it. Revit's export has the opening in the first only. rvt-rs writes it in the wall that the curtain wall lies in most. No other curtain wall of the six files has two such walls.
+**An outline that isn't a rectangle.** Revit's opening follows the curtain wall's outline, and the curtain wall's own record says when that isn't a rectangle. On the seven files 319 of the 323 openings are one, and the curtain walls of all 319 have only these steps in their records: `BaseWallGStep`, `CGridDivideFaceGStep`, `CWallGridFaceGStep`, `JoinEndGStep`, `VCWSplitFaceGStep`, `VerticalExtensionOfLayersGStep`, `WallJoinTweakGStep` and `WallRefPlanesGStep`. The other four are on Snowdon Towers:
 
-**An outline that isn't a rectangle.** Revit's opening follows the outline that the panels fill. On Snowdon Towers one curtain wall has a foot that slopes and another a top with a step, and a rectangle would be 4 % and 71 % too big there. So the panels and mullions have to fill the rectangle along all four of its sides, a quarter foot in, with no gap over 0.05 ft. Where they don't, the opening is left out and counted (`curtain_wall_outline_not_a_rectangle`).
+- one curtain wall has three doors cut out of itself (`WallCutoutGStep`), and Revit's opening leaves their places out;
+- one is joined to a roof (`JoinToRoofGStep`), and its foot slopes, in two walls;
+- the mirrored cut above.
+
+So a curtain wall with any other step is left out and counted (`curtain_wall_outline_not_a_rectangle`). That covers an edited profile too: such a wall has an `ExtrusionGStep` in place of `BaseWallGStep`, as Core Interior's wall 55840 has. None of these curtain walls is one.
+
+**One curtain wall, two walls.** On Snowdon Towers the records of two walls embed the same curtain wall. It stands in one, and dips 0.39 ft into the foundation wall under it. Revit's export has the opening in the first only. It's the only such pair in the seven files, so rvt-rs writes neither and counts them (`curtain_wall_in_two_walls`).
 
 ## 4. What it gives
 
@@ -58,5 +64,5 @@ RESULTS
 - **Three curtain walls of the office** have an opening that Revit's export of that file leaves out, and its export of the building's other state has. They're written, and counted apart (RE-338 §6).
 - **A curtain wall in a wall that rvt-rs draws in several pieces,** or that has an arc for its line. None of the six files has one.
 - **The other openings of a turned wall.**
-- **The two outlines of Snowdon Towers that aren't rectangles.** Their panels say what the outline is, so this can be read.
+- **The two curtain walls of Snowdon Towers whose outline isn't a rectangle.** Both can be read: the doors' cuts are those of any door in a wall, and the slope is the roof's.
 - **A wall whose own body is wrong** stays wrong. On the timber office at permit, wall 2495621 is a third of Revit's before its openings are cut, and further from it after.

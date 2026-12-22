@@ -374,17 +374,6 @@ const RECTANGLE_STEPS: [&str; 8] = [
     "WallRefPlanesGStep",
 ];
 
-/// The classes a record holds a curve as.
-const CURVES: [&str; 7] = [
-    "GLine",
-    "GArc",
-    "GEllipse",
-    "GCurve",
-    "GHermiteSpline",
-    "GNurbSpline",
-    "GPolyLine",
-];
-
 /// A wall's location line, a level `GLine`, in feet.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WallLine {
@@ -395,9 +384,9 @@ pub struct WallLine {
     /// Where it starts and ends, `m_endParams` along it.
     pub ends: Option<[[f64; 3]; 2]>,
     /// Whether the record says the wall's elevation is a rectangle: it has no
-    /// step but [`RECTANGLE_STEPS`], so no roof is joined to the wall and
-    /// nothing is cut out of it, and no curve but this line, so its profile is
-    /// not an edited one.
+    /// step but [`RECTANGLE_STEPS`], so no roof is joined to the wall, nothing
+    /// is cut out of it and its profile isn't an edited one, which has an
+    /// `ExtrusionGStep` in place of `BaseWallGStep`.
     pub rectangle: bool,
 }
 
@@ -453,12 +442,7 @@ pub fn wall_location_lines(
         let rectangle = graph.objects.iter().all(|object| {
             let name = object.class_name.as_str();
             !name.ends_with("GStep") || RECTANGLE_STEPS.contains(&name)
-        }) && graph
-            .objects
-            .iter()
-            .filter(|object| CURVES.contains(&object.class_name.as_str()))
-            .count()
-            == 1;
+        });
         let line = WallLine {
             origin,
             direction,
