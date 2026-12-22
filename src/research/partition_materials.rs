@@ -676,13 +676,13 @@ pub fn native_category_material(rf: &mut RevitFile, category: i64) -> anyhow::Re
 /// The materials each category's graphics styles name, by the category's
 /// ElementId (RE-206).
 fn category_style_materials(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<i64, BTreeSet<u32>>> {
-    let options = crate::native_document::Options {
+    let options = Options {
         selected_classes: BTreeSet::from(["GStyleElem".to_string()]),
         releases: NATIVE_RELEASES,
-        ..crate::native_document::Options::default()
+        ..Options::default()
     };
     let mut out: BTreeMap<i64, BTreeSet<u32>> = BTreeMap::new();
-    crate::native_document::extract_graphs(rf, &options, |record| {
+    extract_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
