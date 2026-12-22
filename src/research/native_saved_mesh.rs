@@ -4342,9 +4342,13 @@ fn graphics_impl<'a>(
                 // follows the winding; every other class, binding and release
                 // stays refused.
                 let topology_class = topology.class_name.as_str();
+                // Rendered content's cut-out is a FacetedTopology8, of the same
+                // fields, on every release (RE-524).
+                let cut_out = selected.rendered_content && topology_class == "FacetedTopology8";
                 ensure!(
                     topology_class == "FacetedTopology0"
-                        || (pre2023 && topology_class == "FacetedTopology9"),
+                        || (pre2023 && topology_class == "FacetedTopology9")
+                        || cut_out,
                     "unsupported faceted topology"
                 );
                 let f = &topology.fields;
@@ -4363,7 +4367,8 @@ fn graphics_impl<'a>(
                 ensure!(
                     matches!(
                         (topology_class, f["m_normalsFlag"].as_u64()),
-                        ("FacetedTopology0", Some(0)) | ("FacetedTopology9", Some(2))
+                        ("FacetedTopology0", Some(0))
+                            | ("FacetedTopology8" | "FacetedTopology9", Some(2))
                     ),
                     "unsupported normal binding"
                 );
@@ -4382,7 +4387,7 @@ fn graphics_impl<'a>(
                         Ok(t)
                     })
                     .collect::<Result<Vec<_>>>()?;
-                if topology_class == "FacetedTopology9" {
+                if topology_class != "FacetedTopology0" {
                     ensure!(
                         normals_follow_winding(&vertices, &triangles, &normals),
                         "stored normals do not follow the winding"

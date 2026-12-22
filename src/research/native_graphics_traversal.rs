@@ -29,6 +29,9 @@ pub struct SelectedGraphics {
     /// anyway. Only a selection made including filtered branches holds any
     /// (RE-318).
     pub filtered: bool,
+    /// Whether it is the cut-out that stands for rendered content, an RPC plant,
+    /// person or car (RE-524).
+    pub rendered_content: bool,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct TraversalDiagnostic {
@@ -260,6 +263,37 @@ impl Walker<'_, '_> {
             .map(|p| self.target(index, p))
             .collect()
     }
+    /// Whether the one `GImposter` among `children` stands for rendered content,
+    /// and not for a light source: its asset is of type `RPCGeometry` (RE-524).
+    /// One placed by a transform of its own is not read as such.
+    fn is_rendered_content(&self, children: &[usize]) -> bool {
+        let object = |i: usize| &self.graph.objects[i];
+        let mut imposters = children
+            .iter()
+            .filter(|&&i| object(i).class_name == "GImposter");
+        let (Some(&imposter), None) = (imposters.next(), imposters.next()) else {
+            return false;
+        };
+        let fields = &object(imposter).fields;
+        if read_transform(&fields["m_trf"]).ok() != Some(IDENTITY) {
+            return false;
+        }
+        let Ok(asset) = self.target(imposter, &fields["m_oAsset"]) else {
+            return false;
+        };
+        object(asset).fields["m_aAProperties"]
+            .as_array()
+            .is_some_and(|properties| {
+                properties
+                    .iter()
+                    .filter_map(|property| self.target(asset, property).ok())
+                    .map(|property| &object(property).fields)
+                    .any(|property| {
+                        property["m_sName"].as_str() == Some("assettype")
+                            && property["m_value"].as_str() == Some("RPCGeometry")
+                    })
+            })
+    }
     fn visit(&mut self, index: usize, matrix: GraphicsTransform, path: &mut Vec<usize>) {
         self.visits += 1;
         if self.visits > 100_000 || path.len() >= 128 {
@@ -315,6 +349,7 @@ impl Walker<'_, '_> {
                 path: path.clone(),
                 hidden: self.hidden_depth > 0,
                 filtered: self.filtered_depth > 0,
+                rendered_content: false,
             }),
             // A `GGTag` is a group of one `GPoint`, a point with a test point for
             // selecting it: walked as a group, its point is no surface (RE-401).
@@ -324,7 +359,7 @@ impl Walker<'_, '_> {
                     if children.is_empty() {
                         return Ok(());
                     }
-                    // A light source: a `GImposter` (a transform and a
+                    // A light source, mostly: a `GImposter` (a transform and a
                     // rendering asset of scalar properties) with the shape and
                     // lines that draw it, no part of the fixture's body
                     // (RE-300). Only a filter of such leaves is one; any
@@ -351,6 +386,28 @@ impl Walker<'_, '_> {
                             )
                         })
                     {
+                        // The same branch stands for a plant or a person, whose
+                        // asset says so: the mesh beside it is then the body
+                        // Revit's export writes (RE-524).
+                        if self.is_rendered_content(&children) {
+                            for &child in &children {
+                                if self.graph.objects[child].class_name != "GPolyMesh" {
+                                    continue;
+                                }
+                                let mut path = path.clone();
+                                path.push(child);
+                                self.result.selected.push(SelectedGraphics {
+                                    object_index: child,
+                                    source_owner_id: self.source_owner_id,
+                                    world_transform: matrix,
+                                    path,
+                                    hidden: self.hidden_depth > 0,
+                                    filtered: self.filtered_depth > 0,
+                                    rendered_content: true,
+                                });
+                            }
+                            return Ok(());
+                        }
                         self.result.excluded_non_surface_branches += 1;
                         return Ok(());
                     }
