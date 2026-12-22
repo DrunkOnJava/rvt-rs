@@ -67,6 +67,7 @@ pub(super) mod reason {
     pub const CURTAIN_PARTS_NOT_READ: &str = "curtain_wall_parts_not_read";
     pub const CURTAIN_LINE_NOT_READ: &str = "curtain_wall_line_not_read";
     pub const CURTAIN_OUTLINE: &str = "curtain_wall_outline_not_a_rectangle";
+    pub const CURTAIN_MESH: &str = "curtain_wall_in_a_wall_drawn_from_its_mesh";
     pub const CABINET_SOLID_NOT_READ: &str = "cabinet_cut_solid_not_read";
     pub const CABINET_NOT_IN_WALL: &str = "cabinet_not_reaching_wall";
     pub const DOOR_FLAG_NOT_READ: &str = "door_cut_flag_not_read";
@@ -702,6 +703,11 @@ pub(super) fn attach_wall_cut_openings(
         .collect();
     let parts = curtain_parts(entities, &embedded);
     let lines = native_wall_cuts::wall_location_lines(rf, &framed).unwrap_or_default();
+    let release = rf.basic_file_info().map_or(0, |info| info.version);
+    let one_layer = rf
+        .one_layer_walls()
+        .filter(|_| super::saved_meshes::MESH_WALL_REVIT_VERSIONS.contains(&release))
+        .unwrap_or_default();
     let rectangles = native_wall_cuts::rect_opening_boxes(rf, &rects).unwrap_or_default();
     let boxes = native_wall_cuts::instance_cut_boxes(rf, &placed).unwrap_or_default();
     let global_ids = crate::revit_global_ids::revit_global_ids(rf).unwrap_or_default();
@@ -732,11 +738,31 @@ pub(super) fn attach_wall_cut_openings(
                 || doors.contains_key(&step.cutter)
         }
     };
+    // The opening a curtain wall cuts in the wall it is embedded in.
+    let curtain_wall_cut = |id: u64, curtain: usize, host: &Host| {
+        let line = lines.get(&id);
+        let ends = line.and_then(|line| line.ends);
+        match (
+            record_heights(&entities[curtain]),
+            parts.get(&curtain),
+            ends,
+        ) {
+            (None, _, _) => Err(reason::CURTAIN_BOX_NOT_READ),
+            (_, None, _) => Err(reason::CURTAIN_PARTS_NOT_READ),
+            (_, _, None) => Err(reason::CURTAIN_LINE_NOT_READ),
+            _ if !line.is_some_and(|line| line.rectangle) => Err(reason::CURTAIN_OUTLINE),
+            (Some(heights), Some(parts), Some(ends)) => {
+                Ok(curtain_cut(host, heights, parts, ends, curtain))
+            }
+        }
+    };
     let not_framed = |left_out: &mut BTreeMap<String, usize>| {
         *left_out
             .entry(reason::WALL_NOT_FRAMED.to_string())
             .or_insert(0) += 1;
     };
+    // The walls an opening is written in already.
+    let opened = super::saved_meshes::opened_hosts(entities);
     let mut openings = Vec::new();
     for (wall, list) in &steps {
         let Some(host) = hosts.get(wall) else {
@@ -748,6 +774,20 @@ pub(super) fn attach_wall_cut_openings(
             }
             continue;
         };
+        // A wall of one layer with nothing written in it is drawn from its saved
+        // mesh, which has every cut (RE-520): where one of its curtain walls is left
+        // out and it holds nothing else, so are the others.
+        let left_to_mesh = u32::try_from(*wall).is_ok_and(|id| one_layer.contains(&id))
+            && !opened.contains(&host.index)
+            && list
+                .iter()
+                .all(|step| step.kind == WallCutKind::Embed || !named(*wall, step))
+            && list.iter().any(|step| {
+                step.kind == WallCutKind::Embed
+                    && curtains.get(&step.cutter).is_some_and(|curtain| {
+                        curtain_wall_cut(step.cutter, *curtain, host).is_err()
+                    })
+            });
         let mut seen: BTreeSet<u64> = BTreeSet::new();
         for (position, step) in list.iter().enumerate() {
             // In a wall turned off the axes only a curtain wall's own cut is
@@ -761,22 +801,10 @@ pub(super) fn attach_wall_cut_openings(
             }
             let cut = match step.kind {
                 WallCutKind::Embed => match curtains.get(&step.cutter) {
-                    Some(curtain) => {
-                        let heights = record_heights(&entities[*curtain]);
-                        let line = lines.get(&step.cutter);
-                        let ends = line.and_then(|line| line.ends);
-                        match (heights, parts.get(curtain), ends) {
-                            (None, _, _) => Err(reason::CURTAIN_BOX_NOT_READ),
-                            (_, None, _) => Err(reason::CURTAIN_PARTS_NOT_READ),
-                            (_, _, None) => Err(reason::CURTAIN_LINE_NOT_READ),
-                            _ if !line.is_some_and(|line| line.rectangle) => {
-                                Err(reason::CURTAIN_OUTLINE)
-                            }
-                            (Some(heights), Some(parts), Some(ends)) => {
-                                Ok(curtain_cut(host, heights, parts, ends, *curtain))
-                            }
-                        }
+                    Some(curtain) if left_to_mesh => {
+                        curtain_wall_cut(step.cutter, *curtain, host).and(Err(reason::CURTAIN_MESH))
                     }
+                    Some(curtain) => curtain_wall_cut(step.cutter, *curtain, host),
                     None => continue,
                 },
                 WallCutKind::Cutout => {

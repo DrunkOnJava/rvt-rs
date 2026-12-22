@@ -1091,7 +1091,7 @@ pub struct ExportedModelDiagnostics {
     /// The steps of the walls' native records that name a rectangular wall
     /// opening, a fire hose cabinet, a door in a second wall or a curtain
     /// wall and write no opening for it, by why (RE-321, RE-338):
-    /// `curtain_wall_line_not_read`, `curtain_wall_outline_not_a_rectangle`,
+    /// `curtain_wall_line_not_read`, `curtain_wall_outline_not_a_rectangle`, `curtain_wall_in_a_wall_drawn_from_its_mesh`,
     /// `door_second_wall_parallel_to_door_wall` and the others of
     /// `docs/export-diagnostics.md`. Empty when every step is written or the
     /// export has no geometry.
