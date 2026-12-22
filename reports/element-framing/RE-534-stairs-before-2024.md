@@ -56,4 +56,10 @@ What is left on `rac_advanced` is no part of a stair: 9 mullions of one curtain 
 
 On five held-out projects of Revit 2018 to 2022 the elements on no storey go from 111 to 27. On four of them the type name of 60 stairs, flights, railings and landings (`Reference`) equals Revit's where it was missing; the fifth's export holds no stair. One project has 23 more elements on another storey than Revit's: the flights, stringers and railings of two stairs that were on it already. They had no storey before.
 
-FULLRUN
+## 5. The same from the element records' lists (#2414)
+
+WallanceLee read the same stair, and the Levels of hosted elements, from the reference list in each part's element record. On their Revit 2019 project, 15,068 elements held to Revit's own export, that alone takes the elements on Revit's Level from 10,414 to 10,748 and those on another from 200 to 52.
+
+A part's own native record comes first here, and the list is read for a part whose own can't be. On four of Autodesk's older samples nothing is left for it to add. On a held-out project it gives 2 railings the storey Revit's export has them on, where they had none.
+
+The full measurements of both ([this](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50999479655) with six other changes, and [the list](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51010894527) with two more) have no more property values that differ from Revit's than before, 33, and pass the gates between saves of one project.

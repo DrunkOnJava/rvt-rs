@@ -5,7 +5,7 @@
 **Artefacts:** Snowdon Towers HVAC, Electrical and Plumbing (Revit 2024), as `research/autodesk-sample-projects.tsv` pins them; BIM4LCA housing (concrete and timber, Revit 2024, CC BY-SA 4.0)
 **Reference exports:** IFC4 exports that Autodesk's cloud Revit made of Snowdon Towers, kept local: Revit 2024's of Plumbing, Revit 2026's of the others. BIM4LCA's own
 **Probe:** `probes/examples/probe_native_records.rs --class RbsDuctCurve` (and the other classes below)
-**Status:** positive. Every element of the three files has Revit's GlobalId
+**Status:** positive. Every element of the six files has Revit's GlobalId
 
 ## 1. What was wrong
 
@@ -43,7 +43,15 @@ Elements both exports hold, and how many of them have Revit's GlobalId:
 | Snowdon Towers Plumbing | 6,414 | 6,312 | 6,414 |
 | Snowdon Towers Structural | 1,247 | 1,247 | 1,247 |
 
-FULLRUN
+These had no part in the rule ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51010894527)). On the BIM4LCA housing 3, 3 and 2 elements of three files had another GlobalId than Revit's, and now none has:
+
+| file | elements | with Revit's GlobalId, before | after |
+|---|---:|---:|---:|
+| concrete, as built | 1,430 | 1,427 | 1,430 |
+| concrete, permit | 1,386 | 1,383 | 1,386 |
+| timber, permit | 1,579 | 1,577 | 1,579 |
+
+No property value moves against Revit's in that run, and it passes the gates between saves of one project.
 
 ## 4. What is left
 
