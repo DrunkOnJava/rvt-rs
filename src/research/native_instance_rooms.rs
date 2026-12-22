@@ -173,8 +173,9 @@ pub fn own_points(
     }
     let points = points_of_families(rf, &families)?;
     found.extend(with_one.iter().map(|id| (*id, None)));
+    // The parts of a placement are listed too: a field is kept by its own name alone.
     let placed = options(with_one, |_| {
-        Some(&["m_id", "m_flippedX", "m_flippedY", "m_Trf"])
+        Some(&["m_id", "m_flippedX", "m_flippedY", "m_Trf", "m_3x3", "m_or"])
     });
     extract_graphs(rf, &placed, |record| {
         let id = record.identity.element_id;

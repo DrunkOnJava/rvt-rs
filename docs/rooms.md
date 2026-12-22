@@ -32,10 +32,16 @@ Measured on Measure run 42027776156 (head 04d1b101, base main 5988d839; diagnost
 |---|---|---|
 | A Revit room | `Name` is the room's number, `LongName` its name, `PredefinedType` `SPACE`, in the storey of the Level its record names | the outline of the room's stored solid, or the record's bounding box (below) |
 | A Revit area (Revit 2024 to 2027; Revit 2015 to 2023 only where the body is proven, RE-324, RE-333) | the same naming | the region of Revit's own plan topology for the Area where that is read and passes its checks (RE-333), else the region its area boundary lines enclose around its point, up to the Level above it (below); none where neither is proven: the space then has no `Representation` |
-| A Revit Space (MEP) | the same naming (RE-528) | the same as a room's. rvt-rs puts no element in one: Revit's export does, and which it chooses where a room and a space lie in the same place is not measured |
+| A Revit Space (MEP) | the same naming (RE-528) | the same as a room's |
 | A family instance whose "Export to IFC As" names `IfcSpace` (#763) | named `Family:Type:ElementId` as Revit's export names other family instances | the mesh Revit saved for it, where that mesh decodes whole (`saved_mesh`, by default on Revit 2023 to 2027 since #1191: all 44 of each office file in the table below); otherwise its record's box, turned with the instance (`record_box`), until a carrier draws its family. Where its family draws no model form, Revit's export leaves the instance out, and so has rvt-rs since PR #1279 (RE-312, for #1262, parking bays), counting it as `element_record_family_space_without_body` |
 
 A room carries its ElementId (`RvtElementRecordGeometry.ElementId`), its number and name (`RoomNumber`, `RoomName`), `Pset_SpaceCommon.Reference` (name and number) and `IsExternal` where measured, and `Pset_SpaceCoveringRequirements.FloorCovering` where the room's Floor Finish is read. A room's `Qto_SpaceBaseQuantities.Height` is written where its record holds the solid's faces (RE-255) and its `NetVolume` where every vertical face of the solid runs from floor to ceiling, on Revit 2024 and 2025 (RE-296), and on 2026 and 2027 as on 2025, held to the same samples saved by 2025 (RE-346), or where the room is drawn from a closed mesh of flat faces, whose volume it is (RE-529). An Area's `Height` is the height of its body, from its Level up to the Level above, on Revit 2024 to 2027 (RE-317). `Qto_SpaceBaseQuantities` never holds an area: take the area from the body.
+
+## What is in a space
+
+An `IfcRelContainedInSpatialStructure` puts a room's furniture, fixtures, lights, terminals and fittings in its `IfcSpace`, and in a Revit Space where they're in no room, as Revit's own export does (RE-551, Revit 2015 and later). An element's own record may store its room and its space, and then that's the one. For most others it's the room whose solid holds the centre of the element's box, whatever Level the element is on. A duct or pipe fitting and a plumbing fixture have to be on the room's Level as well. What isn't in a room is on its storey, and so is all that isn't a family instance: walls, ducts, pipes and ceilings, though Revit's export puts a ceiling in the one space it bounds. An Area holds nothing.
+
+`tools/re/rooms_vs_ifc.py` holds an export to Revit's own.
 
 ## Which property says whether to trust the area
 
