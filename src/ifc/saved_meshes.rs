@@ -110,15 +110,9 @@ pub const BEAM_ENDS_SOURCE_PROPERTY: &str = "BodyEndsSource";
 /// (`ProfileRoof` for a footprint roof, RE-76) names for only some roofs.
 pub const REDIRECTED_ROOF_PROPERTY: &str = "RedirectedRoof";
 
-/// The categories a whole mesh with a collapsed ruled patch is drawn for: duct
-/// fittings, which meet the measured native-reference body bound (RE-443), and
-/// toposolids, held to Revit's own export (RE-524).
-const COLLAPSED_RULED_CATEGORIES: [i64; 2] = [
-    crate::partition_element_records::OST_DUCT_FITTING,
-    crate::partition_element_records::OST_TOPOSOLID,
-];
+/// RE-443: only duct fittings meet the measured native-reference body bound.
 const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
-    "collapsed ruled profile outside the measured duct fittings and toposolids";
+    "collapsed ruled profile outside the measured duct fittings";
 
 /// How far above its base a wall's saved mesh must start, and below its top,
 /// for [`attach_scoped_with_control`] to draw a wall that embeds a curtain
@@ -890,7 +884,7 @@ fn attach_impl(
                 .ok()
                 .and_then(|id| categories.get(&id).copied().flatten());
             if element.meshes.has_collapsed_ruled_profile
-                && category.is_none_or(|id| !COLLAPSED_RULED_CATEGORIES.contains(&id))
+                && category != Some(crate::partition_element_records::OST_DUCT_FITTING)
             {
                 // Preserve an existing decoder refusal for a body already partial.
                 // Complete bodies outside the measured category keep their boxes;

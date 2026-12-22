@@ -560,19 +560,6 @@ pub fn trim_breaks(g: &ObjectGraph, fi: usize) -> Result<(String, Vec<TrimBreak>
     Ok((class, breaks))
 }
 
-/// Whether a ruled surface between these profiles is a flat triangle: one of them
-/// a point and the other a line (RE-524), so that no step across it bows.
-fn flat_triangle(
-    profile1: &crate::native_parametric_surface::Curve,
-    profile2: &crate::native_parametric_surface::Curve,
-) -> bool {
-    use crate::native_parametric_surface::Curve;
-    matches!(
-        (profile1, profile2),
-        (Curve::Point(_), Curve::Line { .. }) | (Curve::Line { .. }, Curve::Point(_))
-    )
-}
-
 /// Whether the one loop of a face is the rectangle `min`..`max` of its own
 /// parameters: every edge along one of its sides, and the sides covered whole (a
 /// revolution's side may collapse to a pole). `Ok(false)` where an edge crosses
@@ -1507,11 +1494,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
                     };
                     let (da, na) = profile_steps(&profile1);
                     let (db, nb) = profile_steps(&profile2);
-                    let mixed = if flat_triangle(&profile1, &profile2) {
-                        0.
-                    } else {
-                        length(std::array::from_fn(|k| da[k] - db[k]))
-                    };
+                    let mixed = length(std::array::from_fn(|k| da[k] - db[k]));
                     n = n.max((mixed / CHORD).sqrt().ceil()).max(na).max(nb);
                 }
                 (1. / n, 1. / n)
@@ -1559,11 +1542,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
                     && (twist.iter().zip(normal).map(|(t, n)| t * n).sum::<f64>() / normal_length)
                         .abs()
                         < 1e-8;
-                let twisted = if flat || flat_triangle(profile1, profile2) {
-                    0.
-                } else {
-                    length(twist)
-                };
+                let twisted = if flat { 0. } else { length(twist) };
                 // `u` runs along the profiles, `v` between them. The profiles' arcs
                 // ask for steps along `u` alone, and the twist for `twisted / CHORD`
                 // cells in all, however they divide between the two: a face of a long

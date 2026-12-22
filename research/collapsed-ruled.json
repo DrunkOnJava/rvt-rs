@@ -166,12 +166,12 @@
     {
       "tag": "543319",
       "body_source": "partition_element_record_bbox",
-      "reason": "collapsed ruled profile outside the measured duct fittings and toposolids"
+      "reason": "collapsed ruled profile outside the measured duct fittings"
     },
     {
       "tag": "593903",
       "body_source": "partition_element_record_bbox",
-      "reason": "collapsed ruled profile outside the measured duct fittings and toposolids"
+      "reason": "collapsed ruled profile outside the measured duct fittings"
     }
   ]
 }

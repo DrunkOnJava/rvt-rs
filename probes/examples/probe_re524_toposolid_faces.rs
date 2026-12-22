@@ -1,10 +1,13 @@
 //! RE-524: what keeps a toposolid's saved mesh from decoding whole.
 //!
-//! FACT under test: on the four BIM4LCA terrain files 16 to 17 toposolids and
-//! sub-divisions have no body, their saved graphics not decoding whole
-//! (`SavedMeshRefusal`): ruled faces with a point for a profile, shared edges whose two
-//! faces disagree, boundaries that do not close. For each toposolid the export writes
-//! this prints what its saved graphics hold and, for the faces and edges that fail, the
+//! FACT: on the BIM4LCA terrain files 4 of 6 and 12 of 35 toposolids and sub-divisions
+//! (concrete, office and housing) have no body, their saved graphics not decoding whole
+//! (`SavedMeshRefusal`). Of the 120 ruled faces with a point for a profile, 117 run from
+//! a spline to that point and 3 from an arc, and most of those printed cover only part
+//! of the surface's `v` range, where RE-443 reads an arc over the whole of it; none runs
+//! from a line. The other failures are edges whose two faces put a sample 1e-5 to 1e-3 ft
+//! apart, and boundaries that do not close. For each toposolid the export writes this
+//! prints what its saved graphics hold and, for the faces and edges that fail, the
 //! numbers that decide whether a reader could take them:
 //!
 //! - `topo <id> faces=<n> <surface>=<n>.. refused=<why>`: the faces by surface class, and

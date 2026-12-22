@@ -467,12 +467,10 @@ impl ParametricSurface {
                 let profile2 = profile("m_pProfileCurve2", "m_Point2")?;
                 if matches!(profile1, Curve::Point(_)) || matches!(profile2, Curve::Point(_)) {
                     ensure!(
-                        // A point and an arc (RE-443), or a point and a line, which
-                        // is a flat triangle: a toposolid's side (RE-524).
                         matches!(
                             (&profile1, &profile2),
-                            (Curve::Point(_), Curve::Arc { .. } | Curve::Line { .. })
-                                | (Curve::Arc { .. } | Curve::Line { .. }, Curve::Point(_))
+                            (Curve::Point(_), Curve::Arc { .. })
+                                | (Curve::Arc { .. }, Curve::Point(_))
                         ) && envelope == [[0., 0.], [1., 1.]],
                         "unqualified collapsed ruled profiles"
                     );
