@@ -1221,7 +1221,9 @@ pub fn append_typed_production_elements(
         let sub_division = (decoded.class == "Toposolid" && own_name.is_some())
             .then(|| crate::partition_schema_mvp::SUB_DIVISION_NAME.to_string());
         let reference_type = family_and_type(&decoded)
-            .filter(|_| (own_name.is_none() || equipment) && !opening_only)
+            .filter(|_| {
+                (own_name.is_none() || equipment || decoded.class == "Rebar") && !opening_only
+            })
             .map(|(_, type_name)| type_name)
             .or(duct_type)
             .or(run_type)
@@ -2843,6 +2845,9 @@ pub(super) fn reference_set_kinds(
 /// each by Tag: `rst_basic`'s 4 in Revit 24.3's and 26.5's exports of its
 /// 2024 save and 26.5's of its 2026 save, and Snowdon Towers Structural's 9
 /// in 26.5's (exports kept local).
+/// `Pset_ElementComponentCommon` and `Pset_ReinforcingBarCommon` join for reinforcing bars
+/// (RE-543): Revit's IFC4 exports write the bar type's name there on each of the 3,680 of
+/// `rst_basic` (local).
 const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_AirTerminalTypeCommon",
     "Pset_BeamCommon",
@@ -2854,6 +2859,7 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_DuctFittingTypeCommon",
     "Pset_DuctSegmentTypeCommon",
     "Pset_ElectricApplianceTypeCommon",
+    "Pset_ElementComponentCommon",
     "Pset_EnvironmentalImpactIndicators",
     "Pset_FireSuppressionTerminalTypeCommon",
     "Pset_FootingCommon",
@@ -2867,6 +2873,7 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_RailingCommon",
     "Pset_RampCommon",
     "Pset_RampFlightCommon",
+    "Pset_ReinforcingBarCommon",
     "Pset_ReinforcementBarPitchOfBeam",
     "Pset_ReinforcementBarPitchOfColumn",
     "Pset_ReinforcementBarPitchOfSlab",

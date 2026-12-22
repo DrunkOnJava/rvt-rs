@@ -425,6 +425,9 @@ pub const OST_ROOFS: i64 = -2_000_035;
 /// one (RE-40, #319).
 pub const OST_EDGE_SLAB: i64 = -2_001_392;
 
+/// Autodesk `BuiltInCategory.OST_Rebar`: reinforcing bars (RE-543).
+pub const OST_REBAR: i64 = -2_009_000;
+
 /// Categories whose placed element records export directly as typed IFC
 /// products, with the class name each is decoded as (RE-33).
 ///
@@ -476,13 +479,17 @@ pub const OST_EDGE_SLAB: i64 = -2_001_392;
 /// terrain files (Revit 2024) the instances the rule selects are the ones
 /// Revit's own IFC4 export writes, and none it lacks.
 ///
+/// RE-543 adds reinforcing bars: all 346 of `rst_basic` and 14 of Snowdon Towers
+/// Structural (local only) are in Revit's own IFC4 exports, and none they lack. One whose
+/// bars aren't read is left out after this.
+///
 /// RE-526 adds cable trays and their fittings, flexible ducts, pipe accessories and
 /// plumbing equipment: on `rme_advanced` the 17, 14 and 113, and on Snowdon Towers
 /// Plumbing the 126 and 35, of Revit's own IFC4 exports, and none they lack.
 ///
 /// #2392 adds pipe and duct insulation, each an `IfcCovering` of the host it
 /// insulates.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 55] = [
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 56] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -538,6 +545,7 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 55] = [
     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
     (OST_MASS, "Mass"),
+    (OST_REBAR, "Rebar"),
 ];
 
 /// Smallest bounding-box extent, in feet, a placed instance needs on every
@@ -1534,7 +1542,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 63] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 64] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1598,6 +1606,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 63] = [
     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
     (OST_MASS, "Mass"),
+    (OST_REBAR, "Rebar"),
 ];
 
 /// Placed-instance frames in `buf`, per category, that carry the bbox
