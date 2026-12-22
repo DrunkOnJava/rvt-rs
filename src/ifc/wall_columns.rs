@@ -15,9 +15,9 @@
 //! is.
 //!
 //! The second step here ends a wall's layers at an opening that takes its whole end
-//! (RE-521). At a corner each layer goes on to the layer of the other wall it meets,
-//! past the wall's square end, but only where that end is: over the height of such an
-//! opening Revit's exports have nothing of the wall beyond it.
+//! (RE-521). Where a wall stops at another, each of its layers goes on to the layer of
+//! the other it meets, past the wall's square end, but only where that end is: over the
+//! height of such an opening Revit's exports have nothing of the wall beyond it.
 
 use super::IfcModel;
 use super::body_geometry::{Placement, Point2, Ring, convex_hull, profile_rings, signed_area};
@@ -120,9 +120,9 @@ pub(super) fn cut_walls_at_columns(model: &mut IfcModel, pairs: &BTreeMap<u32, V
     changed
 }
 
-/// Where an opening takes the whole end of a wall whose layers go on to those of the
-/// wall it meets, end them at the opening over its height. Returns how many walls
-/// changed.
+/// Where an opening takes the whole end of a wall that stops at another, and whose
+/// layers go on to the other's, end them at the opening over its height. Returns how
+/// many walls changed.
 pub(super) fn end_layers_at_openings(model: &mut IfcModel) -> usize {
     let layered: Vec<usize> = model
         .entities
@@ -135,13 +135,24 @@ pub(super) fn end_layers_at_openings(model: &mut IfcModel) -> usize {
         return 0;
     }
     let openings = openings_by_host(model);
+    let places: HashMap<u32, Point2> = model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::BuildingElement {
+                location_feet: Some([x, y, _]),
+                ..
+            } => Some((tag(entity, "IFCWALL")?, (*x, *y))),
+            _ => None,
+        })
+        .collect();
     let mut changed = 0;
     for index in layered {
         let Some(Openings::Kept(found)) = openings.get(&index) else {
             continue;
         };
         let entity = &mut model.entities[index];
-        let cutters = past_openings(entity, found);
+        let cutters = past_openings(entity, found, &places);
         if cutters.is_empty() || take_out(entity, &cutters).is_none() {
             continue;
         }
@@ -180,9 +191,51 @@ fn layers_joined(entity: &IfcEntity) -> bool {
     })
 }
 
-/// What lies past each of `openings` that takes a whole end of the wall: from the
-/// opening on, across the wall's thickness, over the opening's height.
-fn past_openings(entity: &IfcEntity, openings: &[OpeningPrism]) -> Vec<Cutter> {
+/// Where the walls lie that this one stops at, in its own frame.
+fn stops_at(entity: &IfcEntity, places: &HashMap<u32, Point2>) -> Vec<Point2> {
+    let IfcEntity::BuildingElement {
+        location_feet: Some(location),
+        rotation_radians,
+        property_set: Some(own),
+        ..
+    } = entity
+    else {
+        return Vec::new();
+    };
+    let placement = Placement::new(Some(*location), *rotation_radians);
+    let value = |name: String| {
+        own.properties
+            .iter()
+            .find(|property| property.name == name)
+            .map(|property| &property.value)
+    };
+    ["Start", "End"]
+        .iter()
+        .filter_map(|end| {
+            let PropertyValue::Boolean(false) = value(format!("Join{end}RunsThrough"))? else {
+                return None;
+            };
+            let PropertyValue::Integer(id) = value(format!("Join{end}WallElementId"))? else {
+                return None;
+            };
+            let (x, y) = places.get(&u32::try_from(*id).ok()?)?;
+            let (dx, dy) = (x - location[0], y - location[1]);
+            Some((
+                placement.cos * dx + placement.sin * dy,
+                placement.cos * dy - placement.sin * dx,
+            ))
+        })
+        .collect()
+}
+
+/// What lies past each of `openings` that takes a whole end at which the wall stops at
+/// another: from the opening on, across the wall's thickness, over the opening's
+/// height.
+fn past_openings(
+    entity: &IfcEntity,
+    openings: &[OpeningPrism],
+    places: &HashMap<u32, Point2>,
+) -> Vec<Cutter> {
     let IfcEntity::BuildingElement {
         extrusion: Some(body),
         ..
@@ -204,6 +257,12 @@ fn past_openings(entity: &IfcEntity, openings: &[OpeningPrism]) -> Vec<Cutter> {
     } else {
         ([y0, y1], [x0, x1])
     };
+    // Which of its two ends, the lower and the higher along it, stop at another wall.
+    let mut stops = [false; 2];
+    for other in stops_at(entity, places) {
+        let at = on(&other, along);
+        stops[usize::from((at - ends[1]).abs() < (at - ends[0]).abs())] = true;
+    }
     // Each layer runs between two of the lines along the wall. The square end is
     // where the shortest stops.
     let mut across: Vec<f64> = ring.iter().map(|p| on(p, 1 - along)).collect();
@@ -239,13 +298,15 @@ fn past_openings(entity: &IfcEntity, openings: &[OpeningPrism]) -> Vec<Cutter> {
             let id = u32::try_from(out.len()).unwrap_or(u32::MAX);
             out.push((id, rect, up[0], up[1]));
         };
-        if run[1] >= square[1] - END_TAKEN_FEET
+        if stops[1]
+            && run[1] >= square[1] - END_TAKEN_FEET
             && run[0] < square[1]
             && ends[1] - run[1] > END_TAKEN_FEET
         {
             push(beyond(run[1], ends[1] + 1.0));
         }
-        if run[0] <= square[0] + END_TAKEN_FEET
+        if stops[0]
+            && run[0] <= square[0] + END_TAKEN_FEET
             && run[1] > square[0]
             && run[0] - ends[0] > END_TAKEN_FEET
         {
