@@ -1,0 +1,1 @@
+986791aaacc52e6bfc31ebb9b97314e371d13a68 fix(ifc)!: rolled steel beams and columns have the rounded corners their type stores (#1839) (RE-519) (#2389)
