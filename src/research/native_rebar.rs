@@ -21,12 +21,14 @@ use crate::native_document;
 use crate::native_json::{finite_triple, identifier_i64, identifier_u64};
 use crate::native_parameters::ObjectGraph;
 use crate::native_saved_mesh::pointer;
-use crate::symbol_graphics::{self, Transform};
+use crate::symbol_graphics;
 use crate::vector_math::distance;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The most points the bars of one file may have, far more than any project's.
-const MOST_POINTS: usize = 1 << 23;
+/// What the bars of one file may hold together, their points and [`A_BAR`] more for each
+/// bar: far more than any project's.
+const MOST_HELD: usize = 1 << 24;
+const A_BAR: usize = 6;
 
 /// How far apart, in feet, two pieces of one centre line may meet.
 const MEETING: f64 = 1e-4;
@@ -94,6 +96,19 @@ struct System {
     sets: BTreeMap<(u64, u64), Instance>,
 }
 
+/// Takes `bars` bars of `points` points each off `left`, what the file's may still hold.
+/// Where they don't fit, nothing is left for the bars after them either, so that a file made
+/// to hold too many is soon read.
+fn take(left: &mut usize, bars: usize, points: usize) -> Option<()> {
+    let held = points
+        .checked_add(A_BAR)
+        .and_then(|bar| bar.checked_mul(bars));
+    *left = held
+        .and_then(|held| left.checked_sub(held))
+        .unwrap_or_default();
+    (*left > 0).then_some(())
+}
+
 fn follow(graph: &ObjectGraph, at: usize, value: &Fv) -> Option<usize> {
     pointer(graph, at, value).ok().flatten()
 }
@@ -149,7 +164,10 @@ fn saved_lines(graph: &ObjectGraph, cache: usize) -> Option<Vec<usize>> {
 }
 
 /// The centre line of the `OneBarCenterlineCurves` at `line`.
-fn centre_line(graph: &ObjectGraph, line: usize) -> Option<CentreLine> {
+fn centre_line(graph: &ObjectGraph, line: usize, left: &mut usize) -> Option<CentreLine> {
+    let curves = graph.objects.get(line)?.fields.get("m_centerlineCurves")?;
+    // A piece adds its end, and an arc its middle.
+    take(left, 1, curves.as_array()?.len().checked_mul(2)?)?;
     let mut points: Vec<[f64; 3]> = Vec::new();
     let mut arcs = Vec::new();
     for curve in followed(graph, line, "m_centerlineCurves")? {
@@ -200,7 +218,7 @@ impl CentreLine {
 }
 
 /// The free-form set at `at`: a line for each of its bars, where the bar is.
-fn free_form(graph: &ObjectGraph, at: usize) -> Option<Instance> {
+fn free_form(graph: &ObjectGraph, at: usize, left: &mut usize) -> Option<Instance> {
     let fields = &graph.objects.get(at)?.fields;
     let included = fields.get("m_includedBars")?.as_array()?;
     let cache = follow(graph, at, fields.get("m_oCacheData")?)?;
@@ -213,7 +231,7 @@ fn free_form(graph: &ObjectGraph, at: usize) -> Option<Instance> {
     let mut bars = Vec::new();
     for (place, (included, line)) in (1..).zip(included.iter().zip(lines)) {
         if included.as_bool()? {
-            let line = centre_line(graph, line)?;
+            let line = centre_line(graph, line, left)?;
             let length_feet = line.length();
             bars.push(Bar {
                 place,
@@ -232,8 +250,12 @@ fn free_form(graph: &ObjectGraph, at: usize) -> Option<Instance> {
 
 /// The `RebarInstance` at `at`; `in_system` for one of a `RebarSystem`, which may save no
 /// line where its bars are straight.
-fn instance(graph: &ObjectGraph, at: usize, in_system: bool) -> Option<Instance> {
+fn instance(graph: &ObjectGraph, at: usize, in_system: bool, left: &mut usize) -> Option<Instance> {
     let fields = &graph.objects.get(at)?.fields;
+    // The bars of a set are alike only where this is 0. No other value was seen.
+    if *left == 0 || fields.get("m_distributionType")?.as_i64()? != 0 {
+        return None;
+    }
     let number = |name: &str| fields.get(name)?.as_f64().filter(|value| value.is_finite());
     let id = |name: &str| {
         fields
@@ -242,10 +264,10 @@ fn instance(graph: &ObjectGraph, at: usize, in_system: bool) -> Option<Instance>
             .filter(|id| *id != 0)
     };
     let length_feet = number("m_barLength").filter(|length| *length > 0.0)?;
-    let line = match follow(graph, at, fields.get("m_oCacheData")?) {
-        // One line for each bar, as a set of bars of several lengths has, isn't read.
+    let line = match pointer(graph, at, fields.get("m_oCacheData")?).ok()? {
+        // One line for each bar isn't read: which of them is which isn't known.
         Some(cache) => match saved_lines(graph, cache)?[..] {
-            [line] => centre_line(graph, line)?,
+            [line] => centre_line(graph, line, left)?,
             _ => return None,
         },
         None if in_system => {
@@ -267,29 +289,27 @@ fn instance(graph: &ObjectGraph, at: usize, in_system: bool) -> Option<Instance>
     };
     let list = |name: &str| fields.get(name).and_then(Fv::as_array);
     let included = list("m_includedBars")?;
-    let transforms = |name: &str| -> Option<Vec<Transform>> {
-        list(name)?.iter().map(symbol_graphics::transform).collect()
-    };
-    let places = transforms("m_barPositionsRelativeToFirstBarArr")?;
-    let moves = transforms("m_individualBarsTrf")?;
+    let places = list("m_barPositionsRelativeToFirstBarArr")?;
+    let moves = list("m_individualBarsTrf")?;
     let count = fields.get("m_numberOfBarPositions")?.as_u64()?;
     if [included.len(), places.len(), moves.len()]
         .iter()
         .any(|len| *len as u64 != count)
-        || places.len().checked_mul(line.points.len())? > MOST_POINTS
     {
         return None;
     }
+    take(left, places.len(), line.points.len())?;
     let mut bars = Vec::new();
-    for (index, ((included, place), moved)) in included.iter().zip(&places).zip(&moves).enumerate()
-    {
+    for (index, ((included, place), moved)) in included.iter().zip(places).zip(moves).enumerate() {
         if !included.as_bool()? {
             continue;
         }
+        let place = symbol_graphics::transform(place)?;
+        let moved = symbol_graphics::transform(moved)?;
         let points: Vec<[f64; 3]> = line
             .points
             .iter()
-            .map(|point| symbol_graphics::apply(moved, symbol_graphics::apply(place, *point)))
+            .map(|point| symbol_graphics::apply(&moved, symbol_graphics::apply(&place, *point)))
             .collect();
         if !points.iter().flatten().all(|value| value.is_finite()) {
             return None;
@@ -337,7 +357,7 @@ fn bar_type(graph: &ObjectGraph) -> Option<BarType> {
     })
 }
 
-fn bar_system(graph: &ObjectGraph) -> Option<System> {
+fn bar_system(graph: &ObjectGraph, left: &mut usize) -> Option<System> {
     let root = &graph.objects.first()?.fields;
     let type_id = identifier_u64(root.get("m_symbolId")?)?;
     let mut sets = BTreeMap::new();
@@ -345,7 +365,9 @@ fn bar_system(graph: &ObjectGraph) -> Option<System> {
     for (layer, value) in (0..).zip(layers) {
         let instances = value.get("m_uncutRebarInstances")?.as_array()?;
         for (index, value) in (0..).zip(instances) {
-            if let Some(read) = follow(graph, 0, value).and_then(|at| instance(graph, at, true)) {
+            if let Some(read) =
+                follow(graph, 0, value).and_then(|at| instance(graph, at, true, left))
+            {
                 sets.insert((layer, index), read);
             }
         }
@@ -355,7 +377,8 @@ fn bar_system(graph: &ObjectGraph) -> Option<System> {
 
 /// The bars of each of `elements`, the ElementIds of `Rebar` and `RebarInSystem` elements.
 /// One whose centre line isn't saved, as in every file from before Revit 2023, or whose
-/// bars have several, is left out, and so is one whose type isn't read.
+/// bars have several, is left out, and so is one whose type isn't read, and any past what
+/// the bars of one file may hold (2^24 points, a bar counting for six of them and its own).
 pub fn bar_sets(
     rf: &mut RevitFile,
     elements: &BTreeSet<u64>,
@@ -369,6 +392,7 @@ pub fn bar_sets(
     let mut system_types: BTreeMap<u64, String> = BTreeMap::new();
     let mut types: BTreeMap<u64, BarType> = BTreeMap::new();
     let mut shapes: BTreeMap<u64, String> = BTreeMap::new();
+    let mut left = MOST_HELD;
     let options = native_document::Options {
         selected_ids: elements.clone(),
         selected_classes: [
@@ -398,9 +422,9 @@ pub fn bar_sets(
                 });
                 if let (Some((at, object)), None) = (held.next(), held.next()) {
                     let read = if object.class_name == "RebarInstance" {
-                        instance(graph, at, false)
+                        instance(graph, at, false, &mut left)
                     } else {
-                        free_form(graph, at)
+                        free_form(graph, at, &mut left)
                     };
                     own.extend(read.map(|read| (id, read)));
                 }
@@ -415,7 +439,7 @@ pub fn bar_sets(
                 parts.extend(part.map(|part| (id, part)));
             }
             Some("RebarSystem") => {
-                systems.extend(bar_system(graph).map(|system| (id, system)));
+                systems.extend(bar_system(graph, &mut left).map(|system| (id, system)));
             }
             Some("AreaReinforcementType") => {
                 system_types.extend(symbol_name(graph).map(|name| (id, name)));
@@ -442,18 +466,11 @@ pub fn bar_sets(
                 };
                 Some((id, Some(system), held.sets.remove(&key)?))
             }));
-    let mut points = 0_usize;
     let mut sets = BTreeMap::new();
     for (id, system, read) in placed {
         let Some(bar_type) = types.get(&read.type_id) else {
             continue;
         };
-        points += read
-            .bars
-            .iter()
-            .map(|bar| bar.line.points.len())
-            .sum::<usize>();
-        anyhow::ensure!(points <= MOST_POINTS, "more reinforcing bars than are read");
         let shape = match read.shape_id {
             Some(shape) => match shapes.get(&shape) {
                 Some(name) => Some(name.clone()),

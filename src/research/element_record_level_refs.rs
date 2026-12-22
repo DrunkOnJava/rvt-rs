@@ -106,6 +106,11 @@ pub const NATIVE_LEVEL_SOURCE: &str = "native_record_level";
 /// its sketch plane lies on (RE-544, #2395).
 pub const SKETCH_PLANE_LEVEL_SOURCE: &str = "native_sketch_plane_level";
 
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a beam or brace of Revit 2015 to 2023 on a
+/// sketch plane that lies on no Level: the Level at height 0 that is also the file's first
+/// (RE-544, #2414).
+pub const OWN_PLANE_LEVEL_SOURCE: &str = "native_own_plane_first_level";
+
 /// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a column whose record names three
 /// or more Levels, given the highest of them at or below its record box's base
 /// ([`below_base_level`], #1842, RE-469).

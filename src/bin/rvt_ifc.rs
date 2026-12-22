@@ -96,7 +96,8 @@ struct Args {
     saved_meshes: bool,
     /// Limit the field values read from one Saved graphics graph.
     /// Graphs beyond the limit keep their usual fallback. The default is
-    /// 1,000,000. The selected Saved scope and other reading limits apply.
+    /// 8,000,000, and 1,000,000 in a 32-bit build. The selected Saved scope
+    /// and other reading limits apply.
     #[arg(long, conflicts_with_all = ["placeholder", "no_saved_meshes"])]
     saved_mesh_graph_values: Option<NonZeroUsize>,
     /// Keep every element as its record's bounding box, and the walls that

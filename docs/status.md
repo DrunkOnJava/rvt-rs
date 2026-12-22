@@ -641,8 +641,8 @@ same work bounds materials: the
 real carrier is a record family, **86** `OST_Materials` records in the
 same bbox-less shape, a closed byte-derived set against the 102 the
 string heuristic yields. RE-28 recovered no name from them; RE-58 names
-78 of the 86. The element → material join is still incomplete, and the
-manifest row stays `known_gap` (#34, #86).
+78 of the 86 and RE-547 all of them. The element → material join is still
+incomplete, and the manifest row stays `known_gap` (#34, #86).
 **RE-53 (2026-09-23) found the layers** in the type's own element data,
 not near its record, which is where RE-28 swept. On Core Interior each of
 the four types is one layer by category. On Snowdon Towers, 42 of 42
@@ -720,6 +720,12 @@ before) and none another. Core Interior is unchanged. Elements whose
 material is not read at all still get none: 407 on Snowdon (members,
 railings, stair flights), 12 slabs on Core Interior and a railing on RE1
 Architecture (`reports/element-framing/RE-200-…` to `RE-206-…`).
+
+**RE-547 (2026-12-22)** reads each material's name, colour and transparency
+from its own record, on Revit 2015 and later. The 47 files measured have one
+for every material, where up to 146 of a file's had no name before, and all 210
+that Revit's exports of 18 files style have Revit's colour and transparency
+(`reports/element-framing/RE-547-materials-from-their-records.md`).
 
 **RE-59 (2026-09-23)** contains an element whose record names two Levels,
 its base and top constraint, in the base constraint: the higher of the two

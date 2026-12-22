@@ -33,7 +33,7 @@ fn main() -> anyhow::Result<()> {
     let mut declared: BTreeSet<u64> = BTreeSet::new();
     let options = Options {
         selected_classes: BTreeSet::from(["MaterialElem".to_string()]),
-        graph_fields: Some(|_| Some(&[])),
+        graph_fields: Some(|_| Some(&["m_id"])),
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
