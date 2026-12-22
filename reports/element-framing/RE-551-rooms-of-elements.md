@@ -65,7 +65,14 @@ Elements that rvt-rs and Revit both export and either has in a space:
 
 `rme_basic` and `rme_advanced` hold much the same model. The 2023 save of `rac_basic` has in each room what Revit 2018's export of the 2018 save has, but for the ceiling.
 
-FULLRUN
+The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51132829177), together with RE-553's storeys) counts the same on every model whose Revit export has rooms or spaces:
+
+| models | in Revit's space, before | after | in another | in one where Revit has none | in none where Revit has one |
+|---|---:|---:|---:|---:|---:|
+| 20 reference models | 2,419 | 2,854 | 10, then 0 | 12, then 0 | 425, then 0 |
+| 12 held-out models, scored as counts | 152 | 216 | 0 | 0 | 66, then 2 |
+
+The two are `IfcCovering`s. Of the 64 more on held-out models 52 are in Vitoria's project file, another state of a building in the table above, and 12 in two models that no rule here was made on. Autodesk's samples aren't among the 32: their exports are kept local, and the table above has them.
 
 ## 5. What is left
 

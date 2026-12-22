@@ -50,7 +50,14 @@ Seven more were right already and still are. Two exports hold no rooms, so what 
 
 On Revit 2015 to 2023 it's the same rule. The 2023 saves of `rac_basic` and `rme_basic` have their skylights and balconies where Revit's exports of the 2018 and 2024 saves have them.
 
-FULLRUN553
+The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51132829177), together with RE-551's rooms) compares every element with a storey or a room in both exports:
+
+| models | where Revit has it, before | after | on another storey | on none, or on a storey for a room |
+|---|---:|---:|---:|---:|
+| 41 reference models | 56,000 | 56,607 | 83, then 21 | 545, then 0 |
+| 18 held-out models, scored as counts | 4,512 | 4,594 | 280, then 280 | 84, then 2 |
+
+No model has fewer than before. Eleven footings of a held-out project that were on no storey are all on Revit's. The 21 are Vitoria's (section 5). Of the 280, 90 are walls that Revit's export writes once per storey, and rvt-rs has them on the storey of one of those copies. 21 are in Vitoria's other file. The last 169 are in one export with 10 storeys for a file with 16 Levels, all of them set as building storeys, which nothing here explains.
 
 It costs no pass over the file: the read that finds an element's room (RE-551) reads its Level too.
 
