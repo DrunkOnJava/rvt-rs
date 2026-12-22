@@ -74,6 +74,7 @@
 hardening cut_short_files corpus=samples
 hardening fuzz_regressions
 hardening history_hardening
+hardening names_from_id_lists
 hardening opening_cut_limits
 hardening stream_layout
 
@@ -129,6 +130,7 @@ real      mep_systems                      corpus=project
 real      native_current_records           corpus=project
 real      native_partitions_walk           corpus=samples
 real      native_phases                    corpus=project,nordic needs:project=re1_family_,a_handle_exported_again_,a_handle_exported_at_one_phase_ needs:nordic=a_handle_exported_twice_keeps_
+real      old_wall_types                   corpus=sample-projects
 real      partition_record_chain           corpus=project
 real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
 real      port_nesting                     corpus=project

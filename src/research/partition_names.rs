@@ -357,7 +357,7 @@ pub fn find_element_data_names(
     header: &[u8; 10],
     wanted: &BTreeSet<u32>,
 ) -> BTreeMap<u32, String> {
-    element_data_names(buf, header, wanted, false, |buf, at| {
+    element_data_names(buf, header, wanted, false, None, |buf, at| {
         le_bytes::u64_at(buf, at).and_then(|v| u32::try_from(v).ok())
     })
 }
@@ -418,11 +418,16 @@ pub fn element_data_layout(revit_version: u32) -> Option<ElementDataLayout> {
 
 /// [`find_element_data_names`] on Revit 2023 (RE-111): the header is
 /// [`ELEMENT_DATA_HEADER_2023`] and the ElementId a `u32`.
-pub fn find_element_data_names_2023(buf: &[u8], wanted: &BTreeSet<u32>) -> BTreeMap<u32, String> {
+pub fn find_element_data_names_2023(
+    buf: &[u8],
+    wanted: &BTreeSet<u32>,
+    declared: &BTreeSet<u32>,
+) -> BTreeMap<u32, String> {
     find_element_data_names_32(
         buf,
         crate::partition_element_records_2023::REVIT_2023,
         wanted,
+        declared,
     )
 }
 
@@ -447,16 +452,30 @@ pub fn find_element_data_names_2023(buf: &[u8], wanted: &BTreeSet<u32>) -> BTree
 /// ambiguous; roof type 507024 of the 2016 `rac_basic` frames `兎` (a one-id
 /// list) before its name, `SG Metal Panels roof` (RE-181). Empty on any
 /// other release.
+///
+/// A list of two or more ElementIds of `declared` is passed over on every
+/// release ([`is_id_list`], #2394), and the name is then looked for in the
+/// element's own data only: a sketch has none, and the next framed string is
+/// another element's.
 pub fn find_element_data_names_32(
     buf: &[u8],
     revit_version: u32,
     wanted: &BTreeSet<u32>,
+    declared: &BTreeSet<u32>,
 ) -> BTreeMap<u32, String> {
     let Some(header) = element_data_header_32(revit_version) else {
         return BTreeMap::new();
     };
     let own_data_only = revit_version < 2019;
-    let mut names = element_data_names(buf, &header, wanted, own_data_only, le_bytes::u32_at);
+    let declared = crate::elem_table::IdBitSet::from_set(declared);
+    let mut names = element_data_names(
+        buf,
+        &header,
+        wanted,
+        own_data_only,
+        declared.as_ref(),
+        le_bytes::u32_at,
+    );
     if revit_version == crate::partition_element_records_2023::REVIT_2023 {
         names.retain(|_, name| !lone_non_ascii(name));
     } else {
@@ -470,6 +489,7 @@ fn element_data_names(
     header: &[u8; 10],
     wanted: &BTreeSet<u32>,
     own_data_only: bool,
+    declared: Option<&crate::elem_table::IdBitSet>,
     read_id: impl Fn(&[u8], usize) -> Option<u32>,
 ) -> BTreeMap<u32, String> {
     let mut found: BTreeMap<u32, Option<String>> = BTreeMap::new();
@@ -481,7 +501,7 @@ fn element_data_names(
         if !wanted.contains(&id) {
             continue;
         }
-        let Some(name) = first_framed_name(buf, id_at + 8, header, own_data_only) else {
+        let Some(name) = first_framed_name(buf, id_at + 8, header, own_data_only, declared) else {
             continue;
         };
         match found.get_mut(&id) {
@@ -828,16 +848,29 @@ fn name_ending_at(buf: &[u8], end: usize) -> Option<String> {
     names.next().is_none().then_some(name)
 }
 
+/// Whether the `count` `u32`s at `buf[at..]` are all ElementIds of `declared`.
+/// In 32-bit data a list of ids is framed as a name is, `u32 n · n × u32`, and
+/// its first half reads as `n` UTF-16 units: a sketch's curves 4540605 to
+/// 4540611 as `䢽E䢾E䢿E吓` (#2394). A name of `count` units is no such list,
+/// since each pair of its letters, and then each of the `count / 2` `u32`s after
+/// it, would have to be an element's id.
+fn is_id_list(buf: &[u8], at: usize, count: usize, declared: &crate::elem_table::IdBitSet) -> bool {
+    (0..count).all(|i| le_bytes::u32_at(buf, at + i * 4).is_some_and(|id| declared.contains(id)))
+}
+
 /// The first `ff ff ff ff · u16 tag · u32 n · n UTF-16 units` string that
 /// starts in `buf[start..start + ELEMENT_DATA_NAME_WINDOW]`. With
 /// `own_data_only`, it starts before the next element's data header and has
-/// more than one unit.
+/// more than one unit. So it does once a list of ids of `declared` is passed
+/// over ([`is_id_list`]).
 fn first_framed_name(
     buf: &[u8],
     start: usize,
     header: &[u8; 10],
     own_data_only: bool,
+    declared: Option<&crate::elem_table::IdBitSet>,
 ) -> Option<String> {
+    let mut own_data_only = own_data_only;
     let end = start
         .saturating_add(ELEMENT_DATA_NAME_WINDOW)
         .min(buf.len());
@@ -862,6 +895,10 @@ fn first_framed_name(
             continue;
         };
         if !(1..=NAME_MAX_UNITS).contains(&units) || (own_data_only && units == 1) {
+            continue;
+        }
+        if units > 1 && declared.is_some_and(|ids| is_id_list(buf, at + 10, units, ids)) {
+            own_data_only = true;
             continue;
         }
         let Some(bytes) = buf.get(at + 10..at + 10 + units * 2) else {

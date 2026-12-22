@@ -45,7 +45,11 @@ fn main() {
             continue;
         };
         names.extend(
-            rvt::research::partition_names::find_element_data_names_2023(inflated.bytes(), &wanted),
+            rvt::research::partition_names::find_element_data_names_2023(
+                inflated.bytes(),
+                &wanted,
+                &declared,
+            ),
         );
     }
     // The categories of the records naming each id.

@@ -161,7 +161,8 @@ fn main() -> anyhow::Result<()> {
         let Ok(inflated) = rf.inflated_partition(&stream) else {
             continue;
         };
-        for (id, name) in find_element_data_names_32(inflated.bytes(), version, &wanted) {
+        for (id, name) in find_element_data_names_32(inflated.bytes(), version, &wanted, &declared)
+        {
             merge(&mut as_read, id, &name);
             if lone_non_ascii(&name) {
                 lone.entry(id).or_default().insert(name);

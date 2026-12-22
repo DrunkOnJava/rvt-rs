@@ -48,7 +48,7 @@ use crate::graph_value::Fv;
 use crate::RevitFile;
 use crate::native_document::{Options, extract_graphs};
 use crate::native_json::{element_id_i64, identifier_u64};
-use crate::native_wall_types::{functions_of_types, type_function, wall_type_id};
+use crate::native_wall_types::{WallType, type_function, wall_type_id, wall_types};
 
 /// A wall's curve and the joins at its ends, from its native record.
 #[derive(Debug, Clone, PartialEq)]
@@ -687,6 +687,8 @@ pub struct WallReads {
     top_joins_read: BTreeSet<u64>,
     functions: BTreeMap<u64, i64>,
     functions_read: BTreeSet<u64>,
+    types: BTreeMap<u64, WallType>,
+    types_read: BTreeSet<u64>,
     bearing: BTreeMap<u64, bool>,
     bearing_read: BTreeSet<u64>,
 }
@@ -867,13 +869,50 @@ impl WallReads {
             .copied()
             .filter(|type_id| !self.functions_read.contains(type_id))
             .collect();
-        let found = functions_of_types(rf, &unread)?;
-        self.functions.extend(found);
-        self.functions_read.extend(unread);
+        self.read_types(rf, unread)?;
         Ok(wall_type
             .into_iter()
             .filter_map(|(wall, type_id)| Some((wall, *self.functions.get(&type_id)?)))
             .collect())
+    }
+
+    /// The type each of `walls` names in its own record ([`Self::type_ids`]),
+    /// with what the type's record says of it, reading only the walls and the
+    /// types not read already (#2394). A type whose record is not read is left
+    /// out. [`Self::type_functions`] then finds the types' Functions read.
+    pub fn types(
+        &mut self,
+        rf: &mut RevitFile,
+        walls: &BTreeSet<u64>,
+    ) -> anyhow::Result<BTreeMap<u64, (u64, WallType)>> {
+        let wall_type = self.type_ids(rf, walls)?;
+        let unread: BTreeSet<u64> = wall_type
+            .values()
+            .copied()
+            .filter(|type_id| !self.types_read.contains(type_id))
+            .collect();
+        self.read_types(rf, unread)?;
+        Ok(wall_type
+            .into_iter()
+            .filter_map(|(wall, type_id)| {
+                Some((wall, (type_id, self.types.get(&type_id)?.clone())))
+            })
+            .collect())
+    }
+
+    /// Read the records of `types`, for [`Self::types`] and
+    /// [`Self::type_functions`].
+    fn read_types(&mut self, rf: &mut RevitFile, types: BTreeSet<u64>) -> anyhow::Result<()> {
+        let found = wall_types(rf, &types)?;
+        self.functions.extend(
+            found
+                .iter()
+                .filter_map(|(id, read)| Some((*id, read.function?))),
+        );
+        self.functions_read.extend(&types);
+        self.types.extend(found);
+        self.types_read.extend(types);
+        Ok(())
     }
 }
 
