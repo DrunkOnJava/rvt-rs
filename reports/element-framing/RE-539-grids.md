@@ -6,7 +6,7 @@
 **Reference exports:** IFC4 exports that Autodesk's cloud Revit made of those files, kept local: Revit 2024's of `rst_advanced` and Plumbing, Revit 2026's of `rst_advanced` and the other three
 **Probe:** `probes/examples/probe_native_records.rs --class Grid`
 **Scorer:** `tools/re/grids_vs_ifc.py`, in every Measure run from now on
-**Status:** positive. Every grid line of the four projects is Revit's, on Revit's storeys
+**Status:** positive. Every grid line is Revit's, on Revit's storeys, in every IFC4 export at hand
 
 ## 1. What was missing
 
@@ -47,7 +47,18 @@ rvt-rs's export of each file held to Revit's by `tools/re/grids_vs_ifc.py`. A li
 | `rac_advanced` (2024) | Revit 2026 | 5 | 5 | 0 | 110 | 110 |
 | `rst_basic` (2024) | Revit 2024 | 0 | - | - | 0 | - |
 
-rvt-rs gives a grid the GlobalId Revit of the file's own release does. So the two rows without one are exports by a newer Revit than the file's: Revit 2026 hashes the opposite directions, and a file of 2017 to 2022 has storeys whose own GlobalIds change when Revit 2024 opens it (RE-459).
+The rule was worked out on those files. These had no part in it ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51005749994)):
+
+| file | Revit's export by | grids | the same storey and axes | Revit's GlobalId | axes | the same line |
+|---|---|---:|---:|---:|---:|---:|
+| Core Interior (2024) | Revit 2024 | 3 | 3 | 3 | 30 | 30 |
+| BIM4LCA housing, concrete, 2 files (2024) | Revit 2024 | 8 each | 8 each | 8 each | 64 each | 64 each |
+| BIM4LCA office, 4 files (2024) | Revit 2024 | 8 each | 8 each | 8 each | 172 each | 172 each |
+| a held-out project (2023) | Revit 2026 | 2 | 2 | 0 | 8 | 8 |
+
+Every other export of the run holds no grid, and rvt-rs writes none there, but for one project. Its two exports are IFC2X3 by Revit 2018 and hold no grid, though the file has nine grid lines across seven storeys. IFC2X3 exports are counted apart and take no value away, so rvt-rs writes them.
+
+rvt-rs gives a grid the GlobalId Revit of the file's own release does. So the rows without one are exports by a newer Revit than the file's: Revit 2026 hashes the opposite directions, and a file of 2017 to 2022 has storeys whose own GlobalIds change when Revit 2024 opens it (RE-459).
 
 FULLRUN
 
