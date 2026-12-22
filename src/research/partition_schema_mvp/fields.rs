@@ -1231,7 +1231,7 @@ pub const DUCT_SHAPE_FIELD: &str = "m_duct_shape";
 
 /// The classes of the family instances whose connectors are read for joins:
 /// the MEP categories, whose families carry connectors.
-pub(super) const JOINED_CLASSES: [&str; 19] = [
+pub(super) const JOINED_CLASSES: [&str; 20] = [
     "DuctFitting",
     "PipeFitting",
     "DuctTerminal",
@@ -1247,6 +1247,7 @@ pub(super) const JOINED_CLASSES: [&str; 19] = [
     "LightingDevice",
     "FireAlarmDevice",
     "DataDevice",
+    "CommunicationDevice",
     "CableTrayFitting",
     "ConduitFitting",
     "SpecialtyEquipment",

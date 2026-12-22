@@ -1504,7 +1504,8 @@ gives conduits their type and `CONDUITSEGMENT`. Held to exports by Revit 2024 an
 files (local only), every such element is there with Revit's name, type and storey.
 The ports of conduits, trays and their fittings are typed `CABLECARRIER` and
 `CONVEYING`, and where one meets equipment there is no port, as in Revit's exports.
-Duct accessories and communication devices wait for a model with a Revit export
+Duct accessories and communication devices are proxies, as a contributor counted them
+in the export Revit 2019 made of their own project
 (`reports/element-framing/RE-526-cable-trays-pipe-accessories-and-flexible-ducts.md`).
 
 **RE-524 (2026-12-21)** exports the families of Revit's Site category (street
