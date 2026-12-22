@@ -82,8 +82,11 @@ fn cut_away(graph: &ObjectGraph, at: usize) -> Option<bool> {
     Some(graph.objects.get(surface)?.class_name == "Plane")
 }
 
+/// How many faces of a solid name each material.
+type Faces = BTreeMap<i64, usize>;
+
 /// How many faces of the solid at `at` name each material.
-fn faces_by_material(graph: &ObjectGraph, at: usize) -> Option<BTreeMap<i64, usize>> {
+fn faces_by_material(graph: &ObjectGraph, at: usize) -> Option<Faces> {
     let solid = graph.objects.get(at)?;
     let mut faces = BTreeMap::new();
     if solid.class_name == "GPolyMesh" {
@@ -115,11 +118,14 @@ fn in_views_alone(message: &str) -> bool {
 }
 
 /// The materials of the solids `element` is drawn by, and those of its solids that have
-/// several, with how many faces of each are drawn. `None` where a branch isn't read.
+/// several, with how many faces of each are drawn. `None` where a branch isn't read. `read`
+/// holds the faces of the solids met so far, by the owner of the graphics and the solid's
+/// place in them, so that one drawn many times is read once.
 fn of_element(
     records: &Graphics,
     element: u64,
     pre2023: bool,
+    read: &mut BTreeMap<(u64, usize), Option<Faces>>,
 ) -> Option<(SolidMaterials, BTreeMap<Solid, usize>)> {
     let root = graph(records, element)?;
     let drawn = select_solids(root, &|id| graph(records, id), pre2023);
@@ -138,11 +144,11 @@ fn of_element(
             found.unset = true;
             continue;
         }
-        let owner = match solid.source_owner_id {
-            Some(owner) => graph(records, owner)?,
-            None => root,
-        };
-        let faces = faces_by_material(owner, solid.object_index)?;
+        let owner = solid.source_owner_id.unwrap_or(element);
+        let faces = read.entry((owner, solid.object_index)).or_insert_with(|| {
+            graph(records, owner).and_then(|graph| faces_by_material(graph, solid.object_index))
+        });
+        let faces = faces.as_ref()?;
         let mut materials = faces.keys().filter(|id| **id > 0);
         match (materials.next(), materials.next()) {
             (Some(one), None) => {
@@ -316,8 +322,9 @@ pub fn solid_materials_of_each(
     let mut measured: Vec<(u64, BTreeMap<Solid, usize>)> = Vec::new();
     for chunk in elements.chunks(CHUNK) {
         let records = graphics_of(rf, chunk.iter().copied().collect(), false)?;
+        let mut faces = BTreeMap::new();
         for id in chunk {
-            let Some((materials, several)) = of_element(&records, *id, pre2023) else {
+            let Some((materials, several)) = of_element(&records, *id, pre2023, &mut faces) else {
                 continue;
             };
             found.insert(*id, materials);

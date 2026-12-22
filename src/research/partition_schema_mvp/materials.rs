@@ -451,7 +451,7 @@ const SYSTEM_PART_CLASSES: [&str; 7] = [
 pub(super) fn attach_solid_materials(
     rf: &mut RevitFile,
     revit_version: u32,
-    elements: [&mut Vec<DecodedElement>; 4],
+    elements: [&mut Vec<DecodedElement>; 6],
 ) {
     use crate::native_solid_materials as solids;
     use crate::partition_type_materials::UNNAMED_MATERIAL;

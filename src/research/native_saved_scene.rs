@@ -478,9 +478,13 @@ const SOLID_FIELDS: &[&str] = &[
     "m_targets",
     "m_value",
 ];
-/// The most values one element's graphics may hold where its solids alone are read. The
-/// others are passed over, not kept, so this bounds the time a graph takes.
-const SOLID_GRAPH_VALUES: usize = 16_000_000;
+/// The most field values one graph may hold (#2373): fewer in a 32-bit build, such as the
+/// browser's, whose memory ends at 4 GiB.
+pub(crate) const GRAPH_VALUES: usize = if cfg!(target_pointer_width = "32") {
+    1_000_000
+} else {
+    8_000_000
+};
 /// The graphics of `elements`, by ElementId, and those of the symbols that draw them. With
 /// `whole` everything meshing reads, otherwise [`SOLID_FIELDS`] alone.
 pub(crate) fn graphics_of(
@@ -490,17 +494,17 @@ pub(crate) fn graphics_of(
 ) -> Result<BTreeMap<u64, Record>> {
     // No ids would select every record.
     ensure!(!elements.is_empty(), "no elements to read the graphics of");
-    let (fields, max): (native_document::GraphFields, usize) = if whole {
-        (graphics_fields(false), 1_000_000)
+    let fields: native_document::GraphFields = if whole {
+        graphics_fields(false)
     } else {
-        (|_| Some(SOLID_FIELDS), SOLID_GRAPH_VALUES)
+        |_| Some(SOLID_FIELDS)
     };
     let opts = Options {
         selected_ids: elements,
         channels: BTreeSet::from([103]),
         graph_fields: Some(fields),
-        max_graph_values: max,
-        max_graph_objects: max,
+        max_graph_values: GRAPH_VALUES,
+        max_graph_objects: 1_000_000,
         releases: native_document::NATIVE_RELEASES,
         ..Options::default()
     };

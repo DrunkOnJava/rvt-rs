@@ -404,6 +404,8 @@ pub fn recover_partition_schema_mvp(
             rf,
             revit_version,
             [
+                &mut out.walls,
+                &mut out.slabs,
                 &mut out.columns,
                 &mut out.doors,
                 &mut out.windows,
@@ -1131,6 +1133,8 @@ pub fn recover_partition_schema_mvp(
         rf,
         revit_version,
         [
+            &mut out.walls,
+            &mut out.slabs,
             &mut out.columns,
             &mut out.doors,
             &mut out.windows,
