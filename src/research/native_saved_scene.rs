@@ -437,8 +437,8 @@ fn read_graphics(
     })
 }
 /// The fields of a graphics record that say which solids it draws and what in: those
-/// `native_graphics_traversal` reads, and a face's or a mesh's material. No point, curve or
-/// surface is among them.
+/// `native_graphics_traversal` reads, and a face's or a mesh's material and whether the face
+/// has a boundary. No point or curve is among them.
 const SOLID_FIELDS: &[&str] = &[
     "m_3x3",
     "m_GInfo",
@@ -466,6 +466,8 @@ const SOLID_FIELDS: &[&str] = &[
     "m_pEdges",
     "m_pFaces",
     "m_pFacetedTopology",
+    "m_pFirstLoop",
+    "m_pSurf",
     "m_param",
     "m_renderStyleId",
     "m_resolveSymInView",

@@ -68,6 +68,20 @@ fn face_area(face: &Primitive) -> f64 {
         .sum()
 }
 
+/// Whether the face at `at` is a plane with no boundary, which is what a cut leaves of a face
+/// it takes away: it has no area.
+fn cut_away(graph: &ObjectGraph, at: usize) -> Option<bool> {
+    let face = &graph.objects.get(at)?.fields;
+    if pointer(graph, at, face.get("m_pFirstLoop")?)
+        .ok()?
+        .is_some()
+    {
+        return Some(false);
+    }
+    let surface = pointer(graph, at, face.get("m_pSurf")?).ok()??;
+    Some(graph.objects.get(surface)?.class_name == "Plane")
+}
+
 /// How many faces of the solid at `at` name each material.
 fn faces_by_material(graph: &ObjectGraph, at: usize) -> Option<BTreeMap<i64, usize>> {
     let solid = graph.objects.get(at)?;
@@ -77,9 +91,12 @@ fn faces_by_material(graph: &ObjectGraph, at: usize) -> Option<BTreeMap<i64, usi
         return Some(faces);
     }
     for face in solid.fields.get("m_pFaces")?.as_array()? {
-        let face = graph.objects.get(pointer(graph, at, face).ok()??)?;
-        let material = identifier_i64(face.fields.get("m_renderStyleId")?)?;
-        *faces.entry(material).or_default() += 1;
+        let face = pointer(graph, at, face).ok()??;
+        if cut_away(graph, face)? {
+            continue;
+        }
+        let material = graph.objects.get(face)?.fields.get("m_renderStyleId")?;
+        *faces.entry(identifier_i64(material)?).or_default() += 1;
     }
     Some(faces)
 }
