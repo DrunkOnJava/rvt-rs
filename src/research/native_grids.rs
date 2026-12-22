@@ -10,13 +10,16 @@
 //! is counted and not read.
 
 use crate::graph_value::Fv;
-use crate::native_json::finite_triple;
+use crate::native_json::{agree, finite_triple};
 use crate::native_parameters::ObjectGraph;
 use crate::{RevitFile, native_document};
 use std::collections::BTreeMap;
 
-/// How far from upright or level an axis may be.
+/// How far from upright or level an axis may be, and how far its length from one.
 const AXIS_TOLERANCE: f64 = 1e-9;
+
+/// The shortest a grid line is, in feet: no Revit line is as short.
+const SHORTEST_FEET: f64 = 1e-3;
 
 /// A straight, upright grid line.
 #[derive(Debug, Clone, PartialEq)]
@@ -37,7 +40,8 @@ pub struct NativeGrid {
 pub struct NativeGrids {
     /// The straight ones, by ElementId.
     pub lines: Vec<NativeGrid>,
-    /// The ElementIds of the rest: curved, or not upright.
+    /// The ElementIds of the rest: curved, not upright, or saved in several copies that
+    /// don't say the same.
     pub others: Vec<u64>,
 }
 
@@ -71,20 +75,19 @@ fn line(element_id: u64, graph: &ObjectGraph) -> Option<NativeGrid> {
         return None;
     };
     let (low, high) = (pair(low)?, pair(high)?);
+    let one = |length: f64| (length - 1.0).abs() <= AXIS_TOLERANCE;
     let level = axes
         .iter()
-        .position(|axis| axis[2].abs() <= AXIS_TOLERANCE)?;
+        .position(|axis| axis[2].abs() <= AXIS_TOLERANCE && one(axis[0].hypot(axis[1])))?;
     let up = 1 - level;
-    if (axes[up][2].abs() - 1.0).abs() > AXIS_TOLERANCE {
+    let upright = axes[up][0].hypot(axes[up][1]) <= AXIS_TOLERANCE && one(axes[up][2].abs());
+    if !upright || (high[level] - low[level]).abs() < SHORTEST_FEET {
         return None;
     }
     // The upright axis crossed with the plane's normal, x cross y.
     let [x, y] = axes;
     let direction = [x[0] * y[2] - x[2] * y[0], x[1] * y[2] - x[2] * y[1]];
     let length = direction[0].hypot(direction[1]);
-    if !(length.is_finite() && length > 0.5) {
-        return None;
-    }
     let direction = direction.map(|v| v / length);
     let along = |at: f64| [0, 1].map(|i| origin[i] + at * axes[level][i]);
     let mut ends = [along(low[level]), along(high[level])];
@@ -115,7 +118,7 @@ pub fn grids(rf: &mut RevitFile) -> anyhow::Result<NativeGrids> {
         if record.class_name.as_deref() == Some("Grid") {
             let id = record.identity.element_id;
             let grid = record.graph.as_ref().and_then(|graph| line(id, graph));
-            read.insert(id, grid);
+            agree(&mut read, id, grid);
         }
         Ok(())
     })?;

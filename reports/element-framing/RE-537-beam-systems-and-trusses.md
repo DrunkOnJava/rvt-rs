@@ -20,7 +20,7 @@ A beam system is a grid of joists that Revit lays out and keeps as one element. 
 
 rvt-rs wrote the 868 beams and members loose, each in a storey of its own. RE-350 had seen the element frames of both categories and left them, since no export then at hand held one.
 
-It also put 40 of those beams on the wrong storey. On `rac_advanced` Revit has the 23 joists of a roof on `01 - Entry Level`, through their system. rvt-rs had them on `03 - Floor`, the highest Level their records list. On Snowdon Towers Structural 17 were on the parapet's Level and not the roof's.
+It also wrote 40 of those beams in another storey than Revit's export. On `rac_advanced` Revit has the 23 joists of a roof on `01 - Entry Level`, through their system. rvt-rs had them on `03 - Floor`, the highest Level their records list. On Snowdon Towers Structural 17 were on the parapet's Level and not the roof's.
 
 ## 2. Where it is
 
@@ -34,6 +34,8 @@ These are the parts of Revit's assembly on all 108, with no beam more or less.
 **Its type.** A beam system names a `JoistSystemAttr` (`m_symbolId`), whose name is in its `SymbolInfo`. Its family, "Structural Beam System", is a system family, so its name isn't in the file (RE-63). A truss keeps a family instance of its own (`FamilyInstanceKeeper.m_famInstId`) with its type and family.
 
 **Its storey.** Neither record holds a Level a beam system is on: `m_assocLevelId` is -1 on all of them. Revit's is the highest storey Level at or below the lowest end of its beams' lines, 90 of 90 on the three projects with storeys (`rst_basic` has none, and Revit puts its systems in the site). A truss names the Level its line is drawn from, `TrussCurveDriver.m_refLevelId`, which is Revit's storey for both.
+
+**A beam's own Level** isn't its assembly's. WallanceLee ran an earlier form of this change, which gave each beam its assembly's Level, on a Revit 2019 project with 566 truss members, and held it to what Revit itself says of each beam (#2414). 154 were right and 412 weren't: their trusses are drawn from one Level and they are on another. Their own records had given all 566 the right one. So a beam keeps its own, and one without any has its assembly's in the model. In the file every one is where its assembly is, as in Revit's exports.
 
 ## 3. What is written
 

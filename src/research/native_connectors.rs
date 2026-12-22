@@ -496,6 +496,7 @@ pub fn connector_ports(
     let mut segment_calculations: BTreeMap<(u64, u32), Calculation> = BTreeMap::new();
     let mut flows = Flows::default();
     let mut system_records: BTreeMap<u64, Option<SystemRecord>> = BTreeMap::new();
+    let mut system_states: BTreeMap<u64, Option<i64>> = BTreeMap::new();
     let mut system_types: BTreeMap<u64, Option<SystemType>> = BTreeMap::new();
     // Tracker: B79.
     // One pass reads the instances, their symbols, the segments and every
@@ -591,11 +592,7 @@ pub fn connector_ports(
                     .objects
                     .first()
                     .and_then(|root| root.fields.get("m_systemState")?.as_i64());
-                if let (Some(state), Ok(system)) = (state, i64::try_from(id)) {
-                    if state & FLOW_TO_CALCULATE != 0 {
-                        flows.to_calculate.insert(system);
-                    }
-                }
+                agree(&mut system_states, id, state);
             }
             Some("FamilyInstance") if instances.contains_key(&id) => {
                 calculated.insert(id, calculations(graph));
@@ -620,6 +617,11 @@ pub fn connector_ports(
         }
         Ok(())
     })?;
+    flows.to_calculate = system_states
+        .iter()
+        .filter(|(_, state)| state.is_some_and(|state| state & FLOW_TO_CALCULATE != 0))
+        .filter_map(|(&id, _)| i64::try_from(id).ok())
+        .collect();
     flows.flowing = calculated
         .values()
         .flat_map(|by_index| by_index.values())

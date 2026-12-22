@@ -1861,6 +1861,7 @@ fn export_rvt_doc_reporting(
         &mut storey_properties,
         no_building_story,
     );
+    put_parts_with_their_wholes(&mut entities);
     // B63: a room's furniture, fixtures and equipment are contained in its
     // space, which needs both on their storeys.
     export_content::contain_in_spaces(&mut entities);
@@ -2974,14 +2975,22 @@ fn revit_model_global_ids(
     }
     // RE-540: an element that stores a GlobalId has that one, unless an element of a
     // lower id has it: a pipe that is split keeps its parent's in both halves. One whose
-    // own is taken that way has none here, and the writer derives it.
+    // own is taken that way has none here, and the writer derives it. Nor does a stored
+    // one stand where the project, a storey or a type has it.
     let own_ids = stored_element_global_ids(rf);
+    let types = element_type_ids.values().filter_map(|id| ids.get(id));
+    let above = [&out.project, &out.building, &out.site];
+    let reserved: std::collections::BTreeSet<String> = types
+        .chain(out.storeys.values())
+        .chain(above.into_iter().flatten())
+        .cloned()
+        .collect();
     let mut taken: std::collections::BTreeSet<&str> = Default::default();
     for (id, index) in &first {
         let free = |global_id: &&String| !taken.contains(global_id.as_str());
         let stored = own_ids
             .get(id)
-            .filter(|_| !curtain_walls.contains(id))
+            .filter(|own| !curtain_walls.contains(id) && !reserved.contains(*own))
             .filter(free);
         if let Some(global_id) = stored.or_else(|| ids.get(id).filter(free)) {
             taken.insert(global_id);
@@ -3453,18 +3462,6 @@ fn attach_family_instance_ports(
 /// Write each HVAC zone that holds an exported space (RE-541). A file with no MEP space
 /// has no zone to look for.
 fn attach_zones(rf: &mut crate::RevitFile, entities: &mut Vec<entities::IfcEntity>) {
-    let spaces: std::collections::BTreeMap<u64, usize> = entities
-        .iter()
-        .enumerate()
-        .filter_map(|(index, entity)| match entity {
-            entities::IfcEntity::BuildingElement {
-                ifc_type,
-                type_guid: Some(tag),
-                ..
-            } if ifc_type == "IFCSPACE" => Some((tag.parse().ok()?, index)),
-            _ => None,
-        })
-        .collect();
     let is_mep_space = |set: &entities::PropertySet| {
         set.properties.iter().any(|property| {
             property.name == export_content::SPACE_KIND_PROPERTY
@@ -3472,11 +3469,19 @@ fn attach_zones(rf: &mut crate::RevitFile, entities: &mut Vec<entities::IfcEntit
                     if kind == export_content::SPACE_KIND_MEP_SPACE)
         })
     };
-    let mep = entities.iter().any(|entity| {
-        matches!(entity, entities::IfcEntity::BuildingElement { property_set: Some(set), .. }
-            if is_mep_space(set))
-    });
-    if !mep {
+    let spaces: std::collections::BTreeMap<u64, usize> = entities
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entity)| match entity {
+            entities::IfcEntity::BuildingElement {
+                type_guid: Some(tag),
+                property_set: Some(set),
+                ..
+            } if is_mep_space(set) => Some((tag.parse().ok()?, index)),
+            _ => None,
+        })
+        .collect();
+    if spaces.is_empty() {
         return;
     }
     for (id, zone) in crate::native_zones::zones(rf).unwrap_or_default() {
@@ -3531,7 +3536,10 @@ fn write_distribution_systems(
             .iter()
             .filter_map(|member| by_id.get(&narrow(member)?).copied())
             .collect();
-        if members.is_empty() {
+        // One with no exported member isn't written, and with no members here it takes
+        // the place of the one its data object gave, which isn't either.
+        let at = held.get(&id).copied();
+        if members.is_empty() && at.is_none() {
             continue;
         }
         let entity = entities::IfcEntity::DistributionSystem {
@@ -3546,8 +3554,8 @@ fn write_distribution_systems(
                 .filter_map(|(element, index)| Some((narrow(element)?, *index)))
                 .collect(),
         };
-        match held.get(&id) {
-            Some(&index) => entities[index] = entity,
+        match at {
+            Some(index) => entities[index] = entity,
             None => entities.push(entity),
         }
     }
@@ -3757,6 +3765,10 @@ pub(crate) const STOREY_BIND_SOURCE_PROPERTY: &str = "StoreyBindSource";
 
 /// Value of [`STOREY_BIND_SOURCE_PROPERTY`] for the #213 join.
 pub(crate) const STOREY_BIND_RECORD_ELEVATION: &str = "record_base_elevation";
+
+/// Value of [`STOREY_BIND_SOURCE_PROPERTY`] for a part of another element, such
+/// as a stair's landing, whose record names no Level: its whole's storey (#2395).
+pub(crate) const STOREY_BIND_AGGREGATE_WHOLE: &str = "aggregate_whole";
 
 /// Value of [`STOREY_BIND_SOURCE_PROPERTY`] for the plate join —
 /// see [`STOREY_BIND_TOP_FACE_TYPES`].
@@ -4189,7 +4201,13 @@ fn apply_element_record_storeys(
         *building_storeys = recovery.storeys;
     }
 
-    for entity in entities.iter_mut() {
+    let wholes = step_writer::aggregate_wholes(entities);
+    for (index, entity) in entities.iter_mut().enumerate() {
+        // A stair's landing is a part of the stair, on the stair's storey,
+        // wherever its top is (#2395).
+        if wholes.contains_key(&index) {
+            continue;
+        }
         // An element the #219 reference join already placed keeps that
         // storey: the file states it, this join infers it.
         if matches!(
@@ -4219,6 +4237,37 @@ fn apply_element_record_storeys(
                 set.properties.push(entities::Property {
                     name: STOREY_BIND_SOURCE_PROPERTY.into(),
                     value: entities::PropertyValue::Text(bind_source.into()),
+                });
+            }
+        }
+    }
+}
+
+/// Put each part of another element that is in no storey yet, such as a stair's
+/// landing, in its whole's ([`STOREY_BIND_AGGREGATE_WHOLE`], #2395). The writer
+/// reaches a part through its whole either way; a reader of the model reads the
+/// part's own.
+fn put_parts_with_their_wholes(entities: &mut [entities::IfcEntity]) {
+    for (part, whole) in step_writer::aggregate_wholes(entities) {
+        let Some(entities::IfcEntity::BuildingElement {
+            storey_index: Some(storey),
+            ..
+        }) = entities.get(whole)
+        else {
+            continue;
+        };
+        let storey = *storey;
+        if let Some(entities::IfcEntity::BuildingElement {
+            storey_index: storey_index @ None,
+            property_set,
+            ..
+        }) = entities.get_mut(part)
+        {
+            *storey_index = Some(storey);
+            if let Some(set) = property_set.as_mut() {
+                set.properties.push(entities::Property {
+                    name: STOREY_BIND_SOURCE_PROPERTY.into(),
+                    value: entities::PropertyValue::Text(STOREY_BIND_AGGREGATE_WHOLE.into()),
                 });
             }
         }
