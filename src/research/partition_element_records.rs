@@ -335,6 +335,11 @@ pub const OST_FLEX_DUCT_CURVES: i64 = -2_008_020;
 /// Autodesk `BuiltInCategory.OST_PipeAccessory`: valves, meters and what else is
 /// set in a pipe (RE-526).
 pub const OST_PIPE_ACCESSORY: i64 = -2_008_055;
+/// Autodesk `BuiltInCategory.OST_DuctAccessory`: dampers, valves and what else is
+/// set in a duct (RE-526).
+pub const OST_DUCT_ACCESSORY: i64 = -2_008_016;
+/// Autodesk `BuiltInCategory.OST_CommunicationDevices` (RE-526).
+pub const OST_COMMUNICATION_DEVICES: i64 = -2_008_081;
 /// Autodesk `BuiltInCategory.OST_PlumbingEquipment`: water heaters, pumps, the
 /// connections of a building to its mains (RE-526). Revit has it since 2022.
 pub const OST_PLUMBING_EQUIPMENT: i64 = -2_008_234;
@@ -466,7 +471,7 @@ pub const OST_EDGE_SLAB: i64 = -2_001_392;
 /// RE-526 adds cable trays and their fittings, flexible ducts, pipe accessories and
 /// plumbing equipment: on `rme_advanced` the 17, 14 and 113, and on Snowdon Towers
 /// Plumbing the 126 and 35, of Revit's own IFC4 exports, and none they lack.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 51] = [
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 53] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -488,6 +493,7 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 51] = [
     (OST_CABLE_TRAY_FITTING, "CableTrayFitting"),
     (OST_FLEX_DUCT_CURVES, "FlexDuct"),
     (OST_PIPE_ACCESSORY, "PipeAccessory"),
+    (OST_DUCT_ACCESSORY, "DuctAccessory"),
     (OST_PLUMBING_EQUIPMENT, "PlumbingEquipment"),
     (OST_GUTTER, "Gutter"),
     (OST_STRUCTURAL_FRAMING, "StructuralFraming"),
@@ -514,6 +520,7 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 51] = [
     (OST_LIGHTING_DEVICES, "LightingDevice"),
     (OST_FIRE_ALARM_DEVICES, "FireAlarmDevice"),
     (OST_DATA_DEVICES, "DataDevice"),
+    (OST_COMMUNICATION_DEVICES, "CommunicationDevice"),
     (OST_ELECTRICAL_FIXTURES, "ElectricalFixture"),
     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
@@ -1514,7 +1521,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 59] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 61] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1544,6 +1551,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 59] = [
     (OST_CABLE_TRAY_FITTING, "CableTrayFitting"),
     (OST_FLEX_DUCT_CURVES, "FlexDuct"),
     (OST_PIPE_ACCESSORY, "PipeAccessory"),
+    (OST_DUCT_ACCESSORY, "DuctAccessory"),
     (OST_PLUMBING_EQUIPMENT, "PlumbingEquipment"),
     (OST_GUTTER, "Gutter"),
     (OST_STRUCTURAL_FRAMING, "StructuralFraming"),
@@ -1570,6 +1578,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 59] = [
     (OST_LIGHTING_DEVICES, "LightingDevice"),
     (OST_FIRE_ALARM_DEVICES, "FireAlarmDevice"),
     (OST_DATA_DEVICES, "DataDevice"),
+    (OST_COMMUNICATION_DEVICES, "CommunicationDevice"),
     (OST_ELECTRICAL_FIXTURES, "ElectricalFixture"),
     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
