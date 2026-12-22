@@ -8,6 +8,602 @@ fragments a release moves into this file.
 
 ## [Unreleased]
 
+## [0.30.0] — 2026-12-22
+
+0.30.0 brings the exports much closer to Revit's own. Materials, rooms and
+storeys are those of Revit's export on nearly every element measured. From Revit
+2023 on, a beam with a complete saved mesh ends where Revit cuts it. In a Revit
+2024 file a wall gives way to the columns that cut it. And walls have the openings
+of nearly all the curtain walls in them. Files saved by Revit 2015 to 2023 take
+their types, stairs and Levels from their own records.
+
+An export takes 2 to 21 % less time than 0.29.0's on 14 files, about a tenth as a
+rule, and 4 to 36 % more memory: 956 MiB against 719 for the BIM4LCA housing's
+file of 100 MB. Two small site files, whose terrain is exported now, take 3 to 7 %
+more time.
+
+New in the export: reinforcing bars, MEP spaces, site families and toposolids,
+cable trays, flexible ducts, pipe and duct accessories, plumbing equipment,
+communication devices, pipe and duct insulation, beam systems and trusses, grid
+lines, HVAC zones, and which way a door opens.
+
+Thanks to everyone whose work is in it: puzzbobb (nine changes), WallanceLee
+(eight, and the comparisons with Revit 2019 that led to most of what changed for
+older files), shifatrHtH (three), red1oon, Blogbotana, sebgoubier and
+nikolaikrasilnikov; and to HWT-25, whose runs on a model that can't be shared
+showed where Revit keeps the ends of its beams.
+
+How much rvt-rs writes as Revit does, over the elements that its export and Revit's
+own both hold, on 42 public models (some are one building in several states):
+
+| | 0.29.0 | 0.30.0 |
+|---|---:|---:|
+| Elements with Revit's materials | 92.1 % | 99.8 % |
+| Elements in Revit's room or space | 90.4 % | 100 % |
+| Elements on Revit's storey | 99.6 % | 99.96 % |
+| Openings in walls that nothing fills | 68.7 % | 86.9 % |
+| Walls with Revit's body | 58.5 % | 68.4 % |
+| All elements with Revit's body | 91.4 % | 92.5 % |
+| Quantities equal to Revit's | 93.0 % | 93.4 % |
+| Property values equal to Revit's | 95.2 % | 95.3 % |
+
+Of 388,519 property values and quantities compared, 15 are different, as in 0.29.0.
+The rest of what isn't equal isn't written.
+
+### Upgrading from 0.29
+
+- **Rust, breaking:** the page helpers of `rvt::compression` are gone
+  (`REVIT_STORED_PAGE_BYTES`, `REVIT_PAGE_PAYLOAD_BYTES`,
+  `REVIT_PAGE_CHECKSUM_BYTES`, `is_checksum_paged_stream`,
+  `is_revit_paged_loader_candidate`, `strip_revit_page_checksums`).
+  `rvt::stream_layout` has `UNIT_LEN`, `DATA_LEN`, `GAP_LEN`,
+  `uses_chunked_layout` and `strip_layout_gaps` in their place (RE-518).
+- **Rust, breaking:** `ProfileDef::IShape` has a new field,
+  `fillet_radius_feet`. `Extrusion::i_shape` is unchanged (RE-519).
+- `rvt-write` refuses a patch of more than 64,896 stored bytes; it was 65,248.
+- A file whose end is missing opens now, where 0.29 refused it. `rvt-ifc`,
+  `rvt-gltf` and `rvt-dump` exit with status 3 on one and write nothing unless
+  `--allow-partial` is given.
+- **In the IFC file,** look for:
+  - `IfcFlowTerminal` where a plumbing fixture was an `IfcSanitaryTerminal`;
+  - `IfcDistributionSystem` where an MEP system was an `IfcSystem`;
+  - the beams of a beam system or truss, and before Revit 2024 the parts of a
+    stair, in the `IfcElementAssembly` or `IfcStair` that holds them, no longer
+    in the storey;
+  - many elements in the `IfcSpace` of their room, and some on another storey,
+    as in Revit's export;
+  - another GlobalId on an element that stores its own (Revit 2024 and later);
+  - no body on a railing whose saved mesh isn't drawn, where it had a box.
+- `exported.wall_cut_openings_left_out` in the diagnostics gives other reasons
+  for a curtain wall (RE-554).
+
+### Added
+
+- **A family file's types and their parameter values are read from its own
+  records (#1189, RE-508).** The family's own `Family` record holds a
+  `FamilyTypeTable` with each type's name and parameter slots; rvt-rs reads
+  it, names each value by the family's definitions and gives a length its SI
+  value, and `rvt-info` lists the types as `family_type_records` beside the
+  `PartAtom` text (`rvt::elements::parameters::family_types_lossy` in the
+  library). On Autodesk's sample family of every release 2016 to 2027 and,
+  local only, 11 more families and templates of 2015, 2020 and 2025, all 59
+  types PartAtom lists are read and all 279 values compared equal it.
+  Built-in slots are not read.
+
+- **Beam systems and trusses (#1444) (RE-537).** Each is an `IfcElementAssembly`
+  (`BEAM_GRID` or `TRUSS`) with Revit's GlobalId, name and storey, and holds its beams, as
+  Revit's IFC4 exports write them. Its beams were loose, some in another storey than
+  Revit's: 23 joists of Autodesk's `rac_advanced` sample were two floors up. Held to
+  Revit's exports of four projects (local only). Revit 2015 to 2027.
+
+- **Pipe and duct insulation is exported (#2392).** Each is an `IfcCovering`
+  `INSULATION`, tied to the pipe, duct, fitting or accessory it covers by an
+  `IfcRelCoversBldgElements`, as Revit's exporter relates them. The covering's
+  `HostElementId` names the same element. Insulation of something that is not in the
+  export is left out and counted. No public file holds any, so it is checked on a
+  contributor's Revit 2019 MEP project alone. By WallanceLee.
+
+- **Cable trays, their fittings, flexible ducts, pipe and duct accessories, plumbing
+  equipment and communication devices are exported (RE-526, #2400).** Every export
+  left them out. They are
+  written as Revit writes them: a tray as an `IfcCableCarrierSegment`
+  `CABLETRAYSEGMENT`, a flexible duct as an `IfcDuctSegment` `FLEXIBLESEGMENT`, a
+  pipe accessory as an `IfcValve`, and the other three as an
+  `IfcBuildingElementProxy`. Conduits get their type, their name and
+  `CONDUITSEGMENT`. On a file saved before Revit 2024 the element itself states no
+  `PredefinedType`, as in Revit 2019's own export, and its type does. Conduits, trays
+  and flexible ducts get their ports and
+  connections too: on Revit's exports of five MEP samples (local only) every connection of
+  a duct, a pipe or a conduit is now written, and none that Revit doesn't write. Reported by
+  WallanceLee.
+
+- **Site families and toposolids are exported (RE-524, #2401).** Benches, bike
+  racks, tree grates and the other families of Revit's Site category, and the
+  toposolids of Revit 2024 and later with their sub-divisions, were left out of
+  every export. They are now written with Revit's GlobalIds, names and types: on
+  the four BIM4LCA terrain files all 310 that rvt-rs lacked. A toposolid is an
+  `IfcGeographicElement` `TERRAIN`. A site family follows its own "Export to IFC
+  As" value, and one with none is an `IfcGeographicElement`, as Revit 2026 writes
+  it; Revit 2024 writes a second `IfcSite` inside a storey, which IFC4 does not
+  allow. 33 of the 82 toposolids have no body yet: the mesh Revit saved for them
+  doesn't decode whole, and the box around one would bury what stands on it.
+
+- **Simplified Chinese names for stairs, railings and pads (#2414).** In a file saved in
+  that language, the families of stairs, their runs and landings, railings and building
+  pads have the names Revit gives them, as @WallanceLee read them from Revit 2019.
+
+- **A pipe's port and an electrical port say what their system carries (RE-530,
+  #834).** `IfcDistributionPort.SystemType` was written for ducts and supply hydronic
+  pipes. It is now written for sanitary, domestic hot and cold water, fire protection,
+  return hydronic and other pipes, and for power and data connectors. On Revit's own
+  exports of five MEP samples (local only) all 37,040 ports in both have Revit's value.
+  Vent, storm, dry and pre-action systems are in none of them and still get no value.
+
+- **Which way a door opens (RE-542).** A door's `IfcDoorType` has the `OperationType`
+  Revit's own export gives it, such as `SINGLE_SWING_LEFT`, `DOUBLE_SWING_RIGHT` or
+  `DOUBLE_DOOR_SLIDING`, from the swing its type draws in plan or the text on the type. It
+  was `NOTDEFINED` on every door, and still is where the file doesn't settle it. Files of
+  Revit 2015 to 2027.
+
+- **`rvt::ifc::element_meshes`: a renderer reads the meshes the glTF writer
+  draws without building a `.glb`.** `for_each_element_mesh` visits each
+  drawn mesh (entity, matrix, triangles, base colour); `build_gltf` now
+  draws through it, and its output is unchanged.
+
+- **The GLB and the viewer cut each opening out of the element it voids.**
+  A door's or window's hole, a wall's profile and cut openings and a floor's
+  sketch void are open in the drawn wall or slab, as an IFC viewer draws the
+  `IfcRelVoidsElement` the STEP file already writes; until now the glTF drew
+  every host whole. Each opening is the one the STEP writer writes, in the
+  same place, and the hole is lined with its reveals where it lies inside
+  the body. Against Revit's own `Qto_WallBaseQuantities`, the walls of the
+  BIM4LCA office drawn at Revit's `NetVolume` go from 18 to 46 of the 97
+  Revit measures with openings (as-built) and from 13 to 30 of 85
+  (building permit); no wall that matched before stops matching. Over 100
+  local files of Revit 2008 to 2027, 1,767 bodies are cut (1,744 walls,
+  23 slabs), on 45 files; no body grows, none is left open, and export time
+  is unchanged. On Core Interior exactly the 93 walls Revit voids change,
+  each losing its openings' volume. A body drawn in parts of several
+  materials (#2112) is not cut, and an opening whose outline does not
+  triangulate as it stands leaves its host whole. The work is bounded, since
+  a hostile file sets how many openings there are: a body past a limit over
+  100 times the most any measured body takes is drawn whole, its mesh's name
+  says so, and `rvt-gltf` warns.
+
+- **Grid lines (RE-539).** Each storey has an `IfcGrid` with the grid lines that cross it,
+  named as in Revit, in Revit's sets of axes and with Revit's GlobalId. Files of Revit
+  2015 to 2027; for Revit 2025 it isn't known yet which GlobalId Revit gives a grid.
+  Curved grid lines are left out and counted.
+
+- **HVAC zones (RE-541).** Each is an `IfcZone` with Revit's GlobalId and name, and groups
+  its MEP spaces, as Revit's IFC4 exports write it. Held to Revit's exports of one
+  building. Files of Revit 2015 to 2026: Revit 2027 keeps its zones another way, which
+  isn't read yet.
+
+- **MEP spaces are exported (RE-528).** A Revit Space is recorded as a room is, in a
+  category of its own, and was left out. Each is now an `IfcSpace` with its number,
+  name, storey and outline, and `RvtElementRecordGeometry.SpaceKind` `mep_space`. On
+  `rme_basic` and `rme_advanced` they are the 87 of Revit's own exports. A space that a
+  linked model bounds, as in an MEP file that links its architecture, is left out as in
+  Revit's exports and counted in the diagnostics.
+
+- **Saved parameters on Revit 2011 to 2014 files (RE-510).** `rvt-elements`
+  and Python now read the native records of Revit 2011 to 2014, and give
+  their elements their saved parameters, where they gave none. On Autodesk's
+  2013 `rac_advanced` sample every one of the 59,683 values it shares with
+  its 2015 save is equal. The default IFC export is unchanged. Revit 2008 to
+  2010 files still have none: their partitions hold no record channels to
+  read.
+
+- **Saved-part glass in Revit 2019 and 2020 doors, windows and lamps.** On a
+  Revit 2019 or 2020 file, a door, window or light fixture drawn from its
+  saved graphics whose parts are of see-through and other materials now draws
+  its see-through parts in the material its render style names, at that
+  material's alpha, and the rest as the whole element was drawn before
+  (#2112, RE-546). On the two files measured, the see-through area of all 59
+  windows (2019) and of all 8 doors and 9 lamps (2020) reads within 10 per
+  cent of the see-through area Revit's own export gives them. The IFC export
+  is unchanged.
+
+- **Reinforcing bars (RE-543, #1444).** Each bar is an `IfcReinforcingBar` along its own
+  centre line, bends and all, with its type, shape name, length, material and Revit's
+  GlobalId, and an `IfcGroup` holds the bars of a set or area reinforcement. From Revit
+  2025 on a set is one element, as in Revit's exports. All 3,680 bars of `rst_basic` are
+  Revit's. Files from before Revit 2023 don't save a bar's line: their bars are left out
+  and counted.
+
+### Changed
+
+- **A railing whose saved mesh is not drawn is written with no body, no
+  longer as its record box (#1635, RE-509).** The box around a railing's path
+  and height held 0.04% to 3.5% of Revit's body on the 8 railings measured, and
+  since #1626 it made the stair that holds it 66 to 277 times Revit's volume;
+  those stairs are now 79% to 89% of it where their other parts are drawn. The
+  railing keeps its placement, storey, stair and properties; its `BodySource`
+  is `none_railing_record_box_withheld` and its `SavedMeshRefusal` says why
+  the mesh was not drawn. Railings of Revit 2022 and earlier, whose saved
+  graphics are not read, have no body either, and with `--no-saved-meshes` no
+  railing has one. Nothing else in the export changes.
+
+- **A plumbing fixture whose family names no IFC class is an `IfcFlowTerminal`, as
+  Revit writes it (RE-531, #792).** It was an `IfcSanitaryTerminal`. In Revit's own
+  exports of six files all 345 such fixtures are `IfcFlowTerminal`, typed by an
+  `IfcDistributionElementType`. A fixture with an "Export to IFC As" value of its own
+  or its type's keeps that class. If you look for `IfcSanitaryTerminal` in an export,
+  look for `IfcFlowTerminal` too, as you would in Revit's.
+
+- **Scaffold IFC exports are about 24% faster natively with byte-identical
+  output.** Profile-guided optimizations across the hot paths remove
+  per-object field-list comparisons and hash lookups in native graph
+  decoding (`PlanCache` direct-indexed by interned projection id and class
+  tag, with precomputed per-field dispatch), stream `TriangulatedFaceSet`
+  vertices and triangle indices straight into the STEP writer with fast
+  safe decimal formatting, binary-search larger `Obj` lookups, memoize
+  `Global/ElemTable` records and `scan_type_records` on `RevitFile` (with
+  batched multi-category and suffix-grouped parameter scans), and eliminate
+  per-byte heap allocations on false positives in `partition_type_materials`.
+  The seven Snowdon Towers samples export in 73.0 s instead of 95.6 s
+  (-23.6%) natively on aarch64 with unchanged output hashes on every file
+  and virtually unchanged peak memory (768.8 MB against 762.4 MB).
+
+- **Native graph pointer values use a single allocation and hot partition
+  scanners use a dense ElementId bitset.** `Fv::Pointer(Box<[Fv; 3]>)`
+  removes the `Box<Obj>` wrapper and `Arc<Names>` refcount traffic on
+  every pointer field while keeping `size_of::<Fv>()` at 24 bytes. Hot
+  `[1, 0, 0, 0]` and name-entry partition scanners now check a dense
+  `IdBitSet` (and check the 2-byte material tag before ElementId lookup,
+  use a 12-byte exact needle for single-id `find_id_objects` queries, and
+  reject control characters before UTF-16 `String` allocation). Measured
+  across the seven Snowdon Towers 2025 samples on aarch64, Scaffold export
+  is 2.5% faster on top of the hot-path export PR (70.9 s against 72.7 s)
+  with slightly lower peak RSS on five of seven files and byte-identical
+  STEP output on all seven.
+
+- **An export reads and strips each partition's stored stream once, not once
+  per native record walk.** The walks read the segment framing between the
+  stream's gzip members, so each read the stored stream again and stripped
+  its checksum pages, where the handle already held the members inflated.
+  The first walk of a partition now keeps the stripped stream with the
+  handle's inflated copy, counted in the same memory budget and let go with
+  it. The seven Snowdon Towers samples export in 50.6 s, not 55.5 s,
+  natively, and in 133.6 s, not 138.8 s, as WebAssembly, with the same
+  peak memory. Exports are unchanged.
+
+- **MEP systems are written as Revit writes them (RE-538).** Each duct system, pipe
+  system and circuit is an `IfcDistributionSystem` with Revit's GlobalId, its type's
+  name, its `PredefinedType` (`VENTILATION`, `SEWAGE`, `ELECTRICAL` and so on) and its
+  ports beside its elements. It was an `IfcSystem` with a name alone. Files of Revit 2015
+  to 2023 have their systems too, and a name may be in any script.
+
+- **Breaking: the code that reads a stream's stored pages is written again
+  (RE-518, #151).** Revit puts 353 bytes that are not data after every 64,896 of
+  a long stream. The code that left them out, from August, was written with
+  another project's analysis of ODA's loader at hand, which is not an accepted
+  source. A separate AI agent has now worked the layout out from the stored bytes
+  of 15 public files alone and written `rvt::stream_layout`, and `CLEANROOM.md`
+  holds the correction. In 45 files, every
+  long stream reads byte for byte as before. Gone from
+  `rvt::compression` are the three page constants, `is_checksum_paged_stream`,
+  `is_revit_paged_loader_candidate` and `strip_revit_page_checksums`. In their
+  place are `stream_layout::{DATA_LEN, GAP_LEN, UNIT_LEN}`, `uses_chunked_layout`
+  and `strip_layout_gaps`. `rvt-write` refuses a patch of more than 64,896 stored
+  bytes, where it took up to 65,248.
+
+### Fixed
+
+- **Family files are no longer refused by the native record reader
+  (#1189, RE-508).** Every Autodesk sample family of 2016 to 2027 failed
+  with `invalid increment episode range`, because its increment table opens
+  with the template's increments, which count no episode and forward to the
+  first stored one; they are now accepted where they forward alike. A
+  template whose first stored increment is reached through more than 128
+  redirects is routed too. A family's elements now get their saved
+  parameters in `rvt-elements` and Python; no IFC changes.
+
+- **A wall stops at the column that stands in it** (#1194) (RE-522). Where a
+  wall's own record says that a joined column cuts it, Revit's export takes the
+  column out of the wall, and rvt-rs drew the wall straight through. On the BIM4LCA
+  office's four files 318 walls change: 193 take Revit's shape, 120 come nearer,
+  and the other five are cut where Revit cuts them. The wall's record says what was
+  cut in `BodyCutSource` and `CutByElementIds`. Revit 2024 only, the release it is
+  measured on.
+
+- **More elements are drawn with the shape Revit saved for them (#2373).** Two
+  things kept an element as its bounding box though its shape was there: more than
+  1,000,000 values in one saved graph, which a large family passes, and a nested
+  part marked as scaled that is only turned. Up to 8,000,000 values are now read
+  (still 1,000,000 in the browser viewer, where memory is short), and such a part is
+  drawn. Export time and peak memory are as before on the BIM4LCA buildings. Found
+  and written by red1oon.
+
+- **On Revit 2015 to 2023 any family instance can take its type from its own record
+  (RE-532, #2394).** Only doors and windows did, so other elements whose element record
+  names no type had neither type nor name: `rme_basic`'s 44 heat pumps were
+  `MechanicalEquipment-386031` and so on. On Autodesk's samples 383 elements gain their
+  type, each the one the project's 2024 save has, and the pumps gain their ports.
+
+- **A wall in a Revit 2015 to 2023 file has the type its own record names**
+  (#2394) (RE-523). rvt-rs picked it by name among the elements the wall refers
+  to. That gave curtain walls no type, some walls a material's name, and on one
+  Revit 2019 project 48 walls a name of unrelated characters: a list of element
+  ids read as text. On three held-out projects of Revit 2018, 2020 and 2021 all 834
+  walls now have the type name Revit's own export gives them, where 667 had, and
+  with it their layers. Reported by WallanceLee.
+
+- **On a Revit 2015 to 2023 file a hosted element, and a stair part, take
+  the storey their own records name** (#2395). The 32-bit storey pass now
+  also reads the level a host names and a whole reference, and a stair part
+  takes the stair its record names before the one its reference graph names.
+  On one Revit 2019 project 186 elements that had no level get one and 148
+  landings get their stair's level (RE-454). A stair
+  part that names a stair whose saved mesh the export withholds has no body
+  of its own, as on Revit 2024 and later.
+
+- **On Revit 2015 to 2020 an element that holds an add-in's data is read again
+  (RE-527, #2394, #2395).** Its own record was skipped, and with it what rvt-rs takes
+  from there: the type of a door or window, a duct or pipe fitting's connections and
+  the direction of their flow. On Autodesk's 2015 and 2019 MEP samples that adds 457
+  connections, all of them in Revit's own export of the same projects. Reported by
+  WallanceLee, whose 123 doors and windows have their types back.
+
+- **A beam's Level on Revit 2015 to 2023 (#2395, #1980) (RE-544).** It's now the beam's
+  `Reference Level`, read where 2024 to 2027 hold it: the second list of ids in the beam's
+  own record, or, on 2015, the sketch plane it lies on. rvt-rs read the first list, which
+  names the Levels of what the beam is joined to, or none. So a beam could be on another
+  storey than Revit's, or on none. `Reference Level` is written for these beams too. A beam
+  on a sketch plane that lies on nothing is on the Level at height 0 where that is the
+  file's first, and has none otherwise: @WallanceLee's comparison with Revit 2019 showed
+  that the list can't be relied on there, and which Level Revit has.
+
+- **On Revit 2015 to 2023 a stair is one stair (RE-534, #2395).** Its runs, landings,
+  supports and railings were written beside it, each named by its id. They are now
+  under it, with Revit's names and types, and a stair with parts no longer has a box of
+  its own over theirs. A stair's railing stands on its stair's Level, where it had none,
+  and a run or landing on its stair's storey, not on the one its base or top is at. Any
+  other element whose element record lists no Level is on the one its own record names.
+
+- **A port flows the way Revit's export says (RE-533, #834).** Every Exhaust Air port was
+  `SOURCEANDSINK`, and a duct's end took its fitting's direction where the duct had none.
+  Now the element Revit exports first decides, and a port has no direction only where no
+  air flows through it. On four MEP files 96 of 31,684 duct and pipe ports have another
+  direction than Revit's, down from 1,608.
+
+- **A beam ends where Revit cuts it, not at the end of its location line
+  (#1839, RE-517).** Revit cuts a beam back where it meets a column or another
+  beam, and rvt-rs drew it on to the column's centre. On Revit 2023 to 2027 its
+  ends now come from the mesh Revit saved for it, where that mesh is complete.
+  The beam keeps its line and its section, and its record says `BodyEndsSource`.
+  Against Revit's own exports, the beams and members with Revit's exact extents
+  go from 555 to 941 of 942 on Snowdon Towers Structural and from 216 to 340 of
+  372 on `rst_basic` (both local only), and none of any model scored is further
+  from Revit than before. A beam whose saved mesh has another section is drawn
+  from the mesh. Reported by HWT-25 (#1829), whose runs on a model that can't
+  leave their machine showed where the cut is kept.
+
+- **Walls, floors and curtain walls of a file saved in Simplified Chinese have
+  their system family's name in Chinese** (#2339): `基本墙`, `楼板` and `幕墙`,
+  where rvt-rs wrote `Basic Wall`, `Floor` and `Curtain Wall`. On the CHS project
+  (not shared), 2,193 walls, 145 floors and 9 curtain walls now have the name the
+  Revit API gives. Files saved in other locales are unchanged. Contributed by
+  WallanceLee.
+
+- **Walls have the openings of the curtain walls embedded in them, as in Revit's own export
+  (RE-554) (#1165).** One was written only where the curtain wall lay well inside its wall and
+  no other wall stood beside it, and elsewhere the wall was drawn closed behind the glass. The
+  opening ends where the curtain wall's own line does, or where its mullions do if it's cut
+  back at another wall. On the four BIM4LCA offices all 294 are Revit's, where 85 were
+  written, and 59 more walls have Revit's body. A curtain wall whose outline isn't a rectangle
+  is left out still, and counted in the diagnostics. Files of Revit 2015 to 2027.
+
+- **A file that wasn't copied whole is never read as if it were.** A `.rvt` or
+  `.rfa` whose end is missing, such as a half-finished download, can now open, and
+  a stream that runs out of the file is reported (`stream_cut_short`,
+  `Error::StreamCutShort`) with how many of its bytes are there. `rvt-ifc`,
+  `rvt-gltf` and `rvt-dump` then exit with status 3 and say to copy the file again,
+  `--allow-partial` writes what could be read, and the viewer says the file is
+  incomplete. This comes with cfb 0.17, which opens such files where 0.16 refused
+  them. Each family sample, cut at eleven lengths, is a test.
+
+- **A family's own IFC class is read (RE-536).** A family can hold "Export Type to IFC
+  As" and its predefined type among its own parameters, which are stored apart from a
+  type's other values, and rvt-rs didn't read them there. Its elements now take that class
+  and predefined type, as in Revit's export.
+
+- **The documentation no longer says that Revit leaves out gzip's closing
+  checksum and length (RE-518).** Every member has them. A general gzip reader
+  fails on Revit's streams because a long one is stored in pages, with bytes
+  between its data, and because more bytes follow the last member.
+
+- **Every material has its name and colour (RE-547).** Both come from the material's own
+  record, where before some weren't found or were another's: 76 of 196 materials of
+  Autodesk's `rst_advanced` had no name. A wall foundation has its type's material.
+  Transparency is in whole percent, as Revit writes it.
+
+- **Paint and an element's own materials reach the export (RE-550).** A door, window, beam
+  or other family element has the material of each of its solids, as in Revit's own export,
+  where before it had those its type lists. So a painted window has its paint, and a beam
+  of another steel than its type's has that steel. With RE-547 and RE-548, 46,106 of the
+  46,237 elements of 19 projects have exactly Revit's materials, where 43,061 had.
+
+- **A panel has its panel name (RE-535).** Electrical equipment was named
+  `ElectricalEquipment-471580`; it is now
+  `M_Lighting and Appliance Panelboard - 208V MLO - Surface:EP-2:471580`, as Revit
+  names it, and by its type where it has no panel name. Where the family defines the
+  panel name itself, its value counts. On four files that is Revit's name on 256 of 261.
+  The other five stand on a distribution system without a
+  panel name of their own; Revit words the system's voltages into the name, and they
+  keep the one they had. Stairs drawn as a sketch and model text have Revit's names and
+  types too, on every release from 2015.
+
+- **Non-straight walls in `OST_WALLS` (`FamilyInstance` and `FaceWall`,
+  #2369).** `wall_instances_from_records_with_classes` (2024+) and the 2023
+  record wall-join pass now skip the straight-wall bbox join-trim solver
+  for `FamilyInstance` and `FaceWall` records. On Snowdon Towers Sample
+  Architectural (2024), Parapet Cap Bandstand (`1996153`, `FamilyInstance`)
+  is now drawn from its saved mesh (248 triangles) instead of an 8.09 m
+  thick join-trimmed prism, and the 16 `FaceWall` trellis members
+  (`2220542`..`2220557`) keep `BodySource = partition_element_record_bbox`
+  with `SavedMeshRefusal = partial: unsupported surface HermiteSurf`
+  instead of claiming `partition_element_record_join_trimmed`.
+
+- **Revit 2015 to 2023 elements carry their `RevitClass` (#2430).** The
+  32-bit path returned before the class was attached, so `RevitClass` was
+  absent on every old save. On Autodesk's 2019 and 2023 `rac_basic` samples it
+  is written 470 times (0 before); a 2019 model reaches 15,069 elements (0
+  before).
+
+- **A wall of one layer is the wall Revit saved (RE-520, #1474).** rvt-rs builds
+  a wall from its line, its joins and its record, and some came out wrong: an end
+  up to 0.94 ft past the wall it joins, a base up to 6.89 ft too low, a gable
+  drawn to its full height. On Revit 2023 to 2027 such a wall now takes its ends,
+  base and top from the mesh Revit saved for it, and its record says
+  `BodyEndsSource`. One that is no straight block, and has no opening, is drawn
+  from that mesh. On the BIM4LCA models and thirteen Revit 2025 models 250 walls
+  become exactly Revit's, and none that was stops being so. On 2025 to 2027 a wall
+  that a floor cuts right through at its end keeps its body, since Revit 2026's
+  export leaves that cut out. Walls of several layers keep the body they had: at a
+  corner Revit's export cuts their layers one by one, which the mesh doesn't show.
+
+- **The underside of a monolithic stair landing is Revit's (RE-214, #2258).**
+  Where two straight flights meet a landing, Revit runs their sloped undersides
+  on into it, and rvt-rs drew it flat, 0.4% to 4.7% too large. The landing now
+  takes the flights' own soffit planes. All 51 such landings of the four BIM4LCA
+  office files are Revit's body, to 0.000004 ft in the written IFC. A landing met by
+  another number of flights, or whose joined shell doesn't close, keeps its flat
+  underside. Contributed by shifatrHtH.
+
+- **Fittings, terminals and fixtures no longer get a material they don't have
+  (RE-525).** On Autodesk's MEP samples every duct fitting, pipe fitting and air
+  terminal was "Wood - Laminated", or on older saves "Damp-proofing" or
+  "Tarmacadam". rvt-rs searched a family type's data for a material's id, and in a
+  project made from a template those ids are small numbers that turn up by chance.
+  The type's own record now decides, on Revit 2015 to 2027. On three samples 5,284
+  elements get exactly the material of Revit's export, as 43 of the BIM4LCA timber
+  office do, and none that was right changes.
+
+- **Lights, terminals, fittings and furniture are in the room or MEP space of Revit's own
+  export (RE-551) (#2411) (#2430).** Many elements store their room in their own record,
+  and rvt-rs reads it. For the others it's the room around the centre of their box, on any
+  storey. Before, only some classes were looked for, in rooms on their own Level. On eight
+  projects 5,405 elements are where Revit's export has them, 1,829 before, and none is in
+  another room, 326 before, or in one where Revit has none, 20 before. Revit 2015 to 2023
+  files have it too. Found with @WallanceLee's counts on a Revit 2019 project.
+
+- **A room under a ceiling that steps or slopes has its real shape (RE-529,
+  #1207).** It was drawn straight up to the ceiling's highest point, up to 40% too
+  big. On Revit 2023 to 2027 it now takes the mesh Revit saved for it, as Revit's
+  export writes it, and its `NetVolume` with it.
+  On the eight BIM4LCA buildings 1,756 of 1,780 rooms have Revit's volume and surface
+  within 0.1%, where 1,520 had.
+
+- **A family's `GFlipControl` grip no longer refuses its whole saved mesh.**
+  Saved-graphics traversal reported the single-arrow flip grip of a door or
+  window family as an unsupported reachable graphics class, which left the
+  element as its bounding box. `GFlipControl` is now skipped like
+  `GBiFlipControl`: a file's own schema gives it no pointer to a surface.
+  On the reporter's Revit 2025 project (not shared), 76 of 80 doors are
+  now within 5 cm of Revit's own export, from 7. No public model measured
+  here has one. Reported and measured by red1oon (#2373), contributed by
+  WallanceLee (#2378).
+
+- **`rvt-ifc --saved-meshes` now draws a Revit 2015 to 2022 file's boxed
+  bodies from their saved graphics, as the switch's documentation says.**
+  The switch sets `SavedMeshScope::All`, but the saved-graphics reader gate
+  still named 2023 to 2027 (`Options::releases`), so on an older file the
+  switch changed nothing: every body stayed its record's box. The scope now
+  reads the releases it names (`NATIVE_RELEASES`, 2015 to 2027); the default
+  scope is still 2023 to 2027. On a file older than 2023 every decoder
+  diagnostic makes a mesh partial (RE-342 §5.6: 271 owners of 24 older files
+  stop at a view-resolved instance), so a mesh that does not decode whole
+  keeps its box. On a Revit 2019 project measured here `--saved-meshes` now
+  draws 11,140 of 11,299 boxed bodies (10,957,131 triangles); 147 keep
+  their box, 3 have no saved mesh (#1158, #2396). Against Revit's own exports of
+  seven held-out projects of Revit 2018 to 2022, 1,813 of 4,017 bodies are exactly
+  Revit's with the switch, where 868 were.
+
+- **Saved meshes for cold-formed steel framing (#2357).** The planar mesh
+  reader checks whether a triangle edge contains a missing boundary point
+  before searching the original face boundary. This restores the saved mesh
+  of 16 framing elements that fell back to rectangular boxes in the reported
+  Revit 2024 model. With `--saved-mesh-graph-values 1200000`, the number of
+  recovered boxes rises to 29. Contributed by
+  Blogbotana (#2358); puzzbobb found the same fix independently (#2371).
+- **Cylinder trim vertices at strip midpoints (#2357).** A saved trim vertex
+  that falls exactly at a strip's midpoint is now counted once, where both
+  of its edges skipped it. This recovers one further framing box in the
+  reported model with a graph budget of 1,200,000 values. Contributed by
+  Blogbotana (#2358); puzzbobb found the same fix independently (#2371).
+
+- **Stairs and railings have Revit's materials (RE-548).** A stair's runs, landings and
+  supports take those of their types, and a railing those of its rails, balusters, hand
+  rails and their supports, where before none had any but some landings. On twelve projects
+  694 of 695 are Revit's. So are those of trees and people from Revit 2024 on, of a wall
+  that stands in a curtain wall, and of floors and foundation slabs whose layers don't
+  fill their box, from Revit 2024 on roofs too.
+
+- **Rolled steel beams and columns have their rounded corners (RE-519).** The I
+  section of a type is written with the radius of the fillets between web and
+  flanges, `FilletRadius`, which the type's record holds, and the glTF draws
+  them. With square corners a section was up to 13% short. Against Revit's own
+  exports the volume of 451 of 452 such members on the 2024 saves of Autodesk's
+  `rst_basic` and Snowdon Towers Structural (local only) is now Revit's to four decimals,
+  and 2 were within half a percent before. `ProfileDef::IShape` has a new field,
+  `fillet_radius_feet`, so code that builds the variant has to name it, or use
+  `Extrusion::i_shape`, which is unchanged.
+
+- **An element that stores its own GlobalId keeps it (RE-540).** Revit can save an
+  element's IFC GUID on the element and writes that one when it exports. rvt-rs always
+  worked one out. On the three Snowdon Towers MEP samples (local only) 121 split pipes,
+  ducts and conduits now have Revit's GlobalId, and with them all 11,464 elements that both
+  exports hold. Revit 2024 and later.
+
+- **An element that's on no Level is on the storey of Revit's own export (RE-553) (#2395).**
+  Ramps, wall foundations, slab edges, skylights, balconies and other families on a face or a
+  work plane are on none, and Revit places them by the height of their bottom. rvt-rs does
+  too now. Before, a ramp was on its Base Level's storey, which can be far below it, and many
+  of the others were on no storey. All 281 on 19 projects are where Revit's exports have them.
+
+- **On Revit 2015 to 2023 a family's type is split as Revit splits it (RE-545).** Its export
+  writes one type object for each variant of a family's shape, a door's two sides among
+  them, and one for each column or beam that something cuts. rvt-rs wrote one for all. A
+  Revit 2018 project has 353 type objects now, as in Revit 2018's own export, where it
+  had 107. Which way a door opens is written on these files too.
+
+- **Workshared local models (`Global/DocumentIncrementTable`)**:
+  `native_index::storage_increments` now accepts a single compacted,
+  unredirected row in `m_localIncrements` when its `greatest_episode`
+  and `total_episodes` match `m_increments`'s terminal row, instead of
+  refusing every native reader (saved parameters, phases, native area
+  regions) with `global/local increment routing tables differ`. All
+  other global/local divergences remain refused.
+
+### Research
+
+- **Witnessed planar Saved trim corners (experimental).** Research callers
+  can opt in to a retry for an all-planar solid
+  with a disconnected trim corner. It requires a reciprocal stored witness at
+  the three incident planes' intersection and verifies the closed oriented
+  triangle shell before accepting the replacement.
+
+- **Rendered family assets in Saved graphics (experimental).** A research
+  reader can select typed render-library meshes stored under a display filter
+  in a family symbol. Existing visibility and detail selection applies. The
+  reader validates the authored facets and places them in the symbol's frame.
+  The normal Saved reader keeps its previous graph projection and light-source
+  exclusions.
+
+- **Rendered content in the Saved mesh export (experimental).** With
+  `unstable-research`, `SavedMeshFidelity::rendered_content` (set by
+  `ExportOptions::with_saved_mesh_fidelity`,
+  `attach_scoped_with_limits_recovery_fidelity_and_control`, or
+  `RVT_RESEARCH_RENDERED_ASSETS=1` on any export) reads again the Planting
+  and Entourage elements whose detail-3 graphics draw nothing, with the
+  rendered-asset reading on: the display mesh beside a named type-5 library
+  asset, as Revit draws it at Fine. A body the ordinary pass draws is never
+  read again, a partial one keeps its own refusal, and the default export is
+  unchanged. On Snowdon Towers Architectural 2026, all 127 such boxes
+  (17 trees, 100 shrubs, 10 people) become meshes, 120,390 triangles.
+
 ## [0.29.0] — 2026-12-09
 
 0.29.0 ships serde_json 1.0.157, which closes three advisories in the 1.0.154
