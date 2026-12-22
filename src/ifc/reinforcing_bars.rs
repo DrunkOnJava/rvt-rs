@@ -33,6 +33,14 @@ const NUMBERED_PLACES: u32 = 1024;
 /// How far below a storey, in feet, a bar on it may start.
 const ON_STOREY: f64 = 1e-3;
 
+/// What the record set of a bar beyond the first of its set keeps: what types it and says
+/// where its body is from. The rest is of the element, which the first bar stands for.
+const KEPT: [&str; 3] = [
+    super::export_content::FAMILY_NAME_PROPERTY,
+    super::export_content::TYPE_NAME_PROPERTY,
+    "BodySource",
+];
+
 /// Which GlobalId a bar's entity has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum BarId {
@@ -161,7 +169,15 @@ pub(super) fn attach(
             vec![index]
         } else {
             let alone = bars.len() == 1 && system.is_none();
-            let whole = entities[index].clone();
+            let mut whole = entities[index].clone();
+            if let IfcEntity::BuildingElement {
+                property_set: Some(set),
+                ..
+            } = &mut whole
+            {
+                set.properties
+                    .retain(|property| KEPT.contains(&property.name.as_str()));
+            }
             let mut written = Vec::with_capacity(bars.len());
             for Bar { place, line } in &bars {
                 let at = if written.is_empty() {

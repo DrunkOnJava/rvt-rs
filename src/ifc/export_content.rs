@@ -1221,7 +1221,9 @@ pub fn append_typed_production_elements(
         let sub_division = (decoded.class == "Toposolid" && own_name.is_some())
             .then(|| crate::partition_schema_mvp::SUB_DIVISION_NAME.to_string());
         let reference_type = family_and_type(&decoded)
-            .filter(|_| (own_name.is_none() || equipment) && !opening_only)
+            .filter(|_| {
+                (own_name.is_none() || equipment || decoded.class == "Rebar") && !opening_only
+            })
             .map(|(_, type_name)| type_name)
             .or(duct_type)
             .or(run_type)

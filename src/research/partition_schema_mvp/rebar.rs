@@ -57,7 +57,9 @@ pub(super) fn attach_bar_sets(
             });
             return false;
         };
-        let named = match &set.shape {
+        // Revit's export names no shape of a bar in an area reinforcement.
+        let shape = set.shape.as_ref().filter(|_| set.system.is_none());
+        let named = match shape {
             Some(shape) => format!("{REBAR_FAMILY}:{} : Shape {shape}:{id}", set.type_name),
             None => format!("{REBAR_FAMILY}:{}:{id}", set.type_name),
         };
