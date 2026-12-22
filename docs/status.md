@@ -1580,9 +1580,10 @@ only) 121 split pipes, ducts and conduits had another, and now all 11,464 elemen
 Revit's. Revit 2024 and later (`reports/element-framing/RE-540-stored-global-ids.md`).
 
 **RE-539 (2026-12-22)** gives each storey the grid lines that cross it, as an `IfcGrid`
-with Revit's sets of axes and Revit's GlobalId; rvt-rs wrote none. Held to Revit's exports
-of four of Autodesk's projects (local exports), all 489 lines are Revit's. Curved grid lines are left out
-and counted, and Revit 2025's GlobalIds aren't known
+with Revit's sets of axes and Revit's GlobalId; rvt-rs wrote none. In every IFC4 export at
+hand that holds grids all of them match: Core Interior, six BIM4LCA models, and samples of
+Autodesk's (local exports). Curved grid lines are left out and counted, and Revit 2025's
+GlobalIds aren't known
 (`reports/element-framing/RE-539-grids.md`).
 
 **RE-537 (2026-12-22)** writes each structural beam system and truss as an
