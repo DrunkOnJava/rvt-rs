@@ -452,6 +452,50 @@ pub(super) fn attach_structural_materials(
     }
 }
 
+/// Give each run, landing and support of a stair the materials its type draws it in
+/// ([`crate::native_stair_materials`], RE-548), `<Unnamed>` for one that is unset.
+pub(super) fn attach_stair_part_materials(rf: &mut RevitFile, products: &mut [DecodedElement]) {
+    use crate::partition_type_materials::UNNAMED_MATERIAL;
+    let parts: BTreeMap<u64, u64> = products
+        .iter()
+        .filter(|element| STAIR_PART_CLASSES.contains(&element.class.as_str()))
+        .filter_map(|element| {
+            let type_id = element
+                .fields
+                .iter()
+                .find_map(|(name, value)| match value {
+                    InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => Some(*id),
+                    _ => None,
+                })?;
+            Some((u64::from(element.id?), u64::from(type_id)))
+        })
+        .collect();
+    if parts.is_empty() {
+        return;
+    }
+    let Ok(found) = crate::native_stair_materials::stair_part_materials(rf, &parts) else {
+        return;
+    };
+    let records = crate::partition_materials::material_records(rf);
+    for element in products.iter_mut() {
+        let names: Option<Vec<String>> = element
+            .id
+            .and_then(|id| found.get(&u64::from(id)))
+            .and_then(|materials| {
+                materials
+                    .iter()
+                    .map(|material| match material {
+                        Some(id) => Some(records.get(id)?.name.clone()),
+                        None => Some(UNNAMED_MATERIAL.to_string()),
+                    })
+                    .collect()
+            });
+        if let Some(names) = names {
+            set_type_materials(element, names);
+        }
+    }
+}
+
 /// Give each curtain wall mullion and panel ([`CURTAIN_AXES_CLASSES`]) the
 /// material its type holds ([`crate::partition_curtain_materials`], RE-166),
 /// by name, as Revit's export associates it, in place of what a type map gave
@@ -700,26 +744,12 @@ pub(super) fn attach_rendered_content_materials(
             _ => None,
         })
     };
-    let types: BTreeSet<u64> = products
-        .iter()
-        .filter(|element| {
-            element
-                .fields
-                .iter()
-                .any(|(name, _)| name == TYPE_MATERIAL_FIELD)
-        })
-        .filter_map(type_of)
-        .collect();
+    let types: BTreeSet<u64> = products.iter().filter_map(type_of).collect();
     let Ok(rendered) = crate::native_rendered_content::rendered_content_types(rf, &types) else {
         return;
     };
     for element in products.iter_mut() {
-        if type_of(element).is_some_and(|id| rendered.contains(&id))
-            && element
-                .fields
-                .iter()
-                .any(|(name, _)| name == TYPE_MATERIAL_FIELD)
-        {
+        if type_of(element).is_some_and(|id| rendered.contains(&id)) {
             set_type_materials(element, vec![UNNAMED_MATERIAL.to_string()]);
         }
     }

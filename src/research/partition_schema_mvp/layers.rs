@@ -4,10 +4,16 @@ use super::*;
 
 /// The layers [`WALL_LAYERS_FIELD`] records on a wall with no
 /// [`WALL_EXTERIOR_FIELDS`]: its type's, where its data does not place it
-/// (RE-88).
+/// (RE-88). A floor's, roof's or pad's are [`SLAB_UNPLACED_LAYERS_FIELD`]'s (RE-548).
 pub fn unplaced_wall_layers_from_fields(
     fields: &[(String, InstanceField)],
 ) -> Option<Vec<crate::ifc::LayerBand>> {
+    let slab = fields
+        .iter()
+        .find_map(|(name, value)| (name == SLAB_UNPLACED_LAYERS_FIELD).then_some(value));
+    if let Some(layers) = slab.and_then(layer_bands_from_field) {
+        return Some(layers);
+    }
     if fields
         .iter()
         .any(|(name, _)| WALL_EXTERIOR_FIELDS.contains(&name.as_str()))
@@ -179,8 +185,11 @@ pub(super) fn materials_and_names(
 
 /// Give each floor, building pad, roof and ceiling its type's layers, top
 /// first, each with its material's shading (RE-57), where they add up to its
-/// record box's height: the plate is then exactly its layers. A roof drawn
-/// along its slope (RE-56) is left out.
+/// record box's height: the plate is then exactly its layers. Where they don't, as on a
+/// sloped floor, and on a roof drawn along its slope (RE-56) and a foundation slab, they are
+/// kept for their materials alone ([`SLAB_UNPLACED_LAYERS_FIELD`], RE-548). A floor's or
+/// pad's layer that takes its category's material, where that has none, is `<Unnamed>`, as
+/// Revit's exports write it.
 pub(super) fn attach_slab_layers(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -196,10 +205,14 @@ pub(super) fn attach_slab_layers(
             _ => None,
         })
     };
-    elements.retain(|element| {
+    let stacked = |element: &DecodedElement| {
         STACKED_LAYER_CLASSES.contains(&element.class.as_str())
-            && type_of(element).is_some()
             && roof_slope_from_fields(&element.fields).is_none()
+    };
+    elements.retain(|element| {
+        type_of(element).is_some()
+            && (STACKED_LAYER_CLASSES.contains(&element.class.as_str())
+                || element.class == "StructuralFoundation")
     });
     if elements.is_empty() {
         return;
@@ -290,13 +303,30 @@ pub(super) fn attach_slab_layers(
                 },
             ));
         }
-        if !height.is_some_and(|h| (h - total).abs() <= SLAB_LAYER_HEIGHT_TOLERANCE_FEET) {
-            continue;
+        let placed = stacked(element)
+            && height.is_some_and(|h| (h - total).abs() <= SLAB_LAYER_HEIGHT_TOLERANCE_FEET);
+        let field = if placed {
+            SLAB_LAYERS_FIELD
+        } else {
+            SLAB_UNPLACED_LAYERS_FIELD
+        };
+        let mut bands = layer_bands_field(type_layers, &appearances, &names);
+        if let InstanceField::Vector(items) = &mut bands {
+            if items.is_empty() {
+                continue;
+            }
+            if matches!(element.class.as_str(), "Floor" | "BuildingPad") {
+                let own = type_layers.iter().filter(|layer| layer.width_feet > 0.0);
+                for (item, layer) in items.iter_mut().zip(own) {
+                    if let (InstanceField::Vector(band), None) = (item, layer.material) {
+                        band.push(InstanceField::String(
+                            crate::partition_type_materials::UNNAMED_MATERIAL.into(),
+                        ));
+                    }
+                }
+            }
         }
-        let bands = layer_bands_field(type_layers, &appearances, &names);
-        if matches!(&bands, InstanceField::Vector(items) if !items.is_empty()) {
-            element.fields.push((SLAB_LAYERS_FIELD.into(), bands));
-        }
+        element.fields.push((field.into(), bands));
     }
 }
 

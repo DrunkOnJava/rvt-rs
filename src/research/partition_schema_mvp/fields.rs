@@ -642,6 +642,10 @@ pub const WALL_JOIN_THROUGH_FIELDS: [&str; 2] =
 /// form of [`WALL_LAYERS_FIELD`] (RE-57).
 pub const SLAB_LAYERS_FIELD: &str = "m_slab_layers";
 
+/// Field holding, in the form of [`SLAB_LAYERS_FIELD`], the type's layers of a floor, roof,
+/// building pad or foundation slab whose body isn't their stack, for their materials (RE-548).
+pub const SLAB_UNPLACED_LAYERS_FIELD: &str = "m_slab_unplaced_layers";
+
 /// Field holding the total thickness of a floor's type's layers, feet,
 /// whether or not the floor's record box is that deep (RE-295).
 pub const SLAB_TYPE_THICKNESS_FIELD: &str = "m_slab_type_thickness";

@@ -404,6 +404,10 @@ pub fn recover_partition_schema_mvp(
         attach_native_type_names(rf, revit_version, &mut out.slabs);
         // --- Stairs and their parts named and typed (RE-534) ---
         attach_old_stair_names(rf, &references, &mut out.products);
+        // --- Stair parts' materials, from their types (RE-548) ---
+        attach_stair_part_materials(rf, &mut out.products);
+        // --- Rendered content (RPC, planting) is `<Unnamed>` (RE-202, RE-548) ---
+        attach_rendered_content_materials(rf, &mut out.products);
         // --- Beam systems and trusses, with their beams under them (RE-537) ---
         attach_assemblies(rf, revit_version, &mut out.products);
         // --- Electrical equipment named by its panel name (RE-535) ---
@@ -1123,6 +1127,8 @@ pub fn recover_partition_schema_mvp(
     rf.report_recovery_section(70, RECOVERY_SECTIONS);
     // --- Rendered content (RPC, planting) is `<Unnamed>` (RE-202, #355) ---
     attach_rendered_content_materials(rf, &mut out.products);
+    // --- Stair parts' materials, from their types (RE-548) ---
+    attach_stair_part_materials(rf, &mut out.products);
 
     rf.report_recovery_section(71, RECOVERY_SECTIONS);
     // --- Each window's opening from its type and transform (RE-93, #227) ---
