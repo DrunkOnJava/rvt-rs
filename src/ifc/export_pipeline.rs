@@ -887,6 +887,14 @@ fn run_export_steps(
         recount_exported(&mut diagnostics, &model);
     }
 
+    // RE-522: a wall gives way to the columns joined to it. After the saved
+    // meshes, which stand a wall of one layer where Revit cut it already.
+    if let Some(columns) = rf.wall_columns() {
+        if super::wall_columns::cut_walls_at_columns(&mut model, &columns) > 0 {
+            recount_exported(&mut diagnostics, &model);
+        }
+    }
+
     if options.family_extrusions && options.kind != ExportKind::Placeholder {
         match super::family_extrusions::attach_with_control(rf, &mut model, control) {
             Ok(report) => {

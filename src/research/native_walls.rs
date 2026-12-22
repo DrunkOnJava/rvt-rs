@@ -93,6 +93,14 @@ pub struct NativeWall {
     /// The other element of each `CleanPairGStep` and `CutPairGStep`
     /// (`m_otherId`) and `WallEmbedWallGStep` (`m_instId`).
     pub partners: Vec<u64>,
+    /// The other element of each `CutPairGStep` this wall's own record holds, but
+    /// for a step that says their outlines overlap and their solids don't
+    /// (`m_bOutlinesOverlapWithoutInt`), in ascending order. Where it is a column
+    /// whose body the wall's runs into, Revit's export takes the column out of the
+    /// wall: on all 631 such pairs of the BIM4LCA office's four Revit 2024 files
+    /// (RE-522). What the same step says of another element, or in the column's
+    /// record, is not read.
+    pub cut_by: Vec<u64>,
     /// `m_WallAttributesId`, the type the record names.
     pub type_id: Option<u64>,
 }
@@ -1203,6 +1211,16 @@ pub fn native_walls_and_top_joins_into(
                 })
                 .map(|other| other.unwrap_or(u64::MAX))
                 .collect();
+            let cut_by: BTreeSet<u64> = graph
+                .objects
+                .iter()
+                .filter(|object| object.class_name == "CutPairGStep")
+                .filter(|object| {
+                    let apart = object.fields.get("m_bOutlinesOverlapWithoutInt");
+                    apart.and_then(Fv::as_bool) != Some(true)
+                })
+                .filter_map(|object| object.fields.get("m_otherId").and_then(identifier_u64))
+                .collect();
             let wall = NativeWall {
                 start,
                 end,
@@ -1220,6 +1238,7 @@ pub fn native_walls_and_top_joins_into(
                     .any(|object| object.class_name == "JoinToRoofGStep"),
                 side_joins,
                 partners,
+                cut_by: cut_by.into_iter().collect(),
                 type_id: None,
             };
             let type_id = root.and_then(|fields| identifier_u64(fields.get("m_WallAttributesId")?));
