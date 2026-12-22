@@ -33,4 +33,16 @@ Each number has one name on every port, with no exception. They are the names re
 
 An electrical connector's calculation holds no classification. Its family does, in the connector's own parameters: `-1140018`, its System Type, beside the Flow Direction RE-212 reads there. It is 30 or 31, balanced and unbalanced power, on every electrical connector of the `rme` files, and Revit writes `ELECTRICAL` on all 1,925 of their ports. On Snowdon Towers Electrical two families have 5, Data.
 
-RESULT
+## 4. What it gives
+
+Ports in both exports, by element and connector index, on `main` at `458cda09` and with this and RE-526:
+
+| file | ports in both | the same `SystemType` before | now |
+|---|---:|---:|---:|
+| `rme_advanced` | 7,634 | 4,911 | 7,634 |
+| `rme_basic` | 7,644 | 4,983 | 7,644 |
+| Snowdon Towers Electrical | 3,180 | 0 | 3,180 |
+| Snowdon Towers HVAC | 5,217 | 5,118 | 5,217 |
+| Snowdon Towers Plumbing | 13,365 | 693 | 13,365 |
+
+None differs, and none is left without one on these saves. The older saves of the same projects have the same systems but for the ports of elements whose type isn't read there.
