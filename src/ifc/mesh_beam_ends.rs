@@ -29,7 +29,6 @@ use super::IfcModel;
 use super::body_geometry::{Placement, body_mesh, element_body};
 use super::entities::{Extrusion, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
 use super::mesh_volume::all_faces_flat;
-use super::mesh_wall_ends::WHOLE_FACE;
 use super::mesh_wall_quantities::{one_piece_volume, oriented};
 use super::saved_meshes::{BODY_ENDS_SOURCE_PROPERTY, SAVED_MESH_BODY_SOURCE};
 use crate::native_saved_mesh::Primitive;
@@ -44,6 +43,12 @@ const SAME_FEET: f64 = 1e-3;
 /// direction is under this (0.06 degrees). The largest on the 511 beams is
 /// 4.4e-6.
 const ALONG_COSINE: f64 = 1e-3;
+
+/// The share of the beam's section that the faces of an open mesh must cover at
+/// each end for the beam to end there. The rounded corners of a rolled section
+/// are chords in the mesh, which leaves out up to 0.2% of it on Snowdon Towers,
+/// and the ends that are missing on `rst_basic`'s braces cover 6% at most.
+const WHOLE_END: f64 = 0.99;
 
 /// The run of a beam's body, feet: the centre of its section where it starts,
 /// in the model's frame, the direction it runs in, a unit vector, and its
@@ -222,7 +227,7 @@ pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamM
             direction,
             0.0,
         );
-        let whole = |at: f64| end_area(faces(), direction, at) >= WHOLE_FACE * section;
+        let whole = |at: f64| end_area(faces(), direction, at) >= WHOLE_END * section;
         if section <= 0.0 || !same_section || !whole(first) || !whole(last) {
             return None;
         }
