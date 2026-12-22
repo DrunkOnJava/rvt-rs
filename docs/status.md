@@ -1511,6 +1511,17 @@ it: of the 9 walls of `rme_basic` and `rac_advanced` the mesh would draw it writ
 with such a cut stays as it was
 (`reports/element-framing/RE-520-one-layer-walls-from-the-saved-mesh.md`).
 
+**`--saved-meshes` on Revit 2015 to 2022 (#2396, 2026-12-21)** now does what its
+help says: it draws the bodies that would be boxes from the meshes Revit saved for
+them. Until now the reader refused those releases and the switch changed nothing.
+Held to Revit's own exports, a body counts as right with its box within 0.002 ft and
+its volume and surface area within 0.1%. On seven held-out projects of Revit 2018 to
+2022 the switch takes 868 right bodies of 4,017 to 1,813, and on `rac_advanced`'s six
+saves of 2015 to 2020, held to Revit 2026's export of its 2026 save, 4,638 of 5,439 to
+between 5,023 and 5,031. No class of element loses a right body on any of them. A mesh that does not
+decode whole keeps its box. It is off by default on those releases: on one of the
+seven it also gives 151 walls quantities that Revit's export of them leaves out.
+
 **RE-523 (2026-12-21)** gives a wall of Revit 2015 to 2023 the type its own native
 record names (`m_WallAttributesId`) and that type's name, where rvt-rs picked one
 by name among the elements the wall refers to (#2394). The pick gave a curtain
