@@ -980,9 +980,7 @@ pub(crate) fn shared_plane_anchor_enabled() -> bool {
 
 pub(crate) fn hermite_recovery_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    recovery::switch_enabled(|| {
-        *ON.get_or_init(|| std::env::var_os("RVT_2085_HERMITE_RECOVERY").is_some())
-    })
+    recovery::switch_enabled(|| *ON.get_or_init(|| true))
 }
 
 fn shared_chord_subdivisions_enabled() -> bool {
