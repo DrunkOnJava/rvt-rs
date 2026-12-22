@@ -63,14 +63,15 @@ use super::export_content::{
     BEAM_AXIS_BODY_SOURCE, BEAM_BOX_BODY_SOURCE, INSTANCE_ORIENTED_BODY_SOURCE,
     INSTANCE_TURNED_BODY_SOURCE, RECORD_BBOX_BODY_SOURCE, SAVED_MESH_ELEMENT_ID_SHARED,
     SAVED_MESH_NO_GRAPHICS, SAVED_MESH_NO_MESH, SAVED_MESH_NO_TRIANGLES,
-    SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_OFFERED_PREFIX, SAVED_MESH_PARTIAL_PREFIX,
-    SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY, SPACE_OUTLINE_SAVED_MESH,
-    SPACE_OUTLINE_SOURCE_PROPERTY, WALL_BASE_REFUSAL_PROPERTY, WALL_BASE_SOURCE_PROPERTY,
-    WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY, WALL_END_REFUSAL_PROPERTY,
-    WALL_END_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY, WALL_PROFILE_CUT_PROPERTY,
-    WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY, WALL_PROFILE_TOP_PROPERTY,
-    WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE, WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE,
-    WALL_TOP_STUB_PROPERTY,
+    SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_CLOSED, SAVED_MESH_NOT_OFFERED_PREFIX,
+    SAVED_MESH_PARTIAL_PREFIX, SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY,
+    SPACE_OUTLINE_SAVED_MESH, SPACE_OUTLINE_SOURCE_PROPERTY, SPACE_OUTLINE_STORED_SOLID,
+    SPACE_OUTLINE_STORED_SOLID_EDGES, SPACE_OUTLINE_STORED_SOLID_FACES, WALL_BASE_REFUSAL_PROPERTY,
+    WALL_BASE_SOURCE_PROPERTY, WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY,
+    WALL_END_REFUSAL_PROPERTY, WALL_END_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY,
+    WALL_PROFILE_CUT_PROPERTY, WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY,
+    WALL_PROFILE_TOP_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
+    WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE, WALL_TOP_STUB_PROPERTY,
 };
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
 use super::mesh_volume::{
@@ -239,6 +240,52 @@ fn partial_refusal(meshes: &GraphicsMeshes, strict: bool) -> Option<String> {
             "{SAVED_MESH_PARTIAL_PREFIX}{}",
             kinds.into_iter().collect::<Vec<_>>().join("; ")
         )
+    })
+}
+
+/// The `SpaceOutlineSource`s whose plan area is Revit's (docs/rooms.md): a room drawn
+/// from its saved mesh for its ceiling alone keeps its own.
+const EXACT_SPACE_OUTLINES: [&str; 3] = [
+    SPACE_OUTLINE_STORED_SOLID,
+    SPACE_OUTLINE_STORED_SOLID_FACES,
+    SPACE_OUTLINE_STORED_SOLID_EDGES,
+];
+
+/// Why the room at `index` keeps the block its outline draws, `None` where its saved
+/// mesh stands for it (RE-529). An outline that is only approximate yields to a
+/// closed mesh alone: on the BIM4LCA office at permit an open one lacks the notch of
+/// a column that room 2302311's approximate outline has, as Revit's does.
+fn room_mesh_refusal(
+    model: &IfcModel,
+    index: usize,
+    meshes: &GraphicsMeshes,
+    strict: bool,
+) -> Option<String> {
+    if let Some(partial) = partial_refusal(meshes, strict) {
+        return Some(partial);
+    }
+    if meshes.primitives.is_empty() {
+        return Some(SAVED_MESH_NO_MESH.to_string());
+    }
+    let Some(IfcEntity::BuildingElement {
+        property_set: Some(set),
+        ..
+    }) = model.entities.get(index)
+    else {
+        return Some(SAVED_MESH_NO_MESH.to_string());
+    };
+    let (vertices, triangles) = local_mesh(&meshes.primitives, [0.0; 3], None);
+    let stands =
+        has_exact_outline(&set.properties) || closed_mesh_volume(&vertices, &triangles).is_some();
+    (!stands).then(|| SAVED_MESH_NOT_CLOSED.to_string())
+}
+
+/// Whether a space's outline is Revit's own ([`EXACT_SPACE_OUTLINES`]).
+fn has_exact_outline(properties: &[Property]) -> bool {
+    properties.iter().any(|property| {
+        property.name == SPACE_OUTLINE_SOURCE_PROPERTY
+            && matches!(&property.value, PropertyValue::Text(source)
+                if EXACT_SPACE_OUTLINES.contains(&source.as_str()))
     })
 }
 
@@ -828,6 +875,32 @@ fn attach_impl(
             walls.entry(id).or_default().push(index);
         }
     }
+    // RE-529: the rooms under a ceiling that steps or slopes, which their outline
+    // draws straight up to its highest point, and those whose outline is approximate.
+    let uneven = rf.uneven_rooms().unwrap_or_default();
+    let mut rooms: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    for (index, entity) in model.entities.iter().enumerate() {
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            type_guid: Some(tag),
+            location_feet: Some(_),
+            property_set: Some(set),
+            ..
+        } = entity
+        else {
+            continue;
+        };
+        if ifc_type != "IFCSPACE"
+            || wholes.contains(&index)
+            || !scope.includes(ifc_type)
+            || is_replaceable_box(ifc_type, &set.properties)
+        {
+            continue;
+        }
+        if let Some(id) = tag.parse::<u32>().ok().filter(|id| uneven.contains(id)) {
+            rooms.entry(u64::from(id)).or_default().push(index);
+        }
+    }
     // RE-423: the beams drawn along their location line, whose base quantities
     // their saved mesh gives, whether or not the beam's own body is drawn from
     // it: that body is the extrusion of a resolved section and stays so, as a
@@ -915,6 +988,7 @@ fn attach_impl(
     if by_id.is_empty()
         && hosts.is_empty()
         && walls.is_empty()
+        && rooms.is_empty()
         && beam_lines.is_empty()
         && column_rectangles.is_empty()
         && ceilings.is_empty()
@@ -930,6 +1004,7 @@ fn attach_impl(
             .keys()
             .chain(hosts.keys())
             .chain(walls.keys())
+            .chain(rooms.keys())
             .chain(beam_lines.keys())
             .chain(column_rectangles.keys())
             .chain(ceilings.keys())
@@ -1014,7 +1089,9 @@ fn attach_impl(
     let mut place = |element: crate::native_saved_scene::SavedElement,
                      rendered: bool|
      -> anyhow::Result<()> {
-        if by_id.contains_key(&element.identity.element_id) {
+        if by_id.contains_key(&element.identity.element_id)
+            || rooms.contains_key(&element.identity.element_id)
+        {
             seen.insert(element.identity.element_id);
         }
         let category = u32::try_from(element.identity.element_id)
@@ -1185,6 +1262,15 @@ fn attach_impl(
             raise_embed_host(model, index, &element.meshes, &mut report, strict);
             return Ok(());
         }
+        if let Some([index]) = rooms.get(&element.identity.element_id).map(Vec::as_slice) {
+            match room_mesh_refusal(model, *index, &element.meshes, strict) {
+                None => {
+                    report.candidates += 1;
+                    mesh_body = Some([*index]);
+                }
+                Some(why) => refusals.push((*index, why)),
+            }
+        }
         let indices: &[usize] = match &mesh_body {
             Some(index) => index,
             None => match by_id.get(&element.identity.element_id) {
@@ -1343,29 +1429,35 @@ fn attach_impl(
         if let Some(width) = plate_width {
             plate_widths.push((*index, width));
         }
+        // The outline of an uneven room is still its stored solid's (RE-529).
+        let outlined = has_exact_outline(&set.properties);
         for property in &mut set.properties {
             if property.name == "BodySource" {
                 property.value = PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into());
             } else if property.name == SPACE_OUTLINE_SOURCE_PROPERTY {
-                property.value = PropertyValue::Text(SPACE_OUTLINE_SAVED_MESH.into());
+                if !outlined {
+                    property.value = PropertyValue::Text(SPACE_OUTLINE_SAVED_MESH.into());
+                }
             } else if property.name == "ProfileResolved" {
                 property.value = PropertyValue::Boolean(false);
             }
         }
         // What describes a body that is no longer the outline block or the
-        // box: where its outline came from and why its shape was not drawn.
+        // box: where its outline came from and why its shape was not drawn. An
+        // uneven room keeps it, as the room schedule reads its area from it.
         let wall = matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE");
         set.properties.retain(|property| {
             if wall && BUILT_WALL_PROPERTIES.contains(&property.name.as_str()) {
                 return false;
             }
-            !matches!(
-                property.name.as_str(),
-                "ProfileSource"
-                    | "ProfileVertexCount"
-                    | "ProfileVoidCount"
-                    | SLAB_SHAPE_REFUSAL_PROPERTY
-            )
+            outlined
+                || !matches!(
+                    property.name.as_str(),
+                    "ProfileSource"
+                        | "ProfileVertexCount"
+                        | "ProfileVoidCount"
+                        | SLAB_SHAPE_REFUSAL_PROPERTY
+                )
         });
         if rendered {
             // Attached after an export that turned the pass off, the box said
@@ -1456,7 +1548,7 @@ fn attach_impl(
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
-    for (id, indices) in &by_id {
+    for (id, indices) in by_id.iter().chain(&rooms) {
         if !seen.contains(id) {
             refusals.extend(
                 indices
@@ -1946,6 +2038,7 @@ fn add_mesh_volumes(
             "IFCPLATE" => ("Qto_PlateBaseQuantities", &["NetVolume"]),
             "IFCCOLUMN" => ("Qto_ColumnBaseQuantities", &["NetVolume"]),
             "IFCBUILDINGELEMENTPROXY" => ("Qto_BuildingElementProxyQuantities", &["NetVolume"]),
+            "IFCSPACE" => ("Qto_SpaceBaseQuantities", &["NetVolume"]),
             _ => continue,
         };
         let volume_property = |name: &str| Property {
