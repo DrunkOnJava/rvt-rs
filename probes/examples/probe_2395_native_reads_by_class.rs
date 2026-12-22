@@ -16,6 +16,9 @@
 //!   step at which the type is lost: the record, its symbol, its master symbol, that
 //!   symbol's record, its name, its family, that family's record or name.
 //!
+//! - `add-in data catalogue`: how many add-in schemas (Extensible Storage) the file
+//!   declares, or why they are not read, in which case neither is any record holding
+//!   such data;
 //! - `reader ...`: what the native reader left out as a whole: the partitions over the
 //!   stream limit, and the elements asked for that they hold or that no record was found
 //!   of.
@@ -157,6 +160,16 @@ fn main() -> anyhow::Result<()> {
         summary.selected_ids_without_records.len(),
         summary.requested_ids_absent_from_index.len(),
         summary.max_graph_values_observed,
+    );
+    println!(
+        "add-in data catalogue: {}",
+        match (
+            &summary.extensible_storage_catalog,
+            &summary.extensible_storage_catalog_diagnostic,
+        ) {
+            (Some(catalog), _) => format!("{} schemas", catalog.schemas.len()),
+            (None, why) => format!("not read: {}", masked(why.as_deref().unwrap_or("-"))),
+        }
     );
     let mut read: BTreeMap<(&str, &str, &str), usize> = BTreeMap::new();
     let mut fields: BTreeMap<(&str, &str), usize> = BTreeMap::new();
