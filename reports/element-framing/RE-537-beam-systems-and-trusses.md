@@ -37,7 +37,7 @@ These are the parts of Revit's assembly on all 108, with no beam more or less.
 
 ## 3. What is written
 
-An `IfcElementAssembly` with Revit's GlobalId and name (`Structural Beam System:<type>:<id>`), `AssemblyPlace` `NOTDEFINED`, `BEAM_GRID` or `TRUSS`, no body and no type object, as in Revit's exports. Its beams are its parts and are in no storey themselves. `Pset_ElementAssemblyCommon.Reference` is its type's name.
+An `IfcElementAssembly` with Revit's GlobalId and name (`Structural Beam System:<type>:<id>`), `AssemblyPlace` `NOTDEFINED`, `BEAM_GRID` or `TRUSS`, no body and no type object, as in Revit's exports. Its beams are its parts and are in no storey themselves. Its type's name is the `Reference` of `Pset_EnvironmentalImpactIndicators`. Revit's exports also write it in `Pset_ElementAssemblyCommon`, a set IFC4 doesn't define, so that one is written only with `--revit-set-placement` (RE-235).
 
 A beam system on a file saved in another language keeps the English family name, as every system family but a few does (RE-123).
 

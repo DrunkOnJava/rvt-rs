@@ -56,16 +56,6 @@ pub(super) fn attach_assemblies(
         if members.is_empty() {
             continue;
         }
-        for member in members {
-            let beam = &mut products[member];
-            beam.fields.retain(|(name, _)| {
-                name != refs::LEVEL_REFERENCE_FIELD && name != refs::LEVEL_BIND_SOURCE_FIELD
-            });
-            beam.fields.push((
-                AGGREGATE_WHOLE_FIELD.into(),
-                InstanceField::ElementId { tag: 0, id },
-            ));
-        }
         let (class, family, family_source, level) = match assembly.kind {
             AssemblyKind::BeamSystem => (
                 "BeamSystem",
@@ -86,6 +76,20 @@ pub(super) fn attach_assemblies(
                     .map(|level| (level, refs::TRUSS_REFERENCE_LEVEL_SOURCE)),
             ),
         };
+        // A beam is where its system is, whatever Level its own record lists.
+        for member in members {
+            let beam = &mut products[member];
+            beam.fields.retain(|(name, _)| {
+                name != refs::LEVEL_REFERENCE_FIELD && name != refs::LEVEL_BIND_SOURCE_FIELD
+            });
+            if let Some((level, source)) = level {
+                bind_record_level(beam, level, source);
+            }
+            beam.fields.push((
+                AGGREGATE_WHOLE_FIELD.into(),
+                InstanceField::ElementId { tag: 0, id },
+            ));
+        }
         let mut element = DecodedElement {
             id: Some(id),
             class: class.into(),
