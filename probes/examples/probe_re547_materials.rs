@@ -7,7 +7,7 @@
 //! - `materials <n> shaded=<n>`: the materials read, and those with a colour;
 //! - `types <n> structural=<n> foundations=<n>`: the family types placed, those that draw
 //!   everything in their own Structural Material, and the wall foundation types;
-//! - `instances <n> own=<n>`: the family instances of those last types, and those with a
+//! - `instances <n> own=<n>`: the family instances of those last types, and those drawn in a
 //!   Structural Material of their own.
 //!
 //! Each element's material is held to Revit's by `tools/re/element_materials_vs_ifc.py`.
@@ -73,12 +73,12 @@ fn main() -> anyhow::Result<()> {
         found.by_parameter.len(),
         found.foundations.len()
     );
-    let instances: BTreeSet<u64> = type_of
+    let instances: BTreeMap<u64, bool> = type_of
         .iter()
-        .filter(|(_, master)| found.by_parameter.contains(master))
-        .map(|(id, _)| *id)
+        .filter_map(|(id, master)| Some((*id, *found.by_parameter.get(master)?)))
         .collect();
-    let own = own_structural_materials(&mut rf, &instances)?;
+    let ids: BTreeSet<u32> = materials.keys().copied().collect();
+    let own = own_structural_materials(&mut rf, &instances, &ids)?;
     println!("instances {} own={}", instances.len(), own.len());
     Ok(())
 }
