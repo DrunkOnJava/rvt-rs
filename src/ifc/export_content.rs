@@ -112,7 +112,7 @@ pub struct TypedProductionAppend {
     /// [`INSTANCE_BOX_SIZE_PROPERTIES`], [`SYMBOL_WIRE_WIDTH_PROPERTY`] and,
     /// for a property its parameters name in an opening's set,
     /// [`CUTTER_OPENING_PROPERTY_PREFIX`]. And what says which room a family
-    /// instance is in ([`contain_in_spaces`]).
+    /// instance is in (`contain_in_spaces`).
     pub record_handoffs: BTreeMap<usize, Vec<Property>>,
     /// The joins between two connectors that the writer leaves out because a
     /// connector of either end is named with two partners and the two sides'
