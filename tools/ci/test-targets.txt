@@ -42,7 +42,7 @@
 #               project         RVT_PROJECT_CORPUS_DIR (magnetar MIT + RE1 MIT)
 #               nordic          RVT_NORDIC_LCA_DIR (VTT BIM4LCA)
 #               r2025           RVT_R2025_DIR (puzzbobb Revit 2025 models)
-#               sample-projects RVT_SAMPLE_PROJECTS_DIR (Autodesk 2023 samples)
+#               sample-projects RVT_SAMPLE_PROJECTS_DIR (Autodesk 2019 and 2023 samples)
 #               family-2014     RVT_FAMILY_2014_DIR (DynamoRevit 2014 families)
 #               family-blend    RVT_FAMILY_BLEND_DIR (blend families)
 #             Targets with no available corpus are omitted from the run instead
@@ -132,6 +132,7 @@ real      mep_systems                      corpus=project
 real      native_current_records           corpus=project
 real      native_partitions_walk           corpus=samples
 real      native_phases                    corpus=project,nordic needs:project=re1_family_,a_handle_exported_again_,a_handle_exported_at_one_phase_ needs:nordic=a_handle_exported_twice_keeps_
+real      old_add_in_data                  corpus=sample-projects
 real      old_wall_types                   corpus=sample-projects
 real      partition_record_chain           corpus=project
 real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
