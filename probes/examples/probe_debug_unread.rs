@@ -46,6 +46,9 @@ fn main() -> anyhow::Result<()> {
             }
             if seen.is_empty() {
                 whole += 1;
+            } else {
+                let all: Vec<&str> = seen.iter().map(String::as_str).collect();
+                println!("unread\t{}\t{}", element.id, all.join(" ;; "));
             }
             for message in seen {
                 let entry = messages.entry(message).or_insert((0, element.id));
