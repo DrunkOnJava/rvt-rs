@@ -160,6 +160,7 @@ fn main() -> anyhow::Result<()> {
                 "bands": numbers(mvp::WALL_JOIN_LAYER_BAND_FIELDS),
                 "native": record.map(|r| &r.joins),
                 "native_start": record.map(|r| r.start),
+                "join_types": record.map(|r| r.join_types),
                 "omitted": record.map(|r| r.omitted),
                 "cutters": record.map(|r| {
                     let others = r.partners.iter().filter(|other| !native.contains_key(*other));

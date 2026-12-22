@@ -19,10 +19,14 @@ otherwise. The expected end is the rule of
   shell with outer shell, core with core and inner shell with inner shell; a
   layer of the wall that runs through reaches the outer edge of its partner, and
   one of the wall that stops, its inner edge;
-- the wall that runs through is the one the join lists name (RE-70), else the
-  one the record's own join lists first;
+- the wall that runs through is the one the record's own join lists first;
+- where the record's step at that end leaves a wall out, the wall that stops ends flat
+  at the other's near face (RE-488);
 - where a wall that continues this one across the joint is listed before the
-  walls that cross it, this one ends flat at the joint.
+  walls that cross it, this one ends flat at the joint;
+- where the record joins the two at a mitre, each layer ends on the line from the
+  outer corner to the inner one (RE-555);
+- a wall whose line ends beside the corner takes no part in it (RE-555).
 
 Prints, for each kind of end, how many there are, on how many the rule is right,
 cut or wrong and how many it leaves alone, and on how many rvt-rs's own export is
@@ -129,6 +133,19 @@ def shells(row, exterior_first):
     return ranks[:lead], ranks[lead:core_end], ranks[core_end:]
 
 
+def mitre_rule(wall, other, point):
+    """How far past the joint the middle of each layer reaches where two walls of one thickness meet at a mitre."""
+    if abs(wall["thickness"] - other["thickness"]) > SAME_POINT_FT:
+        return None, "a mitre of two thicknesses"
+    far = other["end"] if near(other["start"], point) else other["start"]
+    outward = -1 if dot((far[0] - point[0], far[1] - point[1]), wall["exterior"]) > 0 else 1
+    at, reaches = wall["thickness"] / 2, []
+    for width, _ in wall["layers"]:
+        reaches.append(outward * (at - width / 2))
+        at -= width
+    return reaches, None
+
+
 def corner_rule(wall, other, point, into, through):
     """How far past the joint each layer reaches, exterior first, or None with the reason."""
     if len(wall["layers"]) < 2 or len(other["layers"]) < 2:
@@ -192,6 +209,15 @@ def read_end(rows, wall, slot):
         low, high = shared_height(wall, [other])
         if high - low > HEIGHT_FT:
             live.append((other, end))
+    # A wall whose own line ends beside the corner takes no part in it, where two walls
+    # end at it.
+    at_corner = [
+        (other, end)
+        for other, end in live
+        if other is None or end > 1 or near(other["start"] if end == 0 else other["end"], point)
+    ]
+    if len(at_corner) == 2 and any(other is None for other, _ in at_corner):
+        live = at_corner
     others = [other for other, _ in live if other is not None]
     if not others:
         return "no wall joined at its height", None, None, []
@@ -210,9 +236,18 @@ def read_end(rows, wall, slot):
         along = runs(other)
         if along is None or abs(along) > SQUARE:
             return "corner of two walls, not square", None, None, others
-        join = wall["joins"][slot]
-        through = join[1] if join and join[0] == other["id"] else itself == 0
+        start_first = near(wall["native_start"], point)
+        kinds = wall.get("join_types") or [None, None]
+        if kinds[0 if start_first else 1] == 1:
+            reaches, why = mitre_rule(wall, other, point)
+            return "corner of two walls at a mitre", reaches, why, others
+        through = itself == 0
         reaches, why = corner_rule(wall, other, point, into, through)
+        left_out = wall["omitted"] and wall["omitted"][0 if start_first else 1]
+        if left_out and not through and reaches and not wall["roof_joined"]:
+            near_face = -other["thickness"] / 2
+            if any(abs(reach - near_face) <= SAME_POINT_FT for reach in reaches):
+                reaches = [near_face] * len(reaches)
         alike = "alike" if wall["layers"] == other["layers"] or why is None and same_functions(
             wall, other, point, into
         ) else "not alike"
