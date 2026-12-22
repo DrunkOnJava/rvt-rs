@@ -40,6 +40,69 @@ pub(super) fn attach_aggregate_wholes(rf: &mut RevitFile, products: &mut [Decode
     }
 }
 
+/// On Revit 2015 to 2023, put each run, landing and support under its stair, as
+/// from 2024 on ([`attach_aggregate_wholes`]), and each railing with it (RE-534).
+/// Each names its stair in its own native record
+/// ([`crate::native_stairs::stair_members`]).
+///
+/// - A stair with parts is carried by them: its own record box is not drawn as
+///   well.
+/// - A railing goes under a stair that has parts, unless it sits on one component
+///   of it (RE-390).
+/// - A railing whose record names no Level takes its stair's, as from 2024 on
+///   ([`resolve_hosted_levels`]), whether or not it goes under it.
+pub(super) fn attach_stair_members(rf: &mut RevitFile, products: &mut [DecodedElement]) {
+    use crate::element_record_level_refs::HOST_SOURCE;
+    let levels: BTreeMap<u32, Option<u32>> = products
+        .iter()
+        .filter(|element| element.class == "Stair")
+        .filter_map(|element| Some((element.id?, record_level(element))))
+        .collect();
+    if levels.is_empty() {
+        return;
+    }
+    let part = |element: &DecodedElement| STAIR_PART_CLASSES.contains(&element.class.as_str());
+    let members: BTreeSet<u64> = products
+        .iter()
+        .filter(|element| part(element) || element.class == "Railing")
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let Ok(read) = crate::native_stairs::stair_members(rf, &members) else {
+        return;
+    };
+    let stair_of = |element: &DecodedElement| {
+        let stair = read.stairs.get(&u64::from(element.id?))?;
+        u32::try_from(*stair)
+            .ok()
+            .filter(|id| levels.contains_key(id))
+    };
+    let carried: BTreeSet<u32> = products
+        .iter()
+        .filter(|element| part(element))
+        .filter_map(stair_of)
+        .collect();
+    for element in products.iter_mut() {
+        let Some(stair) = stair_of(element) else {
+            continue;
+        };
+        let railing = element.class == "Railing";
+        if railing {
+            if let (None, Some(&Some(level))) = (record_level(element), levels.get(&stair)) {
+                bind_record_level(element, level, HOST_SOURCE);
+            }
+        }
+        let on_component = element
+            .id
+            .is_some_and(|id| read.on_components.contains(&u64::from(id)));
+        if part(element) || (railing && carried.contains(&stair) && !on_component) {
+            element.fields.push((
+                AGGREGATE_WHOLE_FIELD.into(),
+                InstanceField::ElementId { tag: 0, id: stair },
+            ));
+        }
+    }
+}
+
 /// The word Revit's export puts before a stair part's number (RE-65).
 pub(super) fn stair_part_word(class: &str) -> Option<&'static str> {
     match class {
