@@ -500,7 +500,10 @@ pub fn butt_joins(
                 [-along[0], -along[1]]
             };
             if mates.is_empty() {
-                joins[slot] = tee_join(wall, &lines, point, into);
+                let named = natives
+                    .get(&wall.element_id)
+                    .and_then(|ends| tee_host(ends, slot));
+                joins[slot] = tee_join(wall, &lines, point, into, named);
                 continue;
             }
             let [mate] = mates.into_iter().collect::<Vec<_>>()[..] else {
@@ -601,6 +604,16 @@ fn listed_first(ends: &NativeEnds, slot: usize, wall: &WallLine, other: &WallLin
         .then_some(first == wall.element_id)
 }
 
+/// The one wall whose middle the join at a wall's end `slot` lists.
+fn tee_host(ends: &NativeEnds, slot: usize) -> Option<u32> {
+    let mut hosts = ends.members[slot]
+        .iter()
+        .flatten()
+        .filter(|(_, end)| *end >= 2)
+        .map(|(id, _)| *id);
+    hosts.next().filter(|_| hosts.next().is_none())
+}
+
 /// Whether a joined-wall entry's words are one run of consecutive values.
 fn consecutive(words: Option<&Vec<u32>>) -> bool {
     words.is_some_and(|words| {
@@ -665,7 +678,8 @@ fn joined_stop(
 /// measured against Revit's IFC4 bodies; 16 of the rest Revit draws as a
 /// clean stop at the face, as it does at all three on RE1 (Revit 2025).
 ///
-/// `None` unless exactly one other wall overlapping it in elevation has
+/// `None` unless exactly one other wall overlapping it in elevation, or the one
+/// among several that the record's own join names (`named`), has
 /// `point` on its centreline, at 45 to 135 degrees to `wall` (a slanted
 /// end below a right angle, [`angled_tee_edges`]), far enough from its ends
 /// that all of `wall`'s width meets its side. Where the other wall ends
@@ -676,6 +690,7 @@ pub fn tee_join(
     lines: &[&WallLine],
     point: [f64; 2],
     into: [f64; 2],
+    named: Option<u32>,
 ) -> Option<ButtJoin> {
     let dot = |a: [f64; 2], b: [f64; 2]| a[0] * b[0] + a[1] * b[1];
     let hosts: Vec<&WallLine> = lines
@@ -703,8 +718,9 @@ pub fn tee_join(
             at > clear && at < run - clear && across.abs() <= JOIN_EPS_FEET
         })
         .collect();
-    let [host] = hosts[..] else {
-        return None;
+    let host = match hosts[..] {
+        [host] => host,
+        _ => *hosts.iter().find(|host| Some(host.element_id) == named)?,
     };
     let run = (host.end[0] - host.start[0]).hypot(host.end[1] - host.start[1]);
     let cosine = dot(
