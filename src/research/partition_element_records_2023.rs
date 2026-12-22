@@ -13,7 +13,8 @@
 //! 2024's place. A record's `offset` here is the marker minus
 //! [`crate::partition_element_records::BBOX_MARKER_OFFSET`], as on 2024.
 //! After the box come two counted lists of `u32` ElementIds (2024 writes
-//! `u64`).
+//! `u64`). Both are kept: a beam's Reference Level is in the second, as on 2024
+//! (RE-544).
 //!
 //! Measured on two 2023 projects against Revit's own IFC4 exports: every
 //! element Tag of each export is a placed instance here
@@ -638,7 +639,12 @@ fn decode_at_marker(
         return Err(Stop::BoxNotValid);
     }
     let list_at = at + 8 + 48;
-    let references = u32_list(buf, list_at).unwrap_or_default();
+    let first = u32_list(buf, list_at);
+    let second_references = first
+        .as_ref()
+        .and_then(|first| u32_list(buf, list_at + 4 + first.len() * 4))
+        .unwrap_or_default();
+    let references = first.unwrap_or_default();
     let design_option = at
         .checked_sub(DESIGN_OPTION_BEFORE_MARKER)
         .and_then(|from| le_bytes::u32_at(buf, from))
@@ -672,7 +678,7 @@ fn decode_at_marker(
         preceding_reference: None,
         owner_reference: None,
         references,
-        second_references: Vec::new(),
+        second_references,
         id_from_enclosing_record,
         design_option,
     })
