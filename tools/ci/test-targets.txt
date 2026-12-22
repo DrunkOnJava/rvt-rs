@@ -120,6 +120,7 @@ real      fitting_nominal_diameter         corpus=project
 real      gltf_opening_cuts                corpus=project
 real      ifc_export_overrides             corpus=project
 real      ifc_roundtrip                    corpus=samples
+real      instance_types_before_2024       corpus=sample-projects
 real      invert_elevation                 corpus=project
 real      is_external                      corpus=project
 real      iter_elements_typed              corpus=project skip=production_iter_elements_tier1,decode_instance_prefer_typed_fails_closed
