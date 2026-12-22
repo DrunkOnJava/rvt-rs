@@ -18,7 +18,12 @@ fn main() -> anyhow::Result<()> {
         anyhow::bail!("usage: probe_export_ifc MODEL.rvt OUT.ifc");
     };
     let mut rf = RevitFile::open(&model)?;
-    let export = run_export(&mut rf, &ExportOptions::default())?;
+    let export = run_export(
+        &mut rf,
+        &ExportOptions::default()
+            .with_saved_meshes(rvt::ifc::SavedMeshChoice::All)
+            .with_site_lines(true),
+    )?;
     std::fs::write(&out, write_step(&export.model))?;
     println!("{out}: {} entities", export.model.entities.len());
     Ok(())
