@@ -65,7 +65,7 @@ const SITE_CURVES: usize = 4_096;
 /// that hold only lines and arcs, and sample the tagged `GLine`/`GArc`
 /// leaves they reach (#2424). The curves keep the frame of `graph`; the
 /// caller turns them into the element's own frame. An element with more than
-/// [`SITE_CURVES`] has none, rather than some of them.
+/// 4,096 has none, rather than some of them.
 pub fn site_markings<'a>(
     graph: &'a ObjectGraph,
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
