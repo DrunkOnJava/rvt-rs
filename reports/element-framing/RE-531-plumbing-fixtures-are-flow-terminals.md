@@ -7,23 +7,35 @@
 
 ## The question
 
-rvt-rs wrote a family instance of the Plumbing Fixtures category as an `IfcSanitaryTerminal`. On the BIM4LCA office Revit's export does so for 144 of 145, and writes one, sink 3095244, as an `IfcFlowTerminal`. Every field of its records, its type's and its family's was compared with its peers' in October. Nothing set it apart.
+rvt-rs wrote a family instance of the Plumbing Fixtures category that names no class as an `IfcSanitaryTerminal`. On the BIM4LCA office Revit's export writes one such fixture, sink 3095244, as an `IfcFlowTerminal`, beside 129 that are `IfcSanitaryTerminal`. Every field of its records, its type's and its family's was compared with its peers' in October. Nothing set it apart.
 
 ## The answer
 
-The one is the rule, and the 144 are the exceptions. In the other five exports every plumbing fixture is an `IfcFlowTerminal`:
+The one is the rule, and the others are the exceptions. In the other five exports every plumbing fixture is an `IfcFlowTerminal`:
 
-| file | plumbing fixtures | `IfcFlowTerminal` | `IfcSanitaryTerminal` |
-|---|---:|---:|---:|
-| `rme_basic` | 11 | 11 | 0 |
-| `rme_advanced` | 11 | 11 | 0 |
-| `rac_basic` | 9 | 9 | 0 |
-| Snowdon Towers Plumbing | 179 | 179 | 0 |
-| Snowdon Towers Architectural | 134 | 134 | 0 |
-| BIM4LCA office, as built | 145 | 1 | 144 |
+| file | plumbing fixtures | `IfcFlowTerminal` | `IfcSanitaryTerminal` | `IfcWasteTerminal` |
+|---|---:|---:|---:|---:|
+| `rme_basic` | 11 | 11 | 0 | 0 |
+| `rme_advanced` | 11 | 11 | 0 | 0 |
+| `rac_basic` | 9 | 9 | 0 | 0 |
+| Snowdon Towers Plumbing | 179 | 179 | 0 | 0 |
+| Snowdon Towers Architectural | 134 | 134 | 0 | 0 |
+| BIM4LCA office, as built | 208 | 1 | 129 | 78 |
 
-It is Revit's default for the category, as Autodesk's published table of defaults for Revit 2027 lists it too. The office's 144 carry `IfcSanitaryTerminal` as their own "Export to IFC As" value or their type's, and the sink carries none.
+It is Revit's default for the category, as Autodesk's published table of defaults for Revit 2027 lists it too. On the office the other 207 name a class themselves: each has an "Export to IFC As" value, its own or its type's. That shows in the result below, where the default has changed and all 207 keep their class. The sink names none. (15 more `IfcSanitaryTerminal` of the office are casework with such a value.)
 
 Revit types each such fixture by an `IfcDistributionElementType`, which has no `PredefinedType`, and gives it `Pset_EnvironmentalImpactIndicators.Reference` and no `Pset_SanitaryTerminalTypeCommon`. So does rvt-rs now, on every release.
 
-RESULT
+## What it gives
+
+Run [50976746740](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50976746740), and the kept exports held to Revit's locally:
+
+- All 345 have Revit's class, GlobalId and name, and a type of Revit's class and GlobalId. No other element changes class.
+- On the office every element now has Revit's class. The sink loses `Pset_SanitaryTerminalTypeCommon.Reference`, the one property value rvt-rs wrote there on an element of Revit's that Revit does not (#792).
+- RE1 Architecture's 7 fixtures and RE1 Plumbing's 6, whose Revit exports are IFC2X3, are `IfcFlowTerminal` in both too.
+
+One value was nearly lost with the change. A type's `Pset_ManufacturerTypeInformation` was kept under `<entity>Type`, and the writer looks for it under the entity it writes, so RE1 Plumbing's 5 manufacturers went missing. Both now ask the same function, which also covers gutters, typed by an `IfcPipeSegmentType`.
+
+## What is left
+
+The office's building-permit model has one column Revit's export leaves out (#792).

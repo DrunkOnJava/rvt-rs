@@ -399,7 +399,10 @@ fn step_enum_token(raw: &str) -> Option<String> {
 /// attributes that entity declares after `ElementType`, with `predefined`
 /// the occurrence's `PredefinedType` (RE-110). An occurrence and its type
 /// share one enumeration. `None` for entities rvt-rs does not type.
-fn type_entity_for(ifc_upper: &str, predefined: Option<&str>) -> Option<(String, String)> {
+pub(super) fn type_entity_for(
+    ifc_upper: &str,
+    predefined: Option<&str>,
+) -> Option<(String, String)> {
     // #1989: the one `IfcFlowSegment` rvt-rs writes is a gutter, which Revit's
     // export types by an `IfcPipeSegmentType` `GUTTER`.
     if ifc_upper == "IFCFLOWSEGMENT" {

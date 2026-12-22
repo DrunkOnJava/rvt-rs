@@ -3258,8 +3258,13 @@ fn record_type_common(
             })
             .filter(|_| common),
     };
+    // Not always `<entity>Type`: a gutter's is `IfcPipeSegmentType`, and a plumbing
+    // fixture's `IfcDistributionElementType`.
+    let Some((type_entity, _)) = super::step_writer::type_entity_for(&upper, None) else {
+        return;
+    };
     commons
-        .entry((type_id, format!("{upper}TYPE")))
+        .entry((type_id, type_entity))
         .and_modify(|seen| {
             if seen.as_ref() != Some(&found) {
                 *seen = None;
