@@ -123,6 +123,8 @@ mod iter_elements_typed;
 mod json_schema_contracts;
 #[path = "../landing_soffits.rs"]
 mod landing_soffits;
+#[path = "../layered_corners.rs"]
+mod layered_corners;
 #[path = "../level_names.rs"]
 mod level_names;
 #[path = "../level_parameters.rs"]

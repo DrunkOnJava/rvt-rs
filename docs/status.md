@@ -1532,6 +1532,15 @@ names a linked model among what bounds it is left out, as Revit's exports leave 
 (`element_record_space_bounded_by_link`)
 (`reports/element-framing/RE-528-mep-spaces.md`).
 
+**RE-521 (2026-12-22)** ends each layer of two walls at a corner where Revit's body ends it,
+also where the two have different layers or heights. The layers pair up around the core,
+strongest first, and interlock over the height the two walls share; above and below it an
+end is flat. Where an opening takes the end of a wall that stops at another, its layers end
+at the opening. On the eight BIM4LCA buildings 304 ends move, 238 of them to Revit's and 58
+nearer to it, and 134 more walls have Revit's body: 2,672 of 3,829, where 2,538 had. Corners
+of three layered walls, mitred ones and those that hold a column are left
+(`reports/element-framing/RE-521-layered-corners.md`).
+
 **RE-554 (2026-12-22)** writes the opening of every curtain wall embedded in a wall, as
 long as in Revit's export. It reaches as far as the curtain wall's own line, or as its
 panels and mullions where it's cut back at another wall. Before, one was written only

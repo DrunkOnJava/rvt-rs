@@ -130,6 +130,7 @@ real      invert_elevation                 corpus=project
 real      is_external                      corpus=project
 real      iter_elements_typed              corpus=project skip=production_iter_elements_tier1,decode_instance_prefer_typed_fails_closed
 real      landing_soffits                  corpus=nordic
+real      layered_corners                  corpus=nordic
 real      level_names                      corpus=project
 real      level_parameters                 corpus=nordic local=racadvanced_level_parameters_are_revits,level_parameters_survey_are_revits
 real      level_shared_elevation           corpus=nordic
