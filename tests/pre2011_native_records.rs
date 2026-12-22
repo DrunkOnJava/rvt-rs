@@ -39,7 +39,7 @@ fn revit_2008_to_2010_native_records_frame_and_decode() {
         .filter(|path| path.extension().is_some_and(|extension| extension == "rvt"))
         .map(|path| {
             let hash = Sha256::digest(std::fs::read(&path).expect("read the file"));
-            let start = hash[..6].iter().map(|byte| format!("{byte:02x}"));
+            let start = hash.iter().take(6).map(|byte| format!("{byte:02x}"));
             (start.collect(), path)
         })
         .collect();
