@@ -437,7 +437,8 @@ fn hands(graph: &ObjectGraph) -> Vec<bool> {
             };
             let normal = cross(axis("m_xVec")?, axis("m_yVec")?)[2];
             let radius = object.fields.get("m_radius")?.as_f64()?;
-            (radius > 0.1 && (normal.abs() - 1.0).abs() < 1e-6).then_some(normal > 0.0)
+            let drawn = radius.is_finite() && radius > 0.1;
+            (drawn && (normal.abs() - 1.0).abs() < 1e-6).then_some(normal > 0.0)
         })
         .collect()
 }
