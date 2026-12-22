@@ -65,6 +65,7 @@
 //! | [`clipping`] | SectionBox + ViewMode |
 //! | [`share`] | ViewerState URL-fragment decoding |
 //! | [`gltf`] | glTF 2.0 GLB binary exporter |
+//! | [`element_meshes`] | Each element's drawn meshes, as the glTF export draws them |
 //! | [`sheet`] | 2D SVG plan view emission |
 //! | [`schedule_csv`] | Element and room schedules as CSV (spreadsheets) |
 //!
@@ -85,6 +86,7 @@ pub mod category_map;
 pub mod clipping;
 pub mod compare;
 pub mod element_diff;
+pub mod element_meshes;
 pub mod element_provenance;
 pub mod element_record_stages;
 pub mod entities;
