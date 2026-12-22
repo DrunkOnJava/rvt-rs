@@ -43,14 +43,14 @@ A cable tray without fittings and a flexible duct of another shape are in no exp
 
 Revit gives a conduit and a cable tray a port at each end, and types each of them and of their fittings' `CABLECARRIER`, `CONVEYING`, `SOURCEANDSINK`. rvt-rs wrote those that join two of them, 1,451 on the three files, with no type.
 
-One end differs. Where a conduit meets equipment (a panel, a box), Revit writes neither side's port nor the join. RE-169 had found the panel's half of that. So the segments' ports are two each less those ends, on each file exactly Revit's count:
+An end that meets equipment (a panel, a box) is another matter. A panel's connectors for conduits have no port in Revit's exports (RE-169), and neither has the conduit's end at one, nor is the join written. Such connectors are numbered 2001, 4001 and so on. Where the conduit meets the panel's electrical connector instead, Revit writes both ports and the join: once on Snowdon Towers Electrical, at panel 1415838. So the ports of conduits and trays are two each, less the ends at a connector with no port:
 
-| file | conduits and trays | ends at equipment | ports |
+| file | conduits and trays | ends at a connector with no port | ports |
 |---|---:|---:|---:|
 | `rme_advanced` | 36 | 6 | 66 |
 | `rme_basic` | 20 | 8 | 32 |
 | Snowdon Towers Electrical | 530 | 57 | 1,003 |
 
-rvt-rs wrote those 71 joins, which Revit doesn't have.
+rvt-rs wrote those 71 joins, which Revit doesn't have. Now it writes a join with equipment only where the equipment's connector has a port.
 
 RESULT

@@ -194,10 +194,10 @@ and 2027 pairs every value added is equal. Sloped
 roofs, spiral runs, a wall's profile openings, IFC export
 overrides and the opening index stay unread there.
 Conduits, conduit fittings and gutters export on every release the exporter
-reads and are measured against Revit's own export on `ALD26 Before` only (all
-178 it holds are Revit's elements, RE-319); Autodesk's MEP samples and Snowdon
-Towers Electrical export them too, counted and not scored, and cable trays do
-not export, since no Revit export holds one. On
+reads and are measured against Revit's own export on `ALD26 Before` (all
+178 it holds are Revit's elements, RE-319), and conduits, cable trays, their
+fittings, flexible ducts, pipe accessories and plumbing equipment on Autodesk's
+MEP samples and Snowdon Towers (local only, RE-526). On
 projects saved by Revit 2011 to 2014, experimentally and outside the 1.0
 range (2024 to 2027), it exports their elements too, measured on a local copy
 of Autodesk's 2013 `rac_advanced` sample against its 2015 copy, and files of
@@ -1496,6 +1496,16 @@ model Measure holds with a Revit export has a foundation or a bracing, so
 neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
+
+**RE-526 (2026-12-22)** exports cable trays and their fittings, flexible ducts,
+pipe accessories and plumbing equipment, which every export left out (#2400), and
+gives conduits their type and `CONDUITSEGMENT`. Held to exports by Revit 2024 and
+2026 of Autodesk's `rme_basic` and `rme_advanced` and of Snowdon Towers' three MEP
+files (local only), every such element is there with Revit's name, type and storey.
+The ports of conduits, trays and their fittings are typed `CABLECARRIER` and
+`CONVEYING`, and where one meets equipment there is no port, as in Revit's exports.
+Duct accessories and communication devices wait for a model with a Revit export
+(`reports/element-framing/RE-526-cable-trays-pipe-accessories-and-flexible-ducts.md`).
 
 **RE-524 (2026-12-21)** exports the families of Revit's Site category (street
 furniture) and the toposolids of Revit 2024 and later, which every export left out
