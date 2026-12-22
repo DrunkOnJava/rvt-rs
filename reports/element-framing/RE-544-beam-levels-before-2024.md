@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-22
 **Issues:** #2395 (a contributor's Revit 2019 project, where 3,966 of its beams had no Level and 200 elements another than Revit's), #1980 (RE-119's rule rests on eight beams of one file); follows RE-119, RE-174, RE-175, RE-369 and RE-454
-**Artefacts:** Autodesk's public samples `rst_basic` (2015 to 2024 saves), `rst_advanced` (2015 and 2019) and `rac_advanced` (2019, 2023 and 2024), pinned in `research/autodesk-sample-projects.tsv`; Revit 2024's own IFC4 export of `rst_advanced` 2019 (local only); BIMcollab's Revit 2015 structural example with Revit's own export of it (local only)
+**Artefacts:** Autodesk's public samples `rst_basic` (2015 to 2024 saves), `rst_advanced` (2015 and 2019) and `rac_advanced` (2019, 2023 and 2024), pinned in `research/autodesk-sample-projects.tsv`; Revit 2024's own IFC4 export of `rst_advanced` 2019 (local only); 255ribeiro's `modelo_bim` (Revit 2023) and BIMcollab's Revit 2015 structural example, each with Revit's own export of it (local only)
 **Probe:** `probes/examples/probe_re544_beam_levels.rs`, counts only
-**Status:** Positive. Every beam of every `rst_basic` save of 2016 to 2023 has the 2024 save's Level, and all 397 of `rst_advanced`, 2015 and 2019, are in Revit's storey. One case is left without an answer (section 5).
+**Status:** Positive. Every beam of every `rst_basic` save of 2016 to 2023 has the 2024 save's Level, and all 397 of `rst_advanced`, 2015 and 2019, and all 8 of `modelo_bim` are in Revit's storey. One case has no answer, and is given no Level (section 5).
 
 ## 1. The question
 
@@ -23,6 +23,7 @@ The probe holds each list of the element record to both:
 | `rst_basic` 2017 to 2023, and 2024 | 370 each | 355 of 355 | 0 | 0 of 12 | 12 | 3 | 3 |
 | `rst_advanced` 2015 | 397 | 69 of 69 | 0 | 0 of 328 | 0 (names none) | 0 | - |
 | `rst_advanced` 2019 | 397 | 69 of 69 | 0 | 0 of 328 | 328 | 0 | - |
+| `modelo_bim` 2023 | 8 | - | - | 0 of 8 | 8 | 0 | - |
 | `rac_advanced` 2019 | 38 | 14 of 14 | 0 | - | - | 23 | 21 |
 | `rac_advanced` 2023 | 38 | 14 of 14 | 0 | - | - | 23 | 23 |
 
@@ -41,22 +42,23 @@ The first three are also written as its `Reference Level`, as on 2024.
 
 ## 4. What it gives
 
-Each save's beams held to the same beams of the project's 2024 save, whose `Reference Level` is Revit's on every beam (RE-175):
+Each save's beams held to the 370 beams that have a Level in the project's 2024 save, whose `Reference Level` is Revit's on every one (RE-175):
 
-| save | beams in both | the 2024 save's Level before | after | the same `Reference Level` before | after |
+| save | beams | the 2024 save's Level before | after | the same `Reference Level` before | after |
 |---|---:|---:|---:|---:|---:|
-| `rst_basic` 2016 | 372 | 360 | 372 | 357 | 372 |
-| `rst_basic` 2017 to 2023 | 372 each | 357 | 372 | 357 | 372 |
+| `rst_basic` 2016 | 370 | 358 | 370 | 355 | 370 |
+| `rst_basic` 2017 to 2023 | 370 each | 355 each | 370 each | 355 each | 370 each |
 
 Held to Revit's own exports:
 
 - `rst_advanced`: 397 of 397 beams and members of the 2019 save in Revit's storey, and 397 of 397 of the 2015 save held to the same export, as before. RE-119's rule had 328 of them right because their tops are at the Level.
 - `rst_basic` 2015 is the building of `rst_advanced`: 157 of the 157 beams both hold are in Revit's storey, as before.
+- `modelo_bim`: 8 of 8 beams in Revit's storey, by the second list now. These are the beams RE-119's rule was made from.
 - BIMcollab's example: 91 of 91 beams in Revit's storey, the two files' storeys paired by height. These beams hold their Level themselves.
 
 FULLRUN
 
 ## 5. What is left
 
-- **The 23 joists of `rac_advanced`** lie on a plane that lies on no Level. The 2019 save's second list names `01 - Entry Level` for 21 of them, and the 2023 and 2024 saves' `03 - Floor` for all 23. The first is the Level below them. No Revit export of the 2019 save holds them: the public one (three.js, IFC2X3) has no beam. Each save is written as its own list says.
+- **The 23 joists of `rac_advanced`** are hosted on a beam system and lie on a plane that lies on no Level. The 2019 save's second list names `01 - Entry Level` for 21 of them, and the 2023 and 2024 saves' `03 - Floor` for all 23. The first is the Level below them. No Revit export of the 2019 save holds them: the public one (three.js, IFC2X3) has no beam. So before 2024 such a joist is given no Level of its own, and is where its beam system is. The three beams of `rst_basic` on such a plane have no host, and their list is right on every save.
 - **RE-119's rule** now stands only for a beam that none of the first three gives a Level: none on the `rst` saves above. It stays for files of 2008 to 2014, whose native records aren't read for this. #1980 asked for a second project with Revit's own export to hold it to: `rst_advanced`, where it had 328 of 328 right.
