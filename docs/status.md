@@ -1501,13 +1501,25 @@ release are the check, and the member's `PredefinedType` is not read
 (#1474). For such a wall that mesh is the body Revit's export writes; for a wall
 of several layers it often is not, since the export cuts the layers one by one at
 a corner where the mesh ends flat. On Revit 2023 to 2027 a one-layer wall drawn
-as a straight block stands where its mesh does, ends, base and top, and on 2023
-to 2025 one whose mesh is no straight block, with no opening written in it, is
-drawn from the mesh. On the eight large BIM4LCA models and thirteen Revit 2025
-models 250 walls become exactly Revit's, and none that was stops being so.
-Revit 2026's export writes 3 of the 8 walls of `rme_basic`'s 2026 save that the
-mesh would draw as their uncut box, so on 2026 and 2027 those walls stay as they
-were (`reports/element-framing/RE-520-one-layer-walls-from-the-saved-mesh.md`).
+as a straight block stands where its mesh does, ends, base and top, and one whose
+mesh is no straight block, with no opening written in it, is drawn from the mesh.
+On the eight large BIM4LCA models and thirteen Revit 2025 models 250 walls become
+exactly Revit's, and none that was stops being so. Revit 2026's exporter leaves out
+a cut that runs square through a wall and out of its end, as where a floor meets
+it: of the 9 walls of `rme_basic` and `rac_advanced` the mesh would draw it writes
+2 without theirs and a third without one of its two. So on 2025 to 2027 a wall
+with such a cut stays as it was
+(`reports/element-framing/RE-520-one-layer-walls-from-the-saved-mesh.md`).
+
+**RE-523 (2026-12-21)** gives a wall of Revit 2015 to 2023 the type its own native
+record names (`m_WallAttributesId`) and that type's name, where rvt-rs picked one
+by name among the elements the wall refers to (#2394). The pick gave a curtain
+wall no type, three walls of `rac_basic` a material's name, and on a contributor's
+Revit 2019 project 48 walls a name of unrelated characters, a list of ElementIds
+read as text. On three held-out projects of Revit 2018, 2020 and 2021 all 834 walls
+have the type name Revit's own export gives them, where 667 had. In 33 saves of
+Autodesk's samples 3,031 of 3,032 have the name a later save of the project gives,
+where 2,524 had (`reports/element-framing/RE-523-wall-types-from-their-own-record.md`).
 
 **RE-519 (2026-12-21)** draws a rolled steel section with the fillets between web
 and flanges that its type stores (BuiltInParameter -1005528), as the profile's

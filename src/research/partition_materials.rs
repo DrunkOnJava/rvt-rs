@@ -803,6 +803,7 @@ pub fn scan_materials_32(
                 inflated.bytes(),
                 revit_version,
                 &unnamed,
+                declared,
             ) {
                 names.entry(id).or_insert(name);
             }
