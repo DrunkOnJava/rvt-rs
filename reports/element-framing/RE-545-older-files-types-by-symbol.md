@@ -83,16 +83,7 @@ Which way each door opens, held to the same project's 2024 save, where rvt-rs sa
 | `rac_basic` 2015 and 2023 | 10 each | 3 each | 10 each | 0 |
 | `rme_basic` 2023 | 107 | 0 | 107 | 0 |
 
-The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51045949187)) says the same of files this rule wasn't made from. Every held-out project of 2020 to 2023 that it moves now has as many type objects as Revit's export, class by class where a predefined type is counted:
-
-| held-out project | doors: before, after, Revit | windows | beams | columns |
-|---|---|---|---|---|
-| Revit 2020 | 10, 18, 18 | 14, 23, 23 | - | - |
-| Revit 2021 | 4, 6, 6 | 9, 15, 15 | - | - |
-| Revit 2022, two exports of one house | 1, 2, 2 | - | - | - |
-| Revit 2023 (`modelo_bim`) | - | - | 1, 8, 8 | 1, 8, 8 |
-
-On the 2021 one the doors' `OperationType` goes from 14 of 140 the same as Revit's to all 140, since it is the type's. No other score moves, no value differs that was the same, and the gates between saves of one project pass.
+FULLRUN
 
 ## 6. What is left
 

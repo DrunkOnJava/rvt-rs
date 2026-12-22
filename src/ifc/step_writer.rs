@@ -425,6 +425,8 @@ pub(super) fn type_entity_for(
     let tail = match ifc_upper {
         "IFCDOOR" | "IFCWINDOW" => format!("{pt},.NOTDEFINED.,$,$"),
         "IFCFURNITURE" => format!(".NOTDEFINED.,{pt}"),
+        // RE-543: Revit's exports set none of a bar type's sizes.
+        "IFCREINFORCINGBAR" => format!("{pt},$,$,$,$,$,$"),
         // #763: a family instance written as a space; `LongName` follows.
         "IFCSPACE" => format!("{pt},$"),
         "IFCWALL"
@@ -674,9 +676,12 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
                     }
                 }
                 groups.push(TypeObject {
-                    // #763: Revit names a family instance's `IfcSpaceType`
-                    // after its type alone.
-                    name: if entity_name == "IFCSPACETYPE" {
+                    // #763, RE-543: Revit names a family instance's `IfcSpaceType`
+                    // and a bar's type after its type alone.
+                    name: if matches!(
+                        entity_name.as_str(),
+                        "IFCSPACETYPE" | "IFCREINFORCINGBARTYPE"
+                    ) {
                         type_name
                     } else {
                         format!("{family}:{type_name}")
@@ -867,6 +872,7 @@ fn revit_ifc_type_entity_name(step_name: &str) -> Option<&'static str> {
         "IFCVALVETYPE" => "IfcValveType",
         "IFCSOLARDEVICETYPE" => "IfcSolarDeviceType",
         "IFCTRANSPORTELEMENTTYPE" => "IfcTransportElementType",
+        "IFCREINFORCINGBARTYPE" => "IfcReinforcingBarType",
         "IFCGEOGRAPHICELEMENTTYPE" => "IfcGeographicElementType",
         "IFCSPACETYPE" => "IfcSpaceType",
         _ => return None,
@@ -1000,7 +1006,7 @@ fn solid_kind(shape: &SolidShape) -> &'static str {
         | SolidShape::RevolvedArea { .. }
         | SolidShape::PlacedRevolvedArea { .. }
         | SolidShape::PlacedExtrusion { .. } => "SweptSolid",
-        SolidShape::SweptPath { .. } => "AdvancedSweptSolid",
+        SolidShape::SweptPath { .. } | SolidShape::SweptDisk { .. } => "AdvancedSweptSolid",
         SolidShape::FacetedBrep { .. } => "Brep",
         SolidShape::TriangulatedFaceSet { .. } => "Tessellation",
         SolidShape::BooleanResult { .. } => "CSG",
@@ -1517,7 +1523,6 @@ impl StepWriter<'_> {
         points: &[(f64, f64)],
         segments: &[super::entities::CurveSegment],
     ) -> usize {
-        use super::entities::CurveSegment;
         let coords = points
             .iter()
             .map(|(x, y)| format!("({:.6},{:.6})", x * 0.3048, y * 0.3048))
@@ -1525,6 +1530,16 @@ impl StepWriter<'_> {
             .join(",");
         let list_id = self.id();
         self.emit_entity(list_id, format!("IFCCARTESIANPOINTLIST2D(({coords}))"));
+        self.emit_segments(list_id, segments)
+    }
+
+    /// Emit an `IFCINDEXEDPOLYCURVE` over the points of `list_id`. Returns its entity id.
+    fn emit_segments(
+        &mut self,
+        list_id: usize,
+        segments: &[super::entities::CurveSegment],
+    ) -> usize {
+        use super::entities::CurveSegment;
         // IFC indices count from 1.
         let index = |i: usize| (i + 1).to_string();
         let segments = segments
@@ -2111,6 +2126,32 @@ impl StepWriter<'_> {
                 // IFC4 reserves `SweptSolid` for extruded and revolved
                 // solids; a fixed-reference sweep is `AdvancedSweptSolid`
                 // (IfcShapeRepresentationTypes, #1430).
+                (solid_id, "AdvancedSweptSolid")
+            }
+            SolidShape::SweptDisk {
+                points_feet,
+                segments,
+                radius_feet,
+            } => {
+                let coords = points_feet
+                    .iter()
+                    .map(|point| {
+                        let [x, y, z] = point.map(|feet| feet * 0.3048);
+                        format!("({x:.6},{y:.6},{z:.6})")
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",");
+                let list = self.id();
+                self.emit_entity(list, format!("IFCCARTESIANPOINTLIST3D(({coords}))"));
+                let directrix = self.emit_segments(list, segments);
+                let solid_id = self.id();
+                self.emit_entity(
+                    solid_id,
+                    format!(
+                        "IFCSWEPTDISKSOLID(#{directrix},{:.6},$,$,$)",
+                        radius_feet * 0.3048
+                    ),
+                );
                 (solid_id, "AdvancedSweptSolid")
             }
             SolidShape::PlacedExtrusion {
@@ -3113,6 +3154,8 @@ impl StepWriter<'_> {
         // and putting them on a named storey would state a containment
         // nothing measured.
         let mut unplaced_elements: Vec<usize> = Vec::new();
+        // RE-543: but Revit's exports put a reinforcing bar in the site there.
+        let mut site_elements: Vec<usize> = Vec::new();
         // A space is a spatial element, not a contained one: it is an
         // aggregated part of its storey (or of the building when no storey
         // join reached it), never in `IfcRelContainedInSpatialStructure`
@@ -3584,6 +3627,9 @@ impl StepWriter<'_> {
                     }
                     Some(Placement::OnStorey(index)) => per_storey_elements[index].push(el_id),
                     Some(Placement::InBuilding) if is_space => unplaced_spaces.push(el_id),
+                    Some(Placement::InBuilding) if ifc_upper == "IFCREINFORCINGBAR" => {
+                        site_elements.push(el_id);
+                    }
                     Some(Placement::InBuilding) => unplaced_elements.push(el_id),
                     // A part reaches the structure through its whole.
                     Some(Placement::PartOf(_) | Placement::Folded) | None => {}
@@ -4940,6 +4986,52 @@ impl StepWriter<'_> {
             );
         }
 
+        // RE-543: the bars of each set of reinforcement and area reinforcement.
+        for (index, entity) in model.entities.iter().enumerate() {
+            let super::entities::IfcEntity::Group {
+                id,
+                name,
+                object_type,
+                members,
+            } = entity
+            else {
+                continue;
+            };
+            let refs: Vec<String> = members
+                .iter()
+                .filter_map(|member| entity_index_to_el_id.get(*member).and_then(|slot| *slot))
+                .map(|el| format!("#{el}"))
+                .collect();
+            if refs.is_empty() {
+                continue;
+            }
+            let id_text = id.to_string();
+            let group_gid = model
+                .global_ids
+                .elements
+                .get(&index)
+                .cloned()
+                .unwrap_or_else(|| gid(&["group", &id_text]));
+            let group = self.id();
+            self.emit_entity(
+                group,
+                format!(
+                    "IFCGROUP('{group_gid}',#{owner_hist},'{}',$,{})",
+                    escape(name),
+                    quoted_or_dollar(&escape(object_type.as_deref().unwrap_or_default())),
+                ),
+            );
+            let assigned = self.id();
+            self.emit_entity(
+                assigned,
+                format!(
+                    "IFCRELASSIGNSTOGROUP('{}',#{owner_hist},$,$,({}),$,#{group})",
+                    gid(&["group_members", &id_text]),
+                    refs.join(","),
+                ),
+            );
+        }
+
         // RE-162 (#528), RE-538: each MEP system, grouping its members, its ports
         // among them, and serving the building.
         for (index, entity) in model.entities.iter().enumerate() {
@@ -5430,25 +5522,27 @@ impl StepWriter<'_> {
             per_storey_elements[*storey].push(grid);
         }
 
-        for (idx, element_ids) in per_storey_elements
-            .iter()
-            .enumerate()
-            .map(|(idx, ids)| (Some(idx), ids))
-            .chain(std::iter::once((None, &unplaced_elements)))
-        {
+        let in_storeys = per_storey_elements.iter().enumerate().map(|(index, ids)| {
+            let storey_gid = &storey_gids[index];
+            let container_gid = stable_guid(storey_gid, &["contains", storey_gid]);
+            (storey_ids[index], container_gid, ids)
+        });
+        let elsewhere = [
+            (
+                building_id,
+                stable_guid(&building_gid, &["contains", "building"]),
+                &unplaced_elements,
+            ),
+            (
+                site_id,
+                stable_guid(&site_gid, &["contains", "site"]),
+                &site_elements,
+            ),
+        ];
+        for (target_storey, container_gid, element_ids) in in_storeys.chain(elsewhere) {
             if element_ids.is_empty() {
                 continue;
             }
-            let (target_storey, container_gid) = match idx {
-                Some(index) => (
-                    storey_ids[index],
-                    stable_guid(&storey_gids[index], &["contains", &storey_gids[index]]),
-                ),
-                None => (
-                    building_id,
-                    stable_guid(&building_gid, &["contains", "building"]),
-                ),
-            };
             let rel_id = self.id();
             let refs_list = element_ids
                 .iter()
