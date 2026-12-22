@@ -2968,14 +2968,22 @@ fn revit_model_global_ids(
     }
     // RE-540: an element that stores a GlobalId has that one, unless an element of a
     // lower id has it: a pipe that is split keeps its parent's in both halves. One whose
-    // own is taken that way has none here, and the writer derives it.
+    // own is taken that way has none here, and the writer derives it. Nor does a stored
+    // one stand where the project, a storey or a type has it.
     let own_ids = stored_element_global_ids(rf);
+    let types = element_type_ids.values().filter_map(|id| ids.get(id));
+    let above = [&out.project, &out.building, &out.site];
+    let reserved: std::collections::BTreeSet<String> = types
+        .chain(out.storeys.values())
+        .chain(above.into_iter().flatten())
+        .cloned()
+        .collect();
     let mut taken: std::collections::BTreeSet<&str> = Default::default();
     for (id, index) in &first {
         let free = |global_id: &&String| !taken.contains(global_id.as_str());
         let stored = own_ids
             .get(id)
-            .filter(|_| !curtain_walls.contains(id))
+            .filter(|own| !curtain_walls.contains(id) && !reserved.contains(*own))
             .filter(free);
         if let Some(global_id) = stored.or_else(|| ids.get(id).filter(free)) {
             taken.insert(global_id);
