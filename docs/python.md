@@ -215,9 +215,11 @@ regardless of host OS. The reference corpus has 13 entries.
 ```text
 unread_streams(self) -> list[dict]
 ```
-The streams a resource limit kept from being read whole so far (#1075), each
+The streams not read whole so far, over a resource limit or cut short in the
+file (#1075), each
 a dict with `name`, `stored_bytes`, `kind` (`"stream_too_large"`,
-`"inflated_member_too_large"` or `"inflated_total_too_large"`) and `limit`.
+`"inflated_member_too_large"`, `"inflated_total_too_large"` or
+`"stream_cut_short"`) and `limit`, for the last how many of its bytes the file holds.
 Empty when nothing was cut; see [Parse-safety controls](#parse-safety-controls).
 
 ```text

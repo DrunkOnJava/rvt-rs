@@ -225,16 +225,17 @@ pub struct LevelOut {
     pub element_count: usize,
 }
 
-/// A stream a resource limit kept from being read whole.
+/// A stream not read whole, over a resource limit or cut short in the file.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct UnreadOut {
     /// The stream, such as `Partitions/189`.
     pub name: String,
     pub stored_bytes: u64,
-    /// `stream_too_large`, `inflated_member_too_large` or
-    /// `inflated_total_too_large`.
+    /// `stream_too_large`, `inflated_member_too_large`,
+    /// `inflated_total_too_large` or `stream_cut_short`.
     pub kind: String,
-    /// That limit in bytes.
+    /// That limit in bytes; for `stream_cut_short`, how many of its bytes the file
+    /// holds.
     pub limit: u64,
     /// The same, in words.
     pub description: String,

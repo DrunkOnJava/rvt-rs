@@ -614,18 +614,18 @@
           "type": "object"
         },
         "UnreadOut": {
-          "description": "A stream a resource limit kept from being read whole.",
+          "description": "A stream not read whole, over a resource limit or cut short in the file.",
           "properties": {
             "description": {
               "description": "The same, in words.",
               "type": "string"
             },
             "kind": {
-              "description": "`stream_too_large`, `inflated_member_too_large` or\n`inflated_total_too_large`.",
+              "description": "`stream_too_large`, `inflated_member_too_large`,\n`inflated_total_too_large` or `stream_cut_short`.",
               "type": "string"
             },
             "limit": {
-              "description": "That limit in bytes.",
+              "description": "That limit in bytes; for `stream_cut_short`, how many of its bytes the file\nholds.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -871,18 +871,18 @@
           "type": "object"
         },
         "UnreadOut": {
-          "description": "A stream a resource limit kept from being read whole.",
+          "description": "A stream not read whole, over a resource limit or cut short in the file.",
           "properties": {
             "description": {
               "description": "The same, in words.",
               "type": "string"
             },
             "kind": {
-              "description": "`stream_too_large`, `inflated_member_too_large` or\n`inflated_total_too_large`.",
+              "description": "`stream_too_large`, `inflated_member_too_large`,\n`inflated_total_too_large` or `stream_cut_short`.",
               "type": "string"
             },
             "limit": {
-              "description": "That limit in bytes.",
+              "description": "That limit in bytes; for `stream_cut_short`, how many of its bytes the file\nholds.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -1005,18 +1005,18 @@
     "outputSchema": {
       "$defs": {
         "UnreadOut": {
-          "description": "A stream a resource limit kept from being read whole.",
+          "description": "A stream not read whole, over a resource limit or cut short in the file.",
           "properties": {
             "description": {
               "description": "The same, in words.",
               "type": "string"
             },
             "kind": {
-              "description": "`stream_too_large`, `inflated_member_too_large` or\n`inflated_total_too_large`.",
+              "description": "`stream_too_large`, `inflated_member_too_large`,\n`inflated_total_too_large` or `stream_cut_short`.",
               "type": "string"
             },
             "limit": {
-              "description": "That limit in bytes.",
+              "description": "That limit in bytes; for `stream_cut_short`, how many of its bytes the file\nholds.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -2073,18 +2073,18 @@
           "type": "object"
         },
         "UnreadOut": {
-          "description": "A stream a resource limit kept from being read whole.",
+          "description": "A stream not read whole, over a resource limit or cut short in the file.",
           "properties": {
             "description": {
               "description": "The same, in words.",
               "type": "string"
             },
             "kind": {
-              "description": "`stream_too_large`, `inflated_member_too_large` or\n`inflated_total_too_large`.",
+              "description": "`stream_too_large`, `inflated_member_too_large`,\n`inflated_total_too_large` or `stream_cut_short`.",
               "type": "string"
             },
             "limit": {
-              "description": "That limit in bytes.",
+              "description": "That limit in bytes; for `stream_cut_short`, how many of its bytes the file\nholds.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"
@@ -3476,18 +3476,18 @@
           "type": "object"
         },
         "UnreadOut": {
-          "description": "A stream a resource limit kept from being read whole.",
+          "description": "A stream not read whole, over a resource limit or cut short in the file.",
           "properties": {
             "description": {
               "description": "The same, in words.",
               "type": "string"
             },
             "kind": {
-              "description": "`stream_too_large`, `inflated_member_too_large` or\n`inflated_total_too_large`.",
+              "description": "`stream_too_large`, `inflated_member_too_large`,\n`inflated_total_too_large` or `stream_cut_short`.",
               "type": "string"
             },
             "limit": {
-              "description": "That limit in bytes.",
+              "description": "That limit in bytes; for `stream_cut_short`, how many of its bytes the file\nholds.",
               "format": "uint64",
               "minimum": 0,
               "type": "integer"

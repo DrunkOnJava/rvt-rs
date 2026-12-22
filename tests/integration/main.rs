@@ -37,6 +37,8 @@ mod curtain_part_materials;
 mod curtain_wall_doors;
 #[path = "../curtain_walls.rs"]
 mod curtain_walls;
+#[path = "../cut_short_files.rs"]
+mod cut_short_files;
 #[path = "../design_options.rs"]
 mod design_options;
 #[path = "../door_overall_sizes.rs"]

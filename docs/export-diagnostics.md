@@ -599,11 +599,12 @@ stair or curtain wall as Revit's export draws them, is in neither
 it is counted in `exported.building_elements_carried_by_parts` (RE-440).
 
 `stream_not_read_resource_limit` lists the streams a resource limit kept from
-being read whole (#1075): `classes` maps each stream's name (`Partitions/189`)
+being read whole (#1075), and those the file itself cuts short, damaged or not
+copied whole: `classes` maps each stream's name (`Partitions/189`)
 to how many limits stopped it, `count` is the number of streams, and one
 warning per stream, beginning `Not read whole:`, gives its stored size, the
 limit and which one it was (the stream limit, one inflated member, or the
-stream's inflated total). Every reader went on without those streams, so the
+stream's inflated total), or how many of its bytes the file holds. Every reader went on without those streams, so the
 export is missing what they hold. `rvt-ifc` and `rvt-gltf` write no model and
 exit with status 3 when this item is present, unless `--allow-partial`.
 
