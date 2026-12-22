@@ -63,7 +63,7 @@ Held to Revit's own exports:
 - `modelo_bim`: 8 of 8 beams in Revit's storey, by the second list now. These are the beams RE-119's rule was made from.
 - BIMcollab's example: 91 of 91 beams in Revit's storey, the two files' storeys paired by height. These beams hold their Level themselves.
 
-The full measurement of this with three other changes ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51039302514)) moves no score of a storey, a property or a body against Revit's exports, the held-out ones included, and passes the gates between saves of one project. None of its models with a Revit export has a beam that only the second list or a sketch plane puts right, so that rests on the files above.
+FULLRUN
 
 ## 5. What is left
 
@@ -71,4 +71,5 @@ The full measurement of this with three other changes ([run](https://github.com/
   - The three of `rst_basic` lie at 2.4 m, and both their list and Revit say `Level 1`, which is at height 0 and is also the Level below them. So they fit either reading.
   - The 23 joists of `rac_advanced` lie on a sloped plane and are hosted on a beam system. The 2019 save's second list names `01 - Entry Level` for 21 of them, the 2023 and 2024 saves' `03 - Floor` for all 23. No Revit export of the 2019 save holds them: the public one (three.js, IFC2X3) has no beam. They are where their beam system is.
   - From 2024 on the second list is still read for such beams. It is Revit's storey for the 16 of the BIM4LCA timber office, whose plane is the face of a floor on that Level, and Revit's `Reference Level` for `rst_basic`'s three and `rac_advanced`'s 23. No file from 2024 on with a beam like the contributor's is at hand.
-- **RE-119's rule** now stands only for a beam that none of the first three gives a Level and whose sketch plane isn't read: none on the `rst` saves above. It stays for files of 2008 to 2014, whose native records aren't read for this. #1980 asked for a second project with Revit's own export to hold it to: `rst_advanced`, where it had 328 of 328 right.
+  - It has a cost. On the contributor's project 13 of those beams were on Revit's Level before, by the first list or RE-119's rule, and 52 were on another. Now none of them has one.
+- **RE-119's rule** now stands only for a beam whose own record isn't read, or names no sketch plane, and whose second list names no Level: none on the `rst` saves above. A beam that names a plane whose record isn't read is given none. It stays for files of 2008 to 2014, whose native records aren't read for this. #1980 asked for a second project with Revit's own export to hold it to: `rst_advanced`, where it had 328 of 328 right.
