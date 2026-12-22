@@ -1497,6 +1497,16 @@ neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
 
+**RE-524 (2026-12-21)** exports the families of Revit's Site category (street
+furniture) and the toposolids of Revit 2024 and later, which every export left out
+(#2401). On the four BIM4LCA terrain files that is 310 elements, all with Revit's
+GlobalId, name, type and class; Snowdon Towers' 75 and `rac_basic`'s three are the
+ones Revit's exports hold too. A toposolid is an `IfcGeographicElement` `TERRAIN`; a
+site family with no "Export to IFC As" value an `IfcGeographicElement`, as Revit 2026
+writes it, where Revit 2024 writes a second `IfcSite` inside a storey, which IFC4 does
+not allow. A toposolid whose saved mesh doesn't decode whole has no body: 33 of the 82
+(`reports/element-framing/RE-524-site-families-and-toposolids.md`).
+
 **RE-520 (2026-12-21)** takes a wall of one layer from the mesh Revit saved for it
 (#1474). For such a wall that mesh is the body Revit's export writes; for a wall
 of several layers it often is not, since the export cuts the layers one by one at
