@@ -19,6 +19,9 @@
 //! - the family is the `Family` record the master symbol's `m_familyId` names,
 //!   and its name `Family.m_name`.
 //!
+//! [`original_symbols`] reads the symbol that draws each instance, by which Revit's export
+//! splits a type into its type objects (RE-545).
+//!
 //! An ElementId is read in either shape the schema saves it, `{"m_id":{"m_id64":n}}`
 //! from Revit 2024 and `{"m_id":{"m_id":n}}` before (RE-280).
 
@@ -173,4 +176,56 @@ pub fn instance_types(
             ))
         })
         .collect())
+}
+
+/// What [`original_symbols`] reads of an instance's record.
+const DRAWN_BY_FIELDS: &[&str] = &["m_id", "m_symbolId"];
+
+/// What draws each of `instances` (family instances' ElementIds), Revit's original symbol
+/// (RE-545): the one symbol its `InstanceInfo` names, which is its type or a variant Revit
+/// made of it for a wall's thickness, a side or a size. `None` for an instance that keeps a
+/// copy of its shape for itself, as a column a slab cuts does: its record has a
+/// `CopyGeomToInstGStep`. An instance whose record is not a `FamilyInstance`, or names no
+/// symbol or several, is left out.
+pub fn original_symbols(
+    rf: &mut RevitFile,
+    instances: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeMap<u64, Option<u64>>> {
+    let mut drawn_by = BTreeMap::new();
+    if instances.is_empty() {
+        return Ok(drawn_by);
+    }
+    let options = native_document::Options {
+        selected_ids: instances.clone(),
+        graph_classes: Some(BTreeSet::from(["FamilyInstance".to_string()])),
+        graph_fields: Some(|class| (class == "FamilyInstance").then_some(DRAWN_BY_FIELDS)),
+        releases: native_document::NATIVE_RELEASES,
+        ..native_document::Options::default()
+    };
+    native_document::extract_graphs(rf, &options, |record| {
+        let (Some("FamilyInstance"), Some(graph)) =
+            (record.class_name.as_deref(), record.graph.as_ref())
+        else {
+            return Ok(());
+        };
+        let of_class = |class: &'static str| {
+            graph
+                .objects
+                .iter()
+                .filter(move |object| object.class_name == class)
+        };
+        let drawn = if of_class("CopyGeomToInstGStep").next().is_some() {
+            None
+        } else {
+            let mut symbols = of_class("InstanceInfo")
+                .map(|info| info.fields.get("m_symbolId").and_then(identifier_u64));
+            match (symbols.next(), symbols.next()) {
+                (Some(Some(symbol)), None) if symbol != 0 => Some(symbol),
+                _ => return Ok(()),
+            }
+        };
+        drawn_by.insert(record.identity.element_id, drawn);
+        Ok(())
+    })?;
+    Ok(drawn_by)
 }

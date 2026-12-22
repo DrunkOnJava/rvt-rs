@@ -2334,20 +2334,18 @@ pub fn append_typed_production_elements(
                 }),
                 _ => None,
             };
-            if let Some(CarrierJoin {
-                carrier: (_, id, index),
-                ..
-            }) = join
-            {
-                carriers_at_equipment.insert((id, index));
-            }
             if kept((id, index)) == Some((other_id, other_index))
                 && kept((other_id, other_index)) == Some((id, index))
             {
                 match join {
-                    Some(join) => out.carrier_joins.insert(join),
-                    None => connections.insert(ends),
-                };
+                    Some(join) => {
+                        carriers_at_equipment.insert((join.carrier.1, join.carrier.2));
+                        out.carrier_joins.insert(join);
+                    }
+                    None => {
+                        connections.insert(ends);
+                    }
+                }
             } else {
                 conflicting.insert(ends);
             }

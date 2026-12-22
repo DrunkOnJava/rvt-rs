@@ -277,7 +277,8 @@ pub(super) fn attach_opening_placement_axes(
 /// [`INSTANCE_GEOMETRY`]. On the RE1 models that is the element whose GlobalId Revit
 /// gives the type of every one of 162 family instances; it is the symbol
 /// itself for most, another FamilySymbol (often the instance's id plus one)
-/// for many furniture, fittings, mullions and panels. Revit 2024 and later.
+/// for many furniture, fittings, mullions and panels. Revit 2024 and later; before,
+/// [`attach_original_symbols_before_2024`].
 ///
 /// An instance of an [`OWN_GEOMETRY_SUB_OBJECT_CLASSES`] class whose copies
 /// there all hold both a `GInstance` and a `Geometry` sub-object
@@ -429,6 +430,37 @@ pub(super) fn attach_original_symbols<const N: usize>(
                     },
                 ));
             }
+        }
+    }
+}
+
+/// [`attach_original_symbols`] on Revit 2015 to 2023, from what each family instance's own
+/// record names ([`crate::native_instance_types::original_symbols`], RE-545).
+pub(super) fn attach_original_symbols_before_2024<const N: usize>(
+    rf: &mut RevitFile,
+    groups: [&mut Vec<DecodedElement>; N],
+) {
+    let ids: BTreeSet<u64> = groups
+        .iter()
+        .flat_map(|elements| elements.iter())
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let Ok(drawn_by) = crate::native_instance_types::original_symbols(rf, &ids) else {
+        return;
+    };
+    for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
+        let Some(drawn) = element.id.and_then(|id| drawn_by.get(&u64::from(id))) else {
+            continue;
+        };
+        let symbol = match drawn {
+            Some(symbol) => u32::try_from(*symbol).ok(),
+            None => Some(INSTANCE_GEOMETRY),
+        };
+        if let Some(id) = symbol {
+            element.fields.push((
+                ORIGINAL_SYMBOL_FIELD.into(),
+                InstanceField::ElementId { tag: 0, id },
+            ));
         }
     }
 }

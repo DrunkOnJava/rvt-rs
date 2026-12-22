@@ -86,6 +86,7 @@ local     tapered_walls_2025
 real      arc_wall_corpus                  corpus=project
 real      assemblies                       corpus=sample-projects
 real      beam_ends                        corpus=nordic
+real      beam_levels_before_2024          corpus=sample-projects
 real      cfb_roundtrip_delta              corpus=none,samples,project needs:samples=cfb_roundtrip_delta_baseline needs:project=cfb_project_patch_modes_
 real      common_reference                 corpus=project
 real      corpus_tier2_health              corpus=project

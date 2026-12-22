@@ -69,7 +69,7 @@ and bounding box (RE-81), curtain walls with their parts under them on 2015 to 2
 window hosts (RE-85), pipes' types, cylinders and ports on 2015 to 2027 (RE-370), ducts' types, lines, sections and ports and ports' systems on 2015 to 2027 (RE-371), each element's Phase Created on 2015 to 2023 (RE-368), each element's Level parameters on 2015 to 2023 (RE-369), room outlines
 (RE-102) with their numbers and names (RE-117, which names every
 release's rooms), Levels with the storey each element sits on (RE-107;
-beams by the Level at their top, RE-119), and
+beams by their Reference Level, RE-544), and
 family instances' family and type names, with their IFC type objects
 (RE-109, RE-110), walls', floors' and roofs' types and layers
 (RE-111, RE-112), family instances' materials (RE-113), and walls' and
@@ -1429,7 +1429,8 @@ its own record (RE-240) are written on Revit 2024 only; the wall that embeds a
 curtain wall is drawn from its saved mesh on 2024 to 2027, since the records of
 2023 name no embed step (RE-340); and a shaft's cut takes only the outlines
 drawn from sketch lines, as RE-99 measured. A beam's storey at its record box's
-top (RE-119), a pipe from its own record (RE-370), a door's origin from its
+top (RE-119; since RE-544 only where no record of it names its Reference Level),
+a pipe from its own record (RE-370), a door's origin from its
 stored transform (RE-361) and a railing's type from its payload (RE-66) keep
 their range, each held to the project's 2024 save on the releases the corpora
 have a file of; RE-119 and RE-370 still run on releases no file measures, the
@@ -1573,6 +1574,14 @@ from its own native record where its element record names none, whatever its cat
 RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elements gain
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
+
+**RE-545 (2026-12-22)** splits a family's type on Revit 2015 to 2023 files as Revit's export
+does: one type object for each symbol that draws its instances, and one for each instance
+with a shape of its own. On `rst_basic` 2019 and `rst_advanced` 2019 all 1,359 typed
+elements have the type object and GlobalId of Revit 2024's export, where 359 had. A door
+type is one for each side, so it can say which way it opens, as from 2024 on. A door's or
+window's type has the GlobalId of Revit's exporters up to 22.5
+(`reports/element-framing/RE-545-older-files-types-by-symbol.md`).
 
 **RE-542 (2026-12-22)** gives a door type the `OperationType` Revit's export gives it, such
 as `SINGLE_SWING_LEFT`. rvt-rs wrote `NOTDEFINED` on every one. In ten files with

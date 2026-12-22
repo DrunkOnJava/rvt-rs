@@ -67,3 +67,23 @@ fn rme_basic_2023_heat_pumps_have_their_types() {
     assert_typed(&step, pump, 386031);
     assert!(!step.contains("'MechanicalEquipment-"));
 }
+
+/// RE-545: a type is one object for each symbol that draws its instances, and a beam with a
+/// shape of its own has a type of its own. The counts and GlobalIds are those of Revit
+/// 2024's own export of the project's 2024 save.
+#[test]
+fn rst_basic_2019_types_are_split_as_revits() {
+    let Some(step) = step("2019-rst_basic_sample_project.rvt") else {
+        return;
+    };
+    let types = |entity: &str| -> Vec<&str> {
+        let start = format!("={entity}('");
+        step.lines().filter(|line| line.contains(&start)).collect()
+    };
+    let (beams, columns) = (types("IFCBEAMTYPE"), types("IFCCOLUMNTYPE"));
+    assert_eq!((beams.len(), columns.len()), (61, 7));
+    let holds = |lines: &[&str], id: &str| lines.iter().any(|line| line.contains(id));
+    assert!(holds(&beams, "('3zL2DJMkrEuekgkISjJ_Rg',"), "a beam's own");
+    assert!(holds(&beams, "('344k_$XNz9M8KN3OaxZRMk',"), "a symbol's");
+    assert!(holds(&columns, "('1O8b8ONRb8Hh$vfXiuLyC9',"), "a symbol's");
+}

@@ -86,6 +86,6 @@ No property value moves against Revit's in it, and it passes the gates between s
 
 ## 6. What is left
 
-- **Files from before Revit 2024.** A door is read there as well as on later ones, but rvt-rs writes one type object for the doors of both sides, where Revit writes one for each. A type whose doors open differently stays `NOTDEFINED`. That is what the last row above lacks.
+- **Files from before Revit 2024.** A door is read there as well as on later ones, but rvt-rs writes one type object for the doors of both sides, where Revit writes one for each. A type whose doors open differently stays `NOTDEFINED`. That is what the last row above lacks. RE-545 splits those types.
 - **A door type whose operation is typed into the family's own "Operation" parameter** is left `NOTDEFINED`.
 - **Windows** have a like attribute, `PartitioningType`. Revit's exports at hand write `NOTDEFINED` there.
