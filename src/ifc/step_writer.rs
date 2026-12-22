@@ -1207,7 +1207,7 @@ impl StepWriter<'_> {
     /// - `Circle { radius }` emits `IFCCIRCLEPROFILEDEF`.
     /// - `IShape { … }` emits `IFCIShapeProfileDef` with a full
     ///   OverallWidth / OverallDepth / WebThickness /
-    ///   FlangeThickness attribute set (fillet radius = $).
+    ///   FlangeThickness attribute set, and FilletRadius where it is known.
     /// - `TShape { … }` emits `IFCTShapeProfileDef`.
     /// - `LShape { … }` emits `IFCLShapeProfileDef` (EdgeRadius,
     ///   LegSlope = $).
@@ -1259,11 +1259,14 @@ impl StepWriter<'_> {
                 overall_depth_feet,
                 web_thickness_feet,
                 flange_thickness_feet,
+                fillet_radius_feet,
             }) => {
                 let w = overall_width_feet * 0.3048;
                 let d = overall_depth_feet * 0.3048;
                 let tw = web_thickness_feet * 0.3048;
                 let tf = flange_thickness_feet * 0.3048;
+                let fillet = fillet_radius_feet
+                    .map_or_else(|| "$".into(), |feet| format!("{:.6}", feet * 0.3048));
                 // IFCIShapeProfileDef(ProfileType, ProfileName,
                 // Position, OverallWidth, OverallDepth,
                 // WebThickness, FlangeThickness, FilletRadius?,
@@ -1273,7 +1276,7 @@ impl StepWriter<'_> {
                 self.emit_entity(
                     profile_id,
                     format!(
-                        "IFCISHAPEPROFILEDEF(.AREA.,$,#{profile_placement},{w:.6},{d:.6},{tw:.6},{tf:.6},$,$,$)"
+                        "IFCISHAPEPROFILEDEF(.AREA.,$,#{profile_placement},{w:.6},{d:.6},{tw:.6},{tf:.6},{fillet},$,$)"
                     ),
                 );
             }

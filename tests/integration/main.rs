@@ -37,6 +37,8 @@ mod curtain_part_materials;
 mod curtain_wall_doors;
 #[path = "../curtain_walls.rs"]
 mod curtain_walls;
+#[path = "../cut_short_files.rs"]
+mod cut_short_files;
 #[path = "../design_options.rs"]
 mod design_options;
 #[path = "../door_overall_sizes.rs"]
@@ -205,6 +207,8 @@ mod space_containment;
 mod space_types;
 #[path = "../spatial_property_sets.rs"]
 mod spatial_property_sets;
+#[path = "../steel_sections.rs"]
+mod steel_sections;
 #[path = "../stream_layout.rs"]
 mod stream_layout;
 #[path = "../support_matrix.rs"]

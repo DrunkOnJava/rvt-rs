@@ -56,7 +56,7 @@ No beam on these models is further from Revit's body than before. On the ten BIM
 
 ## 5. What is still wrong
 
-- **A rolled section has no rounded corners.** rvt-rs writes a steel beam's I section without the fillets between web and flange. On Snowdon the volume comes to 0.874 of Revit's on a W8x10, 0.948 on a W16x26 and 0.975 on a W18x55. The saved mesh has them, within 0.1%. This is older than this change, which uncovers it: too long a beam made up for part of it, so the beams whose volume is within 0.5% of Revit's go from 581 to 563 of 942 there, while their extents go from 555 to 941.
+- **A rolled section had no rounded corners.** rvt-rs wrote a steel beam's I section without the fillets between web and flange, so its volume was 0.874 of Revit's on a W8x10, 0.948 on a W16x26 and 0.975 on a W18x55. RE-519 reads them from the type.
 - **The 14 braces** of `rst_basic` keep the body along their line.
 - **Beams that a column cuts on a 2023 save** (RE-122) keep that cut: 31 on `rst_basic`, 0.04 to 0.22 ft too long (RE-506). Their closed meshes end where Revit does too, so the same rule could take them.
 - **Saves of 2015 to 2022.** Their saved meshes aren't read.

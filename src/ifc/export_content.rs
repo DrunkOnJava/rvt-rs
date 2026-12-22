@@ -6383,6 +6383,7 @@ fn beam_i_solid(
             overall_depth_feet: section.depth_feet,
             web_thickness_feet: section.web_feet,
             flange_thickness_feet: section.flange_feet,
+            fillet_radius_feet: (section.fillet_feet > 0.0).then_some(section.fillet_feet),
         },
         origin_feet: [a[0] - location[0], a[1] - location[1], a[2] - location[2]],
         axis: d,
@@ -8841,11 +8842,14 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
         for (name, value) in [
             ("SectionWebThickness", section.web_feet),
             ("SectionFlangeThickness", section.flange_feet),
+            ("SectionFilletRadius", section.fillet_feet),
         ] {
-            properties.push(Property {
-                name: name.into(),
-                value: PropertyValue::LengthFeet(value),
-            });
+            if value > 0.0 {
+                properties.push(Property {
+                    name: name.into(),
+                    value: PropertyValue::LengthFeet(value),
+                });
+            }
         }
     }
     if let Some((_, section)) = tube_beam {
@@ -9011,6 +9015,8 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
                                 overall_depth_feet: section.depth_feet,
                                 web_thickness_feet: section.web_feet,
                                 flange_thickness_feet: section.flange_feet,
+                                fillet_radius_feet: (section.fillet_feet > 0.0)
+                                    .then_some(section.fillet_feet),
                             }),
                             ..Extrusion::rectangle(section.width_feet, section.depth_feet, height)
                         },

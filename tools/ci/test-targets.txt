@@ -71,6 +71,7 @@
 # matrix on every OS, and again in Corpus health on Einhoven), and
 # tools/check-local.sh runs `cargo test -p rvt-rs-mcp`.
 
+hardening cut_short_files corpus=samples
 hardening fuzz_regressions
 hardening history_hardening
 hardening one_member_partitions
@@ -158,6 +159,7 @@ real      space_common                     corpus=project
 real      space_containment                corpus=project
 real      space_types                      corpus=project
 real      spatial_property_sets            corpus=project
+real      steel_sections                   corpus=sample-projects
 real      symbol_graphics                  corpus=nordic
 real      type_global_ids                  corpus=project
 real      typed_no_geometry_types          corpus=project

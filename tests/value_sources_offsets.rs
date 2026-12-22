@@ -141,8 +141,8 @@ use rvt::research::partition_room_boundaries::{
 };
 use rvt::research::partition_room_parameters::{DATA_OBJECT_HEADER, verified_data_object};
 use rvt::research::partition_type_parameters::{
-    HOLLOW_SECTION_PARAMETER_NAMES, I_SECTION_PARAMETERS, TUBE_BEAM_PARAMETER_NAMES,
-    VALUE_BLOCK_MARK,
+    HOLLOW_SECTION_PARAMETER_NAMES, I_SECTION_PARAMETERS, SECTION_WEB_FILLET_PARAMETER,
+    TUBE_BEAM_PARAMETER_NAMES, VALUE_BLOCK_MARK,
 };
 use rvt::research::partition_type_records::{OST_MATERIALS, scan_type_records};
 use rvt::{RevitFile, elem_table};
@@ -2451,6 +2451,10 @@ fn check_model_with(base: &str, path: &Path, family_extrusions: bool) -> BTreeSe
                         let mut found = parameters.clone();
                         found.sort_unstable();
                         let mut wanted = I_SECTION_PARAMETERS.to_vec();
+                        // The fillet's radius is a part where the section has one.
+                        if found.contains(&SECTION_WEB_FILLET_PARAMETER) {
+                            wanted.push(SECTION_WEB_FILLET_PARAMETER);
+                        }
                         wanted.sort_unstable();
                         sound &= found == wanted;
                     }
