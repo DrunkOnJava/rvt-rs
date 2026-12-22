@@ -1129,6 +1129,8 @@ pub fn recover_partition_schema_mvp(
     attach_rendered_content_materials(rf, &mut out.products);
     // --- Stair parts' and railings' materials (RE-548) ---
     attach_stair_and_railing_materials(rf, &mut out.products);
+    // --- The materials of a wall that is a curtain panel (RE-548) ---
+    attach_panel_wall_materials(rf, revit_version, &mut out.products);
 
     rf.report_recovery_section(71, RECOVERY_SECTIONS);
     // --- Each window's opening from its type and transform (RE-93, #227) ---
