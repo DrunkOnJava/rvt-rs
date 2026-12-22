@@ -360,6 +360,31 @@ fn corner_box(a: [f64; 3], b: [f64; 3]) -> [f64; 6] {
     ]
 }
 
+/// The steps of a wall's record that leave its elevation a rectangle: all that
+/// the records of the curtain walls have whose opening is one in Revit's
+/// exports of seven files (RE-554).
+const RECTANGLE_STEPS: [&str; 8] = [
+    "BaseWallGStep",
+    "CGridDivideFaceGStep",
+    "CWallGridFaceGStep",
+    "JoinEndGStep",
+    "VCWSplitFaceGStep",
+    "VerticalExtensionOfLayersGStep",
+    "WallJoinTweakGStep",
+    "WallRefPlanesGStep",
+];
+
+/// The classes a record holds a curve as.
+const CURVES: [&str; 7] = [
+    "GLine",
+    "GArc",
+    "GEllipse",
+    "GCurve",
+    "GHermiteSpline",
+    "GNurbSpline",
+    "GPolyLine",
+];
+
 /// A wall's location line, a level `GLine`, in feet.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WallLine {
@@ -369,6 +394,11 @@ pub struct WallLine {
     pub direction: [f64; 3],
     /// Where it starts and ends, `m_endParams` along it.
     pub ends: Option<[[f64; 3]; 2]>,
+    /// Whether the record says the wall's elevation is a rectangle: it has no
+    /// step but [`RECTANGLE_STEPS`], so no roof is joined to the wall and
+    /// nothing is cut out of it, and no curve but this line, so its profile is
+    /// not an edited one.
+    pub rectangle: bool,
 }
 
 /// For each of `walls`, the location line `VWallDriver.m_pCrv` of its record
@@ -420,10 +450,20 @@ pub fn wall_location_lines(
             },
             _ => None,
         };
+        let rectangle = graph.objects.iter().all(|object| {
+            let name = object.class_name.as_str();
+            !name.ends_with("GStep") || RECTANGLE_STEPS.contains(&name)
+        }) && graph
+            .objects
+            .iter()
+            .filter(|object| CURVES.contains(&object.class_name.as_str()))
+            .count()
+            == 1;
         let line = WallLine {
             origin,
             direction,
             ends,
+            rectangle,
         };
         out.insert(record.identity.element_id, line);
         Ok(())

@@ -47,6 +47,8 @@ RE-338's half foot at the wall's end and its test for other walls nearby are gon
 
 **One curtain wall, two walls.** On Snowdon Towers the records of two walls embed the same curtain wall. It stands in one, and dips 0.39 ft into the foundation wall under it. Revit's export has the opening in the first only. rvt-rs writes it in the wall that the curtain wall lies in most. No other curtain wall of the six files has two such walls.
 
+**An outline that isn't a rectangle.** Revit's opening follows the outline that the panels fill. On Snowdon Towers one curtain wall has a foot that slopes and another a top with a step, and a rectangle would be 4 % and 71 % too big there. So the panels and mullions have to fill the rectangle along all four of its sides, a quarter foot in, with no gap over 0.05 ft. Where they don't, the opening is left out and counted (`curtain_wall_outline_not_a_rectangle`).
+
 ## 4. What it gives
 
 RESULTS
@@ -56,4 +58,5 @@ RESULTS
 - **Three curtain walls of the office** have an opening that Revit's export of that file leaves out, and its export of the building's other state has. They're written, and counted apart (RE-338 §6).
 - **A curtain wall in a wall that rvt-rs draws in several pieces,** or that has an arc for its line. None of the six files has one.
 - **The other openings of a turned wall.**
+- **The two outlines of Snowdon Towers that aren't rectangles.** Their panels say what the outline is, so this can be read.
 - **A wall whose own body is wrong** stays wrong. On the timber office at permit, wall 2495621 is a third of Revit's before its openings are cut, and further from it after.

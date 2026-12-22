@@ -36,11 +36,6 @@ use std::collections::{BTreeMap, BTreeSet};
 const CURTAIN_OVERRUN_FEET: f64 = 0.5;
 /// How far apart two ends of a curtain wall may lie and be one, feet.
 const CURTAIN_END_FEET: f64 = 0.01;
-/// How far inside each side of a curtain wall its panels and mullions have to
-/// fill it for its outline to be a rectangle, feet, and the widest gap between
-/// two of them that is still filled.
-const CURTAIN_SIDE_FEET: f64 = 0.25;
-const CURTAIN_GAP_FEET: f64 = 0.05;
 /// The least a cabinet's box must reach into the wall for an opening, feet.
 const MIN_REACH_FEET: f64 = 0.05;
 /// The least extent of any side of an opening, feet.
@@ -69,10 +64,9 @@ pub(super) mod reason {
     pub const RECTANGLE_NOT_READ: &str = "rectangular_opening_not_read";
     pub const RECTANGLE_NOT_IN_WALL: &str = "rectangular_opening_not_in_wall";
     pub const CURTAIN_BOX_NOT_READ: &str = "curtain_wall_box_not_read";
-    pub const CURTAIN_NOT_IN_WALL: &str = "curtain_wall_not_in_wall";
     pub const CURTAIN_PARTS_NOT_READ: &str = "curtain_wall_parts_not_read";
     pub const CURTAIN_LINE_NOT_READ: &str = "curtain_wall_line_not_read";
-    pub const CURTAIN_SECOND_WALL: &str = "curtain_wall_mostly_in_another_wall";
+    pub const CURTAIN_TWO_WALLS: &str = "curtain_wall_in_two_walls";
     pub const CURTAIN_OUTLINE: &str = "curtain_wall_outline_not_a_rectangle";
     pub const CABINET_SOLID_NOT_READ: &str = "cabinet_cut_solid_not_read";
     pub const CABINET_NOT_IN_WALL: &str = "cabinet_not_reaching_wall";
@@ -446,36 +440,6 @@ fn curtain_ends(host: &Host, parts: &[CurtainPart], line: [[f64; 3]; 2]) -> [f64
     })
 }
 
-/// Whether the panels and mullions of a curtain wall fill a rectangle along all
-/// four of its sides, by their `extents` along the wall and up. Revit's opening
-/// follows the outline they fill, which a foot that slopes or a top with a step
-/// makes another (RE-554).
-fn fill_a_rectangle(extents: &[[[f64; 2]; 2]]) -> bool {
-    let span = |of: usize| {
-        extents
-            .iter()
-            .fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], extent| {
-                [low.min(extent[of][0]), high.max(extent[of][1])]
-            })
-    };
-    [(0, 1), (1, 0)].into_iter().all(|(run, across)| {
-        let ([start, end], [low, high]) = (span(run), span(across));
-        let inside = CURTAIN_SIDE_FEET.min((high - low) / 2.0);
-        [low + inside, high - inside].into_iter().all(|at| {
-            let mut spans: Vec<[f64; 2]> = extents
-                .iter()
-                .filter(|extent| extent[across][0] <= at && at <= extent[across][1])
-                .map(|extent| extent[run])
-                .collect();
-            spans.sort_by(|a, b| a[0].total_cmp(&b[0]));
-            let filled = spans.iter().try_fold(start, |reached, span| {
-                (span[0] <= reached + CURTAIN_GAP_FEET).then(|| reached.max(span[1]))
-            });
-            filled.is_some_and(|reached| reached >= end - CURTAIN_GAP_FEET)
-        })
-    })
-}
-
 /// A curtain wall embedded in the wall: along the wall as [`curtain_ends`] says,
 /// between the `heights` of its record, and across the wall the wall's band and
 /// half a foot more on each side.
@@ -485,24 +449,8 @@ fn curtain_cut(
     parts: &[CurtainPart],
     line: [[f64; 3]; 2],
     curtain: usize,
-) -> Result<Cut, &'static str> {
-    if !parts
-        .iter()
-        .any(|part| overlap(host.extents(&part.corners)[1], host.band) > 0.0)
-    {
-        return Err(reason::CURTAIN_NOT_IN_WALL);
-    }
-    let extents: Vec<[[f64; 2]; 2]> = parts
-        .iter()
-        .map(|part| {
-            let [along, _, up] = host.extents(&part.corners);
-            [along, up]
-        })
-        .collect();
-    if !fill_a_rectangle(&extents) {
-        return Err(reason::CURTAIN_OUTLINE);
-    }
-    Ok(Cut {
+) -> Cut {
+    Cut {
         along: curtain_ends(host, parts, line),
         left: [
             host.band[0] - CURTAIN_OVERRUN_FEET,
@@ -512,29 +460,7 @@ fn curtain_cut(
         recess: false,
         reference_from: curtain,
         quantities: true,
-    })
-}
-
-/// Of the walls whose own records embed a curtain wall, the one it lies in most:
-/// Revit's exports write no opening for it in another (RE-554).
-fn mostly_in<'a>(
-    hosts: impl Iterator<Item = (u64, &'a Host)>,
-    heights: [f64; 2],
-    parts: &[CurtainPart],
-) -> Option<u64> {
-    let share = |host: &Host| {
-        let along = parts
-            .iter()
-            .map(|part| host.extents(&part.corners)[0])
-            .fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], along| {
-                [low.min(along[0]), high.max(along[1])]
-            });
-        let up = heights.map(|height| height - host.location[2]);
-        overlap(along, host.along).max(0.0) * overlap(up, [0.0, host.height]).max(0.0)
-    };
-    hosts
-        .max_by(|(_, a), (_, b)| share(a).total_cmp(&share(b)))
-        .map(|(id, _)| id)
+    }
 }
 
 /// The world box of the opening a door cuts in its own wall, from its
@@ -777,13 +703,11 @@ pub(super) fn attach_wall_cut_openings(
         .collect();
     let parts = curtain_parts(entities, &embedded);
     let lines = native_wall_cuts::wall_location_lines(rf, &framed).unwrap_or_default();
-    // The walls whose own records embed each curtain wall.
-    let mut embedding: BTreeMap<u64, BTreeSet<u64>> = BTreeMap::new();
-    for (wall, list) in &steps {
-        for step in list {
-            if step.kind == WallCutKind::Embed && step.mirrors.is_none() {
-                embedding.entry(step.cutter).or_default().insert(*wall);
-            }
+    // How many walls' own records embed each curtain wall.
+    let mut embedded_in: BTreeMap<u64, usize> = BTreeMap::new();
+    for step in steps.values().flatten() {
+        if step.kind == WallCutKind::Embed && step.mirrors.is_none() {
+            *embedded_in.entry(step.cutter).or_default() += 1;
         }
     }
     let rectangles = native_wall_cuts::rect_opening_boxes(rf, &rects).unwrap_or_default();
@@ -795,6 +719,7 @@ pub(super) fn attach_wall_cut_openings(
             .and_then(|id| global_ids.get(&id))
             .cloned()
     };
+
     // Whether a framed wall would write or count a step of its record (#1947):
     // every step the loop below does not pass over, a door's included unless it
     // is the door's own opening, and a shadow step of a cutter it reads.
@@ -845,30 +770,24 @@ pub(super) fn attach_wall_cut_openings(
             let cut = match step.kind {
                 WallCutKind::Embed => match curtains.get(&step.cutter) {
                     Some(curtain) => {
-                        let heights =
-                            record_heights(&entities[*curtain]).ok_or(reason::CURTAIN_BOX_NOT_READ);
-                        let line = lines.get(&step.cutter).and_then(|line| line.ends);
-                        match (heights, parts.get(curtain), line) {
-                            (Err(why), _, _) => Err(why),
+                        let heights = record_heights(&entities[*curtain]);
+                        let line = lines.get(&step.cutter);
+                        let ends = line.and_then(|line| line.ends);
+                        match (heights, parts.get(curtain), ends) {
+                            (None, _, _) => Err(reason::CURTAIN_BOX_NOT_READ),
                             (_, None, _) => Err(reason::CURTAIN_PARTS_NOT_READ),
                             (_, _, None) => Err(reason::CURTAIN_LINE_NOT_READ),
-                            (Ok(heights), Some(parts), Some(line)) => {
-                                let walls = embedding.get(&step.cutter);
-                                let second = step.mirrors.is_none()
-                                    && walls.is_some_and(|walls| walls.len() > 1)
-                                    && mostly_in(
-                                        walls
-                                            .into_iter()
-                                            .flatten()
-                                            .filter_map(|id| Some((*id, hosts.get(id)?))),
-                                        heights,
-                                        parts,
-                                    ) != Some(*wall);
-                                if second {
-                                    Err(reason::CURTAIN_SECOND_WALL)
-                                } else {
-                                    curtain_cut(host, heights, parts, line, *curtain)
-                                }
+                            _ if !line.is_some_and(|line| line.rectangle) => {
+                                Err(reason::CURTAIN_OUTLINE)
+                            }
+                            _ if embedded_in
+                                .get(&step.cutter)
+                                .is_some_and(|&walls| walls > 1) =>
+                            {
+                                Err(reason::CURTAIN_TWO_WALLS)
+                            }
+                            (Some(heights), Some(parts), Some(ends)) => {
+                                Ok(curtain_cut(host, heights, parts, ends, *curtain))
                             }
                         }
                     }
