@@ -5,7 +5,7 @@
 **Artefacts:** Autodesk's sample projects, as `research/autodesk-sample-projects.tsv` pins them: `rme_basic` and `rme_advanced` (2015, 2019, 2023 to 2027 saves)
 **Reference exports:** IFC4 exports that Autodesk's cloud Revit made of the 2024 saves, kept local: Revit 2024's of `rme_basic`, Revit 2026's of `rme_advanced`
 **Probe:** `probes/examples/probe_native_records.rs --class ZoneElement`
-**Status:** RESULTSTATUS
+**Status:** positive. All 51 zones of each file are Revit's
 
 ## 1. What was missing
 
@@ -25,4 +25,6 @@ A zone whose spaces are all left out, as a linked model bounds them (RE-528), is
 
 ## 4. What it gives
 
-RESULT
+On the 2024 saves of `rme_basic` and `rme_advanced` all 51 zones have Revit's GlobalId, name, spaces and property values, 87 spaces in each file. `rme_basic`'s 2023 save gives the same 51.
+
+FULLRUN
