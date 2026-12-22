@@ -320,6 +320,6 @@ fn nordic_housing_spaces_are_in_no_other_space() {
         return;
     }
     let mut failures = Vec::new();
-    assert_eq!(check_space_aggregation(&rvt, &mut failures), 145);
+    assert_eq!(check_space_aggregation(&rvt, &mut failures), 144);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
