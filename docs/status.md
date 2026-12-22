@@ -1497,6 +1497,13 @@ neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
 
+**RE-530 (2026-12-22)** gives a pipe's and an electrical port their `SystemType`
+(#834). RE-371 wrote it for supply, return and exhaust air and supply hydronic pipes.
+Now every classification that `rme_basic`, `rme_advanced` and Snowdon Towers' MEP
+files (local only) hold has the name Revit's exports give it: on the 37,040 ports both
+sides hold, all equal, where `main` had 15,705 equal on the 34,315 it wrote
+(`reports/element-framing/RE-530-port-systems.md`).
+
 **RE-526 (2026-12-22)** exports cable trays and their fittings, flexible ducts,
 pipe accessories and plumbing equipment, which every export left out (#2400), and
 gives conduits their type and `CONDUITSEGMENT`. Held to exports by Revit 2024 and
