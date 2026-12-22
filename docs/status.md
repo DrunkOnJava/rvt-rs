@@ -1574,6 +1574,11 @@ RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elemen
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
+**RE-535 (2026-12-22)** names electrical equipment by its panel name, as Revit does, and
+stairs drawn as a sketch and model text by their type. On the eight large BIM4LCA models 41
+or 52 more names each are Revit's, and on `rme_basic` every one is
+(`reports/element-framing/RE-535-names-from-their-own-records.md`).
+
 **RE-527 (2026-12-22)** reads an element's own record past the data an add-in stored on
 it (Extensible Storage) on Revit 2015 to 2020, where any such data in the file had
 hidden every record that holds some (#2394, #2395). On Autodesk's 2015 and 2019
