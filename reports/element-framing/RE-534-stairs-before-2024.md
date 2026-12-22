@@ -35,6 +35,8 @@ That of 2024 and later:
 - a run, landing or support goes under the stair it names, where that stair is exported;
 - a railing goes under it too where the stair has parts, unless its record also names one component of it (`m_stairsComponentId`);
 - a railing whose record names no Level has its stair's;
+- a run, landing or support is on its stair's storey in the model as well (`StoreyBindSource` `aggregate_whole`), not on the one its base or top is at;
+- any other element whose element record lists no Level is on the one its own record names, and a beam is on that one whatever the list says (RE-369);
 - names and types are given as in RE-65, with one gap closed for every release: a support hung on a landing takes its stair from the landing, where only a run's was read. On `rac_advanced` those are 16 of 36 stringers, which Revit 2025 to 2027 saves left as `StairsStringer-354444` too;
 - the words `Stair`, `Run`, `Landing` and `Stringer`, and the family `Assembled Stair`, are an English Revit's. The file doesn't hold them, so a Revit in another language writes its own (RE-491).
 
@@ -62,4 +64,4 @@ WallanceLee read the same stair, and the Levels of hosted elements, from the ref
 
 A part's own native record comes first here, and the list is read for a part whose own can't be. On four of Autodesk's older samples nothing is left for it to add. On a held-out project it gives 2 railings the storey Revit's export has them on, where they had none.
 
-The full measurements of both ([this](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50999479655) with six other changes, and [the list](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51010894527) with two more) have no more property values that differ from Revit's than before, 33, and pass the gates between saves of one project.
+The full measurements of both ([this](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50999479655) with six other changes, and [the list](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51010894527) with two more) have no more property values that differ from Revit's than before, 33, and pass the gates between saves of one project. So does [a third](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51022992094), with the storeys of a stair's parts.
