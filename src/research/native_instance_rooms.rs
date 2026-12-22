@@ -5,14 +5,16 @@
 //! room (`m_idRoom`) and an MEP space (`m_idSpace`). Revit's exports put the element in the
 //! room, or, where it names none, in the space.
 //!
-//! One that stores neither is in the room that holds the centre of its box, or the point its
-//! family carries for this, its room calculation point: `Family.m_hasRoomCalculationPoint`
-//! says whether it does, and the family's own document has it in a `RoomCalculationPoint`.
+//! One that stores neither is in the room whose saved solid holds the centre of its box, or
+//! the point its family carries for this, its room calculation point:
+//! `Family.m_hasRoomCalculationPoint` says whether it does, and the family's own document has
+//! it in a `RoomCalculationPoint`.
 
 use crate::RevitFile;
 use crate::graph_value::Fv;
 use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
 use crate::native_json::identifier_i64;
+use crate::native_saved_scene::{GRAPH_VALUES, extract_at_detail};
 use std::collections::{BTreeMap, BTreeSet};
 
 fn options(selected_ids: BTreeSet<u64>, fields: crate::native_document::GraphFields) -> Options {
@@ -196,4 +198,103 @@ pub fn own_points(
         Ok(())
     })?;
     Ok(found)
+}
+
+/// A room's or an MEP space's own saved solid, model feet.
+#[derive(Debug, Clone)]
+pub struct RoomSolid {
+    pub id: u64,
+    triangles: Vec<[[f64; 3]; 3]>,
+    low: [f64; 3],
+    high: [f64; 3],
+}
+
+impl RoomSolid {
+    /// Whether the box around the solid holds `point`.
+    pub fn box_holds(&self, point: [f64; 3]) -> bool {
+        (0..3).all(|axis| (self.low[axis]..=self.high[axis]).contains(&point[axis]))
+    }
+
+    /// How many triangles [`Self::holds`] tests.
+    pub fn len(&self) -> usize {
+        self.triangles.len()
+    }
+
+    /// Whether the solid has no triangle, which none that is read has.
+    pub fn is_empty(&self) -> bool {
+        self.triangles.is_empty()
+    }
+
+    /// Whether the solid holds `point`: a ray from it leaves the solid an odd number of
+    /// times. The ray's direction is one no wall or floor runs along.
+    pub fn holds(&self, point: [f64; 3]) -> bool {
+        const RAY: [f64; 3] = [0.577_31, 0.211_317, 0.788_733];
+        let less = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        let cross = |a: [f64; 3], b: [f64; 3]| {
+            [
+                a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0],
+            ]
+        };
+        let crossed = |[a, b, c]: &[[f64; 3]; 3]| {
+            let (ab, ac) = (less(*b, *a), less(*c, *a));
+            let across = cross(RAY, ac);
+            let turn = dot(ab, across);
+            if turn == 0.0 {
+                return false;
+            }
+            let from = less(point, *a);
+            let u = dot(from, across) / turn;
+            let along = cross(from, ab);
+            let v = dot(RAY, along) / turn;
+            u >= 0.0 && v >= 0.0 && u + v <= 1.0 && dot(ac, along) / turn > 0.0
+        };
+        self.triangles.iter().filter(|t| crossed(t)).count() % 2 == 1
+    }
+}
+
+/// The saved solid of each of `rooms`, the ElementIds of rooms and MEP spaces, in their
+/// order. One with a face that isn't meshed is left out.
+pub fn room_solids(rf: &mut RevitFile, rooms: &BTreeSet<u64>) -> anyhow::Result<Vec<RoomSolid>> {
+    if rooms.is_empty() {
+        return Ok(Vec::new());
+    }
+    let options = Options {
+        selected_ids: rooms.clone(),
+        releases: NATIVE_RELEASES,
+        max_graph_values: GRAPH_VALUES,
+        max_graph_objects: 1_000_000,
+        ..Options::default()
+    };
+    let scene = extract_at_detail(rf, &options, 3)?;
+    let solid = |element: &crate::native_saved_scene::SavedElement| {
+        let meshes = &element.meshes;
+        if !meshes.diagnostics.is_empty() || meshes.unbounded_faces > 0 {
+            return None;
+        }
+        let mut triangles = Vec::new();
+        for face in &meshes.primitives {
+            for corners in &face.triangles {
+                let corner = |i: usize| face.vertices.get(corners[i] as usize).copied();
+                triangles.push([corner(0)?, corner(1)?, corner(2)?]);
+            }
+        }
+        let mut low = [f64::INFINITY; 3];
+        let mut high = [f64::NEG_INFINITY; 3];
+        for corner in triangles.iter().flatten() {
+            for axis in 0..3 {
+                low[axis] = low[axis].min(corner[axis]);
+                high[axis] = high[axis].max(corner[axis]);
+            }
+        }
+        (!triangles.is_empty()).then_some(RoomSolid {
+            id: element.identity.element_id,
+            triangles,
+            low,
+            high,
+        })
+    };
+    Ok(scene.elements.iter().filter_map(solid).collect())
 }
