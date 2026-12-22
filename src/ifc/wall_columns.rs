@@ -10,13 +10,17 @@
 //! It runs after the saved-mesh pass, on what that pass leaves drawn: a wall that
 //! stands where its mesh does already ends at the column, and the two bodies share
 //! nothing. Read are a wall that is one extrusion, or several standing on each
-//! other, and a column that is one extrusion of a rectangle whose sides run along
-//! and across the wall. Every other wall and column is left as it is.
+//! other, and a column that is one upright box, an extrusion or a mesh, whose
+//! sides run along and across the wall. Every other wall and column is left as it
+//! is.
 
 use super::IfcModel;
-use super::body_geometry::{Placement, Point2, Ring, profile_rings, signed_area};
-use super::entities::{Extrusion, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
+use super::body_geometry::{Placement, Point2, Ring, convex_hull, profile_rings, signed_area};
+use super::entities::{
+    BrepTriangle, Extrusion, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape,
+};
 use super::export_content::ELEMENT_RECORD_PROPERTY_SET;
+use crate::vector_math::{cross, dot};
 use std::collections::{BTreeMap, HashMap};
 
 /// Property of a wall that says what its body gives way to
@@ -29,6 +33,12 @@ pub const WALL_CUT_AT_JOINED_COLUMNS: &str = "wall_cut_at_joined_columns";
 /// How near two lines are one, feet.
 const SAME_LINE_FEET: f64 = 1e-5;
 
+/// How near a corner of a column's mesh, whose coordinates are single precision,
+/// is to the corner it stands for, feet, and how near, relative, the mesh's volume
+/// is to the box's.
+const MESH_CORNER_FEET: f64 = 1e-3;
+const SAME_VOLUME: f64 = 1e-3;
+
 /// How low, feet, a stretch of a wall may be and not be drawn on its own.
 const LOWEST_STRETCH_FEET: f64 = 1e-3;
 
@@ -36,6 +46,9 @@ const LOWEST_STRETCH_FEET: f64 = 1e-3;
 /// along each axis: a wall with more is left as it is.
 const COLUMNS_MAX: usize = 64;
 const LINES_MAX: usize = 512;
+
+/// The most corners the outline round a column's mesh is read with.
+const HULL_MAX: usize = 64;
 
 /// An upright prism in a wall's own frame: its outline, and its lowest and
 /// highest point above the wall's base.
@@ -49,11 +62,12 @@ struct Prism {
 /// A rectangle along the axes of a wall's frame: its lowest and highest X, then Y.
 type Rect = [f64; 4];
 
-/// A column's body in the model: its placement, half its sides and its height.
+/// A column's body in the model: the four corners of its plan, and its lowest and
+/// highest point.
 struct Column {
-    placement: Placement,
-    half: [f64; 2],
-    height: f64,
+    corners: Ring,
+    low: f64,
+    high: f64,
 }
 
 /// Take the columns of `pairs` out of the walls they name, by ElementId. Returns
@@ -94,35 +108,108 @@ fn tag(entity: &IfcEntity, class: &str) -> Option<u32> {
     }
 }
 
-/// A column that is one upright extrusion of a rectangle.
+/// A column that is one upright box: the extrusion of a rectangle, or a mesh of
+/// one.
 fn column_body(entity: &IfcEntity) -> Option<Column> {
     let IfcEntity::BuildingElement {
         location_feet: Some(location),
         rotation_radians,
-        extrusion: Some(body),
-        solid_shape: None,
+        extrusion,
+        solid_shape,
         representation_map_index: None,
         ..
     } = entity
     else {
         return None;
     };
-    let (width, depth) = match &body.profile_override {
-        None => (body.width_feet, body.depth_feet),
-        Some(ProfileDef::Rectangle {
-            width_feet,
-            depth_feet,
-        }) => (*width_feet, *depth_feet),
-        Some(_) => return None,
+    let (corners, low, high) = match (solid_shape, extrusion) {
+        (
+            Some(SolidShape::TriangulatedFaceSet {
+                vertices_feet,
+                triangles,
+            }),
+            _,
+        ) => box_mesh(vertices_feet, triangles)?,
+        (None, Some(body)) => {
+            let (width, depth) = match &body.profile_override {
+                None => (body.width_feet, body.depth_feet),
+                Some(ProfileDef::Rectangle {
+                    width_feet,
+                    depth_feet,
+                }) => (*width_feet, *depth_feet),
+                Some(_) => return None,
+            };
+            let (x, y) = (width / 2.0, depth / 2.0);
+            let corners = vec![(-x, -y), (x, -y), (x, y), (-x, y)];
+            (corners, 0.0, body.height_feet)
+        }
+        _ => return None,
     };
-    let sizes = [width, depth, body.height_feet];
-    (sizes.iter().all(|size| size.is_finite() && *size > 0.0)
-        && location.iter().all(|at| at.is_finite()))
-    .then(|| Column {
-        placement: Placement::new(Some(*location), *rotation_radians),
-        half: [width / 2.0, depth / 2.0],
-        height: body.height_feet,
-    })
+    let placement = Placement::new(Some(*location), *rotation_radians);
+    let corners: Ring = corners
+        .into_iter()
+        .map(|(x, y)| {
+            let [x, y, _] = placement.apply([x, y, 0.0]);
+            (x, y)
+        })
+        .collect();
+    let (low, high) = (location[2] + low, location[2] + high);
+    (corners.iter().all(|p| p.0.is_finite() && p.1.is_finite())
+        && signed_area(&corners).abs() > SAME_LINE_FEET
+        && low.is_finite()
+        && high.is_finite()
+        && high > low)
+        .then_some(Column { corners, low, high })
+}
+
+/// The plan corners of a mesh that is one upright box, and its lowest and highest
+/// point. Points along its sides, where a wall's faces meet them, are no corners.
+/// `None` for any other mesh, one with something cut from it included.
+fn box_mesh(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<(Ring, f64, f64)> {
+    if vertices.iter().flatten().any(|v| !v.is_finite()) {
+        return None;
+    }
+    let corners = corners_round(vertices.iter().map(|v| (v[0], v[1])).collect());
+    if corners.len() != 4 {
+        return None;
+    }
+    let (low, high) = vertices
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
+            (low.min(v[2]), high.max(v[2]))
+        });
+    let mut volume = 0.0;
+    for &BrepTriangle(a, b, c) in triangles {
+        let at = |i: u32| vertices.get(i as usize).copied();
+        let (a, b, c) = (at(a)?, at(b)?, at(c)?);
+        volume += dot(a, cross(b, c)) / 6.0;
+    }
+    let whole = signed_area(&corners).abs() * (high - low);
+    ((volume.abs() - whole).abs() <= SAME_VOLUME * whole).then_some((corners, low, high))
+}
+
+/// The corners of the smallest convex outline round `points`, but for those within
+/// [`MESH_CORNER_FEET`] of the line through their neighbours. None where it has
+/// more than [`HULL_MAX`].
+fn corners_round(points: Vec<Point2>) -> Ring {
+    let mut ring = convex_hull(points);
+    if ring.len() > HULL_MAX {
+        return Vec::new();
+    }
+    let mut at = 0;
+    while ring.len() > 3 && at < ring.len() {
+        let n = ring.len();
+        let (before, p, after) = (ring[(at + n - 1) % n], ring[at], ring[(at + 1) % n]);
+        let (dx, dy) = (after.0 - before.0, after.1 - before.1);
+        let off = dx * (p.1 - before.1) - dy * (p.0 - before.0);
+        if off.abs() <= MESH_CORNER_FEET * dx.hypot(dy) {
+            ring.remove(at);
+            at = 0;
+        } else {
+            at += 1;
+        }
+    }
+    ring
 }
 
 /// The wall's outline as prisms: one extrusion, or several standing on each other
@@ -201,8 +288,8 @@ fn cut_wall(entity: &mut IfcEntity, named: &[u32], columns: &HashMap<u32, Column
         .iter()
         .filter_map(|id| {
             let column = columns.get(id)?;
-            let low = column.placement.origin[2] - location[2];
-            Some((*id, rect_in(&placement, column)?, low, low + column.height))
+            let (low, high) = (column.low - location[2], column.high - location[2]);
+            Some((*id, rect_in(&placement, column)?, low, high))
         })
         .collect();
     cutters.sort_by_key(|cutter| cutter.0);
@@ -359,23 +446,23 @@ fn bounds(ring: &Ring) -> Rect {
 /// `column`'s plan in the frame of `wall`. `None` where its sides don't run along
 /// and across the wall.
 fn rect_in(wall: &Placement, column: &Column) -> Option<Rect> {
-    let [hx, hy] = column.half;
-    let corners: Ring = [(-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)]
+    let corners: Ring = column
+        .corners
         .iter()
         .map(|&(x, y)| {
-            let [x, y, _] = column.placement.apply([x, y, 0.0]);
             let (dx, dy) = (x - wall.origin[0], y - wall.origin[1]);
             (wall.cos * dx + wall.sin * dy, wall.cos * dy - wall.sin * dx)
         })
         .collect();
-    is_square(&corners).then(|| bounds(&corners))
+    runs_along_axes(&corners, MESH_CORNER_FEET).then(|| bounds(&corners))
 }
 
-/// Whether every side of `ring` runs along one of the two axes.
-fn is_square(ring: &Ring) -> bool {
+/// Whether every side of `ring` runs along one of the two axes, within `slack`
+/// feet from end to end.
+fn runs_along_axes(ring: &Ring, slack: f64) -> bool {
     (0..ring.len()).all(|at| {
         let (a, b) = (ring[at], ring[(at + 1) % ring.len()]);
-        (a.0 - b.0).abs() <= SAME_LINE_FEET || (a.1 - b.1).abs() <= SAME_LINE_FEET
+        (a.0 - b.0).abs() <= slack || (a.1 - b.1).abs() <= slack
     })
 }
 
@@ -388,7 +475,7 @@ fn without_rect(ring: &Ring, rect: &Rect) -> Option<Option<Vec<Ring>>> {
     if !shares {
         return Some(None);
     }
-    if is_square(ring) {
+    if runs_along_axes(ring, SAME_LINE_FEET) {
         return square_without(ring, rect);
     }
     // A wall whose end is slanted (RE-74): read where the column takes its whole
