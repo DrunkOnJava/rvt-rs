@@ -1580,6 +1580,12 @@ of Autodesk's projects (local exports) the 106 beam systems and 2 trusses hold e
 the 868 beams and members Revit's exports give them. Each is on Revit's storey, which its
 beams follow: on `rac_advanced` 23 joists had been two floors up
 (`reports/element-framing/RE-537-beam-systems-and-trusses.md`).
+**RE-538 (2026-12-22)** writes each duct system, pipe system and circuit as Revit's IFC4
+exports do: an `IfcDistributionSystem` with Revit's GlobalId, its type's name, its class
+and its ports beside its elements, where it was an `IfcSystem` with a name. On
+`rme_advanced` and three disciplines of Snowdon Towers (local only) all of it equals
+Revit's on all 907 systems, 23,430 ports among it. Files of Revit 2015 to 2023 have their
+systems too (`reports/element-framing/RE-538-mep-systems-as-revit-writes-them.md`).
 
 **RE-527 (2026-12-22)** reads an element's own record past the data an add-in stored on
 it (Extensible Storage) on Revit 2015 to 2020, where any such data in the file had
