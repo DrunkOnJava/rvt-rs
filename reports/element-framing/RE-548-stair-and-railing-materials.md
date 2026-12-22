@@ -42,7 +42,7 @@ What the type lists isn't enough. On Snowdon one railing is too short for the gl
 
 **A floor, roof or foundation slab** has its type's layers in its materials whether or not they add up to its box. They don't on a sloped one. The layers aren't placed there, so its glTF body isn't split. A floor's or pad's layer in its category's material, where the object styles give none, is `<Unnamed>`. Where the category's graphics styles name one (RE-206), it's that, now on Revit 2015 to 2023 too: the one plain wall of Einhoven (Revit 2023, with no export of Revit's own) is in "Default Wall".
 
-**A roof whose layers slope has none before Revit 2024.** Revit 2018's own IFC4 export of `rac_basic` gives such a roof the material of its structural layer alone, and Revit 2024's gives the same roof all four. What the exporters between them do isn't known. Their exports of floors don't disagree.
+**A roof whose layers slope has none before Revit 2024.** Revit 2018's own IFC4 export of `rac_basic` gives such a roof the material of its structural layer alone, and Revit 2024's gives the same roof all four. What the exporters between them do isn't known. On floors the two differ only in a membrane without thickness, which Revit 2018 lists on three and rvt-rs leaves out (RE-53).
 
 **A wall that is a panel of a curtain wall** is an `IfcCurtainWall` in Revit's export, with a constituent for each layer of its wall type.
 
