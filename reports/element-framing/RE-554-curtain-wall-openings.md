@@ -80,7 +80,7 @@ The walls follow. On the four offices 59 more have Revit's body (`bodies_by_clas
 
 Other older saves are held to the 2024 one. `rac_basic` 2015, 2018 and 2023 and `rac_advanced` 2019 and 2023 have the same openings as their 2024 saves, with the same size, place and GlobalId. One of `rac_advanced` 2019 stands 0.08 ft aside, and so do its wall and its panels: the project was edited. The probe counts the same kinds of end on every save of the four samples, 2015 to 2027.
 
-FINALRUN
+[Measure run 51175503918](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51175503918), `7b6ba66ff` against `main`: 45 of the exports move, on saves of every release from 2015 to 2027, with no new schema or rule finding. The cuts by a curtain wall that are left out fall from 371 to 47 over all models: 33 with another outline, 9 in a wall drawn from its mesh, 4 with no part drawn and 1 in a wall that isn't framed. The same-project gate holds the openings of Autodesk's 2026 and 2027 saves to the 2025 ones, 14 by curtain walls among them, and all agree. On the office as built the one opening that Revit's export leaves out adds two values Revit doesn't write, its two `Reference`s.
 
 One wall of the timber office at permit, 2495621, only looks worse. Revit writes its body in ten pieces, already cut, with the openings beside them, and IfcOpenShell fails to cut those again. The ten pieces hold 178.3 ft³. rvt-rs's wall is 182.8 ft³ now and was 430.3.
 
