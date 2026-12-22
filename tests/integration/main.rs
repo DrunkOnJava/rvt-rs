@@ -101,6 +101,8 @@ mod ifc_roundtrip;
 mod ifc_synthetic_project;
 #[path = "../ifc_synthetic_structural.rs"]
 mod ifc_synthetic_structural;
+#[path = "../instance_types_before_2024.rs"]
+mod instance_types_before_2024;
 #[path = "../invert_elevation.rs"]
 mod invert_elevation;
 #[path = "../is_external.rs"]
