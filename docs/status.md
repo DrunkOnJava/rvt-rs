@@ -1576,7 +1576,8 @@ changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
 **RE-541 (2026-12-22)** writes each HVAC zone as an `IfcZone` that groups its MEP spaces.
 On `rme_basic` and `rme_advanced` all 51 zones of each have Revit's GlobalId, name, spaces
-and property values. Both are one building
+and property values. Both are one building. Revit 2027 keeps its zones another way, and
+none is written there
 (`reports/element-framing/RE-541-hvac-zones.md`, `docs/one-project-rules.md`).
 
 **RE-540 (2026-12-22)** gives an element the GlobalId it stores itself, as Revit's export

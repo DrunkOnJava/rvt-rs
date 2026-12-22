@@ -3,6 +3,7 @@
 //! A zone is a `ZoneElement` record that lists its spaces in `m_spaceIds`. Its name is a
 //! saved built-in parameter of its own. Every project has one default zone
 //! (`m_bDefault`), which holds the spaces put in no other; Revit's export leaves it out.
+//! Revit 2027 has no such record: its zones are `GenericZone`s, which aren't read.
 
 use crate::graph_value::Fv;
 use crate::native_json::element_id;

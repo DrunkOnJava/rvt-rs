@@ -27,4 +27,8 @@ A zone whose spaces are all left out, as a linked model bounds them (RE-528), is
 
 On the 2024 saves of `rme_basic` and `rme_advanced` all 51 zones have Revit's GlobalId, name, spaces and property values, 87 spaces in each file. `rme_basic`'s 2023 save gives the same 51.
 
-The other saves of the two projects, 2015 to 2027, gain their zones too, and no other model gains one ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51010894527)). No property value moves against Revit's in it, the IFC4 schema check finds nothing, and it passes the gates between saves of one project.
+The other saves of the two projects gain their zones too, from 2015 to 2026, and no other model gains one ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51010894527)). No property value moves against Revit's in it, the IFC4 schema check finds nothing, and it passes the gates between saves of one project.
+
+## 5. What is left
+
+**Revit 2027.** Its files have no `ZoneElement`. The 2027 saves hold 52 `GenericZone` records in their place, with new ElementIds: a name (`m_strName`), a type of class `MEPSystemZoneElementType`, an outline and the spaces in it (`SpacesDefinedVolumeCell.m_spaceElemIds`). No export of a 2027 file at hand shows what Revit writes for them, so none is written.
