@@ -16,10 +16,13 @@
 //!   the layers outside the type's core are on its exterior and interior side;
 //! - `joins`, at the start and the end, the partner wall and whether this wall
 //!   runs through there (RE-70), or `null`; `reaches`, how far rvt-rs has each
-//!   layer reach there, or `null`;
+//!   layer reach there, or `null`; `bands`, the same where the wall stands above
+//!   or below its partner, after the two heights between which it holds;
 //! - `native`, at the start and the end, the walls the native record joins
 //!   there in its order, each with the end it joins by, or `null`; `omitted`,
 //!   the wall each end's join step leaves out (RE-488);
+//! - `cutters`, the elements other than walls that the native record says cut
+//!   the wall or are joined to it (RE-322);
 //! - `tapered`, `roof_joined`, and `box`, the wall's element-record box.
 //!
 //! Usage:
@@ -119,15 +122,14 @@ fn main() -> anyhow::Result<()> {
                 }
             })
             .collect();
-        let reaches: Vec<Value> = (0..2)
-            .map(|slot| {
-                wall.fields
-                    .iter()
-                    .find_map(|(name, value)| match value {
-                        InstanceField::Vector(items)
-                            if name == mvp::WALL_JOIN_LAYER_REACH_FIELDS[slot] =>
-                        {
-                            Some(
+        let numbers = |names: [&str; 2]| -> Vec<Value> {
+            names
+                .iter()
+                .map(|wanted| {
+                    wall.fields
+                        .iter()
+                        .find_map(|(name, value)| match value {
+                            InstanceField::Vector(items) if name == wanted => Some(
                                 items
                                     .iter()
                                     .map(|item| match item {
@@ -135,13 +137,13 @@ fn main() -> anyhow::Result<()> {
                                         _ => Value::Null,
                                     })
                                     .collect(),
-                            )
-                        }
-                        _ => None,
-                    })
-                    .map_or(Value::Null, Value::Array)
-            })
-            .collect();
+                            ),
+                            _ => None,
+                        })
+                        .map_or(Value::Null, Value::Array)
+                })
+                .collect()
+        };
         let record = native.get(&u64::from(id));
         println!(
             "{}",
@@ -154,10 +156,15 @@ fn main() -> anyhow::Result<()> {
                 "layers": kept,
                 "shells": record.and_then(|r| r.shells),
                 "joins": joins,
-                "reaches": reaches,
+                "reaches": numbers(mvp::WALL_JOIN_LAYER_REACH_FIELDS),
+                "bands": numbers(mvp::WALL_JOIN_LAYER_BAND_FIELDS),
                 "native": record.map(|r| &r.joins),
                 "native_start": record.map(|r| r.start),
                 "omitted": record.map(|r| r.omitted),
+                "cutters": record.map(|r| {
+                    let others = r.partners.iter().filter(|other| !native.contains_key(*other));
+                    others.collect::<Vec<_>>()
+                }),
                 "roof_joined": record.map(|r| r.roof_joined),
                 "tapered": mvp::wall_is_tapered(&wall.fields),
                 "box": boxes.get(&id),
