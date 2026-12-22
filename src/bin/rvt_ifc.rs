@@ -1056,6 +1056,7 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                 "element_record_family_instance_in_terrain" => {
                     "family instances in the terrain's category"
                 }
+                "element_record_space_bounded_by_link" => "MEP spaces a linked model bounds",
                 "room_not_in_export_phase" => "rooms in a phase other than the export phase",
                 "element_record_family_type_draws_nothing" => {
                     "plumbing fixtures whose type draws nothing visible"
