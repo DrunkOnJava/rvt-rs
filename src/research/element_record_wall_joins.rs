@@ -520,22 +520,24 @@ pub fn butt_joins(
             if cosine.abs() > PERPENDICULAR_EPS && cosine.abs() > ANGLED_JOIN_MAX_COSINE {
                 continue;
             }
-            let runs_through = match (names(wall, other), names(other, wall)) {
-                (true, false) => true,
-                (false, true) => false,
+            let square = cosine.abs() <= PERPENDICULAR_EPS;
+            let layered = wall.layers.len() > 1 && other.layers.len() > 1;
+            // The record's own order comes first: the join lists can be those of an
+            // older copy of the wall's data (RE-216). On Snowdon Towers the two agree on
+            // all 657 ends that both decide.
+            let first = natives
+                .get(&wall.element_id)
+                .filter(|_| square && layered)
+                .and_then(|ends| listed_first(ends, slot, wall, other, &lines));
+            let runs_through = match (first, names(wall, other), names(other, wall)) {
+                (Some(first), _, _) => first,
+                (None, true, false) => true,
+                (None, false, true) => false,
                 _ => {
-                    let square = cosine.abs() <= PERPENDICULAR_EPS;
                     if square {
                         joins[slot] = joined_stop(joined, wall, other);
                     }
-                    let layered = wall.layers.len() > 1 && other.layers.len() > 1;
-                    let first = natives
-                        .get(&wall.element_id)
-                        .and_then(|ends| listed_first(ends, slot, wall, other, &lines));
-                    match first {
-                        Some(first) if square && layered && joins[slot].is_none() => first,
-                        _ => continue,
-                    }
+                    continue;
                 }
             };
             if cosine.abs() > PERPENDICULAR_EPS {
