@@ -126,19 +126,21 @@ fn check(rvt: &Path, reference: &Path) -> usize {
             continue;
         }
         named += 1;
-        assert_eq!(
-            Some(object_type.as_str()),
-            name.strip_suffix(&format!(":{tag}")),
-            "ObjectType of {tag} in {}",
-            rvt.display()
-        );
-        if let Some(reference) = theirs.get(tag) {
-            assert_eq!(
+        match theirs.get(tag) {
+            Some(reference) => assert_eq!(
                 (name, object_type),
                 (&reference.0, &reference.1),
                 "name of {tag} in {}",
                 rvt.display()
-            );
+            ),
+            // A panel's name holds its panel name, not its type (RE-535), so only an
+            // element Revit's export lacks is held to its own type.
+            None => assert_eq!(
+                Some(object_type.as_str()),
+                name.strip_suffix(&format!(":{tag}")),
+                "ObjectType of {tag} in {}",
+                rvt.display()
+            ),
         }
     }
     named
@@ -180,12 +182,14 @@ fn re1_names_are_revits() {
     // from the type in their reference list (RE-130), and the 63rd from its
     // curve object (RE-134, B29). Architecture's railing 462556 is named from
     // the type its own data object names (B45). Mechanical's 25 ducts take
-    // the system family their type's shape names (B59).
+    // the system family their type's shape names (B59). Electrical's 3 pieces of
+    // equipment have their panel name: one saved, one its family's own value and one its
+    // type's default (RE-535).
     for (model, expected) in [
         ("Architecture", 73),
         ("Mechanical", 74),
         ("Plumbing", 123),
-        ("Electrical", 46),
+        ("Electrical", 49),
     ] {
         let rvt = dir.join(format!("RE1-{model}.rvt"));
         let reference = dir.join(format!("RE1-{model}.ifc"));
