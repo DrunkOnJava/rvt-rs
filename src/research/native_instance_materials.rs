@@ -31,28 +31,32 @@ fn structural_material_fields(_: &str) -> Option<&'static [&'static str]> {
 
 /// The value a record's own parameters give Structural Material, -1 where it is unset.
 fn structural_material(graph: &ObjectGraph) -> Option<i64> {
+    parameter_elements(graph)
+        .find(|(parameter, _)| *parameter == STRUCTURAL_MATERIAL)
+        .map(|(_, element)| element)
+}
+
+/// The elements a record's parameters name, by parameter: a material's, a level's, -1.
+fn parameter_elements(graph: &ObjectGraph) -> impl Iterator<Item = (i64, i64)> + '_ {
     let params = graph
         .objects
         .iter()
-        .find(|object| object.class_name == "FamilyParams")?;
-    let value = params
-        .fields
-        .get("m_params")?
-        .as_array()?
-        .iter()
-        .find(|value| {
-            value.get("m_paramId").and_then(identifier_i64) == Some(STRUCTURAL_MATERIAL)
-        })?;
-    identifier_i64(value.get("m_elemId")?)
+        .find(|object| object.class_name == "FamilyParams")
+        .and_then(|params| params.fields.get("m_params")?.as_array());
+    params.into_iter().flatten().filter_map(|value| {
+        let parameter = identifier_i64(value.get("m_paramId")?)?;
+        Some((parameter, identifier_i64(value.get("m_elemId")?)?))
+    })
 }
 
 /// Where the types of structural elements take their material from (RE-547).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct StructuralTypes {
     /// The family types that draw everything in their Structural Material: every value of
-    /// the type's material map is the parameter's, unset ones included. An instance may have
-    /// its own.
-    pub by_parameter: BTreeSet<u64>,
+    /// the type's material map is the parameter's. An instance may have its own. Whether the
+    /// type sets it: where it doesn't, its parts are unset too, and could be another
+    /// parameter's.
+    pub by_parameter: BTreeMap<u64, bool>,
     /// The wall foundation types, with the material each is drawn in.
     pub foundations: BTreeMap<u64, u32>,
 }
@@ -86,17 +90,17 @@ pub fn structural_types(
                 let map = root
                     .get("m_geomTag2MaterialId")
                     .and_then(|map| map.as_array());
-                let one = structural_material(graph).is_some_and(|value| {
+                let one = structural_material(graph).filter(|value| {
                     map.is_some_and(|map| {
                         !map.is_empty()
                             && map.iter().all(|entry| {
-                                entry.get("second").and_then(identifier_i64) == Some(value)
+                                entry.get("second").and_then(identifier_i64) == Some(*value)
                             })
                     })
                 });
-                if one {
-                    found.by_parameter.insert(id);
-                }
+                found
+                    .by_parameter
+                    .extend(one.map(|material| (id, material > 0)));
             }
             Some("ContFootingType") => {
                 let material = root
@@ -115,29 +119,38 @@ pub fn structural_types(
 }
 
 /// The Structural Material each of `instances` has of its own, by the instance's ElementId
-/// (RE-547). An instance that leaves it to its type is left out.
+/// (RE-547); each is given with whether its type sets one. An instance that leaves it to its
+/// type is left out, and one whose type sets none and that sets another of `materials` too:
+/// Revit's exports draw such a beam in that one, its finish.
 pub fn own_structural_materials(
     rf: &mut RevitFile,
-    instances: &BTreeSet<u64>,
+    instances: &BTreeMap<u64, bool>,
+    materials: &BTreeSet<u32>,
 ) -> anyhow::Result<BTreeMap<u64, u32>> {
     let mut own = BTreeMap::new();
     if instances.is_empty() {
         return Ok(own);
     }
     let options = native_document::Options {
-        selected_ids: instances.clone(),
+        selected_ids: instances.keys().copied().collect(),
         graph_fields: Some(structural_material_fields),
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
     native_document::extract_graphs(rf, &options, |record| {
-        if record.class_name.as_deref() == Some("FamilyInstance") {
-            let material = record
-                .graph
-                .as_ref()
-                .and_then(structural_material)
-                .and_then(|material| u32::try_from(material).ok());
-            own.extend(material.map(|material| (record.identity.element_id, material)));
+        let id = record.identity.element_id;
+        let graph = record.graph.as_ref();
+        if let (Some(graph), Some("FamilyInstance")) = (graph, record.class_name.as_deref()) {
+            let another = || {
+                parameter_elements(graph).any(|(parameter, element)| {
+                    parameter != STRUCTURAL_MATERIAL
+                        && u32::try_from(element).is_ok_and(|id| materials.contains(&id))
+                })
+            };
+            let material = structural_material(graph)
+                .and_then(|material| u32::try_from(material).ok())
+                .filter(|_| instances.get(&id) == Some(&true) || !another());
+            own.extend(material.map(|material| (id, material)));
         }
         Ok(())
     })?;
