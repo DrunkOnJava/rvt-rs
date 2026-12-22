@@ -4,7 +4,7 @@
 **Issues:** #2395 (WallanceLee's report: runs, landings and railings without a Level); follows RE-39 and RE-390 (a stair's parts and railings from 2024 on), RE-60 (a railing's Level), RE-65 (their names)
 **Artefacts:** Autodesk's sample projects saved by Revit 2015 to 2023, as `research/autodesk-sample-projects.tsv` pins them, each held to the same project's 2024 save
 **Probe:** `probes/examples/probe_re534_old_stairs.rs`
-**Status:** RESULTSTATUS
+**Status:** positive. On every save from 2015 to 2023 each stair part stands in the stair it has on the 2024 save, with its name and type
 
 ## 1. What was wrong
 
@@ -35,9 +35,12 @@ That of 2024 and later:
 - a run, landing or support goes under the stair it names, where that stair is exported;
 - a railing goes under it too where the stair has parts, unless its record also names one component of it (`m_stairsComponentId`);
 - a railing whose record names no Level has its stair's;
-- names and types are given as in RE-65.
+- names and types are given as in RE-65, with one gap closed for every release: a support hung on a landing takes its stair from the landing, where only a run's was read. On `rac_advanced` those are 16 of 36 stringers, which Revit 2025 to 2027 saves left as `StairsStringer-354444` too;
+- the words `Stair`, `Run`, `Landing` and `Stringer`, and the family `Assembled Stair`, are an English Revit's. The file doesn't hold them, so a Revit in another language writes its own (RE-491).
 
 A stair drawn by a sketch, the only kind before Revit 2013 (`Stairs`), has no parts. Its railings stand beside it, on its Level.
+
+A building pad's type was missing on the same saves, and is in its record too (`BuildingPad.m_buildingPadTypeId`): 1 pad on `rac_advanced` and 2 on `rac_basic`, `Pad:Pad 1` and `Pad:Pad 2`.
 
 ## 4. What it gives
 

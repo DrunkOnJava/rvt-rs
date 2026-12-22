@@ -1,6 +1,6 @@
 //! The type a pipe, conduit, cable tray, flexible duct, wall sweep, ramp, railing,
-//! Level or wall foundation names in its own native record (RE-240, RE-275, #2318,
-//! RE-526, RE-534).
+//! building pad, Level or wall foundation names in its own native record (RE-240,
+//! RE-275, #2318, RE-526, RE-534).
 //!
 //! A pipe's `RbsPipeCurve` record names its type in `m_idType`, a wall
 //! sweep's `WallSweep` record in `m_typeId` and a ramp's `Ramp` record in
@@ -16,7 +16,8 @@
 //! its 24.3 and 26.5 exports of the 2024 save (#2318).
 //!
 //! A railing's `BaseRailing` record names its type in `m_stairsRailingAttrId`, a
-//! `StairsRailingAttr` (RE-534).
+//! `StairsRailingAttr`, and a building pad's `BuildingPad` in `m_buildingPadTypeId`, a
+//! `BuildingPadType` (RE-534).
 //!
 //! A conduit, a cable tray and a flexible duct name theirs as a pipe does
 //! (RE-526): on Autodesk's `rme_advanced` (2015, 2019 and 2024 saves) all 19, 17
@@ -31,7 +32,7 @@ use std::collections::BTreeMap;
 
 /// For each decoded class read here: the element's record class, the member
 /// naming its type, and the type's record class.
-const KINDS: [(&str, &str, &str, &str); 9] = [
+const KINDS: [(&str, &str, &str, &str); 10] = [
     ("Pipe", "RbsPipeCurve", "m_idType", "RbsPipeType"),
     ("Conduit", "RbsConduitCurve", "m_idType", "RbsConduitType"),
     ("CableTray", "CableTray", "m_idType", "RbsCableTrayType"),
@@ -50,6 +51,12 @@ const KINDS: [(&str, &str, &str, &str); 9] = [
         "StairsRailingAttr",
     ),
     ("Level", "Level", "m_attrId", "LevelAttributes"),
+    (
+        "BuildingPad",
+        "BuildingPad",
+        "m_buildingPadTypeId",
+        "BuildingPadType",
+    ),
     // A family instance of the category has a `FamilyInstance` record, so only
     // a wall foundation matches.
     (
@@ -89,6 +96,7 @@ fn family_of_type(
         ("RbsConduitType", Some(false)) => Some("Conduit without Fittings"),
         ("RbsCableTrayType", Some(true)) => Some("Cable Tray with Fittings"),
         ("StairsRailingAttr", _) => Some("Railing"),
+        ("BuildingPadType", _) => Some("Pad"),
         ("AbsFlexDuctType", _) => {
             let mut shapes = graph
                 .objects

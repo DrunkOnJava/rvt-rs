@@ -1537,8 +1537,8 @@ pub fn component_type_ids(rf: &mut RevitFile) -> anyhow::Result<[BTreeSet<u32>; 
 ///   whose `m_hasMonolithicSupport` names the family `Monolithic Landing` or
 ///   `Non-Monolithic Landing`, as the type byte of Revit 2024's landings gives
 ///   (RE-65, RE-491);
-/// - a `StairsSupport`'s stair is its host's (`m_hostCompId`, a run) and its
-///   type its `m_typeId`; its family is `Stringer` where every side of its
+/// - a `StairsSupport`'s stair is its host's (`m_hostCompId`, a run or a landing,
+///   RE-534) and its type its `m_typeId`; its family is `Stringer` where every side of its
 ///   stair's type that uses that type (`m_leftSideSupportTypeId`,
 ///   `m_rightSideSupportTypeId`) has support style 1.
 ///
@@ -1702,7 +1702,8 @@ pub fn native_stair_parts(
         part(id, stair, type_id, family);
     }
     for (&id, &(host, type_id)) in &supports {
-        let Some(&stair) = run_stairs.get(&host) else {
+        let of_landing = landings.get(&host).map(|(stair, _)| stair);
+        let Some(&stair) = run_stairs.get(&host).or(of_landing) else {
             continue;
         };
         let styles: Vec<Option<i64>> = stairs
