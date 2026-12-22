@@ -1510,7 +1510,7 @@ pub fn body_mesh(body: Body<'_>) -> Option<Mesh> {
 }
 
 /// The convex hull of `points`, counter-clockwise.
-fn convex_hull(mut points: Vec<Point2>) -> Ring {
+pub(super) fn convex_hull(mut points: Vec<Point2>) -> Ring {
     points.retain(|p| p.0.is_finite() && p.1.is_finite());
     points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
     points.dedup_by(|a, b| same(*a, *b));

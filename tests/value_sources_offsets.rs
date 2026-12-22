@@ -686,6 +686,14 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
         },
     ),
     (
+        "BodyCutSource",
+        "wall_cut_at_joined_columns",
+        Sourced {
+            all: &["native_wall"],
+            any: &[],
+        },
+    ),
+    (
         "BodyEndsSource",
         "saved_graphics_mesh",
         Sourced {

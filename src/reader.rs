@@ -303,6 +303,8 @@ pub struct RevitFile {
     /// ElementId, set when the partition's mullions are read, for the pass that
     /// draws them from saved meshes (RE-418).
     mullion_axes: Option<Arc<BTreeMap<u32, [f64; 3]>>>,
+    /// The columns each wall gives way to (RE-522).
+    wall_columns: Option<Arc<BTreeMap<u32, Vec<u32>>>>,
     /// The walls whose type has one layer (RE-520).
     one_layer_walls: Option<Arc<BTreeSet<u32>>>,
     uneven_rooms: Option<Arc<BTreeSet<u32>>>,
@@ -606,6 +608,7 @@ impl RevitFile {
             native_record_indexes: BTreeMap::new(),
             mullion_kept_ends: None,
             mullion_axes: None,
+            wall_columns: None,
             one_layer_walls: None,
             uneven_rooms: None,
             schema_classes_memo: None,
@@ -1280,6 +1283,17 @@ impl RevitFile {
     /// or none where the partition's mullions were not read.
     pub(crate) fn mullion_axes(&self) -> Option<Arc<BTreeMap<u32, [f64; 3]>>> {
         self.mullion_axes.clone()
+    }
+
+    /// Keep the columns each wall gives way to, by ElementId (RE-522).
+    pub(crate) fn remember_wall_columns(&mut self, columns: BTreeMap<u32, Vec<u32>>) {
+        self.wall_columns = Some(Arc::new(columns));
+    }
+
+    /// The columns each wall gives way to ([`Self::remember_wall_columns`]), or
+    /// none where the partition's columns were not read.
+    pub(crate) fn wall_columns(&self) -> Option<Arc<BTreeMap<u32, Vec<u32>>>> {
+        self.wall_columns.clone()
     }
 
     /// Keep the walls whose type has one layer, by ElementId (RE-520).
