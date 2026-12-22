@@ -28,6 +28,7 @@ use crate::geometry::{
     recover_door_host, recover_floor_boundary, recover_level_elevation,
     recover_wall_location_curve_from_wall, recover_window_host,
 };
+use crate::native_connectors::{CABLE_CARRIER_PORT, CABLE_CARRIER_SYSTEM};
 use crate::partition_area_boundaries::ArcMids;
 use crate::walker::{DecodedElement, InstanceField};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -1448,6 +1449,7 @@ pub fn append_typed_production_elements(
                 }
                 // A flexible duct has the same two; where they are is not read.
                 "FlexDuct" => curve_ends.push((entity_index, id, "DUCT")),
+                "Conduit" | "CableTray" => curve_ends.push((entity_index, id, CABLE_CARRIER_PORT)),
                 "Pipe" => {
                     curve_ends.push((entity_index, id, "PIPE"));
                     let flows = crate::partition_schema_mvp::pipe_flow_directions_from_fields(
@@ -2173,6 +2175,14 @@ pub fn append_typed_production_elements(
                     if ifc_type == "IFCBUILDINGELEMENTPROXY"
             )
     };
+    let is_cable_carrier = |index: usize| {
+        matches!(
+            entities.get(index),
+            Some(entities::IfcEntity::BuildingElement { ifc_type, .. })
+                if matches!(ifc_type.as_str(), "IFCCABLECARRIERSEGMENT" | "IFCCABLECARRIERFITTING")
+        )
+    };
+    let mut carriers_at_equipment: std::collections::BTreeSet<(u32, u32)> = Default::default();
     let mut connections: std::collections::BTreeSet<[(usize, u32, u32); 2]> = Default::default();
     let mut conflicting: std::collections::BTreeSet<[(usize, u32, u32); 2]> = Default::default();
     // #847: each connector's joins, read from either side's list.
@@ -2231,6 +2241,19 @@ pub fn append_typed_production_elements(
             if !takes_ports(entity) || !takes_ports(other) {
                 continue;
             }
+            // RE-526: where a conduit or cable tray meets equipment Revit's exports
+            // write neither side's port nor the join.
+            match (is_cable_carrier(entity), is_cable_carrier(other)) {
+                (true, false) => {
+                    carriers_at_equipment.insert((id, index));
+                    continue;
+                }
+                (false, true) => {
+                    carriers_at_equipment.insert((other_id, other_index));
+                    continue;
+                }
+                _ => {}
+            }
             let mut ends = [(entity, id, index), (other, other_id, other_index)];
             ends.sort();
             if kept((id, index)) == Some((other_id, other_index))
@@ -2262,9 +2285,14 @@ pub fn append_typed_production_elements(
             b_index,
         });
     }
-    // B54: both ends of every duct and pipe, joined or not.
+    // B54: both ends of every duct and pipe, joined or not, and of every conduit and
+    // cable tray but those at equipment (RE-526).
     for (element, id, kind) in curve_ends {
+        let carrier = kind == CABLE_CARRIER_PORT;
         for index in 0..2 {
+            if carrier && carriers_at_equipment.contains(&(id, index)) {
+                continue;
+            }
             let place = pipe_ends
                 .get(&element)
                 .and_then(|ends| pipe_port_point(id, index, ends, &joined));
@@ -2279,10 +2307,11 @@ pub fn append_typed_production_elements(
                     .get(&element)
                     .and_then(|flows| flows.get(&index))
                     .and_then(|&direction| crate::native_connectors::flow_direction_of(direction))
+                    .or(carrier.then_some("SOURCEANDSINK"))
                     .map(str::to_string),
                 location_feet: place.map(|(point, _)| point),
                 direction: place.map(|(_, outward)| outward),
-                system_type: None,
+                system_type: carrier.then(|| CABLE_CARRIER_SYSTEM.to_string()),
             });
         }
         for &(index, point, along) in duct_taps.get(&element).into_iter().flatten() {
@@ -2446,13 +2475,13 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
     // them, Revit 2018's IFC2X3, writes no Revit parameter-group set on any
     // element. So none is written. RE-352: nor is a Furniture Systems
     // element's: the name of its Level parameter is not measured. RE-526: nor a
-    // pipe accessory's or a flexible duct's.
+    // pipe accessory's, plumbing equipment's or a flexible duct's.
     if matches!(
         ifc_type,
         "IFCCABLECARRIERSEGMENT" | "IFCCABLECARRIERFITTING"
     ) || matches!(
         decoded.class.as_str(),
-        "Gutter" | "FurnitureSystem" | "FlexDuct" | "PipeAccessory"
+        "Gutter" | "FurnitureSystem" | "FlexDuct" | "PipeAccessory" | "PlumbingEquipment"
     ) {
         return None;
     }

@@ -177,6 +177,7 @@ pub const BUILTIN_CATEGORY_NAMES: &[(i64, &str)] = &[
     (-2_008_126, "Cable Tray Fittings"),
     (-2_008_128, "Conduit Fittings"),
     (-2_008_130, "Cable Trays"),
+    (-2_008_234, "Plumbing Equipment"),
     (-2_008_132, "Conduits"),
     (-2_009_000, "Structural Rebar"),
     (-2_009_030, "Structural Connections"),
@@ -334,6 +335,9 @@ pub const OST_FLEX_DUCT_CURVES: i64 = -2_008_020;
 /// Autodesk `BuiltInCategory.OST_PipeAccessory`: valves, meters and what else is
 /// set in a pipe (RE-526).
 pub const OST_PIPE_ACCESSORY: i64 = -2_008_055;
+/// Autodesk `BuiltInCategory.OST_PlumbingEquipment`: water heaters, pumps, the
+/// connections of a building to its mains (RE-526). Revit has it since 2022.
+pub const OST_PLUMBING_EQUIPMENT: i64 = -2_008_234;
 /// Autodesk `BuiltInCategory.OST_Gutter` — gutters. Revit's IFC2X3 export
 /// writes them as `IfcFlowSegment`.
 pub const OST_GUTTER: i64 = -2_001_391;
@@ -459,10 +463,10 @@ pub const OST_EDGE_SLAB: i64 = -2_001_392;
 /// terrain files (Revit 2024) the instances the rule selects are the ones
 /// Revit's own IFC4 export writes, and none it lacks.
 ///
-/// RE-526 adds cable trays and their fittings, flexible ducts and pipe
-/// accessories: on `rme_advanced` the 17, 14 and 113, and on Snowdon Towers
-/// Plumbing the 126 accessories, of Revit's own IFC4 exports, and none they lack.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 50] = [
+/// RE-526 adds cable trays and their fittings, flexible ducts, pipe accessories and
+/// plumbing equipment: on `rme_advanced` the 17, 14 and 113, and on Snowdon Towers
+/// Plumbing the 126 and 35, of Revit's own IFC4 exports, and none they lack.
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 51] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -484,6 +488,7 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 50] = [
     (OST_CABLE_TRAY_FITTING, "CableTrayFitting"),
     (OST_FLEX_DUCT_CURVES, "FlexDuct"),
     (OST_PIPE_ACCESSORY, "PipeAccessory"),
+    (OST_PLUMBING_EQUIPMENT, "PlumbingEquipment"),
     (OST_GUTTER, "Gutter"),
     (OST_STRUCTURAL_FRAMING, "StructuralFraming"),
     (OST_STRUCTURAL_COLUMNS, "StructuralColumn"),
@@ -1539,6 +1544,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 58] = [
     (OST_CABLE_TRAY_FITTING, "CableTrayFitting"),
     (OST_FLEX_DUCT_CURVES, "FlexDuct"),
     (OST_PIPE_ACCESSORY, "PipeAccessory"),
+    (OST_PLUMBING_EQUIPMENT, "PlumbingEquipment"),
     (OST_GUTTER, "Gutter"),
     (OST_STRUCTURAL_FRAMING, "StructuralFraming"),
     (OST_STRUCTURAL_COLUMNS, "StructuralColumn"),
