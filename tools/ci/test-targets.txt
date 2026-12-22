@@ -77,6 +77,7 @@ hardening history_hardening
 hardening names_from_id_lists
 hardening opening_cut_limits
 hardening stream_layout
+hardening tagless_segments
 
 local     category_type_phase
 local     phase_filter
@@ -134,6 +135,7 @@ real      old_wall_types                   corpus=sample-projects
 real      partition_record_chain           corpus=project
 real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
 real      port_nesting                     corpus=project
+real      pre2015_native_records           corpus=none
 real      project_corpus_smoke             corpus=project
 real      proxy_ports                      corpus=project
 real      railing_bodies                   corpus=r2025
