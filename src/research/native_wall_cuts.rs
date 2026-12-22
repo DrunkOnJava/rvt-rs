@@ -384,7 +384,7 @@ pub struct WallLine {
     /// Where it starts and ends, `m_endParams` along it.
     pub ends: Option<[[f64; 3]; 2]>,
     /// Whether the record says the wall's elevation is a rectangle: it has no
-    /// step but [`RECTANGLE_STEPS`], so no roof is joined to the wall, nothing
+    /// step but `RECTANGLE_STEPS`, so no roof is joined to the wall, nothing
     /// is cut out of it and its profile isn't an edited one, which has an
     /// `ExtrusionGStep` in place of `BaseWallGStep`.
     pub rectangle: bool,

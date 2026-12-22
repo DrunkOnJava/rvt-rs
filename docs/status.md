@@ -1536,7 +1536,10 @@ names a linked model among what bounds it is left out, as Revit's exports leave 
 long as in Revit's export. It reaches as far as the curtain wall's own line, or as its
 panels and mullions where it's cut back at another wall. Before, one was written only
 where the curtain wall lay half a foot inside its wall and no other wall stood beside it,
-85 of the 294 on the BIM4LCA offices, and the other walls were drawn closed
+85 of the 294 on the BIM4LCA offices, and the other walls were drawn closed. All 294
+are Revit's now, box and volume, on `rac_basic` and `rac_advanced` all 7, and on Snowdon
+Towers 18 of 22 (local only). A curtain wall that's joined to a roof, has something cut out
+of it or has an edited outline is left out and counted
 (`reports/element-framing/RE-554-curtain-wall-openings.md`).
 
 **RE-553 (2026-12-22)** puts an element that's on no Level, such as a ramp, a wall
