@@ -17,7 +17,7 @@
 //! drawn from one (`TrussCurveDriver.m_refLevelId`).
 
 use crate::graph_value::Fv;
-use crate::native_json::{element_id, finite_triple};
+use crate::native_json::{agree, element_id, finite_triple};
 use crate::native_parameters::ObjectGraph;
 use crate::{RevitFile, native_document};
 use std::collections::{BTreeMap, BTreeSet};
@@ -45,7 +45,7 @@ pub struct NativeAssembly {
     pub lowest_feet: Option<f64>,
     /// The Level a truss is drawn from.
     pub level: Option<u64>,
-    /// The stream its record is in.
+    /// The stream its record is first met in.
     pub stream: String,
 }
 
@@ -68,7 +68,7 @@ fn array<'a>(fields: &'a Fv, name: &str) -> impl Iterator<Item = &'a Fv> {
 }
 
 /// A beam system's record.
-fn beam_system(graph: &ObjectGraph, stream: &str) -> Option<NativeAssembly> {
+fn beam_system(graph: &ObjectGraph) -> Option<NativeAssembly> {
     let own = fields(graph, "JoistSystem")?;
     let mut members = BTreeSet::new();
     let mut lowest: Option<f64> = None;
@@ -89,12 +89,12 @@ fn beam_system(graph: &ObjectGraph, stream: &str) -> Option<NativeAssembly> {
         members,
         lowest_feet: lowest,
         level: None,
-        stream: stream.to_string(),
+        stream: String::new(),
     })
 }
 
 /// A truss's record, with the family instance it keeps.
-fn truss(graph: &ObjectGraph, stream: &str) -> Option<(NativeAssembly, Option<u64>)> {
+fn truss(graph: &ObjectGraph) -> Option<(NativeAssembly, Option<u64>)> {
     let own = fields(graph, "TrussElement")?;
     let id = |class: &str, name: &str| fields(graph, class)?.get(name).and_then(element_id);
     let assembly = NativeAssembly {
@@ -107,13 +107,14 @@ fn truss(graph: &ObjectGraph, stream: &str) -> Option<(NativeAssembly, Option<u6
             .collect(),
         lowest_feet: None,
         level: id("TrussCurveDriver", "m_refLevelId"),
-        stream: stream.to_string(),
+        stream: String::new(),
     };
     Some((assembly, id("FamilyInstanceKeeper", "m_famInstId")))
 }
 
 /// The file's beam systems and trusses that hold an element, by ElementId, on every
-/// release the native record path reads.
+/// release the native record path reads. One whose copies in several partitions don't say
+/// the same is left out.
 pub fn assemblies(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<u64, NativeAssembly>> {
     let options = native_document::Options {
         selected_classes: ["JoistSystem", "JoistSystemAttr", "TrussElement"]
@@ -122,48 +123,59 @@ pub fn assemblies(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<u64, NativeAsse
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
-    let mut out: BTreeMap<u64, NativeAssembly> = BTreeMap::new();
-    let mut type_names: BTreeMap<u64, String> = BTreeMap::new();
-    let mut kept: BTreeMap<u64, u64> = BTreeMap::new();
+    // Each with the family instance a truss keeps.
+    let mut read: BTreeMap<u64, Option<(NativeAssembly, Option<u64>)>> = BTreeMap::new();
+    let mut streams: BTreeMap<u64, String> = BTreeMap::new();
+    let mut type_names: BTreeMap<u64, Option<String>> = BTreeMap::new();
     native_document::extract_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
         let id = record.identity.element_id;
-        let stream = &record.source.stream;
-        match record.class_name.as_deref() {
-            Some("JoistSystem") => {
-                out.extend(beam_system(graph, stream).map(|assembly| (id, assembly)));
-            }
-            Some("TrussElement") => {
-                if let Some((assembly, instance)) = truss(graph, stream) {
-                    out.insert(id, assembly);
-                    kept.extend(instance.map(|instance| (id, instance)));
-                }
-            }
+        let assembly = match record.class_name.as_deref() {
+            Some("JoistSystem") => beam_system(graph).map(|assembly| (assembly, None)),
+            Some("TrussElement") => truss(graph),
             Some("JoistSystemAttr") => {
                 let name = fields(graph, "SymbolInfo")
                     .and_then(|info| info.get("m_name")?.as_str())
                     .filter(|name| !name.is_empty());
-                type_names.extend(name.map(|name| (id, name.to_string())));
+                agree(&mut type_names, id, name.map(str::to_string));
+                return Ok(());
             }
-            _ => {}
-        }
+            _ => return Ok(()),
+        };
+        agree(&mut read, id, assembly);
+        streams
+            .entry(id)
+            .or_insert_with(|| record.source.stream.clone());
         Ok(())
     })?;
-    out.retain(|_, assembly| !assembly.members.is_empty());
+    let mut out: BTreeMap<u64, NativeAssembly> = BTreeMap::new();
+    let mut kept: BTreeMap<u64, u64> = BTreeMap::new();
+    for (id, assembly) in read {
+        let Some((mut assembly, instance)) = assembly else {
+            continue;
+        };
+        if assembly.members.is_empty() {
+            continue;
+        }
+        assembly.stream = streams.remove(&id).unwrap_or_default();
+        kept.extend(instance.map(|instance| (id, instance)));
+        out.insert(id, assembly);
+    }
+    // A truss whose type doesn't read is still a truss.
     let instances: BTreeSet<u64> = kept.values().copied().collect();
     let types = if instances.is_empty() {
         BTreeMap::new()
     } else {
-        crate::native_instance_types::instance_types(rf, &instances)?
+        crate::native_instance_types::instance_types(rf, &instances).unwrap_or_default()
     };
     for (id, assembly) in &mut out {
         match assembly.kind {
             AssemblyKind::BeamSystem => {
                 assembly.type_name = assembly
                     .type_id
-                    .and_then(|type_id| type_names.get(&type_id).cloned());
+                    .and_then(|type_id| type_names.get(&type_id).cloned().flatten());
             }
             AssemblyKind::Truss => {
                 if let Some(of) = kept.get(id).and_then(|instance| types.get(instance)) {
