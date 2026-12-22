@@ -1574,6 +1574,21 @@ RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elemen
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
+**RE-535 (2026-12-22)** names electrical equipment by its panel name, as Revit does, and
+stairs drawn as a sketch and model text by their type. On the eight large BIM4LCA models 41
+or 52 more names each are Revit's, and on `rme_basic` every one is
+(`reports/element-framing/RE-535-names-from-their-own-records.md`).
+
+**RE-534 (2026-12-22)** puts a stair's runs, landings, stringers and railings under it on
+Revit 2015 to 2023, as from 2024 on, with their names and types (#2395). On Autodesk's
+2015, 2019 and 2023 samples every one of them is as on the same project's 2024 save
+(`reports/element-framing/RE-534-stairs-before-2024.md`).
+
+**RE-536 (2026-12-22)** reads the IFC class a family gives its types among its own
+parameters, which are stored in another form than a type's. On a held-out house all six
+plumbing fixtures have Revit's class and predefined type through it; no export of an open
+model changes (`reports/element-framing/RE-536-a-familys-own-export-class.md`).
+
 **RE-527 (2026-12-22)** reads an element's own record past the data an add-in stored on
 it (Extensible Storage) on Revit 2015 to 2020, where any such data in the file had
 hidden every record that holds some (#2394, #2395). On Autodesk's 2015 and 2019
