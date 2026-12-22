@@ -394,6 +394,16 @@ pub enum IfcEntity {
     /// `IfcDoorType` whose doors all have it. A door has none of its own, as in the
     /// exports of Revit 2026: IFC4 keeps it for a door without a type.
     DoorOperations { operations: Vec<(usize, String)> },
+    /// An `IfcGroup` of building elements (indices into `IfcModel::entities`) and the
+    /// `IfcRelAssignsToGroup` that holds them: the bars of a set of reinforcement, or of an
+    /// area reinforcement (RE-543).
+    Group {
+        /// The ElementId of the Revit element it stands for, whose GlobalId it has.
+        id: u32,
+        name: String,
+        object_type: Option<String>,
+        members: Vec<usize>,
+    },
 }
 
 /// One line of an [`IfcEntity::Grid`], written as an `IfcGridAxis`.
@@ -752,6 +762,15 @@ pub enum SolidShape {
     /// placed in the element's frame: a spiral run's treads, one extrusion
     /// each at its own height (#357).
     Compound(Vec<SolidShape>),
+    /// A disk swept along lines and arcs: a reinforcing bar (RE-543). Emits
+    /// `IfcSweptDiskSolid` along an `IfcIndexedPolyCurve`, as Revit's export draws one.
+    SweptDisk {
+        /// The points of its centre line, in feet, element-local.
+        points_feet: Vec<[f64; 3]>,
+        /// Its pieces, end to end, by index into `points_feet`.
+        segments: Vec<CurveSegment>,
+        radius_feet: f64,
+    },
 }
 
 /// Named cross-sections for an extrusion. Feeds one of
@@ -887,8 +906,8 @@ pub struct IndexedCurve {
     pub segments: Vec<CurveSegment>,
 }
 
-/// One segment of a [`ProfileDef::IndexedPolyCurve`], by 0-based indices
-/// into its points.
+/// One segment of a [`ProfileDef::IndexedPolyCurve`] or a [`SolidShape::SweptDisk`], by
+/// 0-based indices into its points.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum CurveSegment {

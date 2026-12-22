@@ -107,6 +107,7 @@ mod multistory_stairs;
 mod opening_voids;
 pub mod pbr;
 mod ramp_flights;
+mod reinforcing_bars;
 pub mod revit_property_sets;
 pub mod revit_set_placement;
 pub mod saved_meshes;
@@ -1869,6 +1870,9 @@ fn export_rvt_doc_reporting(
     attach_family_instance_ports(rf, &mut entities, &element_type_ids, &carrier_joins);
     // RE-541: the zones that group its spaces.
     attach_zones(rf, &mut entities);
+    // RE-543: each reinforcing bar along its own line, and the groups that hold them.
+    let revit_version = rf.basic_file_info().ok().map(|info| info.version);
+    let bars = reinforcing_bars::attach(rf, &mut entities, &building_storeys, revit_version);
     // #824: the openings a face-hosted door's or window's symbol cuts in the
     // element whose face hosts it.
     attach_hosted_cut_openings(rf, &mut entities);
@@ -1886,14 +1890,13 @@ fn export_rvt_doc_reporting(
 
     if policy.include_geometry {
         // RE-539: the grid lines that cross each storey.
-        let revit_version = rf.basic_file_info().ok().map(|info| info.version);
         grids::attach(rf, &mut entities, &building_storeys, revit_version);
     } else {
         export_content::strip_building_element_geometry(&mut entities);
     }
 
     let recovered_units = recover_project_units(rf);
-    let global_ids = revit_model_global_ids(
+    let mut global_ids = revit_model_global_ids(
         rf,
         &entities,
         &building_storeys,
@@ -1901,6 +1904,7 @@ fn export_rvt_doc_reporting(
         &element_original_symbols,
         &element_flips,
     );
+    reinforcing_bars::give_global_ids(rf, &bars, &mut global_ids);
     let (material_layer_sets, material_layer_usages) =
         material_layer_sets_from_layers(&mut entities, &element_layers, &mut materials);
     let mut material_constituent_sets =
@@ -2958,6 +2962,8 @@ fn revit_model_global_ids(
                 ifc_type,
                 ..
             } => match tag.parse::<u32>() {
+                // RE-543: a bar's is made from its element's, which its group may have.
+                Ok(_) if ifc_type == "IFCREINFORCINGBAR" => continue,
                 Ok(id) => {
                     if ifc_type == "IFCCURTAINWALL" {
                         curtain_walls.insert(id);
@@ -2966,9 +2972,11 @@ fn revit_model_global_ids(
                 }
                 Err(_) => continue,
             },
-            // RE-538, RE-541: a system's or zone's GlobalId is its own element's.
+            // RE-538, RE-541, RE-543: a system's, zone's or group's GlobalId is its own
+            // element's.
             entities::IfcEntity::DistributionSystem { id, .. }
-            | entities::IfcEntity::Zone { id, .. } => *id,
+            | entities::IfcEntity::Zone { id, .. }
+            | entities::IfcEntity::Group { id, .. } => *id,
             _ => continue,
         };
         first.entry(id).or_insert(index);
