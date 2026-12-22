@@ -1574,6 +1574,11 @@ RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elemen
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
+**RE-540 (2026-12-22)** gives an element the GlobalId it stores itself, as Revit's export
+does, unless an element of a lower id has it. On three disciplines of Snowdon Towers (local
+only) 121 split pipes, ducts and conduits had another, and now all 11,464 elements have
+Revit's. Revit 2024 and later (`reports/element-framing/RE-540-stored-global-ids.md`).
+
 **RE-539 (2026-12-22)** gives each storey the grid lines that cross it, as an `IfcGrid`
 with Revit's sets of axes and Revit's GlobalId; rvt-rs wrote none. Held to Revit's exports
 of four of Autodesk's projects (local exports), all 489 lines are Revit's. Curved grid lines are left out

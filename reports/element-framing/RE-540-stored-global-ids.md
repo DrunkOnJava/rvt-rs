@@ -25,6 +25,8 @@ Split a pipe and both halves keep the parameter, with one value: the whole pipe'
 
 The exporter's rule is that a GlobalId already given isn't given again. It meets elements in the order of their ids, so the first one that holds a value has it, and the others have their own as before. If the element the value came from is still there, it has the lower id and keeps it.
 
+An element whose own is taken in that way, by a copy with a lower id, would get a random one from Revit. rvt-rs derives one, so that no GlobalId is written twice. None of these files has such an element.
+
 By that rule every one of the 11,464 elements has Revit's GlobalId, the 453 with a stored one among them.
 
 - A curtain wall's is never read: the exporter doesn't store one on it.
