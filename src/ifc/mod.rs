@@ -1727,7 +1727,7 @@ fn export_rvt_doc_reporting(
         element_type_ids,
         element_original_symbols,
         element_flips,
-        _,
+        carrier_joins,
         body_pieces,
         type_entity_sets,
         record_handoffs,
@@ -1863,7 +1863,7 @@ fn export_rvt_doc_reporting(
     // space, which needs both on their storeys.
     export_content::contain_in_spaces(&mut entities);
     // B54: a family instance's connectors are ports, joined or not.
-    attach_family_instance_ports(rf, &mut entities, &element_type_ids);
+    attach_family_instance_ports(rf, &mut entities, &element_type_ids, &carrier_joins);
     // #824: the openings a face-hosted door's or window's symbol cuts in the
     // element whose face hosts it.
     attach_hosted_cut_openings(rf, &mut entities);
@@ -3216,7 +3216,9 @@ fn attach_family_instance_ports(
     rf: &mut crate::RevitFile,
     entities: &mut Vec<entities::IfcEntity>,
     element_type_ids: &std::collections::BTreeMap<u32, u32>,
+    carrier_joins: &std::collections::BTreeSet<export_content::CarrierJoin>,
 ) {
+    let mut carriers = std::collections::BTreeSet::new();
     let instances: Vec<(usize, u32, u32)> = entities
         .iter()
         .enumerate()
@@ -3235,6 +3237,9 @@ fn attach_family_instance_ports(
                 return None;
             }
             let id = tag.parse::<u32>().ok()?;
+            if ifc_type == "IFCCABLECARRIERFITTING" {
+                carriers.insert(u64::from(id));
+            }
             Some((index, id, *element_type_ids.get(&id)?))
         })
         .collect();
@@ -3252,13 +3257,15 @@ fn attach_family_instance_ports(
         .iter()
         .map(|(_, id, symbol)| (u64::from(*id), u64::from(*symbol)))
         .collect();
-    let Ok(read) = crate::native_connectors::connector_ports(rf, &symbols, &segments) else {
+    let Ok(read) = crate::native_connectors::connector_ports(rf, &symbols, &carriers, &segments)
+    else {
         return;
     };
     for entity in entities.iter_mut() {
         let entities::IfcEntity::Port {
             id,
             index,
+            predefined_type,
             flow_direction,
             system_type,
             ..
@@ -3266,6 +3273,9 @@ fn attach_family_instance_ports(
         else {
             continue;
         };
+        if predefined_type.as_deref() == Some(crate::native_connectors::CABLE_CARRIER_PORT) {
+            continue;
+        }
         if let Some(calculation) = read.segments.get(&(u64::from(*id), *index)) {
             // An Exhaust Air connector is SOURCEANDSINK (RE-371).
             if calculation.system_type == Some(crate::native_connectors::EXHAUST_AIR) {
@@ -3357,12 +3367,47 @@ fn attach_family_instance_ports(
                 flow_direction: port.flow_direction.map(str::to_string),
                 location_feet: place.map(|(point, _)| point),
                 direction: place.map(|(_, axis)| axis),
-                system_type: port
-                    .system_type
-                    .and_then(crate::native_connectors::distribution_system_of)
-                    .map(str::to_string),
+                system_type: if port.domain == crate::native_connectors::CABLE_CARRIER_DOMAIN {
+                    Some(crate::native_connectors::CABLE_CARRIER_SYSTEM)
+                } else {
+                    port.system_type
+                        .and_then(crate::native_connectors::distribution_system_of)
+                }
+                .map(str::to_string),
             });
         }
+    }
+    // RE-526: a conduit or cable tray joined to equipment at a connector with a port.
+    for join in carrier_joins {
+        let ((element, id, index), (_, other, other_index)) = (join.carrier, join.equipment);
+        let ported = read
+            .instances
+            .get(&u64::from(other))
+            .is_some_and(|ports| ports.iter().any(|port| port.index == other_index));
+        if !ported {
+            continue;
+        }
+        entities.push(entities::IfcEntity::Port {
+            element,
+            id,
+            index,
+            predefined_type: Some(crate::native_connectors::CABLE_CARRIER_PORT.to_string()),
+            flow_direction: Some("SOURCEANDSINK".to_string()),
+            location_feet: None,
+            direction: None,
+            system_type: Some(crate::native_connectors::CABLE_CARRIER_SYSTEM.to_string()),
+        });
+        let mut ends = [join.carrier, join.equipment];
+        ends.sort();
+        let [(a, a_id, a_index), (b, b_id, b_index)] = ends;
+        entities.push(entities::IfcEntity::PortConnection {
+            a,
+            a_id,
+            a_index,
+            b,
+            b_id,
+            b_index,
+        });
     }
     apply_partner_directions(entities);
     apply_partner_systems(entities);
@@ -4252,8 +4297,8 @@ fn ifc_mapping_label(emission: &entities::IfcUnitEmission) -> String {
 /// What the production walker's elements give beside their entities: each
 /// layered element's layers (RE-53), the materials each element's type
 /// draws in (RE-82), and the layers of walls their data does not place
-/// (RE-88), all by ElementId, and the pipe inverts worked out (RE-157), by
-/// entity index.
+/// (RE-88), all by ElementId, and the joins of conduits and cable trays with
+/// equipment (RE-526).
 type WalkerElementData = (
     std::collections::BTreeMap<u32, ElementLayers>,
     std::collections::BTreeMap<u32, Vec<String>>,
@@ -4261,7 +4306,7 @@ type WalkerElementData = (
     std::collections::BTreeMap<u32, u32>,
     std::collections::BTreeMap<u32, u32>,
     std::collections::BTreeMap<u32, bool>,
-    Vec<usize>,
+    std::collections::BTreeSet<export_content::CarrierJoin>,
     std::collections::BTreeMap<usize, Vec<usize>>,
     std::collections::BTreeMap<u32, std::collections::BTreeMap<String, Vec<entities::PropertySet>>>,
     std::collections::BTreeMap<usize, Vec<entities::Property>>,
@@ -4310,7 +4355,7 @@ fn append_production_walker_elements(
             append.element_type_ids,
             append.element_original_symbols,
             append.element_flips,
-            append.computed_inverts,
+            append.carrier_joins,
             append.body_pieces,
             append.type_entity_sets,
             append.record_handoffs,

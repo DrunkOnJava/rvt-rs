@@ -1142,6 +1142,7 @@ fn ifc_type_display(upper: &str) -> String {
         "IfcStairFlight",
         "IfcSystemFurnitureElement",
         "IfcTransportElement",
+        "IfcValve",
         "IfcWall",
         "IfcWindow",
     ];

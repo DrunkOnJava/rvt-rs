@@ -349,7 +349,7 @@ const PORT_FLOW_DIRECTIONS: [&str; 4] = ["SOURCE", "SINK", "SOURCEANDSINK", "NOT
 const PORT_TYPES: [&str; 5] = ["CABLE", "CABLECARRIER", "DUCT", "PIPE", "NOTDEFINED"];
 /// The values of IFC4's `IfcDistributionSystemEnum` a port's `SystemType`
 /// is written with (RE-371).
-const PORT_SYSTEM_TYPES: [&str; 3] = ["VENTILATION", "EXHAUST", "HEATING"];
+const PORT_SYSTEM_TYPES: [&str; 4] = ["VENTILATION", "EXHAUST", "HEATING", "CONVEYING"];
 
 /// `raw` as a token of `allowed`, an IFC4 enumeration, or `None`.
 fn step_enum_of(raw: &str, allowed: &[&str]) -> Option<String> {
@@ -428,6 +428,9 @@ fn type_entity_for(ifc_upper: &str, predefined: Option<&str>) -> Option<(String,
         | "IFCSANITARYTERMINAL"
         | "IFCWASTETERMINAL"
         | "IFCFIRESUPPRESSIONTERMINAL"
+        | "IFCCABLECARRIERSEGMENT"
+        | "IFCCABLECARRIERFITTING"
+        | "IFCVALVE"
         | "IFCSOLARDEVICE"
         | "IFCTRANSPORTELEMENT"
         | "IFCGEOGRAPHICELEMENT" => pt,
@@ -812,6 +815,9 @@ fn revit_ifc_type_entity_name(step_name: &str) -> Option<&'static str> {
         "IFCSANITARYTERMINALTYPE" => "IfcSanitaryTerminalType",
         "IFCWASTETERMINALTYPE" => "IfcWasteTerminalType",
         "IFCFIRESUPPRESSIONTERMINALTYPE" => "IfcFireSuppressionTerminalType",
+        "IFCCABLECARRIERSEGMENTTYPE" => "IfcCableCarrierSegmentType",
+        "IFCCABLECARRIERFITTINGTYPE" => "IfcCableCarrierFittingType",
+        "IFCVALVETYPE" => "IfcValveType",
         "IFCSOLARDEVICETYPE" => "IfcSolarDeviceType",
         "IFCTRANSPORTELEMENTTYPE" => "IfcTransportElementType",
         "IFCGEOGRAPHICELEMENTTYPE" => "IfcGeographicElementType",
