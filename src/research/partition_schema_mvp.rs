@@ -440,6 +440,20 @@ pub fn recover_partition_schema_mvp(
                 &mut out.products,
             ],
         );
+        // --- The Revit class each record names at +0x4a, as from 2024 on (RE-76, #2430) ---
+        if let Ok(classes) = rf.memoised_schema_classes() {
+            for elements in [
+                &mut out.walls,
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.slabs,
+                &mut out.rooms,
+                &mut out.products,
+            ] {
+                attach_revit_classes(&classes, elements);
+            }
+        }
         return Ok(out);
     }
 
