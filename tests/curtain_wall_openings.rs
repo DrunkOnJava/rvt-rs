@@ -10,7 +10,8 @@ use rvt::ifc::{ExportOptions, run_export};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-/// Curtain wall, how long its opening is along the wall and how high, feet.
+/// Curtain wall, how long its opening is along the wall and how high, feet: the kinds of end
+/// this file has. A mullion past the line is only on the timber office.
 const OPENINGS: [(&str, f64, f64); 5] = [
     // It lies well inside its wall.
     ("1749362", 7.6931, 8.2021),

@@ -81,4 +81,5 @@ One wall of the timber office at permit, 2495621, only looks worse. Revit writes
 - **Three curtain walls of the office** have an opening that Revit's export of that file leaves out, and its export of the building's other state has. They're written, and counted apart (RE-338 §6). Revit cuts the wall there all the same: with the new one, 2295010's, its wall has Revit's body.
 - **A curtain wall in a wall that rvt-rs draws in several pieces,** or that has an arc for its line. None of the seven files has one.
 - **The other openings of a turned wall.**
+- **Wall 2177158 of three offices** is 0.19 ft short at one end, as before. Its curtain wall now takes all of what stands beside it, so the wall starts 8.2 ft up, where Revit's keeps a strip of 0.19 ft down to the floor.
 - **The two curtain walls of Snowdon Towers whose outline isn't a rectangle.** Both can be read: the doors' cuts are those of any door in a wall, and the slope is the roof's.
