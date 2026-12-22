@@ -387,7 +387,7 @@ fn decode_single(prepared: &[u8], offset: usize) -> Result<(Vec<u8>, StreamEnvel
     );
     let suffix = *decoder.get_ref();
     ensure!(
-        suffix.len() <= compression::REVIT_STORED_PAGE_BYTES,
+        suffix.len() <= crate::stream_layout::UNIT_LEN,
         "native stream opaque suffix exceeds one storage page"
     );
     Ok((
@@ -430,7 +430,7 @@ fn held_or_read_partition<'a>(
     )))
 }
 
-/// Partition `name` as it is stored with its checksum pages stripped
+/// Partition `name`'s stored bytes without the blocks between its data
 /// ([`compression::prepare_stream_for_inflate`]), under the file's own stream
 /// limit ([`crate::reader::OpenLimits::max_stream_bytes`], which
 /// `--large-model` raises). `None` when it is over the limit:

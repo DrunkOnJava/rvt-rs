@@ -1190,6 +1190,10 @@ pub const WALL_TOP_CUTTERS_FIELD: &str = "m_wall_top_cutters";
 /// join does not ([`crate::native_walls::WallRecords::pair_only`], RE-320).
 pub const WALL_TOP_PAIR_ONLY_FIELD: &str = "m_wall_top_pair_only";
 
+/// Field holding the ElementIds of the elements joined to a wall that take their
+/// volume out of it ([`crate::native_walls::NativeWall::cut_by`], RE-522).
+pub const WALL_CUT_BY_FIELD: &str = "m_wall_cut_by";
+
 /// Field set on a wall whose native record holds no step that cuts, embeds or
 /// sweeps its solid ([`crate::native_walls::WallRecords::whole`], RE-270).
 pub const WALL_WHOLE_FIELD: &str = "m_wall_whole";

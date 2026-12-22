@@ -78,11 +78,11 @@ fn nordic_housing_concrete_one_layer_walls_stand_where_revits_do() {
         };
         assert!(
             set.properties.iter().any(|property| {
-                property.name == BODY_ENDS_SOURCE_PROPERTY
+                [BODY_ENDS_SOURCE_PROPERTY, "BodySource"].contains(&property.name.as_str())
                     && matches!(&property.value, PropertyValue::Text(text)
                         if text == SAVED_MESH_BODY_SOURCE)
             }),
-            "wall {id} says where its ends are from"
+            "wall {id} says that its ends, or its body, are the mesh's"
         );
         let placement = Placement::new(*location_feet, *rotation_radians);
         let mesh = element_body(wall, &model.representation_maps)

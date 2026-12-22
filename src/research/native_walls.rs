@@ -93,6 +93,13 @@ pub struct NativeWall {
     /// The other element of each `CleanPairGStep` and `CutPairGStep`
     /// (`m_otherId`) and `WallEmbedWallGStep` (`m_instId`).
     pub partners: Vec<u64>,
+    /// The elements whose volume is taken out of this wall where the two share
+    /// one: the other of each `CutPairGStep` the wall's own record holds, but for
+    /// a step that says their outlines overlap and their solids don't
+    /// (`m_bOutlinesOverlapWithoutInt`), in ascending order (RE-522). Of two
+    /// joined elements it is the one whose record holds that step that gives way;
+    /// both hold a `CleanPairGStep`.
+    pub cut_by: Vec<u64>,
     /// `m_WallAttributesId`, the type the record names.
     pub type_id: Option<u64>,
 }
@@ -1164,6 +1171,16 @@ pub fn native_walls_and_top_joins_into(
                 })
                 .map(|other| other.unwrap_or(u64::MAX))
                 .collect();
+            let cut_by: BTreeSet<u64> = graph
+                .objects
+                .iter()
+                .filter(|object| object.class_name == "CutPairGStep")
+                .filter(|object| {
+                    let apart = object.fields.get("m_bOutlinesOverlapWithoutInt");
+                    apart.and_then(Fv::as_bool) != Some(true)
+                })
+                .filter_map(|object| object.fields.get("m_otherId").and_then(identifier_u64))
+                .collect();
             let wall = NativeWall {
                 start,
                 end,
@@ -1181,6 +1198,7 @@ pub fn native_walls_and_top_joins_into(
                     .any(|object| object.class_name == "JoinToRoofGStep"),
                 side_joins,
                 partners,
+                cut_by: cut_by.into_iter().collect(),
                 type_id: None,
             };
             let type_id = root.and_then(|fields| identifier_u64(fields.get("m_WallAttributesId")?));

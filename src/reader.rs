@@ -289,6 +289,8 @@ pub struct RevitFile {
     /// ElementId, set when the partition's mullions are read, for the pass that
     /// draws them from saved meshes (RE-418).
     mullion_axes: Option<Arc<BTreeMap<u32, [f64; 3]>>>,
+    /// The columns each wall gives way to (RE-522).
+    wall_columns: Option<Arc<BTreeMap<u32, Vec<u32>>>>,
     /// Memoised `Formats/Latest` classes: a dozen partition readers each
     /// read and parsed the schema again for a few class tags.
     schema_classes_memo: Option<Arc<crate::formats::SchemaClasses>>,
@@ -589,6 +591,7 @@ impl RevitFile {
             native_record_indexes: BTreeMap::new(),
             mullion_kept_ends: None,
             mullion_axes: None,
+            wall_columns: None,
             schema_classes_memo: None,
             layout_release_memo: None,
             project_units_memo: None,
@@ -1124,10 +1127,10 @@ impl RevitFile {
         Ok(objects)
     }
 
-    /// Stored stream `name` as the inflate and the native readers take it, its
-    /// checksum pages stripped where the stream has them
-    /// ([`compression::prepare_stream_for_inflate`]): one buffer, stripped in
-    /// place, not the stored bytes and a stripped copy of them (#1075).
+    /// Stored stream `name` as the inflate and the native readers take it,
+    /// without the blocks between its data where it is stored in pages
+    /// ([`compression::prepare_stream_for_inflate`]): one buffer, cut in place,
+    /// not the stored bytes and a second copy of them (#1075).
     pub(crate) fn read_prepared_stream(&mut self, name: &str) -> Result<Vec<u8>> {
         Ok(compression::prepare_stream_owned(
             name,
@@ -1260,6 +1263,17 @@ impl RevitFile {
     /// or none where the partition's mullions were not read.
     pub(crate) fn mullion_axes(&self) -> Option<Arc<BTreeMap<u32, [f64; 3]>>> {
         self.mullion_axes.clone()
+    }
+
+    /// Keep the columns each wall gives way to, by ElementId (RE-522).
+    pub(crate) fn remember_wall_columns(&mut self, columns: BTreeMap<u32, Vec<u32>>) {
+        self.wall_columns = Some(Arc::new(columns));
+    }
+
+    /// The columns each wall gives way to ([`Self::remember_wall_columns`]), or
+    /// none where the partition's columns were not read.
+    pub(crate) fn wall_columns(&self) -> Option<Arc<BTreeMap<u32, Vec<u32>>>> {
+        self.wall_columns.clone()
     }
 
     /// Keep the record index of `channel` a native pass recorded (#1032).

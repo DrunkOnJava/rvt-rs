@@ -226,7 +226,7 @@ read_stream(self, name: str) -> bytes
 Raw bytes of the named OLE stream. Accepts either leading-slash
 (`"/Formats/Latest"`) or bare (`"Formats/Latest"`) forms — both
 resolve the same way. Returns *compressed* bytes on streams that
-use truncated-gzip framing (most Revit streams do); callers who
+hold gzip members (most Revit streams do); callers who
 want decompressed content need the Rust-side
 `compression::inflate_at` equivalent, which is not yet exposed to
 Python. Subject to `max_stream_bytes`. Raises `IOError` on
@@ -577,7 +577,7 @@ caps from [`src/walker.rs`](../src/walker.rs):
 - `max_stream_bytes` (default 256 MiB) — enforced per
   `read_stream` call.
 - `max_inflate_bytes` (default 256 MiB) — enforced per inflate
-  call in the truncated-gzip decompressor; protects against
+  call in the gzip decompressor; protects against
   compressed-bomb input. The members of one multi-member stream
   (`Partitions/NN`) may together inflate to this or, whichever is
   larger, 16 times the stream's stored size, at least 1 GiB and at most
@@ -668,7 +668,7 @@ Not in Python today:
   (entities, storeys, materials) is not exposed as Python objects, and
   neither are the glTF and plan-SVG writers (`rvt-gltf`, `rvt-sheet`).
 - **Decompression helper.** `read_stream` returns compressed
-  bytes on truncated-gzip streams. The Rust
+  bytes on gzip streams. The Rust
   `compression::inflate_at_with_limits` function isn't bound yet.
 - **History / diff.** The `rvt-history` and `rvt-diff` CLIs have
   no Python equivalent.

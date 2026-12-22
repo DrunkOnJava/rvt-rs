@@ -90,6 +90,13 @@ use std::num::NonZeroUsize;
 /// `BodySource` of a body drawn from the element's saved graphics.
 pub const SAVED_MESH_BODY_SOURCE: &str = "saved_graphics_mesh";
 
+/// `BodySource` of a railing written with no body (#1635, RE-509): its saved
+/// mesh was not drawn, and its record box, the box around its whole path and
+/// height, holds a median 0.1% of Revit's body of it, so it is left out
+/// rather than written. [`SAVED_MESH_REFUSAL_PROPERTY`] says why the mesh was
+/// not drawn.
+pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
+
 /// The releases a one-layer wall that is no straight prism is drawn from its
 /// saved mesh on (RE-520). Revit 2026's own export of a 2026 save writes some of
 /// these walls as their plain box, though the mesh saved in the file is cut: 3 of
@@ -278,6 +285,59 @@ pub fn note_not_offered(model: &mut IfcModel, why: &str) -> usize {
         );
     }
     boxed.len()
+}
+
+/// #1635 (RE-509): take the body off every railing still drawn as its record
+/// box, after the saved-mesh pass drew those it could, so that a railing is
+/// written as Revit's body or with none. The railing keeps its placement, its
+/// storey, its stair and its properties; its `BodySource` becomes
+/// [`RAILING_NO_BODY_SOURCE`]. Returns how many railings lost their box.
+pub fn withhold_railing_boxes(model: &mut IfcModel) -> usize {
+    let mut withheld = 0;
+    for entity in &mut model.entities {
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            extrusion,
+            solid_shape,
+            representation_map_index,
+            property_set: Some(set),
+            ..
+        } = entity
+        else {
+            continue;
+        };
+        if ifc_type != "IFCRAILING" || (extrusion.is_none() && solid_shape.is_none()) {
+            continue;
+        }
+        let Some(source) = set
+            .properties
+            .iter_mut()
+            .find(|property| property.name == "BodySource")
+        else {
+            continue;
+        };
+        if !matches!(&source.value, PropertyValue::Text(text) if text == RECORD_BBOX_BODY_SOURCE) {
+            continue;
+        }
+        source.value = PropertyValue::Text(RAILING_NO_BODY_SOURCE.into());
+        *extrusion = None;
+        *solid_shape = None;
+        *representation_map_index = None;
+        // As where a mesh replaces the box: nothing describes an outline.
+        for property in &mut set.properties {
+            if property.name == "ProfileResolved" {
+                property.value = PropertyValue::Boolean(false);
+            }
+        }
+        set.properties.retain(|property| {
+            !matches!(
+                property.name.as_str(),
+                "ProfileSource" | "ProfileVertexCount" | "ProfileVoidCount"
+            )
+        });
+        withheld += 1;
+    }
+    withheld
 }
 
 /// Say on the element at `index` why its box was not replaced by the mesh Revit
@@ -518,10 +578,11 @@ pub fn attach_scoped_with_limits_and_control(
 
 /// Attach Saved meshes with an explicit experimental recovery policy.
 /// Available with `unstable-research`. The policy overrides the five Hermite
-/// trim and shared-edge environment switches and `RVT_AGREEING_STRIP_PLAN`
-/// on the threads doing the meshing. Only
-/// [`SavedMeshRecovery::SharedBoundaryWithAgreeingStrip`] enables the strip
-/// planner for an explicit request.
+/// trim and shared-edge environment switches, `RVT_AGREEING_STRIP_PLAN`,
+/// and `RVT_RESEARCH_PLANAR_CORNER` on the threads doing the meshing.
+/// Explicit requests enable the strip planner and planar-corner retry
+/// through [`SavedMeshRecovery::SharedBoundaryWithAgreeingStrip`] and
+/// [`SavedMeshRecovery::SharedBoundaryWithPlanarCorner`], respectively.
 /// Graph limits, cancellation, progress reporting, and other meshing controls
 /// work as in [`attach_scoped_with_limits_and_control`].
 #[cfg(feature = "unstable-research")]
@@ -848,14 +909,14 @@ fn attach_impl(
                         wall_quantities.push((*index, found));
                     }
                     let opened = opened_walls.contains(index);
-                    match mesh_wall_ends::read(model, *index, primitives, opened) {
+                    match mesh_wall_ends::read(model, *index, primitives, opened, mesh_walls) {
                         Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
                         // Never a wall that embeds a curtain wall, which has a
-                        // rule of its own.
+                        // rule of its own. A view-resolved instance leaves the
+                        // wall's own solid whole (#2020), and `read` asks for one
+                        // closed piece.
                         Some(WallMesh::Other)
-                            if mesh_walls
-                                && partial_refusal(&element.meshes).is_none()
-                                && !hosts.contains_key(&element.identity.element_id) =>
+                            if mesh_walls && !hosts.contains_key(&element.identity.element_id) =>
                         {
                             report.candidates += 1;
                             if let Some(height) = wall_body_height(model, *index) {
@@ -972,7 +1033,7 @@ fn attach_impl(
                 return Ok(());
             };
             let primitives = &element.meshes.primitives;
-            let partial = partial_refusal(&element.meshes);
+            let partial = partial_refusal(&element.meshes).filter(|_| mesh_body.is_none());
             if primitives.is_empty() {
                 refusals.push((
                     *index,
@@ -2800,7 +2861,7 @@ fn plain_or_stepped(solid_shape: &Option<SolidShape>, property_set: &Option<Prop
 /// What a wall's record says of the body rvt-rs builds for it: where its ends,
 /// its base, its top and its profile come from, and why one was kept. None of it
 /// holds of the mesh the wall is drawn from instead (RE-520).
-const BUILT_WALL_PROPERTIES: [&str; 13] = [
+pub(super) const BUILT_WALL_PROPERTIES: [&str; 13] = [
     "BodyHeightSource",
     WALL_BASE_SOURCE_PROPERTY,
     WALL_BASE_REFUSAL_PROPERTY,
