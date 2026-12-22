@@ -251,10 +251,12 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCSPACE",
         predefined_type: Some("SPACE"),
     },
+    // RE-528: `NOTDEFINED` on the 87 MEP spaces of Revit 2024's and 2026's IFC4
+    // exports of `rme_basic` and `rme_advanced`.
     Mapping {
         revit_class: "Space",
         ifc_type: "IFCSPACE",
-        predefined_type: None,
+        predefined_type: Some("NOTDEFINED"),
     },
     // Furnishings / equipment.
     Mapping {
