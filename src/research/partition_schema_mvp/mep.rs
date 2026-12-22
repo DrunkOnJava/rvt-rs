@@ -1895,16 +1895,22 @@ pub(super) fn attach_insulation_hosts(rf: &mut RevitFile, products: &mut Vec<Dec
     };
     let pipes = ids(&["Pipe", "PipeFitting", "PipeAccessory"]);
     let ducts = ids(&["Duct", "FlexDuct", "DuctFitting", "DuctAccessory"]);
-    // By the id of a record that is the element's own (`ElemRecord::current_id`): the
-    // first on 28-byte records, the second on 40-byte ones. In a contributor's Revit 2019
-    // project the two differ on 29,538 of 134,320, and several share a second id.
+    // A record's owner belongs to the record, not to the id that names the
+    // element: on 28-byte records (Revit 2015 to 2023) the two ids of a
+    // record can differ as they do on 40-byte records, and several records
+    // can share a secondary id. Look the element up by either id and keep
+    // the owner among the hosts, if there is one alone.
     let mut owners: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
     for record in crate::elem_table::parse_records_cached(rf)
         .unwrap_or_default()
         .iter()
     {
-        if let Some(owner) = record.owner_id {
-            owners.entry(record.current_id()).or_default().push(owner);
+        let Some(owner) = record.owner_id else {
+            continue;
+        };
+        owners.entry(record.id_primary).or_default().push(owner);
+        if record.id_secondary != record.id_primary {
+            owners.entry(record.id_secondary).or_default().push(owner);
         }
     }
     let mut left_out: BTreeMap<String, Vec<crate::partition_element_records::LeftOutElement>> =
