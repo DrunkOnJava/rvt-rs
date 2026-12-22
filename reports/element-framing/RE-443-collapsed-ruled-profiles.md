@@ -351,3 +351,12 @@ The complete default/fine native replay, all 608 graph refusals and the
 IFC-class override controls reproduce the preceding category-revision
 results exactly. These remain local checks; the merged head needs a fresh
 unfiltered Measure against `97397b9e`.
+
+## Later (2026-12-21, RE-524)
+
+A patch between a point and a line is read too, a flat triangle that Revit saves on a
+toposolid's sides, and a complete body holding a collapsed patch is admitted for a
+toposolid as well as a duct fitting, held to Revit's own export of the BIM4LCA terrain
+files. The replay's mutations of each real graph are six since then, the point/line one
+gone with that refusal, so it checks 532 graph refusals, not 608, and the two terminals'
+refusal names toposolids beside duct fittings.

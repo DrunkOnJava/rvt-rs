@@ -122,7 +122,7 @@ def check_probe(path):
     for row in probe['rows']:
         if row['body_sha256'] != expected[row['owner']] or row['pointer_hex'] != '00000000' or row['profile_class'] != 'GArc':
             raise ValueError('Byte witness differs')
-        if len(row['controls']) != 7 or not all(c['refusal'] for c in row['controls']):
+        if len(row['controls']) != 6 or not all(c['refusal'] for c in row['controls']):
             raise ValueError('Missing refusal control')
         if not row['faces'] or not all(f['rectangular'] and f['nonrectangular_refusal'] == 'unqualified collapsed ruled trim' for f in row['faces']):
             raise ValueError('Missing rectangular trim evidence')
