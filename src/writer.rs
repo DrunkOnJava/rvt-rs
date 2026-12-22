@@ -7,8 +7,8 @@
 //!   `cfb::CompoundFile`. Verified on the 11-release corpus.
 //! - **Stream-level patching**: [`write_with_patches`] replaces the
 //!   decompressed contents of named streams with caller-provided
-//!   bytes, re-compresses with truncated gzip, and writes a new
-//!   file. The framing invariants (gzip-truncation, 8-byte prefix
+//!   bytes, re-compresses with gzip, and writes a new
+//!   file. The framing invariants (gzip members, 8-byte prefix
 //!   on `Global/*`, Revit wrapper on `RevitPreview4.0` and
 //!   `Contents`) are preserved via [`StreamFraming`]. Round-trip
 //!   tests cover byte-identical copy, unchanged identity patches,

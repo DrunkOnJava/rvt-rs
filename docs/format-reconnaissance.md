@@ -358,7 +358,7 @@ AI changes all four:
 ### What's shipped in this repo
 
 - Layer 1 (OLE2 container): **done**, via the `cfb` crate.
-- Layer 2 (truncated-gzip compression): **done**, with a matching
+- Layer 2 (gzip compression): **done**, with a matching
   encoder so the modifying writer can round-trip.
 - Layer 3 (per-stream framing): **done** for every stream we've
   touched; 165-byte `Global/PartitionTable` invariant + 44-byte
@@ -379,7 +379,7 @@ AI changes all four:
   file's elements into an `IfcModel` and `write_step` writes IFC4 STEP
   (ISO 10303-21), as `rvt-ifc` does.
 - Layer 6 (write path): **stream-level done** — `write_with_patches`
-  round-trips through truncated-gzip re-encoding. Field-level
+  round-trips through gzip re-encoding. Field-level
   patching now unblocked by Q5.2 as well.
 
 ### Next falsifiable targets

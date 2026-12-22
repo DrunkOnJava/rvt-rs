@@ -227,7 +227,7 @@ Open an issue (or a draft PR) before starting work on any of:
 - **IFC exporter emission** (`src/ifc/`). Mapping decisions have
   to align with buildingSMART IFC schema conventions.
 - **The modifying writer** (`src/writer::write_with_patches`). Any
-  change to Revit's truncated-gzip framing must be verified
+  change to how Revit's gzip streams are read must be verified
   against a round-trip test.
 - **Layer 4c field-type decoder changes.** All but 2 or 3 fields
   per release are classified, and the rest are listed in the CI

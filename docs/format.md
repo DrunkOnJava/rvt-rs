@@ -101,7 +101,7 @@ The format, layer by layer, and how far each layer is understood. Some rows reco
 | Layer | Description | Status |
 |---|---|---|
 | 1 · Container | OLE2 / Microsoft Compound File ([MS-CFB]) | **Done** |
-| 2 · Compression | Truncated gzip → raw DEFLATE | **Done** |
+| 2 · Compression | Stored pages → gzip members → raw DEFLATE | **Done** |
 | 3 · Stream framing | Per-stream custom headers, `Partitions/NN` chunk layout, `Contents` / `Preview` / `PartitionTable` wrappers | **Done** — 165/167 bytes of `PartitionTable` invariant; 44-byte `Partitions/NN` header decoded; `62 19 22 05` wrapper magic confirmed on `Contents` + `RevitPreview4.0` |
 | 4a · Schema table | Class names + fields + C++ type signatures from `Formats/Latest`; per-class tag + parent + declared field count; cross-release tag-drift map | **Done** |
 | 4b · Schema→data link | Tags from `Formats/Latest` occur at ~340× the noise rate in `Global/Latest`; schema IS the live type dictionary for the object graph | **Done** |

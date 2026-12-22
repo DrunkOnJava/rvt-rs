@@ -34,7 +34,7 @@ The recovery figures in this README compare rvt-rs's export with Revit's own IFC
 | Layer | Status | Notes |
 |---|---|---|
 | OLE/CFB container open | ✓ | No Revit required |
-| Truncated-gzip stream decode | ✓ | |
+| Gzip stream decode | ✓ | |
 | `BasicFileInfo` metadata | ✓ | Version, build, GUID, original path, plus the `Key: value` block every release 2016-2027 writes: worksharing state, central model path, last-saved-by user, save counter, single-user-cloud flag (`rvt-info`, `rvt::metadata`) |
 | Project site | partial | Latitude, longitude, and the internal origin's position and turn in shared coordinates, equal to Revit's own IFC export on 23 models (Core Interior, the four RE1 models and the 12 BIM4LCA files, and Exemplo_data, modelo_bim, Projeto1, `teste_export_2025`, Snowdon and AA-SingleDwellingHouse, all local only; RE-505); a non-zero position on two local files only. `rvt-info --site`, `RevitFile::site_location`; `rvt-ifc --site` writes the latitude and longitude and turns the site, each equal to Revit's own IFC export on the 17 reference models (Core Interior, the four RE1 models and the 12 BIM4LCA files: four sites, two of them turned) and on the 11 held-out models whose site it reads, among the BIM-Speed projects, BIM Whale, hemanth1986's pairs, AA-SingleDwellingHouse, modelo_bim and `teste_export_2025` |
 | `PartAtom` XML | ✓ | Title, OmniClass code, taxonomies |

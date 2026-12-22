@@ -2,12 +2,12 @@
 
 **Date:** 2026-12-21
 **Issues:** #151 and Discussion #112 (the first report, by @STE1200), #410 (`Formats/Latest`)
-**Status:** positive. The layout rvt-rs has read since August is the only one of 5.7 million that fits, on each of two files, and the files' own checksums say which streams have it. The code that reads it is written again by an agent that had only file bytes.
+**Status:** positive. The layout rvt-rs has read since August is the only one of 5.7 million that fits, on each of two files, and the files' own checksums say which streams have it. The code that reads it is written again by an agent that was given only file bytes.
 **Tool:** `tools/re/stored_page_from_bytes.py`
 
 ## 1. The question
 
-`compression.rs` cuts the last 353 bytes from every full 65,249 bytes of a stored stream before it inflates it, which leaves 64,896 bytes of payload in a page. @STE1200 reported that layout in Discussion #112 and checked it against the trailers of all 209 gzip members of two files. This report derives it again with nothing assumed, so that it rests on file bytes that anyone can read.
+`compression.rs` cuts the last 353 bytes from every full 65,249 bytes of a stored stream before it inflates it, which leaves 64,896 bytes of payload in a page. @STE1200 reported that layout in Discussion #112, checked it against the trailers of all 209 gzip members of two files, and noted that it agrees with another project's constants, the project of section 4. So this report rests on neither: it derives the layout again with nothing assumed, from file bytes that anyone can read.
 
 A gzip member that crosses a page's tail still inflates without an error, and what it gives past the tail is garbage. But its last 8 bytes are the CRC32 and the length of what it should give (RFC 1952). So the file itself says whether a reading is right.
 
@@ -46,20 +46,20 @@ The commit that added the rule (`5fba7ec9`, 2026-08-28) and four notes of that w
 
 That was done on 2026-12-21 by a separate AI agent, Google's Gemini Helium at its highest effort setting, run in the Antigravity CLI:
 
-- **It had** the stored streams of 15 public files and the brief at the end of this report. The brief gives away two things, both from @STE1200's public report: that the bytes are stored in units, and that the last can be short. It names no number and no source.
+- **It was given** the stored streams of 15 public files and the brief at the end of this report. The maintainer's agent wrote the brief, and it had read the August code. The brief gives away two things: that the bytes are stored in units, and that the last can be short. It names no number and no source.
 - **It couldn't read** this repository, its history, or any earlier session. The system refused those folders, and that was tried before the run. It started with no memory.
-- **The network wasn't cut off**, since the model is reached over it. The brief forbade the web, and the log of its 77 steps shows no use of it, of a package tool or of a file outside its folder.
-- **It says** it did not recognise the layout from any other work.
+- **The network wasn't cut off**, since the model is reached over it. The brief forbade the web, and the log of its 77 steps shows no use of it, of a package tool, or of a file other than those in its folder and the session's own notes.
+- **It says** it did not recognise the layout from any other work. That can't be shown: the August code has been public since 0.2.0, and a model may have met it in training.
 
 It searched 2,334,317 layouts and came to the same one, checked on 1,486 gzip members: 1,175 match as stored, and all 1,486 with the blocks left out. It also found how the last page ends, which section 3 checks again with the tool of this report.
 
-[Its findings](https://raw.githubusercontent.com/DrunkOnJava/rvt-rs/11bff64f6c40e1d49b4e5d6f2b62b42bd09897af/FINDINGS.md), [its steps](https://raw.githubusercontent.com/DrunkOnJava/rvt-rs/11bff64f6c40e1d49b4e5d6f2b62b42bd09897af/steps.tsv), its scripts and its test are kept ([what is there](https://raw.githubusercontent.com/DrunkOnJava/rvt-rs/11bff64f6c40e1d49b4e5d6f2b62b42bd09897af/README.md)). `src/stream_layout.rs` is its file byte for byte, and `tests/stream_layout.rs` its tests, with the import changed. The maintainer's agent had read the August code, so it wrote none of either: it connected the module, and deleted the August code and the copy of it in the stream-evidence tool.
+[Its findings](https://raw.githubusercontent.com/DrunkOnJava/rvt-rs/11bff64f6c40e1d49b4e5d6f2b62b42bd09897af/FINDINGS.md), [its steps](https://raw.githubusercontent.com/DrunkOnJava/rvt-rs/11bff64f6c40e1d49b4e5d6f2b62b42bd09897af/steps.tsv), its scripts and its test are kept ([what is there](https://raw.githubusercontent.com/DrunkOnJava/rvt-rs/11bff64f6c40e1d49b4e5d6f2b62b42bd09897af/README.md)). The steps are a list made from the run's log, which is not published (sha256 `4971fc9d80b6d466009ec4dbdff56660000b5852da5bf9c9f4854c5ab2b5c98c`). `src/stream_layout.rs` is its file byte for byte, and `tests/stream_layout.rs` its tests, with the import changed. The maintainer's agent had read the August code, so it wrote none of either: it connected the module, and deleted the August layout code and the copy of it in the stream-evidence tool. The functions from that week that say when to apply it, `prepare_stream_for_inflate` and the `inflate_stream_*` functions, stay.
 
 What reads differently:
 
 - A page cut off inside its last 353 bytes loses what is there of them. The August code kept them. A whole file has no such page.
 - Only `Partitions/` and a number is a partition, in that spelling.
-- `rvt-write` refuses a patch of more than 64,896 stored bytes. It used to take up to 65,248, which would now be read back short.
+- `rvt-write` refuses a patch of more than 64,896 stored bytes. It used to take up to 65,248. Such a stream, written by 0.29.0 or earlier, now reads short. Revit writes none.
 
 Every real file reads as before: in 45 files, all 300 streams longer than 64,896 bytes come out byte for byte the same by the August rule and by this one.
 

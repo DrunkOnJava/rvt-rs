@@ -120,9 +120,9 @@ forbidden source, the reviewer:
    code paths are re-derived clean-room by a different
    contributor, and the project posts a correction note.
    The different contributor can be an AI agent in a session of its
-   own that has seen neither the source nor the code it replaces, as
-   long as what it was given and what it did are on record (the
-   maintainer's decision of 2026-12-21).
+   own that is given neither the source nor the code it replaces and
+   cannot reach them there, as long as what it was given and what it
+   did are on record (the maintainer's decision of 2026-12-21).
 
 ## Correction notes
 
@@ -138,7 +138,8 @@ in. It was cited for three things:
   @STE1200 had reported the same a week earlier in
   [Discussion #112](https://github.com/DrunkOnJava/rvt-rs/discussions/112),
   checked against the checksums that two Revit files hold of their own
-  data;
+  data. That report says the numbers also agree with that other
+  project's, so nothing below rests on it;
 - that a last, shorter page is kept whole;
 - which streams are stored in pages.
 
@@ -149,16 +150,24 @@ streams by the files' own checksums.
 
 The code is written again too. A separate AI agent, Google's Gemini
 Helium, worked the layout out from the stored bytes of 15 public files
-and wrote `src/stream_layout.rs`. It had not seen the August code or its
-source: the system kept it from reading this repository, and the log of
-its steps shows no use of the web. RE-518 holds its brief and links its
-record. The August code and the citations are gone. Releases 0.2.0 to
-0.29.0 hold that code.
+and wrote `src/stream_layout.rs`. It was given neither the August code
+nor its source, the system kept it from reading this repository, and the
+log of its steps shows no use of the web. The August code has been public
+since 0.2.0, so it can't be shown that the model never met it in
+training; it says it did not recognise the layout. Its brief was written
+by the maintainer's agent, which had read the August code. RE-518 prints
+the brief and links a list of the agent's steps.
+
+The August code that held the layout is gone, with the citations. The
+functions from that week that say when to apply it
+(`prepare_stream_for_inflate` and the `inflate_stream_*` functions)
+stay. Releases 0.2.0 to 0.29.0 hold the August code.
 
 Two streams, `Global/History` and `Global/PartitionTable`, are shorter
 than a page in every file we have, so the rule does nothing to them and
-nothing tests it there. A search of the repository finds that analysis
-cited nowhere else. The project it belongs to is also listed as a
+nothing tests it there. A search of the repository for that project, for
+ODA and for its class names finds that analysis cited nowhere else. The
+project it belongs to is also listed as a
 possible second reader, from its README alone, in
 `research/witness-registry.json` and `docs/verification-protocol.md`.
 
