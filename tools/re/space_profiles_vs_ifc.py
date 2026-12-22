@@ -22,9 +22,13 @@ adds what an importer needs to know about rooms:
   `boundary` under those names, and `both` is area and `outline`;
 - the lowest and the highest vertex of the two bodies, within 0.01 ft: the
   base and the top of the space, so its height (`lowest and highest vertex`);
+- the two bodies' volumes and the areas of their whole surfaces, within 0.1%
+  and 1% (`body`): what the plan and the height do not show, a ceiling that
+  steps or slopes (RE-529);
 - the same counts split by what the space is (a room, an Area, a family
   instance written as a space) and where rvt-rs's outline came from (its
   stored solid, the record box, or an Area's boundary lines);
+- every pair whose volume or surface is off by more than 0.1%;
 - every pair that is off in area or outline, with the reason rvt-rs's own
   property set gives (`SpaceOutlineSource`, or the older `ProfileSource`
   and `ProfileResolved` of `RvtElementRecordGeometry`).
@@ -130,6 +134,12 @@ def height_gap(ours, revit):
     return max(abs(ours[0] - revit[0]), abs(ours[1] - revit[1]))
 
 
+def size_gap(ours, revit):
+    """The larger of the differences in volume and in surface area, each as a share
+    of Revit's."""
+    return max(abs(a - b) / b if b > 1e-9 else float("inf") for a, b in zip(ours, revit))
+
+
 def count_spaces(path):
     return len(ifcopenshell.open(path).by_type("IfcSpace"))
 
@@ -177,8 +187,9 @@ def main(argv):
         return 2
     ours_path, revit_path = args
     ours_z, revit_z = {}, {}
-    ours = plan.tops(ours_path, ["IfcSpace"], ours_z)
-    revit = plan.tops(revit_path, ["IfcSpace"], revit_z)
+    ours_size, revit_size = {}, {}
+    ours = plan.tops(ours_path, ["IfcSpace"], ours_z, ours_size)
+    revit = plan.tops(revit_path, ["IfcSpace"], revit_z, revit_size)
     ours_total, revit_total = count_spaces(ours_path), count_spaces(revit_path)
     held = sources(ours_path)
 
@@ -203,6 +214,8 @@ def main(argv):
                 "area": area,
                 "o_area": o_area,
                 "z": height_gap(ours_z.get(key), revit_z.get(other)),
+                "sizes": (ours_size[key], revit_size[other]),
+                "body": size_gap(ours_size[key], revit_size[other]),
                 "vertices": plan.spread(o_points, points),
                 "outline": plan.outline_spread(o_points, surface, points, o_surface),
                 "boundary": boundary_spread(o_surface, surface),
@@ -255,6 +268,8 @@ def main(argv):
         f"space profiles: lowest and highest vertex within 0.01 ft {n_height},"
         f" off {in_both - n_height}"
     )
+    n_body, n_body_1 = (sum(r["body"] <= share for r in rows) for share in (1e-3, 1e-2))
+    print(f"space profiles: body within 0.1% {n_body}, within 1% {n_body_1}, off {in_both - n_body_1}")
     split = collections.defaultdict(lambda: [0, 0, 0, 0, 0])
     for r in rows:
         counts = split[f"{r['kind']} {r['source'].split(':')[0]}"]
@@ -271,14 +286,23 @@ def main(argv):
             f" boundary within 0.01 ft {e}"
         )
 
-    height_split = collections.defaultdict(lambda: [0, 0])
+    height_split = collections.defaultdict(lambda: [0, 0, 0])
     for r in rows:
         counts = height_split[f"{r['kind']} {r['source'].split(':')[0]}"]
         counts[0] += 1
         counts[1] += r["z"] <= 0.01
-    for source, (n, h) in sorted(height_split.items()):
+        counts[2] += r["body"] <= 1e-3
+    for source, (n, h, b) in sorted(height_split.items()):
         label = source.replace("_", " ")
         print(f"space profiles: rvt-rs {label} height: {n}, lowest and highest vertex within 0.01 ft {h}")
+        print(f"space profiles: rvt-rs {label} body: {n}, within 0.1% {b}")
+    for r in sorted((r for r in rows if r["body"] > 1e-3), key=lambda r: (-r["body"], r["key"])):
+        (volume, surface), (revit_volume, revit_surface) = r["sizes"]
+        print(
+            f"  body {r['key']}: volume {volume:.2f} vs {revit_volume:.2f} ft3,"
+            f" surface {surface:.2f} vs {revit_surface:.2f} ft2, {r['kind']},"
+            f" rvt-rs outline from {r['source']}"
+        )
 
     off = [r for r in rows if not (area_ok(r, 1e-3) and outline_ok(r))]
     shown = sorted(off, key=lambda r: (-r["rel"], -r["outline"]))

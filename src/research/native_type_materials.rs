@@ -10,9 +10,13 @@
 //! "Counter Top w Sink Hole" take their sink's three appliance materials as
 //! well as "Counter Top". Read by name, the map holds "Counter Top" alone,
 //! Revit's set (RE-203). Geometry mapped to −1 is exported as one more
-//! material, `<Unnamed>` (RE-149).
+//! material, `<Unnamed>` (RE-149). The scan also takes for a map any count
+//! followed by a number that is a material's ElementId, and in a project made
+//! from a template those are as small as 540: `rme_advanced`'s fittings and
+//! air terminals, whose maps are all −1, were "Wood - Laminated" (RE-525).
+//! Revit 2015 to 2023 hold the same map with a 4-byte id (RE-473).
 
-use crate::native_json::element_id;
+use crate::native_json::{element_id, identifier_i64};
 use crate::{RevitFile, native_document};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -29,8 +33,7 @@ pub struct GeometryMaterials {
 /// The materials each of `types` maps its geometry to, by the type's
 /// ElementId: the values of its `m_geomTag2MaterialId` that are among
 /// `materials`, and whether any value is −1. A type whose map names none of
-/// them is left out. Errs where the native record path does not read the
-/// file's release.
+/// them is left out. Errs on a release before Revit 2015.
 pub fn geometry_materials(
     rf: &mut RevitFile,
     types: &BTreeSet<u64>,
@@ -75,6 +78,7 @@ pub fn geometry_maps(
     }
     let options = native_document::Options {
         selected_ids: types.clone(),
+        releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
     native_document::extract_graphs(rf, &options, |record| {
@@ -98,12 +102,9 @@ pub fn geometry_maps(
             ..GeometryMaterials::default()
         };
         if !map.is_empty() {
-            let all_unset = map.iter().all(|entry| {
-                entry
-                    .pointer("/second/m_id/m_id64")
-                    .and_then(crate::graph_value::Fv::as_i64)
-                    == Some(-1)
-            });
+            let all_unset = map
+                .iter()
+                .all(|entry| entry.get("second").and_then(identifier_i64) == Some(-1));
             mapped.insert(
                 record.identity.element_id,
                 GeometryMap {
@@ -113,10 +114,7 @@ pub fn geometry_maps(
             );
         }
         for entry in map {
-            let Some(id) = entry
-                .pointer("/second/m_id/m_id64")
-                .and_then(crate::graph_value::Fv::as_i64)
-            else {
+            let Some(id) = entry.get("second").and_then(identifier_i64) else {
                 continue;
             };
             if id == -1 {

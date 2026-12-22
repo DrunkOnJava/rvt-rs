@@ -132,6 +132,7 @@ pub(super) fn attach_room_outlines(
         }
     }
     let recording = rf.recording_value_sources();
+    let mut uneven = BTreeSet::new();
     for room in rooms.iter_mut() {
         let (Some(id), Some(stream)) = (room.id, element_source_stream(room)) else {
             continue;
@@ -234,6 +235,11 @@ pub(super) fn attach_room_outlines(
                 }
             }
             room.fields.extend(fields);
+            if source == prb::ROOM_OUTLINE_SOURCE_APPROXIMATE
+                || prb::solids_are_uneven(inflated.bytes(), headers, bbox)
+            {
+                uneven.insert(id);
+            }
             // RE-296: a room whose solid is a prism of that outline.
             if walk
                 && ROOM_PRISM_REVIT_VERSIONS.contains(&revit_version)
@@ -244,6 +250,7 @@ pub(super) fn attach_room_outlines(
             }
         }
     }
+    rf.remember_uneven_rooms(uneven);
 }
 
 /// Give each room whose native record holds its stored solid's faces (two

@@ -403,6 +403,19 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCVALVE",
         predefined_type: None,
     },
+    // RE-526: a duct accessory and a communication device as Revit 2019's IFC4
+    // export of a contributor's MEP project writes them, all 1,805 and all 96
+    // (#2400).
+    Mapping {
+        revit_class: "DuctAccessory",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "CommunicationDevice",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
     // RE-526: the 31 water heaters and 4 mains connections of Snowdon Towers
     // Plumbing, as Revit 2024's IFC4 export writes them.
     Mapping {

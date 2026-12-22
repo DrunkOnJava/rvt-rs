@@ -2500,13 +2500,20 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
     // them, Revit 2018's IFC2X3, writes no Revit parameter-group set on any
     // element. So none is written. RE-352: nor is a Furniture Systems
     // element's: the name of its Level parameter is not measured. RE-526: nor a
-    // pipe accessory's, plumbing equipment's or a flexible duct's.
+    // pipe or duct accessory's, plumbing equipment's, a communication device's or
+    // a flexible duct's.
     if matches!(
         ifc_type,
         "IFCCABLECARRIERSEGMENT" | "IFCCABLECARRIERFITTING"
     ) || matches!(
         decoded.class.as_str(),
-        "Gutter" | "FurnitureSystem" | "FlexDuct" | "PipeAccessory" | "PlumbingEquipment"
+        "Gutter"
+            | "FurnitureSystem"
+            | "FlexDuct"
+            | "PipeAccessory"
+            | "DuctAccessory"
+            | "PlumbingEquipment"
+            | "CommunicationDevice"
     ) {
         return None;
     }
@@ -5755,6 +5762,10 @@ pub const SAVED_MESH_NO_GRAPHICS: &str = "no_saved_graphics";
 /// [`SAVED_MESH_REFUSAL_PROPERTY`] of an element whose saved graphics decode to
 /// no surface and report nothing they could not read.
 pub const SAVED_MESH_NO_MESH: &str = "no_saved_mesh";
+
+/// [`SAVED_MESH_REFUSAL_PROPERTY`] of a room whose outline is approximate and whose
+/// saved mesh is no closed solid (RE-529).
+pub const SAVED_MESH_NOT_CLOSED: &str = "not_a_closed_solid";
 
 /// [`SAVED_MESH_REFUSAL_PROPERTY`] of an element whose saved mesh holds no
 /// triangle.
