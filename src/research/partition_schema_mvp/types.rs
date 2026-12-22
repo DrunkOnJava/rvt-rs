@@ -619,11 +619,12 @@ pub(super) fn name_sub_divisions(products: &mut [DecodedElement]) {
     }
 }
 
-/// Give each pipe, wall sweep and ramp still without a type, or a name of
-/// its own, the type its native record names
-/// ([`crate::native_element_types::system_type_names`], RE-240). Its family
-/// is then its class's system family ([`system_family`]), and a sweep's is
-/// Wall Sweep, as RE-69 names it. A wall sweep and a ramp on the releases of
+/// Give each pipe, conduit, cable tray, flexible duct, wall sweep and ramp still
+/// without a type, or a name of its own, the type its native record names
+/// ([`crate::native_element_types::system_types_in`], RE-240, RE-526). Its family
+/// is then the one its type's record tells, or its class's system family
+/// ([`system_family`]), and a sweep's is Wall Sweep, as RE-69 names it. A wall
+/// sweep and a ramp on the releases of
 /// [`SWEEP_RAMP_NATIVE_TYPE_REVIT_VERSIONS`] only (#1945).
 pub(super) fn attach_native_type_names(
     rf: &mut RevitFile,
@@ -651,7 +652,8 @@ pub(super) fn attach_native_type_names(
     // wall sweeps and ramps are kept to 2024 above, and recovery's 2015 to 2023
     // branch types its pipes before this (`attach_native_pipes`). Levels keep
     // the default releases.
-    let Ok(found) = crate::native_element_types::system_type_names_in(
+    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
+    let Ok(found) = crate::native_element_types::system_types_in(
         rf,
         &wanted,
         crate::native_document::NATIVE_RELEASES,
@@ -659,10 +661,10 @@ pub(super) fn attach_native_type_names(
         return;
     };
     for element in products.iter_mut() {
-        let Some((type_id, name)) = element.id.and_then(|id| found.get(&u64::from(id))) else {
+        let Some(named) = element.id.and_then(|id| found.get(&u64::from(id))) else {
             continue;
         };
-        let Ok(type_id) = u32::try_from(*type_id) else {
+        let Ok(type_id) = u32::try_from(named.id) else {
             continue;
         };
         element.fields.push((
@@ -672,15 +674,18 @@ pub(super) fn attach_native_type_names(
                 id: type_id,
             },
         ));
-        element
-            .fields
-            .push((TYPE_NAME_FIELD.into(), InstanceField::String(name.clone())));
+        element.fields.push((
+            TYPE_NAME_FIELD.into(),
+            InstanceField::String(named.name.clone()),
+        ));
         // A system family's name is not in the file (`system_family`); Revit's
         // exports name a wall foundation's family `Wall Foundation` (#2318).
         let family = match element.class.as_str() {
             "WallSweep" => Some("Wall Sweep"),
             "StructuralFoundation" => Some("Wall Foundation"),
-            _ => None,
+            _ => named
+                .family
+                .map(|family| localized_system_family(family, locale.as_deref())),
         };
         if let Some(family) = family {
             element.fields.push((
@@ -988,7 +993,8 @@ pub fn system_family(class: &str, has_layers: bool) -> Option<&'static str> {
 /// in Revit's own export, 28 walls, 3 floors and 1 roof, and no other
 /// system family occurs in them (RE-123). One Revit 2019 file saved in
 /// `CHS` names 2,193 walls 基本墙, 145 floors 楼板 and 9 curtain walls 幕墙
-/// in the Revit API, as its owner reports (#2397). Every other family, and
+/// in the Revit API, and the cable trays with fittings of the same owner's
+/// projects 带配件的电缆桥架, as the owner reports (#2397, #2400). Every other family, and
 /// every other locale, keeps the `ENU` name [`system_family`] gives, which is
 /// what the `ENU` files measure.
 pub fn localized_system_family(family: &'static str, locale: Option<&str>) -> &'static str {
@@ -999,6 +1005,7 @@ pub fn localized_system_family(family: &'static str, locale: Option<&str>) -> &'
         (Some("CHS"), "Basic Wall") => "基本墙",
         (Some("CHS"), "Floor") => "楼板",
         (Some("CHS"), "Curtain Wall") => "幕墙",
+        (Some("CHS"), "Cable Tray with Fittings") => "带配件的电缆桥架",
         _ => family,
     }
 }

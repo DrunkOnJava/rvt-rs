@@ -227,6 +227,9 @@ pub(crate) fn is_distribution_element(ifc_type: &str) -> bool {
                 | "IFCLIGHTFIXTURE"
                 | "IFCELECTRICAPPLIANCE"
                 | "IFCALARM"
+                | "IFCVALVE"
+                | "IFCCABLECARRIERSEGMENT"
+                | "IFCCABLECARRIERFITTING"
         )
 }
 
@@ -1443,6 +1446,8 @@ pub fn append_typed_production_elements(
                         );
                     }
                 }
+                // A flexible duct has the same two; where they are is not read.
+                "FlexDuct" => curve_ends.push((entity_index, id, "DUCT")),
                 "Pipe" => {
                     curve_ends.push((entity_index, id, "PIPE"));
                     let flows = crate::partition_schema_mvp::pipe_flow_directions_from_fields(
@@ -2440,13 +2445,15 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
     // gutter's Level parameter are not measured: the one export that holds
     // them, Revit 2018's IFC2X3, writes no Revit parameter-group set on any
     // element. So none is written. RE-352: nor is a Furniture Systems
-    // element's: the name of its Level parameter is not measured.
+    // element's: the name of its Level parameter is not measured. RE-526: nor a
+    // pipe accessory's or a flexible duct's.
     if matches!(
         ifc_type,
         "IFCCABLECARRIERSEGMENT" | "IFCCABLECARRIERFITTING"
-    ) || decoded.class == "Gutter"
-        || decoded.class == "FurnitureSystem"
-    {
+    ) || matches!(
+        decoded.class.as_str(),
+        "Gutter" | "FurnitureSystem" | "FlexDuct" | "PipeAccessory"
+    ) {
         return None;
     }
     let text = |wanted: &str| {

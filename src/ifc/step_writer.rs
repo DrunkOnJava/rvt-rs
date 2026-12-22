@@ -428,6 +428,9 @@ fn type_entity_for(ifc_upper: &str, predefined: Option<&str>) -> Option<(String,
         | "IFCSANITARYTERMINAL"
         | "IFCWASTETERMINAL"
         | "IFCFIRESUPPRESSIONTERMINAL"
+        | "IFCCABLECARRIERSEGMENT"
+        | "IFCCABLECARRIERFITTING"
+        | "IFCVALVE"
         | "IFCSOLARDEVICE"
         | "IFCTRANSPORTELEMENT"
         | "IFCGEOGRAPHICELEMENT" => pt,
@@ -812,6 +815,9 @@ fn revit_ifc_type_entity_name(step_name: &str) -> Option<&'static str> {
         "IFCSANITARYTERMINALTYPE" => "IfcSanitaryTerminalType",
         "IFCWASTETERMINALTYPE" => "IfcWasteTerminalType",
         "IFCFIRESUPPRESSIONTERMINALTYPE" => "IfcFireSuppressionTerminalType",
+        "IFCCABLECARRIERSEGMENTTYPE" => "IfcCableCarrierSegmentType",
+        "IFCCABLECARRIERFITTINGTYPE" => "IfcCableCarrierFittingType",
+        "IFCVALVETYPE" => "IfcValveType",
         "IFCSOLARDEVICETYPE" => "IfcSolarDeviceType",
         "IFCTRANSPORTELEMENTTYPE" => "IfcTransportElementType",
         "IFCGEOGRAPHICELEMENTTYPE" => "IfcGeographicElementType",
