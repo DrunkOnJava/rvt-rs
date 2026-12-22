@@ -812,7 +812,11 @@ files and Core Interior every window and lamp Revit draws with both kinds, and
 cent of the see-through area Revit's own export gives them; the housing's doors
 read 9 of 17, its 7 UO-5 doors being record boxes whose saved graphics pass the
 default graph value budget. The IFC export is unchanged
-(`reports/element-framing/RE-500-glass-parts.md`).
+(`reports/element-framing/RE-500-glass-parts.md`). **RE-546 (2026-12-22, contributed
+by WallanceLee)** does the same on Revit 2019 and 2020, where `--saved-meshes` draws such
+an element from its saved mesh: on two projects all 59 windows, 8 doors and 9 lamps read
+within 1 per cent
+(`reports/element-framing/RE-546-saved-face-styles-2019-2020.md`).
 **RE-509 (2026-12-06)** writes a railing whose saved mesh is not drawn with
 no body, where it was its record box: the 8 such railings measured (the BIM4LCA
 office's `KAI-6`, the R2025 spiral stair's 2, Snowdon Towers Architectural's 5)
