@@ -402,7 +402,7 @@ pub(super) fn attach_unnamed_materials(
 /// Give each family instance that has a Structural Material of its own that one, in place of
 /// its type's, where its type draws in nothing else
 /// ([`crate::native_instance_materials::structural_types`], RE-547): Revit's exports write
-/// it for 1,446 of 1,446 such elements of five projects. A wall foundation is given its
+/// it for 1,471 of 1,471 such elements of six projects. A wall foundation is given its
 /// type's.
 pub(super) fn attach_structural_materials(
     rf: &mut RevitFile,
