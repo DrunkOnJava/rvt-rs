@@ -443,7 +443,7 @@ pub const MAPPINGS: &[Mapping] = &[
     },
     // RE-524, #2401: a site family whose own "Export to IFC As" and its type's
     // name no entity. Autodesk's exporter writes such a one as this from
-    // `IFC_v26.4.0` on (`ExporterUtil.OverrideExportTypeForSites`, CLEANROOM.md
+    // `IFC_v26.1.0` on (`ExporterUtil.OverrideExportTypeForSites`, CLEANROOM.md
     // source 5). Revit 2024's wrote it as a further `IfcSite` contained in a
     // storey, which IFC4 forbids (`IfcRelContainedInSpatialStructure`, WR31).
     Mapping {
