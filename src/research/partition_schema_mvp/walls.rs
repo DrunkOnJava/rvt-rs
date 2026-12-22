@@ -63,8 +63,8 @@ pub fn wall_top_cutters_from_fields(fields: &[(String, InstanceField)]) -> Vec<u
         .unwrap_or_default()
 }
 
-/// The ElementIds [`WALL_CUT_BY_FIELD`] records: the elements joined to a wall
-/// that take their volume out of it (RE-522). Empty where it holds none.
+/// The ElementIds [`WALL_CUT_BY_FIELD`] records: the elements the cut pairs of a
+/// wall's own record name (RE-522). Empty where it holds none.
 pub fn wall_cut_by_from_fields(fields: &[(String, InstanceField)]) -> Vec<u32> {
     fields
         .iter()
@@ -1225,7 +1225,7 @@ pub(super) fn attach_wall_layers(
             wall.fields
                 .push((WALL_TOP_JOINED_FIELD.into(), InstanceField::Bool(*joined)));
         }
-        // RE-522: the elements joined to it that take their volume out of it.
+        // RE-522: the elements its own cut pairs name.
         let cut_by: Vec<InstanceField> = wall
             .id
             .and_then(|id| native.get(&u64::from(id)))

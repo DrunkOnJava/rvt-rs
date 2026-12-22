@@ -1,11 +1,12 @@
 //! Walls cut by the columns joined to them (RE-522).
 //!
-//! Where a wall and a column that are joined share a volume, Revit's export takes
-//! it out of one of the two. `RevitFile::wall_columns` holds the pairs in which
-//! the wall gives way. rvt-rs draws a wall from its line, its joins and its layers,
-//! which run on through such a column, so this step takes the column's body out of
-//! the wall's: an end inside the column stops at the column's face, every layer
-//! alike, and a wall the column stands in is in two parts.
+//! Where a wall's own record holds a cut pair with a column, Revit's export takes
+//! the volume the two share out of the wall
+//! ([`crate::native_walls::NativeWall::cut_by`]). `RevitFile::wall_columns` holds
+//! those pairs. rvt-rs draws a wall from its line, its joins and its layers, which
+//! run on through such a column, so this step takes the column's body out of the
+//! wall's: an end inside the column stops at the column's face, every layer alike,
+//! and a wall the column stands in is in two parts.
 //!
 //! It runs after the saved-mesh pass, on what that pass leaves drawn: a wall that
 //! stands where its mesh does already ends at the column, and the two bodies share
