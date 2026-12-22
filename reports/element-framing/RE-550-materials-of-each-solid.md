@@ -61,7 +61,16 @@ Of the family elements that aren't parts of a curtain wall, all but one of those
 
 No element that had Revit's materials has others now, but for the 11 roofs of RE-548 that Revit splits into pieces.
 
-FULLRUN
+The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51089131523)) scores the elements that Revit gives materials:
+
+| models | elements | before | after |
+|---|---:|---:|---:|
+| 42 reference models, some of them among the 19 | 54,609 | 50,185 | 54,421 |
+| 18 held-out models, scored as counts and never looked at | 3,918 | 3,127 | 3,797 |
+
+None of the 60 has fewer than before. On Vitoria the run counts 54 as different that aren't: Revit 2018's exporter writes ` <Unnamed>`, with a space in front. `element_materials_vs_ifc.py` drops the space from this change on, and Vitoria's are 546 of 546.
+
+Every material that Revit's exports style has Revit's colour and transparency there, 867 of 867, where 834 had.
 
 An export takes as long as before, and more memory: on the BIM4LCA office 1,350 MB at its peak, where it was 1,120.
 
