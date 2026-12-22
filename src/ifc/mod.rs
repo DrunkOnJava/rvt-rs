@@ -3007,6 +3007,8 @@ fn revit_model_global_ids(
     // (B72). An instance that uses its own geometry has no original symbol;
     // its type, a door's too, is a sub-element of it (`InstanceAsType`).
     let mut doors_and_windows: std::collections::BTreeSet<u32> = Default::default();
+    // RE-545: a family written as a covering, a stair or a slab keeps its one type.
+    let mut of_one_type: std::collections::BTreeSet<u32> = Default::default();
     // The doors and windows set in a host: RE-167 says only that a door with
     // no host is not flipped.
     let mut hosted: std::collections::BTreeSet<u32> = Default::default();
@@ -3020,6 +3022,11 @@ fn revit_model_global_ids(
         else {
             continue;
         };
+        if revit_version < 2024
+            && matches!(ifc_type.as_str(), "IFCCOVERING" | "IFCSTAIR" | "IFCSLAB")
+        {
+            of_one_type.extend(tag.parse::<u32>());
+        }
         if ifc_type != "IFCDOOR" && ifc_type != "IFCWINDOW" {
             continue;
         }
@@ -3031,6 +3038,9 @@ fn revit_model_global_ids(
         }
     }
     for (element, original) in element_original_symbols {
+        if of_one_type.contains(element) {
+            continue;
+        }
         if *original == crate::partition_schema_mvp::INSTANCE_GEOMETRY {
             if let Some(global_id) = ids.get(element).and_then(|own| {
                 crate::revit_global_ids::sub_element_global_id(own, INSTANCE_AS_TYPE)
@@ -3042,7 +3052,13 @@ fn revit_model_global_ids(
         let Some(global_id) = ids.get(original) else {
             continue;
         };
-        if doors_and_windows.contains(element) {
+        if doors_and_windows.contains(element) && revit_version < 2024 {
+            // RE-545: before 2024 the symbol that draws a door or window is of one side
+            // already, and its type a sub-element of it.
+            let style = crate::revit_global_ids::sub_element_global_id(global_id, DOOR_STYLE);
+            out.element_types
+                .extend(style.map(|style| (*element, style)));
+        } else if doors_and_windows.contains(element) {
             // A hosted door whose flip was not read (its host's frame or its
             // facing) gets no Revit GlobalId for its type rather than one
             // hashed with a guessed flip; the writer derives one (#1947).
@@ -3065,6 +3081,11 @@ fn revit_model_global_ids(
 /// revit-ifc's sub-element index for a family instance written as its own
 /// type (`IFCFamilyInstanceSubElements.InstanceAsType`).
 const INSTANCE_AS_TYPE: u16 = 2048;
+
+/// revit-ifc's sub-element index for the type of a door or window
+/// (`IFCDoorSubElements.DoorStyle`, `IFCWindowSubElements.WindowStyle`), up to its 22.5
+/// and in its 23.1. Its later versions hash the type's GlobalId (`door_type_global_id`).
+const DOOR_STYLE: u16 = 21;
 
 /// How far, in feet, a cut solid's corner may lie from its plan footprint's
 /// and its ends from the host's faces (#824).
