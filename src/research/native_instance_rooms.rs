@@ -204,7 +204,7 @@ pub fn own_points(
 /// A room's or an MEP space's solid, model feet.
 #[derive(Debug, Clone)]
 pub struct RoomSolid {
-    pub id: u64,
+    pub id: u32,
     shape: Shape,
     low: [f64; 3],
     high: [f64; 3],
@@ -220,7 +220,7 @@ enum Shape {
 
 impl RoomSolid {
     /// The room of `outline` from `bottom` to `top`, for one whose saved solid isn't read.
-    pub fn prism(id: u64, outline: PlanProfile, bottom: f64, top: f64) -> Option<Self> {
+    pub fn prism(id: u32, outline: PlanProfile, bottom: f64, top: f64) -> Option<Self> {
         let [low_x, low_y, high_x, high_y] = outline.plan_extent_feet()?;
         Some(Self {
             id,
@@ -321,8 +321,9 @@ pub fn room_solids(rf: &mut RevitFile, rooms: &BTreeSet<u64>) -> anyhow::Result<
                 high[axis] = high[axis].max(corner[axis]);
             }
         }
-        (!triangles.is_empty()).then_some(RoomSolid {
-            id: element.identity.element_id,
+        (!triangles.is_empty()).then_some(())?;
+        Some(RoomSolid {
+            id: u32::try_from(element.identity.element_id).ok()?,
             shape: Shape::Mesh(triangles),
             low,
             high,
