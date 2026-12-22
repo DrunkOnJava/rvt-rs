@@ -463,6 +463,7 @@ impl Extrusion {
                 overall_depth_feet,
                 web_thickness_feet,
                 flange_thickness_feet,
+                fillet_radius_feet: None,
             }),
         }
     }
@@ -728,15 +729,19 @@ pub enum ProfileDef {
     ///   faces (local Y span).
     /// - `web_thickness_feet` is the web's thickness.
     /// - `flange_thickness_feet` is the (constant) flange thickness.
+    /// - `fillet_radius_feet` is the radius of the arcs between the web and
+    ///   the flanges, `None` where they meet square or it is not known.
     ///
-    /// All four values map directly onto the IFC4 attribute names
+    /// The values map directly onto the IFC4 attribute names
     /// `OverallWidth`, `OverallDepth`, `WebThickness`,
-    /// `FlangeThickness`.
+    /// `FlangeThickness` and `FilletRadius`.
     IShape {
         overall_width_feet: f64,
         overall_depth_feet: f64,
         web_thickness_feet: f64,
         flange_thickness_feet: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fillet_radius_feet: Option<f64>,
     },
     /// `IFCTShapeProfileDef` — structural tee.
     TShape {

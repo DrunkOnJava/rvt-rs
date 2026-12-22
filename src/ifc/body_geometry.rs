@@ -494,26 +494,46 @@ pub fn profile_rings(profile: &ProfileDef) -> Option<(Ring, Vec<Ring>)> {
             overall_depth_feet: d,
             web_thickness_feet: tw,
             flange_thickness_feet: tf,
+            fillet_radius_feet,
         } => {
             positive(&[*w, *d, *tw, *tf]).then_some(())?;
             let (x, y, t, f) = (w / 2.0, d / 2.0, tw / 2.0, *tf);
-            (
-                vec![
-                    (-x, -y),
-                    (x, -y),
-                    (x, -y + f),
-                    (t, -y + f),
-                    (t, y - f),
-                    (x, y - f),
-                    (x, y),
-                    (-x, y),
-                    (-x, y - f),
-                    (-t, y - f),
-                    (-t, -y + f),
-                    (-x, -y + f),
-                ],
-                Vec::new(),
-            )
+            let r = fillet_radius_feet
+                .filter(|r| positive(&[*r]) && t + r <= x && f + r <= y)
+                .unwrap_or(0.0);
+            // Where the web meets a flange, on the side of `right` and `up`
+            // (1 or -1 each): the square corner, or the arc that rounds it, in
+            // the order the ring runs.
+            let corner = |right: f64, up: f64| -> Ring {
+                if r == 0.0 {
+                    return vec![(right * t, up * (y - f))];
+                }
+                let steps = CIRCLE_SEGMENTS.div_ceil(4);
+                let first = match (right > 0.0, up > 0.0) {
+                    (true, false) => 3.0,
+                    (true, true) => 2.0,
+                    (false, true) => 1.0,
+                    (false, false) => 0.0,
+                };
+                (0..=steps)
+                    .map(|i| {
+                        let quarter = first - i as f64 / steps as f64;
+                        let angle = quarter * std::f64::consts::FRAC_PI_2;
+                        (
+                            right * (t + r) + r * angle.cos(),
+                            up * (y - f - r) + r * angle.sin(),
+                        )
+                    })
+                    .collect()
+            };
+            let mut ring = vec![(-x, -y), (x, -y), (x, -y + f)];
+            ring.extend(corner(1.0, -1.0));
+            ring.extend(corner(1.0, 1.0));
+            ring.extend([(x, y - f), (x, y), (-x, y), (-x, y - f)]);
+            ring.extend(corner(-1.0, 1.0));
+            ring.extend(corner(-1.0, -1.0));
+            ring.push((-x, -y + f));
+            (ring, Vec::new())
         }
         ProfileDef::TShape {
             overall_depth_feet: d,

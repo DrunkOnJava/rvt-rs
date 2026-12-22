@@ -233,12 +233,14 @@ pub const DOOR_ROUGH_HEIGHT_TOLERANCE_FEET: f64 = 1e-3;
 /// Towers every door Revit cuts at its rough opening has a body that tall,
 /// and every other door a body its frame's height instead.
 /// Fields carrying a beam's I section from its type (RE-103): flange
-/// width, overall depth, web thickness and flange thickness, feet.
-pub const BEAM_I_SECTION_FIELDS: [&str; 4] = [
+/// width, overall depth, web thickness, flange thickness and the radius of the
+/// fillets between web and flanges (RE-519), feet.
+pub const BEAM_I_SECTION_FIELDS: [&str; 5] = [
     "m_i_section_width",
     "m_i_section_depth",
     "m_i_section_web",
     "m_i_section_flange",
+    "m_i_section_fillet",
 ];
 
 /// Fields carrying a hollow-section column's outside width and height, wall

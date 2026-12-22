@@ -201,6 +201,8 @@ mod space_containment;
 mod space_types;
 #[path = "../spatial_property_sets.rs"]
 mod spatial_property_sets;
+#[path = "../steel_sections.rs"]
+mod steel_sections;
 #[path = "../stream_layout.rs"]
 mod stream_layout;
 #[path = "../support_matrix.rs"]
