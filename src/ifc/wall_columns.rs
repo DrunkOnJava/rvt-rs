@@ -216,11 +216,13 @@ fn corners_round(points: Vec<Point2>) -> Ring {
 /// in the form a wall under a floor in part has (RE-320).
 fn wall_prisms(body: &Extrusion, solid: Option<&SolidShape>) -> Option<Vec<Prism>> {
     let prism = |ring: Ring, low: f64, height: f64| {
-        (ring.len() >= 3 && low.is_finite() && height.is_finite() && height > 0.0).then(|| Prism {
-            ring,
-            low,
-            high: low + height,
-        })
+        (ring.len() >= 3 && low.is_finite() && height.is_finite() && height > 0.0).then_some(
+            Prism {
+                ring,
+                low,
+                high: low + height,
+            },
+        )
     };
     let outline = |profile: &ProfileDef| {
         let (outer, holes) = profile_rings(profile)?;
