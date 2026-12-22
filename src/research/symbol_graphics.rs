@@ -154,6 +154,21 @@ pub struct Primitive {
     /// A nested instance: its symbol and its placement in this symbol's
     /// frame.
     pub instance: Option<NestedInstance>,
+    /// An arc's circle and the axes its parameter turns from, which its
+    /// points don't tell (RE-542).
+    pub arc: Option<Arc>,
+}
+
+/// The circle an arc lies on, in the symbol's frame:
+/// `center + radius cos t x + radius sin t y`, for `t` in `range`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Arc {
+    pub center: [f64; 3],
+    pub x: [f64; 3],
+    pub y: [f64; 3],
+    pub radius: f64,
+    /// `m_endParams`; a whole circle's are as stored.
+    pub range: [f64; 2],
 }
 
 /// A nested family instance.
@@ -301,7 +316,7 @@ pub fn decode(graph: &ObjectGraph) -> SymbolGraphics {
         },
         conditions: HashMap::new(),
         chains: HashMap::from([(Vec::new(), 0)]),
-        solids: HashSet::new(),
+        walked: HashSet::new(),
     };
     if !graph.objects.is_empty() {
         walk.visit(0, &[], IDENTITY, 0, false, false);
@@ -315,8 +330,9 @@ struct Walk<'a> {
     /// Condition objects already in `out.conditions`, by object index.
     conditions: HashMap<usize, u32>,
     chains: HashMap<Vec<u32>, u32>,
-    /// Solids already read: a `Geometry` reached twice is read once.
-    solids: HashSet<usize>,
+    /// Objects already walked. Each is drawn once, where it is first met: a damaged file
+    /// may name one from many others, and its drawing would then never end.
+    walked: HashSet<usize>,
 }
 
 impl Walk<'_> {
@@ -394,6 +410,10 @@ impl Walk<'_> {
             self.note(index, "nesting limit");
             return;
         }
+        if !self.walked.insert(index) {
+            self.note(index, "met again");
+            return;
+        }
         let object = &self.graph.objects[index];
         let class = object.class_name.as_str();
         let flags = object.fields["m_GInfo"]["m_flags"].as_u64().unwrap_or(0);
@@ -412,9 +432,7 @@ impl Walk<'_> {
                 return;
             }
             "Geometry" => {
-                if self.solids.insert(index) {
-                    self.solid(index, &chain, matrix, not_printed, embedded);
-                }
+                self.solid(index, &chain, matrix, not_printed, embedded);
                 return;
             }
             "GInstance" => {
@@ -457,6 +475,7 @@ impl Walk<'_> {
             faces: [0, 0],
             faces_unread: 0,
             instance: None,
+            arc: None,
         }
     }
 
@@ -482,6 +501,9 @@ impl Walk<'_> {
             .extend(points.into_iter().map(|p| apply(&matrix, p)));
         let mut primitive = self.primitive(kind, index, chain, not_printed, embedded);
         primitive.points = [start, self.out.points.len() as u32];
+        if kind == PrimitiveKind::Arc {
+            primitive.arc = arc(&self.graph.objects[index].fields, &matrix);
+        }
         self.out.primitives.push(primitive);
     }
 
@@ -576,6 +598,9 @@ impl Walk<'_> {
 fn curve_points(class: &str, f: &Fv) -> Option<(PrimitiveKind, Vec<[f64; 3]>)> {
     let ends = f["m_endParams"].as_array()?;
     let (t0, t1) = (ends.first()?.as_f64()?, ends.get(1)?.as_f64()?);
+    if !(t0.is_finite() && t1.is_finite()) {
+        return None;
+    }
     if class == "GLine" {
         let o = vector(&f["m_origin"])?;
         let d = vector(&f["m_dirVec"])?;
@@ -589,8 +614,9 @@ fn curve_points(class: &str, f: &Fv) -> Option<(PrimitiveKind, Vec<[f64; 3]>)> {
     } else {
         t1
     };
-    // An empty range, or one that is not a number.
-    if a1.partial_cmp(&a0) != Some(std::cmp::Ordering::Greater) {
+    // An empty range, or one of more than a whole turn, which no curve needs and whose
+    // samples would have no bound.
+    if a1 <= a0 || a1 - a0 > 2.0 * std::f64::consts::PI + 1e-6 {
         return None;
     }
     let c = vector(&f["m_center"])?;
@@ -622,6 +648,35 @@ fn curve_points(class: &str, f: &Fv) -> Option<(PrimitiveKind, Vec<[f64; 3]>)> {
     Some((kind, points))
 }
 
+/// A `GArc`'s circle and axes, placed by `matrix`.
+fn arc(fields: &Fv, matrix: &Transform) -> Option<Arc> {
+    let ends = fields["m_endParams"].as_array()?;
+    let radius = fields["m_radius"].as_f64()?;
+    if !(radius.is_finite() && radius > 0.0) {
+        return None;
+    }
+    let center = vector(&fields["m_center"])?;
+    let at = apply(matrix, center);
+    let turned = |axis: [f64; 3]| {
+        let end = apply(
+            matrix,
+            [
+                center[0] + axis[0],
+                center[1] + axis[1],
+                center[2] + axis[2],
+            ],
+        );
+        [end[0] - at[0], end[1] - at[1], end[2] - at[2]]
+    };
+    Some(Arc {
+        center: at,
+        x: turned(vector(&fields["m_xVec"])?),
+        y: turned(vector(&fields["m_yVec"])?),
+        radius,
+        range: [ends.first()?.as_f64()?, ends.get(1)?.as_f64()?],
+    })
+}
+
 /// An `ElementId`'s value, either width; `None` where negative.
 fn id(value: &Fv) -> Option<u64> {
     let inner = &value["m_id"];
@@ -638,7 +693,8 @@ fn vector(value: &Fv) -> Option<[f64; 3]> {
     if items.len() != 3 {
         return None;
     }
-    Some([items[0].as_f64()?, items[1].as_f64()?, items[2].as_f64()?])
+    let vector = [items[0].as_f64()?, items[1].as_f64()?, items[2].as_f64()?];
+    vector.iter().all(|v| v.is_finite()).then_some(vector)
 }
 
 /// `m_Trf`: `m_3x3` rows and `m_or`.

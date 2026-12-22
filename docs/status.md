@@ -1574,6 +1574,12 @@ RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elemen
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
+**RE-542 (2026-12-22)** gives a door type the `OperationType` Revit's export gives it, such
+as `SINGLE_SWING_LEFT`. rvt-rs wrote `NOTDEFINED` on every one. In ten files with
+Revit's exports all 859 doors whose operation those say have it, and none has one they
+don't say. Whole turns and double doors that swing both ways are left `NOTDEFINED`, since
+no export at hand holds one (`reports/element-framing/RE-542-door-operations.md`).
+
 **RE-541 (2026-12-22)** writes each HVAC zone as an `IfcZone` that groups its MEP spaces.
 On `rme_basic` and `rme_advanced` all 51 zones of each have Revit's GlobalId, name, spaces
 and property values. Both are one building. Revit 2027 keeps its zones another way, and
