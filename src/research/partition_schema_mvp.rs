@@ -184,6 +184,7 @@ pub fn recover_partition_schema_mvp(
     // decodes on top of records is read. ---
     if crate::partition_element_records_2023::is_32bit_release(revit_version) {
         let references = recover_2023_records(rf, revit_version, &mut out, &mut wall_reads);
+        without_spaces_bounded_by_links(rf, &mut out.rooms);
         attach_room_outlines(rf, revit_version, &mut out.rooms);
         // --- Pipes' types and centrelines, from their own native record
         // (RE-370) ---
@@ -224,6 +225,8 @@ pub fn recover_partition_schema_mvp(
         resolve_base_constraint_levels(revit_version, &level_elevations, &mut record_backed);
         resolve_base_at_level(&level_elevations, &mut record_backed);
         resolve_remaining_levels(&level_elevations, &mut record_backed);
+        // --- Stairs' runs, landings, supports and railings under them (RE-534) ---
+        attach_stair_members(rf, &mut out.products);
         // --- Curtain walls, their parts and those parts' axes (RE-46, RE-106,
         // RE-366), then doors and windows in the nearest wall that is not a
         // curtain wall (#439) ---
@@ -380,6 +383,10 @@ pub fn recover_partition_schema_mvp(
         // names 2023's; wall sweeps and ramps stay on 2024 alone (#1945) and
         // pipes are typed above. ---
         attach_native_type_names(rf, revit_version, &mut out.products);
+        // --- Building pads typed in their own record (RE-534) ---
+        attach_native_type_names(rf, revit_version, &mut out.slabs);
+        // --- Stairs and their parts named and typed (RE-534) ---
+        attach_old_stair_names(rf, &references, &mut out.products);
         // --- Electrical equipment named by its panel name (RE-535) ---
         attach_electrical_equipment_names(rf, &mut out.products);
         // --- A Structural Foundations element's class, from its native
@@ -470,6 +477,8 @@ pub fn recover_partition_schema_mvp(
     // floor-to-ceiling extent, a number, a name and a host Level, none
     // of which a partition *string* can supply.
     out.rooms = rooms_from_partition_category_records(rf, revit_version, &level_ids)?;
+    // An MEP space that a linked model bounds is left out (RE-528).
+    without_spaces_bounded_by_links(rf, &mut out.rooms);
     // Their outlines from the faces of their stored solids (RE-101).
     attach_room_outlines(rf, revit_version, &mut out.rooms);
     // Their heights from their native records (RE-255).

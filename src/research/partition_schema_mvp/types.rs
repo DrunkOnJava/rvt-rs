@@ -619,9 +619,9 @@ pub(super) fn name_sub_divisions(products: &mut [DecodedElement]) {
     }
 }
 
-/// Give each pipe, conduit, cable tray, flexible duct, wall sweep and ramp still
-/// without a type, or a name of its own, the type its native record names
-/// ([`crate::native_element_types::system_types_in`], RE-240, RE-526). Its family
+/// Give each pipe, conduit, cable tray, flexible duct, wall sweep, ramp, railing and
+/// building pad still without a type, or a name of its own, the type its native record
+/// names ([`crate::native_element_types::system_types_in`], RE-240, RE-526, RE-534). Its family
 /// is then the one its type's record tells, or its class's system family
 /// ([`system_family`]), and a sweep's is Wall Sweep, as RE-69 names it. A wall
 /// sweep and a ramp on the releases of
