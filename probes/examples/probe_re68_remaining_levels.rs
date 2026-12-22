@@ -29,7 +29,7 @@
 //!     MODEL.rvt > rows.tsv
 
 use rvt::RevitFile;
-use rvt::research::element_record_level_refs::{storey_at_base, named_levels};
+use rvt::research::element_record_level_refs::{named_levels, storey_at_base};
 use rvt::research::partition_element_records as per;
 use std::collections::{BTreeMap, BTreeSet};
 
