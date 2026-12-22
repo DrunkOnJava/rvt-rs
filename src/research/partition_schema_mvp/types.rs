@@ -589,6 +589,36 @@ pub(super) fn attach_wall_sweep_types(
     }
 }
 
+/// Name each sub-division of a toposolid as Revit's export does (RE-524):
+/// `Sub-Division:<ElementId>`. A sub-division is a toposolid with no type whose
+/// record names the one it divides.
+pub(super) fn name_sub_divisions(products: &mut [DecodedElement]) {
+    let toposolids: BTreeSet<u32> = products
+        .iter()
+        .filter(|element| element.class == "Toposolid")
+        .filter_map(|element| element.id)
+        .collect();
+    for element in products.iter_mut() {
+        let Some(id) = element.id.filter(|id| toposolids.contains(id)) else {
+            continue;
+        };
+        let typed = element
+            .fields
+            .iter()
+            .any(|(name, _)| name == TYPE_ID_FIELD || name == TYPE_NAME_FIELD);
+        let divides =
+            element_ids_field(element, crate::element_record_level_refs::REFERENCES_FIELD)
+                .iter()
+                .any(|named| toposolids.contains(named));
+        if !typed && divides {
+            element.fields.push((
+                ELEMENT_NAME_FIELD.into(),
+                InstanceField::String(format!("{SUB_DIVISION_NAME}:{id}")),
+            ));
+        }
+    }
+}
+
 /// Give each pipe, wall sweep and ramp still without a type, or a name of
 /// its own, the type its native record names
 /// ([`crate::native_element_types::system_type_names`], RE-240). Its family

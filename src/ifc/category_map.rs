@@ -1159,6 +1159,13 @@ const PREDEFINED_TYPE_ENUMERATORS: &[(&str, &[&str])] = &[
             "NOTDEFINED",
         ],
     ),
+    // RE-524: the site families and toposolids of the BIM4LCA terrain files, which
+    // their categories map to it, take their own as the elements a value redirects
+    // to it do.
+    (
+        "IFCGEOGRAPHICELEMENT",
+        &["TERRAIN", "USERDEFINED", "NOTDEFINED"],
+    ),
     (
         "IFCRAILING",
         &[
@@ -1234,10 +1241,6 @@ const OVERRIDE_ONLY_ENUMERATORS: &[(&str, &[&str])] = &[
             "USERDEFINED",
             "NOTDEFINED",
         ],
-    ),
-    (
-        "IFCGEOGRAPHICELEMENT",
-        &["TERRAIN", "USERDEFINED", "NOTDEFINED"],
     ),
 ];
 

@@ -92,6 +92,12 @@ pub const SAVED_MESH_BODY_SOURCE: &str = "saved_graphics_mesh";
 /// not drawn.
 pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
 
+/// `BodySource` of a toposolid or a sub-division of one written with no body
+/// (RE-524), for the reason a railing is ([`RAILING_NO_BODY_SOURCE`]): on the
+/// BIM4LCA terrain files the box around the largest holds 2.5 times Revit's body of
+/// it, and the box around a thin sub-division up to 16,000 times.
+pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
+
 /// The record property that says where the ends of a beam drawn along its line
 /// come from, on one whose ends are not its line's: [`SAVED_MESH_BODY_SOURCE`],
 /// where Revit cut the beam at its joins, or ran it past its line (#1839).
@@ -104,9 +110,15 @@ pub const BEAM_ENDS_SOURCE_PROPERTY: &str = "BodyEndsSource";
 /// (`ProfileRoof` for a footprint roof, RE-76) names for only some roofs.
 pub const REDIRECTED_ROOF_PROPERTY: &str = "RedirectedRoof";
 
-/// RE-443: only duct fittings meet the measured native-reference body bound.
+/// The categories a whole mesh with a collapsed ruled patch is drawn for: duct
+/// fittings, which meet the measured native-reference body bound (RE-443), and
+/// toposolids, held to Revit's own export (RE-524).
+const COLLAPSED_RULED_CATEGORIES: [i64; 2] = [
+    crate::partition_element_records::OST_DUCT_FITTING,
+    crate::partition_element_records::OST_TOPOSOLID,
+];
 const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
-    "collapsed ruled profile outside the measured duct fittings";
+    "collapsed ruled profile outside the measured duct fittings and toposolids";
 
 /// How far above its base a wall's saved mesh must start, and below its top,
 /// for [`attach_scoped_with_control`] to draw a wall that embeds a curtain
@@ -281,6 +293,30 @@ pub fn note_not_offered(model: &mut IfcModel, why: &str) -> usize {
 /// storey, its stair and its properties; its `BodySource` becomes
 /// [`RAILING_NO_BODY_SOURCE`]. Returns how many railings lost their box.
 pub fn withhold_railing_boxes(model: &mut IfcModel) -> usize {
+    withhold_boxes(model, RAILING_NO_BODY_SOURCE, |ifc_type, _| {
+        ifc_type == "IFCRAILING"
+    })
+}
+
+/// RE-524: the same for a toposolid or a sub-division of one, whose record box
+/// would bury what stands on it ([`TOPOSOLID_NO_BODY_SOURCE`]).
+pub fn withhold_toposolid_boxes(rf: &crate::RevitFile, model: &mut IfcModel) -> usize {
+    let categories = rf.walked_builtin_categories();
+    withhold_boxes(model, TOPOSOLID_NO_BODY_SOURCE, |_, tag| {
+        tag.and_then(|tag| tag.parse::<u32>().ok())
+            .and_then(|id| categories.get(&id).copied().flatten())
+            == Some(crate::partition_element_records::OST_TOPOSOLID)
+    })
+}
+
+/// Take the body off every element `of` picks, by its entity and its `Tag`, that
+/// is still drawn as its record box, its `BodySource` becoming `source`. Returns
+/// how many lost their box.
+fn withhold_boxes(
+    model: &mut IfcModel,
+    source: &str,
+    of: impl Fn(&str, Option<&str>) -> bool,
+) -> usize {
     let mut withheld = 0;
     for entity in &mut model.entities {
         let IfcEntity::BuildingElement {
@@ -289,25 +325,26 @@ pub fn withhold_railing_boxes(model: &mut IfcModel) -> usize {
             solid_shape,
             representation_map_index,
             property_set: Some(set),
+            type_guid,
             ..
         } = entity
         else {
             continue;
         };
-        if ifc_type != "IFCRAILING" || (extrusion.is_none() && solid_shape.is_none()) {
+        if !of(ifc_type, type_guid.as_deref()) || (extrusion.is_none() && solid_shape.is_none()) {
             continue;
         }
-        let Some(source) = set
+        let Some(held) = set
             .properties
             .iter_mut()
             .find(|property| property.name == "BodySource")
         else {
             continue;
         };
-        if !matches!(&source.value, PropertyValue::Text(text) if text == RECORD_BBOX_BODY_SOURCE) {
+        if !matches!(&held.value, PropertyValue::Text(text) if text == RECORD_BBOX_BODY_SOURCE) {
             continue;
         }
-        source.value = PropertyValue::Text(RAILING_NO_BODY_SOURCE.into());
+        held.value = PropertyValue::Text(source.into());
         *extrusion = None;
         *solid_shape = None;
         *representation_map_index = None;
@@ -853,7 +890,7 @@ fn attach_impl(
                 .ok()
                 .and_then(|id| categories.get(&id).copied().flatten());
             if element.meshes.has_collapsed_ruled_profile
-                && category != Some(crate::partition_element_records::OST_DUCT_FITTING)
+                && category.is_none_or(|id| !COLLAPSED_RULED_CATEGORIES.contains(&id))
             {
                 // Preserve an existing decoder refusal for a body already partial.
                 // Complete bodies outside the measured category keep their boxes;
