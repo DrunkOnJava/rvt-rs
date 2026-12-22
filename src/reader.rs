@@ -289,6 +289,8 @@ pub struct RevitFile {
     /// ElementId, set when the partition's mullions are read, for the pass that
     /// draws them from saved meshes (RE-418).
     mullion_axes: Option<Arc<BTreeMap<u32, [f64; 3]>>>,
+    /// The walls whose type has one layer (RE-520).
+    one_layer_walls: Option<Arc<BTreeSet<u32>>>,
     /// Memoised `Formats/Latest` classes: a dozen partition readers each
     /// read and parsed the schema again for a few class tags.
     schema_classes_memo: Option<Arc<crate::formats::SchemaClasses>>,
@@ -589,6 +591,7 @@ impl RevitFile {
             native_record_indexes: BTreeMap::new(),
             mullion_kept_ends: None,
             mullion_axes: None,
+            one_layer_walls: None,
             schema_classes_memo: None,
             layout_release_memo: None,
             project_units_memo: None,
@@ -1260,6 +1263,17 @@ impl RevitFile {
     /// or none where the partition's mullions were not read.
     pub(crate) fn mullion_axes(&self) -> Option<Arc<BTreeMap<u32, [f64; 3]>>> {
         self.mullion_axes.clone()
+    }
+
+    /// Keep the walls whose type has one layer, by ElementId (RE-520).
+    pub(crate) fn remember_one_layer_walls(&mut self, walls: BTreeSet<u32>) {
+        self.one_layer_walls = Some(Arc::new(walls));
+    }
+
+    /// The walls whose type has one layer ([`Self::remember_one_layer_walls`]),
+    /// or none where the partition's wall types were not read.
+    pub(crate) fn one_layer_walls(&self) -> Option<Arc<BTreeSet<u32>>> {
+        self.one_layer_walls.clone()
     }
 
     /// Keep the record index of `channel` a native pass recorded (#1032).

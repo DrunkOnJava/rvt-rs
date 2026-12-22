@@ -112,22 +112,20 @@ struct WallBox {
 
 impl WallBox {
     /// The box of the wall at `index`, or none for one that is not drawn from
-    /// its line or its record as a box, or whose type is not one layer.
+    /// its line or its record as a box.
     fn of(model: &IfcModel, index: usize) -> Option<WallBox> {
         let IfcEntity::BuildingElement {
             location_feet,
             rotation_radians,
             extrusion: Some(body),
             solid_shape,
-            material_layer_set_index: Some(set),
             property_set: Some(own),
             ..
         } = model.entities.get(index)?
         else {
             return None;
         };
-        let one_layer = body.profile_override.is_none()
-            && model.material_layer_sets.get(*set)?.layers.len() == 1
+        let boxed = body.profile_override.is_none()
             && own.properties.iter().any(|property| {
                 property.name == "BodySource"
                     && matches!(&property.value, PropertyValue::Text(source)
@@ -143,7 +141,7 @@ impl WallBox {
         let sized = [length, width, body.height_feet]
             .iter()
             .all(|size| size.is_finite() && *size > SAME_FEET);
-        (one_layer && sized).then(|| WallBox {
+        (boxed && sized).then(|| WallBox {
             placement: Placement::new(*location_feet, *rotation_radians),
             along_x,
             half_length: length / 2.0,
@@ -195,8 +193,8 @@ fn span(values: impl Iterator<Item = f64>) -> (f64, f64) {
     })
 }
 
-/// What the saved mesh `primitives` of the wall at `index` says of the body it
-/// is drawn as (see the module's documentation): none where the mesh cannot
+/// What the saved mesh `primitives` of the one-layer wall at `index` says of the
+/// body it is drawn as (see the module's documentation): none where the mesh cannot
 /// say, or is that body. `opened` says that an opening is written in the wall,
 /// and `whole` that Revit writes the mesh of any such wall as its body, so that
 /// one drawn with a step or a cut follows its mesh too.

@@ -836,6 +836,7 @@ fn attach_impl(
     // The height of the box of each wall drawn from its mesh, which its
     // quantities are still held to.
     let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
+    let one_layer_walls = rf.one_layer_walls().unwrap_or_default();
     let mesh_walls = rf
         .basic_file_info()
         .is_ok_and(|info| MESH_WALL_REVIT_VERSIONS.contains(&info.version));
@@ -909,7 +910,14 @@ fn attach_impl(
                         wall_quantities.push((*index, found));
                     }
                     let opened = opened_walls.contains(index);
-                    match mesh_wall_ends::read(model, *index, primitives, opened, mesh_walls) {
+                    let one_layer = u32::try_from(element.identity.element_id)
+                        .is_ok_and(|id| one_layer_walls.contains(&id));
+                    let read = one_layer
+                        .then(|| {
+                            mesh_wall_ends::read(model, *index, primitives, opened, mesh_walls)
+                        })
+                        .flatten();
+                    match read {
                         Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
                         // Never a wall that embeds a curtain wall, which has a
                         // rule of its own. A view-resolved instance leaves the
