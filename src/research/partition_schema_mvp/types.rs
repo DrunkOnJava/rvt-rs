@@ -996,8 +996,8 @@ pub fn system_family(class: &str, has_layers: bool) -> Option<&'static str> {
 /// in the Revit API, and the cable trays with fittings of the same owner's
 /// projects 带配件的电缆桥架, as the owner reports (#2397, #2400), with the families of
 /// stairs and their parts, railings and pads (#2414). Two of those, 组合楼梯 and 预浇注楼梯,
-/// are not the words of Autodesk's Chinese help, which has 装配楼梯 and 预制楼梯 for 2018
-/// to 2024 alike: the names here are the program's. Every other family, and
+/// are not the words of Autodesk's Chinese help, which has 装配楼梯 and 预制楼梯 in its 2018
+/// to 2021 and 2024 editions: the names here are the program's. Every other family, and
 /// every other locale, keeps the `ENU` name [`system_family`] gives, which is
 /// what the `ENU` files measure.
 pub fn localized_system_family(family: &'static str, locale: Option<&str>) -> &'static str {
