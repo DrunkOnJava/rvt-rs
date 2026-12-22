@@ -8,3 +8,7 @@
   property is added. On the measured Revit 2019 model both site families
   with model lines then carry the 10 curves Revit's own IFC export gives
   them; nothing changes without the option.
+  **Breaking:** `IfcModel` gains the public field
+  `site_footprints: BTreeMap<usize, Vec<SiteFootprint>>` (empty by default,
+  serde default); an exhaustive `IfcModel { ... }` literal needs it, or
+  `..Default::default()`.
