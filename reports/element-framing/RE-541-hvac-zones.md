@@ -1,0 +1,28 @@
+# RE-541: an HVAC zone lists its spaces
+
+**Date:** 2026-12-22
+**Issues:** #528; follows RE-528 (MEP spaces)
+**Artefacts:** Autodesk's sample projects, as `research/autodesk-sample-projects.tsv` pins them: `rme_basic` and `rme_advanced` (2015, 2019, 2023 to 2027 saves)
+**Reference exports:** IFC4 exports that Autodesk's cloud Revit made of the 2024 saves, kept local: Revit 2024's of `rme_basic`, Revit 2026's of `rme_advanced`
+**Probe:** `probes/examples/probe_native_records.rs --class ZoneElement`
+**Status:** RESULTSTATUS
+
+## 1. What was missing
+
+An MEP model groups its spaces into the zones its air handling serves. Revit's IFC4 exports of `rme_basic` and `rme_advanced` hold 51 `IfcZone` each, with 84 spaces in them. rvt-rs wrote none.
+
+## 2. Where it is
+
+A zone is a `ZoneElement` record. It lists its spaces in `m_spaceIds`, and its name is a saved built-in parameter of its own (-1114300).
+
+Each file has 53. Revit leaves out two: the project's default zone (`m_bDefault`), which holds the spaces put in no other, and one without a space.
+
+## 3. What is written
+
+As in Revit's exports: an `IfcZone` with the zone's own GlobalId, named `<name>:<ElementId>`, that groups its spaces, with `Pset_ZoneCommon` (`Reference` the name, `IsExternal` false) and `Pset_AirSideSystemInformation` (`Name`).
+
+A zone whose spaces are all left out, as a linked model bounds them (RE-528), isn't written.
+
+## 4. What it gives
+
+RESULT
