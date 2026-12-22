@@ -51,6 +51,7 @@ mod mullion_ends;
 mod openings;
 mod parameters;
 mod placement_origins;
+mod rebar;
 mod records;
 mod records_2023;
 mod roofs;
@@ -74,6 +75,7 @@ pub use mullion_ends::*;
 pub use openings::*;
 use parameters::*;
 pub use placement_origins::*;
+use rebar::*;
 pub use records::*;
 use records_2023::*;
 pub use roofs::*;
@@ -423,6 +425,8 @@ pub fn recover_partition_schema_mvp(
         );
         // --- The duct or pipe each insulation element covers (#2392) ---
         attach_insulation_hosts(rf, &mut out.products);
+        // --- Reinforcing bars, those whose centre line is read (RE-543) ---
+        attach_bar_sets(rf, &mut out.products);
         // --- The symbol that draws each family instance, by which Revit's
         // export splits its type (RE-545) ---
         attach_original_symbols_before_2024(
@@ -865,6 +869,8 @@ pub fn recover_partition_schema_mvp(
     without_invisible_plumbing_fixture_types(rf, revit_version, &mut out.products);
     // --- The duct or pipe each insulation element covers (#2392) ---
     attach_insulation_hosts(rf, &mut out.products);
+    // --- Reinforcing bars, those whose centre line is read (RE-543) ---
+    attach_bar_sets(rf, &mut out.products);
     rf.report_recovery_section(59, RECOVERY_SECTIONS);
     // --- Curtain panels that are walls export as curtain walls (RE-72) ---
     // Last, so every step above still sees them as panels.
