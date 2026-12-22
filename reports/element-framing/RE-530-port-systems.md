@@ -9,7 +9,7 @@
 
 ## 1. What was missing
 
-A port of an IFC4 export says what its system carries: `SystemType`, an `IfcDistributionSystemEnum` value. rvt-rs wrote it for supply, return and exhaust air and for supply hydronic pipes. The rest had none because no IFC4 export with pipes or circuits was there to hold it to. On Snowdon Towers Plumbing that was 12,544 of the 13,237 ports both exports hold.
+A port of an IFC4 export says what its system carries: `SystemType`, an `IfcDistributionSystemEnum` value. rvt-rs wrote it for supply, return and exhaust air and for supply hydronic pipes. The rest had none because no IFC4 export with pipes or circuits was there to hold it to. On Snowdon Towers Plumbing that was 12,292 of the 12,985 ports both exports held.
 
 ## 2. Ducts and pipes
 
@@ -45,4 +45,4 @@ Ports in both exports, by element and connector index, on `main` at `458cda09` a
 | Snowdon Towers HVAC | 5,217 | 5,118 | 5,217 |
 | Snowdon Towers Plumbing | 13,365 | 693 | 13,365 |
 
-None differs, and none is left without one on these saves. The older saves of the same projects have the same systems but for the ports of elements whose type isn't read there.
+None differs, and none is left without one. The 2019 and 2023 saves of `rme_basic` give the same on the same 7,644 ports (Measure [50985356170](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50985356170), with RE-532, which gives its heat pumps their type and so their ports).
