@@ -188,7 +188,14 @@ pub(crate) fn select_solids<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     pre2023: bool,
 ) -> GraphicsSelection {
-    let mut walk = Walker::new(graph, resolver, 3);
+    let mut walk = Walker::new(
+        graph,
+        resolver,
+        std::env::var("RE550_DETAIL")
+            .ok()
+            .and_then(|d| d.parse().ok())
+            .unwrap_or(3),
+    );
     walk.pre2023 = pre2023;
     walk.rendered_assets = !pre2023;
     walk.any_scale = true;
