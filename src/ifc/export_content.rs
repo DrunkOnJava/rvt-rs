@@ -1398,7 +1398,17 @@ pub fn append_typed_production_elements(
             solid_shape = None;
         }
         if policy.include_geometry {
-            record_handoffs.extend(room_handoffs(&decoded));
+            record_handoffs.extend(decoded.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::ElementId { id, .. }
+                    if name == crate::partition_schema_mvp::ROOM_ID_FIELD =>
+                {
+                    Some(Property {
+                        name: ROOM_ID_HANDOFF.into(),
+                        value: PropertyValue::Integer(i64::from(*id)),
+                    })
+                }
+                _ => None,
+            }));
         }
         // #1600 (RE-378): a wall whose edited elevation profile closes below
         // its record box ends at the profile's highest point. Before the
@@ -5249,239 +5259,38 @@ fn pipe_invert_height(fields: &[(String, InstanceField)]) -> Option<f64> {
     Some(start[2] - inner / 2.0)
 }
 
-/// Hand-off naming the room, or the MEP space, an element's own record stores
-/// (`ROOM_ID_FIELD`).
+/// Hand-off naming the room or the MEP space an element is in (`ROOM_ID_FIELD`).
 const ROOM_ID_HANDOFF: &str = "RoomElementId";
-/// Hand-offs holding the point whose room an element that stores none is in, model feet
-/// (`ROOM_POINT_FIELD`).
-const ROOM_POINT_HANDOFFS: [&str; 3] = ["RoomPointX", "RoomPointY", "RoomPointZ"];
-/// Hand-off saying whether that room is one on the element's own Level
-/// (`ROOM_ON_LEVEL_FIELD`).
-const ROOM_ON_LEVEL_HANDOFF: &str = "RoomOnLevel";
 
-/// What says which room `decoded` is in, for [`contain_in_spaces`].
-fn room_handoffs(decoded: &DecodedElement) -> Vec<Property> {
-    use crate::partition_schema_mvp as mvp;
-    let mut found = Vec::new();
-    let mut hand = |name: &str, value: PropertyValue| {
-        found.push(Property {
-            name: name.into(),
-            value,
-        });
-    };
-    for (name, value) in &decoded.fields {
-        match (name.as_str(), value) {
-            (mvp::ROOM_ID_FIELD, InstanceField::ElementId { id, .. }) => {
-                hand(ROOM_ID_HANDOFF, PropertyValue::Integer(i64::from(*id)));
-            }
-            (mvp::ROOM_POINT_FIELD, InstanceField::Vector(point)) => {
-                for (name, value) in ROOM_POINT_HANDOFFS.iter().zip(point) {
-                    if let InstanceField::Float { value, .. } = value {
-                        hand(name, PropertyValue::LengthFeet(*value));
-                    }
-                }
-            }
-            (mvp::ROOM_ON_LEVEL_FIELD, InstanceField::Bool(on_level)) => {
-                hand(ROOM_ON_LEVEL_HANDOFF, PropertyValue::Boolean(*on_level));
-            }
-            _ => {}
-        }
-    }
-    found
-}
-
-/// A closed plan loop, model feet.
-type PlanLoop = Vec<(f64, f64)>;
-
-/// The outline vertices [`contain_in_spaces`] may walk in all. A storey of
-/// 1,000 rooms of 20 vertices under 10,000 pieces of furniture takes 2e8 at
-/// most, every room tested for every piece; past this a crafted file is
-/// stacking spaces to hang the export (#1845).
-const SPACE_CONTAINMENT_BUDGET: usize = 1_000_000_000;
-
-/// A space's plan outline and voids in model coordinates: its body's profile
-/// moved to its placement.
-fn space_plan_outline(
-    location: &[f64; 3],
-    rotation: f64,
-    extrusion: &Extrusion,
-) -> Option<(PlanLoop, Vec<PlanLoop>)> {
-    let (sin, cos) = rotation.sin_cos();
-    let place = |ring: &[(f64, f64)]| -> PlanLoop {
-        ring.iter()
-            .map(|(x, y)| {
-                (
-                    location[0] + x * cos - y * sin,
-                    location[1] + x * sin + y * cos,
-                )
-            })
-            .collect()
-    };
-    match &extrusion.profile_override {
-        Some(entities::ProfileDef::ArbitraryClosed { points }) => Some((place(points), Vec::new())),
-        Some(entities::ProfileDef::ArbitraryWithVoids { points, voids }) => Some((
-            place(points),
-            voids.iter().map(|ring| place(ring)).collect(),
-        )),
-        None => {
-            let (w, d) = (extrusion.width_feet / 2.0, extrusion.depth_feet / 2.0);
-            Some((place(&[(-w, -d), (w, -d), (w, d), (-w, d)]), Vec::new()))
-        }
-        // An Area with arcs: its outline tessellated, which a point test takes.
-        Some(
-            entities::ProfileDef::IndexedPolyCurve { .. }
-            | entities::ProfileDef::IndexedPolyCurveWithVoids { .. },
-        ) => {
-            let (outer, holes) = super::body_geometry::extrusion_rings(extrusion)?;
-            Some((
-                place(&outer),
-                holes.iter().map(|ring| place(ring)).collect(),
-            ))
-        }
-        Some(_) => None,
-    }
-}
-
-/// A room's or an MEP space's body, a prism, in model feet.
-struct RoomBody {
-    entity: usize,
-    level: Option<i64>,
-    outer: PlanLoop,
-    voids: Vec<PlanLoop>,
-    bottom: f64,
-    top: f64,
-}
-
-/// How far below its floor or above its top a room still holds a point, feet.
-const ROOM_HEIGHT_TOLERANCE_FEET: f64 = 1e-3;
-
-/// Contain each family instance in its room or MEP space, as Revit's exports do (RE-551): the
-/// one its own record stores, or else the room its point is in, on any storey or on its own
-/// Level alone, and where that is in no room the MEP space ([`room_handoffs`]). One whose
-/// point is in two stays in its storey, and so does a part of an aggregate.
+/// Contain each family instance in the room or MEP space it is in ([`ROOM_ID_HANDOFF`]), as
+/// Revit's exports do (RE-551), where that is exported. A part of an aggregate stays with its
+/// whole.
 // Tracker: B63.
 pub(super) fn contain_in_spaces(
     entities: &mut Vec<entities::IfcEntity>,
     handoffs: &BTreeMap<usize, Vec<Property>>,
 ) {
-    use crate::element_record_plan_profiles::inside;
-    let property = |set: &Option<PropertySet>, name: &str| {
-        let set = set.as_ref()?;
-        let found = set.properties.iter().find(|p| p.name == name)?;
-        Some(found.value.clone())
-    };
-    let level = |set: &Option<PropertySet>| match property(set, "LevelElementId") {
-        Some(PropertyValue::Integer(id)) => Some(id),
-        _ => None,
-    };
-    // Revit's exports ask for an element's room first, and for its MEP space only where it
-    // has none. An Area holds nothing (RE-317), nor does a family instance written as a
-    // space (#763).
-    let mut rooms: [Vec<RoomBody>; 2] = Default::default();
-    let mut by_id: BTreeMap<i64, usize> = BTreeMap::new();
-    for (index, entity) in entities.iter().enumerate() {
-        let entities::IfcEntity::BuildingElement {
-            ifc_type,
-            type_guid,
-            location_feet,
-            rotation_radians,
-            extrusion,
-            property_set,
-            ..
-        } = entity
-        else {
-            continue;
-        };
-        if ifc_type != "IFCSPACE" {
-            continue;
-        }
-        let kind = match property(property_set, SPACE_KIND_PROPERTY) {
-            Some(PropertyValue::Text(kind)) if kind == SPACE_KIND_ROOM => 0,
-            Some(PropertyValue::Text(kind)) if kind == SPACE_KIND_MEP_SPACE => 1,
-            _ => continue,
-        };
-        by_id.extend(
-            type_guid
-                .as_ref()
-                .and_then(|id| Some((id.parse().ok()?, index))),
-        );
-        let (Some(location), Some(body)) = (location_feet, extrusion) else {
-            continue;
-        };
-        if let Some((outer, voids)) =
-            space_plan_outline(location, rotation_radians.unwrap_or(0.0), body)
-        {
-            rooms[kind].push(RoomBody {
-                entity: index,
-                level: level(property_set),
-                outer,
-                voids,
-                bottom: location[2] - ROOM_HEIGHT_TOLERANCE_FEET,
-                top: location[2] + body.height_feet + ROOM_HEIGHT_TOLERANCE_FEET,
-            });
-        }
-    }
-    let parts: std::collections::BTreeSet<usize> = super::step_writer::aggregate_wholes(entities)
-        .into_iter()
-        .map(|(part, _)| part)
+    let spaces: BTreeMap<i64, usize> = entities
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entity)| match entity {
+            entities::IfcEntity::BuildingElement {
+                ifc_type,
+                type_guid: Some(id),
+                ..
+            } if ifc_type == "IFCSPACE" => Some((id.parse().ok()?, index)),
+            _ => None,
+        })
         .collect();
-    // The outline vertices the pass's tests have walked: a crafted file can stack every
-    // space under every element, elements x spaces x vertices with no end. Past the budget
-    // nothing is contained in a space, and each element stays in its storey (#1845).
-    let work = std::cell::Cell::new(0usize);
+    let parts = super::step_writer::aggregate_wholes(entities);
     let mut contents: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for (index, facts) in handoffs {
-        if work.get() > SPACE_CONTAINMENT_BUDGET {
-            crate::budget::stopped("space_containment");
-            return;
-        }
-        let Some(entities::IfcEntity::BuildingElement { property_set, .. }) = entities.get(*index)
-        else {
-            continue;
-        };
-        if parts.contains(index) {
-            continue;
-        }
-        let fact = |name: &str| facts.iter().find(|p| p.name == name).map(|p| &p.value);
-        let space = if let Some(PropertyValue::Integer(id)) = fact(ROOM_ID_HANDOFF) {
-            by_id.get(id).copied()
-        } else {
-            let feet = |name: &str| match fact(name) {
-                Some(PropertyValue::LengthFeet(value)) => Some(*value),
-                _ => None,
-            };
-            let [Some(x), Some(y), Some(z)] = ROOM_POINT_HANDOFFS.map(feet) else {
-                continue;
-            };
-            let on_level = matches!(
-                fact(ROOM_ON_LEVEL_HANDOFF),
-                Some(PropertyValue::Boolean(true))
-            );
-            let own_level = level(property_set);
-            let holds = |room: &&RoomBody| {
-                if !(room.bottom..=room.top).contains(&z)
-                    || (on_level && (own_level.is_none() || room.level != own_level))
-                {
-                    return false;
-                }
-                let vertices = room.outer.len() + room.voids.iter().map(Vec::len).sum::<usize>();
-                work.set(work.get().saturating_add(vertices));
-                inside(&room.outer, (x, y)) && !room.voids.iter().any(|ring| inside(ring, (x, y)))
-            };
-            let mut around = None;
-            for rooms in &rooms {
-                let mut holding = rooms.iter().filter(holds);
-                around = match (holding.next(), holding.next()) {
-                    (Some(one), None) => Some(one.entity),
-                    (Some(_), Some(_)) => break,
-                    (None, _) => continue,
-                };
-                break;
-            }
-            around
-        };
-        if let Some(space) = space {
-            contents.entry(space).or_default().push(*index);
+        let space = facts.iter().find_map(|fact| match &fact.value {
+            PropertyValue::Integer(id) if fact.name == ROOM_ID_HANDOFF => spaces.get(id),
+            _ => None,
+        });
+        if let Some(space) = space.filter(|_| !parts.contains_key(index)) {
+            contents.entry(*space).or_default().push(*index);
         }
     }
     for (space, elements) in contents {

@@ -2519,6 +2519,7 @@ fn material_constituent_sets_from_types(
     let mut set_of: std::collections::BTreeMap<Vec<usize>, usize> = Default::default();
     for (entity_index, entity) in entities.iter().enumerate() {
         let entities::IfcEntity::BuildingElement {
+            ifc_type,
             type_guid,
             material_index: None,
             material_layer_set_index: None,
@@ -2535,6 +2536,12 @@ fn material_constituent_sets_from_types(
         else {
             continue;
         };
+        // RE-550: revit-ifc gives a covering one material, its first solid's, or none where
+        // that has none. Which solid is the first isn't read, so one of several gets none.
+        let unnamed = |name: &String| name == crate::partition_type_materials::UNNAMED_MATERIAL;
+        if ifc_type == "IFCCOVERING" && (names.len() != 1 || names.iter().any(unnamed)) {
+            continue;
+        }
         let mut sorted: Vec<&String> = names.iter().collect();
         sorted.sort();
         sorted.dedup();
