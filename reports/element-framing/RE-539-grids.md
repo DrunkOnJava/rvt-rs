@@ -6,7 +6,7 @@
 **Reference exports:** IFC4 exports that Autodesk's cloud Revit made of those files, kept local: Revit 2024's of `rst_advanced` and Plumbing, Revit 2026's of `rst_advanced` and the other three
 **Probe:** `probes/examples/probe_native_records.rs --class Grid`
 **Scorer:** `tools/re/grids_vs_ifc.py`, in every Measure run from now on
-**Status:** RESULTSTATUS
+**Status:** positive. Every grid line of the four projects is Revit's, on Revit's storeys
 
 ## 1. What was missing
 
@@ -37,7 +37,19 @@ Worked out this way from the records alone, all 39 grids of the six exports come
 
 ## 4. What it gives
 
-RESULT
+rvt-rs's export of each file held to Revit's by `tools/re/grids_vs_ifc.py`. A line is the same where both its ends are within 0.001 ft of Revit's.
+
+| file | Revit's export by | grids | the same storey and axes | Revit's GlobalId | axes | the same line |
+|---|---|---:|---:|---:|---:|---:|
+| `rst_advanced` (2019) | Revit 2024 | 4 | 4 | 0 | 104 | 104 |
+| Snowdon Towers Plumbing (2024, local only) | Revit 2024 | 11 | 11 | 11 | 165 | 165 |
+| `rac_advanced` (2026) | Revit 2026 | 5 | 5 | 5 | 110 | 110 |
+| `rac_advanced` (2024) | Revit 2026 | 5 | 5 | 0 | 110 | 110 |
+| `rst_basic` (2024) | Revit 2024 | 0 | - | - | 0 | - |
+
+rvt-rs gives a grid the GlobalId Revit of the file's own release does. So the two rows without one are exports by a newer Revit than the file's: Revit 2026 hashes the opposite directions, and a file of 2017 to 2022 has storeys whose own GlobalIds change when Revit 2024 opens it (RE-459).
+
+FULLRUN
 
 ## 5. What is left
 

@@ -1576,7 +1576,7 @@ changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
 **RE-539 (2026-12-22)** gives each storey the grid lines that cross it, as an `IfcGrid`
 with Revit's sets of axes and Revit's GlobalId; rvt-rs wrote none. Held to Revit's exports
-of four of Autodesk's projects (local exports), GRIDRESULT. Curved grid lines are left out
+of four of Autodesk's projects (local exports), all 489 lines are Revit's. Curved grid lines are left out
 and counted, and Revit 2025's GlobalIds aren't known
 (`reports/element-framing/RE-539-grids.md`).
 
