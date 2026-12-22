@@ -821,6 +821,18 @@ had boxes holding 0.04% to 3.5% of Revit's body, and each stair holding one was
 drawn. A railing whose mesh is drawn is unchanged: Revit's body of a railing is
 its own mesh, which already places its rails, within 1% on 35 of the office's 41
 (`reports/element-framing/RE-509-railings-without-a-box.md`).
+**RE-510 (2026-12-06)** reads the native records of Revit 2011 to 2014,
+and their saved parameters. Five things stopped them: a schema of 2008 to
+2013 has no GUID list after a class, the element table's identifier source is
+a shared object before 2015, an Element of 2008 to 2013 has up to five more
+fields, 2008 to 2011 have no extensible storage, and Revit 2011 writes its
+partition segments with no class tag. On nine local files of 2011 to 2014
+every record group frames as on 2015 to 2017 and 98.7 to 99.4 per cent of the
+graphs decode; the 2013 `rac_advanced` sample's 59,683 saved parameter values
+equal its 2015 save's. `rvt-elements` and Python give these files' elements
+their saved parameters; the default export is unchanged. Revit 2008 to 2010
+store a partition as one gzip member with no record channels, not read
+(`reports/element-framing/RE-510-native-records-2011-2014.md`).
 **RE-66 (2026-09-24)** reads a railing type's name from its type object
 when the type has no element data. On Snowdon all 131 railings now carry
 Revit's name, up from 101

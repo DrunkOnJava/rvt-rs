@@ -137,6 +137,8 @@ mod partition_scanner;
 mod phase_filter;
 #[path = "../port_nesting.rs"]
 mod port_nesting;
+#[path = "../pre2015_native_records.rs"]
+mod pre2015_native_records;
 #[path = "../project_corpus_smoke.rs"]
 mod project_corpus_smoke;
 #[path = "../project_count_fixtures.rs"]
@@ -209,6 +211,8 @@ mod stream_layout;
 mod support_matrix;
 #[path = "../symbol_graphics.rs"]
 mod symbol_graphics;
+#[path = "../tagless_segments.rs"]
+mod tagless_segments;
 #[path = "../tapered_walls_2025.rs"]
 mod tapered_walls_2025;
 #[path = "../type_global_ids.rs"]
