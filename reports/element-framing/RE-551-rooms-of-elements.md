@@ -25,11 +25,15 @@ By class, on the elements that store none:
 | class | in the room around their point in Revit's export | point in a room, not in it in Revit's | the rule |
 |---|---:|---|---|
 | furniture, casework, furniture systems, specialty equipment, generic models, parking, entourage, electrical equipment | 411 | 2 (wall ladders) | the room around the point, on any storey |
+| site families | 0 | 0 | the same |
+| plants | 0 | 0 | none |
 | duct and pipe fittings | 1,127 | 5 on their own Level, 38 on another | the same, on the element's own Level alone |
 | plumbing fixtures | 27 | 8, all on another Level | the same |
 | conduit fittings | 0 | 8 | none |
 | air terminals | 0 | 2 | none |
 | lights, electrical and lighting devices, mechanical equipment, sprinklers | 0 | 0 | none |
+
+The site families have their rule from a contributor's Revit 2019 project, where Revit's export has 13 in rooms, and 73 parking spaces ([#2411](https://github.com/DrunkOnJava/rvt-rs/issues/2411)). No plant is in a room there or here, though all 30 here are outside every room, so nothing says what Revit does with one inside.
 
 ## 3. The rule
 

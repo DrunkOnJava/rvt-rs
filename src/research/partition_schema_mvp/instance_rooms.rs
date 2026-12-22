@@ -5,7 +5,8 @@ use super::*;
 /// The classes whose instances are looked up by a point where their record stores no room,
 /// and whether only among the rooms on their own Level. Of the others one that stores none is
 /// in none: a light or an air terminal, and a conduit fitting, which stores none either way.
-const ROOM_BY_POINT: [(&str, bool); 13] = [
+/// A plant isn't looked up either, since no export at hand has one in a room.
+const ROOM_BY_POINT: [(&str, bool); 12] = [
     ("Casework", false),
     ("DuctFitting", true),
     ("ElectricalEquipment", false),
@@ -15,7 +16,6 @@ const ROOM_BY_POINT: [(&str, bool); 13] = [
     ("GenericModel", false),
     ("Parking", false),
     ("PipeFitting", true),
-    ("Planting", false),
     ("PlumbingFixture", true),
     ("Site", false),
     ("SpecialtyEquipment", false),
@@ -75,7 +75,7 @@ fn rooms_around(
         .iter()
         .filter(|room| matches!(room.class.as_str(), "Room" | "Space"))
         .filter_map(|room| {
-            let level = super::levels::record_level(room);
+            let level = record_level(room);
             Some((room.id?, (room.class == "Room", level)))
         })
         .collect();
@@ -180,7 +180,7 @@ pub(super) fn attach_instance_rooms(
                     }
                     _ => None,
                 }),
-                level: super::levels::record_level(element),
+                level: record_level(element),
                 on_level,
                 centre: [x, y, z + height / 2.0],
             })
