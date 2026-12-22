@@ -40,7 +40,7 @@ One value was nearly lost with the change. A type's `Pset_ManufacturerTypeInform
 
 ## Where the family says otherwise
 
-A Revit 2026 house measured as a held-out project has six plumbing fixtures, and Revit's export writes all six as `IfcSanitaryTerminal`. That looked like a counter-example, and isn't one: their families name the class among their own parameters, which rvt-rs didn't read. It does since RE-536, and the six keep their class: HOUSE.
+A Revit 2026 house measured as a held-out project has six plumbing fixtures, and Revit's export writes all six as `IfcSanitaryTerminal`. That looked like a counter-example, and isn't one: their families name the class among their own parameters, which rvt-rs didn't read. It does since RE-536, and the six have Revit's class and predefined type.
 
 ## What is left
 
