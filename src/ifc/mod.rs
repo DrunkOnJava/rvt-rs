@@ -234,6 +234,12 @@ pub struct IfcModel {
     /// entry gets an opening the shape of its own body.
     #[serde(default)]
     pub opening_cuts: std::collections::BTreeMap<usize, entities::OpeningCut>,
+    /// The building element each insulation `IfcCovering` covers (#2392), by
+    /// index into `entities`: the covering, then its host pipe or duct. The
+    /// STEP writer emits one `IfcRelCoversBldgElements` per host; an
+    /// insulation covering with no entry is not written.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub covering_hosts: std::collections::BTreeMap<usize, usize>,
     /// Further pieces of an element of separate loops that the STEP writer
     /// puts in their element's body, one item per piece, rather than
     /// writing each as an element of its own (#823), by index into
@@ -1372,6 +1378,7 @@ impl Exporter for PlaceholderExporter {
             type_entity_sets: Default::default(),
             material_constituent_sets: Vec::new(),
             opening_cuts: Default::default(),
+            covering_hosts: Default::default(),
             body_pieces: Default::default(),
             storey_properties: Default::default(),
             filler_sizes: Default::default(),
@@ -1953,6 +1960,7 @@ fn export_rvt_doc_reporting(
         material_constituent_sets,
         opening_cuts,
         body_pieces,
+        covering_hosts: Default::default(),
         storey_properties,
         filler_sizes,
         wall_cut_openings_left_out,

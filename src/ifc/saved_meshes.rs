@@ -125,6 +125,25 @@ pub const REDIRECTED_ROOF_PROPERTY: &str = "RedirectedRoof";
 const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
     "collapsed ruled profile outside the measured duct fittings";
 
+/// [`SAVED_MESH_REFUSAL_PROPERTY`] of an insulation element whose source
+/// record names no host in the model, or one whose category its covering
+/// cannot insulate (#2392).
+const INSULATION_HOST_REFUSAL: &str = "insulation_host_unresolved";
+
+/// The categories a pipe insulation can cover (#2392).
+const PIPE_INSULATION_HOSTS: &[i64] = &[
+    crate::partition_element_records::OST_PIPE_CURVES,
+    crate::partition_element_records::OST_PIPE_FITTING,
+    crate::partition_element_records::OST_PIPE_ACCESSORY,
+];
+
+/// The categories a duct insulation can cover (#2392).
+const DUCT_INSULATION_HOSTS: &[i64] = &[
+    crate::partition_element_records::OST_DUCT_CURVES,
+    crate::partition_element_records::OST_DUCT_FITTING,
+    crate::partition_element_records::OST_DUCT_ACCESSORY,
+];
+
 /// How far above its base a wall's saved mesh must start, and below its top,
 /// for [`attach_scoped_with_control`] to draw a wall that embeds a curtain
 /// wall from it, feet (#1385, RE-340). On the BIM4LCA office as built and at
@@ -882,6 +901,22 @@ fn attach_impl(
     let mut covering_areas: Vec<(usize, f64)> = Vec::new();
     // #1645: the candidates the scene held graphics for.
     let mut seen: BTreeSet<u64> = BTreeSet::new();
+    // #2392: the entities a source record's insulation can cover, by their
+    // Revit ElementId.
+    let mut host_entities: BTreeMap<u32, usize> = BTreeMap::new();
+    for (index, entity) in model.entities.iter().enumerate() {
+        if let IfcEntity::BuildingElement {
+            type_guid: Some(tag),
+            ..
+        } = entity
+        {
+            if let Ok(id) = tag.parse::<u32>() {
+                host_entities.entry(id).or_insert(index);
+            }
+        }
+    }
+    // #2392: each accepted insulation covering and the entity it covers.
+    let mut covering_hosts: Vec<(usize, usize)> = Vec::new();
     // #2112: each saved part's render style is a material's ElementId; its
     // transparency is that material's, as the model read it by name.
     let style_materials = part_style_materials(rf, model);
@@ -903,6 +938,47 @@ fn attach_impl(
             let category = u32::try_from(element.identity.element_id)
                 .ok()
                 .and_then(|id| categories.get(&id).copied().flatten());
+            // #2392: an insulation element is an `IfcCovering` of the pipe or
+            // duct it insulates, and its source record names that host. The
+            // host must be in the model and of a category the covering can
+            // insulate; any other insulation is refused, and the STEP writer
+            // writes no covering for one without an accepted host
+            // (`covering_hosts`).
+            let insulation_host: Option<(u32, usize)> = if matches!(
+                category,
+                Some(crate::partition_element_records::OST_PIPE_INSULATION)
+                    | Some(crate::partition_element_records::OST_DUCT_INSULATION)
+            ) {
+                let host_categories: &[i64] =
+                    if category == Some(crate::partition_element_records::OST_PIPE_INSULATION) {
+                        PIPE_INSULATION_HOSTS
+                    } else {
+                        DUCT_INSULATION_HOSTS
+                    };
+                let host_id = u32::try_from(element.identity.owning_element_id).ok();
+                match host_id.filter(|id| {
+                    host_entities.contains_key(id)
+                        && categories
+                            .get(id)
+                            .copied()
+                            .flatten()
+                            .is_some_and(|kind| host_categories.contains(&kind))
+                }) {
+                    Some(host_id) => Some((host_id, host_entities[&host_id])),
+                    None => {
+                        if let Some(indices) = by_id.get(&element.identity.element_id) {
+                            refusals.extend(
+                                indices
+                                    .iter()
+                                    .map(|index| (*index, INSULATION_HOST_REFUSAL.to_string())),
+                            );
+                        }
+                        return Ok(());
+                    }
+                }
+            } else {
+                None
+            };
             if element.meshes.has_collapsed_ruled_profile
                 && category != Some(crate::partition_element_records::OST_DUCT_FITTING)
             {
@@ -1239,6 +1315,15 @@ fn attach_impl(
                         | SLAB_SHAPE_REFUSAL_PROPERTY
                 )
             });
+            // #2392: the covering names its host's Revit ElementId, next to
+            // the `IfcRelCoversBldgElements` the STEP writer writes.
+            if let Some((host_id, host_index)) = insulation_host {
+                set.properties.push(Property {
+                    name: "HostElementId".into(),
+                    value: PropertyValue::Text(host_id.to_string()),
+                });
+                covering_hosts.push((*index, host_index));
+            }
             Ok(())
         },
     )?;
@@ -1268,6 +1353,7 @@ fn attach_impl(
     for (index, reason) in refusals {
         note_refusal(model, index, reason);
     }
+    model.covering_hosts.extend(covering_hosts);
     Ok(report)
 }
 

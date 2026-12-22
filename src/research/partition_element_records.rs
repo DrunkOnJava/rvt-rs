@@ -170,6 +170,8 @@ pub const BUILTIN_CATEGORY_NAMES: &[(i64, &str)] = &[
     (-2_008_049, "Pipe Fittings"),
     (-2_008_087, "Lighting Devices"),
     (-2_008_099, "Sprinklers"),
+    (-2_008_122, "Pipe Insulations"),
+    (-2_008_123, "Duct Insulations"),
     (-2_008_126, "Cable Tray Fittings"),
     (-2_008_128, "Conduit Fittings"),
     (-2_008_130, "Cable Trays"),
@@ -294,6 +296,18 @@ pub const OST_DUCT_FITTING: i64 = -2_008_010;
 pub const OST_PIPE_CURVES: i64 = -2_008_044;
 /// Autodesk `BuiltInCategory.OST_PipeFitting`.
 pub const OST_PIPE_FITTING: i64 = -2_008_049;
+/// Autodesk `BuiltInCategory.OST_PipeAccessory` — pipe accessories, a host a
+/// pipe insulation can cover. Not recovered yet (#2392).
+pub const OST_PIPE_ACCESSORY: i64 = -2_008_055;
+/// Autodesk `BuiltInCategory.OST_DuctAccessory` — duct accessories, a host a
+/// duct insulation can cover. Not recovered yet (#2392).
+pub const OST_DUCT_ACCESSORY: i64 = -2_008_016;
+/// Autodesk `BuiltInCategory.OST_PipeInsulations` — pipe insulation, an
+/// `IfcCovering` of the pipe, fitting or accessory it insulates (#2392).
+pub const OST_PIPE_INSULATION: i64 = -2_008_122;
+/// Autodesk `BuiltInCategory.OST_DuctInsulations` — duct insulation, an
+/// `IfcCovering` of the duct, fitting or accessory it insulates (#2392).
+pub const OST_DUCT_INSULATION: i64 = -2_008_123;
 
 // Sprinklers: family instances placed on pipe runs, under the same RE-21
 // instance rule as the other MEP family categories. Revit 2024's IFC4 export
@@ -435,7 +449,7 @@ pub const OST_EDGE_SLAB: i64 = -2_001_392;
 /// selects are all in Revit's own IFC4 export, written there as
 /// `IfcSystemFurnitureElement`, and none the export lacks is selected. It is
 /// one project and 3 elements.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 44] = [
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 46] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -450,6 +464,8 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 44] = [
     (OST_DUCT_FITTING, "DuctFitting"),
     (OST_PIPE_CURVES, "Pipe"),
     (OST_PIPE_FITTING, "PipeFitting"),
+    (OST_PIPE_INSULATION, "PipeInsulation"),
+    (OST_DUCT_INSULATION, "DuctInsulation"),
     (OST_SPRINKLERS, "Sprinkler"),
     (OST_CONDUITS, "Conduit"),
     (OST_CONDUIT_FITTING, "ConduitFitting"),
@@ -1476,7 +1492,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 51] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 53] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1498,6 +1514,8 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 51] = [
     (OST_DUCT_FITTING, "DuctFitting"),
     (OST_PIPE_CURVES, "Pipe"),
     (OST_PIPE_FITTING, "PipeFitting"),
+    (OST_PIPE_INSULATION, "PipeInsulation"),
+    (OST_DUCT_INSULATION, "DuctInsulation"),
     (OST_SPRINKLERS, "Sprinkler"),
     (OST_CONDUITS, "Conduit"),
     (OST_CONDUIT_FITTING, "ConduitFitting"),
