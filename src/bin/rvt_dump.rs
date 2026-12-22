@@ -62,8 +62,8 @@ struct Cli {
     #[arg(long)]
     large_model: bool,
 
-    /// Exit 0 although a resource limit kept a stream from being read or
-    /// inflated whole (the dump holds what could be read; without this the
+    /// Exit 0 although a stream was not read or inflated whole, over a resource
+    /// limit or cut short in the file (the dump holds what could be read; without this the
     /// exit status is 3).
     #[arg(long)]
     allow_partial: bool,
@@ -74,7 +74,7 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     match run(&cli) {
         Ok(true) => ExitCode::SUCCESS,
-        // A resource limit left something unread, which the report said.
+        // Something was left unread, which the report said.
         Ok(false) if cli.allow_partial => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(3),
         Err(e) => {
@@ -109,6 +109,10 @@ fn run(cli: &Cli) -> anyhow::Result<bool> {
             // and the rest of the file is still worth dumping.
             Err(rvt::Error::TooLarge { .. }) => {
                 println!("  {shown:<30}  (not read: over the stream limit)");
+                continue;
+            }
+            Err(rvt::Error::StreamCutShort { stored, read, .. }) => {
+                println!("  {shown:<30}  (not read: ends after {read} of its {stored} bytes)");
                 continue;
             }
             Err(e) => return Err(e.into()),
@@ -171,10 +175,7 @@ fn run(cli: &Cli) -> anyhow::Result<bool> {
     if unread.is_empty() {
         return Ok(true);
     }
-    eprintln!(
-        "rvt-dump: {} stream(s) were not read whole because of a resource limit:",
-        unread.len()
-    );
+    eprintln!("rvt-dump: {} stream(s) were not read whole:", unread.len());
     for line in rvt::cli::unread_stream_report(unread) {
         eprintln!("{line}");
     }

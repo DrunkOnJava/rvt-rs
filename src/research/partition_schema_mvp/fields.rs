@@ -44,10 +44,10 @@ pub const FAMILY_NAME_FIELD: &str = "m_family_name";
 /// Field carrying the type's ElementId (RE-38).
 pub const TYPE_ID_FIELD: &str = "m_type_id";
 
-/// Field set (true) on a Revit 2015 to 2023 door or window whose
+/// Field set (true) on a Revit 2015 to 2023 family instance whose
 /// [`TYPE_ID_FIELD`], [`TYPE_NAME_FIELD`] and [`FAMILY_NAME_FIELD`] come from its
 /// own native record because the reference-list join found no type
-/// ([`crate::native_instance_types`], RE-477). The scanned material map of that
+/// ([`crate::native_instance_types`], RE-477, RE-532). The scanned material map of that
 /// type id is not the type's: on the spent Revit 2018 project it names a set
 /// apart from Revit's for 53 of 55 windows, so the element takes none.
 pub const TYPE_FROM_NATIVE_RECORD_FIELD: &str = "m_type_from_native_record";
@@ -233,12 +233,14 @@ pub const DOOR_ROUGH_HEIGHT_TOLERANCE_FEET: f64 = 1e-3;
 /// Towers every door Revit cuts at its rough opening has a body that tall,
 /// and every other door a body its frame's height instead.
 /// Fields carrying a beam's I section from its type (RE-103): flange
-/// width, overall depth, web thickness and flange thickness, feet.
-pub const BEAM_I_SECTION_FIELDS: [&str; 4] = [
+/// width, overall depth, web thickness, flange thickness and the radius of the
+/// fillets between web and flanges (RE-519), feet.
+pub const BEAM_I_SECTION_FIELDS: [&str; 5] = [
     "m_i_section_width",
     "m_i_section_depth",
     "m_i_section_web",
     "m_i_section_flange",
+    "m_i_section_fillet",
 ];
 
 /// Fields carrying a hollow-section column's outside width and height, wall
@@ -486,6 +488,10 @@ pub const TYPE_WITHOUT_GEOMETRY_FIELD: &str = "m_type_without_geometry";
 /// belongs to (#323).
 pub const AGGREGATE_WHOLE_FIELD: &str = "m_aggregate_whole";
 
+/// Field naming the ElementId of the duct or pipe, or the fitting or accessory
+/// of one, that an insulation element covers (#2392).
+pub const INSULATION_HOST_FIELD: &str = "m_insulation_host";
+
 /// Field set on a ramp Revit's export writes as a container (#2007): an
 /// `IfcRamp` with no body of its own and one `IfcRampFlight` that carries it
 /// ([`crate::native_stairs::RailingRecords::container_ramps`]).
@@ -528,8 +534,13 @@ pub const CURTAIN_WALL_PART_CLASSES: &[&str] = &["CurtainWallPanel", "CurtainWal
 pub const STAIR_PART_CLASSES: &[&str] = &["StairsRun", "StairsLanding", "StairsStringer"];
 
 /// Field holding an element's IFC `Name` where Revit's export does not name
-/// it `Family:Type:ElementId`: a stair and its parts (RE-65).
+/// it `Family:Type:ElementId`: a stair and its parts (RE-65), and a sub-division
+/// of a toposolid (RE-524).
 pub const ELEMENT_NAME_FIELD: &str = "m_element_name";
+
+/// What Revit's export names a sub-division of a toposolid by, before its
+/// ElementId, and refers to it as (RE-524).
+pub const SUB_DIVISION_NAME: &str = "Sub-Division";
 
 /// Value of [`FAMILY_NAME_SOURCE_FIELD`] for a stair component's family,
 /// read from its type's construction flag (RE-65).
@@ -1181,6 +1192,16 @@ pub const WALL_TOP_CUTTERS_FIELD: &str = "m_wall_top_cutters";
 /// join does not ([`crate::native_walls::WallRecords::pair_only`], RE-320).
 pub const WALL_TOP_PAIR_ONLY_FIELD: &str = "m_wall_top_pair_only";
 
+/// Field holding the ElementIds of the elements the cut pairs of a wall's own
+/// record name ([`crate::native_walls::NativeWall::cut_by`], RE-522): a column
+/// among them takes its volume out of the wall.
+pub const WALL_CUT_BY_FIELD: &str = "m_wall_cut_by";
+
+/// Releases on which a column is taken out of a wall whose own record is cut by
+/// it (RE-522): 2024, the release of the one building that has such walls. No
+/// sample project of Revit 2015 to 2027 has one, so no other release is measured.
+pub const WALL_COLUMN_CUT_REVIT_VERSIONS: &[u32] = &[2024];
+
 /// Field set on a wall whose native record holds no step that cuts, embeds or
 /// sweeps its solid ([`crate::native_walls::WallRecords::whole`], RE-270).
 pub const WALL_WHOLE_FIELD: &str = "m_wall_whole";
@@ -1224,13 +1245,14 @@ pub const DUCT_SHAPE_FIELD: &str = "m_duct_shape";
 
 /// The classes of the family instances whose connectors are read for joins:
 /// the MEP categories, whose families carry connectors.
-pub(super) const JOINED_CLASSES: [&str; 18] = [
+pub(super) const JOINED_CLASSES: [&str; 20] = [
     "DuctFitting",
     "PipeFitting",
     "DuctTerminal",
     "DuctAccessory",
     "PipeAccessory",
     "PlumbingFixture",
+    "PlumbingEquipment",
     "Sprinkler",
     "MechanicalEquipment",
     "ElectricalEquipment",
@@ -1239,6 +1261,7 @@ pub(super) const JOINED_CLASSES: [&str; 18] = [
     "LightingDevice",
     "FireAlarmDevice",
     "DataDevice",
+    "CommunicationDevice",
     "CableTrayFitting",
     "ConduitFitting",
     "SpecialtyEquipment",
@@ -1507,7 +1530,9 @@ pub const FRAMING_TOP_LEVEL_SOURCE: &str = "structural_framing_top_level";
 /// on the Level [`crate::element_record_level_refs::elevation_band_level`]
 /// gives, while plumbing fixtures follow the Level object they name instead.
 /// A gutter is placed the same way (RE-319): both of `ALD26 Before`'s, whose
-/// records name no Level, are on the storey of Revit's export.
+/// records name no Level, are on the storey of Revit's export. So is a
+/// sub-division of a toposolid (RE-524): 58 of the 62 on the BIM4LCA terrain files
+/// are on the storey this gives, and it gives the other four none.
 pub const ELEVATION_PLACED_CLASSES: &[&str] = &[
     "SlabEdge",
     "LightingFixture",
@@ -1516,4 +1541,5 @@ pub const ELEVATION_PLACED_CLASSES: &[&str] = &[
     "Hardscape",
     "Stair",
     "Gutter",
+    "Toposolid",
 ];

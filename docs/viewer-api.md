@@ -604,8 +604,8 @@ is why it is a warning, and the stop is the verdict. The size of the file is the
 basis because the sizes the reader knows before
 inflating add nothing to it: a partition's stored size is nearly all of the
 file (the largest stream is 96% of the 438 MB file and 98% of the 1.13 GB
-one in #1075), and the inflated size is not stored (Revit's truncated gzip has
-no `ISIZE` trailer).
+one in #1075), and the inflated size of a member stands only at its end (gzip's
+`ISIZE`), which is found by inflating it.
 
 The options for opening a larger model, as of 2026-11-03. Only the first three
 rows are measured here; the rest are read from the code and from the release

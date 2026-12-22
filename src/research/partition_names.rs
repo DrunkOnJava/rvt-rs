@@ -77,6 +77,7 @@ pub fn lone_non_ascii(name: &str) -> bool {
 }
 
 pub fn name_entries_2023(rf: &mut RevitFile, declared: &BTreeSet<u32>) -> BTreeMap<u32, String> {
+    let declared_bits = crate::elem_table::IdBitSet::from_set(declared);
     let mut names: BTreeMap<u32, Option<String>> = BTreeMap::new();
     for stream in rf.partition_stream_names() {
         let Ok(inflated) = rf.inflated_partition(&stream) else {
@@ -90,20 +91,33 @@ pub fn name_entries_2023(rf: &mut RevitFile, declared: &BTreeSet<u32>) -> BTreeM
                 continue;
             };
             let units = units as usize;
-            if !(1..=NAME_MAX_UNITS_2023).contains(&units) || !declared.contains(&id) {
+            let is_declared = match &declared_bits {
+                Some(bits) => bits.contains(id),
+                None => declared.contains(&id),
+            };
+            if !(1..=NAME_MAX_UNITS_2023).contains(&units) || !is_declared {
                 continue;
             }
             let Some(raw) = buf.get(at + 12..at + 12 + 2 * units) else {
                 continue;
             };
+            // Reject control, surrogate, private-use and special units before
+            // allocating a Vec<u16> and a String. A surrogate is half of a
+            // character past U+FFFF, which no name taken here holds: this shape
+            // also frames stray bytes, so only plain text counts.
+            if le_bytes::u16_units(raw).any(|u| {
+                u < 0x20
+                    || (0x7f..=0x9f).contains(&u)
+                    || (0xd800..=0xf8ff).contains(&u)
+                    || u >= 0xfff0
+            }) {
+                continue;
+            }
             let code: Vec<u16> = le_bytes::u16_units(raw).collect();
             let Ok(name) = String::from_utf16(&code) else {
                 continue;
             };
-            let printable = name.chars().all(|c| {
-                !c.is_control() && !('\u{e000}'..='\u{f8ff}').contains(&c) && c < '\u{fff0}'
-            });
-            if !printable || lone_non_ascii(&name) {
+            if lone_non_ascii(&name) {
                 continue;
             }
             names
@@ -130,6 +144,15 @@ pub fn name_entries_2023(rf: &mut RevitFile, declared: &BTreeSet<u32>) -> BTreeM
 /// and a declared `u64` ElementId before that. A name with a control
 /// character, an unpaired surrogate or only whitespace is rejected.
 pub fn find_name_entries(buf: &[u8], declared_ids: &BTreeSet<u32>) -> Vec<NameEntry> {
+    let bits = crate::elem_table::IdBitSet::from_set(declared_ids);
+    find_name_entries_with(buf, declared_ids, bits.as_ref())
+}
+
+fn find_name_entries_with(
+    buf: &[u8],
+    declared_ids: &BTreeSet<u32>,
+    declared_bits: Option<&crate::elem_table::IdBitSet>,
+) -> Vec<NameEntry> {
     let mut out = Vec::new();
     for hit in memchr::memmem::find_iter(buf, &[0xff; 5]) {
         let Some(at) = hit.checked_sub(3) else {
@@ -158,10 +181,18 @@ pub fn find_name_entries(buf: &[u8], declared_ids: &BTreeSet<u32>) -> Vec<NameEn
             else {
                 continue;
             };
-            if !declared_ids.contains(&element_id) {
+            let is_declared = match declared_bits {
+                Some(bits) => bits.contains(element_id),
+                None => declared_ids.contains(&element_id),
+            };
+            if !is_declared {
                 continue;
             }
-            let code_units: Vec<u16> = le_bytes::u16_units(&buf[start..at]).collect();
+            let raw = &buf[start..at];
+            if le_bytes::u16_units(raw).any(|u| u < 0x20 || (0x7f..=0x9f).contains(&u)) {
+                continue;
+            }
+            let code_units: Vec<u16> = le_bytes::u16_units(raw).collect();
             let Ok(name) = String::from_utf16(&code_units) else {
                 continue;
             };
@@ -226,10 +257,11 @@ pub fn compute_element_names(rf: &mut RevitFile) -> Result<ElementNames> {
     let Some(marker) = file_bbox_marker(rf, version) else {
         return Ok(out);
     };
-    let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-        Ok(records) => crate::elem_table::declared_ids(&records),
+    let declared = match crate::elem_table::cached_declared_ids(rf) {
+        Ok(ids) => ids,
         Err(_) => return Ok(out),
     };
+    let declared_bits = crate::elem_table::IdBitSet::from_set(&declared);
     let mut found = Vec::new();
     let mut spans: Vec<(String, PartitionRecordSpan)> = Vec::new();
     for stream in rf.partition_stream_names() {
@@ -239,7 +271,7 @@ pub fn compute_element_names(rf: &mut RevitFile) -> Result<ElementNames> {
         let buf = inflated.bytes();
         let partition = crate::partition_room_parameters::partition_number(&stream);
         found.extend(
-            find_name_entries(buf, &declared)
+            find_name_entries_with(buf, &declared, declared_bits.as_ref())
                 .into_iter()
                 .map(|entry| (partition, entry)),
         );
@@ -325,7 +357,7 @@ pub fn find_element_data_names(
     header: &[u8; 10],
     wanted: &BTreeSet<u32>,
 ) -> BTreeMap<u32, String> {
-    element_data_names(buf, header, wanted, false, |buf, at| {
+    element_data_names(buf, header, wanted, false, None, |buf, at| {
         le_bytes::u64_at(buf, at).and_then(|v| u32::try_from(v).ok())
     })
 }
@@ -386,11 +418,16 @@ pub fn element_data_layout(revit_version: u32) -> Option<ElementDataLayout> {
 
 /// [`find_element_data_names`] on Revit 2023 (RE-111): the header is
 /// [`ELEMENT_DATA_HEADER_2023`] and the ElementId a `u32`.
-pub fn find_element_data_names_2023(buf: &[u8], wanted: &BTreeSet<u32>) -> BTreeMap<u32, String> {
+pub fn find_element_data_names_2023(
+    buf: &[u8],
+    wanted: &BTreeSet<u32>,
+    declared: &BTreeSet<u32>,
+) -> BTreeMap<u32, String> {
     find_element_data_names_32(
         buf,
         crate::partition_element_records_2023::REVIT_2023,
         wanted,
+        declared,
     )
 }
 
@@ -415,16 +452,30 @@ pub fn find_element_data_names_2023(buf: &[u8], wanted: &BTreeSet<u32>) -> BTree
 /// ambiguous; roof type 507024 of the 2016 `rac_basic` frames `兎` (a one-id
 /// list) before its name, `SG Metal Panels roof` (RE-181). Empty on any
 /// other release.
+///
+/// A list of two or more ElementIds of `declared` is passed over on every
+/// release (`is_id_list`, #2394), and the name is then looked for in the
+/// element's own data only: a sketch has none, and the next framed string is
+/// another element's.
 pub fn find_element_data_names_32(
     buf: &[u8],
     revit_version: u32,
     wanted: &BTreeSet<u32>,
+    declared: &BTreeSet<u32>,
 ) -> BTreeMap<u32, String> {
     let Some(header) = element_data_header_32(revit_version) else {
         return BTreeMap::new();
     };
     let own_data_only = revit_version < 2019;
-    let mut names = element_data_names(buf, &header, wanted, own_data_only, le_bytes::u32_at);
+    let declared = crate::elem_table::IdBitSet::from_set(declared);
+    let mut names = element_data_names(
+        buf,
+        &header,
+        wanted,
+        own_data_only,
+        declared.as_ref(),
+        le_bytes::u32_at,
+    );
     if revit_version == crate::partition_element_records_2023::REVIT_2023 {
         names.retain(|_, name| !lone_non_ascii(name));
     } else {
@@ -438,6 +489,7 @@ fn element_data_names(
     header: &[u8; 10],
     wanted: &BTreeSet<u32>,
     own_data_only: bool,
+    declared: Option<&crate::elem_table::IdBitSet>,
     read_id: impl Fn(&[u8], usize) -> Option<u32>,
 ) -> BTreeMap<u32, String> {
     let mut found: BTreeMap<u32, Option<String>> = BTreeMap::new();
@@ -449,7 +501,7 @@ fn element_data_names(
         if !wanted.contains(&id) {
             continue;
         }
-        let Some(name) = first_framed_name(buf, id_at + 8, header, own_data_only) else {
+        let Some(name) = first_framed_name(buf, id_at + 8, header, own_data_only, declared) else {
             continue;
         };
         match found.get_mut(&id) {
@@ -796,16 +848,29 @@ fn name_ending_at(buf: &[u8], end: usize) -> Option<String> {
     names.next().is_none().then_some(name)
 }
 
+/// Whether the `count` `u32`s at `buf[at..]` are all ElementIds of `declared`.
+/// In 32-bit data a list of ids is framed as a name is, `u32 n · n × u32`, and
+/// its first half reads as `n` UTF-16 units: seven ids that open with 4540605,
+/// 4540606 and 4540607 as `䢽E䢾E䢿E吓` (#2394). A name of `count` units is no
+/// such list, since each pair of its letters, and then each of the `count / 2`
+/// `u32`s after it, would have to be an element's id.
+fn is_id_list(buf: &[u8], at: usize, count: usize, declared: &crate::elem_table::IdBitSet) -> bool {
+    (0..count).all(|i| le_bytes::u32_at(buf, at + i * 4).is_some_and(|id| declared.contains(id)))
+}
+
 /// The first `ff ff ff ff · u16 tag · u32 n · n UTF-16 units` string that
 /// starts in `buf[start..start + ELEMENT_DATA_NAME_WINDOW]`. With
 /// `own_data_only`, it starts before the next element's data header and has
-/// more than one unit.
+/// more than one unit. So it does once a list of ids of `declared` is passed
+/// over (`is_id_list`).
 fn first_framed_name(
     buf: &[u8],
     start: usize,
     header: &[u8; 10],
     own_data_only: bool,
+    declared: Option<&crate::elem_table::IdBitSet>,
 ) -> Option<String> {
+    let mut own_data_only = own_data_only;
     let end = start
         .saturating_add(ELEMENT_DATA_NAME_WINDOW)
         .min(buf.len());
@@ -830,6 +895,10 @@ fn first_framed_name(
             continue;
         };
         if !(1..=NAME_MAX_UNITS).contains(&units) || (own_data_only && units == 1) {
+            continue;
+        }
+        if units > 1 && declared.is_some_and(|ids| is_id_list(buf, at + 10, units, ids)) {
+            own_data_only = true;
             continue;
         }
         let Some(bytes) = buf.get(at + 10..at + 10 + units * 2) else {

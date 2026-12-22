@@ -65,6 +65,7 @@
 //! | [`clipping`] | SectionBox + ViewMode |
 //! | [`share`] | ViewerState URL-fragment decoding |
 //! | [`gltf`] | glTF 2.0 GLB binary exporter |
+//! | [`element_meshes`] | Each element's drawn meshes, as the glTF export draws them |
 //! | [`sheet`] | 2D SVG plan view emission |
 //! | [`schedule_csv`] | Element and room schedules as CSV (spreadsheets) |
 //!
@@ -85,6 +86,7 @@ pub mod category_map;
 pub mod clipping;
 pub mod compare;
 pub mod element_diff;
+pub mod element_meshes;
 pub mod element_provenance;
 pub mod element_record_stages;
 pub mod entities;
@@ -95,9 +97,12 @@ pub mod family_extrusions;
 mod family_revolutions;
 pub mod from_decoded;
 pub mod gltf;
+mod mesh_beam_ends;
 mod mesh_volume;
+mod mesh_wall_ends;
 mod mesh_wall_quantities;
 mod multistory_stairs;
+mod opening_voids;
 pub mod pbr;
 mod ramp_flights;
 pub mod revit_property_sets;
@@ -110,6 +115,7 @@ pub mod sheet;
 pub mod standard_property_sets;
 pub mod step_writer;
 mod storey_properties;
+pub mod wall_columns;
 mod wall_cut_openings;
 
 pub use export_content::{
@@ -1721,7 +1727,7 @@ fn export_rvt_doc_reporting(
         element_type_ids,
         element_original_symbols,
         element_flips,
-        _,
+        carrier_joins,
         body_pieces,
         type_entity_sets,
         record_handoffs,
@@ -1853,11 +1859,12 @@ fn export_rvt_doc_reporting(
         &mut storey_properties,
         no_building_story,
     );
+    put_parts_with_their_wholes(&mut entities);
     // B63: a room's furniture, fixtures and equipment are contained in its
     // space, which needs both on their storeys.
     export_content::contain_in_spaces(&mut entities);
     // B54: a family instance's connectors are ports, joined or not.
-    attach_family_instance_ports(rf, &mut entities, &element_type_ids);
+    attach_family_instance_ports(rf, &mut entities, &element_type_ids, &carrier_joins);
     // #824: the openings a face-hosted door's or window's symbol cuts in the
     // element whose face hosts it.
     attach_hosted_cut_openings(rf, &mut entities);
@@ -2938,6 +2945,14 @@ fn revit_model_global_ids(
             out.elements.insert(index, global_id.clone());
         }
     }
+    // RE-538: a system's GlobalId is its own element's.
+    for (index, entity) in entities.iter().enumerate() {
+        if let entities::IfcEntity::DistributionSystem { id, .. } = entity {
+            if let Some(global_id) = ids.get(id).filter(|_| seen.insert(*id)) {
+                out.elements.insert(index, global_id.clone());
+            }
+        }
+    }
     for type_id in element_type_ids.values() {
         if let Some(global_id) = ids.get(type_id) {
             out.types.insert(*type_id, global_id.clone());
@@ -3210,7 +3225,9 @@ fn attach_family_instance_ports(
     rf: &mut crate::RevitFile,
     entities: &mut Vec<entities::IfcEntity>,
     element_type_ids: &std::collections::BTreeMap<u32, u32>,
+    carrier_joins: &std::collections::BTreeSet<export_content::CarrierJoin>,
 ) {
+    let mut carriers = std::collections::BTreeSet::new();
     let instances: Vec<(usize, u32, u32)> = entities
         .iter()
         .enumerate()
@@ -3229,6 +3246,9 @@ fn attach_family_instance_ports(
                 return None;
             }
             let id = tag.parse::<u32>().ok()?;
+            if ifc_type == "IFCCABLECARRIERFITTING" {
+                carriers.insert(u64::from(id));
+            }
             Some((index, id, *element_type_ids.get(&id)?))
         })
         .collect();
@@ -3246,13 +3266,15 @@ fn attach_family_instance_ports(
         .iter()
         .map(|(_, id, symbol)| (u64::from(*id), u64::from(*symbol)))
         .collect();
-    let Ok(read) = crate::native_connectors::connector_ports(rf, &symbols, &segments) else {
+    let Ok(read) = crate::native_connectors::connector_ports(rf, &symbols, &carriers, &segments)
+    else {
         return;
     };
     for entity in entities.iter_mut() {
         let entities::IfcEntity::Port {
             id,
             index,
+            predefined_type,
             flow_direction,
             system_type,
             ..
@@ -3260,11 +3282,11 @@ fn attach_family_instance_ports(
         else {
             continue;
         };
+        if predefined_type.as_deref() == Some(crate::native_connectors::CABLE_CARRIER_PORT) {
+            continue;
+        }
         if let Some(calculation) = read.segments.get(&(u64::from(*id), *index)) {
-            // An Exhaust Air connector is SOURCEANDSINK (RE-371).
-            if calculation.system_type == Some(crate::native_connectors::EXHAUST_AIR) {
-                *flow_direction = Some("SOURCEANDSINK".to_string());
-            } else if let Some(direction) = calculation.direction {
+            if let Some(direction) = calculation.direction {
                 *flow_direction =
                     crate::native_connectors::flow_direction_of(direction).map(str::to_string);
             }
@@ -3351,15 +3373,107 @@ fn attach_family_instance_ports(
                 flow_direction: port.flow_direction.map(str::to_string),
                 location_feet: place.map(|(point, _)| point),
                 direction: place.map(|(_, axis)| axis),
-                system_type: port
-                    .system_type
-                    .and_then(crate::native_connectors::distribution_system_of)
-                    .map(str::to_string),
+                system_type: port.system_type.map(str::to_string),
             });
         }
     }
-    apply_partner_directions(entities);
+    // RE-526: a conduit or cable tray joined to equipment at a connector with a port.
+    for join in carrier_joins {
+        let ((element, id, index), (_, other, other_index)) = (join.carrier, join.equipment);
+        let ported = read
+            .instances
+            .get(&u64::from(other))
+            .is_some_and(|ports| ports.iter().any(|port| port.index == other_index));
+        if !ported {
+            continue;
+        }
+        entities.push(entities::IfcEntity::Port {
+            element,
+            id,
+            index,
+            predefined_type: Some(crate::native_connectors::CABLE_CARRIER_PORT.to_string()),
+            flow_direction: Some("SOURCEANDSINK".to_string()),
+            location_feet: None,
+            direction: None,
+            system_type: Some(crate::native_connectors::CABLE_CARRIER_SYSTEM.to_string()),
+        });
+        let mut ends = [join.carrier, join.equipment];
+        ends.sort();
+        let [(a, a_id, a_index), (b, b_id, b_index)] = ends;
+        entities.push(entities::IfcEntity::PortConnection {
+            a,
+            a_id,
+            a_index,
+            b,
+            b_id,
+            b_index,
+        });
+    }
+    let segments = read.segments.keys().copied().collect();
+    apply_partner_directions(entities, &segments);
     apply_partner_systems(entities);
+    write_distribution_systems(entities, &read.systems);
+}
+
+/// Write each of `systems` that has an exported member as Revit's IFC4 exports do
+/// (RE-538), in place of the `IfcSystem` its data object gave (RE-162) where there is
+/// one. That one's members are not kept: on `rme_advanced` the data objects put a curtain
+/// wall, two stairs and a duct in two air systems that Revit's export has in neither.
+fn write_distribution_systems(
+    entities: &mut Vec<entities::IfcEntity>,
+    systems: &std::collections::BTreeMap<u64, crate::native_connectors::MepSystem>,
+) {
+    let mut by_id: std::collections::HashMap<u32, usize> = Default::default();
+    let mut held: std::collections::HashMap<u32, usize> = Default::default();
+    for (index, entity) in entities.iter().enumerate() {
+        match entity {
+            entities::IfcEntity::BuildingElement {
+                type_guid: Some(tag),
+                ..
+            } => {
+                if let Ok(id) = tag.parse() {
+                    by_id.entry(id).or_insert(index);
+                }
+            }
+            entities::IfcEntity::System { id, .. } => {
+                held.insert(*id, index);
+            }
+            _ => {}
+        }
+    }
+    let narrow = |id: &u64| u32::try_from(*id).ok();
+    for (id, system) in systems {
+        let Some(id) = narrow(id) else {
+            continue;
+        };
+        let members: std::collections::BTreeSet<usize> = system
+            .members
+            .iter()
+            .filter_map(|member| by_id.get(&narrow(member)?).copied())
+            .collect();
+        // One with no exported member isn't written, and with no members here it takes
+        // the place of the one its data object gave, which isn't either.
+        let at = held.get(&id).copied();
+        if members.is_empty() && at.is_none() {
+            continue;
+        }
+        let entity = entities::IfcEntity::DistributionSystem {
+            id,
+            name: system.name.clone(),
+            object_type: system.type_name.clone(),
+            predefined_type: system.predefined_type.map(str::to_string),
+            members: members.into_iter().collect(),
+            ports: system
+                .ports
+                .iter()
+                .filter_map(|(element, index)| Some((narrow(element)?, *index)))
+                .collect(),
+        };
+        match at {
+            Some(index) => entities[index] = entity,
+            None => entities.push(entity),
+        }
+    }
 }
 
 /// A duct or pipe port whose own system is not read (a family instance
@@ -3427,85 +3541,86 @@ fn apply_partner_systems(entities: &mut [entities::IfcEntity]) {
 /// port as their 2025 saves do.
 const PORT_PLACEMENT_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
 
-/// A duct, pipe or fitting connector that is bidirectional, joined to one
-/// with a direction, takes the opposite direction (RE-212). revit-ifc writes
-/// a join as one connection, an `InPort` on the element the flow enters and
-/// an `OutPort` on the one it leaves, from the connector with a direction:
-/// on RE1 Mechanical three pipe ends joined to an air handler's connectors.
-fn apply_partner_directions(entities: &mut [entities::IfcEntity]) {
-    let mut own: std::collections::BTreeMap<(u32, u32), &'static str> =
+/// Two joined duct or pipe connectors have one flow between them (RE-533). revit-ifc
+/// writes a join from whichever of its two elements it exports first, by that
+/// element's own `Connector.Direction`: an `InPort` and an `OutPort`, or
+/// `SOURCEANDSINK` on both where it is bidirectional. It exports elements in the
+/// order of their ids, so the one with the lower ElementId decides, but where a
+/// duct's or pipe's end (`segments`) has a direction: that one stands against the
+/// direction a terminal's family names, as on 34 of the 35 joins where the two
+/// differ. Where the first one's direction is not read, the other's stands.
+fn apply_partner_directions(
+    entities: &mut [entities::IfcEntity],
+    segments: &std::collections::BTreeSet<(u64, u32)>,
+) {
+    type Connector = (u32, u32);
+    let flows = |kind: Option<&str>| matches!(kind, Some("DUCT" | "PIPE"));
+    let mut own: std::collections::BTreeMap<Connector, Option<String>> =
         std::collections::BTreeMap::new();
     for entity in entities.iter() {
-        let entities::IfcEntity::Port {
+        if let entities::IfcEntity::Port {
             id,
             index,
             predefined_type,
-            flow_direction: Some(flow),
+            flow_direction,
             ..
         } = entity
-        else {
-            continue;
-        };
-        if !matches!(predefined_type.as_deref(), Some("DUCT" | "PIPE")) {
-            continue;
+        {
+            if flows(predefined_type.as_deref()) {
+                own.insert((*id, *index), flow_direction.clone());
+            }
         }
-        let opposite = match flow.as_str() {
-            "SINK" => "SOURCE",
-            "SOURCE" => "SINK",
-            _ => continue,
-        };
-        own.insert((*id, *index), opposite);
     }
-    let mut partners: std::collections::BTreeMap<(u32, u32), Vec<(u32, u32)>> =
+    let opposite = |flow: &str| match flow {
+        "SINK" => "SOURCE",
+        "SOURCE" => "SINK",
+        _ => "SOURCEANDSINK",
+    };
+    let mut joined: std::collections::BTreeMap<Connector, String> =
         std::collections::BTreeMap::new();
     for entity in entities.iter() {
-        if let entities::IfcEntity::PortConnection {
+        let entities::IfcEntity::PortConnection {
             a_id,
             a_index,
             b_id,
             b_index,
             ..
         } = entity
-        {
-            partners
-                .entry((*a_id, *a_index))
-                .or_default()
-                .push((*b_id, *b_index));
-            partners
-                .entry((*b_id, *b_index))
-                .or_default()
-                .push((*a_id, *a_index));
-        }
-    }
-    for entity in entities.iter_mut() {
-        let entities::IfcEntity::Port {
-            id,
-            index,
-            predefined_type,
-            flow_direction,
-            system_type,
-            ..
-        } = entity
         else {
             continue;
         };
-        // An Exhaust Air connector stays SOURCEANDSINK (RE-371).
-        // A connector whose direction is not read is treated as bidirectional
-        // on every release (RE-371). On the samples measured only a file of
-        // 2015 to 2022 has one, a family instance whose record the native
-        // path does not decode; no sample of 2024 or later has a port with no
-        // direction.
-        if !matches!(predefined_type.as_deref(), Some("DUCT" | "PIPE"))
-            || !matches!(flow_direction.as_deref(), Some("SOURCEANDSINK") | None)
-            || system_type.as_deref() == Some("EXHAUST")
-        {
+        let (a, b) = ((*a_id, *a_index), (*b_id, *b_index));
+        let directed = |end: Connector| {
+            segments.contains(&(u64::from(end.0), end.1))
+                && matches!(own.get(&end), Some(Some(flow)) if flow != "SOURCEANDSINK")
+        };
+        let (first, second) = match (directed(a), directed(b)) {
+            (true, false) => (a, b),
+            (false, true) => (b, a),
+            _ => (a.min(b), a.max(b)),
+        };
+        let (Some(of_first), Some(of_second)) = (own.get(&first), own.get(&second)) else {
             continue;
-        }
-        let opposite = partners
-            .get(&(*id, *index))
-            .and_then(|joined| joined.iter().find_map(|key| own.get(key)));
-        if let Some(opposite) = opposite {
-            *flow_direction = Some((*opposite).to_string());
+        };
+        let (flow, other) = match (of_first, of_second) {
+            (Some(flow), _) => (flow.clone(), opposite(flow).to_string()),
+            (None, Some(flow)) => (opposite(flow).to_string(), flow.clone()),
+            (None, None) => continue,
+        };
+        joined.insert(first, flow);
+        joined.insert(second, other);
+    }
+    for entity in entities.iter_mut() {
+        if let entities::IfcEntity::Port {
+            id,
+            index,
+            flow_direction,
+            ..
+        } = entity
+        {
+            if let Some(flow) = joined.remove(&(*id, *index)) {
+                *flow_direction = Some(flow);
+            }
         }
     }
 }
@@ -3565,6 +3680,10 @@ pub(crate) const STOREY_BIND_SOURCE_PROPERTY: &str = "StoreyBindSource";
 
 /// Value of [`STOREY_BIND_SOURCE_PROPERTY`] for the #213 join.
 pub(crate) const STOREY_BIND_RECORD_ELEVATION: &str = "record_base_elevation";
+
+/// Value of [`STOREY_BIND_SOURCE_PROPERTY`] for a part of another element, such
+/// as a stair's landing, whose record names no Level: its whole's storey (#2395).
+pub(crate) const STOREY_BIND_AGGREGATE_WHOLE: &str = "aggregate_whole";
 
 /// Value of [`STOREY_BIND_SOURCE_PROPERTY`] for the plate join —
 /// see [`STOREY_BIND_TOP_FACE_TYPES`].
@@ -3997,7 +4116,13 @@ fn apply_element_record_storeys(
         *building_storeys = recovery.storeys;
     }
 
-    for entity in entities.iter_mut() {
+    let wholes = step_writer::aggregate_wholes(entities);
+    for (index, entity) in entities.iter_mut().enumerate() {
+        // A stair's landing is a part of the stair, on the stair's storey,
+        // wherever its top is (#2395).
+        if wholes.contains_key(&index) {
+            continue;
+        }
         // An element the #219 reference join already placed keeps that
         // storey: the file states it, this join infers it.
         if matches!(
@@ -4027,6 +4152,37 @@ fn apply_element_record_storeys(
                 set.properties.push(entities::Property {
                     name: STOREY_BIND_SOURCE_PROPERTY.into(),
                     value: entities::PropertyValue::Text(bind_source.into()),
+                });
+            }
+        }
+    }
+}
+
+/// Put each part of another element that is in no storey yet, such as a stair's
+/// landing, in its whole's ([`STOREY_BIND_AGGREGATE_WHOLE`], #2395). The writer
+/// reaches a part through its whole either way; a reader of the model reads the
+/// part's own.
+fn put_parts_with_their_wholes(entities: &mut [entities::IfcEntity]) {
+    for (part, whole) in step_writer::aggregate_wholes(entities) {
+        let Some(entities::IfcEntity::BuildingElement {
+            storey_index: Some(storey),
+            ..
+        }) = entities.get(whole)
+        else {
+            continue;
+        };
+        let storey = *storey;
+        if let Some(entities::IfcEntity::BuildingElement {
+            storey_index: storey_index @ None,
+            property_set,
+            ..
+        }) = entities.get_mut(part)
+        {
+            *storey_index = Some(storey);
+            if let Some(set) = property_set.as_mut() {
+                set.properties.push(entities::Property {
+                    name: STOREY_BIND_SOURCE_PROPERTY.into(),
+                    value: entities::PropertyValue::Text(STOREY_BIND_AGGREGATE_WHOLE.into()),
                 });
             }
         }
@@ -4246,8 +4402,8 @@ fn ifc_mapping_label(emission: &entities::IfcUnitEmission) -> String {
 /// What the production walker's elements give beside their entities: each
 /// layered element's layers (RE-53), the materials each element's type
 /// draws in (RE-82), and the layers of walls their data does not place
-/// (RE-88), all by ElementId, and the pipe inverts worked out (RE-157), by
-/// entity index.
+/// (RE-88), all by ElementId, and the joins of conduits and cable trays with
+/// equipment (RE-526).
 type WalkerElementData = (
     std::collections::BTreeMap<u32, ElementLayers>,
     std::collections::BTreeMap<u32, Vec<String>>,
@@ -4255,7 +4411,7 @@ type WalkerElementData = (
     std::collections::BTreeMap<u32, u32>,
     std::collections::BTreeMap<u32, u32>,
     std::collections::BTreeMap<u32, bool>,
-    Vec<usize>,
+    std::collections::BTreeSet<export_content::CarrierJoin>,
     std::collections::BTreeMap<usize, Vec<usize>>,
     std::collections::BTreeMap<u32, std::collections::BTreeMap<String, Vec<entities::PropertySet>>>,
     std::collections::BTreeMap<usize, Vec<entities::Property>>,
@@ -4304,7 +4460,7 @@ fn append_production_walker_elements(
             append.element_type_ids,
             append.element_original_symbols,
             append.element_flips,
-            append.computed_inverts,
+            append.carrier_joins,
             append.body_pieces,
             append.type_entity_sets,
             append.record_handoffs,
@@ -4933,6 +5089,16 @@ pub(crate) fn build_export_diagnostics_and_decisions(
              out (#1975)."
         ));
     }
+    for (reason, elements) in rf.left_out() {
+        record_left_out(
+            &mut skipped,
+            &mut decisions,
+            reason,
+            None,
+            elements.clone(),
+            ClassesBy::Class,
+        );
+    }
     if !empty_panels.types_with_material.is_empty() {
         warnings.push(format!(
             "{} empty curtain panel type(s) carry a material, which an empty panel should not: {:?}",
@@ -5399,7 +5565,7 @@ pub const WORK_BUDGET_REASON: &str = "work_budget_reached";
 /// that stopped at its work budget.
 const WORK_BUDGET_WARNING: &str = "Work budget reached: ";
 
-/// Put the streams a resource limit kept from being read whole
+/// Put the streams that were not read whole
 /// ([`crate::RevitFile::unread_streams`], #1075) into `diagnostics`: one
 /// skipped item ([`UNREAD_STREAMS_REASON`]) and a warning per stream, in
 /// place of any an earlier call wrote. The export built every element it
@@ -5428,6 +5594,12 @@ pub fn record_unread_streams(
             sample_names: Vec::new(),
         });
         for stream in unread {
+            if stream.kind == crate::reader::UnreadKind::CutShort {
+                diagnostics.warnings.push(format!(
+                    "{UNREAD_STREAM_WARNING}{stream}; the export is incomplete. Copy or download the file again."
+                ));
+                continue;
+            }
             diagnostics.warnings.push(format!(
                 "{UNREAD_STREAM_WARNING}{stream}; the export is incomplete. Raise the limit to read it: rvt-ifc --large-model (or --max-stream-bytes / --max-inflate-bytes), or OpenLimits / RevitFile(max_stream_bytes=..., max_inflate_bytes=...) from Rust and Python."
             ));
@@ -6452,6 +6624,15 @@ fn pset_property_value_count(model: &IfcModel) -> usize {
                 if is_written_element(*element) =>
             {
                 values(set)
+            }
+            // RE-538: a system's one value, its `Reference`.
+            entities::IfcEntity::DistributionSystem {
+                name,
+                object_type,
+                members,
+                ..
+            } if members.iter().any(|member| is_written_element(*member)) => {
+                usize::from(object_type.is_some() || name.is_some())
             }
             _ => 0,
         })

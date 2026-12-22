@@ -164,6 +164,7 @@ fn kind(value: &Fv) -> String {
         Fv::Str(_) => "string".into(),
         Fv::Array(items) => format!("array[{}]", items.len()),
         Fv::Object(map) => format!("object{{{}}}", map.keys().collect::<Vec<_>>().join(",")),
+        Fv::Pointer(_) => "object{class_tag,offset,pointer_token}".into(),
     }
 }
 

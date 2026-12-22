@@ -48,7 +48,7 @@ use crate::graph_value::Fv;
 use crate::RevitFile;
 use crate::native_document::{Options, extract_graphs};
 use crate::native_json::{element_id_i64, identifier_u64};
-use crate::native_wall_types::{functions_of_types, type_function, wall_type_id};
+use crate::native_wall_types::{WallType, type_function, wall_type_id, wall_types};
 
 /// A wall's curve and the joins at its ends, from its native record.
 #[derive(Debug, Clone, PartialEq)]
@@ -93,6 +93,14 @@ pub struct NativeWall {
     /// The other element of each `CleanPairGStep` and `CutPairGStep`
     /// (`m_otherId`) and `WallEmbedWallGStep` (`m_instId`).
     pub partners: Vec<u64>,
+    /// The other element of each `CutPairGStep` this wall's own record holds, but
+    /// for a step that says their outlines overlap and their solids don't
+    /// (`m_bOutlinesOverlapWithoutInt`), in ascending order. Where it is a column
+    /// whose body the wall's runs into, Revit's export takes the column out of the
+    /// wall: on all 631 such pairs of the BIM4LCA office's four Revit 2024 files
+    /// (RE-522). What the same step says of another element, or in the column's
+    /// record, is not read.
+    pub cut_by: Vec<u64>,
     /// `m_WallAttributesId`, the type the record names.
     pub type_id: Option<u64>,
 }
@@ -687,6 +695,8 @@ pub struct WallReads {
     top_joins_read: BTreeSet<u64>,
     functions: BTreeMap<u64, i64>,
     functions_read: BTreeSet<u64>,
+    types: BTreeMap<u64, WallType>,
+    types_read: BTreeSet<u64>,
     bearing: BTreeMap<u64, bool>,
     bearing_read: BTreeSet<u64>,
 }
@@ -867,13 +877,50 @@ impl WallReads {
             .copied()
             .filter(|type_id| !self.functions_read.contains(type_id))
             .collect();
-        let found = functions_of_types(rf, &unread)?;
-        self.functions.extend(found);
-        self.functions_read.extend(unread);
+        self.read_types(rf, unread)?;
         Ok(wall_type
             .into_iter()
             .filter_map(|(wall, type_id)| Some((wall, *self.functions.get(&type_id)?)))
             .collect())
+    }
+
+    /// The type each of `walls` names in its own record ([`Self::type_ids`]),
+    /// with what the type's record says of it, reading only the walls and the
+    /// types not read already (#2394). A type whose record is not read is left
+    /// out. [`Self::type_functions`] then finds the types' Functions read.
+    pub fn types(
+        &mut self,
+        rf: &mut RevitFile,
+        walls: &BTreeSet<u64>,
+    ) -> anyhow::Result<BTreeMap<u64, (u64, WallType)>> {
+        let wall_type = self.type_ids(rf, walls)?;
+        let unread: BTreeSet<u64> = wall_type
+            .values()
+            .copied()
+            .filter(|type_id| !self.types_read.contains(type_id))
+            .collect();
+        self.read_types(rf, unread)?;
+        Ok(wall_type
+            .into_iter()
+            .filter_map(|(wall, type_id)| {
+                Some((wall, (type_id, self.types.get(&type_id)?.clone())))
+            })
+            .collect())
+    }
+
+    /// Read the records of `types`, for [`Self::types`] and
+    /// [`Self::type_functions`].
+    fn read_types(&mut self, rf: &mut RevitFile, types: BTreeSet<u64>) -> anyhow::Result<()> {
+        let found = wall_types(rf, &types)?;
+        self.functions.extend(
+            found
+                .iter()
+                .filter_map(|(id, read)| Some((*id, read.function?))),
+        );
+        self.functions_read.extend(&types);
+        self.types.extend(found);
+        self.types_read.extend(types);
+        Ok(())
     }
 }
 
@@ -1164,6 +1211,16 @@ pub fn native_walls_and_top_joins_into(
                 })
                 .map(|other| other.unwrap_or(u64::MAX))
                 .collect();
+            let cut_by: BTreeSet<u64> = graph
+                .objects
+                .iter()
+                .filter(|object| object.class_name == "CutPairGStep")
+                .filter(|object| {
+                    let apart = object.fields.get("m_bOutlinesOverlapWithoutInt");
+                    apart.and_then(Fv::as_bool) != Some(true)
+                })
+                .filter_map(|object| object.fields.get("m_otherId").and_then(identifier_u64))
+                .collect();
             let wall = NativeWall {
                 start,
                 end,
@@ -1181,6 +1238,7 @@ pub fn native_walls_and_top_joins_into(
                     .any(|object| object.class_name == "JoinToRoofGStep"),
                 side_joins,
                 partners,
+                cut_by: cut_by.into_iter().collect(),
                 type_id: None,
             };
             let type_id = root.and_then(|fields| identifier_u64(fields.get("m_WallAttributesId")?));

@@ -16,7 +16,9 @@
 use clap::Parser;
 use rvt::RevitFile;
 use rvt::ifc::{
-    ExportOptions, SavedMeshChoice, gltf::model_to_glb, run_export_with_limits_and_control,
+    ExportOptions, SavedMeshChoice,
+    gltf::{bodies_not_cut, build_gltf, write_glb},
+    run_export_with_limits_and_control,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -30,10 +32,10 @@ use std::process::ExitCode;
     after_help = "Examples:\n  \
         rvt-gltf model.rvt                      writes model.glb next to the input\n  \
         rvt-gltf model.rvt -o viewer/model.glb --verbose\n\n\
-        Exit status 3: a resource limit kept part of the file from being read, so\n\
-        no glb was written. Re-run with --large-model, or --allow-partial to write\n\
-        it anyway. A reader that stopped at its work budget is a warning: the glb\n\
-        is written."
+        Exit status 3: part of the file was not read, over a resource limit or\n\
+        because the file is cut short, so no glb was written. Re-run with\n\
+        --large-model for the first, or --allow-partial to write it anyway. A\n\
+        reader that stopped at its work budget is a warning: the glb is written."
 )]
 struct Cli {
     /// Revit file to convert (.rvt / .rfa / .rte / .rft).
@@ -231,7 +233,15 @@ fn run(cli: &Cli) -> Result<(), Failure> {
         }
         eprintln!("rvt-gltf: writing the incomplete model (--allow-partial)");
     }
-    let glb = model_to_glb(&model);
+    let (document, binary) = build_gltf(&model);
+    let not_cut = bodies_not_cut(&document);
+    if not_cut > 0 {
+        eprintln!(
+            "rvt-gltf: warning: {not_cut} element(s) drawn whole: cutting their openings out would take more work than one body may"
+        );
+    }
+    let mut glb = Vec::new();
+    write_glb(&document, &binary, &mut glb);
     fs::write(&output, &glb).map_err(|e| format!("write {}: {e}", output.display()))?;
     if cli.verbose {
         println!(

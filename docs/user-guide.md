@@ -285,7 +285,7 @@ calling it a breaking change.
 | `level_elevation_ft` | That level's elevation |
 | `area_ft2` | Plan area, where the room's outline was read |
 | `body_source` | Where the room's solid came from |
-| `space_kind` | What the space is: `room`, `area` (a Revit Area), `mep_space` (a Revit Space) or `family_instance` (any other element that its "Export to IFC As" writes as a space, a family instance or a mass in the files measured); the same as `RvtElementRecordGeometry.SpaceKind` in the IFC. Filter on this, not on how the area was read. `mep_space` is the kind of a Revit Space (MEP), which rvt-rs does not read from a file's partition records, so none is written today; that says what rvt-rs writes, not what the files hold |
+| `space_kind` | What the space is: `room`, `area` (a Revit Area), `mep_space` (a Revit Space) or `family_instance` (any other element that its "Export to IFC As" writes as a space, a family instance or a mass in the files measured); the same as `RvtElementRecordGeometry.SpaceKind` in the IFC. Filter on this, not on how the area was read |
 
 What the schedules contain is what rvt-rs decodes and the IFC export writes,
 so check `rvt-inspect model.rvt` first: project files whose element records
@@ -303,7 +303,7 @@ rvt-rs has a stream-level writer, not a semantic Revit editor.
 | Operation | What it means | Use when |
 |---|---|---|
 | Byte-preserving copy | Copy the CFB container without changing any stream bytes. | You need a local safety copy or a write-path smoke test. |
-| Stream patching | Replace the complete bytes of a named OLE stream, with explicit framing for raw/truncated-gzip streams. | You are building controlled tooling around known stream payloads. |
+| Stream patching | Replace the complete bytes of a named OLE stream, with explicit framing for raw and gzip streams. | You are building controlled tooling around known stream payloads. |
 | Semantic editing | Change a Revit concept such as wall height, room name, level elevation, or parameter value. | Not supported yet. This needs field-level encoders and Revit semantic validation; see [ADR-002](decisions/ADR-002-semantic-write-api-gate.md). |
 
 `rvt-write` applies JSON patch manifests atomically: it validates every target

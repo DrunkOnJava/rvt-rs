@@ -601,38 +601,44 @@ jobs:
         with:
           path: _r2025
           key: ${{ steps.r2025-cache.outputs.cache-primary-key }}
-      # The Saved graph budget contracts read two public Autodesk 2023
-      # projects. Verify restored files through the same pinned fetcher.
-      # The tier-two integration runner sees them only when both verify.
-      - name: Restore the Autodesk 2023 projects for Saved graph limits
+      # Public Autodesk projects that the integration tests read: the 2023
+      # architectural and structural samples (the Saved graph budgets, among
+      # others), the 2023 MEP one (RE-526) and the 2019 structural one (add-in
+      # data before Revit 2021, RE-527). Verify restored files through the same
+      # pinned fetcher. The tier-two integration runner sees them only when all
+      # verify. A change to the list needs a new number in the cache's key.
+      - name: Restore Autodesk's 2019 and 2023 projects
         id: saved-graph-samples-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: _saved_graph_samples
-          key: saved-graph-samples-${{ hashFiles('research/autodesk-sample-projects.tsv', 'tools/fetch-autodesk-samples.sh') }}
-      - name: Fetch the pinned Autodesk 2023 projects for Saved graph limits
+          key: autodesk-samples-2-${{ hashFiles('research/autodesk-sample-projects.tsv', 'tools/fetch-autodesk-samples.sh') }}
+      - name: Fetch Autodesk's pinned 2019 and 2023 projects
         shell: bash
         run: |
           target="${GITHUB_WORKSPACE}/_saved_graph_samples"
           all_verified=true
-          for sample in racbasicsampleproject.rvt rstbasicsampleproject.rvt; do
-            # A download error for one file must not mask a pin mismatch on the other.
+          for pin in 2023-racbasicsampleproject.rvt 2023-rstbasicsampleproject.rvt \
+              2023-rmebasicsampleproject.rvt 2019-rst_basic_sample_project.rvt; do
+            year="${pin%%-*}"
+            sample="${pin#*-}"
+            # A download error for one file must not mask a pin mismatch on another.
             status=0
-            timeout 180 tools/fetch-autodesk-samples.sh "$target" 2023 2023 "$sample" || status=$?
+            timeout 180 tools/fetch-autodesk-samples.sh "$target" "$year" "$year" "$sample" || status=$?
             case "$status" in
-              0) test -s "$target/2023-$sample" ;;
-              1) echo "::error::Autodesk 2023 $sample failed verification against research/autodesk-sample-projects.tsv"; exit 1 ;;
+              0) test -s "$target/$pin" ;;
+              1) echo "::error::Autodesk $year $sample failed verification against research/autodesk-sample-projects.tsv"; exit 1 ;;
               5|6|7|16|18|22|28|35|47|52|55|56|60|92|95|96|124)
                 all_verified=false
-                echo "::warning::Autodesk 2023 $sample NOT MEASURED: download failed (status $status), so the Saved graph budget tests skip"
+                echo "::warning::Autodesk $year $sample NOT MEASURED: download failed (status $status), so the tests that read these projects skip"
                 ;;
-              *) echo "::error::Autodesk 2023 $sample fetch failed unexpectedly (status $status)"; exit "$status" ;;
+              *) echo "::error::Autodesk $year $sample fetch failed unexpectedly (status $status)"; exit "$status" ;;
             esac
           done
           if [ "$all_verified" = true ]; then
             echo "RVT_SAMPLE_PROJECTS_DIR=$target" >> "$GITHUB_ENV"
           fi
-      - name: Save the Autodesk 2023 projects for Saved graph limits
+      - name: Save Autodesk's 2019 and 2023 projects
         if: github.ref == 'refs/heads/main' && steps.saved-graph-samples-cache.outputs.cache-hit != 'true' && env.RVT_SAMPLE_PROJECTS_DIR != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -2032,6 +2038,13 @@ jobs:
       # real script, against a stub gh).
       - name: The wait for CI on a commit (failure-first)
         run: python3 tests/tools/test_wait_for_check.py
+      # What the semver gate's listing comparison must fail and the one kind of
+      # line it only reports (the real script's comparison, on listings holding
+      # the two lines that failed #2359): a removed or changed item and a lost
+      # Send, Sync, Unpin, UnwindSafe or RefUnwindSafe still fail, alone or
+      # beside a `core::marker::Freeze` flip, and a Freeze flip alone does not.
+      - name: The semver gate's listing comparison (failure-first)
+        run: python3 tests/tools/test_semver_gate_listings.py
       # The same reader the preflight runs on the tagged commit, on this tree:
       # every version file agrees (a half-finished bump fails the release pull
       # request, not the tag) and a change to a file's layout that the reader
@@ -2039,12 +2052,12 @@ jobs:
       - name: The version files agree with each other
         run: python3 tools/ci/release_preflight.py check --event workflow_dispatch --ref-type branch --ref-name checkout --sha HEAD
       # Last in the job: a failing step skips the ones after it, and a page edit that adds a bare number should not hide the other checks.
-      # W10 (#1192): every number on the README and the supported profile
-      # names a model of docs/reference-models.md's model index, and says so
-      # when nobody else can fetch it. A number added to either page without
-      # its model fails here (docs/maintaining.md, "Numbers on the README and
-      # the supported profile").
-      - name: Numbers on the README and the supported profile name their model
+      # W10 (#1192): every number on the README, the supported profile and the
+      # evidence page names a model of docs/reference-models.md's model index,
+      # and says so when nobody else can fetch it. A number added to one of
+      # them without its model fails here (docs/maintaining.md, "Numbers on the
+      # README and the evidence pages").
+      - name: Numbers on the README, the supported profile and the evidence page name their model
         run: python3 tools/ci/measured_numbers.py
       # The check's refusals, run on copies of the real pages with one
       # offending line appended (or one index row broken): a number with no
@@ -2079,13 +2092,13 @@ jobs:
       # that moves with the image, and actionlint below runs whichever
       # shellcheck it finds first on PATH.
       - name: Install shellcheck
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: shellcheck@0.11.0
-      - name: ShellCheck .cursor/install.sh and the devcontainer's scripts
+      - name: ShellCheck .cursor/install.sh, .agents/install.sh and the devcontainer's scripts
         run: |
           test "$(shellcheck --version | sed -n 's/^version: //p')" = 0.11.0
-          shellcheck .cursor/install.sh .devcontainer/*.sh
+          shellcheck .cursor/install.sh .agents/*.sh .devcontainer/*.sh
       # actionlint, pinned to a release and to the sha256 its checksums file
       # gives for the Linux tarball (taiki-e/install-action carries shellcheck
       # but no actionlint). A new version is a new tag and a new hash from
@@ -2151,6 +2164,23 @@ jobs:
           config = json.load(open(".cursor/environment.json"))
           jsonschema.validate(config, schema)
           print(".cursor/environment.json validates against the Cursor environment schema")
+          PY
+      - name: Validate .agents/environment.json
+        run: |
+          python - <<'PY'
+          import json
+
+          config = json.load(open(".agents/environment.json"))
+          assert isinstance(config, dict), "root must be an object"
+          assert set(config) <= {"install", "terminals"}, f"unexpected keys: {sorted(set(config))}"
+          assert isinstance(config.get("install"), str) and config["install"].strip(), "install must be a non-empty string"
+          terminals = config.get("terminals", [])
+          assert isinstance(terminals, list), "terminals must be a list"
+          for item in terminals:
+              assert isinstance(item, dict) and set(item) == {"name", "command"}, f"invalid terminal entry: {item!r}"
+              assert isinstance(item["name"], str) and item["name"].strip()
+              assert isinstance(item["command"], str) and item["command"].strip()
+          print(".agents/environment.json validates against the Remote Agents environment contract")
           PY
       # The workflows' own rules, which no linter knows: every job that runs
       # steps sets `timeout-minutes`, no runner label is `-latest`, every

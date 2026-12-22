@@ -88,10 +88,12 @@ fn main() -> anyhow::Result<()> {
         &native_document::read_single(&mut rf, "Global/History")?,
         &registry,
     )?;
+    let release = rf.layout_release()?;
     let index = native_index::parse(
         &native_document::read_single(&mut rf, "Global/ElemTable")?,
         &registry,
         &episodes,
+        release,
     )?;
     let increments = native_index::storage_increments(
         &native_document::read_single(&mut rf, "Global/DocumentIncrementTable")?,

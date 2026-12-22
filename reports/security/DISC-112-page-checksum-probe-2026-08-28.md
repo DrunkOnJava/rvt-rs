@@ -7,10 +7,7 @@ reports that Revit database streams are checksum-paged: every full stored page i
 **65,249** bytes = **64,896** payload + **353** trailer, and trailers must be
 stripped before DEFLATE. Without stripping, inflate can terminate cleanly while
 drifting after the first page boundary (reporter: ~48% `Formats/Latest` loss on
-their fixture). Independent public evidence: ahzs645/reviter
-`docs/oda-loader-analysis.md` and `stripRevitPageChecksums` in
-`lib/reviter/revit-container.ts` (same constants; ODA
-`PagedStreamImplReader<..., 65249u>`).
+their fixture). (Corrected 2026-12-21: this cited another project's analysis of ODA's loader as support, which is not an accepted source. See the correction note in [`CLEANROOM.md`](../../CLEANROOM.md); RE-518 derives the layout from file bytes.)
 
 ## What we implemented
 
@@ -39,7 +36,7 @@ enable strip on the default inflate path.
 
 ## Interpretation
 
-1. The page size constants and public ODA/reviter evidence are credible.
+1. The page size constants are credible.
 2. Enabling a 0-aligned strip as the default on our current corpus is a
    **regression**, not a fix — page framing may start after a stream-specific
    header, use a different stride on some releases, or interact with multi-member

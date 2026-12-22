@@ -10,7 +10,7 @@ use crate::schema_registry::{Class, Field, Registry};
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -215,10 +215,15 @@ pub fn decode_graph_projected(
 pub struct PlanCache {
     /// The checksum of the schema the plans were made for.
     registry: String,
-    /// By class tag and the address and length of the fields kept; the plan
-    /// says which fields, so that the same address holding other fields is
-    /// not taken for the same list.
-    plans: HashMap<PlanKey, Rc<ClassPlan>>,
+    /// Direct-indexed by `keep_id`, then by class `tag` (`usize::from(tag)`).
+    plans: Vec<Vec<Option<Rc<ClassPlan>>>>,
+    /// The number of plans currently held across all `keep_id` tables.
+    entries: usize,
+    /// The field lists the projected decodes sharing the cache were given, so
+    /// that a decode compares its list with them once, not once for each
+    /// object it reads. At most [`PLAN_CACHE_KEEPS`] of them: one more empties
+    /// the cache.
+    keeps: Vec<Vec<String>>,
     /// The cost of the plans held.
     cost: usize,
     /// The most cost the cache holds.
@@ -236,6 +241,8 @@ pub const PLAN_CACHE_COST: usize = 1_000_000;
 /// What each plan costs besides its fields: its entry in the table, its
 /// vectors and its share of the cache's overhead.
 pub const PLAN_ENTRY_COST: usize = 8;
+/// The most field lists a [`PlanCache`] tells apart before it is emptied.
+const PLAN_CACHE_KEEPS: usize = 64;
 impl Default for PlanCache {
     fn default() -> Self {
         Self::with_limit(PLAN_CACHE_COST)
@@ -246,15 +253,47 @@ impl PlanCache {
     pub fn with_limit(limit: usize) -> Self {
         Self {
             registry: String::new(),
-            plans: HashMap::new(),
+            plans: Vec::new(),
+            entries: 0,
+            keeps: Vec::new(),
             cost: 0,
             limit,
             clears: 0,
         }
     }
+    fn clear_plans(&mut self) {
+        for by_tag in &mut self.plans {
+            by_tag.clear();
+        }
+        self.entries = 0;
+        self.cost = 0;
+    }
+    /// The index of the field list `keep`, noted on its first use (`0` when
+    /// unprojected, or `1 + index` in `self.keeps`).
+    fn keep_id(&mut self, keep: Option<&[&str]>) -> usize {
+        let Some(keep) = keep else {
+            return 0;
+        };
+        let same = |own: &Vec<String>| {
+            own.len() == keep.len() && own.iter().zip(keep).all(|(a, b)| a.as_str() == *b)
+        };
+        if let Some(index) = self.keeps.iter().position(same) {
+            return index + 1;
+        }
+        if self.keeps.len() >= PLAN_CACHE_KEEPS {
+            self.plans.clear();
+            self.keeps.clear();
+            self.entries = 0;
+            self.cost = 0;
+            self.clears += 1;
+        }
+        self.keeps
+            .push(keep.iter().map(|field| (*field).to_string()).collect());
+        self.keeps.len()
+    }
     /// The number of plans held.
     pub fn entries(&self) -> usize {
-        self.plans.len()
+        self.entries
     }
     /// The cost of the plans held.
     pub fn cost(&self) -> usize {
@@ -265,8 +304,6 @@ impl PlanCache {
         self.clears
     }
 }
-/// A class's tag and the address and length of the fields a decode keeps.
-type PlanKey = (u16, usize, usize);
 /// [`decode_graph_with_catalog_usage`], or [`decode_graph_projected`] where
 /// `keep` is given, taking the class plans from `plans` and leaving there those
 /// it makes. The graph is the one the decode without a cache gives.
@@ -296,11 +333,14 @@ fn decode_graph_in(
         le_bytes::u16_at(body, 0).ok_or_else(|| anyhow::anyhow!("truncated root object tag"))?;
     if plans.registry != registry.source_sha256 {
         plans.plans.clear();
+        plans.keeps.clear();
+        plans.entries = 0;
         plans.cost = 0;
         plans.registry.clone_from(&registry.source_sha256);
     }
-    let mut cursor =
-        Cursor::new(body, registry, catalog, 2, *limits, Spans::None, plans).with_keep(keep);
+    let keep_id = plans.keep_id(keep);
+    let mut cursor = Cursor::new(body, registry, catalog, 2, *limits, Spans::None, plans)
+        .with_keep(keep, keep_id);
     let mut objects = Vec::new();
     let mut edges = Vec::new();
     let mut shared = BTreeMap::<u32, (usize, u16)>::new();
@@ -465,6 +505,35 @@ struct PendingPointer {
     offset: usize,
     schema_guid: Option<String>,
 }
+/// Precomputed dispatch kind for a field in [`ClassPlan::fields`].
+#[derive(Debug, Clone, Copy)]
+enum FieldKind {
+    Normal,
+    ClassDefinitionRef,
+    EntityPointer,
+    VarSketchParams,
+    UnsupportedFlags,
+}
+/// One active (non-transient) field in decoding order, with its dispatch kind
+/// and output slot precomputed once per class.
+#[derive(Debug, Clone, Copy)]
+struct PlanField {
+    field_index: usize,
+    kind: FieldKind,
+    kept: bool,
+    is_duplicate: bool,
+    full_slot: usize,
+    proj_slot: usize,
+}
+/// One class in a [`ClassPlan`]'s inheritance chain (base class first), naming
+/// its slice of [`ClassPlan::fields`].
+#[derive(Debug, Clone, Copy)]
+struct PlanClass {
+    tag: u16,
+    distance: usize,
+    fields_start: usize,
+    fields_end: usize,
+}
 /// A class's inheritance chain, base class last, and the key each of its
 /// fields takes in a decoded object: the bare name, or `Declaring::name`
 /// where the chain declares that name more than once. It depends on the
@@ -472,21 +541,16 @@ struct PendingPointer {
 /// most of an object's allocations were this, made again for every one).
 #[derive(Debug)]
 struct ClassPlan {
-    /// The tags of the chain's classes, as the schema registry finds them.
-    lineage: Vec<u16>,
+    /// Number of classes in the inheritance chain.
+    lineage_len: usize,
+    /// Classes in decoding order (base class first, derived class last).
+    classes: Vec<PlanClass>,
+    /// Active (non-transient) fields across `classes`, in decoding order.
+    fields: Vec<PlanField>,
+    /// Field keys indexed by `[distance][field_index]` (used for error messages).
     keys: Vec<Vec<String>>,
-    /// Whether each field is one a projected decode keeps
-    /// ([`decode_graph_projected`]); empty for a decode that is not one.
-    kept: Vec<Vec<bool>>,
-    /// The position, as (index in `lineage`, index in the class's fields), of
-    /// the first field whose key an earlier one in decoding order has already
-    /// taken: where a decode that builds no object stops with the error a
-    /// built one meets there. Found only for a projected decode; `None`
-    /// otherwise.
-    duplicate: Option<(usize, usize)>,
-    /// The fields the plan was made for, where it was made for a projected
-    /// decode.
-    keep: Option<Vec<String>>,
+    /// Precomputed plan cost for [`PlanCache`].
+    plan_cost: usize,
     /// The object an inline object, or any object of a decode that is not
     /// projected, is built as: every field the chain reads (#1694).
     full: View,
@@ -546,19 +610,7 @@ impl ClassPlan {
     /// What the plan costs a [`PlanCache`]: its entry, a unit for each field
     /// of every class of its chain, and one for each field kept.
     fn cost(&self) -> usize {
-        PLAN_ENTRY_COST
-            + self.keys.iter().map(Vec::len).sum::<usize>()
-            + self.keep.as_ref().map_or(0, Vec::len)
-    }
-    /// Whether the plan was made for the fields `keep` names.
-    fn is_for(&self, keep: Option<&[&str]>) -> bool {
-        match (&self.keep, keep) {
-            (None, None) => true,
-            (Some(own), Some(wanted)) => {
-                own.len() == wanted.len() && own.iter().zip(wanted).all(|(a, b)| a.as_str() == *b)
-            }
-            _ => false,
-        }
+        self.plan_cost
     }
 }
 struct Cursor<'a> {
@@ -574,6 +626,8 @@ struct Cursor<'a> {
     limits: GraphLimits,
     /// The fields a projected decode keeps ([`decode_graph_projected`]).
     keep: Option<&'a [&'a str]>,
+    /// `keep`'s index in the plan cache's key ([`PlanCache::keep_id`]).
+    keep_id: usize,
 }
 impl<'a> Cursor<'a> {
     fn new(
@@ -597,10 +651,12 @@ impl<'a> Cursor<'a> {
             plans,
             limits,
             keep: None,
+            keep_id: 0,
         }
     }
-    fn with_keep(mut self, keep: Option<&'a [&'a str]>) -> Self {
+    fn with_keep(mut self, keep: Option<&'a [&'a str]>, keep_id: usize) -> Self {
         self.keep = keep;
+        self.keep_id = keep_id;
         self
     }
     fn take(&mut self, n: usize) -> Result<&[u8]> {
@@ -703,6 +759,11 @@ impl<'a> Cursor<'a> {
                     Some("autodesk.unit.unit:millimeters-1.0.1"),
                     "qualified_es_default_metric_length",
                 ),
+                // Revit 2015 to 2020 save a unit type instead, whose values
+                // nothing here reads.
+                None | Some("") if field.raw_metadata.get("m_unitType").is_some() => {
+                    (None, "unqualified_saved_unit_type")
+                }
                 None | Some("") => (None, "no_saved_spec"),
                 _ => (None, "unqualified_spec_storage_units"),
             };
@@ -802,35 +863,29 @@ impl<'a> Cursor<'a> {
         };
         let mut filled: Option<Vec<bool>> =
             (BUILD && view.ambiguous).then(|| vec![false; view.names.len()]);
-        for (distance, class_tag) in plan.lineage.iter().enumerate().rev() {
+        for pc in &plan.classes {
             let c = registry
-                .class(*class_tag)
-                .ok_or_else(|| anyhow::anyhow!("unknown inline native class {class_tag}"))?;
-            for (field_index, f) in c.fields.iter().enumerate() {
-                // Measured VWall transient flags; other flags remain unsupported.
-                if f.uninterpreted_flags & 2 != 0 {
-                    continue;
+                .class(pc.tag)
+                .ok_or_else(|| anyhow::anyhow!("unknown inline native class {}", pc.tag))?;
+            let keeps_spans = self.keeps_spans_of(c.tag);
+            for pf in &plan.fields[pc.fields_start..pc.fields_end] {
+                let f = &c.fields[pf.field_index];
+                if matches!(pf.kind, FieldKind::UnsupportedFlags) {
+                    anyhow::bail!(
+                        "unsupported native field flags {}.{}: {}",
+                        c.name,
+                        f.name,
+                        f.uninterpreted_flags
+                    );
                 }
-                ensure!(
-                    f.uninterpreted_flags == 0
-                        || (c.name == "VarExpr"
-                            && f.name == "m_refCt"
-                            && f.uninterpreted_flags == 4
-                            && f.base == 4
-                            && f.modifier == 0),
-                    "unsupported native field flags {}.{}: {}",
-                    c.name,
-                    f.name,
-                    f.uninterpreted_flags
-                );
                 let start = self.pos;
-                let kept = BUILD && (!project || plan.kept[distance][field_index]);
+                let kept = BUILD && (!project || pf.kept);
                 let value = if kept {
-                    self.class_field::<true>(c, f, depth, distance)?
+                    self.class_field::<true>(c, f, pf.kind, depth, pc.distance)?
                 } else {
-                    self.class_field::<false>(c, f, depth, distance)?
+                    self.class_field::<false>(c, f, pf.kind, depth, pc.distance)?
                 };
-                if self.keeps_spans_of(c.tag) {
+                if keeps_spans {
                     self.spans.push(FieldSpan {
                         class_tag: c.tag,
                         name: f.name.clone(),
@@ -839,12 +894,12 @@ impl<'a> Cursor<'a> {
                     });
                 }
                 if kept {
-                    let slot = view.slots[distance][field_index];
+                    let slot = if project { pf.proj_slot } else { pf.full_slot };
                     if let Some(filled) = filled.as_mut() {
                         ensure!(
                             !filled.get(slot).copied().unwrap_or(false),
                             "ambiguous native field key {} in declaring class {} (tag {})",
-                            plan.keys[distance][field_index],
+                            plan.keys[pc.distance][pf.field_index],
                             c.name,
                             c.tag
                         );
@@ -855,11 +910,10 @@ impl<'a> Cursor<'a> {
                     if let Some(cell) = built.get_mut(slot) {
                         *cell = value;
                     }
-                } else {
-                    ensure!(
-                        plan.duplicate != Some((distance, field_index)),
+                } else if pf.is_duplicate {
+                    anyhow::bail!(
                         "ambiguous native field key {} in declaring class {} (tag {})",
-                        plan.keys[distance][field_index],
+                        plan.keys[pc.distance][pf.field_index],
                         c.name,
                         c.tag
                     );
@@ -881,39 +935,38 @@ impl<'a> Cursor<'a> {
         &mut self,
         c: &Class,
         f: &Field,
+        kind: FieldKind,
         depth: usize,
         distance: usize,
     ) -> Result<Fv> {
-        if c.name == "ClassDefinitionRef" && f.name == "m_ref" && f.base == 10 && f.modifier == 0 {
-            // ClassDefinitionRef stores a 16-bit schema class tag. The
-            // qualified external reader performs Int16Reader -> ClassesContainer.find.
-            let class_tag = u16::from_le_bytes(self.take(2)?.try_into()?);
-            Ok(if BUILD {
-                Fv::object([
-                    ("class_tag", Fv::U64(u64::from(class_tag))),
-                    (
-                        "class_name",
-                        self.registry
-                            .class(class_tag)
-                            .map_or(Fv::Null, |class| Fv::Str(class.name.as_str().into())),
-                    ),
-                ])
-            } else {
-                Fv::Null
-            })
-        } else if c.name == "ESEntity" && f.name == "m_blob" && f.base == 14 && f.modifier == 1 {
-            self.entity_pointer::<BUILD>()
-        } else if c.name == "VarSketchObj"
-            && f.name == "m_params"
-            && f.base == 14
-            && f.modifier == 0x54
-        {
-            // Qualified typeless owning-pointer vector: each entry still
-            // carries its concrete VarParam class tag in the wire data.
-            self.field_as::<BUILD>(f, 0x51, f.array_count, depth + distance + 1)
-        } else {
-            self.field::<BUILD>(f, depth + distance + 1)
-                .map_err(|e| anyhow::anyhow!("{}.{} at {}: {e}", c.name, f.name, self.pos))
+        match kind {
+            FieldKind::Normal | FieldKind::UnsupportedFlags => self
+                .field::<BUILD>(f, depth + distance + 1)
+                .map_err(|e| anyhow::anyhow!("{}.{} at {}: {e}", c.name, f.name, self.pos)),
+            FieldKind::ClassDefinitionRef => {
+                // ClassDefinitionRef stores a 16-bit schema class tag. The
+                // qualified external reader performs Int16Reader -> ClassesContainer.find.
+                let class_tag = u16::from_le_bytes(self.take(2)?.try_into()?);
+                Ok(if BUILD {
+                    Fv::object([
+                        ("class_tag", Fv::U64(u64::from(class_tag))),
+                        (
+                            "class_name",
+                            self.registry
+                                .class(class_tag)
+                                .map_or(Fv::Null, |class| Fv::Str(class.name.as_str().into())),
+                        ),
+                    ])
+                } else {
+                    Fv::Null
+                })
+            }
+            FieldKind::EntityPointer => self.entity_pointer::<BUILD>(),
+            FieldKind::VarSketchParams => {
+                // Qualified typeless owning-pointer vector: each entry still
+                // carries its concrete VarParam class tag in the wire data.
+                self.field_as::<BUILD>(f, 0x51, f.array_count, depth + distance + 1)
+            }
         }
     }
     /// Whether the spans of the fields class `tag` declares are kept.
@@ -927,22 +980,20 @@ impl<'a> Cursor<'a> {
     /// The class `tag`'s [`ClassPlan`], made on first use by any decode that
     /// shares this cursor's [`PlanCache`].
     fn plan(&mut self, tag: u16, depth: usize) -> Result<Rc<ClassPlan>> {
-        let key = (
-            tag,
-            self.keep.map_or(0, |keep| keep.as_ptr() as usize),
-            self.keep.map_or(0, |keep| keep.len()),
-        );
-        if let Some(plan) = self.plans.plans.get(&key) {
-            if plan.is_for(self.keep) {
-                // The chain was made under a budget that held at its own
-                // depth: the check that matters is the one before its last
-                // class.
-                ensure!(
-                    depth + plan.lineage.len() - 1 < self.limits.max_depth,
-                    "native class recursion budget exceeded"
-                );
-                return Ok(Rc::clone(plan));
-            }
+        let tag_index = usize::from(tag);
+        if let Some(Some(plan)) = self
+            .plans
+            .plans
+            .get(self.keep_id)
+            .and_then(|by_tag| by_tag.get(tag_index))
+        {
+            // The chain was made under a budget that held at its own depth:
+            // the check that matters is the one before its last class.
+            ensure!(
+                depth + plan.lineage_len - 1 < self.limits.max_depth,
+                "native class recursion budget exceeded"
+            );
+            return Ok(Rc::clone(plan));
         }
         // The lineage borrows the registry's classes: cloning them, every
         // field name with them, for each object decoded was most of a
@@ -1039,14 +1090,74 @@ impl<'a> Cursor<'a> {
                 kept[distance][field_index]
             })
         });
+        let mut classes = Vec::with_capacity(lineage.len());
+        let mut fields = Vec::new();
+        for (distance, c) in lineage.iter().enumerate().rev() {
+            let fields_start = fields.len();
+            for (field_index, f) in c.fields.iter().enumerate() {
+                if f.uninterpreted_flags & 2 != 0 {
+                    continue;
+                }
+                let kind = if f.uninterpreted_flags != 0
+                    && !(c.name == "VarExpr"
+                        && f.name == "m_refCt"
+                        && f.uninterpreted_flags == 4
+                        && f.base == 4
+                        && f.modifier == 0)
+                {
+                    FieldKind::UnsupportedFlags
+                } else if c.name == "ClassDefinitionRef"
+                    && f.name == "m_ref"
+                    && f.base == 10
+                    && f.modifier == 0
+                {
+                    FieldKind::ClassDefinitionRef
+                } else if c.name == "ESEntity"
+                    && f.name == "m_blob"
+                    && f.base == 14
+                    && f.modifier == 1
+                {
+                    FieldKind::EntityPointer
+                } else if c.name == "VarSketchObj"
+                    && f.name == "m_params"
+                    && f.base == 14
+                    && f.modifier == 0x54
+                {
+                    FieldKind::VarSketchParams
+                } else {
+                    FieldKind::Normal
+                };
+                fields.push(PlanField {
+                    field_index,
+                    kind,
+                    kept: kept
+                        .get(distance)
+                        .and_then(|row| row.get(field_index))
+                        .copied()
+                        .unwrap_or(false),
+                    is_duplicate: duplicate == Some((distance, field_index)),
+                    full_slot: full.slots[distance][field_index],
+                    proj_slot: projected
+                        .as_ref()
+                        .map_or(usize::MAX, |p| p.slots[distance][field_index]),
+                });
+            }
+            classes.push(PlanClass {
+                tag: c.tag,
+                distance,
+                fields_start,
+                fields_end: fields.len(),
+            });
+        }
+        let plan_cost = PLAN_ENTRY_COST
+            + keys.iter().map(Vec::len).sum::<usize>()
+            + self.keep.map_or(0, <[&str]>::len);
         let plan = Rc::new(ClassPlan {
-            lineage: lineage.iter().map(|c| c.tag).collect(),
+            lineage_len: lineage.len(),
+            classes,
+            fields,
             keys,
-            kept,
-            duplicate,
-            keep: self
-                .keep
-                .map(|keep| keep.iter().map(|field| (*field).to_string()).collect()),
+            plan_cost,
             full,
             projected,
         });
@@ -1056,12 +1167,20 @@ impl<'a> Cursor<'a> {
         let cost = plan.cost();
         if cost <= self.plans.limit {
             if self.plans.cost + cost > self.plans.limit {
-                self.plans.plans.clear();
-                self.plans.cost = 0;
+                self.plans.clear_plans();
                 self.plans.clears += 1;
             }
-            if let Some(replaced) = self.plans.plans.insert(key, Rc::clone(&plan)) {
+            if self.plans.plans.len() <= self.keep_id {
+                self.plans.plans.resize_with(self.keep_id + 1, Vec::new);
+            }
+            let by_tag = &mut self.plans.plans[self.keep_id];
+            if by_tag.len() <= tag_index {
+                by_tag.resize(tag_index + 1, None);
+            }
+            if let Some(replaced) = by_tag[tag_index].replace(Rc::clone(&plan)) {
                 self.plans.cost = self.plans.cost.saturating_sub(replaced.cost());
+            } else {
+                self.plans.entries += 1;
             }
             self.plans.cost += cost;
         }

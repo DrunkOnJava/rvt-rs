@@ -9,6 +9,8 @@
 
 #[path = "../arc_wall_corpus.rs"]
 mod arc_wall_corpus;
+#[path = "../beam_ends.rs"]
+mod beam_ends;
 #[path = "../binary_inventory.rs"]
 mod binary_inventory;
 #[path = "../category_type_phase.rs"]
@@ -35,6 +37,8 @@ mod curtain_part_materials;
 mod curtain_wall_doors;
 #[path = "../curtain_walls.rs"]
 mod curtain_walls;
+#[path = "../cut_short_files.rs"]
+mod cut_short_files;
 #[path = "../design_options.rs"]
 mod design_options;
 #[path = "../door_overall_sizes.rs"]
@@ -57,6 +61,8 @@ mod elem_table_corpus;
 mod elem_table_frame;
 #[path = "../element_materials.rs"]
 mod element_materials;
+#[path = "../element_meshes.rs"]
+mod element_meshes;
 #[path = "../element_names.rs"]
 mod element_names;
 #[path = "../element_parameters.rs"]
@@ -75,12 +81,16 @@ mod family_2014_extrusions;
 mod family_blends;
 #[path = "../family_instance_ports.rs"]
 mod family_instance_ports;
+#[path = "../family_types.rs"]
+mod family_types;
 #[path = "../field_type_coverage.rs"]
 mod field_type_coverage;
 #[path = "../fitting_nominal_diameter.rs"]
 mod fitting_nominal_diameter;
 #[path = "../fuzz_regressions.rs"]
 mod fuzz_regressions;
+#[path = "../gltf_opening_cuts.rs"]
+mod gltf_opening_cuts;
 #[path = "../history_hardening.rs"]
 mod history_hardening;
 #[path = "../ifc_export_overrides.rs"]
@@ -91,6 +101,8 @@ mod ifc_roundtrip;
 mod ifc_synthetic_project;
 #[path = "../ifc_synthetic_structural.rs"]
 mod ifc_synthetic_structural;
+#[path = "../instance_types_before_2024.rs"]
+mod instance_types_before_2024;
 #[path = "../invert_elevation.rs"]
 mod invert_elevation;
 #[path = "../is_external.rs"]
@@ -99,6 +111,8 @@ mod is_external;
 mod iter_elements_typed;
 #[path = "../json_schema_contracts.rs"]
 mod json_schema_contracts;
+#[path = "../landing_soffits.rs"]
+mod landing_soffits;
 #[path = "../level_names.rs"]
 mod level_names;
 #[path = "../level_parameters.rs"]
@@ -107,14 +121,24 @@ mod level_parameters;
 mod level_shared_elevation;
 #[path = "../mep_connections.rs"]
 mod mep_connections;
+#[path = "../mep_elements.rs"]
+mod mep_elements;
 #[path = "../mep_systems.rs"]
 mod mep_systems;
+#[path = "../names_from_id_lists.rs"]
+mod names_from_id_lists;
 #[path = "../native_current_records.rs"]
 mod native_current_records;
 #[path = "../native_partitions_walk.rs"]
 mod native_partitions_walk;
 #[path = "../native_phases.rs"]
 mod native_phases;
+#[path = "../old_add_in_data.rs"]
+mod old_add_in_data;
+#[path = "../old_wall_types.rs"]
+mod old_wall_types;
+#[path = "../opening_cut_limits.rs"]
+mod opening_cut_limits;
 #[path = "../parameter_diagnostics.rs"]
 mod parameter_diagnostics;
 #[path = "../partition_record_chain.rs"]
@@ -125,12 +149,16 @@ mod partition_scanner;
 mod phase_filter;
 #[path = "../port_nesting.rs"]
 mod port_nesting;
+#[path = "../pre2015_native_records.rs"]
+mod pre2015_native_records;
 #[path = "../project_corpus_smoke.rs"]
 mod project_corpus_smoke;
 #[path = "../project_count_fixtures.rs"]
 mod project_count_fixtures;
 #[path = "../proxy_ports.rs"]
 mod proxy_ports;
+#[path = "../railing_bodies.rs"]
+mod railing_bodies;
 #[path = "../railing_type.rs"]
 mod railing_type;
 #[path = "../re15_geometry_invariants.rs"]
@@ -179,6 +207,8 @@ mod segment_length;
 mod serial_number;
 #[path = "../site_location.rs"]
 mod site_location;
+#[path = "../site_objects.rs"]
+mod site_objects;
 #[path = "../space_common.rs"]
 mod space_common;
 #[path = "../space_containment.rs"]
@@ -187,14 +217,24 @@ mod space_containment;
 mod space_types;
 #[path = "../spatial_property_sets.rs"]
 mod spatial_property_sets;
+#[path = "../stairs_before_2024.rs"]
+mod stairs_before_2024;
+#[path = "../steel_sections.rs"]
+mod steel_sections;
+#[path = "../stream_layout.rs"]
+mod stream_layout;
 #[path = "../support_matrix.rs"]
 mod support_matrix;
 #[path = "../symbol_graphics.rs"]
 mod symbol_graphics;
+#[path = "../tagless_segments.rs"]
+mod tagless_segments;
 #[path = "../tapered_walls_2025.rs"]
 mod tapered_walls_2025;
 #[path = "../type_global_ids.rs"]
 mod type_global_ids;
+#[path = "../type_materials_from_records.rs"]
+mod type_materials_from_records;
 #[path = "../typed_no_geometry_types.rs"]
 mod typed_no_geometry_types;
 #[path = "../unfilled_openings.rs"]
@@ -205,6 +245,10 @@ mod value_sources_offsets;
 mod views;
 #[path = "../walker_to_ifc_integration.rs"]
 mod walker_to_ifc_integration;
+#[path = "../wall_columns.rs"]
+mod wall_columns;
+#[path = "../wall_ends.rs"]
+mod wall_ends;
 #[path = "../wall_profile_openings.rs"]
 mod wall_profile_openings;
 

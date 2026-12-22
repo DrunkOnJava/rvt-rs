@@ -85,8 +85,9 @@
 //! the `agreeing` rule every copy holds the same value, so any of them is; for
 //! `current` the choice is `native_document::current_partitions`, whose
 //! correctness this test does not measure. Every `BodySource` of the models
-//! has a reader that notes its copy (#1368): a body with none would have to be
-//! added to `COVERAGE` and is reported until it is.
+//! has a reader that notes its copy (#1368), but a railing's that writes no
+//! body (#1635): a body with none would have to be added to `COVERAGE` and
+//! is reported until it is.
 //!
 //! Per model, the counts by body source and reader go to
 //! `value-sources/<model>.json` and `summary.txt` under `CARGO_TARGET_TMPDIR`,
@@ -140,8 +141,8 @@ use rvt::research::partition_room_boundaries::{
 };
 use rvt::research::partition_room_parameters::{DATA_OBJECT_HEADER, verified_data_object};
 use rvt::research::partition_type_parameters::{
-    HOLLOW_SECTION_PARAMETER_NAMES, I_SECTION_PARAMETERS, TUBE_BEAM_PARAMETER_NAMES,
-    VALUE_BLOCK_MARK,
+    HOLLOW_SECTION_PARAMETER_NAMES, I_SECTION_PARAMETERS, SECTION_WEB_FILLET_PARAMETER,
+    TUBE_BEAM_PARAMETER_NAMES, VALUE_BLOCK_MARK,
 };
 use rvt::research::partition_type_records::{OST_MATERIALS, scan_type_records};
 use rvt::{RevitFile, elem_table};
@@ -158,6 +159,9 @@ enum Coverage {
         readers: &'static [&'static str],
         rules: &'static [&'static str],
     },
+    /// The element is written with no body (#1635, RE-509): nothing is drawn,
+    /// so no value needs a source.
+    NoBody,
 }
 
 use Coverage::Recorded;
@@ -185,6 +189,8 @@ const COVERAGE: &[(&str, Coverage)] = &[
     ("partition_element_record_join_trimmed", FRAME),
     ("partition_element_record_join_cut", FRAME),
     ("partition_element_record_column_cut", FRAME),
+    ("none_railing_record_box_withheld", Coverage::NoBody),
+    ("none_toposolid_record_box_withheld", Coverage::NoBody),
     ("partition_wall_centreline", LINE),
     ("partition_wall_centreline_layer_joins", LINE),
     ("partition_wall_tapered_section", LINE),
@@ -248,6 +254,13 @@ const COVERAGE: &[(&str, Coverage)] = &[
     ),
     (
         "partition_landing_slab",
+        Recorded {
+            readers: &["landing_lines", "native_landing", "native_landing_type"],
+            rules: &["agreeing", "native"],
+        },
+    ),
+    (
+        "native_landing_soffit_join",
         Recorded {
             readers: &["landing_lines", "native_landing", "native_landing_type"],
             rules: &["agreeing", "native"],
@@ -674,6 +687,22 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
         },
     ),
     (
+        "BodyCutSource",
+        "wall_cut_at_joined_columns",
+        Sourced {
+            all: &["native_wall"],
+            any: &[],
+        },
+    ),
+    (
+        "BodyEndsSource",
+        "saved_graphics_mesh",
+        Sourced {
+            all: &["saved_graphics"],
+            any: &[],
+        },
+    ),
+    (
         "PlacementAxesSource",
         "stored_axes_reversed_by_flips",
         Sourced {
@@ -904,8 +933,18 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
         Gap { reason: BINDING },
     ),
     (
+        "StoreyBindSource",
+        "aggregate_whole",
+        Gap { reason: BINDING },
+    ),
+    (
         "LevelBindSource",
         "structural_framing_top_level",
+        Gap { reason: BINDING },
+    ),
+    (
+        "LevelBindSource",
+        "native_record_level",
         Gap { reason: BINDING },
     ),
     (
@@ -2439,6 +2478,10 @@ fn check_model_with(base: &str, path: &Path, family_extrusions: bool) -> BTreeSe
                         let mut found = parameters.clone();
                         found.sort_unstable();
                         let mut wanted = I_SECTION_PARAMETERS.to_vec();
+                        // The fillet's radius is a part where the section has one.
+                        if found.contains(&SECTION_WEB_FILLET_PARAMETER) {
+                            wanted.push(SECTION_WEB_FILLET_PARAMETER);
+                        }
                         wanted.sort_unstable();
                         sound &= found == wanted;
                     }

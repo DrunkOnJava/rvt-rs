@@ -132,6 +132,7 @@ SOURCE_GROUP = {
     "partition_beam_box_along_axis": BEAMS_AND_LANDINGS,
     "native_landing_tread": BEAMS_AND_LANDINGS,
     "partition_landing_slab": BEAMS_AND_LANDINGS,
+    "native_landing_soffit_join": BEAMS_AND_LANDINGS,
     "partition_stair_run_sketch": STAIR_RUNS,
     "partition_pipe_axis": PIPES,
 }

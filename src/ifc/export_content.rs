@@ -28,11 +28,13 @@ use crate::geometry::{
     recover_door_host, recover_floor_boundary, recover_level_elevation,
     recover_wall_location_curve_from_wall, recover_window_host,
 };
+use crate::native_connectors::{CABLE_CARRIER_PORT, CABLE_CARRIER_SYSTEM};
 use crate::partition_area_boundaries::ArcMids;
 use crate::walker::{DecodedElement, InstanceField};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 mod column_quantities;
+mod landing_soffit;
 mod wall_areas;
 mod wall_profile;
 mod wall_tops;
@@ -116,6 +118,20 @@ pub struct TypedProductionAppend {
     /// lists do not settle which is real, by reason (RE-371, #1524). Counted
     /// in `exported.port_joins_left_out`.
     pub port_joins_left_out: BTreeMap<String, usize>,
+    /// The joins of a conduit or cable tray with equipment (RE-526), written only
+    /// where the equipment's connector has a port.
+    pub carrier_joins: std::collections::BTreeSet<CarrierJoin>,
+}
+
+/// One end of a join between two connectors: its element's entity, ElementId and
+/// connector index.
+pub type ConnectorEnd = (usize, u32, u32);
+
+/// A conduit or cable tray joined to an element that is not one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CarrierJoin {
+    pub carrier: ConnectorEnd,
+    pub equipment: ConnectorEnd,
 }
 
 /// What a quality mode allows the document exporter to emit.
@@ -226,6 +242,9 @@ pub(crate) fn is_distribution_element(ifc_type: &str) -> bool {
                 | "IFCLIGHTFIXTURE"
                 | "IFCELECTRICAPPLIANCE"
                 | "IFCALARM"
+                | "IFCVALVE"
+                | "IFCCABLECARRIERSEGMENT"
+                | "IFCCABLECARRIERFITTING"
         )
 }
 
@@ -268,13 +287,18 @@ fn door_symbol_flipped(door: [f64; 2], wall: [f64; 2], wall_turn: f64, facing: [
     positive_hinge_side != facing_positive
 }
 
+/// Property of an insulation covering: the ElementId of the duct or pipe, or of
+/// the fitting or accessory, that it covers, as text (#2392).
+pub const INSULATION_HOST_PROPERTY: &str = "HostElementId";
+
 /// The record properties that say what an element is rather than where it
 /// is or how it is drawn, which an export without geometry keeps,
 /// along with the type's text parameters (RE-77).
 // Tracker: B74.
-const IDENTITY_PROPERTIES: [&str; 10] = [
+const IDENTITY_PROPERTIES: [&str; 11] = [
     crate::element_record_level_refs::LEVEL_ELEMENT_ID_PROPERTY,
     "LevelBindSource",
+    INSULATION_HOST_PROPERTY,
     ROOM_ELEMENT_ID_PROPERTY,
     ROOM_NUMBER_PROPERTY,
     ROOM_NAME_PROPERTY,
@@ -708,6 +732,7 @@ pub fn append_typed_production_elements(
     // RE-84: doors and windows whose type draws no geometry.
     let mut without_geometry: std::collections::BTreeSet<usize> = Default::default();
     let mut pending_parts: Vec<(usize, u32)> = Vec::new();
+    let mut pending_coverings: Vec<(usize, u32)> = Vec::new();
     let mut pending_bounded: Vec<wall_areas::Pending> = Vec::new();
     // RE-291: each column whose type is a plain rectangle, and the elements its pairs name.
     let mut pending_columns: Vec<column_quantities::Pending> = Vec::new();
@@ -1073,25 +1098,28 @@ pub fn append_typed_production_elements(
                 // A value that is no enumerator is left unset: what Revit writes
                 // for one is not measured.
                 // #1713: roofs, stairs, stair flights and proxies the same way, each
-                // on the releases `NOTDEFINED_DEFAULTS` gives it.
-                (decoded.fields.iter().any(|(name, value)| match value {
-                    InstanceField::Integer { value, .. }
-                        if name == crate::partition_schema_mvp::FURNITURE_RELEASE_FIELD =>
-                    {
-                        u32::try_from(*value).is_ok_and(|release| {
-                            crate::partition_schema_mvp::NOTDEFINED_DEFAULTS.iter().any(
-                                |(entity, releases)| {
-                                    *entity == effective.ifc_type && releases.contains(&release)
-                                },
-                            )
-                        })
-                    }
-                    _ => false,
-                }) && !decoded.fields.iter().any(|(name, value)| {
-                    matches!(value, InstanceField::String(text)
+                // on the releases `NOTDEFINED_DEFAULTS` gives it. A toposolid's
+                // mapping has a default of its own, `TERRAIN` (RE-524).
+                (effective.predefined_type.is_none()
+                    && decoded.fields.iter().any(|(name, value)| match value {
+                        InstanceField::Integer { value, .. }
+                            if name == crate::partition_schema_mvp::FURNITURE_RELEASE_FIELD =>
+                        {
+                            u32::try_from(*value).is_ok_and(|release| {
+                                crate::partition_schema_mvp::NOTDEFINED_DEFAULTS.iter().any(
+                                    |(entity, releases)| {
+                                        *entity == effective.ifc_type && releases.contains(&release)
+                                    },
+                                )
+                            })
+                        }
+                        _ => false,
+                    })
+                    && !decoded.fields.iter().any(|(name, value)| {
+                        matches!(value, InstanceField::String(text)
                             if name == crate::partition_schema_mvp::IFC_PREDEFINED_TYPE_FIELD
                                 && !text.trim().is_empty())
-                }))
+                    }))
                 .then_some("NOTDEFINED")
             })
             .or(effective.predefined_type);
@@ -1106,9 +1134,9 @@ pub fn append_typed_production_elements(
             _ => None,
         });
         // Revit names electrical equipment `Family:<Panel Name>:ElementId`
-        // (RE1 Electrical: `262416-PANEL:RE-1:428352`), from an instance
-        // parameter rvt-rs does not read, so it gets no `Family:Type` name.
-        let named_by_type = decoded.class != "ElectricalEquipment";
+        // (RE1 Electrical: `262416-PANEL:RE-1:428352`): its name is read with its
+        // panel name (RE-535), and one left without is given none by its type.
+        let equipment = decoded.class == "ElectricalEquipment";
         // RE-154: the type name. A door or window whose type draws no
         // geometry is written as its opening (RE-84), which takes none.
         let opening_only = matches!(decoded.class.as_str(), "Door" | "Window")
@@ -1149,15 +1177,20 @@ pub fn append_typed_production_elements(
             })
         })
         .flatten();
+        // RE-524: a sub-division of a toposolid has no type, and Revit's export
+        // refers to it by what it is.
+        let sub_division = (decoded.class == "Toposolid" && own_name.is_some())
+            .then(|| crate::partition_schema_mvp::SUB_DIVISION_NAME.to_string());
         let reference_type = family_and_type(&decoded)
-            .filter(|_| own_name.is_none() && !opening_only)
+            .filter(|_| (own_name.is_none() || equipment) && !opening_only)
             .map(|(_, type_name)| type_name)
             .or(duct_type)
-            .or(run_type);
+            .or(run_type)
+            .or(sub_division);
         let name = match (
             own_name,
             decoded.id,
-            family_and_type(&decoded).filter(|_| named_by_type),
+            family_and_type(&decoded).filter(|_| !equipment),
         ) {
             (Some(name), _, _) => name,
             // RE-38: `Family:Type:ElementId`, the name Revit's own export
@@ -1381,6 +1414,11 @@ pub fn append_typed_production_elements(
         }) {
             pending_parts.push((entity_index, whole));
         }
+        if let Some(host) =
+            crate::partition_schema_mvp::insulation_host_from_fields(&decoded.fields)
+        {
+            pending_coverings.push((entity_index, host));
+        }
         if let Some(id) = decoded.id {
             let joins = crate::partition_schema_mvp::connector_joins_from_fields(&decoded.fields);
             if !joins.is_empty() {
@@ -1434,6 +1472,9 @@ pub fn append_typed_production_elements(
                         );
                     }
                 }
+                // A flexible duct has the same two; where they are is not read.
+                "FlexDuct" => curve_ends.push((entity_index, id, "DUCT")),
+                "Conduit" | "CableTray" => curve_ends.push((entity_index, id, CABLE_CARRIER_PORT)),
                 "Pipe" => {
                     curve_ends.push((entity_index, id, "PIPE"));
                     let flows = crate::partition_schema_mvp::pipe_flow_directions_from_fields(
@@ -2133,8 +2174,21 @@ pub fn append_typed_production_elements(
             );
         }
     }
+    // RE-214: the underside of a monolithic landing follows the soffits of the
+    // flights that meet it.
+    landing_soffit::rebuild_stair_landings(entities, &parts_by_whole);
     for (whole, parts) in parts_by_whole {
         entities.push(entities::IfcEntity::Aggregate { whole, parts });
+    }
+    // #2392: the insulation of each duct or pipe, in one relation.
+    let mut coverings_by_host: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (covering, host) in pending_coverings {
+        if let Some(&host) = out.id_to_entity.get(&host) {
+            coverings_by_host.entry(host).or_default().push(covering);
+        }
+    }
+    for (host, coverings) in coverings_by_host {
+        entities.push(entities::IfcEntity::HostCoverings { host, coverings });
     }
 
     // RE-138 (#528): a join is written when both elements are exported as
@@ -2156,6 +2210,14 @@ pub fn append_typed_production_elements(
                     if ifc_type == "IFCBUILDINGELEMENTPROXY"
             )
     };
+    let is_cable_carrier = |index: usize| {
+        matches!(
+            entities.get(index),
+            Some(entities::IfcEntity::BuildingElement { ifc_type, .. })
+                if matches!(ifc_type.as_str(), "IFCCABLECARRIERSEGMENT" | "IFCCABLECARRIERFITTING")
+        )
+    };
+    let mut carriers_at_equipment: std::collections::BTreeSet<(u32, u32)> = Default::default();
     let mut connections: std::collections::BTreeSet<[(usize, u32, u32); 2]> = Default::default();
     let mut conflicting: std::collections::BTreeSet<[(usize, u32, u32); 2]> = Default::default();
     // #847: each connector's joins, read from either side's list.
@@ -2216,10 +2278,34 @@ pub fn append_typed_production_elements(
             }
             let mut ends = [(entity, id, index), (other, other_id, other_index)];
             ends.sort();
+            // RE-526: Revit's exports write a conduit's or cable tray's join with
+            // equipment, and either side's port, only where the equipment's connector
+            // is an electrical one, which is read with the instances' ports.
+            let join = match ends.map(|(element, ..)| is_cable_carrier(element)) {
+                [true, false] => Some(CarrierJoin {
+                    carrier: ends[0],
+                    equipment: ends[1],
+                }),
+                [false, true] => Some(CarrierJoin {
+                    carrier: ends[1],
+                    equipment: ends[0],
+                }),
+                _ => None,
+            };
+            if let Some(CarrierJoin {
+                carrier: (_, id, index),
+                ..
+            }) = join
+            {
+                carriers_at_equipment.insert((id, index));
+            }
             if kept((id, index)) == Some((other_id, other_index))
                 && kept((other_id, other_index)) == Some((id, index))
             {
-                connections.insert(ends);
+                match join {
+                    Some(join) => out.carrier_joins.insert(join),
+                    None => connections.insert(ends),
+                };
             } else {
                 conflicting.insert(ends);
             }
@@ -2245,9 +2331,14 @@ pub fn append_typed_production_elements(
             b_index,
         });
     }
-    // B54: both ends of every duct and pipe, joined or not.
+    // B54: both ends of every duct and pipe, joined or not, and of every conduit and
+    // cable tray but those at equipment (RE-526).
     for (element, id, kind) in curve_ends {
+        let carrier = kind == CABLE_CARRIER_PORT;
         for index in 0..2 {
+            if carrier && carriers_at_equipment.contains(&(id, index)) {
+                continue;
+            }
             let place = pipe_ends
                 .get(&element)
                 .and_then(|ends| pipe_port_point(id, index, ends, &joined));
@@ -2262,10 +2353,11 @@ pub fn append_typed_production_elements(
                     .get(&element)
                     .and_then(|flows| flows.get(&index))
                     .and_then(|&direction| crate::native_connectors::flow_direction_of(direction))
+                    .or(carrier.then_some("SOURCEANDSINK"))
                     .map(str::to_string),
                 location_feet: place.map(|(point, _)| point),
                 direction: place.map(|(_, outward)| outward),
-                system_type: None,
+                system_type: carrier.then(|| CABLE_CARRIER_SYSTEM.to_string()),
             });
         }
         for &(index, point, along) in duct_taps.get(&element).into_iter().flatten() {
@@ -2428,13 +2520,22 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
     // gutter's Level parameter are not measured: the one export that holds
     // them, Revit 2018's IFC2X3, writes no Revit parameter-group set on any
     // element. So none is written. RE-352: nor is a Furniture Systems
-    // element's: the name of its Level parameter is not measured.
+    // element's: the name of its Level parameter is not measured. RE-526: nor a
+    // pipe or duct accessory's, plumbing equipment's, a communication device's or
+    // a flexible duct's.
     if matches!(
         ifc_type,
         "IFCCABLECARRIERSEGMENT" | "IFCCABLECARRIERFITTING"
-    ) || decoded.class == "Gutter"
-        || decoded.class == "FurnitureSystem"
-    {
+    ) || matches!(
+        decoded.class.as_str(),
+        "Gutter"
+            | "FurnitureSystem"
+            | "FlexDuct"
+            | "PipeAccessory"
+            | "DuctAccessory"
+            | "PlumbingEquipment"
+            | "CommunicationDevice"
+    ) {
         return None;
     }
     let text = |wanted: &str| {
@@ -3185,8 +3286,13 @@ fn record_type_common(
             })
             .filter(|_| common),
     };
+    // Not always `<entity>Type`: a gutter's is `IfcPipeSegmentType`, and a plumbing
+    // fixture's `IfcDistributionElementType`.
+    let Some((type_entity, _)) = super::step_writer::type_entity_for(&upper, None) else {
+        return;
+    };
     commons
-        .entry((type_id, format!("{upper}TYPE")))
+        .entry((type_id, type_entity))
         .and_modify(|seen| {
             if seen.as_ref() != Some(&found) {
                 *seen = None;
@@ -5100,9 +5206,10 @@ fn pipe_invert_height(fields: &[(String, InstanceField)]) -> Option<f64> {
 /// spaces. RE-352: and Revit's IFC4 export of Autodesk's 2018 `rac_basic`
 /// contains its 3 system furniture elements in a space (3 of 3).
 // Tracker: B63.
-const ROOM_CONTENT_TYPES: [&str; 8] = [
+const ROOM_CONTENT_TYPES: [&str; 9] = [
     "IFCFURNITURE",
     "IFCSANITARYTERMINAL",
+    "IFCFLOWTERMINAL",
     "IFCBUILDINGELEMENTPROXY",
     "IFCWASTETERMINAL",
     "IFCFIRESUPPRESSIONTERMINAL",
@@ -5182,12 +5289,15 @@ pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>) {
         })
     };
     // #1437: an Area is what its kind says, taken from its class, and not one
-    // of the outline sources an earlier release happened to give Areas.
-    let is_area = |set: &Option<PropertySet>| {
+    // of the outline sources an earlier release happened to give Areas. RE-528:
+    // Revit's exports do put elements in MEP spaces, some where a room lies in
+    // the same place; which of the two they choose is not measured.
+    let is_area_or_mep_space = |set: &Option<PropertySet>| {
         set.as_ref().is_some_and(|set| {
             set.properties.iter().any(|p| {
                 p.name == SPACE_KIND_PROPERTY
-                    && matches!(&p.value, PropertyValue::Text(kind) if kind == SPACE_KIND_AREA)
+                    && matches!(&p.value, PropertyValue::Text(kind)
+                        if kind == SPACE_KIND_AREA || kind == SPACE_KIND_MEP_SPACE)
             })
         })
     };
@@ -5208,7 +5318,10 @@ pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>) {
         // #763: a family instance written as a space holds nothing; the
         // furniture around it stays in its room. RE-317: nor does an Area,
         // which Revit's export draws over its rooms.
-        if ifc_type != "IFCSPACE" || is_family_instance(property_set) || is_area(property_set) {
+        if ifc_type != "IFCSPACE"
+            || is_family_instance(property_set)
+            || is_area_or_mep_space(property_set)
+        {
             continue;
         }
         if let Some((outer, voids)) =
@@ -5304,7 +5417,7 @@ pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>) {
 fn space_common_property_set(decoded: &DecodedElement) -> Option<PropertySet> {
     use crate::partition_schema_mvp as mvp;
     let family_space = space_by_export_value(decoded);
-    if decoded.class != "Room" && decoded.class != "Area" && !family_space {
+    if !matches!(decoded.class.as_str(), "Room" | "Space" | "Area") && !family_space {
         return None;
     }
     let text = |wanted: &str| {
@@ -5676,6 +5789,10 @@ pub const SAVED_MESH_NO_GRAPHICS: &str = "no_saved_graphics";
 /// [`SAVED_MESH_REFUSAL_PROPERTY`] of an element whose saved graphics decode to
 /// no surface and report nothing they could not read.
 pub const SAVED_MESH_NO_MESH: &str = "no_saved_mesh";
+
+/// [`SAVED_MESH_REFUSAL_PROPERTY`] of a room whose outline is approximate and whose
+/// saved mesh is no closed solid (RE-529).
+pub const SAVED_MESH_NOT_CLOSED: &str = "not_a_closed_solid";
 
 /// [`SAVED_MESH_REFUSAL_PROPERTY`] of an element whose saved mesh holds no
 /// triangle.
@@ -6379,6 +6496,7 @@ fn beam_i_solid(
             overall_depth_feet: section.depth_feet,
             web_thickness_feet: section.web_feet,
             flange_thickness_feet: section.flange_feet,
+            fillet_radius_feet: (section.fillet_feet > 0.0).then_some(section.fillet_feet),
         },
         origin_feet: [a[0] - location[0], a[1] - location[1], a[2] - location[2]],
         axis: d,
@@ -6497,6 +6615,11 @@ pub const LANDING_TREAD_BODY_SOURCE: &str = "native_landing_tread";
 /// `BodySource` of a monolithic stair landing drawn as its slab, its outline
 /// from its top down its type's thickness (#824).
 pub const LANDING_SLAB_BODY_SOURCE: &str = "partition_landing_slab";
+
+/// `BodySource` of a monolithic landing whose underside follows the soffits of
+/// the two straight flights that meet it (RE-214); its top, its outline and the
+/// rest of its underside are [`LANDING_SLAB_BODY_SOURCE`]'s.
+pub const JOINED_LANDING_BODY_SOURCE: &str = "native_landing_soffit_join";
 
 /// `BodySource` of a shed roof drawn along its slope (RE-56).
 pub const ROOF_SLOPE_BODY_SOURCE: &str = "partition_roof_slope";
@@ -8443,6 +8566,12 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
             })),
         });
     }
+    if let Some(host) = crate::partition_schema_mvp::insulation_host_from_fields(&decoded.fields) {
+        properties.push(Property {
+            name: INSULATION_HOST_PROPERTY.into(),
+            value: PropertyValue::Text(host.to_string()),
+        });
+    }
     if let Some(profile) = profile.as_ref() {
         properties.push(Property {
             name: "ProfileSource".into(),
@@ -8698,7 +8827,7 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
     // `IfcSpace.Name` and the name in `IfcSpace.LongName`, as Revit's own
     // exporter does; the ElementId, which an `IfcSpace` has no `Tag` for,
     // is its own property.
-    if class == "Room" {
+    if matches!(class, "Room" | "Space") {
         if let Some(id) = decoded.id {
             properties.push(Property {
                 name: ROOM_ELEMENT_ID_PROPERTY.into(),
@@ -8706,10 +8835,9 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
             });
         }
     }
-    // RE-313: a Revit Space, or a family instance written as an `IfcSpace`,
-    // is its record's box (turned with the instance where it is turned) unless
-    // a carrier drew more.
-    if class == "Space" || space_by_export_value(decoded) {
+    // RE-313: a family instance written as an `IfcSpace` is its record's box
+    // (turned with the instance where it is turned) unless a carrier drew more.
+    if space_by_export_value(decoded) {
         let resolved = properties.iter().any(|property| {
             property.name == "ProfileResolved"
                 && matches!(property.value, PropertyValue::Boolean(true))
@@ -8735,8 +8863,8 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
     }
     // RE-313, RE-316: whether the room's outline is its stored solid's (as the
     // walk reads it, or resolved from the faces up to the solid's end, exactly
-    // or approximately) or its box.
-    if class == "Room" {
+    // or approximately) or its box. RE-528: an MEP space's the same.
+    if matches!(class, "Room" | "Space") {
         let source = profile
             .is_some()
             .then(|| {
@@ -8832,11 +8960,14 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
         for (name, value) in [
             ("SectionWebThickness", section.web_feet),
             ("SectionFlangeThickness", section.flange_feet),
+            ("SectionFilletRadius", section.fillet_feet),
         ] {
-            properties.push(Property {
-                name: name.into(),
-                value: PropertyValue::LengthFeet(value),
-            });
+            if value > 0.0 {
+                properties.push(Property {
+                    name: name.into(),
+                    value: PropertyValue::LengthFeet(value),
+                });
+            }
         }
     }
     if let Some((_, section)) = tube_beam {
@@ -9002,6 +9133,8 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
                                 overall_depth_feet: section.depth_feet,
                                 web_thickness_feet: section.web_feet,
                                 flange_thickness_feet: section.flange_feet,
+                                fillet_radius_feet: (section.fillet_feet > 0.0)
+                                    .then_some(section.fillet_feet),
                             }),
                             ..Extrusion::rectangle(section.width_feet, section.depth_feet, height)
                         },

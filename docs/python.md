@@ -1,4 +1,4 @@
-# rvt-rs — Python bindings (v0.28.0)
+# rvt-rs — Python bindings (v0.29.0)
 
 `rvt` is a Python package built on top of the Rust `rvt` crate. It
 exposes the file reader, metadata, schema introspection, the
@@ -25,12 +25,12 @@ For all installation paths, including release smoke tests, see
 pip install rvt
 ```
 
-**PyPI `rvt` 0.28.0 is the current release.** Wheels target Python ≥ 3.8
+**PyPI `rvt` 0.29.0 is the current release.** Wheels target Python ≥ 3.8
 via pyo3's `abi3-py38` feature, so one wheel per OS/architecture covers
 every supported Python minor. The matching Rust crate is on crates.io
 (`cargo add rvt`); platforms and the other install channels are in
 [`install.md`](install.md). This page describes `main`, which can be ahead
-of the latest release: what has landed since 0.28.0 is in the fragments
+of the latest release: what has landed since 0.29.0 is in the fragments
 under [`changelog.d/`](../changelog.d/README.md).
 
 ### From source
@@ -96,7 +96,7 @@ with open("my-family.ifc", "w") as out:
 ## API reference
 
 Every signature below is verified against
-[`rvt-py/src/lib.rs`](../rvt-py/src/lib.rs) on `main` (0.28.0).
+[`rvt-py/src/lib.rs`](../rvt-py/src/lib.rs) on `main` (0.29.0).
 
 ### Module-level
 
@@ -215,9 +215,11 @@ regardless of host OS. The reference corpus has 13 entries.
 ```text
 unread_streams(self) -> list[dict]
 ```
-The streams a resource limit kept from being read whole so far (#1075), each
+The streams not read whole so far, over a resource limit or cut short in the
+file (#1075), each
 a dict with `name`, `stored_bytes`, `kind` (`"stream_too_large"`,
-`"inflated_member_too_large"` or `"inflated_total_too_large"`) and `limit`.
+`"inflated_member_too_large"`, `"inflated_total_too_large"` or
+`"stream_cut_short"`) and `limit`, for the last how many of its bytes the file holds.
 Empty when nothing was cut; see [Parse-safety controls](#parse-safety-controls).
 
 ```text
@@ -226,7 +228,7 @@ read_stream(self, name: str) -> bytes
 Raw bytes of the named OLE stream. Accepts either leading-slash
 (`"/Formats/Latest"`) or bare (`"Formats/Latest"`) forms — both
 resolve the same way. Returns *compressed* bytes on streams that
-use truncated-gzip framing (most Revit streams do); callers who
+hold gzip members (most Revit streams do); callers who
 want decompressed content need the Rust-side
 `compression::inflate_at` equivalent, which is not yet exposed to
 Python. Subject to `max_stream_bytes`. Raises `IOError` on
@@ -577,7 +579,7 @@ caps from [`src/walker.rs`](../src/walker.rs):
 - `max_stream_bytes` (default 256 MiB) — enforced per
   `read_stream` call.
 - `max_inflate_bytes` (default 256 MiB) — enforced per inflate
-  call in the truncated-gzip decompressor; protects against
+  call in the gzip decompressor; protects against
   compressed-bomb input. The members of one multi-member stream
   (`Partitions/NN`) may together inflate to this or, whichever is
   larger, 16 times the stream's stored size, at least 1 GiB and at most
@@ -668,7 +670,7 @@ Not in Python today:
   (entities, storeys, materials) is not exposed as Python objects, and
   neither are the glTF and plan-SVG writers (`rvt-gltf`, `rvt-sheet`).
 - **Decompression helper.** `read_stream` returns compressed
-  bytes on truncated-gzip streams. The Rust
+  bytes on gzip streams. The Rust
   `compression::inflate_at_with_limits` function isn't bound yet.
 - **History / diff.** The `rvt-history` and `rvt-diff` CLIs have
   no Python equivalent.

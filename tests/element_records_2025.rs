@@ -144,7 +144,7 @@ fn revit_2025_product_categories_match_revits_export() {
     let (step, reference) = export_and_reference(&rvt, &ifc);
     for (ours, theirs, expected) in [
         ("IFCFURNITURE", "IFCFURNISHINGELEMENT", 23),
-        ("IFCSANITARYTERMINAL", "IFCFLOWTERMINAL", 7),
+        ("IFCFLOWTERMINAL", "IFCFLOWTERMINAL", 7),
         ("IFCBUILDINGELEMENTPROXY", "IFCBUILDINGELEMENTPROXY", 9),
         ("IFCCOVERING", "IFCCOVERING", 6),
         ("IFCMEMBER", "IFCMEMBER", 10),
@@ -204,7 +204,7 @@ fn revit_2025_ducts_and_pipes_are_revits_own() {
         }
         if model == "Plumbing" {
             let terminals = tags(&reference, &["IFCFLOWTERMINAL"]);
-            let fixtures = tags(&step, &["IFCSANITARYTERMINAL"]);
+            let fixtures = tags(&step, &["IFCFLOWTERMINAL"]);
             assert_eq!(fixtures, terminals, "plumbing fixtures");
         }
         checked += 1;

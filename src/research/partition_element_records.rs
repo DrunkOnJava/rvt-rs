@@ -149,7 +149,9 @@ pub const BUILTIN_CATEGORY_NAMES: &[(i64, &str)] = &[
     (-2_001_120, "Lighting Fixtures"),
     (-2_001_140, "Mechanical Equipment"),
     (-2_001_160, "Plumbing Fixtures"),
+    (-2_001_079, "Toposolid"),
     (-2_001_180, "Parking"),
+    (-2_001_260, "Site"),
     (-2_001_263, "Site: Pads"),
     (-2_001_300, "Structural Foundations"),
     (-2_001_320, "Structural Framing"),
@@ -162,17 +164,22 @@ pub const BUILTIN_CATEGORY_NAMES: &[(i64, &str)] = &[
     (-2_001_370, "Entourage"),
     (-2_001_392, "Floors: Slab Edges"),
     (-2_003_400, "Mass"),
+    (-2_003_600, "Spaces"),
     (-2_008_000, "Ducts"),
     (-2_008_010, "Duct Fittings"),
     (-2_008_013, "Air Terminals"),
     (-2_008_020, "Flex Ducts"),
     (-2_008_044, "Pipes"),
     (-2_008_049, "Pipe Fittings"),
+    (-2_008_055, "Pipe Accessories"),
     (-2_008_087, "Lighting Devices"),
     (-2_008_099, "Sprinklers"),
+    (-2_008_122, "Pipe Insulations"),
+    (-2_008_123, "Duct Insulations"),
     (-2_008_126, "Cable Tray Fittings"),
     (-2_008_128, "Conduit Fittings"),
     (-2_008_130, "Cable Trays"),
+    (-2_008_234, "Plumbing Equipment"),
     (-2_008_132, "Conduits"),
     (-2_009_000, "Structural Rebar"),
     (-2_009_030, "Structural Connections"),
@@ -216,6 +223,9 @@ pub const OST_BUILDING_PAD: i64 = -2_001_263;
 /// that set** — no false positive, no miss — and no other category
 /// intersects it at all (#90, RE-29).
 pub const OST_ROOMS: i64 = -2_000_160;
+/// Autodesk `BuiltInCategory.OST_MEPSpaces`: the spaces an MEP model holds its
+/// loads and airflows by, a `RoomElem` record like a room's (RE-528).
+pub const OST_MEP_SPACES: i64 = -2_003_600;
 
 /// Autodesk `BuiltInCategory.OST_SketchLines` — the lines of a
 /// sketch (floor / roof / ceiling boundary, extrusion profile).
@@ -294,6 +304,12 @@ pub const OST_DUCT_FITTING: i64 = -2_008_010;
 pub const OST_PIPE_CURVES: i64 = -2_008_044;
 /// Autodesk `BuiltInCategory.OST_PipeFitting`.
 pub const OST_PIPE_FITTING: i64 = -2_008_049;
+/// Autodesk `BuiltInCategory.OST_PipeInsulations` — pipe insulation, an
+/// `IfcCovering` of the pipe, fitting or accessory it insulates (#2392).
+pub const OST_PIPE_INSULATION: i64 = -2_008_122;
+/// Autodesk `BuiltInCategory.OST_DuctInsulations` — duct insulation, an
+/// `IfcCovering` of the duct, fitting or accessory it insulates (#2392).
+pub const OST_DUCT_INSULATION: i64 = -2_008_123;
 
 // Sprinklers: family instances placed on pipe runs, under the same RE-21
 // instance rule as the other MEP family categories. Revit 2024's IFC4 export
@@ -312,15 +328,29 @@ pub const OST_SPRINKLERS: i64 = -2_008_099;
 // -2008141, and for pipes `OST_PipeCurvesCenterLine` -2008045 and
 // `OST_PipeFittingCenterLine` -2008072) are never recovered: none is in
 // Revit's export, and revit-ifc's `ElementFilteringUtil` lists the conduit
-// ones among the categories it leaves out. Cable trays and cable tray
-// fittings (`OST_CableTray` -2008130, `OST_CableTrayFitting` -2008126) are
-// not recovered either: no file with a Revit export holds an instance of
-// either, so nothing shows that Revit's export writes them.
+// ones among the categories it leaves out.
 
 /// Autodesk `BuiltInCategory.OST_Conduit` — conduits.
 pub const OST_CONDUITS: i64 = -2_008_132;
 /// Autodesk `BuiltInCategory.OST_ConduitFitting`.
 pub const OST_CONDUIT_FITTING: i64 = -2_008_128;
+/// Autodesk `BuiltInCategory.OST_CableTray`: cable trays (RE-526).
+pub const OST_CABLE_TRAY: i64 = -2_008_130;
+/// Autodesk `BuiltInCategory.OST_CableTrayFitting` (RE-526).
+pub const OST_CABLE_TRAY_FITTING: i64 = -2_008_126;
+/// Autodesk `BuiltInCategory.OST_FlexDuctCurves`: flexible ducts (RE-526).
+pub const OST_FLEX_DUCT_CURVES: i64 = -2_008_020;
+/// Autodesk `BuiltInCategory.OST_PipeAccessory`: valves, meters and what else is
+/// set in a pipe (RE-526).
+pub const OST_PIPE_ACCESSORY: i64 = -2_008_055;
+/// Autodesk `BuiltInCategory.OST_DuctAccessory`: dampers, valves and what else is
+/// set in a duct (RE-526).
+pub const OST_DUCT_ACCESSORY: i64 = -2_008_016;
+/// Autodesk `BuiltInCategory.OST_CommunicationDevices` (RE-526).
+pub const OST_COMMUNICATION_DEVICES: i64 = -2_008_081;
+/// Autodesk `BuiltInCategory.OST_PlumbingEquipment`: water heaters, pumps, the
+/// connections of a building to its mains (RE-526). Revit has it since 2022.
+pub const OST_PLUMBING_EQUIPMENT: i64 = -2_008_234;
 /// Autodesk `BuiltInCategory.OST_Gutter` — gutters. Revit's IFC2X3 export
 /// writes them as `IfcFlowSegment`.
 pub const OST_GUTTER: i64 = -2_001_391;
@@ -359,6 +389,12 @@ pub const OST_PARKING: i64 = -2_001_180;
 pub const OST_ENTOURAGE: i64 = -2_001_370;
 /// Autodesk `BuiltInCategory.OST_Hardscape`.
 pub const OST_HARDSCAPE: i64 = -2_001_036;
+/// Autodesk `BuiltInCategory.OST_Site`: the families placed on a site, benches,
+/// bicycle posts and waste containers among them (RE-524).
+pub const OST_SITE: i64 = -2_001_260;
+/// Autodesk `BuiltInCategory.OST_Toposolid`: terrain, and its sub-divisions
+/// (RE-524).
+pub const OST_TOPOSOLID: i64 = -2_001_079;
 /// Autodesk `BuiltInCategory.OST_VerticalCirculation` — elevators.
 pub const OST_VERTICAL_CIRCULATION: i64 = -2_001_052;
 /// Autodesk `BuiltInCategory.OST_Ramps`.
@@ -435,7 +471,18 @@ pub const OST_EDGE_SLAB: i64 = -2_001_392;
 /// selects are all in Revit's own IFC4 export, written there as
 /// `IfcSystemFurnitureElement`, and none the export lacks is selected. It is
 /// one project and 3 elements.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 44] = [
+///
+/// RE-524 adds the site families and the toposolids: on the four BIM4LCA
+/// terrain files (Revit 2024) the instances the rule selects are the ones
+/// Revit's own IFC4 export writes, and none it lacks.
+///
+/// RE-526 adds cable trays and their fittings, flexible ducts, pipe accessories and
+/// plumbing equipment: on `rme_advanced` the 17, 14 and 113, and on Snowdon Towers
+/// Plumbing the 126 and 35, of Revit's own IFC4 exports, and none they lack.
+///
+/// #2392 adds pipe and duct insulation, each an `IfcCovering` of the host it
+/// insulates.
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 55] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -450,9 +497,17 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 44] = [
     (OST_DUCT_FITTING, "DuctFitting"),
     (OST_PIPE_CURVES, "Pipe"),
     (OST_PIPE_FITTING, "PipeFitting"),
+    (OST_PIPE_INSULATION, "PipeInsulation"),
+    (OST_DUCT_INSULATION, "DuctInsulation"),
     (OST_SPRINKLERS, "Sprinkler"),
     (OST_CONDUITS, "Conduit"),
     (OST_CONDUIT_FITTING, "ConduitFitting"),
+    (OST_CABLE_TRAY, "CableTray"),
+    (OST_CABLE_TRAY_FITTING, "CableTrayFitting"),
+    (OST_FLEX_DUCT_CURVES, "FlexDuct"),
+    (OST_PIPE_ACCESSORY, "PipeAccessory"),
+    (OST_DUCT_ACCESSORY, "DuctAccessory"),
+    (OST_PLUMBING_EQUIPMENT, "PlumbingEquipment"),
     (OST_GUTTER, "Gutter"),
     (OST_STRUCTURAL_FRAMING, "StructuralFraming"),
     (OST_STRUCTURAL_COLUMNS, "StructuralColumn"),
@@ -465,6 +520,8 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 44] = [
     (OST_PARKING, "Parking"),
     (OST_ENTOURAGE, "Entourage"),
     (OST_HARDSCAPE, "Hardscape"),
+    (OST_SITE, "Site"),
+    (OST_TOPOSOLID, "Toposolid"),
     (OST_VERTICAL_CIRCULATION, "VerticalCirculation"),
     (OST_RAMPS, "Ramp"),
     (OST_STAIRS, "Stair"),
@@ -476,6 +533,7 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 44] = [
     (OST_LIGHTING_DEVICES, "LightingDevice"),
     (OST_FIRE_ALARM_DEVICES, "FireAlarmDevice"),
     (OST_DATA_DEVICES, "DataDevice"),
+    (OST_COMMUNICATION_DEVICES, "CommunicationDevice"),
     (OST_ELECTRICAL_FIXTURES, "ElectricalFixture"),
     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
@@ -1281,9 +1339,8 @@ pub fn compute_second_prologue_ids(rf: &mut RevitFile) -> SecondPrologueIds {
     let Some(marker) = file_bbox_marker(rf, version) else {
         return out;
     };
-    let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-        Ok(records) => crate::elem_table::declared_ids(&records),
-        Err(_) => return out,
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+        return out;
     };
     if declared.is_empty() {
         return out;
@@ -1437,13 +1494,14 @@ pub fn find_category_records_with_marker(
     marker: &[u8; 8],
 ) -> Vec<PartitionElementRecord> {
     let needle = (builtin_category as u64).to_le_bytes();
+    let finder = memchr::memmem::Finder::new(&needle);
     let mut out = Vec::new();
     if buf.len() < RECORD_MIN_LEN {
         return out;
     }
     let mut cursor = 0usize;
     while cursor + 8 <= buf.len() {
-        let Some(found) = find_subslice(&buf[cursor..], &needle) else {
+        let Some(found) = finder.find(&buf[cursor..]) else {
             break;
         };
         let hit = cursor + found;
@@ -1476,7 +1534,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 51] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 63] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1484,6 +1542,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 51] = [
     (OST_FLOORS, "Floor"),
     (OST_BUILDING_PAD, "BuildingPad"),
     (OST_ROOMS, "Room"),
+    (OST_MEP_SPACES, "Space"),
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -1498,9 +1557,17 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 51] = [
     (OST_DUCT_FITTING, "DuctFitting"),
     (OST_PIPE_CURVES, "Pipe"),
     (OST_PIPE_FITTING, "PipeFitting"),
+    (OST_PIPE_INSULATION, "PipeInsulation"),
+    (OST_DUCT_INSULATION, "DuctInsulation"),
     (OST_SPRINKLERS, "Sprinkler"),
     (OST_CONDUITS, "Conduit"),
     (OST_CONDUIT_FITTING, "ConduitFitting"),
+    (OST_CABLE_TRAY, "CableTray"),
+    (OST_CABLE_TRAY_FITTING, "CableTrayFitting"),
+    (OST_FLEX_DUCT_CURVES, "FlexDuct"),
+    (OST_PIPE_ACCESSORY, "PipeAccessory"),
+    (OST_DUCT_ACCESSORY, "DuctAccessory"),
+    (OST_PLUMBING_EQUIPMENT, "PlumbingEquipment"),
     (OST_GUTTER, "Gutter"),
     (OST_STRUCTURAL_FRAMING, "StructuralFraming"),
     (OST_STRUCTURAL_COLUMNS, "StructuralColumn"),
@@ -1513,6 +1580,8 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 51] = [
     (OST_PARKING, "Parking"),
     (OST_ENTOURAGE, "Entourage"),
     (OST_HARDSCAPE, "Hardscape"),
+    (OST_SITE, "Site"),
+    (OST_TOPOSOLID, "Toposolid"),
     (OST_VERTICAL_CIRCULATION, "VerticalCirculation"),
     (OST_RAMPS, "Ramp"),
     (OST_STAIRS, "Stair"),
@@ -1524,6 +1593,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 51] = [
     (OST_LIGHTING_DEVICES, "LightingDevice"),
     (OST_FIRE_ALARM_DEVICES, "FireAlarmDevice"),
     (OST_DATA_DEVICES, "DataDevice"),
+    (OST_COMMUNICATION_DEVICES, "CommunicationDevice"),
     (OST_ELECTRICAL_FIXTURES, "ElectricalFixture"),
     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
@@ -1711,9 +1781,8 @@ pub fn scan_volumeless_instances(
     if !supports_revit_version(revit_version) {
         return Ok(left_out);
     }
-    let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-        Ok(records) => crate::elem_table::declared_ids(&records),
-        Err(_) => return Ok(left_out),
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+        return Ok(left_out);
     };
     let categories: Vec<i64> = RECOVERED_CATEGORIES.iter().map(|(c, _)| *c).collect();
     let records = scan_category_records_multi(rf, revit_version, &categories, &declared)?;
@@ -1762,9 +1831,8 @@ pub fn scan_shafts_not_cut(rf: &mut RevitFile, revit_version: u32) -> Result<Vec
     {
         return Ok(Vec::new());
     }
-    let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-        Ok(records) => crate::elem_table::declared_ids(&records),
-        Err(_) => return Ok(Vec::new()),
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+        return Ok(Vec::new());
     };
     let records = scan_category_records(rf, revit_version, OST_SHAFT_OPENING, &declared)?;
     let mut by_id: BTreeMap<u32, &PartitionElementRecord> = BTreeMap::new();

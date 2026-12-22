@@ -39,4 +39,4 @@
   18 tools/maintainer/test_clean_caches.py
    7 tools/re/test_semantic_diff.py
   14 tools/release/test_release_tools.py
-   4 tools/stream_evidence/src/lib.rs
+   2 tools/stream_evidence/src/lib.rs

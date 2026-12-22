@@ -165,10 +165,9 @@ pub fn type_text_parameters(
     if !supports_revit_version(revit_version) {
         return BTreeMap::new();
     }
-    let Ok(records) = crate::elem_table::parse_records(rf) else {
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
         return BTreeMap::new();
     };
-    let declared = crate::elem_table::declared_ids(&records);
     let mut out: BTreeMap<u32, BTreeMap<&'static str, String>> = BTreeMap::new();
     let mut table: BTreeMap<(u32, &'static str), Option<String>> = BTreeMap::new();
     for stream in rf.partition_stream_names() {
@@ -379,34 +378,75 @@ fn length_places_within(
     let entry_len = if narrow { 12 } else { 16 };
     let mut first_at: BTreeMap<(u32, i64), usize> = BTreeMap::new();
     let mut values: BTreeMap<(u32, i64), Option<f64>> = BTreeMap::new();
-    for &parameter in parameters {
-        let wide = parameter.to_le_bytes();
-        let needle = if narrow { &wide[..4] } else { &wide[..] };
-        for at in memchr::memmem::find_iter(buf, needle) {
-            let Some(value) = at
-                .checked_sub(entry_len)
-                .and_then(|start| buf.get(start..at))
-                .filter(|entry| entry[8..].iter().all(|byte| *byte == 0xff))
-                .and_then(|entry| le_bytes::f64_at(entry, 0))
-                .filter(|value| value.is_finite() && value.abs() <= MAX_LENGTH_FEET)
-            else {
-                continue;
-            };
-            let index = blocks.partition_point(|(start, _)| *start < at);
-            let Some(&(_, Some(owner))) = index.checked_sub(1).and_then(|i| blocks.get(i)) else {
-                continue;
-            };
-            if want_places {
-                first_at.entry((owner, parameter)).or_insert(at - entry_len);
+    let mut record_hit = |at: usize, parameter: i64| {
+        let Some(value) = at
+            .checked_sub(entry_len)
+            .and_then(|start| buf.get(start..at))
+            .filter(|entry| entry[8..].iter().all(|byte| *byte == 0xff))
+            .and_then(|entry| le_bytes::f64_at(entry, 0))
+            .filter(|value| value.is_finite() && value.abs() <= MAX_LENGTH_FEET)
+        else {
+            return;
+        };
+        let index = blocks.partition_point(|(start, _)| *start < at);
+        let Some(&(_, Some(owner))) = index.checked_sub(1).and_then(|i| blocks.get(i)) else {
+            return;
+        };
+        if want_places {
+            first_at.entry((owner, parameter)).or_insert(at - entry_len);
+        }
+        values
+            .entry((owner, parameter))
+            .and_modify(|seen| {
+                if *seen != Some(value) {
+                    *seen = None;
+                }
+            })
+            .or_insert(Some(value));
+    };
+    if narrow {
+        for &parameter in parameters {
+            let wide = parameter.to_le_bytes();
+            for at in memchr::memmem::find_iter(buf, &wide[..4]) {
+                record_hit(at, parameter);
             }
-            values
-                .entry((owner, parameter))
-                .and_modify(|seen| {
-                    if *seen != Some(value) {
-                        *seen = None;
+        }
+    } else {
+        // Group 8-byte parameters by their high 6 bytes so built-in parameters
+        // sharing a suffix (e.g. `f0 ff ff ff ff ff`) share one `memmem` pass.
+        let mut groups: BTreeMap<[u8; 6], Vec<(i64, [u8; 2])>> = BTreeMap::new();
+        for &parameter in parameters {
+            let wide = parameter.to_le_bytes();
+            let suffix: [u8; 6] = wide[2..].try_into().expect("6 bytes");
+            groups
+                .entry(suffix)
+                .or_default()
+                .push((parameter, [wide[0], wide[1]]));
+        }
+        for (suffix, members) in &groups {
+            if members.len() == 1 {
+                let (parameter, _) = members[0];
+                let wide = parameter.to_le_bytes();
+                for at in memchr::memmem::find_iter(buf, &wide) {
+                    record_hit(at, parameter);
+                }
+            } else {
+                let finder = memchr::memmem::Finder::new(suffix);
+                let mut cursor = 2usize;
+                while cursor + suffix.len() <= buf.len() {
+                    let Some(found) = finder.find(&buf[cursor..]) else {
+                        break;
+                    };
+                    let at = cursor + found - 2;
+                    cursor += found + 1;
+                    let low = [buf[at], buf[at + 1]];
+                    for &(parameter, bytes) in members {
+                        if bytes == low {
+                            record_hit(at, parameter);
+                        }
                     }
-                })
-                .or_insert(Some(value));
+                }
+            }
         }
     }
     let mut out: BTreeMap<u32, BTreeMap<i64, (f64, usize)>> = BTreeMap::new();
@@ -441,10 +481,9 @@ pub fn type_window_openings(
     if !supports_revit_version(revit_version) || types.is_empty() {
         return BTreeMap::new();
     }
-    let Ok(records) = crate::elem_table::parse_records(rf) else {
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
         return BTreeMap::new();
     };
-    let declared = crate::elem_table::declared_ids(&records);
     let streams = rf.partition_stream_names();
     let mut sills: BTreeSet<i64> = BTreeSet::new();
     for stream in &streams {
@@ -505,10 +544,9 @@ pub fn type_door_openings(
     if !supports_revit_version(revit_version) || types.is_empty() {
         return BTreeMap::new();
     }
-    let Ok(records) = crate::elem_table::parse_records(rf) else {
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
         return BTreeMap::new();
     };
-    let declared = crate::elem_table::declared_ids(&records);
     let parameters = BTreeSet::from([DOOR_ROUGH_WIDTH_PARAMETER, DOOR_ROUGH_HEIGHT_PARAMETER]);
     type_lengths(rf, &declared, types, &parameters)
         .into_iter()
@@ -545,10 +583,9 @@ pub fn type_door_sizes(
     if !supports_revit_version(revit_version) || types.is_empty() {
         return BTreeMap::new();
     }
-    let Ok(records) = crate::elem_table::parse_records(rf) else {
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
         return BTreeMap::new();
     };
-    let declared = crate::elem_table::declared_ids(&records);
     let parameters = BTreeSet::from([WINDOW_WIDTH_PARAMETER, WINDOW_HEIGHT_PARAMETER]);
     type_lengths(rf, &declared, types, &parameters)
         .into_iter()
@@ -570,6 +607,9 @@ pub const SECTION_HEIGHT_PARAMETER: i64 = -1_005_503;
 pub const SECTION_WEB_THICKNESS_PARAMETER: i64 = -1_005_525;
 /// An I-shaped section type's flange thickness (RE-103).
 pub const SECTION_FLANGE_THICKNESS_PARAMETER: i64 = -1_005_524;
+/// The radius of the fillet between an I-shaped section type's web and each
+/// flange (RE-519).
+pub const SECTION_WEB_FILLET_PARAMETER: i64 = -1_005_528;
 /// A section type's centroid, from its left edge (RE-103).
 pub const SECTION_CENTROID_HORIZONTAL_PARAMETER: i64 = -1_005_508;
 /// A section type's centroid, from its bottom edge (RE-103).
@@ -589,6 +629,9 @@ pub struct ISection {
     pub web_feet: f64,
     /// Each flange's thickness.
     pub flange_feet: f64,
+    /// The radius of the fillet between the web and each flange (RE-519); zero
+    /// where the type stores none that fits between them.
+    pub fillet_feet: f64,
 }
 
 /// The I section of each type in `types` (RE-103): a type whose Width,
@@ -665,22 +708,31 @@ pub fn type_i_sections_at(
     if !(narrow || supports_revit_version(revit_version)) || types.is_empty() {
         return (BTreeMap::new(), ParameterPlaces::new());
     }
-    let Ok(records) = crate::elem_table::parse_records(rf) else {
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
         return (BTreeMap::new(), ParameterPlaces::new());
     };
-    let declared = crate::elem_table::declared_ids(&records);
-    let parameters = BTreeSet::from(I_SECTION_PARAMETERS);
+    let mut parameters = BTreeSet::from(I_SECTION_PARAMETERS);
+    parameters.insert(SECTION_WEB_FILLET_PARAMETER);
     let (lengths, places) = type_lengths_at(rf, &declared, types, &parameters, want_places, narrow);
     let sections = lengths
         .into_iter()
         .filter_map(|(owner, held)| {
             let value = |parameter: i64| held.get(&parameter).copied();
-            let section = ISection {
+            let mut section = ISection {
                 width_feet: value(SECTION_WIDTH_PARAMETER)?,
                 depth_feet: value(SECTION_HEIGHT_PARAMETER)?,
                 web_feet: value(SECTION_WEB_THICKNESS_PARAMETER)?,
                 flange_feet: value(SECTION_FLANGE_THICKNESS_PARAMETER)?,
+                fillet_feet: 0.0,
             };
+            if let Some(fillet) = value(SECTION_WEB_FILLET_PARAMETER) {
+                let fits = fillet > 0.0
+                    && section.web_feet + 2.0 * fillet <= section.width_feet
+                    && 2.0 * (section.flange_feet + fillet) <= section.depth_feet;
+                if fits {
+                    section.fillet_feet = fillet;
+                }
+            }
             let centred = |centroid: f64, extent: f64| {
                 (centroid - extent / 2.0).abs() <= SECTION_CENTROID_TOLERANCE_FEET
             };
@@ -794,10 +846,9 @@ pub fn type_named_lengths_at(
     if !supports_revit_version(revit_version) || types.is_empty() {
         return none();
     }
-    let Ok(records) = crate::elem_table::parse_records(rf) else {
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
         return none();
     };
-    let declared = crate::elem_table::declared_ids(&records);
     let mut values: BTreeMap<(u32, i64), Option<f64>> = BTreeMap::new();
     let mut first_at: BTreeMap<(u32, i64), (String, usize)> = BTreeMap::new();
     let starts = record_starts(rf);

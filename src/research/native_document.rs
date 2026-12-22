@@ -46,7 +46,7 @@ pub struct Options {
     /// a whole file's phase fields without its graph cost (#328).
     pub graph_classes: Option<BTreeSet<String>>,
     /// The releases the caller's reader is measured on. A release outside
-    /// [`NATIVE_RELEASES`] is always refused. The default is 2023 to 2027,
+    /// [`FRAMED_RELEASES`] is always refused. The default is 2023 to 2027,
     /// where every reader built on these records was calibrated; a reader
     /// measured on 2015 to 2022 as well (saved parameters, the phase order:
     /// RE-280, RE-281) names [`NATIVE_RELEASES`].
@@ -387,7 +387,7 @@ fn decode_single(prepared: &[u8], offset: usize) -> Result<(Vec<u8>, StreamEnvel
     );
     let suffix = *decoder.get_ref();
     ensure!(
-        suffix.len() <= compression::REVIT_STORED_PAGE_BYTES,
+        suffix.len() <= crate::stream_layout::UNIT_LEN,
         "native stream opaque suffix exceeds one storage page"
     );
     Ok((
@@ -403,16 +403,43 @@ fn decode_single(prepared: &[u8], offset: usize) -> Result<(Vec<u8>, StreamEnvel
     ))
 }
 
-/// Partition `name` as it is stored with its checksum pages stripped
+/// [`read_partition`], held with `inflated`, the handle's inflated copy of
+/// the stream, where there is one ([`compression::InflatedStream::prepared`]):
+/// each walk of an export read and stripped the same stored stream again, a
+/// tenth of a Scaffold export of the seven Snowdon Towers samples (55.5 s
+/// against 50.6). It is held from the first walk, not from the inflate, so
+/// the scans before it, which read only the inflated bytes, run without it
+/// and the export peaks no higher.
+fn held_or_read_partition<'a>(
+    file: &mut RevitFile,
+    name: &str,
+    inflated: Option<&'a compression::InflatedStream>,
+) -> Result<Option<std::borrow::Cow<'a, [u8]>>> {
+    let Some(inflated) = inflated else {
+        return Ok(read_partition(file, name)?.map(std::borrow::Cow::Owned));
+    };
+    if let Some(held) = inflated.prepared() {
+        return Ok(Some(std::borrow::Cow::Borrowed(held)));
+    }
+    let Some(read) = read_partition(file, name)? else {
+        return Ok(None);
+    };
+    file.count_held_partition_bytes(read.len());
+    Ok(Some(std::borrow::Cow::Borrowed(
+        inflated.hold_prepared(read),
+    )))
+}
+
+/// Partition `name`'s stored bytes without the blocks between its data
 /// ([`compression::prepare_stream_for_inflate`]), under the file's own stream
 /// limit ([`crate::reader::OpenLimits::max_stream_bytes`], which
-/// `--large-model` raises). `None` when it is over the limit:
-/// [`RevitFile::read_stream`] names it in [`RevitFile::unread_streams`], and
+/// `--large-model` raises). `None` when it is over the limit, or cut short in the
+/// file: [`RevitFile::read_stream`] names it in [`RevitFile::unread_streams`], and
 /// the rest of the file is still read (#1075).
 fn read_partition(file: &mut RevitFile, name: &str) -> Result<Option<Vec<u8>>> {
     match file.read_prepared_stream(name) {
         Ok(prepared) => Ok(Some(prepared)),
-        Err(crate::Error::TooLarge { .. }) => Ok(None),
+        Err(crate::Error::TooLarge { .. } | crate::Error::StreamCutShort { .. }) => Ok(None),
         Err(err) => Err(err.into()),
     }
 }
@@ -457,6 +484,7 @@ pub(crate) fn class_names(file: &mut RevitFile) -> Result<Vec<String>> {
 /// routing readers built on it; with it set (the research route of RE-342,
 /// [`Options::deferred_history_episodes`]) the pointers are read.
 pub(crate) fn read_preamble(file: &mut RevitFile, deferred: bool) -> Result<(Preamble, usize)> {
+    let release = file.layout_release()?;
     let mut global_streams = BTreeMap::new();
     let mut read = |name: &str| -> Result<Vec<u8>> {
         let (bytes, envelope) = read_single_envelope(file, name)?;
@@ -470,7 +498,7 @@ pub(crate) fn read_preamble(file: &mut RevitFile, deferred: bool) -> Result<(Pre
     } else {
         (native_index::creation_episodes(&history, &registry)?, 0)
     };
-    let index = native_index::parse(&read("Global/ElemTable")?, &registry, &episodes)?;
+    let index = native_index::parse(&read("Global/ElemTable")?, &registry, &episodes, release)?;
     let increments =
         native_index::storage_increments(&read("Global/DocumentIncrementTable")?, &registry)?;
     let es_catalog = read("Global/Latest")
@@ -1027,11 +1055,18 @@ pub fn extract_graphs(
     note_walk("extract_graphs", caller, options, &summary, started);
     Ok(summary)
 }
-/// The releases whose native records frame: Revit 2015 to 2027. A record
-/// group frames as Revit 2023 does from 2015 to 2023 (a 4-byte id) and with
-/// an 8-byte id from 2024 (RE-280); earlier releases are not measured.
-/// [`Options::releases`] says which of them a reader is measured on.
+/// The releases the readers built on the native records are measured on by
+/// default: Revit 2015 to 2027 (RE-280, RE-281). A reader measured on more of
+/// [`FRAMED_RELEASES`] names them in [`Options::releases`].
 pub const NATIVE_RELEASES: std::ops::RangeInclusive<u32> = 2015..=2027;
+
+/// The releases whose native records frame: Revit 2011 to 2027. A record
+/// group frames as Revit 2023 does from 2011 to 2023 (a 4-byte id) and with
+/// an 8-byte id from 2024 (RE-280, RE-510). Revit 2011 writes its partition
+/// segments with no class tag (`native_segments`), and 2008 to 2010 store a
+/// partition as one gzip member with no record channels, which is not read.
+/// [`Options::releases`] says which of them a reader is measured on.
+pub const FRAMED_RELEASES: std::ops::RangeInclusive<u32> = 2011..=2027;
 
 /// A record group's records, `(id, offset, body start, body end)`: a
 /// 4-byte (Revit 2015 to 2023) or 8-byte id, a header, the body and its
@@ -1102,7 +1137,7 @@ fn extract_records(
 ) -> Result<Summary> {
     let version = file.layout_release()?;
     ensure!(
-        NATIVE_RELEASES.contains(&version),
+        FRAMED_RELEASES.contains(&version),
         "native record framing is unvalidated for Revit {version}"
     );
     ensure!(
@@ -1241,10 +1276,10 @@ fn extract_records(
     });
     for name in names.iter().filter(|_| walked.is_none()) {
         let partition: u32 = name[11..].parse()?;
-        let Some(prepared) = read_partition(file, name)? else {
+        let inflated = shared_inflated(file, name, options);
+        let Some(prepared) = held_or_read_partition(file, name, inflated.as_deref())? else {
             continue;
         };
-        let inflated = shared_inflated(file, name, options);
         let stats = native_segments::walk_inflated(
             &prepared,
             inflated.as_deref(),
@@ -1302,10 +1337,10 @@ fn extract_records(
         {
             continue;
         }
-        let Some(prepared) = read_partition(file, &name)? else {
+        let inflated = shared_inflated(file, &name, options);
+        let Some(prepared) = held_or_read_partition(file, &name, inflated.as_deref())? else {
             continue;
         };
-        let inflated = shared_inflated(file, &name, options);
         // The embedded-content groups the walk does not inflate, counted as
         // the walk of every group counts them.
         let mut refused_content_groups = 0;

@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
+#[cfg(feature = "unstable-research")]
+mod planar_corner;
 pub(crate) mod recovery;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -199,17 +201,30 @@ fn retain_boundary_points_within(
             for edge in 0..3 {
                 let a = t[edge] as usize;
                 let b = t[(edge + 1) % 3] as usize;
-                let c = t[(edge + 2) % 3];
+                *work += 1;
+                ensure!(*work <= budget, PLANAR_BUDGET_EXCEEDED);
+                // Only an edge that contains this sample can restore it.
+                // Check that before scanning the original boundary edges.
+                let ab = [points[b][0] - points[a][0], points[b][1] - points[a][1]];
+                let ap = [p[0] - points[a][0], p[1] - points[a][1]];
+                let length2 = ab[0] * ab[0] + ab[1] * ab[1];
+                let dot = ap[0] * ab[0] + ap[1] * ab[1];
+                if !(length2 > 1e-24
+                    && dot > 1e-12
+                    && dot < length2 - 1e-12
+                    && cross(points[a], points[b], p).abs() <= 1e-8)
+                {
+                    continue;
+                }
                 let edge_key = (
                     t[edge].min(t[(edge + 1) % 3]),
                     t[edge].max(t[(edge + 1) % 3]),
                 );
-                *work += 1;
                 let on_edge = boundary_edges.contains(&edge_key);
                 if !on_edge {
                     *work += boundary_edges.len() as u64;
+                    ensure!(*work <= budget, PLANAR_BUDGET_EXCEEDED);
                 }
-                ensure!(*work <= budget, PLANAR_BUDGET_EXCEEDED);
                 let boundary_line = on_edge
                     || boundary_edges.iter().any(|(u, v)| {
                         cross(points[*u as usize], points[*v as usize], points[a]).abs() <= 1e-8
@@ -217,18 +232,8 @@ fn retain_boundary_points_within(
                                 <= 1e-8
                             && cross(points[*u as usize], points[*v as usize], p).abs() <= 1e-8
                     });
-                if !boundary_line {
-                    continue;
-                }
-                let ab = [points[b][0] - points[a][0], points[b][1] - points[a][1]];
-                let ap = [p[0] - points[a][0], p[1] - points[a][1]];
-                let length2 = ab[0] * ab[0] + ab[1] * ab[1];
-                let dot = ap[0] * ab[0] + ap[1] * ab[1];
-                if length2 > 1e-24
-                    && cross(points[a], points[b], p).abs() <= 1e-8
-                    && dot > 1e-12
-                    && dot < length2 - 1e-12
-                {
+                if boundary_line {
+                    let c = t[(edge + 2) % 3];
                     split = Some((
                         ti,
                         [t[edge], pi as u32, c],
@@ -1781,17 +1786,13 @@ fn step_length(g: &ObjectGraph, index: &PointerIndex<'_>, face: usize) -> Result
         other => bail!("unsupported surface {other}"),
     }
 }
-/// The edges of the loop `li` of `face` in the loop's order, each as its points in the
-/// surface's parameters, refined as `refine` says and bounded as [`ring_impl`] says.
-fn ring_segments_recorded(
+/// Check the recorded loop header before walking or repairing its edges.
+fn validate_face_loop(
     g: &ObjectGraph,
     index: &PointerIndex<'_>,
     face: usize,
     li: usize,
-    refine: EdgeSide,
-    limit: usize,
-    mut recorded: Option<&mut Vec<RecordedCylinderEdge>>,
-) -> Result<Vec<Vec<[f64; 2]>>> {
+) -> Result<()> {
     let l = &g.objects[li];
     ensure!(
         ["EdgeLoop", "EdgeLoopWithChainEnvelopes"].contains(&l.class_name.as_str()),
@@ -1803,6 +1804,22 @@ fn ring_segments_recorded(
         index.resolve(li, &l.fields["m_pFace"])? == Some(face),
         "loop owner mismatch"
     );
+    Ok(())
+}
+
+/// The edges of the loop `li` of `face` in the loop's order, each as its points in the
+/// surface's parameters, refined as `refine` says and bounded as [`ring_impl`] says.
+fn ring_segments_recorded(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    face: usize,
+    li: usize,
+    refine: EdgeSide,
+    limit: usize,
+    mut recorded: Option<&mut Vec<RecordedCylinderEdge>>,
+) -> Result<Vec<Vec<[f64; 2]>>> {
+    validate_face_loop(g, index, face, li)?;
+    let l = &g.objects[li];
     let mut cur = index
         .resolve(li, &l.fields["m_next"])?
         .context("empty loop")?;
@@ -2679,13 +2696,12 @@ const PLANAR_FACE_POINT_BUDGET: usize = 10_000;
 
 /// The most work one planar face may ask in all (#1748): its outer rings and the
 /// second try after a split share it. It is counted by [`retain_boundary_points_within`]
-/// (for each point earcut left out, every triangle edge is tested against every
-/// boundary edge, so the work grows with the cube of a face's points where a ring has
-/// many collinear ones) and by [`split_pinched_rings`] (every pair of points of a
-/// ring it compares) and by [`conform_used_planar_stations`] (each candidate
-/// edge and station pair it tests). The most any one call of the first asks of the corpus is
-/// 14,597,894 (the `rme` samples), so this is 17 times it, about two seconds of one
-/// face; no face of the corpus is refused by it.
+/// (for each point earcut left out, a triangle edge containing that point may
+/// need a scan of all boundary edges), by [`split_pinched_rings`] (every pair of
+/// points of a ring it compares) and by [`conform_used_planar_stations`] (each
+/// candidate edge and station pair it tests). When the limit was introduced,
+/// the boundary search used up to 14,597,894 units on the `rme` samples, so this
+/// is 17 times that, about two seconds of one face.
 const PLANAR_WORK_BUDGET: u64 = 250_000_000;
 
 /// Limit the optional conform pass within the shared planar work budget.
@@ -3852,9 +3868,10 @@ fn strip_crossings(rings: &[Vec<[f64; 2]>], w0: f64, w1: f64) -> Vec<Vec<[f64; 2
                 let (lo, hi) = if a[0] <= b[0] { (*a, *b) } else { (*b, *a) };
                 // Endpoint tolerance checks that the edge spans the strip.
                 // The midpoint keeps nearby edges outside a narrow strip from
-                // contributing a crossing through that tolerance.
-                if lo[0] > w0 + STRIP_TOL || hi[0] < w1 - STRIP_TOL || lo[0] >= mid || hi[0] <= mid
-                {
+                // contributing a crossing through that tolerance. Use a half-open
+                // interval so a ring vertex merged into a nearby knot still counts
+                // once when it falls exactly at the midpoint (#2357).
+                if lo[0] > w0 + STRIP_TOL || hi[0] < w1 - STRIP_TOL || lo[0] > mid || hi[0] <= mid {
                     continue;
                 }
                 // A strip edge can fall up to the grid's 1e-12 join outside the ring edge,
@@ -4106,7 +4123,7 @@ pub fn graphics_with_resolver_at_detail<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsMeshes {
-    graphics_impl(g, resolver, detail_level, false, false, false)
+    graphics_impl(g, resolver, detail_level, false, false, false, false)
 }
 /// [`graphics_with_resolver_at_detail`] for the graphics of a file of Revit
 /// 2015 to 2022, the releases no export reads saved graphics of: a
@@ -4133,6 +4150,7 @@ pub fn graphics_pre2023<'a>(
         detail_level,
         include_hidden,
         include_filtered,
+        false,
         true,
     )
 }
@@ -4144,7 +4162,7 @@ pub fn graphics_including_hidden<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsMeshes {
-    graphics_impl(g, resolver, detail_level, true, false, false)
+    graphics_impl(g, resolver, detail_level, true, false, false, false)
 }
 /// [`graphics_including_hidden`], also decoding the children of a filter
 /// whose conditions reject the context or are not read; each [`Primitive`]
@@ -4154,43 +4172,29 @@ pub fn graphics_including_filtered<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsMeshes {
-    graphics_impl(g, resolver, detail_level, true, true, false)
+    graphics_impl(g, resolver, detail_level, true, true, false, false)
 }
-fn graphics_impl<'a>(
+/// The decoder behind every `graphics*` entry point. `include_filtered`
+/// implies `include_hidden`, as on each route; `rendered_assets` is as in
+/// [`crate::native_graphics_traversal::select_graphics_impl`].
+pub(crate) fn graphics_impl<'a>(
     g: &'a ObjectGraph,
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
     include_hidden: bool,
     include_filtered: bool,
+    rendered_assets: bool,
     pre2023: bool,
 ) -> GraphicsMeshes {
-    let selection = if pre2023 {
-        crate::native_graphics_traversal::select_graphics_pre2023_at_detail(
-            g,
-            resolver,
-            detail_level,
-            include_hidden || include_filtered,
-            include_filtered,
-        )
-    } else if include_filtered {
-        crate::native_graphics_traversal::select_graphics_including_filtered_at_detail(
-            g,
-            resolver,
-            detail_level,
-        )
-    } else if include_hidden {
-        crate::native_graphics_traversal::select_graphics_including_hidden_at_detail(
-            g,
-            resolver,
-            detail_level,
-        )
-    } else {
-        crate::native_graphics_traversal::select_graphics_with_resolver_at_detail(
-            g,
-            resolver,
-            detail_level,
-        )
-    };
+    let selection = crate::native_graphics_traversal::select_graphics_impl(
+        g,
+        resolver,
+        detail_level,
+        include_hidden || include_filtered,
+        include_filtered,
+        rendered_assets,
+        pre2023,
+    );
     let mut out = GraphicsMeshes {
         diagnostics: selection
             .diagnostics
@@ -4208,6 +4212,8 @@ fn graphics_impl<'a>(
     // for each unbounded face cost faces × objects (#1833).
     let mut empty_trims = BTreeMap::new();
     let recover_hermite = hermite_recovery_enabled();
+    #[cfg(feature = "unstable-research")]
+    let recover_planar_corner = recovery::planar_corner_enabled();
     // Evidence from one resolved owner cannot qualify another owner's Hermite faces.
     let mut hermite_perimeters = BTreeMap::<Option<u64>, bool>::new();
     for selected in selection.selected {
@@ -4231,17 +4237,54 @@ fn graphics_impl<'a>(
         let mut hermite_perimeter = None;
         let result = (|| -> Result<()> {
             if obj.class_name == "Geometry" {
+                let primitive = |m: FaceMesh| {
+                    let normals = if m.normals.len() == m.vertices.len() {
+                        m.normals
+                    } else {
+                        vec![m.normal; m.vertices.len()]
+                    };
+                    Primitive {
+                        source_owner_id: selected.source_owner_id,
+                        object_index: oi,
+                        face_tag: m.face_tag,
+                        render_style_id: m.render_style_id,
+                        material_id: None,
+                        vertices: m.vertices,
+                        normals,
+                        triangles: m.triangles,
+                        hidden: selected.hidden,
+                        filtered: selected.filtered,
+                    }
+                };
+                #[cfg(feature = "unstable-research")]
+                let prior_unbounded = out.unbounded_faces;
+                #[cfg(feature = "unstable-research")]
+                let prior_empty_trim = out.empty_trim_faces;
                 for ptr in obj.fields["m_pFaces"]
                     .as_array()
                     .context("geometry faces")?
                 {
                     let fi = index.resolve(oi, ptr)?.context("null geometry face")?;
-                    match face_indexed(
+                    let mesh = face_indexed(
                         g,
                         index,
                         fi,
                         recover_hermite.then_some(&mut hermite_perimeter),
-                    )? {
+                    );
+                    #[cfg(feature = "unstable-research")]
+                    if recover_planar_corner
+                        && mesh
+                            .as_ref()
+                            .is_err_and(|error| error.to_string() == "disconnected UV boundary")
+                    {
+                        if let Ok(meshes) = planar_corner::repair(g, index, oi) {
+                            out.unbounded_faces = prior_unbounded;
+                            out.empty_trim_faces = prior_empty_trim;
+                            decoded = meshes.into_iter().map(primitive).collect();
+                            break;
+                        }
+                    }
+                    match mesh? {
                         Some(m) => {
                             let face = &g.objects[fi];
                             if let Some(si) = index.resolve(fi, &face.fields["m_pSurf"])? {
@@ -4254,23 +4297,7 @@ fn graphics_impl<'a>(
                                     out.has_collapsed_ruled_profile = true;
                                 }
                             }
-                            let normals = if m.normals.len() == m.vertices.len() {
-                                m.normals.clone()
-                            } else {
-                                vec![m.normal; m.vertices.len()]
-                            };
-                            decoded.push(Primitive {
-                                source_owner_id: selected.source_owner_id,
-                                object_index: oi,
-                                face_tag: m.face_tag,
-                                render_style_id: m.render_style_id,
-                                material_id: None,
-                                vertices: m.vertices,
-                                normals,
-                                triangles: m.triangles,
-                                hidden: selected.hidden,
-                                filtered: selected.filtered,
-                            })
+                            decoded.push(primitive(m));
                         }
                         None => {
                             let empty_trim = empty_trims
@@ -4299,12 +4326,22 @@ fn graphics_impl<'a>(
                 // only in the graphics of a file of Revit 2015 to 2022
                 // (`pre2023`, `graphics_pre2023`: no export reads those), under
                 // normal binding 2 only, and only where every stored normal
-                // follows the winding; every other class, binding and release
-                // stays refused.
+                // follows the winding.
+                // FacetedTopology8 derives from FacetedTopology0 itself and adds
+                // the same `m_edgeVisFlagsArr`, not read either (RE-342): its
+                // stored normals under binding 2 are within 0.1 degree of the
+                // winding on 183,078 of 183,078 facets measured. It is read on
+                // every release, but only for a typed render-library asset's
+                // display mesh (`selected.rendered_asset_mesh`, the
+                // rendered-asset route), so no default export changes; under
+                // binding 2 only and only where every stored normal, one per
+                // facet, follows the winding. Every other class, binding and
+                // release stays refused.
                 let topology_class = topology.class_name.as_str();
                 ensure!(
                     topology_class == "FacetedTopology0"
-                        || (pre2023 && topology_class == "FacetedTopology9"),
+                        || (pre2023 && topology_class == "FacetedTopology9")
+                        || (selected.rendered_asset_mesh && topology_class == "FacetedTopology8"),
                     "unsupported faceted topology"
                 );
                 let f = &topology.fields;
@@ -4323,7 +4360,8 @@ fn graphics_impl<'a>(
                 ensure!(
                     matches!(
                         (topology_class, f["m_normalsFlag"].as_u64()),
-                        ("FacetedTopology0", Some(0)) | ("FacetedTopology9", Some(2))
+                        ("FacetedTopology0", Some(0))
+                            | ("FacetedTopology9" | "FacetedTopology8", Some(2))
                     ),
                     "unsupported normal binding"
                 );
@@ -4342,7 +4380,7 @@ fn graphics_impl<'a>(
                         Ok(t)
                     })
                     .collect::<Result<Vec<_>>>()?;
-                if topology_class == "FacetedTopology9" {
+                if matches!(topology_class, "FacetedTopology9" | "FacetedTopology8") {
                     ensure!(
                         normals_follow_winding(&vertices, &triangles, &normals),
                         "stored normals do not follow the winding"
@@ -4352,6 +4390,31 @@ fn graphics_impl<'a>(
                         normals.is_empty() || normals.len() == triangles.len(),
                         "unsupported normal cardinality"
                     );
+                }
+                if selected.rendered_asset_mesh && topology_class == "FacetedTopology8" {
+                    // Binding 2 stores normals per facet, whereas Primitive
+                    // normals are per vertex. Their validated winding already
+                    // encodes face direction. Keep the authored indexed facets.
+                    decoded.push(Primitive {
+                        source_owner_id: selected.source_owner_id,
+                        object_index: oi,
+                        face_tag: obj.fields["m_GInfo"]["m_tag"].as_i64().unwrap_or(-1),
+                        render_style_id: crate::native_metadata::identifier(
+                            &obj.fields["m_interiorGStyleID"],
+                        )
+                        .context("rendered mesh style")?,
+                        material_id: Some(
+                            crate::native_metadata::identifier(&obj.fields["m_materialID"])
+                                .context("rendered mesh material")?,
+                        )
+                        .filter(|value| *value >= 0),
+                        vertices,
+                        normals: Vec::new(),
+                        triangles,
+                        hidden: selected.hidden,
+                        filtered: selected.filtered,
+                    });
+                    return transform(&mut decoded[0], selected.world_transform);
                 }
                 let facet_normals = !normals.is_empty();
 
@@ -5207,6 +5270,25 @@ mod tests {
             })
             .sum();
         assert!((total - 1.0).abs() < 1e-12);
+        // Skipping the boundary-edge scan for triangle edges that cannot contain
+        // the omitted point keeps work linear in boundary edges per split (#2357).
+        let mut shifted = vec![[0, 5, 6], [0, 4, 5]];
+        let mut shifted_work = 0;
+        retain_boundary_points_within(
+            &points,
+            &edges,
+            &mut shifted,
+            &mut shifted_work,
+            PLANAR_WORK_BUDGET,
+        )
+        .unwrap();
+        // Each omitted point tests the non-matching triangle's 3 edges for 1 unit
+        // each (not 1 + 7 each), so adding a non-matching triangle ahead of the
+        // split triangle adds far less than 3 * 3 * edges.len() work.
+        assert!(
+            shifted_work < used + 20,
+            "shifted_work={shifted_work}, used={used}"
+        );
     }
 
     #[test]
@@ -5295,6 +5377,15 @@ mod tests {
             (covered - 3.000_000_000_6).abs() < 1e-10,
             "covered area {covered}"
         );
+
+        // A trim knot can coincide with the strip midpoint when the grid
+        // merged it with a nearby knot. Only one of its incident edges crosses.
+        let ring = vec![[0., 0.], [2., 0.], [2., 1.], [1., 1.], [0., 1.]];
+        let crossings = super::strip_crossings(&[ring], 1. - 2e-12, 1. + 2e-12);
+        assert_eq!(
+            super::ring_spans(&crossings[0]).unwrap(),
+            vec![[[0., 0.], [1., 1.]]]
+        );
     }
 
     #[test]
@@ -5321,6 +5412,18 @@ mod tests {
         .unwrap();
         assert!(!triangles.is_empty());
         assert!(vertices.iter().all(|v| (-1e-9..=1. + 1e-9).contains(&v[1])));
+        // A ring vertex landing exactly on a narrow strip's midpoint must be
+        // counted once by the half-open interval [lo, hi), not dropped by both
+        // incident edges (#2357).
+        let mid_vertex_ring = vec![
+            [0., 0.],
+            [1., 0.],
+            [1. + 0.75e-12, 0.5],
+            [1. + 1.5e-12, 1.],
+            [0., 1.],
+        ];
+        let covered = band_area(&[mid_vertex_ring], 0.5, 2.).unwrap();
+        assert!((covered - 1.).abs() < 1e-9, "covered area {covered}");
     }
 
     #[test]

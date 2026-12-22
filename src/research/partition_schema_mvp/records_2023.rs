@@ -64,20 +64,24 @@ pub(super) fn recover_2023_records(
     // Each record names its Level in its reference list, as on 2024
     // (RE-107).
     let level_ids = level_element_ids(rf, revit_version).unwrap_or_default();
-    // A door or window the reference-list join leaves untyped is typed from its
-    // own native record, its master symbol's and that symbol's family's
-    // (RE-477): the list holds the master symbol, not Revit's type.
-    let untyped_openings: BTreeSet<u64> = selected
+    // A family instance the reference-list join leaves untyped is typed from its
+    // own native record, its master symbol's and that symbol's family's (RE-477
+    // for doors and windows, RE-532 for the rest): the list holds the master
+    // symbol, not Revit's type.
+    let untyped: BTreeSet<u64> = selected
         .values()
         .filter(|record| {
-            matches!(record.builtin_category, per::OST_DOORS | per::OST_WINDOWS)
+            Some(record.class_tag) == family_instance
+                && per::RECOVERED_CATEGORIES
+                    .iter()
+                    .any(|(category, _)| *category == record.builtin_category)
                 && !nested.contains(&record.element_id)
                 && !names.contains_key(&record.element_id)
         })
         .map(|record| u64::from(record.element_id))
         .collect();
     let native_types =
-        crate::native_instance_types::instance_types(rf, &untyped_openings).unwrap_or_default();
+        crate::native_instance_types::instance_types(rf, &untyped).unwrap_or_default();
     for record in selected.values() {
         if nested.contains(&record.element_id) {
             stages.counts_mut(&record.stream).nested_in_door_or_window += 1;
@@ -150,7 +154,7 @@ pub(super) fn recover_2023_records(
             per::OST_DOORS => out.doors.push(decoded),
             per::OST_WINDOWS => out.windows.push(decoded),
             per::OST_FLOORS | per::OST_BUILDING_PAD => out.slabs.push(decoded),
-            per::OST_ROOMS => out.rooms.push(decoded),
+            per::OST_ROOMS | per::OST_MEP_SPACES => out.rooms.push(decoded),
             per::OST_COLUMNS => out.columns.push(decoded),
             _ => out.products.push(decoded),
         }
@@ -160,10 +164,12 @@ pub(super) fn recover_2023_records(
     // --- Walls cut back by the walls they join, by 2024's solver (RE-26,
     // RE-29): a 2023 record box is the untrimmed wall too, and its
     // reference list names the walls it joins (RE-120) ---
+    let schema_classes = rf.memoised_schema_classes().ok();
     let wall_records: Vec<per::PartitionElementRecord> = out
         .walls
         .iter()
         .filter_map(|wall| wall.id.and_then(|id| selected.get(&id)).cloned())
+        .filter(|record| !is_non_straight_wall_class(schema_classes.as_deref(), record.class_tag))
         .collect();
     let trims = crate::element_record_wall_joins::join_trims(&wall_records);
     for wall in out.walls.iter_mut() {
@@ -207,6 +213,8 @@ pub(super) fn recover_2023_records(
             attach_host_candidates(record, &wall_ids, element);
         }
     }
+    // --- Each wall's type, as its own native record names it (#2394) ---
+    attach_own_wall_types(rf, &mut out.walls, wall_reads);
     // --- Curtain walls and their panels and mullions (RE-440), on the release
     // the rule is measured on ---
     if CURTAIN_WALL_2023_REVIT_VERSIONS.contains(&revit_version) {
@@ -219,6 +227,47 @@ pub(super) fn recover_2023_records(
         .collect()
 }
 
+/// Give each wall the type its own native record names
+/// (`m_WallAttributesId`), with the name that type's record holds
+/// (`SymbolInfo.m_name`), in place of the one [`system_type_names_2023`] picks
+/// among the ids its element record names (#2394).
+///
+/// The pick needs a name the type's element data frames, and a curtain wall's
+/// type frames none, so such a wall had no type, or a false one: its sketch's
+/// list of curves read as a name. A wall whose own record or whose type's is not
+/// read keeps the pick.
+fn attach_own_wall_types(
+    rf: &mut RevitFile,
+    walls: &mut [DecodedElement],
+    wall_reads: &mut crate::native_walls::WallReads,
+) {
+    let ids: BTreeSet<u64> = walls
+        .iter()
+        .filter_map(|wall| wall.id)
+        .map(u64::from)
+        .collect();
+    let types = wall_reads.types(rf, &ids).unwrap_or_default();
+    for wall in walls.iter_mut() {
+        let Some((type_id, read)) = wall.id.and_then(|id| types.get(&u64::from(id))) else {
+            continue;
+        };
+        let Ok(id) = u32::try_from(*type_id) else {
+            continue;
+        };
+        wall.fields.retain(|(field, _)| {
+            field != TYPE_ID_FIELD && field != TYPE_NAME_FIELD && field != FAMILY_NAME_FIELD
+        });
+        wall.fields.push((
+            TYPE_ID_FIELD.into(),
+            InstanceField::ElementId { tag: 0, id },
+        ));
+        if let Some(name) = &read.name {
+            wall.fields
+                .push((TYPE_NAME_FIELD.into(), InstanceField::String(name.clone())));
+        }
+    }
+}
+
 /// Releases the 32-bit curtain wall rule is measured on: Revit 2023, on
 /// `Revit_IFC5_Einhoven` and Autodesk's 2023 `rac_basic`, whose 9 curtain walls
 /// take the type name its 2024 and 2025 saves give them (RE-440). The 2015 to
@@ -226,10 +275,9 @@ pub(super) fn recover_2023_records(
 const CURTAIN_WALL_2023_REVIT_VERSIONS: &[u32] = &[2023];
 
 /// Make each 2023 wall whose native record's type (`m_WallAttributesId`) is a
-/// `NewCurtainWallType` a curtain wall, named by that type where its record
-/// holds a name (the class alone makes it a curtain wall, as on 2024), and give each
-/// panel and mullion whose reference list names exactly one of them that wall
-/// as its aggregate whole, as on 2024 (RE-46). On 2023 no mullion or grid
+/// `NewCurtainWallType` a curtain wall, and give each panel and mullion whose
+/// reference list names exactly one of them that wall as its aggregate whole,
+/// as on 2024 (RE-46). On 2023 no mullion or grid
 /// element names its wall the way 2024's do, but the wall's own type says
 /// what it is (RE-440): `Revit_IFC5_Einhoven`'s wall 7187 has a curtain grid
 /// of 24 cells whose panels name it, and its type 1937 is a
@@ -247,19 +295,12 @@ fn attach_curtain_walls_2023(
         .map(u64::from)
         .collect();
     // The walls' types come from the wall records `read_wall_records` reads
-    // too, through the one shared read (#1335); the types' own records are one
-    // pass more, over those types alone.
-    let wall_types = wall_reads.type_ids(rf, &wall_ids).unwrap_or_default();
+    // too, through the one shared read (#1335), and the types' own records from
+    // the pass `attach_own_wall_types` made.
+    let wall_types = wall_reads.types(rf, &wall_ids).unwrap_or_default();
     // RE-462: a wall that is the host panel of another curtain wall's grid is
     // no curtain wall of its own: Revit's exporter folds it into its owner.
     let host_panels = wall_reads.host_panels(rf, &wall_ids).unwrap_or_default();
-    let type_ids: BTreeSet<u64> = wall_types.values().copied().collect();
-    let curtain_types = crate::native_walls::curtain_wall_types(
-        rf,
-        &type_ids,
-        crate::native_document::NATIVE_RELEASES,
-    )
-    .unwrap_or_default();
     let mut curtain_walls = BTreeSet::new();
     for wall in walls.iter_mut() {
         let Some(id) = wall.id else {
@@ -268,30 +309,12 @@ fn attach_curtain_walls_2023(
         if host_panels.contains(&u64::from(id)) {
             continue;
         }
-        let Some((&type_id, name)) = wall_types
+        let curtain = wall_types
             .get(&u64::from(id))
-            .and_then(|type_id| Some((type_id, curtain_types.get(type_id)?)))
-        else {
-            continue;
-        };
-        let Ok(type_id) = u32::try_from(type_id) else {
-            continue;
-        };
-        curtain_walls.insert(id);
-        wall.class = CURTAIN_WALL_CLASS.into();
-        wall.fields.retain(|(field, _)| {
-            field != TYPE_ID_FIELD && field != TYPE_NAME_FIELD && field != FAMILY_NAME_FIELD
-        });
-        wall.fields.push((
-            TYPE_ID_FIELD.into(),
-            InstanceField::ElementId {
-                tag: 0,
-                id: type_id,
-            },
-        ));
-        if let Some(name) = name {
-            wall.fields
-                .push((TYPE_NAME_FIELD.into(), InstanceField::String(name.clone())));
+            .is_some_and(|(_, read)| read.curtain);
+        if curtain {
+            curtain_walls.insert(id);
+            wall.class = CURTAIN_WALL_CLASS.into();
         }
     }
     if curtain_walls.is_empty() {
@@ -366,6 +389,7 @@ pub(super) fn system_type_names_2023(
             inflated.bytes(),
             revit_version,
             &wanted,
+            &declared,
         ) {
             match names.get(&id) {
                 None => {

@@ -131,6 +131,8 @@ Each version-line in turn sits beside the original creator's full Windows file p
 
 ### 3.3 Compression — it's DEFLATE (confirmed by raw decomp)
 
+**Corrected 2026-12-21 (RE-518):** the members do end in gzip's CRC32 and ISIZE. What breaks a general gzip reader is that a long stream is stored in pages, with 353 bytes after every 64,896 bytes of data that are no part of it, and that more bytes follow the last member. The text below is the first reading, from April.
+
 Every "high-entropy" stream is a **truncated gzip**: GZIP magic (`1F 8B 08`) + minimal header + DEFLATE body, **without the trailing 8-byte CRC32 + ISIZE that standard gzip writes.** Python's `gzip.GzipFile` refuses to parse it. `zlib.decompressobj(-15)` on the post-header bytes decompresses cleanly.
 
 Compression ratios observed (all streams):
@@ -356,7 +358,7 @@ AI changes all four:
 ### What's shipped in this repo
 
 - Layer 1 (OLE2 container): **done**, via the `cfb` crate.
-- Layer 2 (truncated-gzip compression): **done**, with a matching
+- Layer 2 (gzip compression): **done**, with a matching
   encoder so the modifying writer can round-trip.
 - Layer 3 (per-stream framing): **done** for every stream we've
   touched; 165-byte `Global/PartitionTable` invariant + 44-byte
@@ -377,7 +379,7 @@ AI changes all four:
   file's elements into an `IfcModel` and `write_step` writes IFC4 STEP
   (ISO 10303-21), as `rvt-ifc` does.
 - Layer 6 (write path): **stream-level done** — `write_with_patches`
-  round-trips through truncated-gzip re-encoding. Field-level
+  round-trips through gzip re-encoding. Field-level
   patching now unblocked by Q5.2 as well.
 
 ### Next falsifiable targets
@@ -440,7 +442,7 @@ version marker:
 
 compression:
   algorithm: DEFLATE (raw, no zlib wrapper)
-  framing: truncated-gzip (magic + 10-byte header, no trailing CRC32+ISIZE)
+  framing: gzip members with CRC32+ISIZE, in 65,249-byte pages of which the last 353 are not data (RE-518)
   access: zlib.decompressobj(-15).decompress(stream[10:])
 
 known-public parseable:
@@ -2896,6 +2898,31 @@ On the BIM4LCA Office Concrete As-Built model, the probe adds 228 readable neigh
 On a contributor's chair family (one Revit 2024 save, not in Measure), two neighbouring cylinder or revolved rings part at the same stored end of the one edge they share, one reading the gap `last/first` and the other `first/first` or `last/last`; at all 8,960 such cylinder corners both name the same stored point, and Revit's export holds it. At four plane edges of the family a curved face's end sample leaves the plane by about 3.88e-4 ft, and Revit's export holds the plane's own sample at all 896 such ends. The coordinated join keeps the named point (gaps under 3.75e-4 ft) and the plane anchor takes the plane's sample (within 3.9e-4 ft); both are on by default. On Measure's models the anchor draws one body more, a cooktop on each `rac_basic` save of 2023 to 2027, and the join takes no face. Both were measured on the chairs above the default graph limit, whose 1,789,525 values `main` refuses at 1,000,000.
 
 
+
+## Addendum — Monolithic landing soffit joins (2026-12-04)
+
+[RE-214](../reports/element-framing/RE-214-landing-slabs.md) traces the
+inclined underside faces in four published Revit saves to the existing
+native flight meshes in the same stair aggregate. A full-width contact
+on both meshes establishes where each plane can extend into the landing.
+The public probe and same-save IFC scorer are linked from the report.
+
 ## Addendum — RE-506 a beam a column cuts holds a location line the reader skips (2026-12-05)
 
 On Revit 2023 and earlier the record path cuts a beam at the columns its reference list names (RE-122), and `attach_beam_axes` then reads no line for it, so it gets no `Length`, `Span`, `Slope` or `Roll`. Each of the held-out `modelo_bim`'s 8 beams (Revit 2023) holds a line all the same, longer than the cut box's run; RE-428's probe printed none there only because it reads lines on 2024 to 2027. On that file, counts only, Revit's `Span` is the line's length and its `Length` the cut run's, on 8 of 8 each (within 1e-9 ft; all 8 are level, and the export's `Axis` on them, a trimmed line, is the line and `Span`, not `Length`), so RE-428's `Length` equal to `Span` parts on a cut beam. Revit 2024's cloud exports of Autodesk's two structural samples (local only, RE-506 §6) then give the line as `Span` on all their correctly read cut lines and as `Length` too, against `modelo_bim`'s cut run, and show the cut bodies, and uncut beams drawn along their line, longer or shorter than Revit's bodies at its join cutbacks (#1839). The reader is unchanged. Report: `reports/element-framing/RE-506-cut-beam-lines.md`.
+
+## Addendum — RE-508 a family's own types and its increment table (2026-12-06)
+
+A family file's types are not its `FamilySymbol` records, which are its nested families' types, but the `FamilyTypeTable` of its own `Family` record (the one no `FamilySurrogate` names, with an empty `m_name`): `m_pairs` holds one `{name, params}` per type, `params` a `FamilyParams` whose slots follow the order the `PartAtom` table lists the parameters in, and an entry named `" "` that copies the type `m_idx` indexes, the one saved with; a family with no named type holds that entry alone, its one type, which PartAtom names after the family. A slot's value is in the field its definition's storage type names. Before Revit 2021 a `ParamDefValue` saves no spec id; `m_unitType` 0 is a Length on all 66 parameters seen. A family's `Global/DocumentIncrementTable` opens with its template's increments, which store no element, count no episode and forward to the first stored increment, one with a greatest episode below its predecessor's; `native_index` accepts them where they forward alike, and bounds a route by the table's length (a 2015 template chains 236 redirects).
+
+## Addendum — RE-509 a railing's continuous rails are elements its saved graphics already place (2026-12-06)
+
+`BaseRailing.m_continuousRailIds` lists `{first, second}` pairs whose `second` is the ElementId of a `TopRail` or `HandRail`, an element with saved graphics of its own (BIM4LCA office as built: 35 of 41 railings name at least one; 13 `TopRail`, 22 `HandRail`). Revit's IFC export writes no product for a rail, and a railing's own saved mesh, which places its rails as instances (RE-397), is within 1% of Revit's body on 35 of the 41; adding the rails' own meshes makes it 1.42 to 1.99 times it. A railing whose mesh is not drawn is written with no body (`reports/element-framing/RE-509-railings-without-a-box.md`).
+
+## Addendum — RE-510 the native records of Revit 2011 to 2014 (2026-12-06)
+
+The native records of Revit 2011 to 2014 frame as those of 2015 to 2017 (RE-280) once five things are read. A schema of 2008 to 2013 ends a class at its last field, with no GUID list (as RE-259 found for the partition grammar). `Global/ElemTable`'s `IdentifierSource` follows a shared-object token on 2008 to 2014 where 2015 on write `u32::MAX`. `Element` has 21 fields on 2011 to 2013 (`m_famParamDrivenData` before `m_cellList`) and 25 on 2008 to 2010 (three helper pointers and `m_groupMemberships` too). Schemas of 2008 to 2011 have no `ESSchemaStorage`. Revit 2011's partitions (header word 6) write 2012's segments with no class tag: `m_continuationBits`, `m_segmentSize`, `m_uncompressedSize`, `m_objectCount`, the channel, the gzip member and the size again, ending at a word of 0. Revit 2008 to 2010's partitions (4 and 5) are one gzip member with no record channels (`reports/element-framing/RE-510-native-records-2011-2014.md`).
+
+## Addendum — rendered content draws its silhouette beside its imposter (2026-12-06, revised 2026-12-07)
+
+Rendered content (Planting and Entourage families: trees, shrubs, people) is the export's last box class on Autodesk's Snowdon Towers Architectural 2026 sample: 127 instances, all `no_saved_mesh`. Their saved graphics are there. At native detail 3 each one's display mesh is a `GPolyMesh` in a `GFilter` beside a `GImposter`, the filter RE-300 skips as a light source's. The rendered-asset test (`Walker::rendered_asset_mesh`) takes that mesh only where the imposter's `m_oAsset` is a named `Asset` of `m_eAssetType` 5, the filter's `Geometry` sibling is empty and the mesh is `FacetedTopology8`; on that file it takes all 127, 120,390 triangles (17 trees 23,426, 100 shrubs 93,556, 10 people 3,408), the silhouette Revit draws at Fine. `FacetedTopology8` derives from `FacetedTopology0` and adds the same unread `m_edgeVisFlagsArr`; under normal binding 2 its stored normals follow the winding on 183,078 of 183,078 facets (RE-342). Detail 1 draws the same trees as a crown and a trunk instead (1,605,760 triangles for the 17), a level Revit's export does not use; it is not read. The probe is `probes/examples/probe_rendered_content_viewer.rs` (default: 127 boxes, 1,524 triangles; `--viewer`, or `RVT_RESEARCH_RENDERED_ASSETS=1`: 127 meshes, 120,390 triangles).

@@ -106,20 +106,47 @@ fn reconcile_increment_rows(
     // unrelated stream revision counters are not routing equivalence evidence.
     let increments = decode_increment_rows(global)?;
     let local_increments = decode_increment_rows(local)?;
-    ensure!(
-        increments == local_increments,
-        "global/local increment routing tables differ"
-    );
-    Ok(increments)
+    if increments == local_increments {
+        return Ok(increments);
+    }
+    // A workshared local save can keep the central model's multi-increment
+    // history in `m_increments` while compacting this file's own physical
+    // storage into a single `Partitions/0` increment in `m_localIncrements`.
+    // Accept `m_localIncrements` only when it holds one stored, unredirected
+    // increment whose episode range matches the global table's terminal row;
+    // any other divergence remains refused.
+    if is_compacted_single_local_increment(&increments, &local_increments) {
+        return Ok(local_increments);
+    }
+    anyhow::bail!("global/local increment routing tables differ")
+}
+
+/// Whether `local` is a single compacted increment (such as a workshared local
+/// save storing everything in `Partitions/0`) covering the same episode range
+/// as `global`'s terminal row, with stored elements and no redirects.
+fn is_compacted_single_local_increment(global: &[Increment], local: &[Increment]) -> bool {
+    let ([local_row], Some(last_global)) = (local, global.last()) else {
+        return false;
+    };
+    local_row.stored_elements > 0
+        && local_row.greatest_episode == last_global.greatest_episode
+        && local_row.total_episodes == last_global.total_episodes
+        && local_row.redirects.iter().all(|(target, _)| *target == -1)
+        && local_row
+            .redirects
+            .last()
+            .is_none_or(|&(_, count)| count == local_row.stored_elements)
 }
 
 fn decode_increment_rows(value: &crate::graph_value::Fv) -> Result<Vec<Increment>> {
     let rows = value
         .as_array()
         .ok_or_else(|| anyhow::anyhow!("increment rows absent"))?;
-    let mut result = Vec::new();
-    let mut previous = -1;
-    for row in rows {
+    let mut result: Vec<Increment> = Vec::new();
+    // The row with the greatest episode so far, which routing reaches first
+    // for every episode up to it.
+    let mut previous: Option<usize> = None;
+    for (index, row) in rows.iter().enumerate() {
         let greatest_episode = row["m_greatest"]["m_id"]
             .as_i64()
             .ok_or_else(|| anyhow::anyhow!("greatest episode absent"))?;
@@ -129,16 +156,6 @@ fn decode_increment_rows(value: &crate::graph_value::Fv) -> Result<Vec<Increment
         let stored_elements = row["m_totalElements"]
             .as_u64()
             .ok_or_else(|| anyhow::anyhow!("stored element count absent"))?;
-        ensure!(
-            greatest_episode >= previous
-                && greatest_episode >= -1
-                && greatest_episode
-                    .checked_add(1)
-                    .and_then(|episodes| u64::try_from(episodes).ok())
-                    .is_some_and(|episodes| total_episodes >= episodes),
-            "invalid increment episode range"
-        );
-        previous = greatest_episode;
         let mut redirects = Vec::new();
         for r in row["m_incrementVersions"]
             .as_array()
@@ -153,15 +170,55 @@ fn decode_increment_rows(value: &crate::graph_value::Fv) -> Result<Vec<Increment
                     .ok_or_else(|| anyhow::anyhow!("redirect element count absent"))?,
             ));
         }
-        result.push(Increment {
+        let row = Increment {
             greatest_episode,
             total_episodes,
             stored_elements,
             redirects,
             episode_permutation: Vec::new(),
-        });
+        };
+        let counted = greatest_episode
+            .checked_add(1)
+            .and_then(|episodes| u64::try_from(episodes).ok())
+            .is_some_and(|episodes| total_episodes >= episodes);
+        let forwarder = forwarding_target(&row, index);
+        let previous_row = previous.map(|i| &result[i]);
+        let ordered = previous_row.is_none_or(|p| greatest_episode >= p.greatest_episode)
+            || (forwarder.is_some()
+                && previous_row.and_then(|p| forwarding_target(p, previous.unwrap_or(0)))
+                    == forwarder);
+        ensure!(
+            greatest_episode >= -1 && ordered && (counted || forwarder.is_some()),
+            "invalid increment episode range"
+        );
+        if previous_row.is_none_or(|p| greatest_episode >= p.greatest_episode) {
+            previous = Some(index);
+        }
+        result.push(row);
     }
     Ok(result)
+}
+
+/// The increment that a row at `index` forwards every episode to, where it
+/// stores no element, counts no episode and has one version, caused by a
+/// later increment (#1189). Every family file read opens its table with such
+/// rows, the increments of the template it was made from: they count no
+/// episode, so the range check that every other row meets cannot hold, and
+/// one's greatest episode can be below the row before it. Routing takes the
+/// first row whose greatest episode reaches an episode, so a row below an
+/// earlier one is only accepted where that earlier one forwards to the same
+/// increment, which makes the route the same whichever of the two is taken.
+fn forwarding_target(row: &Increment, index: usize) -> Option<i64> {
+    match row.redirects.as_slice() {
+        [(target, 0)]
+            if row.stored_elements == 0
+                && row.total_episodes == 0
+                && usize::try_from(*target).is_ok_and(|t| t > index) =>
+        {
+            Some(*target)
+        }
+        _ => None,
+    }
 }
 pub fn route_episode(
     episode: u32,
@@ -173,7 +230,10 @@ pub fn route_episode(
         .position(|r| r.greatest_episode >= i64::from(episode))
         .ok_or_else(|| anyhow::anyhow!("modification episode outside increment ranges"))?;
     let mut index = initial;
-    for _ in 0..=128 {
+    // Every redirect goes to a later row (checked below), so a route takes
+    // at most one step per row: a template saved 424 times chains 236
+    // (#1189).
+    for _ in 0..=increments.len() {
         let row = increments
             .get(index)
             .ok_or_else(|| anyhow::anyhow!("increment redirect outside table"))?;
@@ -491,7 +551,12 @@ fn leaf_value(
 /// Decode the schema-defined ElemRec array from its true root cursor, followed
 /// by graveyard records, flags, deferred IdentifierSource and exact terminator.
 /// Original suffixes may repeat; current ElementIds must be unique.
-pub fn parse(index: &[u8], registry: &Registry, episodes: &[String]) -> Result<ProjectIndex> {
+pub fn parse(
+    index: &[u8],
+    registry: &Registry,
+    episodes: &[String],
+    release: u32,
+) -> Result<ProjectIndex> {
     ensure!(index.len() >= 6, "short project element index");
     let tag = u16::from_le_bytes(index[..2].try_into()?);
     let table = registry
@@ -617,8 +682,12 @@ pub fn parse(index: &[u8], registry: &Registry, episodes: &[String]) -> Result<P
         table.fields[2].name == "m_pSource" && table.fields[2].raw_descriptor == 0x20e,
         "unsupported index source field"
     );
+    // The source is written inline after its pointer word: `u32::MAX` (an
+    // unshared object) from Revit 2015, a shared-object token before it
+    // (2 on Revit 2014's files). Null (0) is not read.
+    let source = read_u32(&mut pos)?;
     ensure!(
-        read_u32(&mut pos)? == u32::MAX,
+        source == u32::MAX || (release < 2015 && source != 0),
         "unsupported identifier source pointer"
     );
     let source_tag =

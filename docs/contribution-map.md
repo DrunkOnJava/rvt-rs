@@ -13,7 +13,7 @@ AEC users without overstating current capability.
 | Tests | Add fixture assertions that prevent false-positive decode claims | `tests/project_corpus_smoke.rs`, `tests/walker_to_ifc_integration.rs` |
 | Viewer UX | Make unsupported-file states clearer and accessible | `viewer/`, [`docs/viewer-privacy-posture.md`](viewer-privacy-posture.md) |
 
-## Open Remainders (as of 2026-12-06)
+## Open Remainders (as of 2026-12-09)
 
 The issue tracker is the source of truth; this is its state today, by
 milestone, with each issue's own title. Pick one rather than re-opening a
@@ -21,16 +21,20 @@ solved carrier: the reports under `reports/element-framing/` say what each
 negative result ruled out, and [`ROADMAP.md`](../ROADMAP.md) says what each
 milestone is for.
 
-### 0.29.0: IFC geometry and element data
+### 0.30.0: IFC geometry and element data
 
 | Issue | Remainder |
 |---|---|
-| [#2318](https://github.com/DrunkOnJava/rvt-rs/issues/2318) | Wall foundations are written StructuralFoundation-<id> with no type object, where Revit's exports name and type them |
+| [#2339](https://github.com/DrunkOnJava/rvt-rs/issues/2339) | System family names in files saved outside ENU and PTB: rvt-rs writes the English family where Revit's export gives another |
+| [#2331](https://github.com/DrunkOnJava/rvt-rs/issues/2331) | Views reader: which fields move out of research into the stable API (#2289's stable-field list) |
+| [#2330](https://github.com/DrunkOnJava/rvt-rs/issues/2330) | symbol_graphics: 43 faces left untessellated and 8 HermiteSurf faces, from #2324's comparison with rvt-prt |
 | [#2311](https://github.com/DrunkOnJava/rvt-rs/issues/2311) | Stairs holding a sketched run get no stair type, where Revit's exporter names some from the run's path |
 | [#2308](https://github.com/DrunkOnJava/rvt-rs/issues/2308) | Measure: a family's host refused one side's download (HTTP 403), leaving the only 2014 file unmeasured at the head |
 | [#2299](https://github.com/DrunkOnJava/rvt-rs/issues/2299) | Type objects: 44 elements on the BIM4LCA concrete housing have a type GlobalId other than Revit's; one type is written once per ladder |
 | [#2290](https://github.com/DrunkOnJava/rvt-rs/issues/2290) | Linked models: follow a host's links and write one IFC with each link placed |
+| [#2282](https://github.com/DrunkOnJava/rvt-rs/issues/2282) | A beam along its line whose saved graphics are refused keeps its rectangle and says nothing |
 | [#2281](https://github.com/DrunkOnJava/rvt-rs/issues/2281) | IFC class: Structural Foundations family instances are written as IfcFooting where Revit's exports write IfcSlab BASESLAB, and wall foundations lack STRIP_FOOTING |
+| [#2257](https://github.com/DrunkOnJava/rvt-rs/issues/2257) | Two public MEP curtain panel bodies have self-crossing Saved planar caps |
 | [#2218](https://github.com/DrunkOnJava/rvt-rs/issues/2218) | Georeferencing: read a model's site location and shared coordinates, and write them as Revit's export does |
 | [#2213](https://github.com/DrunkOnJava/rvt-rs/issues/2213) | Triangulated bodies: 19,824 use an edge twice the same way, and 8,492 are open within the census's 1e-5 |
 | [#2168](https://github.com/DrunkOnJava/rvt-rs/issues/2168) | Blends: 6 whose corners miss the saved mesh, 15 with another volume and 10 with no volume to compare (RE-490 follow-up) |

@@ -220,7 +220,8 @@ pub enum IfcEntity {
         #[serde(default)]
         system_type: Option<String>,
     },
-    /// An MEP system (RE-162, #528): the Revit system element `id`, named
+    /// An MEP system (RE-162, #528) whose own native record is not read; one that is
+    /// is an [`IfcEntity::DistributionSystem`]: the Revit system element `id`, named
     /// `name`, grouping the building elements at `members` (indices into
     /// `IfcModel::entities`). The writer emits an `IfcSystem` with an
     /// `IfcRelAssignsToGroup` of its members and an `IfcRelServicesBuildings`
@@ -344,6 +345,30 @@ pub enum IfcEntity {
     /// [`IfcEntity::WallCutOpening`] whose `reference_from` is `element`, and
     /// writes them nowhere else.
     CutterOpeningSet { element: usize, set: PropertySet },
+    /// The insulation of a duct or pipe, or of a fitting or accessory of one
+    /// (#2392): the `IfcCovering`s at `coverings` cover the building element at
+    /// `host` (indices into `IfcModel::entities`). Written as one
+    /// `IfcRelCoversBldgElements`, as Revit's export relates them; each covering
+    /// stays in its storey.
+    HostCoverings { host: usize, coverings: Vec<usize> },
+    /// An MEP system as Revit's IFC4 exports write it (RE-538): the Revit system
+    /// element `id`, named `name`, of the system type `object_type`, grouping the
+    /// building elements at `members` (indices into `IfcModel::entities`) and those of
+    /// their ports in it (`ports`, each an ElementId and a connector index, as
+    /// [`IfcEntity::Port`] holds them). Written as an `IfcDistributionSystem` with its
+    /// `Pset_DistributionSystemCommon`, an `IfcRelAssignsToGroup` and an
+    /// `IfcRelServicesBuildings`, where [`IfcEntity::System`] gives an `IfcSystem`.
+    DistributionSystem {
+        id: u32,
+        name: Option<String>,
+        /// A duct or pipe system's type; a circuit has none.
+        object_type: Option<String>,
+        /// The IFC4 `IfcDistributionSystemEnum`, where its classification is one
+        /// measured on Revit's exports.
+        predefined_type: Option<String>,
+        members: Vec<usize>,
+        ports: Vec<(u32, u32)>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -463,6 +488,7 @@ impl Extrusion {
                 overall_depth_feet,
                 web_thickness_feet,
                 flange_thickness_feet,
+                fillet_radius_feet: None,
             }),
         }
     }
@@ -728,15 +754,19 @@ pub enum ProfileDef {
     ///   faces (local Y span).
     /// - `web_thickness_feet` is the web's thickness.
     /// - `flange_thickness_feet` is the (constant) flange thickness.
+    /// - `fillet_radius_feet` is the radius of the arcs between the web and
+    ///   the flanges, `None` where they meet square or it is not known.
     ///
-    /// All four values map directly onto the IFC4 attribute names
+    /// The values map directly onto the IFC4 attribute names
     /// `OverallWidth`, `OverallDepth`, `WebThickness`,
-    /// `FlangeThickness`.
+    /// `FlangeThickness` and `FilletRadius`.
     IShape {
         overall_width_feet: f64,
         overall_depth_feet: f64,
         web_thickness_feet: f64,
         flange_thickness_feet: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fillet_radius_feet: Option<f64>,
     },
     /// `IFCTShapeProfileDef` — structural tee.
     TShape {

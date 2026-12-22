@@ -9,12 +9,46 @@ Guidance for AI coding agents working in the `rvt-rs` repository.
 2. **Python bindings** (`rvt-py/` + `python/`), built with `maturin` / `pyo3`.
 3. **WebAssembly browser viewer** (`viewer/`), built with `wasm-pack` + Vite.
 
-## Cursor Cloud specific instructions
+## Cloud environments
 
-The Cloud Agent environment is defined by `.cursor/environment.json`, which runs
-`.cursor/install.sh` on setup and starts the viewer dev server in a terminal
-named `viewer-dev-server`. If setup already ran, the steps below are already
-done and you can skip straight to the build/run commands.
+Three hosted environments set the repository up with the same script,
+`.cursor/install.sh`, and start the viewer dev server in a terminal named
+`viewer-dev-server` (port 5173; on Antigravity that terminal builds the viewer
+first). If setup already ran, the steps below are already done and you can
+skip straight to the build/run commands.
+
+| Environment | Configuration | Build profile | Binaries |
+|---|---|---|---|
+| Cursor Cloud | `.cursor/environment.json` runs `bash .cursor/install.sh` | `release` | `target/release/` |
+| Antigravity Remote Agents | `.agents/environment.json` runs `bash .agents/install.sh` | `ci` (WASM `dev`) | `target/ci/` |
+| GitHub Codespaces | `.devcontainer/` ([`docs/codespaces.md`](docs/codespaces.md)) | `ci` (WASM `dev`) | `target/ci/` |
+
+`.agents/install.sh` first adds what a bare Debian or Ubuntu image lacks
+(build headers, `git-lfs` and `python3-venv`, as root or through `sudo`),
+rustup 1.29.3 checked against its published SHA-256 when rustup is absent, and
+pnpm through corepack, then runs `.cursor/install.sh`. The commands below use
+`--release` and `target/release/`; where setup built the `ci` profile, use
+`--profile ci` and `target/ci/` instead, or Cargo starts a fat-LTO release
+build from scratch.
+
+Antigravity stopped the install command about 590 seconds into a fresh
+two-core environment (2026-12-09 UTC, measured once; its documents state no
+limit), while `wasm-pack` was compiling `wasm-bindgen-cli` from source, so the
+viewer was never built and its terminal never started. There the install now
+builds only the Rust workspace and the Python bindings
+(`RVT_SETUP_STEPS=workspace`), and `.cursor/install.sh` installs the prebuilt
+`wasm-bindgen` CLI that `Cargo.lock` pins; the `viewer-dev-server` terminal
+runs `.agents/viewer.sh`, which builds the WASM package and the viewer and then
+serves it. On a fresh two-core environment (2026-12-09 UTC, measured once) the
+install took 357 seconds, and the viewer's build finished 227 seconds after its
+script started, with the viewer served by the 278-second check, 584 seconds in
+all against the 767 of the by-hand setup that built `wasm-bindgen-cli` (the
+prebuilt binary installs in a second). The install's output is in `~/env-setup.log` and the viewer
+build's in `~/viewer-setup.log`, each step headed with the clock time. If the
+install was cut off, run `bash .agents/install.sh` again (it skips what is
+done), then `bash .agents/viewer.sh` for the viewer. When an image ships
+rustup, its stable toolchain is kept if it meets the MSRV, because updating it
+in place fails on the image's filesystem.
 
 ### Toolchain requirements (skip the discovery step)
 
@@ -36,8 +70,9 @@ bash .cursor/install.sh
 ```
 
 This is idempotent and safe to re-run. It builds all three components:
-Rust (`cargo build --release`), Python (`maturin develop`), and the viewer
-(WASM + `pnpm install --frozen-lockfile` + `pnpm run build`).
+Rust (`cargo build --profile "$RVT_BUILD_PROFILE"`, `release` when unset),
+Python (`maturin develop`), and the viewer (WASM + `pnpm install
+--frozen-lockfile` + `pnpm run build`).
 
 ### Rust: build, test, run the CLIs
 
@@ -102,10 +137,12 @@ pnpm run build         # static site -> viewer/dist
 pnpm run dev --host    # dev server on port 5173 (the viewer-dev-server terminal)
 ```
 
-The Cloud environment exposes port `5173` (`ports` in `.cursor/environment.json`)
-and the `viewer-dev-server` terminal runs `pnpm run dev --host`, so the viewer
-is reachable via the Cloud preview. `vite.config.ts` pins `strictPort: true`, so
-if `5173` is taken the server fails fast instead of silently moving ports.
+The `viewer-dev-server` terminal runs `pnpm run dev --host` (on Antigravity,
+after building the viewer), so the viewer is
+reachable through Cursor Cloud's preview (`ports` in `.cursor/environment.json`),
+Antigravity's live app preview, or a Codespace's forwarded port.
+`vite.config.ts` pins `strictPort: true`, so if `5173` is taken the server fails
+fast instead of silently moving ports.
 
 Privacy invariant (VW1-21): the compiled WASM must import no network
 primitives. Verify with:

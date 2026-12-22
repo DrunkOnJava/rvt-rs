@@ -1805,6 +1805,7 @@ const IFC_ENTITY_NAMES = [
   'IfcStairFlight',
   'IfcSystemFurnitureElement',
   'IfcTransportElement',
+  'IfcValve',
   'IfcWall',
   'IfcWallStandardCase',
   'IfcWindow',
@@ -4044,16 +4045,24 @@ interface FailureModeStatus {
   summary: string;
 }
 
-/** Streams a resource limit kept from being read whole (#1075): one warning each. */
+/** Streams not read whole (#1075): one warning each. */
 function unreadStreamCount(diagnostics: ExportDiagnostics): number {
   const warnings = diagnostics.warnings ?? [];
   return warnings.filter((warning) => warning.startsWith(UNREAD_STREAM_WARNING)).length;
 }
 
+/** Those the file itself cuts short, which no limit is to blame for. */
+function cutShortStreamCount(diagnostics: ExportDiagnostics): number {
+  const warnings = diagnostics.warnings ?? [];
+  return warnings.filter(
+    (warning) => warning.startsWith(UNREAD_STREAM_WARNING) && warning.includes('was not copied whole'),
+  ).length;
+}
+
 /** True while raising the limits is still untried: the file was not opened under the large-model ones. */
 function largeModelRetryOffered(diagnostics: ExportDiagnostics): boolean {
   const untried = currentFile !== null && !currentOpenLimits?.largeModel;
-  return untried && unreadStreamCount(diagnostics) > 0;
+  return untried && unreadStreamCount(diagnostics) > cutShortStreamCount(diagnostics);
 }
 
 /**
@@ -4100,6 +4109,14 @@ function classifyFailureMode(diagnostics: ExportDiagnostics): FailureModeStatus 
   // #1075: a stream over the reader's resource limits was not read, so the
   // model is missing what it holds, however many elements came through.
   const unreadStreams = unreadStreamCount(diagnostics);
+  const cutShort = cutShortStreamCount(diagnostics);
+  if (cutShort > 0) {
+    return {
+      kind: 'bad',
+      title: 'The file is incomplete',
+      summary: `${cutShort} stream${cutShort === 1 ? ' ends' : 's end'} early, so part of the model is missing. The file is damaged or was not copied whole; copy or download it again.`,
+    };
+  }
   if (unreadStreams > 0) {
     const streams = `${unreadStreams} stream${unreadStreams === 1 ? '' : 's'}`;
     return {

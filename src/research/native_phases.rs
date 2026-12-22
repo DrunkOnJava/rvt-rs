@@ -58,7 +58,7 @@
 // Tracker: B46.
 
 use crate::native_json::{agree, identifier_i64};
-use crate::partition_element_records::{OST_ROOMS, PartitionElementRecord};
+use crate::partition_element_records::{OST_MEP_SPACES, OST_ROOMS, PartitionElementRecord};
 use crate::{RevitFile, native_document};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -98,6 +98,9 @@ pub struct PhaseFilter {
     /// The placed rooms in [`Self::room_fallback`]'s phase, each counted once:
     /// the rooms the fallback brings in. Zero when there is no fallback.
     pub room_fallback_rooms: usize,
+    /// The rooms and MEP spaces that an element of a linked model bounds, by
+    /// ElementId (RE-528). Read here because this pass holds every such record.
+    pub(crate) bounded_by_link: BTreeSet<u64>,
     /// Why the phases could not be read, where a read of a release the
     /// native record path reads failed. The filter is empty then, so the
     /// export writes every element, and the export diagnostics say so.
@@ -230,10 +233,11 @@ impl PhaseFilter {
     /// it, or demolished in it or before it (RE-184).
     pub fn excludes(&self, record: &PartitionElementRecord) -> bool {
         let id = u64::from(record.element_id);
-        if record.builtin_category == OST_ROOMS {
-            self.room_outside_export_phase(id).is_some()
-        } else {
-            self.excluded.contains_key(&id)
+        match record.builtin_category {
+            OST_ROOMS => self.room_outside_export_phase(id).is_some(),
+            // Revit's exporter checks no phase of an MEP space (RE-528).
+            OST_MEP_SPACES => false,
+            _ => self.excluded.contains_key(&id),
         }
     }
 }
@@ -397,6 +401,7 @@ pub fn compute_phase_filter(rf: &mut RevitFile) -> anyhow::Result<PhaseFilter> {
     let mut names: BTreeMap<i64, String> = BTreeMap::new();
     let mut phases: Vec<(u64, i64, i64)> = Vec::new();
     let mut rooms: BTreeMap<u64, Option<i64>> = BTreeMap::new();
+    let mut bounded_by_link: BTreeSet<u64> = BTreeSet::new();
     native_document::extract_graphs(rf, &options, |record| {
         if let Some(base) = &record.base {
             if base.created_phase_id != -1 {
@@ -439,6 +444,9 @@ pub fn compute_phase_filter(rf: &mut RevitFile) -> anyhow::Result<PhaseFilter> {
                 phases.push((id, created, phase("m_demolishedPhaseId").unwrap_or(-1)));
             }
             agree(&mut rooms, id, phase("m_phaseId").filter(|p| *p != -1));
+            if record.graph.as_ref().is_some_and(names_linked_bound) {
+                bounded_by_link.insert(id);
+            }
             return Ok(());
         }
         let fields = &root.fields;
@@ -474,7 +482,29 @@ pub fn compute_phase_filter(rf: &mut RevitFile) -> anyhow::Result<PhaseFilter> {
         room_phases,
         room_fallback,
         room_fallback_rooms,
+        bounded_by_link,
         read_error: None,
+    })
+}
+
+/// Whether anything that bounds a `RoomElem`, a `RoomBoundingItem` or an entry of its
+/// `m_volumeBoundingElems`, is an element of a linked model: its `m_linkRef` is then that
+/// element's id in the link, and -1 for an element of the file itself.
+fn names_linked_bound(graph: &crate::native_parameters::ObjectGraph) -> bool {
+    use crate::graph_value::Fv;
+    let linked = |item: &Fv| {
+        item.get("m_linkRef")
+            .and_then(|id| id.get("m_id64").or_else(|| id.get("m_id")))
+            .and_then(Fv::as_i64)
+            .is_some_and(|id| id != -1)
+    };
+    graph.objects.iter().any(|object| {
+        linked(&object.fields)
+            || object
+                .fields
+                .get("m_volumeBoundingElems")
+                .and_then(Fv::as_array)
+                .is_some_and(|items| items.iter().any(linked))
     })
 }
 
@@ -518,9 +548,8 @@ pub fn scan_phase_excluded_instances(
     let records = if filtered_32bit {
         crate::partition_element_records_2023::scan_records(rf, revit_version)
     } else {
-        let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-            Ok(records) => crate::elem_table::declared_ids(&records),
-            Err(_) => return Ok(counted),
+        let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+            return Ok(counted);
         };
         let categories: Vec<i64> = RECOVERED_CATEGORIES.iter().map(|(c, _)| *c).collect();
         scan_category_records_multi(rf, revit_version, &categories, &declared)?

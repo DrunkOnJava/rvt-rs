@@ -430,7 +430,7 @@ fn public_structural_whole_export_applies_the_saved_graph_limit() {
     let default_options = ExportOptions::default();
     let limits =
         |max| SavedMeshLimits::default().with_max_graph_values(NonZeroUsize::new(max).unwrap());
-    assert_eq!(default_options.saved_mesh_limits, limits(1_000_000));
+    assert_eq!(default_options.saved_mesh_limits, limits(8_000_000));
     let with_limit = |max| default_options.clone().with_saved_mesh_limits(limits(max));
     let default = export(&default_options);
     let replaced = |run: &rvt::ifc::ExportRun| {
@@ -487,7 +487,7 @@ fn public_structural_ifc_cli_uses_the_default_and_explicit_saved_limits() {
         (fs::read(ifc).unwrap(), fs::read(diagnostics).unwrap())
     };
     let default = export("default", None);
-    let explicit_default = export("explicit-default", Some("1000000"));
+    let explicit_default = export("explicit-default", Some("8000000"));
     let below_boundary = export("below-boundary", Some("47658"));
     let at_boundary = export("at-boundary", Some("47659"));
     fs::remove_dir_all(folder).expect("remove the Saved graph CLI test outputs");

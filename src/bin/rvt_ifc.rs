@@ -53,9 +53,10 @@ impl From<CliExportQualityMode> for ExportQualityMode {
         rvt-ifc model.rvt --phase \"Working Drawings\"   export that phase exactly, not the last\n\n\
         SOURCE_DATE_EPOCH (Unix seconds) sets the time the IFC header and owner\n\
         history record, so two exports of the same file are the same bytes.\n\n\
-        Exit status 3: a resource limit kept part of the file from being read, so\n\
-        no IFC was written (the diagnostics sidecar, if asked for, lists the\n\
-        streams). Re-run with --large-model, or --allow-partial to write it anyway.\n\
+        Exit status 3: part of the file was not read, over a resource limit or\n\
+        because the file is cut short, so no IFC was written (the diagnostics\n\
+        sidecar, if asked for, lists the streams). Re-run with --large-model for\n\
+        the first, or --allow-partial to write it anyway.\n\
         A reader that stopped at its work budget is a warning: the IFC is written."
 )]
 struct Args {
@@ -95,7 +96,8 @@ struct Args {
     saved_meshes: bool,
     /// Limit the field values read from one Saved graphics graph.
     /// Graphs beyond the limit keep their usual fallback. The default is
-    /// 1,000,000. The selected Saved scope and other reading limits apply.
+    /// 8,000,000, and 1,000,000 in a 32-bit build. The selected Saved scope
+    /// and other reading limits apply.
     #[arg(long, conflicts_with_all = ["placeholder", "no_saved_meshes"])]
     saved_mesh_graph_values: Option<NonZeroUsize>,
     /// Keep every element as its record's bounding box, and the walls that
@@ -1052,6 +1054,13 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                 "element_record_curtain_host_panel" => {
                     "curtain panels that are the host panel of another curtain wall"
                 }
+                "element_record_insulation_without_host" => {
+                    "insulation of ducts, pipes, fittings or accessories that are not exported"
+                }
+                "element_record_family_instance_in_terrain" => {
+                    "family instances in the terrain's category"
+                }
+                "element_record_space_bounded_by_link" => "MEP spaces a linked model bounds",
                 "room_not_in_export_phase" => "rooms in a phase other than the export phase",
                 "element_record_family_type_draws_nothing" => {
                     "plumbing fixtures whose type draws nothing visible"
@@ -1118,6 +1127,7 @@ fn ifc_type_display(upper: &str) -> String {
         "IfcDuctSegment",
         "IfcElectricAppliance",
         "IfcFlowController",
+        "IfcFlowTerminal",
         "IfcFooting",
         "IfcFurniture",
         "IfcLightFixture",
@@ -1137,6 +1147,7 @@ fn ifc_type_display(upper: &str) -> String {
         "IfcStairFlight",
         "IfcSystemFurnitureElement",
         "IfcTransportElement",
+        "IfcValve",
         "IfcWall",
         "IfcWindow",
     ];

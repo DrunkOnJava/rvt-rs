@@ -115,7 +115,7 @@ pub(super) struct WallSideAreas {
     pub gross: Option<f64>,
 }
 
-type Triangle = ([f64; 3], [f64; 3], [f64; 3]);
+pub(super) type Triangle = ([f64; 3], [f64; 3], [f64; 3]);
 
 /// One flat vertical face: its area, the area inside its outer loop (nan where
 /// its boundary does not close into loops one way each) and its horizontal
@@ -129,7 +129,7 @@ struct Side {
 
 /// The triangles of `primitive` wound as its normals point, with none that has
 /// no area; none where a corner is not there or not finite.
-fn oriented(primitive: &Primitive) -> Option<Vec<Triangle>> {
+pub(super) fn oriented(primitive: &Primitive) -> Option<Vec<Triangle>> {
     let mut out = Vec::with_capacity(primitive.triangles.len());
     for triangle in &primitive.triangles {
         let corners = triangle.map(|i| primitive.vertices.get(i as usize).copied());
@@ -253,7 +253,7 @@ fn outer_loop_area(triangles: &[Triangle], n: [f64; 2]) -> f64 {
 /// way with their corners welded and in one piece, or none: an edge no other
 /// triangle shares, one three share, two triangles that wind the same way
 /// along an edge, two or more pieces, or no volume at all.
-fn one_piece_volume(triangles: &[Triangle]) -> Option<f64> {
+pub(super) fn one_piece_volume(triangles: &[Triangle]) -> Option<f64> {
     let mut ids: HashMap<[i64; 3], usize> = HashMap::new();
     let mut centre = [0.0; 3];
     let mut count = 0.0;

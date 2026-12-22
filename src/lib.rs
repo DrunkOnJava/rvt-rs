@@ -66,10 +66,10 @@
 //! ## Format overview
 //!
 //! - **Container**: Microsoft Compound File Binary Format 3.0 (`[MS-CFB]`)
-//! - **Compression**: *truncated-gzip*, a 10-byte gzip header followed by raw
-//!   DEFLATE, and, for the database streams and `Formats/Latest`, stored in
-//!   checksum pages that are stripped before inflating
-//!   ([`compression::inflate_stream_at`]).
+//! - **Compression**: gzip members, and, for the database streams, the
+//!   partitions and `Formats/Latest`, stored in pages with blocks between the
+//!   data that are left out before inflating ([`stream_layout`],
+//!   [`compression::inflate_stream_at`]).
 //! - **Schema**: `Formats/Latest` declares every serialized class and its
 //!   fields ([`formats::parse_schema`]).
 //! - **Elements**: `Global/ElemTable` declares the ElementIds; each element's
@@ -84,7 +84,8 @@
 //! - [`reader`]: [`RevitFile`], the entry point: open a file from a path or bytes, with resource limits
 //! - [`error`]: [`Error`] and [`Result`]
 //! - [`streams`]: names of the OLE streams every Revit file carries
-//! - [`compression`]: truncated-gzip and checksum-paged stream decoding
+//! - [`compression`]: decoding the gzip members of a stream
+//! - [`stream_layout`]: which streams are stored in pages, and their data without the blocks between it
 //! - [`basic_file_info`]: `BasicFileInfo`: version, GUID, build, creator path, worksharing
 //! - [`metadata`]: [`metadata::FileMetadata`]: what a file is, without reading the whole model
 //! - [`part_atom`]: `PartAtom` Atom XML: family identity, OmniClass and taxonomies
@@ -196,6 +197,7 @@ pub mod reader;
 pub mod redact;
 pub mod round_trip;
 pub mod site;
+pub mod stream_layout;
 pub mod streams;
 pub mod transmission_data;
 mod vector_math;
@@ -222,7 +224,7 @@ pub(crate) use research::{
     element_record_wall_joins, es_refs, evidence, graph_value, identity, native_area_regions,
     native_column_joins, native_connectors, native_document, native_duct_shapes, native_element,
     native_element_parameters, native_element_types, native_empty_faces, native_es_catalog,
-    native_extensible_storage, native_family_forms, native_form_geometry,
+    native_extensible_storage, native_family_forms, native_family_types, native_form_geometry,
     native_graphics_traversal, native_index, native_instance_materials, native_instance_types,
     native_json, native_metadata, native_mullion_hosts, native_multistory_stairs,
     native_parameter_definitions, native_parameters, native_parametric_mesh,

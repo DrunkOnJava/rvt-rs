@@ -225,16 +225,17 @@ pub struct LevelOut {
     pub element_count: usize,
 }
 
-/// A stream a resource limit kept from being read whole.
+/// A stream not read whole, over a resource limit or cut short in the file.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct UnreadOut {
     /// The stream, such as `Partitions/189`.
     pub name: String,
     pub stored_bytes: u64,
-    /// `stream_too_large`, `inflated_member_too_large` or
-    /// `inflated_total_too_large`.
+    /// `stream_too_large`, `inflated_member_too_large`,
+    /// `inflated_total_too_large` or `stream_cut_short`.
     pub kind: String,
-    /// That limit in bytes.
+    /// That limit in bytes; for `stream_cut_short`, how many of its bytes the file
+    /// holds.
     pub limit: u64,
     /// The same, in words.
     pub description: String,
@@ -510,9 +511,7 @@ pub struct RoomOut {
     /// from the Revit class of the record it was read from. Ask this to tell an
     /// Area from a room, and never filter on the values of
     /// `space_outline_source`, which says where an outline came from and gains
-    /// values with a release. `mep_space` is the kind of a Revit Space, which
-    /// rvt-rs does not read from a file's partition records, so none is written
-    /// today: that says what rvt-rs writes, not what the files hold. The same
+    /// values with a release. The same
     /// value is the IFC export's `RvtElementRecordGeometry.SpaceKind` and the
     /// room schedule's `space_kind` column. Absent only for a space whose
     /// property set is not `RvtElementRecordGeometry`, which `get_diagnostics`

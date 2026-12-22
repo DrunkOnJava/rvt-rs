@@ -251,10 +251,12 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCSPACE",
         predefined_type: Some("SPACE"),
     },
+    // RE-528: `NOTDEFINED` on the 87 MEP spaces of Revit 2024's and 2026's IFC4
+    // exports of `rme_basic` and `rme_advanced`.
     Mapping {
         revit_class: "Space",
         ifc_type: "IFCSPACE",
-        predefined_type: None,
+        predefined_type: Some("NOTDEFINED"),
     },
     // Furnishings / equipment.
     Mapping {
@@ -316,9 +318,12 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCELECTRICAPPLIANCE",
         predefined_type: None,
     },
+    // RE-531 (#792): the default of Revit 2024's and 2026's IFC4 exports, on every one
+    // of the 345 fixtures of six files whose family asks for no other class. The ones
+    // that are `IfcSanitaryTerminal` there carry that "Export to IFC As" value.
     Mapping {
         revit_class: "PlumbingFixture",
-        ifc_type: "IFCSANITARYTERMINAL",
+        ifc_type: "IFCFLOWTERMINAL",
         predefined_type: None,
     },
     Mapping {
@@ -347,6 +352,18 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCPIPEFITTING",
         predefined_type: None,
     },
+    // #2392: pipe and duct insulation are `IfcCovering`s of the element they
+    // insulate, with the predefined type `IfcCoveringTypeEnum` gives them.
+    Mapping {
+        revit_class: "PipeInsulation",
+        ifc_type: "IFCCOVERING",
+        predefined_type: Some("INSULATION"),
+    },
+    Mapping {
+        revit_class: "DuctInsulation",
+        ifc_type: "IFCCOVERING",
+        predefined_type: Some("INSULATION"),
+    },
     // Sprinklers as the `IfcFireSuppressionTerminal` Revit 2024's IFC4 export
     // of `rme_basic` (2024), run on Autodesk's cloud engine, writes for all six
     // (#2245).
@@ -362,16 +379,63 @@ pub const MAPPINGS: &[Mapping] = &[
     // supertypes). The same export types them by the IFC4 entities these are:
     // `IfcCableCarrierSegmentType` (102 of 102), `IfcCableCarrierFittingType`
     // (74 of 74) and `IfcPipeSegmentType` with `PredefinedType` `GUTTER` (2 of
-    // 2). No IFC4 export of one is measured, so the occurrence's
-    // `PredefinedType` stays unset, as a pipe's does.
+    // 2). RE-526: Revit 2026's IFC4 exports of `rme_advanced` and Snowdon Towers
+    // Electrical, and Revit 2024's of `rme_basic`, write a conduit as
+    // `CONDUITSEGMENT` (19, 530 and 20) and the first its 17 cable trays as
+    // `CABLETRAYSEGMENT`, the 14 tray fittings like conduit fittings with
+    // `NOTDEFINED`.
     Mapping {
         revit_class: "Conduit",
         ifc_type: "IFCCABLECARRIERSEGMENT",
-        predefined_type: None,
+        predefined_type: Some("CONDUITSEGMENT"),
     },
     Mapping {
         revit_class: "ConduitFitting",
         ifc_type: "IFCCABLECARRIERFITTING",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "CableTray",
+        ifc_type: "IFCCABLECARRIERSEGMENT",
+        predefined_type: Some("CABLETRAYSEGMENT"),
+    },
+    Mapping {
+        revit_class: "CableTrayFitting",
+        ifc_type: "IFCCABLECARRIERFITTING",
+        predefined_type: None,
+    },
+    // RE-526: a flexible duct as Revit 2024's and 2026's IFC4 exports write all
+    // 113 of `rme_basic` and `rme_advanced` and 31 of Snowdon Towers HVAC.
+    Mapping {
+        revit_class: "FlexDuct",
+        ifc_type: "IFCDUCTSEGMENT",
+        predefined_type: Some("FLEXIBLESEGMENT"),
+    },
+    // RE-526: a pipe accessory, a valve or not (the 126 of Snowdon Towers
+    // Plumbing hold water meters), as Revit 2024's IFC4 export writes all 126.
+    Mapping {
+        revit_class: "PipeAccessory",
+        ifc_type: "IFCVALVE",
+        predefined_type: None,
+    },
+    // RE-526: a duct accessory and a communication device as Revit 2019's IFC4
+    // export of a contributor's MEP project writes them, all 1,805 and all 96
+    // (#2400).
+    Mapping {
+        revit_class: "DuctAccessory",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "CommunicationDevice",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    // RE-526: the 31 water heaters and 4 mains connections of Snowdon Towers
+    // Plumbing, as Revit 2024's IFC4 export writes them.
+    Mapping {
+        revit_class: "PlumbingEquipment",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
         predefined_type: None,
     },
     // #1989: Revit's IFC4 export writes a gutter whose own "Export to IFC As"
@@ -432,6 +496,23 @@ pub const MAPPINGS: &[Mapping] = &[
     Mapping {
         revit_class: "Hardscape",
         ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    // RE-524: Revit's IFC4 export of the BIM4LCA terrain files writes every
+    // toposolid and sub-division as terrain.
+    Mapping {
+        revit_class: "Toposolid",
+        ifc_type: "IFCGEOGRAPHICELEMENT",
+        predefined_type: Some("TERRAIN"),
+    },
+    // RE-524, #2401: a site family whose own "Export to IFC As" and its type's
+    // name no entity. Autodesk's exporter writes such a one as this from
+    // `IFC_v26.1.0` on (`ExporterUtil.OverrideExportTypeForSites`, CLEANROOM.md
+    // source 5). Revit 2024's wrote it as a further `IfcSite` contained in a
+    // storey, which IFC4 forbids (`IfcRelContainedInSpatialStructure`, WR31).
+    Mapping {
+        revit_class: "Site",
+        ifc_type: "IFCGEOGRAPHICELEMENT",
         predefined_type: None,
     },
     Mapping {
@@ -823,7 +904,13 @@ const OVERRIDE_CLASS_LIMITS: &[(&str, &[&str])] = &[
     ("IfcTransportElement", &["SpecialtyEquipment"]),
     (
         "IfcGeographicElement",
-        &["Floor", "Furniture", "Planting", "SpecialtyEquipment"],
+        &[
+            "Floor",
+            "Furniture",
+            "Planting",
+            "Site",
+            "SpecialtyEquipment",
+        ],
     ),
     ("IfcPipeSegment", &["Gutter"]),
 ];
@@ -1136,6 +1223,13 @@ const PREDEFINED_TYPE_ENUMERATORS: &[(&str, &[&str])] = &[
             "NOTDEFINED",
         ],
     ),
+    // RE-524: the site families and toposolids of the BIM4LCA terrain files, which
+    // their categories map to it, take their own as the elements a value redirects
+    // to it do.
+    (
+        "IFCGEOGRAPHICELEMENT",
+        &["TERRAIN", "USERDEFINED", "NOTDEFINED"],
+    ),
     (
         "IFCRAILING",
         &[
@@ -1211,10 +1305,6 @@ const OVERRIDE_ONLY_ENUMERATORS: &[(&str, &[&str])] = &[
             "USERDEFINED",
             "NOTDEFINED",
         ],
-    ),
-    (
-        "IFCGEOGRAPHICELEMENT",
-        &["TERRAIN", "USERDEFINED", "NOTDEFINED"],
     ),
 ];
 

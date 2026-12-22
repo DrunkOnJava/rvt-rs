@@ -17,6 +17,7 @@
 //! dependency, fully `#![deny(unsafe_code)]`-clean.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt::Write as _;
 
 use super::IfcModel;
 use super::entities::{Extrusion, OpeningCut, PropertySet, SolidShape};
@@ -330,7 +331,9 @@ enum ElementTail {
 /// subtype in IFC4.
 fn element_tail_for(ifc_upper: &str) -> ElementTail {
     match ifc_upper {
-        "IFCFURNISHINGELEMENT" | "IFCFLOWCONTROLLER" | "IFCFLOWSEGMENT" => ElementTail::Tag,
+        "IFCFURNISHINGELEMENT" | "IFCFLOWCONTROLLER" | "IFCFLOWSEGMENT" | "IFCFLOWTERMINAL" => {
+            ElementTail::Tag
+        }
         "IFCDOOR" | "IFCWINDOW" => ElementTail::Opening,
         "IFCSPACE" => ElementTail::Space,
         "IFCREINFORCINGBAR" => ElementTail::ReinforcingBar,
@@ -347,8 +350,21 @@ const PORT_FLOW_DIRECTIONS: [&str; 4] = ["SOURCE", "SINK", "SOURCEANDSINK", "NOT
 /// `PredefinedType` is written with (#828).
 const PORT_TYPES: [&str; 5] = ["CABLE", "CABLECARRIER", "DUCT", "PIPE", "NOTDEFINED"];
 /// The values of IFC4's `IfcDistributionSystemEnum` a port's `SystemType`
-/// is written with (RE-371).
-const PORT_SYSTEM_TYPES: [&str; 3] = ["VENTILATION", "EXHAUST", "HEATING"];
+/// is written with (RE-371, RE-526, RE-530).
+const PORT_SYSTEM_TYPES: [&str; 12] = [
+    "VENTILATION",
+    "EXHAUST",
+    "HEATING",
+    "CONVEYING",
+    "ELECTRICAL",
+    "DATA",
+    "SEWAGE",
+    "DOMESTICHOTWATER",
+    "DOMESTICCOLDWATER",
+    "FIREPROTECTION",
+    "USERDEFINED",
+    "NOTDEFINED",
+];
 
 /// `raw` as a token of `allowed`, an IFC4 enumeration, or `None`.
 fn step_enum_of(raw: &str, allowed: &[&str]) -> Option<String> {
@@ -383,11 +399,19 @@ fn step_enum_token(raw: &str) -> Option<String> {
 /// attributes that entity declares after `ElementType`, with `predefined`
 /// the occurrence's `PredefinedType` (RE-110). An occurrence and its type
 /// share one enumeration. `None` for entities rvt-rs does not type.
-fn type_entity_for(ifc_upper: &str, predefined: Option<&str>) -> Option<(String, String)> {
+pub(super) fn type_entity_for(
+    ifc_upper: &str,
+    predefined: Option<&str>,
+) -> Option<(String, String)> {
     // #1989: the one `IfcFlowSegment` rvt-rs writes is a gutter, which Revit's
     // export types by an `IfcPipeSegmentType` `GUTTER`.
     if ifc_upper == "IFCFLOWSEGMENT" {
         return Some(("IFCPIPESEGMENTTYPE".to_string(), ".GUTTER.".to_string()));
+    }
+    // RE-531: and the one `IfcFlowTerminal` a plumbing fixture, which it types by an
+    // entity with no attribute after `ElementType`.
+    if ifc_upper == "IFCFLOWTERMINAL" {
+        return Some(("IFCDISTRIBUTIONELEMENTTYPE".to_string(), String::new()));
     }
     let pt = format!(
         ".{}.",
@@ -427,6 +451,9 @@ fn type_entity_for(ifc_upper: &str, predefined: Option<&str>) -> Option<(String,
         | "IFCSANITARYTERMINAL"
         | "IFCWASTETERMINAL"
         | "IFCFIRESUPPRESSIONTERMINAL"
+        | "IFCCABLECARRIERSEGMENT"
+        | "IFCCABLECARRIERFITTING"
+        | "IFCVALVE"
         | "IFCSOLARDEVICE"
         | "IFCTRANSPORTELEMENT"
         | "IFCGEOGRAPHICELEMENT" => pt,
@@ -809,8 +836,12 @@ fn revit_ifc_type_entity_name(step_name: &str) -> Option<&'static str> {
         "IFCPIPEFITTINGTYPE" => "IfcPipeFittingType",
         "IFCPIPESEGMENTTYPE" => "IfcPipeSegmentType",
         "IFCSANITARYTERMINALTYPE" => "IfcSanitaryTerminalType",
+        "IFCDISTRIBUTIONELEMENTTYPE" => "IfcDistributionElementType",
         "IFCWASTETERMINALTYPE" => "IfcWasteTerminalType",
         "IFCFIRESUPPRESSIONTERMINALTYPE" => "IfcFireSuppressionTerminalType",
+        "IFCCABLECARRIERSEGMENTTYPE" => "IfcCableCarrierSegmentType",
+        "IFCCABLECARRIERFITTINGTYPE" => "IfcCableCarrierFittingType",
+        "IFCVALVETYPE" => "IfcValveType",
         "IFCSOLARDEVICETYPE" => "IfcSolarDeviceType",
         "IFCTRANSPORTELEMENTTYPE" => "IfcTransportElementType",
         "IFCGEOGRAPHICELEMENTTYPE" => "IfcGeographicElementType",
@@ -1069,10 +1100,11 @@ impl StepWriter<'_> {
     }
 
     fn emit_entity<S: AsRef<str>>(&mut self, id: usize, body: S) {
-        if self.non_finite.is_none() && holds_non_finite(body.as_ref()) {
+        let body = body.as_ref();
+        if self.non_finite.is_none() && holds_non_finite(body) {
             self.non_finite = Some(id);
         }
-        self.out.push_str(&format!("#{id}={};\n", body.as_ref()));
+        let _ = writeln!(self.out, "#{id}={body};");
         if self.out.len() >= SPILL_BYTES {
             self.spill();
         }
@@ -1205,7 +1237,7 @@ impl StepWriter<'_> {
     /// - `Circle { radius }` emits `IFCCIRCLEPROFILEDEF`.
     /// - `IShape { … }` emits `IFCIShapeProfileDef` with a full
     ///   OverallWidth / OverallDepth / WebThickness /
-    ///   FlangeThickness attribute set (fillet radius = $).
+    ///   FlangeThickness attribute set, and FilletRadius where it is known.
     /// - `TShape { … }` emits `IFCTShapeProfileDef`.
     /// - `LShape { … }` emits `IFCLShapeProfileDef` (EdgeRadius,
     ///   LegSlope = $).
@@ -1257,11 +1289,14 @@ impl StepWriter<'_> {
                 overall_depth_feet,
                 web_thickness_feet,
                 flange_thickness_feet,
+                fillet_radius_feet,
             }) => {
                 let w = overall_width_feet * 0.3048;
                 let d = overall_depth_feet * 0.3048;
                 let tw = web_thickness_feet * 0.3048;
                 let tf = flange_thickness_feet * 0.3048;
+                let fillet = fillet_radius_feet
+                    .map_or_else(|| "$".into(), |feet| format!("{:.6}", feet * 0.3048));
                 // IFCIShapeProfileDef(ProfileType, ProfileName,
                 // Position, OverallWidth, OverallDepth,
                 // WebThickness, FlangeThickness, FilletRadius?,
@@ -1271,7 +1306,7 @@ impl StepWriter<'_> {
                 self.emit_entity(
                     profile_id,
                     format!(
-                        "IFCISHAPEPROFILEDEF(.AREA.,$,#{profile_placement},{w:.6},{d:.6},{tw:.6},{tf:.6},$,$,$)"
+                        "IFCISHAPEPROFILEDEF(.AREA.,$,#{profile_placement},{w:.6},{d:.6},{tw:.6},{tf:.6},{fillet},$,$)"
                     ),
                 );
             }
@@ -1924,29 +1959,58 @@ impl StepWriter<'_> {
                 vertices_feet,
                 triangles,
             } => {
-                let points = vertices_feet
-                    .iter()
-                    .map(|[x, y, z]| {
-                        format!("({:.6},{:.6},{:.6})", x * 0.3048, y * 0.3048, z * 0.3048)
-                    })
-                    .collect::<Vec<_>>()
-                    .join(",");
                 let list_id = self.id();
-                self.emit_entity(list_id, format!("IFCCARTESIANPOINTLIST3D(({points}))"));
+                let _ = write!(self.out, "#{list_id}=IFCCARTESIANPOINTLIST3D((");
+                for (i, [x, y, z]) in vertices_feet.iter().enumerate() {
+                    let (xm, ym, zm) = (x * 0.3048, y * 0.3048, z * 0.3048);
+                    if self.non_finite.is_none()
+                        && (!xm.is_finite() || !ym.is_finite() || !zm.is_finite())
+                    {
+                        self.non_finite = Some(list_id);
+                    }
+                    if i > 0 {
+                        self.out.push(',');
+                    }
+                    self.out.push('(');
+                    push_f64_6(&mut self.out, xm);
+                    self.out.push(',');
+                    push_f64_6(&mut self.out, ym);
+                    self.out.push(',');
+                    push_f64_6(&mut self.out, zm);
+                    self.out.push(')');
+                }
+                self.out.push_str("));\n");
+                if self.out.len() >= SPILL_BYTES {
+                    self.spill();
+                }
                 // `CoordIndex` is 1-based; triangles pointing outside the
                 // list are left out rather than written dangling.
                 let count = vertices_feet.len();
-                let indices = triangles
-                    .iter()
-                    .filter(|t| [t.0, t.1, t.2].iter().all(|&i| (i as usize) < count))
-                    .map(|t| format!("({},{},{})", t.0 + 1, t.1 + 1, t.2 + 1))
-                    .collect::<Vec<_>>()
-                    .join(",");
                 let set_id = self.id();
-                self.emit_entity(
-                    set_id,
-                    format!("IFCTRIANGULATEDFACESET(#{list_id},$,$,({indices}),$)"),
+                let _ = write!(
+                    self.out,
+                    "#{set_id}=IFCTRIANGULATEDFACESET(#{list_id},$,$,("
                 );
+                let mut first = true;
+                for t in triangles {
+                    if (t.0 as usize) < count && (t.1 as usize) < count && (t.2 as usize) < count {
+                        if !first {
+                            self.out.push(',');
+                        }
+                        first = false;
+                        self.out.push('(');
+                        push_u32(&mut self.out, t.0 + 1);
+                        self.out.push(',');
+                        push_u32(&mut self.out, t.1 + 1);
+                        self.out.push(',');
+                        push_u32(&mut self.out, t.2 + 1);
+                        self.out.push(')');
+                    }
+                }
+                self.out.push_str("),$);\n");
+                if self.out.len() >= SPILL_BYTES {
+                    self.spill();
+                }
                 (set_id, "Tessellation")
             }
             SolidShape::SweptPath {
@@ -4421,6 +4485,35 @@ impl StepWriter<'_> {
             );
         }
 
+        // #2392: one IfcRelCoversBldgElements per insulated duct or pipe, after
+        // the element loop for the same reason.
+        for entity in &model.entities {
+            let super::entities::IfcEntity::HostCoverings { host, coverings } = entity else {
+                continue;
+            };
+            let el_id = |index: usize| entity_index_to_el_id.get(index).and_then(|slot| *slot);
+            let Some(host) = el_id(*host) else {
+                continue;
+            };
+            let coverings: Vec<String> = coverings
+                .iter()
+                .filter_map(|&covering| el_id(covering))
+                .map(|id| format!("#{id}"))
+                .collect();
+            if coverings.is_empty() {
+                continue;
+            }
+            let gid = stable_guid(el_id_to_gid[&host], &["covers", el_id_to_gid[&host]]);
+            let rel_id = self.id();
+            self.emit_entity(
+                rel_id,
+                format!(
+                    "IFCRELCOVERSBLDGELEMENTS('{gid}',#{owner_hist},$,$,#{host},({}))",
+                    coverings.join(","),
+                ),
+            );
+        }
+
         // RE-138 (#528): the joins of ducts and pipes. A connector is an
         // `IfcDistributionPort` named after its element and index, with
         // `SOURCEANDSINK` where its connector's domain gives it no direction
@@ -4751,13 +4844,29 @@ impl StepWriter<'_> {
             );
         }
 
-        // RE-162 (#528): each MEP system, an `IfcSystem` grouping its members
-        // and serving the building.
-        for entity in &model.entities {
-            let super::entities::IfcEntity::System { id, name, members } = entity else {
-                continue;
+        // RE-162 (#528), RE-538: each MEP system, grouping its members, its ports
+        // among them, and serving the building.
+        for (index, entity) in model.entities.iter().enumerate() {
+            let (id, name, members, distribution) = match entity {
+                super::entities::IfcEntity::System { id, name, members } => {
+                    (id, name, members, None)
+                }
+                super::entities::IfcEntity::DistributionSystem {
+                    id,
+                    name,
+                    object_type,
+                    predefined_type,
+                    members,
+                    ports,
+                } => (
+                    id,
+                    name,
+                    members,
+                    Some((object_type, predefined_type, ports)),
+                ),
+                _ => continue,
             };
-            let member_refs: Vec<String> = members
+            let mut member_refs: Vec<String> = members
                 .iter()
                 .filter(|member| is_building_element(**member))
                 .filter_map(|member| entity_index_to_el_id.get(*member).and_then(|slot| *slot))
@@ -4767,18 +4876,61 @@ impl StepWriter<'_> {
                 continue;
             }
             let id_text = id.to_string();
-            let name = name
-                .as_deref()
-                .map(|n| format!("'{}'", escape(n)))
-                .unwrap_or_else(|| "$".into());
+            let quoted = |text: &Option<String>| {
+                text.as_deref()
+                    .map_or_else(|| "$".into(), |text| format!("'{}'", escape(text)))
+            };
+            let name_text = quoted(name);
             let system = self.id();
-            self.emit_entity(
-                system,
-                format!(
-                    "IFCSYSTEM('{}',#{owner_hist},{name},$,$)",
-                    gid(&["system", &id_text]),
-                ),
-            );
+            let system_gid = model
+                .global_ids
+                .elements
+                .get(&index)
+                .cloned()
+                .unwrap_or_else(|| gid(&["system", &id_text]));
+            if let Some((object_type, predefined_type, system_ports)) = distribution {
+                member_refs.extend(
+                    system_ports
+                        .iter()
+                        .filter_map(|port| ports.get(port))
+                        .map(|port| format!("#{port}")),
+                );
+                // `IfcDistributionSystem` and a port share one enumeration.
+                let predefined = predefined_type
+                    .as_deref()
+                    .and_then(|value| step_enum_of(value, &PORT_SYSTEM_TYPES))
+                    .map_or_else(|| "$".into(), |value| format!(".{value}."));
+                self.emit_entity(
+                    system,
+                    format!(
+                        "IFCDISTRIBUTIONSYSTEM('{system_gid}',#{owner_hist},{name_text},$,{},$,{predefined})",
+                        quoted(object_type),
+                    ),
+                );
+                // Revit names the system's type here, and a circuit, which has none, by
+                // its number.
+                if let Some(reference) = object_type.as_ref().or(name.as_ref()) {
+                    let set = PropertySet {
+                        name: "Pset_DistributionSystemCommon".into(),
+                        properties: vec![super::entities::Property {
+                            name: "Reference".into(),
+                            value: super::entities::PropertyValue::Identifier(reference.clone()),
+                        }],
+                    };
+                    self.emit_property_set(
+                        owner_hist,
+                        system,
+                        &set,
+                        &stable_guid(&system_gid, &["property-set", &set.name]),
+                        &stable_guid(&system_gid, &["defines-by-properties", &set.name]),
+                    );
+                }
+            } else {
+                self.emit_entity(
+                    system,
+                    format!("IFCSYSTEM('{system_gid}',#{owner_hist},{name_text},$,$)"),
+                );
+            }
             let group = self.id();
             self.emit_entity(
                 group,
@@ -5011,11 +5163,16 @@ impl StepWriter<'_> {
             } else {
                 format!("'{tag}'")
             };
+            let tail = if tail.is_empty() {
+                String::new()
+            } else {
+                format!(",{tail}")
+            };
             let type_el_id = self.id();
             self.emit_entity(
                 type_el_id,
                 format!(
-                    "{entity_name}('{type_gid}',#{owner_hist},{},$,$,({}),$,{tag_text},{element_type},{tail})",
+                    "{entity_name}('{type_gid}',#{owner_hist},{},$,$,({}),$,{tag_text},{element_type}{tail})",
                     quoted_or_dollar(&escape(name)),
                     set_ids.join(","),
                 ),
@@ -5190,6 +5347,54 @@ impl StepWriter<'_> {
             None => Ok(written),
         }
     }
+}
+
+/// Push `n` in base 10 onto `out` without going through `core::fmt`.
+fn push_u32(out: &mut String, mut n: u32) {
+    let mut buf = [0u8; 10];
+    let mut pos = buf.len();
+    loop {
+        pos -= 1;
+        buf[pos] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    if let Ok(s) = std::str::from_utf8(&buf[pos..]) {
+        out.push_str(s);
+    }
+}
+
+/// Push `v` formatted as `{v:.6}` onto `out`, taking a fast integer path when
+/// `v` is finite, within ±100 km, and safely away from a halfway tie so `f64`
+/// scaling error cannot change the last digit; falls back to `write!("{v:.6}")`
+/// otherwise so output is bit-for-bit identical to `std`.
+fn push_f64_6(out: &mut String, v: f64) {
+    let abs = v.abs();
+    if abs < 100_000.0 {
+        let scaled = abs * 1_000_000.0;
+        let frac = scaled - scaled.floor();
+        if (frac - 0.5).abs() > 1e-3 {
+            let rounded = scaled.round() as u64;
+            if v.is_sign_negative() {
+                out.push('-');
+            }
+            push_u32(out, (rounded / 1_000_000) as u32);
+            let mut frac_buf = [b'0'; 7];
+            frac_buf[0] = b'.';
+            let mut f = (rounded % 1_000_000) as u32;
+            for slot in frac_buf[1..].iter_mut().rev() {
+                *slot = b'0' + (f % 10) as u8;
+                f /= 10;
+            }
+            if let Ok(s) = std::str::from_utf8(&frac_buf) {
+                out.push_str(s);
+            }
+            return;
+        }
+    }
+    let _ = write!(out, "{v:.6}");
 }
 
 /// Whether `body`, an entity's attribute list, holds a number formatted from
@@ -5403,7 +5608,7 @@ pub enum Placement {
 pub fn placements(model: &IfcModel) -> Vec<Option<Placement>> {
     let (_, folded) = fold_body_pieces(model);
     let in_spaces = elements_in_spaces(model);
-    let wholes = aggregate_wholes(model);
+    let wholes = aggregate_wholes(&model.entities);
     model
         .entities
         .iter()
@@ -5473,15 +5678,15 @@ pub fn storey_of(placements: &[Option<Placement>], index: usize) -> Option<usize
 /// The whole of every part of an aggregate whose whole is a building element
 /// (#323): the part reaches the spatial structure through that whole. A part
 /// of several wholes has the first.
-fn aggregate_wholes(model: &IfcModel) -> BTreeMap<usize, usize> {
+pub(super) fn aggregate_wholes(entities: &[super::entities::IfcEntity]) -> BTreeMap<usize, usize> {
     let is_building_element = |index: usize| {
         matches!(
-            model.entities.get(index),
+            entities.get(index),
             Some(super::entities::IfcEntity::BuildingElement { .. })
         )
     };
     let mut wholes = BTreeMap::new();
-    for entity in &model.entities {
+    for entity in entities {
         let super::entities::IfcEntity::Aggregate { whole, parts } = entity else {
             continue;
         };
@@ -5500,7 +5705,7 @@ fn aggregate_wholes(model: &IfcModel) -> BTreeMap<usize, usize> {
 /// The parts of every aggregate whose whole is a building element (#323):
 /// they reach the spatial structure through that whole.
 pub(super) fn aggregate_parts_of_elements(model: &IfcModel) -> std::collections::BTreeSet<usize> {
-    aggregate_wholes(model).into_keys().collect()
+    aggregate_wholes(&model.entities).into_keys().collect()
 }
 
 /// #823: the further pieces of an element written as items of its body,
