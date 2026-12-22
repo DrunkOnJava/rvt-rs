@@ -369,6 +369,30 @@ pub enum IfcEntity {
         members: Vec<usize>,
         ports: Vec<(u32, u32)>,
     },
+    /// The grid lines that cross a storey (RE-539): an `IfcGrid` named `name` on the storey
+    /// at `storey` (an index into `IfcModel::building_storeys`). `axes` holds its U axes,
+    /// its V axes and, for lines of three directions, its W axes.
+    Grid {
+        storey: usize,
+        name: String,
+        axes: Vec<Vec<GridAxis>>,
+        /// The directions of its sets as Revit's hash of the grid's GlobalId holds them,
+        /// where the file's release is one whose are known.
+        global_id_key: Option<String>,
+    },
+}
+
+/// One line of an [`IfcEntity::Grid`], written as an `IfcGridAxis`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GridAxis {
+    /// The grid line's name, the text in its bubble.
+    pub name: String,
+    /// Its ends in plan, model feet.
+    pub start_feet: [f64; 2],
+    pub end_feet: [f64; 2],
+    /// Whether it runs the way the first axis of its set does.
+    pub same_sense: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

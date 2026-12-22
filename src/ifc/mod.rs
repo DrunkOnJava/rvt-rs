@@ -97,6 +97,7 @@ pub mod family_extrusions;
 mod family_revolutions;
 pub mod from_decoded;
 pub mod gltf;
+mod grids;
 mod mesh_beam_ends;
 mod mesh_volume;
 mod mesh_wall_ends;
@@ -1879,7 +1880,11 @@ fn export_rvt_doc_reporting(
         None => Default::default(),
     };
 
-    if !policy.include_geometry {
+    if policy.include_geometry {
+        // RE-539: the grid lines that cross each storey.
+        let revit_version = rf.basic_file_info().ok().map(|info| info.version);
+        grids::attach(rf, &mut entities, &building_storeys, revit_version);
+    } else {
         export_content::strip_building_element_geometry(&mut entities);
     }
 
