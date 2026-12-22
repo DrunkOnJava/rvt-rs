@@ -4,7 +4,7 @@
 **Issues:** #1165 (openings that nothing fills), W6; follows RE-321, RE-335 and RE-338 (the curtain walls cut in a wall, and the rule this replaces)
 **Artefacts:** BIM4LCA's four office buildings (Revit 2024, CC BY-SA 4.0) with their own exports; Autodesk's `rac_basic` 2024 and `rac_advanced` 2026, and Snowdon Towers Architectural 2024, each held to an export that's kept local
 **Probe:** `probes/examples/probe_re554_curtain_wall_ends.rs`, counts only. **Scorer:** `tools/re/unfilled_openings_vs_ifc.py`
-**Status:** STATUS
+**Status:** positive
 
 ## 1. What was missing
 
@@ -28,7 +28,7 @@ At each end of each opening one of them is Revit's within 0.01 ft, and where the
 
 Those are the ends of all 320 openings that Revit's exports of six files have in walls. Four of the files are one building in four states, so its curtain walls count up to four times: the last two rows are four and five different curtain walls, all in that building. The other two files, `rac_basic` and Snowdon Towers, played no part in finding this. They have the first two rows only. In the second row the curtain wall meets another wall. It's cut back there, by half that wall's thickness on most, and its line isn't. In the third a mullion is set outside the line, by 5 to 60 mm.
 
-COUNTS
+The probe counts them on every public file and sample that Measure exports (102 files, 414 embedded curtain walls): 547 ends agree, 205 end at a mullion before the line, 7 at one past it, and 61 at glass or a rail. Eight ends belong to four curtain walls with no part drawn.
 
 ## 3. The rule
 
@@ -57,26 +57,28 @@ So a curtain wall with any other step is left out and counted (`curtain_wall_out
 
 ## 4. What it gives
 
-| | Revit's openings | written before | written now | walls that become Revit's |
-|---|---:|---:|---:|---:|
-| BIM4LCA office as built | 70 | 27 | 70 | 24 |
-| BIM4LCA office at permit | 72 | 13 | 72 | 23 |
-| BIM4LCA timber office as built | 77 | 29 | 77 | 9 |
-| BIM4LCA timber office at permit | 75 | 16 | 75 | 9 |
-| `rac_basic` 2024 (local only) | 4 | 0 | 4 | 0 |
-| `rac_advanced` 2026 (local only) | 3 | 0 | 3 | 0 |
-| Snowdon Towers Architectural 2024 (local only) | 22 | 0 | 18 | 6 |
-| all | 323 | 85 | 319 | 71 |
+| | Revit's openings | written before | written now |
+|---|---:|---:|---:|
+| BIM4LCA office as built | 70 | 27 | 70 |
+| BIM4LCA office at permit | 72 | 13 | 72 |
+| BIM4LCA timber office as built | 77 | 29 | 77 |
+| BIM4LCA timber office at permit | 75 | 16 | 75 |
+| `rac_basic` 2024 (local only) | 4 | 0 | 4 |
+| `rac_advanced` 2026 (local only) | 3 | 0 | 3 |
+| Snowdon Towers Architectural 2024 (local only) | 22 | 0 | 18 |
+| all | 323 | 85 | 319 |
 
-Each of the 319 has Revit's box within 0.01 ft and its volume within 0.01 %, and Revit's GlobalId and name (`unfilled_openings_vs_ifc.py`). A wall counts as Revit's where its net volume is within 0.1 % and its box within 2 mm. No wall of the seven files that was Revit's stops being so.
+Each of the 319 has Revit's box within 0.01 ft and its volume within 0.01 %, and Revit's GlobalId and name (`unfilled_openings_vs_ifc.py`).
 
-FULLMEASURE
+The walls follow. On the four offices 59 more have Revit's body (`bodies_by_class_vs_ifc.py`) and 6 more on Snowdon Towers, and none that had it loses it. With the opening known, a wall's quantities are too: 1,001 more of Revit's quantities on the four offices are written and equal, and 418 more properties, with none different.
+
+[Measure run 51161197039](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51161197039), `94f63a467` against `main`: 46 of the exports move, on saves of every release from 2015 to 2027. The cuts by a curtain wall that are left out fall from 371 to 38 over all models: 33 with another outline, 4 with no part drawn and 1 in a wall that isn't framed. The openings agree between each sample's saves. One held-out project, whose Revit export is IFC2X3 and counted apart, gets one opening more.
 
 One wall of the timber office at permit, 2495621, only looks worse. Revit writes its body in ten pieces, already cut, with the openings beside them, and IfcOpenShell fails to cut those again. The ten pieces hold 178.3 ft³. rvt-rs's wall is 182.8 ft³ now and was 430.3.
 
 ## 5. What is left
 
-- **Three curtain walls of the office** have an opening that Revit's export of that file leaves out, and its export of the building's other state has. They're written, and counted apart (RE-338 §6).
+- **Three curtain walls of the office** have an opening that Revit's export of that file leaves out, and its export of the building's other state has. They're written, and counted apart (RE-338 §6). Revit cuts the wall there all the same: with the new one, 2295010's, its wall has Revit's body.
 - **A curtain wall in a wall that rvt-rs draws in several pieces,** or that has an arc for its line. None of the seven files has one.
 - **The other openings of a turned wall.**
 - **The two curtain walls of Snowdon Towers whose outline isn't a rectangle.** Both can be read: the doors' cuts are those of any door in a wall, and the slope is the roof's.
