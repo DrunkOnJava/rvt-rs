@@ -479,6 +479,9 @@ pub const OST_EDGE_SLAB: i64 = -2_001_392;
 /// RE-526 adds cable trays and their fittings, flexible ducts, pipe accessories and
 /// plumbing equipment: on `rme_advanced` the 17, 14 and 113, and on Snowdon Towers
 /// Plumbing the 126 and 35, of Revit's own IFC4 exports, and none they lack.
+///
+/// #2392 adds pipe and duct insulation, each an `IfcCovering` of the host it
+/// insulates.
 pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 55] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
