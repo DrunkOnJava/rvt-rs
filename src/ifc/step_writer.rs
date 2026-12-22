@@ -698,6 +698,26 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
             }
         }
     }
+    // RE-542: a door type opens the way its doors do, where that is one way.
+    let door_operations: HashMap<usize, &str> = model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::DoorOperations { operations } => Some(operations),
+            _ => None,
+        })
+        .flatten()
+        .map(|(index, operation)| (*index, operation.as_str()))
+        .collect();
+    for group in &mut groups {
+        let mut said = group.elements.iter().map(|door| door_operations.get(door));
+        let first = said.next().flatten();
+        if group.entity == "IFCDOORTYPE" && said.all(|other| other == first) {
+            if let Some(operation) = first.and_then(|operation| step_enum_token(operation)) {
+                group.tail = format!(".{}.,.{operation}.,$,$", group.predefined);
+            }
+        }
+    }
     // #2110: from 2027 a flight type left `NOTDEFINED` is `USERDEFINED`, as
     // Revit 27.3's export writes it, where every flight it types is a run
     // whose native graph holds a sketched run cell; its `ElementType` is set

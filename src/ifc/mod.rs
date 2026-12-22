@@ -85,6 +85,7 @@ pub mod camera;
 pub mod category_map;
 pub mod clipping;
 pub mod compare;
+mod door_operations;
 pub mod element_diff;
 pub mod element_meshes;
 pub mod element_provenance;
@@ -1916,6 +1917,8 @@ fn export_rvt_doc_reporting(
     let opening_cuts = early_opening_cuts
         .unwrap_or_else(|| opening_cuts_through_hosts(&entities, &record_handoffs));
     let filler_sizes = filler_sizes_from_handoffs(&record_handoffs);
+    // RE-542: which way each door opens.
+    door_operations::attach(rf, &mut entities, &filler_sizes);
     let mut wall_end_reads_unmarked = std::collections::BTreeMap::<String, usize>::new();
     for property in record_handoffs.values().flatten() {
         if let (export_content::WALL_END_NOT_MARKED_PROPERTY, entities::PropertyValue::Text(why)) =
