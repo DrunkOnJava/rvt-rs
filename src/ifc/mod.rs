@@ -3450,7 +3450,10 @@ fn write_distribution_systems(
             .iter()
             .filter_map(|member| by_id.get(&narrow(member)?).copied())
             .collect();
-        if members.is_empty() {
+        // One with no exported member isn't written, and with no members here it takes
+        // the place of the one its data object gave, which isn't either.
+        let at = held.get(&id).copied();
+        if members.is_empty() && at.is_none() {
             continue;
         }
         let entity = entities::IfcEntity::DistributionSystem {
@@ -3465,8 +3468,8 @@ fn write_distribution_systems(
                 .filter_map(|(element, index)| Some((narrow(element)?, *index)))
                 .collect(),
         };
-        match held.get(&id) {
-            Some(&index) => entities[index] = entity,
+        match at {
+            Some(index) => entities[index] = entity,
             None => entities.push(entity),
         }
     }
