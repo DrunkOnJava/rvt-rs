@@ -2,7 +2,8 @@
 //! record's second id list names, as on 2024 (RE-454).
 //!
 //! The Levels below are those of the project's 2024 save. The first list names another
-//! Level for the first two beams, and none for the last.
+//! Level for these beams. The last beam lies on a sketch plane that lies on no Level, where
+//! the second list can't be told right from wrong, and is given none.
 //!
 //! Runs against `RVT_SAMPLE_PROJECTS_DIR`, a folder holding the files
 //! (tools/fetch-autodesk-samples.sh). Skips when absent.
@@ -13,10 +14,10 @@ use rvt::ifc::{ExportOptions, run_export};
 use std::path::PathBuf;
 
 /// A beam's Tag, the ElementId of its Level and its `Reference Level`.
-const BEAMS: [(&str, i64, &str); 3] = [
-    ("1046278", 196629, "Top of Parapet"),
-    ("1437215", 196629, "Top of Parapet"),
-    ("1417469", 311, "Level 1"),
+const BEAMS: [(&str, Option<i64>, Option<&str>); 3] = [
+    ("1046278", Some(196629), Some("Top of Parapet")),
+    ("1437215", Some(196629), Some("Top of Parapet")),
+    ("1417469", None, None),
 ];
 
 #[test]
@@ -66,6 +67,6 @@ fn rst_basic_2019_beams_are_on_the_level_of_the_second_list() {
             PropertyValue::Label(level) if *name == "Reference Level" => Some(level.as_str()),
             _ => None,
         });
-        assert_eq!((own_level, reference), (Some(level), Some(name)), "{tag}");
+        assert_eq!((own_level, reference), (level, name), "{tag}");
     }
 }
