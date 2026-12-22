@@ -48,8 +48,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::graph_value::Fv;
 
 use crate::RevitFile;
-use crate::native_document::{Options, extract_graphs};
-use crate::native_json::finite_triple;
+use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+use crate::native_json::{finite_triple, identifier_u64};
 use crate::partition_stairs::{RunSketch, RunType};
 
 /// Releases these records are measured on: the R2025 stair models (#357);
@@ -1433,6 +1433,64 @@ pub fn native_stair_types(
 
 fn element_id(v: &Fv, name: &str) -> Option<u64> {
     v.get(name)?.get("m_id")?.get("m_id64")?.as_u64()
+}
+
+/// The fields of a record's graph [`stair_members`] reads, by the class of the
+/// record.
+fn stair_member_fields(class: &str) -> Option<&'static [&'static str]> {
+    Some(match class {
+        "StairsRun" | "StairsLanding" | "StairsSupport" => &["m_id", "m_stairsId", "m_groupId"],
+        "BaseRailing" => &["m_id", "m_stairsId", "m_stairsComponentId"],
+        _ => return None,
+    })
+}
+
+/// The stair each run, landing, support and railing belongs to, and the railings
+/// that sit on one component of theirs.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StairMembers {
+    pub stairs: BTreeMap<u64, u64>,
+    pub on_components: BTreeSet<u64>,
+}
+
+/// The stair each of `parts` names in its own native record (RE-534), on every
+/// release the native record path reads: the `m_stairsId` of a run, a landing or a
+/// railing, and the `m_groupId` of a support's `StairsElementMembership`. A railing
+/// whose record also names a component of the stair (`m_stairsComponentId`) sits on
+/// that component (RE-390).
+pub fn stair_members(rf: &mut RevitFile, parts: &BTreeSet<u64>) -> anyhow::Result<StairMembers> {
+    let mut members = StairMembers::default();
+    if parts.is_empty() {
+        return Ok(members);
+    }
+    let options = Options {
+        selected_ids: parts.clone(),
+        graph_fields: Some(stair_member_fields),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    extract_graphs(rf, &options, |record| {
+        let Some(graph) = record.graph.as_ref() else {
+            return Ok(());
+        };
+        let id = record.identity.element_id;
+        let named = |field: &str| {
+            graph
+                .objects
+                .iter()
+                .filter_map(|object| object.fields.get(field))
+                .filter_map(identifier_u64)
+                .find(|named| *named != 0)
+        };
+        if let Some(stair) = named("m_stairsId").or_else(|| named("m_groupId")) {
+            members.stairs.insert(id, stair);
+        }
+        if named("m_stairsComponentId").is_some() {
+            members.on_components.insert(id);
+        }
+        Ok(())
+    })?;
+    Ok(members)
 }
 
 /// The stair, type and family of each stair, run, landing and support in
