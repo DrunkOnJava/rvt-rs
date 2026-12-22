@@ -233,17 +233,36 @@ fn revit_property(parameter: &ElementParameter) -> Option<Property> {
     Some(Property { name, value })
 }
 
+/// [`grouped`]'s sets, and of their properties those written under a
+/// built-in name matched on the Snowdon models alone (RE-515's `local_only`),
+/// by (set, name).
+type Grouped = (
+    BTreeMap<&'static str, Vec<Property>>,
+    BTreeSet<(&'static str, String)>,
+);
+
+/// How many of `properties`, written in set `label`, are local-only names.
+fn local_only_count(
+    local_only: &BTreeSet<(&'static str, String)>,
+    label: &'static str,
+    properties: &[Property],
+) -> usize {
+    properties
+        .iter()
+        .filter(|property| local_only.contains(&(label, property.name.clone())))
+        .count()
+}
+
 /// `parameters` grouped into Revit's sets. In each group one parameter is
 /// kept per name with its spaces removed, the one of the lowest parameter id,
-/// whether or not it is written. Returns the sets and how many parameters
-/// were left out.
-fn grouped<'a>(
-    parameters: impl Iterator<Item = &'a ElementParameter>,
-) -> (BTreeMap<&'static str, Vec<Property>>, usize) {
+/// whether or not it is written. Returns the sets, which of their properties
+/// are local-only built-ins, and how many parameters were left out.
+fn grouped<'a>(parameters: impl Iterator<Item = &'a ElementParameter>) -> (Grouped, usize) {
     let mut parameters: Vec<&ElementParameter> = parameters.collect();
     parameters.sort_by_key(|p| p.parameter_id);
     let mut kept: BTreeSet<(&'static str, String)> = BTreeSet::new();
     let mut sets: BTreeMap<&'static str, Vec<Property>> = BTreeMap::new();
+    let mut local_only = BTreeSet::new();
     let mut left_out = 0;
     for parameter in parameters {
         let label = match built_in(parameter) {
@@ -260,11 +279,16 @@ fn grouped<'a>(
             continue;
         }
         match revit_property(parameter) {
-            Some(property) => sets.entry(label).or_default().push(property),
+            Some(property) => {
+                if built_in(parameter).is_some_and(|built_in| built_in.local_only) {
+                    local_only.insert((label, property.name.clone()));
+                }
+                sets.entry(label).or_default().push(property);
+            }
             None => left_out += 1,
         }
     }
-    (sets, left_out)
+    ((sets, local_only), left_out)
 }
 
 /// Give `model`'s building elements and their type objects Revit's own
@@ -273,6 +297,18 @@ fn grouped<'a>(
 /// set of the same name already written (`Other`, `Identity Data`,
 /// `Phasing`) takes the properties it does not hold.
 pub fn attach(file: &mut RevitFile, model: &mut IfcModel) -> Result<Report> {
+    attach_counting_local_only(file, model).map(|(report, _)| report)
+}
+
+/// [`attach`], and how many of the properties written are built-ins whose
+/// name was matched on the Snowdon models alone (RE-515's `local_only`),
+/// which CI does not fetch: the export's diagnostics count them
+/// (`revit_property_sets_local_only_values`).
+pub(crate) fn attach_counting_local_only(
+    file: &mut RevitFile,
+    model: &mut IfcModel,
+) -> Result<(Report, usize)> {
+    let mut local_only_values = 0;
     let mut by_id: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
@@ -323,7 +359,7 @@ pub fn attach(file: &mut RevitFile, model: &mut IfcModel) -> Result<Report> {
             })
         };
         let named = parameters.iter().filter(|p| p.name.is_some()).filter(shown);
-        let (instance, left_out) = grouped(
+        let ((instance, instance_local), left_out) = grouped(
             named
                 .clone()
                 .filter(|p| p.level == ParameterLevel::Instance),
@@ -335,6 +371,7 @@ pub fn attach(file: &mut RevitFile, model: &mut IfcModel) -> Result<Report> {
         for &index in indices {
             for (label, properties) in &instance {
                 report.properties += properties.len();
+                local_only_values += local_only_count(&instance_local, label, properties);
                 merge_element_set(&mut model.entities, &mut held, index, label, properties);
             }
         }
@@ -344,7 +381,8 @@ pub fn attach(file: &mut RevitFile, model: &mut IfcModel) -> Result<Report> {
             .ok()
             .and_then(|id| model.element_type_ids.get(&id).copied())
         else {
-            let (types, left_out) = grouped(named.filter(|p| p.level == ParameterLevel::Type));
+            let ((types, types_local), left_out) =
+                grouped(named.filter(|p| p.level == ParameterLevel::Type));
             report.left_out += left_out;
             if types.is_empty() {
                 continue;
@@ -353,6 +391,7 @@ pub fn attach(file: &mut RevitFile, model: &mut IfcModel) -> Result<Report> {
             for &index in indices {
                 for (label, properties) in &types {
                     report.properties += properties.len();
+                    local_only_values += local_only_count(&types_local, label, properties);
                     let label = format!("{label}{TYPE_SUFFIX}");
                     merge_element_set(&mut model.entities, &mut held, index, &label, properties);
                 }
@@ -362,7 +401,7 @@ pub fn attach(file: &mut RevitFile, model: &mut IfcModel) -> Result<Report> {
         if !typed.insert(type_id) {
             continue;
         }
-        let (types, left_out) = grouped(named.filter(|p| {
+        let ((types, types_local), left_out) = grouped(named.filter(|p| {
             p.level == ParameterLevel::Type && p.source_element_id == i64::from(type_id)
         }));
         report.left_out += left_out;
@@ -373,13 +412,14 @@ pub fn attach(file: &mut RevitFile, model: &mut IfcModel) -> Result<Report> {
         let sets = model.type_property_sets.entry(type_id).or_default();
         for (label, properties) in types {
             report.properties += properties.len();
+            local_only_values += local_only_count(&types_local, label, &properties);
             sets.push(PropertySet {
                 name: label.to_string(),
                 properties,
             });
         }
     }
-    Ok(report)
+    Ok((report, local_only_values))
 }
 
 /// Add `properties` to the set `label` of the element at `index`, after

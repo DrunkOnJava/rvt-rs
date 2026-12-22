@@ -18,7 +18,11 @@
 //! `research/r2025-models.tsv`) and Autodesk's Snowdon Towers Sample HVAC
 //! and Architectural (2025 edition) with Revit 2025's exports (local only,
 //! as in RE-210). A row whose `local_only` is true was matched on the
-//! Snowdon models alone. The names are Revit's English (ENU) ones.
+//! Snowdon models alone. The names are Revit's English (ENU) ones. Three
+//! ids the pairing names are not listed (the script's `LEFT_OUT`): the saved
+//! values of Unconnected Height, Top Offset and Calculate Coefficient of
+//! Utilization are not what Revit's export shows on some elements (RE-515
+//! §6).
 //!
 //! A family's built-in slot fills all four of its fields, and the file does
 //! not say which holds the value (RE-207 §7); the script pairs each field
@@ -102,24 +106,6 @@ type Row = (
 
 /// The named ids, by descending id (RE-515 §3).
 const NAMES: &[Row] = &[
-    (
-        -1001101,
-        "Unconnected Height",
-        "Constraints",
-        Kind::Length,
-        None,
-        false,
-        &["IfcCurtainWall", "IfcPlate", "IfcWall"],
-    ),
-    (
-        -1001109,
-        "Top Offset",
-        "Constraints",
-        Kind::Length,
-        None,
-        false,
-        &["IfcCurtainWall", "IfcWall"],
-    ),
     (
         -1001203,
         "Mark",
@@ -557,15 +543,6 @@ const NAMES: &[Row] = &[
         "Photometrics",
         Kind::Text,
         Some("m_str"),
-        true,
-        &["IfcLightFixture"],
-    ),
-    (
-        -1140040,
-        "Calculate Coefficient of Utilization",
-        "Electrical - Lighting",
-        Kind::Boolean,
-        Some("m_int"),
         true,
         &["IfcLightFixture"],
     ),

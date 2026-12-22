@@ -1046,16 +1046,17 @@ is named only where one property is its best match, contradicted on at most
 text) matched on two values or more; an id Revit names differently by
 element class, or whose values equal another id's everywhere, is not. On
 puzzbobb's 19 Revit 2025 models and Autodesk's Snowdon Towers HVAC and
-Architectural (2025, local only), 49 of the 549 ids and slot fields read are
-named (`src/research/builtin_parameter_names.rs`): 29 of them with a family slot field,
+Architectural (2025, local only), 46 of the 549 ids and slot fields read are
+named (`src/research/builtin_parameter_names.rs`; 49 matched, and three whose saved
+value is not Revit's on some elements are left out): 28 of them with a family slot field,
 whose holding field (`m_value`, `m_int`, `m_str`) is the one Revit's export
 showed, so a window type's Width (−1001301) and Height (−1001300) are read
 from `m_value`, 88 and 93 types with Revit's value and none contradicted.
 `rvt-elements`, Python and the viewer give them their name and, for a
 length, area, volume or angle, the SI value; `rvt-ifc --revit-property-sets`
 writes them in the set and on the IFC classes Revit's export showed them in.
-Properties equal to Revit's: Snowdon Architectural 59,204 → 78,057, HVAC
-49,925 → 53,594, the R2025 models 2,502 → 3,300, whose 84 more that differ
+Properties equal to Revit's: Snowdon Architectural 59,625 → 76,364, HVAC
+50,173 → 53,842, the R2025 models 2,502 → 3,086, whose 84 more that differ
 are Revit 2025's 1/304.8² lengths
 (`reports/element-framing/RE-515-builtin-parameter-names.md`). Built-ins
 rvt-rs does not read, or that the exports do not tell apart, have no name.

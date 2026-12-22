@@ -12,7 +12,8 @@
 //!
 //! The probe reads the saved parameters of every element the walker decodes,
 //! as `rvt-elements` does (RE-207), and prints one JSON line per built-in
-//! value: the element, its class, the parameter id, its storage type, the
+//! value: the element, its class, the parameter id, the name the reader
+//! gives it (none where RE-515 names none), its storage type, the
 //! value as saved, its level, the record it was read from (the element or
 //! its type) and, for an ElementId, the name of the material or family type
 //! it names.
@@ -68,6 +69,7 @@ fn main() -> anyhow::Result<()> {
                 "id": id,
                 "class": classes.get(id),
                 "parameter_id": parameter.parameter_id,
+                "name": parameter.name,
                 "storage_type": parameter.storage_type,
                 "value": parameter.value,
                 "level": parameter.level,

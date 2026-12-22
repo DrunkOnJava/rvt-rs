@@ -51,6 +51,11 @@ came from, and the ids named; a summary is printed. With `--rust` before
 OUT.json, the ids named are also printed as the rows of
 `src/research/builtin_parameter_names.rs`'s `NAMES`: give it both the
 values' and the slots' lines of each model (one file each, or both in one).
+With `--table`, each id the reader names is printed with the records it matched and
+was contradicted on, on the R2025 models and on the Snowdon ones apart (an
+export whose file name starts with "Snowdon"), counting only the values
+the reader names (the probe's "name"). An id in `LEFT_OUT` is not
+named, whatever the rules give.
 
 Needs IfcOpenShell (the version tools/ci/requirements-ifc.txt pins).
 """
@@ -75,6 +80,23 @@ MAX_CONTRADICTED = 0.05
 RELATIVE = 1e-6
 ABSOLUTE = 1e-9
 TYPE_SUFFIX = "(Type)"
+# Ids that pass the rules above and are still left out, with why: Revit's
+# export shows another value than the one read on some elements, which the
+# pairing of one record at a time does not see (RE-515 §6).
+LEFT_OUT = {
+    # Revit writes the height a wall attached to a level reaches, not the
+    # height saved (5 walls), and differs on 2 unconnected walls.
+    -1001101: "Revit's export differs on 7 walls of Snowdon Architectural",
+    # Revit writes none on the 18 walls it exports as curtain panels
+    # (IfcPlate), which rvt-rs writes as curtain walls.
+    -1001109: "Revit's export has none on 18 walls of Snowdon Architectural",
+    -1140040: "Revit's export differs on 4 lighting fixtures of Snowdon Architectural",
+}
+
+
+def group_of(model_name):
+    """Which models a count is from: the Snowdon ones (local only) or the rest."""
+    return "snowdon" if model_name.startswith("Snowdon") else "r2025"
 POWERS = {
     "IfcLengthMeasure": 1,
     "IfcPositiveLengthMeasure": 1,
@@ -200,7 +222,7 @@ def rank(observations):
     observations = list(observations)
     candidates = collections.defaultdict(lambda: {
         "match": 0, "contra": 0, "kinds": collections.Counter(), "models": set(), "records": set(),
-        "ifc_classes": set(), "values": set()})
+        "ifc_classes": set(), "values": set(), "by_model": collections.Counter()})
     for model_name, record, ifc_classes, value, outcomes in observations:
         for prop, hit in outcomes.items():
             c = candidates[prop]
@@ -211,8 +233,10 @@ def rank(observations):
                 c["records"].add((model_name, record))
                 c["ifc_classes"].update(ifc_classes)
                 c["values"].add(json.dumps(value, sort_keys=True))
+                c["by_model"][(model_name, "match")] += 1
             else:
                 c["contra"] += 1
+                c["by_model"][(model_name, "contra")] += 1
     # Where Revit's export holds the element (or type) but not the property:
     # by IFC class, the records that held a value, and those that showed it.
     for prop, c in candidates.items():
@@ -259,15 +283,16 @@ def verdict(ranked):
 
 
 def main():
-    if len([a for a in sys.argv[1:] if a != "--rust"]) < 3 or len([a for a in sys.argv[1:] if a != "--rust"]) % 2 != 1:
+    flags = {a for a in sys.argv[1:] if a in ("--rust", "--table")}
+    args = [a for a in sys.argv[1:] if a not in flags]
+    if len(args) < 3 or len(args) % 2 != 1:
         sys.exit(__doc__)
-    args = sys.argv[1:]
-    rust = args[0] == "--rust"
-    if rust:
-        args = args[1:]
+    rust, table = "--rust" in flags, "--table" in flags
     out_path, pairs = args[0], args[1:]
     # id -> [(model, record, element class, {(set, name): matched kind or None})]
     observations = collections.defaultdict(list)
+    reader_named = collections.defaultdict(list)
+    reader_name_of = collections.defaultdict(collections.Counter)
     seen = collections.Counter()
     storage_of = collections.defaultdict(collections.Counter)
     classes_of = collections.defaultdict(collections.Counter)
@@ -313,6 +338,12 @@ def main():
                 observations[pid].append(
                     (model_name, record, entry["class"] or entry["source_class"], ifc_classes,
                      entry["value"], outcomes))
+                # Whether the reader names the value (RE-515 §3 leaves some
+                # unnamed by the element's other fields); a line with no
+                # "name" counts as named.
+                reader_named[pid].append(entry.get("name", True) is not None)
+                if entry.get("name"):
+                    reader_name_of[pid][entry["name"]] += 1
 
     named = {}
     winners = {}
@@ -349,6 +380,15 @@ def main():
                 "contradicted": best["contra"],
                 "models": sorted(best["models"]),
                 "ifc_classes": sorted(best["ifc_classes"]),
+                "by_group": {
+                    group: {
+                        "matches": sum(n for (m, k), n in best["by_model"].items()
+                                       if k == "match" and group_of(m) == group),
+                        "contradicted": sum(n for (m, k), n in best["by_model"].items()
+                                            if k == "contra" and group_of(m) == group),
+                    }
+                    for group in ("r2025", "snowdon")
+                },
             }
         reasons[reason or "named"] += 1
         report[str(pid)] = {
@@ -392,6 +432,14 @@ def main():
             reasons["named"] -= 1
             reasons["another field of the slot named too"] += 1
 
+    for pid in list(named):
+        reason = LEFT_OUT.get(int(str(pid).partition("/")[0]))
+        if reason:
+            del named[pid]
+            report[str(pid)]["outcome"] = f"left out: {reason}"
+            reasons["named"] -= 1
+            reasons["left out"] += 1
+
     with open(out_path, "w") as out:
         json.dump({"named": {str(k): v for k, v in named.items()}, "ids": report}, out, indent=1,
                   sort_keys=True)
@@ -405,6 +453,38 @@ def main():
     print(f"names given to more than one id: {len(shared)}")
     for (group, name), pids in sorted(shared.items()):
         print(f"  {group} / {name}: {sorted(pids, key=str)}")
+    if table:
+        # Per id, as one row of `NAMES` merges a value and a slot field: the
+        # records matched and contradicted on the R2025 models and on Snowdon.
+        # Every id the reader names (the probe's "name", from `NAMES`),
+        # counted against the property of that name it matched most, on the
+        # values the reader names only: the export writes no other. A value
+        # and a slot field of one id are counted together.
+        merged = collections.defaultdict(lambda: {"r2025": [0, 0], "snowdon": [0, 0], "names": set()})
+        for pid, names in reader_name_of.items():
+            number = int(str(pid).partition("/")[0])
+            name = names.most_common(1)[0][0]
+            props = collections.Counter()
+            for (_, _, _, _, _, outcomes), is_named in zip(observations[pid], reader_named[pid]):
+                for prop, hit in outcomes.items():
+                    if is_named and prop[1] == name and hit:
+                        props[prop] += 1
+            if not props:
+                continue
+            prop = props.most_common(1)[0][0]
+            m = merged[number]
+            m["names"].add(name)
+            for (model_name, _, _, _, _, outcomes), is_named in zip(observations[pid],
+                                                                    reader_named[pid]):
+                if not is_named or prop not in outcomes:
+                    continue
+                m[group_of(model_name)][0 if outcomes[prop] else 1] += 1
+        print("| id | name | R2025 matched | R2025 contradicted | Snowdon matched | Snowdon contradicted |")
+        print("|---|---|---:|---:|---:|---:|")
+        for number in sorted(merged, reverse=True):
+            m = merged[number]
+            print(f"| −{-number} | {' / '.join(sorted(m['names']))} | {m['r2025'][0]:,} | "
+                  f"{m['r2025'][1]:,} | {m['snowdon'][0]:,} | {m['snowdon'][1]:,} |")
     if rust:
         # One row per id: a value read and a slot field of one id must agree
         # on the name; the slot field, where one was named, is kept.

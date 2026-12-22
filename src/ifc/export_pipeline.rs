@@ -954,11 +954,12 @@ fn run_export_steps(
     }
 
     if options.revit_property_sets {
-        match super::revit_property_sets::attach(rf, &mut model) {
-            Ok(report) => {
+        match super::revit_property_sets::attach_counting_local_only(rf, &mut model) {
+            Ok((report, local_only_values)) => {
                 // The sets are entities of the model: the counts follow them,
                 // as after every other step that changes the model.
                 recount_exported(&mut diagnostics, &model);
+                diagnostics.revit_property_sets_local_only_values = Some(local_only_values);
                 notes.push(ExportNote::RevitPropertySets {
                     elements: report.elements,
                     types: report.types,
