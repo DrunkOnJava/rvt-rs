@@ -51,9 +51,8 @@ const SAME_VOLUME: f64 = 1e-3;
 /// How low, feet, a stretch of a wall may be and not be drawn on its own.
 const LOWEST_STRETCH_FEET: f64 = 1e-3;
 
-/// How far short of a wall's square end an opening may stop and still take it, and
-/// how far past the opening a layer goes on to be cut there, feet.
-const END_TAKEN_FEET: f64 = 0.02;
+/// How far short of a wall's faces an opening may stop and still go through it, feet.
+const THROUGH_FEET: f64 = 0.02;
 
 /// The most columns one wall is cut at, and the most lines its outline is read on
 /// along each axis: a wall with more is left as it is.
@@ -122,7 +121,8 @@ pub(super) fn cut_walls_at_columns(model: &mut IfcModel, pairs: &BTreeMap<u32, V
 
 /// Where an opening takes the whole end of a wall that stops at another, and whose
 /// layers go on to the other's, end them at the opening over its height. Returns how
-/// many walls changed.
+/// many walls changed. An opening that leaves a sliver of the square end, 0.013 ft on
+/// the BIM4LCA timber housing, leaves the layers too, as in Revit's export.
 pub(super) fn end_layers_at_openings(model: &mut IfcModel) -> usize {
     let layered: Vec<usize> = model
         .entities
@@ -283,7 +283,7 @@ fn past_openings(
     let mut out = Vec::new();
     for [x, y, up] in openings.iter().filter_map(OpeningPrism::upright_box) {
         let (run, width) = if along == 0 { (x, y) } else { (y, x) };
-        if width[0] > sides[0] + END_TAKEN_FEET || width[1] < sides[1] - END_TAKEN_FEET {
+        if width[0] > sides[0] + THROUGH_FEET || width[1] < sides[1] - THROUGH_FEET {
             continue;
         }
         let beyond = |from: f64, to: f64| {
@@ -299,16 +299,16 @@ fn past_openings(
             out.push((id, rect, up[0], up[1]));
         };
         if stops[1]
-            && run[1] >= square[1] - END_TAKEN_FEET
+            && run[1] >= square[1] - SAME_LINE_FEET
             && run[0] < square[1]
-            && ends[1] - run[1] > END_TAKEN_FEET
+            && ends[1] - run[1] > SAME_LINE_FEET
         {
             push(beyond(run[1], ends[1] + 1.0));
         }
         if stops[0]
-            && run[0] <= square[0] + END_TAKEN_FEET
+            && run[0] <= square[0] + SAME_LINE_FEET
             && run[1] > square[0]
-            && run[0] - ends[0] > END_TAKEN_FEET
+            && run[0] - ends[0] > SAME_LINE_FEET
         {
             push(beyond(ends[0] - 1.0, run[0]));
         }
