@@ -111,7 +111,8 @@ pub struct TypedProductionAppend {
     /// [`CUT_LOOP_SIZE_PROPERTIES`], [`CUT_SOLID_SIZE_PROPERTIES`],
     /// [`INSTANCE_BOX_SIZE_PROPERTIES`], [`SYMBOL_WIRE_WIDTH_PROPERTY`] and,
     /// for a property its parameters name in an opening's set,
-    /// [`CUTTER_OPENING_PROPERTY_PREFIX`].
+    /// [`CUTTER_OPENING_PROPERTY_PREFIX`]. And what says which room a family
+    /// instance is in (`contain_in_spaces`).
     pub record_handoffs: BTreeMap<usize, Vec<Property>>,
     /// The joins between two connectors that the writer leaves out because a
     /// connector of either end is named with two partners and the two sides'
@@ -1395,6 +1396,19 @@ pub fn append_typed_production_elements(
             void_bodies.clear();
             held_body = None;
             solid_shape = None;
+        }
+        if policy.include_geometry {
+            record_handoffs.extend(decoded.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::ElementId { id, .. }
+                    if name == crate::partition_schema_mvp::ROOM_ID_FIELD =>
+                {
+                    Some(Property {
+                        name: ROOM_ID_HANDOFF.into(),
+                        value: PropertyValue::Integer(i64::from(*id)),
+                    })
+                }
+                _ => None,
+            }));
         }
         // #1600 (RE-378): a wall whose edited elevation profile closes below
         // its record box ends at the profile's highest point. Before the
@@ -5245,219 +5259,66 @@ fn pipe_invert_height(fields: &[(String, InstanceField)]) -> Option<f64> {
     Some(start[2] - inner / 2.0)
 }
 
-/// The entities a room's space contains in Revit's export: on RE1
-/// Architecture its furniture, sanitary terminals and equipment written as
-/// proxies, and no wall, door, slab, covering or curtain wall. On the
-/// BIM4LCA office (#792) Revit's export also puts its waste, fire
-/// suppression and air terminals and electric appliances in their rooms'
-/// spaces. RE-352: and Revit's IFC4 export of Autodesk's 2018 `rac_basic`
-/// contains its 3 system furniture elements in a space (3 of 3).
-// Tracker: B63.
-const ROOM_CONTENT_TYPES: [&str; 9] = [
-    "IFCFURNITURE",
-    "IFCSANITARYTERMINAL",
-    "IFCFLOWTERMINAL",
-    "IFCBUILDINGELEMENTPROXY",
-    "IFCWASTETERMINAL",
-    "IFCFIRESUPPRESSIONTERMINAL",
-    "IFCAIRTERMINAL",
-    "IFCELECTRICAPPLIANCE",
-    "IFCSYSTEMFURNITUREELEMENT",
+/// Hand-off naming the room or the MEP space an element is in (`ROOM_ID_FIELD`).
+const ROOM_ID_HANDOFF: &str = "RoomElementId";
+
+/// The entities that Revit's exports never contain in a room (RE-551). A family written as one
+/// of these, such as a wall ladder as `IfcStair`, goes through that entity's own export, and only
+/// the general one asks for the family's room (revit-ifc, `FamilyInstanceExporter`).
+const NEVER_IN_A_ROOM: [&str; 13] = [
+    "IFCBEAM",
+    "IFCCOLUMN",
+    "IFCCOVERING",
+    "IFCDOOR",
+    "IFCMEMBER",
+    "IFCPLATE",
+    "IFCRAILING",
+    "IFCRAMP",
+    "IFCROOF",
+    "IFCSLAB",
+    "IFCSTAIR",
+    "IFCWALL",
+    "IFCWINDOW",
 ];
 
-/// A closed plan loop, model feet.
-type PlanLoop = Vec<(f64, f64)>;
-
-/// The outline vertices [`contain_in_spaces`] may walk in all. A storey of
-/// 1,000 rooms of 20 vertices under 10,000 pieces of furniture takes 2e8 at
-/// most, every room tested for every piece; past this a crafted file is
-/// stacking spaces to hang the export (#1845).
-const SPACE_CONTAINMENT_BUDGET: usize = 1_000_000_000;
-
-/// A space's plan outline and voids in model coordinates: its body's profile
-/// moved to its placement.
-fn space_plan_outline(
-    location: &[f64; 3],
-    rotation: f64,
-    extrusion: &Extrusion,
-) -> Option<(PlanLoop, Vec<PlanLoop>)> {
-    let (sin, cos) = rotation.sin_cos();
-    let place = |ring: &[(f64, f64)]| -> PlanLoop {
-        ring.iter()
-            .map(|(x, y)| {
-                (
-                    location[0] + x * cos - y * sin,
-                    location[1] + x * sin + y * cos,
-                )
-            })
-            .collect()
-    };
-    match &extrusion.profile_override {
-        Some(entities::ProfileDef::ArbitraryClosed { points }) => Some((place(points), Vec::new())),
-        Some(entities::ProfileDef::ArbitraryWithVoids { points, voids }) => Some((
-            place(points),
-            voids.iter().map(|ring| place(ring)).collect(),
-        )),
-        None => {
-            let (w, d) = (extrusion.width_feet / 2.0, extrusion.depth_feet / 2.0);
-            Some((place(&[(-w, -d), (w, -d), (w, d), (-w, d)]), Vec::new()))
-        }
-        // An Area with arcs: its outline tessellated, which a point test takes.
-        Some(
-            entities::ProfileDef::IndexedPolyCurve { .. }
-            | entities::ProfileDef::IndexedPolyCurveWithVoids { .. },
-        ) => {
-            let (outer, holes) = super::body_geometry::extrusion_rings(extrusion)?;
-            Some((
-                place(&outer),
-                holes.iter().map(|ring| place(ring)).collect(),
-            ))
-        }
-        Some(_) => None,
-    }
-}
-
-/// Contain each room's furniture, fixtures and equipment in its space, as
-/// Revit's export does: a family instance written as one of
-/// [`ROOM_CONTENT_TYPES`], hosted by nothing, whose location lies in the plan
-/// outline of a space on its storey, or, where it lies in none, whose plan box
-/// overlaps exactly one, as a cabinet recessed into a room's wall does (RE1
-/// Architecture's 375441, 0.08 ft outside its room). Everything else stays in
-/// its storey.
-///
-/// Before Revit 2024 no room contains anything. On a contributor's Revit 2019
-/// project an element's location alone puts 1,927 in a room: 1,037 in the one
-/// Revit's own export has them in, 313 in another, 296 of those on another
-/// storey, and 577 that Revit leaves on their storey (#2430). A wrong room is
-/// worse than none.
+/// Contain each family instance in the room or MEP space it is in ([`ROOM_ID_HANDOFF`]), as
+/// Revit's exports do (RE-551), where that is exported. A part of an aggregate stays with its
+/// whole, and an entity of [`NEVER_IN_A_ROOM`] on its storey. So does one that's an `IfcSpace`
+/// itself (#763), where Revit's exports have it in the room: IFC contains no space in another
+/// (SPS002, SPS007).
 // Tracker: B63.
-pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>, release: Option<u32>) {
-    use crate::element_record_plan_profiles::inside;
-    if release.is_some_and(|release| release < 2024) {
-        return;
-    }
-    let is_family_instance = |set: &Option<PropertySet>| {
-        set.as_ref().is_some_and(|set| {
-            set.properties.iter().any(|p| {
-                p.name == "RevitClass"
-                    && matches!(&p.value, PropertyValue::Text(class) if class == "FamilyInstance")
-            })
+pub(super) fn contain_in_spaces(
+    entities: &mut Vec<entities::IfcEntity>,
+    handoffs: &BTreeMap<usize, Vec<Property>>,
+) {
+    let spaces: BTreeMap<i64, usize> = entities
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entity)| match entity {
+            entities::IfcEntity::BuildingElement {
+                ifc_type,
+                type_guid: Some(id),
+                ..
+            } if ifc_type == "IFCSPACE" => Some((id.parse().ok()?, index)),
+            _ => None,
         })
-    };
-    // #1437: an Area is what its kind says, taken from its class, and not one
-    // of the outline sources an earlier release happened to give Areas. RE-528:
-    // Revit's exports do put elements in MEP spaces, some where a room lies in
-    // the same place; which of the two they choose is not measured.
-    let is_area_or_mep_space = |set: &Option<PropertySet>| {
-        set.as_ref().is_some_and(|set| {
-            set.properties.iter().any(|p| {
-                p.name == SPACE_KIND_PROPERTY
-                    && matches!(&p.value, PropertyValue::Text(kind)
-                        if kind == SPACE_KIND_AREA || kind == SPACE_KIND_MEP_SPACE)
-            })
-        })
-    };
-    let mut spaces = Vec::new();
-    for (index, entity) in entities.iter().enumerate() {
-        let entities::IfcEntity::BuildingElement {
-            ifc_type,
-            storey_index: Some(storey),
-            location_feet: Some(location),
-            rotation_radians,
-            extrusion: Some(extrusion),
-            property_set,
-            ..
-        } = entity
-        else {
-            continue;
-        };
-        // #763: a family instance written as a space holds nothing; the
-        // furniture around it stays in its room. RE-317: nor does an Area,
-        // which Revit's export draws over its rooms.
-        if ifc_type != "IFCSPACE"
-            || is_family_instance(property_set)
-            || is_area_or_mep_space(property_set)
-        {
-            continue;
-        }
-        if let Some((outer, voids)) =
-            space_plan_outline(location, rotation_radians.unwrap_or(0.0), extrusion)
-        {
-            spaces.push((index, *storey, outer, voids));
-        }
-    }
-    // Each storey's spaces, in order: each content looked through every space
-    // of the model for its storey's (#1845).
-    let mut storey_spaces: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for (at, (_, storey, ..)) in spaces.iter().enumerate() {
-        storey_spaces.entry(*storey).or_default().push(at);
-    }
-    // The outline vertices the pass's tests have walked: a crafted file can
-    // stack every space on one storey under every content, contents × spaces
-    // × vertices with no end. Past the budget nothing is contained in a
-    // space, and each content stays in its storey.
-    let work = std::cell::Cell::new(0usize);
+        .collect();
+    let are_spaces: std::collections::BTreeSet<usize> = spaces.values().copied().collect();
+    let parts = super::step_writer::aggregate_wholes(entities);
     let mut contents: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for (index, entity) in entities.iter().enumerate() {
-        if work.get() > SPACE_CONTAINMENT_BUDGET {
-            crate::budget::stopped("space_containment");
-            return;
-        }
-        let entities::IfcEntity::BuildingElement {
-            ifc_type,
-            storey_index: Some(storey),
-            location_feet: Some(location),
-            rotation_radians,
-            extrusion,
-            host_element_index: None,
-            property_set,
-            ..
-        } = entity
-        else {
-            continue;
-        };
-        if !ROOM_CONTENT_TYPES.contains(&ifc_type.as_str()) || !is_family_instance(property_set) {
-            continue;
-        }
-        let holds = |outer: &PlanLoop, voids: &[PlanLoop], point: (f64, f64)| {
-            let vertices = outer.len() + voids.iter().map(|ring| ring.len()).sum::<usize>();
-            work.set(work.get().saturating_add(vertices));
-            inside(outer, point) && !voids.iter().any(|ring| inside(ring, point))
-        };
-        let point = (location[0], location[1]);
-        let on_storey = || {
-            storey_spaces
-                .get(storey)
-                .into_iter()
-                .flatten()
-                .map(|&at| &spaces[at])
-        };
-        let mut space = on_storey()
-            .find(|(_, _, outer, voids)| holds(outer, voids, point))
-            .map(|(space, ..)| *space);
-        if space.is_none() {
-            let plan_box = extrusion
-                .as_ref()
-                .filter(|body| body.profile_override.is_none())
-                .and_then(|body| {
-                    space_plan_outline(location, rotation_radians.unwrap_or(0.0), body)
-                })
-                .map(|(outline, _)| outline);
-            if let Some(plan_box) = plan_box {
-                let overlapping: Vec<usize> = on_storey()
-                    .filter(|(_, _, outer, voids)| {
-                        plan_box.iter().any(|&corner| holds(outer, voids, corner))
-                            || outer.iter().any(|&vertex| inside(&plan_box, vertex))
-                    })
-                    .map(|(space, ..)| *space)
-                    .collect();
-                if let [only] = overlapping[..] {
-                    space = Some(only);
-                }
-            }
-        }
-        if let Some(space) = space {
-            contents.entry(space).or_default().push(index);
+    for (index, facts) in handoffs {
+        let space = facts.iter().find_map(|fact| match &fact.value {
+            PropertyValue::Integer(id) if fact.name == ROOM_ID_HANDOFF => spaces.get(id),
+            _ => None,
+        });
+        let never = matches!(
+            entities.get(*index),
+            Some(entities::IfcEntity::BuildingElement { ifc_type, .. })
+                if NEVER_IN_A_ROOM.contains(&ifc_type.as_str())
+        );
+        let apart = never || parts.contains_key(index) || are_spaces.contains(index);
+        if let Some(space) = space.filter(|_| !apart) {
+            contents.entry(*space).or_default().push(*index);
         }
     }
     for (space, elements) in contents {

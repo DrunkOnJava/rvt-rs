@@ -66,6 +66,9 @@ pub const CLASS_TAG_FIELD: &str = "m_class_tag";
 /// Field carrying the name of that class in the file's own schema (RE-76).
 pub const REVIT_CLASS_FIELD: &str = "m_revit_class";
 
+/// Field naming the room, or the MEP space, a family instance is in (RE-551).
+pub const ROOM_ID_FIELD: &str = "m_in_room";
+
 /// Field carrying a Structural Foundations element's class from its native
 /// record (`ContFooting` or `FamilyInstance`), on a save of 2015 to 2023 whose
 /// element records name no class (#2281); read only where

@@ -43,6 +43,7 @@ mod assemblies;
 mod curtain;
 mod fields;
 mod framing;
+mod instance_rooms;
 mod layers;
 mod levels;
 mod materials;
@@ -67,6 +68,7 @@ use assemblies::*;
 pub use curtain::*;
 pub use fields::*;
 pub use framing::*;
+use instance_rooms::*;
 pub use layers::*;
 pub use levels::*;
 pub use materials::*;
@@ -471,6 +473,8 @@ pub fn recover_partition_schema_mvp(
                 attach_revit_classes(&classes, elements);
             }
         }
+        // --- The room each family instance is in (RE-551) ---
+        attach_instance_rooms(rf, &out.rooms, &mut out.products);
         return Ok(out);
     }
 
@@ -1287,6 +1291,9 @@ pub fn recover_partition_schema_mvp(
         revit_version,
         out.slabs.iter_mut().chain(out.products.iter_mut()),
     );
+    // --- The room each family instance is in, by its family where that has a room
+    // calculation point, so after every type is attached (RE-551) ---
+    attach_instance_rooms(rf, &out.rooms, &mut out.products);
     rf.report_recovery_section(RECOVERY_SECTIONS, RECOVERY_SECTIONS);
     Ok(out)
 }

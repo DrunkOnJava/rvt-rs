@@ -79,6 +79,7 @@
 //! - [`native_grids`]: A project's grid lines: each one's name, its line in plan and how far up and down it reaches (RE-539)
 //! - [`native_index`]: Native project identities and creation-episode UniqueIds
 //! - [`native_instance_materials`]: The materials a family instance's own parameters give it (RE-200, #355)
+//! - [`native_instance_rooms`]: The room Revit has a family instance in, stored or by a point (RE-551)
 //! - [`native_instance_types`]: The type and family of a Revit 2015 to 2023 family instance, from its own native record and the symbol and family records it names (RE-477, #1603)
 //! - [`native_metadata`]: Lossless projections of selected saved metadata from a complete native graph
 //! - [`native_mullion_hosts`]: Which curtain mullions Revit's export draws as an extrusion of their section (RE-243)
@@ -148,6 +149,7 @@ pub mod native_graphics_traversal;
 pub mod native_grids;
 pub mod native_index;
 pub mod native_instance_materials;
+pub mod native_instance_rooms;
 pub mod native_instance_types;
 pub(crate) mod native_json;
 pub mod native_metadata;
