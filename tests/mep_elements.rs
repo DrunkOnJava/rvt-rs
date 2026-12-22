@@ -170,9 +170,10 @@ fn rme_basic_2023_systems_are_revits() {
             .iter()
             .any(|line| { line.contains("('2g3pwqJVH2Q89NwiSLsbmX',") && line.contains(supply) })
     );
-    // Each holds its elements and, but for a circuit, its ports.
+    // Each holds its elements and, but for a circuit, its ports. The other groups are the
+    // 51 zones of RE-541.
     let groups = lines(step, "IFCRELASSIGNSTOGROUP", "");
-    assert_eq!(groups.len(), 238);
+    assert_eq!(groups.len(), 238 + 51);
 }
 
 #[test]
