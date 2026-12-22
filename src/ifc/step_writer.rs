@@ -4895,8 +4895,10 @@ impl StepWriter<'_> {
                         .filter_map(|port| ports.get(port))
                         .map(|port| format!("#{port}")),
                 );
+                // `IfcDistributionSystem` and a port share one enumeration.
                 let predefined = predefined_type
                     .as_deref()
+                    .and_then(|value| step_enum_of(value, &PORT_SYSTEM_TYPES))
                     .map_or_else(|| "$".into(), |value| format!(".{value}."));
                 self.emit_entity(
                     system,
