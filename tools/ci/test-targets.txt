@@ -71,6 +71,7 @@
 # matrix on every OS, and again in Corpus health on Einhoven), and
 # tools/check-local.sh runs `cargo test -p rvt-rs-mcp`.
 
+hardening cut_short_files corpus=samples
 hardening fuzz_regressions
 hardening history_hardening
 hardening opening_cut_limits
@@ -110,6 +111,7 @@ real      element_records_2025             corpus=project
 real      export_decisions_counts          corpus=project,nordic needs:project=project_corpus_ needs:nordic=nordic_office_
 real      family_2014_extrusions           corpus=family-2014
 real      family_blends                    corpus=none,family-blend needs:family-blend=blends_agree_with_their_saved_meshes
+real      family_types                     corpus=samples
 real      family_instance_ports            corpus=project
 real      fitting_nominal_diameter         corpus=project
 real      gltf_opening_cuts                corpus=project

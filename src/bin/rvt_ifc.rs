@@ -53,9 +53,10 @@ impl From<CliExportQualityMode> for ExportQualityMode {
         rvt-ifc model.rvt --phase \"Working Drawings\"   export that phase exactly, not the last\n\n\
         SOURCE_DATE_EPOCH (Unix seconds) sets the time the IFC header and owner\n\
         history record, so two exports of the same file are the same bytes.\n\n\
-        Exit status 3: a resource limit kept part of the file from being read, so\n\
-        no IFC was written (the diagnostics sidecar, if asked for, lists the\n\
-        streams). Re-run with --large-model, or --allow-partial to write it anyway.\n\
+        Exit status 3: part of the file was not read, over a resource limit or\n\
+        because the file is cut short, so no IFC was written (the diagnostics\n\
+        sidecar, if asked for, lists the streams). Re-run with --large-model for\n\
+        the first, or --allow-partial to write it anyway.\n\
         A reader that stopped at its work budget is a warning: the IFC is written."
 )]
 struct Args {

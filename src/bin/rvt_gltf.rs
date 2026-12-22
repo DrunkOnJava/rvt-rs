@@ -32,10 +32,10 @@ use std::process::ExitCode;
     after_help = "Examples:\n  \
         rvt-gltf model.rvt                      writes model.glb next to the input\n  \
         rvt-gltf model.rvt -o viewer/model.glb --verbose\n\n\
-        Exit status 3: a resource limit kept part of the file from being read, so\n\
-        no glb was written. Re-run with --large-model, or --allow-partial to write\n\
-        it anyway. A reader that stopped at its work budget is a warning: the glb\n\
-        is written."
+        Exit status 3: part of the file was not read, over a resource limit or\n\
+        because the file is cut short, so no glb was written. Re-run with\n\
+        --large-model for the first, or --allow-partial to write it anyway. A\n\
+        reader that stopped at its work budget is a warning: the glb is written."
 )]
 struct Cli {
     /// Revit file to convert (.rvt / .rfa / .rte / .rft).
