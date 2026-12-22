@@ -331,7 +331,9 @@ enum ElementTail {
 /// subtype in IFC4.
 fn element_tail_for(ifc_upper: &str) -> ElementTail {
     match ifc_upper {
-        "IFCFURNISHINGELEMENT" | "IFCFLOWCONTROLLER" | "IFCFLOWSEGMENT" => ElementTail::Tag,
+        "IFCFURNISHINGELEMENT" | "IFCFLOWCONTROLLER" | "IFCFLOWSEGMENT" | "IFCFLOWTERMINAL" => {
+            ElementTail::Tag
+        }
         "IFCDOOR" | "IFCWINDOW" => ElementTail::Opening,
         "IFCSPACE" => ElementTail::Space,
         "IFCREINFORCINGBAR" => ElementTail::ReinforcingBar,
@@ -348,8 +350,21 @@ const PORT_FLOW_DIRECTIONS: [&str; 4] = ["SOURCE", "SINK", "SOURCEANDSINK", "NOT
 /// `PredefinedType` is written with (#828).
 const PORT_TYPES: [&str; 5] = ["CABLE", "CABLECARRIER", "DUCT", "PIPE", "NOTDEFINED"];
 /// The values of IFC4's `IfcDistributionSystemEnum` a port's `SystemType`
-/// is written with (RE-371).
-const PORT_SYSTEM_TYPES: [&str; 3] = ["VENTILATION", "EXHAUST", "HEATING"];
+/// is written with (RE-371, RE-526, RE-530).
+const PORT_SYSTEM_TYPES: [&str; 12] = [
+    "VENTILATION",
+    "EXHAUST",
+    "HEATING",
+    "CONVEYING",
+    "ELECTRICAL",
+    "DATA",
+    "SEWAGE",
+    "DOMESTICHOTWATER",
+    "DOMESTICCOLDWATER",
+    "FIREPROTECTION",
+    "USERDEFINED",
+    "NOTDEFINED",
+];
 
 /// `raw` as a token of `allowed`, an IFC4 enumeration, or `None`.
 fn step_enum_of(raw: &str, allowed: &[&str]) -> Option<String> {
@@ -390,6 +405,11 @@ fn type_entity_for(ifc_upper: &str, predefined: Option<&str>) -> Option<(String,
     if ifc_upper == "IFCFLOWSEGMENT" {
         return Some(("IFCPIPESEGMENTTYPE".to_string(), ".GUTTER.".to_string()));
     }
+    // RE-531: and the one `IfcFlowTerminal` a plumbing fixture, which it types by an
+    // entity with no attribute after `ElementType`.
+    if ifc_upper == "IFCFLOWTERMINAL" {
+        return Some(("IFCDISTRIBUTIONELEMENTTYPE".to_string(), String::new()));
+    }
     let pt = format!(
         ".{}.",
         predefined
@@ -428,6 +448,9 @@ fn type_entity_for(ifc_upper: &str, predefined: Option<&str>) -> Option<(String,
         | "IFCSANITARYTERMINAL"
         | "IFCWASTETERMINAL"
         | "IFCFIRESUPPRESSIONTERMINAL"
+        | "IFCCABLECARRIERSEGMENT"
+        | "IFCCABLECARRIERFITTING"
+        | "IFCVALVE"
         | "IFCSOLARDEVICE"
         | "IFCTRANSPORTELEMENT"
         | "IFCGEOGRAPHICELEMENT" => pt,
@@ -810,8 +833,12 @@ fn revit_ifc_type_entity_name(step_name: &str) -> Option<&'static str> {
         "IFCPIPEFITTINGTYPE" => "IfcPipeFittingType",
         "IFCPIPESEGMENTTYPE" => "IfcPipeSegmentType",
         "IFCSANITARYTERMINALTYPE" => "IfcSanitaryTerminalType",
+        "IFCDISTRIBUTIONELEMENTTYPE" => "IfcDistributionElementType",
         "IFCWASTETERMINALTYPE" => "IfcWasteTerminalType",
         "IFCFIRESUPPRESSIONTERMINALTYPE" => "IfcFireSuppressionTerminalType",
+        "IFCCABLECARRIERSEGMENTTYPE" => "IfcCableCarrierSegmentType",
+        "IFCCABLECARRIERFITTINGTYPE" => "IfcCableCarrierFittingType",
+        "IFCVALVETYPE" => "IfcValveType",
         "IFCSOLARDEVICETYPE" => "IfcSolarDeviceType",
         "IFCTRANSPORTELEMENTTYPE" => "IfcTransportElementType",
         "IFCGEOGRAPHICELEMENTTYPE" => "IfcGeographicElementType",
@@ -5045,11 +5072,16 @@ impl StepWriter<'_> {
             } else {
                 format!("'{tag}'")
             };
+            let tail = if tail.is_empty() {
+                String::new()
+            } else {
+                format!(",{tail}")
+            };
             let type_el_id = self.id();
             self.emit_entity(
                 type_el_id,
                 format!(
-                    "{entity_name}('{type_gid}',#{owner_hist},{},$,$,({}),$,{tag_text},{element_type},{tail})",
+                    "{entity_name}('{type_gid}',#{owner_hist},{},$,$,({}),$,{tag_text},{element_type}{tail})",
                     quoted_or_dollar(&escape(name)),
                     set_ids.join(","),
                 ),

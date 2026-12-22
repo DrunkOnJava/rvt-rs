@@ -1805,6 +1805,7 @@ const IFC_ENTITY_NAMES = [
   'IfcStairFlight',
   'IfcSystemFurnitureElement',
   'IfcTransportElement',
+  'IfcValve',
   'IfcWall',
   'IfcWallStandardCase',
   'IfcWindow',

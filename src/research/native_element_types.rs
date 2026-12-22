@@ -1,5 +1,5 @@
-//! The type a pipe, wall sweep, ramp, Level or wall foundation names in its own
-//! native record (RE-240, RE-275, #2318).
+//! The type a pipe, conduit, cable tray, flexible duct, wall sweep, ramp, Level or
+//! wall foundation names in its own native record (RE-240, RE-275, #2318, RE-526).
 //!
 //! A pipe's `RbsPipeCurve` record names its type in `m_idType`, a wall
 //! sweep's `WallSweep` record in `m_typeId` and a ramp's `Ramp` record in
@@ -13,15 +13,30 @@
 //! holds: on Autodesk's `rst_basic` saves of 2024 to 2027 all 4 wall
 //! foundations name type 85113, `Bearing Footing - 900 x 300`, Revit's type in
 //! its 24.3 and 26.5 exports of the 2024 save (#2318).
+//!
+//! A conduit, a cable tray and a flexible duct name theirs as a pipe does
+//! (RE-526): on Autodesk's `rme_advanced` (2015, 2019 and 2024 saves) all 19, 17
+//! and 113 name Revit's type. The type's record says which system family it is
+//! of: `m_bWithFitting` on a conduit's and a tray's, its one sweep profile on a
+//! flexible duct's.
 
+use crate::native_duct_shapes::DuctShape;
 use crate::native_json::{agree, element_id};
 use crate::{RevitFile, native_document};
 use std::collections::BTreeMap;
 
 /// For each decoded class read here: the element's record class, the member
 /// naming its type, and the type's record class.
-const KINDS: [(&str, &str, &str, &str); 5] = [
+const KINDS: [(&str, &str, &str, &str); 8] = [
     ("Pipe", "RbsPipeCurve", "m_idType", "RbsPipeType"),
+    ("Conduit", "RbsConduitCurve", "m_idType", "RbsConduitType"),
+    ("CableTray", "CableTray", "m_idType", "RbsCableTrayType"),
+    (
+        "FlexDuct",
+        "RbsFlexDuctCurve",
+        "m_idType",
+        "AbsFlexDuctType",
+    ),
     ("WallSweep", "WallSweep", "m_typeId", "CorniceAttr"),
     ("Ramp", "Ramp", "m_rampAttrId", "RampAttributes"),
     ("Level", "Level", "m_attrId", "LevelAttributes"),
@@ -34,6 +49,46 @@ const KINDS: [(&str, &str, &str, &str); 5] = [
         "ContFootingType",
     ),
 ];
+
+/// The type an element's own record names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SystemType {
+    pub id: u64,
+    pub name: String,
+    /// The system family Revit names it by, where the type's record tells one
+    /// of several.
+    pub family: Option<&'static str>,
+}
+
+/// The system family of a conduit, cable tray or flexible duct type, from its
+/// record (RE-526). Named as Revit's own exports name them: 530 conduits of
+/// Snowdon Towers Electrical and 19 of `rme_advanced`, of both kinds, the
+/// latter's 17 trays with fittings, and 144 round flexible ducts. A tray without
+/// fittings and a flexible duct of another shape are in no export measured.
+fn family_of_type(
+    graph: &crate::native_parameters::ObjectGraph,
+    class: &str,
+) -> Option<&'static str> {
+    let with_fittings = graph
+        .objects
+        .first()
+        .and_then(|root| root.fields.get("m_bWithFitting"))
+        .and_then(crate::graph_value::Fv::as_bool);
+    match (class, with_fittings) {
+        ("RbsConduitType", Some(true)) => Some("Conduit with Fittings"),
+        ("RbsConduitType", Some(false)) => Some("Conduit without Fittings"),
+        ("RbsCableTrayType", Some(true)) => Some("Cable Tray with Fittings"),
+        ("AbsFlexDuctType", _) => {
+            let mut shapes = graph
+                .objects
+                .iter()
+                .filter_map(|object| DuctShape::of_profile(&object.class_name));
+            (shapes.next() == Some(DuctShape::Round) && shapes.next().is_none())
+                .then_some("Flex Duct Round")
+        }
+        _ => None,
+    }
+}
 
 /// Whether [`system_type_names`] reads elements of decoded class `class`.
 pub fn reads_class(class: &str) -> bool {
@@ -58,6 +113,18 @@ pub fn system_type_names_in(
     elements: &BTreeMap<u64, String>,
     releases: std::ops::RangeInclusive<u32>,
 ) -> anyhow::Result<BTreeMap<u64, (u64, String)>> {
+    Ok(system_types_in(rf, elements, releases)?
+        .into_iter()
+        .map(|(element, named)| (element, (named.id, named.name)))
+        .collect())
+}
+
+/// [`system_type_names_in`] with each type's system family.
+pub fn system_types_in(
+    rf: &mut RevitFile,
+    elements: &BTreeMap<u64, String>,
+    releases: std::ops::RangeInclusive<u32>,
+) -> anyhow::Result<BTreeMap<u64, SystemType>> {
     if elements.is_empty() {
         return Ok(BTreeMap::new());
     }
@@ -68,7 +135,8 @@ pub fn system_type_names_in(
         ..native_document::Options::default()
     };
     let mut types: BTreeMap<u64, Option<(u64, &'static str)>> = BTreeMap::new();
-    let mut names: BTreeMap<u64, Option<(String, &'static str)>> = BTreeMap::new();
+    type Named = (String, Option<&'static str>, &'static str);
+    let mut names: BTreeMap<u64, Option<Named>> = BTreeMap::new();
     native_document::extract_graphs(rf, &options, |record| {
         let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
         else {
@@ -83,7 +151,7 @@ pub fn system_type_names_in(
                 .and_then(|object| object.fields.get("m_name"))
                 .and_then(crate::graph_value::Fv::as_str)
                 .filter(|name| !name.is_empty())
-                .map(|name| (name.to_string(), kind.3));
+                .map(|name| (name.to_string(), family_of_type(graph, class), kind.3));
             agree(&mut names, id, name);
         }
         let Some(kind) = elements.get(&id).and_then(|decoded| {
@@ -106,8 +174,15 @@ pub fn system_type_names_in(
         .into_iter()
         .filter_map(|(element, named)| {
             let (type_id, type_class) = named?;
-            let (name, class) = names.get(&type_id)?.as_ref()?;
-            (*class == type_class).then(|| (element, (type_id, name.clone())))
+            let (name, family, class) = names.get(&type_id)?.as_ref()?;
+            (*class == type_class).then(|| {
+                let named = SystemType {
+                    id: type_id,
+                    name: name.clone(),
+                    family: *family,
+                };
+                (element, named)
+            })
         })
         .collect())
 }

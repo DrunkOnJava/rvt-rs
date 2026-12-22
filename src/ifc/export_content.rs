@@ -28,6 +28,7 @@ use crate::geometry::{
     recover_door_host, recover_floor_boundary, recover_level_elevation,
     recover_wall_location_curve_from_wall, recover_window_host,
 };
+use crate::native_connectors::{CABLE_CARRIER_PORT, CABLE_CARRIER_SYSTEM};
 use crate::partition_area_boundaries::ArcMids;
 use crate::walker::{DecodedElement, InstanceField};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -117,6 +118,20 @@ pub struct TypedProductionAppend {
     /// lists do not settle which is real, by reason (RE-371, #1524). Counted
     /// in `exported.port_joins_left_out`.
     pub port_joins_left_out: BTreeMap<String, usize>,
+    /// The joins of a conduit or cable tray with equipment (RE-526), written only
+    /// where the equipment's connector has a port.
+    pub carrier_joins: std::collections::BTreeSet<CarrierJoin>,
+}
+
+/// One end of a join between two connectors: its element's entity, ElementId and
+/// connector index.
+pub type ConnectorEnd = (usize, u32, u32);
+
+/// A conduit or cable tray joined to an element that is not one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CarrierJoin {
+    pub carrier: ConnectorEnd,
+    pub equipment: ConnectorEnd,
 }
 
 /// What a quality mode allows the document exporter to emit.
@@ -227,6 +242,9 @@ pub(crate) fn is_distribution_element(ifc_type: &str) -> bool {
                 | "IFCLIGHTFIXTURE"
                 | "IFCELECTRICAPPLIANCE"
                 | "IFCALARM"
+                | "IFCVALVE"
+                | "IFCCABLECARRIERSEGMENT"
+                | "IFCCABLECARRIERFITTING"
         )
 }
 
@@ -1443,6 +1461,9 @@ pub fn append_typed_production_elements(
                         );
                     }
                 }
+                // A flexible duct has the same two; where they are is not read.
+                "FlexDuct" => curve_ends.push((entity_index, id, "DUCT")),
+                "Conduit" | "CableTray" => curve_ends.push((entity_index, id, CABLE_CARRIER_PORT)),
                 "Pipe" => {
                     curve_ends.push((entity_index, id, "PIPE"));
                     let flows = crate::partition_schema_mvp::pipe_flow_directions_from_fields(
@@ -2168,6 +2189,14 @@ pub fn append_typed_production_elements(
                     if ifc_type == "IFCBUILDINGELEMENTPROXY"
             )
     };
+    let is_cable_carrier = |index: usize| {
+        matches!(
+            entities.get(index),
+            Some(entities::IfcEntity::BuildingElement { ifc_type, .. })
+                if matches!(ifc_type.as_str(), "IFCCABLECARRIERSEGMENT" | "IFCCABLECARRIERFITTING")
+        )
+    };
+    let mut carriers_at_equipment: std::collections::BTreeSet<(u32, u32)> = Default::default();
     let mut connections: std::collections::BTreeSet<[(usize, u32, u32); 2]> = Default::default();
     let mut conflicting: std::collections::BTreeSet<[(usize, u32, u32); 2]> = Default::default();
     // #847: each connector's joins, read from either side's list.
@@ -2228,10 +2257,34 @@ pub fn append_typed_production_elements(
             }
             let mut ends = [(entity, id, index), (other, other_id, other_index)];
             ends.sort();
+            // RE-526: Revit's exports write a conduit's or cable tray's join with
+            // equipment, and either side's port, only where the equipment's connector
+            // is an electrical one, which is read with the instances' ports.
+            let join = match ends.map(|(element, ..)| is_cable_carrier(element)) {
+                [true, false] => Some(CarrierJoin {
+                    carrier: ends[0],
+                    equipment: ends[1],
+                }),
+                [false, true] => Some(CarrierJoin {
+                    carrier: ends[1],
+                    equipment: ends[0],
+                }),
+                _ => None,
+            };
+            if let Some(CarrierJoin {
+                carrier: (_, id, index),
+                ..
+            }) = join
+            {
+                carriers_at_equipment.insert((id, index));
+            }
             if kept((id, index)) == Some((other_id, other_index))
                 && kept((other_id, other_index)) == Some((id, index))
             {
-                connections.insert(ends);
+                match join {
+                    Some(join) => out.carrier_joins.insert(join),
+                    None => connections.insert(ends),
+                };
             } else {
                 conflicting.insert(ends);
             }
@@ -2257,9 +2310,14 @@ pub fn append_typed_production_elements(
             b_index,
         });
     }
-    // B54: both ends of every duct and pipe, joined or not.
+    // B54: both ends of every duct and pipe, joined or not, and of every conduit and
+    // cable tray but those at equipment (RE-526).
     for (element, id, kind) in curve_ends {
+        let carrier = kind == CABLE_CARRIER_PORT;
         for index in 0..2 {
+            if carrier && carriers_at_equipment.contains(&(id, index)) {
+                continue;
+            }
             let place = pipe_ends
                 .get(&element)
                 .and_then(|ends| pipe_port_point(id, index, ends, &joined));
@@ -2274,10 +2332,11 @@ pub fn append_typed_production_elements(
                     .get(&element)
                     .and_then(|flows| flows.get(&index))
                     .and_then(|&direction| crate::native_connectors::flow_direction_of(direction))
+                    .or(carrier.then_some("SOURCEANDSINK"))
                     .map(str::to_string),
                 location_feet: place.map(|(point, _)| point),
                 direction: place.map(|(_, outward)| outward),
-                system_type: None,
+                system_type: carrier.then(|| CABLE_CARRIER_SYSTEM.to_string()),
             });
         }
         for &(index, point, along) in duct_taps.get(&element).into_iter().flatten() {
@@ -2440,13 +2499,15 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
     // gutter's Level parameter are not measured: the one export that holds
     // them, Revit 2018's IFC2X3, writes no Revit parameter-group set on any
     // element. So none is written. RE-352: nor is a Furniture Systems
-    // element's: the name of its Level parameter is not measured.
+    // element's: the name of its Level parameter is not measured. RE-526: nor a
+    // pipe accessory's, plumbing equipment's or a flexible duct's.
     if matches!(
         ifc_type,
         "IFCCABLECARRIERSEGMENT" | "IFCCABLECARRIERFITTING"
-    ) || decoded.class == "Gutter"
-        || decoded.class == "FurnitureSystem"
-    {
+    ) || matches!(
+        decoded.class.as_str(),
+        "Gutter" | "FurnitureSystem" | "FlexDuct" | "PipeAccessory" | "PlumbingEquipment"
+    ) {
         return None;
     }
     let text = |wanted: &str| {
@@ -5112,9 +5173,10 @@ fn pipe_invert_height(fields: &[(String, InstanceField)]) -> Option<f64> {
 /// spaces. RE-352: and Revit's IFC4 export of Autodesk's 2018 `rac_basic`
 /// contains its 3 system furniture elements in a space (3 of 3).
 // Tracker: B63.
-const ROOM_CONTENT_TYPES: [&str; 8] = [
+const ROOM_CONTENT_TYPES: [&str; 9] = [
     "IFCFURNITURE",
     "IFCSANITARYTERMINAL",
+    "IFCFLOWTERMINAL",
     "IFCBUILDINGELEMENTPROXY",
     "IFCWASTETERMINAL",
     "IFCFIRESUPPRESSIONTERMINAL",
@@ -5194,12 +5256,15 @@ pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>) {
         })
     };
     // #1437: an Area is what its kind says, taken from its class, and not one
-    // of the outline sources an earlier release happened to give Areas.
-    let is_area = |set: &Option<PropertySet>| {
+    // of the outline sources an earlier release happened to give Areas. RE-528:
+    // Revit's exports do put elements in MEP spaces, some where a room lies in
+    // the same place; which of the two they choose is not measured.
+    let is_area_or_mep_space = |set: &Option<PropertySet>| {
         set.as_ref().is_some_and(|set| {
             set.properties.iter().any(|p| {
                 p.name == SPACE_KIND_PROPERTY
-                    && matches!(&p.value, PropertyValue::Text(kind) if kind == SPACE_KIND_AREA)
+                    && matches!(&p.value, PropertyValue::Text(kind)
+                        if kind == SPACE_KIND_AREA || kind == SPACE_KIND_MEP_SPACE)
             })
         })
     };
@@ -5220,7 +5285,10 @@ pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>) {
         // #763: a family instance written as a space holds nothing; the
         // furniture around it stays in its room. RE-317: nor does an Area,
         // which Revit's export draws over its rooms.
-        if ifc_type != "IFCSPACE" || is_family_instance(property_set) || is_area(property_set) {
+        if ifc_type != "IFCSPACE"
+            || is_family_instance(property_set)
+            || is_area_or_mep_space(property_set)
+        {
             continue;
         }
         if let Some((outer, voids)) =
@@ -5316,7 +5384,7 @@ pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>) {
 fn space_common_property_set(decoded: &DecodedElement) -> Option<PropertySet> {
     use crate::partition_schema_mvp as mvp;
     let family_space = space_by_export_value(decoded);
-    if decoded.class != "Room" && decoded.class != "Area" && !family_space {
+    if !matches!(decoded.class.as_str(), "Room" | "Space" | "Area") && !family_space {
         return None;
     }
     let text = |wanted: &str| {
@@ -8720,7 +8788,7 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
     // `IfcSpace.Name` and the name in `IfcSpace.LongName`, as Revit's own
     // exporter does; the ElementId, which an `IfcSpace` has no `Tag` for,
     // is its own property.
-    if class == "Room" {
+    if matches!(class, "Room" | "Space") {
         if let Some(id) = decoded.id {
             properties.push(Property {
                 name: ROOM_ELEMENT_ID_PROPERTY.into(),
@@ -8728,10 +8796,9 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
             });
         }
     }
-    // RE-313: a Revit Space, or a family instance written as an `IfcSpace`,
-    // is its record's box (turned with the instance where it is turned) unless
-    // a carrier drew more.
-    if class == "Space" || space_by_export_value(decoded) {
+    // RE-313: a family instance written as an `IfcSpace` is its record's box
+    // (turned with the instance where it is turned) unless a carrier drew more.
+    if space_by_export_value(decoded) {
         let resolved = properties.iter().any(|property| {
             property.name == "ProfileResolved"
                 && matches!(property.value, PropertyValue::Boolean(true))
@@ -8757,8 +8824,8 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
     }
     // RE-313, RE-316: whether the room's outline is its stored solid's (as the
     // walk reads it, or resolved from the faces up to the solid's end, exactly
-    // or approximately) or its box.
-    if class == "Room" {
+    // or approximately) or its box. RE-528: an MEP space's the same.
+    if matches!(class, "Room" | "Space") {
         let source = profile
             .is_some()
             .then(|| {

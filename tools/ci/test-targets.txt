@@ -128,6 +128,7 @@ real      level_names                      corpus=project
 real      level_parameters                 corpus=nordic local=racadvanced_level_parameters_are_revits,level_parameters_survey_are_revits
 real      level_shared_elevation           corpus=nordic
 real      mep_connections                  corpus=project
+real      mep_elements                     corpus=sample-projects
 real      mep_systems                      corpus=project
 real      native_current_records           corpus=project
 real      native_partitions_walk           corpus=samples

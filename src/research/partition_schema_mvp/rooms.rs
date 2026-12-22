@@ -2,7 +2,10 @@
 
 use super::*;
 
-/// Recover room instances from partition element records (#90, RE-29).
+/// Recover rooms and MEP spaces from partition element records (#90, RE-29,
+/// RE-528: a space's record is a room's, of another category, on
+/// `rme_basic` and `rme_advanced` the 87 spaces Revit's exports write beside
+/// the 76 rooms).
 ///
 /// `OST_Rooms` under the #211 instance rule reproduces the exported
 /// room ElementId set exactly; the number, name and host Level come
@@ -17,14 +20,16 @@ pub fn rooms_from_partition_category_records(
     revit_version: u32,
     level_ids: &BTreeSet<u32>,
 ) -> Result<Vec<DecodedElement>> {
-    let Some(records) = category_records(
-        rf,
-        revit_version,
+    let mut records = Vec::new();
+    for category in [
         crate::partition_element_records::OST_ROOMS,
-    )?
-    else {
+        crate::partition_element_records::OST_MEP_SPACES,
+    ] {
+        records.extend(category_records(rf, revit_version, category)?.unwrap_or_default());
+    }
+    if records.is_empty() {
         return Ok(Vec::new());
-    };
+    }
     let room_ids: BTreeSet<u32> = records
         .iter()
         .filter(|record| record.is_exported_instance())
@@ -327,7 +332,13 @@ pub fn room_instances_from_records(
     select_instance_records(records)
         .values()
         .map(|record| {
-            let mut decoded = element_record_decoded(record, "Room", level_ids);
+            let class =
+                if record.builtin_category == crate::partition_element_records::OST_MEP_SPACES {
+                    "Space"
+                } else {
+                    "Room"
+                };
+            let mut decoded = element_record_decoded(record, class, level_ids);
             if let Some(block) = parameters.get(&record.element_id) {
                 decoded
                     .fields

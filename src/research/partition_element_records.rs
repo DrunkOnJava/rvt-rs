@@ -164,17 +164,20 @@ pub const BUILTIN_CATEGORY_NAMES: &[(i64, &str)] = &[
     (-2_001_370, "Entourage"),
     (-2_001_392, "Floors: Slab Edges"),
     (-2_003_400, "Mass"),
+    (-2_003_600, "Spaces"),
     (-2_008_000, "Ducts"),
     (-2_008_010, "Duct Fittings"),
     (-2_008_013, "Air Terminals"),
     (-2_008_020, "Flex Ducts"),
     (-2_008_044, "Pipes"),
     (-2_008_049, "Pipe Fittings"),
+    (-2_008_055, "Pipe Accessories"),
     (-2_008_087, "Lighting Devices"),
     (-2_008_099, "Sprinklers"),
     (-2_008_126, "Cable Tray Fittings"),
     (-2_008_128, "Conduit Fittings"),
     (-2_008_130, "Cable Trays"),
+    (-2_008_234, "Plumbing Equipment"),
     (-2_008_132, "Conduits"),
     (-2_009_000, "Structural Rebar"),
     (-2_009_030, "Structural Connections"),
@@ -218,6 +221,9 @@ pub const OST_BUILDING_PAD: i64 = -2_001_263;
 /// that set** — no false positive, no miss — and no other category
 /// intersects it at all (#90, RE-29).
 pub const OST_ROOMS: i64 = -2_000_160;
+/// Autodesk `BuiltInCategory.OST_MEPSpaces`: the spaces an MEP model holds its
+/// loads and airflows by, a `RoomElem` record like a room's (RE-528).
+pub const OST_MEP_SPACES: i64 = -2_003_600;
 
 /// Autodesk `BuiltInCategory.OST_SketchLines` — the lines of a
 /// sketch (floor / roof / ceiling boundary, extrusion profile).
@@ -314,15 +320,24 @@ pub const OST_SPRINKLERS: i64 = -2_008_099;
 // -2008141, and for pipes `OST_PipeCurvesCenterLine` -2008045 and
 // `OST_PipeFittingCenterLine` -2008072) are never recovered: none is in
 // Revit's export, and revit-ifc's `ElementFilteringUtil` lists the conduit
-// ones among the categories it leaves out. Cable trays and cable tray
-// fittings (`OST_CableTray` -2008130, `OST_CableTrayFitting` -2008126) are
-// not recovered either: no file with a Revit export holds an instance of
-// either, so nothing shows that Revit's export writes them.
+// ones among the categories it leaves out.
 
 /// Autodesk `BuiltInCategory.OST_Conduit` — conduits.
 pub const OST_CONDUITS: i64 = -2_008_132;
 /// Autodesk `BuiltInCategory.OST_ConduitFitting`.
 pub const OST_CONDUIT_FITTING: i64 = -2_008_128;
+/// Autodesk `BuiltInCategory.OST_CableTray`: cable trays (RE-526).
+pub const OST_CABLE_TRAY: i64 = -2_008_130;
+/// Autodesk `BuiltInCategory.OST_CableTrayFitting` (RE-526).
+pub const OST_CABLE_TRAY_FITTING: i64 = -2_008_126;
+/// Autodesk `BuiltInCategory.OST_FlexDuctCurves`: flexible ducts (RE-526).
+pub const OST_FLEX_DUCT_CURVES: i64 = -2_008_020;
+/// Autodesk `BuiltInCategory.OST_PipeAccessory`: valves, meters and what else is
+/// set in a pipe (RE-526).
+pub const OST_PIPE_ACCESSORY: i64 = -2_008_055;
+/// Autodesk `BuiltInCategory.OST_PlumbingEquipment`: water heaters, pumps, the
+/// connections of a building to its mains (RE-526). Revit has it since 2022.
+pub const OST_PLUMBING_EQUIPMENT: i64 = -2_008_234;
 /// Autodesk `BuiltInCategory.OST_Gutter` — gutters. Revit's IFC2X3 export
 /// writes them as `IfcFlowSegment`.
 pub const OST_GUTTER: i64 = -2_001_391;
@@ -447,7 +462,11 @@ pub const OST_EDGE_SLAB: i64 = -2_001_392;
 /// RE-524 adds the site families and the toposolids: on the four BIM4LCA
 /// terrain files (Revit 2024) the instances the rule selects are the ones
 /// Revit's own IFC4 export writes, and none it lacks.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 46] = [
+///
+/// RE-526 adds cable trays and their fittings, flexible ducts, pipe accessories and
+/// plumbing equipment: on `rme_advanced` the 17, 14 and 113, and on Snowdon Towers
+/// Plumbing the 126 and 35, of Revit's own IFC4 exports, and none they lack.
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 51] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -465,6 +484,11 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 46] = [
     (OST_SPRINKLERS, "Sprinkler"),
     (OST_CONDUITS, "Conduit"),
     (OST_CONDUIT_FITTING, "ConduitFitting"),
+    (OST_CABLE_TRAY, "CableTray"),
+    (OST_CABLE_TRAY_FITTING, "CableTrayFitting"),
+    (OST_FLEX_DUCT_CURVES, "FlexDuct"),
+    (OST_PIPE_ACCESSORY, "PipeAccessory"),
+    (OST_PLUMBING_EQUIPMENT, "PlumbingEquipment"),
     (OST_GUTTER, "Gutter"),
     (OST_STRUCTURAL_FRAMING, "StructuralFraming"),
     (OST_STRUCTURAL_COLUMNS, "StructuralColumn"),
@@ -1490,7 +1514,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 53] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 59] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1498,6 +1522,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 53] = [
     (OST_FLOORS, "Floor"),
     (OST_BUILDING_PAD, "BuildingPad"),
     (OST_ROOMS, "Room"),
+    (OST_MEP_SPACES, "Space"),
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -1515,6 +1540,11 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 53] = [
     (OST_SPRINKLERS, "Sprinkler"),
     (OST_CONDUITS, "Conduit"),
     (OST_CONDUIT_FITTING, "ConduitFitting"),
+    (OST_CABLE_TRAY, "CableTray"),
+    (OST_CABLE_TRAY_FITTING, "CableTrayFitting"),
+    (OST_FLEX_DUCT_CURVES, "FlexDuct"),
+    (OST_PIPE_ACCESSORY, "PipeAccessory"),
+    (OST_PLUMBING_EQUIPMENT, "PlumbingEquipment"),
     (OST_GUTTER, "Gutter"),
     (OST_STRUCTURAL_FRAMING, "StructuralFraming"),
     (OST_STRUCTURAL_COLUMNS, "StructuralColumn"),
