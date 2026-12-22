@@ -39,6 +39,11 @@ fn record_box(element: &DecodedElement) -> Option<([f64; 3], f64)> {
     ))
 }
 
+/// A duct or pipe fitting less than this far over a floor laid on its room's Level, feet, is in
+/// no room. In such rooms of Autodesk's MEP samples, Revit's exports have the four fittings up to
+/// 0.29 ft over the floor in none, and the next one, 2.02 ft over it, in the room (RE-551).
+const FITTING_OVER_FLOOR_FEET: f64 = 2.0;
+
 /// An element whose room is looked up.
 struct LookedUp {
     id: u64,
@@ -47,6 +52,8 @@ struct LookedUp {
     level: Option<u32>,
     /// Whether its room has to be on its Level.
     on_level: bool,
+    /// Whether it's a duct or a pipe fitting.
+    fitting: bool,
     /// The centre of its box.
     centre: [f64; 3],
 }
@@ -59,7 +66,8 @@ const ROOM_WORK_BUDGET: usize = 1_000_000_000;
 /// room calculation point where its family carries one, else around the centre of its box. A
 /// room whose saved solid isn't read is its outline up to its height. Where its solid isn't
 /// even that holds only what stands on its Level and isn't a fitting, which may run above its
-/// ceiling. An element in two rooms has none.
+/// ceiling. An element in two rooms has none, and neither has a fitting just over a floor laid
+/// in its room ([`FITTING_OVER_FLOOR_FEET`]).
 fn rooms_around(
     rf: &mut RevitFile,
     rooms: &[DecodedElement],
@@ -100,7 +108,7 @@ fn rooms_around(
         .collect();
     let own = own_points(rf, &types)?;
     let mut work = 0usize;
-    for element in elements {
+    'elements: for element in elements {
         let point = match own.get(&element.id) {
             Some(Some(point)) => *point,
             // Its family's point isn't read.
@@ -128,6 +136,11 @@ fn rooms_around(
                 return Ok(BTreeMap::new());
             }
             if solid.holds(point) {
+                if element.fitting
+                    && solid.is_just_over_a_laid_floor(point, FITTING_OVER_FLOOR_FEET)
+                {
+                    continue 'elements;
+                }
                 around[usize::from(!is_room)].push(solid.id);
             }
         }
@@ -193,6 +206,7 @@ pub(super) fn attach_instance_rooms(
                 }),
                 level: record_level(element),
                 on_level,
+                fitting: element.class.ends_with("Fitting"),
                 centre: [x, y, z + height / 2.0],
             })
         })

@@ -323,3 +323,23 @@ fn nordic_housing_spaces_are_in_no_other_space() {
     assert_eq!(check_space_aggregation(&rvt, &mut failures), 144);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// Every element of the office is in the room of Revit's export, or in none where it has none.
+/// Its two wall ladders stand in a room, and are on their storey: they're generic models
+/// written as `IfcStair`.
+#[test]
+fn nordic_office_elements_are_in_revits_rooms() {
+    let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_NORDIC_LCA_DIR is not set");
+        return;
+    };
+    let rvt = dir.join("ARK_NordicLCA_Office_Concrete_As-Built.rvt");
+    let reference = dir.join("ARK_NordicLCA_Office_Concrete_As-Built_Revit.ifc");
+    if !rvt.is_file() || !reference.is_file() {
+        eprintln!("skipping {}: absent", rvt.display());
+        return;
+    }
+    let mut failures = Vec::new();
+    assert!(check(&rvt, &reference, &mut failures) > 12_000);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
