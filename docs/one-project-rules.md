@@ -57,6 +57,7 @@ only identifiers that exist in `src/`.
 | synthetic fixtures | 2 |
 | a field reporter's Revit 2027 model (counts only) | 4 |
 | Autodesk rst_basic sample | 1 |
+| Autodesk rst_advanced sample | 1 |
 | 255ribeiro Exemplo_data | 1 |
 | named in the report | 1 |
 | Autodesk rme_basic sample | 1 |
@@ -230,6 +231,7 @@ runs, would test the largest share of the rules below.
 | [RE-499](../reports/element-framing/RE-499-ramp-flights.md) | `RailingRecords::container_ramps`, `ramp_flights::attach`, `RAMP_CONTAINER_FIELD` | BIM4LCA office | 2024 | yes | "All five plain ramps are in one project" |
 | [RE-500](../reports/element-framing/RE-500-glass-parts.md) | `PartRun`, `part_material_runs`, `order_by_material` (lamps) | BIM4LCA office | 2024 | yes | "Lamps are scored on the BIM4LCA office alone" |
 | [RE-522](../reports/element-framing/RE-522-columns-cut-walls.md) | `cut_walls_at_columns`, `NativeWall::cut_by`, `WALL_CUT_BY_FIELD` | BIM4LCA office | 2024 | yes | "positive on one building saved four times by Revit 2024" |
+| [RE-537](../reports/element-framing/RE-537-beam-systems-and-trusses.md) | `native_assemblies::truss`, `TRUSS_REFERENCE_LEVEL_SOURCE` | Autodesk rst_advanced sample | 2015 to 2027 | yes, for a truss | "A truss names the Level its line is drawn from, `TrussCurveDriver.m_refLevelId`, which is Revit's storey for both." |
 
 
 ### Measured on another project, and wrong there: rules to fix or narrow
