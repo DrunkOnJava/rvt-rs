@@ -339,6 +339,8 @@ pub fn recover_partition_schema_mvp(
         ] {
             attach_type_materials(&type_materials, elements);
         }
+        // --- An element's own Structural Material, over its type's (RE-547) ---
+        attach_own_structural_materials(rf, [&mut out.columns, &mut out.products]);
         // --- Curtain mullions' and panels' materials, from their types (RE-166, RE-367) ---
         attach_curtain_materials(rf, revit_version, &mut out.products);
         // --- A wall's type Function from its native type record (RE-185),
@@ -1108,6 +1110,9 @@ pub fn recover_partition_schema_mvp(
             }
         }
     }
+
+    // --- An element's own Structural Material, over its type's (RE-547) ---
+    attach_own_structural_materials(rf, [&mut out.columns, &mut out.products]);
 
     rf.report_recovery_section(69, RECOVERY_SECTIONS);
     // --- Curtain mullions' and panels' materials, from their types (RE-166, B66) ---

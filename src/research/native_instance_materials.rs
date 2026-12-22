@@ -11,8 +11,105 @@
 //! `17_Rooms_Stairs_Spiral.rvt` have only unset values in their types' maps,
 //! and their instance parameters name Revit's set on every one (RE-200).
 
+use crate::native_json::identifier_i64;
+use crate::native_parameters::ObjectGraph;
 use crate::{RevitFile, native_document, native_metadata::identifier};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// `STRUCTURAL_MATERIAL_PARAM`, the BuiltInParameter of a structural member's material.
+const STRUCTURAL_MATERIAL: i64 = -1_005_500;
+
+/// The fields [`structural_material_types`] and [`own_structural_materials`] read.
+fn structural_material_fields(_: &str) -> Option<&'static [&'static str]> {
+    Some(&[
+        "m_id",
+        "m_params",
+        "m_paramId",
+        "m_elemId",
+        "m_geomTag2MaterialId",
+    ])
+}
+
+/// The value a record's own parameters give Structural Material, -1 where it is unset.
+fn structural_material(graph: &ObjectGraph) -> Option<i64> {
+    let params = graph
+        .objects
+        .iter()
+        .find(|object| object.class_name == "FamilyParams")?;
+    let value = params
+        .fields
+        .get("m_params")?
+        .as_array()?
+        .iter()
+        .find(|value| {
+            value.get("m_paramId").and_then(identifier_i64) == Some(STRUCTURAL_MATERIAL)
+        })?;
+    identifier_i64(value.get("m_elemId")?)
+}
+
+/// What [`structural_material`] gives of each of `ids`, those of root class `class`, that
+/// `keep` also takes.
+fn structural_materials(
+    rf: &mut RevitFile,
+    ids: &BTreeSet<u64>,
+    class: &str,
+    keep: impl Fn(&ObjectGraph, i64) -> bool,
+) -> anyhow::Result<BTreeMap<u64, i64>> {
+    let mut out = BTreeMap::new();
+    if ids.is_empty() {
+        return Ok(out);
+    }
+    let options = native_document::Options {
+        selected_ids: ids.clone(),
+        graph_fields: Some(structural_material_fields),
+        releases: native_document::NATIVE_RELEASES,
+        ..native_document::Options::default()
+    };
+    native_document::extract_graphs(rf, &options, |record| {
+        if record.class_name.as_deref() == Some(class) {
+            if let Some(graph) = record.graph.as_ref() {
+                let value = structural_material(graph).filter(|value| keep(graph, *value));
+                out.extend(value.map(|value| (record.identity.element_id, value)));
+            }
+        }
+        Ok(())
+    })?;
+    Ok(out)
+}
+
+/// Those of `types` that draw all their geometry in their own Structural Material (RE-547):
+/// every value of the type's material map is the parameter's, unset ones included.
+pub fn structural_material_types(
+    rf: &mut RevitFile,
+    types: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeSet<u64>> {
+    let types = structural_materials(rf, types, "FamilySymbol", |graph, value| {
+        let map = graph
+            .objects
+            .first()
+            .and_then(|root| root.fields.get("m_geomTag2MaterialId")?.as_array());
+        map.is_some_and(|map| {
+            !map.is_empty()
+                && map
+                    .iter()
+                    .all(|entry| entry.get("second").and_then(identifier_i64) == Some(value))
+        })
+    })?;
+    Ok(types.into_keys().collect())
+}
+
+/// The Structural Material each of `instances` has of its own, by the instance's ElementId
+/// (RE-547). An instance that leaves it to its type is left out.
+pub fn own_structural_materials(
+    rf: &mut RevitFile,
+    instances: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeMap<u64, u32>> {
+    let own = structural_materials(rf, instances, "FamilyInstance", |_, value| value > 0)?;
+    Ok(own
+        .into_iter()
+        .filter_map(|(id, material)| Some((id, u32::try_from(material).ok()?)))
+        .collect())
+}
 
 /// The materials among the instance parameter values of each of
 /// `instances`, by the instance's ElementId, in the order its parameters
