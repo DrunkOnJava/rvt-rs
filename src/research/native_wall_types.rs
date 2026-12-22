@@ -37,16 +37,26 @@ pub(crate) fn type_function(graph: &ObjectGraph) -> Option<i64> {
     })
 }
 
-/// The Function of each of `types` whose record holds one. Nothing is read
-/// for no types: with no ids and no classes selected, a read takes every
-/// record.
-pub(crate) fn functions_of_types(
+/// What a wall type's own record says of it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WallType {
+    /// `m_function`, the type's Function.
+    pub function: Option<i64>,
+    /// `SymbolInfo.m_name`, the type's name.
+    pub name: Option<String>,
+    /// Whether the record is a `NewCurtainWallType` (RE-440).
+    pub curtain: bool,
+}
+
+/// What the record of each of `types` says of it. Nothing is read for no
+/// types: with no ids and no classes selected, a read takes every record.
+pub(crate) fn wall_types(
     rf: &mut RevitFile,
     types: &BTreeSet<u64>,
-) -> anyhow::Result<BTreeMap<u64, i64>> {
-    let mut function: BTreeMap<u64, i64> = BTreeMap::new();
+) -> anyhow::Result<BTreeMap<u64, WallType>> {
+    let mut found: BTreeMap<u64, WallType> = BTreeMap::new();
     if types.is_empty() {
-        return Ok(function);
+        return Ok(found);
     }
     let options = native_document::Options {
         selected_ids: types.clone(),
@@ -57,12 +67,23 @@ pub(crate) fn functions_of_types(
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
-        if let Some(value) = type_function(graph) {
-            function.insert(record.identity.element_id, value);
-        }
+        let name = graph
+            .objects
+            .iter()
+            .find(|object| object.class_name == "SymbolInfo")
+            .and_then(|object| object.fields.get("m_name"))
+            .and_then(crate::graph_value::Fv::as_str)
+            .filter(|name| !name.is_empty())
+            .map(str::to_string);
+        let read = WallType {
+            function: type_function(graph),
+            name,
+            curtain: record.class_name.as_deref() == Some("NewCurtainWallType"),
+        };
+        found.insert(record.identity.element_id, read);
         Ok(())
     })?;
-    Ok(function)
+    Ok(found)
 }
 
 /// The type Function (`m_function`) of each of `walls`, by the wall's
