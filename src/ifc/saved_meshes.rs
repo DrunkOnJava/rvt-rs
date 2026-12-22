@@ -106,7 +106,7 @@ pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 
 /// The releases a one-layer wall takes its shape from its saved mesh on (RE-520):
 /// those it is measured on.
-pub(super) const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
+const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
 
 /// The releases on which a wall that a floor runs into through its whole thickness
 /// and out of its end keeps the body it has (`mesh_wall_ends::cut_through_end`).
@@ -1058,6 +1058,11 @@ fn attach_impl(
         .one_layer_walls()
         .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
         .unwrap_or_default();
+    // RE-554: the one-layer walls that hold curtain walls alone and lack the opening of
+    // one of them. Their mesh has every cut, so where it becomes the wall's body the
+    // openings written for the others go.
+    let cuts_left_out = rf.walls_with_cuts_left_out().unwrap_or_default();
+    let mut openings_in_mesh: BTreeSet<usize> = BTreeSet::new();
     let through_left_out = THROUGH_CUT_LEFT_OUT_REVIT_VERSIONS.contains(&release);
     // #1046: what a wall's mesh needs besides itself to be read as a vertical
     // prism less the openings rvt-rs cuts in it, the wall's own axes and the
@@ -1139,9 +1144,14 @@ fn attach_impl(
         }
         let mut mesh_body: Option<[usize; 1]> = None;
         if let Some([index]) = walls.get(&element.identity.element_id).map(Vec::as_slice) {
+            let id = u32::try_from(element.identity.element_id).ok();
+            let one_layer = id.is_some_and(|id| one_layer_walls.contains(&id));
+            let from_mesh = one_layer && id.is_some_and(|id| cuts_left_out.contains(&id));
             let held = wall_openings.get(index);
             let frame = held.map_or(WallFrame { turn: 0.0 }, |held| held.frame);
-            let boxes: &[OpeningBox] = held.map_or(&[], |held| held.boxes.as_slice());
+            let boxes: &[OpeningBox] = held
+                .filter(|_| !from_mesh)
+                .map_or(&[], |held| held.boxes.as_slice());
             // A mesh that decoded only in part can still hold one closed
             // solid (another of its solids is what failed), and its
             // quantities would be that solid's alone: refused, as a
@@ -1153,9 +1163,7 @@ fn attach_impl(
                 if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
                     wall_quantities.push((*index, found));
                 }
-                let opened = opened_walls.contains(index);
-                let one_layer = u32::try_from(element.identity.element_id)
-                    .is_ok_and(|id| one_layer_walls.contains(&id));
+                let opened = opened_walls.contains(index) && !from_mesh;
                 let read = one_layer
                     .then(|| {
                         mesh_wall_ends::read(model, *index, primitives, opened, through_left_out)
@@ -1173,6 +1181,9 @@ fn attach_impl(
                             box_heights.insert(*index, height);
                         }
                         mesh_body = Some([*index]);
+                        if from_mesh {
+                            openings_in_mesh.insert(*index);
+                        }
                     }
                     _ => {}
                 }
@@ -1549,6 +1560,7 @@ fn attach_impl(
     move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
     add_wall_quantities(model, &wall_quantities, &box_heights);
+    leave_openings_to_mesh(model, &openings_in_mesh);
     mesh_wall_ends::stand(model, &wall_stands);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
@@ -1566,6 +1578,42 @@ fn attach_impl(
         note_refusal(model, index, reason);
     }
     Ok(report)
+}
+
+/// Leave out the openings written in those of `walls` whose body is their saved mesh,
+/// which has them cut already, and count them (RE-554).
+fn leave_openings_to_mesh(model: &mut IfcModel, walls: &BTreeSet<usize>) {
+    let drawn: BTreeSet<usize> = walls
+        .iter()
+        .copied()
+        .filter(|&index| {
+            matches!(
+                model.entities.get(index),
+                Some(IfcEntity::BuildingElement {
+                    solid_shape: Some(SolidShape::TriangulatedFaceSet { .. }),
+                    ..
+                })
+            )
+        })
+        .collect();
+    let mut left = 0;
+    for entity in &mut model.entities {
+        if let IfcEntity::WallCutOpening {
+            host, outline_feet, ..
+        } = entity
+        {
+            if drawn.contains(host) && !outline_feet.is_empty() {
+                outline_feet.clear();
+                left += 1;
+            }
+        }
+    }
+    if left > 0 {
+        *model
+            .wall_cut_openings_left_out
+            .entry(super::wall_cut_openings::reason::CURTAIN_MESH.to_string())
+            .or_insert(0) += left;
+    }
 }
 
 /// How far, relative to the rectangle's, the section of a column's mesh may
@@ -3248,7 +3296,12 @@ pub(super) fn opened_hosts(entities: &[IfcEntity]) -> BTreeSet<usize> {
     entities
         .iter()
         .filter_map(|entity| match entity {
-            IfcEntity::WallProfileOpening { outline_feet, .. } if outline_feet.is_empty() => None,
+            IfcEntity::WallProfileOpening { outline_feet, .. }
+            | IfcEntity::WallCutOpening { outline_feet, .. }
+                if outline_feet.is_empty() =>
+            {
+                None
+            }
             IfcEntity::BuildingElement {
                 host_element_index: Some(host),
                 ..

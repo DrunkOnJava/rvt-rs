@@ -307,6 +307,8 @@ pub struct RevitFile {
     wall_columns: Option<Arc<BTreeMap<u32, Vec<u32>>>>,
     /// The walls whose type has one layer (RE-520).
     one_layer_walls: Option<Arc<BTreeSet<u32>>>,
+    /// The walls whose saved mesh has cuts that no opening is written for (RE-554).
+    walls_with_cuts_left_out: Option<Arc<BTreeSet<u32>>>,
     uneven_rooms: Option<Arc<BTreeSet<u32>>>,
     /// Memoised `Formats/Latest` classes: a dozen partition readers each
     /// read and parsed the schema again for a few class tags.
@@ -616,6 +618,7 @@ impl RevitFile {
             mullion_axes: None,
             wall_columns: None,
             one_layer_walls: None,
+            walls_with_cuts_left_out: None,
             uneven_rooms: None,
             schema_classes_memo: None,
             layout_release_memo: None,
@@ -1329,6 +1332,18 @@ impl RevitFile {
     /// or none where the partition's wall types were not read.
     pub(crate) fn one_layer_walls(&self) -> Option<Arc<BTreeSet<u32>>> {
         self.one_layer_walls.clone()
+    }
+
+    /// Keep the walls that hold curtain walls alone and lack the opening of one of
+    /// them, by ElementId (RE-554).
+    pub(crate) fn remember_walls_with_cuts_left_out(&mut self, walls: BTreeSet<u32>) {
+        self.walls_with_cuts_left_out = Some(Arc::new(walls));
+    }
+
+    /// The walls whose saved mesh has a cut that no opening is written for
+    /// ([`Self::remember_walls_with_cuts_left_out`]).
+    pub(crate) fn walls_with_cuts_left_out(&self) -> Option<Arc<BTreeSet<u32>>> {
+        self.walls_with_cuts_left_out.clone()
     }
 
     /// Keep the rooms and MEP spaces that their outline drawn to their full height

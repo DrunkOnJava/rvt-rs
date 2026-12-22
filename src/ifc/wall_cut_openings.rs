@@ -705,11 +705,6 @@ pub(super) fn attach_wall_cut_openings(
         .collect();
     let parts = curtain_parts(entities, &embedded);
     let lines = native_wall_cuts::wall_location_lines(rf, &framed).unwrap_or_default();
-    let release = rf.basic_file_info().map_or(0, |info| info.version);
-    let one_layer = rf
-        .one_layer_walls()
-        .filter(|_| super::saved_meshes::MESH_WALL_REVIT_VERSIONS.contains(&release))
-        .unwrap_or_default();
     let rectangles = native_wall_cuts::rect_opening_boxes(rf, &rects).unwrap_or_default();
     let boxes = native_wall_cuts::instance_cut_boxes(rf, &placed).unwrap_or_default();
     let global_ids = crate::revit_global_ids::revit_global_ids(rf).unwrap_or_default();
@@ -763,8 +758,10 @@ pub(super) fn attach_wall_cut_openings(
             .entry(reason::WALL_NOT_FRAMED.to_string())
             .or_insert(0) += 1;
     };
-    // The walls an opening is written in already.
+    // The walls an opening is written in already, and those that hold curtain walls
+    // alone and lack the opening of one of them.
     let opened = super::saved_meshes::opened_hosts(entities);
+    let mut cuts_left_out: BTreeSet<u32> = BTreeSet::new();
     let mut openings = Vec::new();
     for (wall, list) in &steps {
         let Some(host) = hosts.get(wall) else {
@@ -776,20 +773,7 @@ pub(super) fn attach_wall_cut_openings(
             }
             continue;
         };
-        // A wall of one layer with nothing written in it is drawn from its saved
-        // mesh, which has every cut (RE-520): where one of its curtain walls is left
-        // out and it holds nothing else, so are the others.
-        let left_to_mesh = u32::try_from(*wall).is_ok_and(|id| one_layer.contains(&id))
-            && !opened.contains(&host.index)
-            && list
-                .iter()
-                .all(|step| step.kind == WallCutKind::Embed || !named(*wall, step))
-            && list.iter().any(|step| {
-                step.kind == WallCutKind::Embed
-                    && curtains.get(&step.cutter).is_some_and(|curtain| {
-                        curtain_wall_cut(step.cutter, *curtain, host).is_err()
-                    })
-            });
+        let written_before = openings.len();
         let mut seen: BTreeSet<u64> = BTreeSet::new();
         for (position, step) in list.iter().enumerate() {
             // In a wall turned off the axes only a curtain wall's own cut is
@@ -803,9 +787,6 @@ pub(super) fn attach_wall_cut_openings(
             }
             let cut = match step.kind {
                 WallCutKind::Embed => match curtains.get(&step.cutter) {
-                    Some(curtain) if left_to_mesh => {
-                        curtain_wall_cut(step.cutter, *curtain, host).and(Err(reason::CURTAIN_MESH))
-                    }
                     Some(curtain) => curtain_wall_cut(step.cutter, *curtain, host),
                     None => continue,
                 },
@@ -922,7 +903,21 @@ pub(super) fn attach_wall_cut_openings(
                 quantities: cut.quantities,
             });
         }
+        let embedded: BTreeSet<u64> = list
+            .iter()
+            .filter(|step| step.kind == WallCutKind::Embed && curtains.contains_key(&step.cutter))
+            .map(|step| step.cutter)
+            .collect();
+        let written = openings.len() - written_before;
+        let curtains_alone = !opened.contains(&host.index)
+            && list
+                .iter()
+                .all(|step| step.kind == WallCutKind::Embed || !named(*wall, step));
+        if curtains_alone && (1..embedded.len()).contains(&written) {
+            cuts_left_out.extend(u32::try_from(*wall).ok());
+        }
     }
+    rf.remember_walls_with_cuts_left_out(cuts_left_out);
     // RE-386: Revit's export gives each opening the properties of its
     // cutter's own sets (revit-ifc's `OpeningUtil.CreateOpening`, CLEANROOM.md
     // source 5), so a door's `FireExit` is also its second-wall openings'.
