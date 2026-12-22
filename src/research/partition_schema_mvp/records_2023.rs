@@ -64,20 +64,24 @@ pub(super) fn recover_2023_records(
     // Each record names its Level in its reference list, as on 2024
     // (RE-107).
     let level_ids = level_element_ids(rf, revit_version).unwrap_or_default();
-    // A door or window the reference-list join leaves untyped is typed from its
-    // own native record, its master symbol's and that symbol's family's
-    // (RE-477): the list holds the master symbol, not Revit's type.
-    let untyped_openings: BTreeSet<u64> = selected
+    // A family instance the reference-list join leaves untyped is typed from its
+    // own native record, its master symbol's and that symbol's family's (RE-477
+    // for doors and windows, RE-532 for the rest): the list holds the master
+    // symbol, not Revit's type.
+    let untyped: BTreeSet<u64> = selected
         .values()
         .filter(|record| {
-            matches!(record.builtin_category, per::OST_DOORS | per::OST_WINDOWS)
+            Some(record.class_tag) == family_instance
+                && per::RECOVERED_CATEGORIES
+                    .iter()
+                    .any(|(category, _)| *category == record.builtin_category)
                 && !nested.contains(&record.element_id)
                 && !names.contains_key(&record.element_id)
         })
         .map(|record| u64::from(record.element_id))
         .collect();
     let native_types =
-        crate::native_instance_types::instance_types(rf, &untyped_openings).unwrap_or_default();
+        crate::native_instance_types::instance_types(rf, &untyped).unwrap_or_default();
     for record in selected.values() {
         if nested.contains(&record.element_id) {
             stages.counts_mut(&record.stream).nested_in_door_or_window += 1;

@@ -313,6 +313,7 @@ pub fn recover_partition_schema_mvp(
                 type_materials.remove(&type_id);
             }
         }
+        hold_type_materials_to_records(rf, revit_version, &mut type_materials);
         for elements in [
             &mut out.columns,
             &mut out.doors,
@@ -904,8 +905,11 @@ pub fn recover_partition_schema_mvp(
         crate::partition_type_materials::type_material_names(rf, revit_version);
     // The map read by name, where the scan also takes a nested component's
     // materials (RE-203).
-    let (partly_unset, unread_types) =
-        refine_type_materials(rf, revit_version, &mut type_materials, &out);
+    let RefinedTypes {
+        partly_unset,
+        unread: unread_types,
+        unset: refined_unset,
+    } = refine_type_materials(rf, revit_version, &mut type_materials, &out);
     // #1247: these doors and windows are written as such, though nothing read
     // tells whether their type draws geometry; the diagnostics count them.
     if !unread_types.is_empty() {
@@ -958,7 +962,8 @@ pub fn recover_partition_schema_mvp(
     // --- Family instances whose type draws with no material (RE-149, #355) ---
     // An instance whose own material parameters name its materials takes
     // them instead (RE-200).
-    let unset_types = crate::partition_type_materials::unset_material_types(rf, revit_version);
+    let mut unset_types = crate::partition_type_materials::unset_material_types(rf, revit_version);
+    unset_types.extend(refined_unset);
     if !unset_types.is_empty() {
         let instance_materials =
             instance_parameter_material_names(rf, revit_version, &unset_types, &out);

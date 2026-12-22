@@ -1,10 +1,12 @@
 //! File-local Extensible Storage catalog from the owned Global/Latest graph.
 //!
 //! Evidence: RE-280 §3 rebuilds each file's preamble with [`decode`] on 31
-//! files of Revit 2015 to 2022 plus the 2023 samples and Einhoven. The catalogue
-//! parses on 22 of the 31, with 0 to 8 schemas, and fails on 9: 2015 to 2020
-//! save `ESField`'s `m_unitType`, an `int32`, where 2021 and later save
-//! `m_specTypeId`, a `ForgeTypeId`.
+//! files of Revit 2015 to 2022 plus the 2023 samples and Einhoven, with 0 to 8
+//! schemas each. Revit 2015 to 2020 save `ESField`'s `m_unitType`, an `int32`,
+//! where 2021 and later save `m_specTypeId`, a `ForgeTypeId`. The catalogue
+//! failed for it on every file of those releases that holds a schema until
+//! RE-527, and with it every record that holds a stored entity: on
+//! `rme_advanced` (2019) 649 of 936 duct fittings and 467 of 489 pipe fittings.
 use crate::graph_value::Fv;
 use crate::{
     native_extensible_storage::{Catalog, Field, Schema, guid_string},
@@ -139,7 +141,12 @@ pub fn from_graph(graph: &ObjectGraph, bytes: &[u8]) -> Result<(Catalog, Value)>
             .ok_or_else(|| anyhow::anyhow!("ES schema fields absent"))?
         {
             let sub = self::guid(&f["m_subSchemaGUID"])?;
-            let spec = string(&f["m_specTypeId"], "m_typeId")?;
+            // Neither says how a value is stored; a release's schema has one of them.
+            let spec = match (f.get("m_specTypeId"), f.get("m_unitType")) {
+                (Some(spec), _) => string(spec, "m_typeId")?,
+                (None, Some(_)) => String::new(),
+                (None, None) => anyhow::bail!("ES field has neither a spec nor a unit type"),
+            };
             fields.push(Field {
                 index: u32::try_from(
                     f["m_entryIndex"]
