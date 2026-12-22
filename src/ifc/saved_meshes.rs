@@ -434,6 +434,38 @@ fn local_mesh(
 /// (42,020 of the office's 42,068 door, window and light parts).
 const PART_STYLE_REVIT_VERSIONS: &[u32] = &[2024];
 
+/// What the Saved mesh pass reads beyond what the export measured against
+/// Revit's own. The default is the export as it is, byte for byte; a switch
+/// is off until a front end asks for it, so a consumer that wants more opts
+/// in without changing the others' output. Available with
+/// `unstable-research` on [`crate::ifc::ExportOptions`] and
+/// [`attach_scoped_with_limits_recovery_fidelity_and_control`], until it has
+/// been measured with its switch on.
+#[cfg(feature = "unstable-research")]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SavedMeshFidelity {
+    /// Read again, at detail 3 with the rendered-asset reading on
+    /// ([`crate::native_graphics_traversal::select_rendered_assets_with_resolver_at_detail`]),
+    /// the Planting and Entourage elements whose detail-3 graphics draw
+    /// nothing and decoded whole: a tree's, a shrub's or a person's display
+    /// mesh sits beside its `GImposter` in a filter RE-300 sets aside as a
+    /// light source's. A body the ordinary pass draws is never read again.
+    /// `RVT_RESEARCH_RENDERED_ASSETS=1` sets it on an export.
+    pub rendered_content: bool,
+}
+
+#[cfg(feature = "unstable-research")]
+impl SavedMeshFidelity {
+    /// The settings a viewer asks for: [`Self::rendered_content`].
+    #[must_use]
+    pub fn viewer() -> Self {
+        Self {
+            rendered_content: true,
+        }
+    }
+}
+
 /// Each material's index in the model's materials, by its ElementId, where the
 /// model holds a material of that name whose colour it read (#2112), as the glTF
 /// writer takes a type's one material only where its colour was read.
@@ -617,7 +649,21 @@ pub fn attach_scoped_with_limits_and_control(
     limits: SavedMeshLimits,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
-    attach_impl(rf, model, scope, limits, None, control)
+    attach_impl(rf, model, scope, limits, None, false, control)
+}
+
+/// The export's attach ([`crate::ifc::run_export_with_limits_and_control`]):
+/// [`attach_scoped_with_limits_and_control`] with the rendered-content pass on
+/// where its options ask for it.
+pub(crate) fn attach_for_export(
+    rf: &mut crate::RevitFile,
+    model: &mut IfcModel,
+    scope: SavedMeshScope,
+    limits: SavedMeshLimits,
+    rendered_content: bool,
+    control: &crate::control::WalkerControl,
+) -> anyhow::Result<SavedMeshReport> {
+    attach_impl(rf, model, scope, limits, None, rendered_content, control)
 }
 
 /// Attach Saved meshes with an explicit experimental recovery policy.
@@ -638,7 +684,31 @@ pub fn attach_scoped_with_limits_recovery_and_control(
     recovery: SavedMeshRecovery,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
-    attach_impl(rf, model, scope, limits, Some(recovery), control)
+    attach_impl(rf, model, scope, limits, Some(recovery), false, control)
+}
+
+/// [`attach_scoped_with_limits_recovery_and_control`] with the switches of
+/// [`SavedMeshFidelity`] as well: the one entry point that takes both, with
+/// the caller's limits and control. Available with `unstable-research`.
+#[cfg(feature = "unstable-research")]
+pub fn attach_scoped_with_limits_recovery_fidelity_and_control(
+    rf: &mut crate::RevitFile,
+    model: &mut IfcModel,
+    scope: SavedMeshScope,
+    limits: SavedMeshLimits,
+    recovery: SavedMeshRecovery,
+    fidelity: &SavedMeshFidelity,
+    control: &crate::control::WalkerControl,
+) -> anyhow::Result<SavedMeshReport> {
+    attach_impl(
+        rf,
+        model,
+        scope,
+        limits,
+        Some(recovery),
+        fidelity.rendered_content,
+        control,
+    )
 }
 
 fn attach_impl(
@@ -647,8 +717,13 @@ fn attach_impl(
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
     recovery: Option<SavedMeshRecovery>,
+    rendered_content: bool,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
+    // `RVT_RESEARCH_RENDERED_ASSETS=1` turns the rendered-content pass on in
+    // any attach, as Measure can set no option.
+    let rendered_content =
+        rendered_content || crate::native_saved_mesh::recovery::rendered_assets_requested();
     let mut report = SavedMeshReport::default();
     // #1158: `SavedMeshScope::All` (`rvt-ifc --saved-meshes`) names every
     // release. The native reader is measured on 2015 to 2027 (RE-342); on a
@@ -918,22 +993,45 @@ fn attach_impl(
     let style_materials = part_style_materials(rf, model);
     let part_material_info = model.materials.clone();
     let mut part_runs: Vec<(usize, Vec<super::PartRun>)> = Vec::new();
-    // Each element is taken as it is meshed and its decoded graphs freed with
-    // its batch of shared symbols, rather than all held until the last one is
-    // meshed (#1075).
-    crate::native_saved_scene::extract_in_batches_with_recovery(
-        rf,
-        &options,
-        3,
-        control,
-        recovery,
-        |element| {
+    // The Planting and Entourage candidates (rendered content: trees, shrubs,
+    // people) whose detail-3 graphics draw nothing and decoded whole, read
+    // again with the rendered-asset reading on when `rendered_content` asks
+    // for them. On Snowdon Towers Architectural 2026 all 127 have no detail-3
+    // primitive: their display mesh sits beside a `GImposter` (RE-300). A
+    // partial one keeps its own refusal (a graph budget's, say).
+    let rendered_retry = std::cell::RefCell::new(BTreeSet::<u64>::new());
+    // One element's placement, shared by the ordinary pass and the
+    // rendered-content pass (`rendered`), so an element the second draws is
+    // drawn exactly as any other.
+    let mut place = |element: crate::native_saved_scene::SavedElement,
+                     rendered: bool|
+     -> anyhow::Result<()> {
             if by_id.contains_key(&element.identity.element_id) {
                 seen.insert(element.identity.element_id);
             }
             let category = u32::try_from(element.identity.element_id)
                 .ok()
                 .and_then(|id| categories.get(&id).copied().flatten());
+        if !rendered
+            && rendered_content
+            && element.meshes.primitives.is_empty()
+            && !is_partial(&element.meshes, strict)
+            && by_id.contains_key(&element.identity.element_id)
+            && !hosts.contains_key(&element.identity.element_id)
+            && matches!(
+                category,
+                Some(
+                    crate::partition_element_records::OST_PLANTING
+                        | crate::partition_element_records::OST_ENTOURAGE
+                )
+            )
+        {
+            // No refusal noted yet: the rendered-content pass notes its own.
+            rendered_retry
+                .borrow_mut()
+                .insert(element.identity.element_id);
+            return Ok(());
+        }
             if element.meshes.has_collapsed_ruled_profile
                 && category != Some(crate::partition_element_records::OST_DUCT_FITTING)
             {
@@ -973,13 +1071,7 @@ fn attach_impl(
                         .is_ok_and(|id| one_layer_walls.contains(&id));
                     let read = one_layer
                         .then(|| {
-                            mesh_wall_ends::read(
-                                model,
-                                *index,
-                                primitives,
-                                opened,
-                                through_left_out,
-                            )
+                        mesh_wall_ends::read(model, *index, primitives, opened, through_left_out)
                         })
                         .flatten();
                     match read {
@@ -988,9 +1080,7 @@ fn attach_impl(
                         // rule of its own. A view-resolved instance leaves the
                         // wall's own solid whole (#2020), and `read` asks for one
                         // closed piece.
-                        Some(WallMesh::Other)
-                            if !hosts.contains_key(&element.identity.element_id) =>
-                        {
+                    Some(WallMesh::Other) if !hosts.contains_key(&element.identity.element_id) => {
                             report.candidates += 1;
                             if let Some(height) = wall_body_height(model, *index) {
                                 box_heights.insert(*index, height);
@@ -1009,8 +1099,8 @@ fn attach_impl(
                 // #2158: a body many times the beam's own mesh across its line
                 // is a record box that holds more than the beam: drawn from its
                 // mesh, as a box is.
-                let hollow = whole
-                    && box_holds_hollow_mesh(&model.entities[*index], &element.meshes.primitives);
+            let hollow =
+                whole && box_holds_hollow_mesh(&model.entities[*index], &element.meshes.primitives);
                 // A beam whose saved graphics hold no surface (a family of
                 // void forms only, which cuts its hosts and which Revit does
                 // not draw) keeps its body, and says so.
@@ -1064,8 +1154,7 @@ fn attach_impl(
                 let found = partial_refusal(&element.meshes, strict)
                     .is_none()
                     .then(|| {
-                        one_piece_face_area(primitives)
-                            .or_else(|| first_piece_face_area(primitives))
+                    one_piece_face_area(primitives).or_else(|| first_piece_face_area(primitives))
                     })
                     .flatten();
                 if let Some(area) = found {
@@ -1270,9 +1359,81 @@ fn attach_impl(
                         | SLAB_SHAPE_REFUSAL_PROPERTY
                 )
             });
+        if rendered {
+            // Attached after an export that turned the pass off, the box said
+            // no pass was offered (#1645); this one drew it.
+            let not_offered = format!("{SAVED_MESH_NOT_OFFERED_PREFIX}saved_meshes_off");
+            set.properties.retain(|property| {
+                !(property.name == SAVED_MESH_REFUSAL_PROPERTY
+                    && matches!(&property.value, PropertyValue::Text(t) if *t == not_offered))
+            });
+        }
+        Ok(())
+    };
+    // Each element is taken as it is meshed and its decoded graphs freed with
+    // its batch of shared symbols, rather than all held until the last one is
+    // meshed (#1075).
+    crate::native_saved_scene::extract_in_batches_with_recovery(
+        rf,
+        &options,
+        3,
+        control,
+        recovery,
+        false,
+        |element| place(element, false),
+    )?;
+    // The candidates read again at detail 3 with the rendered-asset reading
+    // on. One this reading leaves empty is refused as it was at detail 3 (no
+    // primitive), as is every candidate it does not reach.
+    let candidates = rendered_retry.take();
+    let mut drawn = BTreeSet::new();
+    if !candidates.is_empty() {
+        let rendered_options = crate::native_document::Options {
+            selected_ids: candidates.clone(),
+            ..options.clone()
+        };
+        let pass = crate::native_saved_scene::extract_in_batches_with_recovery(
+            rf,
+            &rendered_options,
+            3,
+            control,
+            recovery,
+            true,
+            |element| {
+                let id = element.identity.element_id;
+                let empty = element.meshes.primitives.is_empty();
+                place(element, true)?;
+                if !empty {
+                    drawn.insert(id);
+                }
             Ok(())
         },
-    )?;
+        );
+        if let Err(error) = pass {
+            // A cancellation ends the attach as the first pass's does. Any
+            // other failure of this optional pass leaves the candidates it did
+            // not draw with their boxes.
+            let cancelled = control.check().is_err()
+                || matches!(
+                    error.downcast_ref::<crate::Error>(),
+                    Some(crate::Error::Cancelled)
+                );
+            if cancelled {
+                return Err(error);
+            }
+        }
+    }
+    // A candidate the pass did not hand back is refused as at detail 3. One it
+    // handed back empty was refused by `place` already.
+    for id in candidates.difference(&drawn) {
+        if let Some(indices) = by_id.get(id) {
+            for index in indices {
+                if !refusals.iter().any(|(i, _)| i == index) {
+                    refusals.push((*index, SAVED_MESH_NO_MESH.to_string()));
+                }
+            }
+        }
+    }
     drop_column_box_quantities(model, &column_volumes);
     shorten_column_box_lengths(model, &column_heights);
     model.part_materials.extend(part_runs);
