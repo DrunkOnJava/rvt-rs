@@ -9,11 +9,12 @@ const BEAM_SYSTEM_FAMILY: &str = "Structural Beam System";
 /// Write each beam system and truss that holds one of `products` as an element of its
 /// own with its beams under it, as Revit's IFC4 exports do (RE-537, #1444).
 ///
-/// Its beams have no Level of their own in Revit. A beam system is on the highest storey
-/// Level at or below the lowest end of its beams' lines, which is Revit's storey for all
-/// 90 systems of the three projects with storeys, and a truss on the Level it is drawn
-/// from (2 of 2). On `rac_advanced` a Level that a joist's record lists had put the whole
-/// system two storeys up.
+/// A beam system is on the highest storey Level at or below the lowest end of its beams'
+/// lines, which is Revit's storey for all 90 systems of the three projects with storeys,
+/// and a truss on the Level it is drawn from (2 of 2). A beam in one keeps the Level its
+/// own record gives it: on a contributor's Revit 2019 project 412 truss members are on
+/// another Level than their trusses are drawn from (#2414). In the file it is where its
+/// assembly is.
 pub(super) fn attach_assemblies(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -48,10 +49,19 @@ pub(super) fn attach_assemblies(
         let Some(id) = narrow(id).filter(|id| !by_id.contains_key(id)) else {
             continue;
         };
+        // A beam is in one assembly, and only a beam or brace is in any.
         let members: Vec<usize> = assembly
             .members
             .iter()
             .filter_map(|&member| by_id.get(&narrow(member)?).copied())
+            .filter(|&member| {
+                let beam = &products[member];
+                matches!(beam.class.as_str(), "StructuralFraming" | "Brace")
+                    && !beam
+                        .fields
+                        .iter()
+                        .any(|(name, _)| name == AGGREGATE_WHOLE_FIELD)
+            })
             .collect();
         if members.is_empty() {
             continue;
@@ -73,19 +83,12 @@ pub(super) fn attach_assemblies(
                 assembly
                     .level
                     .and_then(narrow)
+                    .filter(|level| storeys.contains_key(level))
                     .map(|level| (level, refs::TRUSS_REFERENCE_LEVEL_SOURCE)),
             ),
         };
-        // A beam is where its system is, whatever Level its own record lists.
         for member in members {
-            let beam = &mut products[member];
-            beam.fields.retain(|(name, _)| {
-                name != refs::LEVEL_REFERENCE_FIELD && name != refs::LEVEL_BIND_SOURCE_FIELD
-            });
-            if let Some((level, source)) = level {
-                bind_record_level(beam, level, source);
-            }
-            beam.fields.push((
+            products[member].fields.push((
                 AGGREGATE_WHOLE_FIELD.into(),
                 InstanceField::ElementId { tag: 0, id },
             ));
