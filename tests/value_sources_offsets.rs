@@ -917,8 +917,18 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
         Gap { reason: BINDING },
     ),
     (
+        "StoreyBindSource",
+        "aggregate_whole",
+        Gap { reason: BINDING },
+    ),
+    (
         "LevelBindSource",
         "structural_framing_top_level",
+        Gap { reason: BINDING },
+    ),
+    (
+        "LevelBindSource",
+        "native_record_level",
         Gap { reason: BINDING },
     ),
     (
