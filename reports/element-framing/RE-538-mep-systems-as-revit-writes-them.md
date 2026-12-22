@@ -51,9 +51,14 @@ Each system by GlobalId (`tools/re/systems_vs_ifc.py`, in every Measure run from
 
 RE1's exports are IFC2X3, which has no such class. Their 26 systems have Revit's GlobalId, name, `ObjectType` and elements, and all but 2 its ports: a tank of RE1 Plumbing has two connectors that Revit's export leaves out (RE-171).
 
-FULLRUN
+Two more models had no part in the rule ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51005749994)):
+
+- the BIM4LCA office, whose 12 systems are Revit's in every value on each of its four files;
+- a project saved by Revit 2018 and exported to IFC2X3, whose 45 systems have Revit's GlobalId, name, `ObjectType` and elements, on both of its saves. rvt-rs wrote none of them before. They hold as many ports as Revit's, 136 and 532, but no port has the same GlobalId on both sides, so those aren't compared one by one.
+
+No property value moves against Revit's in that run, and it passes the gates between saves of one project.
 
 ## 5. What is left
 
-- **Zones.** Revit writes `rme_basic`'s 51 HVAC zones as `IfcZone`.
+- **Zones.** Revit writes `rme_basic`'s 51 HVAC zones as `IfcZone` (RE-541).
 - **Circuits other than power** (data, telephone, fire alarm): no file here has one, so their `PredefinedType` isn't known.
