@@ -423,6 +423,19 @@ pub fn recover_partition_schema_mvp(
         );
         // --- The duct or pipe each insulation element covers (#2392) ---
         attach_insulation_hosts(rf, &mut out.products);
+        // --- The symbol that draws each family instance, by which Revit's
+        // export splits its type (RE-545) ---
+        attach_original_symbols_before_2024(
+            rf,
+            revit_version,
+            [
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.slabs,
+                &mut out.products,
+            ],
+        );
         return Ok(out);
     }
 
