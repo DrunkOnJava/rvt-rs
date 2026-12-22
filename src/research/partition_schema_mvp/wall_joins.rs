@@ -452,6 +452,7 @@ fn native_ends(
                 joins::NativeEnds {
                     members: [narrow(&wall.joins[first]), narrow(&wall.joins[second])],
                     join_types: [wall.join_types[first], wall.join_types[second]],
+                    omitted: [first, second].map(|end| wall.omitted[end].is_some()),
                     other_cutters: wall
                         .partners
                         .iter()

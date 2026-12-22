@@ -551,7 +551,13 @@ pub fn butt_joins(
             }
             let half = other.thickness_feet * 0.5;
             let single = wall.layers.len() == 1 && other.layers.len() == 1;
-            let mut layer_reach_feet = layer_reaches(wall, other, point, into, runs_through);
+            // Only a join the native record lists, and whose step leaves no wall
+            // out, is cleaned as RE-521 reads it: of the 10 other ends it would
+            // move on the reference models it is right on none.
+            let read = natives
+                .get(&wall.element_id)
+                .is_some_and(|ends| ends.members[slot].is_some() && !ends.omitted[slot]);
+            let mut layer_reach_feet = layer_reaches(wall, other, point, into, runs_through, !read);
             if let Some(reaches) = layer_reach_feet
                 .as_mut()
                 .filter(|_| !runs_through && wall.omitted[slot])
@@ -976,19 +982,24 @@ pub fn angled_tee_edges(
 /// `None` unless both walls have several layers and neither is tapered. Without
 /// both types' cores only walls whose layers have the same functions in the same
 /// order are read, rank for rank (RE-71). The layers interlock only over the
-/// height the two walls share ([`shared_heights`]).
+/// height the two walls share ([`shared_heights`]). With `alike` only walls that
+/// also share their base and top are read, rank for rank.
 pub fn layer_reaches(
     wall: &WallLine,
     other: &WallLine,
     point: [f64; 2],
     into: [f64; 2],
     runs_through: bool,
+    alike: bool,
 ) -> Option<Vec<f64>> {
     let several = 2..=CORNER_LAYERS_MAX;
     if !several.contains(&wall.layers.len())
         || !several.contains(&other.layers.len())
         || wall.tapered
         || other.tapered
+        || (alike
+            && ((wall.base_feet - other.base_feet).abs() > LAYER_JOIN_HEIGHT_EPS_FEET
+                || (wall.top_feet - other.top_feet).abs() > LAYER_JOIN_HEIGHT_EPS_FEET))
     {
         return None;
     }
@@ -1009,8 +1020,9 @@ pub fn layer_reaches(
     let theirs = outside_first(other, partner_outside_first);
     let functions = |layers: &[(f64, u32)]| layers.iter().map(|(_, f)| *f).collect::<Vec<u32>>();
     let (our_functions, their_functions) = (functions(&ours), functions(&theirs));
-    let shells =
-        shell_layers(wall, !partner_on_exterior).zip(shell_layers(other, partner_outside_first));
+    let shells = shell_layers(wall, !partner_on_exterior)
+        .zip(shell_layers(other, partner_outside_first))
+        .filter(|_| !alike);
     let passed: Vec<usize> = if let Some((our_shells, their_shells)) = shells {
         let mut order = Vec::with_capacity(ours.len() + theirs.len());
         for (a, b) in our_shells.into_iter().zip(their_shells) {
@@ -1226,6 +1238,10 @@ pub struct NativeEnds {
     pub members: [Option<Vec<(u32, u32)>>; 2],
     /// The join's `m_wallJoinType` at each end: 0 a butt join, 1 a mitre.
     pub join_types: [Option<i64>; 2],
+    /// Whether the step of each end's join names a wall it leaves out
+    /// (`m_omittedTarget`, RE-488), whether or not a roof or floor is joined to
+    /// the wall too.
+    pub omitted: [bool; 2],
     /// Whether an element other than a wall (a column, a curtain wall) cuts
     /// the wall or is joined to it.
     pub other_cutters: bool,
