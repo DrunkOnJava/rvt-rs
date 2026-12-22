@@ -69,10 +69,7 @@ pub fn rooms_from_partition_category_records(
 /// 87 of `rme_advanced` are bounded by the file's own walls and are in its export; the
 /// 204 of Snowdon Towers' and RE1's MEP files are bounded by the architecture they link
 /// and none is.
-pub(super) fn without_spaces_bounded_by_links(
-    rf: &mut RevitFile,
-    rooms: &mut Vec<DecodedElement>,
-) {
+pub(super) fn without_spaces_bounded_by_links(rf: &mut RevitFile, rooms: &mut Vec<DecodedElement>) {
     if !rooms.iter().any(|room| room.class == "Space") {
         return;
     }
