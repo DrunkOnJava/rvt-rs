@@ -41,7 +41,7 @@ A cable tray without fittings and a flexible duct of another shape are in no exp
 
 ## 4. Their ports
 
-Revit gives a conduit and a cable tray a port at each end, and types each of them and of their fittings' `CABLECARRIER`, `CONVEYING`, `SOURCEANDSINK`. rvt-rs wrote those that join two of them, 1,451 on the three files, with no type.
+Revit gives a conduit and a cable tray a port at each end, and types each of them and of their fittings' `CABLECARRIER`, `CONVEYING`, `SOURCEANDSINK`. rvt-rs wrote none of them, 1,831 on the three files.
 
 An end that meets equipment (a panel, a box) is another matter. A panel's connectors for conduits have no port in Revit's exports (RE-169), and neither has the conduit's end at one, nor is the join written. Such connectors are numbered 2001, 4001 and so on. Where the conduit meets the panel's electrical connector instead, Revit writes both ports and the join: once on Snowdon Towers Electrical, at panel 1415838. So the ports of conduits and trays are two each, less the ends at a connector with no port:
 
@@ -51,6 +51,27 @@ An end that meets equipment (a panel, a box) is another matter. A panel's connec
 | `rme_basic` | 20 | 8 | 32 |
 | Snowdon Towers Electrical | 530 | 57 | 1,003 |
 
-rvt-rs wrote those 71 joins, which Revit doesn't have. Now it writes a join with equipment only where the equipment's connector has a port.
+So a join with equipment is written only where the equipment's connector has a port, which leaves those 71 out.
 
-RESULT
+## 5. What it gives
+
+Every element of the categories in section 2 has Revit's class, name, type, predefined type and storey.
+
+Ports and connections, by element and connector index, on `main` at `458cda09` and with this:
+
+| file | ports in Revit's export | of those here, before | now | connections in Revit's export | of those here, before | now |
+|---|---:|---:|---:|---:|---:|---:|
+| `rme_advanced` | 7,634 | 7,285 | 7,634 | 4,032 | 2,911 | 3,191 |
+| `rme_basic` | 7,699 | 7,358 | 7,644 | 4,032 | 2,954 | 3,206 |
+| Snowdon Towers Electrical | 3,180 | 1,532 | 3,180 | 989 | 0 | 646 |
+| Snowdon Towers HVAC | 5,217 | 5,155 | 5,217 | 2,590 | 2,528 | 2,590 |
+| Snowdon Towers Plumbing | 13,365 | 12,985 | 13,365 | 6,666 | 6,319 | 6,666 |
+
+Every connection of a duct, a pipe or a conduit in the five exports is written, and none that they don't have. Every port in both has Revit's `PredefinedType`.
+
+## 6. What is left
+
+- **Circuits.** The connections of `rme_advanced`, `rme_basic` and Electrical that are missing (841, 826 and 343) are between electrical connectors.
+- **55 ports of `rme_basic`** that Revit writes.
+- **46 electrical ports that Revit doesn't write,** on lights, switches and sensors (3, 18 and 25 on the first three files). Others of the same families have one in Revit's exports, and nothing read so far tells them apart.
+- **Six masses** of the `rme` files, which rvt-rs doesn't write (#864).
