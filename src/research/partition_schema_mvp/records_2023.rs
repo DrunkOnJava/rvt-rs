@@ -150,7 +150,7 @@ pub(super) fn recover_2023_records(
             per::OST_DOORS => out.doors.push(decoded),
             per::OST_WINDOWS => out.windows.push(decoded),
             per::OST_FLOORS | per::OST_BUILDING_PAD => out.slabs.push(decoded),
-            per::OST_ROOMS => out.rooms.push(decoded),
+            per::OST_ROOMS | per::OST_MEP_SPACES => out.rooms.push(decoded),
             per::OST_COLUMNS => out.columns.push(decoded),
             _ => out.products.push(decoded),
         }

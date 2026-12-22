@@ -58,7 +58,7 @@
 // Tracker: B46.
 
 use crate::native_json::{agree, identifier_i64};
-use crate::partition_element_records::{OST_ROOMS, PartitionElementRecord};
+use crate::partition_element_records::{OST_MEP_SPACES, OST_ROOMS, PartitionElementRecord};
 use crate::{RevitFile, native_document};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -230,10 +230,11 @@ impl PhaseFilter {
     /// it, or demolished in it or before it (RE-184).
     pub fn excludes(&self, record: &PartitionElementRecord) -> bool {
         let id = u64::from(record.element_id);
-        if record.builtin_category == OST_ROOMS {
-            self.room_outside_export_phase(id).is_some()
-        } else {
-            self.excluded.contains_key(&id)
+        match record.builtin_category {
+            OST_ROOMS => self.room_outside_export_phase(id).is_some(),
+            // Revit's exporter checks no phase of an MEP space (RE-528).
+            OST_MEP_SPACES => false,
+            _ => self.excluded.contains_key(&id),
         }
     }
 }

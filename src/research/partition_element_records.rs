@@ -164,6 +164,7 @@ pub const BUILTIN_CATEGORY_NAMES: &[(i64, &str)] = &[
     (-2_001_370, "Entourage"),
     (-2_001_392, "Floors: Slab Edges"),
     (-2_003_400, "Mass"),
+    (-2_003_600, "Spaces"),
     (-2_008_000, "Ducts"),
     (-2_008_010, "Duct Fittings"),
     (-2_008_013, "Air Terminals"),
@@ -219,6 +220,9 @@ pub const OST_BUILDING_PAD: i64 = -2_001_263;
 /// that set** — no false positive, no miss — and no other category
 /// intersects it at all (#90, RE-29).
 pub const OST_ROOMS: i64 = -2_000_160;
+/// Autodesk `BuiltInCategory.OST_MEPSpaces`: the spaces an MEP model holds its
+/// loads and airflows by, a `RoomElem` record like a room's (RE-528).
+pub const OST_MEP_SPACES: i64 = -2_003_600;
 
 /// Autodesk `BuiltInCategory.OST_SketchLines` — the lines of a
 /// sketch (floor / roof / ceiling boundary, extrusion profile).
@@ -1505,7 +1509,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 57] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 58] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1513,6 +1517,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 57] = [
     (OST_FLOORS, "Floor"),
     (OST_BUILDING_PAD, "BuildingPad"),
     (OST_ROOMS, "Room"),
+    (OST_MEP_SPACES, "Space"),
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
