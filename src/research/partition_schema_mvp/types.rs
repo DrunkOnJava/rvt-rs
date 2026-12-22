@@ -920,6 +920,7 @@ pub(super) fn attach_family_and_type_names(rf: &mut RevitFile, elements: &mut [D
 /// - a curtain wall (RE-46) is a Curtain Wall, and a railing a Railing;
 /// - a floor is a Floor, and a building pad a Pad;
 /// - a slab edge is a Slab Edge, and a ramp a Ramp (RE-64);
+/// - a toposolid is a Toposolid (RE-524);
 /// - a wall, ceiling or roof whose type has compound layers (`has_layers`)
 ///   is a Basic Wall, a Compound Ceiling or a Basic Roof, since a Curtain
 ///   or Stacked Wall, a Basic Ceiling and Sloped Glazing have none;
@@ -939,6 +940,7 @@ pub fn system_family(class: &str, has_layers: bool) -> Option<&'static str> {
         ("BuildingPad", _) => Some("Pad"),
         ("SlabEdge", _) => Some("Slab Edge"),
         ("Ramp", _) => Some("Ramp"),
+        ("Toposolid", _) => Some("Toposolid"),
         ("Pipe", _) => Some("Pipe Types"),
         ("Wall" | "CurtainWallPanel", true) => Some("Basic Wall"),
         ("Ceiling", true) => Some("Compound Ceiling"),

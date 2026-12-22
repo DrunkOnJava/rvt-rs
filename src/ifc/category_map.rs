@@ -434,6 +434,21 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCBUILDINGELEMENTPROXY",
         predefined_type: None,
     },
+    // RE-524: Revit's IFC4 export of the BIM4LCA terrain files writes every
+    // toposolid and sub-division as terrain.
+    Mapping {
+        revit_class: "Toposolid",
+        ifc_type: "IFCGEOGRAPHICELEMENT",
+        predefined_type: Some("TERRAIN"),
+    },
+    // RE-524: written only where its own "Export to IFC As" or its type's names
+    // an entity, as a mass is: every site family of the BIM4LCA terrain files
+    // carries one, and what Revit writes for one that does not is not measured.
+    Mapping {
+        revit_class: "Site",
+        ifc_type: "IFCGEOGRAPHICELEMENT",
+        predefined_type: None,
+    },
     Mapping {
         revit_class: "VerticalCirculation",
         ifc_type: "IFCTRANSPORTELEMENT",
@@ -823,7 +838,13 @@ const OVERRIDE_CLASS_LIMITS: &[(&str, &[&str])] = &[
     ("IfcTransportElement", &["SpecialtyEquipment"]),
     (
         "IfcGeographicElement",
-        &["Floor", "Furniture", "Planting", "SpecialtyEquipment"],
+        &[
+            "Floor",
+            "Furniture",
+            "Planting",
+            "Site",
+            "SpecialtyEquipment",
+        ],
     ),
     ("IfcPipeSegment", &["Gutter"]),
 ];
