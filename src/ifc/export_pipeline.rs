@@ -894,6 +894,10 @@ fn run_export_steps(
             recount_exported(&mut diagnostics, &model);
         }
     }
+    // RE-521: a wall's layers don't go on past an opening that takes its end.
+    if super::wall_columns::end_layers_at_openings(&mut model) > 0 {
+        recount_exported(&mut diagnostics, &model);
+    }
 
     if options.family_extrusions && options.kind != ExportKind::Placeholder {
         match super::family_extrusions::attach_with_control(rf, &mut model, control) {

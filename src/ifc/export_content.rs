@@ -7237,6 +7237,10 @@ pub const WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY: &str = "LayerJoinHeightSource"
 /// the wall it meets.
 pub const WALL_LAYER_JOIN_HEIGHT_SOURCE: &str = "wall_corner_shared_height";
 
+/// [`WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY`]: all but the height of an opening that
+/// takes the wall's whole end, where Revit's export has no layer beyond it (RE-521).
+pub const WALL_LAYER_JOIN_END_AT_OPENING: &str = "wall_end_at_opening";
+
 /// `BodySource` of a curved wall drawn as the ring sector its arc makes
 /// (RE-75).
 pub const WALL_ARC_BODY_SOURCE: &str = "partition_wall_arc";
