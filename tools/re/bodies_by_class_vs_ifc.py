@@ -22,6 +22,18 @@ side for one, so `right` is what these three can show and no more.
 which a few large errors dominate. `extra` counts the elements rvt-rs writes a body
 for and Revit's export does not.
 
+After the table comes every element that is not `right`, a line each, by class and
+the largest difference in volume first: its verdict, how far apart the two boxes are
+(feet), and both volumes (cubic feet) and areas (square feet), rvt-rs's first. Two
+runs of the scorer, each side's of a Measure run for one, then say what a change did
+to each element:
+
+    python3 tools/re/bodies_by_class_vs_ifc.py --changes before.txt after.txt
+
+prints, class by class, how many went from one verdict to another, and of those that
+are not right after it how many came nearer in volume and box, went further off, or
+did both.
+
 Usage:
     python3 tools/re/bodies_by_class_vs_ifc.py rvt-rs.ifc revit.ifc
 """
@@ -47,9 +59,14 @@ def measures(triangles):
     return points.min(axis=0), points.max(axis=0), abs(float(volume(triangles))), area
 
 
+def box_off(ours, revit):
+    """How far apart two bodies' boxes are, feet: the most any side is off."""
+    return max(float(abs(a - b).max()) for a, b in zip(ours[:2], revit[:2]))
+
+
 def verdict(ours, revit):
     """`right`, `close` or `wrong` for two bodies' measures."""
-    box = max(float(abs(a - b).max()) for a, b in zip(ours[:2], revit[:2]))
+    box = box_off(ours, revit)
     shares = [abs(a - b) / max(a, b) if max(a, b) > 1e-9 else 0.0 for a, b in zip(ours[2:], revit[2:])]
     if box <= RIGHT_FT and max(shares) <= RIGHT_SHARE:
         return "right"
@@ -57,24 +74,34 @@ def verdict(ours, revit):
 
 
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--changes":
+        return changes(read_list(sys.argv[2]), read_list(sys.argv[3]))
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     ours, revit = meshes(sys.argv[1], role="ours"), meshes(sys.argv[2], role="ref")
     counts = collections.defaultdict(collections.Counter)
     held, off = collections.Counter(), collections.Counter()
+    listed = []
     for tag, (kind, _, triangles) in revit.items():
         theirs = measures(triangles)
         held[kind] += theirs[2]
         if tag not in ours:
             counts[kind]["none"] += 1
             off[kind] += theirs[2]
+            listed.append((kind, theirs[2], "none", tag, 0.0, (0.0, theirs[2]), (0.0, theirs[3])))
             continue
         mine = measures(ours[tag][2])
-        counts[kind][verdict(mine, theirs)] += 1
-        off[kind] += abs(mine[2] - theirs[2])
-    for tag, (kind, _, _) in ours.items():
+        word = verdict(mine, theirs)
+        counts[kind][word] += 1
+        apart = abs(mine[2] - theirs[2])
+        off[kind] += apart
+        if word != "right":
+            listed.append((kind, apart, word, tag, box_off(mine, theirs), (mine[2], theirs[2]), (mine[3], theirs[3])))
+    for tag, (kind, _, triangles) in ours.items():
         if tag not in revit:
             counts[kind]["extra"] += 1
+            mine = measures(triangles)
+            listed.append((kind, mine[2], "extra", tag, 0.0, (mine[2], 0.0), (mine[3], 0.0)))
     columns = ("right", "close", "wrong", "none", "extra")
     print(f"{'class':<28}{'Revit':>8}{'right':>8}{'':>8}" + "".join(f"{c:>8}" for c in columns[1:]) + f"{'off':>9}")
     total = collections.Counter()
@@ -82,6 +109,43 @@ def main():
         total.update(counts[kind])
         row(kind, counts[kind], held[kind], off[kind], columns)
     row("total", total, sum(held.values()), sum(off.values()), columns)
+    for kind, _, word, tag, box, volumes, areas in sorted(listed, key=lambda x: (x[0], -x[1], x[3])):
+        print(
+            f"{word} {kind} {tag} box {box:.3f} volume {volumes[0]:.3f} {volumes[1]:.3f}"
+            f" area {areas[0]:.3f} {areas[1]:.3f}"
+        )
+
+
+def read_list(path):
+    """Each element a run lists, by class and Tag: its verdict, how far its box is
+    off, and the difference in volume."""
+    found = {}
+    for line in open(path, encoding="utf-8"):
+        words = line.split()
+        if len(words) == 11 and words[0] in ("close", "wrong", "none", "extra") and words[3] == "box":
+            found[words[1], words[2]] = (words[0], float(words[4]), abs(float(words[6]) - float(words[7])))
+    return found
+
+
+def changes(before, after):
+    """What a change did to each element, from the two runs' lists. An element that
+    only one lists is right in the other, or not in it."""
+    moves = collections.Counter()
+    for key in before.keys() | after.keys():
+        was, now = before.get(key), after.get(key)
+        if was == now:
+            continue
+        if was is None or now is None or was[0] != now[0]:
+            moves[key[0], f"{was[0] if was else 'right'} -> {now[0] if now else 'right'}"] += 1
+        if was and now and now[0] in ("close", "wrong") and was[0] in ("close", "wrong"):
+            nearer = now[1] < was[1] - RIGHT_FT or now[2] < was[2] - 1e-3
+            further = now[1] > was[1] + RIGHT_FT or now[2] > was[2] + 1e-3
+            word = "nearer in one, further in the other" if nearer and further else "nearer" if nearer else "further" if further else "alike"
+            moves[key[0], f"still not right, {word}"] += 1
+    for (kind, move), count in sorted(moves.items()):
+        print(f"{kind:<28}{count:>7}  {move}")
+    if not moves:
+        print("no element changed")
 
 
 def row(name, count, held, off, columns):
