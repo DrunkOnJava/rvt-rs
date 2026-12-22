@@ -37,7 +37,7 @@ Worked out this way from the records alone, all 39 grids of the six exports come
 
 ## 4. What it gives
 
-rvt-rs's export of each file held to Revit's by `tools/re/grids_vs_ifc.py`. A line is the same where both its ends are within 0.001 ft of Revit's.
+rvt-rs's export of each file held to Revit's by `tools/re/grids_vs_ifc.py`. A line is the same where both its ends are within 0.001 ft of Revit's, their height among the three measures.
 
 | file | Revit's export by | grids | the same storey and axes | Revit's GlobalId | axes | the same line |
 |---|---|---:|---:|---:|---:|---:|
@@ -66,5 +66,6 @@ No property value moves against Revit's in that run, the IFC4 schema check finds
 
 - **Curved grid lines.** `rst_advanced` has one, and Revit's export leaves it out, because no straight line runs through its centre. Where some do, revit-ifc makes a round grid of them. No export at hand shows one, so a curved line is left out and counted (`grid_line_not_straight`).
 - **Revit 2025.** No export by it at hand holds a grid, so which way it runs a line isn't known. A 2025 file's grids are written as 2024's, with GlobalIds of rvt-rs's own.
+- **Revit 2015 to 2023.** No export by one of them at hand holds a grid. A file of theirs is written as Revit 2024 would.
 - **A file without storeys** has no grid, as in Revit's exports (`rst_basic`).
 - **A line that runs against its set** is written as it is drawn, with `SameSense` false. Revit 2026 turns such a line round and still writes false. The line is the same.

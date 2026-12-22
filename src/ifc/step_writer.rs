@@ -5784,7 +5784,7 @@ pub enum Placement {
 pub fn placements(model: &IfcModel) -> Vec<Option<Placement>> {
     let (_, folded) = fold_body_pieces(model);
     let in_spaces = elements_in_spaces(model);
-    let wholes = aggregate_wholes(model);
+    let wholes = aggregate_wholes(&model.entities);
     model
         .entities
         .iter()
@@ -5854,15 +5854,15 @@ pub fn storey_of(placements: &[Option<Placement>], index: usize) -> Option<usize
 /// The whole of every part of an aggregate whose whole is a building element
 /// (#323): the part reaches the spatial structure through that whole. A part
 /// of several wholes has the first.
-fn aggregate_wholes(model: &IfcModel) -> BTreeMap<usize, usize> {
+pub(super) fn aggregate_wholes(entities: &[super::entities::IfcEntity]) -> BTreeMap<usize, usize> {
     let is_building_element = |index: usize| {
         matches!(
-            model.entities.get(index),
+            entities.get(index),
             Some(super::entities::IfcEntity::BuildingElement { .. })
         )
     };
     let mut wholes = BTreeMap::new();
-    for entity in &model.entities {
+    for entity in entities {
         let super::entities::IfcEntity::Aggregate { whole, parts } = entity else {
             continue;
         };
@@ -5881,7 +5881,7 @@ fn aggregate_wholes(model: &IfcModel) -> BTreeMap<usize, usize> {
 /// The parts of every aggregate whose whole is a building element (#323):
 /// they reach the spatial structure through that whole.
 pub(super) fn aggregate_parts_of_elements(model: &IfcModel) -> std::collections::BTreeSet<usize> {
-    aggregate_wholes(model).into_keys().collect()
+    aggregate_wholes(&model.entities).into_keys().collect()
 }
 
 /// #823: the further pieces of an element written as items of its body,
