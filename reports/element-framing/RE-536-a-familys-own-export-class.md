@@ -5,7 +5,7 @@
 **Artefacts:** BIM4LCA office as built and housing (concrete) as built (Revit 2024, MIT); flowbim's `AA-SingleDwellingHouse` (Revit 2026, held out)
 **Reference exports:** each project's own Revit export
 **Probe:** `probes/examples/probe_native_records.rs` (prints any record by ElementId)
-**Status:** RESULTSTATUS
+**Status:** positive. The house's six plumbing fixtures have Revit's class and predefined type, and no export of an open model moves
 
 ## 1. What was missing
 
@@ -35,4 +35,11 @@ A type has the parameter in one place or the other. On the office and the housin
 
 ## 3. What it gives
 
-RESULT
+On the house all six fixtures are `IfcSanitaryTerminal` with the predefined type Revit's export gives the element and its type: three `WASHHANDBASIN`, two `TOILETPAN` and one `NOTDEFINED`. Before, all six had `NOTDEFINED`. (Exported on one machine with this change, since a held-out file leaves Measure as counts only.)
+
+On the twelve BIM4LCA files, which hold the other two rows of the table, every export is byte for byte the one before (run [50996696453](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50996696453)): their families say `DOOR` and `WINDOW`, which rvt-rs wrote already.
+
+## 4. What is left
+
+- Two of the house's windows are of a type whose family says `NOTDEFINED` outright, and Revit's export writes that. rvt-rs writes `WINDOW`, as for a type that says nothing. It is one type on one held-out file, so no rule is made from it.
+- Revit 2015 to 2023: rvt-rs reads none of the four parameters there (RE-417).
