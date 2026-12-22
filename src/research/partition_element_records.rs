@@ -149,7 +149,9 @@ pub const BUILTIN_CATEGORY_NAMES: &[(i64, &str)] = &[
     (-2_001_120, "Lighting Fixtures"),
     (-2_001_140, "Mechanical Equipment"),
     (-2_001_160, "Plumbing Fixtures"),
+    (-2_001_079, "Toposolid"),
     (-2_001_180, "Parking"),
+    (-2_001_260, "Site"),
     (-2_001_263, "Site: Pads"),
     (-2_001_300, "Structural Foundations"),
     (-2_001_320, "Structural Framing"),
@@ -359,6 +361,12 @@ pub const OST_PARKING: i64 = -2_001_180;
 pub const OST_ENTOURAGE: i64 = -2_001_370;
 /// Autodesk `BuiltInCategory.OST_Hardscape`.
 pub const OST_HARDSCAPE: i64 = -2_001_036;
+/// Autodesk `BuiltInCategory.OST_Site`: the families placed on a site, benches,
+/// bicycle posts and waste containers among them (RE-524).
+pub const OST_SITE: i64 = -2_001_260;
+/// Autodesk `BuiltInCategory.OST_Toposolid`: terrain, and its sub-divisions
+/// (RE-524).
+pub const OST_TOPOSOLID: i64 = -2_001_079;
 /// Autodesk `BuiltInCategory.OST_VerticalCirculation` — elevators.
 pub const OST_VERTICAL_CIRCULATION: i64 = -2_001_052;
 /// Autodesk `BuiltInCategory.OST_Ramps`.
@@ -435,7 +443,11 @@ pub const OST_EDGE_SLAB: i64 = -2_001_392;
 /// selects are all in Revit's own IFC4 export, written there as
 /// `IfcSystemFurnitureElement`, and none the export lacks is selected. It is
 /// one project and 3 elements.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 44] = [
+///
+/// RE-524 adds the site families and the toposolids: on the four BIM4LCA
+/// terrain files (Revit 2024) the instances the rule selects are the ones
+/// Revit's own IFC4 export writes, and none it lacks.
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 46] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -465,6 +477,8 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 44] = [
     (OST_PARKING, "Parking"),
     (OST_ENTOURAGE, "Entourage"),
     (OST_HARDSCAPE, "Hardscape"),
+    (OST_SITE, "Site"),
+    (OST_TOPOSOLID, "Toposolid"),
     (OST_VERTICAL_CIRCULATION, "VerticalCirculation"),
     (OST_RAMPS, "Ramp"),
     (OST_STAIRS, "Stair"),
@@ -1476,7 +1490,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 51] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 53] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1513,6 +1527,8 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 51] = [
     (OST_PARKING, "Parking"),
     (OST_ENTOURAGE, "Entourage"),
     (OST_HARDSCAPE, "Hardscape"),
+    (OST_SITE, "Site"),
+    (OST_TOPOSOLID, "Toposolid"),
     (OST_VERTICAL_CIRCULATION, "VerticalCirculation"),
     (OST_RAMPS, "Ramp"),
     (OST_STAIRS, "Stair"),

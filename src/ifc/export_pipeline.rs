@@ -14,7 +14,7 @@
 use super::saved_meshes::SavedMeshFidelity;
 use super::saved_meshes::{
     SavedMeshLimits, SavedMeshScope, attach_for_export, default_scope, note_not_offered,
-    withhold_railing_boxes,
+    withhold_railing_boxes, withhold_toposolid_boxes,
 };
 use super::{
     DiagnosticRvtDocExporter, ExportDiagnostics, ExportQualityMode, IfcModel, PlaceholderExporter,
@@ -881,9 +881,9 @@ fn run_export_steps(
         }
     }
 
-    // #1635 (RE-509): a railing the pass did not draw from its mesh is
-    // written with no body rather than its record box.
-    if withhold_railing_boxes(&mut model) > 0 {
+    // #1635 (RE-509), RE-524: a railing or a toposolid the pass did not draw from
+    // its mesh is written with no body rather than its record box.
+    if withhold_railing_boxes(&mut model) + withhold_toposolid_boxes(rf, &mut model) > 0 {
         recount_exported(&mut diagnostics, &model);
     }
 

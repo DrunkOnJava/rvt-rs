@@ -4938,6 +4938,16 @@ pub(crate) fn build_export_diagnostics_and_decisions(
              out (#1975)."
         ));
     }
+    for (reason, elements) in rf.left_out() {
+        record_left_out(
+            &mut skipped,
+            &mut decisions,
+            reason,
+            None,
+            elements.clone(),
+            ClassesBy::Class,
+        );
+    }
     if !empty_panels.types_with_material.is_empty() {
         warnings.push(format!(
             "{} empty curtain panel type(s) carry a material, which an empty panel should not: {:?}",
