@@ -1713,3 +1713,91 @@ fn push_joins(element: &mut DecodedElement, joins: &[(u32, u32, u32)]) {
         ));
     }
 }
+
+/// Give each insulation element the duct or pipe it covers, or the fitting or
+/// accessory of one (#2392): the element that owns it in `Global/ElemTable`.
+/// Insulation whose owner is none of these, or is not among `products`, is left
+/// out, and the export diagnostics count it.
+pub(super) fn attach_insulation_hosts(rf: &mut RevitFile, products: &mut Vec<DecodedElement>) {
+    if !products
+        .iter()
+        .any(|product| matches!(product.class.as_str(), "PipeInsulation" | "DuctInsulation"))
+    {
+        return;
+    }
+    let ids = |classes: [&str; 3]| -> BTreeSet<u32> {
+        products
+            .iter()
+            .filter(|product| classes.contains(&product.class.as_str()))
+            .filter_map(|product| product.id)
+            .collect()
+    };
+    let pipes = ids(["Pipe", "PipeFitting", "PipeAccessory"]);
+    let ducts = ids(["Duct", "DuctFitting", "DuctAccessory"]);
+    // A record's owner belongs to the record, not to the id that names the
+    // element: on 28-byte records (Revit 2015 to 2023) the two ids of a
+    // record can differ as they do on 40-byte records, and several records
+    // can share a secondary id. Look the element up by either id and keep
+    // the owner among the hosts.
+    let mut owners: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for record in crate::elem_table::parse_records_cached(rf)
+        .unwrap_or_default()
+        .iter()
+    {
+        let Some(owner) = record.owner_id else {
+            continue;
+        };
+        owners.entry(record.id_primary).or_default().push(owner);
+        if record.id_secondary != record.id_primary {
+            owners.entry(record.id_secondary).or_default().push(owner);
+        }
+    }
+    let mut left_out: BTreeMap<String, Vec<crate::partition_element_records::LeftOutElement>> =
+        BTreeMap::new();
+    products.retain_mut(|element| {
+        let hosts = match element.class.as_str() {
+            "PipeInsulation" => &pipes,
+            "DuctInsulation" => &ducts,
+            _ => return true,
+        };
+        let owner = element.id.and_then(|id| {
+            owners
+                .get(&id)?
+                .iter()
+                .copied()
+                .find(|owner| hosts.contains(owner))
+        });
+        if let Some(id) = owner {
+            element.fields.push((
+                INSULATION_HOST_FIELD.into(),
+                InstanceField::ElementId { tag: 0, id },
+            ));
+            return true;
+        }
+        let framed = element.provenance.record_kind.as_deref() == Some("partition_element_record");
+        left_out.entry(element.class.clone()).or_default().push(
+            crate::partition_element_records::LeftOutElement {
+                element_id: element.id,
+                class: element.class.clone(),
+                stream: element.provenance.source_stream.clone().filter(|_| framed),
+                offset: element.provenance.source_offset.filter(|_| framed),
+                detail: None,
+            },
+        );
+        false
+    });
+    if !left_out.is_empty() {
+        rf.note_left_out(
+            "element_record_insulation_without_host",
+            left_out.into_values().flatten(),
+        );
+    }
+}
+
+/// The host [`INSULATION_HOST_FIELD`] names.
+pub fn insulation_host_from_fields(fields: &[(String, InstanceField)]) -> Option<u32> {
+    fields.iter().find_map(|(name, value)| match value {
+        InstanceField::ElementId { id, .. } if name == INSULATION_HOST_FIELD => Some(*id),
+        _ => None,
+    })
+}

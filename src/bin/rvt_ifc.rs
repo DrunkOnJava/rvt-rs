@@ -1054,6 +1054,9 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                 "element_record_curtain_host_panel" => {
                     "curtain panels that are the host panel of another curtain wall"
                 }
+                "element_record_insulation_without_host" => {
+                    "insulation of ducts, pipes, fittings or accessories that are not exported"
+                }
                 "element_record_family_instance_in_terrain" => {
                     "family instances in the terrain's category"
                 }

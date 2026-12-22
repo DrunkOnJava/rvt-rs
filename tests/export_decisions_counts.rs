@@ -56,7 +56,7 @@ fn u64_at(buf: &[u8], at: usize) -> Option<u64> {
 }
 
 /// The reasons whose entries are frames of the element-record partitions.
-const FRAME_REASONS: [&str; 11] = [
+const FRAME_REASONS: [&str; 12] = [
     "element_record_without_element_id",
     "element_record_without_volume",
     "element_record_in_non_primary_design_option",
@@ -66,6 +66,7 @@ const FRAME_REASONS: [&str; 11] = [
     "element_record_family_space_without_body",
     "element_record_family_type_draws_nothing",
     "element_record_curtain_host_panel",
+    "element_record_insulation_without_host",
     "element_record_family_instance_in_terrain",
     "element_record_space_bounded_by_link",
 ];

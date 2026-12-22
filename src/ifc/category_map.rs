@@ -352,6 +352,18 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCPIPEFITTING",
         predefined_type: None,
     },
+    // #2392: pipe and duct insulation are `IfcCovering`s of the element they
+    // insulate, with the predefined type `IfcCoveringTypeEnum` gives them.
+    Mapping {
+        revit_class: "PipeInsulation",
+        ifc_type: "IFCCOVERING",
+        predefined_type: Some("INSULATION"),
+    },
+    Mapping {
+        revit_class: "DuctInsulation",
+        ifc_type: "IFCCOVERING",
+        predefined_type: Some("INSULATION"),
+    },
     // Sprinklers as the `IfcFireSuppressionTerminal` Revit 2024's IFC4 export
     // of `rme_basic` (2024), run on Autodesk's cloud engine, writes for all six
     // (#2245).
