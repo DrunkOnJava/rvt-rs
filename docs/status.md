@@ -1524,6 +1524,14 @@ nearer. It rests on that one building (`docs/one-project-rules.md`), so it is
 limited to Revit 2024, and it leaves alone a wall or a column that is no plain block
 (`reports/element-framing/RE-522-columns-cut-walls.md`).
 
+**RE-527 (2026-12-22)** reads an element's own record past the data an add-in stored on
+it (Extensible Storage) on Revit 2015 to 2020, where any such data in the file had
+hidden every record that holds some (#2394, #2395). On Autodesk's 2015 and 2019
+`rme_basic` and `rme_advanced` it adds 457 connections, each in Revit's export of the
+same project's 2024 save (local only), and gives 3,102 more ports Revit's direction. On
+a contributor's Revit 2019 project all 736 doors and windows have Revit's type, 123 of
+which had lost it (`reports/element-framing/RE-527-add-in-data-before-2021.md`).
+
 **RE-520 (2026-12-21)** takes a wall of one layer from the mesh Revit saved for it
 (#1474). For such a wall that mesh is the body Revit's export writes; for a wall
 of several layers it often is not, since the export cuts the layers one by one at
