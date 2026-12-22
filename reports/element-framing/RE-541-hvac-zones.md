@@ -9,7 +9,7 @@
 
 ## 1. What was missing
 
-An MEP model groups its spaces into the zones its air handling serves. Revit's IFC4 exports of `rme_basic` and `rme_advanced` hold 51 `IfcZone` each, with 84 spaces in them. rvt-rs wrote none.
+An MEP model groups its spaces into the zones its air handling serves. Revit's IFC4 exports of `rme_basic` and `rme_advanced` hold 51 `IfcZone` each, and every one of their 87 spaces is in one. rvt-rs wrote none.
 
 ## 2. Where it is
 
