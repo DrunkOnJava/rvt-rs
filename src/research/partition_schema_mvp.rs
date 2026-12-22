@@ -184,6 +184,7 @@ pub fn recover_partition_schema_mvp(
     // decodes on top of records is read. ---
     if crate::partition_element_records_2023::is_32bit_release(revit_version) {
         let references = recover_2023_records(rf, revit_version, &mut out, &mut wall_reads);
+        without_spaces_bounded_by_links(rf, &mut out.rooms);
         attach_room_outlines(rf, revit_version, &mut out.rooms);
         // --- Pipes' types and centrelines, from their own native record
         // (RE-370) ---
@@ -468,6 +469,8 @@ pub fn recover_partition_schema_mvp(
     // floor-to-ceiling extent, a number, a name and a host Level, none
     // of which a partition *string* can supply.
     out.rooms = rooms_from_partition_category_records(rf, revit_version, &level_ids)?;
+    // An MEP space that a linked model bounds is left out (RE-528).
+    without_spaces_bounded_by_links(rf, &mut out.rooms);
     // Their outlines from the faces of their stored solids (RE-101).
     attach_room_outlines(rf, revit_version, &mut out.rooms);
     // Their heights from their native records (RE-255).
