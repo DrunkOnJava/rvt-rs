@@ -3265,8 +3265,13 @@ fn record_type_common(
             })
             .filter(|_| common),
     };
+    // Not always `<entity>Type`: a gutter's is `IfcPipeSegmentType`, and a plumbing
+    // fixture's `IfcDistributionElementType`.
+    let Some((type_entity, _)) = super::step_writer::type_entity_for(&upper, None) else {
+        return;
+    };
     commons
-        .entry((type_id, format!("{upper}TYPE")))
+        .entry((type_id, type_entity))
         .and_modify(|seen| {
             if seen.as_ref() != Some(&found) {
                 *seen = None;
@@ -5180,9 +5185,10 @@ fn pipe_invert_height(fields: &[(String, InstanceField)]) -> Option<f64> {
 /// spaces. RE-352: and Revit's IFC4 export of Autodesk's 2018 `rac_basic`
 /// contains its 3 system furniture elements in a space (3 of 3).
 // Tracker: B63.
-const ROOM_CONTENT_TYPES: [&str; 8] = [
+const ROOM_CONTENT_TYPES: [&str; 9] = [
     "IFCFURNITURE",
     "IFCSANITARYTERMINAL",
+    "IFCFLOWTERMINAL",
     "IFCBUILDINGELEMENTPROXY",
     "IFCWASTETERMINAL",
     "IFCFIRESUPPRESSIONTERMINAL",

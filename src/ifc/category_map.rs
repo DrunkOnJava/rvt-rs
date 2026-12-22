@@ -318,9 +318,12 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCELECTRICAPPLIANCE",
         predefined_type: None,
     },
+    // RE-531 (#792): the default of Revit 2024's and 2026's IFC4 exports, on every one
+    // of the 345 fixtures of six files whose family asks for no other class. The ones
+    // that are `IfcSanitaryTerminal` there carry that "Export to IFC As" value.
     Mapping {
         revit_class: "PlumbingFixture",
-        ifc_type: "IFCSANITARYTERMINAL",
+        ifc_type: "IFCFLOWTERMINAL",
         predefined_type: None,
     },
     Mapping {
