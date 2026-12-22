@@ -1,14 +1,18 @@
-//! B63: the elements Revit's export contains in a space.
+//! B63, RE-551: the elements Revit's export contains in a space.
 //!
 //! Revit's IFC export contains a room's furniture, fixtures and equipment in
 //! the room's `IfcSpace` (`IfcRelContainedInSpatialStructure`), and walls,
 //! doors, slabs and the rest in their storey. For every element both exports
 //! hold (by `Tag`, its ElementId), rvt-rs must contain it in a space exactly
-//! where Revit does, in the space of the same `Name` (the room number).
+//! where Revit does, in the space of the same `Name` (the room number). In
+//! RE1 Architecture one of them is a cabinet whose family carries its own room
+//! calculation point.
 //!
 //! Runs against `RVT_PROJECT_CORPUS_DIR`: the four `RE1-*.rvt` models with
 //! their `RE1-*.ifc` exports, and `2024_Core_Interior.rvt` with
-//! `../IFC Exports/2024_Core_Interior_slim.ifc`. Skips what is absent.
+//! `../IFC Exports/2024_Core_Interior_slim.ifc`. And against
+//! `RVT_SAMPLE_PROJECTS_DIR` (tools/fetch-autodesk-samples.sh). Skips what is
+//! absent.
 
 use rvt::RevitFile;
 use rvt::ifc::{RvtDocExporter, write_step};
@@ -185,6 +189,46 @@ fn elements_are_contained_in_revits_spaces() {
         compared > 0 || !dir.join("RE1-Architecture.rvt").exists(),
         "no element was compared"
     );
+}
+
+/// The elements in each room of Autodesk's `rac_basic`, by its number, in Revit 2018's own
+/// export of the project's 2018 save (research/rac-basic-2018-export.tsv), but for the one
+/// ceiling, which Revit places another way.
+const RAC_BASIC_ROOMS: [(&str, usize); 8] = [
+    ("'101'", 47),
+    ("'103'", 2),
+    ("'104'", 2),
+    ("'106'", 10),
+    ("'203'", 2),
+    ("'205'", 2),
+    ("'206'", 2),
+    ("'207'", 3),
+];
+
+#[test]
+fn rac_basic_2023_rooms_hold_what_revits_export_has_in_them() {
+    let Some(dir) = std::env::var_os("RVT_SAMPLE_PROJECTS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_SAMPLE_PROJECTS_DIR is unset");
+        return;
+    };
+    let path = dir.join("2023-racbasicsampleproject.rvt");
+    if !path.is_file() {
+        eprintln!("skipping: 2023-racbasicsampleproject.rvt is absent");
+        return;
+    }
+    let mut rf = RevitFile::open(&path).expect("open");
+    let result = RvtDocExporter
+        .export_with_diagnostics(&mut rf)
+        .expect("export");
+    let mut rooms: BTreeMap<String, usize> = BTreeMap::new();
+    for space in containers(&write_step(&result.model))
+        .into_values()
+        .flatten()
+    {
+        *rooms.entry(space).or_default() += 1;
+    }
+    let expected = RAC_BASIC_ROOMS.map(|(room, elements)| (room.to_string(), elements));
+    assert_eq!(rooms, BTreeMap::from(expected));
 }
 
 /// Every `IfcSpace` is an aggregated part of an `IfcBuildingStorey` or the
