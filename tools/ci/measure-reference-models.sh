@@ -527,7 +527,7 @@ model_task() { # name rvt ref task
     schema)
       # A writer path only these models reach, such as the office files'
       # thermal transmittance unit (RE-194), is checked here.
-      [ -s "$dir/model.ifc" ] && schema "$dir" 125829120
+      [ -s "$dir/model.ifc" ] && schema "$dir" 419430400
       if [ "$ref" != "-" ] && wanted ports_vs_ifc; then
         extra=()
         [ -f "$dir/validation.jsonl" ] && extra=(--validation "$dir/validation.jsonl")
@@ -717,7 +717,7 @@ measure_sample() { # sample
   # MEP sample and set the length of such a run's longest shard (run
   # 42987216721).
   if [ -s "$dir/model.ifc" ]; then
-    wanted schema && schema "$dir" 125829120
+    wanted schema && schema "$dir" 419430400
     grep -v -E '^FILE_NAME\(|IFCOWNERHISTORY' "$dir/model.ifc" | sha256sum | cut -d' ' -f1 > "$dir/ifc.sha256"
     # #1437: every space of the sample's export says what it is.
     wanted space_kinds_vs_ifc && score "$dir/space_kinds_vs_ifc.txt" "$SCORERS/space_kinds_vs_ifc.py" "$dir/model.ifc"
