@@ -59,5 +59,13 @@ fn rac_basic_2023_skylights_are_on_the_roof_line() {
 fn rme_basic_2023_balconies_are_on_the_storey_just_above_their_bottom() {
     if let Some(model) = export("2023-rmebasicsampleproject.rvt") {
         assert_eq!(storeys_of(&model, "Stahlbalkon:"), [Some("Level 2"); 81]);
+        // A pipe elbow just over the floor laid in a corridor is in no room (RE-551).
+        let elbow = model.entities.iter().position(|entity| {
+            matches!(entity, IfcEntity::BuildingElement { type_guid: Some(id), .. } if id == "594380")
+        });
+        let elbow = elbow.expect("the elbow");
+        assert!(!model.entities.iter().any(|entity| {
+            matches!(entity, IfcEntity::SpaceContainment { elements, .. } if elements.contains(&elbow))
+        }));
     }
 }

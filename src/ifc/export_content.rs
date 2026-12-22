@@ -5262,10 +5262,30 @@ fn pipe_invert_height(fields: &[(String, InstanceField)]) -> Option<f64> {
 /// Hand-off naming the room or the MEP space an element is in (`ROOM_ID_FIELD`).
 const ROOM_ID_HANDOFF: &str = "RoomElementId";
 
+/// The entities that Revit's exports never contain in a room (RE-551). A family written as one
+/// of these, such as a wall ladder as `IfcStair`, goes through that entity's own export, and only
+/// the general one asks for the family's room (revit-ifc, `FamilyInstanceExporter`).
+const NEVER_IN_A_ROOM: [&str; 13] = [
+    "IFCBEAM",
+    "IFCCOLUMN",
+    "IFCCOVERING",
+    "IFCDOOR",
+    "IFCMEMBER",
+    "IFCPLATE",
+    "IFCRAILING",
+    "IFCRAMP",
+    "IFCROOF",
+    "IFCSLAB",
+    "IFCSTAIR",
+    "IFCWALL",
+    "IFCWINDOW",
+];
+
 /// Contain each family instance in the room or MEP space it is in ([`ROOM_ID_HANDOFF`]), as
 /// Revit's exports do (RE-551), where that is exported. A part of an aggregate stays with its
-/// whole. One that's an `IfcSpace` itself (#763) stays on its storey, where Revit's exports have
-/// it in the room: IFC contains no space in another (SPS002, SPS007).
+/// whole, and an entity of [`NEVER_IN_A_ROOM`] on its storey. So does one that's an `IfcSpace`
+/// itself (#763), where Revit's exports have it in the room: IFC contains no space in another
+/// (SPS002, SPS007).
 // Tracker: B63.
 pub(super) fn contain_in_spaces(
     entities: &mut Vec<entities::IfcEntity>,
@@ -5291,7 +5311,12 @@ pub(super) fn contain_in_spaces(
             PropertyValue::Integer(id) if fact.name == ROOM_ID_HANDOFF => spaces.get(id),
             _ => None,
         });
-        let apart = parts.contains_key(index) || are_spaces.contains(index);
+        let never = matches!(
+            entities.get(*index),
+            Some(entities::IfcEntity::BuildingElement { ifc_type, .. })
+                if NEVER_IN_A_ROOM.contains(&ifc_type.as_str())
+        );
+        let apart = never || parts.contains_key(index) || are_spaces.contains(index);
         if let Some(space) = space.filter(|_| !apart) {
             contents.entry(*space).or_default().push(*index);
         }
