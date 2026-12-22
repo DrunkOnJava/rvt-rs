@@ -44,4 +44,16 @@ A building pad's type was missing on the same saves, and is in its record too (`
 
 ## 4. What it gives
 
-RESULT
+Every stair, flight, landing, slab, railing, stringer and mullion of an older save that the same project's 2024 save also holds, and how many agree with it, before and after:
+
+| save | compared | in the same whole | same name and type | on the same storey |
+|---|---:|---:|---:|---:|
+| `rac_advanced` 2023 | 3,371 | 3,298, then 3,362 | 3,292, then 3,371 | 3,298, then 3,362 |
+| `rac_basic` 2015 and 2019 | 193 | 186, then 193 | 174, then 193 | 186, then 193 |
+| `rst_basic` 2019 | 41 | 38, then 41 | 37, then 41 | 38, then 41 |
+
+What is left on `rac_advanced` is no part of a stair: 9 mullions of one curtain wall that aren't under it on the 2023 save.
+
+On three held-out projects of Revit 2018 to 2021 the elements on no storey go from 14 to 7, 18 to 11 and 70 to 9, and `Reference` of 131 stairs, flights and railings equals Revit's where it was missing. One of them has 23 more elements on another storey than Revit's: the flights, stringers and railings of two stairs that were on it already, which had no storey before.
+
+FULLRUN
