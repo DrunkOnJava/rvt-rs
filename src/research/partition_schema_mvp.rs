@@ -747,6 +747,8 @@ pub fn recover_partition_schema_mvp(
     rf.report_recovery_section(44, RECOVERY_SECTIONS);
     // --- Pipes, wall sweeps and ramps typed in their own record (RE-240) ---
     attach_native_type_names(rf, revit_version, &mut out.products);
+    // --- Toposolids' sub-divisions, which have no type (RE-524) ---
+    name_sub_divisions(&mut out.products);
     rf.report_recovery_section(45, RECOVERY_SECTIONS);
     // --- Curtain mullions drawn as an extrusion of their section (RE-243) ---
     attach_mullion_plain_hosts(rf, &mut out.products);
@@ -955,6 +957,18 @@ pub fn recover_partition_schema_mvp(
         .filter_map(|element| element.id.map(u64::from))
         .collect();
     let column_joins = crate::native_column_joins::joins(rf, &column_ids).ok();
+    // --- The columns each wall gives way to, for the bodies (RE-522) ---
+    let wall_columns: BTreeMap<u32, Vec<u32>> = out
+        .walls
+        .iter()
+        .filter(|_| WALL_COLUMN_CUT_REVIT_VERSIONS.contains(&revit_version))
+        .filter_map(|wall| {
+            let mut named = wall_cut_by_from_fields(&wall.fields);
+            named.retain(|id| column_ids.contains(&u64::from(*id)));
+            (!named.is_empty()).then_some((wall.id?, named))
+        })
+        .collect();
+    rf.remember_wall_columns(wall_columns);
 
     rf.report_recovery_section(67, RECOVERY_SECTIONS);
     // --- Family instances whose type draws with no material (RE-149, #355) ---

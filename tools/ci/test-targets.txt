@@ -105,6 +105,7 @@ real      duct_segment_type_common         corpus=project
 real      elem_table_corpus                corpus=none,samples,project needs:samples=family_files_ needs:project=project_2023_,project_2024_,owner_ids_,declared_element_ids_
 real      elem_table_frame                 corpus=samples,project needs:samples=family_tables_ needs:project=project_tables_ local=snowdon_tables_rise_by_element_id
 real      element_materials                corpus=project,r2025 needs:project=core_interior_ needs:r2025=r2025_
+real      element_meshes                   corpus=none,sample-projects needs:sample-projects=visitor_matches_build_gltf_samples
 real      element_names                    corpus=none,project needs:project=core_interior_,re1_
 real      element_parameters               corpus=nordic,r2025 needs:nordic=nordic_parameters_ needs:r2025=r2025_ local=nordic_office_parameters_
 real      element_provenance_offsets       corpus=project,nordic needs:project=project_corpus_ needs:nordic=nordic_office_
@@ -156,6 +157,7 @@ real      schema_registry_catalogs         corpus=samples
 real      segment_length                   corpus=project
 real      serial_number                    corpus=project
 real      site_location                    corpus=project,nordic,samples,sample-projects needs:project=site_location_equals,site_location_needs needs:nordic=site_location_turned needs:samples=site_location_absent needs:sample-projects=site_location_offset
+real      site_objects                     corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rac_basic_
 real      space_common                     corpus=project
 real      space_containment                corpus=project
 real      space_types                      corpus=project
@@ -169,6 +171,7 @@ real      unfilled_openings                corpus=project
 real      value_sources_offsets            corpus=project,nordic,r2025 needs:project=project_corpus_value_sources_,family_extrusion_value_sources_ needs:nordic=nordic_office_ needs:r2025=r2025_value_sources_
 real      views                            corpus=nordic
 real      walker_to_ifc_integration        corpus=samples,project needs:samples=every_family_release,export_diagnostics_sidecar,export_quality_modes needs:project=einhoven_,production_iter_elements_,diagnostic_ifc_export_,arcwall_2024_
+real      wall_columns                     corpus=nordic
 real      wall_ends                        corpus=nordic
 real      wall_profile_openings            corpus=project
 

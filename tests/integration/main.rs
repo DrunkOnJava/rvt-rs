@@ -61,6 +61,8 @@ mod elem_table_corpus;
 mod elem_table_frame;
 #[path = "../element_materials.rs"]
 mod element_materials;
+#[path = "../element_meshes.rs"]
+mod element_meshes;
 #[path = "../element_names.rs"]
 mod element_names;
 #[path = "../element_parameters.rs"]
@@ -201,6 +203,8 @@ mod segment_length;
 mod serial_number;
 #[path = "../site_location.rs"]
 mod site_location;
+#[path = "../site_objects.rs"]
+mod site_objects;
 #[path = "../space_common.rs"]
 mod space_common;
 #[path = "../space_containment.rs"]
@@ -235,6 +239,8 @@ mod value_sources_offsets;
 mod views;
 #[path = "../walker_to_ifc_integration.rs"]
 mod walker_to_ifc_integration;
+#[path = "../wall_columns.rs"]
+mod wall_columns;
 #[path = "../wall_ends.rs"]
 mod wall_ends;
 #[path = "../wall_profile_openings.rs"]

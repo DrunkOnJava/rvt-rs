@@ -51,11 +51,12 @@ from shapely.geometry import Polygon
 ON_OUTLINE = 1e-5
 
 
-def tops(path, classes, extents=None):
+def tops(path, classes, extents=None, sizes=None):
     """Tag -> (upward plan area, upward-face vertices in plan), every
     element with the Tag (every piece of a sketch) taken together. Where
     `extents` is a dict, it gets each Tag's lowest and highest vertex height,
-    feet, in Revit's internal frame."""
+    feet, in Revit's internal frame. Where `sizes` is one, it gets each Tag's
+    volume, cubic feet, and the area of its whole surface."""
     f = ifcopenshell.open(path)
     frame = site_frame(f)
     settings = ifcopenshell.geom.settings()
@@ -90,6 +91,11 @@ def tops(path, classes, extents=None):
             a, b, c = v[faces[:, 0]], v[faces[:, 1]], v[faces[:, 2]]
             normal = np.cross(b - a, c - a)
             length = np.linalg.norm(normal, axis=1)
+            if sizes is not None:
+                centre = v.mean(axis=0)
+                enclosed = np.einsum("ij,ij->i", a - centre, np.cross(b - centre, c - centre)).sum() / 6
+                held = sizes.get(tag, (0.0, 0.0))
+                sizes[tag] = (held[0] + abs(float(enclosed)), held[1] + float(length.sum()) / 2)
             up = (length > 1e-12) & (normal[:, 2] > 0.9 * length)
             points = v[np.unique(faces[up].ravel())][:, :2]
             triangles = [

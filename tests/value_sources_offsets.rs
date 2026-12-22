@@ -190,6 +190,7 @@ const COVERAGE: &[(&str, Coverage)] = &[
     ("partition_element_record_join_cut", FRAME),
     ("partition_element_record_column_cut", FRAME),
     ("none_railing_record_box_withheld", Coverage::NoBody),
+    ("none_toposolid_record_box_withheld", Coverage::NoBody),
     ("partition_wall_centreline", LINE),
     ("partition_wall_centreline_layer_joins", LINE),
     ("partition_wall_tapered_section", LINE),
@@ -680,6 +681,14 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
     (
         "BodyEndSource",
         "wall_end_stepped_to_joined_walls",
+        Sourced {
+            all: &["native_wall"],
+            any: &[],
+        },
+    ),
+    (
+        "BodyCutSource",
+        "wall_cut_at_joined_columns",
         Sourced {
             all: &["native_wall"],
             any: &[],
