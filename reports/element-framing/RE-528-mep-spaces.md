@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22
 **Issues:** #1437 (what an `IfcSpace` is, whose `mep_space` none was); follows RE-21 (which records are elements), RE-29, RE-101 and RE-117 (rooms, their outlines and names), RE-326 (a room's phase)
-**Artefacts:** Autodesk's sample projects, as `research/autodesk-sample-projects.tsv` pins them: `rme_basic` and `rme_advanced` (2015, 2019, 2023 to 2027 saves), Snowdon Towers Electrical, HVAC and Plumbing (Revit 2024); RE1 Electrical and RE1 Mechanical (Revit 2025, MIT)
+**Artefacts:** Autodesk's sample projects, as `research/autodesk-sample-projects.tsv` pins them: `rme_basic` and `rme_advanced` (2015, 2019, 2023 to 2027 saves), Snowdon Towers Electrical, HVAC and Plumbing (Revit 2024); RE1 Electrical, RE1 Mechanical and RE1 Plumbing (Revit 2025, MIT)
 **Reference exports:** IFC4 exports that Autodesk's cloud Revit made of those files, kept local: Revit 2024's of `rme_basic` and Plumbing, Revit 2026's of `rme_advanced`, Electrical and HVAC. RE1's are its author's, by Revit 26.2
 **Status:** positive for the spaces, their ids, names, storeys and bodies as far as a room's are, and for which of them Revit's exports write. Which elements Revit puts in a space and not in the room at the same place is open
 
@@ -23,7 +23,7 @@ Of the 87 bodies on `rme_basic`, 68 are Revit's within 0.1% of its volume. The o
 
 ## 3. A space that a linked model bounds
 
-Five MEP files with a Revit export hold spaces that the export doesn't. What tells them apart is in each space's own record. It lists what bounds the space (`RoomBoundingItem`, `RoomElem.m_volumeBoundingElems`), and each entry has an `m_linkRef`: -1 for an element of the file itself, or the id of an element of a linked model.
+Six MEP files with a Revit export hold spaces that the export doesn't. What tells them apart is in each space's own record. It lists what bounds the space (`RoomBoundingItem`, `RoomElem.m_volumeBoundingElems`), and each entry has an `m_linkRef`: -1 for an element of the file itself, or the id of an element of a linked model.
 
 | file | spaces | bounded by | in Revit's export |
 |---|---:|---|---:|
@@ -32,6 +32,7 @@ Five MEP files with a Revit export hold spaces that the export doesn't. What tel
 | Snowdon Towers HVAC | 67 | the architecture it links | 0 |
 | Snowdon Towers Plumbing | 39 | the architecture it links | 0 |
 | RE1 Electrical, RE1 Mechanical | 9 each | the architecture they link | 0 |
+| RE1 Plumbing | 11 | the architecture it links | 0 |
 
 So a space with such an entry is left out, and the export diagnostics count it as `element_record_space_bounded_by_link`.
 
