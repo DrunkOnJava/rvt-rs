@@ -183,7 +183,8 @@ fn record_heights(entity: &IfcEntity) -> Option<[f64; 2]> {
 
 /// Whether a wall's body is RE-320's stepped one, #1478's, cut along a sloped
 /// roof, #1384's, cut at the top
-/// of the floor it stands on, or #1396's, drawn to the wall beneath it: its
+/// of the floor it stands on, #1396's, drawn to the wall beneath it, or RE-521's,
+/// whose layers interlock with another wall's over a part of its height: its
 /// `extrusion` is still the whole prism, and an opening voids every piece of
 /// the body.
 fn is_stepped(set: Option<&PropertySet>) -> bool {
@@ -198,6 +199,7 @@ fn is_stepped(set: Option<&PropertySet>) -> bool {
                 (name, PropertyValue::Text(_)) => {
                     name == super::export_content::WALL_BASE_SOURCE_PROPERTY
                         || name == super::export_content::WALL_END_SOURCE_PROPERTY
+                        || name == super::export_content::WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY
                 }
                 _ => false,
             })

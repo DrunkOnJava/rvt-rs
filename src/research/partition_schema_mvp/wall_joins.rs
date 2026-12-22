@@ -21,23 +21,27 @@ pub struct WallLayerEnds {
 /// and exterior side. `None` without a layered or angled join at either
 /// end, or where a reach list does not match the layers.
 pub fn wall_layer_ends_from_fields(fields: &[(String, InstanceField)]) -> Option<WallLayerEnds> {
-    let floats = |wanted: &str| {
-        fields.iter().find_map(|(name, value)| match value {
-            InstanceField::Vector(items) if name == wanted => items
-                .iter()
-                .map(|item| match item {
-                    InstanceField::Float { value, .. } => Some(*value),
-                    _ => None,
-                })
-                .collect::<Option<Vec<f64>>>(),
-            _ => None,
-        })
-    };
-    let square = WALL_JOIN_LAYER_REACH_FIELDS.map(floats);
-    let slanted = WALL_JOIN_LAYER_EDGE_REACH_FIELDS.map(floats);
-    if square.iter().chain(&slanted).all(Option::is_none) {
-        return None;
-    }
+    layer_ends(fields).filter(|ends| ends.reach_feet.iter().any(Option::is_some))
+}
+
+/// The numbers of the list field `wanted`.
+fn floats(fields: &[(String, InstanceField)], wanted: &str) -> Option<Vec<f64>> {
+    fields.iter().find_map(|(name, value)| match value {
+        InstanceField::Vector(items) if name == wanted => items
+            .iter()
+            .map(|item| match item {
+                InstanceField::Float { value, .. } => Some(*value),
+                _ => None,
+            })
+            .collect::<Option<Vec<f64>>>(),
+        _ => None,
+    })
+}
+
+/// [`wall_layer_ends_from_fields`], with no reach where no join decides either end.
+fn layer_ends(fields: &[(String, InstanceField)]) -> Option<WallLayerEnds> {
+    let square = WALL_JOIN_LAYER_REACH_FIELDS.map(|name| floats(fields, name));
+    let slanted = WALL_JOIN_LAYER_EDGE_REACH_FIELDS.map(|name| floats(fields, name));
     let widths: Vec<f64> = fields
         .iter()
         .find_map(|(name, value)| {
@@ -78,6 +82,46 @@ pub fn wall_layer_ends_from_fields(fields: &[(String, InstanceField)]) -> Option
         widths,
         reach_feet,
     })
+}
+
+/// The ends of a wall that stands above or below a wall it meets at a corner,
+/// where its layers interlock with that wall's and where they do not (RE-521).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WallLayerBands {
+    /// The heights, lowest and highest, between which the layers interlock at the
+    /// wall's start and at its end; `None` where that end is the same over the
+    /// whole wall.
+    pub heights_feet: [Option<[f64; 2]>; 2],
+    /// The wall's ends with neither of the two interlocked, the start, the end,
+    /// and both.
+    pub ends: [WallLayerEnds; 4],
+}
+
+/// The [`WALL_JOIN_LAYER_BAND_FIELDS`] a wall carries. `None` without one, or
+/// where one does not match the wall's layers.
+pub fn wall_layer_bands_from_fields(fields: &[(String, InstanceField)]) -> Option<WallLayerBands> {
+    let bands = WALL_JOIN_LAYER_BAND_FIELDS.map(|name| floats(fields, name));
+    if bands.iter().all(Option::is_none) {
+        return None;
+    }
+    let whole = layer_ends(fields)?;
+    let layers = whole.widths.len();
+    if bands.iter().flatten().any(|band| band.len() != layers + 2) {
+        return None;
+    }
+    let heights_feet = [0, 1].map(|slot: usize| bands[slot].as_ref().map(|b| [b[0], b[1]]));
+    let ends = [0, 1, 2, 3].map(|state: usize| {
+        let mut ends = whole.clone();
+        for (slot, band) in bands.iter().enumerate() {
+            if let Some(band) = band {
+                let interlocked = (state >> slot) & 1 == 1;
+                ends.reach_feet[slot] =
+                    interlocked.then(|| band[2..].iter().map(|reach| [*reach, *reach]).collect());
+            }
+        }
+        ends
+    });
+    Some(WallLayerBands { heights_feet, ends })
 }
 
 /// Give each wall with a centreline whose native curve, cut back where its
@@ -257,6 +301,7 @@ pub(super) fn attach_native_tee_reaches(
         for (slot, end) in ends.into_iter().enumerate() {
             let layered = [
                 WALL_JOIN_LAYER_REACH_FIELDS[slot],
+                WALL_JOIN_LAYER_BAND_FIELDS[slot],
                 WALL_JOIN_LAYER_EDGE_REACH_FIELDS[slot],
             ];
             if wall
@@ -343,6 +388,7 @@ fn wall_lines(
                 exterior: [ex, ey],
                 base_feet: base,
                 top_feet: base + float(wall, "m_bboxHeight")?,
+                tapered: wall_is_tapered(&wall.fields),
                 shells: native
                     .get(&u64::from(wall.id?))
                     .and_then(|native| native.shells),
@@ -352,26 +398,14 @@ fn wall_lines(
         .collect()
 }
 
-/// Where three or more walls meet end to end at a butt join, the end of each
-/// wall the record's join order decides
-/// ([`crate::element_record_wall_joins::corner_joins`], RE-322): how far past
-/// its line's end the body reaches, every layer alike, in place of the reach a
-/// join list or a T joint gave that end. It names the wall it stops at or runs
-/// through only where one perpendicular wall alone decides it; at a corner
-/// where several do, or where it meets a wall that continues it flush, there
-/// is no one partner and none is named. Two single-layer walls that meet at a
-/// mitre get the slanted end it makes, along their exterior-side and
-/// interior-side edges, and no partner.
-pub(super) fn attach_wall_corner_reaches(
-    walls: &mut [DecodedElement],
-    type_layers: &BTreeMap<u32, Vec<crate::partition_compound_structure::CompoundLayer>>,
+/// What each wall's native record says about the joins at its two ends, by the
+/// ends of its axis, for [`crate::element_record_wall_joins::corner_joins`]
+/// (RE-322) and [`crate::element_record_wall_joins::butt_joins`] (RE-521).
+fn native_ends(
+    lines: &[crate::element_record_wall_joins::WallLine],
     native: &BTreeMap<u64, crate::native_walls::NativeWall>,
-) {
+) -> BTreeMap<u32, crate::element_record_wall_joins::NativeEnds> {
     use crate::element_record_wall_joins as joins;
-    let lines = wall_lines(walls, type_layers, native);
-    if lines.len() < 3 {
-        return;
-    }
     let near = |a: [f64; 2], b: [f64; 2]| {
         (a[0] - b[0]).hypot(a[1] - b[1]) <= NATIVE_WALL_LINE_TOLERANCE_FEET
     };
@@ -407,7 +441,7 @@ pub(super) fn attach_wall_corner_reaches(
             })
             .collect()
     };
-    let ends: BTreeMap<u32, joins::NativeEnds> = native
+    native
         .iter()
         .filter_map(|(&id, wall)| {
             let id = u32::try_from(id).ok()?;
@@ -418,6 +452,7 @@ pub(super) fn attach_wall_corner_reaches(
                 joins::NativeEnds {
                     members: [narrow(&wall.joins[first]), narrow(&wall.joins[second])],
                     join_types: [wall.join_types[first], wall.join_types[second]],
+                    omitted: [first, second].map(|end| wall.omitted[end].is_some()),
                     other_cutters: wall
                         .partners
                         .iter()
@@ -425,7 +460,30 @@ pub(super) fn attach_wall_corner_reaches(
                 },
             ))
         })
-        .collect();
+        .collect()
+}
+
+/// Where three or more walls meet end to end at a butt join, the end of each
+/// wall the record's join order decides
+/// ([`crate::element_record_wall_joins::corner_joins`], RE-322): how far past
+/// its line's end the body reaches, every layer alike, in place of the reach a
+/// join list or a T joint gave that end. It names the wall it stops at or runs
+/// through only where one perpendicular wall alone decides it; at a corner
+/// where several do, or where it meets a wall that continues it flush, there
+/// is no one partner and none is named. Two single-layer walls that meet at a
+/// mitre get the slanted end it makes, along their exterior-side and
+/// interior-side edges, and no partner.
+pub(super) fn attach_wall_corner_reaches(
+    walls: &mut [DecodedElement],
+    type_layers: &BTreeMap<u32, Vec<crate::partition_compound_structure::CompoundLayer>>,
+    native: &BTreeMap<u64, crate::native_walls::NativeWall>,
+) {
+    use crate::element_record_wall_joins as joins;
+    let lines = wall_lines(walls, type_layers, native);
+    if lines.len() < 3 {
+        return;
+    }
+    let ends = native_ends(&lines, native);
     let found = joins::corner_joins(&lines, &ends);
     let layer_counts: BTreeMap<u32, usize> = lines
         .iter()
@@ -444,6 +502,7 @@ pub(super) fn attach_wall_corner_reaches(
                 WALL_JOIN_THROUGH_FIELDS[slot],
                 WALL_JOIN_REACH_FIELDS[slot],
                 WALL_JOIN_LAYER_REACH_FIELDS[slot],
+                WALL_JOIN_LAYER_BAND_FIELDS[slot],
                 WALL_JOIN_LAYER_EDGE_REACH_FIELDS[slot],
             ];
             wall.fields
@@ -522,7 +581,7 @@ pub(super) fn attach_wall_butt_joins(
         &read,
     )
     .unwrap_or_default();
-    let found = joins::butt_joins(&lines, &partners, &joined);
+    let found = joins::butt_joins(&lines, &partners, &joined, &native_ends(&lines, native));
     for wall in walls.iter_mut() {
         let Some(ends) = wall.id.and_then(|id| found.get(&id)) else {
             continue;
@@ -567,11 +626,16 @@ pub(super) fn attach_wall_butt_joins(
                 ));
             }
             if let Some(reaches) = &join.layer_reach_feet {
+                let (field, heights) = match &join.layer_heights_feet {
+                    Some(heights) => (WALL_JOIN_LAYER_BAND_FIELDS[slot], &heights[..]),
+                    None => (WALL_JOIN_LAYER_REACH_FIELDS[slot], &[][..]),
+                };
                 wall.fields.push((
-                    WALL_JOIN_LAYER_REACH_FIELDS[slot].into(),
+                    field.into(),
                     InstanceField::Vector(
-                        reaches
+                        heights
                             .iter()
+                            .chain(reaches)
                             .map(|value| InstanceField::Float {
                                 value: *value,
                                 size: 8,
