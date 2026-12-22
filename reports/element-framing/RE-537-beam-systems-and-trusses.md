@@ -20,7 +20,7 @@ A beam system is a grid of joists that Revit lays out and keeps as one element. 
 
 rvt-rs wrote the 868 beams and members loose, each in a storey of its own. RE-350 had seen the element frames of both categories and left them, since no export then at hand held one.
 
-It also put some of those beams on the wrong storey. On `rac_advanced` Revit has the 23 joists of a roof on `01 - Entry Level`, through their system. rvt-rs had them on `03 - Floor`, the highest Level their records list.
+It also put 40 of those beams on the wrong storey. On `rac_advanced` Revit has the 23 joists of a roof on `01 - Entry Level`, through their system. rvt-rs had them on `03 - Floor`, the highest Level their records list. On Snowdon Towers Structural 17 were on the parapet's Level and not the roof's.
 
 ## 2. Where it is
 
@@ -43,9 +43,19 @@ A beam system on a file saved in another language keeps the English family name,
 
 ## 4. What it gives
 
-RESULT
+rvt-rs's export of each file, held to Revit's by `Tag`, before and after. "Right storey" counts every `IfcBeam` and `IfcMember` both sides hold, through its assembly where it is in one.
+
+| file | assemblies, Revit | with Revit's GlobalId, name, kind and parts | on Revit's storey | beams and members on the right storey, before | after |
+|---|---|---|---|---|---|
+| `rst_advanced` (2019) | 15 | 15 | 15 | 397 of 397 | 397 |
+| `rac_advanced` (2024) | 1 | 1 | 1 | 3,290 of 3,313 | 3,313 |
+| Snowdon Towers Structural (local only) | 76 | 76 | 76 | 925 of 942 | 942 |
+| `rst_basic` (2024) | 16 | 16 | no storey | - | - |
+
+FULLRUN
 
 ## 5. What is left
 
+- **`rst_basic` has no storey.** None of its Levels is a building storey, and Revit's exports of it hold no `IfcBuilding` either: everything is in the `IfcSite`. rvt-rs writes a building and puts it all there. That is so for every element of the file, not only these.
 - **A beam system that holds no exported beam** isn't written.
 - **The family's name in other languages** needs an export from a Revit in that language.
