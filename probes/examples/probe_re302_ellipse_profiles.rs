@@ -91,6 +91,7 @@ fn main() -> anyhow::Result<()> {
                     .map(|map| {
                         map.iter()
                             .map(|(key, value)| match value {
+                                Fv::Pointer(_) => format!("{key}=->"),
                                 Fv::Object(inner) if inner.contains_key("pointer_token") => {
                                     format!("{key}=->")
                                 }

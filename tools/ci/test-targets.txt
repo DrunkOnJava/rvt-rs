@@ -73,12 +73,14 @@
 
 hardening fuzz_regressions
 hardening history_hardening
+hardening opening_cut_limits
 
 local     category_type_phase
 local     phase_filter
 local     tapered_walls_2025
 
 real      arc_wall_corpus                  corpus=project
+real      beam_ends                        corpus=nordic
 real      cfb_roundtrip_delta              corpus=none,samples,project needs:samples=cfb_roundtrip_delta_baseline needs:project=cfb_project_patch_modes_
 real      common_reference                 corpus=project
 real      corpus_tier2_health              corpus=project
@@ -110,11 +112,13 @@ real      family_blends                    corpus=none,family-blend needs:family
 real      family_types                     corpus=samples
 real      family_instance_ports            corpus=project
 real      fitting_nominal_diameter         corpus=project
+real      gltf_opening_cuts                corpus=project
 real      ifc_export_overrides             corpus=project
 real      ifc_roundtrip                    corpus=samples
 real      invert_elevation                 corpus=project
 real      is_external                      corpus=project
 real      iter_elements_typed              corpus=project skip=production_iter_elements_tier1,decode_instance_prefer_typed_fails_closed
+real      landing_soffits                  corpus=nordic
 real      level_names                      corpus=project
 real      level_parameters                 corpus=nordic local=racadvanced_level_parameters_are_revits,level_parameters_survey_are_revits
 real      level_shared_elevation           corpus=nordic
@@ -128,6 +132,7 @@ real      partition_scanner                corpus=project skip=tier1_,fixture_pa
 real      port_nesting                     corpus=project
 real      project_corpus_smoke             corpus=project
 real      proxy_ports                      corpus=project
+real      railing_bodies                   corpus=r2025
 real      railing_type                     corpus=project
 real      re15_geometry_invariants         corpus=project
 real      re19_door_window_wall_negative   corpus=project

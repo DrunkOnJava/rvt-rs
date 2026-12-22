@@ -14,10 +14,11 @@ faces of the two bodies:
   whole, where its highest faces alone are a part of it, #824);
 - vertices: the largest distance from a vertex of one file's upward faces
   to the nearest vertex of the other's, both ways, in plan;
-- outline: the largest distance from a vertex of one file's top surface to
-  the other's top-surface outline, both ways, in plan. Revit splits an
-  edge wherever the element bounding it changes, so a room's outline can
-  be the same shape with more vertices.
+- outline: the largest distance from a vertex of one file's top-surface
+  outline to the other's, both ways, in plan. Revit splits an edge wherever
+  the element bounding it changes, so a room's outline can be the same shape
+  with more vertices. A vertex inside its own surface, where a flat face is cut
+  into triangles, is no part of its outline and is left out.
 
 Where at most ten elements are off in area or outline, each is listed by
 Tag; `--list N` lists the N farthest besides.
@@ -43,6 +44,11 @@ import numpy as np
 from ifc_common import site_frame
 import shapely
 from shapely.geometry import Polygon
+
+
+# How far, feet, a vertex of a surface may lie from its boundary and be on it:
+# the triangles are joined grown by 1e-7.
+ON_OUTLINE = 1e-5
 
 
 def tops(path, classes, extents=None):
@@ -110,8 +116,12 @@ def spread(p, q):
 def outline_spread(p, q_surface, q, p_surface):
     if not len(p) or not len(q) or q_surface.is_empty or p_surface.is_empty:
         return float("inf")
-    far = lambda pts, surface: max(surface.boundary.distance(shapely.Point(x, y)) for x, y in pts)
-    return float(max(far(p, q_surface), far(q, p_surface)))
+
+    def far(points, own, other):
+        rim = [at for at in map(shapely.Point, points) if own.boundary.distance(at) <= ON_OUTLINE]
+        return max((other.boundary.distance(at) for at in rim), default=float("inf"))
+
+    return float(max(far(p, p_surface, q_surface), far(q, q_surface, p_surface)))
 
 
 def main(argv):
