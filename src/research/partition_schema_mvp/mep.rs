@@ -1713,3 +1713,86 @@ fn push_joins(element: &mut DecodedElement, joins: &[(u32, u32, u32)]) {
         ));
     }
 }
+
+/// Name each piece of electrical equipment as Revit's exports do (RE-535):
+/// `Family:<Panel Name>:ElementId` where it has a panel name, its saved built-in
+/// parameter −1140078, and `Family:Type:ElementId`, as any other family instance,
+/// where it has none.
+///
+/// One with no panel name on a distribution system (−1140064) keeps no name: Revit
+/// writes the system's voltages into it (`36"x26.5", 277 V/480 V, Three Phase, 4
+/// Wires, Wye`), and those are not read.
+pub(super) fn attach_electrical_equipment_names(
+    rf: &mut RevitFile,
+    products: &mut [DecodedElement],
+) {
+    use crate::native_document::{self, NATIVE_RELEASES, Options};
+    use crate::native_json::identifier_i64;
+    const PANEL_NAME: i64 = -1_140_078;
+    const DISTRIBUTION_SYSTEM: i64 = -1_140_064;
+    let selected: BTreeSet<u64> = products
+        .iter()
+        .filter(|element| element.class == "ElectricalEquipment")
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    if selected.is_empty() {
+        return;
+    }
+    let options = Options {
+        selected_ids: selected,
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    // What stands between the family and the id: a panel name, the type (`None`), or
+    // nothing where neither is Revit's.
+    let mut named: BTreeMap<u64, Option<String>> = BTreeMap::new();
+    let read = native_document::extract_graphs(rf, &options, |record| {
+        let Some(graph) = record.graph.as_ref() else {
+            return Ok(());
+        };
+        let saved = |class: &str, parameter: i64| {
+            graph
+                .objects
+                .iter()
+                .filter(|object| object.class_name == class)
+                .filter_map(|object| object.fields.get("m_paramSet")?.as_array())
+                .flatten()
+                .find(|value| value.get("m_paramId").and_then(identifier_i64) == Some(parameter))
+                .and_then(|value| value.get("m_value"))
+        };
+        let panel = saved("ParamValueSetAString", PANEL_NAME)
+            .and_then(|name| name.as_str())
+            .filter(|name| !name.is_empty());
+        let on_system = saved("ParamValueSetElementId", DISTRIBUTION_SYSTEM)
+            .and_then(identifier_i64)
+            .is_some_and(|system| system > 0);
+        if panel.is_some() || !on_system {
+            named.insert(record.identity.element_id, panel.map(str::to_string));
+        }
+        Ok(())
+    });
+    if read.is_err() {
+        return;
+    }
+    for element in products.iter_mut() {
+        let Some(id) = element.id else {
+            continue;
+        };
+        let Some(panel) = named.get(&u64::from(id)) else {
+            continue;
+        };
+        let text = |field: &str| {
+            element.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::String(text) if name == field => Some(text.clone()),
+                _ => None,
+            })
+        };
+        let middle = panel.clone().or_else(|| text(TYPE_NAME_FIELD));
+        if let (Some(family), Some(middle)) = (text(FAMILY_NAME_FIELD), middle) {
+            let name = format!("{family}:{middle}:{id}");
+            element
+                .fields
+                .push((ELEMENT_NAME_FIELD.into(), InstanceField::String(name)));
+        }
+    }
+}

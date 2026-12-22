@@ -380,6 +380,8 @@ pub fn recover_partition_schema_mvp(
         // names 2023's; wall sweeps and ramps stay on 2024 alone (#1945) and
         // pipes are typed above. ---
         attach_native_type_names(rf, revit_version, &mut out.products);
+        // --- Electrical equipment named by its panel name (RE-535) ---
+        attach_electrical_equipment_names(rf, &mut out.products);
         // --- A Structural Foundations element's class, from its native
         // record, where the element record names none (#2281) ---
         attach_native_foundation_classes(rf, revit_version, &mut out.products, &mut out.slabs);
@@ -816,6 +818,8 @@ pub fn recover_partition_schema_mvp(
     // grid are left out, as Revit leaves them out (#1975) ---
     without_host_panels(rf, revit_version, &mut out.products, &mut wall_reads);
     rf.report_recovery_section(58, RECOVERY_SECTIONS);
+    // --- Electrical equipment named by its panel name (RE-535) ---
+    attach_electrical_equipment_names(rf, &mut out.products);
     // --- Plumbing fixtures whose type draws nothing visible are left out, as
     // Revit leaves them out (RE-363, #1496) ---
     without_invisible_plumbing_fixture_types(rf, revit_version, &mut out.products);
