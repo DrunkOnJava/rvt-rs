@@ -1,0 +1,1 @@
+458cda090e3173c345f2758ad0e4fd56a85525dc fix(elements): before Revit 2024 a wall has the type its own record names, and a list of ids is no name (#2394) (RE-523) (#2402)
