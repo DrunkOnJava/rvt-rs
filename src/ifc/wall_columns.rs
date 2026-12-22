@@ -47,6 +47,13 @@ const LOWEST_STRETCH_FEET: f64 = 1e-3;
 const COLUMNS_MAX: usize = 64;
 const LINES_MAX: usize = 512;
 
+/// The most corners a wall's outline has, and the most work one wall's cuts take: the
+/// cells its plan is laid out in times the corners each is held to, over all its cuts. A
+/// wall past either is left as it is. A wall of twenty corners cut at three columns takes
+/// about a thousandth of it.
+const CORNERS_MAX: usize = 256;
+const WORK_MAX: usize = 50_000_000;
+
 /// The most corners the outline round a column's mesh is read with.
 const HULL_MAX: usize = 64;
 
@@ -216,13 +223,12 @@ fn corners_round(points: Vec<Point2>) -> Ring {
 /// in the form a wall under a floor in part has (RE-320).
 fn wall_prisms(body: &Extrusion, solid: Option<&SolidShape>) -> Option<Vec<Prism>> {
     let prism = |ring: Ring, low: f64, height: f64| {
-        (ring.len() >= 3 && low.is_finite() && height.is_finite() && height > 0.0).then_some(
-            Prism {
+        (ring.len() >= 3 && low.is_finite() && (low + height).is_finite() && height > 0.0)
+            .then_some(Prism {
                 ring,
                 low,
                 high: low + height,
-            },
-        )
+            })
     };
     let outline = |profile: &ProfileDef| {
         let (outer, holes) = profile_rings(profile)?;
@@ -297,6 +303,10 @@ fn cut_wall(entity: &mut IfcEntity, named: &[u32], columns: &HashMap<u32, Column
     cutters.sort_by_key(|cutter| cutter.0);
     cutters.dedup_by_key(|cutter| cutter.0);
     let prisms = wall_prisms(body, solid_shape.as_ref())?;
+    if prisms.iter().any(|prism| prism.ring.len() > CORNERS_MAX) {
+        return None;
+    }
+    let mut work = WORK_MAX;
     let mut parts: Vec<Prism> = Vec::new();
     let mut cut_by: Vec<u32> = Vec::new();
     for prism in &prisms {
@@ -329,7 +339,7 @@ fn cut_wall(entity: &mut IfcEntity, named: &[u32], columns: &HashMap<u32, Column
                 let mut left = Vec::with_capacity(rings.len() + 1);
                 let mut took = false;
                 for ring in &rings {
-                    match without_rect(ring, rect)? {
+                    match without_rect(ring, rect, &mut work)? {
                         Some(rest) => {
                             took = true;
                             left.extend(rest);
@@ -470,7 +480,7 @@ fn runs_along_axes(ring: &Ring, slack: f64) -> bool {
 
 /// What `rect` leaves of `ring`: `Some(None)` where they share nothing, else the
 /// outlines left, none where nothing is. `None` where it is not read.
-fn without_rect(ring: &Ring, rect: &Rect) -> Option<Option<Vec<Ring>>> {
+fn without_rect(ring: &Ring, rect: &Rect, work: &mut usize) -> Option<Option<Vec<Ring>>> {
     let [x0, x1, y0, y1] = bounds(ring);
     let shares = rect[1].min(x1) - rect[0].max(x0) > SAME_LINE_FEET
         && rect[3].min(y1) - rect[2].max(y0) > SAME_LINE_FEET;
@@ -478,7 +488,7 @@ fn without_rect(ring: &Ring, rect: &Rect) -> Option<Option<Vec<Ring>>> {
         return Some(None);
     }
     if runs_along_axes(ring, SAME_LINE_FEET) {
-        return square_without(ring, rect);
+        return square_without(ring, rect, work);
     }
     // A wall whose end is slanted (RE-74): read where the column takes its whole
     // thickness or its whole length, so that it is cut by one straight line on
@@ -555,12 +565,14 @@ fn lines(ring: &Ring, rect: &Rect, axis: usize) -> Vec<f64> {
 
 /// [`without_rect`] of a ring whose sides all run along the axes: the plan is laid
 /// out in cells between the lines the two have, and what is left is traced round.
-fn square_without(ring: &Ring, rect: &Rect) -> Option<Option<Vec<Ring>>> {
+/// `work` is what is left of [`WORK_MAX`].
+fn square_without(ring: &Ring, rect: &Rect, work: &mut usize) -> Option<Option<Vec<Ring>>> {
     let (xs, ys) = (lines(ring, rect, 0), lines(ring, rect, 1));
     if xs.len() > LINES_MAX || ys.len() > LINES_MAX || xs.len() < 2 || ys.len() < 2 {
         return None;
     }
     let (columns, rows) = (xs.len() - 1, ys.len() - 1);
+    *work = work.checked_sub(columns * rows * ring.len())?;
     let mut full = vec![false; columns * rows];
     let mut took = false;
     for i in 0..columns {
