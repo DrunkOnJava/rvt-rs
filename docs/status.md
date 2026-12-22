@@ -1574,6 +1574,44 @@ RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elemen
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
+**RE-542 (2026-12-22)** gives a door type the `OperationType` Revit's export gives it, such
+as `SINGLE_SWING_LEFT`. rvt-rs wrote `NOTDEFINED` on every one. In ten files with
+Revit's exports all 859 doors whose operation those say have it, and none has one they
+don't say. Whole turns and double doors that swing both ways are left `NOTDEFINED`, since
+no export at hand holds one (`reports/element-framing/RE-542-door-operations.md`).
+
+**RE-541 (2026-12-22)** writes each HVAC zone as an `IfcZone` that groups its MEP spaces.
+On `rme_basic` and `rme_advanced` all 51 zones of each have Revit's GlobalId, name, spaces
+and property values. Both are one building. Revit 2027 keeps its zones another way, and
+none is written there
+(`reports/element-framing/RE-541-hvac-zones.md`, `docs/one-project-rules.md`).
+
+**RE-540 (2026-12-22)** gives an element the GlobalId it stores itself, as Revit's export
+does, unless an element of a lower id has it. On three disciplines of Snowdon Towers (local
+only) 121 split pipes, ducts and conduits had another, and now all 11,464 elements have
+Revit's. Revit 2024 and later (`reports/element-framing/RE-540-stored-global-ids.md`).
+
+**RE-539 (2026-12-22)** gives each storey the grid lines that cross it, as an `IfcGrid`
+with Revit's sets of axes and Revit's GlobalId; rvt-rs wrote none. In every IFC4 export at
+hand that holds grids all of them match: Core Interior, six BIM4LCA models, and samples of
+Autodesk's (local exports). Curved grid lines are left out and counted, and Revit 2025's
+GlobalIds aren't known
+(`reports/element-framing/RE-539-grids.md`).
+
+**RE-537 (2026-12-22)** writes each structural beam system and truss as an
+`IfcElementAssembly` holding its beams, from the list in its own record (#1444). On four
+of Autodesk's projects (local exports) the 106 beam systems and 2 trusses hold exactly
+the 868 beams and members Revit's exports give them. Each is on Revit's storey, which its
+beams follow: on `rac_advanced` 23 joists had been two floors up
+(`reports/element-framing/RE-537-beam-systems-and-trusses.md`).
+
+**RE-538 (2026-12-22)** writes each duct system, pipe system and circuit as Revit's IFC4
+exports do: an `IfcDistributionSystem` with Revit's GlobalId, its type's name, its class
+and its ports beside its elements, where it was an `IfcSystem` with a name. On
+`rme_advanced` and three disciplines of Snowdon Towers (local only) all of it equals
+Revit's on all 907 systems, 23,430 ports among it. Files of Revit 2015 to 2023 have their
+systems too (`reports/element-framing/RE-538-mep-systems-as-revit-writes-them.md`).
+
 **RE-535 (2026-12-22)** names electrical equipment by its panel name, as Revit does, and
 stairs drawn as a sketch and model text by their type. On the eight large BIM4LCA models 41
 or 52 more names each are Revit's, and on `rme_basic` every one is

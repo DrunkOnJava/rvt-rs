@@ -316,6 +316,8 @@ enum ElementTail {
     /// `Tag, NumberOfRisers, NumberOfTreads, RiserHeight,
     /// TreadLength, PredefinedType` — `IfcStairFlight`. Arity 13.
     StairFlight,
+    /// `Tag, AssemblyPlace, PredefinedType` — `IfcElementAssembly`. Arity 10.
+    Assembly,
 }
 
 /// Which tail an emitted STEP entity name takes.
@@ -338,6 +340,7 @@ fn element_tail_for(ifc_upper: &str) -> ElementTail {
         "IFCSPACE" => ElementTail::Space,
         "IFCREINFORCINGBAR" => ElementTail::ReinforcingBar,
         "IFCSTAIRFLIGHT" => ElementTail::StairFlight,
+        "IFCELEMENTASSEMBLY" => ElementTail::Assembly,
         _ => ElementTail::TagPredefined,
     }
 }
@@ -695,6 +698,26 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
             }
         }
     }
+    // RE-542: a door type opens the way its doors do, where that is one way.
+    let door_operations: HashMap<usize, &str> = model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::DoorOperations { operations } => Some(operations),
+            _ => None,
+        })
+        .flatten()
+        .map(|(index, operation)| (*index, operation.as_str()))
+        .collect();
+    for group in &mut groups {
+        let mut said = group.elements.iter().map(|door| door_operations.get(door));
+        let first = said.next().flatten();
+        if group.entity == "IFCDOORTYPE" && said.all(|other| other == first) {
+            if let Some(operation) = first.and_then(|operation| step_enum_token(operation)) {
+                group.tail = format!(".{}.,.{operation}.,$,$", group.predefined);
+            }
+        }
+    }
     // #2110: from 2027 a flight type left `NOTDEFINED` is `USERDEFINED`, as
     // Revit 27.3's export writes it, where every flight it types is a run
     // whose native graph holds a sketched run cell; its `ElementType` is set
@@ -892,6 +915,8 @@ fn element_attribute_tail(
         ElementTail::Space => format!("{long_name_quoted},.ELEMENT.,{pt},$"),
         ElementTail::ReinforcingBar => format!("{tag_quoted},$,$,$,$,{pt},$"),
         ElementTail::StairFlight => format!("{tag_quoted},$,$,$,$,{pt}"),
+        // Revit's exports leave where it is put together open (RE-537).
+        ElementTail::Assembly => format!("{tag_quoted},.NOTDEFINED.,{pt}"),
     }
 }
 
@@ -4844,13 +4869,100 @@ impl StepWriter<'_> {
             );
         }
 
-        // RE-162 (#528): each MEP system, an `IfcSystem` grouping its members
-        // and serving the building.
-        for entity in &model.entities {
-            let super::entities::IfcEntity::System { id, name, members } = entity else {
+        // RE-541: each HVAC zone, grouping its spaces.
+        for (index, entity) in model.entities.iter().enumerate() {
+            let super::entities::IfcEntity::Zone { id, name, spaces } = entity else {
                 continue;
             };
-            let member_refs: Vec<String> = members
+            let refs: Vec<String> = spaces
+                .iter()
+                .filter(|space| is_building_element(**space))
+                .filter_map(|space| entity_index_to_el_id.get(*space).and_then(|slot| *slot))
+                .map(|el| format!("#{el}"))
+                .collect();
+            if refs.is_empty() {
+                continue;
+            }
+            let id_text = id.to_string();
+            let zone_gid = model
+                .global_ids
+                .elements
+                .get(&index)
+                .cloned()
+                .unwrap_or_else(|| gid(&["zone", &id_text]));
+            let zone = self.id();
+            self.emit_entity(
+                zone,
+                format!(
+                    "IFCZONE('{zone_gid}',#{owner_hist},'{}',$,$,$)",
+                    escape(&format!("{name}:{id}"))
+                ),
+            );
+            use super::entities::{Property, PropertyValue};
+            let property = |name: &str, value| Property {
+                name: name.into(),
+                value,
+            };
+            for (set, properties) in [
+                (
+                    "Pset_AirSideSystemInformation",
+                    vec![property("Name", PropertyValue::Label(name.clone()))],
+                ),
+                (
+                    "Pset_ZoneCommon",
+                    vec![
+                        property("Reference", PropertyValue::Identifier(name.clone())),
+                        // A Revit zone holds spaces, which are inside.
+                        property("IsExternal", PropertyValue::Boolean(false)),
+                    ],
+                ),
+            ] {
+                let set = PropertySet {
+                    name: set.into(),
+                    properties,
+                };
+                self.emit_property_set(
+                    owner_hist,
+                    zone,
+                    &set,
+                    &stable_guid(&zone_gid, &["property-set", &set.name]),
+                    &stable_guid(&zone_gid, &["defines-by-properties", &set.name]),
+                );
+            }
+            let group = self.id();
+            self.emit_entity(
+                group,
+                format!(
+                    "IFCRELASSIGNSTOGROUP('{}',#{owner_hist},$,$,({}),$,#{zone})",
+                    gid(&["zone_spaces", &id_text]),
+                    refs.join(","),
+                ),
+            );
+        }
+
+        // RE-162 (#528), RE-538: each MEP system, grouping its members, its ports
+        // among them, and serving the building.
+        for (index, entity) in model.entities.iter().enumerate() {
+            let (id, name, members, distribution) = match entity {
+                super::entities::IfcEntity::System { id, name, members } => {
+                    (id, name, members, None)
+                }
+                super::entities::IfcEntity::DistributionSystem {
+                    id,
+                    name,
+                    object_type,
+                    predefined_type,
+                    members,
+                    ports,
+                } => (
+                    id,
+                    name,
+                    members,
+                    Some((object_type, predefined_type, ports)),
+                ),
+                _ => continue,
+            };
+            let mut member_refs: Vec<String> = members
                 .iter()
                 .filter(|member| is_building_element(**member))
                 .filter_map(|member| entity_index_to_el_id.get(*member).and_then(|slot| *slot))
@@ -4860,18 +4972,61 @@ impl StepWriter<'_> {
                 continue;
             }
             let id_text = id.to_string();
-            let name = name
-                .as_deref()
-                .map(|n| format!("'{}'", escape(n)))
-                .unwrap_or_else(|| "$".into());
+            let quoted = |text: &Option<String>| {
+                text.as_deref()
+                    .map_or_else(|| "$".into(), |text| format!("'{}'", escape(text)))
+            };
+            let name_text = quoted(name);
             let system = self.id();
-            self.emit_entity(
-                system,
-                format!(
-                    "IFCSYSTEM('{}',#{owner_hist},{name},$,$)",
-                    gid(&["system", &id_text]),
-                ),
-            );
+            let system_gid = model
+                .global_ids
+                .elements
+                .get(&index)
+                .cloned()
+                .unwrap_or_else(|| gid(&["system", &id_text]));
+            if let Some((object_type, predefined_type, system_ports)) = distribution {
+                member_refs.extend(
+                    system_ports
+                        .iter()
+                        .filter_map(|port| ports.get(port))
+                        .map(|port| format!("#{port}")),
+                );
+                // `IfcDistributionSystem` and a port share one enumeration.
+                let predefined = predefined_type
+                    .as_deref()
+                    .and_then(|value| step_enum_of(value, &PORT_SYSTEM_TYPES))
+                    .map_or_else(|| "$".into(), |value| format!(".{value}."));
+                self.emit_entity(
+                    system,
+                    format!(
+                        "IFCDISTRIBUTIONSYSTEM('{system_gid}',#{owner_hist},{name_text},$,{},$,{predefined})",
+                        quoted(object_type),
+                    ),
+                );
+                // Revit names the system's type here, and a circuit, which has none, by
+                // its number.
+                if let Some(reference) = object_type.as_ref().or(name.as_ref()) {
+                    let set = PropertySet {
+                        name: "Pset_DistributionSystemCommon".into(),
+                        properties: vec![super::entities::Property {
+                            name: "Reference".into(),
+                            value: super::entities::PropertyValue::Identifier(reference.clone()),
+                        }],
+                    };
+                    self.emit_property_set(
+                        owner_hist,
+                        system,
+                        &set,
+                        &stable_guid(&system_gid, &["property-set", &set.name]),
+                        &stable_guid(&system_gid, &["defines-by-properties", &set.name]),
+                    );
+                }
+            } else {
+                self.emit_entity(
+                    system,
+                    format!("IFCSYSTEM('{system_gid}',#{owner_hist},{name_text},$,$)"),
+                );
+            }
             let group = self.id();
             self.emit_entity(
                 group,
@@ -5173,6 +5328,106 @@ impl StepWriter<'_> {
                     stable_guid(&type_gid, &["defines-by-type", &type_gid]),
                 ),
             );
+        }
+
+        // RE-539: the grids of each storey, in its plane.
+        let mut grids_on: HashMap<usize, usize> = HashMap::new();
+        for entity in &model.entities {
+            let super::entities::IfcEntity::Grid {
+                storey,
+                name,
+                axes,
+                global_id_key,
+            } = entity
+            else {
+                continue;
+            };
+            let (Some(level), true) = (
+                storeys.get(*storey),
+                matches!(axes.len(), 2 | 3) && axes.iter().all(|set| !set.is_empty()),
+            ) else {
+                continue;
+            };
+            let storey_gid = &storey_gids[*storey];
+            let nth = grids_on.entry(*storey).or_default();
+            let own_gid = gid(&["grid", storey_gid, &nth.to_string()]);
+            *nth += 1;
+            let grid_gid = global_id_key
+                .as_ref()
+                .filter(|_| model.global_ids.storeys.contains_key(storey))
+                .map(|key| {
+                    crate::revit_global_ids::hashed_global_id(&format!(
+                        "IfcGrid:{name}:{key}:{storey_gid}"
+                    ))
+                })
+                .filter(|global_id| used_gids.insert(global_id.clone()))
+                .unwrap_or(own_gid);
+            let point = self.id();
+            self.emit_entity(
+                point,
+                format!(
+                    "IFCCARTESIANPOINT((0.,0.,{:.6}))",
+                    level.elevation_feet * 0.3048
+                ),
+            );
+            let position = self.id();
+            self.emit_entity(position, format!("IFCAXIS2PLACEMENT3D(#{point},$,$)"));
+            let placement = self.id();
+            self.emit_entity(
+                placement,
+                format!(
+                    "IFCLOCALPLACEMENT(#{},#{position})",
+                    storey_placements[*storey]
+                ),
+            );
+            let mut curve_sets = Vec::new();
+            let mut sets = Vec::new();
+            for set in axes {
+                let mut ids = Vec::new();
+                for axis in set {
+                    let ends = [axis.start_feet, axis.end_feet].map(|[x, y]| (x, y));
+                    let line = super::entities::CurveSegment::Line([0, 1]);
+                    let curve = self.emit_indexed_poly_curve(&ends, &[line]);
+                    let axis_id = self.id();
+                    self.emit_entity(
+                        axis_id,
+                        format!(
+                            "IFCGRIDAXIS({},#{curve},.{}.)",
+                            quoted_or_dollar(&escape(&axis.name)),
+                            if axis.same_sense { "T" } else { "F" },
+                        ),
+                    );
+                    ids.push(format!("#{axis_id}"));
+                    let curve_set = self.id();
+                    self.emit_entity(curve_set, format!("IFCGEOMETRICCURVESET((#{curve}))"));
+                    curve_sets.push(format!("#{curve_set}"));
+                }
+                sets.push(format!("({})", ids.join(",")));
+            }
+            sets.resize(3, "$".into());
+            let representation = self.id();
+            self.emit_entity(
+                representation,
+                format!(
+                    "IFCSHAPEREPRESENTATION(#{geom_ctx},'FootPrint','GeometricCurveSet',({}))",
+                    curve_sets.join(",")
+                ),
+            );
+            let shape = self.id();
+            self.emit_entity(
+                shape,
+                format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{representation}))"),
+            );
+            let grid = self.id();
+            self.emit_entity(
+                grid,
+                format!(
+                    "IFCGRID('{grid_gid}',#{owner_hist},'{}',$,$,#{placement},#{shape},{},$)",
+                    escape(name),
+                    sets.join(","),
+                ),
+            );
+            per_storey_elements[*storey].push(grid);
         }
 
         for (idx, element_ids) in per_storey_elements

@@ -220,7 +220,8 @@ pub enum IfcEntity {
         #[serde(default)]
         system_type: Option<String>,
     },
-    /// An MEP system (RE-162, #528): the Revit system element `id`, named
+    /// An MEP system (RE-162, #528) whose own native record is not read; one that is
+    /// is an [`IfcEntity::DistributionSystem`]: the Revit system element `id`, named
     /// `name`, grouping the building elements at `members` (indices into
     /// `IfcModel::entities`). The writer emits an `IfcSystem` with an
     /// `IfcRelAssignsToGroup` of its members and an `IfcRelServicesBuildings`
@@ -350,6 +351,62 @@ pub enum IfcEntity {
     /// `IfcRelCoversBldgElements`, as Revit's export relates them; each covering
     /// stays in its storey.
     HostCoverings { host: usize, coverings: Vec<usize> },
+    /// An MEP system as Revit's IFC4 exports write it (RE-538): the Revit system
+    /// element `id`, named `name`, of the system type `object_type`, grouping the
+    /// building elements at `members` (indices into `IfcModel::entities`) and those of
+    /// their ports in it (`ports`, each an ElementId and a connector index, as
+    /// [`IfcEntity::Port`] holds them). Written as an `IfcDistributionSystem` with its
+    /// `Pset_DistributionSystemCommon`, an `IfcRelAssignsToGroup` and an
+    /// `IfcRelServicesBuildings`, where [`IfcEntity::System`] gives an `IfcSystem`.
+    DistributionSystem {
+        id: u32,
+        name: Option<String>,
+        /// A duct or pipe system's type; a circuit has none.
+        object_type: Option<String>,
+        /// The IFC4 `IfcDistributionSystemEnum`, where its classification is one
+        /// measured on Revit's exports.
+        predefined_type: Option<String>,
+        members: Vec<usize>,
+        ports: Vec<(u32, u32)>,
+    },
+    /// The grid lines that cross a storey (RE-539): an `IfcGrid` named `name` on the storey
+    /// at `storey` (an index into `IfcModel::building_storeys`). `axes` holds its U axes,
+    /// its V axes and, for lines of three directions, its W axes.
+    Grid {
+        storey: usize,
+        name: String,
+        axes: Vec<Vec<GridAxis>>,
+        /// The directions of its sets as Revit's hash of the grid's GlobalId holds them,
+        /// where the file's release is one whose are known.
+        global_id_key: Option<String>,
+    },
+    /// An HVAC zone (RE-541): the Revit zone element `id`, named `name`, grouping the
+    /// `IfcSpace`s at `spaces` (indices into `IfcModel::entities`). Written as an
+    /// `IfcZone` with its `Pset_ZoneCommon` and `Pset_AirSideSystemInformation`, and an
+    /// `IfcRelAssignsToGroup`.
+    Zone {
+        id: u32,
+        name: String,
+        spaces: Vec<usize>,
+    },
+    /// Which way doors open (RE-542): the index of each into `IfcModel::entities`, with a
+    /// value of IFC4's `IfcDoorTypeOperationEnum`. The writer gives it to the
+    /// `IfcDoorType` whose doors all have it. A door has none of its own, as in the
+    /// exports of Revit 2026: IFC4 keeps it for a door without a type.
+    DoorOperations { operations: Vec<(usize, String)> },
+}
+
+/// One line of an [`IfcEntity::Grid`], written as an `IfcGridAxis`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GridAxis {
+    /// The grid line's name, the text in its bubble.
+    pub name: String,
+    /// Its ends in plan, model feet.
+    pub start_feet: [f64; 2],
+    pub end_feet: [f64; 2],
+    /// Whether it runs the way the first axis of its set does.
+    pub same_sense: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

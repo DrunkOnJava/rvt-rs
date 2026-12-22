@@ -1061,6 +1061,8 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                     "family instances in the terrain's category"
                 }
                 "element_record_space_bounded_by_link" => "MEP spaces a linked model bounds",
+                "grid_line_not_straight" => "curved or sloping grid lines",
+                "grid_line_beyond_limit" => "grid lines, more than any building has",
                 "room_not_in_export_phase" => "rooms in a phase other than the export phase",
                 "element_record_family_type_draws_nothing" => {
                     "plumbing fixtures whose type draws nothing visible"

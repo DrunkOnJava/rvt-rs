@@ -327,6 +327,45 @@ fn identity_property_set(mut set: PropertySet, decoded: &DecodedElement) -> Prop
     set
 }
 
+/// What a beam system or truss is (RE-537), as the record's property set says it of an
+/// element with a box: the writer reads its storey and `ObjectType` from it.
+fn assembly_property_set(decoded: &DecodedElement) -> PropertySet {
+    use crate::element_record_level_refs as refs;
+    use crate::partition_schema_mvp as mvp;
+    let text = |wanted: &str| {
+        decoded.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::String(text) if name == wanted => {
+                Some(PropertyValue::Text(text.clone()))
+            }
+            _ => None,
+        })
+    };
+    let level = decoded.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::ElementId { id, .. } if name == refs::LEVEL_REFERENCE_FIELD => {
+            Some(PropertyValue::Integer(i64::from(*id)))
+        }
+        _ => None,
+    });
+    PropertySet {
+        name: ELEMENT_RECORD_PROPERTY_SET.into(),
+        properties: [
+            (refs::LEVEL_ELEMENT_ID_PROPERTY, level),
+            ("LevelBindSource", text(refs::LEVEL_BIND_SOURCE_FIELD)),
+            (FAMILY_NAME_PROPERTY, text(mvp::FAMILY_NAME_FIELD)),
+            ("FamilyNameSource", text(mvp::FAMILY_NAME_SOURCE_FIELD)),
+            (TYPE_NAME_PROPERTY, text(mvp::TYPE_NAME_FIELD)),
+        ]
+        .into_iter()
+        .filter_map(|(name, value)| {
+            Some(Property {
+                name: name.into(),
+                value: value?,
+            })
+        })
+        .collect(),
+    }
+}
+
 /// An Area's body (RE-317): its placement, the extrusion of its boundary and
 /// the profile that made it.
 struct AreaDrawn {
@@ -1280,6 +1319,9 @@ pub fn append_typed_production_elements(
                             // provenance only — do not claim an extruded body.
                             property_set = Some(geom);
                         }
+                    }
+                    "BeamSystem" | "Truss" => {
+                        property_set = Some(assembly_property_set(&decoded));
                     }
                     // #763: an Area's record holds no box, but it is named as a
                     // room's is. RE-317: where its boundary lines give it a
