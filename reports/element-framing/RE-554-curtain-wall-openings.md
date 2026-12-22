@@ -39,9 +39,13 @@ At each end of the curtain wall:
 
 Up, the opening is the box of the curtain wall's record, also where that passes the top or the base of the wall it's in. A top rail can stand past it, by 15 mm in `rac_advanced`. Across, it's the wall's thickness and half a foot past each face, as in RE-338.
 
-A wall's record can also mirror the cut that a curtain wall makes in the wall beside it (`WallShadowCutoutGStep`, RE-398). Revit's exports write an opening for those too: on the office the same one, and on Snowdon Towers one of another shape and 0.53 ft higher. Both lie past the end of the wall they're in, so they cut nothing. rvt-rs doesn't write them, and counts them.
+RE-338's half foot at the wall's end and its test for other walls nearby are gone. So is its second reading of the curtain wall's record, which missed the layout most records of Snowdon Towers have (RE-30): none of that project's was written.
 
-RE-338's half foot at the wall's end and its test for other walls nearby are gone.
+**A wall that runs along no axis** gets this opening too, since nothing in the rule asks for one. The other openings of such a wall are still left out.
+
+**A mirrored cut.** A wall's record can mirror the cut that a curtain wall makes in the wall beside it (`WallShadowCutoutGStep`, RE-398). Revit's exports write the same opening for it, and so does rvt-rs. The one exception is in a turned wall of Snowdon Towers, where Revit's has another shape and stands 0.53 ft higher, so in a turned wall it's left out.
+
+**One curtain wall, two walls.** On Snowdon Towers the records of two walls embed the same curtain wall. It stands in one, and dips 0.39 ft into the foundation wall under it. Revit's export has the opening in the first only. rvt-rs writes it in the wall that the curtain wall lies in most. No other curtain wall of the six files has two such walls.
 
 ## 4. What it gives
 
@@ -49,4 +53,7 @@ RESULTS
 
 ## 5. What is left
 
-LEFT
+- **Three curtain walls of the office** have an opening that Revit's export of that file leaves out, and its export of the building's other state has. They're written, and counted apart (RE-338 §6).
+- **A curtain wall in a wall that rvt-rs draws in several pieces,** or that has an arc for its line. None of the six files has one.
+- **The other openings of a turned wall.**
+- **A wall whose own body is wrong** stays wrong. On the timber office at permit, wall 2495621 is a third of Revit's before its openings are cut, and further from it after.

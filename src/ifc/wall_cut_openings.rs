@@ -36,6 +36,11 @@ use std::collections::{BTreeMap, BTreeSet};
 const CURTAIN_OVERRUN_FEET: f64 = 0.5;
 /// How far apart two ends of a curtain wall may lie and be one, feet.
 const CURTAIN_END_FEET: f64 = 0.01;
+/// How far inside each side of a curtain wall its panels and mullions have to
+/// fill it for its outline to be a rectangle, feet, and the widest gap between
+/// two of them that is still filled.
+const CURTAIN_SIDE_FEET: f64 = 0.25;
+const CURTAIN_GAP_FEET: f64 = 0.05;
 /// The least a cabinet's box must reach into the wall for an opening, feet.
 const MIN_REACH_FEET: f64 = 0.05;
 /// The least extent of any side of an opening, feet.
@@ -68,6 +73,7 @@ pub(super) mod reason {
     pub const CURTAIN_PARTS_NOT_READ: &str = "curtain_wall_parts_not_read";
     pub const CURTAIN_LINE_NOT_READ: &str = "curtain_wall_line_not_read";
     pub const CURTAIN_SECOND_WALL: &str = "curtain_wall_mostly_in_another_wall";
+    pub const CURTAIN_OUTLINE: &str = "curtain_wall_outline_not_a_rectangle";
     pub const CABINET_SOLID_NOT_READ: &str = "cabinet_cut_solid_not_read";
     pub const CABINET_NOT_IN_WALL: &str = "cabinet_not_reaching_wall";
     pub const DOOR_FLAG_NOT_READ: &str = "door_cut_flag_not_read";
@@ -440,6 +446,36 @@ fn curtain_ends(host: &Host, parts: &[CurtainPart], line: [[f64; 3]; 2]) -> [f64
     })
 }
 
+/// Whether the panels and mullions of a curtain wall fill a rectangle along all
+/// four of its sides, by their `extents` along the wall and up. Revit's opening
+/// follows the outline they fill, which a foot that slopes or a top with a step
+/// makes another (RE-554).
+fn fill_a_rectangle(extents: &[[[f64; 2]; 2]]) -> bool {
+    let span = |of: usize| {
+        extents
+            .iter()
+            .fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], extent| {
+                [low.min(extent[of][0]), high.max(extent[of][1])]
+            })
+    };
+    [(0, 1), (1, 0)].into_iter().all(|(run, across)| {
+        let ([start, end], [low, high]) = (span(run), span(across));
+        let inside = CURTAIN_SIDE_FEET.min((high - low) / 2.0);
+        [low + inside, high - inside].into_iter().all(|at| {
+            let mut spans: Vec<[f64; 2]> = extents
+                .iter()
+                .filter(|extent| extent[across][0] <= at && at <= extent[across][1])
+                .map(|extent| extent[run])
+                .collect();
+            spans.sort_by(|a, b| a[0].total_cmp(&b[0]));
+            let filled = spans.iter().try_fold(start, |reached, span| {
+                (span[0] <= reached + CURTAIN_GAP_FEET).then(|| reached.max(span[1]))
+            });
+            filled.is_some_and(|reached| reached >= end - CURTAIN_GAP_FEET)
+        })
+    })
+}
+
 /// A curtain wall embedded in the wall: along the wall as [`curtain_ends`] says,
 /// between the `heights` of its record, and across the wall the wall's band and
 /// half a foot more on each side.
@@ -455,6 +491,16 @@ fn curtain_cut(
         .any(|part| overlap(host.extents(&part.corners)[1], host.band) > 0.0)
     {
         return Err(reason::CURTAIN_NOT_IN_WALL);
+    }
+    let extents: Vec<[[f64; 2]; 2]> = parts
+        .iter()
+        .map(|part| {
+            let [along, _, up] = host.extents(&part.corners);
+            [along, up]
+        })
+        .collect();
+    if !fill_a_rectangle(&extents) {
+        return Err(reason::CURTAIN_OUTLINE);
     }
     Ok(Cut {
         along: curtain_ends(host, parts, line),

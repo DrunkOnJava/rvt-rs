@@ -10,6 +10,9 @@
 //! - `mullion past the line`: a mullion is set outside the line;
 //! - `no mullion`: glass or a rail ends there, wherever that is.
 //!
+//! Then the openings the export writes for curtain walls, and why it leaves a cut of a wall out
+//! (`exported.wall_cut_openings_left_out`, the other kinds of cut with them).
+//!
 //! Counts only: no names or ElementIds. `tools/re/unfilled_openings_vs_ifc.py` holds the openings
 //! of an export to those of Revit's own.
 //!
@@ -62,7 +65,8 @@ fn main() -> anyhow::Result<()> {
         anyhow::bail!("usage: probe_re554_curtain_wall_ends MODEL.rvt");
     };
     let mut rf = RevitFile::open(&path)?;
-    let model = run_export(&mut rf, &ExportOptions::default())?.model;
+    let export = run_export(&mut rf, &ExportOptions::default())?;
+    let model = export.model;
     let mut walls = BTreeSet::new();
     let mut curtains: BTreeMap<u64, usize> = BTreeMap::new();
     let mut parts: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
@@ -130,6 +134,14 @@ fn main() -> anyhow::Result<()> {
     println!("embedded curtain walls {}", embedded.len());
     for (which, ends) in counts {
         println!("ends, {which}: {ends}");
+    }
+    let written = model.entities.iter().filter(|entity| {
+        matches!(entity, IfcEntity::WallCutOpening { reference_from, .. }
+            if curtains.values().any(|curtain| curtain == reference_from))
+    });
+    println!("openings written {}", written.count());
+    for (why, cuts) in &export.diagnostics.exported.wall_cut_openings_left_out {
+        println!("left out, {why}: {cuts}");
     }
     Ok(())
 }
