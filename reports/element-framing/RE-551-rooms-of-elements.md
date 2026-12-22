@@ -24,7 +24,7 @@ By class, on the elements that store none:
 
 | class | in the room around their point in Revit's export | point in a room, not in it in Revit's | the rule |
 |---|---:|---|---|
-| furniture, casework, furniture systems, specialty equipment, generic models, parking, entourage, electrical equipment | 411 | 2 (wall ladders) | the room around the point, on any storey |
+| furniture, casework, furniture systems, specialty equipment, generic models, parking, entourage, electrical equipment | 411 | 2 (wall ladders written as `IfcStair`, below) | the room around the point, on any storey |
 | site families | 0 | 0 | the same |
 | plants | 0 | 0 | none |
 | duct and pipe fittings | 1,127 | 5 on their own Level, 38 on another | the same, on the element's own Level alone |
@@ -39,7 +39,7 @@ The site families have their rule from a contributor's Revit 2019 project, where
 
 1. The room the element's record stores, else the MEP space it stores.
 2. Else, for the classes above, the room around its family's room calculation point, or around the centre of its record box; where that's in no room, the MEP space around it.
-3. An element whose point is in two rooms, or whose family's point isn't read, stays on its storey. So does one in a room that isn't exported, and one that's written as an `IfcSpace` itself (#763). Revit's export of the BIM4LCA housing contains its 43 turning circles in their rooms, but IFC has no space inside another (SPS002, SPS007).
+3. An element whose point is in two rooms, or whose family's point isn't read, stays on its storey. So does one in a room that isn't exported, one that's written as a stair, ramp, railing, roof, slab, wall, covering, beam, column, member, plate, door or window, and one that's an `IfcSpace` itself (#763). For the first of these the exporter's code says why: a family written as such an entity goes through that entity's own export, and only the general one asks for the family's room (revit-ifc, `FamilyInstanceExporter`). Revit's export of the BIM4LCA housing contains its 43 turning circles in their rooms, but IFC has no space inside another (SPS002, SPS007).
 
 A room is its saved solid. Where that isn't read whole it's its stored outline up to its height, unless its solid is known not to be even.
 
