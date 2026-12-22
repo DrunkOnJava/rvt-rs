@@ -1053,15 +1053,15 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                 "element_record_curtain_host_panel" => {
                     "curtain panels that are the host panel of another curtain wall"
                 }
+                "element_record_insulation_without_host" => {
+                    "insulation of ducts, pipes, fittings or accessories that are not exported"
+                }
                 "element_record_family_instance_in_terrain" => {
                     "family instances in the terrain's category"
                 }
                 "element_record_space_bounded_by_link" => "MEP spaces a linked model bounds",
                 "grid_line_not_straight" => "curved or sloping grid lines",
                 "grid_line_beyond_limit" => "grid lines, more than any building has",
-                "element_record_insulation_without_host" => {
-                    "insulation of ducts, pipes, fittings or accessories that are not exported"
-                }
                 "room_not_in_export_phase" => "rooms in a phase other than the export phase",
                 "element_record_family_type_draws_nothing" => {
                     "plumbing fixtures whose type draws nothing visible"
