@@ -69,6 +69,7 @@ fn compact(value: Option<&Fv>) -> String {
 
 fn pointers(value: &Fv, out: &mut Vec<Fv>) {
     match value {
+        Fv::Pointer(_) => out.push(value.clone()),
         Fv::Object(map) if map.contains_key("pointer_token") => out.push(value.clone()),
         Fv::Object(map) => map.values().iter().for_each(|v| pointers(v, out)),
         Fv::Array(items) => items.iter().for_each(|v| pointers(v, out)),

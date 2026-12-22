@@ -45,6 +45,10 @@ pub struct Registry {
     pub consumed_bytes: usize,
     pub reference_count: usize,
     pub terminator_offset: usize,
+    /// Whether each class ends with a list of GUIDs, as Revit writes from 2014
+    /// on (RE-259): a schema without them is of an earlier release.
+    #[serde(default)]
+    pub guid_lists: bool,
     pub classes: Vec<Class>,
     /// Each class name's first index in `classes`, built on first use: a
     /// scan of every class for each lookup was most of an Element base
@@ -312,6 +316,7 @@ fn parse_with(bytes: &[u8], guid_lists: bool) -> Result<Registry> {
         consumed_bytes: r.pos,
         reference_count: r.references,
         terminator_offset,
+        guid_lists,
         classes,
         names: Default::default(),
     })

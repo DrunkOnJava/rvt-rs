@@ -30,9 +30,8 @@ pub fn slabs_from_partition_category_records(
     if !per::supports_revit_version(revit_version) {
         return Ok(Vec::new());
     }
-    let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-        Ok(records) => crate::elem_table::declared_ids(&records),
-        Err(_) => return Ok(Vec::new()),
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+        return Ok(Vec::new());
     };
     if declared.is_empty() {
         return Ok(Vec::new());

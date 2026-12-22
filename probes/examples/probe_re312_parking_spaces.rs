@@ -59,6 +59,9 @@ fn text(value: &str) -> String {
 
 fn flatten(prefix: &str, value: &Fv, out: &mut Vec<(String, String)>) {
     match value {
+        Fv::Pointer(_) => {
+            out.push((prefix.to_string(), "->".into()));
+        }
         Fv::Object(map) if map.contains_key("pointer_token") => {
             out.push((prefix.to_string(), "->".into()));
         }

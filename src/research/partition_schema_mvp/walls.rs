@@ -1529,7 +1529,28 @@ pub fn walls_from_partition_category_records(
     else {
         return Ok(Vec::new());
     };
-    Ok(wall_instances_from_records(records, level_ids))
+    let classes = rf.memoised_schema_classes().ok();
+    Ok(wall_instances_from_records_with_classes(
+        records,
+        level_ids,
+        classes.as_deref(),
+    ))
+}
+
+/// Whether `class_tag` names a Walls-category record that is not a straight
+/// constant-width wall (`FamilyInstance` such as an in-place parapet cap, or
+/// `FaceWall` on a mass surface, #2369). Such records must not be run through
+/// the rectangular bbox join-trim solver or stamped with a thin-axis wall
+/// thickness: leaving them as `partition_element_record_bbox` lets
+/// `saved_meshes` replace them with their saved graphics (or explicitly mark
+/// them as approximate boxes when no whole mesh is available).
+pub(super) fn is_non_straight_wall_class(
+    classes: Option<&crate::formats::SchemaClasses>,
+    class_tag: u16,
+) -> bool {
+    classes
+        .and_then(|schema| schema.by_tag(class_tag))
+        .is_some_and(|class| matches!(class.name.as_str(), "FamilyInstance" | "FaceWall"))
 }
 
 /// Wall instance selection with the join-trimmed body attached
@@ -1544,11 +1565,25 @@ pub fn wall_instances_from_records(
     records: Vec<crate::partition_element_records::PartitionElementRecord>,
     level_ids: &BTreeSet<u32>,
 ) -> Vec<DecodedElement> {
+    wall_instances_from_records_with_classes(records, level_ids, None)
+}
+
+/// [`wall_instances_from_records`] with the file's schema class table so
+/// non-wall records in `OST_WALLS` (`FamilyInstance`, `FaceWall`, #2369) skip
+/// the straight-wall join-trim solver and thin-axis thickness assumption.
+pub(super) fn wall_instances_from_records_with_classes(
+    records: Vec<crate::partition_element_records::PartitionElementRecord>,
+    level_ids: &BTreeSet<u32>,
+    classes: Option<&crate::formats::SchemaClasses>,
+) -> Vec<DecodedElement> {
     use crate::element_record_wall_joins as joins;
 
     let selected = select_instance_records(records);
-    let boxes: Vec<crate::partition_element_records::PartitionElementRecord> =
-        selected.values().cloned().collect();
+    let boxes: Vec<crate::partition_element_records::PartitionElementRecord> = selected
+        .values()
+        .filter(|record| !is_non_straight_wall_class(classes, record.class_tag))
+        .cloned()
+        .collect();
     let trims = joins::join_trims(&boxes);
     selected
         .values()

@@ -115,11 +115,12 @@ pub fn decode_base(body: &[u8], registry: &Registry) -> Result<ElementBase> {
     let ids = BASE_IDS;
     // Revit 2014 on: the 20 fields of `BASE_POINTERS`, the document access,
     // `BASE_IDS` and three flags. Revit 2008 to 2013 hold some of
-    // `OLDER_FIELDS` among them too, which the graph decoder reads past.
+    // `OLDER_FIELDS` among them too, which the graph decoder reads past. A
+    // later schema that holds one is not one this layout was measured on.
     let known: Vec<&Field> = element
         .fields
         .iter()
-        .filter(|f| !OLDER_FIELDS.contains(&f.name.as_str()))
+        .filter(|f| registry.guid_lists || !OLDER_FIELDS.contains(&f.name.as_str()))
         .collect();
     ensure!(known.len() == 20, "unsupported Element field count");
     for (i, name) in pointers.iter().enumerate() {

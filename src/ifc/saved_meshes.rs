@@ -68,6 +68,7 @@ use super::export_content::{
     SPACE_OUTLINE_SOURCE_PROPERTY, WALL_BASE_SOURCE_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
     WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE,
 };
+use super::mesh_beam_ends::{self, BeamMesh, move_ends};
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
@@ -83,6 +84,18 @@ use std::num::NonZeroUsize;
 
 /// `BodySource` of a body drawn from the element's saved graphics.
 pub const SAVED_MESH_BODY_SOURCE: &str = "saved_graphics_mesh";
+
+/// `BodySource` of a railing written with no body (#1635, RE-509): its saved
+/// mesh was not drawn, and its record box, the box around its whole path and
+/// height, holds a median 0.1% of Revit's body of it, so it is left out
+/// rather than written. [`SAVED_MESH_REFUSAL_PROPERTY`] says why the mesh was
+/// not drawn.
+pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
+
+/// The record property that says where the ends of a beam drawn along its line
+/// come from, on one whose ends are not its line's: [`SAVED_MESH_BODY_SOURCE`],
+/// where Revit cut the beam at its joins, or ran it past its line (#1839).
+pub const BEAM_ENDS_SOURCE_PROPERTY: &str = "BodyEndsSource";
 
 /// The record-geometry property that says an element of the Roofs category is
 /// written as another entity than `IfcRoof` by its "Export to IFC As" value
@@ -260,6 +273,59 @@ pub fn note_not_offered(model: &mut IfcModel, why: &str) -> usize {
         );
     }
     boxed.len()
+}
+
+/// #1635 (RE-509): take the body off every railing still drawn as its record
+/// box, after the saved-mesh pass drew those it could, so that a railing is
+/// written as Revit's body or with none. The railing keeps its placement, its
+/// storey, its stair and its properties; its `BodySource` becomes
+/// [`RAILING_NO_BODY_SOURCE`]. Returns how many railings lost their box.
+pub fn withhold_railing_boxes(model: &mut IfcModel) -> usize {
+    let mut withheld = 0;
+    for entity in &mut model.entities {
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            extrusion,
+            solid_shape,
+            representation_map_index,
+            property_set: Some(set),
+            ..
+        } = entity
+        else {
+            continue;
+        };
+        if ifc_type != "IFCRAILING" || (extrusion.is_none() && solid_shape.is_none()) {
+            continue;
+        }
+        let Some(source) = set
+            .properties
+            .iter_mut()
+            .find(|property| property.name == "BodySource")
+        else {
+            continue;
+        };
+        if !matches!(&source.value, PropertyValue::Text(text) if text == RECORD_BBOX_BODY_SOURCE) {
+            continue;
+        }
+        source.value = PropertyValue::Text(RAILING_NO_BODY_SOURCE.into());
+        *extrusion = None;
+        *solid_shape = None;
+        *representation_map_index = None;
+        // As where a mesh replaces the box: nothing describes an outline.
+        for property in &mut set.properties {
+            if property.name == "ProfileResolved" {
+                property.value = PropertyValue::Boolean(false);
+            }
+        }
+        set.properties.retain(|property| {
+            !matches!(
+                property.name.as_str(),
+                "ProfileSource" | "ProfileVertexCount" | "ProfileVoidCount"
+            )
+        });
+        withheld += 1;
+    }
+    withheld
 }
 
 /// Say on the element at `index` why its box was not replaced by the mesh Revit
@@ -500,10 +566,11 @@ pub fn attach_scoped_with_limits_and_control(
 
 /// Attach Saved meshes with an explicit experimental recovery policy.
 /// Available with `unstable-research`. The policy overrides the five Hermite
-/// trim and shared-edge environment switches and `RVT_AGREEING_STRIP_PLAN`
-/// on the threads doing the meshing. Only
-/// [`SavedMeshRecovery::SharedBoundaryWithAgreeingStrip`] enables the strip
-/// planner for an explicit request.
+/// trim and shared-edge environment switches, `RVT_AGREEING_STRIP_PLAN`,
+/// and `RVT_RESEARCH_PLANAR_CORNER` on the threads doing the meshing.
+/// Explicit requests enable the strip planner and planar-corner retry
+/// through [`SavedMeshRecovery::SharedBoundaryWithAgreeingStrip`] and
+/// [`SavedMeshRecovery::SharedBoundaryWithPlanarCorner`], respectively.
 /// Graph limits, cancellation, progress reporting, and other meshing controls
 /// work as in [`attach_scoped_with_limits_and_control`].
 #[cfg(feature = "unstable-research")]
@@ -739,6 +806,9 @@ fn attach_impl(
     let kept_ends = rf.mullion_kept_ends();
     // RE-423: what each beam's mesh gives of its base quantities.
     let mut beams: Vec<(usize, BeamQuantities)> = Vec::new();
+    // #1839: how far each beam drawn along its line has to move its ends to be
+    // the beam its mesh shows, cut where it joins other elements.
+    let mut beam_ends: Vec<(usize, [f64; 2])> = Vec::new();
     // RE-424: what each column's mesh gives of its base quantities.
     let mut columns: Vec<(usize, ColumnQuantities)> = Vec::new();
     // RE-416: the volume of each column's mesh, whatever its faces.
@@ -846,11 +916,18 @@ fn attach_impl(
                 {
                     report.candidates += 1;
                     mesh_body = Some([*index]);
-                } else if let Some(found) = whole
-                    .then(|| beam_mesh_quantities(&element.meshes.primitives))
-                    .flatten()
-                {
-                    beams.push((*index, found));
+                } else if whole {
+                    let primitives = &element.meshes.primitives;
+                    let read = mesh_beam_ends::read(&model.entities[*index], primitives);
+                    if read == Some(BeamMesh::Other) {
+                        report.candidates += 1;
+                        mesh_body = Some([*index]);
+                    } else if let Some(found) = beam_mesh_quantities(primitives) {
+                        beams.push((*index, found));
+                    }
+                    if let Some(BeamMesh::Ends(shifts)) = read {
+                        beam_ends.push((*index, shifts));
+                    }
                 }
             }
             // #1710: a column whose mesh is a vertical prism of another section
@@ -1092,6 +1169,7 @@ fn attach_impl(
     follow_mesh_span(model, &moved);
     add_mullion_surface_areas(model, &members);
     add_beam_quantities(model, &mut beams);
+    move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
     add_wall_quantities(model, &wall_quantities);
     add_plate_widths(model, &plate_widths);

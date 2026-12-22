@@ -1281,9 +1281,8 @@ pub fn compute_second_prologue_ids(rf: &mut RevitFile) -> SecondPrologueIds {
     let Some(marker) = file_bbox_marker(rf, version) else {
         return out;
     };
-    let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-        Ok(records) => crate::elem_table::declared_ids(&records),
-        Err(_) => return out,
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+        return out;
     };
     if declared.is_empty() {
         return out;
@@ -1437,13 +1436,14 @@ pub fn find_category_records_with_marker(
     marker: &[u8; 8],
 ) -> Vec<PartitionElementRecord> {
     let needle = (builtin_category as u64).to_le_bytes();
+    let finder = memchr::memmem::Finder::new(&needle);
     let mut out = Vec::new();
     if buf.len() < RECORD_MIN_LEN {
         return out;
     }
     let mut cursor = 0usize;
     while cursor + 8 <= buf.len() {
-        let Some(found) = find_subslice(&buf[cursor..], &needle) else {
+        let Some(found) = finder.find(&buf[cursor..]) else {
             break;
         };
         let hit = cursor + found;
@@ -1711,9 +1711,8 @@ pub fn scan_volumeless_instances(
     if !supports_revit_version(revit_version) {
         return Ok(left_out);
     }
-    let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-        Ok(records) => crate::elem_table::declared_ids(&records),
-        Err(_) => return Ok(left_out),
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+        return Ok(left_out);
     };
     let categories: Vec<i64> = RECOVERED_CATEGORIES.iter().map(|(c, _)| *c).collect();
     let records = scan_category_records_multi(rf, revit_version, &categories, &declared)?;
@@ -1762,9 +1761,8 @@ pub fn scan_shafts_not_cut(rf: &mut RevitFile, revit_version: u32) -> Result<Vec
     {
         return Ok(Vec::new());
     }
-    let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
-        Ok(records) => crate::elem_table::declared_ids(&records),
-        Err(_) => return Ok(Vec::new()),
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+        return Ok(Vec::new());
     };
     let records = scan_category_records(rf, revit_version, OST_SHAFT_OPENING, &declared)?;
     let mut by_id: BTreeMap<u32, &PartitionElementRecord> = BTreeMap::new();

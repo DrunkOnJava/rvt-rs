@@ -2,9 +2,10 @@
 //!
 //! A family file's elements are the plain groups of its own partitions,
 //! framed as a project's are (RE-280); `native_document` reads a
-//! project through an index of creation episodes that refuses every family
-//! file ("invalid increment episode range"), so [`open`] and [`walk`] read
-//! the groups without it. A loaded family's document inside a project is the
+//! project through an index of creation episodes that, until #1189 (RE-508),
+//! refused every family file whose increment table opens with its
+//! template's rows ("invalid increment episode range"), so [`open`] and
+//! [`walk`] read the groups without it. A loaded family's document inside a project is the
 //! same records in keyed blocks (`native_family_forms`).
 //!
 //! The chain Discussion #112 (STE1200's team) reports, sketch curve records
