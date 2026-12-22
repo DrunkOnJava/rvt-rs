@@ -67,8 +67,8 @@ The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/5
 
 | models | elements | before | after |
 |---|---:|---:|---:|
-| 42 reference models, some of them among the 19 | FINALA |
-| 15 held-out models, scored as counts | FINALB |
+| 42 reference models, some of them among the 19 | 54,609 | 50,185 | 54,473 |
+| 15 held-out models, scored as counts | 3,213 | 2,525 | 3,147 |
 
 None of these rules was made on a model of the second row. Three more held-out models are left out of it: `modelo_bim` and `teste_export_2025` are among the 19, and Vitoria is another state of one of them. None of the 60 has fewer than before.
 
@@ -76,7 +76,7 @@ None of these rules was made on a model of the second row. Three more held-out m
 
 Every material that Revit's exports style has Revit's colour and transparency there, 867 of 867, where 834 had.
 
-One stair flight in each of the office's four files is in a grating, which is 66 % see-through in Revit's export, and so in the GLB.
+One stair flight in each of the office's four building files is in a grating, which is 66 % see-through in Revit's export, and so in the GLB.
 
 An export takes as long as before, and more memory: on the BIM4LCA office 1,350 MB at its peak, where it was 1,120.
 

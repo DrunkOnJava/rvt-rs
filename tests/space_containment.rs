@@ -11,8 +11,8 @@
 //! Runs against `RVT_PROJECT_CORPUS_DIR`: the four `RE1-*.rvt` models with
 //! their `RE1-*.ifc` exports, and `2024_Core_Interior.rvt` with
 //! `../IFC Exports/2024_Core_Interior_slim.ifc`. And against
-//! `RVT_SAMPLE_PROJECTS_DIR` (tools/fetch-autodesk-samples.sh). Skips what is
-//! absent.
+//! `RVT_SAMPLE_PROJECTS_DIR` (tools/fetch-autodesk-samples.sh) and
+//! `RVT_NORDIC_LCA_DIR`. Skips what is absent.
 
 use rvt::RevitFile;
 use rvt::ifc::{RvtDocExporter, write_step};
@@ -304,4 +304,22 @@ fn spaces_are_aggregated_into_their_storey() {
         checked > 0 || !dir.join("2024_Core_Interior.rvt").exists(),
         "no space was checked"
     );
+}
+
+/// The housing has 43 families that are spaces themselves, such as a wheelchair's turning
+/// circle. Revit's export contains each in its room, which IFC has no place for.
+#[test]
+fn nordic_housing_spaces_are_in_no_other_space() {
+    let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_NORDIC_LCA_DIR is not set");
+        return;
+    };
+    let rvt = dir.join("ARK_NordicLCA_Housing_Concrete_BuildingPermit.rvt");
+    if !rvt.is_file() {
+        eprintln!("skipping {}: absent", rvt.display());
+        return;
+    }
+    let mut failures = Vec::new();
+    assert_eq!(check_space_aggregation(&rvt, &mut failures), 145);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
