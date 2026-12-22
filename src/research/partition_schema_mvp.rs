@@ -955,6 +955,7 @@ pub fn recover_partition_schema_mvp(
     let wall_columns: BTreeMap<u32, Vec<u32>> = out
         .walls
         .iter()
+        .filter(|_| WALL_COLUMN_CUT_REVIT_VERSIONS.contains(&revit_version))
         .filter_map(|wall| {
             let mut named = wall_cut_by_from_fields(&wall.fields);
             named.retain(|id| column_ids.contains(&u64::from(*id)));

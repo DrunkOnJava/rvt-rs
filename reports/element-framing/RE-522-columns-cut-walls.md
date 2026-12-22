@@ -5,7 +5,7 @@
 **Artefacts:** the eight large BIM4LCA models (Revit 2024, CC BY-SA 4.0), of which the four of the office have columns in their walls, and Autodesk's sample projects of Revit 2015 to 2027
 **Reference exports:** Revit 24.0.5's published exports for BIM4LCA
 **Probe and scorers:** `probes/examples/probe_re522_wall_columns.rs`, `tools/re/wall_columns_vs_ifc.py`, `tools/re/bodies_by_class_vs_ifc.py`
-**Status:** positive on one building saved four times by Revit 2024 (`docs/one-project-rules.md`)
+**Status:** positive on one building saved four times by Revit 2024 (`docs/one-project-rules.md`), and limited to that release
 
 ## 1. What was wrong
 
@@ -54,7 +54,7 @@ Every wall that changes, against Revit's body (`bodies_by_class_vs_ifc`, Measure
 - The four housing models, Core Interior, RE1 and the Revit 2025 models don't change.
 - Most of those walls are layered. Revit writes each layer as a solid of its own, so by surface area as well only 22 are the same body.
 
-RELEASES
+**On other releases** nothing is known. The exports of Autodesk's 58 sample projects of Revit 2015 to 2027, of Core Interior and of RE1 Architecture are the same with the rule and without it on every release (Measure [50951957483](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50951957483)): none has a wall that runs into a column its record is cut by. So the rule is limited to Revit 2024 (`WALL_COLUMN_CUT_REVIT_VERSIONS`).
 
 ## 5. What is still wrong
 
@@ -74,6 +74,6 @@ gh workflow run measure.yml --ref main -f ref=PROBE_SHA -f base=none -f nordic=t
 What the rule changes:
 
 ```bash
-gh workflow run measure.yml --ref main -f ref=cf709af5c09e -f base=6891fbae8751eb2c1f5b9ef0bc59950637842922 -f nordic=true -f r2025=true \
+gh workflow run measure.yml --ref main -f ref=cf709af5c061526006f131e8129fdd202d8d6dd8 -f base=6891fbae8751eb2c1f5b9ef0bc59950637842922 -f nordic=true -f r2025=true \
   -f scorers=bodies_by_class_vs_ifc
 ```

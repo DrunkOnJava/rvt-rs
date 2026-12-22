@@ -1188,6 +1188,11 @@ pub const WALL_TOP_PAIR_ONLY_FIELD: &str = "m_wall_top_pair_only";
 /// among them takes its volume out of the wall.
 pub const WALL_CUT_BY_FIELD: &str = "m_wall_cut_by";
 
+/// Releases on which a column is taken out of a wall whose own record is cut by
+/// it (RE-522): 2024, the release of the one building that has such walls. No
+/// sample project of Revit 2015 to 2027 has one, so no other release is measured.
+pub const WALL_COLUMN_CUT_REVIT_VERSIONS: &[u32] = &[2024];
+
 /// Field set on a wall whose native record holds no step that cuts, embeds or
 /// sweeps its solid ([`crate::native_walls::WallRecords::whole`], RE-270).
 pub const WALL_WHOLE_FIELD: &str = "m_wall_whole";
