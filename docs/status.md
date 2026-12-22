@@ -1529,10 +1529,15 @@ Autodesk's `rme_basic` and `rme_advanced` they are the 87 spaces of Revit's own
 exports, by GlobalId, with Revit's numbers, names and storeys. A space whose record
 names a linked model among what bounds it is left out, as Revit's exports leave out all
 215 of six MEP files that link their architecture, and counted
-(`element_record_space_bounded_by_link`). Revit's exports put
-some elements in a space where a room lies in the same place, and which it chooses
-wasn't found, so elements still go into rooms alone
+(`element_record_space_bounded_by_link`)
 (`reports/element-framing/RE-528-mep-spaces.md`).
+
+**RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
+Revit's own export has it in, on Revit 2015 and later. An element's own record may store
+both, and for the others it's the room around the centre of their box. On eight projects
+5,405 elements are in Revit's room or space, where 1,829 were, none is in another one,
+where 326 were, and 7 are in one where Revit has them on their storey. A ceiling isn't
+read, 79 there (`reports/element-framing/RE-551-rooms-of-elements.md`).
 
 **RE-530 (2026-12-22)** gives a pipe's and an electrical port their `SystemType`
 (#834). RE-371 wrote it for supply, return and exhaust air and supply hydronic pipes.

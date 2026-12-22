@@ -1863,9 +1863,8 @@ fn export_rvt_doc_reporting(
         no_building_story,
     );
     put_parts_with_their_wholes(&mut entities);
-    // B63: a room's furniture, fixtures and equipment are contained in its
-    // space, which needs both on their storeys.
-    export_content::contain_in_spaces(&mut entities, layout);
+    // B63: the family instances in a room are contained in its space (RE-551).
+    export_content::contain_in_spaces(&mut entities, &record_handoffs);
     // B54: a family instance's connectors are ports, joined or not.
     attach_family_instance_ports(rf, &mut entities, &element_type_ids, &carrier_joins);
     // RE-541: the zones that group its spaces.

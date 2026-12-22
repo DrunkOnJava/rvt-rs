@@ -167,7 +167,7 @@ real      serial_number                    corpus=project
 real      site_location                    corpus=project,nordic,samples,sample-projects needs:project=site_location_equals,site_location_needs needs:nordic=site_location_turned needs:samples=site_location_absent needs:sample-projects=site_location_offset
 real      site_objects                     corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rac_basic_
 real      space_common                     corpus=project
-real      space_containment                corpus=project
+real      space_containment                corpus=project,sample-projects,nordic needs:sample-projects=rac_basic_ needs:project=elements_are_,spaces_ needs:nordic=nordic_
 real      space_types                      corpus=project
 real      spatial_property_sets            corpus=project
 real      stairs_before_2024               corpus=sample-projects

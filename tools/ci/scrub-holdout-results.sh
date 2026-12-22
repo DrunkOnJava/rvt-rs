@@ -450,6 +450,10 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
       [ -f "$f" ] || continue
       grep -E "^([0-9]+ elements, [0-9]+ not on a storey|against Revit's export:| +[0-9]+  Ifc[A-Za-z0-9]+| +[0-9]+  (same storey as Revit's|on no storey; Revit's is (a storey|another container)|on a storey; Revit contains it in <Ifc[A-Za-z0-9]+>|a different storey from Revit's)|  different, by type: Ifc[A-Za-z0-9]+ [0-9]+(, Ifc[A-Za-z0-9]+ [0-9]+)*)$" "$f" | sed 's/^/storeys: /' || true
     done
+    for f in "$dir"rooms_vs_ifc.txt; do
+      [ -f "$f" ] || continue
+      grep -E "^([0-9]+ elements in both files, [0-9]+ spaces| +[0-9]+  (in none, as in Revit's|(in Revit's space|in another space than Revit's|in a space, where Revit has none|in no space, where Revit has one): Ifc[A-Za-z0-9]+ [0-9]+(, Ifc[A-Za-z0-9]+ [0-9]+)*))$" "$f" | sed 's/^/rooms: /' || true
+    done
     # The IFC4 schema's findings on the export (#1430), as counts: the number
     # of findings of the default validation and of the EXPRESS rules check,
     # and for each kind of rule finding its count beside the entity and rule
