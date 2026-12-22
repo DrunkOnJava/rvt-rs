@@ -5,7 +5,7 @@
 **Artefacts:** Snowdon Towers HVAC, Electrical and Plumbing (Revit 2024), as `research/autodesk-sample-projects.tsv` pins them; BIM4LCA housing (concrete and timber, Revit 2024, CC BY-SA 4.0)
 **Reference exports:** IFC4 exports that Autodesk's cloud Revit made of Snowdon Towers, kept local: Revit 2024's of Plumbing, Revit 2026's of the others. BIM4LCA's own
 **Probe:** `probes/examples/probe_native_records.rs --class RbsDuctCurve` (and the other classes below)
-**Status:** RESULTSTATUS
+**Status:** positive. Every element of the three files has Revit's GlobalId
 
 ## 1. What was wrong
 
@@ -32,7 +32,16 @@ By that rule every one of the 11,464 elements has Revit's GlobalId, the 453 with
 
 ## 3. What it gives
 
-RESULT
+Elements both exports hold, and how many of them have Revit's GlobalId:
+
+| file | elements | before | after |
+|---|---:|---:|---:|
+| Snowdon Towers HVAC | 2,627 | 2,613 | 2,627 |
+| Snowdon Towers Electrical | 2,423 | 2,418 | 2,423 |
+| Snowdon Towers Plumbing | 6,414 | 6,312 | 6,414 |
+| Snowdon Towers Structural | 1,247 | 1,247 | 1,247 |
+
+FULLRUN
 
 ## 4. What is left
 
