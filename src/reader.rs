@@ -326,6 +326,9 @@ pub struct RevitFile {
         (u32, u64),
         Arc<BTreeMap<u32, crate::partition_materials::MaterialAppearance>>,
     >,
+    /// Memoised materials as their own records hold them (RE-547): the name and
+    /// appearance steps both read them.
+    material_records: Option<Arc<BTreeMap<u32, crate::partition_materials::MaterialRecord>>>,
     /// Memoised type-definition records (`partition_type_records::scan_type_records`),
     /// by release, category and the hash of the declared ids they were read for.
     type_records: std::collections::HashMap<
@@ -619,6 +622,7 @@ impl RevitFile {
             project_units_memo: None,
             material_names: std::collections::HashMap::new(),
             material_appearances: std::collections::HashMap::new(),
+            material_records: None,
             type_records: std::collections::HashMap::new(),
             elem_table_records: None,
             elem_table_declared_ids: None,
@@ -1388,6 +1392,21 @@ impl RevitFile {
         names: Arc<BTreeMap<u32, String>>,
     ) {
         self.material_names.insert(key, names);
+    }
+
+    /// The memoised material records (RE-547).
+    pub(crate) fn cached_material_records(
+        &self,
+    ) -> Option<Arc<BTreeMap<u32, crate::partition_materials::MaterialRecord>>> {
+        self.material_records.clone()
+    }
+
+    /// Memoise the material records (RE-547).
+    pub(crate) fn cache_material_records(
+        &mut self,
+        records: Arc<BTreeMap<u32, crate::partition_materials::MaterialRecord>>,
+    ) {
+        self.material_records = Some(records);
     }
 
     /// The memoised material appearances for `key`.
