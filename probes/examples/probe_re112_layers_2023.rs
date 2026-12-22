@@ -55,6 +55,7 @@ fn main() {
                 rvt::research::partition_names::find_element_data_names_2023(
                     inflated.bytes(),
                     &materials,
+                    &declared,
                 ),
             );
         }
