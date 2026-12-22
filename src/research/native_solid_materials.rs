@@ -15,7 +15,7 @@ use crate::RevitFile;
 use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
 use crate::native_graphics_traversal::select_graphics_impl;
 use crate::native_json::identifier_i64;
-use crate::native_parameters::ObjectGraph;
+use crate::native_parameters::{GraphObject, ObjectGraph};
 use crate::native_saved_mesh::{Primitive, graphics_impl, pointer};
 use crate::native_saved_scene::graphics_of;
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,6 +26,10 @@ const GRAPHICS: u64 = 103;
 const CHUNK: usize = 500;
 /// The detail level Revit's exports draw an element at.
 const FINE: i64 = 3;
+/// `STRUCTURAL_MATERIAL_PARAM`, the BuiltInParameter of a structural member's material.
+const STRUCTURAL_MATERIAL: i64 = -1_005_500;
+/// How near two areas are alike, as a part of their sum (`MathUtil.IsAlmostEqual`).
+const ALIKE: f64 = 1e-9;
 
 /// The materials of an element's solids.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -134,11 +138,14 @@ fn of_element(
             if faces != drawn {
                 return None;
             }
-            let most = areas
-                .into_iter()
-                .filter(|(id, _)| *id > 0)
-                .max_by(|a, b| a.1.total_cmp(&b.1))?;
-            found.materials.insert(u32::try_from(most.0).ok()?);
+            // Of two that cover as much, the one with the smaller id, which comes first.
+            let (mut most, mut covered) = (None, 0.0);
+            for (id, area) in areas.into_iter().filter(|(id, _)| *id > 0) {
+                if most.is_none() || area - covered > (area + covered) * ALIKE {
+                    (most, covered) = (Some(id), area);
+                }
+            }
+            found.materials.insert(u32::try_from(most?).ok()?);
         }
     }
     let any = !found.materials.is_empty() || found.unset || found.built_in;
@@ -164,6 +171,94 @@ pub fn family_instances(
         if record.class_name.as_deref() == Some("FamilyInstance") {
             found.insert(record.identity.element_id);
         }
+        Ok(())
+    })?;
+    Ok(found)
+}
+
+/// The objects of `record`, whatever it is of.
+fn objects(record: &Record) -> impl Iterator<Item = &GraphObject> {
+    record.graph.iter().flat_map(|graph| &graph.objects)
+}
+
+/// Those of `instances` with a Structural Material, their own or their type's. Where such an
+/// element has a solid with no material, revit-ifc gives that solid this one
+/// (`BodyExporter.CalcBestMaterialIdFromParameter`). No file at hand has one, so what Revit
+/// writes for it isn't measured.
+pub fn with_structural_material(
+    rf: &mut RevitFile,
+    instances: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeSet<u64>> {
+    let mut found = BTreeSet::new();
+    let mut of_type: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    let has_one = |record: &Record| {
+        objects(record)
+            .filter(|object| object.class_name == "FamilyParams")
+            .filter_map(|object| object.fields.get("m_params")?.as_array())
+            .flatten()
+            .any(|value| {
+                let id = |name: &str| value.get(name).and_then(identifier_i64);
+                id("m_paramId") == Some(STRUCTURAL_MATERIAL)
+                    && id("m_elemId").is_some_and(|id| id > 0)
+            })
+    };
+    let options = |selected_ids: BTreeSet<u64>| Options {
+        selected_ids,
+        graph_fields: Some(|_| Some(&["m_params", "m_masterSymbolId"])),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    if instances.is_empty() {
+        return Ok(found);
+    }
+    extract_graphs(rf, &options(instances.clone()), |record| {
+        let id = record.identity.element_id;
+        let master = objects(&record)
+            .next()
+            .and_then(|root| identifier_i64(root.fields.get("m_masterSymbolId")?))
+            .and_then(|id| u64::try_from(id).ok());
+        if has_one(&record) {
+            found.insert(id);
+        } else if let Some(master) = master.filter(|id| *id > 0) {
+            of_type.entry(master).or_default().push(id);
+        }
+        Ok(())
+    })?;
+    if of_type.is_empty() {
+        return Ok(found);
+    }
+    extract_graphs(rf, &options(of_type.keys().copied().collect()), |record| {
+        if has_one(&record) {
+            found.extend(
+                of_type
+                    .remove(&record.identity.element_id)
+                    .into_iter()
+                    .flatten(),
+            );
+        }
+        Ok(())
+    })?;
+    Ok(found)
+}
+
+/// Whether the type of a duct or pipe system has a material. revit-ifc gives it to a solid
+/// with none of a duct or a pipe of such a system. No file at hand has one, so what Revit
+/// writes there isn't measured.
+pub fn a_system_has_a_material(rf: &mut RevitFile) -> anyhow::Result<bool> {
+    let mut found = false;
+    let options = Options {
+        selected_classes: ["RbsPipingSystemType", "RbsHvacSystemType"]
+            .map(str::to_string)
+            .into(),
+        graph_fields: Some(|_| Some(&["m_materialId"])),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    extract_graphs(rf, &options, |record| {
+        found |= objects(&record)
+            .filter(|object| object.class_name == "GMaterialOverrider")
+            .filter_map(|object| identifier_i64(object.fields.get("m_materialId")?))
+            .any(|id| id > 0);
         Ok(())
     })?;
     Ok(found)

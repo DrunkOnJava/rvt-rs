@@ -2537,10 +2537,10 @@ fn material_constituent_sets_from_types(
         else {
             continue;
         };
-        // RE-550: a covering drawn in no material is given none, where any other element
-        // is given `<Unnamed>`.
+        // RE-550: revit-ifc gives a covering one material, its first solid's, or none where
+        // that has none. Which solid is the first isn't read, so one of several gets none.
         let unnamed = |name: &String| name == crate::partition_type_materials::UNNAMED_MATERIAL;
-        if ifc_type == "IFCCOVERING" && names.iter().all(unnamed) {
+        if ifc_type == "IFCCOVERING" && (names.len() != 1 || names.iter().any(unnamed)) {
             continue;
         }
         let mut sorted: Vec<&String> = names.iter().collect();

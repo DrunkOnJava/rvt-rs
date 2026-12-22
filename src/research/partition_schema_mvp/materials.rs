@@ -428,18 +428,32 @@ pub(super) fn attach_foundation_materials(rf: &mut RevitFile, products: &mut [De
     }
 }
 
+/// The classes of the family instances revit-ifc looks up a duct or pipe system for
+/// (`BodyExporter.IsDuctCategory`, `IsPipeCategory`).
+const SYSTEM_PART_CLASSES: [&str; 7] = [
+    "DuctAccessory",
+    "DuctFitting",
+    "DuctTerminal",
+    "PipeAccessory",
+    "PipeFitting",
+    "PlumbingFixture",
+    "Sprinkler",
+];
+
 /// Give each family instance the materials its solids are drawn in
 /// ([`crate::native_solid_materials`], RE-550), in place of what its type's map and its
 /// parameters gave. A solid with none is `<Unnamed>`, as in Revit's exports; the one Revit 2018
 /// export at hand writes that only for a material of Revit's own, so on a file from before
-/// 2024 a solid with none adds nothing. A curtain wall's mullions and panels keep their
-/// type's or their category's (RE-166, RE-377).
+/// 2024 a solid with none adds nothing. Where revit-ifc would give that solid a parameter's
+/// material, the element's Structural Material or its duct or pipe system's, which no file at
+/// hand shows, the element keeps what it had. A curtain wall's mullions and panels keep
+/// their type's or their category's (RE-166, RE-377).
 pub(super) fn attach_solid_materials(
     rf: &mut RevitFile,
     revit_version: u32,
     elements: [&mut Vec<DecodedElement>; 4],
 ) {
-    use crate::native_solid_materials::{family_instances, solid_materials};
+    use crate::native_solid_materials as solids;
     use crate::partition_type_materials::UNNAMED_MATERIAL;
     let ids: BTreeSet<u64> = elements
         .iter()
@@ -447,13 +461,31 @@ pub(super) fn attach_solid_materials(
         .filter(|element| !CURTAIN_AXES_CLASSES.contains(&element.class.as_str()))
         .filter_map(|element| element.id.map(u64::from))
         .collect();
-    let found = family_instances(rf, &ids).and_then(|ids| solid_materials(rf, &ids));
+    let found =
+        solids::family_instances(rf, &ids).and_then(|ids| solids::solid_materials(rf, &ids));
     let Ok(found) = found else {
+        return;
+    };
+    let unset = found
+        .iter()
+        .filter(|(_, found)| found.unset || found.built_in);
+    let unset: BTreeSet<u64> = unset.map(|(id, _)| *id).collect();
+    let (Ok(structural), Ok(in_systems)) = (
+        solids::with_structural_material(rf, &unset),
+        solids::a_system_has_a_material(rf),
+    ) else {
         return;
     };
     let records = crate::partition_materials::material_records(rf);
     for element in elements.into_iter().flatten() {
-        let Some(found) = element.id.and_then(|id| found.get(&u64::from(id))) else {
+        let Some(id) = element.id.map(u64::from) else {
+            continue;
+        };
+        let in_system = in_systems && SYSTEM_PART_CLASSES.contains(&element.class.as_str());
+        if structural.contains(&id) || (in_system && unset.contains(&id)) {
+            continue;
+        }
+        let Some(found) = found.get(&id) else {
             continue;
         };
         let unnamed = found.built_in || (found.unset && revit_version >= 2024);
