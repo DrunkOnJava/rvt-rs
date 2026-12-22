@@ -42,12 +42,15 @@ Usage:
 """
 
 import collections
+import math
 import os
 import sys
 
+import ifcopenshell
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ifc_common import ITEM_FAILURES, report_lost_items  # noqa: E402
 from mesh_bodies_vs_ifc import meshes, volume  # noqa: E402
 
 RIGHT_FT, RIGHT_SHARE = 2e-3, 1e-3
@@ -55,6 +58,30 @@ CLOSE_FT, CLOSE_SHARE = 2e-2, 1e-2
 # How near two planes are one: their unit normals, and their offsets in feet.
 SAME_PLANE = 1e-3
 VERDICTS = ("right", "split", "close", "wrong", "none", "extra")
+# How many bodies are meshed and held at once. All of the BIM4LCA housing's, held at
+# once, took up to 15 GB, and beside the other scorers more than a runner has (Measure
+# run 50959011358).
+BATCH = 64
+
+
+def bodies(path, tags=None):
+    """The Tag, class and triangles of each body an export holds, or of those with the
+    Tags named, meshed BATCH at a time and none of them kept."""
+    model = ifcopenshell.open(path)
+    if tags is None:
+        elements = (e for e in model.by_type("IfcElement") if not e.is_a("IfcOpeningElement"))
+        tags = {element.Tag for element in elements if element.Tag}
+    tags = sorted(tags)
+    batches = math.ceil(len(tags) / BATCH)
+    parts = []
+    # By instance id, which the other export's instances share.
+    ITEM_FAILURES.clear()
+    for first in range(batches):
+        # Every so many Tags: the heavy bodies of one family follow one another.
+        batch = meshes(path, tags=set(tags[first::batches]), model=model, parts_read=parts)
+        for tag, (kind, _, triangles) in batch.items():
+            yield tag, kind, triangles
+    report_lost_items(f"meshes {os.path.basename(path)}", parts)
 
 
 def measures(triangles):
@@ -70,17 +97,46 @@ def box_off(ours, revit):
     return max(float(abs(a - b).max()) for a, b in zip(ours[:2], revit[:2]))
 
 
-def verdict(ours, revit, our_triangles, their_triangles):
-    """`right`, `split`, `close` or `wrong` for two bodies, by their measures."""
-    box = box_off(ours, revit)
-    if box <= RIGHT_FT and apart(ours[2], revit[2]) <= RIGHT_SHARE:
+def same_box_and_volume(ours, revit):
+    return box_off(ours, revit) <= RIGHT_FT and apart(ours[2], revit[2]) <= RIGHT_SHARE
+
+
+def verdict(ours, revit, split):
+    """`right`, `split`, `close` or `wrong` for two bodies, by their measures. `split`
+    says that their areas agree without the faces their pieces share."""
+    if same_box_and_volume(ours, revit):
         if apart(ours[3], revit[3]) <= RIGHT_SHARE:
             return "right"
-        middle = (revit[0] + revit[1]) / 2
-        if apart(outer_area(our_triangles - middle), outer_area(their_triangles - middle)) <= RIGHT_SHARE:
+        if split:
             return "split"
     share = max(apart(ours[2], revit[2]), apart(ours[3], revit[3]))
-    return "close" if box <= CLOSE_FT and share <= CLOSE_SHARE else "wrong"
+    return "close" if box_off(ours, revit) <= CLOSE_FT and share <= CLOSE_SHARE else "wrong"
+
+
+def read(our_path, their_path):
+    """Both exports' bodies, Tag to class and measures, and the Tags of those that only
+    the faces their pieces share set apart."""
+    # Each call to `meshes` would read the whole of the cache the scorers beside this
+    # one share, and hold it.
+    os.environ.pop("RVT_MESH_CACHE", None)
+    revit = {tag: (kind, measures(triangles)) for tag, kind, triangles in bodies(their_path)}
+    ours, outer = {}, {}
+
+    def outer_of(tag, triangles):
+        low, high = revit[tag][1][:2]
+        return outer_area(triangles - (low + high) / 2)
+
+    for tag, kind, triangles in bodies(our_path):
+        ours[tag] = (kind, measures(triangles))
+        if tag in revit and same_box_and_volume(ours[tag][1], revit[tag][1]):
+            if apart(ours[tag][1][3], revit[tag][1][3]) > RIGHT_SHARE:
+                outer[tag] = outer_of(tag, triangles)
+    split = {
+        tag
+        for tag, _, triangles in (bodies(their_path, outer) if outer else ())
+        if apart(outer[tag], outer_of(tag, triangles)) <= RIGHT_SHARE
+    }
+    return ours, revit, split
 
 
 def apart(a, b):
@@ -110,33 +166,31 @@ def main():
         return changes(read_list(sys.argv[2]), read_list(sys.argv[3]))
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    ours, revit = meshes(sys.argv[1], role="ours"), meshes(sys.argv[2], role="ref")
+    ours, revit, split = read(sys.argv[1], sys.argv[2])
     counts = collections.defaultdict(collections.Counter)
     held, off = collections.Counter(), collections.Counter()
     listed = []
-    for tag, (kind, _, triangles) in revit.items():
-        theirs = measures(triangles)
+    for tag, (kind, theirs) in revit.items():
         held[kind] += theirs[2]
         if tag not in ours:
             counts[kind]["none"] += 1
             off[kind] += theirs[2]
             listed.append((kind, theirs[2], "none", tag, 0.0, (0.0, theirs[2]), (0.0, theirs[3])))
             continue
-        mine = measures(ours[tag][2])
-        word = verdict(mine, theirs, ours[tag][2], triangles)
+        mine = ours[tag][1]
+        word = verdict(mine, theirs, tag in split)
         counts[kind][word] += 1
-        apart = abs(mine[2] - theirs[2])
-        off[kind] += apart
+        difference = abs(mine[2] - theirs[2])
+        off[kind] += difference
         if word != "right":
-            listed.append((kind, apart, word, tag, box_off(mine, theirs), (mine[2], theirs[2]), (mine[3], theirs[3])))
-    for tag, (kind, _, triangles) in ours.items():
+            listed.append((kind, difference, word, tag, box_off(mine, theirs), (mine[2], theirs[2]), (mine[3], theirs[3])))
+    for tag, (kind, mine) in ours.items():
         if tag not in revit:
             counts[kind]["extra"] += 1
-            mine = measures(triangles)
             listed.append((kind, mine[2], "extra", tag, 0.0, (mine[2], 0.0), (mine[3], 0.0)))
     print(f"{'class':<28}{'Revit':>8}{'right':>8}{'':>8}" + "".join(f"{v:>8}" for v in VERDICTS[1:]) + f"{'off':>9}")
     total = collections.Counter()
-    for kind in sorted(counts, key=lambda k: -sum(counts[k][v] for v in VERDICTS[:-1])):
+    for kind in sorted(counts, key=lambda k: (-sum(counts[k][v] for v in VERDICTS[:-1]), k)):
         total.update(counts[kind])
         row(kind, counts[kind], held[kind], off[kind])
     row("total", total, sum(held.values()), sum(off.values()))
