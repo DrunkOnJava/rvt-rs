@@ -1,6 +1,4 @@
-- **Materials are Revit's on structural models (RE-547).** A material's name and colour
-  come from its own record, where before some weren't found or were another's. And a
-  beam, column or foundation with a Structural Material of its own is in that one, not its
-  type's. On Autodesk's `rst_advanced` 919 of 920 elements have Revit's materials, where
-  288 had, and on `rst_basic` 813 of 816, where 596 had. Transparency is in whole percent,
-  as Revit writes it.
+- **Every material has its name and colour (RE-547).** Both come from the material's own
+  record, where before some weren't found or were another's: 76 of 196 materials of
+  Autodesk's `rst_advanced` had no name. A wall foundation has its type's material.
+  Transparency is in whole percent, as Revit writes it.

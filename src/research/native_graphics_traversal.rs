@@ -560,6 +560,7 @@ impl Walker<'_, '_> {
                     && !(self.pre2023
                         && has_scale == Some(true)
                         && self.unscaled_legacy_instance(index, obj))
+                    && !(has_scale == Some(true) && self.unscaled_instance(index, obj))
                 {
                     return Err("scaled instance mode is not qualified".into());
                 }
@@ -627,6 +628,7 @@ impl Walker<'_, '_> {
             | "GPolyline" | "GPoint" | "GBiFlipControl" | "GFlipControl" => {
                 self.result.excluded_non_surface_branches += 1
             }
+            "GText" => self.result.excluded_non_surface_branches += 1,
             other => return Err(format!("unsupported reachable graphics class {other}")),
         }
         Ok(())
@@ -709,6 +711,25 @@ impl Walker<'_, '_> {
         info.class_name == "InstanceInfo"
             && info.fields.get("m_GRepId").is_none()
             && default_representation(&info.fields, self.pre2023)
+            && read_transform(&info.fields["m_Trf"]).is_ok_and(|t| rotation(&t))
+    }
+    /// Whether a `GInstance` whose `m_bHasScale` is set names an
+    /// `InstanceInfo` of the later schema (`m_GRepId` 0, the default
+    /// representation) whose 3x3 matrix is a rotation (`rotation`: no scale,
+    /// shear or mirror to 1e-9). The instance carries no scale of its own
+    /// beside that matrix, so a rotation there leaves nothing for the flag to
+    /// scale: the walk draws it with the matrix, as it draws an unflagged
+    /// instance. A flagged matrix that scales or mirrors stays refused.
+    fn unscaled_instance(&self, index: usize, obj: &crate::native_parameters::GraphObject) -> bool {
+        let Ok(info) = self.target(index, &obj.fields["m_instanceInfo"]) else {
+            return false;
+        };
+        let info = &self.graph.objects[info];
+        info.class_name == "InstanceInfo"
+            && info
+                .fields
+                .get("m_GRepId")
+                .is_some_and(|id| id.as_u64() == Some(0))
             && read_transform(&info.fields["m_Trf"]).is_ok_and(|t| rotation(&t))
     }
     fn only_curves(&self, index: usize, walk: &mut CurveWalk) -> bool {
