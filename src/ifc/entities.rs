@@ -389,6 +389,11 @@ pub enum IfcEntity {
         name: String,
         spaces: Vec<usize>,
     },
+    /// Which way doors open (RE-542): the index of each into `IfcModel::entities`, with a
+    /// value of IFC4's `IfcDoorTypeOperationEnum`. The writer gives it to the
+    /// `IfcDoorType` whose doors all have it. A door has none of its own, as in the
+    /// exports of Revit 2026: IFC4 keeps it for a door without a type.
+    DoorOperations { operations: Vec<(usize, String)> },
 }
 
 /// One line of an [`IfcEntity::Grid`], written as an `IfcGridAxis`.

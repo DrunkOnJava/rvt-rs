@@ -96,6 +96,7 @@ real      curtain_part_materials           corpus=project
 real      curtain_wall_doors               corpus=project
 real      curtain_walls                    corpus=project
 real      design_options                   corpus=project
+real      door_operations                  corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rme_basic_
 real      door_overall_sizes               corpus=project
 real      door_type_global_ids             corpus=project
 real      duct_and_pipe_ports              corpus=project
