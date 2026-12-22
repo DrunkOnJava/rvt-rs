@@ -11,15 +11,16 @@ fragments a release moves into this file.
 ## [0.30.0] — 2026-12-22
 
 0.30.0 brings the exports much closer to Revit's own. Materials, rooms and
-storeys are those of Revit's export on nearly every element measured. Beams end
-where Revit cuts them, a wall gives way to the columns in it, and it has the
-opening of every curtain wall in it. Files saved by Revit 2015 to 2023 take their
-types, stairs and Levels from their own records.
+storeys are those of Revit's export on nearly every element measured. From Revit
+2023 on, a beam with a complete saved mesh ends where Revit cuts it. In a Revit
+2024 file a wall gives way to the columns that cut it. And walls have the openings
+of nearly all the curtain walls in them. Files saved by Revit 2015 to 2023 take
+their types, stairs and Levels from their own records.
 
-An export takes about a tenth less time than 0.29.0's, up to a fifth on the
-BIM4LCA housing, and up to a third more memory: 956 MiB against 719 for that
-housing's file of 100 MB. The two small site files, whose terrain is exported now,
-take 3 to 7 % more time.
+An export takes 2 to 21 % less time than 0.29.0's on 14 files, about a tenth as a
+rule, and 4 to 36 % more memory: 956 MiB against 719 for the BIM4LCA housing's
+file of 100 MB. Two small site files, whose terrain is exported now, take 3 to 7 %
+more time.
 
 New in the export: reinforcing bars, MEP spaces, site families and toposolids,
 cable trays, flexible ducts, pipe and duct accessories, plumbing equipment,
@@ -386,12 +387,13 @@ The rest of what isn't equal isn't written.
   Revit API gives. Files saved in other locales are unchanged. Contributed by
   WallanceLee.
 
-- **A wall has the opening of every curtain wall embedded in it, as in Revit's own export
-  (RE-554) (#1165).** It was written only where the curtain wall lay well inside its wall and
+- **Walls have the openings of the curtain walls embedded in them, as in Revit's own export
+  (RE-554) (#1165).** One was written only where the curtain wall lay well inside its wall and
   no other wall stood beside it, and elsewhere the wall was drawn closed behind the glass. The
   opening ends where the curtain wall's own line does, or where its mullions do if it's cut
   back at another wall. On the four BIM4LCA offices all 294 are Revit's, where 85 were
-  written, and 59 more walls have Revit's body. Files of Revit 2015 to 2027.
+  written, and 59 more walls have Revit's body. A curtain wall whose outline isn't a rectangle
+  is left out still, and counted in the diagnostics. Files of Revit 2015 to 2027.
 
 - **A file that wasn't copied whole is never read as if it were.** A `.rvt` or
   `.rfa` whose end is missing, such as a half-finished download, can now open, and
