@@ -228,17 +228,11 @@ pub fn recover_partition_schema_mvp(
         // ramp, as from 2024 on (RE-60, #2395) ---
         resolve_hosted_levels(rf, &level_elevations, &mut record_backed);
         resolve_remaining_levels(&level_elevations, &mut record_backed);
-<<<<<<< fix/834-port-directions
-||||||| 69a801cb3^
-        // --- Stairs' runs, landings, supports and railings under them (RE-534) ---
-        attach_stair_members(rf, &mut out.products);
-=======
         // --- Stairs' runs, landings, supports and railings under them, by each part's own
         // native record (RE-534), and by the stair its element record lists where that one
         // isn't read (#2395) ---
         attach_stair_members(rf, &mut out.products);
         attach_aggregate_wholes(rf, &mut out.products);
->>>>>>> 69a801cb3
         // --- Curtain walls, their parts and those parts' axes (RE-46, RE-106,
         // RE-366), then doors and windows in the nearest wall that is not a
         // curtain wall (#439) ---
@@ -395,6 +389,10 @@ pub fn recover_partition_schema_mvp(
         // names 2023's; wall sweeps and ramps stay on 2024 alone (#1945) and
         // pipes are typed above. ---
         attach_native_type_names(rf, revit_version, &mut out.products);
+        // --- Building pads typed in their own record (RE-534) ---
+        attach_native_type_names(rf, revit_version, &mut out.slabs);
+        // --- Stairs and their parts named and typed (RE-534) ---
+        attach_old_stair_names(rf, &references, &mut out.products);
         // --- A Structural Foundations element's class, from its native
         // record, where the element record names none (#2281) ---
         attach_native_foundation_classes(rf, revit_version, &mut out.products, &mut out.slabs);
