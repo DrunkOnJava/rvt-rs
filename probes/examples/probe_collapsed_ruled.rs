@@ -61,6 +61,8 @@ fn nonrectangular_control(g: &ObjectGraph, fi: usize) -> Result<String> {
     anyhow::bail!("no face edge for trim control")
 }
 
+// A point and a line were refused with these until RE-524, which found such patches on
+// toposolids.
 fn controls(g: &ObjectGraph, si: usize, side: usize, partner: usize) -> Result<Vec<Value>> {
     let mut out = Vec::new();
     for case in [
@@ -69,7 +71,6 @@ fn controls(g: &ObjectGraph, si: usize, side: usize, partner: usize) -> Result<V
         "unresolved pointer",
         "both null",
         "clipped envelope",
-        "point-line",
         "point-ellipse",
     ] {
         let mut changed = g.clone();
@@ -89,12 +90,6 @@ fn controls(g: &ObjectGraph, si: usize, side: usize, partner: usize) -> Result<V
                 fields[format!("m_pProfileCurve{}", 3 - side)]["pointer_token"] = json!(0)
             }
             "clipped envelope" => fields["m_Envelope"]["m_corners"][1][1] = json!(0.9),
-            "point-line" => {
-                changed.objects[partner].class_name = "GLine".into();
-                changed.objects[partner].fields = Fv::from_value(
-                    &json!({"m_origin":[0,0,0],"m_dirVec":[1,0,0],"m_endParams":[0,1]}),
-                );
-            }
             _ => {
                 changed.objects[partner].class_name = "GEllipse".into();
                 let mut f = changed.objects[partner].fields.to_json();
