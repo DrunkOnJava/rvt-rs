@@ -269,13 +269,18 @@ fn door_symbol_flipped(door: [f64; 2], wall: [f64; 2], wall_turn: f64, facing: [
     positive_hinge_side != facing_positive
 }
 
+/// Property of an insulation covering: the ElementId of the duct or pipe, or of
+/// the fitting or accessory, that it covers (#2392).
+pub const INSULATION_HOST_PROPERTY: &str = "HostElementId";
+
 /// The record properties that say what an element is rather than where it
 /// is or how it is drawn, which an export without geometry keeps,
 /// along with the type's text parameters (RE-77).
 // Tracker: B74.
-const IDENTITY_PROPERTIES: [&str; 10] = [
+const IDENTITY_PROPERTIES: [&str; 11] = [
     crate::element_record_level_refs::LEVEL_ELEMENT_ID_PROPERTY,
     "LevelBindSource",
+    INSULATION_HOST_PROPERTY,
     ROOM_ELEMENT_ID_PROPERTY,
     ROOM_NUMBER_PROPERTY,
     ROOM_NAME_PROPERTY,
@@ -709,6 +714,7 @@ pub fn append_typed_production_elements(
     // RE-84: doors and windows whose type draws no geometry.
     let mut without_geometry: std::collections::BTreeSet<usize> = Default::default();
     let mut pending_parts: Vec<(usize, u32)> = Vec::new();
+    let mut pending_coverings: Vec<(usize, u32)> = Vec::new();
     let mut pending_bounded: Vec<wall_areas::Pending> = Vec::new();
     // RE-291: each column whose type is a plain rectangle, and the elements its pairs name.
     let mut pending_columns: Vec<column_quantities::Pending> = Vec::new();
@@ -1381,6 +1387,11 @@ pub fn append_typed_production_elements(
             _ => None,
         }) {
             pending_parts.push((entity_index, whole));
+        }
+        if let Some(host) =
+            crate::partition_schema_mvp::insulation_host_from_fields(&decoded.fields)
+        {
+            pending_coverings.push((entity_index, host));
         }
         if let Some(id) = decoded.id {
             let joins = crate::partition_schema_mvp::connector_joins_from_fields(&decoded.fields);
@@ -2139,6 +2150,16 @@ pub fn append_typed_production_elements(
     landing_soffit::rebuild_stair_landings(entities, &parts_by_whole);
     for (whole, parts) in parts_by_whole {
         entities.push(entities::IfcEntity::Aggregate { whole, parts });
+    }
+    // #2392: the insulation of each duct or pipe, in one relation.
+    let mut coverings_by_host: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (covering, host) in pending_coverings {
+        if let Some(&host) = out.id_to_entity.get(&host) {
+            coverings_by_host.entry(host).or_default().push(covering);
+        }
+    }
+    for (host, coverings) in coverings_by_host {
+        entities.push(entities::IfcEntity::HostCoverings { host, coverings });
     }
 
     // RE-138 (#528): a join is written when both elements are exported as
@@ -8451,6 +8472,12 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
             value: PropertyValue::Text(level_bind_source.unwrap_or_else(|| {
                 crate::element_record_level_refs::LEVEL_REFERENCE_SOURCE.into()
             })),
+        });
+    }
+    if let Some(host) = crate::partition_schema_mvp::insulation_host_from_fields(&decoded.fields) {
+        properties.push(Property {
+            name: INSULATION_HOST_PROPERTY.into(),
+            value: PropertyValue::Integer(i64::from(host)),
         });
     }
     if let Some(profile) = profile.as_ref() {

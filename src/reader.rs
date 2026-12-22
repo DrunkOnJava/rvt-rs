@@ -374,6 +374,10 @@ pub struct RevitFile {
     /// check.
     host_panel_instances: BTreeMap<String, Vec<crate::partition_element_records::LeftOutElement>>,
     host_panel_error: Option<(usize, String)>,
+    /// Insulation left out because what it covers is not exported (#2392), by
+    /// class.
+    insulation_without_host:
+        BTreeMap<String, Vec<crate::partition_element_records::LeftOutElement>>,
     /// The copy of an element's data each reader took a value from, by
     /// ElementId, noted where the reader chose it (#1360). `None` unless the
     /// export asked for the provenance table: the readers then note nothing.
@@ -628,6 +632,7 @@ impl RevitFile {
             invisible_type_error: None,
             host_panel_instances: BTreeMap::new(),
             host_panel_error: None,
+            insulation_without_host: BTreeMap::new(),
             value_sources: None,
         })
     }
@@ -783,6 +788,21 @@ impl RevitFile {
         self.host_panel_error = Some((checked, error));
     }
 
+    /// The insulation left out because what it covers is not exported (#2392),
+    /// by class.
+    pub(crate) fn insulation_without_host(
+        &self,
+    ) -> &BTreeMap<String, Vec<crate::partition_element_records::LeftOutElement>> {
+        &self.insulation_without_host
+    }
+
+    pub(crate) fn note_insulation_without_host(
+        &mut self,
+        classes: BTreeMap<String, Vec<crate::partition_element_records::LeftOutElement>>,
+    ) {
+        self.insulation_without_host = classes;
+    }
+
     /// Forget what an earlier production walk noted for its diagnostics: the
     /// Areas left unwritten, the family spaces left out for want of a body,
     /// the error that stopped that check, and the doors and windows written
@@ -799,6 +819,7 @@ impl RevitFile {
         self.invisible_type_error = None;
         self.host_panel_instances.clear();
         self.host_panel_error = None;
+        self.insulation_without_host.clear();
         self.unread_type_doors_windows.clear();
         self.disagreeing_type_texts.clear();
         if let Some(noted) = self.value_sources.as_mut() {

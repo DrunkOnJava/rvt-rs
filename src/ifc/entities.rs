@@ -344,6 +344,12 @@ pub enum IfcEntity {
     /// [`IfcEntity::WallCutOpening`] whose `reference_from` is `element`, and
     /// writes them nowhere else.
     CutterOpeningSet { element: usize, set: PropertySet },
+    /// The insulation of a duct or pipe, or of a fitting or accessory of one
+    /// (#2392): the `IfcCovering`s at `coverings` cover the building element at
+    /// `host` (indices into `IfcModel::entities`). Written as one
+    /// `IfcRelCoversBldgElements`, as Revit's export relates them; each covering
+    /// stays in its storey.
+    HostCoverings { host: usize, coverings: Vec<usize> },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -488,6 +488,10 @@ pub const TYPE_WITHOUT_GEOMETRY_FIELD: &str = "m_type_without_geometry";
 /// belongs to (#323).
 pub const AGGREGATE_WHOLE_FIELD: &str = "m_aggregate_whole";
 
+/// Field naming the ElementId of the duct or pipe, or the fitting or accessory
+/// of one, that an insulation element covers (#2392).
+pub const INSULATION_HOST_FIELD: &str = "m_insulation_host";
+
 /// Field set on a ramp Revit's export writes as a container (#2007): an
 /// `IfcRamp` with no body of its own and one `IfcRampFlight` that carries it
 /// ([`crate::native_stairs::RailingRecords::container_ramps`]).
