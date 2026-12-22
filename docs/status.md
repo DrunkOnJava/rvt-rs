@@ -1497,6 +1497,16 @@ neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
 
+**RE-525 (2026-12-21)** holds a family type's materials to its own record. rvt-rs read
+them from the bytes of the type's data, where any 1 followed by a material's ElementId
+passed for a map of one material, and a template's materials have ids as small as 23.
+Every duct fitting, pipe fitting and air terminal of Autodesk's `rme_advanced` came out
+as "Wood - Laminated", where Revit writes no material. On three samples 5,284 elements,
+and 43 of the BIM4LCA timber office at permit, now have exactly Revit's material; 9,617
+of 16 older saves lose a wrong one; and none loses a right one. Before Revit 2024 such an
+element has no material, where Revit writes its own parameter's or `<Unnamed>`
+(`reports/element-framing/RE-525-type-materials-held-to-the-types-own-record.md`).
+
 **RE-523 (2026-12-21)** gives a wall of Revit 2015 to 2023 the type its own native
 record names (`m_WallAttributesId`) and that type's name, where rvt-rs picked one
 by name among the elements the wall refers to (#2394). The pick gave a curtain
