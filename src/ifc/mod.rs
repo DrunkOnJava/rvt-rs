@@ -4886,7 +4886,7 @@ pub(crate) fn build_export_diagnostics_and_decisions(
     );
     if let Some((checked, error)) = rf.bodiless_family_space_error() {
         warnings.push(format!(
-            "{checked} family instance(s) of the site or written as spaces could not be checked for a 3D body \
+            "{checked} family instance(s) written as spaces could not be checked for a 3D body \
              ({error}); they are written, though Revit's export leaves out one whose family draws \
              no model form (RE-312)."
         ));
@@ -4937,6 +4937,16 @@ pub(crate) fn build_export_diagnostics_and_decisions(
              curtain wall ({error}); they are written, though Revit's export leaves a host panel \
              out (#1975)."
         ));
+    }
+    for (reason, elements) in rf.left_out() {
+        record_left_out(
+            &mut skipped,
+            &mut decisions,
+            reason,
+            None,
+            elements.clone(),
+            ClassesBy::Class,
+        );
     }
     if !empty_panels.types_with_material.is_empty() {
         warnings.push(format!(

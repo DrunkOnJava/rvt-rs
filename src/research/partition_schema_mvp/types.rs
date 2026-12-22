@@ -144,27 +144,27 @@ pub(super) fn without_invisible_plumbing_fixture_types(
 }
 
 /// Leave out the family instances written as spaces through their "Export to
-/// IFC As", and those of the site's two categories, that have no 3D body, as
-/// Revit's export leaves them out (RE-312, #1262). Revit writes a family
-/// instance that is not a door or a window
+/// IFC As" that have no 3D body, as Revit's export leaves them out (RE-312,
+/// #1262). Revit writes a family instance that is not a door or a window
 /// only when it has a 3D body, and an instance has none when every model
 /// form of its family is a void or hidden for its parameter values
 /// ([`crate::native_family_forms::instances_without_body`]). On the BIM4LCA
 /// terrain office the 92 bicycle bays of "Parking Space", whose "Stripe
-/// Y/N" is 0, are not in Revit's export and its 2 car bays are. In the terrain's
-/// category a family instance beside the toposolids can be a void that cuts them
-/// (RE-524). The export diagnostics count what is left out, and a check that
-/// could not run is reported there with every instance kept.
-pub(super) fn without_bodiless_families(rf: &mut RevitFile, products: &mut Vec<DecodedElement>) {
+/// Y/N" is 0, are not in Revit's export and its 2 car bays are. The
+/// export diagnostics count what is left out, and a check that could not
+/// run is reported there with every instance kept.
+pub(super) fn without_bodiless_family_spaces(
+    rf: &mut RevitFile,
+    products: &mut Vec<DecodedElement>,
+) {
     let candidates: BTreeSet<u64> = products
         .iter()
         .filter(|element| {
-            matches!(element.class.as_str(), "Site" | "Toposolid")
-                || element.fields.iter().any(|(name, value)| {
-                    matches!(value, InstanceField::String(entity)
+            element.fields.iter().any(|(name, value)| {
+                matches!(value, InstanceField::String(entity)
                     if name == IFC_EXPORT_AS_FIELD
                         && crate::ifc::category_map::export_value_is_space(entity, &element.class))
-                })
+            })
         })
         .filter_map(|element| element.id.map(u64::from))
         .collect();

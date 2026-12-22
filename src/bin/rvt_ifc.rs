@@ -1053,12 +1053,15 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                 "element_record_curtain_host_panel" => {
                     "curtain panels that are the host panel of another curtain wall"
                 }
+                "element_record_family_instance_in_terrain" => {
+                    "family instances in the terrain's category"
+                }
                 "room_not_in_export_phase" => "rooms in a phase other than the export phase",
                 "element_record_family_type_draws_nothing" => {
                     "plumbing fixtures whose type draws nothing visible"
                 }
                 "element_record_family_space_without_body" => {
-                    "family instances of the site or written as spaces whose family draws no model form"
+                    "family instances written as spaces whose family draws no model form"
                 }
                 _ => return None,
             };
