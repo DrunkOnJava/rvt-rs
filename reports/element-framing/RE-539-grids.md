@@ -60,7 +60,7 @@ Every other export of the run holds no grid, and rvt-rs writes none there, but f
 
 rvt-rs gives a grid the GlobalId Revit of the file's own release does. So the rows without one are exports by a newer Revit than the file's: Revit 2026 hashes the opposite directions, and a file of 2017 to 2022 has storeys whose own GlobalIds change when Revit 2024 opens it (RE-459).
 
-FULLRUN
+No property value moves against Revit's in that run, the IFC4 schema check finds nothing, and it passes the gates between saves of one project.
 
 ## 5. What is left
 
