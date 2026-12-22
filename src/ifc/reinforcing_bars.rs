@@ -8,7 +8,7 @@
 //! code copied).
 
 use super::entities::{CurveSegment, IfcEntity, Property, PropertySet, PropertyValue, SolidShape};
-use super::{RevitGlobalIds, Storey};
+use super::{MaterialInfo, RevitGlobalIds, Storey};
 use crate::RevitFile;
 use crate::native_rebar::{Bar, BarSet, BarSystem, CentreLine};
 use crate::revit_global_ids::{hashed_global_id, sub_element_global_id};
@@ -101,6 +101,7 @@ pub(super) fn attach(
     rf: &mut RevitFile,
     entities: &mut Vec<IfcEntity>,
     storeys: &[Storey],
+    materials: &mut Vec<MaterialInfo>,
     revit_version: Option<u32>,
 ) -> BTreeMap<usize, BarId> {
     let mut given = BTreeMap::new();
@@ -135,6 +136,7 @@ pub(super) fn attach(
     for (index, id) in elements {
         let Some(BarSet {
             type_name,
+            material,
             radius_feet,
             bars,
             system,
@@ -147,6 +149,20 @@ pub(super) fn attach(
             }
             continue;
         };
+        // Its type's material, the element's own as in Revit's exports.
+        if let IfcEntity::BuildingElement { material_index, .. } = &mut entities[index] {
+            *material_index = material.map(|name| {
+                let known = materials.iter().position(|held| held.name == name);
+                known.unwrap_or_else(|| {
+                    materials.push(MaterialInfo {
+                        name,
+                        color_packed: None,
+                        transparency: None,
+                    });
+                    materials.len() - 1
+                })
+            });
+        }
         let held = places.remove(&index).unwrap_or_default();
         let sets_of: Vec<PropertySet> = held
             .iter()

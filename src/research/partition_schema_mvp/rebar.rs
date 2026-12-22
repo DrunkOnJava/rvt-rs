@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// Give each reinforcing bar element its type, name and material from its own record
+/// Give each reinforcing bar element its type and name from its own record
 /// ([`crate::native_rebar`], RE-543), as Revit's export names it: `Rebar Bar:<type>`, its
 /// shape where it has one, and its ElementId.
 ///
@@ -75,12 +75,6 @@ pub(super) fn attach_bar_sets(rf: &mut RevitFile, products: &mut Vec<DecodedElem
             ),
             (ELEMENT_NAME_FIELD.to_string(), InstanceField::String(named)),
         ]);
-        if let Some(name) = &set.material {
-            element.fields.push((
-                TYPE_MATERIAL_FIELD.into(),
-                InstanceField::String(name.clone()),
-            ));
-        }
         true
     });
     if !left_out.is_empty() {

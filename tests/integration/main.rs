@@ -175,6 +175,8 @@ mod re15_geometry_invariants;
 mod re19_door_window_wall_negative;
 #[path = "../reference_values.rs"]
 mod reference_values;
+#[path = "../reinforcing_bars.rs"]
+mod reinforcing_bars;
 #[path = "../reproducible_outputs.rs"]
 mod reproducible_outputs;
 #[path = "../resource_limits_cli.rs"]

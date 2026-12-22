@@ -1872,7 +1872,13 @@ fn export_rvt_doc_reporting(
     attach_zones(rf, &mut entities);
     // RE-543: each reinforcing bar along its own line, and the groups that hold them.
     let revit_version = rf.basic_file_info().ok().map(|info| info.version);
-    let bars = reinforcing_bars::attach(rf, &mut entities, &building_storeys, revit_version);
+    let bars = reinforcing_bars::attach(
+        rf,
+        &mut entities,
+        &building_storeys,
+        &mut materials,
+        revit_version,
+    );
     // #824: the openings a face-hosted door's or window's symbol cuts in the
     // element whose face hosts it.
     attach_hosted_cut_openings(rf, &mut entities);
