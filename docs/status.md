@@ -1491,13 +1491,12 @@ of several layers it often is not, since the export cuts the layers one by one a
 a corner where the mesh ends flat. On Revit 2023 to 2027 a one-layer wall drawn
 as a straight block stands where its mesh does, ends, base and top, and on 2023
 to 2025 one whose mesh is no straight block, with no opening written in it, is
-drawn from the mesh. Of 289 walls this changes on the BIM4LCA models, thirteen
-Revit 2025 models, Snowdon Towers and Autodesk's `rst_basic` and `rme_basic` (the
-last three local only), 221 become Revit's within 0.001 ft at five heights, 58
-were and stay so, and none is further from it.
+drawn from the mesh. On the eight large BIM4LCA models and thirteen Revit 2025
+models 250 walls become exactly Revit's, and none that was stops being so.
 Revit 2026's export writes 3 of the 8 walls of `rme_basic`'s 2026 save that the
 mesh would draw as their uncut box, so on 2026 and 2027 those walls stay as they
 were (`reports/element-framing/RE-520-one-layer-walls-from-the-saved-mesh.md`).
+
 **RE-519 (2026-12-21)** draws a rolled steel section with the fillets between web
 and flanges that its type stores (BuiltInParameter -1005528), as the profile's
 `FilletRadius`, on the beams and columns drawn as their type's I section on Revit
