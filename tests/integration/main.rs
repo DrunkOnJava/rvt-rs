@@ -131,6 +131,8 @@ mod native_current_records;
 mod native_partitions_walk;
 #[path = "../native_phases.rs"]
 mod native_phases;
+#[path = "../old_add_in_data.rs"]
+mod old_add_in_data;
 #[path = "../old_wall_types.rs"]
 mod old_wall_types;
 #[path = "../opening_cut_limits.rs"]
