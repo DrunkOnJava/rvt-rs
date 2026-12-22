@@ -4,6 +4,7 @@
   `CABLETRAYSEGMENT`, a flexible duct as an `IfcDuctSegment` `FLEXIBLESEGMENT`, a
   pipe accessory as an `IfcValve`, and plumbing equipment as an
   `IfcBuildingElementProxy`. Conduits get their type, their name and
-  `CONDUITSEGMENT`. The ports of conduits and trays are typed as a cable carrier's,
-  and where one meets equipment the port and the join that Revit doesn't write are
-  gone. Reported by WallanceLee.
+  `CONDUITSEGMENT`. Conduits, trays and flexible ducts get their ports and
+  connections too: on Revit's exports of five MEP samples every connection of a duct,
+  a pipe or a conduit is now written, and none that Revit doesn't write. Reported by
+  WallanceLee.
