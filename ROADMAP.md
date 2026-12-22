@@ -1,6 +1,6 @@
 # Roadmap
 
-Last reviewed: 2026-12-08
+Last reviewed: 2026-12-22
 
 This roadmap is the public, contributor-facing view of where rvt-rs is headed.
 The support boundary lives in [`docs/status.md`](docs/status.md) and the
@@ -49,8 +49,8 @@ the four levels a file can reach are in the
 | Container, compression, metadata | Verified | MS-CFB container, Revit's gzip streams and PartAtom open on every release from 2016 to 2027, and a preview is checked on the 2024 family; 2015 project files open on Autodesk's sample projects, where PartAtom and previews are not measured, and 2008 to 2014 files on local files only. | Maintain compatibility and bounds checks against hostile input. |
 | `Formats/Latest` schema | Verified | The whole schema is read (#410: 4,126 classes on Revit 2024, where 395 were read before). A class's tag is its definition ordinal (#154), and element records name their class by it (RE-76). | Classify the three fields still unclassified (`ClassDefinitionRef::m_ref`, `VarParam::m_pSubst`, `VarSketchDimObj::m_dimValue`: no instance, or only null pointers), only with byte evidence (RE-323). |
 | ADocument walker | Partial | Document-level metadata for triage; the root ADocument walk is validated on 2024 to 2026. | Expand confidence across project releases and older files. |
-| Typed project elements | Partial | Elements come from their partition element records, typed by `BuiltInCategory` and matched against Revit's own exports. On Revit 2024 walls, doors, windows, columns, floor slabs and building pads match element for element (verified, RE-21); 2025 and 2023 are partial; 2026 is experimental (one local model), and so are 2015 to 2022 and 2027, measured against the same sample projects saved by Revit 2019, 2023 and 2026 (RE-181, RE-180, RE-179), but 2015's `rst_basic`, another model, and 2008 to 2014, measured on local files only. Schema-field walls and opening-index doors and windows stay unsupported (RE-19). | A Revit export of a 2016 to 2022 or 2027 project to measure against, and a second 2015 one (#421, #878, #879), instance and type parameters in IFC (#155, 0.30.0), held-out models (#408). |
-| IFC writer | Partial | IFC4 with storeys, IFC type objects, material layer sets, materials and stable generated GlobalIds. Bodies are exact where the element's data is decoded and the record's bounding box elsewhere, and the diagnostics count each (#409). | The geometry issues open under the 0.30.0 milestone (below). |
+| Typed project elements | Partial | Elements come from their partition element records, typed by `BuiltInCategory` and matched against Revit's own exports. On Revit 2024 walls, doors, windows, columns, floor slabs and building pads match element for element (verified, RE-21); 2025 and 2023 are partial; 2026 is experimental (one local model), and so are 2015 to 2022 and 2027, measured against the same sample projects saved by Revit 2019, 2023 and 2026 (RE-181, RE-180, RE-179), but 2015's `rst_basic`, another model, and 2008 to 2014, measured on local files only. Since 0.29.0, site families and toposolids (2024+, RE-524), cable trays/fittings, flexible ducts, pipe and duct accessories, plumbing equipment and communication devices (RE-526), MEP spaces (RE-528), pipe and duct insulation (#2392, one contributor's Revit 2019 project), beam systems and trusses (RE-537, four local projects), grid lines (RE-539) and HVAC zones (RE-541, one building) are also exported. Schema-field walls and opening-index doors and windows stay unsupported (RE-19). | A Revit export of a 2016 to 2022 or 2027 project to measure against, and a second 2015 one (#421, #878, #879), instance and type parameters in IFC (#155, 0.30.0), held-out models (#408). |
+| IFC writer | Partial | IFC4 with storeys, IFC type objects, material layer sets, materials and stable generated GlobalIds. Bodies are exact where the element's data is decoded and the record's bounding box elsewhere, except railings (RE-509) and toposolids (RE-524), which have no body when their saved mesh is not drawn, and the diagnostics count each (#409). | The geometry issues open under the 0.30.0 milestone (below). |
 | Browser viewer | Partial | Zero-upload WebAssembly viewer over the same decode; its file status shows how much of a model is a stand-in box. | Keep the journey test, which since 0.7.0 opens, inspects, schedules, exports and checks the diagnostics of the six redistributable reference models, green as the viewer grows. |
 | Python and CLI | Partial | The `rvt` wheel on PyPI and prebuilt CLI archives on GitHub Releases, sharing the core's honesty bounds. | Stabilize JSON schemas and the one-shot inspect workflow. |
 | Write path | Partial | Stream-level patching only. Field-level semantic writes are unsupported and gated by [ADR-002](docs/decisions/ADR-002-semantic-write-api-gate.md). | Stay gated until openability can be proven. |
@@ -486,7 +486,7 @@ bodies thicker or thinner than their type's layers (#358) and the tops of walls 
 ends at different heights (#1067), stair flights
 (#357), roofs Revit splits into slab parts (#323), hip roofs over T and U footprints and roof cases
 with no oracle (#884, #885), the openings on releases other than 2024 and 2025
-(#227), the outlines of stepped rooms (#1589), beams (#94), MEP equipment and routes (#96) and ports and pipes on
+(#227), the outlines of stepped rooms (#1589), beams (#94), MEP equipment and routes (#96; RE-526 added cable trays and their fittings, flexible ducts, pipe and duct accessories, plumbing equipment, communication devices, conduit types/names/`CONDUITSEGMENT`, and conduit, tray and flexible-duct ports) and ports and pipes on
 Revit 2015 to 2023 and 2027 (#869 for 2027), with 2026 held to one cloud export of one sample, the
 sketch-to-solid pipeline (#156), and the Snowdon slab
 that is not in Revit's export (#309); and the export time on Revit 2015 to 2023
@@ -494,7 +494,7 @@ that is not in Revit's export (#309); and the export time on Revit 2015 to 2023
 (#35, #155) and the element-record fields that carry them (#223), written to
 IFC property sets and shown in the viewer; door and window sizes where the
 symbol cuts no outline, measured on one building's families only
-(RE-318); and ports' system classification (#834).
+(RE-318); and the port system classifications not in the five local MEP samples (vent, storm, dry and pre-action sprinklers) and electrical `Flow=Source`/`Flow=Sink` descriptions (#834; RE-530 writes `SystemType` for the classifications in those samples).
 
 ### 1.0.0: first-class utility
 
