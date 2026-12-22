@@ -15,11 +15,14 @@ Revit names an element `Family:Type:ElementId`, and a panel by its panel name in
 
 It is a saved built-in parameter of the element's own record, `-1140078`. What Revit's exports make of it, by ElementId:
 
-| the element's record | Revit's name | Snowdon Towers Electrical | `rme_basic`, `rme_advanced` |
-|---|---|---:|---:|
-| has a panel name | `Family:<Panel Name>:ElementId` | 55 of 55 | 29 of 29 each |
-| has none, and is on no distribution system | `Family:Type:ElementId` | 140 of 140 | |
-| has none, and is on one (`-1140064`) | `Family:<Type>, <voltages>, <phase>, <wires>, <configuration>:ElementId` | 5 of 5 | |
+| the element's record | Revit's name | Snowdon Towers Electrical | `rme_basic`, `rme_advanced` | RE1 Electrical |
+|---|---|---:|---:|---:|
+| has a panel name | `Family:<Panel Name>:ElementId` | 55 of 55 | 29 of 29 each | 1 of 1 |
+| its family defines Panel Name itself | the same, by the family's value | | | 2 of 2 |
+| has none, and is on no distribution system | `Family:Type:ElementId` | 140 of 140 | | |
+| has none, and is on one (`-1140064`) | `Family:<Type>, <voltages>, <phase>, <wires>, <configuration>:ElementId` | 5 of 5 | | |
+
+A family can define Panel Name as a parameter of its own, among its `FamilyParams`. Then the family's value counts: the one in the element's record, or else the default in its type's. What is saved beside it doesn't. On RE1 Electrical the control panel 872430 has `BAS-1` saved and the default `BAS`, and Revit names it `260900-BAS:BAS:872430`. The fire panel 925565 has its own value, `FirePanel`, and nothing saved.
 
 The last kind is five battery cabinets and inverters, `PV Battery Cabinet:36"x26.5", 277 V/480 V, Three Phase, 4 Wires, Wye:1431243`. How Revit words a distribution system isn't read, so they keep the name they had. `ObjectType` and `Reference` name the type, as before.
 
@@ -44,7 +47,7 @@ Names that weren't Revit's and are now:
 | Snowdon Towers Electrical (local only) | 195 of 200 |
 | BIM4LCA office, each of four files | 52 |
 | BIM4LCA housing, each of four files | 41 |
-| RE1 Electrical | 1 of 3 |
+| RE1 Electrical | 3, the last ones |
 | three held-out projects | 13, 6 and 2, all that were left on proxies |
 
 No name that was Revit's changed.
