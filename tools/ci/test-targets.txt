@@ -74,6 +74,7 @@
 hardening cut_short_files corpus=samples
 hardening fuzz_regressions
 hardening history_hardening
+hardening names_from_id_lists
 hardening one_member_partitions
 hardening opening_cut_limits
 hardening stream_layout
@@ -132,6 +133,7 @@ real      mep_systems                      corpus=project
 real      native_current_records           corpus=project
 real      native_partitions_walk           corpus=samples
 real      native_phases                    corpus=project,nordic needs:project=re1_family_,a_handle_exported_again_,a_handle_exported_at_one_phase_ needs:nordic=a_handle_exported_twice_keeps_
+real      old_wall_types                   corpus=sample-projects
 real      partition_record_chain           corpus=project
 real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
 real      port_nesting                     corpus=project
@@ -167,6 +169,7 @@ real      unfilled_openings                corpus=project
 real      value_sources_offsets            corpus=project,nordic,r2025 needs:project=project_corpus_value_sources_,family_extrusion_value_sources_ needs:nordic=nordic_office_ needs:r2025=r2025_value_sources_
 real      views                            corpus=nordic
 real      walker_to_ifc_integration        corpus=samples,project needs:samples=every_family_release,export_diagnostics_sidecar,export_quality_modes needs:project=einhoven_,production_iter_elements_,diagnostic_ifc_export_,arcwall_2024_
+real      wall_ends                        corpus=nordic
 real      wall_profile_openings            corpus=project
 
 cli       cli_ergonomics                   corpus=none,samples needs:samples=a_closed_stdout_pipe_is_a_quiet_exit

@@ -1140,6 +1140,13 @@ pub(super) fn attach_wall_layers(
     ) else {
         return;
     };
+    // RE-520: the walls of one layer, whether or not their line is read.
+    let one_layer = walls.iter().filter_map(|wall| {
+        let layers = layers.get(&type_of(wall)?)?;
+        let one = layers.iter().filter(|l| l.width_feet > 0.0).count() == 1;
+        wall.id.filter(|_| one)
+    });
+    rf.remember_one_layer_walls(one_layer.collect());
     // W6: each wall's native record, for the walls its ends meet, whether
     // its top is joined to a roof or floor (RE-228), and whether anything
     // joins to or cuts it (RE-266).
