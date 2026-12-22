@@ -1497,6 +1497,25 @@ neither rule is scored against Revit here: the reporter's counts after a
 release are the check, and the member's `PredefinedType` is not read
 (`reports/element-framing/RE-457-foundation-slab-and-bracing-member.md`).
 
+**RE-524 (2026-12-21)** exports the families of Revit's Site category (street
+furniture) and the toposolids of Revit 2024 and later, which every export left out
+(#2401). On the four BIM4LCA terrain files that is 310 elements, all with Revit's
+GlobalId, name, type and class; Snowdon Towers' 75 and `rac_basic`'s three are the
+ones Revit's exports hold too. A toposolid is an `IfcGeographicElement` `TERRAIN`; a
+site family with no "Export to IFC As" value an `IfcGeographicElement`, as Revit 2026
+writes it, where Revit 2024 writes a second `IfcSite` inside a storey, which IFC4 does
+not allow. A toposolid whose saved mesh doesn't decode whole has no body: 33 of the 82
+(`reports/element-framing/RE-524-site-families-and-toposolids.md`).
+**RE-525 (2026-12-21)** holds a family type's materials to its own record. rvt-rs read
+them from the bytes of the type's data, where any 1 followed by a material's ElementId
+passed for a map of one material, and a template's materials have ids as small as 23.
+Every duct fitting, pipe fitting and air terminal of Autodesk's `rme_advanced` came out
+as "Wood - Laminated", where Revit writes no material. On three samples 5,284 elements,
+and 43 of the BIM4LCA timber office at permit, now have exactly Revit's material; 9,617
+of 16 older saves lose a wrong one; and none loses a right one. Before Revit 2024 such an
+element has no material, where Revit writes its own parameter's or `<Unnamed>`
+(`reports/element-framing/RE-525-type-materials-held-to-the-types-own-record.md`).
+
 **RE-522 (2026-12-21)** takes a column out of a wall whose own native record holds a
 cut pair with it (#1194). rvt-rs drew such a wall through the column. On the BIM4LCA
 office's four Revit 2024 files Revit does so on all 631 such pairs whose bodies

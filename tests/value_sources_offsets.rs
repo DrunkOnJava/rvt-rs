@@ -190,6 +190,7 @@ const COVERAGE: &[(&str, Coverage)] = &[
     ("partition_element_record_join_cut", FRAME),
     ("partition_element_record_column_cut", FRAME),
     ("none_railing_record_box_withheld", Coverage::NoBody),
+    ("none_toposolid_record_box_withheld", Coverage::NoBody),
     ("partition_wall_centreline", LINE),
     ("partition_wall_centreline_layer_joins", LINE),
     ("partition_wall_tapered_section", LINE),

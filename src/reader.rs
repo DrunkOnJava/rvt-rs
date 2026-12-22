@@ -377,6 +377,9 @@ pub struct RevitFile {
     /// check.
     host_panel_instances: BTreeMap<String, Vec<crate::partition_element_records::LeftOutElement>>,
     host_panel_error: Option<(usize, String)>,
+    /// Elements a rule of the recovery left out, by the reason the export
+    /// diagnostics count them under.
+    left_out: BTreeMap<&'static str, Vec<crate::partition_element_records::LeftOutElement>>,
     /// The copy of an element's data each reader took a value from, by
     /// ElementId, noted where the reader chose it (#1360). `None` unless the
     /// export asked for the provenance table: the readers then note nothing.
@@ -633,6 +636,7 @@ impl RevitFile {
             invisible_type_error: None,
             host_panel_instances: BTreeMap::new(),
             host_panel_error: None,
+            left_out: BTreeMap::new(),
             value_sources: None,
         })
     }
@@ -788,6 +792,21 @@ impl RevitFile {
         self.host_panel_error = Some((checked, error));
     }
 
+    /// The elements a rule of the recovery left out, by reason.
+    pub(crate) fn left_out(
+        &self,
+    ) -> &BTreeMap<&'static str, Vec<crate::partition_element_records::LeftOutElement>> {
+        &self.left_out
+    }
+
+    pub(crate) fn note_left_out(
+        &mut self,
+        reason: &'static str,
+        elements: impl IntoIterator<Item = crate::partition_element_records::LeftOutElement>,
+    ) {
+        self.left_out.entry(reason).or_default().extend(elements);
+    }
+
     /// Forget what an earlier production walk noted for its diagnostics: the
     /// Areas left unwritten, the family spaces left out for want of a body,
     /// the error that stopped that check, and the doors and windows written
@@ -804,6 +823,7 @@ impl RevitFile {
         self.invisible_type_error = None;
         self.host_panel_instances.clear();
         self.host_panel_error = None;
+        self.left_out.clear();
         self.unread_type_doors_windows.clear();
         self.disagreeing_type_texts.clear();
         if let Some(noted) = self.value_sources.as_mut() {

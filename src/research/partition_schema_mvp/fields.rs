@@ -530,8 +530,13 @@ pub const CURTAIN_WALL_PART_CLASSES: &[&str] = &["CurtainWallPanel", "CurtainWal
 pub const STAIR_PART_CLASSES: &[&str] = &["StairsRun", "StairsLanding", "StairsStringer"];
 
 /// Field holding an element's IFC `Name` where Revit's export does not name
-/// it `Family:Type:ElementId`: a stair and its parts (RE-65).
+/// it `Family:Type:ElementId`: a stair and its parts (RE-65), and a sub-division
+/// of a toposolid (RE-524).
 pub const ELEMENT_NAME_FIELD: &str = "m_element_name";
+
+/// What Revit's export names a sub-division of a toposolid by, before its
+/// ElementId, and refers to it as (RE-524).
+pub const SUB_DIVISION_NAME: &str = "Sub-Division";
 
 /// Value of [`FAMILY_NAME_SOURCE_FIELD`] for a stair component's family,
 /// read from its type's construction flag (RE-65).
@@ -1519,7 +1524,9 @@ pub const FRAMING_TOP_LEVEL_SOURCE: &str = "structural_framing_top_level";
 /// on the Level [`crate::element_record_level_refs::elevation_band_level`]
 /// gives, while plumbing fixtures follow the Level object they name instead.
 /// A gutter is placed the same way (RE-319): both of `ALD26 Before`'s, whose
-/// records name no Level, are on the storey of Revit's export.
+/// records name no Level, are on the storey of Revit's export. So is a
+/// sub-division of a toposolid (RE-524): 58 of the 62 on the BIM4LCA terrain files
+/// are on the storey this gives, and it gives the other four none.
 pub const ELEVATION_PLACED_CLASSES: &[&str] = &[
     "SlabEdge",
     "LightingFixture",
@@ -1528,4 +1535,5 @@ pub const ELEVATION_PLACED_CLASSES: &[&str] = &[
     "Hardscape",
     "Stair",
     "Gutter",
+    "Toposolid",
 ];

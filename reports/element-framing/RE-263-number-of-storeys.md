@@ -52,3 +52,6 @@ Measure [40985981272](https://github.com/DrunkOnJava/rvt-rs/actions/runs/4098598
 
 The one left is R2025's `01_Walls`, whose one storey holds its walls. RE1's four and the 22 other R2025 models have a storey with no element. So do the BIM4LCA office's two exports, though both rules agreed there before: Revit's export contains an element in each of its 10 storeys, but at least one of rvt-rs's 10 contains none (398 of its elements are on no storey or in a space), so rvt-rs cannot tell the two exporters' counts apart and writes none. Core Interior's export writes no property sets (RE-239 §5). Nothing else moves: every other value of the census and every other scorer's output is as before.
 
+## 7. IFC4X3 types it as a count (2026-12-22)
+
+Revit 26.4's IFC4X3 export of the Revit 2026 house (`AA-SingleDwellingHouse`, local only) writes the property as `IfcCountMeasure`. IFC4 defines it as `IfcInteger`, which rvt-rs writes. With its terrain exported (RE-524) every one of the house's 4 storeys holds an element, so rvt-rs writes 4, as Revit does. The census compares an IFC4X3 export's count as IFC4's.
