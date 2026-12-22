@@ -61,6 +61,8 @@ mod elem_table_corpus;
 mod elem_table_frame;
 #[path = "../element_materials.rs"]
 mod element_materials;
+#[path = "../element_meshes.rs"]
+mod element_meshes;
 #[path = "../element_names.rs"]
 mod element_names;
 #[path = "../element_parameters.rs"]
@@ -221,6 +223,8 @@ mod tagless_segments;
 mod tapered_walls_2025;
 #[path = "../type_global_ids.rs"]
 mod type_global_ids;
+#[path = "../type_materials_from_records.rs"]
+mod type_materials_from_records;
 #[path = "../typed_no_geometry_types.rs"]
 mod typed_no_geometry_types;
 #[path = "../unfilled_openings.rs"]
