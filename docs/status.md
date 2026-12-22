@@ -1577,10 +1577,10 @@ changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
 **RE-545 (2026-12-22)** splits a family's type on Revit 2015 to 2023 files as Revit's export
 does: one type object for each symbol that draws its instances, and one for each instance
-with a shape of its own. On `rst_basic` 2019 and `rst_advanced` 2019 all 1,359 typed
-elements have the type object and GlobalId of Revit 2024's export, where 359 had. A door
-type is one for each side, so it can say which way it opens, as from 2024 on. A door's or
-window's type has the GlobalId of Revit's exporters up to 22.5
+with a shape of its own. A Revit 2018 project has 353, as in Revit 2018's own export, where
+it had 107. A door type is one for each side, so it can say which way it opens, as from
+2024 on. Up to Revit 2021 most of these GlobalIds are ones Revit makes up for each export,
+and a door's or window's of 2022 and 2023 is rvt-rs's own
 (`reports/element-framing/RE-545-older-files-types-by-symbol.md`).
 
 **RE-542 (2026-12-22)** gives a door type the `OperationType` Revit's export gives it, such
