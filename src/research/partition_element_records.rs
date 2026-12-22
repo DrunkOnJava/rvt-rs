@@ -735,7 +735,7 @@ pub struct PartitionElementRecord {
     /// The second counted reference list at `+0x88`, which follows the first
     /// and is framed like it, verbatim (RE-174, RE-454): the list a free-standing
     /// beam's Reference Level is a member of. Empty when either list does not
-    /// decode, and on Revit 2008 to 2023, whose records are not read this way.
+    /// decode.
     #[serde(default)]
     pub second_references: Vec<u64>,
     /// `true` when the frame carries no ElementId at `+0x00` (the second

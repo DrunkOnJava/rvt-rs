@@ -182,11 +182,13 @@ fn agree_levels<T: PartialEq + Copy>(map: &mut BTreeMap<u32, Option<T>>, id: u32
 /// export puts it in (#2395), where its element record's list names none and
 /// where only its height or another element gave it one. A beam or brace takes it
 /// whatever its list says: the list may name the Level it reaches up from
-/// (RE-119).
+/// (RE-119). One of `listed_framing` whose own record names none has the Level its
+/// element record's second list names, as its `Reference Level` too (RE-544).
 pub(super) fn attach_levels_32(
     rf: &mut RevitFile,
     revit_version: u32,
     levels: &[crate::partition_level_records::PartitionLevel],
+    listed_framing: &BTreeSet<u32>,
     groups: [&mut Vec<DecodedElement>; 6],
 ) {
     use crate::native_document::{self, Options};
@@ -325,6 +327,7 @@ pub(super) fn attach_levels_32(
         } else {
             named.schedule
         };
+        let listed = record_level(element).filter(|_| listed_framing.contains(&id));
         let mut push = |field: &str, level: u32| {
             if let Some(name) = names.get(&level) {
                 // A duct's own record named its reference level (RE-371): the
@@ -347,7 +350,7 @@ pub(super) fn attach_levels_32(
         if !base_unrecovered {
             if let Some(level) = own {
                 push(lp::LEVEL_PARAMETER_FIELD, level);
-            } else if let Some(level) = named.reference {
+            } else if let Some(level) = named.reference.or(listed) {
                 push(REFERENCE_LEVEL_FIELD, level);
             }
         }
@@ -486,8 +489,10 @@ pub(super) fn resolve_base_constraint_levels(
     }
 }
 
-/// Bind each Revit 2023 structural framing element to the one Level at its
-/// record box's top, in place of the Level its record names (RE-119). A
+/// Bind each Revit 2023 structural framing element whose record's second list
+/// names no Level to the one Level at its record box's top, in place of the
+/// Level its first list names (RE-119). `listed` holds the others, which keep the
+/// Level the second list names, their Reference Level (RE-544). A
 /// beam sits under its reference Level: on a 2023 project Revit's export
 /// puts four beams spanning 3.2 to 4.0 m on the 4.0 m Level, and four
 /// foundation beams spanning -0.8 to 0.0 m on the 0.0 m Level, where their
@@ -501,11 +506,13 @@ pub(super) fn resolve_base_constraint_levels(
 /// those, and 2008 to 2014 have no sample file (RE-461).
 pub(super) fn resolve_framing_top_levels(
     elevations: &BTreeMap<u32, f64>,
+    listed: &BTreeSet<u32>,
     elements: &mut [&mut Vec<DecodedElement>],
 ) {
     const TOLERANCE_FEET: f64 = 1e-3;
     for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
-        if element.class != "StructuralFraming" {
+        if element.class != "StructuralFraming" || element.id.is_some_and(|id| listed.contains(&id))
+        {
             continue;
         }
         let float = |wanted: &str| {
