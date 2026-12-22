@@ -686,6 +686,14 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
         },
     ),
     (
+        "BodyEndsSource",
+        "saved_graphics_mesh",
+        Sourced {
+            all: &["saved_graphics"],
+            any: &[],
+        },
+    ),
+    (
         "PlacementAxesSource",
         "stored_axes_reversed_by_flips",
         Sourced {

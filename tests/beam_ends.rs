@@ -61,7 +61,7 @@ fn nordic_housing_concrete_beam_ends_are_revits() {
         Some(SolidShape::PlacedExtrusion { .. })
     ));
     assert!(set.properties.iter().any(|property| {
-        property.name == rvt::ifc::saved_meshes::BEAM_ENDS_SOURCE_PROPERTY
+        property.name == rvt::ifc::saved_meshes::BODY_ENDS_SOURCE_PROPERTY
             && matches!(&property.value, PropertyValue::Text(text)
                 if text == rvt::ifc::saved_meshes::SAVED_MESH_BODY_SOURCE)
     }));
