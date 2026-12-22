@@ -111,7 +111,8 @@ pub struct TypedProductionAppend {
     /// [`CUT_LOOP_SIZE_PROPERTIES`], [`CUT_SOLID_SIZE_PROPERTIES`],
     /// [`INSTANCE_BOX_SIZE_PROPERTIES`], [`SYMBOL_WIRE_WIDTH_PROPERTY`] and,
     /// for a property its parameters name in an opening's set,
-    /// [`CUTTER_OPENING_PROPERTY_PREFIX`].
+    /// [`CUTTER_OPENING_PROPERTY_PREFIX`]. And what says which room a family
+    /// instance is in ([`contain_in_spaces`]).
     pub record_handoffs: BTreeMap<usize, Vec<Property>>,
     /// The joins between two connectors that the writer leaves out because a
     /// connector of either end is named with two partners and the two sides'
@@ -1395,6 +1396,9 @@ pub fn append_typed_production_elements(
             void_bodies.clear();
             held_body = None;
             solid_shape = None;
+        }
+        if policy.include_geometry {
+            record_handoffs.extend(room_handoffs(&decoded));
         }
         // #1600 (RE-378): a wall whose edited elevation profile closes below
         // its record box ends at the profile's highest point. Before the
@@ -5245,25 +5249,46 @@ fn pipe_invert_height(fields: &[(String, InstanceField)]) -> Option<f64> {
     Some(start[2] - inner / 2.0)
 }
 
-/// The entities a room's space contains in Revit's export: on RE1
-/// Architecture its furniture, sanitary terminals and equipment written as
-/// proxies, and no wall, door, slab, covering or curtain wall. On the
-/// BIM4LCA office (#792) Revit's export also puts its waste, fire
-/// suppression and air terminals and electric appliances in their rooms'
-/// spaces. RE-352: and Revit's IFC4 export of Autodesk's 2018 `rac_basic`
-/// contains its 3 system furniture elements in a space (3 of 3).
-// Tracker: B63.
-const ROOM_CONTENT_TYPES: [&str; 9] = [
-    "IFCFURNITURE",
-    "IFCSANITARYTERMINAL",
-    "IFCFLOWTERMINAL",
-    "IFCBUILDINGELEMENTPROXY",
-    "IFCWASTETERMINAL",
-    "IFCFIRESUPPRESSIONTERMINAL",
-    "IFCAIRTERMINAL",
-    "IFCELECTRICAPPLIANCE",
-    "IFCSYSTEMFURNITUREELEMENT",
-];
+/// Hand-off naming the room, or the MEP space, an element's own record stores
+/// (`ROOM_ID_FIELD`).
+const ROOM_ID_HANDOFF: &str = "RoomElementId";
+/// Hand-offs holding the point whose room an element that stores none is in, model feet
+/// (`ROOM_POINT_FIELD`).
+const ROOM_POINT_HANDOFFS: [&str; 3] = ["RoomPointX", "RoomPointY", "RoomPointZ"];
+/// Hand-off saying whether that room is one on the element's own Level
+/// (`ROOM_ON_LEVEL_FIELD`).
+const ROOM_ON_LEVEL_HANDOFF: &str = "RoomOnLevel";
+
+/// What says which room `decoded` is in, for [`contain_in_spaces`].
+fn room_handoffs(decoded: &DecodedElement) -> Vec<Property> {
+    use crate::partition_schema_mvp as mvp;
+    let mut found = Vec::new();
+    let mut hand = |name: &str, value: PropertyValue| {
+        found.push(Property {
+            name: name.into(),
+            value,
+        });
+    };
+    for (name, value) in &decoded.fields {
+        match (name.as_str(), value) {
+            (mvp::ROOM_ID_FIELD, InstanceField::ElementId { id, .. }) => {
+                hand(ROOM_ID_HANDOFF, PropertyValue::Integer(i64::from(*id)));
+            }
+            (mvp::ROOM_POINT_FIELD, InstanceField::Vector(point)) => {
+                for (name, value) in ROOM_POINT_HANDOFFS.iter().zip(point) {
+                    if let InstanceField::Float { value, .. } = value {
+                        hand(name, PropertyValue::LengthFeet(*value));
+                    }
+                }
+            }
+            (mvp::ROOM_ON_LEVEL_FIELD, InstanceField::Bool(on_level)) => {
+                hand(ROOM_ON_LEVEL_HANDOFF, PropertyValue::Boolean(*on_level));
+            }
+            _ => {}
+        }
+    }
+    found
+}
 
 /// A closed plan loop, model feet.
 type PlanLoop = Vec<(f64, f64)>;
@@ -5317,147 +5342,146 @@ fn space_plan_outline(
     }
 }
 
-/// Contain each room's furniture, fixtures and equipment in its space, as
-/// Revit's export does: a family instance written as one of
-/// [`ROOM_CONTENT_TYPES`], hosted by nothing, whose location lies in the plan
-/// outline of a space on its storey, or, where it lies in none, whose plan box
-/// overlaps exactly one, as a cabinet recessed into a room's wall does (RE1
-/// Architecture's 375441, 0.08 ft outside its room). Everything else stays in
-/// its storey.
-///
-/// Before Revit 2024 no room contains anything. On a contributor's Revit 2019
-/// project an element's location alone puts 1,927 in a room: 1,037 in the one
-/// Revit's own export has them in, 313 in another, 296 of those on another
-/// storey, and 577 that Revit leaves on their storey (#2430). A wrong room is
-/// worse than none.
+/// A room's or an MEP space's body, a prism, in model feet.
+struct RoomBody {
+    entity: usize,
+    level: Option<i64>,
+    outer: PlanLoop,
+    voids: Vec<PlanLoop>,
+    bottom: f64,
+    top: f64,
+}
+
+/// How far below its floor or above its top a room still holds a point, feet.
+const ROOM_HEIGHT_TOLERANCE_FEET: f64 = 1e-3;
+
+/// Contain each family instance in its room or MEP space, as Revit's exports do (RE-551): the
+/// one its own record stores, or else the room its point is in, on any storey or on its own
+/// Level alone, and where that is in no room the MEP space ([`room_handoffs`]). One whose
+/// point is in two stays in its storey, and so does a part of an aggregate.
 // Tracker: B63.
-pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>, release: Option<u32>) {
+pub(super) fn contain_in_spaces(
+    entities: &mut Vec<entities::IfcEntity>,
+    handoffs: &BTreeMap<usize, Vec<Property>>,
+) {
     use crate::element_record_plan_profiles::inside;
-    if release.is_some_and(|release| release < 2024) {
-        return;
-    }
-    let is_family_instance = |set: &Option<PropertySet>| {
-        set.as_ref().is_some_and(|set| {
-            set.properties.iter().any(|p| {
-                p.name == "RevitClass"
-                    && matches!(&p.value, PropertyValue::Text(class) if class == "FamilyInstance")
-            })
-        })
+    let property = |set: &Option<PropertySet>, name: &str| {
+        let set = set.as_ref()?;
+        let found = set.properties.iter().find(|p| p.name == name)?;
+        Some(found.value.clone())
     };
-    // #1437: an Area is what its kind says, taken from its class, and not one
-    // of the outline sources an earlier release happened to give Areas. RE-528:
-    // Revit's exports do put elements in MEP spaces, some where a room lies in
-    // the same place; which of the two they choose is not measured.
-    let is_area_or_mep_space = |set: &Option<PropertySet>| {
-        set.as_ref().is_some_and(|set| {
-            set.properties.iter().any(|p| {
-                p.name == SPACE_KIND_PROPERTY
-                    && matches!(&p.value, PropertyValue::Text(kind)
-                        if kind == SPACE_KIND_AREA || kind == SPACE_KIND_MEP_SPACE)
-            })
-        })
+    let level = |set: &Option<PropertySet>| match property(set, "LevelElementId") {
+        Some(PropertyValue::Integer(id)) => Some(id),
+        _ => None,
     };
-    let mut spaces = Vec::new();
+    // Revit's exports ask for an element's room first, and for its MEP space only where it
+    // has none. An Area holds nothing (RE-317), nor does a family instance written as a
+    // space (#763).
+    let mut rooms: [Vec<RoomBody>; 2] = Default::default();
+    let mut by_id: BTreeMap<i64, usize> = BTreeMap::new();
     for (index, entity) in entities.iter().enumerate() {
         let entities::IfcEntity::BuildingElement {
             ifc_type,
-            storey_index: Some(storey),
-            location_feet: Some(location),
+            type_guid,
+            location_feet,
             rotation_radians,
-            extrusion: Some(extrusion),
+            extrusion,
             property_set,
             ..
         } = entity
         else {
             continue;
         };
-        // #763: a family instance written as a space holds nothing; the
-        // furniture around it stays in its room. RE-317: nor does an Area,
-        // which Revit's export draws over its rooms.
-        if ifc_type != "IFCSPACE"
-            || is_family_instance(property_set)
-            || is_area_or_mep_space(property_set)
-        {
+        if ifc_type != "IFCSPACE" {
             continue;
         }
+        let kind = match property(property_set, SPACE_KIND_PROPERTY) {
+            Some(PropertyValue::Text(kind)) if kind == SPACE_KIND_ROOM => 0,
+            Some(PropertyValue::Text(kind)) if kind == SPACE_KIND_MEP_SPACE => 1,
+            _ => continue,
+        };
+        by_id.extend(
+            type_guid
+                .as_ref()
+                .and_then(|id| Some((id.parse().ok()?, index))),
+        );
+        let (Some(location), Some(body)) = (location_feet, extrusion) else {
+            continue;
+        };
         if let Some((outer, voids)) =
-            space_plan_outline(location, rotation_radians.unwrap_or(0.0), extrusion)
+            space_plan_outline(location, rotation_radians.unwrap_or(0.0), body)
         {
-            spaces.push((index, *storey, outer, voids));
+            rooms[kind].push(RoomBody {
+                entity: index,
+                level: level(property_set),
+                outer,
+                voids,
+                bottom: location[2] - ROOM_HEIGHT_TOLERANCE_FEET,
+                top: location[2] + body.height_feet + ROOM_HEIGHT_TOLERANCE_FEET,
+            });
         }
     }
-    // Each storey's spaces, in order: each content looked through every space
-    // of the model for its storey's (#1845).
-    let mut storey_spaces: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for (at, (_, storey, ..)) in spaces.iter().enumerate() {
-        storey_spaces.entry(*storey).or_default().push(at);
-    }
-    // The outline vertices the pass's tests have walked: a crafted file can
-    // stack every space on one storey under every content, contents × spaces
-    // × vertices with no end. Past the budget nothing is contained in a
-    // space, and each content stays in its storey.
+    let parts: std::collections::BTreeSet<usize> = super::step_writer::aggregate_wholes(entities)
+        .into_iter()
+        .map(|(part, _)| part)
+        .collect();
+    // The outline vertices the pass's tests have walked: a crafted file can stack every
+    // space under every element, elements x spaces x vertices with no end. Past the budget
+    // nothing is contained in a space, and each element stays in its storey (#1845).
     let work = std::cell::Cell::new(0usize);
     let mut contents: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for (index, entity) in entities.iter().enumerate() {
+    for (index, facts) in handoffs {
         if work.get() > SPACE_CONTAINMENT_BUDGET {
             crate::budget::stopped("space_containment");
             return;
         }
-        let entities::IfcEntity::BuildingElement {
-            ifc_type,
-            storey_index: Some(storey),
-            location_feet: Some(location),
-            rotation_radians,
-            extrusion,
-            host_element_index: None,
-            property_set,
-            ..
-        } = entity
+        let Some(entities::IfcEntity::BuildingElement { property_set, .. }) = entities.get(*index)
         else {
             continue;
         };
-        if !ROOM_CONTENT_TYPES.contains(&ifc_type.as_str()) || !is_family_instance(property_set) {
+        if parts.contains(index) {
             continue;
         }
-        let holds = |outer: &PlanLoop, voids: &[PlanLoop], point: (f64, f64)| {
-            let vertices = outer.len() + voids.iter().map(|ring| ring.len()).sum::<usize>();
-            work.set(work.get().saturating_add(vertices));
-            inside(outer, point) && !voids.iter().any(|ring| inside(ring, point))
-        };
-        let point = (location[0], location[1]);
-        let on_storey = || {
-            storey_spaces
-                .get(storey)
-                .into_iter()
-                .flatten()
-                .map(|&at| &spaces[at])
-        };
-        let mut space = on_storey()
-            .find(|(_, _, outer, voids)| holds(outer, voids, point))
-            .map(|(space, ..)| *space);
-        if space.is_none() {
-            let plan_box = extrusion
-                .as_ref()
-                .filter(|body| body.profile_override.is_none())
-                .and_then(|body| {
-                    space_plan_outline(location, rotation_radians.unwrap_or(0.0), body)
-                })
-                .map(|(outline, _)| outline);
-            if let Some(plan_box) = plan_box {
-                let overlapping: Vec<usize> = on_storey()
-                    .filter(|(_, _, outer, voids)| {
-                        plan_box.iter().any(|&corner| holds(outer, voids, corner))
-                            || outer.iter().any(|&vertex| inside(&plan_box, vertex))
-                    })
-                    .map(|(space, ..)| *space)
-                    .collect();
-                if let [only] = overlapping[..] {
-                    space = Some(only);
+        let fact = |name: &str| facts.iter().find(|p| p.name == name).map(|p| &p.value);
+        let space = if let Some(PropertyValue::Integer(id)) = fact(ROOM_ID_HANDOFF) {
+            by_id.get(id).copied()
+        } else {
+            let feet = |name: &str| match fact(name) {
+                Some(PropertyValue::LengthFeet(value)) => Some(*value),
+                _ => None,
+            };
+            let [Some(x), Some(y), Some(z)] = ROOM_POINT_HANDOFFS.map(feet) else {
+                continue;
+            };
+            let on_level = matches!(
+                fact(ROOM_ON_LEVEL_HANDOFF),
+                Some(PropertyValue::Boolean(true))
+            );
+            let own_level = level(property_set);
+            let holds = |room: &&RoomBody| {
+                if !(room.bottom..=room.top).contains(&z)
+                    || (on_level && (own_level.is_none() || room.level != own_level))
+                {
+                    return false;
                 }
+                let vertices = room.outer.len() + room.voids.iter().map(Vec::len).sum::<usize>();
+                work.set(work.get().saturating_add(vertices));
+                inside(&room.outer, (x, y)) && !room.voids.iter().any(|ring| inside(ring, (x, y)))
+            };
+            let mut around = None;
+            for rooms in &rooms {
+                let mut holding = rooms.iter().filter(holds);
+                around = match (holding.next(), holding.next()) {
+                    (Some(one), None) => Some(one.entity),
+                    (Some(_), Some(_)) => break,
+                    (None, _) => continue,
+                };
+                break;
             }
-        }
+            around
+        };
         if let Some(space) = space {
-            contents.entry(space).or_default().push(index);
+            contents.entry(space).or_default().push(*index);
         }
     }
     for (space, elements) in contents {
