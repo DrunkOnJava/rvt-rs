@@ -118,6 +118,19 @@ pub struct ElemRecord {
     pub raw: Vec<u8>,
 }
 
+impl ElemRecord {
+    /// The element's own id now ([`declared_ids`]): the second on the 40-byte layout
+    /// when that is not `0`, and the first otherwise. The other of the two is the id the
+    /// element was created with.
+    pub(crate) fn current_id(&self) -> u32 {
+        if self.raw.len() == RECORD_LEN_40 && self.id_secondary != 0 {
+            self.id_secondary
+        } else {
+            self.id_primary
+        }
+    }
+}
+
 /// Record type of the first, rough parser, which the ElemTable probes and
 /// examples still use; prefer `ElemRecord` for new work.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -487,9 +500,11 @@ pub const RECORD_LEN_40: usize = 40;
 /// its `id_primary` otherwise.
 ///
 /// The two agree on every record of the 2016-2023 projects, the family
-/// files and the 2024 to 2027 projects measured, except Autodesk's Snowdon
-/// Towers samples. There they differ on 84 records (Architectural) and 27
-/// (Structural). `id_secondary` is the id the element's partition record
+/// files and the 2024 to 2027 projects measured, except in three files. In a
+/// contributor's Revit 2019 project they differ on 29,538 of 134,320 records, and
+/// the first is the element's (#2392). In Autodesk's Snowdon Towers samples
+/// they differ on 84 records (Architectural) and 27 (Structural). There
+/// `id_secondary` is the id the element's partition record
 /// carries (RE-35) and the `Tag` Revit's own IFC export writes, and
 /// `id_primary` is the id the element was created with, which only its
 /// GlobalId still uses (`research::revit_global_ids`, RE-48). No element
@@ -497,16 +512,7 @@ pub const RECORD_LEN_40: usize = 40;
 /// current id (RE-189), so a first id is no longer declared on its own: 84
 /// ids on Architectural and 20 on Structural that named no element.
 pub fn declared_ids(records: &[ElemRecord]) -> std::collections::BTreeSet<u32> {
-    records
-        .iter()
-        .map(|record| {
-            if record.raw.len() == RECORD_LEN_40 && record.id_secondary != 0 {
-                record.id_secondary
-            } else {
-                record.id_primary
-            }
-        })
-        .collect()
+    records.iter().map(ElemRecord::current_id).collect()
 }
 
 /// Attempt to enumerate records after the header. Conservative: stops at

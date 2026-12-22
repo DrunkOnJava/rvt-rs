@@ -3424,23 +3424,27 @@ fn attach_family_instance_ports(
     // RE-526: a conduit or cable tray joined to equipment at a connector with a port.
     for join in carrier_joins {
         let ((element, id, index), (_, other, other_index)) = (join.carrier, join.equipment);
-        let ported = read
-            .instances
-            .get(&u64::from(other))
-            .is_some_and(|ports| ports.iter().any(|port| port.index == other_index));
-        if !ported {
+        let ported = |id: u32, index: u32| {
+            read.instances
+                .get(&u64::from(id))
+                .is_some_and(|ports| ports.iter().any(|port| port.index == index))
+        };
+        if !ported(other, other_index) {
             continue;
         }
-        entities.push(entities::IfcEntity::Port {
-            element,
-            id,
-            index,
-            predefined_type: Some(crate::native_connectors::CABLE_CARRIER_PORT.to_string()),
-            flow_direction: Some("SOURCEANDSINK".to_string()),
-            location_feet: None,
-            direction: None,
-            system_type: Some(crate::native_connectors::CABLE_CARRIER_SYSTEM.to_string()),
-        });
+        // A fitting is an instance, whose ports are written above.
+        if !ported(id, index) {
+            entities.push(entities::IfcEntity::Port {
+                element,
+                id,
+                index,
+                predefined_type: Some(crate::native_connectors::CABLE_CARRIER_PORT.to_string()),
+                flow_direction: Some("SOURCEANDSINK".to_string()),
+                location_feet: None,
+                direction: None,
+                system_type: Some(crate::native_connectors::CABLE_CARRIER_SYSTEM.to_string()),
+            });
+        }
         let mut ends = [join.carrier, join.equipment];
         ends.sort();
         let [(a, a_id, a_index), (b, b_id, b_index)] = ends;
