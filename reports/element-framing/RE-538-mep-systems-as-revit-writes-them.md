@@ -5,11 +5,11 @@
 **Artefacts:** Autodesk's sample projects, as `research/autodesk-sample-projects.tsv` pins them: `rme_basic` and `rme_advanced` (2015, 2019, 2023 to 2027 saves), Snowdon Towers Electrical, HVAC and Plumbing (Revit 2024)
 **Reference exports:** IFC4 exports that Autodesk's cloud Revit made of those files, kept local: Revit 2024's of `rme_basic` and Plumbing, Revit 2026's of the others
 **Probe:** `probes/examples/probe_native_records.rs --class RbsHvacSystem` (and the other classes below)
-**Status:** RESULTSTATUS
+**Status:** positive. All 1,145 systems of the five exports are Revit's in every value, with their elements and ports
 
 ## 1. What was missing
 
-Revit's IFC4 exports write each duct system, pipe system and circuit as an `IfcDistributionSystem`: 1,145 of them on the five files. rvt-rs wrote as many, with the same names and elements, but as a plain `IfcSystem`, with a GlobalId of its own and nothing else. RE-162 was measured on IFC2X3 exports, which have no such class. On files of Revit 2015 to 2023 it wrote none.
+Revit's IFC4 exports write each duct system, pipe system and circuit as an `IfcDistributionSystem`: 1,145 of them on the five files. rvt-rs wrote as many, with the same names, but as a plain `IfcSystem`, with a GlobalId of its own and nothing else. Two of `rme_advanced`'s air systems held a curtain wall, two stairs and a duct that Revit's don't. RE-162 was measured on IFC2X3 exports, which have no such class. On files of Revit 2015 to 2023 it wrote none.
 
 A name was also read by a pattern, the first ASCII text in the system's data. A system named in another script had none.
 
@@ -25,10 +25,7 @@ Each system is a record, and names all of it by member:
 | its elements | those with a connector whose `m_idSystem` is the system | those its own connectors refer to (`Connector.m_arrRefs`) |
 | its ports | those connectors | none |
 
-Held to Revit's groups on `rme_advanced`, HVAC, Plumbing and Electrical:
-
-- 270 duct and pipe systems hold the same 11,980 elements and the same 23,430 ports as Revit's;
-- 637 circuits hold the same elements, and no port.
+Held to Revit's groups on `rme_advanced`, HVAC, Plumbing and Electrical, the 270 duct and pipe systems hold the same elements and ports as Revit's, and the 637 circuits the same elements and no port.
 
 `m_basicSystemType` is numbered as a connector's own class is (RE-530), and gives the same `PredefinedType`: 1 and 2 `VENTILATION`, 3 `EXHAUST`, 7 and 8 `HEATING`, 16 `SEWAGE`, 19 `DOMESTICHOTWATER`, 20 `DOMESTICCOLDWATER`, 23 `FIREPROTECTION`. A class no system of these files has (vents, storm water, dry sprinklers, "Other") gets none, and so does a circuit that isn't a power circuit.
 
@@ -40,7 +37,21 @@ Held to Revit's groups on `rme_advanced`, HVAC, Plumbing and Electrical:
 
 ## 4. What it gives
 
-RESULT
+Each system by GlobalId (`tools/re/systems_vs_ifc.py`, in every Measure run from now on). "The same" is its class, name, `ObjectType`, `PredefinedType`, `Reference`, elements and ports, all of them:
+
+| file | systems, Revit | the same | elements in them | ports in them |
+|---|---:|---:|---:|---:|
+| `rme_basic` | 238 | 238 | 3,640 | 5,011 |
+| `rme_advanced` | 240 | 240 | 3,624 | 4,918 |
+| Snowdon Towers Electrical (local only) | 448 | 448 | 1,845 | 0 |
+| Snowdon Towers HVAC (local only) | 148 | 148 | 2,738 | 5,180 |
+| Snowdon Towers Plumbing (local only) | 71 | 71 | 6,737 | 13,332 |
+
+`rme_basic`'s 2023 save gives the same 238, all of them Revit's.
+
+RE1's exports are IFC2X3, which has no such class. Their 26 systems have Revit's GlobalId, name, `ObjectType` and elements, and all but 2 its ports: a tank of RE1 Plumbing has two connectors that Revit's export leaves out (RE-171).
+
+FULLRUN
 
 ## 5. What is left
 
