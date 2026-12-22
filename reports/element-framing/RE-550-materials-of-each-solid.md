@@ -76,7 +76,7 @@ None of these rules was made on a model of the second row. Three more held-out m
 
 Every material that Revit's exports style has Revit's colour and transparency there, 867 of 867, where 834 had.
 
-One stair flight in each of the office's four files is in a grating, which is 66 % see-through in Revit's export, and so in the GLB.
+One stair flight in each of the office's four building files is in a grating, which is 66 % see-through in Revit's export, and so in the GLB.
 
 An export takes as long as before, and more memory: on the BIM4LCA office 1,350 MB at its peak, where it was 1,120.
 
