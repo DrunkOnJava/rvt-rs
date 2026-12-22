@@ -10,9 +10,9 @@ internal feet, and says:
 
 - `right`: the two bodies' boxes agree within 0.002 ft on every side, and their
   volumes and their surfaces' areas within 0.1%;
-- `split`: their boxes and volumes agree so, and their areas don't because one body
-  is in more closed solids than the other: Revit writes each layer of a wall, floor
-  or ceiling as a solid of its own, and the faces between them count;
+- `split`: their boxes and volumes agree so, and their areas do once the faces that
+  the pieces of a body share are left out: Revit writes each layer of a wall, floor
+  or ceiling as a solid of its own, and rvt-rs one solid for them all;
 - `close`: within 0.02 ft and 1%;
 - `wrong`: none of these;
 - `none`: rvt-rs writes no body for it.
@@ -48,10 +48,12 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mesh_bodies_vs_ifc import meshes, shell_volumes, volume  # noqa: E402
+from mesh_bodies_vs_ifc import meshes, volume  # noqa: E402
 
 RIGHT_FT, RIGHT_SHARE = 2e-3, 1e-3
 CLOSE_FT, CLOSE_SHARE = 2e-2, 1e-2
+# How near two planes are one: their unit normals, and their offsets in feet.
+SAME_PLANE = 1e-3
 VERDICTS = ("right", "split", "close", "wrong", "none", "extra")
 
 
@@ -71,17 +73,36 @@ def box_off(ours, revit):
 def verdict(ours, revit, our_triangles, their_triangles):
     """`right`, `split`, `close` or `wrong` for two bodies, by their measures."""
     box = box_off(ours, revit)
-    shares = [abs(a - b) / max(a, b) if max(a, b) > 1e-9 else 0.0 for a, b in zip(ours[2:], revit[2:])]
-    if box <= RIGHT_FT and max(shares) <= RIGHT_SHARE:
-        return "right"
-    if box <= RIGHT_FT and shares[0] <= RIGHT_SHARE and solids(our_triangles) != solids(their_triangles):
-        return "split"
-    return "close" if box <= CLOSE_FT and max(shares) <= CLOSE_SHARE else "wrong"
+    if box <= RIGHT_FT and apart(ours[2], revit[2]) <= RIGHT_SHARE:
+        if apart(ours[3], revit[3]) <= RIGHT_SHARE:
+            return "right"
+        middle = (revit[0] + revit[1]) / 2
+        if apart(outer_area(our_triangles - middle), outer_area(their_triangles - middle)) <= RIGHT_SHARE:
+            return "split"
+    share = max(apart(ours[2], revit[2]), apart(ours[3], revit[3]))
+    return "close" if box <= CLOSE_FT and share <= CLOSE_SHARE else "wrong"
 
 
-def solids(triangles):
-    """How many separate closed pieces a body is in."""
-    return len(shell_volumes(triangles))
+def apart(a, b):
+    """The difference of two sizes as a share of the larger."""
+    return abs(a - b) / max(a, b) if max(a, b) > 1e-9 else 0.0
+
+
+def outer_area(triangles):
+    """The area of a body's surface without the faces its pieces share: on each
+    plane, what faces one way less what faces the other."""
+    corner = triangles[:, 0]
+    normals = np.cross(triangles[:, 1] - corner, triangles[:, 2] - corner)
+    length = np.linalg.norm(normals, axis=1)
+    kept = length > 1e-12
+    unit = normals[kept] / length[kept, None]
+    leading = np.argmax(np.abs(unit) > SAME_PLANE, axis=1)
+    way = np.sign(unit[np.arange(len(unit)), leading])
+    unit = unit * way[:, None]
+    offset = np.einsum("ij,ij->i", unit, corner[kept])
+    planes = np.round(np.column_stack([unit, offset]) / SAME_PLANE).astype(np.int64)
+    _, plane = np.unique(planes, axis=0, return_inverse=True)
+    return float(np.abs(np.bincount(plane.ravel(), weights=way * length[kept] / 2)).sum())
 
 
 def main():

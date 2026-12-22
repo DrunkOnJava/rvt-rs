@@ -225,7 +225,7 @@ IFC_SCORERS="class_sets_vs_ifc aggregates_vs_ifc global_ids_vs_ifc names_vs_ifc 
 room_names_vs_ifc type_objects_vs_ifc layer_sets_vs_ifc element_materials_vs_ifc
 material_colours_vs_ifc openings_vs_ifc opening_hosts_vs_ifc opening_boxes_vs_ifc
 door_bodies_vs_ifc door_window_sizes_vs_ifc door_axes_vs_ifc oriented_boxes_vs_ifc plan_profiles_vs_ifc
-pipe_bodies_vs_ifc duct_bodies_vs_ifc roof_bodies_vs_ifc stair_bodies_vs_ifc ports_vs_ifc psets_vs_ifc qtos_vs_ifc saved_meshes_vs_ifc tagged_spaces_vs_ifc port_places_vs_ifc predefined_types_vs_ifc box_bodies_vs_ifc column_bodies_vs_ifc mesh_bodies_vs_ifc wall_ends_list wall_heights_vs_ifc frames_vs_ifc space_profiles_vs_ifc space_overlaps_vs_ifc
+pipe_bodies_vs_ifc duct_bodies_vs_ifc roof_bodies_vs_ifc stair_bodies_vs_ifc ports_vs_ifc psets_vs_ifc qtos_vs_ifc saved_meshes_vs_ifc tagged_spaces_vs_ifc port_places_vs_ifc predefined_types_vs_ifc box_bodies_vs_ifc column_bodies_vs_ifc mesh_bodies_vs_ifc bodies_by_class_vs_ifc wall_ends_list wall_heights_vs_ifc frames_vs_ifc space_profiles_vs_ifc space_overlaps_vs_ifc
 unfilled_openings_vs_ifc"
 GLB_SCORERS="wall_bodies_vs_ifc wall_ends_cv_vs_ifc wall_layers_vs_ifc slab_layers_vs_ifc glb_material_colours_vs_ifc glb_see_through_vs_ifc"
 
@@ -489,10 +489,10 @@ model_tasks() { # name rvt ref
       wanted "$s" || continue
       [ "$s" = ports_vs_ifc ] && wanted schema && continue
       case "$s" in
-        # These two mesh the same bodies of the same two files, so they run
-        # one after the other as one task and the second reads what the
+        # These three mesh the same bodies of the same two files, so they run
+        # one after the other as one task and the later ones read what the
         # first meshed.
-        mesh_bodies_vs_ifc | saved_meshes_vs_ifc) meshes=1 ;;
+        mesh_bodies_vs_ifc | saved_meshes_vs_ifc | bodies_by_class_vs_ifc) meshes=1 ;;
         layer_sets_vs_ifc | wall_heights_vs_ifc | door_bodies_vs_ifc) echo "2 ifc:$s" ;;
         *) echo "1 ifc:$s" ;;
       esac
@@ -588,7 +588,7 @@ model_task() { # name rvt ref task
         "$dir/model.ifc" ${extra[@]+"${extra[@]}"}
       ;;
     meshes)
-      for s in saved_meshes_vs_ifc mesh_bodies_vs_ifc; do
+      for s in saved_meshes_vs_ifc mesh_bodies_vs_ifc bodies_by_class_vs_ifc; do
         wanted "$s" || continue
         RVT_MESH_CACHE="$dir/mesh-cache" cscore "$dir/$s.txt" "$SCORERS/$s.py" "$dir/model.ifc" "$MODELS/$ref"
       done
