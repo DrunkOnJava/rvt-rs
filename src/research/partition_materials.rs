@@ -1,4 +1,8 @@
-//! Material shading colours and transparency (RE-53).
+//! Material names, shading colours and transparency (RE-53).
+//!
+//! From Revit 2015 on they are read from each material's own native record
+//! ([`material_records`], RE-547). What follows is how they are found in the bytes, which
+//! stands for the releases before.
 //!
 //! A Revit material is serialised as an object `01 00 00 00 · u64 id` whose
 //! class tag sits [`MATERIAL_TAG_OFFSET`] bytes past the id: `0x0a28` on
@@ -28,10 +32,11 @@
 //!
 //! Names (RE-58, [`name_at`]) come from the same object: its own name field
 //! after the class tag, else a framed string or a name parameter entry
-//! further on. Not every material's name is found; the 2025 layout that
-//! keeps it further out is not read yet.
+//! further on. Not every material's name is found.
 
+use crate::graph_value::Fv;
 use crate::le_bytes;
+use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
 use crate::{Result, RevitFile};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -73,6 +78,92 @@ impl MaterialAppearance {
     pub fn color_packed(&self) -> u32 {
         u32::from(self.rgb[0]) | (u32::from(self.rgb[1]) << 8) | (u32::from(self.rgb[2]) << 16)
     }
+}
+
+/// A material as its own record holds it (RE-547): the `Material` of its `MaterialElem`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MaterialRecord {
+    /// `m_name`.
+    pub name: String,
+    /// `m_color`, `m_transparency` and `m_shininess`, `None` where one is out of range.
+    pub appearance: Option<MaterialAppearance>,
+}
+
+impl MaterialRecord {
+    fn read(material: &Fv) -> Option<Self> {
+        let name = material.get("m_name")?.as_str()?;
+        let appearance = || {
+            let colour = u32::try_from(material.get("m_color")?.as_u64()?).ok()?;
+            let [red, green, blue, 0] = colour.to_le_bytes() else {
+                return None;
+            };
+            let transparency = material.get("m_transparency")?.as_f64()?;
+            Some(MaterialAppearance {
+                rgb: [red, green, blue],
+                transparency: Some(transparency as f32).filter(|t| (0.0..=1.0).contains(t))?,
+                shininess: u32::try_from(material.get("m_shininess")?.as_u64()?).ok()?,
+            })
+        };
+        (!name.is_empty()).then(|| Self {
+            name: name.to_string(),
+            appearance: appearance(),
+        })
+    }
+}
+
+/// The fields [`material_records`] reads.
+fn material_record_fields(class: &str) -> Option<&'static [&'static str]> {
+    Some(match class {
+        "MaterialElem" => &["m_id", "m_name", "m_color", "m_transparency", "m_shininess"],
+        _ => &["m_id"],
+    })
+}
+
+/// Every material of the file as its own record holds it, by ElementId (RE-547). On the 47
+/// files measured each material has one record, and every record a name. Empty on a release
+/// outside [`NATIVE_RELEASES`] and where the records can't be read. Memoised on the handle.
+pub fn material_records(rf: &mut RevitFile) -> std::sync::Arc<BTreeMap<u32, MaterialRecord>> {
+    if let Some(read) = rf.cached_material_records() {
+        return read;
+    }
+    let mut materials = BTreeMap::new();
+    let options = Options {
+        selected_classes: BTreeSet::from(["MaterialElem".to_string()]),
+        graph_fields: Some(material_record_fields),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    let read = extract_graphs(rf, &options, |record| {
+        let material = record.graph.as_ref().and_then(|graph| {
+            graph
+                .objects
+                .iter()
+                .find(|object| object.class_name == "Material")
+        });
+        if let (Ok(id), Some(material)) = (u32::try_from(record.identity.element_id), material) {
+            materials.extend(MaterialRecord::read(&material.fields).map(|read| (id, read)));
+        }
+        Ok(())
+    });
+    if read.is_err() {
+        materials.clear();
+    }
+    let materials = std::sync::Arc::new(materials);
+    rf.cache_material_records(std::sync::Arc::clone(&materials));
+    materials
+}
+
+/// The names of those of `declared` that have a material's record, `None` where no record
+/// is read.
+fn recorded_names(rf: &mut RevitFile, declared: &BTreeSet<u32>) -> Option<BTreeMap<u32, String>> {
+    let records = material_records(rf);
+    (!records.is_empty()).then(|| {
+        records
+            .iter()
+            .filter(|(id, _)| declared.contains(id))
+            .map(|(id, material)| (*id, material.name.clone()))
+            .collect()
+    })
 }
 
 /// The shading frame whose colour starts at `at`.
@@ -178,8 +269,10 @@ pub fn appearance_at(buf: &[u8], id_at: usize) -> Option<MaterialAppearance> {
     (from..to).find_map(|at| frame_at(buf, at))
 }
 
-/// Every material's shading, by ElementId, read from every partition. Only
-/// ids in `declared` count; an id whose copies disagree is dropped. Empty
+/// Every material's shading, by ElementId, from its own record
+/// ([`material_records`], RE-547), or, where none is read, from every
+/// partition. Only ids in `declared` count; an id whose copies disagree is
+/// dropped. Empty
 /// for a release the layout is not measured on. Memoised on the handle by
 /// release and `declared`, as [`scan_material_names`] is.
 pub fn scan_material_appearances(
@@ -205,6 +298,14 @@ fn scan_material_appearances_uncached(
     revit_version: u32,
     declared: &BTreeSet<u32>,
 ) -> Result<BTreeMap<u32, MaterialAppearance>> {
+    let records = material_records(rf);
+    if !records.is_empty() {
+        return Ok(records
+            .iter()
+            .filter(|(id, _)| declared.contains(id))
+            .filter_map(|(id, material)| Some((*id, material.appearance?)))
+            .collect());
+    }
     if let Some(tags) = crate::partition_element_records_2023::schema_tags(revit_version) {
         return Ok(scan_material_appearances_2023(
             rf,
@@ -394,7 +495,9 @@ fn closed_name(object: &[u8]) -> Option<String> {
     })
 }
 
-/// Every material's name, by ElementId, read from every partition (RE-58).
+/// Every material's name, by ElementId, from its own record
+/// ([`material_records`], RE-547), or, where none is read, from every
+/// partition (RE-58).
 /// Only ids in `declared` count. An id whose copies disagree is dropped,
 /// and so is a name read for two or more materials: Revit keeps material
 /// names unique, so one of them is misread. Empty for a release the layout
@@ -422,6 +525,9 @@ fn scan_material_names_uncached(
     revit_version: u32,
     declared: &BTreeSet<u32>,
 ) -> Result<BTreeMap<u32, String>> {
+    if let Some(names) = recorded_names(rf, declared) {
+        return Ok(names);
+    }
     let (Some(tag), Some(_)) = (
         material_object_tag(revit_version),
         material_name_frame_tag(revit_version),
@@ -461,22 +567,10 @@ fn scan_material_names_uncached(
             }
         }
     }
-    let mut names: BTreeMap<u32, String> = found
+    let names: BTreeMap<u32, String> = found
         .into_iter()
         .filter_map(|(id, name)| name.map(|n| (id, n)))
         .collect();
-    // The material's own `Material.m_name`, where its native record is read
-    // (RE-203): the scan takes another string for one of Snowdon Towers'
-    // 220 materials ("1/4\" Head" for "Bronze, Architectural") and agrees
-    // on the other 514 materials of Snowdon Towers, Core Interior, RE1 and
-    // the R2025 models measured.
-    if let Ok(native) = native_material_names(rf, &names.keys().copied().collect()) {
-        for (id, name) in native {
-            if let Some(held) = names.get_mut(&id) {
-                *held = name;
-            }
-        }
-    }
     let mut uses: BTreeMap<&str, usize> = BTreeMap::new();
     for name in names.values() {
         *uses.entry(name.as_str()).or_default() += 1;
@@ -490,41 +584,6 @@ fn scan_material_names_uncached(
         .into_iter()
         .filter(|(_, name)| !shared.contains(name))
         .collect())
-}
-
-/// Each of `ids` that is a material's ElementId, with its native record's
-/// `Material.m_name`. Errs where the native record path does not read the
-/// file's release.
-fn native_material_names(
-    rf: &mut RevitFile,
-    ids: &BTreeSet<u32>,
-) -> anyhow::Result<BTreeMap<u32, String>> {
-    let mut out = BTreeMap::new();
-    if ids.is_empty() {
-        return Ok(out);
-    }
-    let options = crate::native_document::Options {
-        selected_ids: ids.iter().map(|id| u64::from(*id)).collect(),
-        ..crate::native_document::Options::default()
-    };
-    crate::native_document::extract_graphs(rf, &options, |record| {
-        let name = record.graph.as_ref().and_then(|graph| {
-            graph
-                .objects
-                .iter()
-                .find(|object| object.class_name == "Material")?
-                .fields
-                .get("m_name")?
-                .as_str()
-                .map(str::to_string)
-        });
-        let name = name.filter(|name| !name.is_empty());
-        if let (Ok(id), Some(name)) = (u32::try_from(record.identity.element_id), name) {
-            out.insert(id, name);
-        }
-        Ok(())
-    })?;
-    Ok(out)
 }
 
 /// Releases a category's material (RE-91) is read on. Measured on Revit
@@ -617,20 +676,17 @@ pub fn native_category_material(rf: &mut RevitFile, category: i64) -> anyhow::Re
 /// The materials each category's graphics styles name, by the category's
 /// ElementId (RE-206).
 fn category_style_materials(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<i64, BTreeSet<u32>>> {
-    let options = crate::native_document::Options {
+    let options = Options {
         selected_classes: BTreeSet::from(["GStyleElem".to_string()]),
-        ..crate::native_document::Options::default()
+        releases: NATIVE_RELEASES,
+        ..Options::default()
     };
     let mut out: BTreeMap<i64, BTreeSet<u32>> = BTreeMap::new();
-    crate::native_document::extract_graphs(rf, &options, |record| {
+    extract_graphs(rf, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
         };
-        let id = |value: Option<&crate::graph_value::Fv>| {
-            value
-                .and_then(|v| v.pointer("/m_id/m_id64"))
-                .and_then(crate::graph_value::Fv::as_i64)
-        };
+        let id = |value: Option<&Fv>| value.and_then(crate::native_json::identifier_i64);
         let Some(category) = graph
             .objects
             .first()
@@ -721,7 +777,8 @@ pub fn scan_materials_2023(
 
 /// [`scan_materials_2023`] on any 32-bit release, Revit 2008 to 2023, with
 /// the release's tags of `Material`, `PhysicalParamSet` and `CellList`
-/// (RE-180). Empty on any other release.
+/// (RE-180). From Revit 2015 on each material and its name are its own
+/// record's ([`material_records`], RE-547). Empty on any other release.
 pub fn scan_materials_32(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -730,6 +787,9 @@ pub fn scan_materials_32(
     let Some(tags) = crate::partition_element_records_2023::schema_tags(revit_version) else {
         return (BTreeSet::new(), BTreeMap::new());
     };
+    if let Some(names) = recorded_names(rf, declared) {
+        return (names.keys().copied().collect(), names);
+    }
     let material_tag = tags.material.to_le_bytes();
     const PREFIX: [u8; 7] = [0, 0, 0, 0xff, 0xff, 0xff, 0xff];
     let mut entry = i32::try_from(NAME_PARAMETER)

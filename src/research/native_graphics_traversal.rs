@@ -173,30 +173,26 @@ fn select_graphics_profile<'a>(
     pre2023: bool,
     rendered_assets: bool,
 ) -> GraphicsSelection {
-    let mut walk = Walker {
-        graph,
-        edge_indexes: HashMap::from([(graph as *const ObjectGraph as usize, edge_index(graph))]),
-        resolver,
-        detail_level,
-        source_owner_id: None,
-        ancestry: Vec::new(),
-        result: GraphicsSelection::default(),
-        visits: 0,
-        include_hidden,
-        hidden_depth: 0,
-        include_filtered,
-        filtered_depth: 0,
-        pre2023,
-        rendered_assets,
-    };
-    if !(1..=3).contains(&detail_level) {
-        walk.fail(0, "detail level must be1,2,or3");
-    } else if graph.objects.is_empty() {
-        walk.fail(0, "empty graphics graph");
-    } else {
-        walk.visit(0, IDENTITY, &mut Vec::new());
-    }
-    walk.result
+    let mut walk = Walker::new(graph, resolver, detail_level);
+    walk.include_hidden = include_hidden;
+    walk.include_filtered = include_filtered;
+    walk.pre2023 = pre2023;
+    walk.rendered_assets = rendered_assets;
+    walk.run()
+}
+/// The solids and meshes an element is drawn by at Fine, for what they are drawn in
+/// ([`crate::native_solid_materials`]). An instance with a scale is walked through, which
+/// changes no material, and rendered content is told from a light source.
+pub(crate) fn select_solids<'a>(
+    graph: &'a ObjectGraph,
+    resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
+    pre2023: bool,
+) -> GraphicsSelection {
+    let mut walk = Walker::new(graph, resolver, 3);
+    walk.pre2023 = pre2023;
+    walk.rendered_assets = !pre2023;
+    walk.any_scale = true;
+    walk.run()
 }
 type EdgeIndex = HashMap<(usize, usize, u64), Option<usize>>;
 fn edge_index(graph: &ObjectGraph) -> EdgeIndex {
@@ -269,6 +265,46 @@ struct Walker<'a, 'r> {
     /// Whether a light-source-shaped filter holding a typed render-library
     /// asset's display mesh has that mesh read ([`Self::rendered_asset_mesh`]).
     rendered_assets: bool,
+    /// Whether an instance with a scale is walked through, the scale unread.
+    any_scale: bool,
+}
+impl<'a, 'r> Walker<'a, 'r> {
+    fn new(
+        graph: &'a ObjectGraph,
+        resolver: &'r dyn Fn(u64) -> Option<&'a ObjectGraph>,
+        detail_level: i64,
+    ) -> Self {
+        Self {
+            graph,
+            edge_indexes: HashMap::from([(
+                graph as *const ObjectGraph as usize,
+                edge_index(graph),
+            )]),
+            resolver,
+            detail_level,
+            source_owner_id: None,
+            ancestry: Vec::new(),
+            result: GraphicsSelection::default(),
+            visits: 0,
+            include_hidden: false,
+            hidden_depth: 0,
+            include_filtered: false,
+            filtered_depth: 0,
+            pre2023: false,
+            rendered_assets: false,
+            any_scale: false,
+        }
+    }
+    fn run(mut self) -> GraphicsSelection {
+        if !(1..=3).contains(&self.detail_level) {
+            self.fail(0, "detail level must be1,2,or3");
+        } else if self.graph.objects.is_empty() {
+            self.fail(0, "empty graphics graph");
+        } else {
+            self.visit(0, IDENTITY, &mut Vec::new());
+        }
+        self.result
+    }
 }
 impl Walker<'_, '_> {
     fn fail(&mut self, index: usize, message: &str) {
@@ -520,6 +556,7 @@ impl Walker<'_, '_> {
             "GInstance" => {
                 let has_scale = obj.fields["m_bHasScale"].as_bool();
                 if has_scale != Some(false)
+                    && !self.any_scale
                     && !(self.pre2023
                         && has_scale == Some(true)
                         && self.unscaled_legacy_instance(index, obj))
