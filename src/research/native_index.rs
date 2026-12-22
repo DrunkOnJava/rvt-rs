@@ -551,7 +551,12 @@ fn leaf_value(
 /// Decode the schema-defined ElemRec array from its true root cursor, followed
 /// by graveyard records, flags, deferred IdentifierSource and exact terminator.
 /// Original suffixes may repeat; current ElementIds must be unique.
-pub fn parse(index: &[u8], registry: &Registry, episodes: &[String]) -> Result<ProjectIndex> {
+pub fn parse(
+    index: &[u8],
+    registry: &Registry,
+    episodes: &[String],
+    release: u32,
+) -> Result<ProjectIndex> {
     ensure!(index.len() >= 6, "short project element index");
     let tag = u16::from_le_bytes(index[..2].try_into()?);
     let table = registry
@@ -677,8 +682,12 @@ pub fn parse(index: &[u8], registry: &Registry, episodes: &[String]) -> Result<P
         table.fields[2].name == "m_pSource" && table.fields[2].raw_descriptor == 0x20e,
         "unsupported index source field"
     );
+    // The source is written inline after its pointer word: `u32::MAX` (an
+    // unshared object) from Revit 2015, a shared-object token before it
+    // (2 on Revit 2014's files). Null (0) is not read.
+    let source = read_u32(&mut pos)?;
     ensure!(
-        read_u32(&mut pos)? == u32::MAX,
+        source == u32::MAX || (release < 2015 && source != 0),
         "unsupported identifier source pointer"
     );
     let source_tag =

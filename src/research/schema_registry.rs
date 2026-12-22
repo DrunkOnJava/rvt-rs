@@ -45,6 +45,10 @@ pub struct Registry {
     pub consumed_bytes: usize,
     pub reference_count: usize,
     pub terminator_offset: usize,
+    /// Whether each class ends with a list of GUIDs, as Revit writes from 2014
+    /// on (RE-259): a schema without them is of an earlier release.
+    #[serde(default)]
+    pub guid_lists: bool,
     pub classes: Vec<Class>,
     /// Each class name's first index in `classes`, built on first use: a
     /// scan of every class for each lookup was most of an Element base
@@ -75,6 +79,10 @@ struct Reader<'a> {
     references: usize,
     fields: usize,
     definition_depth: usize,
+    /// Whether each class ends with a `u32`-counted list of 16-byte entries
+    /// (GUIDs): Revit 2014 on. Earlier schemas end a class at its last field
+    /// (RE-259, [`crate::formats::schema_classes`]).
+    guid_lists: bool,
 }
 impl<'a> Reader<'a> {
     fn take(&mut self, count: usize) -> Result<&'a [u8]> {
@@ -240,7 +248,7 @@ impl<'a> Reader<'a> {
         for _ in 0..count {
             fields.push(self.field(0)?);
         }
-        let opaque_16byte_entry_count = self.u32()?;
+        let opaque_16byte_entry_count = if self.guid_lists { self.u32()? } else { 0 };
         ensure!(
             opaque_16byte_entry_count <= 1_000_000,
             "schema opaque trailer budget exceeded"
@@ -267,7 +275,16 @@ impl<'a> Reader<'a> {
 }
 /// Decode one complete inflated schema member. Budgets are implementation limits,
 /// not format limits. Unsupported descriptors or any trailing bytes are errors.
+///
+/// A schema written before Revit 2014 has no GUID list after a class's
+/// fields (RE-259), and the stream does not say which form it takes: it is
+/// read with GUID lists, and where that fails, without them. Each reading
+/// must consume the whole stream to its terminator, so at most one succeeds
+/// on a schema that holds a class with fields or GUIDs.
 pub fn parse(bytes: &[u8]) -> Result<Registry> {
+    parse_with(bytes, true).or_else(|error| parse_with(bytes, false).map_err(|_| error))
+}
+fn parse_with(bytes: &[u8], guid_lists: bool) -> Result<Registry> {
     ensure!(
         bytes.len() <= 64 * 1024 * 1024,
         "schema byte budget exceeded"
@@ -279,6 +296,7 @@ pub fn parse(bytes: &[u8]) -> Result<Registry> {
         references: 0,
         fields: 0,
         definition_depth: 0,
+        guid_lists,
     };
     while bytes.len().saturating_sub(r.pos) > 8 {
         r.definition()?;
@@ -298,6 +316,7 @@ pub fn parse(bytes: &[u8]) -> Result<Registry> {
         consumed_bytes: r.pos,
         reference_count: r.references,
         terminator_offset,
+        guid_lists,
         classes,
         names: Default::default(),
     })
