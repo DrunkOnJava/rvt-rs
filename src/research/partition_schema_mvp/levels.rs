@@ -128,8 +128,7 @@ pub(super) fn attach_level_parameters(
 /// `m_topLevelId`; `m_bottomId` and `m_topId` on a sketched `Stairs`), a
 /// family instance's Schedule Level (`m_scheduleOnlyLevelId`), a beam's or
 /// brace's Reference Level (`FamInstCurveDriver`'s `m_refLevelId`), the sketch
-/// plane it lies on (`m_assocSketchPlaneId`) and what it is hosted on (`m_hostId`),
-/// what a sketch plane lies on
+/// plane it lies on (`m_assocSketchPlaneId`), what a sketch plane lies on
 /// (`OnDatumPlaneRef`'s `m_datumPlaneId`), and a duct's or pipe's start Level
 /// (`m_idLevelStart`). Each list holds `m_id`, which the
 /// check of a record against its identity reads; no other field of the graph
@@ -145,7 +144,6 @@ fn level_read_fields(class: &str) -> Option<&'static [&'static str]> {
             "m_scheduleOnlyLevelId",
             "m_refLevelId",
             "m_assocSketchPlaneId",
-            "m_hostId",
         ],
         "SketchPlane" => &["m_id", "m_datumPlaneId"],
         "RbsDuctCurve" | "RbsPipeCurve" => &["m_id", "m_idLevelStart"],
@@ -156,7 +154,7 @@ fn level_read_fields(class: &str) -> Option<&'static [&'static str]> {
 /// What one record names: its Element base's Level, and from its graph a
 /// roof's or stair's base Level, a wall's or stair's top Level, a Schedule
 /// Level, an MEP curve's start Level and a framing member's reference Level, or
-/// the sketch plane it lies on, and whether it is hosted on another element.
+/// the sketch plane it lies on.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct NamedLevels {
     base: Option<u32>,
@@ -166,7 +164,6 @@ struct NamedLevels {
     curve_start: Option<u32>,
     reference: Option<u32>,
     sketch_plane: Option<u32>,
-    hosted: bool,
 }
 
 /// Keep `found` for `id`, or nothing where two copies of the record disagree.
@@ -197,9 +194,9 @@ fn agree_levels<T: PartialEq + Copy>(map: &mut BTreeMap<u32, Option<T>>, id: u32
 /// whatever its list says: the list may name the Level it reaches up from
 /// (RE-119). One whose own record names none has the Level its element record's
 /// second list names (`listed_framing`), or, where that names none, as on 2015, the
-/// one its sketch plane lies on. Either is its `Reference Level` too (RE-544). A joist of
-/// a beam system on a sketch plane that lies on no Level is given none: two saves of one
-/// project list different Levels for the same 21.
+/// one its sketch plane lies on. Either is its `Reference Level` too (RE-544). A beam on a
+/// sketch plane that lies on no Level is given none: there the second list's Level isn't
+/// Revit's on 3,436 of 4,031 beams of a contributor's project (#2414).
 pub(super) fn attach_levels_32(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -338,11 +335,6 @@ pub(super) fn attach_levels_32(
                         .get("m_assocSketchPlaneId")
                         .and_then(identifier_i64)
                         .and_then(|id| u32::try_from(id).ok()),
-                    hosted: root
-                        .fields
-                        .get("m_hostId")
-                        .and_then(identifier_i64)
-                        .is_some_and(|id| id > 0),
                 },
             );
             Ok(())
@@ -375,7 +367,7 @@ pub(super) fn attach_levels_32(
             .sketch_plane
             .filter(|_| element.class == "StructuralFraming")
             .map(|plane| planes.get(&plane).copied().flatten().flatten());
-        if named.hosted && named.reference.is_none() && plane_level == Some(None) {
+        if named.reference.is_none() && plane_level == Some(None) {
             element.fields.retain(|(name, _)| {
                 name != refs::LEVEL_REFERENCE_FIELD && name != refs::LEVEL_BIND_SOURCE_FIELD
             });
