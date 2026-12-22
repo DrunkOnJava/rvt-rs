@@ -5324,9 +5324,18 @@ fn space_plan_outline(
 /// overlaps exactly one, as a cabinet recessed into a room's wall does (RE1
 /// Architecture's 375441, 0.08 ft outside its room). Everything else stays in
 /// its storey.
+///
+/// Before Revit 2024 no room contains anything. On a contributor's Revit 2019
+/// project an element's location alone puts 1,927 in a room: 1,037 in the one
+/// Revit's own export has them in, 313 in another, 296 of those on another
+/// storey, and 577 that Revit leaves on their storey (#2430). A wrong room is
+/// worse than none.
 // Tracker: B63.
-pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>) {
+pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>, release: Option<u32>) {
     use crate::element_record_plan_profiles::inside;
+    if release.is_some_and(|release| release < 2024) {
+        return;
+    }
     let is_family_instance = |set: &Option<PropertySet>| {
         set.as_ref().is_some_and(|set| {
             set.properties.iter().any(|p| {
