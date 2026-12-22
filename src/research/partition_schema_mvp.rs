@@ -410,6 +410,16 @@ pub fn recover_partition_schema_mvp(
                 &mut out.products,
             ],
         );
+        // --- What each solid of its saved body is drawn in, over all of these (RE-550) ---
+        attach_solid_materials(
+            rf,
+            [
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.products,
+            ],
+        );
         // --- Building pads typed in their own record (RE-534) ---
         attach_native_type_names(rf, revit_version, &mut out.slabs);
         // --- Stairs and their parts named and typed (RE-534) ---
@@ -1136,6 +1146,16 @@ pub fn recover_partition_schema_mvp(
     attach_structural_materials(rf, [&mut out.columns, &mut out.products]);
     // --- The materials an instance sets for its own parameters (RE-549) ---
     attach_own_parameter_materials(
+        rf,
+        [
+            &mut out.columns,
+            &mut out.doors,
+            &mut out.windows,
+            &mut out.products,
+        ],
+    );
+    // --- What each solid of its saved body is drawn in, over all of these (RE-550) ---
+    attach_solid_materials(
         rf,
         [
             &mut out.columns,

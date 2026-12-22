@@ -20,6 +20,8 @@ use std::collections::{BTreeMap, BTreeSet};
 const GRAPHICS: u64 = 103;
 /// The elements whose bodies are held at once.
 const CHUNK: usize = 1000;
+/// The most values one element's graphics may hold, as in the saved-mesh pass.
+const MAX_GRAPH_VALUES: usize = 1_000_000;
 /// The detail level Revit's exports draw an element at.
 const FINE: i64 = 3;
 
@@ -33,7 +35,7 @@ pub struct SolidMaterials {
 }
 
 /// The area of a face's triangles, square feet.
-fn area(face: &Primitive) -> f64 {
+pub fn face_area(face: &Primitive) -> f64 {
     let corner = |i: u32| face.vertices.get(i as usize).copied();
     let of = |[a, b, c]: [[f64; 3]; 3]| {
         let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -57,9 +59,13 @@ fn of_solids(faces: &[Primitive]) -> Option<SolidMaterials> {
     type Areas = BTreeMap<Option<u32>, f64>;
     let mut solids: BTreeMap<(Option<u64>, usize), Areas> = BTreeMap::new();
     for face in faces.iter().filter(|face| !face.hidden && !face.filtered) {
-        let material = u32::try_from(face.render_style_id).ok().filter(|id| *id > 0);
-        let solid = solids.entry((face.source_owner_id, face.object_index)).or_default();
-        *solid.entry(material).or_default() += area(face);
+        let material = u32::try_from(face.render_style_id)
+            .ok()
+            .filter(|id| *id > 0);
+        let solid = solids
+            .entry((face.source_owner_id, face.object_index))
+            .or_default();
+        *solid.entry(material).or_default() += face_area(face);
     }
     let mut found = SolidMaterials::default();
     for areas in solids.values() {
@@ -75,6 +81,30 @@ fn of_solids(faces: &[Primitive]) -> Option<SolidMaterials> {
         }
     }
     (!solids.is_empty()).then_some(found)
+}
+
+/// Those of `elements` that are family instances.
+pub fn family_instances(
+    rf: &mut RevitFile,
+    elements: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeSet<u64>> {
+    let mut found = BTreeSet::new();
+    if elements.is_empty() {
+        return Ok(found);
+    }
+    let options = Options {
+        selected_ids: elements.clone(),
+        graph_fields: Some(|_| Some(&[])),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    extract_graphs(rf, &options, |record| {
+        if record.class_name.as_deref() == Some("FamilyInstance") {
+            found.insert(record.identity.element_id);
+        }
+        Ok(())
+    })?;
+    Ok(found)
 }
 
 /// The materials of the solids of each of `elements`, by ElementId. One whose saved body has
@@ -103,7 +133,11 @@ pub fn solid_materials(
             return Ok(());
         };
         let own = ["Geometry", "GPolyMesh"];
-        if graph.objects.iter().any(|object| own.contains(&object.class_name.as_str())) {
+        if graph
+            .objects
+            .iter()
+            .any(|object| own.contains(&object.class_name.as_str()))
+        {
             read.push(id);
             return Ok(());
         }
@@ -126,6 +160,7 @@ pub fn solid_materials(
     for chunk in read.chunks(CHUNK) {
         let options = Options {
             selected_ids: chunk.iter().copied().collect(),
+            max_graph_values: MAX_GRAPH_VALUES,
             releases: NATIVE_RELEASES,
             ..Options::default()
         };

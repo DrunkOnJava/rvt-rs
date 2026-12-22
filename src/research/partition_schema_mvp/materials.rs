@@ -521,6 +521,41 @@ pub(super) fn attach_own_parameter_materials(
     }
 }
 
+/// Give each family instance the materials its solids are drawn in
+/// ([`crate::native_solid_materials`], RE-550), in place of what its type's map and its
+/// parameters gave: Revit's exports list those for every one of 30,238 elements of 17
+/// projects. A curtain wall's mullions and panels keep their type's or their category's
+/// (RE-166, RE-377).
+pub(super) fn attach_solid_materials(rf: &mut RevitFile, elements: [&mut Vec<DecodedElement>; 4]) {
+    use crate::native_solid_materials::{family_instances, solid_materials};
+    use crate::partition_type_materials::UNNAMED_MATERIAL;
+    let ids: BTreeSet<u64> = elements
+        .iter()
+        .flat_map(|elements| elements.iter())
+        .filter(|element| !CURTAIN_AXES_CLASSES.contains(&element.class.as_str()))
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let found = family_instances(rf, &ids).and_then(|ids| solid_materials(rf, &ids));
+    let Ok(found) = found else {
+        return;
+    };
+    let records = crate::partition_materials::material_records(rf);
+    for element in elements.into_iter().flatten() {
+        let Some(found) = element.id.and_then(|id| found.get(&u64::from(id))) else {
+            continue;
+        };
+        let names: Option<Vec<String>> = found
+            .materials
+            .iter()
+            .map(|id| Some(records.get(id)?.name.clone()))
+            .chain(found.unset.then(|| Some(UNNAMED_MATERIAL.to_string())))
+            .collect();
+        if let Some(names) = names {
+            set_type_materials(element, names);
+        }
+    }
+}
+
 /// Give each run, landing and support of a stair, and each railing, the materials its type
 /// and its parts are drawn in ([`crate::native_stair_materials`],
 /// [`crate::native_railing_materials`], RE-548), `<Unnamed>` for one that is unset. A railing
