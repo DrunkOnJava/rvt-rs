@@ -454,7 +454,7 @@ pub fn find_element_data_names_2023(
 /// other release.
 ///
 /// A list of two or more ElementIds of `declared` is passed over on every
-/// release ([`is_id_list`], #2394), and the name is then looked for in the
+/// release (`is_id_list`, #2394), and the name is then looked for in the
 /// element's own data only: a sketch has none, and the next framed string is
 /// another element's.
 pub fn find_element_data_names_32(
@@ -862,7 +862,7 @@ fn is_id_list(buf: &[u8], at: usize, count: usize, declared: &crate::elem_table:
 /// starts in `buf[start..start + ELEMENT_DATA_NAME_WINDOW]`. With
 /// `own_data_only`, it starts before the next element's data header and has
 /// more than one unit. So it does once a list of ids of `declared` is passed
-/// over ([`is_id_list`]).
+/// over (`is_id_list`).
 fn first_framed_name(
     buf: &[u8],
     start: usize,
