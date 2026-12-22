@@ -151,6 +151,7 @@ real      railing_type                     corpus=project
 real      re15_geometry_invariants         corpus=project
 real      re19_door_window_wall_negative   corpus=project
 real      reference_values                 corpus=project
+real      reinforcing_bars                 corpus=sample-projects
 real      revit_global_ids                 corpus=project
 real      revit_property_sets              corpus=project local=nordic_office_fire_exit_is_revits_in_identity_data
 real      rooms_floors_from_records_only   corpus=samples

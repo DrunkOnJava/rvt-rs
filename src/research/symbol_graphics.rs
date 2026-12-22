@@ -698,7 +698,7 @@ fn vector(value: &Fv) -> Option<[f64; 3]> {
 }
 
 /// `m_Trf`: `m_3x3` rows and `m_or`.
-fn transform(value: &Fv) -> Option<Transform> {
+pub(crate) fn transform(value: &Fv) -> Option<Transform> {
     let rows = value["m_3x3"].as_array()?;
     if rows.len() != 3 {
         return None;
@@ -723,7 +723,7 @@ fn multiply(a: &Transform, b: &Transform) -> Transform {
     out
 }
 
-fn apply(m: &Transform, p: [f64; 3]) -> [f64; 3] {
+pub(crate) fn apply(m: &Transform, p: [f64; 3]) -> [f64; 3] {
     let mut out = [0.0; 3];
     for (i, value) in out.iter_mut().enumerate() {
         *value = m[i][0] * p[0] + m[i][1] * p[1] + m[i][2] * p[2] + m[i][3];

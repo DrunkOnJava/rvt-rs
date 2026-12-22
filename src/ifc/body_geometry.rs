@@ -1276,6 +1276,119 @@ fn swept_mesh(
     (!mesh.is_empty()).then_some(mesh)
 }
 
+/// How many sides a swept disk is drawn with.
+const DISK_SIDES: u32 = 8;
+
+/// The most a swept disk's arc turns between two of the rings it is drawn with.
+const DISK_ARC_STEP: f64 = std::f64::consts::PI / 12.0;
+
+/// The points after `from` of the arc from it through `middle` to `to`, at most
+/// [`DISK_ARC_STEP`] apart; `None` where the three are on one line.
+fn arc_points(from: [f64; 3], middle: [f64; 3], to: [f64; 3]) -> Option<Vec<[f64; 3]>> {
+    let (u, v) = (sub(middle, from), sub(to, from));
+    let normal = cross3(u, v);
+    let square = dot(normal, normal);
+    let axis = unit(normal)?;
+    // The circle's centre from `from`, by its two chords.
+    let (a, b) = (cross3(v, normal), cross3(normal, u));
+    let (uu, vv) = (dot(u, u), dot(v, v));
+    let to_centre: [f64; 3] = std::array::from_fn(|i| (uu * a[i] + vv * b[i]) / (2.0 * square));
+    let centre: [f64; 3] = std::array::from_fn(|i| from[i] + to_centre[i]);
+    let x = sub(from, centre);
+    let y = cross3(axis, x);
+    let end = sub(to, centre);
+    // From `from` through `middle` to `to` is the positive way about `axis`.
+    let turn = dot(end, y)
+        .atan2(dot(end, x))
+        .rem_euclid(std::f64::consts::TAU);
+    let steps = (turn / DISK_ARC_STEP).ceil().max(1.0);
+    if !steps.is_finite() {
+        return None;
+    }
+    let mut points: Vec<[f64; 3]> = (1..steps as u32)
+        .map(|step| {
+            let (sin, cos) = (turn * f64::from(step) / steps).sin_cos();
+            std::array::from_fn(|i| centre[i] + cos * x[i] + sin * y[i])
+        })
+        .collect();
+    points.push(to);
+    Some(points)
+}
+
+/// A disk swept along lines and arcs, as `IfcSweptDiskSolid` does, drawn with
+/// [`DISK_SIDES`] sides that meet in the plane halfway between two pieces.
+fn swept_disk_mesh(
+    points: &[[f64; 3]],
+    segments: &[super::entities::CurveSegment],
+    radius: f64,
+) -> Option<Mesh> {
+    use super::entities::CurveSegment;
+    if !(radius.is_finite() && radius > 0.0) || !points.iter().flatten().all(|v| v.is_finite()) {
+        return None;
+    }
+    let point = |index: usize| points.get(index).copied();
+    let mut path: Vec<[f64; 3]> = Vec::new();
+    for segment in segments {
+        let (from, rest) = match *segment {
+            CurveSegment::Line([from, to]) => (from, vec![point(to)?]),
+            CurveSegment::Arc([from, middle, to]) => {
+                let (middle, to) = (point(middle)?, point(to)?);
+                let rest = arc_points(point(from)?, middle, to);
+                (from, rest.unwrap_or_else(|| vec![to]))
+            }
+        };
+        if path.is_empty() {
+            path.push(point(from)?);
+        }
+        path.extend(rest);
+    }
+    path.dedup_by(|b, a| dot(sub(*b, *a), sub(*b, *a)) < 1e-18);
+    let ways: Vec<[f64; 3]> = path
+        .windows(2)
+        .map(|pair| unit(sub(pair[1], pair[0])))
+        .collect::<Option<_>>()?;
+    let (first, last) = (*ways.first()?, *ways.last()?);
+    let across =
+        unit(cross3(first, [0.0, 0.0, 1.0])).or_else(|| unit(cross3(first, [1.0, 0.0, 0.0])))?;
+    let up = cross3(first, across);
+    let mut ring: Vec<[f64; 3]> = (0..DISK_SIDES)
+        .map(|side| {
+            let angle = std::f64::consts::TAU * f64::from(side) / f64::from(DISK_SIDES);
+            let (sin, cos) = angle.sin_cos();
+            std::array::from_fn(|i| path[0][i] + radius * (cos * across[i] + sin * up[i]))
+        })
+        .collect();
+    let mut mesh = Mesh {
+        vertices: ring.clone(),
+        triangles: (2..DISK_SIDES).map(|side| [0, side, side - 1]).collect(),
+    };
+    for (index, way) in ways.iter().enumerate() {
+        let next = ways.get(index + 1).copied().unwrap_or(last);
+        let halfway: [f64; 3] = std::array::from_fn(|i| way[i] + next[i]);
+        // A piece that turns back on itself has no halfway plane: its end is square.
+        let plane = unit(halfway)
+            .filter(|plane| dot(*plane, *way) > 0.1)
+            .unwrap_or(*way);
+        let end = path[index + 1];
+        for corner in &mut ring {
+            let along = dot(sub(end, *corner), plane) / dot(*way, plane);
+            *corner = std::array::from_fn(|i| corner[i] + along * way[i]);
+        }
+        let below = u32::try_from(mesh.vertices.len()).ok()? - DISK_SIDES;
+        mesh.vertices.extend(&ring);
+        for side in 0..DISK_SIDES {
+            let beside = (side + 1) % DISK_SIDES;
+            let (a, b) = (below + side, below + beside);
+            mesh.triangles.push([a, b, b + DISK_SIDES]);
+            mesh.triangles.push([a, b + DISK_SIDES, a + DISK_SIDES]);
+        }
+    }
+    let top = u32::try_from(mesh.vertices.len()).ok()? - DISK_SIDES;
+    mesh.triangles
+        .extend((2..DISK_SIDES).map(|side| [top, top + side - 1, top + side]));
+    Some(mesh)
+}
+
 /// A profile extruded along the Z axis of its own placement, as
 /// `IfcExtrudedAreaSolid` with an `IfcAxis2Placement3D` does: X is the
 /// reference direction projected off the axis, Y is the axis crossed with
@@ -1466,6 +1579,11 @@ pub fn solid_mesh(shape: &SolidShape) -> Option<Mesh> {
             }
             Some(mesh)
         }
+        SolidShape::SweptDisk {
+            points_feet,
+            segments,
+            radius_feet,
+        } => swept_disk_mesh(points_feet, segments, *radius_feet),
         SolidShape::Compound(items) => {
             let mut meshes = items.iter().filter_map(solid_mesh);
             let mut mesh = meshes.next()?;
