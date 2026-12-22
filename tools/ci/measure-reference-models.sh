@@ -489,9 +489,10 @@ model_tasks() { # name rvt ref
       wanted "$s" || continue
       [ "$s" = ports_vs_ifc ] && wanted schema && continue
       case "$s" in
-        # These three mesh the same bodies of the same two files, so they run
-        # one after the other as one task and the later ones read what the
-        # first meshed.
+        # These three mesh the bodies of the same two files, so they run one
+        # after the other as one task, never beside each other: each needs much of
+        # the runner's memory. The second reads what the first meshed; the third
+        # meshes every body itself, a few at a time.
         mesh_bodies_vs_ifc | saved_meshes_vs_ifc | bodies_by_class_vs_ifc) meshes=1 ;;
         layer_sets_vs_ifc | wall_heights_vs_ifc | door_bodies_vs_ifc) echo "2 ifc:$s" ;;
         *) echo "1 ifc:$s" ;;
