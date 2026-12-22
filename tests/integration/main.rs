@@ -13,6 +13,8 @@ mod arc_wall_corpus;
 mod assemblies;
 #[path = "../beam_ends.rs"]
 mod beam_ends;
+#[path = "../beam_levels_before_2024.rs"]
+mod beam_levels_before_2024;
 #[path = "../binary_inventory.rs"]
 mod binary_inventory;
 #[path = "../category_type_phase.rs"]
@@ -43,6 +45,8 @@ mod curtain_walls;
 mod cut_short_files;
 #[path = "../design_options.rs"]
 mod design_options;
+#[path = "../door_operations.rs"]
+mod door_operations;
 #[path = "../door_overall_sizes.rs"]
 mod door_overall_sizes;
 #[path = "../door_type_global_ids.rs"]

@@ -380,6 +380,20 @@ pub enum IfcEntity {
         /// where the file's release is one whose are known.
         global_id_key: Option<String>,
     },
+    /// An HVAC zone (RE-541): the Revit zone element `id`, named `name`, grouping the
+    /// `IfcSpace`s at `spaces` (indices into `IfcModel::entities`). Written as an
+    /// `IfcZone` with its `Pset_ZoneCommon` and `Pset_AirSideSystemInformation`, and an
+    /// `IfcRelAssignsToGroup`.
+    Zone {
+        id: u32,
+        name: String,
+        spaces: Vec<usize>,
+    },
+    /// Which way doors open (RE-542): the index of each into `IfcModel::entities`, with a
+    /// value of IFC4's `IfcDoorTypeOperationEnum`. The writer gives it to the
+    /// `IfcDoorType` whose doors all have it. A door has none of its own, as in the
+    /// exports of Revit 2026: IFC4 keeps it for a door without a type.
+    DoorOperations { operations: Vec<(usize, String)> },
 }
 
 /// One line of an [`IfcEntity::Grid`], written as an `IfcGridAxis`.

@@ -69,7 +69,7 @@ and bounding box (RE-81), curtain walls with their parts under them on 2015 to 2
 window hosts (RE-85), pipes' types, cylinders and ports on 2015 to 2027 (RE-370), ducts' types, lines, sections and ports and ports' systems on 2015 to 2027 (RE-371), each element's Phase Created on 2015 to 2023 (RE-368), each element's Level parameters on 2015 to 2023 (RE-369), room outlines
 (RE-102) with their numbers and names (RE-117, which names every
 release's rooms), Levels with the storey each element sits on (RE-107;
-beams by the Level at their top, RE-119), and
+beams by their Reference Level, RE-544), and
 family instances' family and type names, with their IFC type objects
 (RE-109, RE-110), walls', floors' and roofs' types and layers
 (RE-111, RE-112), family instances' materials (RE-113), and walls' and
@@ -1429,7 +1429,8 @@ its own record (RE-240) are written on Revit 2024 only; the wall that embeds a
 curtain wall is drawn from its saved mesh on 2024 to 2027, since the records of
 2023 name no embed step (RE-340); and a shaft's cut takes only the outlines
 drawn from sketch lines, as RE-99 measured. A beam's storey at its record box's
-top (RE-119), a pipe from its own record (RE-370), a door's origin from its
+top (RE-119; since RE-544 only where no record of it names its Reference Level),
+a pipe from its own record (RE-370), a door's origin from its
 stored transform (RE-361) and a railing's type from its payload (RE-66) keep
 their range, each held to the project's 2024 save on the releases the corpora
 have a file of; RE-119 and RE-370 still run on releases no file measures, the
@@ -1573,6 +1574,23 @@ from its own native record where its element record names none, whatever its cat
 RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elements gain
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
+
+**RE-542 (2026-12-22)** gives a door type the `OperationType` Revit's export gives it, such
+as `SINGLE_SWING_LEFT`. rvt-rs wrote `NOTDEFINED` on every one. In ten files with
+Revit's exports all 859 doors whose operation those say have it, and none has one they
+don't say. Whole turns and double doors that swing both ways are left `NOTDEFINED`, since
+no export at hand holds one (`reports/element-framing/RE-542-door-operations.md`).
+
+**RE-541 (2026-12-22)** writes each HVAC zone as an `IfcZone` that groups its MEP spaces.
+On `rme_basic` and `rme_advanced` all 51 zones of each have Revit's GlobalId, name, spaces
+and property values. Both are one building. Revit 2027 keeps its zones another way, and
+none is written there
+(`reports/element-framing/RE-541-hvac-zones.md`, `docs/one-project-rules.md`).
+
+**RE-540 (2026-12-22)** gives an element the GlobalId it stores itself, as Revit's export
+does, unless an element of a lower id has it. On three disciplines of Snowdon Towers (local
+only) 121 split pipes, ducts and conduits had another, and now all 11,464 elements have
+Revit's. Revit 2024 and later (`reports/element-framing/RE-540-stored-global-ids.md`).
 
 **RE-539 (2026-12-22)** gives each storey the grid lines that cross it, as an `IfcGrid`
 with Revit's sets of axes and Revit's GlobalId; rvt-rs wrote none. In every IFC4 export at
