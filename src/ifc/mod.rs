@@ -3277,10 +3277,7 @@ fn attach_family_instance_ports(
             continue;
         }
         if let Some(calculation) = read.segments.get(&(u64::from(*id), *index)) {
-            // An Exhaust Air connector is SOURCEANDSINK (RE-371).
-            if calculation.system_type == Some(crate::native_connectors::EXHAUST_AIR) {
-                *flow_direction = Some("SOURCEANDSINK".to_string());
-            } else if let Some(direction) = calculation.direction {
+            if let Some(direction) = calculation.direction {
                 *flow_direction =
                     crate::native_connectors::flow_direction_of(direction).map(str::to_string);
             }
@@ -3403,7 +3400,8 @@ fn attach_family_instance_ports(
             b_index,
         });
     }
-    apply_partner_directions(entities);
+    let segments = read.segments.keys().copied().collect();
+    apply_partner_directions(entities, &segments);
     apply_partner_systems(entities);
 }
 
@@ -3472,13 +3470,18 @@ fn apply_partner_systems(entities: &mut [entities::IfcEntity]) {
 /// port as their 2025 saves do.
 const PORT_PLACEMENT_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
 
-/// Two joined duct or pipe connectors have one flow between them, and the element
-/// with the lower ElementId decides it (RE-533). revit-ifc writes a join from
-/// whichever of its two elements it exports first, by that element's own
-/// `Connector.Direction`: an `InPort` and an `OutPort`, or `SOURCEANDSINK` on both
-/// where it is bidirectional. It exports elements in the order of their ids. Where
-/// the first one's direction is not read, the other's stands.
-fn apply_partner_directions(entities: &mut [entities::IfcEntity]) {
+/// Two joined duct or pipe connectors have one flow between them (RE-533). revit-ifc
+/// writes a join from whichever of its two elements it exports first, by that
+/// element's own `Connector.Direction`: an `InPort` and an `OutPort`, or
+/// `SOURCEANDSINK` on both where it is bidirectional. It exports elements in the
+/// order of their ids, so the one with the lower ElementId decides, but where a
+/// duct's or pipe's end (`segments`) has a direction: that one stands against the
+/// direction a terminal's family names, as on 34 of the 35 joins where the two
+/// differ. Where the first one's direction is not read, the other's stands.
+fn apply_partner_directions(
+    entities: &mut [entities::IfcEntity],
+    segments: &std::collections::BTreeSet<(u64, u32)>,
+) {
     type Connector = (u32, u32);
     let flows = |kind: Option<&str>| matches!(kind, Some("DUCT" | "PIPE"));
     let mut own: std::collections::BTreeMap<Connector, Option<String>> =
@@ -3516,7 +3519,15 @@ fn apply_partner_directions(entities: &mut [entities::IfcEntity]) {
             continue;
         };
         let (a, b) = ((*a_id, *a_index), (*b_id, *b_index));
-        let (first, second) = (a.min(b), a.max(b));
+        let directed = |end: Connector| {
+            segments.contains(&(u64::from(end.0), end.1))
+                && matches!(own.get(&end), Some(Some(flow)) if flow != "SOURCEANDSINK")
+        };
+        let (first, second) = match (directed(a), directed(b)) {
+            (true, false) => (a, b),
+            (false, true) => (b, a),
+            _ => (a.min(b), a.max(b)),
+        };
         let (Some(of_first), Some(of_second)) = (own.get(&first), own.get(&second)) else {
             continue;
         };
