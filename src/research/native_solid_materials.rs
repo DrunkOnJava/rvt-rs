@@ -208,7 +208,7 @@ pub fn family_instances(
     }
     let options = Options {
         selected_ids: elements.clone(),
-        graph_fields: Some(|_| Some(&[])),
+        graph_fields: Some(|_| Some(&["m_id"])),
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
@@ -249,7 +249,7 @@ pub fn structural_materials(
     };
     let options = |selected_ids: BTreeSet<u64>| Options {
         selected_ids,
-        graph_fields: Some(|_| Some(&["m_params", "m_masterSymbolId"])),
+        graph_fields: Some(|_| Some(&["m_id", "m_params", "m_masterSymbolId"])),
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
@@ -291,7 +291,7 @@ pub fn a_system_has_a_material(rf: &mut RevitFile) -> anyhow::Result<bool> {
         selected_classes: ["RbsPipingSystemType", "RbsHvacSystemType"]
             .map(str::to_string)
             .into(),
-        graph_fields: Some(|_| Some(&["m_materialId"])),
+        graph_fields: Some(|_| Some(&["m_id", "m_materialId"])),
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
@@ -359,7 +359,7 @@ pub fn solid_materials(
     let options = Options {
         selected_ids: elements.clone(),
         channels: BTreeSet::from([GRAPHICS]),
-        graph_fields: Some(|_| Some(&["m_symbolId"])),
+        graph_fields: Some(|_| Some(&["m_id", "m_symbolId"])),
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
