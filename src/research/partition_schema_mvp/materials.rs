@@ -490,24 +490,27 @@ pub(super) fn attach_own_parameter_materials(
         let Some(replaced) = element.id.and_then(|id| replaced.get(&u64::from(id))) else {
             continue;
         };
-        let mut names: Vec<String> = element
-            .fields
+        // Every one from the type's list, so that one replacement isn't replaced again.
+        let by_name: BTreeMap<String, _> = replaced
             .iter()
-            .filter_map(|(field, value)| match value {
-                InstanceField::String(name) if field == TYPE_MATERIAL_FIELD => Some(name.clone()),
-                _ => None,
-            })
+            .filter_map(|(material, replacement)| Some((name(material)?, replacement)))
             .collect();
-        for (material, replacement) in replaced {
-            let Some(at) = name(material).and_then(|of| names.iter().position(|n| *n == of)) else {
+        let mut names: Vec<String> = Vec::new();
+        for (field, value) in &element.fields {
+            let InstanceField::String(of_type) = value else {
                 continue;
             };
-            if !replacement.kept {
-                names.remove(at);
+            if field != TYPE_MATERIAL_FIELD {
+                continue;
             }
-            for own in replacement.own.iter().filter_map(name) {
-                if !names.contains(&own) {
-                    names.push(own);
+            let (kept, own) = match by_name.get(of_type) {
+                Some(replacement) => (replacement.kept, Some(&replacement.own)),
+                None => (true, None),
+            };
+            let own = own.into_iter().flatten().filter_map(name);
+            for drawn in kept.then(|| of_type.clone()).into_iter().chain(own) {
+                if !names.contains(&drawn) {
+                    names.push(drawn);
                 }
             }
         }
