@@ -1315,19 +1315,21 @@ fn attach_impl(
                 }
             }
             // What describes a body that is no longer the outline block or the
-            // box: where its outline came from and why its shape was not drawn.
+            // box: where its outline came from and why its shape was not drawn. An
+            // uneven room keeps it, as the room schedule reads its area from it.
             let wall = matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE");
             set.properties.retain(|property| {
                 if wall && BUILT_WALL_PROPERTIES.contains(&property.name.as_str()) {
                     return false;
                 }
-                !matches!(
-                    property.name.as_str(),
-                    "ProfileSource"
-                        | "ProfileVertexCount"
-                        | "ProfileVoidCount"
-                        | SLAB_SHAPE_REFUSAL_PROPERTY
-                )
+                outlined
+                    || !matches!(
+                        property.name.as_str(),
+                        "ProfileSource"
+                            | "ProfileVertexCount"
+                            | "ProfileVoidCount"
+                            | SLAB_SHAPE_REFUSAL_PROPERTY
+                    )
             });
             Ok(())
         },
