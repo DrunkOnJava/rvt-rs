@@ -56,6 +56,6 @@ FULLRUN
 
 ## 5. What is left
 
-- **`rst_basic` has no storey.** None of its Levels is a building storey, and Revit's exports of it hold no `IfcBuilding` either: everything is in the `IfcSite`. rvt-rs writes a building and puts it all there. That is so for every element of the file, not only these.
+- **`rst_basic` has no storey.** None of its Levels is a building storey, and Revit's exports of it hold no `IfcBuilding` either: everything is in the `IfcSite`. revit-ifc's source at versions 24.3.40 and 26.5.20.12 says so in as many words, and its current source writes the building again (`Exporter.cs`, CLEANROOM.md source 5). rvt-rs writes the building, as the current source does. That is so for every element of the file, not only these.
 - **A beam system that holds no exported beam** isn't written.
 - **The family's name in other languages** needs an export from a Revit in that language.
