@@ -10,11 +10,13 @@
 //! So where the mesh of a one-layer wall is one closed piece, between the two
 //! faces of the wall's own box ([`read`]):
 //!
-//! - **A mesh with upright sides and straight ends** stands a wall drawn as a
-//!   plain box where the mesh does: each end on the mesh's end face, square or
-//!   slanted, and its base and top at the mesh's. An end moves only where the
-//!   mesh ends in one whole face, over the wall's full thickness and height. One
-//!   that is cut away over a part of its height would be drawn too long.
+//! - **A mesh with upright sides and straight ends** stands the wall where the
+//!   mesh does: each end on the mesh's end face, square or slanted, and its base
+//!   and top at the mesh's. An end moves only where the mesh ends in one whole
+//!   face, over the wall's full thickness and height. One that is cut away over a
+//!   part of its height would be drawn too long. A wall drawn with a step in its
+//!   top or its base loses it, unless an opening is written in it and the mesh's
+//!   own top and base are not whole.
 //! - **Any other mesh** that is not the body drawn (a sloped top, a stepped end,
 //!   a hole nothing explains) is the wall's body, and on Revit 2023 to 2025 the
 //!   wall is drawn from it. So is a wall whose body is right but in several
@@ -36,7 +38,9 @@ use super::export_content::{
     WALL_BASE_REFUSAL_PROPERTY, WALL_CENTRELINE_BODY_SOURCE, WALL_END_REFUSAL_PROPERTY,
 };
 use super::mesh_wall_quantities::{Triangle, one_piece_volume, oriented};
-use super::saved_meshes::{BODY_ENDS_SOURCE_PROPERTY, SAVED_MESH_BODY_SOURCE};
+use super::saved_meshes::{
+    BODY_ENDS_SOURCE_PROPERTY, BUILT_WALL_PROPERTIES, SAVED_MESH_BODY_SOURCE,
+};
 use crate::element_record_wall_joins::WALL_BODY_JOIN_TRIMMED;
 use crate::native_saved_mesh::Primitive;
 use crate::vector_math::{cross, dot, sub};
@@ -74,6 +78,9 @@ pub(super) struct WallPrism {
     start: [f64; 2],
     end: [f64; 2],
     heights: [f64; 2],
+    /// Whether the mesh's base and its top each cover the wall's whole plan, so
+    /// that no part of it stands higher or lower.
+    level: bool,
 }
 
 impl WallPrism {
@@ -190,12 +197,15 @@ fn span(values: impl Iterator<Item = f64>) -> (f64, f64) {
 
 /// What the saved mesh `primitives` of the wall at `index` says of the body it
 /// is drawn as (see the module's documentation): none where the mesh cannot
-/// say, or is that body. `opened` says that an opening is written in the wall.
+/// say, or is that body. `opened` says that an opening is written in the wall,
+/// and `whole` that Revit writes the mesh of any such wall as its body, so that
+/// one drawn with a step or a cut follows its mesh too.
 pub(super) fn read(
     model: &IfcModel,
     index: usize,
     primitives: &[Primitive],
     opened: bool,
+    whole: bool,
 ) -> Option<WallMesh> {
     let wall = WallBox::of(model, index)?;
     let mut triangles: Vec<Triangle> = Vec::new();
@@ -208,8 +218,13 @@ pub(super) fn read(
     if !same(right, -wall.half_width) || !same(left, wall.half_width) {
         return None;
     }
-    let stands = prism(&wall, &triangles).filter(|_| wall.plain);
-    if opened && stands.as_ref().is_none_or(|found| found.is_box(&wall)) {
+    // The mesh of a wall an opening is written in is less what that takes, so its
+    // volume can't show a step in the wall's top or base: where the wall is drawn
+    // with one, the mesh's own must be level.
+    let stands =
+        prism(&wall, &triangles).filter(|found| wall.plain || (whole && (!opened || found.level)));
+    let drawn = |found: &WallPrism| wall.plain && found.is_box(&wall);
+    if opened && stands.as_ref().is_none_or(drawn) {
         return None;
     }
     // Asked once the rest leaves something to say: it costs the most.
@@ -218,7 +233,7 @@ pub(super) fn read(
         // The mesh is less what its openings take, so its volume says nothing.
         Some(found) if opened => Some(WallMesh::Stands(found)),
         Some(found) if same_volume(found.volume(&wall), volume) => {
-            (!found.is_box(&wall)).then_some(WallMesh::Stands(found))
+            (!drawn(&found)).then_some(WallMesh::Stands(found))
         }
         _ => (!drawn_as(model, index, &wall, &triangles, volume)).then_some(WallMesh::Other),
     }
@@ -303,6 +318,7 @@ fn prism(wall: &WallBox, triangles: &[Triangle]) -> Option<WallPrism> {
     }
     let mut on_start = 0.0;
     let mut on_end = 0.0;
+    let (mut on_base, mut on_top) = (0.0, 0.0);
     for &(a, b, c) in triangles {
         let normal = cross(sub(b, a), sub(c, a));
         let doubled = dot(normal, normal).sqrt();
@@ -310,6 +326,11 @@ fn prism(wall: &WallBox, triangles: &[Triangle]) -> Option<WallPrism> {
         if rise > UPRIGHT_COSINE * doubled {
             if rise < LEVEL_COSINE * doubled {
                 return None;
+            }
+            if same(a[2], low) {
+                on_base += doubled / 2.0;
+            } else if same(a[2], high) {
+                on_top += doubled / 2.0;
             }
             continue;
         }
@@ -324,11 +345,14 @@ fn prism(wall: &WallBox, triangles: &[Triangle]) -> Option<WallPrism> {
         line == [boxed; 2]
             || held >= WHOLE_FACE * (line[1] - line[0]).hypot(2.0 * half) * (high - low)
     };
+    let along = (end[0] - start[0] + end[1] - start[1]) / 2.0;
+    let plan = WHOLE_FACE * along * 2.0 * half;
     (whole(start, -wall.half_length, on_start) && whole(end, wall.half_length, on_end)).then_some(
         WallPrism {
             start,
             end,
             heights,
+            level: on_base >= plan && on_top >= plan,
         },
     )
 }
@@ -339,7 +363,7 @@ fn prism(wall: &WallBox, triangles: &[Triangle]) -> Option<WallPrism> {
 /// quantities, which the mesh gives already (RE-388).
 pub(super) fn stand(model: &mut IfcModel, found: &[(usize, WallPrism)]) {
     for (index, stands) in found {
-        let Some(wall) = WallBox::of(model, *index).filter(|wall| wall.plain) else {
+        let Some(wall) = WallBox::of(model, *index) else {
             continue;
         };
         let Some(IfcEntity::BuildingElement {
@@ -364,6 +388,7 @@ pub(super) fn stand(model: &mut IfcModel, found: &[(usize, WallPrism)]) {
         if base == 0.0 {
             body.height_feet = top;
             body.profile_override = outline;
+            *solid_shape = None;
         } else {
             *solid_shape = Some(SolidShape::PlacedExtrusion {
                 profile: outline.unwrap_or(ProfileDef::Rectangle {
@@ -377,10 +402,11 @@ pub(super) fn stand(model: &mut IfcModel, found: &[(usize, WallPrism)]) {
             });
         }
         // Why the box kept its ends or its base no longer holds: the mesh gives
-        // both.
+        // both. Nor does what a body that was no plain box was cut at.
         own.properties.retain(|property| {
             property.name != WALL_END_REFUSAL_PROPERTY
                 && property.name != WALL_BASE_REFUSAL_PROPERTY
+                && (wall.plain || !BUILT_WALL_PROPERTIES.contains(&property.name.as_str()))
         });
         own.properties.push(Property {
             name: BODY_ENDS_SOURCE_PROPERTY.into(),
