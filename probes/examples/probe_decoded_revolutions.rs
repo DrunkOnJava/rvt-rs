@@ -194,6 +194,17 @@ fn curve_json(curve: &Curve) -> Value {
         } => {
             json!({"kind":"arc", "center":center,"x_axis":x_axis,"y_axis":y_axis,"radius":radius,"start":start,"end":end})
         }
+        Curve::Ellipse {
+            center,
+            x_axis,
+            y_axis,
+            x_len,
+            y_len,
+            start,
+            end,
+        } => {
+            json!({"kind":"ellipse", "center":center,"x_axis":x_axis,"y_axis":y_axis,"x_len":x_len,"y_len":y_len,"start":start,"end":end})
+        }
     }
 }
 

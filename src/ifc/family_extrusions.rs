@@ -82,6 +82,8 @@ const SURFACE_TOLERANCE: f64 = 1.1e-3;
 /// IfcOpenShell three collinear points for an arc. Five micrometres is
 /// 1.6e-5 ft.
 const FLAT_ARC_SAGITTA: f64 = 1.6e-5;
+/// The most chords one ellipse of a profile is written as.
+const MAX_ELLIPSE_CHORDS: usize = 4_096;
 
 /// What [`attach`] did. Every instance drawn from a saved mesh is counted
 /// once: `candidates = replaced + not_rebuilt + unplaced + unchecked +
@@ -339,6 +341,35 @@ pub(super) fn indexed_curve(
                     } else {
                         CurveSegment::Arc([current, middle, last])
                     });
+                    current = last;
+                }
+            }
+            // IFC4's indexed poly curve has no elliptical segment: an ellipse
+            // is written as chords none deeper than `FLAT_ARC_SAGITTA`, the
+            // depth below which an arc is written as a chord. A chord over a
+            // parameter step `h` lies at most `h^2 / 8` times the larger
+            // semi-axis from the ellipse.
+            Curve::Ellipse {
+                x_len,
+                y_len,
+                start,
+                end,
+                ..
+            } => {
+                let per_radian = (x_len.max(*y_len) / (8.0 * FLAT_ARC_SAGITTA)).sqrt();
+                let chords = ((end - start).abs() * per_radian).ceil();
+                if !chords.is_finite() || chords > MAX_ELLIPSE_CHORDS as f64 {
+                    return None;
+                }
+                let chords = (chords as usize).max(2);
+                for k in 1..=chords {
+                    let last = if closes && k == chords {
+                        0
+                    } else {
+                        points.push(mirrored(curve.point_at(k as f64 / chords as f64)));
+                        points.len() - 1
+                    };
+                    segments.push(CurveSegment::Line([current, last]));
                     current = last;
                 }
             }
