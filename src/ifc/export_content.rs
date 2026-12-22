@@ -1074,25 +1074,28 @@ pub fn append_typed_production_elements(
                 // A value that is no enumerator is left unset: what Revit writes
                 // for one is not measured.
                 // #1713: roofs, stairs, stair flights and proxies the same way, each
-                // on the releases `NOTDEFINED_DEFAULTS` gives it.
-                (decoded.fields.iter().any(|(name, value)| match value {
-                    InstanceField::Integer { value, .. }
-                        if name == crate::partition_schema_mvp::FURNITURE_RELEASE_FIELD =>
-                    {
-                        u32::try_from(*value).is_ok_and(|release| {
-                            crate::partition_schema_mvp::NOTDEFINED_DEFAULTS.iter().any(
-                                |(entity, releases)| {
-                                    *entity == effective.ifc_type && releases.contains(&release)
-                                },
-                            )
-                        })
-                    }
-                    _ => false,
-                }) && !decoded.fields.iter().any(|(name, value)| {
-                    matches!(value, InstanceField::String(text)
+                // on the releases `NOTDEFINED_DEFAULTS` gives it. A toposolid's
+                // mapping has a default of its own, `TERRAIN` (RE-524).
+                (effective.predefined_type.is_none()
+                    && decoded.fields.iter().any(|(name, value)| match value {
+                        InstanceField::Integer { value, .. }
+                            if name == crate::partition_schema_mvp::FURNITURE_RELEASE_FIELD =>
+                        {
+                            u32::try_from(*value).is_ok_and(|release| {
+                                crate::partition_schema_mvp::NOTDEFINED_DEFAULTS.iter().any(
+                                    |(entity, releases)| {
+                                        *entity == effective.ifc_type && releases.contains(&release)
+                                    },
+                                )
+                            })
+                        }
+                        _ => false,
+                    })
+                    && !decoded.fields.iter().any(|(name, value)| {
+                        matches!(value, InstanceField::String(text)
                             if name == crate::partition_schema_mvp::IFC_PREDEFINED_TYPE_FIELD
                                 && !text.trim().is_empty())
-                }))
+                    }))
                 .then_some("NOTDEFINED")
             })
             .or(effective.predefined_type);
@@ -1150,11 +1153,16 @@ pub fn append_typed_production_elements(
             })
         })
         .flatten();
+        // RE-524: a sub-division of a toposolid has no type, and Revit's export
+        // refers to it by what it is.
+        let sub_division = (decoded.class == "Toposolid" && own_name.is_some())
+            .then(|| crate::partition_schema_mvp::SUB_DIVISION_NAME.to_string());
         let reference_type = family_and_type(&decoded)
             .filter(|_| own_name.is_none() && !opening_only)
             .map(|(_, type_name)| type_name)
             .or(duct_type)
-            .or(run_type);
+            .or(run_type)
+            .or(sub_division);
         let name = match (
             own_name,
             decoded.id,

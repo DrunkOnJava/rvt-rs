@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Fail when the saved-graphics field list and the readers it serves differ (#1694).
 
-`SAVED_GRAPHICS_FIELDS` (src/research/native_saved_scene.rs) names the only
-fields of a graphics record's objects that the saved-graphics pass builds. A
+The field lists in src/research/native_saved_scene.rs name the fields of
+a graphics record's objects that the saved-graphics pass builds. A
 reader that takes a field the list does not name reads it as absent, and no
 export need show it (a route no model exercises, the pre-2023 one, never
 does). So the names are checked here: every `"m_..."` string literal of the
@@ -40,16 +40,20 @@ READERS = (
 # its identity (src/research/native_document.rs).
 DECODE_READS = {"m_id"}
 NAME = re.compile(r'"(m_[A-Za-z0-9_]+)"')
-CONSTANT = re.compile(r"pub const SAVED_GRAPHICS_FIELDS: &\[&str\] = &\[(.*?)\];", re.S)
+CONSTANT = re.compile(
+    r"(?:pub )?const (SAVED_GRAPHICS_FIELDS|SAVED_RENDERED_ASSET_FIELDS): &\[&str\] = &\[(.*?)\];", re.S
+)
 
 
 def main():
     root = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(".")
     scene = (root / LIST_MODULE).read_text()
-    constant = CONSTANT.search(scene)
-    if constant is None:
-        raise SystemExit(f"{LIST_MODULE}: no SAVED_GRAPHICS_FIELDS constant")
-    listed = set(NAME.findall(constant.group(1)))
+    fields = {name: set(NAME.findall(body)) for name, body in CONSTANT.findall(scene)}
+    if set(fields) != {"SAVED_GRAPHICS_FIELDS", "SAVED_RENDERED_ASSET_FIELDS"}:
+        raise SystemExit(f"{LIST_MODULE}: missing saved-graphics field projection")
+    if fields["SAVED_GRAPHICS_FIELDS"] & fields["SAVED_RENDERED_ASSET_FIELDS"]:
+        raise SystemExit(f"{LIST_MODULE}: overlapping saved-graphics fields")
+    listed = set.union(*fields.values())
     read = {}
     for path in READERS:
         text = (root / path).read_text()
