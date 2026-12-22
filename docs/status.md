@@ -1532,6 +1532,13 @@ names a linked model among what bounds it is left out, as Revit's exports leave 
 (`element_record_space_bounded_by_link`)
 (`reports/element-framing/RE-528-mep-spaces.md`).
 
+**RE-554 (2026-12-22)** writes the opening of every curtain wall embedded in a wall, as
+long as in Revit's export. It reaches as far as the curtain wall's own line, or as its
+panels and mullions where it's cut back at another wall. Before, one was written only
+where the curtain wall lay half a foot inside its wall and no other wall stood beside it,
+85 of the 294 on the BIM4LCA offices, and the other walls were drawn closed
+(`reports/element-framing/RE-554-curtain-wall-openings.md`).
+
 **RE-553 (2026-12-22)** puts an element that's on no Level, such as a ramp, a wall
 foundation, a skylight or a balcony, on the building storey at or below its bottom, or up
 to 0.33 ft above it, and where there's none on the lowest. 281 elements of 19 projects are

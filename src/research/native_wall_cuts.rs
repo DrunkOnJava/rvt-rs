@@ -23,10 +23,7 @@
 
 use crate::graph_value::Fv;
 use crate::native_json::{finite_triple, identifier_i64};
-use crate::{
-    RevitFile, native_document, native_saved_mesh::face, native_saved_mesh::pointer,
-    partition_element_records as per,
-};
+use crate::{RevitFile, native_document, native_saved_mesh::face, native_saved_mesh::pointer};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// An ElementId field in either shape the schema saves it: `m_id64` from
@@ -432,41 +429,6 @@ pub fn wall_location_lines(
         Ok(())
     })?;
     Ok(out)
-}
-
-/// The model bounding box of each of `ids` as its partition element record
-/// gives it, `[min_x, min_y, min_z, max_x, max_y, max_z]` in feet: one for
-/// every copy of the record found, in partition order, since an element can
-/// be framed in several partitions. An id with no decodable record is left
-/// out.
-pub fn frame_boxes(rf: &mut RevitFile, ids: &BTreeSet<u64>) -> BTreeMap<u64, Vec<[f64; 6]>> {
-    let mut out: BTreeMap<u64, Vec<[f64; 6]>> = BTreeMap::new();
-    if ids.is_empty() {
-        return out;
-    }
-    let revit = rf.layout_release().unwrap_or(0);
-    let Some(marker) = per::file_bbox_marker(rf, revit) else {
-        return out;
-    };
-    for stream in rf.partition_stream_names() {
-        let Ok(inflated) = rf.inflated_partition(&stream) else {
-            continue;
-        };
-        let buf = inflated.bytes();
-        for span in per::partition_record_chain(buf, &marker) {
-            if !ids.contains(&span.element_id) {
-                continue;
-            }
-            if let Some(frame) =
-                per::decode_frame_as(&stream, buf, span.start, span.element_id as u32, &marker)
-            {
-                out.entry(span.element_id)
-                    .or_default()
-                    .push(frame.bbox_feet);
-            }
-        }
-    }
-    out
 }
 
 /// A 3 by 3 matrix as its rows.

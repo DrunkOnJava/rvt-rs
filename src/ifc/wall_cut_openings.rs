@@ -57,9 +57,6 @@ const DOOR_REACH_FEET: f64 = 0.25;
 /// below its base, feet. A curtain wall's opening passes both, as in Revit's
 /// exports.
 const HEIGHT_TOLERANCE_FEET: f64 = 0.05;
-/// How far apart the bottoms and the tops of two copies of an element's
-/// record box may lie for them to agree, feet.
-const COPY_TOLERANCE_FEET: f64 = 0.01;
 
 /// Why a step of a wall's record writes no opening, as the diagnostics
 /// count it (`exported.wall_cut_openings_left_out`).
@@ -85,7 +82,6 @@ pub(super) mod reason {
     pub const SHADOW_CUTOUT: &str = "shadow_cutout_step_not_read";
     pub const CABINET_FLAG: &str = "cabinet_cut_flag_not_set";
     pub const OUTSIDE_HEIGHT: &str = "opening_outside_wall_height";
-    pub const CURTAIN_COPIES: &str = "curtain_wall_record_copies_disagree";
     pub const DOOR_CUT_ELSEWHERE: &str = "door_cuts_a_wall_it_is_not_hosted_in_as_its_own";
     pub const CUTTER_NAMED_AGAIN: &str = "cutter_named_again_in_wall";
 }
@@ -163,18 +159,26 @@ impl Host {
     }
 }
 
-/// The box of an element's record where every copy of the record found has the
-/// same bottom and top to within [`COPY_TOLERANCE_FEET`]: the first.
-fn agreed_heights(copies: &[[f64; 6]]) -> Option<[f64; 6]> {
-    let first = *copies.first()?;
-    copies
+/// The bottom and the top of the box of an element's record, feet.
+fn record_heights(entity: &IfcEntity) -> Option<[f64; 2]> {
+    let IfcEntity::BuildingElement {
+        location_feet: Some(location),
+        property_set: Some(set),
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    let height = set
+        .properties
         .iter()
-        .all(|copy| {
-            [2, 5]
-                .iter()
-                .all(|&side| (copy[side] - first[side]).abs() <= COPY_TOLERANCE_FEET)
-        })
-        .then_some(first)
+        .find_map(|property| match property.value {
+            PropertyValue::LengthFeet(height) if property.name == "BoundingBoxHeight" => {
+                Some(height)
+            }
+            _ => None,
+        })?;
+    Some([location[2], location[2] + height])
 }
 
 /// Whether a wall's body is RE-320's stepped one, #1478's, cut along a sloped
@@ -448,11 +452,11 @@ fn curtain_ends(host: &Host, parts: &[CurtainPart], line: [[f64; 3]; 2]) -> [f64
 }
 
 /// A curtain wall embedded in the wall: along the wall as [`curtain_ends`] says,
-/// up as `record`, the box of its record, and across the wall the wall's band
-/// and half a foot more on each side.
+/// between the `heights` of its record, and across the wall the wall's band and
+/// half a foot more on each side.
 fn curtain_cut(
     host: &Host,
-    record: &[f64; 6],
+    heights: [f64; 2],
     parts: &[CurtainPart],
     line: [[f64; 3]; 2],
     curtain: usize,
@@ -463,14 +467,13 @@ fn curtain_cut(
     {
         return Err(reason::CURTAIN_NOT_IN_WALL);
     }
-    let (_, _, up) = host.ranges(record);
     Ok(Cut {
         along: curtain_ends(host, parts, line),
         left: [
             host.band[0] - CURTAIN_OVERRUN_FEET,
             host.band[1] + CURTAIN_OVERRUN_FEET,
         ],
-        up,
+        up: heights.map(|height| height - host.location[2]),
         recess: false,
         reference_from: curtain,
         quantities: true,
@@ -717,11 +720,6 @@ pub(super) fn attach_wall_cut_openings(
         .collect();
     let parts = curtain_parts(entities, &embedded);
     let lines = native_wall_cuts::wall_location_lines(rf, &framed).unwrap_or_default();
-    let frames = if framed.is_empty() {
-        BTreeMap::new()
-    } else {
-        native_wall_cuts::frame_boxes(rf, &framed)
-    };
     let rectangles = native_wall_cuts::rect_opening_boxes(rf, &rects).unwrap_or_default();
     let boxes = native_wall_cuts::instance_cut_boxes(rf, &placed).unwrap_or_default();
     let global_ids = crate::revit_global_ids::revit_global_ids(rf).unwrap_or_default();
@@ -777,17 +775,15 @@ pub(super) fn attach_wall_cut_openings(
                 WallCutKind::Embed if step.mirrors.is_some() => Err(reason::CURTAIN_SHADOW),
                 WallCutKind::Embed => match curtains.get(&step.cutter) {
                     Some(curtain) => {
-                        let record = match frames.get(&step.cutter) {
-                            Some(copies) => agreed_heights(copies).ok_or(reason::CURTAIN_COPIES),
-                            None => Err(reason::CURTAIN_BOX_NOT_READ),
-                        };
+                        let heights =
+                            record_heights(&entities[*curtain]).ok_or(reason::CURTAIN_BOX_NOT_READ);
                         let line = lines.get(&step.cutter).and_then(|line| line.ends);
-                        match (record, parts.get(curtain), line) {
+                        match (heights, parts.get(curtain), line) {
                             (Err(why), _, _) => Err(why),
                             (_, None, _) => Err(reason::CURTAIN_PARTS_NOT_READ),
                             (_, _, None) => Err(reason::CURTAIN_LINE_NOT_READ),
-                            (Ok(record), Some(parts), Some(line)) => {
-                                curtain_cut(host, &record, parts, line, *curtain)
+                            (Ok(heights), Some(parts), Some(line)) => {
+                                curtain_cut(host, heights, parts, line, *curtain)
                             }
                         }
                     }
