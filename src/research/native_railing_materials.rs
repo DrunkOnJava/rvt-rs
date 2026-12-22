@@ -1,17 +1,20 @@
 //! The materials a railing is drawn in, from the native records of its parts (RE-548).
 //!
-//! A `BaseRailing` names its type (`m_stairsRailingAttrId`) and the symbol that holds its
-//! shape (`m_baseRailingSymbolId`). Its materials are those of:
+//! A `BaseRailing` names its type (`m_stairsRailingAttrId`), the symbol that holds its shape
+//! (`m_baseRailingSymbolId`) and its top and hand rails (`m_continuousRailIds`). Its materials
+//! are those of the parts it has:
 //!
-//! - its rails, the `NonContinuousRailInfo` of the type (`m_materialId`), a rail that has none
-//!   being in its category's;
-//! - its top rail and hand rails, whose types the type names (`TopRailType`, `HandRailType`,
-//!   `m_materialId`);
-//! - the balusters, posts and panels placed in it: each `InstanceInfo` of the symbol names a
-//!   family type, whose material map (`m_geomTag2MaterialId`, RE-82) has them. The type's list
-//!   of balusters isn't it: a short railing may have room for none.
+//! - its other rails, the `NonContinuousRailInfo` of the type (`m_materialId`), a rail that
+//!   has none being in its category's;
+//! - its top rail and hand rails (`TopRail`, `HandRail`), each in its own type's
+//!   (`m_typeId`, `m_materialId`);
+//! - the supports of its hand rails (`m_supportIds`), and the balusters, posts and panels
+//!   placed in it (each `InstanceInfo` of the symbol), in the material map of their family
+//!   type (`m_geomTag2MaterialId`, RE-82).
 //!
-//! A part whose material is unset is in `<Unnamed>` in Revit's exports.
+//! What the type lists isn't it: a short railing may have room for no baluster, and a hand
+//! rail's type may name a support that no hand rail of the railing has. A part whose material
+//! is unset is in `<Unnamed>` in Revit's exports.
 
 use crate::RevitFile;
 use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
@@ -22,18 +25,19 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// `OST_StairsRailingRail`.
 const RAILS: i64 = -2_000_128;
-/// The categories of balusters, hand rails and top rails.
-const OTHER_PARTS: [i64; 3] = [-2_000_127, -2_000_946, -2_000_947];
+/// The categories of balusters, and of hand rails, top rails and their supports and ends.
+const OTHER_PARTS: [i64; 5] = [-2_000_127, -2_000_946, -2_000_947, -2_000_948, -2_000_949];
 
 fn fields(_: &str) -> Option<&'static [&'static str]> {
     Some(&[
         "m_id",
         "m_stairsRailingAttrId",
         "m_baseRailingSymbolId",
-        "m_topRailTypeId",
-        "m_primaryHandRailTypeId",
-        "m_secondaryHandRailTypeId",
+        "m_continuousRailIds",
+        "m_typeId",
+        "m_supportIds",
         "m_materialId",
+        "m_masterSymbolId",
         "m_symbolId",
         "m_geomTag2MaterialId",
     ])
@@ -72,78 +76,108 @@ fn named(record: &Record, class: &str, field: &str) -> Vec<i64> {
         .collect()
 }
 
-/// A railing type: its rails' materials, and its top and hand rails' types.
-#[derive(Debug, Default, Clone)]
-struct RailingType {
-    rails: PartMaterials,
-    continuous: BTreeSet<u64>,
+/// The ids in `record`'s list `field`, each an id or a pair whose second is one.
+fn listed(record: &Record, field: &str) -> Vec<u64> {
+    let root = record
+        .graph
+        .as_ref()
+        .and_then(|graph| graph.objects.first());
+    let list = root.and_then(|root| root.fields.get(field)?.as_array());
+    list.into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let id = identifier_i64(entry.get("second").unwrap_or(entry))?;
+            u64::try_from(id).ok()
+        })
+        .collect()
+}
+
+/// What a railing's record names: its type, its symbol, and its top and hand rails.
+struct Railing {
+    of: u64,
+    symbol: u64,
+    continuous: Vec<u64>,
 }
 
 /// The materials of each of `railings`, by ElementId. One is left out where a record of its
-/// parts isn't read, and where a baluster, top rail or hand rail has no material of its own
-/// but its category has: what Revit writes there isn't measured.
+/// parts isn't read, and where a part other than its rails has no material of its own but
+/// its category has: what Revit writes there isn't measured.
 pub fn railing_materials(
     rf: &mut RevitFile,
     railings: &BTreeSet<u64>,
 ) -> anyhow::Result<BTreeMap<u64, PartMaterials>> {
-    // Each railing's type and symbol.
-    let mut parts: BTreeMap<u64, [u64; 2]> = BTreeMap::new();
+    let material = |id: i64| u32::try_from(id).ok();
+    let positive = |ids: Vec<i64>| -> Vec<u64> {
+        ids.into_iter()
+            .filter_map(|id| u64::try_from(id).ok())
+            .collect()
+    };
+    let mut parts: BTreeMap<u64, Railing> = BTreeMap::new();
     read(rf, railings.clone(), |class, record| {
-        let root = |field| {
-            let id = named(record, class, field).first().copied()?;
-            u64::try_from(id).ok()
-        };
+        let root = |field| positive(named(record, class, field)).first().copied();
         let both = root("m_stairsRailingAttrId").zip(root("m_baseRailingSymbolId"));
         if let (Some((of, symbol)), "BaseRailing") = (both, class) {
-            parts.insert(record.identity.element_id, [of, symbol]);
+            let continuous = listed(record, "m_continuousRailIds");
+            let railing = Railing {
+                of,
+                symbol,
+                continuous,
+            };
+            parts.insert(record.identity.element_id, railing);
         }
     })?;
-    let material = |id: i64| u32::try_from(id).ok();
-    let mut types: BTreeMap<u64, RailingType> = BTreeMap::new();
-    let mut placed: BTreeMap<u64, BTreeSet<u64>> = BTreeMap::new();
-    let ids = parts.values().flatten().copied().collect();
+    // The types' rails, the family types placed in the symbols, and each top or hand rail's
+    // type and supports.
+    let mut rails: BTreeMap<u64, PartMaterials> = BTreeMap::new();
+    let mut placed: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    let mut continuous: BTreeMap<u64, (u64, Vec<u64>)> = BTreeMap::new();
+    let ids = parts
+        .values()
+        .flat_map(|railing| {
+            [railing.of, railing.symbol]
+                .into_iter()
+                .chain(railing.continuous.iter().copied())
+        })
+        .collect();
     read(rf, ids, |class, record| {
         let id = record.identity.element_id;
         match class {
             "StairsRailingAttr" => {
-                let rails = named(record, "NonContinuousRailInfo", "m_materialId");
-                let continuous = [
-                    "m_topRailTypeId",
-                    "m_primaryHandRailTypeId",
-                    "m_secondaryHandRailTypeId",
-                ]
-                .iter()
-                .flat_map(|field| named(record, class, field))
-                .filter_map(|id| u64::try_from(id).ok())
-                .collect();
-                types.insert(
-                    id,
-                    RailingType {
-                        rails: rails.into_iter().map(material).collect(),
-                        continuous,
-                    },
-                );
+                let own = named(record, "NonContinuousRailInfo", "m_materialId");
+                rails.insert(id, own.into_iter().map(material).collect());
             }
             "BaseRailingSym" => {
-                let symbols = named(record, "InstanceInfo", "m_symbolId");
-                placed.insert(
-                    id,
-                    symbols
-                        .into_iter()
-                        .filter_map(|id| u64::try_from(id).ok())
-                        .collect(),
-                );
+                let symbols = positive(named(record, "InstanceInfo", "m_symbolId"));
+                placed.insert(id, symbols);
+            }
+            "TopRail" | "HandRail" => {
+                let of = positive(named(record, class, "m_typeId"));
+                if let Some(of) = of.first() {
+                    continuous.insert(id, (*of, listed(record, "m_supportIds")));
+                }
             }
             _ => {}
         }
     })?;
-    // What each top rail, hand rail and placed family type is drawn in.
-    let mut drawn: BTreeMap<u64, PartMaterials> = BTreeMap::new();
-    let ids = types
+    // Each support's family type.
+    let mut supports: BTreeMap<u64, u64> = BTreeMap::new();
+    let ids = continuous
         .values()
-        .flat_map(|of| &of.continuous)
-        .chain(placed.values().flatten())
-        .copied()
+        .flat_map(|(_, supports)| supports.iter().copied())
+        .collect();
+    read(rf, ids, |class, record| {
+        let of = positive(named(record, class, "m_masterSymbolId"));
+        if let (Some(of), "FamilyInstance") = (of.first(), class) {
+            supports.insert(record.identity.element_id, *of);
+        }
+    })?;
+    // What each top or hand rail type and each family type is drawn in.
+    let mut drawn: BTreeMap<u64, PartMaterials> = BTreeMap::new();
+    let ids = continuous
+        .values()
+        .map(|(of, _)| *of)
+        .chain(supports.values().copied())
+        .chain(placed.values().flatten().copied())
         .collect();
     read(rf, ids, |class, record| {
         let materials: PartMaterials = match class {
@@ -174,21 +208,28 @@ pub fn railing_materials(
             .unwrap_or(None)
             .is_some();
     }
-    let of_railing = |[of, symbol]: &[u64; 2]| -> Option<PartMaterials> {
-        let of = types.get(of)?;
-        let mut others = PartMaterials::new();
-        for part in of.continuous.iter().chain(placed.get(symbol)?) {
-            others.extend(drawn.get(part)?.iter().copied());
+    let of_railing = |railing: &Railing| -> Option<PartMaterials> {
+        let mut types: BTreeSet<u64> = placed.get(&railing.symbol)?.iter().copied().collect();
+        for part in &railing.continuous {
+            let (of, held_by) = continuous.get(part)?;
+            types.insert(*of);
+            for support in held_by {
+                types.insert(*supports.get(support)?);
+            }
         }
-        if other_category && others.contains(&None) {
+        let mut found = PartMaterials::new();
+        for of in &types {
+            found.extend(drawn.get(of)?.iter().copied());
+        }
+        if other_category && found.contains(&None) {
             return None;
         }
-        let rails = of.rails.iter().map(|own| own.or(rails_category));
-        others.extend(rails);
-        (!others.is_empty()).then_some(others)
+        let own = rails.get(&railing.of)?.iter();
+        found.extend(own.map(|own| own.or(rails_category)));
+        (!found.is_empty()).then_some(found)
     };
     Ok(parts
         .iter()
-        .filter_map(|(id, parts)| Some((*id, of_railing(parts)?)))
+        .filter_map(|(id, railing)| Some((*id, of_railing(railing)?)))
         .collect())
 }
