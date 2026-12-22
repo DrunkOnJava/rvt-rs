@@ -4849,6 +4849,77 @@ impl StepWriter<'_> {
             );
         }
 
+        // RE-541: each HVAC zone, grouping its spaces.
+        for (index, entity) in model.entities.iter().enumerate() {
+            let super::entities::IfcEntity::Zone { id, name, spaces } = entity else {
+                continue;
+            };
+            let refs: Vec<String> = spaces
+                .iter()
+                .filter(|space| is_building_element(**space))
+                .filter_map(|space| entity_index_to_el_id.get(*space).and_then(|slot| *slot))
+                .map(|el| format!("#{el}"))
+                .collect();
+            if refs.is_empty() {
+                continue;
+            }
+            let id_text = id.to_string();
+            let zone_gid = model
+                .global_ids
+                .elements
+                .get(&index)
+                .cloned()
+                .unwrap_or_else(|| gid(&["zone", &id_text]));
+            let zone = self.id();
+            self.emit_entity(
+                zone,
+                format!(
+                    "IFCZONE('{zone_gid}',#{owner_hist},'{}',$,$,$)",
+                    escape(&format!("{name}:{id}"))
+                ),
+            );
+            use super::entities::{Property, PropertyValue};
+            let property = |name: &str, value| Property {
+                name: name.into(),
+                value,
+            };
+            for (set, properties) in [
+                (
+                    "Pset_AirSideSystemInformation",
+                    vec![property("Name", PropertyValue::Label(name.clone()))],
+                ),
+                (
+                    "Pset_ZoneCommon",
+                    vec![
+                        property("Reference", PropertyValue::Identifier(name.clone())),
+                        // A Revit zone holds spaces, which are inside.
+                        property("IsExternal", PropertyValue::Boolean(false)),
+                    ],
+                ),
+            ] {
+                let set = PropertySet {
+                    name: set.into(),
+                    properties,
+                };
+                self.emit_property_set(
+                    owner_hist,
+                    zone,
+                    &set,
+                    &stable_guid(&zone_gid, &["property-set", &set.name]),
+                    &stable_guid(&zone_gid, &["defines-by-properties", &set.name]),
+                );
+            }
+            let group = self.id();
+            self.emit_entity(
+                group,
+                format!(
+                    "IFCRELASSIGNSTOGROUP('{}',#{owner_hist},$,$,({}),$,#{zone})",
+                    gid(&["zone_spaces", &id_text]),
+                    refs.join(","),
+                ),
+            );
+        }
+
         // RE-162 (#528), RE-538: each MEP system, grouping its members, its ports
         // among them, and serving the building.
         for (index, entity) in model.entities.iter().enumerate() {

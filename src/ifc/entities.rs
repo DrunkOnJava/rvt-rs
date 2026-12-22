@@ -380,6 +380,15 @@ pub enum IfcEntity {
         /// where the file's release is one whose are known.
         global_id_key: Option<String>,
     },
+    /// An HVAC zone (RE-541): the Revit zone element `id`, named `name`, grouping the
+    /// `IfcSpace`s at `spaces` (indices into `IfcModel::entities`). Written as an
+    /// `IfcZone` with its `Pset_ZoneCommon` and `Pset_AirSideSystemInformation`, and an
+    /// `IfcRelAssignsToGroup`.
+    Zone {
+        id: u32,
+        name: String,
+        spaces: Vec<usize>,
+    },
 }
 
 /// One line of an [`IfcEntity::Grid`], written as an `IfcGridAxis`.

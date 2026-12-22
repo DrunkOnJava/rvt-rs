@@ -13,6 +13,8 @@
 //!
 //! RE-538: its 238 systems, as `IfcDistributionSystem`s.
 //!
+//! RE-541: its 51 HVAC zones.
+//!
 //! Runs against `RVT_SAMPLE_PROJECTS_DIR`, a folder holding the file
 //! (tools/fetch-autodesk-samples.sh). Skips when absent.
 
@@ -168,7 +170,23 @@ fn rme_basic_2023_systems_are_revits() {
             .iter()
             .any(|line| { line.contains("('2g3pwqJVH2Q89NwiSLsbmX',") && line.contains(supply) })
     );
-    // Each holds its elements and, but for a circuit, its ports.
+    // Each holds its elements and, but for a circuit, its ports. The other groups are the
+    // 51 zones of RE-541.
     let groups = lines(step, "IFCRELASSIGNSTOGROUP", "");
-    assert_eq!(groups.len(), 238);
+    assert_eq!(groups.len(), 238 + 51);
+}
+
+#[test]
+fn rme_basic_2023_zones_are_revits() {
+    let Some(step) = step() else {
+        return;
+    };
+    let zones = lines(step, "IFCZONE", "");
+    assert_eq!(zones.len(), 51);
+    assert!(
+        zones
+            .iter()
+            .any(|line| line.contains("('2oBLA5YgD2FBMABn8wAmXw',")
+                && line.contains("'1:379574',$,$,$)"))
+    );
 }

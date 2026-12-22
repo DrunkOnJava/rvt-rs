@@ -97,6 +97,7 @@
 //! - [`native_type_materials`]: The materials a family type's geometry is drawn in (RE-203, #355)
 //! - [`native_wall_cuts`]: The elements a wall's native record names as cutting it, and the boxes of those that cut an opening (RE-321, #1165)
 //! - [`native_wall_types`]: A wall's type Function, from the native records of the wall and its type (RE-185, RE-193)
+//! - [`native_zones`]: HVAC zones and the spaces each holds (RE-541)
 //!
 //! ## Other research
 //!
@@ -162,6 +163,7 @@ pub mod native_type_materials;
 pub mod native_wall_cuts;
 pub mod native_wall_types;
 pub mod native_walls;
+pub mod native_zones;
 pub mod partition_arc_walls;
 pub mod partition_area_boundaries;
 pub mod partition_area_records;
