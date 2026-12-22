@@ -3472,85 +3472,73 @@ fn apply_partner_systems(entities: &mut [entities::IfcEntity]) {
 /// port as their 2025 saves do.
 const PORT_PLACEMENT_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
 
-/// A duct, pipe or fitting connector that is bidirectional, joined to one
-/// with a direction, takes the opposite direction (RE-212). revit-ifc writes
-/// a join as one connection, an `InPort` on the element the flow enters and
-/// an `OutPort` on the one it leaves, from the connector with a direction:
-/// on RE1 Mechanical three pipe ends joined to an air handler's connectors.
+/// Two joined duct or pipe connectors have one flow between them, and the element
+/// with the lower ElementId decides it (RE-533). revit-ifc writes a join from
+/// whichever of its two elements it exports first, by that element's own
+/// `Connector.Direction`: an `InPort` and an `OutPort`, or `SOURCEANDSINK` on both
+/// where it is bidirectional. It exports elements in the order of their ids. Where
+/// the first one's direction is not read, the other's stands.
 fn apply_partner_directions(entities: &mut [entities::IfcEntity]) {
-    let mut own: std::collections::BTreeMap<(u32, u32), &'static str> =
+    type Connector = (u32, u32);
+    let flows = |kind: Option<&str>| matches!(kind, Some("DUCT" | "PIPE"));
+    let mut own: std::collections::BTreeMap<Connector, Option<String>> =
         std::collections::BTreeMap::new();
     for entity in entities.iter() {
-        let entities::IfcEntity::Port {
+        if let entities::IfcEntity::Port {
             id,
             index,
             predefined_type,
-            flow_direction: Some(flow),
+            flow_direction,
             ..
         } = entity
-        else {
-            continue;
-        };
-        if !matches!(predefined_type.as_deref(), Some("DUCT" | "PIPE")) {
-            continue;
+        {
+            if flows(predefined_type.as_deref()) {
+                own.insert((*id, *index), flow_direction.clone());
+            }
         }
-        let opposite = match flow.as_str() {
-            "SINK" => "SOURCE",
-            "SOURCE" => "SINK",
-            _ => continue,
-        };
-        own.insert((*id, *index), opposite);
     }
-    let mut partners: std::collections::BTreeMap<(u32, u32), Vec<(u32, u32)>> =
+    let opposite = |flow: &str| match flow {
+        "SINK" => "SOURCE",
+        "SOURCE" => "SINK",
+        _ => "SOURCEANDSINK",
+    };
+    let mut joined: std::collections::BTreeMap<Connector, String> =
         std::collections::BTreeMap::new();
     for entity in entities.iter() {
-        if let entities::IfcEntity::PortConnection {
+        let entities::IfcEntity::PortConnection {
             a_id,
             a_index,
             b_id,
             b_index,
             ..
         } = entity
-        {
-            partners
-                .entry((*a_id, *a_index))
-                .or_default()
-                .push((*b_id, *b_index));
-            partners
-                .entry((*b_id, *b_index))
-                .or_default()
-                .push((*a_id, *a_index));
-        }
-    }
-    for entity in entities.iter_mut() {
-        let entities::IfcEntity::Port {
-            id,
-            index,
-            predefined_type,
-            flow_direction,
-            system_type,
-            ..
-        } = entity
         else {
             continue;
         };
-        // An Exhaust Air connector stays SOURCEANDSINK (RE-371).
-        // A connector whose direction is not read is treated as bidirectional
-        // on every release (RE-371). On the samples measured only a file of
-        // 2015 to 2022 has one, a family instance whose record the native
-        // path does not decode; no sample of 2024 or later has a port with no
-        // direction.
-        if !matches!(predefined_type.as_deref(), Some("DUCT" | "PIPE"))
-            || !matches!(flow_direction.as_deref(), Some("SOURCEANDSINK") | None)
-            || system_type.as_deref() == Some("EXHAUST")
-        {
+        let (a, b) = ((*a_id, *a_index), (*b_id, *b_index));
+        let (first, second) = (a.min(b), a.max(b));
+        let (Some(of_first), Some(of_second)) = (own.get(&first), own.get(&second)) else {
             continue;
-        }
-        let opposite = partners
-            .get(&(*id, *index))
-            .and_then(|joined| joined.iter().find_map(|key| own.get(key)));
-        if let Some(opposite) = opposite {
-            *flow_direction = Some((*opposite).to_string());
+        };
+        let (flow, other) = match (of_first, of_second) {
+            (Some(flow), _) => (flow.clone(), opposite(flow).to_string()),
+            (None, Some(flow)) => (opposite(flow).to_string(), flow.clone()),
+            (None, None) => continue,
+        };
+        joined.insert(first, flow);
+        joined.insert(second, other);
+    }
+    for entity in entities.iter_mut() {
+        if let entities::IfcEntity::Port {
+            id,
+            index,
+            flow_direction,
+            ..
+        } = entity
+        {
+            if let Some(flow) = joined.remove(&(*id, *index)) {
+                *flow_direction = Some(flow);
+            }
         }
     }
 }
