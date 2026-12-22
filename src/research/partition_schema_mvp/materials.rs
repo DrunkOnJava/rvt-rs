@@ -399,58 +399,31 @@ pub(super) fn attach_unnamed_materials(
     }
 }
 
-/// Give each family instance that has a Structural Material of its own that one, in place of
-/// its type's, where its type draws in nothing else
-/// ([`crate::native_instance_materials::structural_types`], RE-547): Revit's exports write
-/// it for 1,471 of 1,471 such elements of six projects. A wall foundation is given its
-/// type's.
-pub(super) fn attach_structural_materials(
-    rf: &mut RevitFile,
-    elements: [&mut Vec<DecodedElement>; 2],
-) {
-    use crate::native_instance_materials as structural;
-    let type_of = |element: &DecodedElement| {
-        element.fields.iter().find_map(|(name, value)| match value {
-            InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => Some(u64::from(*id)),
-            _ => None,
-        })
-    };
-    let types: BTreeSet<u64> = elements
+/// Give each wall foundation the material its type is drawn in
+/// ([`crate::partition_curtain_materials::foundation_type_materials`], RE-547).
+pub(super) fn attach_foundation_materials(rf: &mut RevitFile, products: &mut [DecodedElement]) {
+    if !products
         .iter()
-        .flat_map(|elements| elements.iter().filter_map(type_of))
-        .collect();
-    let Ok(types) = structural::structural_types(rf, &types) else {
+        .any(|product| product.class == "StructuralFoundation")
+    {
         return;
-    };
-    let instances: BTreeMap<u64, bool> = elements
-        .iter()
-        .flat_map(|elements| elements.iter())
-        .filter_map(|element| {
-            let set = types.by_parameter.get(&type_of(element)?)?;
-            Some((element.id.map(u64::from)?, *set))
-        })
-        .collect();
+    }
     let records = crate::partition_materials::material_records(rf);
     let materials = records.keys().copied().collect();
-    let Ok(own) = structural::own_structural_materials(rf, &instances, &materials) else {
+    let Ok(types) = crate::partition_curtain_materials::foundation_type_materials(rf, &materials)
+    else {
         return;
     };
-    for element in elements.into_iter().flatten() {
-        let material = element
-            .id
-            .and_then(|id| own.get(&u64::from(id)))
-            .or_else(|| types.foundations.get(&type_of(element)?))
+    for product in products {
+        let type_id = product.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => Some(*id),
+            _ => None,
+        });
+        let material = type_id
+            .and_then(|type_id| types.get(&type_id))
             .and_then(|material| records.get(material));
         if let Some(material) = material {
-            // An unset type map is taken for a type without geometry (RE-84), which this
-            // one isn't.
-            element.fields.retain(|(field, _)| {
-                field != TYPE_MATERIAL_FIELD && field != TYPE_WITHOUT_GEOMETRY_FIELD
-            });
-            element.fields.push((
-                TYPE_MATERIAL_FIELD.into(),
-                InstanceField::String(material.name.clone()),
-            ));
+            set_type_materials(product, vec![material.name.clone()]);
         }
     }
 }
