@@ -119,12 +119,16 @@ mod level_shared_elevation;
 mod mep_connections;
 #[path = "../mep_systems.rs"]
 mod mep_systems;
+#[path = "../names_from_id_lists.rs"]
+mod names_from_id_lists;
 #[path = "../native_current_records.rs"]
 mod native_current_records;
 #[path = "../native_partitions_walk.rs"]
 mod native_partitions_walk;
 #[path = "../native_phases.rs"]
 mod native_phases;
+#[path = "../old_wall_types.rs"]
+mod old_wall_types;
 #[path = "../opening_cut_limits.rs"]
 mod opening_cut_limits;
 #[path = "../parameter_diagnostics.rs"]
