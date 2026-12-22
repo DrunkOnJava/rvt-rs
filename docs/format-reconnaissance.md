@@ -131,6 +131,8 @@ Each version-line in turn sits beside the original creator's full Windows file p
 
 ### 3.3 Compression — it's DEFLATE (confirmed by raw decomp)
 
+**Corrected 2026-12-21 (RE-518):** the members do end in gzip's CRC32 and ISIZE. What breaks a general gzip reader is that a long stream is stored in pages, with 353 bytes after every 64,896 bytes of data that are no part of it, and that more bytes follow the last member. The text below is the first reading, from April.
+
 Every "high-entropy" stream is a **truncated gzip**: GZIP magic (`1F 8B 08`) + minimal header + DEFLATE body, **without the trailing 8-byte CRC32 + ISIZE that standard gzip writes.** Python's `gzip.GzipFile` refuses to parse it. `zlib.decompressobj(-15)` on the post-header bytes decompresses cleanly.
 
 Compression ratios observed (all streams):
@@ -356,7 +358,7 @@ AI changes all four:
 ### What's shipped in this repo
 
 - Layer 1 (OLE2 container): **done**, via the `cfb` crate.
-- Layer 2 (truncated-gzip compression): **done**, with a matching
+- Layer 2 (gzip compression): **done**, with a matching
   encoder so the modifying writer can round-trip.
 - Layer 3 (per-stream framing): **done** for every stream we've
   touched; 165-byte `Global/PartitionTable` invariant + 44-byte
@@ -377,7 +379,7 @@ AI changes all four:
   file's elements into an `IfcModel` and `write_step` writes IFC4 STEP
   (ISO 10303-21), as `rvt-ifc` does.
 - Layer 6 (write path): **stream-level done** — `write_with_patches`
-  round-trips through truncated-gzip re-encoding. Field-level
+  round-trips through gzip re-encoding. Field-level
   patching now unblocked by Q5.2 as well.
 
 ### Next falsifiable targets
@@ -440,7 +442,7 @@ version marker:
 
 compression:
   algorithm: DEFLATE (raw, no zlib wrapper)
-  framing: truncated-gzip (magic + 10-byte header, no trailing CRC32+ISIZE)
+  framing: gzip members with CRC32+ISIZE, in 65,249-byte pages of which the last 353 are not data (RE-518)
   access: zlib.decompressobj(-15).decompress(stream[10:])
 
 known-public parseable:
@@ -2896,6 +2898,19 @@ On the BIM4LCA Office Concrete As-Built model, the probe adds 228 readable neigh
 On a contributor's chair family (one Revit 2024 save, not in Measure), two neighbouring cylinder or revolved rings part at the same stored end of the one edge they share, one reading the gap `last/first` and the other `first/first` or `last/last`; at all 8,960 such cylinder corners both name the same stored point, and Revit's export holds it. At four plane edges of the family a curved face's end sample leaves the plane by about 3.88e-4 ft, and Revit's export holds the plane's own sample at all 896 such ends. The coordinated join keeps the named point (gaps under 3.75e-4 ft) and the plane anchor takes the plane's sample (within 3.9e-4 ft); both are on by default. On Measure's models the anchor draws one body more, a cooktop on each `rac_basic` save of 2023 to 2027, and the join takes no face. Both were measured on the chairs above the default graph limit, whose 1,789,525 values `main` refuses at 1,000,000.
 
 
+
+## Addendum — Monolithic landing soffit joins (2026-12-04)
+
+[RE-214](../reports/element-framing/RE-214-landing-slabs.md) traces the
+inclined underside faces in four published Revit saves to the existing
+native flight meshes in the same stair aggregate. A full-width contact
+on both meshes establishes where each plane can extend into the landing.
+The public probe and same-save IFC scorer are linked from the report.
+
 ## Addendum — RE-506 a beam a column cuts holds a location line the reader skips (2026-12-05)
 
 On Revit 2023 and earlier the record path cuts a beam at the columns its reference list names (RE-122), and `attach_beam_axes` then reads no line for it, so it gets no `Length`, `Span`, `Slope` or `Roll`. Each of the held-out `modelo_bim`'s 8 beams (Revit 2023) holds a line all the same, longer than the cut box's run; RE-428's probe printed none there only because it reads lines on 2024 to 2027. On that file, counts only, Revit's `Span` is the line's length and its `Length` the cut run's, on 8 of 8 each (within 1e-9 ft; all 8 are level, and the export's `Axis` on them, a trimmed line, is the line and `Span`, not `Length`), so RE-428's `Length` equal to `Span` parts on a cut beam. Revit 2024's cloud exports of Autodesk's two structural samples (local only, RE-506 §6) then give the line as `Span` on all their correctly read cut lines and as `Length` too, against `modelo_bim`'s cut run, and show the cut bodies, and uncut beams drawn along their line, longer or shorter than Revit's bodies at its join cutbacks (#1839). The reader is unchanged. Report: `reports/element-framing/RE-506-cut-beam-lines.md`.
+
+## Addendum — RE-509 a railing's continuous rails are elements its saved graphics already place (2026-12-06)
+
+`BaseRailing.m_continuousRailIds` lists `{first, second}` pairs whose `second` is the ElementId of a `TopRail` or `HandRail`, an element with saved graphics of its own (BIM4LCA office as built: 35 of 41 railings name at least one; 13 `TopRail`, 22 `HandRail`). Revit's IFC export writes no product for a rail, and a railing's own saved mesh, which places its rails as instances (RE-397), is within 1% of Revit's body on 35 of the 41; adding the rails' own meshes makes it 1.42 to 1.99 times it. A railing whose mesh is not drawn is written with no body (`reports/element-framing/RE-509-railings-without-a-box.md`).

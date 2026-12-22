@@ -12,7 +12,7 @@
 
 use super::saved_meshes::{
     SavedMeshLimits, SavedMeshScope, attach_scoped_with_limits_and_control, default_scope,
-    note_not_offered,
+    note_not_offered, withhold_railing_boxes,
 };
 use super::{
     DiagnosticRvtDocExporter, ExportDiagnostics, ExportQualityMode, IfcModel, PlaceholderExporter,
@@ -856,6 +856,12 @@ fn run_export_steps(
         if note_not_offered(&mut model, why) > 0 {
             recount_exported(&mut diagnostics, &model);
         }
+    }
+
+    // #1635 (RE-509): a railing the pass did not draw from its mesh is
+    // written with no body rather than its record box.
+    if withhold_railing_boxes(&mut model) > 0 {
+        recount_exported(&mut diagnostics, &model);
     }
 
     if options.family_extrusions && options.kind != ExportKind::Placeholder {

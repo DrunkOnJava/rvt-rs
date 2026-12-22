@@ -15,6 +15,7 @@
 //! whole stream: classes, fields, and fields still `FieldType::Unknown`.
 use rvt::compression;
 use rvt::formats;
+use rvt::stream_layout::strip_layout_gaps;
 use sha2::{Digest, Sha256};
 use std::env;
 use std::io::Read;
@@ -27,9 +28,9 @@ fn main() {
             .expect("Formats/Latest")
             .read_to_end(&mut raw)
             .expect("read");
-        let stripped = compression::strip_revit_page_checksums(&raw);
+        let stripped = strip_layout_gaps(&raw);
         let name = path.rsplit('/').next().unwrap_or(&path);
-        for (label, bytes) in [("raw", raw.as_slice()), ("stripped", stripped.as_slice())] {
+        for (label, bytes) in [("raw", raw.as_slice()), ("stripped", &stripped[..])] {
             let d = compression::inflate_at(bytes, 0).expect("inflate");
             let hash: String = Sha256::digest(&d)[..8]
                 .iter()

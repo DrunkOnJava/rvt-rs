@@ -1010,7 +1010,11 @@ fn body_readers(body: &str) -> &'static [&'static str] {
         ec::LANDING_TREAD_BODY_SOURCE => {
             &["native_landing", "native_landing_type", "native_run_type"]
         }
-        ec::LANDING_SLAB_BODY_SOURCE => &["landing_lines", "native_landing", "native_landing_type"],
+        // This table takes each reader's notes under the landing's own ID.
+        // The adjoining flights keep their source notes on their own entries.
+        ec::LANDING_SLAB_BODY_SOURCE | ec::JOINED_LANDING_BODY_SOURCE => {
+            &["landing_lines", "native_landing", "native_landing_type"]
+        }
         crate::partition_area_records::AREA_BOUNDARY_SOURCE => &[
             crate::partition_area_records::AREA_LINES_READER,
             crate::partition_area_records::AREA_POINT_READER,

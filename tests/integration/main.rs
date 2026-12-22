@@ -83,6 +83,8 @@ mod field_type_coverage;
 mod fitting_nominal_diameter;
 #[path = "../fuzz_regressions.rs"]
 mod fuzz_regressions;
+#[path = "../gltf_opening_cuts.rs"]
+mod gltf_opening_cuts;
 #[path = "../history_hardening.rs"]
 mod history_hardening;
 #[path = "../ifc_export_overrides.rs"]
@@ -101,6 +103,8 @@ mod is_external;
 mod iter_elements_typed;
 #[path = "../json_schema_contracts.rs"]
 mod json_schema_contracts;
+#[path = "../landing_soffits.rs"]
+mod landing_soffits;
 #[path = "../level_names.rs"]
 mod level_names;
 #[path = "../level_parameters.rs"]
@@ -117,6 +121,8 @@ mod native_current_records;
 mod native_partitions_walk;
 #[path = "../native_phases.rs"]
 mod native_phases;
+#[path = "../opening_cut_limits.rs"]
+mod opening_cut_limits;
 #[path = "../parameter_diagnostics.rs"]
 mod parameter_diagnostics;
 #[path = "../partition_record_chain.rs"]
@@ -133,6 +139,8 @@ mod project_corpus_smoke;
 mod project_count_fixtures;
 #[path = "../proxy_ports.rs"]
 mod proxy_ports;
+#[path = "../railing_bodies.rs"]
+mod railing_bodies;
 #[path = "../railing_type.rs"]
 mod railing_type;
 #[path = "../re15_geometry_invariants.rs"]
@@ -191,6 +199,8 @@ mod space_types;
 mod spatial_property_sets;
 #[path = "../steel_sections.rs"]
 mod steel_sections;
+#[path = "../stream_layout.rs"]
+mod stream_layout;
 #[path = "../support_matrix.rs"]
 mod support_matrix;
 #[path = "../symbol_graphics.rs"]

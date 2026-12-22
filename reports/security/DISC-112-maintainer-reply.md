@@ -12,7 +12,7 @@ Thanks Steffen — this is exactly the kind of clean-room evidence we want, and 
 We agree the **constants and public framing story are credible**:
 
 - full stored page **65,249** = **64,896** payload + **353** trailer
-- matches ahzs645/reviter’s ODA loader notes (`PagedStreamImplReader<…, 65249u>`, `stripRevitPageChecksums`)
+- (Corrected 2026-12-21: this cited another project's analysis of ODA's loader as support, which is not an accepted source. See the correction note in [`CLEANROOM.md`](../../CLEANROOM.md); RE-518 derives the layout from file bytes.)
 
 We added the strip helpers + probes (see `src/compression.rs` and `reports/security/DISC-112-page-checksum-probe-2026-08-28.md`), but we **have not flipped strip on by default**.
 

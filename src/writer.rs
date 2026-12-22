@@ -7,8 +7,8 @@
 //!   `cfb::CompoundFile`. Verified on the 11-release corpus.
 //! - **Stream-level patching**: [`write_with_patches`] replaces the
 //!   decompressed contents of named streams with caller-provided
-//!   bytes, re-compresses with truncated gzip, and writes a new
-//!   file. The framing invariants (gzip-truncation, 8-byte prefix
+//!   bytes, re-compresses with gzip, and writes a new
+//!   file. The framing invariants (gzip members, 8-byte prefix
 //!   on `Global/*`, Revit wrapper on `RevitPreview4.0` and
 //!   `Contents`) are preserved via [`StreamFraming`]. Round-trip
 //!   tests cover byte-identical copy, unchanged identity patches,
@@ -185,15 +185,18 @@ pub enum StreamFraming {
 /// member, with the CRC32 and ISIZE trailer Revit's own streams carry and a
 /// conforming reader checks.
 ///
-/// Revit stores the streams [`crate::compression::is_checksum_paged_stream`]
-/// names in pages of [`crate::compression::REVIT_STORED_PAGE_BYTES`] bytes,
-/// each ending in a checksum rvt-rs cannot compute, and every reader strips
-/// those trailers. Framed bytes that fit in one page carry no trailer and are
-/// written as they are; longer ones would be read back wrong, so the patch is
-/// refused with [`crate::Error::WriteRefused`] before anything is written.
+/// Revit stores the streams [`crate::stream_layout::uses_chunked_layout`] names
+/// in pages. After every [`crate::stream_layout::DATA_LEN`] bytes of data comes a
+/// block of [`crate::stream_layout::GAP_LEN`] bytes that rvt-rs cannot compute and
+/// every reader leaves out. Framed bytes that fit in one page's data are written
+/// as they are; longer ones would be read back wrong, so the patch is refused with
+/// [`crate::Error::WriteRefused`] before anything is written.
+///
+/// Revit ends the last page with a shorter block of the same kind, behind the
+/// data (RE-518). A patched stream has none, which no reader here needs.
 // Tracker: B69.
 fn framed_patch_bytes(p: &StreamPatch) -> Result<Vec<u8>> {
-    use crate::compression;
+    use crate::{compression, stream_layout};
     let data = match p.framing {
         StreamFraming::RawGzipFromZero => compression::gzip_member_encode(&p.new_decompressed)?,
         StreamFraming::CustomPrefix8 => [
@@ -203,16 +206,14 @@ fn framed_patch_bytes(p: &StreamPatch) -> Result<Vec<u8>> {
         .concat(),
         StreamFraming::Verbatim => p.new_decompressed.clone(),
     };
-    if compression::is_checksum_paged_stream(&p.stream_name)
-        && data.len() >= compression::REVIT_STORED_PAGE_BYTES
-    {
+    if stream_layout::uses_chunked_layout(&p.stream_name) && data.len() > stream_layout::DATA_LEN {
         return Err(crate::Error::WriteRefused(format!(
-            "stream '{}': its {} stored bytes span a {}-byte stored page; Revit ends each \
-             page of this stream with a {}-byte checksum rvt-rs cannot compute",
+            "stream '{}': its {} stored bytes are more than the {} bytes of data in one stored \
+             page; Revit follows each page's data with {} bytes rvt-rs cannot compute",
             p.stream_name,
             data.len(),
-            compression::REVIT_STORED_PAGE_BYTES,
-            compression::REVIT_PAGE_CHECKSUM_BYTES
+            stream_layout::DATA_LEN,
+            stream_layout::GAP_LEN
         )));
     }
     Ok(data)
@@ -245,8 +246,8 @@ fn framing_words(framing: Option<StreamFraming>) -> &'static str {
 /// Everything [`write_with_patches`] refuses before it writes anything, for a
 /// file already open, and each patch's stored bytes: a patch for a stream the
 /// file does not have ([`crate::Error::StreamNotFound`]), one that frames a
-/// stream otherwise than it is stored, and one whose stored bytes would span a
-/// checksummed page ([`crate::Error::WriteRefused`]). `rvt-write --dry-run`
+/// stream otherwise than it is stored, and one whose stored bytes would not fit
+/// in one stored page ([`crate::Error::WriteRefused`]). `rvt-write --dry-run`
 /// calls it, so a dry run refuses what the write would.
 ///
 /// A patch framed [`StreamFraming::Verbatim`] is the caller's own framing and
@@ -294,7 +295,7 @@ pub fn validate_patches(rf: &mut RevitFile, patches: &[StreamPatch]) -> Result<V
 ///
 /// [`crate::Error::StreamNotFound`] for a patch naming a stream the file does
 /// not have, and [`crate::Error::WriteRefused`] for one that frames a stream
-/// otherwise than it is stored or whose stored bytes would span a checksummed
+/// otherwise than it is stored or whose stored bytes would not fit in one stored
 /// page ([`validate_patches`]), both before anything is written; otherwise the
 /// errors of reading `src` and writing `dst`.
 ///
@@ -698,20 +699,14 @@ impl StreamVerificationReport {
 /// step failed. Used internally by [`verify_patches_applied`]; pub
 /// so corpus audits can call it too.
 ///
-/// # Checksum-page policy (#151)
+/// # Stored pages (#151)
 ///
-/// The writer re-encodes patches with
-/// [`crate::compression::gzip_member_encode`], behind the 8-byte prefix for
-/// `CustomPrefix8` — **strip-clean** gzip, not Revit's stored checksum-paged
-/// layout. Verification therefore uses
-/// bare [`crate::compression::inflate_at`], not
-/// [`crate::compression::inflate_stream_at`]: blindly stripping every
-/// 65_249-byte boundary would corrupt writer-produced streams that happen
-/// to be ≥ one stored page. Identity copies (`read_stream` / empty-patch)
-/// remain stored-byte accurate. A paged encoder is still out of scope, so
-/// the writer refuses a patch whose stored bytes would span a page of a paged
-/// stream: every stream it writes reads back the same through the
-/// stripping path.
+/// The writer encodes a patch with [`crate::compression::gzip_member_encode`],
+/// behind the 8-byte prefix for `CustomPrefix8`, and writes none of the blocks
+/// Revit puts between a long stream's data ([`crate::stream_layout`]). So this
+/// inflates the bytes as they stand ([`crate::compression::inflate_at`]). A
+/// patch whose stored bytes would not fit in one page is refused, so every
+/// stream the writer writes reads back the same through the readers too.
 // Tracker: B69.
 pub fn decompress_stream(dst: &Path, name: &str, framing: StreamFraming) -> Result<Vec<u8>> {
     let mut rf = RevitFile::open(dst)?;

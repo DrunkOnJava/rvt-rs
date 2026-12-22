@@ -99,6 +99,7 @@ mod mesh_beam_ends;
 mod mesh_volume;
 mod mesh_wall_quantities;
 mod multistory_stairs;
+mod opening_voids;
 pub mod pbr;
 mod ramp_flights;
 pub mod revit_property_sets;
