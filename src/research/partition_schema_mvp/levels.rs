@@ -169,6 +169,16 @@ struct NamedLevels {
     hosted: bool,
 }
 
+/// What a sketch plane lies on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LiesOn {
+    Level(u32),
+    /// Nothing (`DummyPlaneRef`).
+    Nothing,
+    /// The face of an element (`GeomOnPlaneRef`), or a datum that is no Level.
+    Other,
+}
+
 /// Keep `found` for `id`, or nothing where two copies of the record disagree.
 fn agree_levels<T: PartialEq + Copy>(map: &mut BTreeMap<u32, Option<T>>, id: u32, found: T) {
     let slot = map.entry(id).or_insert(Some(found));
@@ -198,10 +208,11 @@ fn agree_levels<T: PartialEq + Copy>(map: &mut BTreeMap<u32, Option<T>>, id: u32
 /// (RE-119). One whose own record names none has the Level its element record's
 /// second list names (`listed_framing`), or, where that names none, as on 2015, the
 /// one its sketch plane lies on. Either is its `Reference Level` too (RE-544). On a sketch
-/// plane that lies on no Level the second list's Level isn't Revit's for 3,436 of 4,031 beams
+/// plane that lies on nothing the second list's Level isn't Revit's for 3,436 of 4,031 beams
 /// of a contributor's project (#2414). Revit has all of them on the Level at height 0, which
 /// is also the file's first. So such a beam is given that one where one Level is both, and
-/// none otherwise, nor where it's in a beam system.
+/// none otherwise, nor where it's in a beam system. One on a plane that lies on something
+/// else, or that isn't read, is given none.
 pub(super) fn attach_levels_32(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -276,7 +287,7 @@ pub(super) fn attach_levels_32(
     );
     let mut graphs: BTreeMap<u32, Option<NamedLevels>> = BTreeMap::new();
     // The Level each sketch plane lies on.
-    let mut planes: BTreeMap<u32, Option<Option<u32>>> = BTreeMap::new();
+    let mut planes: BTreeMap<u32, Option<LiesOn>> = BTreeMap::new();
     if !graphed.is_empty() {
         let framing = !ids(&|element| element.class == "StructuralFraming", &groups).is_empty();
         let graph_options = Options {
@@ -310,9 +321,12 @@ pub(super) fn attach_levels_32(
                 let on = graph
                     .objects
                     .iter()
-                    .find(|object| object.class_name == "OnDatumPlaneRef")
-                    .and_then(|datum| field(datum, "m_datumPlaneId"));
-                agree_levels(&mut planes, id, on);
+                    .find_map(|object| match object.class_name.as_str() {
+                        "OnDatumPlaneRef" => field(object, "m_datumPlaneId").map(LiesOn::Level),
+                        "DummyPlaneRef" => Some(LiesOn::Nothing),
+                        _ => None,
+                    });
+                agree_levels(&mut planes, id, on.unwrap_or(LiesOn::Other));
                 return Ok(());
             }
             let mut drivers = graph
@@ -379,19 +393,23 @@ pub(super) fn attach_levels_32(
         } else {
             named.schedule
         };
-        let plane_level = named
+        // What the sketch plane of a beam or brace without a Level of its own lies on.
+        let plane = named
             .sketch_plane
-            .filter(|_| element.class == "StructuralFraming")
-            .map(|plane| planes.get(&plane).copied().flatten().flatten());
-        let own_plane = named.reference.is_none() && plane_level == Some(None);
-        if own_plane {
+            .filter(|_| element.class == "StructuralFraming" && named.reference.is_none())
+            .map(|plane| planes.get(&plane).copied().flatten())
+            .map(|on| on.unwrap_or(LiesOn::Other));
+        if matches!(plane, Some(LiesOn::Nothing | LiesOn::Other)) {
             element.fields.retain(|(name, _)| {
                 name != refs::LEVEL_REFERENCE_FIELD && name != refs::LEVEL_BIND_SOURCE_FIELD
             });
         }
-        let on_first = first.filter(|_| own_plane && !named.hosted);
+        let on_first = first.filter(|_| plane == Some(LiesOn::Nothing) && !named.hosted);
         let listed = record_level(element).filter(|_| listed_framing.contains(&id));
-        let lies_on = plane_level.flatten().filter(|_| listed.is_none());
+        let lies_on = match plane {
+            Some(LiesOn::Level(level)) if listed.is_none() => Some(level),
+            _ => None,
+        };
         let mut push = |field: &str, level: u32| {
             if let Some(name) = names.get(&level) {
                 // A duct's own record named its reference level (RE-371): the
