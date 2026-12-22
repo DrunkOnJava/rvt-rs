@@ -9,11 +9,7 @@ use super::*;
 /// One whose centre line isn't read is left out and counted: every one in a file from
 /// before Revit 2023, which saves none, and a set of bars of several lengths. Its record's
 /// box holds the whole set, so it would be drawn as a block.
-pub(super) fn attach_bar_sets(
-    rf: &mut RevitFile,
-    revit_version: u32,
-    products: &mut Vec<DecodedElement>,
-) {
+pub(super) fn attach_bar_sets(rf: &mut RevitFile, products: &mut Vec<DecodedElement>) {
     let is_bar = |element: &DecodedElement| element.class == "Rebar";
     let elements: BTreeSet<u64> = products
         .iter()
@@ -24,17 +20,6 @@ pub(super) fn attach_bar_sets(
         return;
     }
     let sets = crate::native_rebar::bar_sets(rf, &elements).unwrap_or_default();
-    let materials = if sets.values().any(|set| set.material.is_some()) {
-        crate::elem_table::parse_records(rf)
-            .map(|records| crate::elem_table::declared_ids(&records))
-            .ok()
-            .and_then(|declared| {
-                crate::partition_materials::scan_material_names(rf, revit_version, &declared).ok()
-            })
-            .unwrap_or_default()
-    } else {
-        BTreeMap::new()
-    };
     let mut left_out = Vec::new();
     products.retain_mut(|element| {
         if !is_bar(element) {
@@ -90,10 +75,7 @@ pub(super) fn attach_bar_sets(
             ),
             (ELEMENT_NAME_FIELD.to_string(), InstanceField::String(named)),
         ]);
-        let material = set
-            .material
-            .and_then(|id| materials.get(&u32::try_from(id).ok()?));
-        if let Some(name) = material {
+        if let Some(name) = &set.material {
             element.fields.push((
                 TYPE_MATERIAL_FIELD.into(),
                 InstanceField::String(name.clone()),

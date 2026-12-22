@@ -30,6 +30,9 @@ const ONE_ELEMENT_FROM: u32 = 2025;
 const FIRST_PLACE: u32 = 5;
 const NUMBERED_PLACES: u32 = 1024;
 
+/// How much the lengths of bars Revit takes for alike may differ, in feet.
+const ALIKE: f64 = 1e-6;
+
 /// How far below a storey, in feet, a bar on it may start.
 const ON_STOREY: f64 = 1e-3;
 
@@ -79,15 +82,16 @@ fn storey_of(storeys: &[Storey], z: f64) -> Option<usize> {
         .or_else(|| (0..storeys.len()).min_by(by_height))
 }
 
-/// `set` with the length of a bar, where it is the one that holds it.
-fn with_length(mut set: PropertySet, length_feet: f64) -> PropertySet {
-    if set.name == BAR_COMMON {
+/// `sets` with the length of a bar in the one that holds it.
+fn with_length(sets: &[PropertySet], length_feet: f64) -> Vec<PropertySet> {
+    let mut sets = sets.to_vec();
+    for set in sets.iter_mut().filter(|set| set.name == BAR_COMMON) {
         set.properties.push(Property {
             name: "BarLength".into(),
             value: PropertyValue::PositiveLengthFeet(length_feet),
         });
     }
-    set
+    sets
 }
 
 /// Write every reinforcing bar of `entities`, each an element with its set's box so far, as
@@ -117,17 +121,12 @@ pub(super) fn attach(
     }
     let ids = elements.values().map(|id| u64::from(*id)).collect();
     let mut sets = crate::native_rebar::bar_sets(rf, &ids).unwrap_or_default();
-    // The property sets of each, which every bar of it has.
-    let mut properties: BTreeMap<usize, Vec<PropertySet>> = BTreeMap::new();
-    for entity in entities.iter_mut() {
-        if let IfcEntity::ElementPropertySet { element, set } = entity {
-            let length = elements
-                .get(element)
-                .and_then(|id| sets.get(&u64::from(*id)))
-                .map(|read| read.bar_length_feet);
-            if let Some(length) = length {
-                *set = with_length(set.clone(), length);
-                properties.entry(*element).or_default().push(set.clone());
+    // The property sets of each, which every bar of it has with its own length.
+    let mut places: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (index, entity) in entities.iter().enumerate() {
+        if let IfcEntity::ElementPropertySet { element, .. } = entity {
+            if elements.contains_key(element) {
+                places.entry(*element).or_default().push(index);
             }
         }
     }
@@ -148,7 +147,27 @@ pub(super) fn attach(
             }
             continue;
         };
-        let written = if one_element {
+        let held = places.remove(&index).unwrap_or_default();
+        let sets_of: Vec<PropertySet> = held
+            .iter()
+            .filter_map(|at| match &entities[*at] {
+                IfcEntity::ElementPropertySet { set, .. } => Some(set.clone()),
+                _ => None,
+            })
+            .collect();
+        if let Some(first) = bars.first() {
+            for (at, set) in held.iter().zip(with_length(&sets_of, first.length_feet)) {
+                entities[*at] = IfcEntity::ElementPropertySet {
+                    element: index,
+                    set,
+                };
+            }
+        }
+        // Bars of several lengths are elements of their own on every release.
+        let alike = bars
+            .windows(2)
+            .all(|pair| (pair[0].length_feet - pair[1].length_feet).abs() < ALIKE);
+        let written = if one_element && alike {
             // Revit gives a set of an area reinforcement the GlobalId of its last bar.
             let last = bars.last().map_or(1, |bar| bar.place);
             let whole = if system.is_some() {
@@ -179,17 +198,20 @@ pub(super) fn attach(
                     .retain(|property| KEPT.contains(&property.name.as_str()));
             }
             let mut written = Vec::with_capacity(bars.len());
-            for Bar { place, line } in &bars {
+            for Bar {
+                place,
+                line,
+                length_feet,
+            } in &bars
+            {
                 let at = if written.is_empty() {
                     index
                 } else {
                     entities.push(whole.clone());
                     let at = entities.len() - 1;
-                    let sets = properties.get(&index).into_iter().flatten();
-                    entities.extend(sets.map(|set| IfcEntity::ElementPropertySet {
-                        element: at,
-                        set: set.clone(),
-                    }));
+                    let sets = with_length(&sets_of, *length_feet).into_iter();
+                    entities
+                        .extend(sets.map(|set| IfcEntity::ElementPropertySet { element: at, set }));
                     at
                 };
                 draw(

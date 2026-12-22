@@ -7,6 +7,9 @@
 //! (`m_shapeId`) and length (`m_barLength`). From Revit 2023 on its `RebarInstCache` saves
 //! the centre line of the first bar, as lines and arcs.
 //!
+//! A free-form `Rebar`, bent to follow its host's faces, holds a `RebarInstFreeForm`. Its
+//! cache saves a line for each bar, where the bar is.
+//!
 //! A `RebarInSystem`, one set of an area reinforcement, names its `RebarSystem` and which
 //! layer's which set it is (`m_key`). That record holds the `RebarInstance`, whose bar runs
 //! straight from the origin of `m_shapeInstTrf` along its −X for `m_barLength`, or along a
@@ -43,6 +46,8 @@ pub struct Bar {
     /// Its place in the set, from 1. A place without a bar keeps its number.
     pub place: u32,
     pub line: CentreLine,
+    /// Its length as Revit schedules it, or a free-form bar's own along its line.
+    pub length_feet: f64,
 }
 
 /// The bars of one `Rebar` or `RebarInSystem` element.
@@ -50,13 +55,11 @@ pub struct Bar {
 pub struct BarSet {
     pub type_id: u64,
     pub type_name: String,
-    /// The bar type's material, where it has one.
-    pub material: Option<u64>,
+    /// The name of the bar type's material, where it has one.
+    pub material: Option<String>,
     pub radius_feet: f64,
     /// The name of its `RebarShape`, where it has one.
     pub shape: Option<String>,
-    /// The length of one bar as Revit schedules it.
-    pub bar_length_feet: f64,
     /// How many places the set has.
     pub places: u32,
     pub bars: Vec<Bar>,
@@ -75,7 +78,6 @@ pub struct BarSystem {
 struct Instance {
     type_id: u64,
     shape_id: Option<u64>,
-    bar_length_feet: f64,
     places: u32,
     bars: Vec<Bar>,
 }
@@ -135,17 +137,19 @@ fn curve_points(graph: &ObjectGraph, at: usize) -> Option<Vec<[f64; 3]>> {
         .then_some(points)
 }
 
-/// The one centre line the `RebarInstCache` at `cache` saves for its set. `None` where it
-/// saves one for each bar, as a set of bars of several lengths does, or none.
-fn saved_line(graph: &ObjectGraph, cache: usize) -> Option<CentreLine> {
+/// The centre lines the `RebarInstCache` at `cache` saves, by their `OneBarCenterlineCurves`:
+/// one for a set of like bars, one for each bar of any other.
+fn saved_lines(graph: &ObjectGraph, cache: usize) -> Option<Vec<usize>> {
     // A bar that would run into itself has an adjusted line, which is the one drawn.
-    let mut lines = followed(graph, cache, "m_noSelfIntersectingCenterlineCurves")?;
+    let lines = followed(graph, cache, "m_noSelfIntersectingCenterlineCurves")?;
     if lines.is_empty() {
-        lines = followed(graph, cache, "m_selfIntersectingCenterlineCurves")?;
+        return followed(graph, cache, "m_selfIntersectingCenterlineCurves");
     }
-    let [line] = lines[..] else {
-        return None;
-    };
+    Some(lines)
+}
+
+/// The centre line of the `OneBarCenterlineCurves` at `line`.
+fn centre_line(graph: &ObjectGraph, line: usize) -> Option<CentreLine> {
     let mut points: Vec<[f64; 3]> = Vec::new();
     let mut arcs = Vec::new();
     for curve in followed(graph, line, "m_centerlineCurves")? {
@@ -160,6 +164,72 @@ fn saved_line(graph: &ObjectGraph, cache: usize) -> Option<CentreLine> {
     (!arcs.is_empty()).then_some(CentreLine { points, arcs })
 }
 
+/// How long the arc from `a` through `b` to `c` is.
+fn arc_length(a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> f64 {
+    // Three points of a circle make a triangle whose sides give its radius, and the angle
+    // at the middle one how far the arc turns.
+    let (ab, bc, ac) = (distance(a, b), distance(b, c), distance(a, c));
+    let half = (ab + bc + ac) / 2.0;
+    let area = (half * (half - ab) * (half - bc) * (half - ac))
+        .max(0.0)
+        .sqrt();
+    if area <= f64::EPSILON * ab * bc {
+        return ab + bc;
+    }
+    let radius = ab * bc * ac / (4.0 * area);
+    let half_turn = |chord: f64| (chord / (2.0 * radius)).min(1.0).asin();
+    2.0 * radius * (half_turn(ab) + half_turn(bc))
+}
+
+impl CentreLine {
+    fn length(&self) -> f64 {
+        let mut at = 0;
+        let mut length = 0.0;
+        for arc in &self.arcs {
+            if *arc {
+                let [a, b, c] = [0, 1, 2].map(|next| self.points[at + next]);
+                length += arc_length(a, b, c);
+                at += 2;
+            } else {
+                length += distance(self.points[at], self.points[at + 1]);
+                at += 1;
+            }
+        }
+        length
+    }
+}
+
+/// The free-form set at `at`: a line for each of its bars, where the bar is.
+fn free_form(graph: &ObjectGraph, at: usize) -> Option<Instance> {
+    let fields = &graph.objects.get(at)?.fields;
+    let included = fields.get("m_includedBars")?.as_array()?;
+    let cache = follow(graph, at, fields.get("m_oCacheData")?)?;
+    let lines = saved_lines(graph, cache)?;
+    if lines.len() != included.len()
+        || fields.get("m_numberOfBarPositions")?.as_u64()? != lines.len() as u64
+    {
+        return None;
+    }
+    let mut bars = Vec::new();
+    for (place, (included, line)) in (1..).zip(included.iter().zip(lines)) {
+        if included.as_bool()? {
+            let line = centre_line(graph, line)?;
+            let length_feet = line.length();
+            bars.push(Bar {
+                place,
+                line,
+                length_feet,
+            });
+        }
+    }
+    Some(Instance {
+        type_id: identifier_u64(fields.get("m_barTypeId")?).filter(|id| *id != 0)?,
+        shape_id: identifier_u64(fields.get("m_shapeId")?).filter(|id| *id != 0),
+        places: u32::try_from(included.len()).ok()?,
+        bars,
+    })
+}
+
 /// The `RebarInstance` at `at`; `in_system` for one of a `RebarSystem`, which may save no
 /// line where its bars are straight.
 fn instance(graph: &ObjectGraph, at: usize, in_system: bool) -> Option<Instance> {
@@ -171,9 +241,13 @@ fn instance(graph: &ObjectGraph, at: usize, in_system: bool) -> Option<Instance>
             .and_then(identifier_u64)
             .filter(|id| *id != 0)
     };
-    let bar_length_feet = number("m_barLength").filter(|length| *length > 0.0)?;
+    let length_feet = number("m_barLength").filter(|length| *length > 0.0)?;
     let line = match follow(graph, at, fields.get("m_oCacheData")?) {
-        Some(cache) => saved_line(graph, cache)?,
+        // One line for each bar, as a set of bars of several lengths has, isn't read.
+        Some(cache) => match saved_lines(graph, cache)?[..] {
+            [line] => centre_line(graph, line)?,
+            _ => return None,
+        },
         None if in_system => {
             for hook in ["m_hookTypeId0", "m_hookTypeId1"] {
                 if identifier_i64(fields.get(hook)?)? > 0 {
@@ -184,7 +258,7 @@ fn instance(graph: &ObjectGraph, at: usize, in_system: bool) -> Option<Instance>
             CentreLine {
                 points: vec![
                     symbol_graphics::apply(&placed, [0.0; 3]),
-                    symbol_graphics::apply(&placed, [-bar_length_feet, 0.0, 0.0]),
+                    symbol_graphics::apply(&placed, [-length_feet, 0.0, 0.0]),
                 ],
                 arcs: vec![false],
             }
@@ -226,12 +300,12 @@ fn instance(graph: &ObjectGraph, at: usize, in_system: bool) -> Option<Instance>
                 points,
                 arcs: line.arcs.clone(),
             },
+            length_feet,
         });
     }
     Some(Instance {
         type_id: id("m_barTypeId")?,
         shape_id: id("m_shapeId"),
-        bar_length_feet,
         places: u32::try_from(count).ok()?,
         bars,
     })
@@ -279,6 +353,39 @@ fn bar_system(graph: &ObjectGraph) -> Option<System> {
     Some(System { type_id, sets })
 }
 
+/// The names of `materials`, from their own records.
+fn material_names(
+    rf: &mut RevitFile,
+    materials: impl Iterator<Item = u64>,
+) -> anyhow::Result<BTreeMap<u64, String>> {
+    let mut names = BTreeMap::new();
+    let selected_ids: BTreeSet<u64> = materials.collect();
+    if selected_ids.is_empty() {
+        return Ok(names);
+    }
+    let options = native_document::Options {
+        selected_ids,
+        releases: native_document::NATIVE_RELEASES,
+        ..native_document::Options::default()
+    };
+    native_document::extract_graphs(rf, &options, |record| {
+        let name = record
+            .graph
+            .as_ref()
+            .and_then(|graph| {
+                graph
+                    .objects
+                    .iter()
+                    .find(|object| object.class_name == "Material")
+            })
+            .and_then(|material| material.fields.get("m_name")?.as_str())
+            .filter(|name| !name.is_empty());
+        names.extend(name.map(|name| (record.identity.element_id, name.to_string())));
+        Ok(())
+    })?;
+    Ok(names)
+}
+
 /// The bars of each of `elements`, the ElementIds of `Rebar` and `RebarInSystem` elements.
 /// One whose centre line isn't saved, as in every file from before Revit 2023, or whose
 /// bars have several, is left out, and so is one whose type isn't read.
@@ -316,13 +423,19 @@ pub fn bar_sets(
         };
         match record.class_name.as_deref() {
             Some("Rebar") => {
-                let mut held = graph
-                    .objects
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, object)| object.class_name == "RebarInstance");
-                if let (Some((at, _)), None) = (held.next(), held.next()) {
-                    own.extend(instance(graph, at, false).map(|read| (id, read)));
+                let mut held = graph.objects.iter().enumerate().filter(|(_, object)| {
+                    matches!(
+                        object.class_name.as_str(),
+                        "RebarInstance" | "RebarInstFreeForm"
+                    )
+                });
+                if let (Some((at, object)), None) = (held.next(), held.next()) {
+                    let read = if object.class_name == "RebarInstance" {
+                        instance(graph, at, false)
+                    } else {
+                        free_form(graph, at)
+                    };
+                    own.extend(read.map(|read| (id, read)));
                 }
             }
             Some("RebarInSystem") => {
@@ -350,6 +463,7 @@ pub fn bar_sets(
         }
         Ok(())
     })?;
+    let materials = material_names(rf, types.values().filter_map(|read| read.material))?;
     let placed =
         own.into_iter()
             .map(|(id, read)| (id, None, read))
@@ -385,10 +499,11 @@ pub fn bar_sets(
             BarSet {
                 type_id: read.type_id,
                 type_name: bar_type.name.clone(),
-                material: bar_type.material,
+                material: bar_type
+                    .material
+                    .and_then(|material| materials.get(&material).cloned()),
                 radius_feet: bar_type.radius_feet,
                 shape,
-                bar_length_feet: read.bar_length_feet,
                 places: read.places,
                 bars: read.bars,
                 system,
