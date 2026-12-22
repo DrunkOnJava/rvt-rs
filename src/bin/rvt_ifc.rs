@@ -1058,6 +1058,7 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                 }
                 "element_record_space_bounded_by_link" => "MEP spaces a linked model bounds",
                 "grid_line_not_straight" => "curved or sloping grid lines",
+                "grid_line_beyond_limit" => "grid lines, more than any building has",
                 "element_record_insulation_without_host" => {
                     "insulation of ducts, pipes, fittings or accessories that are not exported"
                 }

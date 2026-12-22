@@ -34,6 +34,15 @@ const EPS: f64 = 1e-9;
 /// The reason a curved or sloping grid line is left out, in the diagnostics.
 const NOT_STRAIGHT: &str = "grid_line_not_straight";
 
+/// The most directions a file's grid lines may run in, and the most axes its storeys may
+/// hold together. No building comes near either; a damaged file could otherwise ask for
+/// more axes than memory holds.
+const MOST_DIRECTIONS: usize = 1 << 10;
+const MOST_AXES: usize = 1 << 20;
+
+/// The reason the lines of a file past either limit are left out, in the diagnostics.
+const TOO_MANY: &str = "grid_line_beyond_limit";
+
 /// The release from which Revit runs a grid line the other way, and the last whose way is
 /// known to be the first one.
 const REVERSED_FROM: u32 = 2026;
@@ -62,20 +71,17 @@ fn compare(a: [f64; 2], b: [f64; 2]) -> Ordering {
     Ordering::Equal
 }
 
-/// `lines` by direction, sorted, each set in the order of its ElementIds.
-fn by_direction(lines: Vec<&NativeGrid>, sign: f64) -> Vec<Set<'_>> {
+/// `lines` by direction, sorted, each set in the order of its ElementIds. `None` past
+/// [`MOST_DIRECTIONS`].
+fn by_direction(lines: Vec<&NativeGrid>, sign: f64) -> Option<Vec<Set<'_>>> {
     let mut sets: Vec<Set> = Vec::new();
     for line in lines {
         let direction = line.direction.map(|v| v * sign);
-        match sets
-            .iter()
-            .position(|set| compare(direction, set.direction) != Ordering::Greater)
-        {
-            Some(at) if compare(direction, sets[at].direction) == Ordering::Equal => {
-                sets[at].lines.push(line);
-            }
-            at => sets.insert(
-                at.unwrap_or(sets.len()),
+        match sets.binary_search_by(|set| compare(set.direction, direction)) {
+            Ok(at) => sets[at].lines.push(line),
+            Err(_) if sets.len() == MOST_DIRECTIONS => return None,
+            Err(at) => sets.insert(
+                at,
                 Set {
                     direction,
                     lines: vec![line],
@@ -83,41 +89,32 @@ fn by_direction(lines: Vec<&NativeGrid>, sign: f64) -> Vec<Set<'_>> {
             ),
         }
     }
-    sets
+    Some(sets)
 }
 
 /// The grids `sets` make, each its sets of axes.
 fn grids_of(mut sets: Vec<Set<'_>>) -> Vec<Vec<Set<'_>>> {
     let mut grids = Vec::new();
+    // No set before this one has a set square to it.
+    let mut from = 0;
     while sets.len() > 1 && sets.len() != 3 {
         let square = |u: usize| {
             (0..sets.len()).find(|&v| dot(sets[u].direction, sets[v].direction).abs() < EPS)
         };
-        let Some((u, v)) = (0..sets.len()).find_map(|u| Some((u, square(u)?))) else {
+        let Some((u, v)) = (from..sets.len()).find_map(|u| Some((u, square(u)?))) else {
             break;
         };
-        let directions = [sets[u].direction, sets[v].direction];
-        let axes = directions.map(|direction| {
-            let mut taken = Set {
-                direction,
-                lines: Vec::new(),
-            };
-            // Its own lines, then the first set of the ones that run the other way.
-            let own = |set: &Set| compare(set.direction, direction) == Ordering::Equal;
+        let axes = [u, v].map(|own| {
+            let direction = sets[own].direction;
+            let mut lines = std::mem::take(&mut sets[own].lines);
+            // After its own lines, the first set of the ones that run the other way.
             let other = |set: &Set| (dot(set.direction, direction) + 1.0).abs() <= 2.0 * EPS;
-            let found = [sets.iter().position(own), sets.iter().position(other)];
-            for at in found.into_iter().flatten() {
-                taken.lines.extend(&sets[at].lines);
+            if let Some(at) = sets.iter().position(other) {
+                lines.append(&mut sets[at].lines);
             }
-            taken
+            Set { direction, lines }
         });
-        let used: Vec<u64> = axes
-            .iter()
-            .flat_map(|set| set.lines.iter().map(|line| line.element_id))
-            .collect();
-        for set in &mut sets {
-            set.lines.retain(|line| !used.contains(&line.element_id));
-        }
+        from = sets[..u].iter().filter(|set| !set.lines.is_empty()).count();
         sets.retain(|set| !set.lines.is_empty());
         grids.push(Vec::from(axes));
     }
@@ -158,19 +155,24 @@ pub(super) fn attach(
     let Ok(read) = crate::native_grids::grids(rf) else {
         return;
     };
-    rf.note_left_out(
-        NOT_STRAIGHT,
-        read.others.iter().map(|&id| LeftOutElement {
-            element_id: u32::try_from(id).ok(),
-            class: "Grid".into(),
-            stream: None,
-            offset: None,
-            detail: None,
-        }),
-    );
+    let left_out = |id: u64| LeftOutElement {
+        element_id: u32::try_from(id).ok(),
+        class: "Grid".into(),
+        stream: None,
+        offset: None,
+        detail: None,
+    };
+    rf.note_left_out(NOT_STRAIGHT, read.others.iter().copied().map(left_out));
     let reversed = revit_version.is_some_and(|version| version >= REVERSED_FROM);
     let known = revit_version.is_some_and(|version| version <= FORWARD_TO) || reversed;
     let sign = if reversed { -1.0 } else { 1.0 };
+    if read.lines.len().saturating_mul(storeys.len()) > MOST_AXES
+        || by_direction(read.lines.iter().collect(), sign).is_none()
+    {
+        let ids = read.lines.iter().map(|line| line.element_id);
+        rf.note_left_out(TOO_MANY, ids.map(left_out));
+        return;
+    }
     for (storey, level) in storeys.iter().enumerate() {
         let at = level.elevation_feet;
         // Of two storeys at one elevation Revit gives the grids to the first.
@@ -185,7 +187,7 @@ pub(super) fn attach(
             .iter()
             .filter(|line| line.reach[0] <= at + EPS && at - EPS <= line.reach[1])
             .collect();
-        for sets in grids_of(by_direction(crossing, sign)) {
+        for sets in grids_of(by_direction(crossing, sign).unwrap_or_default()) {
             let directions: Vec<String> = sets.iter().map(|set| printed(set.direction)).collect();
             let axes = sets
                 .iter()
