@@ -45,7 +45,7 @@ The probe says how common this was. Of the 1,820 family types the scan gave a ma
 ## 5. What is still open
 
 - **Before Revit 2024 an element whose type has no material gets none,** where Revit's export would write the material of the element's own parameter, or `<Unnamed>`. The 65 beams are "Softwood, Lumber" in Revit's export, from a parameter of each beam. That needs its own check on held-out projects.
-- **An empty map** beside a scanned material is left as it was. On the samples of 2024 those types are of curtain wall mullions and panels, whose material is read another way (RE-166).
+- **An empty map** beside a scanned material is left as it was. Nearly all are curtain wall parts by their numbers (on `rme_advanced` 2,079 elements have such a type, as many as it has mullions and panels), whose material is read another way (RE-166).
 
 ## Reproduce
 
