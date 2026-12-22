@@ -80,4 +80,5 @@ FULLRUN
 ## 6. What is left
 
 - Revit 2022's and 2023's own exports of a door weren't at hand. Which of the two GlobalIds they have depends on the exporter's version.
+- Of the Vitoria project's 66 doors whose operation Revit 2018 wrote, rvt-rs says 2, and none wrongly. The other 64 are of one family, whose leaf hangs 0.13 ft beyond the reach RE-542's rule gives a door's box about its type's origin. That rule is of Revit 2024's exporter; Revit 2018's had another.
 - The one beam of the Vitoria project has a type of its own here and Revit's shared one there.
