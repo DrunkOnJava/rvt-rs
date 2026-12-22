@@ -375,39 +375,6 @@ fn bar_system(graph: &ObjectGraph, left: &mut usize) -> Option<System> {
     Some(System { type_id, sets })
 }
 
-/// The names of `materials`, from their own records.
-fn material_names(
-    rf: &mut RevitFile,
-    materials: impl Iterator<Item = u64>,
-) -> anyhow::Result<BTreeMap<u64, String>> {
-    let mut names = BTreeMap::new();
-    let selected_ids: BTreeSet<u64> = materials.collect();
-    if selected_ids.is_empty() {
-        return Ok(names);
-    }
-    let options = native_document::Options {
-        selected_ids,
-        releases: native_document::NATIVE_RELEASES,
-        ..native_document::Options::default()
-    };
-    native_document::extract_graphs(rf, &options, |record| {
-        let name = record
-            .graph
-            .as_ref()
-            .and_then(|graph| {
-                graph
-                    .objects
-                    .iter()
-                    .find(|object| object.class_name == "Material")
-            })
-            .and_then(|material| material.fields.get("m_name")?.as_str())
-            .filter(|name| !name.is_empty());
-        names.extend(name.map(|name| (record.identity.element_id, name.to_string())));
-        Ok(())
-    })?;
-    Ok(names)
-}
-
 /// The bars of each of `elements`, the ElementIds of `Rebar` and `RebarInSystem` elements.
 /// One whose centre line isn't saved, as in every file from before Revit 2023, or whose
 /// bars have several, is left out, and so is one whose type isn't read, and any past what
@@ -487,7 +454,7 @@ pub fn bar_sets(
         }
         Ok(())
     })?;
-    let materials = material_names(rf, types.values().filter_map(|read| read.material))?;
+    let materials = crate::partition_materials::material_records(rf);
     let placed =
         own.into_iter()
             .map(|(id, read)| (id, None, read))
@@ -518,7 +485,8 @@ pub fn bar_sets(
                 type_name: bar_type.name.clone(),
                 material: bar_type
                     .material
-                    .and_then(|material| materials.get(&material).cloned()),
+                    .and_then(|id| materials.get(&u32::try_from(id).ok()?))
+                    .map(|material| material.name.clone()),
                 radius_feet: bar_type.radius_feet,
                 shape,
                 places: read.places,

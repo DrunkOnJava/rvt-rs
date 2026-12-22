@@ -28,19 +28,23 @@ import ifcopenshell.util.element as element_util
 
 
 def material_names(material):
+    """The names of an element's material or material set, the white space around each
+    dropped: Revit 2018's exports write " <Unnamed>", later ones "<Unnamed>"."""
     if material is None:
         return set()
     if material.is_a("IfcMaterial"):
-        return {material.Name}
-    if material.is_a("IfcMaterialLayerSet"):
-        return {layer.Material.Name for layer in material.MaterialLayers if layer.Material}
-    if material.is_a("IfcMaterialConstituentSet"):
-        return {c.Material.Name for c in material.MaterialConstituents or [] if c.Material}
-    if material.is_a("IfcMaterialProfileSet"):
-        return {p.Material.Name for p in material.MaterialProfiles if p.Material}
-    if material.is_a("IfcMaterialList"):
-        return {m.Name for m in material.Materials}
-    return set()
+        materials = [material]
+    elif material.is_a("IfcMaterialLayerSet"):
+        materials = [layer.Material for layer in material.MaterialLayers]
+    elif material.is_a("IfcMaterialConstituentSet"):
+        materials = [c.Material for c in material.MaterialConstituents or []]
+    elif material.is_a("IfcMaterialProfileSet"):
+        materials = [p.Material for p in material.MaterialProfiles]
+    elif material.is_a("IfcMaterialList"):
+        materials = material.Materials
+    else:
+        materials = []
+    return {m.Name.strip() for m in materials if m}
 
 
 def by_tag(path, shared=None, repeated=None):
