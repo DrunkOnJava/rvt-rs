@@ -303,8 +303,11 @@ pub struct RevitFile {
     /// ElementId, set when the partition's mullions are read, for the pass that
     /// draws them from saved meshes (RE-418).
     mullion_axes: Option<Arc<BTreeMap<u32, [f64; 3]>>>,
+    /// The columns each wall gives way to (RE-522).
+    wall_columns: Option<Arc<BTreeMap<u32, Vec<u32>>>>,
     /// The walls whose type has one layer (RE-520).
     one_layer_walls: Option<Arc<BTreeSet<u32>>>,
+    uneven_rooms: Option<Arc<BTreeSet<u32>>>,
     /// Memoised `Formats/Latest` classes: a dozen partition readers each
     /// read and parsed the schema again for a few class tags.
     schema_classes_memo: Option<Arc<crate::formats::SchemaClasses>>,
@@ -605,7 +608,9 @@ impl RevitFile {
             native_record_indexes: BTreeMap::new(),
             mullion_kept_ends: None,
             mullion_axes: None,
+            wall_columns: None,
             one_layer_walls: None,
+            uneven_rooms: None,
             schema_classes_memo: None,
             layout_release_memo: None,
             project_units_memo: None,
@@ -1280,6 +1285,17 @@ impl RevitFile {
         self.mullion_axes.clone()
     }
 
+    /// Keep the columns each wall gives way to, by ElementId (RE-522).
+    pub(crate) fn remember_wall_columns(&mut self, columns: BTreeMap<u32, Vec<u32>>) {
+        self.wall_columns = Some(Arc::new(columns));
+    }
+
+    /// The columns each wall gives way to ([`Self::remember_wall_columns`]), or
+    /// none where the partition's columns were not read.
+    pub(crate) fn wall_columns(&self) -> Option<Arc<BTreeMap<u32, Vec<u32>>>> {
+        self.wall_columns.clone()
+    }
+
     /// Keep the walls whose type has one layer, by ElementId (RE-520).
     pub(crate) fn remember_one_layer_walls(&mut self, walls: BTreeSet<u32>) {
         self.one_layer_walls = Some(Arc::new(walls));
@@ -1289,6 +1305,19 @@ impl RevitFile {
     /// or none where the partition's wall types were not read.
     pub(crate) fn one_layer_walls(&self) -> Option<Arc<BTreeSet<u32>>> {
         self.one_layer_walls.clone()
+    }
+
+    /// Keep the rooms and MEP spaces that their outline drawn to their full height
+    /// is not, by ElementId (RE-529): the floor or ceiling steps or slopes, or the
+    /// outline is approximate.
+    pub(crate) fn remember_uneven_rooms(&mut self, rooms: BTreeSet<u32>) {
+        self.uneven_rooms = Some(Arc::new(rooms));
+    }
+
+    /// The rooms [`Self::remember_uneven_rooms`] kept, or none where no room's
+    /// solid was read.
+    pub(crate) fn uneven_rooms(&self) -> Option<Arc<BTreeSet<u32>>> {
+        self.uneven_rooms.clone()
     }
 
     /// Keep the record index of `channel` a native pass recorded (#1032).

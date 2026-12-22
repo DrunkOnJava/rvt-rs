@@ -115,6 +115,7 @@ pub mod sheet;
 pub mod standard_property_sets;
 pub mod step_writer;
 mod storey_properties;
+pub mod wall_columns;
 mod wall_cut_openings;
 
 pub use export_content::{
