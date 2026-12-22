@@ -97,8 +97,8 @@ pub const SAME_CLASS_HOST_SOURCE: &str = "partition_element_record_same_class_ho
 pub const BASE_ELEVATION_SOURCE: &str = "partition_element_record_base_elevation";
 
 /// Value of [`LEVEL_BIND_SOURCE_FIELD`] for an element of Revit 2015 to 2023
-/// given the Level its own native record names, whatever its element record's
-/// list or its height says (RE-369, #2395).
+/// given the Level its own native record names, where its element record's list
+/// names none (RE-369, #2395).
 pub const NATIVE_LEVEL_SOURCE: &str = "native_record_level";
 
 /// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a column whose record names three

@@ -179,9 +179,10 @@ fn agree_levels<T: PartialEq + Copy>(map: &mut BTreeMap<u32, Option<T>>, id: u32
 /// `level_read_fields` lists.
 ///
 /// The Level so written is also the one the element stands on, whose storey the
-/// export puts it in, in place of the one its element record's list or its height
-/// gave (#2395): a list may name none, and a beam's top is at a Level's height by
-/// chance too.
+/// export puts it in (#2395), where its element record's list names none and
+/// where only its height or another element gave it one. A beam or brace takes it
+/// whatever its list says: the list may name the Level it reaches up from
+/// (RE-119).
 pub(super) fn attach_levels_32(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -353,7 +354,8 @@ pub(super) fn attach_levels_32(
         if let Some(level) = named.top {
             push(lp::TOP_LEVEL_PARAMETER_FIELD, level);
         }
-        if let Some(level) = own.or(named.reference).filter(|_| !base_unrecovered) {
+        let stands_on = own.or(named.reference).filter(|_| !base_unrecovered);
+        if let Some(level) = stands_on.filter(|_| !names_its_level(element)) {
             rebind_record_level(
                 element,
                 level,
@@ -526,6 +528,28 @@ pub(super) fn resolve_framing_top_levels(
         };
         rebind_record_level(element, level, FRAMING_TOP_LEVEL_SOURCE);
     }
+}
+
+/// Whether `element` is bound to a Level that its element record's list names, or
+/// that objects it names carry, and is no beam or brace.
+fn names_its_level(element: &DecodedElement) -> bool {
+    use crate::element_record_level_refs as refs;
+    let source = element.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::String(source) if name == refs::LEVEL_BIND_SOURCE_FIELD => {
+            Some(source.as_str())
+        }
+        _ => None,
+    });
+    element.class != "StructuralFraming"
+        && record_level(element).is_some()
+        && !matches!(
+            source,
+            Some(
+                refs::BASE_ELEVATION_SOURCE
+                    | refs::BASE_AT_LEVEL_SOURCE
+                    | refs::SAME_CLASS_HOST_SOURCE
+            )
+        )
 }
 
 /// [`bind_record_level`], in place of any Level `element` is bound to.
