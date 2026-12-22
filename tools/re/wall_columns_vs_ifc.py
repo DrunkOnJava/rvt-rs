@@ -17,7 +17,11 @@ holds a cut step, a step that says the outlines overlap and the solids don't
 
 Usage:
     cargo run --profile ci -p rvt-probes --example probe_re522_wall_columns -- MODEL.rvt > pairs.jsonl
-    python3 tools/re/wall_columns_vs_ifc.py pairs.jsonl rvt-rs.ifc revit.ifc
+    python3 tools/re/wall_columns_vs_ifc.py pairs.jsonl [rvt-rs.ifc] revit.ifc
+
+Without rvt-rs's export, the `model.ifc` beside the pairs is read: where Measure
+puts it, which passes a probe's scorer the probe's output, Revit's export and
+`--list`.
 """
 
 import collections
@@ -71,10 +75,13 @@ def word(share):
 
 
 def main():
-    if len(sys.argv) != 4:
+    paths = [argument for argument in sys.argv[1:] if argument != "--list"]
+    if len(paths) == 2:
+        paths.insert(1, os.path.join(os.path.dirname(paths[0]), "model.ifc"))
+    if len(paths) != 3:
         sys.exit(__doc__)
     steps = collections.defaultdict(lambda: {"wall": [], "column": []})
-    for line in open(sys.argv[1], encoding="utf-8"):
+    for line in open(paths[0], encoding="utf-8"):
         if not line.startswith("{"):
             continue
         row = json.loads(line)
@@ -83,7 +90,7 @@ def main():
             pair = (own, other) if row["kind"] == "wall" else (other, own)
             steps[pair]["wall" if row["kind"] == "wall" else "column"].append(step)
     tags = {tag for pair in steps for tag in pair}
-    ours, revit = meshes(sys.argv[2], tags=tags), meshes(sys.argv[3], tags=tags)
+    ours, revit = meshes(paths[1], tags=tags), meshes(paths[2], tags=tags)
     counts = collections.Counter()
     for (wall, column), records in steps.items():
         if any(tag not in side for tag in (wall, column) for side in (ours, revit)):
