@@ -415,9 +415,7 @@ pub fn recover_partition_schema_mvp(
         // --- Stairs and their parts named and typed (RE-534) ---
         attach_old_stair_names(rf, &references, &mut out.products);
         // --- Stair parts' and railings' materials (RE-548) ---
-        attach_stair_and_railing_materials(rf, &mut out.products);
-        // --- Rendered content (RPC, planting) is `<Unnamed>` (RE-202, RE-548) ---
-        attach_rendered_content_materials(rf, &mut out.products);
+        attach_stair_and_railing_materials(rf, revit_version, &mut out.products);
         // --- Beam systems and trusses, with their beams under them (RE-537) ---
         attach_assemblies(rf, revit_version, &mut out.products);
         // --- Electrical equipment named by its panel name (RE-535) ---
@@ -1148,7 +1146,7 @@ pub fn recover_partition_schema_mvp(
     // --- Rendered content (RPC, planting) is `<Unnamed>` (RE-202, #355) ---
     attach_rendered_content_materials(rf, &mut out.products);
     // --- Stair parts' and railings' materials (RE-548) ---
-    attach_stair_and_railing_materials(rf, &mut out.products);
+    attach_stair_and_railing_materials(rf, revit_version, &mut out.products);
     // --- The materials of a wall that is a curtain panel (RE-548) ---
     attach_panel_wall_materials(rf, revit_version, &mut out.products);
 

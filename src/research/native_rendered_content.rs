@@ -28,7 +28,6 @@ pub fn rendered_content_types(
     let mut family_of: BTreeMap<u64, u64> = BTreeMap::new();
     let options = native_document::Options {
         selected_ids: types.clone(),
-        releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
     native_document::extract_graphs(rf, &options, |record| {
@@ -46,7 +45,6 @@ pub fn rendered_content_types(
     let mut rendered: BTreeSet<u64> = BTreeSet::new();
     let options = native_document::Options {
         selected_ids: family_of.values().copied().collect(),
-        releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
     native_document::extract_graphs(rf, &options, |record| {
