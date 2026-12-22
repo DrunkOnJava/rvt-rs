@@ -169,6 +169,7 @@ real      unfilled_openings                corpus=project
 real      value_sources_offsets            corpus=project,nordic,r2025 needs:project=project_corpus_value_sources_,family_extrusion_value_sources_ needs:nordic=nordic_office_ needs:r2025=r2025_value_sources_
 real      views                            corpus=nordic
 real      walker_to_ifc_integration        corpus=samples,project needs:samples=every_family_release,export_diagnostics_sidecar,export_quality_modes needs:project=einhoven_,production_iter_elements_,diagnostic_ifc_export_,arcwall_2024_
+real      wall_ends                        corpus=nordic
 real      wall_profile_openings            corpus=project
 
 cli       cli_ergonomics                   corpus=none,samples needs:samples=a_closed_stdout_pipe_is_a_quiet_exit
