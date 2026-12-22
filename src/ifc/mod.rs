@@ -115,6 +115,7 @@ pub mod scene_graph;
 pub mod schedule_csv;
 pub mod share;
 pub mod sheet;
+pub mod site_footprints;
 pub mod standard_property_sets;
 pub mod step_writer;
 mod storey_properties;
@@ -305,6 +306,11 @@ pub struct IfcModel {
     /// export asks for the site (`ExportOptions::site`, RE-505).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_reference: Option<SiteReference>,
+    /// The site model lines of each element, by index into `entities`, one
+    /// group per style (#2424). Written only when the export asks for site
+    /// lines (`ExportOptions::site_lines`); empty otherwise.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub site_footprints: std::collections::BTreeMap<usize, Vec<entities::SiteFootprint>>,
 }
 
 /// A site as the IFC export writes it, in the form Revit's export writes it
@@ -1389,6 +1395,7 @@ impl Exporter for PlaceholderExporter {
             ramp_flight_widths: Default::default(),
             part_materials: Default::default(),
             site_reference: None,
+            site_footprints: Default::default(),
         })
     }
 }
@@ -1987,6 +1994,7 @@ fn export_rvt_doc_reporting(
         ramp_flight_widths,
         part_materials: Default::default(),
         site_reference: None,
+        site_footprints: Default::default(),
     })
 }
 

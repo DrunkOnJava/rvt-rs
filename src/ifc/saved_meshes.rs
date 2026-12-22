@@ -714,7 +714,15 @@ pub fn attach_scoped_with_limits_and_control(
     limits: SavedMeshLimits,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
-    attach_impl(rf, model, scope, limits, None, false, control)
+    attach_impl(
+        rf,
+        model,
+        scope,
+        limits,
+        None,
+        AttachSwitches::default(),
+        control,
+    )
 }
 
 /// The export's attach ([`crate::ifc::run_export_with_limits_and_control`]):
@@ -726,9 +734,21 @@ pub(crate) fn attach_for_export(
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
     rendered_content: bool,
+    site_lines: bool,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
-    attach_impl(rf, model, scope, limits, None, rendered_content, control)
+    attach_impl(
+        rf,
+        model,
+        scope,
+        limits,
+        None,
+        AttachSwitches {
+            rendered_content,
+            site_lines,
+        },
+        control,
+    )
 }
 
 /// Attach Saved meshes with an explicit experimental recovery policy.
@@ -749,7 +769,15 @@ pub fn attach_scoped_with_limits_recovery_and_control(
     recovery: SavedMeshRecovery,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
-    attach_impl(rf, model, scope, limits, Some(recovery), false, control)
+    attach_impl(
+        rf,
+        model,
+        scope,
+        limits,
+        Some(recovery),
+        AttachSwitches::default(),
+        control,
+    )
 }
 
 /// [`attach_scoped_with_limits_recovery_and_control`] with the switches of
@@ -771,9 +799,20 @@ pub fn attach_scoped_with_limits_recovery_fidelity_and_control(
         scope,
         limits,
         Some(recovery),
-        fidelity.rendered_content,
+        AttachSwitches {
+            rendered_content: fidelity.rendered_content,
+            site_lines: false,
+        },
         control,
     )
+}
+
+/// The two opt-in passes a Saved-meshes attach can carry: the rendered-asset
+/// reading (`#2435` and earlier) and the site model lines (#2424).
+#[derive(Clone, Copy, Default)]
+struct AttachSwitches {
+    rendered_content: bool,
+    site_lines: bool,
 }
 
 fn attach_impl(
@@ -782,9 +821,13 @@ fn attach_impl(
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
     recovery: Option<SavedMeshRecovery>,
-    rendered_content: bool,
+    switches: AttachSwitches,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
+    let AttachSwitches {
+        rendered_content,
+        site_lines,
+    } = switches;
     // `RVT_RESEARCH_RENDERED_ASSETS=1` turns the rendered-content pass on in
     // any attach, as Measure can set no option.
     let rendered_content =
@@ -1093,6 +1136,24 @@ fn attach_impl(
     // primitive: their display mesh sits beside a `GImposter` (RE-300). A
     // partial one keeps its own refusal (a graph budget's, say).
     let rendered_retry = std::cell::RefCell::new(BTreeSet::<u64>::new());
+    // #2424: the site model lines of OST_SITE elements, kept only when the
+    // export asks for its FootPrint representation.
+    let site_marking_ids: BTreeSet<u64> = if site_lines {
+        by_id
+            .keys()
+            .copied()
+            .filter(|id| {
+                u32::try_from(*id)
+                    .ok()
+                    .and_then(|id| categories.get(&id).copied().flatten())
+                    == Some(crate::research::partition_element_records::OST_SITE)
+            })
+            .collect()
+    } else {
+        BTreeSet::new()
+    };
+    let mut site_line_paths: super::site_footprints::SiteLinePaths = BTreeMap::new();
+    let mut remaining_points: usize = 500_000;
     // One element's placement, shared by the ordinary pass and the
     // rendered-content pass (`rendered`), so an element the second draws is
     // drawn exactly as any other.
@@ -1328,6 +1389,55 @@ fn attach_impl(
             refusals.push((*index, SAVED_MESH_NO_TRIANGLES.to_string()));
             return Ok(());
         }
+        // #2424: a site element's saved graphics can be a family of
+        // annotated model lines. Its sampled curves are turned into the
+        // element's own frame and kept for its FootPrint representation.
+        // Only the lines inside the element's own saved-mesh bounds count:
+        // that is what places the element's curves, as the body's bounds do.
+        if site_lines
+            && category == Some(crate::research::partition_element_records::OST_SITE)
+            && set.name == "RvtElementRecordGeometry"
+            && remaining_points > 0
+            && !element.site_markings.is_empty()
+            && !vertices.is_empty()
+        {
+            let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+            for v in &vertices {
+                for k in 0..3 {
+                    lo[k] = lo[k].min(v[k]);
+                    hi[k] = hi[k].max(v[k]);
+                }
+            }
+            let (lo, hi) = (
+                [lo[0] - 0.01, lo[1] - 0.01, lo[2] - 0.01],
+                [hi[0] + 0.01, hi[1] + 0.01, hi[2] + 0.01],
+            );
+            let (sin, cos) = (-rotation_radians.unwrap_or(0.0)).sin_cos();
+            for marking in &element.site_markings {
+                let path: Vec<[f64; 3]> = marking
+                    .points
+                    .iter()
+                    .map(|p| {
+                        let (dx, dy) = (p[0] - origin[0], p[1] - origin[1]);
+                        [dx * cos - dy * sin, dx * sin + dy * cos, p[2] - origin[2]]
+                    })
+                    .collect();
+                if path.len() < 2
+                    || path.len() > remaining_points
+                    || !path.iter().all(|p| {
+                        p.iter().all(|v| v.is_finite())
+                            && (0..3).all(|k| p[k] >= lo[k] && p[k] <= hi[k])
+                    })
+                {
+                    continue;
+                }
+                remaining_points -= path.len();
+                site_line_paths
+                    .entry(*index)
+                    .or_default()
+                    .push((marking.style, path));
+            }
+        }
         let has_parts = matches!(
             ifc_type.to_ascii_uppercase().as_str(),
             "IFCDOOR" | "IFCWINDOW" | "IFCLIGHTFIXTURE"
@@ -1489,7 +1599,10 @@ fn attach_impl(
         3,
         control,
         recovery,
-        false,
+        crate::native_saved_scene::BatchPass {
+            rendered_assets: false,
+            site_marking_ids: Some(&site_marking_ids),
+        },
         |element| place(element, false),
     )?;
     // The candidates read again at detail 3 with the rendered-asset reading
@@ -1508,7 +1621,10 @@ fn attach_impl(
             3,
             control,
             recovery,
-            true,
+            crate::native_saved_scene::BatchPass {
+                rendered_assets: true,
+                site_marking_ids: Some(&site_marking_ids),
+            },
             |element| {
                 let id = element.identity.element_id;
                 let empty = element.meshes.primitives.is_empty();
@@ -1543,6 +1659,11 @@ fn attach_impl(
                 }
             }
         }
+    }
+    // #2424: the site model lines only become a FootPrint representation
+    // when the export turns its saved site lines on.
+    if site_lines {
+        super::site_footprints::attach(rf, model, site_line_paths);
     }
     drop_column_box_quantities(model, &column_volumes);
     shorten_column_box_lengths(model, &column_heights);

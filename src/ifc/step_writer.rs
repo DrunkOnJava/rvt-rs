@@ -1533,6 +1533,56 @@ impl StepWriter<'_> {
         self.emit_segments(list_id, segments)
     }
 
+    /// Emit one `FootPrint` representation per colour group (#2424): an
+    /// `IfcGeometricSet` of `IfcIndexedPolyCurve`s, with an
+    /// `IfcStyledItem` and an `IfcCurveStyle` carrying the group's RGB
+    /// colour. Returns the representations' ids.
+    fn emit_site_footprints(
+        &mut self,
+        geom_ctx: usize,
+        footprints: &[super::entities::SiteFootprint],
+    ) -> Vec<usize> {
+        let mut reps = Vec::with_capacity(footprints.len());
+        for footprint in footprints {
+            let mut items = Vec::with_capacity(footprint.curves.len());
+            for curve in &footprint.curves {
+                items.push(self.emit_indexed_poly_curve(&curve.points, &curve.segments));
+            }
+            if items.is_empty() {
+                continue;
+            }
+            let items = items
+                .iter()
+                .map(|id| format!("#{id}"))
+                .collect::<Vec<_>>()
+                .join(",");
+            let set = self.id();
+            self.emit_entity(set, format!("IFCGEOMETRICSET(({items}))"));
+            let [r, g, b] = footprint.rgb;
+            let colour = self.id();
+            self.emit_entity(
+                colour,
+                format!(
+                    "IFCCOLOURRGB($,{:.6},{:.6},{:.6})",
+                    r as f64 / 255.0,
+                    g as f64 / 255.0,
+                    b as f64 / 255.0
+                ),
+            );
+            let curve_style = self.id();
+            self.emit_entity(curve_style, format!("IFCCURVESTYLE($,$,$,#{colour},$)"));
+            let styled = self.id();
+            self.emit_entity(styled, format!("IFCSTYLEDITEM(#{set},(#{curve_style}),$)"));
+            let rep = self.id();
+            self.emit_entity(
+                rep,
+                format!("IFCSHAPEREPRESENTATION(#{geom_ctx},'FootPrint','GeometricSet',(#{set}))"),
+            );
+            reps.push(rep);
+        }
+        reps
+    }
+
     /// Emit an `IFCINDEXEDPOLYCURVE` over the points of `list_id`. Returns its entity id.
     fn emit_segments(
         &mut self,
@@ -3338,6 +3388,19 @@ impl StepWriter<'_> {
                 //   2. solid_shape              (IFC-18/19/20 solid)
                 //   3. extrusion                (IFC-16 extruded area)
                 //   4. none                     (Representation = $)
+                // #2424: follow the Body with the element's `FootPrint`
+                // representation where its saved graphics gave site model
+                // lines. The representation is separate from the body and
+                // shares the element's `IfcProductDefinitionShape`.
+                let footprint_refs = model
+                    .site_footprints
+                    .get(&entity_idx)
+                    .map(|footprints| self.emit_site_footprints(geom_ctx, footprints))
+                    .unwrap_or_default();
+                let footprint_refs = footprint_refs
+                    .iter()
+                    .map(|id| format!(",#{id}"))
+                    .collect::<String>();
                 let shape_ref = if let Some(rm_idx) = representation_map_index {
                     representation_map_ids.get(*rm_idx).map(|rep_map_id| {
                         // Mapped item: the instance's own
@@ -3380,7 +3443,7 @@ impl StepWriter<'_> {
                         let prod_shape_id = self.id();
                         self.emit_entity(
                             prod_shape_id,
-                            format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}))"),
+                            format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_refs}))"),
                         );
                         prod_shape_id
                     })
@@ -3402,7 +3465,7 @@ impl StepWriter<'_> {
                     let prod_shape_id = self.id();
                     self.emit_entity(
                         prod_shape_id,
-                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}))"),
+                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_refs}))"),
                     );
                     Some(prod_shape_id)
                 } else if let Some(ex) = extrusion {
@@ -3498,7 +3561,7 @@ impl StepWriter<'_> {
                     let prod_shape_id = self.id();
                     self.emit_entity(
                         prod_shape_id,
-                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}))"),
+                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_refs}))"),
                     );
                     Some(prod_shape_id)
                 } else {

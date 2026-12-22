@@ -918,6 +918,28 @@ pub enum CurveSegment {
     Arc([usize; 3]),
 }
 
+/// One curve of an element's site-line `FootPrint` representation (#2424),
+/// in the element's own frame in feet. `points` are 2D plan coordinates and
+/// `segments` join them as lines and three-point arcs, emitted as one
+/// `IfcIndexedPolyCurve`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SiteFootprintCurve {
+    pub points: Vec<(f64, f64)>,
+    pub segments: Vec<CurveSegment>,
+}
+
+/// The site model lines of one element that share a style, emitted as one
+/// `IfcGeometricSet` in the element's `FootPrint` representation (#2424).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SiteFootprint {
+    /// The style colour, sRGB channels, from the style's `GStyle.m_color`
+    /// (`0x00BBGGRR`).
+    pub rgb: [u8; 3],
+    pub curves: Vec<SiteFootprintCurve>,
+}
+
 /// One layer of a compound building-element material assembly
 ///. `thickness_feet` is the physical thickness (writer
 /// converts to metres at emit time). `material_index` points into
