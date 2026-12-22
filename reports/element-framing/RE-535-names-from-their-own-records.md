@@ -49,4 +49,4 @@ Names that weren't Revit's and are now:
 
 No name that was Revit's changed.
 
-FULLRUN
+The full measurement of this with six other changes ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50999479655)) has no more property values that differ from Revit's than before, 33, and passes the gates between saves of one project.
