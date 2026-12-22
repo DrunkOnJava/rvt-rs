@@ -97,12 +97,17 @@ pub const SAVED_MESH_BODY_SOURCE: &str = "saved_graphics_mesh";
 /// not drawn.
 pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
 
-/// The releases a one-layer wall that is no straight prism is drawn from its
-/// saved mesh on (RE-520). Revit 2026's own export of a 2026 save writes some of
-/// these walls as their plain box, though the mesh saved in the file is cut: 3 of
-/// 8 on Autodesk's `rme_basic`, all 8 of which Revit 2024's export of the 2024
-/// save writes as the mesh. Nothing read so far tells the two apart.
-const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2025;
+/// The releases a one-layer wall takes its shape from its saved mesh on (RE-520):
+/// those it is measured on.
+const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
+
+/// The releases on which a wall that a floor runs into through its whole thickness
+/// and out of its end keeps the body it has (`mesh_wall_ends::cut_through_end`).
+/// Revit 2026's export leaves that cut out, where Revit 2024's writes it. 2025 is
+/// held with them: no Revit 2025 export measured has such a wall, and a project
+/// has to be drawn alike on its 2025, 2026 and 2027 saves
+/// (`tools/re/readers_across_saves.py`).
+const THROUGH_CUT_LEFT_OUT_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2025..=2027;
 
 /// The record property that says where a body's ends come from, on a beam drawn
 /// along its line or a wall drawn from its own that Revit cut at its joins, or
@@ -836,10 +841,12 @@ fn attach_impl(
     // The height of the box of each wall drawn from its mesh, which its
     // quantities are still held to.
     let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
-    let one_layer_walls = rf.one_layer_walls().unwrap_or_default();
-    let mesh_walls = rf
-        .basic_file_info()
-        .is_ok_and(|info| MESH_WALL_REVIT_VERSIONS.contains(&info.version));
+    let release = rf.basic_file_info().map_or(0, |info| info.version);
+    let one_layer_walls = rf
+        .one_layer_walls()
+        .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
+        .unwrap_or_default();
+    let through_left_out = THROUGH_CUT_LEFT_OUT_REVIT_VERSIONS.contains(&release);
     // #1046: what a wall's mesh needs besides itself to be read as a vertical
     // prism less the openings rvt-rs cuts in it, the wall's own axes and the
     // boxes of those openings, and whether its base is joined to a roof, floor
@@ -914,7 +921,13 @@ fn attach_impl(
                         .is_ok_and(|id| one_layer_walls.contains(&id));
                     let read = one_layer
                         .then(|| {
-                            mesh_wall_ends::read(model, *index, primitives, opened, mesh_walls)
+                            mesh_wall_ends::read(
+                                model,
+                                *index,
+                                primitives,
+                                opened,
+                                through_left_out,
+                            )
                         })
                         .flatten();
                     match read {
@@ -924,7 +937,7 @@ fn attach_impl(
                         // wall's own solid whole (#2020), and `read` asks for one
                         // closed piece.
                         Some(WallMesh::Other)
-                            if mesh_walls && !hosts.contains_key(&element.identity.element_id) =>
+                            if !hosts.contains_key(&element.identity.element_id) =>
                         {
                             report.candidates += 1;
                             if let Some(height) = wall_body_height(model, *index) {

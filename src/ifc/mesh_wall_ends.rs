@@ -18,11 +18,13 @@
 //!   top or its base loses it, unless an opening is written in it and the mesh's
 //!   own top and base are not whole.
 //! - **Any other mesh** that is not the body drawn (a sloped top, a stepped end,
-//!   a hole nothing explains) is the wall's body, and on Revit 2023 to 2025 the
-//!   wall is drawn from it. So is a wall whose body is right but in several
-//!   pieces, as one cut along a sloped roof is: Revit's export writes one mesh.
-//!   Not where an opening is written in the wall for a door, a window or anything
-//!   else: the mesh has that hole already, and the wall would be cut twice.
+//!   a hole nothing explains) is the wall's body, and the wall is drawn from it.
+//!   So is a wall whose body is right but in several pieces, as one cut along a
+//!   sloped roof is: Revit's export writes one mesh. Not where an opening is
+//!   written in the wall for a door, a window or anything else: the mesh has that
+//!   hole already, and the wall would be cut twice. Nor, on Revit 2025 to 2027,
+//!   where a floor runs into the wall through its whole thickness and out of its
+//!   end ([`cut_through_end`]): Revit 2026's own export leaves that cut out.
 //!
 //! On the eight large BIM4LCA models, Snowdon Towers and Autodesk's `rst_basic`
 //! and `rme_basic` samples saved by Revit 2023, 2024 and 2026, against Revit's
@@ -60,6 +62,10 @@ const WHOLE_FACE: f64 = 1.0 - 1e-3;
 
 /// How far apart, relative, the volumes of two bodies may be and be one.
 const SAME_VOLUME: f64 = 1e-3;
+
+/// The most level triangles, over all its cuts, a wall's mesh may have and its
+/// cuts still be read ([`cut_through_end`] sets each against the rest).
+const MOST_LEVEL_TRIANGLES: usize = 2048;
 
 /// What the saved mesh of a one-layer wall says of a body that is not it.
 #[derive(Debug, Clone, PartialEq)]
@@ -196,14 +202,14 @@ fn span(values: impl Iterator<Item = f64>) -> (f64, f64) {
 /// What the saved mesh `primitives` of the one-layer wall at `index` says of the
 /// body it is drawn as (see the module's documentation): none where the mesh cannot
 /// say, or is that body. `opened` says that an opening is written in the wall,
-/// and `whole` that Revit writes the mesh of any such wall as its body, so that
-/// one drawn with a step or a cut follows its mesh too.
+/// and `through_left_out` that Revit's export of the file's release leaves out a
+/// cut that [`cut_through_end`] finds.
 pub(super) fn read(
     model: &IfcModel,
     index: usize,
     primitives: &[Primitive],
     opened: bool,
-    whole: bool,
+    through_left_out: bool,
 ) -> Option<WallMesh> {
     let wall = WallBox::of(model, index)?;
     let mut triangles: Vec<Triangle> = Vec::new();
@@ -219,8 +225,7 @@ pub(super) fn read(
     // The mesh of a wall an opening is written in is less what that takes, so its
     // volume can't show a step in the wall's top or base: where the wall is drawn
     // with one, the mesh's own must be level.
-    let stands =
-        prism(&wall, &triangles).filter(|found| wall.plain || (whole && (!opened || found.level)));
+    let stands = prism(&wall, &triangles).filter(|found| wall.plain || !opened || found.level);
     let drawn = |found: &WallPrism| wall.plain && found.is_box(&wall);
     if opened && stands.as_ref().is_none_or(drawn) {
         return None;
@@ -233,8 +238,71 @@ pub(super) fn read(
         Some(found) if same_volume(found.volume(&wall), volume) => {
             (!drawn(&found)).then_some(WallMesh::Stands(found))
         }
+        Some(found) if through_left_out && cut_through_end(&wall, &found, &triangles) => None,
         _ => (!drawn_as(model, index, &wall, &triangles, volume)).then_some(WallMesh::Other),
     }
+}
+
+/// Whether one of the cuts in `triangles`, the mesh of a wall that stands as
+/// `stands` says, is a plain box through its whole thickness and out of one of its
+/// ends, with the wall whole above and below: a floor that runs into the wall.
+///
+/// Revit 2026's export of such a wall leaves that cut out, though Revit draws it
+/// and Revit 2024's export writes it. On `rme_basic`'s 2026 save 573592 and 573593
+/// are written uncut and 573663 without one of its two cuts, the one of this kind.
+/// A cut that takes the whole thickness over a part of its length and half of it
+/// over the rest is written (573317, 573318 and 573378), and so is a wall whose top
+/// or base is stepped, whatever its cuts (573324; `rac_advanced`'s 144344).
+fn cut_through_end(wall: &WallBox, stands: &WallPrism, triangles: &[Triangle]) -> bool {
+    if !stands.level {
+        return false;
+    }
+    let (low, high) = span(corners(triangles).map(|p| p[2]));
+    let normal = |&(a, b, c): &Triangle| cross(sub(b, a), sub(c, a));
+    let area = |triangle: &Triangle| {
+        let normal = normal(triangle);
+        dot(normal, normal).sqrt() / 2.0
+    };
+    // The faces of the cuts that look up or down: triangles that share a corner.
+    let level: Vec<Triangle> = triangles
+        .iter()
+        .filter(|triangle| {
+            normal(triangle)[2].abs() >= LEVEL_COSINE * 2.0 * area(triangle)
+                && !same(triangle.0[2], low)
+                && !same(triangle.0[2], high)
+        })
+        .copied()
+        .collect();
+    if level.len() > MOST_LEVEL_TRIANGLES {
+        return false;
+    }
+    let mut faces: Vec<Vec<Triangle>> = Vec::new();
+    for triangle in level {
+        let mut face = vec![triangle];
+        faces.retain_mut(|other| {
+            let touches = corners(&[triangle])
+                .any(|p| corners(other).any(|q| (0..3).all(|axis| same(p[axis], q[axis]))));
+            if touches {
+                face.append(other);
+            }
+            !touches
+        });
+        faces.push(face);
+    }
+    let half = wall.half_width;
+    faces.iter().any(|face| {
+        // Where the cut runs along the wall, on its right face and on its left.
+        let [right, left] = [-half, half]
+            .map(|side| span(corners(face).filter(|p| same(p[1], side)).map(|p| p[0])));
+        let out_of_start = same(right.0, stands.start[0])
+            && same(left.0, stands.start[1])
+            && same(right.1, left.1);
+        let out_of_end =
+            same(right.1, stands.end[0]) && same(left.1, stands.end[1]) && same(right.0, left.0);
+        let covered: f64 = face.iter().map(area).sum();
+        let whole = (right.1 - right.0 + left.1 - left.0) * half;
+        (out_of_start || out_of_end) && whole.is_finite() && covered >= WHOLE_FACE * whole
+    })
 }
 
 fn same_volume(held: f64, volume: f64) -> bool {
