@@ -302,8 +302,8 @@ pub(super) fn attach_partly_unset_materials(
     }
 }
 
-/// The material names the instance parameters of each column and product
-/// whose type is one of `unset_types` give it, by the instance's ElementId
+/// The material names the instance parameters of each column, door, window
+/// and product whose type is one of `unset_types` give it, by the instance's ElementId
 /// ([`crate::native_instance_materials`], RE-200). Empty where the native
 /// record path or the material names are not read.
 pub(super) fn instance_parameter_material_names(
@@ -315,6 +315,8 @@ pub(super) fn instance_parameter_material_names(
     let instances: BTreeSet<u64> = out
         .columns
         .iter()
+        .chain(&out.doors)
+        .chain(&out.windows)
         .chain(&out.products)
         .filter(|element| {
             element.fields.iter().any(|(name, value)| {
@@ -449,6 +451,67 @@ pub(super) fn attach_structural_materials(
                 InstanceField::String(material.name.clone()),
             ));
         }
+    }
+}
+
+/// Put the materials a family instance sets for its own parameters in the place of its type's
+/// ([`crate::native_instance_materials::own_parameter_materials`], RE-549), as Revit's exports
+/// do: `rac_basic`'s windows, whose frames are another aluminium than their type's.
+pub(super) fn attach_own_parameter_materials(
+    rf: &mut RevitFile,
+    elements: [&mut Vec<DecodedElement>; 4],
+) {
+    let instances: BTreeMap<u64, u64> = elements
+        .iter()
+        .flat_map(|elements| elements.iter())
+        .filter_map(|element| {
+            let mut type_id = None;
+            let mut drawn = false;
+            for (name, value) in &element.fields {
+                match value {
+                    InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => {
+                        type_id = Some(u64::from(*id));
+                    }
+                    _ => drawn |= name == TYPE_MATERIAL_FIELD,
+                }
+            }
+            Some((u64::from(element.id?), type_id.filter(|_| drawn)?))
+        })
+        .collect();
+    let records = crate::partition_materials::material_records(rf);
+    let materials = records.keys().copied().collect();
+    let Ok(replaced) =
+        crate::native_instance_materials::own_parameter_materials(rf, &instances, &materials)
+    else {
+        return;
+    };
+    let name = |id: &u32| records.get(id).map(|material| material.name.clone());
+    for element in elements.into_iter().flatten() {
+        let Some(replaced) = element.id.and_then(|id| replaced.get(&u64::from(id))) else {
+            continue;
+        };
+        let mut names: Vec<String> = element
+            .fields
+            .iter()
+            .filter_map(|(field, value)| match value {
+                InstanceField::String(name) if field == TYPE_MATERIAL_FIELD => Some(name.clone()),
+                _ => None,
+            })
+            .collect();
+        for (material, replacement) in replaced {
+            let Some(at) = name(material).and_then(|of| names.iter().position(|n| *n == of)) else {
+                continue;
+            };
+            if !replacement.kept {
+                names.remove(at);
+            }
+            for own in replacement.own.iter().filter_map(name) {
+                if !names.contains(&own) {
+                    names.push(own);
+                }
+            }
+        }
+        set_type_materials(element, names);
     }
 }
 

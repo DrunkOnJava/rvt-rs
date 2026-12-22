@@ -400,6 +400,16 @@ pub fn recover_partition_schema_mvp(
         // --- An element's own Structural Material, over its type's, and a wall
         // foundation's, which its type names (RE-547) ---
         attach_structural_materials(rf, [&mut out.columns, &mut out.products]);
+        // --- The materials an instance sets for its own parameters (RE-549) ---
+        attach_own_parameter_materials(
+            rf,
+            [
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.products,
+            ],
+        );
         // --- Building pads typed in their own record (RE-534) ---
         attach_native_type_names(rf, revit_version, &mut out.slabs);
         // --- Stairs and their parts named and typed (RE-534) ---
@@ -1001,7 +1011,12 @@ pub fn recover_partition_schema_mvp(
     if !partly_unset.is_empty() {
         let instance_materials =
             instance_parameter_material_names(rf, revit_version, &partly_unset, &out);
-        for elements in [&mut out.columns, &mut out.products] {
+        for elements in [
+            &mut out.columns,
+            &mut out.doors,
+            &mut out.windows,
+            &mut out.products,
+        ] {
             attach_partly_unset_materials(&partly_unset, &instance_materials, elements);
         }
     }
@@ -1119,6 +1134,16 @@ pub fn recover_partition_schema_mvp(
     // --- An element's own Structural Material, over its type's, and a wall
     // foundation's, which its type names (RE-547) ---
     attach_structural_materials(rf, [&mut out.columns, &mut out.products]);
+    // --- The materials an instance sets for its own parameters (RE-549) ---
+    attach_own_parameter_materials(
+        rf,
+        [
+            &mut out.columns,
+            &mut out.doors,
+            &mut out.windows,
+            &mut out.products,
+        ],
+    );
 
     rf.report_recovery_section(69, RECOVERY_SECTIONS);
     // --- Curtain mullions' and panels' materials, from their types (RE-166, B66) ---

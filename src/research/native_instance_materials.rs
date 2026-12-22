@@ -144,6 +144,99 @@ pub fn own_structural_materials(
     Ok(own)
 }
 
+/// What an instance's own parameters put in the place of one of its type's materials.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Replacement {
+    pub own: BTreeSet<u32>,
+    /// Whether another parameter of the type has the same material and the instance leaves
+    /// it: what is drawn by that one keeps it.
+    pub kept: bool,
+}
+
+/// The materials a record's parameters name, by parameter. An unset one is left out.
+fn material_parameters(graph: &ObjectGraph, materials: &BTreeSet<u32>) -> BTreeMap<i64, u32> {
+    let params = graph
+        .objects
+        .iter()
+        .find(|object| object.class_name == "FamilyParams")
+        .and_then(|params| params.fields.get("m_params")?.as_array());
+    params
+        .into_iter()
+        .flatten()
+        .filter_map(|value| {
+            let material = u32::try_from(identifier_i64(value.get("m_elemId")?)?).ok()?;
+            let parameter = identifier_i64(value.get("m_paramId")?)?;
+            materials
+                .contains(&material)
+                .then_some((parameter, material))
+        })
+        .collect()
+}
+
+/// The materials each of `instances`, by ElementId with its type's, sets for a parameter of
+/// its own where its type sets another (RE-549), by the type's material. An instance that
+/// sets none is left out.
+pub fn own_parameter_materials(
+    rf: &mut RevitFile,
+    instances: &BTreeMap<u64, u64>,
+    materials: &BTreeSet<u32>,
+) -> anyhow::Result<BTreeMap<u64, BTreeMap<u32, Replacement>>> {
+    let mut replaced = BTreeMap::new();
+    if instances.is_empty() {
+        return Ok(replaced);
+    }
+    let options = |selected_ids: BTreeSet<u64>| native_document::Options {
+        selected_ids,
+        graph_fields: Some(structural_material_fields),
+        releases: native_document::NATIVE_RELEASES,
+        ..native_document::Options::default()
+    };
+    let mut types: BTreeMap<u64, BTreeMap<i64, u32>> = BTreeMap::new();
+    let ids = instances.values().copied().collect();
+    native_document::extract_graphs(rf, &options(ids), |record| {
+        if let Some(graph) = record.graph.as_ref() {
+            let of_type = material_parameters(graph, materials);
+            if !of_type.is_empty() {
+                types.insert(record.identity.element_id, of_type);
+            }
+        }
+        Ok(())
+    })?;
+    let ids = instances
+        .iter()
+        .filter(|(_, of)| types.contains_key(of))
+        .map(|(id, _)| *id)
+        .collect::<BTreeSet<u64>>();
+    if ids.is_empty() {
+        return Ok(replaced);
+    }
+    native_document::extract_graphs(rf, &options(ids), |record| {
+        let id = record.identity.element_id;
+        let (Some(graph), Some(of_type)) = (
+            record.graph.as_ref(),
+            instances.get(&id).and_then(|of| types.get(of)),
+        ) else {
+            return Ok(());
+        };
+        let own = material_parameters(graph, materials);
+        let mut found: BTreeMap<u32, Replacement> = BTreeMap::new();
+        for (parameter, material) in of_type {
+            match own.get(parameter).filter(|own| *own != material) {
+                Some(own) => {
+                    found.entry(*material).or_default().own.insert(*own);
+                }
+                None => found.entry(*material).or_default().kept = true,
+            }
+        }
+        found.retain(|_, replacement| !replacement.own.is_empty());
+        if !found.is_empty() {
+            replaced.insert(id, found);
+        }
+        Ok(())
+    })?;
+    Ok(replaced)
+}
+
 /// The materials among the instance parameter values of each of
 /// `instances`, by the instance's ElementId, in the order its parameters
 /// hold them, each once. An ElementId that is not one of `materials` is not
