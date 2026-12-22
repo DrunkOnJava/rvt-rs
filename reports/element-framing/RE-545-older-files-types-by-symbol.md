@@ -4,7 +4,7 @@
 **Issues:** follows RE-167 (the same from 2024 on), RE-477 (older files' types) and RE-542 (which way a door opens)
 **Artefacts:** BIM-Speed's Vitoria project, "ALD26 Before" (Revit 2018, CC BY 4.0, pinned in `research/holdout-archive-models.tsv`, spent) with Revit 2018's own IFC2X3 export of it; Autodesk's public samples `rst_basic`, `rst_advanced`, `rac_basic`, `rac_advanced` and `rme_basic`, pinned in `research/autodesk-sample-projects.tsv`; Revit 2024's own IFC4 exports of `rst_basic` 2024 and `rst_advanced` 2019 (local only)
 **Probe:** `probes/examples/probe_re545_type_symbols.rs`
-**Status:** Positive. On four older files every element that has a type in Revit's export too is in the same type object there, but for four sketched stairs and four elements beside them.
+**Status:** Positive. Three older files have Revit's type objects, but for 16 of 8,616 elements. Of their GlobalIds, those Revit doesn't make up are Revit's, but for doors and windows of 2022 and 2023.
 
 ## 1. What was missing
 
@@ -28,12 +28,15 @@ Revit 2018's own export of the Vitoria project:
 | windows | 70 | 57 | 57 | the symbol's, as its sub-element 21: 57 of 57 |
 | doors | 68 | 9 | 9 | the same: 9 of 9 |
 | columns, each with a shape of its own | 114 | 114 | 33 | the column's, as its sub-element 2048: 114 of 114 |
-| mullions | 206 | 17 | 17 | another, made for the export |
-| pipe fittings | 202 | 108 | 108 | another |
-| curtain panels | 67 | 5 | 5 | another |
-| other | 43 | 16 | 16 | 2 the symbol's own, 14 another |
+| mullions | 206 | 17 | 17 | 2 the type's own, 15 made for the export |
+| pipe fittings | 202 | 108 | 108 | 4 the type's own, 104 made for the export |
+| curtain panels | 67 | 5 | 5 | 1 the type's own, 4 made for the export |
+| other | 43 | 16 | 16 | 6 the type's own, 10 made for the export |
+| a beam with a shape of its own | 1 | 1 | 1 | the type's own |
 
-Each symbol has one type object there, and each type object one symbol. The two numbers are those of `IFCDoorSubElements.DoorStyle` (and `IFCWindowSubElements.WindowStyle`) and `IFCFamilyInstanceSubElements.InstanceAsType` in Autodesk's open-source exporter (`IFCSubElementEnums.cs`), which its versions up to 22.5 and its 23.1 use for a door or window. From 22.6 and 23.2.3 on it hashes that GlobalId with the door's side, as RE-167 found on 2024.
+Each symbol has one type object there, and each type object one symbol. The two numbers are those of `IFCDoorSubElements.DoorStyle` (and `IFCWindowSubElements.WindowStyle`) and `IFCFamilyInstanceSubElements.InstanceAsType` in Autodesk's open-source exporter (`IFCSubElementEnums.cs`).
+
+The type's own GlobalId goes to the type object of its lowest ElementId, the first the exporter writes, for all 14 types with one. That exporter keeps a GlobalId for the first object that asks for it and makes up a new one for the next (`GUIDUtil.cs`), in its versions up to 21.4 and in 23.1. From 22.6 and 23.2.3 on it gives each its symbol's, and hashes a door's or window's with its side, as RE-167 found on 2024. So Revit 2022's and 2023's exporters don't agree with each other.
 
 Which instances have a type of their own, in Revit 2024's exports:
 
@@ -42,17 +45,23 @@ Which instances have a type of their own, in Revit 2024's exports:
 | `rst_basic` 2019, beams and columns | 25 | 25 | 375 | 0 |
 | `rst_advanced` 2019 | 547 | 547 | 55 | 0 |
 
-A foundation family, which Revit writes as a slab, shares its type even with the step (26 on `rst_basic`), and so does the one beam of the Vitoria project in Revit 2018's export.
+A foundation family, which Revit writes as a slab, shares its type even with the step (26 on `rst_basic`).
 
 ## 4. The rule
 
 On Revit 2015 to 2023:
 
-- a family instance's type object is that of its symbol, with the symbol's GlobalId, for a door or window as its sub-element 21;
+- a family instance's type object is that of its symbol, with the symbol's GlobalId;
 - an instance with a shape of its own has a type of its own, its sub-element 2048;
 - a family written as a covering, a stair or a slab keeps its one type.
 
-Where Revit made another GlobalId for the export, the symbol's own stands, as Revit has it from 2024 on.
+Up to 2021, as Revit 2018's export has it:
+
+- the type object of a type's lowest ElementId has the type's own GlobalId. Revit makes the others up, and they have their symbols';
+- a door's or window's is its symbol's sub-element 21;
+- a beam shares its type.
+
+For a door or window of Revit 2022 or 2023 the exporters disagree, so its type has a GlobalId of rvt-rs's own, made from its symbol's.
 
 ## 5. What it gives
 
@@ -60,12 +69,11 @@ Each older file held to Revit's export of the same project, by ElementId:
 
 | file | Revit's export by | typed in both | the type's GlobalId, before | after | the same elements in one type, before | after |
 |---|---|---:|---:|---:|---:|---:|
-| Vitoria 2018 | Revit 2018 | 1,278 | 538 | 759 | | |
-| `rst_basic` 2019 | Revit 2024, of its 2024 save | 454 | 54 | 454 | 94 | 454 |
-| `rst_advanced` 2019 | Revit 2024 | 905 | 305 | 905 | 319 | 905 |
+| Vitoria 2018 | Revit 2018 | 1,278 | 538 | 790 | 573 | 1,270 |
+| `rst_basic` 2023 | Revit 2024, of its 2024 save | 454 | 54 | 454 | 94 | 454 |
 | `rme_basic` 2023 | Revit 2024, of its 2024 save | 6,884 | 2,753 | 6,756 | 2,675 | 6,876 |
 
-On the Vitoria project all 252 doors, windows and columns have it now, where none had. The 519 left are the mullions, panels, fittings and the like whose GlobalId Revit 2018 made for that export. On `rme_basic` the 124 doors have the GlobalId of an older exporter, and the 4 stairs are drawn as sketches.
+The Vitoria project has 353 type objects now, as Revit's export does, where it had 107. All 252 doors, windows and columns have Revit's GlobalId and had none. The 488 left are 483 that Revit 2018 made up and 5 slabs. On `rme_basic` the 124 doors have rvt-rs's own, and the 4 stairs are drawn as sketches.
 
 Which way each door opens, held to the same project's 2024 save, where rvt-rs says what Revit's export says (RE-542):
 
@@ -79,6 +87,6 @@ FULLRUN
 
 ## 6. What is left
 
-- Revit 2022's and 2023's own exports of a door weren't at hand. Which of the two GlobalIds they have depends on the exporter's version.
+- No export by Revit 2019 to 2023 of its own file could be read type by type, so what those releases write is taken from the exporter's source and from Revit 2018's and 2024's exports.
+- That a beam shares its type up to 2021 rests on one beam.
 - Of the Vitoria project's 66 doors whose operation Revit 2018 wrote, rvt-rs says 2, and none wrongly. The other 64 are of one family, whose leaf hangs 0.13 ft beyond the reach RE-542's rule gives a door's box about its type's origin. That rule is of Revit 2024's exporter; Revit 2018's had another.
-- The one beam of the Vitoria project has a type of its own here and Revit's shared one there.
