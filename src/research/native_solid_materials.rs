@@ -13,7 +13,9 @@
 
 use crate::RevitFile;
 use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
-use crate::native_graphics_traversal::select_graphics_impl;
+use crate::native_graphics_traversal::{
+    NESTED_DETAIL_FILTER_DIAGNOSTIC, VIEW_COMPONENT_DIAGNOSTIC, select_solids,
+};
 use crate::native_json::identifier_i64;
 use crate::native_parameters::{GraphObject, ObjectGraph};
 use crate::native_saved_mesh::{Primitive, graphics_impl, pointer};
@@ -22,8 +24,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// The channel elements' graphics are on.
 const GRAPHICS: u64 = 103;
-/// The elements whose graphics are held at once.
-const CHUNK: usize = 500;
+/// The elements whose graphics are held at once, and those whose graphics are held whole.
+const CHUNK: usize = 1000;
+const WHOLE_CHUNK: usize = 200;
 /// The detail level Revit's exports draw an element at.
 const FINE: i64 = 3;
 /// `STRUCTURAL_MATERIAL_PARAM`, the BuiltInParameter of a structural member's material.
@@ -81,22 +84,37 @@ fn faces_by_material(graph: &ObjectGraph, at: usize) -> Option<BTreeMap<i64, usi
     Some(faces)
 }
 
-/// The materials of the solids `element` is drawn by; `None` where it has none, or something
-/// of it isn't read.
+/// The graphics of the elements read, by ElementId, and of the symbols that draw them.
+type Graphics = BTreeMap<u64, Record>;
+
+fn graph(records: &Graphics, id: u64) -> Option<&ObjectGraph> {
+    records.get(&id)?.graph.as_ref()
+}
+
+/// Whether a branch that isn't walked leaves nothing out of the element: one drawn in some
+/// views alone, a nested detail item or a part whose owner decides it.
+fn in_views_alone(message: &str) -> bool {
+    [NESTED_DETAIL_FILTER_DIAGNOSTIC, VIEW_COMPONENT_DIAGNOSTIC].contains(&message)
+}
+
+/// The materials of the solids `element` is drawn by, and those of its solids that have
+/// several, with how many faces of each are drawn. `None` where a branch isn't read.
 fn of_element(
-    records: &BTreeMap<u64, Record>,
+    records: &Graphics,
     element: u64,
     pre2023: bool,
-) -> Option<SolidMaterials> {
-    let graph = |id: u64| records.get(&id).and_then(|record| record.graph.as_ref());
-    let root = graph(element)?;
-    let drawn = select_graphics_impl(root, &graph, FINE, false, false, true, pre2023);
+) -> Option<(SolidMaterials, BTreeMap<Solid, usize>)> {
+    let root = graph(records, element)?;
+    let drawn = select_solids(root, &|id| graph(records, id), pre2023);
     // A branch that isn't read may hold a solid.
-    if !drawn.diagnostics.is_empty() {
+    if !drawn
+        .diagnostics
+        .iter()
+        .all(|gap| in_views_alone(&gap.message))
+    {
         return None;
     }
     let mut found = SolidMaterials::default();
-    // The solids of several materials, and how many faces of each are drawn.
     let mut several: BTreeMap<Solid, usize> = BTreeMap::new();
     for solid in &drawn.selected {
         if solid.rendered_asset_mesh {
@@ -104,7 +122,7 @@ fn of_element(
             continue;
         }
         let owner = match solid.source_owner_id {
-            Some(owner) => graph(owner)?,
+            Some(owner) => graph(records, owner)?,
             None => root,
         };
         let faces = faces_by_material(owner, solid.object_index)?;
@@ -121,35 +139,45 @@ fn of_element(
             (None, _) => found.unset |= !faces.is_empty(),
         }
     }
-    if !several.is_empty() {
-        let meshes = graphics_impl(root, &graph, FINE, false, false, false, pre2023);
-        let mut measured: BTreeMap<Solid, (usize, BTreeMap<i64, f64>)> = BTreeMap::new();
-        for face in &meshes.primitives {
-            let solid = (face.source_owner_id, face.object_index);
-            if several.contains_key(&solid) {
-                let (faces, areas) = measured.entry(solid).or_default();
-                *faces += 1;
-                *areas.entry(face.render_style_id).or_default() += face_area(face);
-            }
-        }
-        for (solid, drawn) in several {
-            let (faces, areas) = measured.remove(&solid)?;
-            // The area of a face that isn't meshed isn't known.
-            if faces != drawn {
-                return None;
-            }
-            // Of two that cover as much, the one with the smaller id, which comes first.
-            let (mut most, mut covered) = (None, 0.0);
-            for (id, area) in areas.into_iter().filter(|(id, _)| *id > 0) {
-                if most.is_none() || area - covered > (area + covered) * ALIKE {
-                    (most, covered) = (Some(id), area);
-                }
-            }
-            found.materials.insert(u32::try_from(most?).ok()?);
+    Some((found, several))
+}
+
+/// The material that covers the most of each of the solids `several` of `element`; `None`
+/// where a face of one isn't meshed, whose area isn't known.
+fn by_area(
+    records: &Graphics,
+    element: u64,
+    several: &BTreeMap<Solid, usize>,
+    pre2023: bool,
+) -> Option<BTreeSet<u32>> {
+    let resolver = |id| graph(records, id);
+    let root = graph(records, element)?;
+    let meshes = graphics_impl(root, &resolver, FINE, false, false, false, pre2023);
+    let mut measured: BTreeMap<Solid, (usize, BTreeMap<i64, f64>)> = BTreeMap::new();
+    for face in &meshes.primitives {
+        let solid = (face.source_owner_id, face.object_index);
+        if several.contains_key(&solid) {
+            let (faces, areas) = measured.entry(solid).or_default();
+            *faces += 1;
+            *areas.entry(face.render_style_id).or_default() += face_area(face);
         }
     }
-    let any = !found.materials.is_empty() || found.unset || found.built_in;
-    any.then_some(found)
+    let mut found = BTreeSet::new();
+    for (solid, drawn) in several {
+        let (faces, areas) = measured.remove(solid)?;
+        if faces != *drawn {
+            return None;
+        }
+        // Of two that cover as much, the one with the smaller id, which comes first.
+        let (mut most, mut covered) = (None, 0.0);
+        for (id, area) in areas.into_iter().filter(|(id, _)| *id > 0) {
+            if most.is_none() || area - covered > (area + covered) * ALIKE {
+                (most, covered) = (Some(id), area);
+            }
+        }
+        found.insert(u32::try_from(most?).ok()?);
+    }
+    Some(found)
 }
 
 /// Those of `elements` that are family instances.
@@ -270,15 +298,36 @@ pub fn solid_materials_of_each(
     elements: &[u64],
 ) -> anyhow::Result<BTreeMap<u64, SolidMaterials>> {
     let pre2023 = rf.layout_release()? < 2023;
-    let mut found = BTreeMap::new();
+    let mut found: BTreeMap<u64, SolidMaterials> = BTreeMap::new();
+    // The elements with a solid of several materials, whose faces have to be measured.
+    let mut measured: Vec<(u64, BTreeMap<Solid, usize>)> = Vec::new();
     for chunk in elements.chunks(CHUNK) {
-        let records = graphics_of(rf, chunk.iter().copied().collect())?.records;
-        found.extend(
-            chunk
-                .iter()
-                .filter_map(|id| Some((*id, of_element(&records, *id, pre2023)?))),
-        );
+        let records = graphics_of(rf, chunk.iter().copied().collect(), false)?;
+        for id in chunk {
+            let Some((materials, several)) = of_element(&records, *id, pre2023) else {
+                continue;
+            };
+            found.insert(*id, materials);
+            if !several.is_empty() {
+                measured.push((*id, several));
+            }
+        }
     }
+    for chunk in measured.chunks(WHOLE_CHUNK) {
+        let ids = chunk.iter().map(|(id, _)| *id).collect();
+        let records = graphics_of(rf, ids, true)?;
+        for (id, several) in chunk {
+            match (by_area(&records, *id, several, pre2023), found.get_mut(id)) {
+                (Some(most), Some(found)) => found.materials.extend(most),
+                _ => {
+                    found.remove(id);
+                }
+            }
+        }
+    }
+    let drawn =
+        |found: &SolidMaterials| !found.materials.is_empty() || found.unset || found.built_in;
+    found.retain(|_, found| drawn(found));
     Ok(found)
 }
 

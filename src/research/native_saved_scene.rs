@@ -383,8 +383,8 @@ pub fn extract_at_detail_with_control(
 }
 /// The graphics of the elements read, by ElementId, with those of every symbol one of them is
 /// drawn by, and of the symbols that draw those.
-pub(crate) struct Graphics {
-    pub(crate) records: BTreeMap<u64, Record>,
+struct Graphics {
+    records: BTreeMap<u64, Record>,
     /// The elements asked for.
     roots: BTreeSet<u64>,
     summaries: Vec<Summary>,
@@ -436,21 +436,73 @@ fn read_graphics(
         summaries,
     })
 }
-/// The [`Graphics`] of `elements`, with the fields that tell rendered content from a light
-/// source, which [`crate::native_solid_materials`] reads.
-pub(crate) fn graphics_of(file: &mut RevitFile, elements: BTreeSet<u64>) -> Result<Graphics> {
+/// The fields of a graphics record that say which solids it draws and what in: those
+/// `native_graphics_traversal` reads, and a face's or a mesh's material. No point, curve or
+/// surface is among them.
+const SOLID_FIELDS: &[&str] = &[
+    "m_3x3",
+    "m_GInfo",
+    "m_GRepId",
+    "m_Trf",
+    "m_bHasScale",
+    "m_bIsNestedDetailFamily",
+    "m_cda",
+    "m_comp",
+    "m_dir",
+    "m_eAssetType",
+    "m_elementId",
+    "m_flags",
+    "m_forbiddenTarget",
+    "m_id",
+    "m_instanceInfo",
+    "m_materialID",
+    "m_negateDirCondition",
+    "m_oAsset",
+    "m_oConditions",
+    "m_oEmbeddedSymbolGRep",
+    "m_or",
+    "m_other",
+    "m_pDoc",
+    "m_pEdges",
+    "m_pFaces",
+    "m_pFacetedTopology",
+    "m_param",
+    "m_renderStyleId",
+    "m_resolveSymInView",
+    "m_sName",
+    "m_subNodes",
+    "m_symbolId",
+    "m_tag",
+    "m_targets",
+    "m_value",
+];
+/// The most values one element's graphics may hold where its solids alone are read. The
+/// others are passed over, not kept, so this bounds the time a graph takes.
+const SOLID_GRAPH_VALUES: usize = 16_000_000;
+/// The graphics of `elements`, by ElementId, and those of the symbols that draw them. With
+/// `whole` everything meshing reads, otherwise [`SOLID_FIELDS`] alone.
+pub(crate) fn graphics_of(
+    file: &mut RevitFile,
+    elements: BTreeSet<u64>,
+    whole: bool,
+) -> Result<BTreeMap<u64, Record>> {
     // No ids would select every record.
     ensure!(!elements.is_empty(), "no elements to read the graphics of");
+    let (fields, max): (native_document::GraphFields, usize) = if whole {
+        (graphics_fields(false), 1_000_000)
+    } else {
+        (|_| Some(SOLID_FIELDS), SOLID_GRAPH_VALUES)
+    };
     let opts = Options {
         selected_ids: elements,
         channels: BTreeSet::from([103]),
-        graph_fields: Some(graphics_fields(true)),
-        max_graph_values: 1_000_000,
-        max_graph_objects: 1_000_000,
+        graph_fields: Some(fields),
+        max_graph_values: max,
+        max_graph_objects: max,
         releases: native_document::NATIVE_RELEASES,
         ..Options::default()
     };
-    read_graphics(file, opts, &WalkerControl::default())
+    Ok(read_graphics(file, opts, &WalkerControl::default())?.records)
 }
 fn extract_impl(
     file: &mut RevitFile,
