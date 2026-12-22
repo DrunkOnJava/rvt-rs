@@ -21,19 +21,22 @@ const ROOM_BY_POINT: [(&str, bool); 13] = [
     ("SpecialtyEquipment", false),
 ];
 
-/// The centre of the element's record box.
-fn box_centre(element: &DecodedElement) -> Option<[f64; 3]> {
+/// The centre of the bottom of the element's record box, and its height.
+fn record_box(element: &DecodedElement) -> Option<([f64; 3], f64)> {
     let read = |wanted: &str| {
         element.fields.iter().find_map(|(name, value)| match value {
             InstanceField::Float { value, .. } if name == wanted => Some(*value),
             _ => None,
         })
     };
-    Some([
-        read("m_locationX")?,
-        read("m_locationY")?,
-        read("m_locationZ")? + read("m_bboxHeight")? / 2.0,
-    ])
+    Some((
+        [
+            read("m_locationX")?,
+            read("m_locationY")?,
+            read("m_locationZ")?,
+        ],
+        read("m_bboxHeight")?,
+    ))
 }
 
 /// The most triangles the rooms' solids are tested with in all, elements times rooms times
@@ -42,15 +45,16 @@ const ROOM_WORK_BUDGET: usize = 1_000_000_000;
 
 /// Give each family instance the room its own record stores, or its MEP space, or, for the
 /// classes of [`ROOM_BY_POINT`], the one of `rooms` around its family's room calculation
-/// point or the centre of its box ([`crate::native_instance_rooms`], RE-551). Where one is
-/// in a room and in a space it's the room, as in Revit's exports, and none where it's in two
-/// rooms.
+/// point or the centre of its box ([`crate::native_instance_rooms`], RE-551). A room whose
+/// saved solid isn't read is its outline up to its height, where its solids are even. Where
+/// an element is in a room and in a space it's the room, as in Revit's exports, and none
+/// where it's in two rooms.
 pub(super) fn attach_instance_rooms(
     rf: &mut RevitFile,
     rooms: &[DecodedElement],
     products: &mut [DecodedElement],
 ) {
-    use crate::native_instance_rooms::{own_points, room_solids, stored_rooms};
+    use crate::native_instance_rooms::{RoomSolid, own_points, room_solids, stored_rooms};
     let is_instance = |element: &DecodedElement| {
         element.fields.iter().any(|(name, value)| {
             name == REVIT_CLASS_FIELD
@@ -77,9 +81,10 @@ pub(super) fn attach_instance_rooms(
             continue;
         }
         let on_level = by_point.get(element.class.as_str());
-        let (Some(on_level), Some(centre)) = (on_level, box_centre(element)) else {
+        let (Some(on_level), Some(([x, y, z], height))) = (on_level, record_box(element)) else {
             continue;
         };
+        let centre = [x, y, z + height / 2.0];
         looked_up.push((id, *on_level, super::levels::record_level(element), centre));
         types.extend(element.fields.iter().find_map(|(name, value)| match value {
             InstanceField::ElementId { id: of, .. } if name == TYPE_ID_FIELD => {
@@ -97,12 +102,33 @@ pub(super) fn attach_instance_rooms(
                 Some((u64::from(room.id?), (room.class == "Room", level)))
             })
             .collect();
-        let (Ok(own), Ok(solids)) = (
+        let (Ok(own), Ok(mut solids)) = (
             own_points(rf, &types),
             room_solids(rf, &spaces.keys().copied().collect()),
         ) else {
             return;
         };
+        let read: BTreeSet<u64> = solids.iter().map(|solid| solid.id).collect();
+        let uneven = rf.uneven_rooms().unwrap_or_default();
+        for room in rooms {
+            let id = room.id.filter(|id| {
+                spaces.contains_key(&u64::from(*id))
+                    && !read.contains(&u64::from(*id))
+                    && !uneven.contains(id)
+            });
+            let outline =
+                crate::element_record_plan_profiles::plan_profile_from_fields(&room.fields);
+            if let (Some(id), Some(outline), Some(([.., bottom], height))) =
+                (id, outline, record_box(room))
+            {
+                solids.extend(RoomSolid::prism(
+                    id.into(),
+                    outline,
+                    bottom,
+                    bottom + height,
+                ));
+            }
+        }
         let mut work = 0usize;
         for (id, on_level, level, centre) in looked_up {
             let point = match own.get(&id) {
@@ -119,7 +145,7 @@ pub(super) fn attach_instance_rooms(
                 if on_level && (level.is_none() || *its_level != level) {
                     continue;
                 }
-                work = work.saturating_add(solid.len());
+                work = work.saturating_add(solid.work());
                 if work > ROOM_WORK_BUDGET {
                     crate::budget::stopped("space_containment");
                     return;

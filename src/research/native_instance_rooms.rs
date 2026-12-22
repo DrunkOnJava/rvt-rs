@@ -11,6 +11,7 @@
 //! it in a `RoomCalculationPoint`.
 
 use crate::RevitFile;
+use crate::element_record_plan_profiles::{PlanProfile, inside};
 use crate::graph_value::Fv;
 use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
 use crate::native_json::identifier_i64;
@@ -200,33 +201,50 @@ pub fn own_points(
     Ok(found)
 }
 
-/// A room's or an MEP space's own saved solid, model feet.
+/// A room's or an MEP space's solid, model feet.
 #[derive(Debug, Clone)]
 pub struct RoomSolid {
     pub id: u64,
-    triangles: Vec<[[f64; 3]; 3]>,
+    shape: Shape,
     low: [f64; 3],
     high: [f64; 3],
 }
 
+#[derive(Debug, Clone)]
+enum Shape {
+    /// The triangles of its saved solid.
+    Mesh(Vec<[[f64; 3]; 3]>),
+    /// Its outline, from the floor to the top.
+    Prism(PlanProfile),
+}
+
 impl RoomSolid {
+    /// The room of `outline` from `bottom` to `top`, for one whose saved solid isn't read.
+    pub fn prism(id: u64, outline: PlanProfile, bottom: f64, top: f64) -> Option<Self> {
+        let [low_x, low_y, high_x, high_y] = outline.plan_extent_feet()?;
+        Some(Self {
+            id,
+            shape: Shape::Prism(outline),
+            low: [low_x, low_y, bottom],
+            high: [high_x, high_y, top],
+        })
+    }
+
     /// Whether the box around the solid holds `point`.
     pub fn box_holds(&self, point: [f64; 3]) -> bool {
         (0..3).all(|axis| (self.low[axis]..=self.high[axis]).contains(&point[axis]))
     }
 
-    /// How many triangles [`Self::holds`] tests.
-    pub fn len(&self) -> usize {
-        self.triangles.len()
+    /// How many triangles or corners [`Self::holds`] looks at.
+    pub fn work(&self) -> usize {
+        match &self.shape {
+            Shape::Mesh(triangles) => triangles.len(),
+            Shape::Prism(outline) => outline.vertex_count(),
+        }
     }
 
-    /// Whether the solid has no triangle, which none that is read has.
-    pub fn is_empty(&self) -> bool {
-        self.triangles.is_empty()
-    }
-
-    /// Whether the solid holds `point`: a ray from it leaves the solid an odd number of
-    /// times. The ray's direction is one no wall or floor runs along.
+    /// Whether the solid holds `point`. Of a mesh, a ray from it leaves the solid an odd
+    /// number of times. The ray's direction is one no wall or floor runs along.
     pub fn holds(&self, point: [f64; 3]) -> bool {
         const RAY: [f64; 3] = [0.577_31, 0.211_317, 0.788_733];
         let less = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -251,7 +269,21 @@ impl RoomSolid {
             let v = dot(RAY, along) / turn;
             u >= 0.0 && v >= 0.0 && u + v <= 1.0 && dot(ac, along) / turn > 0.0
         };
-        self.triangles.iter().filter(|t| crossed(t)).count() % 2 == 1
+        let around = |outer: &[(f64, f64)], voids: &[Vec<(f64, f64)>]| {
+            let at = (point[0], point[1]);
+            inside(outer, at) && !voids.iter().any(|void| inside(void, at))
+        };
+        match &self.shape {
+            Shape::Mesh(triangles) => triangles.iter().filter(|t| crossed(t)).count() % 2 == 1,
+            Shape::Prism(outline) => {
+                self.box_holds(point)
+                    && (around(&outline.outer_xy, &outline.inner_xy)
+                        || outline
+                            .pieces
+                            .iter()
+                            .any(|piece| around(&piece.outer_xy, &piece.inner_xy)))
+            }
+        }
     }
 }
 
@@ -291,7 +323,7 @@ pub fn room_solids(rf: &mut RevitFile, rooms: &BTreeSet<u64>) -> anyhow::Result<
         }
         (!triangles.is_empty()).then_some(RoomSolid {
             id: element.identity.element_id,
-            triangles,
+            shape: Shape::Mesh(triangles),
             low,
             high,
         })
