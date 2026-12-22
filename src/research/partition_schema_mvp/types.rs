@@ -589,6 +589,36 @@ pub(super) fn attach_wall_sweep_types(
     }
 }
 
+/// Name each sub-division of a toposolid as Revit's export does (RE-524):
+/// `Sub-Division:<ElementId>`. A sub-division is a toposolid with no type whose
+/// record names the one it divides.
+pub(super) fn name_sub_divisions(products: &mut [DecodedElement]) {
+    let toposolids: BTreeSet<u32> = products
+        .iter()
+        .filter(|element| element.class == "Toposolid")
+        .filter_map(|element| element.id)
+        .collect();
+    for element in products.iter_mut() {
+        let Some(id) = element.id.filter(|id| toposolids.contains(id)) else {
+            continue;
+        };
+        let typed = element
+            .fields
+            .iter()
+            .any(|(name, _)| name == TYPE_ID_FIELD || name == TYPE_NAME_FIELD);
+        let divides =
+            element_ids_field(element, crate::element_record_level_refs::REFERENCES_FIELD)
+                .iter()
+                .any(|named| toposolids.contains(named));
+        if !typed && divides {
+            element.fields.push((
+                ELEMENT_NAME_FIELD.into(),
+                InstanceField::String(format!("{SUB_DIVISION_NAME}:{id}")),
+            ));
+        }
+    }
+}
+
 /// Give each pipe, wall sweep and ramp still without a type, or a name of
 /// its own, the type its native record names
 /// ([`crate::native_element_types::system_type_names`], RE-240). Its family
@@ -920,6 +950,7 @@ pub(super) fn attach_family_and_type_names(rf: &mut RevitFile, elements: &mut [D
 /// - a curtain wall (RE-46) is a Curtain Wall, and a railing a Railing;
 /// - a floor is a Floor, and a building pad a Pad;
 /// - a slab edge is a Slab Edge, and a ramp a Ramp (RE-64);
+/// - a toposolid is a Toposolid (RE-524);
 /// - a wall, ceiling or roof whose type has compound layers (`has_layers`)
 ///   is a Basic Wall, a Compound Ceiling or a Basic Roof, since a Curtain
 ///   or Stacked Wall, a Basic Ceiling and Sloped Glazing have none;
@@ -939,6 +970,7 @@ pub fn system_family(class: &str, has_layers: bool) -> Option<&'static str> {
         ("BuildingPad", _) => Some("Pad"),
         ("SlabEdge", _) => Some("Slab Edge"),
         ("Ramp", _) => Some("Ramp"),
+        ("Toposolid", _) => Some("Toposolid"),
         ("Pipe", _) => Some("Pipe Types"),
         ("Wall" | "CurtainWallPanel", true) => Some("Basic Wall"),
         ("Ceiling", true) => Some("Compound Ceiling"),

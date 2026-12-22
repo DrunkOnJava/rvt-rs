@@ -63,6 +63,26 @@ pub fn wall_top_cutters_from_fields(fields: &[(String, InstanceField)]) -> Vec<u
         .unwrap_or_default()
 }
 
+/// The ElementIds [`WALL_CUT_BY_FIELD`] records: the elements the cut pairs of a
+/// wall's own record name (RE-522). Empty where it holds none.
+pub fn wall_cut_by_from_fields(fields: &[(String, InstanceField)]) -> Vec<u32> {
+    fields
+        .iter()
+        .find_map(|(name, value)| match value {
+            InstanceField::Vector(items) if name == WALL_CUT_BY_FIELD => Some(
+                items
+                    .iter()
+                    .filter_map(|item| match item {
+                        InstanceField::ElementId { id, .. } => Some(*id),
+                        _ => None,
+                    })
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
 /// The ElementIds [`WALL_BASE_CUTTERS_FIELD`] records: what a wall's base join
 /// names (#1384). Empty where it holds none.
 pub fn wall_base_cutters_from_fields(fields: &[(String, InstanceField)]) -> Vec<u32> {
@@ -1140,6 +1160,13 @@ pub(super) fn attach_wall_layers(
     ) else {
         return;
     };
+    // RE-520: the walls of one layer, whether or not their line is read.
+    let one_layer = walls.iter().filter_map(|wall| {
+        let layers = layers.get(&type_of(wall)?)?;
+        let one = layers.iter().filter(|l| l.width_feet > 0.0).count() == 1;
+        wall.id.filter(|_| one)
+    });
+    rf.remember_one_layer_walls(one_layer.collect());
     // W6: each wall's native record, for the walls its ends meet, whether
     // its top is joined to a roof or floor (RE-228), and whether anything
     // joins to or cuts it (RE-266).
@@ -1204,6 +1231,23 @@ pub(super) fn attach_wall_layers(
         if let Some(joined) = wall.id.and_then(|id| top_joined.get(&u64::from(id))) {
             wall.fields
                 .push((WALL_TOP_JOINED_FIELD.into(), InstanceField::Bool(*joined)));
+        }
+        // RE-522: the elements its own cut pairs name.
+        let cut_by: Vec<InstanceField> = wall
+            .id
+            .and_then(|id| native.get(&u64::from(id)))
+            .into_iter()
+            .flat_map(|record| &record.cut_by)
+            .filter_map(|&id| {
+                Some(InstanceField::ElementId {
+                    tag: 0,
+                    id: u32::try_from(id).ok()?,
+                })
+            })
+            .collect();
+        if !cut_by.is_empty() {
+            wall.fields
+                .push((WALL_CUT_BY_FIELD.into(), InstanceField::Vector(cut_by)));
         }
         // RE-364 section 9: every wall of Autodesk's samples holds, on 2015 to
         // 2023, the step classes, so the uncut flag, of its later save. Its

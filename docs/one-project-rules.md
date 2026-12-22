@@ -230,6 +230,7 @@ runs, would test the largest share of the rules below.
 | [RE-498](../reports/element-framing/RE-498-coordinated-join-and-plane-anchor.md) | `coordinated_keeps`, `COORDINATED_LIMIT`, `refined_plane_edge`, `PLANE_ANCHOR_LIMIT` | a contributor's chair family (not in Measure) | 2024 | yes | "Both are fitted to one family on one save" |
 | [RE-499](../reports/element-framing/RE-499-ramp-flights.md) | `RailingRecords::container_ramps`, `ramp_flights::attach`, `RAMP_CONTAINER_FIELD` | BIM4LCA office | 2024 | yes | "All five plain ramps are in one project" |
 | [RE-500](../reports/element-framing/RE-500-glass-parts.md) | `PartRun`, `part_material_runs`, `order_by_material` (lamps) | BIM4LCA office | 2024 | yes | "Lamps are scored on the BIM4LCA office alone" |
+| [RE-522](../reports/element-framing/RE-522-columns-cut-walls.md) | `cut_walls_at_columns`, `NativeWall::cut_by`, `WALL_CUT_BY_FIELD` | BIM4LCA office | 2024 | yes | "positive on one building saved four times by Revit 2024" |
 
 
 ### Measured on another project, and wrong there: rules to fix or narrow
