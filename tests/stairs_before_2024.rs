@@ -44,7 +44,7 @@ fn stairs(file: &str) -> Option<BTreeMap<String, Stair>> {
     for (id, line) in &lines {
         if line.starts_with("IFCSTAIR(") {
             // GlobalId, OwnerHistory, Name, Description, ObjectType, Placement, Representation.
-            let after_type = line.rsplitn(4, ',').nth(2).unwrap_or("$");
+            let after_type = line.rsplit(',').nth(2).unwrap_or("$");
             out.insert(name(id), (Vec::new(), after_type != "$"));
         }
     }
