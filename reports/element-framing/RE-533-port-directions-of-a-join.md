@@ -5,7 +5,7 @@
 **Artefacts:** Autodesk's sample projects, as `research/autodesk-sample-projects.tsv` pins them: `rme_basic` and `rme_advanced` (Revit 2024 saves), Snowdon Towers HVAC and Plumbing (Revit 2024)
 **Reference exports:** IFC4 exports that Autodesk's cloud Revit made of those files, kept local: Revit 2024's of `rme_basic` and Plumbing, Revit 2026's of `rme_advanced` and HVAC
 **Probes:** `probes/examples/probe_re212_connector_data.rs`, `probes/examples/probe_re533_flow_systems.rs`
-**Status:** positive. The ports whose direction isn't Revit's go from 1,608 to RESULT of 31,684. The rest are ones Revit works out again when it opens the file
+**Status:** positive. The ports whose direction isn't Revit's go from 1,608 to 96 of 31,684. The rest are ones Revit works out again when it opens the file
 
 ## 1. What was wrong
 
@@ -46,9 +46,21 @@ What the bit means isn't known. It fits a system whose flow Revit works out agai
 
 ## 4. What it gives
 
-RESULTS
+Ports of ducts and pipes that both exports hold, and those whose `FlowDirection` isn't Revit's:
+
+| file | ports | before | after |
+|---|---:|---:|---:|
+| `rme_basic` | 6,629 | 307 | 6 |
+| `rme_advanced` | 6,541 | 307 | 6 |
+| Snowdon Towers HVAC | 5,180 | 266 | 48 |
+| Snowdon Towers Plumbing | 13,334 | 728 | 36 |
+| all | 31,684 | 1,608 | 96 |
+
+Before, 414 of them had a direction that was the opposite of Revit's or none of Revit's; now 74. Every `PredefinedType` and `SystemType` is still Revit's. The 463 ports of the three RE1 MEP models and the 67 of the BIM4LCA office keep Revit's direction, all of them.
 
 ## 5. What is left
 
-- **Joins that Revit turned round,** 13 on HVAC and 18 on Plumbing, all with flow and all in systems that have the bit set: the file's own direction is the other one on both sides.
+- **Joins that Revit turned round,** 14 on HVAC and 18 on Plumbing, all with flow and all in systems that have the bit set: the file's own direction is the other one on both sides.
+- **10 more joins on HVAC,** in such systems too: 5 with flow that Revit writes `SOURCEANDSINK`, and 5 without that it gives a direction.
+- **3 joins on each `rme` file** in no system, whose first element has no direction and Revit gives them one.
 - **An electrical port's `Flow=Source` or `Flow=Sink`** (RE-197): no model read has one.
