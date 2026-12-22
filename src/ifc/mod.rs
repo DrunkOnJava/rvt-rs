@@ -3450,18 +3450,6 @@ fn attach_family_instance_ports(
 /// Write each HVAC zone that holds an exported space (RE-541). A file with no MEP space
 /// has no zone to look for.
 fn attach_zones(rf: &mut crate::RevitFile, entities: &mut Vec<entities::IfcEntity>) {
-    let spaces: std::collections::BTreeMap<u64, usize> = entities
-        .iter()
-        .enumerate()
-        .filter_map(|(index, entity)| match entity {
-            entities::IfcEntity::BuildingElement {
-                ifc_type,
-                type_guid: Some(tag),
-                ..
-            } if ifc_type == "IFCSPACE" => Some((tag.parse().ok()?, index)),
-            _ => None,
-        })
-        .collect();
     let is_mep_space = |set: &entities::PropertySet| {
         set.properties.iter().any(|property| {
             property.name == export_content::SPACE_KIND_PROPERTY
@@ -3469,11 +3457,19 @@ fn attach_zones(rf: &mut crate::RevitFile, entities: &mut Vec<entities::IfcEntit
                     if kind == export_content::SPACE_KIND_MEP_SPACE)
         })
     };
-    let mep = entities.iter().any(|entity| {
-        matches!(entity, entities::IfcEntity::BuildingElement { property_set: Some(set), .. }
-            if is_mep_space(set))
-    });
-    if !mep {
+    let spaces: std::collections::BTreeMap<u64, usize> = entities
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entity)| match entity {
+            entities::IfcEntity::BuildingElement {
+                type_guid: Some(tag),
+                property_set: Some(set),
+                ..
+            } if is_mep_space(set) => Some((tag.parse().ok()?, index)),
+            _ => None,
+        })
+        .collect();
+    if spaces.is_empty() {
         return;
     }
     for (id, zone) in crate::native_zones::zones(rf).unwrap_or_default() {
