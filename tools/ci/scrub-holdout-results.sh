@@ -127,7 +127,9 @@
 # whether they agree, never an angle of the site), the lines of
 # tools/re/grids_vs_ifc.py and tools/re/systems_vs_ifc.py (RE-539, RE-538: how many
 # grids, axes and MEP systems pair and how many of those are Revit's, as numbers
-# beside fixed words, never a name or a GlobalId), and
+# beside fixed words, never a name or a GlobalId), those of
+# tools/re/door_operations_vs_ifc.py (RE-542: how many doors have which value of IFC's own
+# list of operations, never a Tag), and
 # ifc.sha256, the hash of rvt-rs's own export; every other file is deleted.
 set -euo pipefail
 
@@ -355,6 +357,10 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     for f in "$dir"systems_vs_ifc.txt; do
       [ -f "$f" ] || continue
       grep -E "^systems: Revit [0-9]+, rvt-rs [0-9]+; same GlobalId [0-9]+$|^systems the same by: ((name|ObjectType|class|PredefinedType|Reference|elements|ports) [0-9]+(, )?)+$|^system (elements|ports): Revit [0-9]+, only Revit's [0-9]+, only rvt-rs's [0-9]+$" "$f" || true
+    done
+    for f in "$dir"door_operations_vs_ifc.txt; do
+      [ -f "$f" ] || continue
+      grep -E "^doors: Revit [0-9]+, rvt-rs [0-9]+; both [0-9]+$|^door operations: the same [0-9]+, another [0-9]+, only Revit's [0-9]+, only rvt-rs's [0-9]+, neither [0-9]+$|^door operations, (Revit|rvt-rs): \{(('[A-Z_]+': [0-9]+)(, )?)*\}$" "$f" || true
     done
     for f in "$dir"names_vs_ifc.txt; do
       [ -f "$f" ] || continue

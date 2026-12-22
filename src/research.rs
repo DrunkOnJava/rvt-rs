@@ -64,6 +64,7 @@
 //! - [`native_column_joins`]: The wall a column is first joined to, and the side of it the column stands on (RE-202, #355)
 //! - [`native_connectors`]: A family symbol's connectors, from its own native record and its family's (#528)
 //! - [`native_document`]: Streaming current-record extraction with structural schemas and native IDs
+//! - [`native_door_operations`]: Which way a door opens, from its type's drawing and the floor plan it is seen in (RE-542)
 //! - [`native_duct_shapes`]: A duct type's shape, from its native record
 //! - [`native_element`]: Bounded native Element base fields, using the structurally decoded schema
 //! - [`native_family_types`]: A family file's own types and their parameter values, from its `FamilyTypeTable` (#1189, RE-508)
@@ -97,6 +98,7 @@
 //! - [`native_type_materials`]: The materials a family type's geometry is drawn in (RE-203, #355)
 //! - [`native_wall_cuts`]: The elements a wall's native record names as cutting it, and the boxes of those that cut an opening (RE-321, #1165)
 //! - [`native_wall_types`]: A wall's type Function, from the native records of the wall and its type (RE-185, RE-193)
+//! - [`native_zones`]: HVAC zones and the spaces each holds (RE-541)
 //!
 //! ## Other research
 //!
@@ -127,6 +129,7 @@ pub mod native_assemblies;
 pub mod native_column_joins;
 pub mod native_connectors;
 pub mod native_document;
+pub mod native_door_operations;
 pub mod native_duct_shapes;
 pub mod native_element;
 pub mod native_element_parameters;
@@ -162,6 +165,7 @@ pub mod native_type_materials;
 pub mod native_wall_cuts;
 pub mod native_wall_types;
 pub mod native_walls;
+pub mod native_zones;
 pub mod partition_arc_walls;
 pub mod partition_area_boundaries;
 pub mod partition_area_records;
