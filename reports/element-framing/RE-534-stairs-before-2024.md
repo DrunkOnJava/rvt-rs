@@ -54,6 +54,6 @@ Every stair, flight, landing, slab, railing, stringer and mullion of an older sa
 
 What is left on `rac_advanced` is no part of a stair: 9 mullions of one curtain wall that aren't under it on the 2023 save.
 
-On three held-out projects of Revit 2018 to 2021 the elements on no storey go from 14 to 7, 18 to 11 and 70 to 9, and `Reference` of 131 stairs, flights and railings equals Revit's where it was missing. One of them has 23 more elements on another storey than Revit's: the flights, stringers and railings of two stairs that were on it already, which had no storey before.
+On four held-out projects of Revit 2018 to 2021 the elements on no storey go from 14 to 7, 4 to 0, 18 to 11 and 70 to 9. On three of them the type name of 56 stairs, flights, railings and landings (`Reference`) equals Revit's where it was missing; the fourth's export holds no stair. One project has 23 more elements on another storey than Revit's: the flights, stringers and railings of two stairs that were on it already. They had no storey before.
 
 FULLRUN
