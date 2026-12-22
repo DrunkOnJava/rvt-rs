@@ -63,7 +63,7 @@ Held to Revit's own exports:
 - `modelo_bim`: 8 of 8 beams in Revit's storey, by the second list now. These are the beams RE-119's rule was made from.
 - BIMcollab's example: 91 of 91 beams in Revit's storey, the two files' storeys paired by height. These beams hold their Level themselves.
 
-FULLRUN
+The full measurement of this with two other changes ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51049670963)) moves no score of a storey, a property or a body against Revit's exports, the held-out ones included, and passes the gates between saves of one project. None of its models with a Revit export has a beam that only the second list or a sketch plane puts right, so that rests on the files above.
 
 ## 5. What is left
 
