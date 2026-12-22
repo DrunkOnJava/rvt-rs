@@ -5,6 +5,8 @@
 //! RE-526 (#2400): conduits with their type, flexible ducts, and the ports of conduits
 //! and their fittings, none where a conduit meets a panel.
 //!
+//! RE-530 (#834): what each duct's, pipe's and circuit's port carries.
+//!
 //! Runs against `RVT_SAMPLE_PROJECTS_DIR`, a folder holding the file
 //! (tools/fetch-autodesk-samples.sh). Skips when absent.
 
@@ -77,4 +79,30 @@ fn rme_basic_2023_conduit_ports_are_revits() {
             .iter()
             .all(|line| line.contains(".SOURCEANDSINK.,.CABLECARRIER.,.CONVEYING."))
     );
+}
+
+#[test]
+fn rme_basic_2023_ports_name_their_system() {
+    let Some(step) = step() else {
+        return;
+    };
+    let ports = lines(step, "IFCDISTRIBUTIONPORT", "");
+    let carrying = |system: &str| {
+        let end = format!(".{system}.);");
+        ports.iter().filter(|line| line.ends_with(&end)).count()
+    };
+    // The systems of the pipes and circuits of Revit's export.
+    for system in [
+        "HEATING",
+        "SEWAGE",
+        "DOMESTICHOTWATER",
+        "DOMESTICCOLDWATER",
+        "FIREPROTECTION",
+        "ELECTRICAL",
+        "CONVEYING",
+    ] {
+        assert!(carrying(system) > 0, "{system}");
+    }
+    let without = ports.iter().filter(|line| line.ends_with(",$);")).count();
+    assert_eq!(without, 0, "every port names one");
 }

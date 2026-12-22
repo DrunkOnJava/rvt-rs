@@ -38,6 +38,8 @@ fn element_id(value: &crate::graph_value::Fv) -> Option<u64> {
 /// RE-526).
 const PORT_DOMAINS: std::ops::RangeInclusive<i64> = 1..=3;
 
+/// Revit's `Domain` of an electrical connector.
+const ELECTRICAL_DOMAIN: i64 = 2;
 /// Revit's `Domain` of a cable tray or conduit connector.
 pub const CABLE_CARRIER_DOMAIN: i64 = 4;
 /// The IFC4 `PredefinedType` and `SystemType` Revit's exports give every port of a
@@ -58,7 +60,7 @@ const JOIN: u64 = 1;
 pub fn port_type_of_domain(domain: i64) -> &'static str {
     match domain {
         1 => "DUCT",
-        2 => "CABLE",
+        ELECTRICAL_DOMAIN => "CABLE",
         3 => "PIPE",
         CABLE_CARRIER_DOMAIN => CABLE_CARRIER_PORT,
         _ => "NOTDEFINED",
@@ -70,6 +72,8 @@ pub fn port_type_of_domain(domain: i64) -> &'static str {
 /// 0 bidirectional. Piping connectors carry the first, HVAC ones the second.
 const PIPE_FLOW_DIRECTION: i64 = -1_140_248;
 const DUCT_FLOW_DIRECTION: i64 = -1_140_219;
+/// An electrical connector's System Type in its family (RE-530), the same way.
+const ELECTRICAL_SYSTEM_TYPE: i64 = -1_140_018;
 
 /// The IFC4 `FlowDirection` of a port (RE-212), from its connector's
 /// `domain`, its family's Flow Direction (`family`) and the direction its
@@ -109,22 +113,37 @@ pub fn port_flow_direction(
 /// connector calculation's `m_eSystemType` numbers it (RE-371).
 pub const EXHAUST_AIR: i64 = 3;
 
-/// The IFC4 `SystemType` of a port (`IfcDistributionSystemEnum`) whose
-/// connector calculation's `m_eSystemType` is `system` (RE-371): the
+/// The IFC4 `SystemType` of a duct's or pipe's port (`IfcDistributionSystemEnum`)
+/// whose connector calculation's `m_eSystemType` is `system` (RE-371): the
 /// system's classification, numbered as a system type's own
 /// `m_basicSystemType`, and named as revit-ifc's `ConnectorExporter` maps a
 /// classification (CLEANROOM.md source 5). Only the classifications Revit's
-/// own IFC4 export is measured on are named: Supply Air (1) and Return Air
-/// (2) `VENTILATION` and Exhaust Air (3) `EXHAUST` on Snowdon Towers HVAC,
-/// Supply Hydronic (7) `HEATING` on the BIM4LCA office. Others, among them
-/// RE1 Plumbing's Sanitary (16), Domestic Hot Water (19) and Domestic Cold
-/// Water (20), whose Revit export is IFC2X3 and writes no `SystemType`, give
-/// `None`.
+/// own IFC4 export is measured on are named, each on every port of Revit's exports
+/// of `rme_basic` and `rme_advanced` that has it (RE-530): Supply and Return Air,
+/// Exhaust Air, Supply and Return Hydronic, Sanitary (16), Domestic Hot (19) and
+/// Cold (20) Water, Other Pipe (22) and Fire Protection Wet (23), and none (0).
 pub fn distribution_system_of(system: i64) -> Option<&'static str> {
     match system {
+        0 => Some("NOTDEFINED"),
         1 | 2 => Some("VENTILATION"),
         EXHAUST_AIR => Some("EXHAUST"),
-        7 => Some("HEATING"),
+        7 | 8 => Some("HEATING"),
+        16 => Some("SEWAGE"),
+        19 => Some("DOMESTICHOTWATER"),
+        20 => Some("DOMESTICCOLDWATER"),
+        22 => Some("USERDEFINED"),
+        23 => Some("FIREPROTECTION"),
+        _ => None,
+    }
+}
+
+/// The IFC4 `SystemType` of an electrical connector's port whose family gives it
+/// System Type `system` (RE-530): Data (5) on Snowdon Towers Electrical, balanced
+/// (30) and unbalanced (31) power there and on `rme_basic` and `rme_advanced`.
+pub fn electrical_system_of(system: i64) -> Option<&'static str> {
+    match system {
+        5 => Some("DATA"),
+        30 | 31 => Some("ELECTRICAL"),
         _ => None,
     }
 }
@@ -151,9 +170,8 @@ pub struct InstancePort {
     /// The port's IFC4 `FlowDirection` ([`port_flow_direction`]), `None`
     /// where it is not read.
     pub flow_direction: Option<&'static str>,
-    /// The classification of the system its calculation names
-    /// (`m_eSystemType`, RE-371), where read.
-    pub system_type: Option<i64>,
+    /// The port's IFC4 `SystemType`, where read.
+    pub system_type: Option<&'static str>,
     /// Where the connector is in the symbol that draws the instance
     /// (`InstanceInfo.m_symbolId`), `None` where it is not read.
     pub frame: Option<ConnectorFrame>,
@@ -184,13 +202,13 @@ fn connector_frame(trf: &crate::graph_value::Fv) -> Option<ConnectorFrame> {
     ((length - 1.0).abs() <= 1e-6).then_some(ConnectorFrame { origin, z_axis })
 }
 
-/// Each connector's Flow Direction in a `Family` record's graph (RE-212), by
-/// connector index. A `ConnectorDataCell` names its own parameters with
+/// Each connector's Flow Direction in a `Family` record's graph (RE-212), or an
+/// electrical one's System Type (RE-530), by connector index. A `ConnectorDataCell` names its own parameters with
 /// `m_oRelevantParams`, an object the record holds after every cell; the
 /// cells' and those `FamilyParams` objects' orders are the same, so the n-th
 /// cell by that reference's offset owns the n-th `FamilyParams` after it.
 /// Empty where the counts differ.
-fn family_flow_directions(graph: &crate::native_parameters::ObjectGraph) -> BTreeMap<i64, i64> {
+fn family_connector_values(graph: &crate::native_parameters::ObjectGraph) -> BTreeMap<i64, i64> {
     let mut cells: Vec<(u64, i64, i64)> = graph
         .objects
         .iter()
@@ -227,6 +245,7 @@ fn family_flow_directions(graph: &crate::native_parameters::ObjectGraph) -> BTre
             let wanted = match domain {
                 3 => PIPE_FLOW_DIRECTION,
                 1 => DUCT_FLOW_DIRECTION,
+                ELECTRICAL_DOMAIN => ELECTRICAL_SYSTEM_TYPE,
                 _ => return None,
             };
             let value = params
@@ -322,7 +341,7 @@ pub fn connector_ports(
     let mut frames: BTreeMap<u64, BTreeMap<i64, ConnectorFrame>> = BTreeMap::new();
     let mut drawn_by: BTreeMap<u64, u64> = BTreeMap::new();
     let mut cells: BTreeMap<u64, BTreeMap<i64, i64>> = BTreeMap::new();
-    let mut family_directions: BTreeMap<u64, BTreeMap<i64, i64>> = BTreeMap::new();
+    let mut family_values: BTreeMap<u64, BTreeMap<i64, i64>> = BTreeMap::new();
     let mut calculated: BTreeMap<u64, BTreeMap<u32, Calculation>> = BTreeMap::new();
     let mut segment_calculations: BTreeMap<(u64, u32), Calculation> = BTreeMap::new();
     // Tracker: B79.
@@ -392,7 +411,7 @@ pub fn connector_ports(
                         domains.insert(index, domain);
                     }
                 }
-                family_directions.insert(id, family_flow_directions(graph));
+                family_values.insert(id, family_connector_values(graph));
             }
             Some("FamilyInstance") if instances.contains_key(&id) => {
                 calculated.insert(id, calculations(graph));
@@ -422,7 +441,7 @@ pub fn connector_ports(
         .filter_map(|(&instance, symbol)| {
             let (family, indices) = connectors.get(symbol)?;
             let domains = cells.get(family)?;
-            let directions = family_directions.get(family);
+            let values = family_values.get(family);
             let calculations = calculated.get(&instance);
             let drawn_frames = drawn_by
                 .get(&instance)
@@ -437,16 +456,22 @@ pub fn connector_ports(
                     let calculation = calculations
                         .and_then(|c| c.get(&index_u32).copied())
                         .unwrap_or_default();
+                    let value = values.and_then(|v| v.get(&index).copied());
+                    let system_type = match domain {
+                        ELECTRICAL_DOMAIN => value.and_then(electrical_system_of),
+                        CABLE_CARRIER_DOMAIN => Some(CABLE_CARRIER_SYSTEM),
+                        _ => calculation.system_type.and_then(distribution_system_of),
+                    };
                     Some(InstancePort {
                         index: index_u32,
                         domain,
                         flow_direction: port_flow_direction(
                             domain,
-                            directions.and_then(|d| d.get(&index).copied()),
+                            value,
                             calculation.direction,
                             calculation.system_type,
                         ),
-                        system_type: calculation.system_type,
+                        system_type,
                         frame: drawn_frames.and_then(|f| f.get(&index)).copied(),
                     })
                 })

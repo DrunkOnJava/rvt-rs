@@ -348,8 +348,21 @@ const PORT_FLOW_DIRECTIONS: [&str; 4] = ["SOURCE", "SINK", "SOURCEANDSINK", "NOT
 /// `PredefinedType` is written with (#828).
 const PORT_TYPES: [&str; 5] = ["CABLE", "CABLECARRIER", "DUCT", "PIPE", "NOTDEFINED"];
 /// The values of IFC4's `IfcDistributionSystemEnum` a port's `SystemType`
-/// is written with (RE-371).
-const PORT_SYSTEM_TYPES: [&str; 4] = ["VENTILATION", "EXHAUST", "HEATING", "CONVEYING"];
+/// is written with (RE-371, RE-526, RE-530).
+const PORT_SYSTEM_TYPES: [&str; 12] = [
+    "VENTILATION",
+    "EXHAUST",
+    "HEATING",
+    "CONVEYING",
+    "ELECTRICAL",
+    "DATA",
+    "SEWAGE",
+    "DOMESTICHOTWATER",
+    "DOMESTICCOLDWATER",
+    "FIREPROTECTION",
+    "USERDEFINED",
+    "NOTDEFINED",
+];
 
 /// `raw` as a token of `allowed`, an IFC4 enumeration, or `None`.
 fn step_enum_of(raw: &str, allowed: &[&str]) -> Option<String> {
