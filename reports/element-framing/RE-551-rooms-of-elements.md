@@ -4,7 +4,7 @@
 **Issues:** #2411 (lights, terminals and fittings that Revit puts in a room stay on their storey), #2430 (a contributor's Revit 2019 project, where Revit's room is on another storey than the element's Level for 296 elements), #792; follows RE-528 (MEP spaces) and RE-316 (a room's outline)
 **Artefacts:** eight projects with Revit's own export of each and elements in its rooms or spaces: Autodesk's `rac_basic` (2018), `rac_advanced` (2026), `rme_basic` and `rme_advanced` (2024), the BIM4LCA office and housing in concrete, as built, RE1 Architecture, and BIM-Speed's Vitoria (2018). The exports of Autodesk's samples are local only
 **Probe:** `probes/examples/probe_re551_instance_rooms.rs`, counts only. **Scorer:** `tools/re/rooms_vs_ifc.py`, new
-**Status:** STATUS551
+**Status:** Positive. On the eight projects 5,405 elements are in Revit's room or space, where 1,829 were. None is in another one, where 326 were.
 
 ## 1. What was missing
 
@@ -45,10 +45,25 @@ It applies from Revit 2015 on.
 
 Elements that rvt-rs and Revit both export and either has in a space:
 
-TABLE551
+| project | in Revit's space, before | after | in another, before | after | in one where Revit has none, before | after | in none where Revit has one, before | after |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `rme_basic` 2024 | 546 | 2,266 | 160 | 0 | 10 | 1 | 1,599 | 39 |
+| `rme_advanced` 2024 | 546 | 2,215 | 160 | 0 | 10 | 4 | 1,553 | 44 |
+| BIM4LCA office, concrete, as built | 391 | 440 | 6 | 0 | 0 | 2 | 43 | 0 |
+| BIM4LCA housing, concrete, as built | 198 | 208 | 0 | 0 | 0 | 0 | 10 | 0 |
+| `rac_advanced` 2026 | 109 | 134 | 0 | 0 | 0 | 0 | 25 | 0 |
+| `rac_basic` 2018 | 0 | 70 | 0 | 0 | 0 | 0 | 71 | 1 |
+| Vitoria 2018 | 0 | 33 | 0 | 0 | 0 | 0 | 33 | 0 |
+| RE1 Architecture | 39 | 39 | 0 | 0 | 0 | 0 | 0 | 0 |
+| all | 1,829 | 5,405 | 326 | 0 | 20 | 7 | 3,334 | 84 |
+
+`rme_basic` and `rme_advanced` hold much the same model. The 2023 save of `rac_basic` has in each room what Revit 2018's export of the 2018 save has, but for the ceiling.
 
 FULLRUN
 
 ## 5. What is left
 
-LEFT551
+- **Ceilings:** 79 of the 84. Revit's exporter puts one in the one space it bounds (`CeilingExporter`), which rvt-rs doesn't read.
+- **Five fittings of `rme_advanced`** near the top of one space that are in it in Revit's export, and four pipe fittings there and one of `rme_basic` that aren't in the space around them, on their own Level.
+- **Two wall ladders of the office**, families made in the project, that Revit has on the storey.
+- **An element on a release from 2015 to 2022** is held to two Revit 2018 exports only, and to what @WallanceLee measures on a Revit 2019 project.

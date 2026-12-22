@@ -672,8 +672,6 @@ pub fn recover_partition_schema_mvp(
             attach_revit_classes(&classes, elements);
         }
     }
-    // --- The room each family instance is in (RE-551) ---
-    attach_instance_rooms(rf, &out.rooms, &mut out.products);
 
     rf.report_recovery_section(24, RECOVERY_SECTIONS);
     // --- A turned family instance's plan axis (RE-87) ---
@@ -1293,6 +1291,9 @@ pub fn recover_partition_schema_mvp(
         revit_version,
         out.slabs.iter_mut().chain(out.products.iter_mut()),
     );
+    // --- The room each family instance is in, by its family where that has a room
+    // calculation point, so after every type is attached (RE-551) ---
+    attach_instance_rooms(rf, &out.rooms, &mut out.products);
     rf.report_recovery_section(RECOVERY_SECTIONS, RECOVERY_SECTIONS);
     Ok(out)
 }
