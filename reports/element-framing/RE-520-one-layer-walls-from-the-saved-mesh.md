@@ -1,10 +1,10 @@
 # RE-520: a wall of one layer stands where the mesh Revit saved for it does
 
 **Date:** 2026-12-21
-**Issues:** #1474 (settled), #1194 (its wall ends, in part); follows RE-26 and RE-54 (a wall from its record and its line), RE-70 to RE-75 (joins), RE-71 (layers cut one by one), RE-388 (a wall's quantities from its mesh) and RE-517 (the same question on beams)
+**Issues:** #1474 (its two walls), #1194 (its wall ends, in part); follows RE-26 and RE-54 (a wall from its record and its line), RE-70 to RE-75 (joins), RE-71 (layers cut one by one), RE-388 (a wall's quantities from its mesh) and RE-517 (the same question on beams)
 **Artefacts:** the eight large BIM4LCA models (Revit 2024, CC BY-SA 4.0), Autodesk's Snowdon Towers architectural sample (Revit 2024) and its `rst_basic` and `rme_basic` samples saved by Revit 2023, 2024 and 2026
 **Reference exports:** Revit 24.0.5's published exports for BIM4LCA. For Autodesk's samples, exports kept local: Snowdon's IFC4 export, and for `rst_basic` and `rme_basic` those Autodesk's cloud Revit makes of the 2024 save (24.3), against which the 2023 save is read too, and of the 2026 save
-**Probe and scorer:** `probes/examples/probe_joined_meshes.rs` and `tools/re/joined_meshes_vs_ifc.py`
+**Probe and scorers:** `probes/examples/probe_joined_meshes.rs` with `tools/re/joined_meshes_vs_ifc.py` for section 1, and `tools/re/bodies_by_class_vs_ifc.py` for section 3
 **Status:** positive for walls of one layer; negative for walls of several, and on Revit 2026 saves for the walls that are no straight prism
 
 ## 1. One wall, two shapes
@@ -20,7 +20,7 @@ The November census on #1474 found the second line's trouble without its cause: 
 
 ## 2. The rule
 
-For a wall whose type has one layer and that is drawn from its record or its line (`partition_element_record_join_trimmed`, `partition_wall_centreline`), where the mesh is one closed piece between the two faces of the wall's own box:
+For a wall whose type has one layer and that is drawn from its record or its line (`partition_element_record_join_trimmed`, `partition_wall_centreline`), where the mesh is one closed piece between the two faces of the wall's own box. The type's own layers say it has one, whether or not the wall's line is read: on the timber office at permit 177 of the 586 walls have no layer set written, since their line isn't read.
 
 - **A mesh with upright sides and straight ends** stands the wall where it does (Revit 2023 to 2027): each end on the mesh's end, square or slanted, and the base and the top at the mesh's. The wall stays an extrusion and keeps its placement, which its openings are placed by. Its record says `BodyEndsSource` `saved_graphics_mesh`. Where an opening is written in the wall, an end moves only if the mesh ends there in one whole face. Where none is, the extrusion must have the mesh's volume too.
 - **Any other mesh** (a sloped top, a stepped end, a cut nothing explains) is the wall's body, and the wall is drawn from it, `BodySource` `saved_graphics_mesh` (Revit 2023 to 2025). A body of the same shape but in several pieces is drawn from it too. Not where an opening is written in the wall: the mesh has that hole already.
@@ -31,28 +31,25 @@ The wall's quantities don't change: they come from the mesh already (RE-388).
 
 ## 3. What it changes
 
-Every wall that changes, before and after, against Revit's body: its extents, and level cuts at five heights read at nine places across its thickness, all within 0.001 ft. From the exports of Measure [50917236018](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50917236018) (kept in the run, scored here):
+Every wall of the public models against Revit's own body: `right` is a box within 0.002 ft on every side and a volume and a surface area within 0.1% (`bodies_by_class_vs_ifc`, Measure [50945524135](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50945524135), against `main` at 986791aa):
 
-| model | walls | changed | now Revit's | was and is | nearer | alike | further |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| BIM4LCA housing, concrete, as built | 369 | 25 | 22 | 3 | 0 | 0 | 0 |
-| BIM4LCA housing, concrete, at permit | 345 | 27 | 24 | 3 | 0 | 0 | 0 |
-| BIM4LCA housing, timber, as built | 367 | 10 | 10 | 0 | 0 | 0 | 0 |
-| BIM4LCA housing, timber, at permit | 355 | 16 | 16 | 0 | 0 | 0 | 0 |
-| BIM4LCA office, concrete, as built | 607 | 30 | 25 | 5 | 0 | 0 | 0 |
-| BIM4LCA office, concrete, at permit | 589 | 54 | 48 | 5 | 0 | 1 | 0 |
-| BIM4LCA office, timber, as built | 611 | 15 | 10 | 5 | 0 | 0 | 0 |
-| BIM4LCA office, timber, at permit | 586 | 3 | 3 | 0 | 0 | 0 | 0 |
-| Snowdon Towers Architectural 2024 (local only) | 1,078 | 44 | 41 | 1 | 0 | 2 | 0 |
-| `rme_basic` 2023, against the 2024 export (local only) | 133 | 19 | 8 | 6 | 3 | 2 | 0 |
-| `rme_basic` 2024 (local only) | 133 | 12 | 5 | 5 | 0 | 2 | 0 |
-| `rst_basic` 2023, against the 2024 export (local only) | 9 | 4 | 4 | 0 | 0 | 0 | 0 |
-| `rst_basic` 2024 (local only) | 9 | 3 | 3 | 0 | 0 | 0 | 0 |
-| Thirteen Revit 2025 roof models (puzzbobb's R2025), against Revit 2025's exports | 71 | 27 | 2 | 25 | 0 | 0 | 0 |
+| model | walls | right before | right after |
+|---|---:|---:|---:|
+| BIM4LCA housing, concrete, as built | 369 | 176 | 208 |
+| BIM4LCA housing, concrete, at permit | 345 | 179 | 206 |
+| BIM4LCA housing, timber, as built | 367 | 115 | 130 |
+| BIM4LCA housing, timber, at permit | 355 | 107 | 123 |
+| BIM4LCA office, concrete, as built | 607 | 257 | 288 |
+| BIM4LCA office, concrete, at permit | 589 | 214 | 270 |
+| BIM4LCA office, timber, as built | 611 | 63 | 86 |
+| BIM4LCA office, timber, at permit | 586 | 59 | 82 |
+| Thirteen Revit 2025 roof models (puzzbobb's R2025) | 71 | 44 | 71 |
 
-- **On the Revit 2025 models** all 27 walls that change are drawn from the mesh (Measure [50922154200](https://github.com/DrunkOnJava/rvt-rs/actions/runs/50922154200)). 25 were Revit's shape already, each in 2 to 15 pieces along its sloped top; now each is one mesh, as Revit's export writes it.
-- **By volume** (within 0.1%) 282 of these 289 walls are Revit's after, where 47 were before. The rest: 6 walls of `rst_basic` that Revit writes as two stacked parts, 2% smaller than the mesh, all nearer than before; and one office wall no nearer and no further.
-- **#1474's two walls,** 2056705 and 2056770, are Revit's on all four office files that hold them.
+- **250 walls become Revit's, one comes nearer, and none that was right stops being so.** No element of any other class changes.
+- **Most of the rest are layered.** Revit writes each layer as a solid of its own and rvt-rs one solid for them all, so a layered wall of the right shape has another surface area and is not `right` here. By box and volume alone 2,607 of the 4,359 walls of all the public models were Revit's before and 2,809 are after.
+- **On the Revit 2025 models** the walls had Revit's shape already or nearly, each in 2 to 15 pieces along its sloped top. Now each is one mesh, as Revit's export writes it.
+- **#1474's two walls,** 2056705 and 2056770, are Revit's on all four office files. Before, they were at permit on the concrete office only. As built they stood 2.6% too big there and 5.7% on the timber office, which their boxes don't show: the profile's cut-outs are in the wall's own body, and an empty opening named for them kept the wall from its mesh.
+- **On Autodesk's samples,** against exports kept local, SAMPLES
 - **On Revit 2026 saves** the first half holds: 3 walls of `rst_basic` and 4 of `rme_basic`, all Revit's against Revit 2026's own exports. The second doesn't always. Of the 8 walls of `rme_basic` that it would draw from the mesh, Revit 2026 writes 5 as the mesh and 3 as their uncut box, where Revit 2024 writes all 8 as the mesh. So a 2026 or 2027 save keeps those walls as they were.
 
 `tests/wall_ends.rs` holds four walls of the concrete housing to Revit's boxes: two that ran up to 0.94 ft past the wall they join, one whose base stood 6.89 ft too low, and one with both.
@@ -65,11 +62,16 @@ Every wall that changes, before and after, against Revit's body: its extents, an
 
 ## Reproduce
 
-The probe writes each wall's mesh and body, and the scorer holds both to Revit's export, counts only. On the BIM4LCA models:
+The table:
+
+```bash
+gh workflow run measure.yml --ref main -f ref=6891fbae8751eb2c1f5b9ef0bc59950637842922 -f base=986791aaacc52e6bfc31ebb9b97314e371d13a68 -f nordic=true -f r2025=true \
+  -f scorers=bodies_by_class_vs_ifc
+```
+
+Section 1's probe writes each wall's mesh and body, and its scorer holds both to Revit's export, counts only. On the BIM4LCA models:
 
 ```bash
 gh workflow run measure.yml --ref main -f ref=ff5095c6972a397730b0ee2c2d745afdd1789658 -f base=none -f nordic=true -f models="nordic-*" -f scorers=none \
   -f probe=probe_joined_meshes -f probe_scorer=joined_meshes_vs_ifc
 ```
-
-The table's cuts are a local script over both sides' exports.
