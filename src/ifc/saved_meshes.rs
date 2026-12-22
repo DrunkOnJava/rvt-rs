@@ -794,6 +794,9 @@ fn attach_impl(
         max_graph_values: limits.max_graph_values.get(),
         max_graph_objects: 1_000_000,
         value_source: Some("saved_graphics"),
+        // Which releases this runs on is the caller's `scope`: 2015 to 2022 only
+        // where every boxed element is asked for (`default_scope`, #2396).
+        releases: crate::native_document::NATIVE_RELEASES,
         ..Default::default()
     };
     // RE-387: the volume of each body drawn from a mesh of flat faces.
