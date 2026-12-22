@@ -26,7 +26,7 @@ At each end of each opening one of them is Revit's within 0.01 ft, and where the
 | a mullion stands there, past the line | 7 | the line |
 | glass or a rail ends there | 9 | the line |
 
-Those are all 640 ends of the 320 openings of six files. In the second row the curtain wall meets another wall. It's cut back there, by half that wall's thickness on most, and its line isn't. In the third a mullion is set outside the line, by 5 to 60 mm.
+Those are the ends of all 320 openings that Revit's exports of six files have in walls. Four of the files are one building in four states, so its curtain walls count up to four times: the last two rows are four and five different curtain walls, all in that building. The other two files, `rac_basic` and Snowdon Towers, played no part in finding this. They have the first two rows only. In the second row the curtain wall meets another wall. It's cut back there, by half that wall's thickness on most, and its line isn't. In the third a mullion is set outside the line, by 5 to 60 mm.
 
 COUNTS
 
@@ -38,6 +38,8 @@ At each end of the curtain wall:
 2. where none does, the line.
 
 Up, the opening is the box of the curtain wall's record, also where that passes the top or the base of the wall it's in. A top rail can stand past it, by 15 mm in `rac_advanced`. Across, it's the wall's thickness and half a foot past each face, as in RE-338.
+
+A wall's record can also mirror the cut that a curtain wall makes in the wall beside it (`WallShadowCutoutGStep`, RE-398). Revit's exports write an opening for those too: on the office the same one, and on Snowdon Towers one of another shape and 0.53 ft higher. Both lie past the end of the wall they're in, so they cut nothing. rvt-rs doesn't write them, and counts them.
 
 RE-338's half foot at the wall's end and its test for other walls nearby are gone.
 

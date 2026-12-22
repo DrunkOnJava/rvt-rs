@@ -95,6 +95,7 @@ real      column_node_z                    corpus=nordic local=rme_advanced_colu
 real      covering_finish                  corpus=project
 real      curtain_part_materials           corpus=project
 real      curtain_wall_doors               corpus=project
+real      curtain_wall_openings            corpus=nordic
 real      curtain_walls                    corpus=project
 real      design_options                   corpus=project
 real      door_operations                  corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rme_basic_

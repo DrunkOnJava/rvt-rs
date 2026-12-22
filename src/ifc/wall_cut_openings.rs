@@ -70,6 +70,7 @@ pub(super) mod reason {
     pub const CURTAIN_NOT_IN_WALL: &str = "curtain_wall_not_in_wall";
     pub const CURTAIN_PARTS_NOT_READ: &str = "curtain_wall_parts_not_read";
     pub const CURTAIN_LINE_NOT_READ: &str = "curtain_wall_line_not_read";
+    pub const CURTAIN_SHADOW: &str = "curtain_wall_embedded_in_another_wall";
     pub const CABINET_SOLID_NOT_READ: &str = "cabinet_cut_solid_not_read";
     pub const CABINET_NOT_IN_WALL: &str = "cabinet_not_reaching_wall";
     pub const DOOR_FLAG_NOT_READ: &str = "door_cut_flag_not_read";
@@ -770,6 +771,10 @@ pub(super) fn attach_wall_cut_openings(
         let mut seen: BTreeSet<u64> = BTreeSet::new();
         for (position, step) in list.iter().enumerate() {
             let cut = match step.kind {
+                // A curtain wall embedded in another wall, whose cut this wall's
+                // record only mirrors. The opening Revit's exports write for it
+                // here isn't always this one (RE-554).
+                WallCutKind::Embed if step.mirrors.is_some() => Err(reason::CURTAIN_SHADOW),
                 WallCutKind::Embed => match curtains.get(&step.cutter) {
                     Some(curtain) => {
                         let record = match frames.get(&step.cutter) {
