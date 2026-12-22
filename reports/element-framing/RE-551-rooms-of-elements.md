@@ -72,7 +72,7 @@ The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/5
 | 20 reference models | 2,419 | 2,854 | 10, then 0 | 12, then 0 | 425, then 0 |
 | 12 held-out models, scored as counts | 152 | 216 | 0 | 0 | 66, then 2 |
 
-The two are ceilings. Autodesk's samples aren't among the 32: their exports are kept local, and the table above has them.
+The two are `IfcCovering`s. Of the 64 more on held-out models 52 are in Vitoria's project file, another state of a building in the table above, and 12 in two models that no rule here was made on. Autodesk's samples aren't among the 32: their exports are kept local, and the table above has them.
 
 ## 5. What is left
 
