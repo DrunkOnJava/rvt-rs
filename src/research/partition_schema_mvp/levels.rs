@@ -503,7 +503,6 @@ pub(super) fn resolve_framing_top_levels(
     elevations: &BTreeMap<u32, f64>,
     elements: &mut [&mut Vec<DecodedElement>],
 ) {
-    use crate::element_record_level_refs as refs;
     const TOLERANCE_FEET: f64 = 1e-3;
     for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
         if element.class != "StructuralFraming" {

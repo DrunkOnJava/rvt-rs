@@ -224,6 +224,8 @@ pub fn recover_partition_schema_mvp(
         resolve_base_constraint_levels(revit_version, &level_elevations, &mut record_backed);
         resolve_base_at_level(&level_elevations, &mut record_backed);
         resolve_remaining_levels(&level_elevations, &mut record_backed);
+        resolve_hosted_levels(rf, &level_elevations, &mut record_backed);
+        attach_aggregate_wholes(rf, &mut out.products);
         // --- Curtain walls, their parts and those parts' axes (RE-46, RE-106,
         // RE-366), then doors and windows in the nearest wall that is not a
         // curtain wall (#439) ---

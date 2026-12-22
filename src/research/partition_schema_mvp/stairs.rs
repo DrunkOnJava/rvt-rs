@@ -22,8 +22,14 @@ pub(super) fn attach_aggregate_wholes(rf: &mut RevitFile, products: &mut [Decode
         if !STAIR_PART_CLASSES.contains(&element.class.as_str()) {
             continue;
         }
-        let Some((references, _)) = record_references(rf, element) else {
-            continue;
+        let field = element_ids_field(element, crate::element_record_level_refs::REFERENCES_FIELD);
+        let references: Vec<u64> = if !field.is_empty() {
+            field.into_iter().map(u64::from).collect()
+        } else {
+            match record_references(rf, element) {
+                Some((references, _)) => references,
+                None => continue,
+            }
         };
         let named: BTreeSet<u32> = references
             .iter()
