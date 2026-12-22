@@ -448,7 +448,7 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     fi
     for f in "$dir"storeys_vs_ifc.txt; do
       [ -f "$f" ] || continue
-      grep -E "^([0-9]+ elements, [0-9]+ not on a storey|against Revit's export:| +[0-9]+  Ifc[A-Za-z0-9]+| +[0-9]+  (same storey as Revit's|on no storey; Revit's is (a storey|another container)|on a storey; Revit contains it in <Ifc[A-Za-z0-9]+>|a different storey from Revit's)|  different, by type: Ifc[A-Za-z0-9]+ [0-9]+(, Ifc[A-Za-z0-9]+ [0-9]+)*)$" "$f" | sed 's/^/storeys: /' || true
+      grep -E "^([0-9]+ elements, [0-9]+ not on a storey|against Revit's export:| +[0-9]+  Ifc[A-Za-z0-9]+| +[0-9]+  (same storey as Revit's|the storey of another of Revit's elements with its Tag|on no storey; Revit's is (a storey|another container)|on a storey; Revit contains it in <Ifc[A-Za-z0-9]+>|a different storey from Revit's)|  different, by type: Ifc[A-Za-z0-9]+ [0-9]+(, Ifc[A-Za-z0-9]+ [0-9]+)*|  different, by type, LevelBindSource and storeys from Revit's:| +[0-9]+  Ifc[A-Za-z0-9]+ [|] [a-z0-9_-]+ [|] ([+-]?[0-9]+|not in Revit's))$" "$f" | sed 's/^/storeys: /' || true
     done
     for f in "$dir"rooms_vs_ifc.txt; do
       [ -f "$f" ] || continue
