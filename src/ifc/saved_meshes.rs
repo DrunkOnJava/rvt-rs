@@ -478,8 +478,10 @@ fn local_mesh(
 
 /// Releases on which a saved part's render style is read as a material's
 /// ElementId (#2112): 2024, the release of the BIM4LCA files that measured it
-/// (42,020 of the office's 42,068 door, window and light parts).
-const PART_STYLE_REVIT_VERSIONS: &[u32] = &[2024];
+/// (42,020 of the office's 42,068 door, window and light parts), and 2019 and
+/// 2020 (RE-546), where it names a `MaterialElem` on 680,387 of 1,044,470 parts
+/// of one file and 24,208 of 98,554 of another.
+const PART_STYLE_REVIT_VERSIONS: &[u32] = &[2019, 2020, 2024];
 
 /// What the Saved mesh pass reads beyond what the export measured against
 /// Revit's own. The default is the export as it is, byte for byte; a switch
@@ -528,8 +530,16 @@ fn part_style_materials(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap
         return BTreeMap::new();
     };
     let declared = crate::elem_table::declared_ids(&records);
-    let Ok(names) = crate::partition_materials::scan_material_names(rf, release, &declared) else {
-        return BTreeMap::new();
+    // The 2024-onward layouts the frame scan reads are not 2019's or 2020's:
+    // there a render style is a 32-bit material record (RE-546).
+    let names = if release < 2024 {
+        crate::partition_materials::scan_materials_32(rf, release, &declared).1
+    } else {
+        let Ok(names) = crate::partition_materials::scan_material_names(rf, release, &declared)
+        else {
+            return BTreeMap::new();
+        };
+        names
     };
     let by_name: BTreeMap<&str, usize> = model
         .materials
