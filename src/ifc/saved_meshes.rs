@@ -800,7 +800,7 @@ pub fn attach_scoped_with_limits_recovery_fidelity_and_control(
 }
 
 /// The two opt-in passes a Saved-meshes attach can carry: the rendered-asset
-/// reading (`#2435` and earlier) and the site model lines (#2424).
+/// reading (RE-300) and the site model lines (#2424).
 #[derive(Clone, Copy, Default)]
 struct AttachSwitches {
     rendered_content: bool,

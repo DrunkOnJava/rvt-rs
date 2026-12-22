@@ -1532,6 +1532,13 @@ names a linked model among what bounds it is left out, as Revit's exports leave 
 (`element_record_space_bounded_by_link`)
 (`reports/element-framing/RE-528-mep-spaces.md`).
 
+**RE-552 (2026-12-22)** writes a site family's model lines, such as the markings of a
+sports field, as the element's `FootPrint` with `rvt-ifc --site-lines`, as Revit's export
+does where its "Export 2D plan view elements" is on. It's off by default, as there. In a
+contributor's Revit 2019 project both families with such lines have the 10 curves of
+Revit's export each, with the same centres, radii and ends
+(`reports/element-framing/RE-552-site-footprint-lines.md`).
+
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store
 both, and for the others it's the room around the centre of their box. On eight projects

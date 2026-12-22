@@ -47,7 +47,6 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
     "m_bHasScale",
     "m_bIsNestedDetailFamily",
     "m_cda",
-    "m_categoryId",
     "m_center",
     "m_comp",
     "m_corners",
@@ -117,6 +116,8 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
 // Reading assets adds these fields only on the rendered-asset route. The normal
 // traversal keeps the same projection and consumes the same graph budget.
 const SAVED_RENDERED_ASSET_FIELDS: &[&str] = &["m_eAssetType", "m_oAsset", "m_pEdges", "m_sName"];
+/// The style of a site family's model lines (#2424), added on that route alone.
+const SITE_LINE_FIELDS: &[&str] = &["m_categoryId"];
 
 fn saved_graphics_fields(_class: &str) -> Option<&'static [&'static str]> {
     Some(SAVED_GRAPHICS_FIELDS)
@@ -133,11 +134,23 @@ fn rendered_asset_graphics_fields(_class: &str) -> Option<&'static [&'static str
     }))
 }
 
-fn graphics_fields(rendered_assets: bool) -> native_document::GraphFields {
-    if rendered_assets {
-        rendered_asset_graphics_fields
-    } else {
-        saved_graphics_fields
+fn site_line_graphics_fields(_class: &str) -> Option<&'static [&'static str]> {
+    static FIELDS: std::sync::OnceLock<Vec<&str>> = std::sync::OnceLock::new();
+    Some(FIELDS.get_or_init(|| {
+        SAVED_GRAPHICS_FIELDS
+            .iter()
+            .chain(SAVED_RENDERED_ASSET_FIELDS)
+            .chain(SITE_LINE_FIELDS)
+            .copied()
+            .collect()
+    }))
+}
+
+fn graphics_fields(rendered_assets: bool, site_lines: bool) -> native_document::GraphFields {
+    match (rendered_assets, site_lines) {
+        (_, true) => site_line_graphics_fields,
+        (true, false) => rendered_asset_graphics_fields,
+        (false, false) => saved_graphics_fields,
     }
 }
 #[derive(Debug, Serialize)]
@@ -528,7 +541,7 @@ pub(crate) fn graphics_of(
     // No ids would select every record.
     ensure!(!elements.is_empty(), "no elements to read the graphics of");
     let fields: native_document::GraphFields = if whole {
-        graphics_fields(false)
+        graphics_fields(false, false)
     } else {
         |_| Some(SOLID_FIELDS)
     };
@@ -561,7 +574,7 @@ fn extract_impl(
     opts.channels = BTreeSet::from([103]);
     // Each element's `source` below carries its record's body digest.
     opts.record_extras = true;
-    opts.graph_fields = Some(graphics_fields(false));
+    opts.graph_fields = Some(graphics_fields(false, false));
     let Graphics {
         records,
         roots,
@@ -833,7 +846,8 @@ pub(crate) fn extract_in_batches_with_recovery(
     let mut opts = options.clone();
     opts.channels = BTreeSet::from([103]);
     opts.record_extras = true;
-    opts.graph_fields = Some(graphics_fields(pass.rendered_assets));
+    let site_lines = pass.site_marking_ids.is_some_and(|ids| !ids.is_empty());
+    opts.graph_fields = Some(graphics_fields(pass.rendered_assets, site_lines));
     // The pass walks the partitions once for each batch it reads. It inflates
     // them as it walks and the handle keeps no copy of them, which at this
     // stage was 36% to 43% of the largest files' peak resident memory (#1694).

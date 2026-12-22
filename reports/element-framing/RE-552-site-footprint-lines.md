@@ -1,4 +1,4 @@
-# RE-547: site model lines as an IFC `FootPrint` representation, behind an option
+# RE-552: site model lines as an IFC `FootPrint` representation, behind an option
 
 **Date:** 2026-12-22
 **Issues:** #2424.
@@ -15,9 +15,9 @@ The saved graphics of a site family instance can be a family of annotated model 
 
 ## 2. What rvt-rs writes
 
-`ExportOptions::with_site_lines(true)` / `rvt-ifc --site-lines` (default off) asks the saved-mesh pass to sample those curves for the `OST_SITE` candidates, and only while the option is on. The saved points are turned into the element's own frame (subtract the element origin, subtract the placement turn about Z), kept only inside the element's decoded mesh bounds with a 0.01 ft margin, and capped at 500,000 points.
+`ExportOptions::with_site_lines(true)` / `rvt-ifc --site-lines` (default off) asks the saved-mesh pass to sample those curves for the `OST_SITE` candidates, and only while the option is on. The saved points are turned into the element's own frame (subtract the element origin, subtract the placement turn about Z), kept only inside the element's decoded mesh bounds with a 0.01 ft margin, and capped at 500,000 points. An element with more than 4,096 curves has none.
 
-The writer adds, beside the element's `Body` and in the same `IfcProductDefinitionShape`, one `FootPrint` `IfcShapeRepresentation` per colour group (type `GeometricSet`): an `IfcGeometricSet` of `IfcIndexedPolyCurve` items, an `IfcLineIndex` for a line, one `IfcArcIndex` for an arc, and two `IfcArcIndex`es for a full circle (5 points, 2 half arcs). An `IfcStyledItem` on the set names an `IfcCurveStyle` whose `IfcColourRGB` is the style's RGB. No JSON property is added; the curves are IFC geometry only.
+The writer adds, beside the element's `Body` and in the same `IfcProductDefinitionShape`, one `FootPrint` `IfcShapeRepresentation` (type `GeometricSet`) with an `IfcGeometricSet` per colour, of `IfcIndexedPolyCurve` items: an `IfcLineIndex` for a line, one `IfcArcIndex` for an arc, and two `IfcArcIndex`es for a full circle (5 points, 2 half arcs). An `IfcStyledItem` on the set names an `IfcCurveStyle` whose `IfcColourRGB` is the style's RGB. No JSON property is added; the curves are IFC geometry only.
 
 ## 3. Measured on the 2019 model
 
