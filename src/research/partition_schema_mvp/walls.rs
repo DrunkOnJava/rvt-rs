@@ -1416,6 +1416,20 @@ pub(super) fn attach_wall_layers(
         let (Some(type_layers), Some((word, flip))) = (layers.get(&type_id), orientation) else {
             continue;
         };
+        // Its line, from the partition data, or where that has several copies that
+        // disagree (RE-216), from the native record, which is the current one.
+        let line: Option<([f64; 2], [f64; 2])> = lines
+            .get(&id)
+            .map(|line| {
+                let (start, end) = (line.start(), line.end());
+                ([start[0], start[1]], [end[0], end[1]])
+            })
+            .or_else(|| {
+                let wall = native
+                    .get(&u64::from(id))
+                    .filter(|_| !arcs.contains_key(&id))?;
+                Some((wall.start, wall.end))
+            });
         let thickness: f64 = type_layers.iter().map(|layer| layer.width_feet).sum();
         let measured = thickness.is_finite() && thickness > 0.0;
         // RE-86: a wall with word 2 whose type leans only its exterior face
@@ -1423,7 +1437,7 @@ pub(super) fn attach_wall_layers(
         // straight tapered wall is measured.
         let taper = face_angles
             .get(&type_id)
-            .filter(|_| word == 2 && lines.contains_key(&id))
+            .filter(|_| word == 2 && line.is_some())
             .and_then(|&[first, exterior, third]| {
                 (first == 0.0 && third == 0.0 && exterior > 0.0 && exterior < FRAC_PI_4)
                     .then_some(exterior)
@@ -1436,8 +1450,7 @@ pub(super) fn attach_wall_layers(
         // project confirms where the line's overrun them. The control joins
         // that tell a butt end are read there since #1584 (RE-364 section 10),
         // and this rule has not been measured with them.
-        let along_a_model_axis = lines.get(&id).is_some_and(|line| {
-            let (start, end) = (line.start(), line.end());
+        let along_a_model_axis = line.is_some_and(|(start, end)| {
             let (dx, dy) = (end[0] - start[0], end[1] - start[1]);
             let length = dx.hypot(dy);
             (dx / length).abs() <= 1e-6 || (dy / length).abs() <= 1e-6
@@ -1449,8 +1462,7 @@ pub(super) fn attach_wall_layers(
         let float = |value: f64| InstanceField::Float { value, size: 8 };
         // The direction the exterior side is taken from: the line's, or the
         // arc's tangent at its middle (RE-75).
-        let (dx, dy) = if let Some(line) = lines.get(&id) {
-            let (start, end) = (line.start(), line.end());
+        let (dx, dy) = if let Some((start, end)) = line {
             let (dx, dy) = (end[0] - start[0], end[1] - start[1]);
             let length = dx.hypot(dy);
             if !length.is_finite() || length <= 1e-9 {
