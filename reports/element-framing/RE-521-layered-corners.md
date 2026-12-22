@@ -32,11 +32,13 @@ A layer then reaches the other wall's layer boundary that lies after the other w
 
 **Which wall runs through.** RE-70's join lists say so for most corners. The join in the wall's native record lists its walls in an order, and the first runs through: that agrees with the join lists on all 657 ends of two-wall corners that they decide on Snowdon Towers. So where they decide nothing, the order does.
 
+**An opening that takes the wall's end.** Where a wall stops at another, its layers go on past its square end, which is where the shortest of them stops. They do so only where that end is. An opening that passes it leaves nothing beyond: 4 of 4, by 0.09 to 1.57 ft. One that stops short of it, even by 0.013 ft, leaves every layer.
+
 **A third wall.** Where a wall that continues this one across the joint is listed before the walls that cross it, both end flat at the joint. RE-322 read that for walls of one layer. It holds for layered ones too: 33 of 39 ends, and the other 6 only cut further by something else.
 
 ## 3. Against Revit's bodies
 
-Each layer's end, at five heights of what the two walls share, within 0.002 ft. `cut` is an end that is the rule's at one height or more and shorter at the others, where a slab, a beam or an opening also cuts the wall.
+First the rule itself, worked out by the scorer from the probe's data. Each layer's end, at five heights of what the two walls share, within 0.002 ft. `cut` is an end that is the rule's at one height or more and shorter at the others, where a slab, a beam or an opening also cuts the wall.
 
 | model | corner ends | right before | the rule: right | cut | wrong | left alone |
 |---|---:|---:|---:|---:|---:|---:|
@@ -55,16 +57,38 @@ The 202 it misses are mostly not corners in Revit's body: on the timber models a
 
 Left alone: 26 ends at a tapered wall, 23 where one of the two walls has a single layer (RE-73 has those), and 2 of a type whose core isn't read.
 
+What rvt-rs's own exports give, before and after: each end whose body moves, against Revit's body at nine heights, and each whole wall by its net volume (0.1 %) and box (2 mm).
+
+| building | ends that move | now Revit's | nearer | further | walls with Revit's body before | now | of |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BIM4LCA housing, concrete, as built | 0 | 0 | 0 | 0 | 239 | 239 | 369 |
+| BIM4LCA housing, concrete, at permit | 28 | 14 | 14 | 0 | 259 | 262 | 345 |
+| BIM4LCA housing, timber, as built | 44 | 30 | 14 | 0 | 189 | 203 | 367 |
+| BIM4LCA housing, timber, at permit | 49 | 30 | 17 | 2 | 194 | 207 | 355 |
+| BIM4LCA office, concrete, as built | 27 | 27 | 0 | 0 | 510 | 526 | 607 |
+| BIM4LCA office, concrete, at permit | 23 | 21 | 1 | 1 | 478 | 492 | 589 |
+| BIM4LCA office, timber, as built | 82 | 69 | 9 | 4 | 364 | 408 | 611 |
+| BIM4LCA office, timber, at permit | 51 | 47 | 3 | 1 | 305 | 335 | 586 |
+| **all** | **304** | **238** | **58** | **8** | **2,538** | **2,672** | **3,829** |
+
+No wall that had Revit's body loses it. Of the 8 ends that get further, 3 are readings that jump to the other end where a stub of 0.3 ft is gone (1478932 and, twice, 2984610; those walls get nearer), and 1693193 is off by 0.12 ft where it was off by 0.04. The other four are at two corners that Revit leaves plain:
+
+- **1347200** (office, timber, as built): a column stands in the corner, inside the wall, and Revit keeps the end of the wall beyond it.
+- **1542256** (housing, timber, at permit): a joint of five walls on several storeys, of which only two share a height.
+
+In both the wall runs through, and Revit staggers the other wall as the rule says. What was tried and doesn't tell such corners apart: the kinds of history in the wall's `JoinEndGStep` and its `m_exposedFaceMap` (the same on plain and staggered ends, 94 and 970 of them on Snowdon Towers), how many walls the joint lists, a third wall's `m_omittedTarget`, and whether rvt-rs staggers the other wall too (55 such ends are right).
+
 ## 4. What rvt-rs does
 
 - `element_record_wall_joins::layer_reaches` gives each layer's reach by the rule, from the type's functions and its core (`WallLine::shells`). Without both cores it reads only walls whose functions are alike, as before.
 - `butt_joins` takes the wall that runs through from the native record's join where the join lists decide nothing and both walls are layered.
 - `corner_joins` ends a layered wall flush where another continues it.
 - A wall that goes on above or below the other is drawn as pieces standing on each other, one for each stretch of its height (`wall_corner_bands`). Its record says `LayerJoinHeightSource` `wall_corner_shared_height`.
+- `wall_columns::end_layers_at_openings` ends the layers at an opening that takes the wall's end (`wall_end_at_opening`).
 
 ## 5. Not covered
 
-- A corner where a column stands, on the timber models.
+- A corner where a column stands, on the timber models, but for what RE-522 cuts.
 - The clean butts of §3.
 - A corner of three layered walls where none continues another, and corners that aren't square.
 - A wall with an edited elevation profile, whose end is the profile's.
