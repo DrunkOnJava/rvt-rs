@@ -5262,12 +5262,15 @@ pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>) {
         })
     };
     // #1437: an Area is what its kind says, taken from its class, and not one
-    // of the outline sources an earlier release happened to give Areas.
-    let is_area = |set: &Option<PropertySet>| {
+    // of the outline sources an earlier release happened to give Areas. RE-528:
+    // Revit's exports do put elements in MEP spaces, some where a room lies in
+    // the same place; which of the two they choose is not measured.
+    let is_area_or_mep_space = |set: &Option<PropertySet>| {
         set.as_ref().is_some_and(|set| {
             set.properties.iter().any(|p| {
                 p.name == SPACE_KIND_PROPERTY
-                    && matches!(&p.value, PropertyValue::Text(kind) if kind == SPACE_KIND_AREA)
+                    && matches!(&p.value, PropertyValue::Text(kind)
+                        if kind == SPACE_KIND_AREA || kind == SPACE_KIND_MEP_SPACE)
             })
         })
     };
@@ -5288,7 +5291,10 @@ pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>) {
         // #763: a family instance written as a space holds nothing; the
         // furniture around it stays in its room. RE-317: nor does an Area,
         // which Revit's export draws over its rooms.
-        if ifc_type != "IFCSPACE" || is_family_instance(property_set) || is_area(property_set) {
+        if ifc_type != "IFCSPACE"
+            || is_family_instance(property_set)
+            || is_area_or_mep_space(property_set)
+        {
             continue;
         }
         if let Some((outer, voids)) =
@@ -5384,7 +5390,7 @@ pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>) {
 fn space_common_property_set(decoded: &DecodedElement) -> Option<PropertySet> {
     use crate::partition_schema_mvp as mvp;
     let family_space = space_by_export_value(decoded);
-    if decoded.class != "Room" && decoded.class != "Area" && !family_space {
+    if !matches!(decoded.class.as_str(), "Room" | "Space" | "Area") && !family_space {
         return None;
     }
     let text = |wanted: &str| {
@@ -8788,7 +8794,7 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
     // `IfcSpace.Name` and the name in `IfcSpace.LongName`, as Revit's own
     // exporter does; the ElementId, which an `IfcSpace` has no `Tag` for,
     // is its own property.
-    if class == "Room" {
+    if matches!(class, "Room" | "Space") {
         if let Some(id) = decoded.id {
             properties.push(Property {
                 name: ROOM_ELEMENT_ID_PROPERTY.into(),
@@ -8796,10 +8802,9 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
             });
         }
     }
-    // RE-313: a Revit Space, or a family instance written as an `IfcSpace`,
-    // is its record's box (turned with the instance where it is turned) unless
-    // a carrier drew more.
-    if class == "Space" || space_by_export_value(decoded) {
+    // RE-313: a family instance written as an `IfcSpace` is its record's box
+    // (turned with the instance where it is turned) unless a carrier drew more.
+    if space_by_export_value(decoded) {
         let resolved = properties.iter().any(|property| {
             property.name == "ProfileResolved"
                 && matches!(property.value, PropertyValue::Boolean(true))
@@ -8825,8 +8830,8 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
     }
     // RE-313, RE-316: whether the room's outline is its stored solid's (as the
     // walk reads it, or resolved from the faces up to the solid's end, exactly
-    // or approximately) or its box.
-    if class == "Room" {
+    // or approximately) or its box. RE-528: an MEP space's the same.
+    if matches!(class, "Room" | "Space") {
         let source = profile
             .is_some()
             .then(|| {
