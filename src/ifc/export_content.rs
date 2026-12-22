@@ -5265,16 +5265,6 @@ const ROOM_CONTENT_TYPES: [&str; 9] = [
     "IFCSYSTEMFURNITUREELEMENT",
 ];
 
-/// The classes a room contains before Revit 2024: none. #2430 measured the
-/// 2019 model against Revit's own IFC4 export, by class, among the elements
-/// this rule put in a room: `IFCFURNITURE` 798 in the same room, 311 in
-/// another, 507 left on the storey; `IFCBUILDINGELEMENTPROXY` 239, 2, 70.
-/// A wrong room counts for more than a missing one, so neither class goes
-/// into a room on these releases. A class with a clean measurement can be
-/// added here.
-// Tracker: B63.
-const ROOM_CONTENT_TYPES_BEFORE_2024: &[&str] = &[];
-
 /// A closed plan loop, model feet.
 type PlanLoop = Vec<(f64, f64)>;
 
@@ -5335,19 +5325,17 @@ fn space_plan_outline(
 /// Architecture's 375441, 0.08 ft outside its room). Everything else stays in
 /// its storey.
 ///
-/// #2430: the plan-box step runs on Revit 2024 and later alone. Before 2024
-/// Revit puts an element in a room by its location only: on its 2018 and 2023
-/// exports it leaves ventilation grilles set into walls on the storey, though
-/// their boxes meet one room 17 to 20 cm outside it.
+/// Before Revit 2024 no room contains anything. On a contributor's Revit 2019
+/// project an element's location alone puts 1,927 in a room: 1,037 in the one
+/// Revit's own export has them in, 313 in another, 296 of those on another
+/// storey, and 577 that Revit leaves on their storey (#2430). A wrong room is
+/// worse than none.
 // Tracker: B63.
 pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>, release: Option<u32>) {
-    let box_overlap = release.is_none_or(|release| release >= 2024);
-    let room_content_types = if release.is_some_and(|release| release < 2024) {
-        ROOM_CONTENT_TYPES_BEFORE_2024
-    } else {
-        &ROOM_CONTENT_TYPES
-    };
     use crate::element_record_plan_profiles::inside;
+    if release.is_some_and(|release| release < 2024) {
+        return;
+    }
     let is_family_instance = |set: &Option<PropertySet>| {
         set.as_ref().is_some_and(|set| {
             set.properties.iter().any(|p| {
@@ -5428,7 +5416,7 @@ pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>, release
         else {
             continue;
         };
-        if !room_content_types.contains(&ifc_type.as_str()) || !is_family_instance(property_set) {
+        if !ROOM_CONTENT_TYPES.contains(&ifc_type.as_str()) || !is_family_instance(property_set) {
             continue;
         }
         let holds = |outer: &PlanLoop, voids: &[PlanLoop], point: (f64, f64)| {
@@ -5447,7 +5435,7 @@ pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>, release
         let mut space = on_storey()
             .find(|(_, _, outer, voids)| holds(outer, voids, point))
             .map(|(space, ..)| *space);
-        if space.is_none() && box_overlap {
+        if space.is_none() {
             let plan_box = extrusion
                 .as_ref()
                 .filter(|body| body.profile_override.is_none())
