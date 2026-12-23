@@ -289,6 +289,31 @@ fn main() -> anyhow::Result<()> {
                 None => *unread.entry("no record").or_default() += 1,
             }
         }
+        // What the meshes themselves cover, looking up and looking down.
+        let open: BTreeSet<u64> = levels
+            .iter()
+            .filter(|(_, read)| {
+                read.as_ref()
+                    .is_err_and(|why| why.starts_with("not closed"))
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        for (id, element) in drawn(&mut rf, open)? {
+            let mut covered = [0.0; 2];
+            for face in &element.meshes.primitives {
+                for corners in &face.triangles {
+                    let [a, b, c] = corners.map(|at| face.vertices[at as usize]);
+                    let area =
+                        ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2.0;
+                    covered[usize::from(area < 0.0)] += area.abs();
+                }
+            }
+            let why = levels.get(&id).and_then(|read| read.as_ref().err());
+            println!(
+                "{id} mesh up {:.1} down {:.1} {why:?}",
+                covered[0], covered[1]
+            );
+        }
         println!(
             "meshed {} also by their floors {both} points {} differ {} and beside too {} unread {unread:?}",
             meshed.len(),
