@@ -1121,6 +1121,8 @@ fn property_readers(name: &str, value: &str) -> &'static [&'static str] {
         // RE-522: the columns a wall gives way to are named in its own record.
         super::wall_columns::WALL_CUT_SOURCE_PROPERTY => match value {
             super::wall_columns::WALL_CUT_AT_JOINED_COLUMNS => &["native_wall"],
+            // RE-588: the cuts of a wall of several layers are its saved mesh's.
+            super::saved_meshes::SAVED_MESH_BODY_SOURCE => &["saved_graphics"],
             _ => &[],
         },
         // RE-358: a wall's elevation profile carried on to its end is drawn

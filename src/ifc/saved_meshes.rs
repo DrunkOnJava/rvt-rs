@@ -82,6 +82,7 @@ use super::mesh_volume::{
 };
 use super::mesh_wall_arcs;
 use super::mesh_wall_ends::{self, WallMesh, WallPrism};
+use super::mesh_wall_layers;
 use super::mesh_wall_quantities::{
     OpeningBox, WallFrame, WallMeshQuantities, wall_mesh_quantities,
 };
@@ -1182,6 +1183,8 @@ fn attach_impl(
     let mut wall_arcs: Vec<(usize, Vec<super::body_geometry::Point2>)> = Vec::new();
     // RE-585: the walls of several layers whose top one plane cuts.
     let mut wall_tops: Vec<(usize, SolidShape)> = Vec::new();
+    // RE-588: the walls of several layers that take the cuts of their mesh.
+    let mut wall_layers: Vec<(usize, SolidShape)> = Vec::new();
     // RE-522: the walls that give way to a column, which are cut there once this is done.
     let wall_columns = rf.wall_columns().unwrap_or_default();
     // RE-584: every opening written in a wall, to see that its mesh has them already.
@@ -1330,15 +1333,28 @@ fn attach_impl(
                     None
                 } else if layered {
                     let at_columns = id.is_some_and(|id| wall_columns.contains_key(&id));
-                    let cut = !at_columns
-                        && mesh_wall_ends::shows_a_cut(
+                    let index = *index;
+                    if at_columns {
+                        None
+                    } else if let Some(solid) = mesh_wall_layers::read(
+                        model,
+                        index,
+                        primitives,
+                        &openings,
+                        through_left_out,
+                    ) {
+                        wall_layers.push((index, solid));
+                        None
+                    } else {
+                        mesh_wall_ends::shows_a_cut(
                             model,
-                            *index,
+                            index,
                             primitives,
                             &openings,
                             through_left_out,
-                        );
-                    cut.then_some(WallMesh::Other)
+                        )
+                        .then_some(WallMesh::Other)
+                    }
                 } else if one_layer {
                     let plan = mesh_wall_arcs::read(model, *index, primitives);
                     wall_arcs.extend(plan.map(|plan| (*index, plan)));
@@ -1826,6 +1842,7 @@ fn attach_impl(
     leave_openings_to_mesh(model, &openings_in_mesh);
     mesh_wall_ends::stand(model, &wall_stands);
     mesh_wall_tops::stand(model, wall_tops);
+    mesh_wall_layers::stand(model, wall_layers);
     mesh_wall_arcs::stand(model, wall_arcs);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);

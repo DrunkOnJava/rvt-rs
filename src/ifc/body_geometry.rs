@@ -712,7 +712,7 @@ pub fn extrusion_rings(extrusion: &Extrusion) -> Option<(Ring, Vec<Ring>)> {
 /// The prism of `section` between two copies of it: `at(point, 0.0)` and
 /// `at(point, 1.0)`. `at` must keep orientation (a right-handed map), so
 /// the second copy faces away from the first.
-fn prism(section: &Section, at: impl Fn(Point2, f64) -> [f64; 3]) -> Mesh {
+pub(super) fn prism(section: &Section, at: impl Fn(Point2, f64) -> [f64; 3]) -> Mesh {
     let mut mesh = Mesh::default();
     let n = section.cap_points.len() as u32;
     for t in [0.0, 1.0] {

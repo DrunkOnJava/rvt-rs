@@ -5,8 +5,9 @@
 //! is the wall as it last drew it, joins cut, and for a wall of one layer that
 //! is the body Revit's export writes. For a wall of several layers it is not:
 //! the export cuts each layer at its own place at a corner (RE-71), where the
-//! mesh ends flat, so such a wall keeps the body it has, unless something cuts
-//! it that rvt-rs doesn't know ([`shows_a_cut`]).
+//! mesh ends flat, so such a wall is made of its layers and takes only the cuts
+//! of its mesh ([`super::mesh_wall_layers`]), or the mesh itself where it has no
+//! corner to lose ([`shows_a_cut`]).
 //!
 //! So where the mesh of a one-layer wall is one closed piece, between the two
 //! faces of the wall's own box ([`read`]):
@@ -134,7 +135,7 @@ impl WallPrism {
 
 /// The box a wall is drawn from, and the run of it: along its longer side, from
 /// its middle.
-struct WallBox {
+pub(super) struct WallBox {
     placement: Placement,
     along_x: bool,
     half_length: f64,
@@ -150,7 +151,7 @@ struct WallBox {
 
 impl WallBox {
     /// The box of the wall at `index`, one drawn from its line or its record, or none.
-    fn of(model: &IfcModel, index: usize) -> Option<WallBox> {
+    pub(super) fn of(model: &IfcModel, index: usize) -> Option<WallBox> {
         let IfcEntity::BuildingElement {
             location_feet,
             rotation_radians,
@@ -204,7 +205,7 @@ impl WallBox {
     }
 
     /// A point of the model along the wall, to its left and above its base.
-    fn local(&self, p: [f64; 3]) -> [f64; 3] {
+    pub(super) fn local(&self, p: [f64; 3]) -> [f64; 3] {
         let [x, y, up] = sub(p, self.placement.origin);
         let (sin, cos) = (self.placement.sin, self.placement.cos);
         let (x, y) = (cos * x + sin * y, cos * y - sin * x);
@@ -232,7 +233,7 @@ impl WallBox {
     }
 
     /// `body`, given along the wall, less the openings written in it: the one at `index`.
-    fn less_openings(
+    pub(super) fn less_openings(
         &self,
         index: usize,
         openings: &OpeningCutter,
@@ -242,7 +243,7 @@ impl WallBox {
     }
 
     /// The triangles of `mesh`, given in the element's axes, along the wall.
-    fn triangles(&self, mesh: &Mesh) -> Option<Vec<Triangle>> {
+    pub(super) fn triangles(&self, mesh: &Mesh) -> Option<Vec<Triangle>> {
         let at = |i: u32| {
             let [x, y, up] = *mesh.vertices.get(i as usize)?;
             Some(if self.along_x {
@@ -258,12 +259,17 @@ impl WallBox {
     }
 
     /// A plan point, along the wall and to its left, in the element's axes.
-    fn plan_point(&self, along: f64, left: f64) -> Point2 {
+    pub(super) fn plan_point(&self, along: f64, left: f64) -> Point2 {
         if self.along_x {
             (along, left)
         } else {
-            (-left, along)
+            (0.0 - left, along)
         }
+    }
+
+    /// A plan point of the element's axes, along the wall and to its left.
+    pub(super) fn along_and_left(&self, (x, y): Point2) -> [f64; 2] {
+        if self.along_x { [x, y] } else { [y, 0.0 - x] }
     }
 }
 
@@ -288,7 +294,7 @@ fn span(values: impl Iterator<Item = f64>) -> (f64, f64) {
 }
 
 /// The volume the surface `triangles` holds.
-fn volume_of(triangles: &[Triangle]) -> f64 {
+pub(super) fn volume_of(triangles: &[Triangle]) -> f64 {
     let doubled: f64 = triangles.iter().map(|&(a, b, c)| dot(a, cross(b, c))).sum();
     doubled.abs() / 6.0
 }
@@ -300,7 +306,7 @@ const MOST_PIECES: usize = 64;
 /// The volume of a wall whose surface is `triangles`, given along it: closed, in one piece
 /// or in several that stand beside or over each other. Revit's export writes an item for
 /// each.
-fn wall_volume(triangles: &[Triangle]) -> Option<f64> {
+pub(super) fn wall_volume(triangles: &[Triangle]) -> Option<f64> {
     let pieces = closed_pieces(triangles)?;
     if pieces.len() > MOST_PIECES {
         return None;
@@ -384,29 +390,13 @@ pub(super) fn read(
     }
 }
 
-/// How far from each end of a wall of several layers its mesh may end another way than
-/// Revit's body, in thicknesses of the wall, and at least how far, feet: a corner's
-/// layers go no further than the wall they meet is thick.
-const END_THICKNESSES: f64 = 1.5;
-const LEAST_END_FEET: f64 = 1.0;
-
-/// The shortest middle a wall is judged by, feet.
-const LEAST_MIDDLE_FEET: f64 = 0.5;
-
-/// The share of a wall's middle that must be missing from its mesh for the wall to be cut
-/// there. Of the 196 walls of several layers measured, 177 have the two long faces of their
-/// middle within 0.005 of the drawn body's, and the other 19 lack 0.088 or more of one.
-const MISSING_SHARE: f64 = 0.01;
-
-/// Whether the saved mesh `primitives` of the wall of several layers at `index` shows a cut
-/// that the wall isn't drawn with (RE-586): a roof that slopes, or a wall, floor or beam that
-/// runs into it.
+/// Whether the saved mesh `primitives` of the wall of several layers at `index` is its body
+/// (RE-586): a cut takes something off the wall, and there's no corner to lose.
 ///
-/// The mesh is wrong at a corner only, where each layer of Revit's body ends at its own
-/// place. So where the wall is drawn with flat ends and the mesh ends in the same places,
-/// anything it lacks is a cut. Elsewhere the wall is judged by its middle, and the mesh is
-/// the nearer of the two where it lacks more there than the two differ by at the ends. It
-/// must have every opening written in the wall already. `through_left_out` is as in [`read`].
+/// The mesh ends flat, where each layer of Revit's body ends at its own place at a corner. So
+/// it's the body only of a wall that is drawn with flat ends, and only where both faces of the
+/// mesh run from one of them to the other: at a mitre one is shorter. It must have every
+/// opening written in the wall already. `through_left_out` is as in [`read`].
 pub(super) fn shows_a_cut(
     model: &IfcModel,
     index: usize,
@@ -414,7 +404,7 @@ pub(super) fn shows_a_cut(
     openings: &OpeningCutter,
     through_left_out: bool,
 ) -> bool {
-    let Some(wall) = WallBox::of(model, index) else {
+    let Some(wall) = WallBox::of(model, index).filter(|wall| wall.flat_ends) else {
         return false;
     };
     let mut triangles: Vec<Triangle> = Vec::new();
@@ -426,71 +416,35 @@ pub(super) fn shows_a_cut(
             triangles.push((wall.local(a), wall.local(b), wall.local(c)));
         }
     }
-    let (start, last) = span(corners(&triangles).map(|p| p[0]));
-    let flat = wall.flat_ends && same(start, -wall.half_length) && same(last, wall.half_length);
-    let (end, least_missing) = if flat {
-        (0.0, SAME_VOLUME)
-    } else {
-        let end = f64::max(END_THICKNESSES * 2.0 * wall.half_width, LEAST_END_FEET);
-        (end, MISSING_SHARE)
-    };
-    let middle = [end - wall.half_length, wall.half_length - end];
-    if middle[1] - middle[0] < LEAST_MIDDLE_FEET {
+    let whole_faces = [-wall.half_width, wall.half_width].iter().all(|&side| {
+        let (start, end) = span(
+            corners(&triangles)
+                .filter(|p| same(p[1], side))
+                .map(|p| p[0]),
+        );
+        same(start, -wall.half_length) && same(end, wall.half_length)
+    });
+    if !whole_faces {
         return false;
     }
     let less_openings = |body: &[Triangle]| wall.less_openings(index, openings, body);
-    let Some(drawn) = drawn_triangles(model, index, &wall).and_then(|body| less_openings(&body))
-    else {
+    let (Some(drawn), Some(volume)) = (
+        drawn_triangles(model, index, &wall).and_then(|body| less_openings(&body)),
+        wall_volume(&triangles),
+    ) else {
         return false;
     };
-    let whole = [f64::NEG_INFINITY, f64::INFINITY];
-    let [body, body_middle] = [whole, middle].map(|along| volume_within(&drawn, along));
-    let [mesh, mesh_middle] = [whole, middle].map(|along| volume_within(&triangles, along));
-    let missing = body_middle - mesh_middle;
-    let at_ends = ((body - body_middle) - (mesh - mesh_middle)).abs();
-    missing > least_missing * body_middle
-        && missing > at_ends
-        && wall_volume(&triangles).is_some()
-        && less_openings(&triangles).is_some_and(|left| same_body(&left, &triangles, mesh))
-        && !(through_left_out
-            && prism(&wall, &triangles)
-                .is_some_and(|stands| cut_through_end(&wall, &stands, &triangles)))
+    let held = volume_of(&drawn);
+    volume < held
+        && !same_volume(held, volume)
+        && less_openings(&triangles).is_some_and(|left| same_body(&left, &triangles, volume))
+        && !(through_left_out && cut_left_out(&wall, &triangles))
 }
 
-/// The volume, cubic feet, of what the closed surface `triangles` holds between two places
-/// along the wall. Each triangle counts with its area as the wall is seen from the side and
-/// how far it lies from the wall's middle plane; the two cuts, seen edge on, count for
-/// nothing, so the surface needn't be closed there.
-fn volume_within(triangles: &[Triangle], along: [f64; 2]) -> f64 {
-    let mut volume = 0.0;
-    for &(a, b, c) in triangles {
-        let mut ring = vec![a, b, c];
-        for (at, way) in [(along[0], 1.0), (along[1], -1.0)] {
-            if !f64::is_finite(at) {
-                continue;
-            }
-            let within = |p: &[f64; 3]| (p[0] - at) * way >= 0.0;
-            let mut cut = Vec::with_capacity(ring.len() + 1);
-            for (p, q) in ring.iter().zip(ring.iter().cycle().skip(1)) {
-                if within(p) {
-                    cut.push(*p);
-                }
-                if within(p) != within(q) {
-                    let share = (at - p[0]) / (q[0] - p[0]);
-                    cut.push([0, 1, 2].map(|i| p[i] + share * (q[i] - p[i])));
-                }
-            }
-            ring = cut;
-        }
-        let Some((&first, rest)) = ring.split_first() else {
-            continue;
-        };
-        for (q, r) in rest.iter().zip(rest.iter().skip(1)) {
-            let seen = cross(sub(*q, first), sub(*r, first))[1] / 2.0;
-            volume += seen * (first[1] + q[1] + r[1]) / 3.0;
-        }
-    }
-    volume.abs()
+/// Whether `triangles`, the mesh of `wall`, has a cut that Revit's export of Revit 2025 to
+/// 2027 leaves out: a floor through its whole thickness and out of its end.
+pub(super) fn cut_left_out(wall: &WallBox, triangles: &[Triangle]) -> bool {
+    prism(wall, triangles).is_some_and(|stands| cut_through_end(wall, &stands, triangles))
 }
 
 /// Whether one of the cuts in `triangles`, the mesh of a wall that stands as
@@ -555,7 +509,7 @@ fn cut_through_end(wall: &WallBox, stands: &WallPrism, triangles: &[Triangle]) -
     })
 }
 
-fn same_volume(held: f64, volume: f64) -> bool {
+pub(super) fn same_volume(held: f64, volume: f64) -> bool {
     (held - volume).abs() <= SAME_VOLUME * volume
 }
 
@@ -573,7 +527,11 @@ fn in_pieces(model: &IfcModel, index: usize) -> bool {
 }
 
 /// The body the wall at `index` is drawn as, along the wall.
-fn drawn_triangles(model: &IfcModel, index: usize, wall: &WallBox) -> Option<Vec<Triangle>> {
+pub(super) fn drawn_triangles(
+    model: &IfcModel,
+    index: usize,
+    wall: &WallBox,
+) -> Option<Vec<Triangle>> {
     let entity = model.entities.get(index)?;
     let body = element_body(entity, &model.representation_maps).and_then(body_mesh)?;
     wall.triangles(&body)
