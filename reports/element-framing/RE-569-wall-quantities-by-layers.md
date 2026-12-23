@@ -4,7 +4,7 @@
 **Issues:** #1046 (quantities Revit computes from its joined geometry), #1016 (quantities), W7 of [`docs/release-1.0-criteria.md`](../../docs/release-1.0-criteria.md); follows RE-292 (`GrossFootprintArea`), RE-388 (a wall's quantities from its saved mesh), RE-399 (which walls Revit leaves quantities off) and RE-405 (a layered wall's box isn't its solid)
 **Artefacts:** the BIM4LCA housing and office in concrete and in timber, each as built and at permit, and Autodesk's `rac_basic` and `rst_basic` (all Revit 2024, held to Revit's own IFC4 exports; the exports of the last two are local only)
 **Probe:** `probes/examples/probe_re569_wall_solids.rs`. **Scorers:** `tools/re/wall_solids_vs_ifc.py`, `tools/re/qtos_vs_ifc.py`
-**Status:** Positive for walls of one layer: QUANTSTATUS A layered wall's areas follow the number of layers too, but only in Revit's Reference View exports, so rvt-rs writes none it didn't write before.
+**Status:** Positive for walls of one layer: 1,194 of the 1,442 footprint areas in the reference models' exports are equal, where 386 were, and none differs. A layered wall's areas follow the number of layers too, but only in Revit's Reference View exports, so one that had no areas still has none.
 
 ## 1. The question that was closed
 
@@ -49,16 +49,24 @@ Held to `NetSideArea` on the walls of more than one layer, whose saved mesh is c
 
 The table of section 2 doesn't hold for every kind of export. revit-ifc's `WallExporter` writes a wall's quantities where it draws the wall along its axis. Where it doesn't, it writes them only when it exports by components, which is what the Reference View does with a wall of several layers.
 
-A first version wrote the areas, the gross volume and the height on every layered wall that section 3 allows. On the four BIM4LCA buildings' exports and `rac_basic`'s, all Reference View, that was right on every wall. On the held-out CIADD house, exported in another view, it wrote 27 quantities that Revit's export doesn't have ([Measure run 51344539024](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51344539024), counts only). Where Revit's exports disagree rvt-rs leaves a value out, so a layered wall keeps RE-388's gate and gets nothing new.
+A first version wrote the areas, the gross volume and the height on every layered wall that section 3 allows. On the four BIM4LCA buildings' exports and `rac_basic`'s, all Reference View, that was right on every wall. On the held-out CIADD house, exported in another view, it wrote 27 quantities that Revit's export doesn't have ([Measure run 51344539024](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51344539024), counts only). Where Revit's exports disagree rvt-rs leaves a value out, so a layered wall keeps RE-388's gate, and one that didn't pass it still has no areas.
 
 ## 5. What rvt-rs writes
 
 - **`GrossFootprintArea`** on a wall of one layer that has the areas: the area of the plan it's drawn from. That plan has to be a rectangle, and the wall's mesh as long and as thick to 0.0002 ft, with the same area at its top or its base. A mitred end is as long as a square one and has less area.
-- **`GrossSideArea` and `GrossVolume`** on every wall that has its `NetSideArea` and no vertical face with a hole. It's the same area there. Before, the two largest faces had to agree on it.
+- **`GrossSideArea` and `GrossVolume`** on every wall that has its `NetSideArea` and no vertical face with a hole. It's the same area there. Before, the two largest faces had to agree on it. Layered walls that pass RE-388's gate gain them too, 38 on five of the files, and all are Revit's.
 - **No areas** on a wall of one layer with a sloped top and a mitred end.
 - RE-292's bound is gone.
 
-QUANTRESULT
+[Measure run 51363584030](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51363584030) against `main`, with every version of a building counted. It measured this change together with RE-573's, which touches no quantity.
+
+| Revit's quantity, on the reference models | in Revit's exports | equal before | equal now | different |
+|---|---:|---:|---:|---:|
+| `GrossFootprintArea` | 1,442 | 386 | 1,194 | 0 |
+| `GrossSideArea` | 3,756 | 2,957 | 3,070 | 0 |
+| `GrossVolume` | 3,756 | 2,957 | 3,070 | 0 |
+
+On the held-out projects 6 more are equal, none differs and the CIADD house is as it was. rvt-rs writes no quantity that Revit's export leaves out that it didn't write before. Core Interior's export was made with base quantities off (RE-242), so its walls' 204 new footprint areas have nothing to be held to.
 
 One wall of the held-out models had a footprint area that isn't Revit's, 0.8 times it. It's the wall whose export names another type than its saved file does (#1048, RE-253), so its `Width` and side areas were set apart already, and its footprint area now is too.
 
