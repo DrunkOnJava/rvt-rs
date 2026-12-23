@@ -1584,6 +1584,12 @@ placed so, all on the storey of Revit's own exports. Before, a ramp was on its B
 storey, and many of the others on none
 (`reports/element-framing/RE-553-storeys-of-elements-on-no-level.md`).
 
+**Shared meshes (2026-12-23).** A mesh that several elements have, as two bolts or chairs of one
+type that stand the same way do, is written once: in the IFC as an `IfcRepresentationMap` that
+each element's body maps, as Revit's own export does it, and in the GLB as one buffer they
+share. No body moves or changes. The BIM4LCA office goes from 123 to 77 MB as IFC and from 69
+to 35 MB as GLB.
+
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store
 both, and for the others it's the room around the centre of their box. On eight projects
