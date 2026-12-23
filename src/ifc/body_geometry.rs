@@ -133,6 +133,12 @@ impl Placement {
             self.origin[2] + p[2],
         ]
     }
+
+    /// A point in model coordinates in the element's own.
+    pub(crate) fn local(&self, p: [f64; 3]) -> [f64; 3] {
+        let [x, y, up] = [0, 1, 2].map(|axis| p[axis] - self.origin[axis]);
+        [self.cos * x + self.sin * y, self.cos * y - self.sin * x, up]
+    }
 }
 
 fn same(a: Point2, b: Point2) -> bool {
@@ -706,7 +712,7 @@ pub fn extrusion_rings(extrusion: &Extrusion) -> Option<(Ring, Vec<Ring>)> {
 /// The prism of `section` between two copies of it: `at(point, 0.0)` and
 /// `at(point, 1.0)`. `at` must keep orientation (a right-handed map), so
 /// the second copy faces away from the first.
-fn prism(section: &Section, at: impl Fn(Point2, f64) -> [f64; 3]) -> Mesh {
+pub(super) fn prism(section: &Section, at: impl Fn(Point2, f64) -> [f64; 3]) -> Mesh {
     let mut mesh = Mesh::default();
     let n = section.cap_points.len() as u32;
     for t in [0.0, 1.0] {
