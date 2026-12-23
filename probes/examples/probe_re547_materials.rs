@@ -23,7 +23,7 @@ fn main() -> anyhow::Result<()> {
     let Some(path) = std::env::args().nth(1) else {
         anyhow::bail!("usage: probe_re547_materials MODEL.rvt");
     };
-    let mut rf = RevitFile::open(&path)?;
+    let mut rf = RevitFile::open_with_limits(&path, rvt::cli::open_limits(None, None, true))?;
     let materials = material_records(&mut rf);
     let shaded = materials
         .values()
@@ -45,5 +45,8 @@ fn main() -> anyhow::Result<()> {
     let ids: BTreeSet<u32> = materials.keys().copied().collect();
     let foundations = foundation_type_materials(&mut rf, &ids)?;
     println!("foundation types {}", foundations.len());
+    for stream in rf.unread_streams() {
+        eprintln!("not read: {stream}");
+    }
     Ok(())
 }
