@@ -977,6 +977,10 @@ fn run_export_steps(
         recount_exported(&mut diagnostics, &model);
     }
 
+    // RE-565: a wall's layers don't go on past a floor that covers its whole end.
+    if super::wall_columns::end_layers_at_floors(&mut model) > 0 {
+        recount_exported(&mut diagnostics, &model);
+    }
     // RE-522: a wall gives way to the columns joined to it. After the saved
     // meshes, which stand a wall of one layer where Revit cut it already.
     if let Some(columns) = rf.wall_columns() {
