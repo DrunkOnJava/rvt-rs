@@ -388,6 +388,8 @@ pub struct RevitFile {
     /// Elements a rule of the recovery left out, by the reason the export
     /// diagnostics count them under.
     left_out: BTreeMap<&'static str, Vec<crate::partition_element_records::LeftOutElement>>,
+    /// Whether the recovery leaves the reinforcing bars out ([`Self::set_reinforcement_off`]).
+    reinforcement_off: bool,
     /// The copy of an element's data each reader took a value from, by
     /// ElementId, noted where the reader chose it (#1360). `None` unless the
     /// export asked for the provenance table: the readers then note nothing.
@@ -648,6 +650,7 @@ impl RevitFile {
             host_panel_instances: BTreeMap::new(),
             host_panel_error: None,
             left_out: BTreeMap::new(),
+            reinforcement_off: false,
             value_sources: None,
         })
     }
@@ -816,6 +819,19 @@ impl RevitFile {
         elements: impl IntoIterator<Item = crate::partition_element_records::LeftOutElement>,
     ) {
         self.left_out.entry(reason).or_default().extend(elements);
+    }
+
+    /// Leave the reinforcing bars out of the recovery, or have them again (`rvt-ifc
+    /// --no-reinforcement`, #1829). A change drops the memoised production walk, which holds
+    /// what the other setting wrote.
+    pub(crate) fn set_reinforcement_off(&mut self, off: bool) {
+        if std::mem::replace(&mut self.reinforcement_off, off) != off {
+            self.walk = None;
+        }
+    }
+
+    pub(crate) fn reinforcement_off(&self) -> bool {
+        self.reinforcement_off
     }
 
     /// Forget what an earlier production walk noted for its diagnostics: the

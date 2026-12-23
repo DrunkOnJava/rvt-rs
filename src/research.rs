@@ -50,6 +50,7 @@
 //!
 //! ## Element records
 //!
+//! - [`builtin_parameter_names`]: The names of the built-in parameters rvt-rs reads, measured against Revit's own IFC export (#1962, RE-515)
 //! - [`element_record_beam_cuts`]: Beam bodies on Revit 2023
 //! - [`element_record_column_cuts`]: Column bodies
 //! - [`element_record_level_refs`]: Level ElementId binding from a partition element record's counted reference list (#219, RE-27)
@@ -69,7 +70,7 @@
 //! - [`native_duct_shapes`]: A duct type's shape, from its native record
 //! - [`native_element`]: Bounded native Element base fields, using the structurally decoded schema
 //! - [`native_family_types`]: A family file's own types and their parameter values, from its `FamilyTypeTable` (#1189, RE-508)
-//! - [`native_element_parameters`]: An element's saved parameter values, named by the file's definitions, type values after its own (#35, RE-207)
+//! - [`native_element_parameters`]: An element's saved parameter values, named by the file's definitions and built-ins by [`builtin_parameter_names`], type values after its own (#35, RE-207, RE-515)
 //! - [`native_element_types`]: The type a pipe, wall sweep or ramp names in its own native record (RE-240)
 //! - [`native_empty_faces`]: Strict classifier for the observed empty-trim saved-graphics records
 //! - [`native_es_catalog`]: File-local Extensible Storage catalog from the owned Global/Latest graph
@@ -79,6 +80,7 @@
 //! - [`native_glazed_roofs`]: Roofs of sloped glazing, whose type has a curtain grid and no layers (RE-571)
 //! - [`native_graphics_traversal`]: Bounded traversal of saved graphics under the default 3D context
 //! - [`native_grids`]: A project's grid lines: each one's name, its line in plan and how far up and down it reaches (RE-539)
+//! - [`native_hosts`]: The element each family instance is hosted on, through the face it was placed on (RE-573)
 //! - [`native_index`]: Native project identities and creation-episode UniqueIds
 //! - [`native_instance_materials`]: The materials a family instance's own parameters give it (RE-200, #355)
 //! - [`native_instance_rooms`]: The room Revit has a family instance in, stored or by a point (RE-551)
@@ -120,6 +122,7 @@
 //! - [`views`]: Views, sheets and the viewports placed on them, from a project's native records (#1117)
 // Tracker: D20, B66, B44, B33, M3-03, M3-04, B54, B59, B43, L5B-10.
 
+pub mod builtin_parameter_names;
 pub mod element_record_beam_cuts;
 pub mod element_record_column_cuts;
 pub mod element_record_level_refs;
@@ -152,6 +155,7 @@ pub mod native_form_geometry;
 pub mod native_glazed_roofs;
 pub mod native_graphics_traversal;
 pub mod native_grids;
+pub mod native_hosts;
 pub mod native_index;
 pub mod native_instance_materials;
 pub mod native_instance_rooms;
