@@ -112,12 +112,11 @@ its faces, so there the names are held to the element's own layers in Revit's ex
 
 | in Revit's export | elements | the names in the GLB |
 | --- | ---: | --- |
-| doors 17, furniture 76, proxies 10, floors 15 | 118 | exactly Revit's styles |
+| doors 100, windows 24, furniture 76, proxies 10, floors 15 | 225 | exactly Revit's styles |
 | lamps | 41 | all among Revit's, which also has one for the light source |
 | ceilings 65, floors 3, roof 1 | 69 | its style and its other layers: a floor's carpet above and its concrete below |
 | stair flights | 5 | Revit's two, and the element's own on a part whose style names none |
 | walls | 2 | Revit's one on both sides, and `Default Wall` on the top, the underside, the ends and inside the openings |
-| openings | 107 | no style in Revit's export |
 
 **Two walls gain surface** (144180 by 1.3 %, 162381 by 1.6 %): the faces inside their door openings. A saved mesh has
 its openings already, and `main` cut it at them once more, which took those faces away. A body drawn in parts isn't
