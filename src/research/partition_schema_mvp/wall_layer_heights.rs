@@ -263,7 +263,13 @@ impl Heights {
         let mut out: Vec<EndStretch> = Vec::with_capacity(limits.len());
         for to in limits {
             let middle = (from + to) / 2.0;
-            let Some(at) = stretch_at(ends, middle) else {
+            // Past the wall's own base or top its layers end as they do just inside it.
+            let [low, high] = self.own;
+            let inside = middle.clamp(
+                low + SHORTEST_STRETCH_FEET / 2.0,
+                high - SHORTEST_STRETCH_FEET / 2.0,
+            );
+            let Some(at) = stretch_at(ends, inside) else {
                 break;
             };
             let reach_feet = match together(self, met, middle, &at.reach_feet) {

@@ -32,7 +32,6 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wall_layer_corners_vs_ifc as corners  # noqa: E402
 from ifc_common import site_frame  # noqa: E402
-from mesh_bodies_vs_ifc import meshes  # noqa: E402
 
 HEIGHT_FT = 3e-3
 SHORTEST_FT = 5e-3
@@ -50,6 +49,13 @@ def solids(wall, row, frame, scale, settings):
         across = (points[:, :2] - row["start"]) @ np.array(row["exterior"])
         out.append((across.min(), across.max(), points[:, 2].min(), points[:, 2].max()))
     return out
+
+
+def triangles(wall, frame, settings):
+    """The wall's body with its openings cut, as triangles, feet."""
+    shape = ifcopenshell.geom.create_shape(settings, wall).geometry
+    points = frame(np.array(shape.verts).reshape(-1, 3))
+    return points[np.array(shape.faces).reshape(-1, 3)]
 
 
 def heights(row, found):
@@ -115,9 +121,9 @@ def main():
     model = ifcopenshell.open(reference)
     frame, scale = site_frame(model), ifcopenshell.util.unit.calculate_unit_scale(model)
     walls = {w.Tag: w for w in model.by_type("IfcWall") if w.Tag in wanted}
-    settings = ifcopenshell.geom.settings()
+    settings, placed = ifcopenshell.geom.settings(), ifcopenshell.geom.settings()
+    placed.set("use-world-coords", True)
     layers, whole, ends, wrong = collections.Counter(), collections.Counter(), collections.Counter(), []
-    drawn = {tag: found[2] for tag, found in meshes(reference, tags=set(walls)).items()}
     for tag, wall in walls.items():
         row = wanted[tag]
         verdicts = list(heights(row, solids(wall, row, frame, scale, settings)))
@@ -125,12 +131,13 @@ def main():
         whole["right" if set(verdicts) == {"right"} else "not"] += 1
         if set(verdicts) != {"right"}:
             wrong.append((tag, "heights", verdicts))
+        drawn = triangles(wall, frame, placed)
         for slot in (0, 1):
             kind = corners.read_end(rows, row, slot)[0].split(",")[0]
             for height, there, beyond in stretches(row):
                 want = reach_at(row, slot, height)
-                got = corners.measure(drawn[tag], row, slot, height) if tag in drawn else None
-                if want is None or got is None or any(got[k] is None for k in there):
+                got = corners.measure(drawn, row, slot, height)
+                if want is None or any(got[k] is None for k in there):
                     ends["not compared"] += 1
                     continue
                 right = all(abs(got[k] - want[k]) <= 2 * corners.TOLERANCE_FT for k in there)
