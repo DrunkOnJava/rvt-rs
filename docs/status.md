@@ -830,6 +830,14 @@ by WallanceLee)** does the same on Revit 2019 and 2020, where `--saved-meshes` d
 an element from its saved mesh: on two projects all 59 windows, 8 doors and 9 lamps read
 within 1 per cent
 (`reports/element-framing/RE-546-saved-face-styles-2019-2020.md`).
+**RE-555 (2026-12-23, contributed by WallanceLee)** draws every part of a
+Revit 2019 or 2020 saved body in the material its face's render style names, on
+every kind of element, where RE-500 and RE-546 split only a door, window or
+lamp that is both see-through and opaque. On the two files measured, the
+elements whose every material area equals Revit's go from 1,811 to 5,898
+(2019) and 443 to 513 (2020), and the GLB grows by 0.40% and 0.09%. Revit 2024
+keeps RE-500's rule; the IFC export is unchanged
+(`reports/element-framing/RE-555-saved-body-face-materials.md`).
 **RE-509 (2026-12-06)** writes a railing whose saved mesh is not drawn with
 no body, where it was its record box: the 8 such railings measured (the BIM4LCA
 office's `KAI-6`, the R2025 spiral stair's 2, Snowdon Towers Architectural's 5)

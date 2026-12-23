@@ -681,8 +681,8 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
                 ))
             }
             Some(body) => body_geometry::body_mesh(body).and_then(|mesh| {
-                // #2112: a door, window or lamp whose parts are of glass and of
-                // other materials, each part drawn at its own material's alpha.
+                // #2112, #2426 option 2: a body whose parts name materials is
+                // drawn part by part, each part in its own material's alpha.
                 // Its runs are of its triangles as read, so a body drawn in
                 // parts is not cut.
                 let (mesh, runs, stopped) = match model.part_materials.get(&entity_index) {
@@ -726,9 +726,9 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
                 material: material.clone(),
             }]
         } else {
-            // A see-through part in its own material, at its alpha; every
-            // other part keeps the element's, drawn opaque in its category's
-            // colour where that is see-through (a window's).
+            // A part whose style names a material takes it, at its alpha; a
+            // part that names none keeps the element's, drawn opaque in its
+            // category's colour where that is see-through (a window's).
             let blended = material_for(&material, model).alpha_mode.as_deref() == Some("BLEND");
             runs.iter()
                 .map(|run| DrawPart {
@@ -766,7 +766,8 @@ pub(crate) struct MaterialRun {
 /// name (each part's triangles and material,
 /// [`super::IfcModel::part_materials`]), and return the spans. Empty, and
 /// `mesh` left as it was, when the runs do not cover its triangles exactly or
-/// name one material only.
+/// no part names a material (all parts keep the element's own). A body whose
+/// parts all name one material is one span in that material (#2426 option 2).
 pub(crate) fn order_by_material(
     mesh: &mut body_geometry::Mesh,
     runs: &[super::PartRun],
@@ -797,7 +798,7 @@ pub(crate) fn order_by_material(
             at += run.triangles;
         }
     }
-    if groups.len() < 2 {
+    if groups.len() == 1 && groups.contains_key(&None) {
         return Vec::new();
     }
     let mut triangles = Vec::with_capacity(total * copies);
