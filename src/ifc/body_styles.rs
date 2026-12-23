@@ -1,8 +1,8 @@
 //! What each item of an element's body looks like in the IFC file (RE-589).
 //!
 //! Revit's export gives every item of a body an `IfcStyledItem` with the surface style of its
-//! material: on two of the reference exports all of the 5,850 bodies whose element has a
-//! material but 230. A viewer reads a body's colour and transparency there. rvt-rs hung the
+//! material: on five of its exports that's so on 24,394 of the 25,339 bodies whose element has
+//! one. A viewer reads a body's colour and transparency there. rvt-rs hung the
 //! styles on the materials alone (`IfcMaterialDefinitionRepresentation`), which IFC4 allows
 //! too, and which many viewers don't read, or read without the transparency: glass came out
 //! black in one (#2357).
@@ -12,15 +12,15 @@
 //! ceiling of several layers is a solid for each layer ([`Layers`]), as Revit's export writes
 //! it: on Snowdon Towers all 947 of them.
 
-use super::IfcModel;
 use super::body_geometry::{
     LAYER_THICKNESS_TOLERANCE_FEET, Placement, Point2, clip_ring_to_band, exact_section,
     signed_area,
 };
 use super::entities::{BrepTriangle, Extrusion, IfcEntity, ProfileDef, SolidShape};
 use super::wall_columns::wall_prisms;
+use super::{IfcModel, MaterialInfo, PartRun};
 use crate::vector_math::{cross, dot, sub};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// How far a solid may reach past the face of the layer it's in, feet: layers' widths may be off
 /// the wall's by as much.
@@ -42,7 +42,57 @@ pub(super) enum BodyStyle {
     Parts(Vec<(usize, Option<usize>)>),
 }
 
+/// Whether a material is see-through as the glTF writer draws it: an alpha below 1 in f32, so
+/// that a transparency of 2.35e-38 (the "Render Material" ones) is opaque.
+fn is_clear(material: &MaterialInfo) -> bool {
+    let transparency = material.transparency.filter(|t| t.is_finite());
+    transparency.is_some_and(|t| ((1.0 - t.clamp(0.0, 1.0)) as f32) < 1.0)
+}
+
+/// Of the materials `runs`, the parts of a body, are in and `may` allows, the one that covers
+/// most of it: an opaque one before any other.
+fn covering(
+    entity: Option<&IfcEntity>,
+    runs: &[PartRun],
+    materials: &[MaterialInfo],
+    may: impl Fn(usize) -> bool,
+) -> Option<usize> {
+    let mut covered: HashMap<usize, f64> = HashMap::new();
+    for (run, area) in runs.iter().zip(areas(entity, runs)) {
+        if let Some(material) = run.material_index.filter(|&material| may(material)) {
+            *covered.entry(material).or_default() += area;
+        }
+    }
+    let opaque = |index: usize| !materials.get(index).is_some_and(is_clear);
+    let most = covered.into_iter().max_by(|&(a, covers), &(b, others)| {
+        opaque(a)
+            .cmp(&opaque(b))
+            .then(covers.total_cmp(&others))
+            .then(b.cmp(&a))
+    });
+    most.map(|(material, _)| material)
+}
+
+/// The elements that openings are cut out of, by index in `entities`.
+fn voided(model: &IfcModel) -> HashSet<usize> {
+    let hosts = model.entities.iter().filter_map(|entity| match entity {
+        IfcEntity::BuildingElement {
+            host_element_index, ..
+        } => *host_element_index,
+        IfcEntity::VoidOpening { host, .. }
+        | IfcEntity::WallProfileOpening { host, .. }
+        | IfcEntity::HostedCutOpening { host, .. }
+        | IfcEntity::WallCutOpening { host, .. }
+        | IfcEntity::WallProfilePocket { host, .. } => Some(*host),
+        _ => None,
+    });
+    hosts.collect()
+}
+
 /// The style of each building element's body, by index in `entities`.
+///
+/// A body that openings are cut out of is never in parts: a part isn't closed, and what a viewer
+/// cuts out of one that isn't is wrong. Such a mesh is in the material that covers most of it.
 pub(super) fn of(model: &IfcModel) -> HashMap<usize, BodyStyle> {
     let coloured = |index: usize| {
         model
@@ -50,6 +100,7 @@ pub(super) fn of(model: &IfcModel) -> HashMap<usize, BodyStyle> {
             .get(index)
             .is_some_and(|material| material.color_packed.is_some())
     };
+    let voided = voided(model);
     let mut found = HashMap::new();
     for (index, own) in materials(model) {
         let mut of_element = own.into_iter();
@@ -64,6 +115,12 @@ pub(super) fn of(model: &IfcModel) -> HashMap<usize, BodyStyle> {
             continue;
         }
         let style = match model.part_materials.get(&index) {
+            Some(runs) if voided.contains(&index) => {
+                let entity = model.entities.get(index);
+                covering(entity, runs, &model.materials, coloured)
+                    .or(whole)
+                    .map(BodyStyle::One)
+            }
             Some(runs) => Some(BodyStyle::Parts(
                 runs.iter()
                     .map(|run| {
@@ -161,18 +218,6 @@ fn materials(model: &IfcModel) -> Vec<(usize, BTreeSet<Option<usize>>)> {
 /// thickness, and isn't among its materials for that.
 pub(super) fn settle(model: &mut IfcModel) {
     let own: HashMap<usize, BTreeSet<Option<usize>>> = materials(model).into_iter().collect();
-    // As the glTF writer draws it: an alpha below 1 in f32, so that a transparency of 2.35e-38
-    // (the "Render Material" ones) is opaque.
-    let clear: BTreeSet<usize> = model
-        .materials
-        .iter()
-        .enumerate()
-        .filter(|(_, material)| {
-            let transparency = material.transparency.filter(|t| t.is_finite());
-            transparency.is_some_and(|t| ((1.0 - t.clamp(0.0, 1.0)) as f32) < 1.0)
-        })
-        .map(|(index, _)| index)
-        .collect();
     let colourless: BTreeSet<usize> = model
         .materials
         .iter()
@@ -197,22 +242,12 @@ pub(super) fn settle(model: &mut IfcModel) {
         if own.is_empty() {
             continue;
         }
-        let mut covered: HashMap<usize, f64> = HashMap::new();
-        for (run, area) in runs.iter().zip(areas(model.entities.get(*index), runs)) {
-            if let Some(material) = run.material_index.filter(|material| own.contains(material)) {
-                *covered.entry(material).or_default() += area;
-            }
-        }
-        let most = covered
-            .into_iter()
-            .max_by(|(a, covers), (b, others)| {
-                let opaque = |material: &usize| !clear.contains(material);
-                opaque(a)
-                    .cmp(&opaque(b))
-                    .then(covers.total_cmp(others))
-                    .then(b.cmp(a))
-            })
-            .map(|(material, _)| material);
+        let most = covering(
+            model.entities.get(*index),
+            runs,
+            &model.materials,
+            |material| own.contains(&material),
+        );
         let single = own.first().copied().filter(|_| own.len() == 1);
         for run in runs {
             if !run
@@ -227,7 +262,7 @@ pub(super) fn settle(model: &mut IfcModel) {
 
 /// The area of each of `runs` on the mesh of `entity`, square feet: zero for each where its body
 /// isn't the mesh they're of.
-fn areas(entity: Option<&IfcEntity>, runs: &[super::PartRun]) -> Vec<f64> {
+fn areas(entity: Option<&IfcEntity>, runs: &[PartRun]) -> Vec<f64> {
     let none = || vec![0.0; runs.len()];
     let Some(IfcEntity::BuildingElement {
         solid_shape:
