@@ -367,7 +367,7 @@ pub fn recover_partition_schema_mvp(
                 .chain(out.rooms.iter_mut())
                 .chain(out.products.iter_mut()),
         );
-        attach_type_functions_32(rf, [&mut out.doors, &mut out.slabs]);
+        attach_type_functions_32(rf, [&mut out.doors, &mut out.slabs, &mut out.products]);
         attach_record_is_external(
             revit_version,
             out.walls
