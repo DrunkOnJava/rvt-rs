@@ -36,7 +36,7 @@ Core Interior's shape type stays unread. No reader takes anything from it.
 
 On the truss 13 members whose usage is now read are `IfcMember` `.BRACE.`, as in Revit's export, where they were `IfcBeam`. Their `Pset_MemberCommon` has Revit's `IsExternal`, `LoadBearing` and `Reference`, 41 values in all with those of their types, and 53 values that Revit doesn't write are gone.
 
-On BIM4LCA's housing the types that are read now are those of seven doors. In each of its four files these doors get Revit's `OverallWidth` and `OverallHeight`, so that 72 of the 74 doors of the concrete building as built have them, where 65 had. None differs from Revit's. Of the held-out projects one export changes, and no count that is scored on it moves (Measure run [51257241591](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51257241591), SAMPLES561).
+On BIM4LCA's housing the types that are read now are those of seven doors. In each of its four files these doors get Revit's `OverallWidth` and `OverallHeight`, so that 72 of the 74 doors of the concrete building as built have them, where 65 had. None differs from Revit's. One held-out project's export changes too, and no count that is scored on it moves. The other 122 of the 127 models are as they were, all of Autodesk's samples among them (Measure run [51257241591](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51257241591)).
 
 ## 4. What is left
 
