@@ -2025,7 +2025,7 @@ grids nor RE-449's element data choose between them: 2 on the BIM4LCA concrete o
 the 5 of `rac_advanced`'s 2027 save that RE-449 left alone. A roof without an element record is
 added from its own record. On one held-out Revit 2022 project, and on the six of the Revit 2019
 project of #2468 as WallanceLee measured it, name, storey and GlobalId are Revit's. Of those six
-roofs' 217 panels 14 are still in a curtain wall whose box they're in
+roofs' 217 panels 14 are still in a curtain wall, by one of the older rules
 (`reports/element-framing/RE-571-sloped-glazing.md`).
 
 **RE-449 (2026-11-13)** gives a curtain part that names two curtain walls and

@@ -69,7 +69,7 @@ On the BIM4LCA concrete office as built, 10,330 of 10,330 parts have Revit's who
 
 WallanceLee ran the branch on the Revit 2019 project of #2468 and held it to their add-in's table and Revit's own export ([their comment](https://github.com/DrunkOnJava/rvt-rs/issues/2468#issuecomment-7997370219)). `main` writes none of its six roofs of sloped glazing, which have no element record. The branch writes all six, with the names, GlobalIds and storeys of Revit's export.
 
-They have 203 of the 217 panels the table gives them, and five of the six have all of theirs. The other 14 are in a curtain wall, on `main` too. An older rule (RE-62) puts a panel that names no wall in the one curtain wall whose box it's in, and that comes before the owner.
+They have 203 of the 217 panels the table gives them, and five of the six have all of theirs. The other 14 are in a curtain wall, on `main` too, since the older rules for curtain walls come before the owner. It's most likely RE-62's, which puts a panel that names no wall in the one curtain wall whose box it's in.
 
 ## Reproduce
 
