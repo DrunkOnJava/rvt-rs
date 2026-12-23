@@ -1582,8 +1582,10 @@ none out are left, and so are openings that aren't boxes
 
 **RE-569 (2026-12-23)** finds that the number of layers of a wall's type says which quantities
 Revit's export writes on it. A wall of one layer that has its side areas has a footprint area too,
-however short it is. QUANTCHANGE A layered wall has the areas in Revit's Reference View, however
-many faces it has, and not always in its other exports, so rvt-rs writes nothing new on one
+however short it is. On the reference models 1,194 of Revit's 1,442 footprint areas are equal, where
+386 were, and 3,070 of 3,756 gross side areas and volumes, where 2,957 were. None differs. A
+layered wall has the areas in Revit's Reference View, however many faces it has, and not always in
+its other exports, so one that had none still has none
 (`reports/element-framing/RE-569-wall-quantities-by-layers.md`).
 
 **RE-566, RE-567 and RE-568 (2026-12-23)** each remove one cause of wrong wall ends. Ten upright
