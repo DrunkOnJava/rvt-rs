@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-23
 **Issues:** #1839 (a solid bar in place of a steel section, found by HWT-25 on another kind of beam); follows RE-49 (a beam along its line), RE-103 (its type's I section) and RE-470 (its type's tube)
-**Artefacts:** SLOPEFILES
+**Artefacts:** Autodesk's `rst_basic` saved by Revit 2024, with Revit's own export of it; as checks `rst_advanced` 2019, `rac_advanced` 2026, Snowdon Towers Structural 2024 and the BIM4LCA housing and office as built (all but the last two, and Revit's exports, local only)
 **Reader:** `src/research/partition_beam_axes.rs` (`sloping_section`)
-**Status:** SLOPESTATUS
+**Status:** Positive for the section, on the 14 beams of one project that it changes. Their ends are still off, by up to 0.49 ft (§3).
 
 ## 1. What was wrong
 
@@ -26,7 +26,14 @@ The braces' saved mesh doesn't close. An open mesh that covers the beam's whole 
 
 ## 3. Measured
 
-SLOPETABLE
+| `rst_basic` 2024, against Revit's export of it | before | now |
+|---|---:|---:|
+| volume of the 14 braces against Revit's | 18.4 to 18.5 times | 1.04 times |
+| their extents off Revit's, at most | 0.751 ft | 0.486 ft |
+
+What's left is the ends: Revit cuts them plumb and level, short of the line's end.
+
+None of the 397 beams of `rst_advanced` 2019 changes, none of the 3,350 beams and members of `rac_advanced` 2026 but the two that RE-581 gives their mesh, none of the 942 of Snowdon Towers Structural, and none of the housing's 378 or the office's 10,011.
 
 ## Reproduce
 
