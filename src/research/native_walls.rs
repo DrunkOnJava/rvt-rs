@@ -221,10 +221,18 @@ fn layer_extension(distances: [f64; 2], layers: &[Vec<usize>; 2]) -> Option<Laye
             Vec::new()
         }
     });
+    // A distance that no layer goes says nothing of the wall.
+    let feet = |end: usize, layers: &[usize]| {
+        if layers.is_empty() {
+            0.0
+        } else {
+            distances[end]
+        }
+    };
     (!base.is_empty() || !top.is_empty()).then_some(LayerExtension {
-        base_feet: distances[0],
+        base_feet: feet(0, &base),
         base_layers: base,
-        top_feet: distances[1],
+        top_feet: feet(1, &top),
         top_layers: top,
     })
 }
