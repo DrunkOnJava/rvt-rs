@@ -132,6 +132,19 @@ pub struct LayerExtension {
     pub top_layers: Vec<usize>,
 }
 
+impl LayerExtension {
+    /// The base and the top of the wall without what these layers add below or above it, where
+    /// it has `count` layers and all of them lie between the heights `all`, its record box's.
+    pub fn own_heights(&self, all: [f64; 2], count: usize) -> [f64; 2] {
+        // Where every layer goes, it's the wall that does.
+        let goes = |feet: f64, layers: &[usize]| if layers.len() < count { feet } else { 0.0 };
+        [
+            all[0] - goes(self.base_feet, &self.base_layers).min(0.0),
+            all[1] - goes(self.top_feet, &self.top_layers).max(0.0),
+        ]
+    }
+}
+
 /// The built-in parameters of a wall's `ParamValueSetDouble` that say how far the layers its
 /// type unlocks go past its base and its top, feet (RE-564).
 const EXTENSION_PARAMETERS: [i64; 2] = [-1_012_829, -1_012_828];
@@ -208,10 +221,18 @@ fn layer_extension(distances: [f64; 2], layers: &[Vec<usize>; 2]) -> Option<Laye
             Vec::new()
         }
     });
+    // A distance that no layer goes says nothing of the wall.
+    let feet = |end: usize, layers: &[usize]| {
+        if layers.is_empty() {
+            0.0
+        } else {
+            distances[end]
+        }
+    };
     (!base.is_empty() || !top.is_empty()).then_some(LayerExtension {
-        base_feet: distances[0],
+        base_feet: feet(0, &base),
         base_layers: base,
-        top_feet: distances[1],
+        top_feet: feet(1, &top),
         top_layers: top,
     })
 }
