@@ -59,6 +59,7 @@
 //!
 //! ## Native records
 //!
+//! - [`native_appearance_assets`]: What a material is rendered in: its appearance asset's properties and textures (RE-570, #2469)
 //! - [`native_area_regions`]: An Area's region from Revit's own plan topology, with area-rule offsets and arcs (#1261, RE-333)
 //! - [`native_assemblies`]: Structural beam systems and trusses, and the beams each holds (RE-537, #1444)
 //! - [`native_column_joins`]: The wall a column is first joined to, and the side of it the column stands on (RE-202, #355)
@@ -75,11 +76,14 @@
 //! - [`native_extensible_storage`]: File-local Extensible Storage definitions
 //! - [`native_family_forms`]: Whether a loaded family draws visible geometry with no material, from its embedded document (RE-204, #355)
 //! - [`native_form_geometry`]: A family file's own document, read record by record without the project index (RE-327, #156)
+//! - [`native_glazed_roofs`]: Roofs of sloped glazing, whose type has a curtain grid and no layers (RE-571)
 //! - [`native_graphics_traversal`]: Bounded traversal of saved graphics under the default 3D context
 //! - [`native_grids`]: A project's grid lines: each one's name, its line in plan and how far up and down it reaches (RE-539)
 //! - [`native_index`]: Native project identities and creation-episode UniqueIds
 //! - [`native_instance_materials`]: The materials a family instance's own parameters give it (RE-200, #355)
+//! - [`native_instance_rooms`]: The room Revit has a family instance in, stored or by a point (RE-551)
 //! - [`native_instance_types`]: The type and family of a Revit 2015 to 2023 family instance, from its own native record and the symbol and family records it names (RE-477, #1603)
+//! - [`native_linked_models`]: Each linked model's type and instance ElementIds, name, saved path and placement, from its `RvtLinkSymbol` and `RvtLinkInstance` records (#2290)
 //! - [`native_metadata`]: Lossless projections of selected saved metadata from a complete native graph
 //! - [`native_mullion_hosts`]: Which curtain mullions Revit's export draws as an extrusion of their section (RE-243)
 //! - [`native_multistory_stairs`]: The sets of a multistory stair and the Levels each spans, read by member name (#1977, RE-463)
@@ -128,6 +132,7 @@ pub mod evidence;
 pub mod geo_location;
 pub mod graph_value;
 pub mod identity;
+pub mod native_appearance_assets;
 pub mod native_area_regions;
 pub mod native_assemblies;
 pub mod native_column_joins;
@@ -144,15 +149,19 @@ pub mod native_extensible_storage;
 pub mod native_family_forms;
 pub mod native_family_types;
 pub mod native_form_geometry;
+pub mod native_glazed_roofs;
 pub mod native_graphics_traversal;
 pub mod native_grids;
 pub mod native_index;
 pub mod native_instance_materials;
+pub mod native_instance_rooms;
 pub mod native_instance_types;
 pub(crate) mod native_json;
+pub mod native_linked_models;
 pub mod native_metadata;
 pub mod native_mullion_hosts;
 pub mod native_multistory_stairs;
+pub(crate) mod native_nested_instances;
 pub mod native_parameter_definitions;
 pub mod native_parameters;
 pub mod native_parametric_mesh;

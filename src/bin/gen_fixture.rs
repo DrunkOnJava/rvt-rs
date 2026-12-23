@@ -53,6 +53,9 @@
 //!   --seed 42
 //! ```
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::Parser;
 use rvt::compression;
 use std::io::Write;

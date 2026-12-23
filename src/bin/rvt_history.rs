@@ -11,6 +11,9 @@
 //! an error rather than invented versions. Linked-model / `TransmissionData`
 //! tables are out of scope for this CLI.
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::Parser;
 use rvt::{
     RevitFile,

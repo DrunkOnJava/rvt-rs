@@ -23,6 +23,16 @@
 //!     the names of the materials its parts' styles name, `?<id>` when the scan
 //!     names no material for a style, only with `--elements`
 //!
+//! With `--parts` it lists what the saved graphics of the elements named hold instead, what
+//! isn't drawn included (#2426):
+//!   element <id> status=<s> drawn=<n> filters=<n> hidden=<n> curves=<n> library=<n> unbounded=<n>
+//!     its parts that are drawn, and how many branches were left out: by a filter that rejects
+//!     the level of detail or the view, by a visibility flag, for holding only curves, as
+//!     rendered content, and faces without a boundary
+//!   note <id> <what couldn't be read>
+//!   part <id> <drawn|hidden|filtered> symbol=<id | -> style=<id> name=<name> triangles=<n>
+//!     size=<x>,<y>,<z>    (feet, along the project's axes)
+//!
 //! Counts and material names only; no file name, project name or path is
 //! written.
 //!
@@ -31,19 +41,90 @@
 //! project then decodes 14 of its 22,204 elements rather than all of them.
 //!
 //! Usage:
-//!   cargo run --profile ci -p rvt-probes --example probe_re546_face_styles_2019_2020 -- MODEL.rvt [--elements]
+//!   cargo run --profile ci -p rvt-probes --example probe_re546_face_styles_2019_2020 -- \
+//!     MODEL.rvt [--elements | --parts ID[,ID..]]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
 use rvt::RevitFile;
 use rvt::research::native_document::{NATIVE_RELEASES, Options};
-use rvt::research::native_saved_scene::extract_at_detail;
+use rvt::research::native_saved_mesh;
+use rvt::research::native_saved_scene::{extract_at_detail, extract_including_filtered};
+
+/// Prints every part the saved graphics of `ids` hold, drawn or left out.
+fn list_parts(rf: &mut RevitFile, ids: BTreeSet<u64>, name: impl Fn(i64) -> String) -> Result<()> {
+    let options = Options {
+        selected_ids: ids.clone(),
+        releases: NATIVE_RELEASES,
+        deferred_history_episodes: true,
+        max_graph_values: 1_000_000,
+        max_graph_objects: 1_000_000,
+        ..Options::default()
+    };
+    let drawn = extract_at_detail(rf, &options, 3)?;
+    let all = extract_including_filtered(rf, &options)?;
+    for element in drawn.elements.iter().filter(|e| ids.contains(&e.id)) {
+        let (id, meshes) = (element.id, &element.meshes);
+        println!(
+            "element {id} status={} drawn={} filters={} hidden={} curves={} library={} unbounded={}",
+            element.status,
+            meshes.primitives.len(),
+            meshes.rejected_filters,
+            meshes.excluded_visibility_branches,
+            meshes.excluded_non_surface_branches,
+            meshes.excluded_rendered_assets,
+            meshes.unbounded_faces,
+        );
+        let parts = all.elements.iter().filter(|e| e.id == id);
+        let notes: BTreeSet<&String> = parts
+            .clone()
+            .flat_map(|e| &e.meshes.diagnostics)
+            .chain(&meshes.diagnostics)
+            .collect();
+        for note in notes {
+            println!("note {id} {note}");
+        }
+        for part in parts.flat_map(|e| native_saved_mesh::parts(&e.meshes.primitives)) {
+            let span = |axis: usize| {
+                let values = || part.vertices.iter().map(move |vertex| vertex[axis]);
+                values().fold(f64::MIN, f64::max) - values().fold(f64::MAX, f64::min)
+            };
+            println!(
+                "part {id} {} symbol={} style={} name={} triangles={} size={:.3},{:.3},{:.3}",
+                match (part.hidden, part.filtered) {
+                    (true, _) => "hidden",
+                    (_, true) => "filtered",
+                    _ => "drawn",
+                },
+                part.source_owner_id
+                    .map_or("-".to_string(), |symbol| symbol.to_string()),
+                part.render_style_id,
+                name(part.render_style_id),
+                part.triangles.len(),
+                span(0),
+                span(1),
+                span(2),
+            );
+        }
+    }
+    Ok(())
+}
 
 fn main() -> Result<()> {
+    const USAGE: &str = "usage: MODEL.rvt [--elements | --parts ID[,ID..]]";
     let mut args = std::env::args().skip(1);
-    let path = args.next().expect("usage: MODEL.rvt [--elements]");
-    let by_element = args.any(|arg| arg == "--elements");
+    let path = args.next().expect(USAGE);
+    let args: Vec<String> = args.collect();
+    let by_element = args.iter().any(|arg| arg == "--elements");
+    let parts_of = args
+        .iter()
+        .position(|arg| arg == "--parts")
+        .map(|at| -> Result<BTreeSet<u64>> {
+            let ids = args.get(at + 1).expect(USAGE).split(',');
+            Ok(ids.map(str::parse).collect::<Result<_, _>>()?)
+        })
+        .transpose()?;
     let mut rf = RevitFile::open_with_limits(&path, rvt::cli::open_limits(None, None, true))?;
     let release = rf.basic_file_info()?.version;
     let records = rvt::elem_table::parse_records(&mut rf)?;
@@ -59,6 +140,12 @@ fn main() -> Result<()> {
         names.len(),
         shaded.len()
     );
+    if let Some(ids) = parts_of {
+        return list_parts(&mut rf, ids, |style| match u32::try_from(style) {
+            Ok(id) => names.get(&id).cloned().unwrap_or(format!("?{id}")),
+            Err(_) => "-".to_string(),
+        });
+    }
     let options = Options {
         selected_ids: declared.iter().map(|&id| u64::from(id)).collect(),
         releases: NATIVE_RELEASES,
@@ -84,7 +171,7 @@ fn main() -> Result<()> {
     for element in &scene.elements {
         let mut styles: BTreeMap<i64, usize> = BTreeMap::new();
         let (mut element_parts, mut element_triangles) = (0usize, 0usize);
-        for primitive in &element.meshes.primitives {
+        for primitive in native_saved_mesh::parts(&element.meshes.primitives) {
             let count = primitive
                 .triangles
                 .iter()

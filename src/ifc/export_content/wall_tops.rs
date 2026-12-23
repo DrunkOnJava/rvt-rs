@@ -49,6 +49,9 @@
 //! an edge and make a convex piece together joined. The holes and openings of
 //! an element count as uncovered where one element alone is named.
 //!
+//! A wall whose outline changes with its height (RE-521) is covered where the
+//! floor covers what stands over its underside, whatever sticks out below.
+//!
 //! An element that only a cut pair names, and never the top join, cuts the
 //! top only where it reaches the wall's top: a Join Geometry cut takes the
 //! volume the two share, which is the wall's top only where the element rises
@@ -133,6 +136,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use super::wall_corner_bands::Bands;
 use super::{
     ELEMENT_RECORD_PROPERTY_SET, FLOOR_SHAPE_BODY_SOURCE, WALL_BASE_COVER_BODY_BASE_SOURCE,
     WALL_BASE_COVER_IN_PART_BODY_BASE_SOURCE, WALL_BASE_REFUSAL_PROPERTY,
@@ -528,6 +532,73 @@ fn convex_pieces(plan: &[Point2]) -> Option<Vec<Ring>> {
         .then_some(pieces)
 }
 
+/// The most corners a wall's plan is cut into strips with.
+const STRIP_CORNERS_MAX: usize = 256;
+
+/// The convex pieces a wall's plan is made of: strips along the wall where every edge runs along
+/// or across its longest one, as with layers that end one by one, and otherwise
+/// [`convex_pieces`]. Those can cut such a plan slantwise from end to end, and what a joined
+/// column takes out of a wall is only read where the edges run along and across it (RE-565).
+fn wall_pieces(plan: &[Point2]) -> Option<Vec<Ring>> {
+    strips(plan).or_else(|| convex_pieces(plan))
+}
+
+/// The rectangles between the lines that `plan` has along its longest edge. `None` where an
+/// edge runs any other way than along or across that one, or they don't make up the plan.
+fn strips(plan: &[Point2]) -> Option<Vec<Ring>> {
+    let n = plan.len();
+    if is_convex(plan) || n > STRIP_CORNERS_MAX {
+        return None;
+    }
+    let edge = |i: usize| {
+        let (a, b) = (plan[i], plan[(i + 1) % n]);
+        (b.0 - a.0, b.1 - a.1)
+    };
+    let (dx, dy) = (0..n)
+        .map(edge)
+        .max_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)))?;
+    let length = dx.hypot(dy);
+    if !(length.is_finite() && length > JOIN_TOLERANCE_FEET) {
+        return None;
+    }
+    let (ux, uy) = (dx / length, dy / length);
+    // Along that edge, and across it to its left.
+    let turned = |(x, y): Point2| (x * ux + y * uy, y * ux - x * uy);
+    let square = (0..n).map(edge).map(turned).all(|(along, across)| {
+        along.abs() <= JOIN_TOLERANCE_FEET || across.abs() <= JOIN_TOLERANCE_FEET
+    });
+    if !square {
+        return None;
+    }
+    let ring: Vec<Point2> = plan.iter().copied().map(turned).collect();
+    let mut lines: Vec<f64> = ring.iter().map(|p| p.1).collect();
+    lines.sort_by(f64::total_cmp);
+    lines.dedup_by(|a, b| *a - *b <= JOIN_TOLERANCE_FEET);
+    let back = |along: f64, across: f64| (along * ux - across * uy, along * uy + across * ux);
+    let mut out: Vec<Ring> = Vec::new();
+    for pair in lines.windows(2) {
+        let middle = (pair[0] + pair[1]) / 2.0;
+        let mut ends: Vec<f64> = (0..n)
+            .map(|i| (ring[i], ring[(i + 1) % n]))
+            .filter(|(a, b)| (a.1 < middle) != (b.1 < middle))
+            .map(|(a, b)| (a.0 + b.0) / 2.0)
+            .collect();
+        ends.sort_by(f64::total_cmp);
+        out.extend(ends.chunks_exact(2).map(|run| {
+            vec![
+                back(run[0], pair[0]),
+                back(run[1], pair[0]),
+                back(run[1], pair[1]),
+                back(run[0], pair[1]),
+            ]
+        }));
+    }
+    let whole = area(plan);
+    let drawn: f64 = out.iter().map(|piece| area(piece)).sum();
+    let tolerance = TRIANGULATION_TOLERANCE_SQUARE_FEET + 1e-9 * whole;
+    ((drawn - whole).abs() <= tolerance).then(|| join_pieces(out))
+}
+
 /// The elements a wall's top is stepped at, by underside, lowest first.
 type Levels<'a> = Vec<(f64, Vec<&'a Cutter>)>;
 
@@ -549,7 +620,7 @@ struct Stepped {
 /// inside other walls ([`embedded`]).
 fn steps(wall: &Wall, levels: &[(f64, Vec<&Cutter>)], neighbours: &[&Wall]) -> Option<Stepped> {
     let alone = levels.len() == 1 && levels[0].1.len() == 1;
-    let base = convex_pieces(&wall.plan)?;
+    let base = wall_pieces(&wall.plan)?;
     let mut pieces = base.clone();
     let mut out = Vec::with_capacity(levels.len());
     let mut stub = false;
@@ -618,6 +689,12 @@ fn steps(wall: &Wall, levels: &[(f64, Vec<&Cutter>)], neighbours: &[&Wall]) -> O
 /// The wall `entity` is, where it is one plain extrusion with a plan and no
 /// holes.
 fn build_wall(entity: &IfcEntity) -> Option<Wall> {
+    build_wall_of(entity, None)
+}
+
+/// [`build_wall`], with `outline`, in the frame of its body, for its plan where one is
+/// given.
+fn build_wall_of(entity: &IfcEntity, outline: Option<&[Point2]>) -> Option<Wall> {
     let IfcEntity::BuildingElement {
         ifc_type,
         extrusion: Some(body),
@@ -637,6 +714,13 @@ fn build_wall(entity: &IfcEntity) -> Option<Wall> {
         return None;
     }
     let placement = Placement::new(Some(*location), *rotation_radians);
+    let other = outline.map(|points| Extrusion {
+        profile_override: Some(ProfileDef::ArbitraryClosed {
+            points: points.to_vec(),
+        }),
+        ..body.clone()
+    });
+    let body = other.as_ref().unwrap_or(body);
     let (mut plan, holes) = plan_outline(Body::Extrusion(body), &placement)?;
     if !holes.is_empty() {
         return None;
@@ -805,9 +889,26 @@ fn level_underside(id: u32, roofs: &Roofs) -> bool {
     roofs.get(&id).is_none_or(|plate| *plate)
 }
 
+/// Whether `cutter` covers all of what stands over its underside of the wall
+/// `entity`, whose outline changes with its height as `bands` says (RE-521): over the
+/// top of a lower wall it makes a corner with, a wall has no layer that sticks out.
+fn covers_what_is_over(cutter: &Cutter, entity: &IfcEntity, bands: &Bands, top: f64) -> bool {
+    let mut outlines = bands.outlines_over(cutter.underside, top).peekable();
+    outlines.peek().is_some()
+        && outlines.all(|outline| {
+            build_wall_of(entity, Some(outline)).is_some_and(|over| covers(cutter, &over))
+        })
+}
+
 /// For each of `pending` (a wall's entity index and the ElementIds its top
-/// join and cut pairs name) that is cut: its index and how.
-fn decide(entities: &[IfcEntity], pending: &[Pending], plates: &Roofs) -> Vec<(usize, Cut)> {
+/// join and cut pairs name) that is cut: its index and how. `bands` holds the walls whose
+/// outline changes with their height, by index.
+fn decide(
+    entities: &[IfcEntity],
+    pending: &[Pending],
+    plates: &Roofs,
+    bands: &HashMap<usize, &Bands>,
+) -> Vec<(usize, Cut)> {
     let Gathered {
         pieces,
         voids,
@@ -857,7 +958,16 @@ fn decide(entities: &[IfcEntity], pending: &[Pending], plates: &Roofs) -> Vec<(u
             if pair_only.contains(&id) && cutter.top < wall.top - UNDERSIDE_TOLERANCE_FEET {
                 continue;
             }
-            if covers(cutter, &wall) {
+            let over = || {
+                let bands = bands.get(index)?;
+                Some(covers_what_is_over(
+                    cutter,
+                    entities.get(*index)?,
+                    bands,
+                    wall.top,
+                ))
+            };
+            if covers(cutter, &wall) || over() == Some(true) {
                 if lowest.is_none_or(|(held, _)| level < held) {
                     lowest = Some((level, id));
                 }
@@ -961,11 +1071,13 @@ pub(super) fn cut_wall_tops(
     pending: &[Pending],
     plates: &Roofs,
     sloped_roofs: &HashSet<u32>,
+    bands: &[(usize, Bands)],
 ) {
     if pending.is_empty() {
         return;
     }
-    let cuts = decide(entities, pending, plates);
+    let bands = bands.iter().map(|(index, bands)| (*index, bands)).collect();
+    let cuts = decide(entities, pending, plates, &bands);
     let cut: HashSet<usize> = cuts.iter().map(|(index, _)| *index).collect();
     let sloped: Vec<(usize, u32, SolidShape)> = pending
         .iter()
@@ -1302,7 +1414,7 @@ fn covered_pieces(cutter: &Cutter, wall: &Wall) -> Option<Vec<Ring>> {
     if cut > COVER_TOLERANCE_SQUARE_FEET {
         return None;
     }
-    let base = convex_pieces(&wall.plan)?;
+    let base = wall_pieces(&wall.plan)?;
     let mut inside: Vec<Ring> = Vec::new();
     for triangle in &cutter.outline {
         if overlap(wall, triangle) <= PIECE_ROUNDING_SQUARE_FEET {

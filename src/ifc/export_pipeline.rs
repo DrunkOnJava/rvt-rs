@@ -24,6 +24,7 @@ use crate::control::WalkerControl;
 use crate::reader::UnreadStream;
 use crate::walker::WalkerLimits;
 use crate::{Result, RevitFile};
+use std::collections::BTreeSet;
 use std::fmt;
 
 /// Which exporter builds the model.
@@ -148,6 +149,15 @@ pub struct ExportOptions {
     /// Off by default: a real project's site gives its building's address
     /// away, and reading it is a pass over the file's records.
     pub site: bool,
+    /// Write the model lines of each `OST_SITE` element whose saved graphics
+    /// hold them as an `IfcGeometricSet` in the element's `FootPrint`
+    /// representation (#2424). Off by default: the lines are a second read of
+    /// the saved graphics and only plan-view annotations carry them.
+    pub site_lines: bool,
+    /// Relate each family instance to the shared family instances nested in it, as the whole of
+    /// an `IfcRelAggregates` (`rvt-ifc --nested-parts`, #2368). Off by default: Revit's own
+    /// export writes them unrelated.
+    pub nested_parts: bool,
 }
 
 impl Default for ExportOptions {
@@ -167,6 +177,8 @@ impl Default for ExportOptions {
             element_provenance: false,
             export_decisions: false,
             site: false,
+            site_lines: false,
+            nested_parts: false,
         }
     }
 }
@@ -275,6 +287,20 @@ impl ExportOptions {
         self.site = site;
         self
     }
+
+    /// Whether site elements' model lines are written as `FootPrint`.
+    #[must_use]
+    pub fn with_site_lines(mut self, site_lines: bool) -> Self {
+        self.site_lines = site_lines;
+        self
+    }
+
+    /// Whether a family instance is written as the whole of the ones nested in it.
+    #[must_use]
+    pub fn with_nested_parts(mut self, nested_parts: bool) -> Self {
+        self.nested_parts = nested_parts;
+        self
+    }
 }
 
 /// One thing a step reports, which `rvt-ifc` prints on stderr as
@@ -327,6 +353,20 @@ pub enum ExportNote {
     /// Revit's parameter sets could not be read; none were written.
     #[non_exhaustive]
     RevitPropertySetsSkipped {
+        /// The reason.
+        error: String,
+    },
+    /// Family instances related to the ones nested in them (#2368).
+    #[non_exhaustive]
+    NestedParts {
+        /// The instances that others are nested in.
+        wholes: usize,
+        /// The instances nested in them.
+        parts: usize,
+    },
+    /// What is nested in what could not be read; none is related.
+    #[non_exhaustive]
+    NestedPartsSkipped {
         /// The reason.
         error: String,
     },
@@ -491,6 +531,7 @@ impl ExportNote {
             | Self::FamilyRevolutionsSkipped { error }
             | Self::FamilyExtrusionsSkipped { error }
             | Self::RevitPropertySetsSkipped { error }
+            | Self::NestedPartsSkipped { error }
             | Self::RevitSetPlacementSkipped { error }
             | Self::MultistoryStairsSkipped { error }
             | Self::EmbedHostBodiesSkipped { error } => Some(error),
@@ -541,6 +582,13 @@ impl fmt::Display for ExportNote {
             ),
             Self::RevitPropertySetsSkipped { error } => {
                 write!(f, "Revit property sets not written: {error}")
+            }
+            Self::NestedParts { wholes, parts } => write!(
+                f,
+                "{parts} nested family instances related to the {wholes} they are placed in"
+            ),
+            Self::NestedPartsSkipped { error } => {
+                write!(f, "nested family instances not related: {error}")
             }
             Self::RevitSetPlacement {
                 elements,
@@ -769,7 +817,7 @@ fn run_export_steps(
     };
     let mut model = result.model;
     let mut diagnostics = result.diagnostics;
-    let decisions = result.decisions;
+    let mut decisions = result.decisions;
     let mut notes = Vec::new();
     // #1359: the rooms of an earlier phase, written because the last phase
     // holds none.
@@ -807,6 +855,12 @@ fn run_export_steps(
         Ok(None)
     };
 
+    // RE-565: a wall's layers don't go on past a floor that covers its whole end. Before the
+    // saved graphics, whose pass writes a wall's quantities by the height it's drawn with.
+    if super::wall_columns::end_layers_at_floors(&mut model) > 0 {
+        recount_exported(&mut diagnostics, &model);
+    }
+
     let scope = match (options.kind, options.saved_meshes) {
         (ExportKind::Placeholder, _) | (_, SavedMeshChoice::Off) => None,
         (_, SavedMeshChoice::All) => Some(SavedMeshScope::All),
@@ -820,6 +874,8 @@ fn run_export_steps(
             default_scope(rf).map(|_| SavedMeshScope::DoorsAndWindows)
         }
     };
+    // The elements that draw nothing, by index, where the saved graphics are read.
+    let mut draw_nothing: BTreeSet<usize> = BTreeSet::new();
     if let Some(scope) = scope {
         #[cfg(feature = "unstable-research")]
         let rendered_content = options.saved_mesh_fidelity.rendered_content;
@@ -831,9 +887,11 @@ fn run_export_steps(
             scope,
             options.saved_mesh_limits,
             rendered_content,
+            options.site_lines,
             control,
         ) {
             Ok(report) => {
+                draw_nothing.extend(&report.draw_nothing);
                 recount_exported(&mut diagnostics, &model);
                 if report.candidates > 0 {
                     notes.push(ExportNote::SavedMeshes {
@@ -881,18 +939,62 @@ fn run_export_steps(
         }
     }
 
+    // #2368: a family instance is the whole of the ones nested in it, where that's asked for.
+    if options.nested_parts && options.kind != ExportKind::Placeholder {
+        match super::nested_parts::attach(rf, &mut model, &mut draw_nothing) {
+            Ok(report) => {
+                recount_exported(&mut diagnostics, &model);
+                notes.push(ExportNote::NestedParts {
+                    wholes: report.wholes,
+                    parts: report.parts,
+                });
+            }
+            Err(error) => {
+                control.check()?;
+                notes.push(ExportNote::NestedPartsSkipped {
+                    error: format!("{error:#}"),
+                });
+            }
+        }
+    }
+    // RE-557: one that draws nothing is no element of Revit's export.
+    let left_out = super::left_out::leave_out(&mut model, &draw_nothing);
+    if !left_out.is_empty() {
+        super::record_left_out(
+            &mut diagnostics.skipped,
+            &mut decisions,
+            super::left_out::DRAWS_NOTHING_REASON,
+            None,
+            left_out,
+            super::ClassesBy::Class,
+        );
+        recount_exported(&mut diagnostics, &model);
+    }
+
     // #1635 (RE-509), RE-524: a railing or a toposolid the pass did not draw from
     // its mesh is written with no body rather than its record box.
     if withhold_railing_boxes(&mut model) + withhold_toposolid_boxes(rf, &mut model) > 0 {
         recount_exported(&mut diagnostics, &model);
     }
 
+    // RE-565: a wall's layers don't go on past a floor that covers its whole end.
+    if super::wall_columns::end_layers_at_floors(&mut model) > 0 {
+        recount_exported(&mut diagnostics, &model);
+    }
     // RE-522: a wall gives way to the columns joined to it. After the saved
     // meshes, which stand a wall of one layer where Revit cut it already.
     if let Some(columns) = rf.wall_columns() {
         if super::wall_columns::cut_walls_at_columns(&mut model, &columns) > 0 {
             recount_exported(&mut diagnostics, &model);
         }
+    }
+    // RE-558: an opening is the solid its door's or window's family cuts.
+    if let Some(solids) = rf.opening_solids() {
+        super::opening_solids::attach(&mut model, &solids);
+    }
+    // RE-521: a wall's layers don't go on past an opening that takes its end.
+    if super::wall_columns::end_layers_at_openings(&mut model) > 0 {
+        recount_exported(&mut diagnostics, &model);
     }
 
     if options.family_extrusions && options.kind != ExportKind::Placeholder {

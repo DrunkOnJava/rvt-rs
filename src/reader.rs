@@ -305,8 +305,13 @@ pub struct RevitFile {
     mullion_axes: Option<Arc<BTreeMap<u32, [f64; 3]>>>,
     /// The columns each wall gives way to (RE-522).
     wall_columns: Option<Arc<BTreeMap<u32, Vec<u32>>>>,
-    /// The walls whose type has one layer (RE-520).
-    one_layer_walls: Option<Arc<BTreeSet<u32>>>,
+    /// The solid each door's or window's family cuts out of its wall, where it
+    /// is, in the model's frame (RE-558).
+    opening_solids: Option<Arc<BTreeMap<u32, crate::native_symbol_cuts::CutSolid>>>,
+    /// How many layers the type of each wall has (RE-520, RE-569).
+    wall_layer_counts: Option<Arc<BTreeMap<u32, usize>>>,
+    /// The walls whose saved mesh has cuts that no opening is written for (RE-554).
+    walls_with_cuts_left_out: Option<Arc<BTreeSet<u32>>>,
     uneven_rooms: Option<Arc<BTreeSet<u32>>>,
     /// Memoised `Formats/Latest` classes: a dozen partition readers each
     /// read and parsed the schema again for a few class tags.
@@ -615,7 +620,9 @@ impl RevitFile {
             mullion_kept_ends: None,
             mullion_axes: None,
             wall_columns: None,
-            one_layer_walls: None,
+            opening_solids: None,
+            wall_layer_counts: None,
+            walls_with_cuts_left_out: None,
             uneven_rooms: None,
             schema_classes_memo: None,
             layout_release_memo: None,
@@ -880,8 +887,9 @@ impl RevitFile {
     /// under `reader`, where the record was read once for `from` and `owner`
     /// uses it: a type's parameters, read for the instances of the type
     /// (#1368). The record is `from`'s, so it is listed in `parts` with
-    /// `from`'s id. Does nothing unless [`Self::record_value_sources`] is on
-    /// and `from` has one.
+    /// `from`'s id. One that `owner` takes a second value from its own record
+    /// under keeps its place. Does nothing unless
+    /// [`Self::record_value_sources`] is on and `from` has one.
     pub(crate) fn attribute_value_source(
         &mut self,
         from: u32,
@@ -897,6 +905,10 @@ impl RevitFile {
             .cloned();
         if let Some(mut source) = source {
             source.reader = as_reader.to_string();
+            if from == owner {
+                self.note_value_source(owner, source);
+                return;
+            }
             // The record is the other element's: name it in `parts`.
             if let (true, Some(stream), Some(offset)) = (
                 source.parts.is_empty(),
@@ -1320,15 +1332,44 @@ impl RevitFile {
         self.wall_columns.clone()
     }
 
-    /// Keep the walls whose type has one layer, by ElementId (RE-520).
-    pub(crate) fn remember_one_layer_walls(&mut self, walls: BTreeSet<u32>) {
-        self.one_layer_walls = Some(Arc::new(walls));
+    /// Keep the solid each door's or window's family cuts, by ElementId (RE-558).
+    pub(crate) fn remember_opening_solids(
+        &mut self,
+        solids: BTreeMap<u32, crate::native_symbol_cuts::CutSolid>,
+    ) {
+        self.opening_solids = Some(Arc::new(solids));
     }
 
-    /// The walls whose type has one layer ([`Self::remember_one_layer_walls`]),
+    /// The solid each door's or window's family cuts out of its wall
+    /// ([`Self::remember_opening_solids`]), or none where they were not read.
+    pub(crate) fn opening_solids(
+        &self,
+    ) -> Option<Arc<BTreeMap<u32, crate::native_symbol_cuts::CutSolid>>> {
+        self.opening_solids.clone()
+    }
+
+    /// Keep how many layers the type of each wall has, by the wall's ElementId (RE-520).
+    pub(crate) fn remember_wall_layer_counts(&mut self, counts: BTreeMap<u32, usize>) {
+        self.wall_layer_counts = Some(Arc::new(counts));
+    }
+
+    /// How many layers the type of each wall has ([`Self::remember_wall_layer_counts`]),
     /// or none where the partition's wall types were not read.
-    pub(crate) fn one_layer_walls(&self) -> Option<Arc<BTreeSet<u32>>> {
-        self.one_layer_walls.clone()
+    pub(crate) fn wall_layer_counts(&self) -> Option<Arc<BTreeMap<u32, usize>>> {
+        self.wall_layer_counts.clone()
+    }
+
+    /// Keep the walls that hold curtain walls alone and lack the opening of one of
+    /// them (RE-554), and those that only doors and windows of other walls cut
+    /// (RE-572), by ElementId.
+    pub(crate) fn remember_walls_with_cuts_left_out(&mut self, walls: BTreeSet<u32>) {
+        self.walls_with_cuts_left_out = Some(Arc::new(walls));
+    }
+
+    /// The walls whose saved mesh has a cut that no opening is written for
+    /// ([`Self::remember_walls_with_cuts_left_out`]).
+    pub(crate) fn walls_with_cuts_left_out(&self) -> Option<Arc<BTreeSet<u32>>> {
+        self.walls_with_cuts_left_out.clone()
     }
 
     /// Keep the rooms and MEP spaces that their outline drawn to their full height

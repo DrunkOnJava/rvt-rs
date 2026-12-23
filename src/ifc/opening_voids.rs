@@ -130,6 +130,26 @@ struct OutlineFrame {
 }
 
 impl OpeningPrism {
+    /// Its extents along the three axes of its host's frame, where it is a box
+    /// along them.
+    pub(super) fn upright_box(&self) -> Option<[[f64; 2]; 3]> {
+        let mut extents = [[f64::INFINITY, f64::NEG_INFINITY]; 3];
+        let swept = |p: &[f64; 3]| std::array::from_fn(|axis| p[axis] + self.sweep[axis]);
+        let corners: Vec<[f64; 3]> = self.outline.iter().flat_map(|p| [*p, swept(p)]).collect();
+        for corner in &corners {
+            for (extent, value) in extents.iter_mut().zip(corner) {
+                *extent = [extent[0].min(*value), extent[1].max(*value)];
+            }
+        }
+        let on_a_corner = |corner: &[f64; 3]| {
+            corner.iter().zip(&extents).all(|(value, extent)| {
+                (value - extent[0]).abs() <= ON_PLANE_FEET
+                    || (value - extent[1]).abs() <= ON_PLANE_FEET
+            })
+        };
+        (self.outline.len() == 4 && corners.iter().all(on_a_corner)).then_some(extents)
+    }
+
     /// The prism of `outline` (in `frame`) swept along `sweep`, or `None`
     /// where it has no volume.
     fn new(outline: &[Point2], frame: &OutlineFrame, sweep: [f64; 3]) -> Option<OpeningPrism> {

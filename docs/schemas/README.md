@@ -20,7 +20,8 @@ closed.
 | [`schema-diagnostics.schema.json`](schema-diagnostics.schema.json) | `rvt-schema --diagnostics -f json`, `SchemaTable::diagnostics()` |
 | [`element-records.schema.json`](element-records.schema.json) | `rvt-doc --json`, Python `read_adocument()` field dictionaries |
 | [`decoded-elements.schema.json`](decoded-elements.schema.json) | `rvt-elements`, Python `RevitFile.decoded_elements()` |
-| [`element-counts.schema.json`](element-counts.schema.json) | `rvt-elements --counts`, Python `RevitFile.element_counts()` |
+| [`all-elements.schema.json`](all-elements.schema.json) | `rvt-elements --all`, `elements::saved_elements_lossy`, Python `RevitFile.saved_elements()` |
+| [`element-counts.schema.json`](element-counts.schema.json) | `rvt-elements --counts` (also with `--all`), Python `RevitFile.element_counts()` |
 | [`export-diagnostics.schema.json`](export-diagnostics.schema.json) | `rvt-ifc --diagnostics`, Python `export_diagnostics_json()` |
 | [`corpus-report.schema.json`](corpus-report.schema.json) | `rvt-corpus -f json` |
 | [`corpus-doctor.schema.json`](corpus-doctor.schema.json) | `rvt-corpus doctor --json` |

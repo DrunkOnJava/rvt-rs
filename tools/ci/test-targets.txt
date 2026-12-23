@@ -95,6 +95,7 @@ real      column_node_z                    corpus=nordic local=rme_advanced_colu
 real      covering_finish                  corpus=project
 real      curtain_part_materials           corpus=project
 real      curtain_wall_doors               corpus=project
+real      curtain_wall_openings            corpus=nordic
 real      curtain_walls                    corpus=project
 real      design_options                   corpus=project
 real      door_operations                  corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rme_basic_
@@ -114,6 +115,7 @@ real      element_parameters               corpus=nordic,r2025 needs:nordic=nord
 real      element_provenance_offsets       corpus=project,nordic needs:project=project_corpus_ needs:nordic=nordic_office_
 real      element_record_stages            corpus=none,project needs:project=einhoven_stage_counts_
 real      element_records_2025             corpus=project
+real      elements_that_draw               corpus=sample-projects
 real      export_decisions_counts          corpus=project,nordic needs:project=project_corpus_ needs:nordic=nordic_office_
 real      family_2014_extrusions           corpus=family-2014
 real      family_blends                    corpus=none,family-blend needs:family-blend=blends_agree_with_their_saved_meshes
@@ -129,6 +131,7 @@ real      invert_elevation                 corpus=project
 real      is_external                      corpus=project
 real      iter_elements_typed              corpus=project skip=production_iter_elements_tier1,decode_instance_prefer_typed_fails_closed
 real      landing_soffits                  corpus=nordic
+real      layered_corners                  corpus=nordic
 real      level_names                      corpus=project
 real      level_parameters                 corpus=nordic local=racadvanced_level_parameters_are_revits,level_parameters_survey_are_revits
 real      level_shared_elevation           corpus=nordic
@@ -136,11 +139,14 @@ real      mep_connections                  corpus=project
 real      mep_elements                     corpus=sample-projects
 real      mep_systems                      corpus=project
 real      native_current_records           corpus=project
+real      native_linked_models             corpus=project,nordic,sample-projects needs:project=re1_linked_models_ needs:nordic=nordic_linked_models_ needs:sample-projects=autodesk_basic_samples_expose_the_stored_link_reference
 real      native_partitions_walk           corpus=samples
 real      native_phases                    corpus=project,nordic needs:project=re1_family_,a_handle_exported_again_,a_handle_exported_at_one_phase_ needs:nordic=a_handle_exported_twice_keeps_
+real      nested_parts                     corpus=sample-projects
 real      old_add_in_data                  corpus=sample-projects
 real      old_save_revit_class             corpus=sample-projects
 real      old_wall_types                   corpus=sample-projects
+real      opening_solids                   corpus=nordic
 real      partition_record_chain           corpus=project
 real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
 real      port_nesting                     corpus=project
@@ -167,11 +173,12 @@ real      serial_number                    corpus=project
 real      site_location                    corpus=project,nordic,samples,sample-projects needs:project=site_location_equals,site_location_needs needs:nordic=site_location_turned needs:samples=site_location_absent needs:sample-projects=site_location_offset
 real      site_objects                     corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rac_basic_
 real      space_common                     corpus=project
-real      space_containment                corpus=project
+real      space_containment                corpus=project,sample-projects,nordic needs:sample-projects=rac_basic_ needs:project=elements_are_,spaces_ needs:nordic=nordic_
 real      space_types                      corpus=project
 real      spatial_property_sets            corpus=project
 real      stairs_before_2024               corpus=sample-projects
 real      steel_sections                   corpus=sample-projects
+real      storeys_without_a_level          corpus=sample-projects
 real      symbol_graphics                  corpus=nordic
 real      type_global_ids                  corpus=project
 real      type_materials_from_records      corpus=sample-projects
@@ -200,8 +207,10 @@ contract  binary_inventory                 corpus=none
 contract  field_type_coverage              corpus=samples
 contract  ifc_synthetic_project            corpus=none
 contract  ifc_synthetic_structural         corpus=none
-contract  json_schema_contracts            corpus=none,samples needs:samples=cli_json_outputs_validate_against_stable_schemas
+contract  json_schema_contracts            corpus=none,samples,project needs:samples=cli_json_outputs_validate_against_stable_schemas needs:project=elements_all_
 contract  project_count_fixtures           corpus=none,project needs:project=project_count_manifests_match_tier2_corpus
+contract  saved_mesh_face_regions          corpus=none
+contract  site_footprints                  corpus=none
 contract  support_matrix                   corpus=none
 contract  witness_registry                 corpus=none
 contract  witness_verdict                  corpus=none

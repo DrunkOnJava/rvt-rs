@@ -144,6 +144,14 @@ impl WalkerControl {
         self
     }
 
+    /// The same token without the callback, for reading again what is counted already.
+    pub(crate) fn without_progress(&self) -> Self {
+        Self {
+            cancel: self.cancel.clone(),
+            progress: None,
+        }
+    }
+
     /// `Err(Error::Cancelled)` if a token is attached and cancelled.
     pub fn check(&self) -> Result<()> {
         match &self.cancel {

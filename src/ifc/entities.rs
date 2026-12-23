@@ -285,9 +285,9 @@ pub enum IfcEntity {
     },
     /// The opening an element cuts in the wall at `host` (an index into
     /// `IfcModel::entities`) besides the one a door or window fills: a
-    /// rectangular wall opening's, a fire hose cabinet's, a door's in a
+    /// rectangular wall opening's, a fire hose cabinet's, a door's or window's in a
     /// second wall and a curtain wall's, voiding the wall with no filling
-    /// element, as Revit's export writes it (RE-321, #1165). `tag` is the
+    /// element, as Revit's export writes it (RE-321, #1165, RE-572). `tag` is the
     /// cutting element's ElementId and `name` the wall's. Placed as a
     /// [`IfcEntity::WallProfileOpening`] is: `outline_feet` in the wall's
     /// vertical plane, extruded `thickness_feet` centred on the plane
@@ -299,10 +299,12 @@ pub enum IfcEntity {
     /// name of the entity at `reference_from`; `recess` says it does not pass
     /// through the wall; `quantities` says its `Qto_OpeningElementBaseQuantities`
     /// holds `Width` too. `Height` and `Depth` are written on every one whose
-    /// wall has its `Qto_WallBaseQuantities.Width`: no opening of a measured
-    /// export lacks a `Depth` Revit writes. With base quantities off neither
+    /// wall has its `Qto_WallBaseQuantities.Width`, but on one cut from a solid
+    /// (RE-572): no other opening of a measured export lacks a `Depth` Revit
+    /// writes. With base quantities off neither
     /// the wall nor the opening has a quantity set, as in Revit's export
-    /// (#1947).
+    /// (#1947). One with no outline is not written: its wall is drawn from its
+    /// saved mesh, which has the cut (RE-554).
     WallCutOpening {
         host: usize,
         number: u32,
@@ -403,6 +405,17 @@ pub enum IfcEntity {
         name: String,
         object_type: Option<String>,
         members: Vec<usize>,
+    },
+    /// An element that was taken out after the model was built, because its saved graphics
+    /// draw nothing and Revit's export has no such element (RE-557), or a relation or a
+    /// property set that went with it. It keeps its place, so that every index into
+    /// `IfcModel::entities` stands. Nothing of it is written.
+    LeftOut {
+        /// The element's ElementId.
+        tag: Option<String>,
+        /// Its type's name, the `Reference` of an opening it cuts in a wall
+        /// ([`IfcEntity::WallCutOpening`]).
+        reference: Option<String>,
     },
 }
 
@@ -916,6 +929,28 @@ pub enum CurveSegment {
     /// `IFCARCINDEX`: a circular arc from the first point through the
     /// second to the third.
     Arc([usize; 3]),
+}
+
+/// One curve of an element's site-line `FootPrint` representation (#2424),
+/// in the element's own frame in feet. `points` are 2D plan coordinates and
+/// `segments` join them as lines and three-point arcs, emitted as one
+/// `IfcIndexedPolyCurve`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SiteFootprintCurve {
+    pub points: Vec<(f64, f64)>,
+    pub segments: Vec<CurveSegment>,
+}
+
+/// The site model lines of one element that share a colour, emitted as one
+/// `IfcGeometricSet` in the element's `FootPrint` representation (#2424).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SiteFootprint {
+    /// The style colour, sRGB channels, from the style's `GStyle.m_color`
+    /// (`0x00BBGGRR`).
+    pub rgb: [u8; 3],
+    pub curves: Vec<SiteFootprintCurve>,
 }
 
 /// One layer of a compound building-element material assembly

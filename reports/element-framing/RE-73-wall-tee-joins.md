@@ -5,7 +5,7 @@
 **Result:**
 - A wall whose centreline ends part way along another wall's centreline makes a T joint. The other wall runs through, and this one stops against it layer by layer, by Revit's layer priorities (1 structure, 2 substrate, 3 thermal or air, 4 finish 1, 5 finish 2):
   - counted from the face it meets, each layer passes the other wall's layers of a larger function number and stops at the first of an equal or smaller one;
-  - so a core passes the other wall's finishes and stops at its core, and a finish stops at its face;
+  - so a core passes the other wall's finishes and stops at its core, and a finish stops at its face (of two finishes of one function the inner one stops at the other wall's inner one, [RE-559](RE-559-t-joint-layers.md));
   - a single-layer wall stops at the face.
 - The join lists (RE-70) name the other wall at only 8 of Snowdon's 334 T ends, so the exporter finds them by geometry: exactly one other wall overlapping in elevation, perpendicular, with the end on its centreline far enough from its ends that the whole width of the stopping wall meets its side.
 - On Snowdon Towers that is 334 ends. 280 of the 313 that can be measured are right in every layer against Revit's IFC4 bodies, and 960 of 1,025 layer ends match.

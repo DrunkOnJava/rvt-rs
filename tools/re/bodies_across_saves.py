@@ -53,6 +53,11 @@ lists change:
                        by Tag, held to the 2024 save (#1801): a column's height
                        is the same in every save of a project; each rme sample
                        compares at least its 135 columns (COLUMN_LENGTH_LEAST)
+  rooms                the IfcSpace each element is in, or that it's in none,
+                       by Tag, held to the 2024 save (#2411): what's looked up
+                       by a point needs the Levels' elevations and the rooms'
+                       bodies, which each release has a reader of its own for;
+                       at least ROOMS_LEAST elements are in the same one
 
 Each is paired by `Tag` (the ElementId, which a project keeps across saves)
 with the earlier save's element, and fails on any difference in: its IFC
@@ -156,6 +161,15 @@ READERS_YEAR = 2025
 # project must compare is set where the issue counted its columns.
 COLUMN_LENGTH_YEAR = 2024
 COLUMN_LENGTH_LEAST = {"rmeadvancedsampleproject": 135, "rmebasicsampleproject": 135}
+
+# The save the room of each element of a later save is held to, by Tag (#2411): 20 pipe
+# fittings of rme_basic were in a room on 2025 to 2027 and in none on 2024, because the
+# elevation of their Level wasn't known there. The least each project has in the same
+# space in both saves.
+ROOMS_YEAR = 2024
+ROOMS_LEAST = {"racadvancedsampleproject": 134, "rmeadvancedsampleproject": 2220, "rmebasicsampleproject": 2266}
+# The most elements named one by one where rooms differ.
+ROOMS_SHOWN = 20
 
 # Bodies the sample is known to draw by BodySource (Measure run 41988011289,
 # head 1d5bbf03, exported diagnostics; the MEP samples' pipes, run 42063046730,
@@ -338,6 +352,20 @@ def column_lengths(model):
                 if quantity.is_a("IfcQuantityLength") and quantity.Name == "Length":
                     out[tag].append(quantity.LengthValue)
     return {tag: sorted(values) for tag, values in out.items()}
+
+
+def rooms(model):
+    """Tag -> the GlobalIds of the spaces each contained element is in; none for one on a storey."""
+    out = {}
+    for relation in model.by_type("IfcRelContainedInSpatialStructure"):
+        holder = relation.RelatingStructure
+        for element in relation.RelatedElements:
+            tag = getattr(element, "Tag", None)
+            if tag:
+                held = out.setdefault(tag, set())
+                if holder.is_a("IfcSpace"):
+                    held.add(holder.GlobalId)
+    return out
 
 
 def placement_source(element):
@@ -748,6 +776,29 @@ def main():
         total += len(both)
     else:
         not_compared.append(f"column lengths (the {COLUMN_LENGTH_YEAR} save is not in this run)")
+    if own_number is not None and own_number <= ROOMS_YEAR:
+        print(f"rooms: not applicable, the {ROOMS_YEAR} save is the reference and this is the {own_year} save")
+    elif ROOMS_YEAR in earlier:
+        mine = rooms(model)
+        theirs = rooms(earlier[ROOMS_YEAR][0])
+        both = sorted(set(mine) & set(theirs), key=lambda tag: (len(tag), tag))
+        differ = [tag for tag in both if mine[tag] != theirs[tag]]
+        named = lambda held: ", ".join(sorted(held)) or "no room"
+        for tag in differ[:ROOMS_SHOWN]:
+            fail(f"rooms: {tag} is in {named(mine[tag])} here and in {named(theirs[tag])} in the {ROOMS_YEAR} save")
+        if len(differ) > ROOMS_SHOWN:
+            fail(f"rooms: {len(differ)} differ in all")
+        inside = sum(1 for tag in both if mine[tag] and mine[tag] == theirs[tag])
+        least = ROOMS_LEAST.get(project, 0)
+        if inside < least:
+            fail(f"rooms: {inside} are in the same space in both saves, fewer than the {least} it holds")
+        print(
+            f"rooms: compared {len(both)} against the {ROOMS_YEAR} save, {len(differ)} differ, {inside} in the same space; "
+            f"{len(set(mine) - set(theirs))} only here, {len(set(theirs) - set(mine))} only there, not scored"
+        )
+        total += len(both)
+    else:
+        not_compared.append(f"rooms (the {ROOMS_YEAR} save is not in this run)")
     if own_number is not None and own_number <= READERS_YEAR:
         print(f"cut openings, ports and properties: not applicable, the {READERS_YEAR} save is the reference of the later saves and this is the {own_year} save")
     elif READERS_YEAR in earlier:

@@ -166,6 +166,87 @@ fn cut_solid_size(vertices: &[[f64; 3]]) -> Option<CutSolidSize> {
         })
 }
 
+/// The solid a family symbol cuts where it cuts no loop (`m_complexCutGeoms`, RE-225): the
+/// meshes of its bounded faces, feet. Revit's export cuts a door's or window's opening with it
+/// (RE-558).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CutSolid {
+    /// The corners of its faces, each face with its own.
+    pub vertices: Vec<[f64; 3]>,
+    /// The triangles of its faces, indices into `vertices`.
+    pub triangles: Vec<[u32; 3]>,
+}
+
+/// Two corners of a cut solid nearer than this, feet, are one.
+const SAME_CORNER_FEET: f64 = 1e-5;
+
+/// The most corners, each face's own counted, of a cut solid that is joined up. The largest
+/// measured has 16 different ones.
+const MAX_SOLID_CORNERS: usize = 2_000;
+
+impl CutSolid {
+    /// The same solid with each corner once, where its faces close it: every edge of a triangle
+    /// is another's, run the other way. `None` where they leave it open.
+    fn closed(&self) -> Option<Self> {
+        if self.vertices.len() > MAX_SOLID_CORNERS {
+            return None;
+        }
+        let mut vertices: Vec<[f64; 3]> = Vec::new();
+        let mut index_of: Vec<u32> = Vec::with_capacity(self.vertices.len());
+        for vertex in &self.vertices {
+            let near = |other: &[f64; 3]| {
+                let apart = |axis: usize| (vertex[axis] - other[axis]).abs();
+                (0..3).all(|axis| apart(axis) < SAME_CORNER_FEET)
+            };
+            let found = vertices.iter().position(near).unwrap_or_else(|| {
+                vertices.push(*vertex);
+                vertices.len() - 1
+            });
+            index_of.push(u32::try_from(found).ok()?);
+        }
+        let mut triangles = Vec::with_capacity(self.triangles.len());
+        let mut edges: BTreeSet<(u32, u32)> = BTreeSet::new();
+        for triangle in &self.triangles {
+            let mut corners = [0; 3];
+            for (corner, old) in corners.iter_mut().zip(triangle) {
+                *corner = *index_of.get(*old as usize)?;
+            }
+            let [a, b, c] = corners;
+            if a == b || b == c || c == a {
+                continue;
+            }
+            for edge in [(a, b), (b, c), (c, a)] {
+                if !edges.insert(edge) {
+                    return None;
+                }
+            }
+            triangles.push(corners);
+        }
+        let shut = edges.iter().all(|&(a, b)| edges.contains(&(b, a)));
+        (shut && !triangles.is_empty()).then_some(Self {
+            vertices,
+            triangles,
+        })
+    }
+
+    /// The solid where `transform` puts it, from the symbol's coordinates into the model's.
+    pub fn placed(&self, transform: &InstanceTransform) -> Self {
+        let [x, y, z] = transform.axes;
+        let place = |vertex: &[f64; 3]| {
+            [0, 1, 2].map(|axis| {
+                transform.origin[axis]
+                    + vertex[0] * x[axis]
+                    + vertex[1] * y[axis]
+                    + vertex[2] * z[axis]
+            })
+        };
+        Self {
+            vertices: self.vertices.iter().map(place).collect(),
+            triangles: self.triangles.clone(),
+        }
+    }
+}
+
 /// What [`instance_cuts_and_symbols`] reads of each instance, by ElementId.
 #[derive(Debug, Default)]
 pub struct InstanceCuts {
@@ -180,6 +261,8 @@ pub struct InstanceCuts {
     /// The extents of the solid an instance's symbol cuts where it cuts no
     /// loop.
     pub solids: BTreeMap<u64, CutSolidSize>,
+    /// Those solids themselves where their faces close them, by the symbol that cuts them.
+    pub symbol_solids: BTreeMap<u64, CutSolid>,
     /// `m_flippedX` and `m_flippedY` of the instance's current record: its
     /// hand flip and facing flip (RE-343).
     pub flips: BTreeMap<u64, [bool; 2]>,
@@ -265,6 +348,7 @@ pub fn instance_cuts_and_symbols(
     let mut flips: BTreeMap<u64, [bool; 2]> = BTreeMap::new();
     let mut transforms: BTreeMap<u64, InstanceTransform> = BTreeMap::new();
     let mut solids: BTreeMap<u64, CutSolidSize> = BTreeMap::new();
+    let mut symbol_solids: BTreeMap<u64, CutSolid> = BTreeMap::new();
     let mut drawn_by: BTreeMap<u64, u64> = BTreeMap::new();
     let mut hosts: BTreeMap<u64, u64> = BTreeMap::new();
     let mut loops: BTreeMap<u64, CutLoop> = BTreeMap::new();
@@ -292,8 +376,11 @@ pub fn instance_cuts_and_symbols(
                 .is_some_and(|items| items.is_empty())
             {
                 uncut_symbols.insert(id);
-                if let Some(size) = cut_solid_vertices(graph).and_then(|v| cut_solid_size(&v)) {
-                    solids.insert(id, size);
+                if let Some(solid) = cut_solid(graph) {
+                    if let Some(size) = cut_solid_size(&solid.vertices) {
+                        solids.insert(id, size);
+                        symbol_solids.extend(solid.closed().map(|solid| (id, solid)));
+                    }
                 }
             }
         } else if instances.contains(&id) {
@@ -350,12 +437,15 @@ pub fn instance_cuts_and_symbols(
         .iter()
         .filter_map(|(instance, symbol)| Some((*instance, *solids.get(symbol)?)))
         .collect();
+    let drawing: BTreeSet<u64> = drawn_by.values().copied().collect();
+    symbol_solids.retain(|symbol, _| drawing.contains(symbol));
     Ok(InstanceCuts {
         loops,
         uncut,
         drawn_by,
         hosts,
         solids,
+        symbol_solids,
         flips,
         transforms,
     })
@@ -474,16 +564,16 @@ pub struct HostedCut {
     pub vertices: Vec<[f64; 3]>,
 }
 
-/// The vertices of the bounded faces of the solid a `FamilySymbol` graph
+/// The bounded faces of the solid a `FamilySymbol` graph
 /// cuts where it cuts no loop: the `Geometry` objects its `m_complexCutGeoms`
 /// names (RE-225). A face with no boundary (an unbounded plane) adds
 /// nothing; one that does not mesh leaves the symbol with none.
-fn cut_solid_vertices(graph: &crate::native_parameters::ObjectGraph) -> Option<Vec<[f64; 3]>> {
+fn cut_solid(graph: &crate::native_parameters::ObjectGraph) -> Option<CutSolid> {
     let root = graph.objects.first()?;
     if !root.fields.get("m_pCutLoops")?.as_array()?.is_empty() {
         return None;
     }
-    let mut vertices = Vec::new();
+    let mut found = CutSolid::default();
     for solid in root.fields.get("m_complexCutGeoms")?.as_array()? {
         let index = pointer(graph, 0, solid).ok()??;
         let geometry = graph.objects.get(index)?;
@@ -493,11 +583,16 @@ fn cut_solid_vertices(graph: &crate::native_parameters::ObjectGraph) -> Option<V
         for face in geometry.fields.get("m_pFaces")?.as_array()? {
             let face = pointer(graph, index, face).ok()??;
             if let Some(mesh) = crate::native_saved_mesh::face(graph, face).ok()? {
-                vertices.extend(mesh.vertices);
+                let first = u32::try_from(found.vertices.len()).ok()?;
+                let moved = |corner: u32| corner.checked_add(first);
+                for [a, b, c] in mesh.triangles {
+                    found.triangles.push([moved(a)?, moved(b)?, moved(c)?]);
+                }
+                found.vertices.extend(mesh.vertices);
             }
         }
     }
-    (!vertices.is_empty()).then_some(vertices)
+    (!found.vertices.is_empty()).then_some(found)
 }
 
 /// For each of `instances` (family instances' ElementIds) whose `m_hostId`
@@ -569,8 +664,8 @@ pub fn face_hosted_cuts(
                 }
             }
             Some("FamilySymbol") => {
-                if let Some(vertices) = cut_solid_vertices(graph) {
-                    solids.insert(id, vertices);
+                if let Some(solid) = cut_solid(graph) {
+                    solids.insert(id, solid.vertices);
                 }
             }
             _ => {}

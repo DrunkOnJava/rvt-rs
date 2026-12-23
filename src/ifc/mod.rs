@@ -99,15 +99,19 @@ mod family_revolutions;
 pub mod from_decoded;
 pub mod gltf;
 mod grids;
+mod left_out;
 mod mesh_beam_ends;
 mod mesh_volume;
 mod mesh_wall_ends;
 mod mesh_wall_quantities;
 mod multistory_stairs;
+mod nested_parts;
+mod opening_solids;
 mod opening_voids;
 pub mod pbr;
 mod ramp_flights;
 mod reinforcing_bars;
+mod repeated_meshes;
 pub mod revit_property_sets;
 pub mod revit_set_placement;
 pub mod saved_meshes;
@@ -115,6 +119,7 @@ pub mod scene_graph;
 pub mod schedule_csv;
 pub mod share;
 pub mod sheet;
+pub mod site_footprints;
 pub mod standard_property_sets;
 pub mod step_writer;
 mod storey_properties;
@@ -240,6 +245,12 @@ pub struct IfcModel {
     /// entry gets an opening the shape of its own body.
     #[serde(default)]
     pub opening_cuts: std::collections::BTreeMap<usize, entities::OpeningCut>,
+    /// The solid a door's or window's family cuts out of its wall, by index into `entities` of
+    /// the door or window and in its frame: its opening's body in the IFC, in place of the box of
+    /// `opening_cuts` (RE-558). An [`entities::IfcEntity::WallCutOpening`] it makes in a second
+    /// wall has it too, in that wall's frame (RE-572). The glTF export still cuts the box.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub opening_solids: std::collections::BTreeMap<usize, entities::SolidShape>,
     /// Further pieces of an element of separate loops that the STEP writer
     /// puts in their element's body, one item per piece, rather than
     /// writing each as an element of its own (#823), by index into
@@ -294,17 +305,23 @@ pub struct IfcModel {
     /// `Qto_RampFlightBaseQuantities.Width`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub ramp_flight_widths: std::collections::BTreeMap<usize, f64>,
-    /// For a door, window or light fixture drawn from its saved graphics whose
-    /// parts are of see-through and other materials, by index in `entities`:
-    /// each part's triangles in the order its body holds them, and the model
-    /// material its render style names (#2112). The glTF writer draws each part
-    /// in that material.
+    /// For a saved body drawn from its saved graphics whose parts name
+    /// materials, by index in `entities`: each part's triangles in the order
+    /// its body holds them, and the model material its render style names
+    /// (#2112, #2426 option 2). A door, window or light fixture's see-through
+    /// parts on 2024, and every part of any kind of element on 2019 and 2020,
+    /// are drawn in that material by the glTF writer.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub part_materials: std::collections::BTreeMap<usize, Vec<PartRun>>,
     /// The site's latitude, longitude and turn for `IfcSite`, set only when the
     /// export asks for the site (`ExportOptions::site`, RE-505).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_reference: Option<SiteReference>,
+    /// The site model lines of each element, by index into `entities`, one
+    /// group per style (#2424). Written only when the export asks for site
+    /// lines (`ExportOptions::site_lines`); empty otherwise.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub site_footprints: std::collections::BTreeMap<usize, Vec<entities::SiteFootprint>>,
 }
 
 /// A site as the IFC export writes it, in the form Revit's export writes it
@@ -387,17 +404,18 @@ pub struct LayerBand {
     pub transparency: f64,
 }
 
-/// One saved part's triangles in a door's, window's or light fixture's body,
-/// and, for a see-through part, the material its render style names (#2112).
+/// One saved part's triangles in a body, and the material its render style
+/// names (#2112, #2426 option 2).
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub struct PartRun {
     /// How many of the body's triangles, in order, the part holds.
     pub triangles: usize,
-    /// Its material, by index in `IfcModel::materials`, where the part is
-    /// see-through and the model holds a material of its render style's name
-    /// with its colour read; `None` for an opaque part or where the model holds
-    /// none, and the part takes the element's material.
+    /// Its material, by index in `IfcModel::materials`, where the model holds
+    /// a material of its render style's name with its colour read, and the part
+    /// takes it: every such part on 2019 and 2020 (#2426 option 2), a
+    /// see-through part only on 2024 (#2112). `None` where the style names none
+    /// and the part takes the element's material.
     pub material_index: Option<usize>,
 }
 
@@ -1091,8 +1109,7 @@ pub struct ExportedModelDiagnostics {
     /// The steps of the walls' native records that name a rectangular wall
     /// opening, a fire hose cabinet, a door in a second wall or a curtain
     /// wall and write no opening for it, by why (RE-321, RE-338):
-    /// `curtain_wall_within_half_foot_of_wall_end`,
-    /// `curtain_wall_box_beside_another_wall`,
+    /// `curtain_wall_line_not_read`, `curtain_wall_outline_not_a_rectangle`, `curtain_wall_in_a_wall_drawn_from_its_mesh`,
     /// `door_second_wall_parallel_to_door_wall` and the others of
     /// `docs/export-diagnostics.md`. Empty when every step is written or the
     /// export has no geometry.
@@ -1378,6 +1395,7 @@ impl Exporter for PlaceholderExporter {
             type_entity_sets: Default::default(),
             material_constituent_sets: Vec::new(),
             opening_cuts: Default::default(),
+            opening_solids: Default::default(),
             body_pieces: Default::default(),
             storey_properties: Default::default(),
             filler_sizes: Default::default(),
@@ -1389,6 +1407,7 @@ impl Exporter for PlaceholderExporter {
             ramp_flight_widths: Default::default(),
             part_materials: Default::default(),
             site_reference: None,
+            site_footprints: Default::default(),
         })
     }
 }
@@ -1863,9 +1882,8 @@ fn export_rvt_doc_reporting(
         no_building_story,
     );
     put_parts_with_their_wholes(&mut entities);
-    // B63: a room's furniture, fixtures and equipment are contained in its
-    // space, which needs both on their storeys.
-    export_content::contain_in_spaces(&mut entities, layout);
+    // B63: the family instances in a room are contained in its space (RE-551).
+    export_content::contain_in_spaces(&mut entities, &record_handoffs);
     // B54: a family instance's connectors are ports, joined or not.
     attach_family_instance_ports(rf, &mut entities, &element_type_ids, &carrier_joins);
     // RE-541: the zones that group its spaces.
@@ -1976,6 +1994,7 @@ fn export_rvt_doc_reporting(
         type_entity_sets,
         material_constituent_sets,
         opening_cuts,
+        opening_solids: Default::default(),
         body_pieces,
         storey_properties,
         filler_sizes,
@@ -1987,6 +2006,7 @@ fn export_rvt_doc_reporting(
         ramp_flight_widths,
         part_materials: Default::default(),
         site_reference: None,
+        site_footprints: Default::default(),
     })
 }
 
@@ -6671,15 +6691,22 @@ fn production_walker_stats(
     stats
 }
 
-/// Each element's type name, the `Reference` in any of its `Pset_` sets, by
-/// its index in `model.entities`: what an opening of the element's own
+/// Each element's type name, the `Reference` in any of its `Pset_` sets or what an element
+/// left out had there, by its index in `model.entities`: what an opening of the element's own
 /// geometry (a floor's sketch void, a face-hosted cut) carries as its
 /// `Pset_OpeningElementCommon.Reference` and
 /// `Pset_EnvironmentalImpactIndicators.Reference`, as Revit's export writes
 /// them (RE-237, RE-382).
 pub(crate) fn host_references(model: &IfcModel) -> std::collections::HashMap<usize, String> {
     let mut out = std::collections::HashMap::new();
-    for entity in &model.entities {
+    for (index, entity) in model.entities.iter().enumerate() {
+        if let entities::IfcEntity::LeftOut {
+            reference: Some(reference),
+            ..
+        } = entity
+        {
+            out.insert(index, reference.clone());
+        }
         let entities::IfcEntity::ElementPropertySet { element, set } = entity else {
             continue;
         };
@@ -6807,7 +6834,11 @@ fn pset_property_value_count(model: &IfcModel) -> usize {
         .entities
         .iter()
         .map(|entity| match entity {
-            entities::IfcEntity::WallCutOpening { reference_from, .. } => {
+            entities::IfcEntity::WallCutOpening {
+                reference_from,
+                outline_feet,
+                ..
+            } if outline_feet.len() >= 3 => {
                 2 * usize::from(references.contains_key(reference_from))
                     + cutter_values.get(reference_from).copied().unwrap_or(0)
             }

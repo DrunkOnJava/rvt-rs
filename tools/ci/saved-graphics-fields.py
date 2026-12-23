@@ -40,20 +40,19 @@ READERS = (
 # its identity (src/research/native_document.rs).
 DECODE_READS = {"m_id"}
 NAME = re.compile(r'"(m_[A-Za-z0-9_]+)"')
-CONSTANT = re.compile(
-    r"(?:pub )?const (SAVED_GRAPHICS_FIELDS|SAVED_RENDERED_ASSET_FIELDS): &\[&str\] = &\[(.*?)\];", re.S
-)
+LISTS = ("SAVED_GRAPHICS_FIELDS", "SAVED_RENDERED_ASSET_FIELDS", "SITE_LINE_FIELDS")
+CONSTANT = re.compile(rf"(?:pub )?const ({'|'.join(LISTS)}): &\[&str\] = &\[(.*?)\];", re.S)
 
 
 def main():
     root = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(".")
     scene = (root / LIST_MODULE).read_text()
     fields = {name: set(NAME.findall(body)) for name, body in CONSTANT.findall(scene)}
-    if set(fields) != {"SAVED_GRAPHICS_FIELDS", "SAVED_RENDERED_ASSET_FIELDS"}:
+    if set(fields) != set(LISTS):
         raise SystemExit(f"{LIST_MODULE}: missing saved-graphics field projection")
-    if fields["SAVED_GRAPHICS_FIELDS"] & fields["SAVED_RENDERED_ASSET_FIELDS"]:
-        raise SystemExit(f"{LIST_MODULE}: overlapping saved-graphics fields")
     listed = set.union(*fields.values())
+    if len(listed) != sum(map(len, fields.values())):
+        raise SystemExit(f"{LIST_MODULE}: overlapping saved-graphics fields")
     read = {}
     for path in READERS:
         text = (root / path).read_text()

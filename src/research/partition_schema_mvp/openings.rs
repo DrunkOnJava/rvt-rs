@@ -896,7 +896,9 @@ pub(super) fn attach_cut_loop_sizes(
         drawn_by,
         hosts,
         solids,
+        symbol_solids,
         flips,
+        transforms: placed_at,
         ..
     }) = crate::native_symbol_cuts::instance_cuts_and_symbols(rf, &every_id)
     else {
@@ -943,9 +945,11 @@ pub(super) fn attach_cut_loop_sizes(
     }
     // RE-225: a door or window set in a wall whose symbol cuts a solid and
     // no loop carries the solid's extents, which Revit's export cuts its
-    // opening to (the BIM4LCA office's windows).
+    // opening to (the BIM4LCA office's windows). RE-558: the opening is that
+    // solid itself, placed by the instance's own transform.
+    let mut opening_solids = BTreeMap::new();
     for element in elements.iter_mut() {
-        let Some(id) = element.id.map(u64::from) else {
+        let Some((short_id, id)) = element.id.map(|id| (id, u64::from(id))) else {
             continue;
         };
         let in_wall = hosts
@@ -955,6 +959,12 @@ pub(super) fn attach_cut_loop_sizes(
         let Some(solid) = solids.get(&id).filter(|_| in_wall) else {
             continue;
         };
+        let cut = drawn_by
+            .get(&id)
+            .and_then(|symbol| symbol_solids.get(symbol));
+        if let Some((cut, transform)) = cut.zip(placed_at.get(&id)) {
+            opening_solids.insert(short_id, cut.placed(transform));
+        }
         for (name, value) in
             CUT_SOLID_SIZE_FIELDS
                 .iter()
@@ -965,6 +975,7 @@ pub(super) fn attach_cut_loop_sizes(
                 .push(((*name).into(), InstanceField::Float { value, size: 8 }));
         }
     }
+    rf.remember_opening_solids(opening_solids);
     for element in elements.iter_mut() {
         let Some(cut) = element.id.and_then(|id| loops.get(&u64::from(id))) else {
             continue;

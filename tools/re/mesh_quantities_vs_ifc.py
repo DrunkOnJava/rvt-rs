@@ -40,6 +40,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qtos_vs_ifc  # noqa: E402
+from ifc_common import body_leaves  # noqa: E402
 from psets_vs_ifc import property_key_of  # noqa: E402
 
 CANDIDATE = {
@@ -54,15 +55,7 @@ def mesh_bodies(f):
     """The products whose Body is an IfcTriangulatedFaceSet, by key."""
     out = {}
     for product in f.by_type("IfcProduct"):
-        rep = product.Representation
-        if rep is None:
-            continue
-        items = [
-            item
-            for representation in rep.Representations or ()
-            if representation.RepresentationIdentifier == "Body"
-            for item in representation.Items or ()
-        ]
+        items = body_leaves(product)
         if items and all(item.is_a("IfcTriangulatedFaceSet") for item in items):
             key = property_key_of(product)
             if key:

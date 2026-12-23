@@ -8,6 +8,9 @@
 //! See `docs/elem-table-record-layout-2026-04-21.md` for the record-layout
 //! reverse-engineering notes.
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::Parser;
 use rvt::{RevitFile, elem_table};
 use std::path::PathBuf;
