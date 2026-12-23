@@ -6,6 +6,9 @@
 //! JSON Lines. The inventory reads only the two small identity streams of
 //! each file, so a share full of large projects scans quickly.
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::{Parser, ValueEnum};
 use rvt::RevitFile;
 use rvt::metadata::FileMetadata;

@@ -13,6 +13,9 @@
 //!   rvt-analyze <file> --section schema   # just one section
 //! ```
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::{Parser, ValueEnum};
 use rvt::{RevitFile, compression, object_graph, streams};
 use serde::Serialize;

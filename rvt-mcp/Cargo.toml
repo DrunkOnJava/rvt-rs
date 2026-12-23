@@ -26,6 +26,11 @@ include = [
 [lints]
 workspace = true
 
+[features]
+# mimalloc as the server's allocator, as for the CLIs (`rvt`'s feature of the same name).
+# The releases turn it on for Linux.
+fast-alloc = ["dep:mimalloc"]
+
 [dependencies]
 # The core library: every answer comes from the model its IFC exporter builds.
 rvt = { path = "..", version = "=0.30.0" }
@@ -51,6 +56,7 @@ sha2 = "0.11"
 tempfile = "3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
+mimalloc = { version = "0.1.52", optional = true }
 
 [dev-dependencies]
 # The end-to-end test drives the built binary with rmcp's own client.
