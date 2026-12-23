@@ -458,74 +458,23 @@ fn location_curve(graph: &crate::native_parameters::ObjectGraph) -> Option<([f64
     line_ends(&graph.objects.get(location_curve_index(graph)?)?.fields)
 }
 
-/// Whether the object at `index` is a `GLine` that only
-/// `WallRunTimeData.m_prevLocLine` names: every pointer to it, and there is at
-/// least one, is that member of a `WallRunTimeData` object (RE-360).
-fn is_previous_location_line(graph: &crate::native_parameters::ObjectGraph, index: usize) -> bool {
-    if graph
-        .objects
-        .get(index)
-        .is_none_or(|object| object.class_name != "GLine")
-    {
-        return false;
-    }
-    let owners: Vec<_> = graph
-        .edges
-        .iter()
-        .filter(|edge| edge.target_object_index == index)
-        .collect();
-    !owners.is_empty()
-        && owners.iter().all(|edge| {
-            graph
-                .objects
-                .get(edge.source_object_index)
-                .is_some_and(|source| {
-                    source.class_name == "WallRunTimeData"
-                        && source
-                            .fields
-                            .pointer("/m_prevLocLine/offset")
-                            .and_then(Fv::as_u64)
-                            == u64::try_from(edge.pointer_offset).ok()
-                })
-        })
-}
-
-/// The plan start and end of a wall's location line from its record: the one
-/// level `GLine` it holds; or, where it holds a second curve that only
-/// `WallRunTimeData.m_prevLocLine` names, the level `GLine` that
-/// `VWallDriver.m_pCrv` names, which Revit 2027's save stores beside it on 18
-/// of `rac_advanced`'s 180 walls (RE-360). A record that holds any other set of
-/// curves is not read.
+/// The plan start and end of a wall's location line from its record: the one level `GLine` it
+/// holds or, where it holds more curves, the one `VWallDriver.m_pCrv` names. Those of an edited
+/// elevation profile are there too (RE-563), and Revit 2027's save stores the line's previous
+/// place beside it (RE-360).
 fn record_line(graph: &crate::native_parameters::ObjectGraph) -> Option<([f64; 2], [f64; 2])> {
-    let curves: Vec<usize> = graph
+    let is_curve = |class: &str| matches!(class, "GLine" | "GArc");
+    let mut curves = graph
         .objects
         .iter()
-        .enumerate()
-        .filter(|(_, object)| matches!(object.class_name.as_str(), "GLine" | "GArc"))
-        .map(|(index, _)| index)
-        .collect();
-    match curves.as_slice() {
-        [only] => {
-            let curve = graph.objects.get(*only)?;
-            (curve.class_name == "GLine")
-                .then(|| line_ends(&curve.fields))
-                .flatten()
-        }
-        [first, second] => {
-            let located = location_curve_index(graph)?;
-            let other = if located == *first {
-                *second
-            } else if located == *second {
-                *first
-            } else {
-                return None;
-            };
-            is_previous_location_line(graph, other)
-                .then(|| line_ends(&graph.objects.get(located)?.fields))
-                .flatten()
-        }
-        _ => None,
+        .filter(|object| is_curve(object.class_name.as_str()));
+    let only = curves.next()?;
+    if curves.next().is_some() {
+        return location_curve(graph);
     }
+    (only.class_name == "GLine")
+        .then(|| line_ends(&only.fields))
+        .flatten()
 }
 
 /// `m_realJoined` of the one `JoinEndGStep` of the curve's start and of its end
