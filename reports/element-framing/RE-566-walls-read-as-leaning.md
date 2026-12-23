@@ -25,7 +25,7 @@ Those eight bytes stand in the data once more, 138 to 168 bytes before. What fol
 
 (The first number is the wall's location line.)
 
-So the native record decides now, and the element data's reading is for a wall without one. Of the walls that have both, 3,865 on eleven files say the same in both places, and the ten above, 14 with the versions counted apart, are all that differ.
+So the native record decides now, and the element data's reading is for a wall without one. Of the walls that have both, 3,865 on eleven files say the same in both places, and the ten above, 14 with the versions counted apart, are all that differ. On Autodesk's samples of Revit 2021 to 2023, 2025 and 2027 (local only) the two agree on all 228 walls that have both. A native record up to Revit 2020 has no such word, so there the element data's reading stays.
 
 ## 3. Against Revit's bodies
 

@@ -93,7 +93,7 @@ No wall stops being Revit's as a whole. Of BIM4LCA's 1,183 different walls 956 a
 
 - **Another angle:** a joint where a wall comes in at any other angle than a right one or straight on is left alone, and so is a later wall where two earlier ones on the same side of it have different faces.
 - **A third wall at a mitred corner** isn't read. At the two such ends at hand, 1391674 and 1399323 of the timber housing, it stops flat at the face across it.
-- **Walls without a centreline.** 14 ends on the timber housing and 20 on Snowdon Towers list a wall that rvt-rs has none for. Such a joint isn't read at all.
+- **Walls without a centreline.** 14 ends on the timber housing and 20 on Snowdon Towers list a wall that rvt-rs had none for. Such a joint wasn't read at all. The housing's have one now (RE-566). Snowdon Towers' are curved, lean, or have no line in the data that's read.
 
 ## Reproduce
 
