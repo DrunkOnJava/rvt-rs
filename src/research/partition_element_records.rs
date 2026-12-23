@@ -395,6 +395,10 @@ pub const OST_SITE: i64 = -2_001_260;
 /// Autodesk `BuiltInCategory.OST_Toposolid`: terrain, and its sub-divisions
 /// (RE-524).
 pub const OST_TOPOSOLID: i64 = -2_001_079;
+/// Autodesk `BuiltInCategory.OST_StructConnections`: the bolts, washers, embeds and studs of
+/// steel and concrete connections, families of their own that are mostly nested in others
+/// (RE-560).
+pub const OST_STRUCT_CONNECTIONS: i64 = -2_009_030;
 /// Autodesk `BuiltInCategory.OST_VerticalCirculation` — elevators.
 pub const OST_VERTICAL_CIRCULATION: i64 = -2_001_052;
 /// Autodesk `BuiltInCategory.OST_Ramps`.
@@ -489,7 +493,7 @@ pub const OST_REBAR: i64 = -2_009_000;
 ///
 /// #2392 adds pipe and duct insulation, each an `IfcCovering` of the host it
 /// insulates.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 56] = [
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 57] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -520,6 +524,7 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 56] = [
     (OST_STRUCTURAL_COLUMNS, "StructuralColumn"),
     (OST_STRUCTURAL_FOUNDATION, "StructuralFoundation"),
     (OST_GENERIC_MODEL, "GenericModel"),
+    (OST_STRUCT_CONNECTIONS, "StructuralConnection"),
     (OST_LIGHTING_FIXTURES, "LightingFixture"),
     (OST_DUCT_TERMINAL, "DuctTerminal"),
     (OST_FOOD_SERVICE_EQUIPMENT, "FoodServiceEquipment"),
@@ -1542,7 +1547,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 64] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 65] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1581,6 +1586,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 64] = [
     (OST_STRUCTURAL_COLUMNS, "StructuralColumn"),
     (OST_STRUCTURAL_FOUNDATION, "StructuralFoundation"),
     (OST_GENERIC_MODEL, "GenericModel"),
+    (OST_STRUCT_CONNECTIONS, "StructuralConnection"),
     (OST_LIGHTING_FIXTURES, "LightingFixture"),
     (OST_DUCT_TERMINAL, "DuctTerminal"),
     (OST_FOOD_SERVICE_EQUIPMENT, "FoodServiceEquipment"),
