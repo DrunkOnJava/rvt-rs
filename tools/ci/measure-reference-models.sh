@@ -18,7 +18,7 @@
 #     IFCOWNERHISTORY lines, which carry the export time, so two builds
 #     that write the same model hash the same;
 #   - schema.txt: the IFC4 schema's findings on the export (C9), its
-#     attribute counts and IfcOpenShell's validation up to 120 MB, and its
+#     attribute counts and IfcOpenShell's validation up to 400 MB, and its
 #     standard property sets against IFC4's definitions (#822); a run whose
 #     scorers leave `schema` out writes none, for a sample as for a model;
 #   - witness-<artifact>.json: the rvt-rs observation committed under
@@ -411,12 +411,15 @@ schema_step() { # dir step limit drop script args...
 # EXPRESS rules up to max_bytes, otherwise marked as skipped, and the standard property sets against IFC4's
 # definitions, fetched once into PSET_DEFINITIONS (#822).
 PSET_DEFINITIONS="${RUNNER_TEMP:-/tmp}/ifc4-pset-definitions.csv"
-schema() { # dir max_bytes
+# The largest export that is validated. It was 120 MB until 0.30.0, whose exports of
+# Autodesk's MEP samples are about 160 MB and went unvalidated.
+SCHEMA_MAX_BYTES=$(( 400 * 1048576 ))
+schema() { # dir
   {
     echo "arity:"
     schema_step "$1" schema-arity 600 '^IFC schema conformance passed\|^  instances checked' \
       "$(dirname "$0")/ifc_schema_arity.py" "$1/model.ifc"
-    if [ "$(stat -c %s "$1/model.ifc")" -le "$2" ]; then
+    if [ "$(stat -c %s "$1/model.ifc")" -le "$SCHEMA_MAX_BYTES" ]; then
       # The validation and the EXPRESS rules read one parse of the file; the
       # rules' summary comes back in a file, to follow the validation's.
       # (validation.jsonl is kept for ports_vs_ifc, which a sample has none of,
@@ -430,7 +433,7 @@ schema() { # dir max_bytes
       cat "$1/schema-rules.part" 2> /dev/null || true
       rm -f "$1/schema-rules.part"
     else
-      echo "validate: skipped, over $(( $2 / 1048576 )) MB"
+      echo "validate: skipped, over $(( SCHEMA_MAX_BYTES / 1048576 )) MB"
     fi
     echo "property sets:"
     schema_step "$1" schema-psets "$STEP_TIMEOUT" '' "$(dirname "$0")/ifc4_property_sets.py" "$1/model.ifc" \
@@ -527,7 +530,7 @@ model_task() { # name rvt ref task
     schema)
       # A writer path only these models reach, such as the office files'
       # thermal transmittance unit (RE-194), is checked here.
-      [ -s "$dir/model.ifc" ] && schema "$dir" 125829120
+      [ -s "$dir/model.ifc" ] && schema "$dir"
       if [ "$ref" != "-" ] && wanted ports_vs_ifc; then
         extra=()
         [ -f "$dir/validation.jsonl" ] && extra=(--validation "$dir/validation.jsonl")
@@ -710,14 +713,14 @@ measure_sample() { # sample
   # C9: the IFC4 schema's view of the export, so a writer path only the
   # samples reach (I-shape profiles and profile set usages on the
   # structural samples) is checked somewhere. Attribute counts on every
-  # export; IfcOpenShell's full validation on exports up to 120 MB, as
+  # export; IfcOpenShell's full validation on exports up to 400 MB, as
   # for a reference model, the rest marked as skipped. A run that names its
   # scorers without `schema` (a probe run, `scorers=none`) skips it, as a
   # reference model does: the EXPRESS rules alone took 170 to 220 s of a large
   # MEP sample and set the length of such a run's longest shard (run
   # 42987216721).
   if [ -s "$dir/model.ifc" ]; then
-    wanted schema && schema "$dir" 125829120
+    wanted schema && schema "$dir"
     grep -v -E '^FILE_NAME\(|IFCOWNERHISTORY' "$dir/model.ifc" | sha256sum | cut -d' ' -f1 > "$dir/ifc.sha256"
     # #1437: every space of the sample's export says what it is.
     wanted space_kinds_vs_ifc && score "$dir/space_kinds_vs_ifc.txt" "$SCORERS/space_kinds_vs_ifc.py" "$dir/model.ifc"
