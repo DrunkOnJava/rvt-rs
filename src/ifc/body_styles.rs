@@ -2,10 +2,9 @@
 //!
 //! Revit's export gives every item of a body an `IfcStyledItem` with the surface style of its
 //! material: on five of its exports that's so on 24,394 of the 25,339 bodies whose element has
-//! one. A viewer reads a body's colour and transparency there. rvt-rs hung the
-//! styles on the materials alone (`IfcMaterialDefinitionRepresentation`), which IFC4 allows
-//! too, and which many viewers don't read, or read without the transparency: glass came out
-//! black in one (#2357).
+//! one. rvt-rs hung the styles on the materials alone (`IfcMaterialDefinitionRepresentation`),
+//! which IFC4 allows too. But that says nothing of a body's parts, and a viewer made with files
+//! of the other form may not look for it.
 //!
 //! An element of one material has it on every item. One drawn from a saved mesh whose faces
 //! name several has its mesh in parts, one for each ([`BodyStyle::Parts`]). And a wall, floor or

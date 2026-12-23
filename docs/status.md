@@ -1620,8 +1620,8 @@ none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
 **RE-589 (2026-12-23)** puts each material's surface style on the body itself in the IFC, as an
-`IfcStyledItem` on every item, as Revit's export does. rvt-rs hung it on the material alone, where
-many viewers don't look: glass came out black in one (#2357). A body drawn from its saved mesh is
+`IfcStyledItem` on every item, as Revit's export does. rvt-rs hung it on the material alone, which
+says nothing of a body's parts, such as a door's pane. A body drawn from its saved mesh is
 written in parts, one for each material its faces name, on every release, and a layered wall, floor
 or ceiling as a solid for each layer. On five projects (three of them local only) STYLESTOTAL bodies
 have exactly the styles of Revit's export, where none had. The GLB draws those parts in their own
