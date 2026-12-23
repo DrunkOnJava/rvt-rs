@@ -1619,6 +1619,14 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-589 (2026-12-23)** puts each material's surface style on the body itself in the IFC, as an
+`IfcStyledItem` on every item, as Revit's export does. rvt-rs hung it on the material alone, where
+many viewers don't look: glass came out black in one (#2357). A body drawn from its saved mesh is
+written in parts, one for each material its faces name, on every release, and a layered wall, floor
+or ceiling as a solid for each layer. On five projects (three of them local only) STYLESTOTAL bodies
+have exactly the styles of Revit's export, where none had. The GLB draws those parts in their own
+materials, too (`reports/element-framing/RE-589-styles-on-bodies.md`).
+
 **RE-582 (2026-12-23)** works `IsExternal` out on Revit 2015 to 2023 as on 2024, where only walls, framing
 and columns had it, and gives walls and floors `LoadBearing` there. On seven saves of five projects
 16,512 of 16,516 values of the first and all 2,136 of the second are those of Revit's own exports. The

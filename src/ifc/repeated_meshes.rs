@@ -6,6 +6,7 @@
 //! the file (#2357). IFC has a form for that, which Revit's own export uses: the mesh is an
 //! `IfcRepresentationMap`, and each element's body an `IfcMappedItem` of it.
 
+use super::body_styles::BodyStyle;
 use super::entities::{BrepTriangle, IfcEntity, SolidShape};
 use std::collections::HashMap;
 use std::collections::hash_map::{DefaultHasher, Entry};
@@ -62,9 +63,11 @@ fn written(feet: f64) -> Option<i64> {
     format!("{whole}{fraction}").parse().ok()
 }
 
-/// A number for the meshes that equal ones share. `None` where a coordinate can't be compared.
-fn fingerprint(meshes: &[Mesh<'_>]) -> Option<u64> {
+/// A number for the meshes and their style that equal ones share. `None` where a coordinate
+/// can't be compared.
+fn fingerprint(meshes: &[Mesh<'_>], style: Option<&BodyStyle>) -> Option<u64> {
     let mut hasher = DefaultHasher::new();
+    style.hash(&mut hasher);
     for (vertices, triangles) in meshes {
         vertices.len().hash(&mut hasher);
         for coordinate in vertices.iter().flatten() {
@@ -94,16 +97,19 @@ fn same(a: &[Mesh<'_>], b: &[Mesh<'_>]) -> bool {
             })
 }
 
-/// The elements whose body is made of meshes that another element's is made of too, each with
-/// the first element that has them, by index.
-pub(super) fn find(entities: &[IfcEntity]) -> HashMap<usize, usize> {
+/// The elements whose body is made of meshes that another element's is made of too, in the same
+/// `styles`, each with the first element that has them, by index.
+pub(super) fn find(
+    entities: &[IfcEntity],
+    styles: &HashMap<usize, BodyStyle>,
+) -> HashMap<usize, usize> {
     let mut first_of: HashMap<u64, usize> = HashMap::new();
     let mut found = HashMap::new();
     for (index, entity) in entities.iter().enumerate() {
         let Some(own) = meshes(entity) else {
             continue;
         };
-        let Some(key) = fingerprint(&own) else {
+        let Some(key) = fingerprint(&own, styles.get(&index)) else {
             continue;
         };
         match first_of.entry(key) {
@@ -112,7 +118,8 @@ pub(super) fn find(entities: &[IfcEntity]) -> HashMap<usize, usize> {
             }
             Entry::Occupied(slot) => {
                 let first = *slot.get();
-                if meshes(&entities[first]).is_some_and(|other| same(&own, &other)) {
+                let alike = styles.get(&first) == styles.get(&index);
+                if alike && meshes(&entities[first]).is_some_and(|other| same(&own, &other)) {
                     found.insert(first, first);
                     found.insert(index, first);
                 }
