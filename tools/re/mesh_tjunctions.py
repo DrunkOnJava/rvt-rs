@@ -26,8 +26,13 @@ TOLERANCE_FEET = 0.003
 
 
 def owner(model, face_set):
-    """The GlobalId and class of the product whose body holds `face_set`."""
-    for representation in model.get_inverse(face_set):
+    """The GlobalId and class of a product whose body holds `face_set`, its own or shared."""
+    holders = list(model.get_inverse(face_set))
+    for representation in list(holders):
+        for source in getattr(representation, "RepresentationMap", None) or ():
+            for item in source.MapUsage or ():
+                holders += model.get_inverse(item)
+    for representation in holders:
         for definition in model.get_inverse(representation):
             for product in model.get_inverse(definition):
                 if hasattr(product, "GlobalId"):
