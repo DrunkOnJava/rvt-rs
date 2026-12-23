@@ -15,17 +15,20 @@ where it is at one height or more and shorter at the others, and wrong
 otherwise. The expected end is the rule of
 `element_record_wall_joins::layer_reaches`, computed here from the same data:
 
-- at a square corner of two layered walls, the layers pair up by function, outer
+- at a square corner of two walls, the layers pair up by function, outer
   shell with outer shell, core with core and inner shell with inner shell; a
   layer of the wall that runs through reaches the outer edge of its partner, and
-  one of the wall that stops, its inner edge;
+  one of the wall that stops, its inner edge. Where no function pairs up the stronger comes
+  first from the outside in, but in the outer shells the softer finish does. A wall of one
+  layer is all core (RE-562);
 - the wall that runs through is the one the record's own join lists first;
 - where the record's step at that end leaves a wall out or, at a corner, joins the body of
   a strong one, the end is read by height (RE-556, `element_record_wall_joins::left_out_ends`): layer by
   layer where one layered wall makes a corner with this one and no strong wall stands,
   elsewhere flat at the near face of the first wall across it that the list has before it
   or, where none of those stands and a wall is left out, of the strong ones, and at the
-  joint where only one that continues it stands. Curtain walls don't count;
+  joint where only one that continues it stands;
+- curtain walls have no part in a join (RE-562);
 - where a wall that continues this one across the joint is listed before the
   walls that cross it, this one ends flat at the joint;
 - where the record joins the two at a mitre, each layer ends on the line from the
@@ -81,15 +84,17 @@ def near(a, b, within=SAME_POINT_FT):
     return math.hypot(a[0] - b[0], a[1] - b[1]) <= within
 
 
-def order(ours, theirs, a, b, first):
+def order(ours, theirs, a, b, first, outside):
     """The layers `a` of one wall and `b` of the other, outside first, in the order the corner takes them:
-    (True, rank) for one of ours, (False, rank) for one of theirs."""
+    (True, rank) for one of ours, (False, rank) for one of theirs. `outside`: whether they're the
+    ones outside the walls' cores, where the softer finish is the outermost (RE-562)."""
     own, other = [(True, i) for i in a], [(False, i) for i in b]
     shared = {ours[i] for i in a} & {theirs[i] for i in b}
     if not shared:
         best_own = min((ours[i] for i in a), default=math.inf)
         best_other = min((theirs[i] for i in b), default=math.inf)
-        return own + other if best_own < best_other else other + own
+        own_first = not b or bool(a) and (best_own < best_other) != outside
+        return own + other if own_first else other + own
     function = min(shared)
 
     def last_run(layers, functions):
@@ -110,9 +115,9 @@ def order(ours, theirs, a, b, first):
     for x, y in zip(shares(own, start_a, end_a), shares(other, start_b, end_b)):
         middle += x + y if first else y + x
     return (
-        order(ours, theirs, a[:start_a], b[:start_b], first)
+        order(ours, theirs, a[:start_a], b[:start_b], first, outside)
         + middle
-        + order(ours, theirs, a[end_a:], b[end_b:], first)
+        + order(ours, theirs, a[end_a:], b[end_b:], first, outside)
     )
 
 
@@ -172,8 +177,8 @@ def corner_rule(wall, other, point, into, through):
         passed = [rank + (0 if through else 1) for rank in range(len(ours))]
     else:
         passed, before = [0] * len(ours), 0
-        for a, b in zip(own, their):
-            for mine, rank in order(ours, theirs, a, b, through):
+        for at, (a, b) in enumerate(zip(own, their)):
+            for mine, rank in order(ours, theirs, a, b, through, at == 0):
                 if mine:
                     passed[rank] = before
                 else:
@@ -190,6 +195,13 @@ def members(wall, point):
     if not wall["native"]:
         return None
     return wall["native"][0 if near(wall["native_start"], point) else 1]
+
+
+def without_curtain_walls(own, joined, curtain):
+    """The walls joined at an end of wall `own` without the curtain walls, which have no part in how the
+    others end (RE-562). Where only the wall itself is left it's no join."""
+    left = [member for member in joined or [] if member[0] not in curtain]
+    return None if joined is None else left if any(i != own for i, _ in left) else []
 
 
 def shared_height(wall, others):
@@ -446,6 +458,8 @@ def main():
     printed = [json.loads(line) for line in open(args[0]) if line.startswith("{")]
     curtain = {row["curtain"] for row in printed if "curtain" in row}
     rows = {row["id"]: row for row in printed if "id" in row}
+    for row in rows.values():
+        row["native"] = row["native"] and [without_curtain_walls(row["id"], end, curtain) for end in row["native"]]
     layered = {str(i) for i, row in rows.items() if len(row["layers"]) > 1 and row["box"]}
     revit = {tag: body[2] for tag, body in meshes(args[1], tags=layered).items()}
     ours = {tag: body[2] for tag, body in meshes(model, tags=layered).items()} if model else {}
