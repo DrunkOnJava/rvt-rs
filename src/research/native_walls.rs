@@ -967,6 +967,42 @@ pub fn native_walls_and_top_joins(
     native_walls_and_top_joins_into(rf, walls, &BTreeSet::new(), &mut WallReads::default())
 }
 
+/// The drawn lines among the elements that the joins of `found` list beside `walls` (RE-562). A
+/// room separation or an area boundary that ends at a wall's joint is in its list too, and has
+/// no part in how the walls end there.
+fn drawn_lines(
+    rf: &mut RevitFile,
+    found: &BTreeMap<u64, (NativeWall, Option<u64>)>,
+    walls: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeSet<u64>> {
+    let listed = found.values().flat_map(|(wall, _)| &wall.joins);
+    let others: BTreeSet<u64> = listed
+        .flatten()
+        .flatten()
+        .map(|(member, _)| *member)
+        .filter(|member| !walls.contains(member))
+        .collect();
+    let mut lines = BTreeSet::new();
+    // No ids would select every record.
+    if others.is_empty() {
+        return Ok(lines);
+    }
+    let options = Options {
+        selected_ids: others,
+        releases: crate::native_document::NATIVE_RELEASES,
+        // Only their class is asked for.
+        graph_classes: Some(BTreeSet::new()),
+        ..Options::default()
+    };
+    extract_graphs(rf, &options, |record| {
+        if record.class_name.as_deref() == Some("CurveElem") {
+            lines.insert(record.identity.element_id);
+        }
+        Ok(())
+    })?;
+    Ok(lines)
+}
+
 /// [`native_walls_and_top_joins`], leaving in `reads` what the same records
 /// give a reader of the walls' types: each of `walls`' type ids, and the
 /// Function of each `BasicWallType` record the read takes besides (#1237);
@@ -1326,9 +1362,18 @@ pub fn native_walls_and_top_joins_into(
     reads.bearing_read.extend(&facts_read);
     reads.top_joined.extend(facts_top_joined);
     reads.top_joins_read.extend(facts_read);
+    // Where this read fails, a join that names a line stays one that isn't read.
+    let lines = drawn_lines(rf, &found, walls).unwrap_or_default();
     let walls = found
         .into_iter()
         .map(|(id, (mut wall, type_id))| {
+            for join in wall.joins.iter_mut().flatten() {
+                join.retain(|(member, _)| !lines.contains(member));
+                // The wall alone is no join.
+                if join.iter().all(|(member, _)| *member == id) {
+                    join.clear();
+                }
+            }
             wall.shells = type_id.and_then(|type_id| types.get(&type_id).copied());
             wall.type_id = type_id;
             (id, wall)

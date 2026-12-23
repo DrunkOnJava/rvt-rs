@@ -522,7 +522,7 @@ pub fn butt_joins(
                 continue;
             }
             let square = cosine.abs() <= PERPENDICULAR_EPS;
-            let layered = wall.layers.len() > 1 && other.layers.len() > 1;
+            let layered = wall.layers.len() > 1;
             // The record's own order comes first: the join lists can be those of an
             // older copy of the wall's data (RE-216). On Snowdon Towers the two agree on
             // all 657 ends that both decide.
@@ -1157,7 +1157,10 @@ pub fn angled_tee_edges(
 /// order (`corner_order`), and each of `wall`'s reaches the partner's layer
 /// boundary that lies after the partner's layers before it.
 ///
-/// `None` unless both walls have several layers and neither is tapered. Without
+/// A partner of one layer is all core, so `wall`'s finish on the outside of the corner runs on
+/// across its end to its far face, and the rest stop as they do at a core (RE-562).
+///
+/// `None` unless `wall` has several layers and neither is tapered. Without
 /// both types' cores only walls whose layers have the same functions in the same
 /// order are read, rank for rank (RE-71). The layers interlock only over the
 /// height the two walls share ([`ButtJoin::stretches`]). With `alike` only walls that
@@ -1170,9 +1173,8 @@ pub fn layer_reaches(
     runs_through: bool,
     alike: bool,
 ) -> Option<Vec<f64>> {
-    let several = 2..=CORNER_LAYERS_MAX;
-    if !several.contains(&wall.layers.len())
-        || !several.contains(&other.layers.len())
+    if !(2..=CORNER_LAYERS_MAX).contains(&wall.layers.len())
+        || !(1..=CORNER_LAYERS_MAX).contains(&other.layers.len())
         || wall.tapered
         || other.tapered
         || (alike
