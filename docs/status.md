@@ -1046,6 +1046,15 @@ stored one, and a 2015 template chains 236 redirects, beyond the old bound of
 family and template files read is unchanged
 (`reports/element-framing/RE-508-family-types-from-records.md`).
 
+**`rvt-elements --all` (2026-12-23, #2468)** lists every element saved in the file, whether or not
+it becomes something in an export, on Revit 2015 to 2027: its ElementId, `UniqueId`, class,
+level, phases, owner and design option. On 49 files of 2015 to 2027 the list has each of the
+1,024,934 elements their `Global/ElemTable` declares, once. All 34,897 elements that Revit's own
+exports of eight projects name in a `Tag` are in it, and on the 34,103 that Revit writes in one
+piece the GlobalId is the one the `UniqueId` gives. An element in a partition over the limits the
+file was opened with is counted in a warning. `elements::saved_elements_lossy` and `_strict` and
+Python's `saved_elements()` give the same.
+
 **RE-207 (2026-10-22)** lists each element's saved parameters in
 `rvt-elements` and Python's `decoded_elements()`, on Revit 2023 to 2027
 files (#35; 2015 to 2022 since RE-281, experimentally). They are read from the element's native record: its typed
