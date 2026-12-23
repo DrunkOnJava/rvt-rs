@@ -80,7 +80,7 @@ use super::mesh_volume::{
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
     partner_ends, partners_the_boxes_missed, prism_along,
 };
-use super::mesh_wall_ends::{self, WallMesh, WallPrism};
+use super::mesh_wall_ends::{self, WallMesh, WallPrism, Written};
 use super::mesh_wall_quantities::{
     OpeningBox, WallFrame, WallMeshQuantities, wall_mesh_quantities,
 };
@@ -1175,7 +1175,7 @@ fn attach_impl(
     // RE-520: where the mesh of each one-layer wall stands it, and the walls an
     // opening is written in.
     let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
-    let opened_walls = opened_hosts(&model.entities);
+    let opening_counts = opening_counts(&model.entities);
     // The height of the box of each wall drawn from its mesh, which its
     // quantities are still held to.
     let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
@@ -1311,18 +1311,24 @@ fn attach_impl(
                 if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
                     wall_quantities.push((*index, found, layers));
                 }
-                let opened = opened_walls.contains(index) && !from_mesh;
+                // RE-584: every opening written in the wall, or that one isn't known.
+                let written = match (opening_counts.get(index), held) {
+                    (None, _) => Written::None,
+                    _ if from_mesh => Written::None,
+                    (Some(count), Some(held)) if held.boxes.len() == *count => {
+                        Written::Boxes(&held.boxes)
+                    }
+                    _ => Written::Unknown,
+                };
                 let read = one_layer
                     .then(|| {
-                        mesh_wall_ends::read(model, *index, primitives, opened, through_left_out)
+                        mesh_wall_ends::read(model, *index, primitives, written, through_left_out)
                     })
                     .flatten();
                 match read {
                     Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
                     // A view-resolved instance leaves the wall's own solid
-                    // whole (#2020), and `read` asks for one closed piece. A
-                    // wall that embeds a curtain wall has its opening written,
-                    // and is never this, unless that one is left out (RE-554).
+                    // whole (#2020), and `read` asks for one closed piece.
                     Some(WallMesh::Other) => {
                         report.candidates += 1;
                         if let Some(height) = wall_body_height(model, *index) {
@@ -3599,26 +3605,33 @@ fn wall_body_height(model: &IfcModel, index: usize) -> Option<f64> {
 /// elevation profile that is cut in the wall's body has no outline left and is no
 /// opening (RE-380).
 pub(super) fn opened_hosts(entities: &[IfcEntity]) -> BTreeSet<usize> {
-    entities
-        .iter()
-        .filter_map(|entity| match entity {
-            IfcEntity::WallProfileOpening { outline_feet, .. }
-            | IfcEntity::WallCutOpening { outline_feet, .. }
-                if outline_feet.is_empty() =>
-            {
-                None
-            }
-            IfcEntity::BuildingElement {
-                host_element_index: Some(host),
-                ..
-            }
-            | IfcEntity::VoidOpening { host, .. }
-            | IfcEntity::WallProfileOpening { host, .. }
-            | IfcEntity::HostedCutOpening { host, .. }
-            | IfcEntity::WallCutOpening { host, .. } => Some(*host),
-            _ => None,
-        })
-        .collect()
+    opening_counts(entities).into_keys().collect()
+}
+
+/// How many openings are written in each element that has any ([`opened_hosts`]).
+fn opening_counts(entities: &[IfcEntity]) -> BTreeMap<usize, usize> {
+    let mut counts = BTreeMap::new();
+    let hosts = entities.iter().filter_map(|entity| match entity {
+        IfcEntity::WallProfileOpening { outline_feet, .. }
+        | IfcEntity::WallCutOpening { outline_feet, .. }
+            if outline_feet.is_empty() =>
+        {
+            None
+        }
+        IfcEntity::BuildingElement {
+            host_element_index: Some(host),
+            ..
+        }
+        | IfcEntity::VoidOpening { host, .. }
+        | IfcEntity::WallProfileOpening { host, .. }
+        | IfcEntity::HostedCutOpening { host, .. }
+        | IfcEntity::WallCutOpening { host, .. } => Some(*host),
+        _ => None,
+    });
+    for host in hosts {
+        *counts.entry(host).or_default() += 1;
+    }
+    counts
 }
 
 /// The walls that embed a curtain wall (`WallEmbedWallGStep`), ElementId to

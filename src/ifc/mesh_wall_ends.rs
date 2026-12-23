@@ -20,11 +20,15 @@
 //! - **Any other mesh** that is not the body drawn (a sloped top, a stepped end,
 //!   a hole nothing explains) is the wall's body, and the wall is drawn from it.
 //!   So is a wall whose body is right but in several pieces, as one cut along a
-//!   sloped roof is: Revit's export writes one mesh. Not where an opening is
-//!   written in the wall for a door, a window or anything else: the mesh has that
-//!   hole already, and the wall would be cut twice. Nor, on Revit 2025 to 2027,
+//!   sloped roof is: Revit's export writes one mesh. Not, on Revit 2025 to 2027,
 //!   where a floor runs into the wall through its whole thickness and out of its
 //!   end ([`cut_through_end`]): Revit 2026's own export leaves that cut out.
+//!
+//! An opening written in the wall, for a door, a window or anything else, is a hole
+//! the mesh has already. Revit's export writes such a wall as that mesh with the
+//! opening beside it (RE-584), and so is it written here, where the mesh holds
+//! nothing of the wall in any of its openings: cutting them again takes nothing.
+//! Where it does hold something the wall keeps the body it has.
 //!
 //! On the eight large BIM4LCA models, Snowdon Towers and Autodesk's `rst_basic`
 //! and `rme_basic` samples saved by Revit 2023, 2024 and 2026, against Revit's
@@ -38,8 +42,9 @@ use super::body_geometry::{Placement, Point2, body_mesh, element_body};
 use super::entities::{IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
 use super::export_content::{
     WALL_BASE_REFUSAL_PROPERTY, WALL_CENTRELINE_BODY_SOURCE, WALL_END_REFUSAL_PROPERTY,
+    WALL_LAYER_JOIN_BODY_SOURCE,
 };
-use super::mesh_wall_quantities::{Triangle, one_piece_volume, oriented};
+use super::mesh_wall_quantities::{OpeningBox, Triangle, one_piece_volume, oriented};
 use super::saved_meshes::{
     BODY_ENDS_SOURCE_PROPERTY, BUILT_WALL_PROPERTIES, SAVED_MESH_BODY_SOURCE,
 };
@@ -112,13 +117,14 @@ struct WallBox {
     half_length: f64,
     half_width: f64,
     height: f64,
+    /// Whether the wall is drawn as this box, not in another plan inside it.
+    boxed: bool,
     /// Whether the box is the body, with nothing cut from it.
     plain: bool,
 }
 
 impl WallBox {
-    /// The box of the wall at `index`, or none for one that is not drawn from
-    /// its line or its record as a box.
+    /// The box of the wall at `index`, one drawn from its line or its record, or none.
     fn of(model: &IfcModel, index: usize) -> Option<WallBox> {
         let IfcEntity::BuildingElement {
             location_feet,
@@ -131,13 +137,19 @@ impl WallBox {
         else {
             return None;
         };
-        let boxed = body.profile_override.is_none()
-            && own.properties.iter().any(|property| {
-                property.name == "BodySource"
-                    && matches!(&property.value, PropertyValue::Text(source)
-                        if source == WALL_BODY_JOIN_TRIMMED
-                            || source == WALL_CENTRELINE_BODY_SOURCE)
-            });
+        let source = own.properties.iter().find_map(|property| {
+            let PropertyValue::Text(source) = &property.value else {
+                return None;
+            };
+            (property.name == "BodySource").then_some(source.as_str())
+        })?;
+        let ends_by_layer = source == WALL_LAYER_JOIN_BODY_SOURCE;
+        if !ends_by_layer
+            && ![WALL_BODY_JOIN_TRIMMED, WALL_CENTRELINE_BODY_SOURCE].contains(&source)
+        {
+            return None;
+        }
+        let boxed = !ends_by_layer && body.profile_override.is_none();
         let along_x = body.width_feet >= body.depth_feet;
         let (length, width) = if along_x {
             (body.width_feet, body.depth_feet)
@@ -147,14 +159,32 @@ impl WallBox {
         let sized = [length, width, body.height_feet]
             .iter()
             .all(|size| size.is_finite() && *size > SAME_FEET);
-        (boxed && sized).then(|| WallBox {
+        sized.then(|| WallBox {
             placement: Placement::new(*location_feet, *rotation_radians),
             along_x,
             half_length: length / 2.0,
             half_width: width / 2.0,
             height: body.height_feet,
-            plain: solid_shape.is_none(),
+            boxed,
+            plain: boxed && solid_shape.is_none(),
         })
+    }
+
+    /// How far `opening` reaches along the wall and above its base.
+    fn reach(&self, opening: &OpeningBox) -> ([f64; 2], [f64; 2]) {
+        let [low, high] = opening.heights;
+        let corners = opening.corners.map(|[x, y]| self.local([x, y, low]));
+        let (from, to) = span(corners.iter().map(|p| p[0]));
+        let base = corners[0][2];
+        ([from, to], [base, base + high - low])
+    }
+
+    /// The volume `opening` takes from the box, through its whole thickness.
+    fn taken(&self, opening: &OpeningBox) -> f64 {
+        let ([from, to], [low, high]) = self.reach(opening);
+        let along = to.min(self.half_length) - from.max(-self.half_length);
+        let up = high.min(self.height) - low.max(0.0);
+        along.max(0.0) * up.max(0.0) * 2.0 * self.half_width
     }
 
     /// A point of the model along the wall, to its left and above its base.
@@ -199,16 +229,26 @@ fn span(values: impl Iterator<Item = f64>) -> (f64, f64) {
     })
 }
 
+/// The openings written in a wall.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Written<'a> {
+    None,
+    /// Every one of them is one of these boxes.
+    Boxes(&'a [OpeningBox]),
+    /// One of them is of another form.
+    Unknown,
+}
+
 /// What the saved mesh `primitives` of the one-layer wall at `index` says of the
 /// body it is drawn as (see the module's documentation): none where the mesh cannot
-/// say, or is that body. `opened` says that an opening is written in the wall,
-/// and `through_left_out` that Revit's export of the file's release leaves out a
+/// say, or is that body. `openings` are those written in the wall, and
+/// `through_left_out` says that Revit's export of the file's release leaves out a
 /// cut that [`cut_through_end`] finds.
 pub(super) fn read(
     model: &IfcModel,
     index: usize,
     primitives: &[Primitive],
-    opened: bool,
+    openings: Written<'_>,
     through_left_out: bool,
 ) -> Option<WallMesh> {
     let wall = WallBox::of(model, index)?;
@@ -225,10 +265,27 @@ pub(super) fn read(
     // The mesh of a wall an opening is written in is less what that takes, so its
     // volume can't show a step in the wall's top or base: where the wall is drawn
     // with one, the mesh's own must be level.
-    let stands = prism(&wall, &triangles).filter(|found| wall.plain || !opened || found.level);
+    let opened = !matches!(openings, Written::None);
+    let stands = prism(&wall, &triangles)
+        .filter(|found| wall.boxed && (wall.plain || !opened || found.level));
     let drawn = |found: &WallPrism| wall.plain && found.is_box(&wall);
     if opened && stands.as_ref().is_none_or(drawn) {
-        return None;
+        let Written::Boxes(boxes) = openings else {
+            return None;
+        };
+        let volume = one_piece_volume(&triangles)?;
+        if let Some(found) = &stands {
+            let taken: f64 = boxes.iter().map(|opening| wall.taken(opening)).sum();
+            if same_volume(found.volume(&wall) - taken, volume)
+                || (through_left_out && cut_through_end(&wall, found, &triangles))
+            {
+                return None;
+            }
+        }
+        return boxes
+            .iter()
+            .all(|opening| is_open(&wall, &triangles, opening))
+            .then_some(WallMesh::Other);
     }
     // Asked once the rest leaves something to say: it costs the most.
     let volume = one_piece_volume(&triangles)?;
@@ -241,6 +298,54 @@ pub(super) fn read(
         Some(found) if through_left_out && cut_through_end(&wall, &found, &triangles) => None,
         _ => (!drawn_as(model, index, &wall, &triangles, volume)).then_some(WallMesh::Other),
     }
+}
+
+/// Whether `triangles`, the mesh of `wall`, hold nothing of it where `opening` is
+/// written: neither of its faces has any area there, but for a rim as wide as two
+/// points may lie apart and be one.
+fn is_open(wall: &WallBox, triangles: &[Triangle], opening: &OpeningBox) -> bool {
+    let (along, up) = wall.reach(opening);
+    let half = wall.half_width;
+    let held: f64 = triangles
+        .iter()
+        .filter(|(a, b, c)| {
+            [-half, half]
+                .iter()
+                .any(|&side| [a, b, c].iter().all(|p| same(p[1], side)))
+        })
+        .map(|triangle| area_within(triangle, along, up))
+        .sum();
+    held <= SAME_FEET * 2.0 * (along[1] - along[0] + up[1] - up[0])
+}
+
+/// The area of `triangle`, one on a face of the wall, within a rectangle of that face.
+fn area_within(triangle: &Triangle, along: [f64; 2], up: [f64; 2]) -> f64 {
+    let mut ring: Vec<[f64; 2]> = [triangle.0, triangle.1, triangle.2]
+        .iter()
+        .map(|p| [p[0], p[2]])
+        .collect();
+    for (axis, [low, high]) in [(0, along), (1, up)] {
+        for (at, way) in [(low, 1.0), (high, -1.0)] {
+            let within = |p: &[f64; 2]| (p[axis] - at) * way >= 0.0;
+            let mut cut = Vec::with_capacity(ring.len() + 1);
+            for (p, q) in ring.iter().zip(ring.iter().cycle().skip(1)) {
+                if within(p) {
+                    cut.push(*p);
+                }
+                if within(p) != within(q) {
+                    let share = (at - p[axis]) / (q[axis] - p[axis]);
+                    cut.push([0, 1].map(|i| p[i] + share * (q[i] - p[i])));
+                }
+            }
+            ring = cut;
+        }
+    }
+    ring.iter()
+        .zip(ring.iter().cycle().skip(1))
+        .map(|(p, q)| p[0] * q[1] - q[0] * p[1])
+        .sum::<f64>()
+        .abs()
+        / 2.0
 }
 
 /// Whether one of the cuts in `triangles`, the mesh of a wall that stands as
@@ -429,7 +534,7 @@ fn prism(wall: &WallBox, triangles: &[Triangle]) -> Option<WallPrism> {
 /// quantities, which the mesh gives already (RE-388).
 pub(super) fn stand(model: &mut IfcModel, found: &[(usize, WallPrism)]) {
     for (index, stands) in found {
-        let Some(wall) = WallBox::of(model, *index) else {
+        let Some(wall) = WallBox::of(model, *index).filter(|wall| wall.boxed) else {
             continue;
         };
         let Some(IfcEntity::BuildingElement {
