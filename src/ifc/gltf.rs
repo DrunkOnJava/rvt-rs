@@ -6,8 +6,9 @@
 //! `location_feet` turned by its `rotation_radians`. A plain rectangular
 //! extrusion shares one unit cube, scaled by its node's matrix; every
 //! other body (a sketched profile, a steel section, a swept or revolved
-//! solid, a brep) has its own mesh. An element with no body gets a node
-//! with no mesh. Each element gets a material drawn from
+//! solid, a brep) has its own mesh, whose positions and indices are in the
+//! binary buffer once however many elements have the same. An element with
+//! no body gets a node with no mesh. Each element gets a material drawn from
 //! `PbrMaterial::from_material_info`, and each material says in its
 //! `extras` whether its colour, and its alpha, are the file's or rvt-rs's
 //! ([`MaterialExtras`]).
@@ -34,7 +35,9 @@ use super::element_meshes::{DrawGeometry, MaterialKey, MeshData, visit_elements}
 use super::pbr::PbrMaterial;
 use super::{IfcModel, MaterialInfo};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{BTreeSet, HashMap};
+use std::hash::{Hash, Hasher};
 
 /// Top-level glTF 2.0 JSON document.
 ///
@@ -408,6 +411,7 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
     // Per-element: a node carrying the entity's identity, with the shared
     // cube or its own mesh, as `visit_elements` lists them.
     let mut scene_nodes: Vec<usize> = Vec::new();
+    let mut meshes = WrittenMeshes::default();
     visit_elements(model, |draw| {
         let extras = || {
             Some(NodeExtras {
@@ -423,10 +427,14 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                 draw.name.to_owned()
             })
         };
+        // The positions' accessor and, but for the unit cube, the indices' view.
         let accessors = match &draw.geometry {
             None => None,
-            Some(DrawGeometry::UnitCube) => Some((0, 1)),
-            Some(DrawGeometry::Mesh(mesh)) => Some(push_mesh(&mut doc, &mut bin, mesh)),
+            Some(DrawGeometry::UnitCube) => Some((0, None)),
+            Some(DrawGeometry::Mesh(mesh)) => {
+                let (position, view) = meshes.push(&mut doc, &mut bin, mesh);
+                Some((position, Some((view, mesh.triangles.len()))))
+            }
         };
         let (mesh, matrix) = match accessors {
             Some((position, indices)) if draw.drawn => {
@@ -436,28 +444,16 @@ pub fn build_gltf(model: &IfcModel) -> (GltfDocument, Vec<u8>) {
                 let mut attributes = std::collections::BTreeMap::new();
                 attributes.insert("POSITION".into(), position);
                 // One primitive per part over the shared positions, each
-                // reading its own span of the body's indices. The first part
-                // reads the body's own index accessor, narrowed to its span,
-                // so that no accessor is left unused.
-                let template = doc.accessors[indices].clone();
+                // reading its own span of the body's indices.
                 let primitives: Vec<Primitive> = draw
                     .parts
                     .iter()
-                    .enumerate()
-                    .map(|(i, part)| {
-                        let accessor_index = match part.span {
-                            None => indices,
-                            Some((first, count)) => {
-                                let mut accessor = template.clone();
-                                accessor.byte_offset = first * 12;
-                                accessor.count = count * 3;
-                                if i == 0 {
-                                    doc.accessors[indices] = accessor;
-                                    indices
-                                } else {
-                                    doc.accessors.push(accessor);
-                                    doc.accessors.len() - 1
-                                }
+                    .map(|part| {
+                        let accessor_index = match indices {
+                            None => 1,
+                            Some((view, triangles)) => {
+                                let span = part.span.unwrap_or((0, triangles));
+                                meshes.indices(&mut doc, view, span)
                             }
                         };
                         Primitive {
@@ -681,60 +677,118 @@ fn opaque_category_material(ifc_type: &str) -> Material {
     )
 }
 
-/// Append `mesh` to the binary buffer as f32 positions and u32 indices,
-/// with a buffer view and an accessor for each. Returns the
-/// `(POSITION, indices)` accessor indices. [`MeshData`] holds only meshes
-/// that can be written: not empty, within `u32` indexing, finite.
-fn push_mesh(doc: &mut GltfDocument, bin: &mut Vec<u8>, mesh: &MeshData) -> (usize, usize) {
-    let (positions, min, max) = (&mesh.positions, mesh.min, mesh.max);
-    let indices: Vec<u8> = mesh
-        .indices()
-        .iter()
-        .flat_map(|i| i.to_le_bytes())
-        .collect();
+/// The meshes in the binary buffer so far. Two elements of one type that stand the same way
+/// have the same mesh, and it's in the buffer once for all of them.
+#[derive(Default)]
+struct WrittenMeshes {
+    /// The meshes by a hash of their numbers.
+    by_hash: HashMap<u64, WrittenMesh>,
+    /// The accessor of each span of indices, by their view, first triangle and triangle count.
+    spans: HashMap<(usize, usize, usize), usize>,
+}
 
-    let position_offset = bin.len();
-    bin.extend_from_slice(&bytemuck_cast_f32(positions));
-    let position_view = doc.buffer_views.len();
-    doc.buffer_views.push(BufferView {
-        buffer: 0,
-        byte_offset: position_offset,
-        byte_length: bin.len() - position_offset,
-        target: Some(34962), // ARRAY_BUFFER
-    });
-    pad_to_4(bin);
-    let index_offset = bin.len();
-    bin.extend_from_slice(&indices);
-    let index_view = doc.buffer_views.len();
-    doc.buffer_views.push(BufferView {
-        buffer: 0,
-        byte_offset: index_offset,
-        byte_length: indices.len(),
-        target: Some(34963), // ELEMENT_ARRAY_BUFFER
-    });
-    pad_to_4(bin);
+/// One mesh in the binary buffer.
+struct WrittenMesh {
+    position: usize,
+    index_view: usize,
+    position_offset: usize,
+    index_offset: usize,
+}
 
-    let position = doc.accessors.len();
-    doc.accessors.push(Accessor {
-        buffer_view: position_view,
-        byte_offset: 0,
-        component_type: 5126, // f32
-        count: mesh.vertex_count(),
-        type_: "VEC3".into(),
-        min: min.to_vec(),
-        max: max.to_vec(),
-    });
-    let index = doc.accessors.len();
-    doc.accessors.push(Accessor {
-        buffer_view: index_view,
-        byte_offset: 0,
-        component_type: 5125, // u32
-        count: mesh.triangles.len() * 3,
-        type_: "SCALAR".into(),
-        min: Vec::new(),
-        max: Vec::new(),
-    });
-    (position, index)
+impl WrittenMeshes {
+    /// `mesh` in the binary buffer as f32 positions and u32 indices, with a buffer view for
+    /// each. Returns the `POSITION` accessor and the view of the indices, those of an equal
+    /// mesh where the buffer has one. [`MeshData`] holds only meshes that can be written: not
+    /// empty, within `u32` indexing, finite.
+    fn push(
+        &mut self,
+        doc: &mut GltfDocument,
+        bin: &mut Vec<u8>,
+        mesh: &MeshData,
+    ) -> (usize, usize) {
+        let positions = bytemuck_cast_f32(&mesh.positions);
+        let indices: Vec<u8> = mesh
+            .indices()
+            .iter()
+            .flat_map(|i| i.to_le_bytes())
+            .collect();
+        let mut hasher = DefaultHasher::new();
+        positions.hash(&mut hasher);
+        indices.hash(&mut hasher);
+        let key = hasher.finish();
+        if let Some(written) = self.by_hash.get(&key) {
+            let holds =
+                |offset: usize, bytes: &[u8]| bin.get(offset..offset + bytes.len()) == Some(bytes);
+            // The two follow each other, so the indices' offset says how long the positions are.
+            if written.index_offset - written.position_offset == positions.len()
+                && doc.buffer_views[written.index_view].byte_length == indices.len()
+                && holds(written.position_offset, &positions)
+                && holds(written.index_offset, &indices)
+            {
+                return (written.position, written.index_view);
+            }
+        }
+
+        let position_offset = bin.len();
+        bin.extend_from_slice(&positions);
+        let position_view = doc.buffer_views.len();
+        doc.buffer_views.push(BufferView {
+            buffer: 0,
+            byte_offset: position_offset,
+            byte_length: positions.len(),
+            target: Some(34962), // ARRAY_BUFFER
+        });
+        pad_to_4(bin);
+        let index_offset = bin.len();
+        bin.extend_from_slice(&indices);
+        let index_view = doc.buffer_views.len();
+        doc.buffer_views.push(BufferView {
+            buffer: 0,
+            byte_offset: index_offset,
+            byte_length: indices.len(),
+            target: Some(34963), // ELEMENT_ARRAY_BUFFER
+        });
+        pad_to_4(bin);
+
+        let position = doc.accessors.len();
+        doc.accessors.push(Accessor {
+            buffer_view: position_view,
+            byte_offset: 0,
+            component_type: 5126, // f32
+            count: mesh.vertex_count(),
+            type_: "VEC3".into(),
+            min: mesh.min.to_vec(),
+            max: mesh.max.to_vec(),
+        });
+        self.by_hash.entry(key).or_insert(WrittenMesh {
+            position,
+            index_view,
+            position_offset,
+            index_offset,
+        });
+        (position, index_view)
+    }
+
+    /// The accessor of `span`, a first triangle and a count, of the indices in `view`.
+    fn indices(
+        &mut self,
+        doc: &mut GltfDocument,
+        view: usize,
+        (first, count): (usize, usize),
+    ) -> usize {
+        *self.spans.entry((view, first, count)).or_insert_with(|| {
+            doc.accessors.push(Accessor {
+                buffer_view: view,
+                byte_offset: first * 12,
+                component_type: 5125, // u32
+                count: count * 3,
+                type_: "SCALAR".into(),
+                min: Vec::new(),
+                max: Vec::new(),
+            });
+            doc.accessors.len() - 1
+        })
+    }
 }
 
 /// Write a GLB (binary glTF) file to `out` given a JSON document
