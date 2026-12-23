@@ -389,6 +389,7 @@ Field kinds:
 
 ```text
 decoded_elements(self) -> list[dict]
+saved_elements(self) -> list[dict]
 element_counts(self) -> dict
 export_diagnostics(self, saved_meshes: bool = True, phase: str | int | None = None, element_provenance: bool = False, export_decisions: bool = False) -> dict
 ```
@@ -403,6 +404,19 @@ cannot be read keeps its elements and raises a `UserWarning`), `provenance`
 (also listed as `rvt.MVP_TYPED_CLASSES`), or `None` for other classes.
 JSON contract: [`decoded-elements.schema.json`](schemas/decoded-elements.schema.json).
 CLI mirror: `rvt-elements file.rvt`.
+
+`saved_elements()` returns every element saved in the file, decoded further or
+not, by ElementId: `id`, `unique_id` (Revit's `UniqueId`), `class_name` and,
+where the element has one, `level_id`, `owner_view_id`, `family_id`,
+`owner_id`, `created_phase_id`, `demolished_phase_id` and `design_option_id`.
+Curtain grid lines, top rails, groups, views and types are among them, so this
+is the list to match a file with another program's by. `class_name` is the
+file's own name for the class (`SWall`, `CurtainGridLine`), which isn't always
+the Revit API's. Revit 2015 to 2027. Where a partition is over the limits the
+file was opened with, a `UserWarning` says how many of the file's elements
+aren't in the list.
+JSON contract: [`all-elements.schema.json`](schemas/all-elements.schema.json).
+CLI mirror: `rvt-elements file.rvt --all`.
 
 `element_counts()` returns `{"total": int, "by_class": {class: count}}`.
 `total` matches

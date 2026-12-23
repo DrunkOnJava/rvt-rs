@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://drunkonjava.github.io/rvt-rs/schemas/all-elements.schema.json",
+  "title": "rvt every saved element JSON",
+  "description": "Every element saved in a file, by ElementId, as rvt-elements --all prints it (elements::saved_elements_lossy). An id the element doesn't have is left out. With --counts the output is element-counts.schema.json, by the classes here.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "unique_id", "class_name"],
+    "properties": {
+      "id": { "type": "integer", "minimum": 0 },
+      "unique_id": { "type": "string", "description": "Revit's UniqueId." },
+      "class_name": { "type": "string", "description": "The class of the element's record, by the file's own name for it (SWall, CurtainGridLine), which isn't always the Revit API's." },
+      "level_id": { "type": "integer", "minimum": 0, "description": "The level it's associated with." },
+      "owner_view_id": { "type": "integer", "minimum": 0, "description": "The view it belongs to, as a dimension or a tag does." },
+      "family_id": { "type": "integer", "minimum": 0, "description": "The loaded family whose own document it's a part of." },
+      "owner_id": { "type": "integer", "minimum": 0, "description": "The element Global/ElemTable gives as its owner: a curtain grid line's wall, a top rail's railing, a flight's stair or the group a member is in." },
+      "created_phase_id": { "type": "integer", "minimum": 0 },
+      "demolished_phase_id": { "type": "integer", "minimum": 0 },
+      "design_option_id": { "type": "integer", "minimum": 0 }
+    }
+  }
+}
