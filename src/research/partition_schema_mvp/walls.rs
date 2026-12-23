@@ -1403,16 +1403,21 @@ pub(super) fn attach_wall_layers(
         let (Some(id), Some(type_id)) = (wall.id, type_of(wall)) else {
             continue;
         };
-        // W6: a wall its partition data gives no orientation takes its
-        // native record's word and flip, which equal the partition data's on
-        // every wall that has both.
-        let orientation = orientations
+        // A wall's word and flip are its native record's. The scan of the partition data finds
+        // them by the eight bytes before them, which can stand earlier in the wall's data too: on
+        // ten walls of a housing project twelve zero bytes follow there, which read as a wall that
+        // leans (RE-566). So it's for a wall without such a record.
+        let scanned = orientations
             .get(&id)
-            .map(|orientation| (orientation.word, orientation.flip))
-            .or_else(|| {
-                let wall = native.get(&u64::from(id))?;
-                Some((u32::try_from(wall.cross_section?).ok()?, wall.flipped?))
-            });
+            .map(|orientation| (orientation.word, orientation.flip));
+        let recorded = native.get(&u64::from(id)).and_then(|wall| {
+            let word = u32::try_from(wall.cross_section?).ok()?;
+            Some((word, wall.flipped?))
+        });
+        if recorded.is_some() && scanned.is_some() && recorded != scanned {
+            rf.forget_value_source(id, "wall_orientation");
+        }
+        let orientation = recorded.or(scanned);
         let (Some(type_layers), Some((word, flip))) = (layers.get(&type_id), orientation) else {
             continue;
         };

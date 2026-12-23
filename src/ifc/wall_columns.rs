@@ -29,6 +29,7 @@ use super::entities::{
 use super::export_content::{
     ELEMENT_RECORD_PROPERTY_SET, WALL_LAYER_JOIN_BODY_SOURCE, WALL_LAYER_JOIN_END_AT_FLOOR,
     WALL_LAYER_JOIN_END_AT_OPENING, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
+    WALL_TOP_COVER_BODY_HEIGHT_SOURCE, WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE,
 };
 use super::opening_voids::{OpeningPrism, Openings, openings_by_host};
 use crate::vector_math::{cross, dot};
@@ -802,9 +803,20 @@ fn take_out(entity: &mut IfcEntity, cutters: &[Cutter]) -> Option<Vec<u32>> {
         parts.swap(0, first);
     }
     match (&parts[..], first) {
-        ([part], Some(_)) if (part.high - body.height_feet).abs() <= 1e-9 => {
+        ([part], Some(_)) => {
+            // Where a floor stepped the wall's top and nothing is left over it, the wall is cut
+            // whole there, and is as high as that.
+            body.height_feet = part.high;
             body.profile_override = Some(closed(&part.ring));
             *solid_shape = None;
+            for property in &mut own.properties {
+                if property.name == "BodyHeightSource"
+                    && matches!(&property.value, PropertyValue::Text(source)
+                        if source == WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE)
+                {
+                    property.value = PropertyValue::Text(WALL_TOP_COVER_BODY_HEIGHT_SOURCE.into());
+                }
+            }
         }
         _ => {
             let items = parts

@@ -855,6 +855,12 @@ fn run_export_steps(
         Ok(None)
     };
 
+    // RE-565: a wall's layers don't go on past a floor that covers its whole end. Before the
+    // saved graphics, whose pass writes a wall's quantities by the height it's drawn with.
+    if super::wall_columns::end_layers_at_floors(&mut model) > 0 {
+        recount_exported(&mut diagnostics, &model);
+    }
+
     let scope = match (options.kind, options.saved_meshes) {
         (ExportKind::Placeholder, _) | (_, SavedMeshChoice::Off) => None,
         (_, SavedMeshChoice::All) => Some(SavedMeshScope::All),

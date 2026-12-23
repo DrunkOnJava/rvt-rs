@@ -1566,6 +1566,17 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-566, RE-567 and RE-568 (2026-12-23)** each remove one cause of wrong wall ends. Ten upright
+walls of the BIM4LCA housing were read as leaning, so they had no line and the joints that list
+them weren't read. At a T joint no layer outside a wall's own core enters the core of the wall it
+stops at, whatever their functions. And where an end's own join lists two walls, a third that
+only ends at the same point has no part in it. On the BIM4LCA models' two buildings 1,008 of
+1,183 different walls have Revit's body in every version they're in, 85 %, where 956 had, and on
+Snowdon Towers (local export) 766 of 1,078, where 745 had. No whole wall is lost
+(`reports/element-framing/RE-566-walls-read-as-leaning.md`,
+`reports/element-framing/RE-567-layers-that-stay-out-of-a-core.md`,
+`reports/element-framing/RE-568-a-wall-that-only-ends-at-a-corner.md`).
+
 **RE-565 (2026-12-23)** reads the ends of layered walls where three or more meet, height by
 height. Of the walls that stand at one height, in the order the record lists them, the first
 two end as if they were alone and every later one stops flat at the earlier ones across it. A
