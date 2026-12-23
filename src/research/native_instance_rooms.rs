@@ -15,7 +15,8 @@ use crate::element_record_plan_profiles::{PlanProfile, inside};
 use crate::graph_value::Fv;
 use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
 use crate::native_json::identifier_i64;
-use crate::native_saved_scene::{GRAPH_VALUES, extract_at_detail};
+use crate::native_saved_mesh::level_faces::{LevelFace, level_faces};
+use crate::native_saved_scene::{GRAPH_VALUES, extract_at_detail, graphics_of};
 use std::collections::{BTreeMap, BTreeSet};
 
 fn options(selected_ids: BTreeSet<u64>, fields: crate::native_document::GraphFields) -> Options {
@@ -241,6 +242,8 @@ pub struct RoomSolid {
 enum Shape {
     /// The triangles of its saved solid.
     Mesh(Vec<[[f64; 3]; 3]>),
+    /// The floors and ceilings of its saved solid, where a wall of it isn't meshed.
+    Levels(Vec<LevelFace>),
     /// Its outline, from the floor to the top.
     Prism(PlanProfile),
 }
@@ -263,6 +266,38 @@ impl RoomSolid {
         })
     }
 
+    /// The solid that has these floors and ceilings.
+    fn of_levels(id: u32, faces: Vec<LevelFace>) -> Self {
+        let mut low = [f64::INFINITY; 3];
+        let mut high = [f64::NEG_INFINITY; 3];
+        for face in &faces {
+            for corner in face.loops.iter().flatten() {
+                let at = [corner[0], corner[1], face.height(*corner)];
+                for axis in 0..3 {
+                    low[axis] = low[axis].min(at[axis]);
+                    high[axis] = high[axis].max(at[axis]);
+                }
+            }
+        }
+        Self {
+            id,
+            uneven: false,
+            shape: Shape::Levels(faces),
+            low,
+            high,
+        }
+    }
+
+    /// Whether it's the mesh of the saved solid.
+    pub fn is_meshed(&self) -> bool {
+        matches!(self.shape, Shape::Mesh(_))
+    }
+
+    /// The solid's extents.
+    pub fn extents(&self) -> ([f64; 3], [f64; 3]) {
+        (self.low, self.high)
+    }
+
     /// Whether the box around the solid holds `point`.
     pub fn box_holds(&self, point: [f64; 3]) -> bool {
         (0..3).all(|axis| (self.low[axis]..=self.high[axis]).contains(&point[axis]))
@@ -272,6 +307,11 @@ impl RoomSolid {
     pub fn work(&self) -> usize {
         match &self.shape {
             Shape::Mesh(triangles) => triangles.len(),
+            Shape::Levels(faces) => faces
+                .iter()
+                .flat_map(|face| &face.loops)
+                .map(Vec::len)
+                .sum(),
             Shape::Prism(outline) => outline.vertex_count(),
         }
     }
@@ -279,9 +319,6 @@ impl RoomSolid {
     /// Whether `point` is less than `near` feet over a floor laid on the room's Level: the first
     /// face of the solid under it, where that isn't as low as the solid goes.
     pub fn is_just_over_a_laid_floor(&self, point: [f64; 3], near: f64) -> bool {
-        let Shape::Mesh(triangles) = &self.shape else {
-            return false;
-        };
         let [x, y, z] = point;
         let height_under = |[a, b, c]: &[[f64; 3]; 3]| {
             let turn = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
@@ -294,10 +331,17 @@ impl RoomSolid {
             let height = u * a[2] + v * b[2] + w * c[2];
             (u >= 0.0 && v >= 0.0 && w >= 0.0 && height <= z).then_some(height)
         };
-        let floor = triangles
-            .iter()
-            .filter_map(height_under)
-            .fold(f64::MIN, f64::max);
+        let floor = match &self.shape {
+            Shape::Mesh(triangles) => triangles
+                .iter()
+                .filter_map(height_under)
+                .fold(f64::MIN, f64::max),
+            Shape::Levels(faces) => faces
+                .iter()
+                .filter_map(|face| face.height_at(point).filter(|height| *height <= z))
+                .fold(f64::MIN, f64::max),
+            Shape::Prism(_) => return false,
+        };
         z - floor < near && floor - self.low[2] > 1e-3
     }
 
@@ -333,6 +377,10 @@ impl RoomSolid {
         };
         match &self.shape {
             Shape::Mesh(triangles) => triangles.iter().filter(|t| crossed(t)).count() % 2 == 1,
+            Shape::Levels(faces) => {
+                let over = |face: &&LevelFace| face.height_at(point).is_some_and(|z| z > point[2]);
+                faces.iter().filter(over).count() % 2 == 1
+            }
             Shape::Prism(outline) => {
                 self.box_holds(point)
                     && (around(&outline.outer_xy, &outline.inner_xy)
@@ -345,8 +393,29 @@ impl RoomSolid {
     }
 }
 
+/// Each of `rooms` by the floors and ceilings of its saved solid ([`level_faces`]), or why it
+/// can't be read so.
+pub fn solids_by_their_levels(
+    rf: &mut RevitFile,
+    rooms: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeMap<u64, Result<RoomSolid, String>>> {
+    if rooms.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let records = graphics_of(rf, rooms.clone(), true)?;
+    let graph = |id: u64| records.get(&id)?.graph.as_ref();
+    let read = |id: u64| -> Result<RoomSolid, String> {
+        let own = graph(id).ok_or("no saved solid")?;
+        let faces = level_faces(own, &graph).map_err(|error| format!("{error:#}"))?;
+        let id = u32::try_from(id).map_err(|error| error.to_string())?;
+        Ok(RoomSolid::of_levels(id, faces))
+    };
+    Ok(rooms.iter().map(|id| (*id, read(*id))).collect())
+}
+
 /// The saved solid of each of `rooms`, the ElementIds of rooms and MEP spaces, in their
-/// order. One with a face that isn't meshed is left out.
+/// order. One with a face that isn't meshed is read by its floors and ceilings
+/// ([`solids_by_their_levels`]), and left out where that can't be done either.
 pub fn room_solids(rf: &mut RevitFile, rooms: &BTreeSet<u64>) -> anyhow::Result<Vec<RoomSolid>> {
     if rooms.is_empty() {
         return Ok(Vec::new());
@@ -388,5 +457,11 @@ pub fn room_solids(rf: &mut RevitFile, rooms: &BTreeSet<u64>) -> anyhow::Result<
             high,
         })
     };
-    Ok(scene.elements.iter().filter_map(solid).collect())
+    let mut solids: Vec<RoomSolid> = scene.elements.iter().filter_map(solid).collect();
+    let meshed: BTreeSet<u64> = solids.iter().map(|solid| u64::from(solid.id)).collect();
+    let others = rooms.difference(&meshed).copied().collect();
+    let others = solids_by_their_levels(rf, &others)?;
+    solids.extend(others.into_values().filter_map(Result::ok));
+    solids.sort_by_key(|solid| solid.id);
+    Ok(solids)
 }

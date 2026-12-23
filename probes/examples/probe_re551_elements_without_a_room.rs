@@ -16,8 +16,10 @@
 //! one, its Level with its elevation, its host with its class and Level, and its group. With
 //! ElementIds it also has the box of what the element draws, and the rooms around its centre.
 //!
-//! With `--rooms` it writes a line for each room and MEP space whose solid isn't read: why, and
-//! whether its outline is. No line says where in the plan an element or a room is.
+//! With `--rooms` it writes a line for each room and MEP space whose solid isn't meshed: why,
+//! whether it's read by its floors and ceilings or why not, and whether its outline is. With
+//! `--check` it asks both readings of each solid that has both about 1,000 points in its box,
+//! and counts where they differ. No line says where in the plan an element or a room is.
 //!
 //! ```text
 //! cargo run --release -p rvt-probes --example probe_re551_elements_without_a_room -- model.rvt
@@ -31,7 +33,9 @@ use rvt::RevitFile;
 use rvt::research::element_record_plan_profiles::plan_profile_from_fields;
 use rvt::research::graph_value::Fv;
 use rvt::research::native_document::{NATIVE_RELEASES, Options, extract_graphs};
-use rvt::research::native_instance_rooms::{RoomSolid, own_points, room_solids};
+use rvt::research::native_instance_rooms::{
+    RoomSolid, own_points, room_solids, solids_by_their_levels,
+};
 use rvt::research::native_saved_scene::{SavedElement, extract_at_detail};
 use rvt::research::partition_level_records::recover_partition_levels;
 use rvt::research::partition_schema_mvp::{
@@ -176,14 +180,43 @@ fn drawn_box(element: &SavedElement) -> Option<[[f64; 3]; 2]> {
     })
 }
 
+/// How the two readings of `meshed` agree on points spread over its box: how many points, on how
+/// many they differ, and on how many of those also a hundredth of a foot to every side.
+fn compared(meshed: &RoomSolid, levels: &RoomSolid) -> [usize; 3] {
+    let (low, high) = meshed.extents();
+    let differ = |point: [f64; 3]| meshed.holds(point) != levels.holds(point);
+    let mut counts = [0; 3];
+    // The multiples of these three numbers spread evenly over a box.
+    let spread = [0.819_172_513, 0.671_043_606, 0.549_700_477];
+    for n in 1..=1000u32 {
+        let point = [0, 1, 2].map(|axis| {
+            let share = (f64::from(n) * spread[axis]).fract();
+            low[axis] + share * (high[axis] - low[axis])
+        });
+        counts[0] += 1;
+        if differ(point) {
+            counts[1] += 1;
+            let beside = (0..6).map(|side| {
+                let mut moved = point;
+                moved[side / 2] += if side % 2 == 0 { 0.01 } else { -0.01 };
+                moved
+            });
+            counts[2] += usize::from(beside.into_iter().all(differ));
+        }
+    }
+    counts
+}
+
 /// A line for each of `rooms`, by ElementId with whether it's a room and its record's heights,
-/// whose solid isn't read: why, and whether its outline is.
+/// whose solid isn't meshed: why, how else it's read, and whether its outline is.
 fn print_unread_rooms(
     rf: &mut RevitFile,
     rooms: &BTreeMap<u32, (bool, Option<[f64; 2]>)>,
     outlined: &BTreeSet<u32>,
 ) -> anyhow::Result<()> {
-    let saved = drawn(rf, rooms.keys().copied().map(u64::from).collect())?;
+    let ids: BTreeSet<u64> = rooms.keys().copied().map(u64::from).collect();
+    let levels = solids_by_their_levels(rf, &ids)?;
+    let saved = drawn(rf, ids)?;
     for (id, (is_room, heights)) in rooms {
         let element = saved.get(&u64::from(*id));
         let mut why: BTreeMap<&str, usize> = BTreeMap::new();
@@ -200,6 +233,10 @@ fn print_unread_rooms(
                 "graphics": element.map(|element| element.status.as_str()), "why": why,
                 "faces": element.map(|element| element.meshes.primitives.len()),
                 "faces without an edge": element.map(|element| element.meshes.unbounded_faces),
+                "by its floors": levels.get(&u64::from(*id)).map(|read| match read {
+                    Ok(_) => "read",
+                    Err(why) => why.as_str(),
+                }),
             })
         );
     }
@@ -210,7 +247,7 @@ fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let Some(path) = args.next() else {
         anyhow::bail!(
-            "usage: probe_re551_elements_without_a_room MODEL.rvt [--elements | --rooms | ElementId ..]"
+            "usage: probe_re551_elements_without_a_room MODEL.rvt [--elements | --rooms | --check | ElementId ..]"
         );
     };
     let rest: Vec<String> = args.collect();
@@ -231,6 +268,36 @@ fn main() -> anyhow::Result<()> {
         .collect();
     let mut solids = room_solids(&mut rf, &is_room.keys().copied().map(u64::from).collect())?;
     let saved: BTreeSet<u32> = solids.iter().map(|solid| solid.id).collect();
+    let meshed: BTreeSet<u32> = solids
+        .iter()
+        .filter(|solid| solid.is_meshed())
+        .map(|solid| solid.id)
+        .collect();
+    if rest.iter().any(|arg| arg == "--check") {
+        let levels =
+            solids_by_their_levels(&mut rf, &meshed.iter().copied().map(u64::from).collect())?;
+        let (mut both, mut points) = (0, [0; 3]);
+        let mut unread: BTreeMap<&str, usize> = BTreeMap::new();
+        for solid in solids.iter().filter(|solid| solid.is_meshed()) {
+            match levels.get(&u64::from(solid.id)) {
+                Some(Ok(by_levels)) => {
+                    both += 1;
+                    let counts = compared(solid, by_levels);
+                    points = [0, 1, 2].map(|n| points[n] + counts[n]);
+                }
+                Some(Err(why)) => *unread.entry(why).or_default() += 1,
+                None => *unread.entry("no record").or_default() += 1,
+            }
+        }
+        println!(
+            "meshed {} also by their floors {both} points {} differ {} and beside too {} unread {unread:?}",
+            meshed.len(),
+            points[0],
+            points[1],
+            points[2]
+        );
+        return Ok(());
+    }
     for room in &decoded.rooms {
         let id = room
             .id
@@ -246,9 +313,10 @@ fn main() -> anyhow::Result<()> {
     let outlined: BTreeSet<u32> = solids.iter().map(|solid| solid.id).collect();
     let outlined: BTreeSet<u32> = outlined.difference(&saved).copied().collect();
     println!(
-        "rooms and spaces {} with a solid {} by their outline {} with neither {}",
+        "rooms and spaces {} with a solid {} of them by its floors {} by their outline {} with neither {}",
         is_room.len(),
         saved.len(),
+        saved.len() - meshed.len(),
         outlined.len(),
         is_room.len() - saved.len() - outlined.len()
     );
@@ -263,7 +331,7 @@ fn main() -> anyhow::Result<()> {
     if rest.iter().any(|arg| arg == "--rooms") {
         let unread = is_room
             .iter()
-            .filter(|(id, _)| !saved.contains(id))
+            .filter(|(id, _)| !meshed.contains(id))
             .map(|(id, room)| (*id, (*room, heights.get(id).copied())))
             .collect();
         return print_unread_rooms(&mut rf, &unread, &outlined);
