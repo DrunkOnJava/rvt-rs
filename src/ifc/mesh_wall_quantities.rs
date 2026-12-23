@@ -346,8 +346,8 @@ fn agreeing_gross(first: &Side, second: &Side) -> Option<f64> {
 /// areas not to be read (RE-569). Revit's exporter adds up the largest vertical face of each solid
 /// it gets for the wall, and there it gets more than one: where a sloped roof takes some layers
 /// further down than the others, and where a door leaves a layer standing in its opening. The
-/// smallest such face on the 6 walls at hand is 20.6 square feet, and on all 134 with a smaller
-/// one than this, from the layers' steps at a joint, Revit's areas are the largest face's.
+/// smallest such face on the 5 walls where it does is 20.6 square feet, and on all 67 walls with
+/// a smaller one than this, a layer's step at a joint, Revit's areas are the largest face's.
 const BETWEEN_SQUARE_FEET: f64 = 10.0;
 
 /// How far apart two parallel faces may lie and be in one plane, feet.

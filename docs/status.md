@@ -1566,6 +1566,15 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-569 (2026-12-23)** finds that the number of layers of a wall's type says which quantities
+Revit's export writes on it. A layered wall has its side areas, gross volume and height, however
+many faces it has, and a wall of one layer that has them has a footprint area too. On the
+BIM4LCA models' two buildings, each in four versions, and Autodesk's `rac_basic` (local export)
+1,112 of Revit's 1,362 footprint areas are written where 342 were, and 3,218 of 3,742 gross side
+areas and gross volumes where 2,942 were, with none different. A layered wall with a large face
+between its two sides is left out, since Revit can add a second solid's area there
+(`reports/element-framing/RE-569-wall-quantities-by-layers.md`).
+
 **RE-566, RE-567 and RE-568 (2026-12-23)** each remove one cause of wrong wall ends. Ten upright
 walls of the BIM4LCA housing were read as leaning, so they had no line and the joints that list
 them weren't read. At a T joint no layer outside a wall's own core enters the core of the wall it

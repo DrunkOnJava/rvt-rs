@@ -2,8 +2,9 @@
 
 **Date:** 2026-12-23
 **Issues:** #1046 (quantities Revit computes from its joined geometry), #1016 (quantities), W7 of [`docs/release-1.0-criteria.md`](../../docs/release-1.0-criteria.md); follows RE-292 (`GrossFootprintArea`), RE-388 (a wall's quantities from its saved mesh), RE-399 (which walls Revit leaves quantities off) and RE-405 (a layered wall's box isn't its solid)
-**Artefacts:** the BIM4LCA housing and office in concrete and in timber, each as built and at permit (Revit 2024, Revit's own IFC4 exports)
-**Status:** Positive. QUANTSTATUS
+**Artefacts:** the BIM4LCA housing and office in concrete and in timber, each as built and at permit, and Autodesk's `rac_basic` and `rst_basic` (all Revit 2024, held to Revit's own IFC4 exports; the exports of the last two are local only)
+**Probe:** `probes/examples/probe_re569_wall_solids.rs`. **Scorers:** `tools/re/wall_solids_vs_ifc.py`, `tools/re/qtos_vs_ifc.py`
+**Status:** Positive. On nine files rvt-rs writes 1,112 of Revit's 1,362 footprint areas, where it wrote 342, and 200 to 280 more of each of a wall's side areas, gross volume and height. None is wrong. QUANTSTATUS
 
 ## 1. The question that was closed
 
@@ -27,20 +28,54 @@ All walls of the eight files that Revit gives quantities and rvt-rs exports, by 
 - **A wall of one layer with the full set has a `GrossFootprintArea`,** however short it is. RE-292 had one exception, 3184170, as long as half its thickness, and took a round bound for it: three times as long as thick. Its type has three layers. 45 different walls of one layer are shorter than that bound and all have the area, one of them half as long as it's thick.
 - **Which walls of one layer have the full set** isn't told by this. RE-388's gate stays for them.
 
-## 3. What rvt-rs writes
+## 3. When the largest face is Revit's
 
-- **On a layered wall** whose saved mesh is closed and in one piece: `NetSideArea`, and where its two sides agree on it `GrossSideArea` and `GrossVolume`, whatever the number of its faces, and the `Height` where the mesh confirms it. A wall whose top is stepped under a floor is left out: 3491311 is one, and it's the only one of the three exceptions whose mesh is closed.
-- **On a wall of one layer** that has the areas: `GrossFootprintArea`, the area of the plan it's drawn from. That plan has to be a rectangle, and the wall's mesh has to be as long and as thick to 0.0002 ft. That leaves out walls 1815837 and 1815844 of the office, as built, which rvt-rs draws 0.2 mm too long, and 1892047 at permit, 20 cm too long.
+revit-ifc's `PropertyUtil.CreateWallBaseQuantities` adds up, over the solids it gets for a wall, the area of each one's largest vertical face, for `NetSideArea`. For `GrossSideArea` it takes the largest area inside the first loop of a vertical face, and `GrossVolume` is that times the wall's width. The saved graphics hold a wall as one `Geometry` object. `probe_re569_wall_solids` prints it with its vertical faces.
+
+Held to `NetSideArea` on the walls of more than one layer, whose saved mesh is closed and in one piece:
+
+| the largest vertical face between the wall's two sides | Revit's area | other | none |
+|---|---:|---:|---:|
+| there is none | 1,888 (727) | 0 | 0 |
+| smaller than 10 square feet | 134 (67) | 0 | 0 |
+| 10 square feet or more | 208 (78) | 5 (4) | 1 (1) |
+
+- **A face between the sides** is a step between two layers. The small ones are at a joint, where one layer goes further than the next (RE-562).
+- **The four that differ** have a layer that's a body of its own for a good part of the wall. On 428588, 428745 and 430859 of `rac_basic` a sloped roof takes some layers further down than the others, and on 1348536 of the timber office a door leaves one standing in its opening. Revit's exporter gets more than one solid there: its area is the largest face's and a second one's (41.67457 and 4.99783 m² on 428745).
+- **`GrossSideArea` is the same area where no vertical face has a hole,** on 1,890 of 1,890 walls that pass. Where one has, it's right on 51, larger on 58 and smaller on 23: the first loop of a face can be the hole's.
+- **On a wall of one layer** RE-388's gate, four vertical faces or fewer, lets one through that has a volume alone: 493612 of `rac_basic`, with a sloped top and a mitred end. 19 walls (6) with a sloped top and square ends have the full set, and so do 21 with a level top and a mitred end.
+
+## 4. What rvt-rs writes
+
+- **On a layered wall** whose saved mesh is closed and in one piece: `NetSideArea`, unless a vertical face of 10 square feet or more lies between its two sides. `GrossSideArea` and `GrossVolume` where besides no vertical face has a hole, and `Height` where the mesh confirms it.
+- **On a wall of one layer** that has the areas: `GrossFootprintArea`, the area of the plan it's drawn from. That plan has to be a rectangle, and the wall's mesh as long and as thick to 0.0002 ft, with the same area at its top or its base. A mitred end is as long as a square one and has less area. One with a sloped top and a mitred end has no areas.
 - RE-292's bound is gone.
+
+Values equal to Revit's on the nine files, before and after, with no different one among them:
+
+| | Revit's | before | after |
+|---|---:|---:|---:|
+| `GrossFootprintArea` | 1,362 | 342 | 1,112 |
+| `GrossSideArea` | 3,742 | 2,942 | 3,218 |
+| `GrossVolume` | 3,742 | 2,942 | 3,218 |
+| `NetSideArea` | 3,742 | 3,041 | 3,295 |
+| `Height` | 3,742 | 2,913 | 3,115 |
+
+493612's areas, which Revit doesn't write, are gone.
 
 QUANTRESULT
 
-## 4. What is left
+## 5. What is left
 
-QUANTLEFT
+- 208 layered walls with a large face between their sides whose areas are Revit's: nothing here tells them from the four that differ.
+- `GrossSideArea` and `GrossVolume` of a layered wall with a hole, and which walls of one layer with more than four faces have the areas.
+- 250 footprint areas: of walls with a mitred end or a plan that's no rectangle, and of walls whose areas aren't written.
+- **`NetVolume` of an open mesh.** The volume a mesh's triangles enclose is Revit's `NetVolume` on 3,868 of the 3,871 walls held to it, open meshes among them, and within 0.01 % on the other three. rvt-rs leaves out the 217 whose mesh doesn't close.
 
 ## Reproduce
 
 ```bash
+cargo run --release -p rvt-probes --example probe_re569_wall_solids -- model.rvt > walls.jsonl
+python3 tools/re/wall_solids_vs_ifc.py -v walls.jsonl revit.ifc
 python3 tools/re/qtos_vs_ifc.py rvt-rs.ifc revit.ifc
 ```
