@@ -69,6 +69,9 @@ pub struct NativeWall {
     /// Whether the record's list of its joins (`VWallDriver.m_controlJoinsSet`) was read.
     /// Where it wasn't, [`Self::joins`] is empty at both ends too.
     pub joins_read: bool,
+    /// Whether its elevation profile was edited: the record builds it from an outline
+    /// (`ExtrusionGStep`), RE-563.
+    pub edited_profile: bool,
     /// The `m_wallJoinType` of the join at the curve's start and at its end:
     /// 0 a butt join, 1 a mitre (RE-322). `None` where no join lists that end
     /// or several do.
@@ -458,74 +461,23 @@ fn location_curve(graph: &crate::native_parameters::ObjectGraph) -> Option<([f64
     line_ends(&graph.objects.get(location_curve_index(graph)?)?.fields)
 }
 
-/// Whether the object at `index` is a `GLine` that only
-/// `WallRunTimeData.m_prevLocLine` names: every pointer to it, and there is at
-/// least one, is that member of a `WallRunTimeData` object (RE-360).
-fn is_previous_location_line(graph: &crate::native_parameters::ObjectGraph, index: usize) -> bool {
-    if graph
-        .objects
-        .get(index)
-        .is_none_or(|object| object.class_name != "GLine")
-    {
-        return false;
-    }
-    let owners: Vec<_> = graph
-        .edges
-        .iter()
-        .filter(|edge| edge.target_object_index == index)
-        .collect();
-    !owners.is_empty()
-        && owners.iter().all(|edge| {
-            graph
-                .objects
-                .get(edge.source_object_index)
-                .is_some_and(|source| {
-                    source.class_name == "WallRunTimeData"
-                        && source
-                            .fields
-                            .pointer("/m_prevLocLine/offset")
-                            .and_then(Fv::as_u64)
-                            == u64::try_from(edge.pointer_offset).ok()
-                })
-        })
-}
-
-/// The plan start and end of a wall's location line from its record: the one
-/// level `GLine` it holds; or, where it holds a second curve that only
-/// `WallRunTimeData.m_prevLocLine` names, the level `GLine` that
-/// `VWallDriver.m_pCrv` names, which Revit 2027's save stores beside it on 18
-/// of `rac_advanced`'s 180 walls (RE-360). A record that holds any other set of
-/// curves is not read.
+/// The plan start and end of a wall's location line from its record: the one level `GLine` it
+/// holds or, where it holds more curves, the one `VWallDriver.m_pCrv` names. Those of an edited
+/// elevation profile are there too (RE-563), and Revit 2027's save stores the line's previous
+/// place beside it (RE-360).
 fn record_line(graph: &crate::native_parameters::ObjectGraph) -> Option<([f64; 2], [f64; 2])> {
-    let curves: Vec<usize> = graph
+    let is_curve = |class: &str| matches!(class, "GLine" | "GArc");
+    let mut curves = graph
         .objects
         .iter()
-        .enumerate()
-        .filter(|(_, object)| matches!(object.class_name.as_str(), "GLine" | "GArc"))
-        .map(|(index, _)| index)
-        .collect();
-    match curves.as_slice() {
-        [only] => {
-            let curve = graph.objects.get(*only)?;
-            (curve.class_name == "GLine")
-                .then(|| line_ends(&curve.fields))
-                .flatten()
-        }
-        [first, second] => {
-            let located = location_curve_index(graph)?;
-            let other = if located == *first {
-                *second
-            } else if located == *second {
-                *first
-            } else {
-                return None;
-            };
-            is_previous_location_line(graph, other)
-                .then(|| line_ends(&graph.objects.get(located)?.fields))
-                .flatten()
-        }
-        _ => None,
+        .filter(|object| is_curve(object.class_name.as_str()));
+    let only = curves.next()?;
+    if curves.next().is_some() {
+        return location_curve(graph);
     }
+    (only.class_name == "GLine")
+        .then(|| line_ends(&only.fields))
+        .flatten()
 }
 
 /// `m_realJoined` of the one `JoinEndGStep` of the curve's start and of its end
@@ -967,6 +919,42 @@ pub fn native_walls_and_top_joins(
     native_walls_and_top_joins_into(rf, walls, &BTreeSet::new(), &mut WallReads::default())
 }
 
+/// The drawn lines among the elements that the joins of `found` list beside `walls` (RE-562). A
+/// room separation or an area boundary that ends at a wall's joint is in its list too, and has
+/// no part in how the walls end there.
+fn drawn_lines(
+    rf: &mut RevitFile,
+    found: &BTreeMap<u64, (NativeWall, Option<u64>)>,
+    walls: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeSet<u64>> {
+    let listed = found.values().flat_map(|(wall, _)| &wall.joins);
+    let others: BTreeSet<u64> = listed
+        .flatten()
+        .flatten()
+        .map(|(member, _)| *member)
+        .filter(|member| !walls.contains(member))
+        .collect();
+    let mut lines = BTreeSet::new();
+    // No ids would select every record.
+    if others.is_empty() {
+        return Ok(lines);
+    }
+    let options = Options {
+        selected_ids: others,
+        releases: crate::native_document::NATIVE_RELEASES,
+        // Only their class is asked for.
+        graph_classes: Some(BTreeSet::new()),
+        ..Options::default()
+    };
+    extract_graphs(rf, &options, |record| {
+        if record.class_name.as_deref() == Some("CurveElem") {
+            lines.insert(record.identity.element_id);
+        }
+        Ok(())
+    })?;
+    Ok(lines)
+}
+
 /// [`native_walls_and_top_joins`], leaving in `reads` what the same records
 /// give a reader of the walls' types: each of `walls`' type ids, and the
 /// Function of each `BasicWallType` record the read takes besides (#1237);
@@ -1247,6 +1235,10 @@ pub fn native_walls_and_top_joins_into(
                 cross_section: root.and_then(|fields| fields.get("m_wallCrossSection")?.as_i64()),
                 joins: [0, 1].map(|end| end_join(id, &controls, end)),
                 joins_read,
+                edited_profile: graph
+                    .objects
+                    .iter()
+                    .any(|object| object.class_name == "ExtrusionGStep"),
                 join_types: [0, 1].map(|end| end_join_type(id, &controls, end)),
                 shells: None,
                 faces: face_offsets(&planes, start, direction),
@@ -1326,9 +1318,14 @@ pub fn native_walls_and_top_joins_into(
     reads.bearing_read.extend(&facts_read);
     reads.top_joined.extend(facts_top_joined);
     reads.top_joins_read.extend(facts_read);
+    // Where this read fails, a join that names a line stays one that isn't read.
+    let lines = drawn_lines(rf, &found, walls).unwrap_or_default();
     let walls = found
         .into_iter()
         .map(|(id, (mut wall, type_id))| {
+            for join in wall.joins.iter_mut().flatten() {
+                join.retain(|(member, _)| !lines.contains(member));
+            }
             wall.shells = type_id.and_then(|type_id| types.get(&type_id).copied());
             wall.type_id = type_id;
             (id, wall)
