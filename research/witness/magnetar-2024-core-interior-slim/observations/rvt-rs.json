@@ -50,7 +50,7 @@
       "IFCPROPERTYSET": 6598,
       "IFCPROPERTYSINGLEVALUE": 28734,
       "IFCQUANTITYAREA": 1253,
-      "IFCQUANTITYLENGTH": 1461,
+      "IFCQUANTITYLENGTH": 1462,
       "IFCQUANTITYVOLUME": 1184,
       "IFCRECTANGLEPROFILEDEF": 753,
       "IFCRELAGGREGATES": 13,
@@ -712,7 +712,7 @@
       ]
     }
   },
-  "observation_hash_sha256": "4f508b75adf1094870a864cbeb8b7a2d3b07b13a85739124a1cfda1a1732d6bc",
+  "observation_hash_sha256": "d5b63dd47a48dc9490ad9ddb2b39176d356bb5458a4e499bec2cdf9eefbdc15d",
   "schema_version": "1.1.0",
   "semantic_surface_covered": [
     "entity_counts",
