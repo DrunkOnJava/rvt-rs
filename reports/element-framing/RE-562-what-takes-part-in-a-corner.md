@@ -4,7 +4,7 @@
 **Issues:** #1194, #408 (walls); follows RE-521 (corners of layered walls) and RE-556 (a wall's own record)
 **Artefacts:** eleven files of five projects: Autodesk's `rac_advanced` (2026) and `rac_basic` (2024), Snowdon Towers Architectural (2024), and the BIM4LCA housing and office, which are two buildings in four versions each. Revit's exports of Autodesk's samples and Snowdon Towers are local only
 **Probe:** `probes/examples/probe_re521_layer_corners.rs`. **Scorer:** `tools/re/wall_layer_corners_vs_ifc.py`
-**Status:** Positive. Over the eleven files 2,816 of 3,310 ends at corners of two walls are Revit's in every layer, where 2,671 were, and 93 more walls are Revit's as a whole. No whole wall is lost. Why Revit leaves some corners plain isn't solved, with a new lead in section 6
+**Status:** Positive. Over the eleven files, eight of which are two buildings, 2,816 of 3,310 ends at corners of two walls are Revit's in every layer, where 2,671 were, and 93 more walls are Revit's as a whole. No whole wall is lost. Why Revit leaves some corners plain isn't solved, with a new lead in section 6
 
 RE-521 reads a corner layer by layer. It left four kinds of corner alone or wrong, for reasons that have nothing to do with the layers. "Right" below is every layer's end within 0.002 ft at five heights, and "cut" is right at one height or more and shorter at the others, where something else cuts the wall too.
 
@@ -21,7 +21,7 @@ That's what RE-521's rule gives if the other wall is taken as all core. The rule
 
 ## 2. A drawn line doesn't
 
-A wall's record lists what is joined at each of its ends. A drawn line that ends at the joint, such as a room separation or an area boundary, is in the list too (`CurveElem`). rvt-rs has no body for it, so it took the whole join as unreadable and the end stayed where an older join list or the wall's box put it. Lines are left out of the lists now. Of the 223 ends that this lets the rule read, 149 are right, 33 cut and 41 wrong. Most of the wrong ones are the office's façade (section 6).
+A wall's record lists what is joined at each of its ends. A drawn line that ends at the joint, such as a room separation or an area boundary, is in the list too (`CurveElem`). rvt-rs has no body for it, so it took the whole join as unreadable and the end stayed where an older join list or the wall's box put it. Lines are left out of the lists now. Of the 223 ends that this lets the rule read, 149 are right, 33 cut and 41 wrong. Thirty of the wrong ones are plain ends (section 6), 25 of them on the concrete office's façade.
 
 ## 3. Neither does a curtain wall
 
@@ -41,6 +41,15 @@ RE-521 orders the layers of the two walls from the outside of the corner in, she
 They're on `rac_advanced` (9), where the rule was found, the BIM4LCA housing (28 in its four files) and Snowdon Towers (2). The one that's wrong is a corner that Revit leaves plain. So on both sides of the core the layers get softer outwards: on the inside of a corner the stronger function comes first, as before.
 
 ## 5. What it gives
+
+All four parts were found on `rac_advanced`. So the check is what the other ten files show:
+
+| part | right | cut | wrong |
+|---|---:|---:|---:|
+| the softer finish outermost (housing and Snowdon Towers) | 30 | 0 | 0 |
+| a wall of one layer | 23 | 7 | 5 |
+| a curtain wall in the join (the office alone) | 27 | 5 | 0 |
+| a drawn line in the join | 131 | 31 | 40 |
 
 Ends at corners of two walls that are Revit's in every layer, and walls that are Revit's as a whole, by box (0.002 ft) and volume (0.1%). RE-563 is in the figures too: it accounts for walls 1302653 and 1475387 of Snowdon Towers.
 
@@ -62,11 +71,13 @@ No wall stops being Revit's as a whole. Each wall counted once, 263 of the housi
 
 Four different ends were right and aren't now: 148769 of `rac_advanced`, 1542256 and 1566551 of the housing, and 1491862 of the timber office. Each was read before by something else and is read by the corner rule now. At all four Revit leaves the corner plain, and the wall goes on above or below the other one.
 
+Of the walls that were wrong as a whole and still are, 31 get nearer to Revit's volume and 27 further. Nine of those are on `rac_advanced`. The six of them that were looked at differ by the notch that Revit 2026's export cuts where a finish passes the other wall's, which rvt-rs doesn't draw (RE-559). The other 18 weren't gone through one by one.
+
 ## 6. What is left: plain corners
 
 Of the 2,978 ends whose layers the rule staggers 66 are plain in Revit's body: the wall that runs through ends flat at the other's far face, or the one that stops ends flat at its near face. RE-521 found nine on Snowdon Towers and nothing that tells them apart. This is what's known now.
 
-- **It belongs to the wall, not the corner.** Of the walls whose two ends the rule staggers 779 are layered at both and 20 plain at both. One is mixed. The wall beside a plain one can be layered. Revit's export writes each layer as a solid of its own, so a plain wall is one whose layers were cut from its whole body.
+- **It belongs to the wall, not the corner.** Of the walls whose two ends the rule staggers 779 are layered at both and 20 plain at both. One is mixed. The wall beside a plain one can be layered. Revit's export writes each layer as a solid of its own on both kinds. A guess is that a plain wall's were cut from its whole body.
 - **The same corner can be either.** Walls 1348462 to 1348464 of the BIM4LCA concrete office are plain at permit and layered as built. The two files have the same walls in the same joins there.
 - **How the wall was built differs.** At permit every one of their window cuts has `WallCutoutGStep.m_bIsTrueBoolean` false, and as built it's true. The step that cleans joins (`WallJoinTweakGStep`) lists fewer edges for each joined wall.
 - **It's a strong sign and not a rule.** Over both files 22 of 55 ends are plain on walls with such a cut, and 9 of 314 on the others. Walls 1348465, 1348535 and 1348538 have only such cuts, and their ends are layered.
