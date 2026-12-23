@@ -836,6 +836,7 @@ fn step_writer_handles_adversarial_model_strings() {
             type_entity_sets: Default::default(),
             material_constituent_sets: Vec::new(),
             opening_cuts: Default::default(),
+            opening_solids: Default::default(),
             body_pieces: Default::default(),
             storey_properties: Default::default(),
             filler_sizes: Default::default(),

@@ -529,6 +529,7 @@ pub fn butt_joins(
             let first = natives
                 .get(&wall.element_id)
                 .filter(|ends| square && layered && !ends.edited_profile)
+                .filter(|ends| !met_elsewhere(ends, slot, wall, other, &lines))
                 .and_then(|ends| listed_first(ends, slot, wall, other, &lines));
             let named = match (names(wall, other), names(other, wall)) {
                 (true, false) => Some(true),
@@ -616,6 +617,40 @@ fn listed_first(
         .iter()
         .any(|(a, b)| (a.element_id, b.element_id) == (first, second));
     (both && ends.join_types[slot] == Some(0)).then_some(first == wall.element_id)
+}
+
+/// Whether the join at `wall`'s end `slot` lists another wall square to it that stands beside
+/// more of its height than `other` does, and only where `other` doesn't. That one decides most
+/// of the end then, and the end isn't read from `other` (RE-562): 1344124 of the BIM4LCA timber
+/// office stops at the wall of the storey above over its top 1.5 ft, and over the 11.3 ft below
+/// runs through the one of its own.
+fn met_elsewhere(
+    ends: &NativeEnds,
+    slot: usize,
+    wall: &WallLine,
+    other: &WallLine,
+    lines: &[&WallLine],
+) -> bool {
+    let shared =
+        |a: &WallLine, b: &WallLine| a.top_feet.min(b.top_feet) - a.base_feet.max(b.base_feet);
+    let run = |line: &WallLine| [line.end[0] - line.start[0], line.end[1] - line.start[1]];
+    let square = |line: &WallLine| {
+        let ([ax, ay], [bx, by]) = (run(wall), run(line));
+        (ax * bx + ay * by).abs() <= PERPENDICULAR_EPS * ax.hypot(ay) * bx.hypot(by)
+    };
+    ends.members[slot].iter().flatten().any(|(id, end)| {
+        *end <= 1
+            && *id != wall.element_id
+            && *id != other.element_id
+            && lines
+                .iter()
+                .find(|line| line.element_id == *id)
+                .is_some_and(|line| {
+                    square(line)
+                        && shared(line, wall) > shared(other, wall)
+                        && shared(line, other) <= JOIN_EPS_FEET
+                })
+    })
 }
 
 /// The two walls that make the corner at `point`, in the order the join's `listed` walls

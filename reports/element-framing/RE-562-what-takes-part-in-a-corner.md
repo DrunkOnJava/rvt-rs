@@ -29,6 +29,8 @@ A curtain wall that ends at the same joint made the join unreadable in the same 
 
 Where a line or a curtain wall is all that's joined, the end is free.
 
+One kind of end isn't read, though its join is: where the join also lists a wall square to it that stands only above or below the other one, and beside more of this wall. That wall decides most of the end then. On the files at hand it's two different ends, both of the timber office. 1344124 stops at the wall of the storey above over its top 1.5 ft, and over the 11.3 ft below it runs through the one of its own storey.
+
 ## 4. The softer finish is outermost
 
 RE-521 orders the layers of the two walls from the outside of the corner in, shell with shell and core with core. Where neither wall has a layer of the other's function there, it put the stronger function first (finish 4 before finish 5). Outside the core it's the other way round:
