@@ -133,6 +133,12 @@ impl Placement {
             self.origin[2] + p[2],
         ]
     }
+
+    /// A point in model coordinates in the element's own.
+    pub(crate) fn local(&self, p: [f64; 3]) -> [f64; 3] {
+        let [x, y, up] = [0, 1, 2].map(|axis| p[axis] - self.origin[axis]);
+        [self.cos * x + self.sin * y, self.cos * y - self.sin * x, up]
+    }
 }
 
 fn same(a: Point2, b: Point2) -> bool {

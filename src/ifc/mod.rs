@@ -102,6 +102,7 @@ mod grids;
 mod left_out;
 mod mesh_beam_ends;
 mod mesh_volume;
+mod mesh_wall_arcs;
 mod mesh_wall_ends;
 mod mesh_wall_quantities;
 mod mesh_wall_tops;

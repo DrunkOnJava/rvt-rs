@@ -80,6 +80,7 @@ use super::mesh_volume::{
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
     partner_ends, partners_the_boxes_missed, prism_along,
 };
+use super::mesh_wall_arcs;
 use super::mesh_wall_ends::{self, WallMesh, WallPrism};
 use super::mesh_wall_quantities::{
     OpeningBox, WallFrame, WallMeshQuantities, wall_mesh_quantities,
@@ -1177,6 +1178,8 @@ fn attach_impl(
     // RE-520: where the mesh of each one-layer wall stands it, and the walls an
     // opening is written in.
     let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
+    // RE-587: the plan of each curved wall of one layer between its mesh's ends.
+    let mut wall_arcs: Vec<(usize, Vec<super::body_geometry::Point2>)> = Vec::new();
     // RE-585: the walls of several layers whose top one plane cuts.
     let mut wall_tops: Vec<(usize, SolidShape)> = Vec::new();
     // RE-522: the walls that give way to a column, which are cut there once this is done.
@@ -1337,6 +1340,8 @@ fn attach_impl(
                         );
                     cut.then_some(WallMesh::Other)
                 } else if one_layer {
+                    let plan = mesh_wall_arcs::read(model, *index, primitives);
+                    wall_arcs.extend(plan.map(|plan| (*index, plan)));
                     let openings = (!from_mesh).then_some(&openings);
                     mesh_wall_ends::read(model, *index, primitives, openings, through_left_out)
                 } else {
@@ -1821,6 +1826,7 @@ fn attach_impl(
     leave_openings_to_mesh(model, &openings_in_mesh);
     mesh_wall_ends::stand(model, &wall_stands);
     mesh_wall_tops::stand(model, wall_tops);
+    mesh_wall_arcs::stand(model, wall_arcs);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
