@@ -1016,6 +1016,7 @@ mod tests {
             hidden: false,
             filtered: false,
             regions: Vec::new(),
+            first_loop_area: None,
         }
     }
 

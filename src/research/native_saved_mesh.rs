@@ -25,6 +25,10 @@ pub struct FaceMesh {
     pub analytic_surface: Option<AnalyticCylinder>,
     #[serde(default)]
     pub trim_uv: Vec<[f64; 2]>,
+    /// The area inside the first loop the file lists for a plane face, square feet: its outline
+    /// as a rule, and on some faces one of its holes (RE-569).
+    #[serde(default)]
+    pub first_loop_area: Option<f64>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnalyticCylinder {
@@ -2881,6 +2885,7 @@ fn plane_face_mesh(
             other => other?,
         };
     let vertex_count = vertices.len();
+    let first_loop_area = loops.first().map(|ring| area(ring).abs() * norm);
     Ok(Some(FaceMesh {
         face_index: fi,
         face_tag: f.fields["m_GInfo"]["m_tag"].as_i64().unwrap_or(-1),
@@ -2892,6 +2897,7 @@ fn plane_face_mesh(
         normals: vec![normal; vertex_count],
         analytic_surface: None,
         trim_uv: Vec::new(),
+        first_loop_area,
     }))
 }
 
@@ -3814,6 +3820,7 @@ fn cylinder_face_with_shared_edges(
             normals,
             analytic_surface,
             trim_uv,
+            first_loop_area: None,
         });
     }
     if !rectangular {
@@ -3854,6 +3861,7 @@ fn cylinder_face_with_shared_edges(
             normals,
             analytic_surface,
             trim_uv,
+            first_loop_area: None,
         });
     }
     let mut vertices = Vec::new();
@@ -3896,6 +3904,7 @@ fn cylinder_face_with_shared_edges(
         normals,
         analytic_surface,
         trim_uv,
+        first_loop_area: None,
     })
 }
 
@@ -4297,6 +4306,10 @@ pub struct Primitive {
     /// where a region's may lie along their edges.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub regions: Vec<Primitive>,
+    /// The area inside the face's first loop, square feet ([`FaceMesh::first_loop_area`]). None
+    /// where it isn't one plane face, or was scaled on its way here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_loop_area: Option<f64>,
 }
 /// The parts that `primitives` are coloured by: the regions of a face that is split into some,
 /// in its place, and every other face itself.
@@ -4495,6 +4508,7 @@ pub(crate) fn graphics_impl<'a>(
                         hidden: selected.hidden,
                         filtered: selected.filtered,
                         regions: Vec::new(),
+                        first_loop_area: m.first_loop_area,
                     }
                 };
                 #[cfg(feature = "unstable-research")]
@@ -4657,6 +4671,7 @@ pub(crate) fn graphics_impl<'a>(
                         hidden: selected.hidden,
                         filtered: selected.filtered,
                         regions: Vec::new(),
+                        first_loop_area: None,
                     });
                     return transform(&mut decoded[0], selected.world_transform);
                 }
@@ -4708,6 +4723,7 @@ pub(crate) fn graphics_impl<'a>(
                     hidden: selected.hidden,
                     filtered: selected.filtered,
                     regions: Vec::new(),
+                    first_loop_area: None,
                 })
             }
             for mesh in &mut decoded {
@@ -4752,6 +4768,9 @@ fn transform(p: &mut Primitive, m: [[f64; 4]; 4]) -> Result<()> {
         det.is_finite() && det.abs() > 1e-12,
         "singular graphics transform"
     );
+    p.first_loop_area = p
+        .first_loop_area
+        .filter(|_| (det.abs() - 1.0).abs() <= 1e-9);
     for v in &mut p.vertices {
         let old = *v;
         *v = std::array::from_fn(|i| m[i][3] + (0..3).map(|j| m[i][j] * old[j]).sum::<f64>());

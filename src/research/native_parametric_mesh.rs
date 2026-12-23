@@ -1691,6 +1691,7 @@ pub(crate) fn face_from_mesh(
         triangles: mesh.triangles,
         analytic_surface: None,
         trim_uv,
+        first_loop_area: None,
     })
 }
 

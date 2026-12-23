@@ -560,6 +560,7 @@ mod tests {
             hidden: false,
             filtered: false,
             regions: Vec::new(),
+            first_loop_area: None,
         }
     }
 
@@ -704,6 +705,7 @@ mod tests {
             hidden: false,
             filtered: false,
             regions: Vec::new(),
+            first_loop_area: None,
         };
         let triangles = oriented(&face).unwrap();
         let net: f64 = triangles.iter().map(area).sum();
