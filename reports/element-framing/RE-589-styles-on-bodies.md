@@ -1,0 +1,66 @@
+# RE-589: every item of a body carries its material's surface style, as in Revit's export
+
+**Date:** 2026-12-23
+**Issues:** #2357 (glass that came out black in a viewer), #2112 (an element with a glass part is drawn in one alpha); follows RE-500, RE-546 and RE-555 (what a saved face names)
+**Reference exports:** Revit's own of the eight BIM4LCA models, two buildings in four versions each (CC BY-SA 4.0). Local only: of Autodesk's Snowdon Towers Architectural 2024, `rac_advanced` 2026 and `rac_basic` 2024
+**Reader:** `src/ifc/body_styles.rs`
+**Scorer:** `tools/re/body_styles_vs_ifc.py`
+**Status:** STYLESSTATUS
+
+## 1. Where a viewer looks for a colour
+
+IFC4 has two places for a colour. An `IfcStyledItem` can point at an item of a body. Or it can hang on a material, in an `IfcMaterialDefinitionRepresentation`, and then it's meant for every element of that material.
+
+Revit's export uses the first alone. On BIM4LCA's housing it has 3,254 styled items, each on an item of a body, and none on a material. rvt-rs used the second alone: 167, one for each material.
+
+Both are valid. But a viewer has to know the second to show anything, and some that do leave out the transparency. A contributor's screenshots (#2357) show what comes of it: glass panels solid black. A glass material can be nearly black: BIM4LCA's window glass is, at 97 % transparent.
+
+And hung on a material, a style says nothing about parts. A door is a frame, a leaf, a handle and a pane, each of its own material, and rvt-rs wrote it as one mesh.
+
+## 2. What Revit styles
+
+On the housing, the office and Snowdon Towers every item of nearly every body is styled, and the names of a body's styles are the names of the element's materials. Those that aren't styled have no material: a faucet "by category".
+
+Openings, spaces, the site and grids carry no style. rvt-rs gives them none.
+
+## 3. An element of one material
+
+It has that material on each item. Elements that share a mesh share it only where they share the style, too: the style is on the mesh's items inside the `IfcRepresentationMap`, as in Revit's exports.
+
+## 4. An element drawn from its saved mesh
+
+Each face of a saved mesh names a render style, and that's the id of a material (RE-500, RE-546). Held to the area under each style in Revit's export, the faces themselves name exactly Revit's styles on 20,188 of the 20,740 such bodies of five projects.
+
+Where they don't, the element's own set of materials decides, which rvt-rs reads separately (RE-525, RE-547):
+
+- a face that names a material the element isn't made of, or names none, takes the opaque one of the element's materials that covers most of it. The office's 66 double doors have faces of plain steel, and Revit's export has their white steel there. A television's screen has the black of its case;
+- where none of the element's materials is on any face, a single one is on all of them;
+- an element whose materials aren't known keeps what its faces name.
+
+With that the names are Revit's on 20,682 of the 20,740.
+
+RE-500 had seen those steel faces and left all opaque faces alone for it. The element's own set wasn't as well known then.
+
+The mesh is written as one `IfcCartesianPointList3D` and an `IfcTriangulatedFaceSet` for each material, so a file hardly grows.
+
+## 5. Layers
+
+A wall, floor or ceiling of several layers that isn't drawn from a mesh is a solid for each layer in Revit's export, on 1,822 of the 1,826 of the five projects. The other four are walls of the office that it writes as one, in the style of their first layer. A layer of no material has no style there. rvt-rs writes it so now, where its body is upright and the layers add up to it. The solids together are the body it had.
+
+A floor or roof of several layers that's drawn from its saved mesh is one item in Revit's export, too, in the style of its top layer: on all 15.
+
+## 6. Measured
+
+STYLESTABLE
+
+## 7. What's left
+
+STYLESLEFT
+
+## Reproduce
+
+```bash
+cargo run --release -p rvt-probes --example probe_export_ifc -- model.rvt rvt-rs.ifc
+python3 tools/re/body_styles_vs_ifc.py rvt-rs.ifc revit.ifc
+cargo run --release -p rvt-probes --example probe_re589_face_areas -- model.rvt
+```
