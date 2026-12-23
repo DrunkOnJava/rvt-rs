@@ -983,7 +983,7 @@ pub struct ExportedModelDiagnostics {
     /// left the mesh partial (RE-224), their digits written as `#` and joined
     /// by `; `, or `not_a_candidate: ` and why the pass did not look at the
     /// element's saved graphics (`whole_drawn_by_its_parts`, `no_location`,
-    /// `no_element_id`, `class_not_in_scope`).
+    /// `no_element_id`, `room_mesh_not_measured`, `class_not_in_scope`).
     #[serde(default)]
     pub saved_mesh_refusals: std::collections::BTreeMap<String, usize>,
     /// Of the exported walls whose base join names a floor, roof or ceiling

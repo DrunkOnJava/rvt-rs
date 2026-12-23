@@ -5755,7 +5755,8 @@ pub const SAVED_MESH_PARTIAL_PREFIX: &str = "partial: ";
 /// The start of the [`SAVED_MESH_REFUSAL_PROPERTY`] of a box body the pass did
 /// not take as a candidate, so that it looked at no saved graphics (#1645):
 /// followed by `whole_drawn_by_its_parts` (a stair or curtain wall whose parts
-/// draw it), `no_location`, `no_element_id` (its Tag is no ElementId) or
+/// draw it), `no_location`, `no_element_id` (its Tag is no ElementId),
+/// `room_mesh_not_measured` (a room, area or MEP space of Revit 2015 to 2022) or
 /// `class_not_in_scope` (a caller asked for the doors and windows only).
 pub const SAVED_MESH_NOT_CANDIDATE_PREFIX: &str = "not_a_candidate: ";
 
