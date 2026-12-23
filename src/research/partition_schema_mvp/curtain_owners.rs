@@ -1,18 +1,23 @@
 //! Curtain panels and mullions by the owner `Global/ElemTable` gives them: a roof of sloped
-//! glazing, or the one curtain wall of several.
+//! glazing or a curtain wall.
 
 use super::*;
 
 /// The system family of a roof of sloped glazing, as an English Revit names it.
 const SLOPED_GLAZING_FAMILY: &str = "Sloped Glazing";
 
-/// Give each panel and mullion that has no whole yet the roof of sloped glazing or the curtain
-/// wall that owns it (RE-571, #2468), as Revit's IFC4 exports do. A door or window set in the
-/// grid in place of a panel is a part too.
+/// Give each panel and mullion the roof of sloped glazing or the curtain wall that owns it
+/// (RE-571, #2468), as Revit's IFC4 exports do. A door or window set in the grid in place of a
+/// panel is a part too.
+///
+/// The owner comes before what [`attach_curtain_walls`] made of the grids, the reference lists
+/// and the record boxes (RE-574): it's Revit's whole for every part of seven projects, where a
+/// panel of a roof can also be inside the box of a curtain wall beside it. A curtain wall that's
+/// itself a panel of another one isn't in Revit's export, and its mullions are the outer one's,
+/// which owns it. A part whose owner is neither keeps the whole it has.
 ///
 /// On Autodesk's `rac_advanced` three such roofs own the 162 panels and mullions that Revit's
-/// export has under them, and no other. A corner mullion that stands on two walls' grids has no
-/// whole from the grids ([`attach_curtain_walls`]), and the owner is the wall Revit picks.
+/// export has under them, and no other.
 ///
 /// Such a roof has no body of its own, so one that no element record draws is added from its own
 /// record.
@@ -28,15 +33,7 @@ pub(super) fn attach_curtain_owners(
     let curtain_part =
         |element: &DecodedElement| CURTAIN_WALL_PART_CLASSES.contains(&element.class.as_str());
     let [doors, windows] = openings;
-    let parts: BTreeSet<u32> = products
-        .iter()
-        .filter(|element| curtain_part(element))
-        .chain(doors.iter())
-        .chain(windows.iter())
-        .filter(|element| !has(element, AGGREGATE_WHOLE_FIELD))
-        .filter_map(|element| element.id)
-        .collect();
-    if !products.iter().any(curtain_part) || parts.is_empty() {
+    if !products.iter().any(curtain_part) {
         return;
     }
     let Ok(table) = crate::elem_table::parse_records(rf) else {
@@ -45,42 +42,52 @@ pub(super) fn attach_curtain_owners(
     let owners: BTreeMap<u32, u32> = table
         .iter()
         .filter_map(|record| Some((record.current_id(), record.owner_id?)))
-        .filter(|(id, _)| parts.contains(id))
         .collect();
+    // A part's owner, and for a panel or mullion that one's own.
+    let above = |element: &DecodedElement| -> Vec<u32> {
+        let owner = element.id.and_then(|id| owners.get(&id).copied());
+        let next = owner
+            .filter(|_| curtain_part(element))
+            .and_then(|id| owners.get(&id).copied());
+        owner.into_iter().chain(next).collect()
+    };
     let curtain_walls: BTreeSet<u32> = walls
         .iter()
         .filter(|wall| wall.class == CURTAIN_WALL_CLASS)
         .filter_map(|wall| wall.id)
         .collect();
-    let candidates: BTreeSet<u64> = owners
-        .values()
+    let candidates: BTreeSet<u64> = products
+        .iter()
+        .filter(|element| curtain_part(element))
+        .chain(doors.iter())
+        .chain(windows.iter())
+        .flat_map(&above)
         .filter(|owner| !curtain_walls.contains(owner))
-        .map(|&owner| u64::from(owner))
+        .map(u64::from)
         .collect();
     let roofs = crate::native_glazed_roofs::glazed_roofs(rf, &candidates).unwrap_or_default();
     let mut glazed: BTreeSet<u32> = BTreeSet::new();
+    let in_roof = |owner: u32| roofs.contains_key(&u64::from(owner));
     for part in products
         .iter_mut()
+        .filter(|element| curtain_part(element))
         .chain(doors.iter_mut())
         .chain(windows.iter_mut())
     {
-        let owner = part
-            .id
-            .filter(|_| !has(part, AGGREGATE_WHOLE_FIELD))
-            .and_then(|id| owners.get(&id).copied());
-        let Some(owner) = owner else {
+        let whole = above(part)
+            .into_iter()
+            .find(|owner| in_roof(*owner) || curtain_walls.contains(owner));
+        let Some(whole) = whole else {
             continue;
         };
-        let in_roof = roofs.contains_key(&u64::from(owner));
-        if !in_roof && !curtain_walls.contains(&owner) {
-            continue;
-        }
+        part.fields
+            .retain(|(name, _)| name != AGGREGATE_WHOLE_FIELD);
         part.fields.push((
             AGGREGATE_WHOLE_FIELD.into(),
-            InstanceField::ElementId { tag: 0, id: owner },
+            InstanceField::ElementId { tag: 0, id: whole },
         ));
-        if in_roof {
-            glazed.insert(owner);
+        if in_roof(whole) {
+            glazed.insert(whole);
         }
     }
     let locale = rf.basic_file_info().ok().and_then(|info| info.locale);

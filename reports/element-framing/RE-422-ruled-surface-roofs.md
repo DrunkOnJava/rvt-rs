@@ -65,7 +65,7 @@ The done-when of #1683 asked for a rule that moves no other element's export. It
 
 Neither is touched here. #1706 holds them, and the done-when of #1683 is met by naming them.
 
-**Since then (2026-12-23).** Both are drawn from their saved meshes, by #2278 and #2280. Against Revit's own IFC4 export of the model:
+**Since then (2026-12-23).** Both are drawn from their saved meshes: 1916596 since #1709 (RE-426), which also cleared the other 24 elements with its diagnostic, and 964559 since #2278 and #2280 together. Against Revit's own IFC4 export of the model:
 
 | roof | volume against Revit's | furthest corner from the other's surface, both ways |
 |---|---:|---:|

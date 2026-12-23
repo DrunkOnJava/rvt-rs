@@ -1583,6 +1583,14 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-569 (2026-12-23)** finds that the number of layers of a wall's type says which quantities
+Revit's export writes on it. A wall of one layer that has its side areas has a footprint area too,
+however short it is. On the reference models 1,194 of Revit's 1,442 footprint areas are equal, where
+386 were, and 3,070 of 3,756 gross side areas and volumes, where 2,957 were. None differs. A
+layered wall has the areas in Revit's Reference View, however many faces it has, and not always in
+its other exports, so one that had none still has none
+(`reports/element-framing/RE-569-wall-quantities-by-layers.md`).
+
 **RE-566, RE-567 and RE-568 (2026-12-23)** each remove one cause of wrong wall ends. Ten upright
 walls of the BIM4LCA housing were read as leaning, so they had no line and the joints that list
 them weren't read. At a T joint no layer outside a wall's own core enters the core of the wall it
@@ -2017,6 +2025,13 @@ exports of the unfiltered Measure run 145 are byte for byte as before; the 2023
 `Pset_CoveringCommon` and `Pset_EnvironmentalImpactIndicators`, and its
 parameter values go from 19,973 to 19,979, as on every save from 2015 to 2022
 (`reports/element-framing/RE-451-lone-names-2023.md`).
+
+**RE-574 (2026-12-23)** puts the owner that `Global/ElemTable` gives a curtain panel or mullion
+before the grids, lists and boxes that rvt-rs read a part's whole from. It's Revit's whole for
+17,504 of 17,593 parts in six projects, and for the other 89, mullions of a wall that's a panel
+itself, the owner's owner is. On nine files of seven projects the exports don't change. On the Revit 2019 project of #2468 the older
+rules put 14 panels of a glazed roof in the curtain wall beside it
+(`reports/element-framing/RE-574-owner-before-grids.md`).
 
 **RE-571 (2026-12-23)** writes a roof of sloped glazing as Revit's export does: an `IfcRoof` with no
 body of its own, and its panels and mullions as its parts. Such a roof's type is a
