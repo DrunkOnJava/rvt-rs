@@ -7,7 +7,7 @@
 
 ## 1. What was missing
 
-Revit 2024's export of `truss-f24.rvt` has 7,428 elements, and rvt-rs wrote 1,936. The 5,512 it didn't write are the bolts and washers of the truss's nodes. rvt-rs said nothing about them: a category it doesn't export is no error of a file.
+Revit 2024's export of `truss-f24.rvt` has 7,428 elements, and rvt-rs wrote 1,936. The 5,512 it didn't write are the bolts and washers of the truss's nodes. The support matrix said that connections aren't exported, but the export and its diagnostics didn't.
 
 All of them are placed instances of `OST_StructConnections` (−2009030), with no container and a volume, so they pass every rule an exported element passes (RE-21). RE-36 had counted 70 of the category on Snowdon Towers Structural in September 2026, when there was no Revit export of it.
 
@@ -22,7 +22,7 @@ The 20 are holders of an embed and its studs, families of their own.
 
 A family instance of the category is an `IfcBuildingElementProxy`, as in both exports. It takes its name, type, Level, material and body as any other family instance does.
 
-**A steel connection is something else.** From Revit 2018 on, a connection placed with Revit's own steel tools is of the same category and another class. No file at hand has one with Revit's export beside it, and revit-ifc has no code of its own for it. So one is counted as `element_record_steel_connection` and not written.
+**A steel connection is something else.** From Revit 2018 on, a connection placed with Revit's own steel tools is of the same category and another class. No file at hand has one with Revit's export beside it, and revit-ifc has no code of its own for it. So one is counted as `element_record_steel_connection` and not written, and so is one whose class isn't read.
 
 ## 3. Whole files
 

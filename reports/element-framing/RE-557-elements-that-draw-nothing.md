@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22
 **Issues:** #2357, #2358 (a contributor's steel project, whose connection assemblies rvt-rs drew as boxes), #1496 (a column and a tank that Revit's export lacks); follows RE-363, which found the same for plumbing fixtures
-**Artefacts:** five files with Revit's own export of each: the contributor's extract of one roof truss (`truss-f24.rvt`, sha256 `cd739084…`, Revit 2024), Autodesk's Snowdon Towers Structural (a 2024 file, exported by Revit 2026), and BIM4LCA's housing in four versions and office in two. The first two, their exports and those of Autodesk's other samples are local only
+**Artefacts:** eight files of four projects with Revit's own export of each: the contributor's extract of one roof truss (`truss-f24.rvt`, sha256 `cd739084…`, Revit 2024), Autodesk's Snowdon Towers Structural (a 2024 file, exported by Revit 2026), and BIM4LCA's housing in four versions and office in two. The first two and their exports are local only, and so are Revit's exports of Autodesk's other samples in §2
 **Probe:** `probes/examples/probe_re557_instance_containers.rs`. **Scorer:** `tools/re/instance_containers_vs_ifc.py`
 **Status:** Positive. Of the family instances whose saved graphics hold no surface and no rendered content, none is in Revit's export on any file measured
 
@@ -22,13 +22,15 @@ Family instances whose saved graphics decode cleanly to no surface, other than d
 
 | file | what they are | how many | in Revit's export |
 |---|---|---:|---:|
-| Snowdon Towers Structural | 91 wall openings, 20 reference columns | 111 | 0 |
-| `truss-f24.rvt` | connection nodes made of other families | 20 | 0 |
-| BIM4LCA housing, four versions | a shower that holds one nested shower | 44 | 0 |
+| Snowdon Towers Structural (local only) | 91 wall openings, 20 reference columns | 111 | 0 |
+| `truss-f24.rvt` (local only) | connection nodes made of other families | 20 | 0 |
+| BIM4LCA housing | a shower that holds one nested shower: the same 11 in each of its four versions | 11 | 0 |
 | BIM4LCA office, timber, at permit | 8 curtain panels, a mullion | 9 | 0 |
 | BIM4LCA office, concrete, at permit | column 1927742 | 1 | 0 |
 
-**Rendered content is the exception.** A tree or a person from Autodesk's render library has no surface in its saved graphics either: it's a `GImposter` with an asset of type 5. Revit's exports write all 181 of these on Snowdon Towers Architectural (127), `rac_advanced` 2026 (33) and `rac_basic` 2024 (21). It also explains the only two instances of RE-363's 31,958 that went against the rule: both are the tree 1365521, on the two terrain files of the BIM4LCA office. A light source is a `GImposter` too, of type 3, and doesn't count.
+That's 152 different elements, and none is in Revit's export.
+
+**Rendered content is the exception.** A tree or a person from Autodesk's render library has no surface in its saved graphics either: it's a `GImposter` with an asset of type 5. Revit's exports write all 181 of these on Snowdon Towers Architectural (127), `rac_advanced` 2026 (33) and `rac_basic` 2024 (21), all three local only. It also explains the only two instances of RE-363's 31,958 that went against the rule: both are the tree 1365521, on the two terrain files of the BIM4LCA office. A light source is a `GImposter` too, of type 3, and doesn't count.
 
 ## 3. What rvt-rs does
 
@@ -38,7 +40,7 @@ What goes with such an element: its property sets, its ports and the openings cu
 
 It needs the saved graphics, which rvt-rs reads by default from Revit 2023 on. On an older file it takes `--saved-meshes`.
 
-WHOLEFILES557
+**Whole files.** Element for element, by ElementId, on twenty files with Revit's own export at hand (BIM4LCA's eight, RE1's architecture and eleven that are local only): no element of Revit's export is lost, and the 152 are gone. BIM4LCA's office now has exactly Revit's elements in all four of its files: 12,666 and 12,711 in concrete, 10,560 and 10,511 in timber. Every opening is still there, with its GlobalId.
 
 ## 4. What is left
 
