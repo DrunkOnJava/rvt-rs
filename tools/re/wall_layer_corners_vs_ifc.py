@@ -30,7 +30,8 @@ otherwise. The expected end is the rule of
   joint where only one that continues it stands;
 - where three walls or more meet end to end and the step does neither, the end is read by
   height too (RE-565): of the walls that stand at a height the first two in the list end as if
-  they were alone, and a later one stops flat at the face of the earlier ones across it;
+  they were alone, and a later one stops flat at the face of the earlier ones across it, or each
+  of its layers at the face of the one on its side where those differ;
 - curtain walls have no part in a join (RE-562);
 - where a wall that continues this one across the joint is listed before the
   walls that cross it, this one ends flat at the joint;
@@ -341,10 +342,24 @@ def in_order(wall, here, own, point, into):
         if pass_unlike(wall, other):
             reaches = [flat] * count
         return reaches, min(reaches) if before else max(reaches)
-    faces = [m[2] for m in before if m[2] is not None]
-    if not faces or max(faces) - min(faces) > SAME_POINT_FT:
+    # Where the earlier walls on its two sides have different faces, each layer stops at the one on its side.
+    left_of = (-into[1], into[0])
+    sides = ([], [])
+    for _, other, face, *_ in before:
+        if face is not None:
+            near_end, far_end = sorted((other["start"], other["end"]), key=lambda end: math.dist(end, point))
+            along = (far_end[0] - near_end[0], far_end[1] - near_end[1])
+            sides[dot(along, left_of) < 0].append(face)
+    if not any(sides) or any(max(faces) - min(faces) > SAME_POINT_FT for faces in sides if faces):
         return None
-    return [min(faces)] * count, min(faces)
+    left, right = (faces[0] if faces else other_faces[0] for faces, other_faces in (sides, sides[::-1]))
+    if abs(left - right) <= SAME_POINT_FT:
+        left = right = min(left, right)
+    edge, reaches = wall["thickness"] / 2, []
+    for width, _ in wall["layers"]:
+        middle, edge = edge - width / 2, edge - width
+        reaches.append(left if middle * dot(wall["exterior"], left_of) > 0 else right)
+    return reaches, min(reaches)
 
 
 def by_height(rows, curtain, wall, slot):

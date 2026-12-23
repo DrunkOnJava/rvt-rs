@@ -2048,11 +2048,13 @@ fn pass_unlike(wall: &WallLine, other: &WallLine) -> bool {
 ///
 /// The first two in that order end as if they were alone, layer by layer where they're square
 /// to each other ([`layer_reaches`]) and flush at the joint where one continues the other. A
-/// later one stops, flat, at the face of the earlier ones that are square to it. A pair that
-/// nothing says is cleaned layer by layer (`pass_unlike`) is flat too, and `unsure`.
+/// later one stops, flat, at the face of the earlier ones that are square to it. Where those on
+/// its two sides have different faces, as two walls in line of different thickness do, each of
+/// its layers stops at the one on its side. A pair that nothing says is cleaned layer by layer
+/// (`pass_unlike`) is flat too, and `unsure`.
 ///
-/// `None` where nothing before a later one is square to it, where those that are have different
-/// faces, or where the first two walls' layers can't be paired up.
+/// `None` where nothing before a later one is square to it, where those on one side of it have
+/// different faces, or where the first two walls' layers can't be paired up.
 fn in_order(wall: &WallLine, here: &[&Met], into: [f64; 2]) -> Option<EndRead> {
     let count = wall.layers.len();
     let before = here.iter().filter(|other| other.before).count();
@@ -2081,18 +2083,46 @@ fn in_order(wall: &WallLine, here: &[&Met], into: [f64; 2]) -> Option<EndRead> {
             unsure,
         });
     }
-    let square: Vec<(f64, u32)> = here
+    // Over 0 for a plan direction to the left of this wall as it runs away from the joint.
+    let side = |[x, y]: [f64; 2]| into[0] * y - into[1] * x;
+    // The face of the earlier walls that run to its left, and of those that run to its right.
+    let mut faces = [None; 2];
+    let mut square = Vec::new();
+    for other in here.iter().filter(|other| other.before) {
+        let Some(face) = other.near_feet else {
+            continue;
+        };
+        let there: &mut Option<f64> = &mut faces[usize::from(side(other.away) < 0.0)];
+        if there.is_some_and(|set| (set - face).abs() > CORNER_AGREE_FEET) {
+            return None;
+        }
+        there.get_or_insert(face);
+        square.push(other.line.element_id);
+    }
+    let [mut left, mut right] = [faces[0].or(faces[1])?, faces[1].or(faces[0])?];
+    if (left - right).abs() <= CORNER_AGREE_FEET {
+        left = left.min(right);
+        right = left;
+    }
+    let mut edge = wall.thickness_feet / 2.0;
+    let reach_feet = wall
+        .layers
         .iter()
-        .filter(|other| other.before)
-        .filter_map(|other| Some((other.near_feet?, other.line.element_id)))
+        .map(|(width, _)| {
+            let middle = edge - width / 2.0;
+            edge -= width;
+            if middle * side(wall.exterior) > 0.0 {
+                left
+            } else {
+                right
+            }
+        })
         .collect();
-    let faces = || square.iter().map(|(face, _)| *face);
-    let (low, high) = (faces().reduce(f64::min)?, faces().reduce(f64::max)?);
-    (high - low <= CORNER_AGREE_FEET).then(|| EndRead {
-        reach_feet: vec![low; count],
+    Some(EndRead {
+        reach_feet,
         through: false,
         partner: match square[..] {
-            [(_, only)] => Some(only),
+            [only] => Some(only),
             _ => None,
         },
         unsure: false,
