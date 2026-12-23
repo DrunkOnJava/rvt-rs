@@ -36,7 +36,26 @@ The opening's body is the solid, as an `IfcTriangulatedFaceSet` with `Closed` tr
 
 ## 3. What it does for walls
 
-WALLS558
+Walls that are Revit's as a whole, by box (0.002 ft) and volume (0.1%):
+
+| file | walls | before | after |
+|---|---:|---:|---:|
+| BIM4LCA housing, concrete, as built | 369 | 270 | 295 |
+| the same, at permit | 345 | 279 | 305 |
+| BIM4LCA housing, timber, as built | 367 | 245 | 260 |
+| the same, at permit | 355 | 234 | 247 |
+| BIM4LCA office, concrete, as built | 607 | 544 | 545 |
+| the same, at permit | 589 | 513 | 518 |
+| BIM4LCA office, timber, as built | 611 | 447 | 450 |
+| the same, at permit | 586 | 436 | 442 |
+| `rac_basic`, 2024 (local only) | 47 | 23 | 23 |
+| Snowdon Towers (local only) | 1,078 | 727 | 727 |
+
+No wall stops being Revit's. Of the housing's 406 different walls 260 are right in every version that has them, where 247 were, and of the office's 777, 564 where 563 were. Most of the office's walls with these windows are drawn from their saved mesh, in which Revit made the cut already.
+
+A wall that Revit writes as a set of faces is compared as written: Revit cut it already. Nine walls of the housing would otherwise count as wrong, since the opening Revit writes for the door `UO-5` slants through the wall while the wall itself is cut straight.
+
+Two walls of `rac_basic` (430064 and 430859) are further from Revit's volume than before, though their openings are now exact. Each has a sliding door that runs into a pocket, and Revit cuts the pocket out of the wall as well. The larger box had made up for part of that.
 
 ## Reproduce
 
