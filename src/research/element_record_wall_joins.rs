@@ -523,13 +523,15 @@ pub fn butt_joins(
             }
             let square = cosine.abs() <= PERPENDICULAR_EPS;
             let layered = wall.layers.len() > 1;
+            let elsewhere = natives
+                .get(&wall.element_id)
+                .is_some_and(|ends| met_elsewhere(ends, slot, wall, other, &lines));
             // The record's own order comes first: the join lists can be those of an
             // older copy of the wall's data (RE-216). On Snowdon Towers the two agree on
             // all 657 ends that both decide.
             let first = natives
                 .get(&wall.element_id)
-                .filter(|ends| square && layered && !ends.edited_profile)
-                .filter(|ends| !met_elsewhere(ends, slot, wall, other, &lines))
+                .filter(|ends| square && layered && !elsewhere && !ends.edited_profile)
                 .and_then(|ends| listed_first(ends, slot, wall, other, &lines));
             let named = match (names(wall, other), names(other, wall)) {
                 (true, false) => Some(true),
@@ -563,9 +565,12 @@ pub fn butt_joins(
             let single = wall.layers.len() == 1 && other.layers.len() == 1;
             // Only a join the native record lists, and whose step leaves no wall
             // out, is cleaned as RE-521 reads it: of the 10 other ends it would
-            // move on the reference models it is right on none.
+            // move on the reference models it is right on none. Nor is an end that
+            // mostly meets another wall (`met_elsewhere`), whatever the join lists say.
             let read = natives.get(&wall.element_id).is_some_and(|ends| {
-                !ends.edited_profile && ends.members[slot].is_some() && ends.omitted[slot].is_none()
+                !(elsewhere || ends.edited_profile)
+                    && ends.members[slot].is_some()
+                    && ends.omitted[slot].is_none()
             });
             let mut layer_reach_feet = layer_reaches(wall, other, point, into, runs_through, !read);
             if let Some(reaches) = layer_reach_feet
