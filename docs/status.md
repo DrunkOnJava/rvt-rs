@@ -2025,6 +2025,13 @@ exports of the unfiltered Measure run 145 are byte for byte as before; the 2023
 parameter values go from 19,973 to 19,979, as on every save from 2015 to 2022
 (`reports/element-framing/RE-451-lone-names-2023.md`).
 
+**RE-579 (2026-12-23)** closes a corner of a saved solid of flat faces, by up to 0.03 mm, where the
+file records it: three planes meet there, one edge ends on that point exactly on both its sides, and
+the solid so closed has no gap. It was behind a switch since #2388. All 23 beams of Autodesk's
+`rac_advanced` that it draws are Revit's body, where a rectangle along their axis was ten times too
+big, and so is one room of the BIM4LCA housing
+(`reports/element-framing/RE-579-planar-corners-by-default.md`).
+
 **RE-574 (2026-12-23)** puts the owner that `Global/ElemTable` gives a curtain panel or mullion
 before the grids, lists and boxes that rvt-rs read a part's whole from. It's Revit's whole for
 17,504 of 17,593 parts in six projects, and for the other 89, mullions of a wall that's a panel
