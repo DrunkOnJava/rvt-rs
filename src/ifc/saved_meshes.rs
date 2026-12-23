@@ -56,6 +56,7 @@
 //! one whose mesh starts at its base.
 
 use super::IfcModel;
+use super::body_geometry::{extrusion_rings, signed_area};
 use super::entities::{
     BrepTriangle, IfcEntity, ProfileDef, Property, PropertySet, PropertyValue, SolidShape,
 };
@@ -1170,7 +1171,7 @@ fn attach_impl(
     // #1801: the height of each column's mesh, whatever its faces.
     let mut column_heights: Vec<(usize, f64)> = Vec::new();
     // RE-388: what the mesh of each wall gives of its quantities.
-    let mut wall_quantities: Vec<(usize, WallMeshQuantities)> = Vec::new();
+    let mut wall_quantities: Vec<(usize, WallMeshQuantities, Option<usize>)> = Vec::new();
     // RE-520: where the mesh of each one-layer wall stands it, and the walls an
     // opening is written in.
     let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
@@ -1179,8 +1180,8 @@ fn attach_impl(
     // quantities are still held to.
     let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
     let release = rf.basic_file_info().map_or(0, |info| info.version);
-    let one_layer_walls = rf
-        .one_layer_walls()
+    let layer_counts = rf
+        .wall_layer_counts()
         .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
         .unwrap_or_default();
     // RE-554: the one-layer walls that hold curtain walls alone and lack the opening of
@@ -1290,7 +1291,8 @@ fn attach_impl(
         let mut mesh_body: Option<[usize; 1]> = None;
         if let Some([index]) = walls.get(&element.identity.element_id).map(Vec::as_slice) {
             let id = u32::try_from(element.identity.element_id).ok();
-            let one_layer = id.is_some_and(|id| one_layer_walls.contains(&id));
+            let layers = id.and_then(|id| layer_counts.get(&id).copied());
+            let one_layer = layers == Some(1);
             let from_mesh = one_layer && id.is_some_and(|id| cuts_left_out.contains(&id));
             let held = wall_openings.get(index);
             let frame = held.map_or(WallFrame { turn: 0.0 }, |held| held.frame);
@@ -1306,7 +1308,7 @@ fn attach_impl(
                 let primitives = &element.meshes.primitives;
                 let based = !no_base_join.contains(&element.identity.element_id);
                 if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
-                    wall_quantities.push((*index, found));
+                    wall_quantities.push((*index, found, layers));
                 }
                 let opened = opened_walls.contains(index) && !from_mesh;
                 let read = one_layer
@@ -3005,9 +3007,13 @@ fn outline_rectangle(outline: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
 ///
 /// `box_heights` gives that height for a wall whose box the mesh has replaced
 /// (RE-520), so that its quantities are those it would have as the box.
+///
+/// A wall of one layer that has the areas has a `GrossFootprintArea` too, its plan's area, and
+/// one with a sloped top and a mitred end has none of them (RE-569). A layered wall's depends on
+/// the kind of export: Revit's Reference View writes none.
 fn add_wall_quantities(
     model: &mut IfcModel,
-    found: &[(usize, WallMeshQuantities)],
+    found: &[(usize, WallMeshQuantities, Option<usize>)],
     box_heights: &BTreeMap<usize, f64>,
 ) {
     if found.is_empty() {
@@ -3021,9 +3027,18 @@ fn add_wall_quantities(
             }
         }
     }
-    for (index, quantities) in found {
+    for (index, quantities, layers) in found {
         let Some(&position) = held.get(index) else {
             continue;
+        };
+        let one_layer = *layers == Some(1);
+        let sides = quantities
+            .sides
+            .filter(|_| !(one_layer && quantities.sloped_and_mitred));
+        let plan_area = if one_layer {
+            confirmed_plan_area(model, *index, quantities)
+        } else {
+            None
         };
         let body_height = box_heights
             .get(index)
@@ -3060,7 +3075,7 @@ fn add_wall_quantities(
         if let Some(height) = body_height {
             if height_agrees == Some(false) {
                 set.properties.retain(|property| property.name != "Height");
-            } else if quantities.sides.is_some() && !has_property(set, "Height") {
+            } else if sides.is_some() && !has_property(set, "Height") {
                 set.properties.push(Property {
                     name: "Height".into(),
                     value: PropertyValue::PositiveLengthFeet(height),
@@ -3088,10 +3103,13 @@ fn add_wall_quantities(
             "NetVolume",
             PropertyValue::VolumeCubicFeet(quantities.net_volume),
         );
-        let Some(sides) = quantities.sides else {
+        let Some(sides) = sides else {
             continue;
         };
         add("NetSideArea", PropertyValue::AreaSquareFeet(sides.net));
+        if let Some(area) = plan_area {
+            add("GrossFootprintArea", PropertyValue::AreaSquareFeet(area));
+        }
         if let Some(gross) = sides.gross {
             add("GrossSideArea", PropertyValue::AreaSquareFeet(gross));
             if let Some(width) = width {
@@ -3099,6 +3117,47 @@ fn add_wall_quantities(
             }
         }
     }
+}
+
+/// How far the length and the thickness of a wall's mesh may lie from those of the plan it's
+/// drawn from, feet, for the plan to be Revit's (RE-569). The mesh's corners are single
+/// precision, which is 6e-5 ft at 1,000 ft; the nearest plan that isn't Revit's is 7.5e-4 ft
+/// longer.
+const PLAN_AGREES_FEET: f64 = 2e-4;
+
+/// The plan area, square feet, of the wall at `index`, where the plan it's drawn from is a
+/// rectangle along its own axes and `mesh` is as long and as thick and has the same area at its
+/// top or its base. A mitred end is as long as a square one and has less.
+fn confirmed_plan_area(model: &IfcModel, index: usize, mesh: &WallMeshQuantities) -> Option<f64> {
+    let IfcEntity::BuildingElement {
+        extrusion: Some(body),
+        ..
+    } = model.entities.get(index)?
+    else {
+        return None;
+    };
+    let (ring, holes) = extrusion_rings(body)?;
+    let range = |axis: fn(&(f64, f64)) -> f64| {
+        let (low, high) = ring
+            .iter()
+            .map(axis)
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), at| {
+                (low.min(at), high.max(at))
+            });
+        high - low
+    };
+    let sides = [range(|p| p.0), range(|p| p.1)];
+    let area = sides[0] * sides[1];
+    let rectangle = holes.is_empty()
+        && area.is_finite()
+        && area > 0.0
+        && (signed_area(&ring).abs() - area).abs() <= 1e-9 * area;
+    let agrees = (mesh.plan_area - area).abs() <= PLAN_AGREES_FEET * (sides[0] + sides[1])
+        && sides
+            .iter()
+            .zip(&mesh.plan_feet)
+            .all(|(side, mesh)| (side - mesh).abs() <= PLAN_AGREES_FEET);
+    (rectangle && agrees).then_some(area)
 }
 
 /// Give each curtain panel of `widths` (an index into the entities and the
