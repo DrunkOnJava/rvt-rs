@@ -994,7 +994,7 @@ pub fn system_family(class: &str, has_layers: bool) -> Option<&'static str> {
 /// system family occurs in them (RE-123). One Revit 2019 file saved in
 /// `CHS` names 2,193 walls 基本墙, 145 floors 楼板 and 9 curtain walls 幕墙
 /// in the Revit API, and the cable trays with fittings of the same owner's
-/// projects 带配件的电缆桥架, as the owner reports (#2397, #2400), with the families of
+/// projects 带配件的电缆桥架, as the owner reports (#2397, #2400, #2468), with the families of
 /// stairs and their parts, railings and pads (#2414). Two of those, 组合楼梯 and 预浇注楼梯,
 /// are not the words of Autodesk's Chinese help, which has 装配楼梯 and 预制楼梯 in its 2018
 /// to 2021 and 2024 editions: the names here are the program's. Every other family, and
@@ -1008,6 +1008,7 @@ pub fn localized_system_family(family: &'static str, locale: Option<&str>) -> &'
         (Some("CHS"), "Basic Wall") => "基本墙",
         (Some("CHS"), "Floor") => "楼板",
         (Some("CHS"), "Curtain Wall") => "幕墙",
+        (Some("CHS"), "Sloped Glazing") => "玻璃斜窗",
         (Some("CHS"), "Cable Tray with Fittings") => "带配件的电缆桥架",
         (Some("CHS"), "Railing") => "栏杆扶手",
         (Some("CHS"), "Pad") => "建筑地坪",
