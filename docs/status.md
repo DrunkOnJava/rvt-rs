@@ -2026,7 +2026,7 @@ parameter values go from 19,973 to 19,979, as on every save from 2015 to 2022
 **RE-574 (2026-12-23)** puts the owner that `Global/ElemTable` gives a curtain panel or mullion
 before the grids, lists and boxes that rvt-rs read a part's whole from. It's Revit's whole for
 17,504 of 17,593 parts in six projects, and for the other 89, mullions of a wall that's a panel
-itself, the owner's owner is. On nine projects the exports don't change. On the Revit 2019 project of #2468 the older
+itself, the owner's owner is. On nine files of seven projects the exports don't change. On the Revit 2019 project of #2468 the older
 rules put 14 panels of a glazed roof in the curtain wall beside it
 (`reports/element-framing/RE-574-owner-before-grids.md`).
 
