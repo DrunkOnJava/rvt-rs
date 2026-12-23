@@ -1979,9 +1979,10 @@ before (`reports/element-framing/RE-519-steel-section-fillets.md`).
 same: seen along the beam its faces cover 99% of the section at each end, and each side is there. A
 cut against a round column leaves slivers in it. On a concrete frame of HWT-25's, all 895 beams with a
 saved mesh have Revit's ends now, 18 of them by this. No file here has one, and the 14 braces of
-`rst_basic` whose open mesh is wrong stay as they are. A sloping hollow section that's cut square is
-drawn from its mesh, too, where it was a solid bar
-(`reports/element-framing/RE-581-open-beam-meshes.md`).
+`rst_basic` whose open mesh is wrong stay as they are. A sloping steel section that's cut square is
+drawn from its mesh, too, where it was a solid bar: two rafters of `rac_advanced`, 8 times too heavy
+before and Revit's now, and twelve round tubes of `rst_advanced` 2019, 4.6 times before and within
+1% now (`reports/element-framing/RE-581-open-beam-meshes.md`).
 
 **RE-517 (2026-12-21)** ends a beam where the mesh Revit saved for it ends, on
 Revit 2023 to 2027 (#1839). Revit cuts a beam back where it joins a column or

@@ -4,7 +4,7 @@
 **Issues:** #1839 (HWT-25's concrete frame CHL, a Revit 2027 save, counts only); follows RE-517 (a beam ends where its saved mesh does)
 **Reference exports:** Revit's own exports of `rst_basic` 2024 and Snowdon Towers Structural 2024 (local only, as in RE-517), of `rac_advanced` 2026 and `rst_advanced` 2019 (local only) and of the BIM4LCA housing and office in concrete and in timber, as built (CC BY-SA 4.0). CHL's stay with HWT-25
 **Scorer:** `tools/re/joined_meshes_vs_ifc.py` on `probes/examples/probe_joined_meshes.rs`
-**Status:** Positive. On CHL all 16 beams it was made for have Revit's ends now, and no beam or wall there is worse. No file here has an open mesh that's whole, so that rule rests on that one project. The rule for sloping steel sections (§4) gives 14 beams of two Autodesk samples Revit's body, and isn't measured on CHL yet.
+**Status:** Positive. On CHL all 16 beams it was made for have Revit's ends now, and no beam or wall there is worse. No file here has an open mesh that's whole, so that rule rests on that one project. The rule for sloping steel sections (§4) gives two rafters of an Autodesk sample Revit's body and twelve tubes of another one within 1 % of its volume, and isn't measured on CHL yet.
 
 ## 1. What was left of RE-517
 

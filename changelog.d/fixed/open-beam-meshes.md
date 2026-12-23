@@ -4,4 +4,5 @@
   sides. On a concrete frame of @HWT-25's, all 895 beams with a saved mesh end where Revit's do.
 - **A sloping steel section that's cut square is no solid bar any more (RE-581) (#1839).** A level one was drawn from
   Revit's mesh already. On Autodesk's samples two wide-flange rafters had 8 times Revit's volume and twelve round tubes
-  4.6 times, and all have Revit's now. Found by @HWT-25 on rectangular tubes.
+  4.6 times. The rafters have Revit's now, and the tubes are within 1 % of it. Found by @HWT-25 on rectangular
+  tubes.
