@@ -1,11 +1,8 @@
 //! Whether a point is in a saved solid, from its floors and ceilings alone (RE-551).
 //!
 //! A line straight up from a point in a solid leaves it through one more of them than it enters
-//! by, and never crosses an upright wall. So a room is read here though one of its walls can't
-//! be meshed, and though the edges around a face don't quite meet.
-//!
-//! What isn't read is noticed: over a closed solid the faces that look up cover as much plan as
-//! those that look down.
+//! by, and so does one straight down. Neither crosses an upright wall. So a room is read here
+//! though one of its walls can't be meshed, and though the edges around a face don't quite meet.
 
 use super::{
     EdgeSide, PLANAR_FACE_POINT_BUDGET, PointerIndex, face_loops, inside, point,
@@ -19,10 +16,8 @@ type Xyz = [f64; 3];
 /// The widest gap between two edges of a loop that is closed, feet: 3 mm.
 const GAP_FEET: f64 = 0.01;
 
-/// How much of the plan the faces that look up and those that look down may differ by.
-const PLAN_SHARE: f64 = 1e-3;
-
-/// A plane this near to upright, by the height of its unit normal, isn't crossed.
+/// A plane this near to upright, by the height of its unit normal, isn't crossed. Neither is a
+/// cylinder whose axis is as near to it.
 const UPRIGHT: f64 = 1e-6;
 
 /// The most points the faces of one solid may hold.
@@ -38,21 +33,39 @@ pub(crate) struct LevelFace {
 }
 
 impl LevelFace {
-    /// The face's height at the plan place of `at`, where the face is over or under it.
-    pub(crate) fn height_at(&self, at: Xyz) -> Option<f64> {
-        let plan = [at[0], at[1]];
-        let held = self.loops.iter().filter(|ring| inside(plan, ring)).count() % 2 == 1;
-        held.then(|| self.height([at[0], at[1]]))
-    }
-
     /// The height of the face's plane at a plan point.
     pub(crate) fn height(&self, [x, y]: [f64; 2]) -> f64 {
         self.slope[0] * x + self.slope[1] * y + self.slope[2]
     }
+
+    /// The face's height over or under `at`, where it is over or under it.
+    pub(crate) fn height_at(&self, [x, y, _]: Xyz) -> Option<f64> {
+        let around = self.loops.iter().filter(|ring| inside([x, y], ring));
+        (around.count() % 2 == 1).then(|| self.height([x, y]))
+    }
+}
+
+/// Whether the solid that has these `faces` holds `at`. Where an odd number of them is over it
+/// but not under it, or the other way round, one is missing, and it isn't known to.
+pub(crate) fn holds(faces: &[LevelFace], at: Xyz) -> bool {
+    let heights = faces.iter().filter_map(|face| face.height_at(at));
+    let (mut over, mut under) = (0usize, 0usize);
+    for height in heights {
+        if height > at[2] {
+            over += 1;
+        } else {
+            under += 1;
+        }
+    }
+    over % 2 == 1 && under % 2 == 1
+}
+
+fn length(v: Xyz) -> f64 {
+    v.iter().map(|x| x * x).sum::<f64>().sqrt()
 }
 
 fn apart(a: Xyz, b: Xyz) -> f64 {
-    (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f64>().sqrt()
+    length(std::array::from_fn(|k| a[k] - b[k]))
 }
 
 /// The loop its edges make, each joined at its nearer end, and the widest gap between two. Of
@@ -83,22 +96,9 @@ fn joined(edges: &[Vec<Xyz>]) -> Option<(Vec<Xyz>, f64)> {
         .min_by(|a, b| a.1.total_cmp(&b.1))
 }
 
-/// Twice the signed area of a plan loop.
-fn doubled_area(ring: &[[f64; 2]]) -> f64 {
-    let Some(&[x0, y0]) = ring.first() else {
-        return 0.0;
-    };
-    let turned = |pair: &[[f64; 2]]| match pair {
-        [[ax, ay], [bx, by]] => (ax - x0) * (by - y0) - (bx - x0) * (ay - y0),
-        _ => 0.0,
-    };
-    ring.windows(2).map(turned).sum()
-}
-
 /// The faces of the solid that `graph` draws which aren't upright, in model feet.
 ///
-/// An error where the solid has something else than planes and upright walls, where its loops
-/// leave a gap over [`GAP_FEET`], or where it isn't closed over its plan.
+/// An error where one of them isn't a plane, or where its edges leave a gap over [`GAP_FEET`].
 pub(crate) fn level_faces<'a>(
     graph: &'a ObjectGraph,
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
@@ -109,7 +109,7 @@ pub(crate) fn level_faces<'a>(
     if let Some(first) = selection.diagnostics.first() {
         bail!("{}", first.message);
     }
-    let (mut faces, mut up, mut down) = (Vec::new(), 0.0f64, 0.0f64);
+    let mut faces = Vec::new();
     let mut points = 0usize;
     for selected in &selection.selected {
         let owner = match selected.source_owner_id {
@@ -127,22 +127,31 @@ pub(crate) fn level_faces<'a>(
             solid.class_name
         );
         let m = selected.world_transform;
-        let turned =
-            |v: Xyz| -> Xyz { std::array::from_fn(|i| (0..3).map(|j| m[i][j] * v[j]).sum()) };
+        let turned = |v: Xyz| -> Xyz {
+            std::array::from_fn(|i| m[i][0] * v[0] + m[i][1] * v[1] + m[i][2] * v[2])
+        };
         let listed = solid.fields["m_pFaces"].as_array().context("no faces")?;
         for pointer in listed {
             let face = index
                 .resolve(selected.object_index, pointer)?
                 .context("a face is missing")?;
-            let fields = &owner.objects[face].fields;
             let surface = index
-                .resolve(face, &fields["m_pSurf"])?
+                .resolve(face, &owner.objects[face].fields["m_pSurf"])?
                 .context("a face without a surface")?;
             let surface = &owner.objects[surface];
-            if surface.class_name != "Plane" {
-                // Upright as a rule. Where it isn't, the plan it covers is missing below.
+            if surface.class_name == "CylSurf" {
+                let axis = turned(point::<3>(&surface.fields["m_zVec"])?);
+                ensure!(
+                    axis[0].hypot(axis[1]) <= UPRIGHT * length(axis),
+                    "a cylinder on its side"
+                );
                 continue;
             }
+            ensure!(
+                surface.class_name == "Plane",
+                "a {} face",
+                surface.class_name
+            );
             let origin = turned(point::<3>(&surface.fields["m_origin"])?);
             let origin: Xyz = std::array::from_fn(|i| origin[i] + m[i][3]);
             let x = turned(point::<3>(&surface.fields["m_xVec"])?);
@@ -152,21 +161,16 @@ pub(crate) fn level_faces<'a>(
                 x[2] * y[0] - x[0] * y[2],
                 x[0] * y[1] - x[1] * y[0],
             ];
-            let size = apart(normal, [0.0; 3]);
+            let size = length(normal);
             ensure!(size.is_finite() && size > 1e-12, "a plane without a normal");
             if normal[2].abs() <= UPRIGHT * size {
                 continue;
             }
-            let slope = [-normal[0] / normal[2], -normal[1] / normal[2]];
+            let [a, b] = [-normal[0] / normal[2], -normal[1] / normal[2]];
             let mut read = LevelFace {
-                slope: [
-                    slope[0],
-                    slope[1],
-                    origin[2] - slope[0] * origin[0] - slope[1] * origin[1],
-                ],
+                slope: [a, b, origin[2] - a * origin[0] - b * origin[1]],
                 loops: Vec::new(),
             };
-            let mut areas = Vec::new();
             for ring in face_loops(owner, &index, face)? {
                 let left = POINT_BUDGET - points;
                 let edges = ring_segments_recorded(
@@ -189,33 +193,13 @@ pub(crate) fn level_faces<'a>(
                 ensure!(gap <= GAP_FEET, "a gap of {gap:.4} ft in a loop");
                 points += ring.len();
                 ensure!(points <= POINT_BUDGET, "too many points");
-                let ring: Vec<[f64; 2]> = ring.into_iter().map(|[x, y, _]| [x, y]).collect();
-                areas.push(doubled_area(&ring).abs());
-                read.loops.push(ring);
+                read.loops
+                    .push(ring.into_iter().map(|[x, y, _]| [x, y]).collect());
             }
             ensure!(!read.loops.is_empty(), "a face without an edge");
-            // The largest loop is the outline, and the others are holes in it.
-            let outline = areas.iter().copied().fold(0.0, f64::max);
-            let area = 2.0 * outline - areas.iter().sum::<f64>();
-            // Which way the face looks, as its mesh has it.
-            let along = surface.fields["m_orientFlag"]
-                .as_bool()
-                .context("no orientation")?
-                ^ (fields["m_faceFlags_v9"].as_u64().context("no flags")? & 2 != 0);
-            if (normal[2] > 0.0) == along {
-                up += area;
-            } else {
-                down += area;
-            }
             faces.push(read);
         }
     }
     ensure!(!faces.is_empty(), "no floor");
-    ensure!(
-        (up - down).abs() <= PLAN_SHARE * (up + down),
-        "not closed: {:.1} sq ft look up and {:.1} down",
-        up / 2.0,
-        down / 2.0
-    );
     Ok(faces)
 }

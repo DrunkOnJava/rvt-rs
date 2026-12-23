@@ -15,7 +15,7 @@ use crate::element_record_plan_profiles::{PlanProfile, inside};
 use crate::graph_value::Fv;
 use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
 use crate::native_json::identifier_i64;
-use crate::native_saved_mesh::level_faces::{LevelFace, level_faces};
+use crate::native_saved_mesh::level_faces::{self, LevelFace};
 use crate::native_saved_scene::{GRAPH_VALUES, extract_at_detail, graphics_of};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -377,10 +377,7 @@ impl RoomSolid {
         };
         match &self.shape {
             Shape::Mesh(triangles) => triangles.iter().filter(|t| crossed(t)).count() % 2 == 1,
-            Shape::Levels(faces) => {
-                let over = |face: &&LevelFace| face.height_at(point).is_some_and(|z| z > point[2]);
-                faces.iter().filter(over).count() % 2 == 1
-            }
+            Shape::Levels(faces) => level_faces::holds(faces, point),
             Shape::Prism(outline) => {
                 self.box_holds(point)
                     && (around(&outline.outer_xy, &outline.inner_xy)
@@ -406,7 +403,7 @@ pub fn solids_by_their_levels(
     let graph = |id: u64| records.get(&id)?.graph.as_ref();
     let read = |id: u64| -> Result<RoomSolid, String> {
         let own = graph(id).ok_or("no saved solid")?;
-        let faces = level_faces(own, &graph).map_err(|error| format!("{error:#}"))?;
+        let faces = level_faces::level_faces(own, &graph).map_err(|error| format!("{error:#}"))?;
         let id = u32::try_from(id).map_err(|error| error.to_string())?;
         Ok(RoomSolid::of_levels(id, faces))
     };
