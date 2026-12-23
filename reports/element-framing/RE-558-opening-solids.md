@@ -8,7 +8,7 @@
 
 ## 1. What is in the file
 
-A door or window family cuts its wall in one of two ways. Most cut an outline straight through (`FamilySymbol.m_pCutLoops`, RE-215). The others hold a solid (`m_complexCutGeoms`, RE-225): the sill of a window steps up behind the frame, or a door's reveal is wider on one side. RE-225 read that solid's box, and rvt-rs cut the box.
+A door or window family cuts its wall in one of two ways. Most cut an outline straight through (`FamilySymbol.m_pCutLoops`, RE-215). The others hold a solid (`m_complexCutGeoms`, RE-225): the sill of a window steps up behind the frame, or a door's reveal is wider on one side. RE-225 read that solid's size, and rvt-rs cut a box of that size. It didn't always stand where the solid does: for 28 windows of the housing it was 0.82 ft off across the wall.
 
 Revit's export cuts the solid itself. Placed by the instance's own transform (`InstanceInfo.m_Trf`), it's the body of the `IfcOpeningElement` that the door or window fills:
 
@@ -32,7 +32,7 @@ Every one of these solids is closed. On Snowdon Towers 15 of 38 aren't, and Revi
 
 ## 2. What rvt-rs does
 
-The opening's body is the solid, as an `IfcTriangulatedFaceSet` with `Closed` true, in the door's or window's own frame. Where the solid isn't closed, or isn't read, the opening stays the box. The GLB still cuts the box: its cutter works with straight cuts.
+On Revit 2024 to 2027 the opening's body is the solid, as an `IfcTriangulatedFaceSet` with `Closed` true, in the door's or window's own frame. Where the solid isn't closed, or isn't read, the opening stays the box. The GLB still cuts the box: its cutter works with straight cuts.
 
 ## 3. What it does for walls
 
