@@ -4,7 +4,7 @@
 **Issues:** #35 (each element's `IsExternal`); follows RE-573 (the host of a family instance), RE-193 (Revit's rule) and RE-269 (a defect of some exporters)
 **Artefacts:** Revit's own IFC4 exports of `rac_advanced` 2026 (exporter 26.5.0.14), `rac_basic` 2024 (24.3.60.12 and 26.5.0.14) and Snowdon Towers Architectural 2024 (24.0.20.20 and 26.5.0.14), all local only; puzzbobb's 12_Rooms_Door_Windows (25.0.2.419, Apache-2.0); the BIM4LCA housing and office (24.0.5.432, CC BY-SA 4.0)
 **Reader:** `rvt::research::native_hosts`. **Scorer:** `tools/re/is_external_vs_ifc.py`
-**Status:** Positive with the exporters that don't have RE-269's defect: all 109 windows of the three Autodesk samples are external, as their walls and roofs are. WINDOWSTATUS
+**Status:** Positive with the exporters that don't have RE-269's defect: all 109 windows of the three Autodesk samples are external, as their walls and roofs are. With this rule every `IsExternal` rvt-rs writes on Snowdon Towers, 4,931 of them, is the one of exporter 26.5.0.14.
 
 ## 1. Why a window had none
 
@@ -28,7 +28,9 @@ A door's type has a Function and a window's has none, so revit-ifc's `CategoryUt
 
 ## 3. What rvt-rs writes
 
-A window with no value of its own takes its host's, on Revit 2024 to 2027. WINDOWRESULT
+A window with no value of its own takes its host's, on Revit 2024 to 2027. On local exports the 109 windows have Revit's value, where they had none, and no other value changes. On puzzbobb's model two of the three differ from its export, by the defect.
+
+WINDOWMEASURE
 
 ## Reproduce
 
