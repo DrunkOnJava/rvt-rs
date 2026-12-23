@@ -345,9 +345,18 @@ fn stretches(items: &[Item], depth: f64) -> Option<Vec<Stretch>> {
 
 /// The runs of wall at one depth: those the mesh has there, `rings`, with the first of them
 /// from where the drawn layer starts and the last one to where it ends, if that's no more than
-/// `most_past` past the mesh.
+/// `most_past` past the mesh. None where the mesh has wall at a height at which the drawn layer
+/// has none: then the drawn ends are no guide.
 fn slabs(rings: &[Vec<Point>], drawn: &[Stretch], most_past: f64) -> Option<Vec<Slab>> {
     let (edges, past) = edges(rings);
+    let bare = |edge: &Edge| {
+        let shared = |stretch: &Stretch| edge.high.min(stretch.high) - edge.low.max(stretch.low);
+        let held: f64 = drawn.iter().map(|stretch| shared(stretch).max(0.0)).sum();
+        edge.high - edge.low - held > SAME_FEET
+    };
+    if edges.iter().any(bare) {
+        return None;
+    }
     let mut out = Vec::new();
     for stretch in drawn {
         let [from, to] = stretch.ends;
@@ -770,27 +779,26 @@ pub(super) fn read(
             triangles.push((wall.local(a), wall.local(b), wall.local(c)));
         }
     }
-    let drawn = levels(
-        items
-            .iter()
-            .flat_map(|item| &item.plan)
-            .map(|p| p[1])
-            .collect(),
-        SAME_FEET,
-    );
-    let saved = levels(
-        triangles
-            .iter()
-            .flat_map(|&(a, b, c)| [a[1], b[1], c[1]])
-            .collect(),
-        SAME_FEET,
-    );
-    let faces = |levels: &[f64]| Some([*levels.first()?, *levels.last()?]);
-    let ([right, left], [mesh_right, mesh_left]) = (faces(&drawn)?, faces(&saved)?);
-    // The mesh may be narrower: a whole layer can be cut away.
-    if mesh_right < right - SAME_FEET || mesh_left > left + SAME_FEET {
-        return None;
+    let of_items = |axis: usize| -> Vec<f64> {
+        let points = items.iter().flat_map(|item| &item.plan);
+        levels(points.map(|p| p[axis]).collect(), SAME_FEET)
+    };
+    let of_mesh = |axis: usize| -> Vec<f64> {
+        let corners = triangles.iter().flat_map(|&(a, b, c)| [a, b, c]);
+        levels(corners.map(|p| p[axis]).collect(), SAME_FEET)
+    };
+    // The mesh may be narrower than the drawn wall, since a whole layer can be cut away. Where
+    // it reaches further, the drawn wall is no guide to its ends.
+    let reaches = |levels: &[f64]| Some([*levels.first()?, *levels.last()?]);
+    for axis in [0, 1] {
+        let ([low, high], [mesh_low, mesh_high]) =
+            (reaches(&of_items(axis))?, reaches(&of_mesh(axis))?);
+        if mesh_low < low - SAME_FEET || mesh_high > high + SAME_FEET {
+            return None;
+        }
     }
+    let (drawn, saved) = (of_items(1), of_mesh(1));
+    let [right, left] = reaches(&drawn)?;
     let depths = levels(drawn.into_iter().chain(saved).collect(), SAME_FEET);
     if depths.len() > MOST_DEPTHS {
         return None;

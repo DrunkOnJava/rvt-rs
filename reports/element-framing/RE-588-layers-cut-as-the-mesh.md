@@ -26,7 +26,7 @@ The wall is read at every depth at which the mesh or the plan of the drawn wall 
 
 The runs over all heights make an outline, with holes. It's read at a quarter, a half and three quarters of the way between two depths. Where all three are the same it's extruded, and depths that go on from each other make one solid. Where each corner moves along a straight line, at a mitre or under a roof that slopes across the wall, the solid is a body of faces. Where one doesn't, something else changes on the way, and the wall keeps its body.
 
-A wall keeps the body it has where this takes nothing off it. So it does where the mesh reaches past a face of the plan, and where an opening written in the wall takes anything more off it: the mesh has every opening already.
+A wall keeps the body it has where this takes nothing off it. So it does where an opening written in the wall takes anything more off it, since the mesh has every opening already. And so it does where the mesh has wall that the drawn body hasn't: past a face, past the end of its longest layer, or at a height where a layer has stopped. There the drawn ends are no guide.
 
 The mesh may be narrower than the plan, though: a whole layer can be cut away. That counts as a cut only where the layer is longer than the corners at its two ends can account for.
 
