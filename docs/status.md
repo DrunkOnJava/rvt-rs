@@ -1549,6 +1549,13 @@ office, 304 ends move, 238 of them to Revit's and 58 nearer to it, and 134 more 
 Revit's body: 2,672 of 3,829, where 2,538 had. Corners
 of three layered walls and those that hold a column are left
 (`reports/element-framing/RE-521-layered-corners.md`).
+**RE-561 (2026-12-23)** reads an element's native record whole however long the history of cuts
+in it is. Most readers stopped at 100,000 values and lost the record, and with it the
+element's structural usage and location line. The limit now grows with the record's length, up
+to 1,000,000. On a contributor's roof truss (local only) 13 braces are `IfcMember` now, as in
+Revit's export, and seven doors of the BIM4LCA housing have Revit's overall width and height
+(`reports/element-framing/RE-561-long-native-records.md`).
+
 **RE-556 (2026-12-22)** does it at mitres, at T joints and where three walls meet, each at
 every height: the end follows the walls that stand there, as the join's own step says. A
 wall whose data copies disagree has its line from its own record, where it was a plain box.
@@ -1590,6 +1597,22 @@ to 0.33 ft above it, and where there's none on the lowest. 281 elements of 19 pr
 placed so, all on the storey of Revit's own exports. Before, a ramp was on its Base Level's
 storey, and many of the others on none
 (`reports/element-framing/RE-553-storeys-of-elements-on-no-level.md`).
+
+**RE-560 (2026-12-22)** writes structural connections: the bolts, washers, embeds and studs of
+Revit's Structural Connections category, each an `IfcBuildingElementProxy`. Revit's exports
+of a contributor's roof truss and of Snowdon Towers Structural (both local only) have 5,562 of
+them. rvt-rs left them all out, and an export didn't say so. A connection placed with Revit's own steel tools
+is counted and not written, since no export at hand shows what Revit writes for it
+(`reports/element-framing/RE-560-structural-connections.md`).
+
+**RE-557 (2026-12-22)** leaves out a family instance that draws nothing, as Revit's export
+does: a connection node made of plates and bolts that are families of their own, an opening
+family that only cuts, a column cut away whole. rvt-rs wrote each as its record's box. Revit's
+own exports of four projects have none of the 152 there (131 of them in two files that are
+local only). They do have the 181 plants and people of three more (local only), which are drawn
+from Autodesk's render library, and those stay. The diagnostics count what's left out as
+`element_draws_nothing`. It needs the saved graphics, which are read by default
+from Revit 2023 on (`reports/element-framing/RE-557-elements-that-draw-nothing.md`).
 
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store
