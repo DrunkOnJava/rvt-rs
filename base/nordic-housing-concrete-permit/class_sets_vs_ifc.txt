@@ -1,0 +1,36 @@
+Revit's export: 1530 paired elements and spaces, 0 untagged and 3 repeated Tags left out
+rvt-rs's export: 1534 paired elements and spaces, 0 untagged and 1 repeated Tags left out
+class                             revit   same  other absent  other classes
+IfcBeam                              22     22      0      0  
+IfcBuildingElementProxy               3      3      0      0  
+IfcColumn                             7      7      0      0  
+IfcCovering                          71     71      0      0  
+IfcCurtainWall                       20     20      0      0  
+IfcDoor                              74     74      0      0  
+IfcElectricAppliance                 41     41      0      0  
+IfcFlowSegment                        3      3      0      0  
+IfcFurniture                        107    107      0      0  
+IfcMember                           356    356      0      0  
+IfcPlate                             78     78      0      0  
+IfcRailing                           43     43      0      0  
+IfcRamp                               1      1      0      0  
+IfcRoof                               4      4      0      0  
+IfcSanitaryTerminal                  43     43      0      0  
+IfcSlab                              38     38      0      0  
+IfcSolarDevice                        1      1      0      0  
+IfcSpace                            144    144      0      0  
+IfcStair                             38     38      0      0  
+IfcStairFlight                       11     11      0      0  
+IfcTransportElement                   1      1      0      0  
+IfcWall                             345    345      0      0  
+IfcWasteTerminal                     14     14      0      0  
+IfcWindow                            65     65      0      0  
+written as another class, by Revit's category and export value, and rvt-rs's:
+extra in rvt-rs's export, by class:
+IfcGeographicElement                  4
+extra IfcGeographicElement (4):
+  1850026  'PP-1:PP-1.4:1850026'  'PP-1:PP-1.4'  storey 'Level_01'  category 'Site'  export as '-'
+  1850300  'PP-1:PP-1.5:1850300'  'PP-1:PP-1.5'  storey 'Level_01'  category 'Site'  export as '-'
+  1850524  'PP-1:PP-1.5:1850524'  'PP-1:PP-1.5'  storey 'Level_01'  category 'Site'  export as '-'
+  1850618  'PP-1:PP-1.6:1850618'  'PP-1:PP-1.6'  storey 'Level_01'  category 'Site'  export as '-'
+exit 0

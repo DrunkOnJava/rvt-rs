@@ -1,0 +1,38 @@
+space profiles: matched by globalid
+space profiles: IfcSpace in rvt-rs 308, in Revit 308, with a body 308 and 308
+space profiles: in both 306, only in rvt-rs 0, only in Revit 0
+space profiles: only in Revit and in rvt-rs without a body 0, paired where the Revit top surface has no area 2
+space profiles: area within 0.1% 303, within 1% 305, off 1
+space profiles: outline within 0.01 ft 303, off 3
+space profiles: vertices within 0.01 ft 165, off 141
+space profiles: boundary within 0.01 ft 302, off 4
+space profiles: area within 0.1% and outline within 0.01 ft 303
+space profiles: lowest and highest vertex within 0.01 ft 306, off 0
+space profiles: body within 0.1% 298, within 1% 298, off 8
+space profiles: rvt-rs area area plan topology: 30, area within 0.1% 30, outline within 0.01 ft 30, both 30, boundary within 0.01 ft 30
+space profiles: rvt-rs family instance saved mesh: 44, area within 0.1% 44, outline within 0.01 ft 44, both 44, boundary within 0.01 ft 44
+space profiles: rvt-rs room stored solid: 220, area within 0.1% 220, outline within 0.01 ft 220, both 220, boundary within 0.01 ft 219
+space profiles: rvt-rs room stored solid approximate: 3, area within 0.1% 0, outline within 0.01 ft 0, both 0, boundary within 0.01 ft 0
+space profiles: rvt-rs room stored solid faces: 9, area within 0.1% 9, outline within 0.01 ft 9, both 9, boundary within 0.01 ft 9
+space profiles: rvt-rs area area plan topology height: 30, lowest and highest vertex within 0.01 ft 30
+space profiles: rvt-rs area area plan topology body: 30, within 0.1% 30
+space profiles: rvt-rs family instance saved mesh height: 44, lowest and highest vertex within 0.01 ft 44
+space profiles: rvt-rs family instance saved mesh body: 44, within 0.1% 44
+space profiles: rvt-rs room stored solid height: 220, lowest and highest vertex within 0.01 ft 220
+space profiles: rvt-rs room stored solid body: 220, within 0.1% 216
+space profiles: rvt-rs room stored solid approximate height: 3, lowest and highest vertex within 0.01 ft 3
+space profiles: rvt-rs room stored solid approximate body: 3, within 0.1% 0
+space profiles: rvt-rs room stored solid faces height: 9, lowest and highest vertex within 0.01 ft 9
+space profiles: rvt-rs room stored solid faces body: 9, within 0.1% 8
+  body 3xtnrBUgHBCwRh$xfyB626: volume 57493.44 vs 43113.86 ft3, surface 14256.39 vs 9876.27 ft2, room, rvt-rs outline from stored_solid_approximate
+  body 2jhaHNpo55guKudM9wZa9q: volume 211.91 vs 211.75 ft3, surface 251.28 vs 279.75 ft2, room, rvt-rs outline from stored_solid
+  body 0Q4MSUQx531vKL_w06AgEp: volume 25825.87 vs 24149.93 ft3, surface 8344.09 vs 8161.71 ft2, room, rvt-rs outline from stored_solid
+  body 0dEbiQb1r6fw7CerSu3VYp: volume 1729.15 vs 1621.87 ft3, surface 952.57 vs 941.07 ft2, room, rvt-rs outline from stored_solid_faces
+  body 1mvwF0Vfb88Ad0u_CxGhB1: volume 496.49 vs 496.36 ft3, surface 445.20 vs 470.05 ft2, room, rvt-rs outline from stored_solid
+  body 2jhaHNpo55guKudM9wZa8C: volume 4806.40 vs 4826.71 ft3, surface 2025.58 vs 2086.70 ft2, room, rvt-rs outline from stored_solid_approximate
+  body 0qZtwNut1C6QT5uDplIc_N: volume 6981.72 vs 7003.15 ft3, surface 3026.16 vs 3117.08 ft2, room, rvt-rs outline from stored_solid_approximate
+  body 0x2YWQZaL7RuBo3f9SkzJQ: volume 88.10 vs 87.19 ft3, surface 312.33 vs 309.42 ft2, room, rvt-rs outline from stored_solid
+  3xtnrBUgHBCwRh$xfyB626: area 5154.12 vs 1218.33 ft2 (323.05%), vertices 11.559 ft, outline 1.804 ft, boundary 1.804 ft, room, rvt-rs outline from stored_solid_approximate, pieces and holes 1 and 6 in rvt-rs, 9 and 1 in Revit, centroids 25.828 ft apart
+  2jhaHNpo55guKudM9wZa8C: area 437.31 vs 440.31 ft2 (0.68%), vertices 10.554 ft, outline 1.329 ft, boundary 1.329 ft, room, rvt-rs outline from stored_solid_approximate, pieces and holes 1 and 0 in rvt-rs, 1 and 0 in Revit, centroids 0.038 ft apart
+  0qZtwNut1C6QT5uDplIc_N: area 635.23 vs 638.23 ft2 (0.47%), vertices 9.941 ft, outline 1.329 ft, boundary 1.329 ft, room, rvt-rs outline from stored_solid_approximate, pieces and holes 1 and 0 in rvt-rs, 1 and 0 in Revit, centroids 0.060 ft apart
+exit 0

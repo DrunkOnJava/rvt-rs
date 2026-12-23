@@ -1,0 +1,36 @@
+saved_graphics_mesh bodies scored: 120; in Revit's export 120
+class                             n  vol 1% vol .01%  0.01 ft 0.001 ft ref on ours  median volume ratio
+IfcGeographicElement            100     100        2      100        9          17  0.9979
+       83      83        0       83        0           0  U2BicyclePost:KAL-2
+        8       8        0        8        0           8  Park Bench:KAL-1
+        7       7        0        7        7           7  Pavement Stripe:3000x500
+        2       2        2        2        2           2  Toposolid:Toposolid 1
+IfcWasteTerminal                 11      11        0       11        0          11  1.0008
+       11      11        0       11        0          11  Hulevesikaivo:HVK-1
+IfcRampFlight                     5       5        5        5        4           5  1.0000
+        4       4        4        4        3           4  Ramp:AP-ajoramppi
+        1       1        1        1        1           1  Ramp:AP-ulkoluiska
+IfcBuildingElementProxy           1       1        1        1        1           1  1.0000
+        1       1        1        1        1           1  Kohdistuskappale:3x2x1
+IfcWall                           1       1        1        1        1           1  1.0000
+        1       1        1        1        1           1  Basic Wall:MS-1
+IfcRailing                        1       1        0        1        1           1  1.0003
+        1       1        0        1        1           1  Railing:KAI-3
+IfcRamp                           1       1        1        1        1           1  1.0000
+        1       1        1        1        1           1  Ramp:AP-ajoramppi
+  1386050 IfcRampFlight 'Ramp:AP-ajoramppi': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 0.0008773 ft, rvt-rs's to Revit's 0.004776 ft
+  1376751 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376763 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376750 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376767 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376749 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376769 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376761 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1376748 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1385233 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1385234 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1385235 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+  1385263 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004252 ft
+  1385264 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004252 ft
+  1385265 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004252 ft
+exit 0

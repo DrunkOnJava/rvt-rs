@@ -1,0 +1,10 @@
+class                          Revit   right           split   close   wrong    none   extra      off
+IfcFlowFitting                    35      32   91.4%       0       0       3       0       0    0.00%
+IfcFlowSegment                    31      31  100.0%       0       0       0       0       0    0.00%
+IfcFlowTerminal                    7       7  100.0%       0       0       0       0       0    0.00%
+IfcBuildingElementProxy            1       1  100.0%       0       0       0       0       0    0.00%
+total                             74      71   95.9%       0       0       3       0       0    0.00%
+wrong IfcFlowFitting 442040 box 0.002 volume 0.002 0.002 area 0.111 0.105
+wrong IfcFlowFitting 442191 box 0.002 volume 0.002 0.002 area 0.111 0.105
+wrong IfcFlowFitting 442037 box 0.002 volume 0.002 0.002 area 0.111 0.105
+exit 0

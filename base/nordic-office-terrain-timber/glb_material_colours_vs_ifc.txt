@@ -1,0 +1,2 @@
+1 ('IfcRailing', 'name =', 'colour =')
+exit 0

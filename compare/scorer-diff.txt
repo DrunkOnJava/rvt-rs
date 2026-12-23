@@ -1,0 +1,2110 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/qtos_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/qtos_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/qtos_vs_ifc.txt	2026-12-23 18:24:43.658481127 +0000
++++ measure-head/nordic-housing-concrete-as-built/qtos_vs_ifc.txt	2026-12-23 18:24:42.650484583 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 5246; equal: 4328; different: 0; missing: 918; rvt-rs quantities Revit does not write: 1
++Revit quantities on objects rvt-rs writes: 5246; equal: 4329; different: 0; missing: 917; rvt-rs quantities Revit does not write: 1
+@@ -64 +64 @@
+-  Qto_SpaceBaseQuantities.NetVolume: 125, equal 82, different 0, missing 43
++  Qto_SpaceBaseQuantities.NetVolume: 125, equal 83, different 0, missing 42
+@@ -97 +97 @@
+-  Qto_SpaceBaseQuantities.NetVolume: 43; on IfcSpace x43
++  Qto_SpaceBaseQuantities.NetVolume: 42; on IfcSpace x42
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/schema.txt measure-head/nordic-housing-concrete-as-built/schema.txt
+--- measure-base/nordic-housing-concrete-as-built/schema.txt	2026-12-23 18:24:43.658481127 +0000
++++ measure-head/nordic-housing-concrete-as-built/schema.txt	2026-12-23 18:24:42.650484583 +0000
+@@ -4 +4 @@
+-  placement composition: 758 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 757 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/space_profiles_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/space_profiles_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/space_profiles_vs_ifc.txt	2026-12-23 18:24:43.658481127 +0000
++++ measure-head/nordic-housing-concrete-as-built/space_profiles_vs_ifc.txt	2026-12-23 18:24:42.650484583 +0000
+@@ -5,2 +5,2 @@
+-space profiles: area within 0.1% 144, within 1% 144, off 1
+-space profiles: outline within 0.01 ft 144, off 1
++space profiles: area within 0.1% 145, within 1% 145, off 0
++space profiles: outline within 0.01 ft 145, off 0
+@@ -8,2 +8,2 @@
+-space profiles: boundary within 0.01 ft 144, off 1
+-space profiles: area within 0.1% and outline within 0.01 ft 144
++space profiles: boundary within 0.01 ft 145, off 0
++space profiles: area within 0.1% and outline within 0.01 ft 145
+@@ -11 +11 @@
+-space profiles: body within 0.1% 144, within 1% 144, off 1
++space profiles: body within 0.1% 145, within 1% 145, off 0
+@@ -14 +14 @@
+-space profiles: rvt-rs room record box: 1, area within 0.1% 0, outline within 0.01 ft 0, both 0, boundary within 0.01 ft 0
++space profiles: rvt-rs room saved mesh: 1, area within 0.1% 1, outline within 0.01 ft 1, both 1, boundary within 0.01 ft 1
+@@ -20,2 +20,2 @@
+-space profiles: rvt-rs room record box height: 1, lowest and highest vertex within 0.01 ft 1
+-space profiles: rvt-rs room record box body: 1, within 0.1% 0
++space profiles: rvt-rs room saved mesh height: 1, lowest and highest vertex within 0.01 ft 1
++space profiles: rvt-rs room saved mesh body: 1, within 0.1% 1
+@@ -24,2 +23,0 @@
+-  body 1SJEvIPHXEr9ZFNzoyL4bE: volume 1097.62 vs 376.15 ft3, surface 641.41 vs 471.30 ft2, room, rvt-rs outline from record_box
+-  1SJEvIPHXEr9ZFNzoyL4bE: area 118.01 vs 43.80 ft2 (169.45%), vertices 7.734 ft, outline 7.734 ft, boundary 7.734 ft, room, rvt-rs outline from record_box, pieces and holes 1 and 0 in rvt-rs, 1 and 0 in Revit, centroids 2.676 ft apart
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/qtos_vs_ifc.txt measure-head/nordic-office-as-built/qtos_vs_ifc.txt
+--- measure-base/nordic-office-as-built/qtos_vs_ifc.txt	2026-12-23 18:24:44.100479611 +0000
++++ measure-head/nordic-office-as-built/qtos_vs_ifc.txt	2026-12-23 18:24:42.767484181 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 39897; equal: 38356; different: 1; missing: 1540; rvt-rs quantities Revit does not write: 0
++Revit quantities on objects rvt-rs writes: 39897; equal: 38357; different: 1; missing: 1539; rvt-rs quantities Revit does not write: 0
+@@ -63 +63 @@
+-  Qto_SpaceBaseQuantities.NetVolume: 278, equal 212, different 0, missing 66
++  Qto_SpaceBaseQuantities.NetVolume: 278, equal 213, different 0, missing 65
+@@ -95 +95 @@
+-  Qto_SpaceBaseQuantities.NetVolume: 66; on IfcSpace x66
++  Qto_SpaceBaseQuantities.NetVolume: 65; on IfcSpace x65
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/schema.txt measure-head/nordic-office-as-built/schema.txt
+--- measure-base/nordic-office-as-built/schema.txt	2026-12-23 18:24:44.099479615 +0000
++++ measure-head/nordic-office-as-built/schema.txt	2026-12-23 18:24:42.766484185 +0000
+@@ -4 +4 @@
+-  placement composition: 1799 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1798 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/space_profiles_vs_ifc.txt measure-head/nordic-office-as-built/space_profiles_vs_ifc.txt
+--- measure-base/nordic-office-as-built/space_profiles_vs_ifc.txt	2026-12-23 18:24:44.099479615 +0000
++++ measure-head/nordic-office-as-built/space_profiles_vs_ifc.txt	2026-12-23 18:24:42.766484185 +0000
+@@ -7 +7 @@
+-space profiles: vertices within 0.01 ft 165, off 141
++space profiles: vertices within 0.01 ft 166, off 140
+@@ -11 +11 @@
+-space profiles: body within 0.1% 298, within 1% 298, off 8
++space profiles: body within 0.1% 299, within 1% 299, off 7
+@@ -22 +22 @@
+-space profiles: rvt-rs room stored solid body: 220, within 0.1% 216
++space profiles: rvt-rs room stored solid body: 220, within 0.1% 217
+@@ -34 +33,0 @@
+-  body 0x2YWQZaL7RuBo3f9SkzJQ: volume 88.10 vs 87.19 ft3, surface 312.33 vs 309.42 ft2, room, rvt-rs outline from stored_solid
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rac_advanced_sample_project/schema.txt measure-head/sample-2015-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2015-rac_advanced_sample_project/schema.txt	2026-12-23 18:24:43.620481257 +0000
++++ measure-head/sample-2015-rac_advanced_sample_project/schema.txt	2026-12-23 18:24:42.484485152 +0000
+@@ -4 +4 @@
+-  placement composition: 5683 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 412 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rac_basic_sample_project/schema.txt measure-head/sample-2015-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2015-rac_basic_sample_project/schema.txt	2026-12-23 18:24:43.620481257 +0000
++++ measure-head/sample-2015-rac_basic_sample_project/schema.txt	2026-12-23 18:24:42.484485152 +0000
+@@ -4 +4 @@
+-  placement composition: 487 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 124 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rme_advanced_sample_project/schema.txt measure-head/sample-2015-rme_advanced_sample_project/schema.txt
+--- measure-base/sample-2015-rme_advanced_sample_project/schema.txt	2026-12-23 18:24:43.620481257 +0000
++++ measure-head/sample-2015-rme_advanced_sample_project/schema.txt	2026-12-23 18:24:42.484485152 +0000
+@@ -4 +4 @@
+-  placement composition: 7016 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1511 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rme_basic_sample_project/schema.txt measure-head/sample-2015-rme_basic_sample_project/schema.txt
+--- measure-base/sample-2015-rme_basic_sample_project/schema.txt	2026-12-23 18:24:43.620481257 +0000
++++ measure-head/sample-2015-rme_basic_sample_project/schema.txt	2026-12-23 18:24:42.484485152 +0000
+@@ -4 +4 @@
+-  placement composition: 7029 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1508 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rst_advanced_sample_project/schema.txt measure-head/sample-2015-rst_advanced_sample_project/schema.txt
+--- measure-base/sample-2015-rst_advanced_sample_project/schema.txt	2026-12-23 18:24:43.620481257 +0000
++++ measure-head/sample-2015-rst_advanced_sample_project/schema.txt	2026-12-23 18:24:42.485485148 +0000
+@@ -4 +4 @@
+-  placement composition: 905 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 354 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rst_basic_sample_project/schema.txt measure-head/sample-2015-rst_basic_sample_project/schema.txt
+--- measure-base/sample-2015-rst_basic_sample_project/schema.txt	2026-12-23 18:24:43.621481253 +0000
++++ measure-head/sample-2015-rst_basic_sample_project/schema.txt	2026-12-23 18:24:42.485485148 +0000
+@@ -4 +4 @@
+-  placement composition: 235 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 136 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rac_advanced_sample_project/schema.txt measure-head/sample-2016-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2016-rac_advanced_sample_project/schema.txt	2026-12-23 18:24:43.621481253 +0000
++++ measure-head/sample-2016-rac_advanced_sample_project/schema.txt	2026-12-23 18:24:42.244485974 +0000
+@@ -4 +4 @@
+-  placement composition: 5683 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 412 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rac_basic_sample_project/schema.txt measure-head/sample-2016-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2016-rac_basic_sample_project/schema.txt	2026-12-23 18:24:43.621481253 +0000
++++ measure-head/sample-2016-rac_basic_sample_project/schema.txt	2026-12-23 18:24:42.577484833 +0000
+@@ -4 +4 @@
+-  placement composition: 481 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 124 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rst_basic_sample_project/schema.txt measure-head/sample-2016-rst_basic_sample_project/schema.txt
+--- measure-base/sample-2016-rst_basic_sample_project/schema.txt	2026-12-23 18:24:43.621481253 +0000
++++ measure-head/sample-2016-rst_basic_sample_project/schema.txt	2026-12-23 18:24:42.577484833 +0000
+@@ -4 +4 @@
+-  placement composition: 453 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 152 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rac_advanced_sample_project/schema.txt measure-head/sample-2017-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2017-rac_advanced_sample_project/schema.txt	2026-12-23 18:24:43.621481253 +0000
++++ measure-head/sample-2017-rac_advanced_sample_project/schema.txt	2026-12-23 18:24:42.577484833 +0000
+@@ -4 +4 @@
+-  placement composition: 5683 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 412 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rac_basic_sample_project/schema.txt measure-head/sample-2017-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2017-rac_basic_sample_project/schema.txt	2026-12-23 18:24:43.621481253 +0000
++++ measure-head/sample-2017-rac_basic_sample_project/schema.txt	2026-12-23 18:24:42.577484833 +0000
+@@ -4 +4 @@
+-  placement composition: 481 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 124 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rst_basic_sample_project/schema.txt measure-head/sample-2017-rst_basic_sample_project/schema.txt
+--- measure-base/sample-2017-rst_basic_sample_project/schema.txt	2026-12-23 18:24:43.621481253 +0000
++++ measure-head/sample-2017-rst_basic_sample_project/schema.txt	2026-12-23 18:24:42.578484829 +0000
+@@ -4 +4 @@
+-  placement composition: 453 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 163 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rac_advanced_sample_project/schema.txt measure-head/sample-2018-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2018-rac_advanced_sample_project/schema.txt	2026-12-23 18:24:43.622481250 +0000
++++ measure-head/sample-2018-rac_advanced_sample_project/schema.txt	2026-12-23 18:24:42.578484829 +0000
+@@ -4 +4 @@
+-  placement composition: 5683 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 412 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rac_basic_sample_project/schema.txt measure-head/sample-2018-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2018-rac_basic_sample_project/schema.txt	2026-12-23 18:24:43.622481250 +0000
++++ measure-head/sample-2018-rac_basic_sample_project/schema.txt	2026-12-23 18:24:42.578484829 +0000
+@@ -4 +4 @@
+-  placement composition: 481 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 124 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rst_basic_sample_project/schema.txt measure-head/sample-2018-rst_basic_sample_project/schema.txt
+--- measure-base/sample-2018-rst_basic_sample_project/schema.txt	2026-12-23 18:24:43.622481250 +0000
++++ measure-head/sample-2018-rst_basic_sample_project/schema.txt	2026-12-23 18:24:42.578484829 +0000
+@@ -4 +4 @@
+-  placement composition: 453 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 163 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rac_advanced_sample_project/schema.txt measure-head/sample-2019-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2019-rac_advanced_sample_project/schema.txt	2026-12-23 18:24:43.622481250 +0000
++++ measure-head/sample-2019-rac_advanced_sample_project/schema.txt	2026-12-23 18:24:42.578484829 +0000
+@@ -4 +4 @@
+-  placement composition: 5683 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 412 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rac_basic_sample_project/schema.txt measure-head/sample-2019-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2019-rac_basic_sample_project/schema.txt	2026-12-23 18:24:43.622481250 +0000
++++ measure-head/sample-2019-rac_basic_sample_project/schema.txt	2026-12-23 18:24:42.578484829 +0000
+@@ -4 +4 @@
+-  placement composition: 481 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 124 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rme_advanced_sample_project/schema.txt measure-head/sample-2019-rme_advanced_sample_project/schema.txt
+--- measure-base/sample-2019-rme_advanced_sample_project/schema.txt	2026-12-23 18:24:43.622481250 +0000
++++ measure-head/sample-2019-rme_advanced_sample_project/schema.txt	2026-12-23 18:24:42.579484826 +0000
+@@ -4 +4 @@
+-  placement composition: 7016 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1511 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rme_basic_sample_project/schema.txt measure-head/sample-2019-rme_basic_sample_project/schema.txt
+--- measure-base/sample-2019-rme_basic_sample_project/schema.txt	2026-12-23 18:24:43.622481250 +0000
++++ measure-head/sample-2019-rme_basic_sample_project/schema.txt	2026-12-23 18:24:42.579484826 +0000
+@@ -4 +4 @@
+-  placement composition: 7030 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1510 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rst_advanced_sample_project/schema.txt measure-head/sample-2019-rst_advanced_sample_project/schema.txt
+--- measure-base/sample-2019-rst_advanced_sample_project/schema.txt	2026-12-23 18:24:43.623481247 +0000
++++ measure-head/sample-2019-rst_advanced_sample_project/schema.txt	2026-12-23 18:24:42.579484826 +0000
+@@ -4 +4 @@
+-  placement composition: 905 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 360 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rst_basic_sample_project/schema.txt measure-head/sample-2019-rst_basic_sample_project/schema.txt
+--- measure-base/sample-2019-rst_basic_sample_project/schema.txt	2026-12-23 18:24:43.623481247 +0000
++++ measure-head/sample-2019-rst_basic_sample_project/schema.txt	2026-12-23 18:24:42.579484826 +0000
+@@ -4 +4 @@
+-  placement composition: 453 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 163 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-racadvancedsampleproject/schema.txt measure-head/sample-2020-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2020-racadvancedsampleproject/schema.txt	2026-12-23 18:24:43.623481247 +0000
++++ measure-head/sample-2020-racadvancedsampleproject/schema.txt	2026-12-23 18:24:42.579484826 +0000
+@@ -4 +4 @@
+-  placement composition: 5683 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 412 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-racbasicsampleproject/schema.txt measure-head/sample-2020-racbasicsampleproject/schema.txt
+--- measure-base/sample-2020-racbasicsampleproject/schema.txt	2026-12-23 18:24:43.623481247 +0000
++++ measure-head/sample-2020-racbasicsampleproject/schema.txt	2026-12-23 18:24:42.579484826 +0000
+@@ -4 +4 @@
+-  placement composition: 481 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 124 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-rstbasicsampleproject/schema.txt measure-head/sample-2020-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2020-rstbasicsampleproject/schema.txt	2026-12-23 18:24:43.623481247 +0000
++++ measure-head/sample-2020-rstbasicsampleproject/schema.txt	2026-12-23 18:24:42.579484826 +0000
+@@ -4 +4 @@
+-  placement composition: 453 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 163 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racadvancedsampleproject/schema.txt measure-head/sample-2021-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2021-racadvancedsampleproject/schema.txt	2026-12-23 18:24:43.601481322 +0000
++++ measure-head/sample-2021-racadvancedsampleproject/schema.txt	2026-12-23 18:24:42.579484826 +0000
+@@ -4 +4 @@
+-  placement composition: 5729 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 412 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racbasicsampleproject/schema.txt measure-head/sample-2021-racbasicsampleproject/schema.txt
+--- measure-base/sample-2021-racbasicsampleproject/schema.txt	2026-12-23 18:24:43.654481140 +0000
++++ measure-head/sample-2021-racbasicsampleproject/schema.txt	2026-12-23 18:24:42.580484822 +0000
+@@ -4 +4 @@
+-  placement composition: 481 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 124 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-rstbasicsampleproject/schema.txt measure-head/sample-2021-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2021-rstbasicsampleproject/schema.txt	2026-12-23 18:24:43.655481137 +0000
++++ measure-head/sample-2021-rstbasicsampleproject/schema.txt	2026-12-23 18:24:42.580484822 +0000
+@@ -4 +4 @@
+-  placement composition: 453 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 163 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racadvancedsampleproject/schema.txt measure-head/sample-2022-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2022-racadvancedsampleproject/schema.txt	2026-12-23 18:24:43.655481137 +0000
++++ measure-head/sample-2022-racadvancedsampleproject/schema.txt	2026-12-23 18:24:42.580484822 +0000
+@@ -4 +4 @@
+-  placement composition: 5729 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 412 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racbasicsampleproject/schema.txt measure-head/sample-2022-racbasicsampleproject/schema.txt
+--- measure-base/sample-2022-racbasicsampleproject/schema.txt	2026-12-23 18:24:43.655481137 +0000
++++ measure-head/sample-2022-racbasicsampleproject/schema.txt	2026-12-23 18:24:42.580484822 +0000
+@@ -4 +4 @@
+-  placement composition: 481 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 124 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-rstbasicsampleproject/schema.txt measure-head/sample-2022-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2022-rstbasicsampleproject/schema.txt	2026-12-23 18:24:43.656481133 +0000
++++ measure-head/sample-2022-rstbasicsampleproject/schema.txt	2026-12-23 18:24:42.580484822 +0000
+@@ -4 +4 @@
+-  placement composition: 453 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 163 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-racadvancedsampleproject/schema.txt measure-head/sample-2023-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2023-racadvancedsampleproject/schema.txt	2026-12-23 18:24:43.656481133 +0000
++++ measure-head/sample-2023-racadvancedsampleproject/schema.txt	2026-12-23 18:24:42.580484822 +0000
+@@ -4 +4 @@
+-  placement composition: 432 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 411 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-racadvancedsampleproject/schema.txt measure-head/sample-2024-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2024-racadvancedsampleproject/schema.txt	2026-12-23 18:24:43.480481737 +0000
++++ measure-head/sample-2024-racadvancedsampleproject/schema.txt	2026-12-23 18:24:42.487485141 +0000
+@@ -4 +4 @@
+-  placement composition: 554 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 531 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2025-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2025-racadvancedsampleproject/bodies_across_saves.txt	2026-12-23 18:24:43.587481370 +0000
++++ measure-head/sample-2025-racadvancedsampleproject/bodies_across_saves.txt	2026-12-23 18:24:42.509485066 +0000
+@@ -24,2 +24,3 @@
+-bodies across saves: PASS
+-exit 0
++  beams and landings: 6 drawn as partition_beam_axis, fewer than the 29 it holds
++bodies across saves: FAIL (1 differences)
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racadvancedsampleproject/schema.txt measure-head/sample-2025-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2025-racadvancedsampleproject/schema.txt	2026-12-23 18:24:43.617481267 +0000
++++ measure-head/sample-2025-racadvancedsampleproject/schema.txt	2026-12-23 18:24:42.584484809 +0000
+@@ -4 +4 @@
+-  placement composition: 554 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 531 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2026-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-racadvancedsampleproject/bodies_across_saves.txt	2026-12-23 18:24:43.588481367 +0000
++++ measure-head/sample-2026-racadvancedsampleproject/bodies_across_saves.txt	2026-12-23 18:24:42.509485066 +0000
+@@ -125,2 +125,3 @@
+-bodies across saves: PASS
+-exit 0
++  beams and landings: 6 drawn as partition_beam_axis, fewer than the 29 it holds
++bodies across saves: FAIL (1 differences)
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racadvancedsampleproject/schema.txt measure-head/sample-2026-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2026-racadvancedsampleproject/schema.txt	2026-12-23 18:24:43.619481260 +0000
++++ measure-head/sample-2026-racadvancedsampleproject/schema.txt	2026-12-23 18:24:42.585484805 +0000
+@@ -4 +4 @@
+-  placement composition: 554 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 531 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2027-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-racadvancedsampleproject/bodies_across_saves.txt	2026-12-23 18:24:43.624481243 +0000
++++ measure-head/sample-2027-racadvancedsampleproject/bodies_across_saves.txt	2026-12-23 18:24:42.510485062 +0000
+@@ -125,2 +125,3 @@
+-bodies across saves: PASS
+-exit 0
++  beams and landings: 6 drawn as partition_beam_axis, fewer than the 29 it holds
++bodies across saves: FAIL (1 differences)
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racadvancedsampleproject/schema.txt measure-head/sample-2027-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2027-racadvancedsampleproject/schema.txt	2026-12-23 18:24:43.654481140 +0000
++++ measure-head/sample-2027-racadvancedsampleproject/schema.txt	2026-12-23 18:24:42.585484805 +0000
+@@ -4 +4 @@
+-  placement composition: 554 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 531 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/bodies_by_class_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/bodies_by_class_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/bodies_by_class_vs_ifc.txt	2026-12-23 18:24:43.648481161 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/bodies_by_class_vs_ifc.txt	2026-12-23 18:24:42.650484583 +0000
+@@ -2 +2 @@
+-IfcFlowSegment                   244     140   57.4%       0       0     104       0       041998.79%
++IfcFlowSegment                   244     142   58.2%       0     102       0       0       0    0.00%
+@@ -5,4 +5,4 @@
+-IfcFlowFitting                   202       0    0.0%       0       0     202       0       0  289.22%
+-IfcColumn                        114      21   18.4%       0       0      93       0       0   17.72%
+-IfcWindow                         70       0    0.0%       0       0      70       0       0 4411.58%
+-IfcDoor                           68       0    0.0%       0       0      68       0       0 3015.89%
++IfcFlowFitting                   202       0    0.0%       0      21     181       0       0    7.92%
++IfcColumn                        114     114  100.0%       0       0       0       0       0    0.00%
++IfcWindow                         70      62   88.6%       0       0       8       0       0   18.32%
++IfcDoor                           68      68  100.0%       0       0       0       0       0    0.00%
+@@ -10,3 +10,3 @@
+-IfcBuildingElementProxy           43      13   30.2%       0       0      30       0       0  577.97%
+-IfcSlab                           15       2   13.3%       0       0      13       0       0   52.98%
+-IfcRailing                        14       0    0.0%       0       0       0      14       0  100.00%
++IfcBuildingElementProxy           43      35   81.4%       0       0       8       0       0    5.24%
++IfcSlab                           15       9   60.0%       0       0       6       0       0    5.88%
++IfcRailing                        14       0    0.0%       0       0      14       0       0    3.44%
+@@ -15,2 +15,2 @@
+-IfcStair                           6       0    0.0%       0       0       6       0       0 1519.62%
+-IfcStairFlight                     6       0    0.0%       0       0       6       0       0 1561.10%
++IfcStair                           6       1   16.7%       0       5       0       0       0    0.06%
++IfcStairFlight                     6       6  100.0%       0       0       0       0       0    0.00%
+@@ -18,127 +18,11 @@
+-IfcRoof                            2       0    0.0%       0       0       2       0       0 1551.55%
+-IfcBeam                            1       0    0.0%       0       0       1       0       0  728.68%
+-total                           1321     544   41.2%       0       3     753      21       0  290.20%
+-wrong IfcBeam 696445 box 0.000 volume 142.504 17.197 area 210.634 69.077
+-wrong IfcBuildingElementProxy 763828 box 0.000 volume 102.803 8.346 area 160.273 118.383
+-wrong IfcBuildingElementProxy 768239 box 0.000 volume 11.783 0.215 area 64.722 11.259
+-wrong IfcBuildingElementProxy 1591543 box 0.000 volume 11.783 0.215 area 64.722 11.259
+-wrong IfcBuildingElementProxy 768670 box 0.000 volume 11.783 0.215 area 64.722 11.259
+-wrong IfcBuildingElementProxy 768692 box 0.000 volume 11.783 0.215 area 64.722 11.259
+-wrong IfcBuildingElementProxy 768218 box 0.000 volume 9.624 0.181 area 53.157 9.513
+-wrong IfcBuildingElementProxy 768176 box 0.000 volume 9.624 0.181 area 53.157 9.513
+-wrong IfcBuildingElementProxy 766039 box 0.000 volume 9.624 0.181 area 53.157 9.513
+-wrong IfcBuildingElementProxy 768110 box 0.000 volume 9.624 0.181 area 53.157 9.513
+-wrong IfcBuildingElementProxy 760540 box 0.826 volume 3.226 0.084 area 13.399 9.812
+-wrong IfcBuildingElementProxy 759739 box 0.826 volume 3.226 0.084 area 13.399 9.812
+-wrong IfcBuildingElementProxy 760725 box 0.520 volume 0.590 0.017 area 4.549 1.303
+-wrong IfcBuildingElementProxy 760866 box 0.520 volume 0.590 0.017 area 4.549 1.303
+-wrong IfcBuildingElementProxy 1827398 box 0.000 volume 2.822 2.466 area 13.695 16.236
+-wrong IfcBuildingElementProxy 1827384 box 0.000 volume 2.822 2.466 area 13.695 16.236
+-wrong IfcBuildingElementProxy 1827426 box 0.000 volume 2.822 2.466 area 13.695 16.236
+-wrong IfcBuildingElementProxy 1827412 box 0.000 volume 2.822 2.466 area 13.695 16.236
+-wrong IfcBuildingElementProxy 1825754 box 0.000 volume 2.822 2.467 area 13.695 16.236
+-wrong IfcBuildingElementProxy 1824534 box 0.000 volume 2.822 2.467 area 13.695 16.236
+-wrong IfcBuildingElementProxy 1825816 box 0.000 volume 2.822 2.467 area 13.695 16.236
+-wrong IfcBuildingElementProxy 1825785 box 0.000 volume 2.822 2.467 area 13.695 16.236
+-wrong IfcBuildingElementProxy 738746 box 0.656 volume 0.311 0.017 area 2.985 1.303
+-wrong IfcBuildingElementProxy 738551 box 0.656 volume 0.311 0.017 area 2.985 1.303
+-wrong IfcBuildingElementProxy 743042 box 0.656 volume 0.311 0.017 area 2.985 1.303
+-wrong IfcBuildingElementProxy 742761 box 0.656 volume 0.311 0.017 area 2.985 1.303
+-wrong IfcBuildingElementProxy 743227 box 0.656 volume 0.311 0.017 area 2.985 1.303
+-wrong IfcBuildingElementProxy 733907 box 0.656 volume 0.311 0.017 area 2.985 1.303
+-wrong IfcBuildingElementProxy 712634 box 0.656 volume 0.311 0.017 area 2.985 1.303
+-wrong IfcBuildingElementProxy 734244 box 0.656 volume 0.311 0.017 area 2.985 1.303
+-wrong IfcBuildingElementProxy 734440 box 0.656 volume 0.311 0.017 area 2.985 1.303
+-wrong IfcColumn 537405 box 0.000 volume 25.755 13.273 area 80.695 58.771
+-wrong IfcColumn 537477 box 0.000 volume 25.755 13.564 area 80.695 59.371
+-wrong IfcColumn 554838 box 0.000 volume 17.560 8.801 area 56.155 40.688
+-wrong IfcColumn 554732 box 0.000 volume 17.560 8.801 area 56.155 40.688
+-wrong IfcColumn 554944 box 0.000 volume 17.560 8.801 area 56.155 40.688
+-wrong IfcColumn 538180 box 0.000 volume 17.560 8.802 area 56.155 40.688
+-wrong IfcColumn 538182 box 0.000 volume 17.560 9.093 area 56.155 41.307
+-wrong IfcColumn 554734 box 0.000 volume 17.560 9.097 area 56.155 41.306
+-wrong IfcColumn 554840 box 0.000 volume 17.560 9.097 area 56.155 41.306
+-wrong IfcColumn 554946 box 0.000 volume 17.560 9.097 area 56.155 41.306
+-wrong IfcColumn 537082 box 1.450 volume 15.538 13.978 area 68.458 61.798
+-wrong IfcColumn 536978 box 1.450 volume 15.538 13.978 area 68.458 61.798
+-wrong IfcColumn 537062 box 1.450 volume 15.538 13.978 area 68.458 61.798
+-wrong IfcColumn 537098 box 1.450 volume 15.538 13.978 area 68.458 61.798
+-wrong IfcColumn 533640 box 1.450 volume 15.538 13.978 area 68.458 61.798
+-wrong IfcColumn 574734 box 0.000 volume 3.263 1.772 area 13.339 9.138
+-wrong IfcColumn 554814 box 1.083 volume 13.243 11.786 area 51.129 45.800
+-wrong IfcColumn 554816 box 1.083 volume 13.243 11.786 area 51.129 45.800
+-wrong IfcColumn 554708 box 1.083 volume 13.243 11.786 area 51.129 45.800
+-wrong IfcColumn 538156 box 1.083 volume 13.243 11.786 area 51.129 45.800
+-wrong IfcColumn 554710 box 1.083 volume 13.243 11.786 area 51.129 45.800
+-wrong IfcColumn 554920 box 1.083 volume 13.243 11.786 area 51.129 45.800
+-wrong IfcColumn 554922 box 1.083 volume 13.243 11.786 area 51.129 45.800
+-wrong IfcColumn 538154 box 1.083 volume 13.243 11.786 area 51.129 45.800
+-wrong IfcColumn 536571 box 1.073 volume 19.423 17.980 area 73.733 68.453
+-wrong IfcColumn 536960 box 1.073 volume 19.423 17.980 area 73.733 68.453
+-wrong IfcColumn 537116 box 1.450 volume 13.985 12.580 area 58.771 53.062
+-wrong IfcColumn 537337 box 1.450 volume 13.985 12.580 area 58.771 53.062
+-wrong IfcColumn 537257 box 1.450 volume 13.985 12.580 area 58.771 53.062
+-wrong IfcColumn 537273 box 1.073 volume 13.985 12.683 area 58.771 54.015
+-wrong IfcColumn 574736 box 0.000 volume 2.817 1.530 area 12.004 8.154
+-wrong IfcColumn 538152 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554822 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554716 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554818 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 538158 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 538160 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 538164 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554712 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554714 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554718 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554706 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 538162 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554928 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554924 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554812 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554820 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554824 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554918 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554926 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 554930 box 1.083 volume 10.594 9.429 area 47.361 42.388
+-wrong IfcColumn 537369 box 0.000 volume 13.985 12.872 area 58.771 58.771
+-wrong IfcColumn 537353 box 1.073 volume 13.985 12.927 area 58.771 54.510
+-wrong IfcColumn 554736 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554842 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554832 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554948 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554938 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554720 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554726 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554722 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554826 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554828 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 538174 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 538172 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554724 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554830 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554932 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554934 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 554936 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 538168 box 1.083 volume 9.535 8.486 area 40.688 36.425
+-wrong IfcColumn 538166 box 0.000 volume 9.535 8.490 area 40.688 38.564
+-wrong IfcColumn 538188 box 0.000 volume 9.535 8.490 area 40.688 38.564
+-wrong IfcColumn 537675 box 1.073 volume 13.985 12.945 area 58.771 54.547
+-wrong IfcColumn 737350 box 0.000 volume 16.951 16.014 area 55.111 53.683
+-wrong IfcColumn 737352 box 0.000 volume 16.951 16.019 area 55.111 53.690
+-wrong IfcColumn 737379 box 0.000 volume 9.959 9.026 area 37.997 36.576
+-wrong IfcColumn 737111 box 0.000 volume 9.959 9.026 area 37.997 36.576
+-wrong IfcColumn 698449 box 0.000 volume 16.951 16.019 area 55.111 53.690
+-wrong IfcColumn 737060 box 0.000 volume 8.299 7.367 area 35.037 33.616
+-wrong IfcColumn 737375 box 0.000 volume 8.299 7.367 area 35.037 33.616
+-wrong IfcColumn 736791 box 0.000 volume 8.299 7.367 area 35.037 33.616
+-wrong IfcColumn 697020 box 0.000 volume 16.951 16.019 area 55.111 53.690
+-wrong IfcColumn 538178 box 0.000 volume 9.535 8.701 area 40.688 40.688
+-wrong IfcColumn 538176 box 0.000 volume 9.535 8.701 area 40.688 40.688
+-wrong IfcColumn 554730 box 0.000 volume 9.535 8.705 area 40.688 40.688
+-wrong IfcColumn 554836 box 0.000 volume 9.535 8.705 area 40.688 40.688
+-wrong IfcColumn 554942 box 0.000 volume 9.535 8.705 area 40.688 40.688
+-wrong IfcColumn 554834 box 0.000 volume 9.535 8.705 area 40.688 40.688
+-wrong IfcColumn 554940 box 0.000 volume 9.535 8.705 area 40.688 40.688
+-wrong IfcColumn 554728 box 0.000 volume 9.535 8.705 area 40.688 40.688
+-wrong IfcColumn 537385 box 0.000 volume 13.985 13.162 area 58.771 58.771
+-wrong IfcColumn 537591 box 0.000 volume 15.538 15.307 area 63.722 63.370
++IfcRoof                            2       2  100.0%       0       0       0       0       0    0.00%
++IfcBeam                            1       1  100.0%       0       0       0       0       0    0.00%
++total                           1321     808   61.2%       0     131     375       7       0   73.77%
++wrong IfcBuildingElementProxy 1825785 box 0.000 volume 2.250 2.467 area 12.673 16.236
++wrong IfcBuildingElementProxy 1824534 box 0.000 volume 2.250 2.467 area 12.673 16.236
++wrong IfcBuildingElementProxy 1825816 box 0.000 volume 2.250 2.467 area 12.673 16.236
++wrong IfcBuildingElementProxy 1825754 box 0.000 volume 2.250 2.467 area 12.673 16.236
++wrong IfcBuildingElementProxy 1827384 box 0.000 volume 2.250 2.466 area 12.673 16.236
++wrong IfcBuildingElementProxy 1827412 box 0.000 volume 2.250 2.466 area 12.673 16.236
++wrong IfcBuildingElementProxy 1827398 box 0.000 volume 2.250 2.466 area 12.673 16.236
++wrong IfcBuildingElementProxy 1827426 box 0.000 volume 2.250 2.466 area 12.673 16.236
+@@ -149,68 +32,0 @@
+-wrong IfcDoor 667466 box 7.450 volume 1148.038 19.277 area 664.685 237.691
+-wrong IfcDoor 678160 box 7.450 volume 1107.731 19.277 area 650.429 237.691
+-wrong IfcDoor 672628 box 3.428 volume 128.758 3.020 area 158.643 74.928
+-wrong IfcDoor 582135 box 2.484 volume 127.971 3.060 area 156.747 66.611
+-wrong IfcDoor 581680 box 2.484 volume 127.971 3.060 area 156.747 66.611
+-wrong IfcDoor 582118 box 2.484 volume 127.971 3.060 area 156.747 66.611
+-wrong IfcDoor 582134 box 2.484 volume 127.971 3.060 area 156.747 66.611
+-wrong IfcDoor 582117 box 2.484 volume 127.971 3.060 area 156.747 66.611
+-wrong IfcDoor 582152 box 2.484 volume 127.971 3.060 area 156.747 66.611
+-wrong IfcDoor 581758 box 2.484 volume 127.971 3.060 area 156.747 66.611
+-wrong IfcDoor 582151 box 2.484 volume 127.971 3.060 area 156.747 66.611
+-wrong IfcDoor 581348 box 2.566 volume 127.931 3.060 area 156.718 66.611
+-wrong IfcDoor 582132 box 2.566 volume 127.931 3.060 area 156.718 66.611
+-wrong IfcDoor 582115 box 2.566 volume 127.931 3.060 area 156.718 66.611
+-wrong IfcDoor 582149 box 2.566 volume 127.931 3.060 area 156.718 66.611
+-wrong IfcDoor 674705 box 2.871 volume 122.286 3.099 area 162.056 82.889
+-wrong IfcDoor 582126 box 2.413 volume 74.007 3.839 area 112.847 80.283
+-wrong IfcDoor 580802 box 2.413 volume 74.007 3.839 area 112.847 80.283
+-wrong IfcDoor 581513 box 2.413 volume 74.007 3.839 area 112.847 80.283
+-wrong IfcDoor 582109 box 2.413 volume 74.007 3.839 area 112.847 80.283
+-wrong IfcDoor 582133 box 2.413 volume 74.007 3.839 area 112.847 80.283
+-wrong IfcDoor 582116 box 2.413 volume 74.007 3.839 area 112.847 80.283
+-wrong IfcDoor 582143 box 2.413 volume 74.007 3.839 area 112.847 80.283
+-wrong IfcDoor 582150 box 2.413 volume 74.007 3.839 area 112.847 80.283
+-wrong IfcDoor 579796 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 580895 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 581173 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582127 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 580572 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582130 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 580384 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 581099 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582124 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582131 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582148 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 580472 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582110 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582113 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582123 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582128 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 581027 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 581275 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582106 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582107 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582122 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582129 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 579979 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 580085 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582114 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582121 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582125 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582141 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582144 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582147 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582111 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582140 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 580694 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582105 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582112 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 579976 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582104 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582108 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582145 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582146 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 579982 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582138 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582139 box 2.626 volume 69.406 3.060 area 108.513 66.611
+-wrong IfcDoor 582142 box 2.626 volume 69.406 3.060 area 108.513 66.611
+@@ -220,333 +36,322 @@
+-wrong IfcFlowFitting 770514 box 0.144 volume 0.156 0.017 area 1.746 0.389
+-wrong IfcFlowFitting 754432 box 0.030 volume 0.116 0.003 area 1.469 0.205
+-wrong IfcFlowFitting 737638 box 0.161 volume 0.080 0.016 area 1.124 0.373
+-wrong IfcFlowFitting 735852 box 0.154 volume 0.081 0.017 area 1.131 0.383
+-wrong IfcFlowFitting 769409 box 0.064 volume 0.084 0.024 area 1.163 0.483
+-wrong IfcFlowFitting 736266 box 0.162 volume 0.071 0.016 area 1.035 0.373
+-wrong IfcFlowFitting 770595 box 0.169 volume 0.068 0.015 area 1.005 0.356
+-wrong IfcFlowFitting 770529 box 0.172 volume 0.063 0.013 area 0.960 0.339
+-wrong IfcFlowFitting 758767 box 0.122 volume 0.032 0.003 area 1.107 0.189
+-wrong IfcFlowFitting 752659 box 0.112 volume 0.031 0.003 area 1.058 0.182
+-wrong IfcFlowFitting 745602 box 0.085 volume 0.030 0.003 area 1.045 0.199
+-wrong IfcFlowFitting 757012 box 0.172 volume 0.029 0.002 area 1.000 0.152
+-wrong IfcFlowFitting 757655 box 0.155 volume 0.028 0.002 area 0.972 0.151
+-wrong IfcFlowFitting 736458 box 0.004 volume 0.046 0.024 area 0.767 0.483
+-wrong IfcFlowFitting 749086 box 0.008 volume 0.024 0.003 area 0.854 0.209
+-wrong IfcFlowFitting 747332 box 0.000 volume 0.023 0.003 area 0.827 0.208
+-wrong IfcFlowFitting 748181 box 0.000 volume 0.023 0.003 area 0.827 0.208
+-wrong IfcFlowFitting 748711 box 0.000 volume 0.023 0.003 area 0.827 0.208
+-wrong IfcFlowFitting 748570 box 0.000 volume 0.023 0.003 area 0.827 0.208
+-wrong IfcFlowFitting 748170 box 0.000 volume 0.023 0.003 area 0.827 0.208
+-wrong IfcFlowFitting 747197 box 0.000 volume 0.023 0.003 area 0.827 0.208
+-wrong IfcFlowFitting 757168 box 0.025 volume 0.023 0.003 area 0.812 0.184
+-wrong IfcFlowFitting 736179 box 0.004 volume 0.034 0.015 area 0.636 0.359
+-wrong IfcFlowFitting 770584 box 0.004 volume 0.034 0.015 area 0.630 0.356
+-wrong IfcFlowFitting 770221 box 0.004 volume 0.031 0.013 area 0.598 0.339
+-wrong IfcFlowFitting 757322 box 0.158 volume 0.020 0.002 area 0.713 0.141
+-wrong IfcFlowFitting 740312 box 0.074 volume 0.020 0.003 area 0.638 0.212
+-wrong IfcFlowFitting 757436 box 0.051 volume 0.019 0.002 area 0.695 0.152
+-wrong IfcFlowFitting 757490 box 0.051 volume 0.019 0.002 area 0.695 0.152
+-wrong IfcFlowFitting 756921 box 0.060 volume 0.018 0.002 area 0.648 0.134
+-wrong IfcFlowFitting 757310 box 0.126 volume 0.016 0.002 area 0.611 0.142
+-wrong IfcFlowFitting 740316 box 0.069 volume 0.017 0.003 area 0.596 0.221
+-wrong IfcFlowFitting 749005 box 0.093 volume 0.013 0.002 area 0.512 0.125
+-wrong IfcFlowFitting 745667 box 0.074 volume 0.013 0.002 area 0.503 0.121
+-wrong IfcFlowFitting 749045 box 0.088 volume 0.013 0.002 area 0.489 0.124
+-wrong IfcFlowFitting 757643 box 0.000 volume 0.012 0.002 area 0.474 0.151
+-wrong IfcFlowFitting 748548 box 0.000 volume 0.011 0.003 area 0.419 0.151
+-wrong IfcFlowFitting 749072 box 0.071 volume 0.011 0.002 area 0.420 0.120
+-wrong IfcFlowFitting 757181 box 0.069 volume 0.010 0.002 area 0.402 0.119
+-wrong IfcFlowFitting 757332 box 0.015 volume 0.009 0.002 area 0.360 0.118
+-wrong IfcFlowFitting 748996 box 0.018 volume 0.009 0.002 area 0.345 0.105
+-wrong IfcFlowFitting 757273 box 0.055 volume 0.008 0.002 area 0.324 0.122
+-wrong IfcFlowFitting 757057 box 0.041 volume 0.007 0.002 area 0.312 0.112
+-wrong IfcFlowFitting 757283 box 0.044 volume 0.007 0.002 area 0.305 0.112
+-wrong IfcFlowFitting 745465 box 0.000 volume 0.010 0.005 area 0.347 0.209
+-wrong IfcFlowFitting 735126 box 0.000 volume 0.010 0.005 area 0.347 0.209
+-wrong IfcFlowFitting 735185 box 0.000 volume 0.010 0.005 area 0.347 0.209
+-wrong IfcFlowFitting 735202 box 0.000 volume 0.010 0.005 area 0.347 0.209
+-wrong IfcFlowFitting 745436 box 0.000 volume 0.010 0.005 area 0.347 0.209
+-wrong IfcFlowFitting 745005 box 0.000 volume 0.010 0.005 area 0.347 0.209
+-wrong IfcFlowFitting 735066 box 0.000 volume 0.010 0.005 area 0.347 0.209
+-wrong IfcFlowFitting 726230 box 0.024 volume 0.009 0.003 area 0.254 0.127
+-wrong IfcFlowFitting 748540 box 0.046 volume 0.007 0.002 area 0.302 0.113
+-wrong IfcFlowFitting 746814 box 0.060 volume 0.007 0.002 area 0.307 0.118
+-wrong IfcFlowFitting 749098 box 0.000 volume 0.007 0.002 area 0.309 0.130
+-wrong IfcFlowFitting 756912 box 0.000 volume 0.007 0.002 area 0.309 0.130
+-wrong IfcFlowFitting 745576 box 0.048 volume 0.007 0.002 area 0.293 0.118
+-wrong IfcFlowFitting 751981 box 0.078 volume 0.006 0.001 area 0.276 0.061
+-wrong IfcFlowFitting 726408 box 0.016 volume 0.008 0.003 area 0.242 0.130
+-wrong IfcFlowFitting 726400 box 0.016 volume 0.008 0.003 area 0.242 0.130
+-wrong IfcFlowFitting 749035 box 0.006 volume 0.006 0.002 area 0.280 0.117
+-wrong IfcFlowFitting 745883 box 0.039 volume 0.006 0.002 area 0.274 0.111
+-wrong IfcFlowFitting 751829 box 0.039 volume 0.006 0.002 area 0.273 0.111
+-wrong IfcFlowFitting 747200 box 0.035 volume 0.006 0.002 area 0.258 0.110
+-wrong IfcFlowFitting 727445 box 0.004 volume 0.007 0.004 area 0.223 0.134
+-wrong IfcFlowFitting 727437 box 0.005 volume 0.007 0.004 area 0.224 0.134
+-wrong IfcFlowFitting 727295 box 0.005 volume 0.007 0.004 area 0.223 0.134
+-wrong IfcFlowFitting 727216 box 0.005 volume 0.007 0.004 area 0.223 0.134
+-wrong IfcFlowFitting 726244 box 0.004 volume 0.007 0.004 area 0.222 0.135
+-wrong IfcFlowFitting 726078 box 0.004 volume 0.007 0.003 area 0.215 0.127
+-wrong IfcFlowFitting 727454 box 0.004 volume 0.007 0.004 area 0.220 0.134
+-wrong IfcFlowFitting 727309 box 0.004 volume 0.007 0.004 area 0.219 0.134
+-wrong IfcFlowFitting 727323 box 0.004 volume 0.007 0.004 area 0.219 0.134
+-wrong IfcFlowFitting 726448 box 0.004 volume 0.007 0.004 area 0.219 0.134
+-wrong IfcFlowFitting 726762 box 0.004 volume 0.007 0.004 area 0.219 0.134
+-wrong IfcFlowFitting 726794 box 0.004 volume 0.007 0.004 area 0.219 0.134
+-wrong IfcFlowFitting 726784 box 0.004 volume 0.007 0.004 area 0.219 0.134
+-wrong IfcFlowFitting 726440 box 0.004 volume 0.007 0.004 area 0.219 0.134
+-wrong IfcFlowFitting 726425 box 0.004 volume 0.007 0.004 area 0.219 0.134
+-wrong IfcFlowFitting 726770 box 0.004 volume 0.007 0.004 area 0.219 0.134
+-wrong IfcFlowFitting 749055 box 0.000 volume 0.005 0.002 area 0.243 0.120
+-wrong IfcFlowFitting 758868 box 0.000 volume 0.005 0.002 area 0.241 0.120
+-wrong IfcFlowFitting 749025 box 0.015 volume 0.005 0.002 area 0.225 0.104
+-wrong IfcFlowFitting 740371 box 0.001 volume 0.011 0.008 area 0.298 0.227
+-wrong IfcFlowFitting 757293 box 0.009 volume 0.005 0.002 area 0.232 0.117
+-wrong IfcFlowFitting 757667 box 0.025 volume 0.005 0.002 area 0.218 0.107
+-wrong IfcFlowFitting 739560 box 0.000 volume 0.011 0.008 area 0.293 0.227
+-wrong IfcFlowFitting 732010 box 0.004 volume 0.011 0.008 area 0.292 0.228
+-wrong IfcFlowFitting 753541 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 753515 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 753637 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 753548 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 759118 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 752378 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 752106 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 748392 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 748374 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 753438 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 752038 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 757693 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 757684 box 0.000 volume 0.003 0.001 area 0.182 0.070
+-wrong IfcFlowFitting 741483 box 0.002 volume 0.010 0.008 area 0.288 0.228
+-wrong IfcFlowFitting 729757 box 0.001 volume 0.010 0.008 area 0.286 0.228
+-wrong IfcFlowFitting 731810 box 0.001 volume 0.010 0.008 area 0.286 0.228
+-wrong IfcFlowFitting 732460 box 0.001 volume 0.010 0.008 area 0.286 0.228
+-wrong IfcFlowFitting 745677 box 0.001 volume 0.004 0.002 area 0.195 0.102
+-wrong IfcFlowFitting 751879 box 0.016 volume 0.004 0.002 area 0.197 0.104
+-wrong IfcFlowFitting 748526 box 0.001 volume 0.004 0.002 area 0.198 0.112
+-wrong IfcFlowFitting 753934 box 0.014 volume 0.004 0.002 area 0.184 0.104
+-wrong IfcFlowFitting 757586 box 0.015 volume 0.004 0.002 area 0.183 0.104
+-wrong IfcFlowFitting 751889 box 0.001 volume 0.004 0.002 area 0.188 0.109
+-wrong IfcFlowFitting 751869 box 0.012 volume 0.004 0.002 area 0.182 0.108
+-wrong IfcFlowFitting 749015 box 0.000 volume 0.004 0.002 area 0.183 0.111
+-wrong IfcFlowFitting 740380 box 0.009 volume 0.002 0.001 area 0.113 0.053
+-wrong IfcFlowFitting 757263 box 0.001 volume 0.003 0.002 area 0.170 0.104
+-wrong IfcFlowFitting 739568 box 0.005 volume 0.002 0.001 area 0.102 0.052
+-wrong IfcFlowFitting 745566 box 0.000 volume 0.003 0.002 area 0.159 0.106
+-wrong IfcFlowFitting 758781 box 0.000 volume 0.003 0.002 area 0.156 0.105
+-wrong IfcFlowFitting 757022 box 0.009 volume 0.003 0.002 area 0.153 0.102
+-wrong IfcFlowFitting 753921 box 0.000 volume 0.003 0.002 area 0.152 0.105
+-wrong IfcFlowFitting 739232 box 0.009 volume 0.002 0.001 area 0.087 0.055
+-wrong IfcFlowFitting 757253 box 0.000 volume 0.002 0.002 area 0.143 0.103
+-wrong IfcFlowFitting 751850 box 0.004 volume 0.002 0.002 area 0.142 0.102
+-wrong IfcFlowFitting 729766 box 0.000 volume 0.001 0.001 area 0.090 0.052
+-wrong IfcFlowFitting 731818 box 0.000 volume 0.001 0.001 area 0.090 0.052
+-wrong IfcFlowFitting 732020 box 0.000 volume 0.001 0.001 area 0.090 0.052
+-wrong IfcFlowFitting 732468 box 0.000 volume 0.001 0.001 area 0.090 0.052
+-wrong IfcFlowFitting 741492 box 0.000 volume 0.001 0.001 area 0.090 0.053
+-wrong IfcFlowFitting 739570 box 0.037 volume 0.001 0.000 area 0.057 0.017
+-wrong IfcFlowFitting 739565 box 0.037 volume 0.001 0.000 area 0.057 0.017
+-wrong IfcFlowFitting 732033 box 0.036 volume 0.001 0.000 area 0.051 0.017
+-wrong IfcFlowFitting 731905 box 0.000 volume 0.001 0.001 area 0.075 0.055
+-wrong IfcFlowFitting 731618 box 0.000 volume 0.001 0.001 area 0.075 0.055
+-wrong IfcFlowFitting 740356 box 0.000 volume 0.001 0.001 area 0.075 0.055
+-wrong IfcFlowFitting 731367 box 0.000 volume 0.001 0.001 area 0.075 0.055
+-wrong IfcFlowFitting 741286 box 0.036 volume 0.001 0.000 area 0.048 0.016
+-wrong IfcFlowFitting 739171 box 0.007 volume 0.001 0.000 area 0.051 0.025
+-wrong IfcFlowFitting 739572 box 0.006 volume 0.001 0.000 area 0.050 0.025
+-wrong IfcFlowFitting 739205 box 0.007 volume 0.001 0.000 area 0.049 0.024
+-wrong IfcFlowFitting 728617 box 0.005 volume 0.001 0.000 area 0.046 0.025
+-wrong IfcFlowFitting 739819 box 0.005 volume 0.001 0.000 area 0.046 0.025
+-wrong IfcFlowFitting 738489 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 741210 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 740999 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 740011 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 730687 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 731372 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 731622 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 731909 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 732029 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 1825632 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 731626 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 731767 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 731443 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 728661 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 731895 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 731608 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 731901 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 731310 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 739846 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 739834 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 732470 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 731820 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 731344 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 740745 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 741495 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 737988 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 739330 box 0.005 volume 0.001 0.000 area 0.045 0.025
+-wrong IfcFlowFitting 740385 box 0.005 volume 0.001 0.000 area 0.043 0.024
+-wrong IfcFlowFitting 741094 box 0.005 volume 0.001 0.000 area 0.041 0.022
+-wrong IfcFlowFitting 740684 box 0.005 volume 0.001 0.000 area 0.041 0.022
+-wrong IfcFlowFitting 740698 box 0.022 volume 0.000 0.000 area 0.028 0.011
+-wrong IfcFlowFitting 732017 box 0.005 volume 0.000 0.000 area 0.032 0.017
+-wrong IfcFlowFitting 741260 box 0.005 volume 0.000 0.000 area 0.030 0.016
+-wrong IfcFlowFitting 1827429 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1825819 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1825794 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1827435 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1825825 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1825788 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1827421 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1827415 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1825758 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1825764 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1827401 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1827407 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1825200 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1825636 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1827393 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 1827387 box 0.004 volume 0.000 0.000 area 0.028 0.014
+-wrong IfcFlowFitting 739179 box 0.007 volume 0.000 0.000 area 0.023 0.011
+-wrong IfcFlowFitting 739194 box 0.011 volume 0.000 0.000 area 0.020 0.009
+-wrong IfcFlowFitting 738314 box 0.012 volume 0.000 0.000 area 0.019 0.009
+-wrong IfcFlowFitting 738011 box 0.005 volume 0.000 0.000 area 0.015 0.009
+-wrong IfcFlowFitting 1825638 box 0.000 volume 0.000 0.000 area 0.014 0.009
+-wrong IfcFlowFitting 1825796 box 0.000 volume 0.000 0.000 area 0.014 0.009
+-wrong IfcFlowFitting 1827395 box 0.000 volume 0.000 0.000 area 0.014 0.009
+-wrong IfcFlowFitting 1827423 box 0.000 volume 0.000 0.000 area 0.014 0.009
+-wrong IfcFlowFitting 1827437 box 0.000 volume 0.000 0.000 area 0.014 0.009
+-wrong IfcFlowFitting 1825766 box 0.000 volume 0.000 0.000 area 0.014 0.009
+-wrong IfcFlowFitting 1825827 box 0.000 volume 0.000 0.000 area 0.014 0.009
+-wrong IfcFlowFitting 1827409 box 0.000 volume 0.000 0.000 area 0.014 0.009
+-wrong IfcFlowSegment 716074 box 3.000 volume 11886.184 1.475 area 7312.131 290.462
+-wrong IfcFlowSegment 716076 box 3.000 volume 1088.399 1.233 area 902.661 242.739
+-wrong IfcFlowSegment 758760 box 0.000 volume 0.643 0.085 area 25.607 5.821
+-wrong IfcFlowSegment 757015 box 0.000 volume 0.554 0.068 area 21.820 4.637
+-wrong IfcFlowSegment 754389 box 0.000 volume 0.445 0.007 area 6.946 0.479
+-wrong IfcFlowSegment 757503 box 0.000 volume 0.304 0.101 area 14.772 6.957
+-wrong IfcFlowSegment 757313 box 0.000 volume 0.200 0.010 area 7.333 0.716
+-wrong IfcFlowSegment 751853 box 0.000 volume 0.217 0.029 area 8.675 2.001
+-wrong IfcFlowSegment 748986 box 0.000 volume 0.192 0.008 area 7.007 0.565
+-wrong IfcFlowSegment 749058 box 0.000 volume 0.183 0.009 area 6.698 0.597
+-wrong IfcFlowSegment 757577 box 0.000 volume 0.240 0.094 area 12.279 6.443
+-wrong IfcFlowSegment 749018 box 0.000 volume 0.158 0.014 area 6.037 0.947
+-wrong IfcFlowSegment 757005 box 0.000 volume 0.149 0.022 area 6.080 1.544
+-wrong IfcFlowSegment 753937 box 0.000 volume 0.118 0.028 area 5.295 1.954
+-wrong IfcFlowSegment 751832 box 0.000 volume 0.094 0.028 area 4.438 1.923
+-wrong IfcFlowSegment 749008 box 0.000 volume 0.064 0.007 area 2.529 0.455
+-wrong IfcFlowSegment 749067 box 0.000 volume 0.074 0.021 area 3.447 1.415
+-wrong IfcFlowSegment 745597 box 0.000 volume 0.067 0.015 area 2.944 1.009
+-wrong IfcFlowSegment 757296 box 0.000 volume 0.055 0.005 area 2.162 0.360
+-wrong IfcFlowSegment 745670 box 0.000 volume 0.053 0.006 area 2.111 0.408
+-wrong IfcFlowSegment 749101 box 0.000 volume 0.048 0.004 area 1.856 0.260
+-wrong IfcFlowSegment 757276 box 0.000 volume 0.055 0.015 area 2.536 1.037
+-wrong IfcFlowSegment 748951 box 0.000 volume 0.042 0.003 area 1.632 0.239
+-wrong IfcFlowSegment 757246 box 0.000 volume 0.042 0.009 area 1.826 0.590
+-wrong IfcFlowSegment 757625 box 0.000 volume 0.121 0.094 area 8.229 6.447
+-wrong IfcFlowSegment 757370 box 0.000 volume 0.031 0.005 area 1.311 0.379
+-wrong IfcFlowSegment 757568 box 0.000 volume 0.031 0.006 area 1.369 0.440
+-wrong IfcFlowSegment 757325 box 0.000 volume 0.027 0.003 area 1.093 0.188
+-wrong IfcFlowSegment 745542 box 0.000 volume 0.029 0.005 area 1.265 0.371
+-wrong IfcFlowSegment 758770 box 0.000 volume 0.028 0.005 area 1.234 0.382
+-wrong IfcFlowSegment 757303 box 0.000 volume 0.023 0.003 area 0.929 0.185
+-wrong IfcFlowSegment 757041 box 0.000 volume 0.023 0.003 area 0.942 0.224
+-wrong IfcFlowSegment 751860 box 0.000 volume 0.024 0.005 area 1.047 0.329
+-wrong IfcFlowSegment 757256 box 0.000 volume 0.022 0.004 area 0.978 0.302
+-wrong IfcFlowSegment 758863 box 0.000 volume 0.020 0.003 area 0.819 0.188
+-wrong IfcFlowSegment 751882 box 0.000 volume 0.020 0.003 area 0.866 0.242
+-wrong IfcFlowSegment 751872 box 0.000 volume 0.024 0.008 area 1.199 0.556
+-wrong IfcFlowSegment 745533 box 0.000 volume 0.066 0.051 area 4.485 3.514
+-wrong IfcFlowSegment 756914 box 0.000 volume 0.016 0.002 area 0.673 0.133
+-wrong IfcFlowSegment 757239 box 0.000 volume 0.060 0.047 area 4.105 3.216
+-wrong IfcFlowSegment 751815 box 0.000 volume 0.016 0.003 area 0.719 0.218
+-wrong IfcFlowSegment 752654 box 0.000 volume 0.017 0.004 area 0.761 0.263
+-wrong IfcFlowSegment 759319 box 0.000 volume 0.014 0.002 area 0.595 0.123
+-wrong IfcFlowSegment 745660 box 0.000 volume 0.015 0.003 area 0.695 0.234
+-wrong IfcFlowSegment 756994 box 0.000 volume 0.013 0.002 area 0.542 0.116
+-wrong IfcFlowSegment 749028 box 0.000 volume 0.012 0.002 area 0.515 0.135
+-wrong IfcFlowSegment 757385 box 0.000 volume 0.011 0.002 area 0.506 0.160
+-wrong IfcFlowSegment 757353 box 0.000 volume 0.011 0.002 area 0.504 0.175
+-wrong IfcFlowSegment 748507 box 0.000 volume 0.013 0.006 area 0.733 0.427
+-wrong IfcFlowSegment 751906 box 0.000 volume 0.007 0.001 area 0.312 0.091
+-wrong IfcFlowSegment 748550 box 0.000 volume 0.022 0.017 area 1.508 1.181
+-wrong IfcFlowSegment 757122 box 0.000 volume 0.005 0.001 area 0.235 0.088
+-wrong IfcFlowSegment 748153 box 0.000 volume 0.014 0.011 area 0.991 0.777
+-wrong IfcFlowSegment 758753 box 0.000 volume 0.004 0.001 area 0.193 0.079
+-wrong IfcFlowSegment 753630 box 0.000 volume 0.012 0.009 area 0.793 0.621
+-wrong IfcFlowSegment 757646 box 0.000 volume 0.004 0.002 area 0.218 0.110
+-wrong IfcFlowSegment 759102 box 0.000 volume 0.010 0.008 area 0.702 0.550
+-wrong IfcFlowSegment 752237 box 0.000 volume 0.010 0.008 area 0.689 0.540
+-wrong IfcFlowSegment 747312 box 0.000 volume 0.009 0.007 area 0.651 0.510
+-wrong IfcFlowSegment 757266 box 0.000 volume 0.003 0.001 area 0.154 0.072
+-wrong IfcFlowSegment 753897 box 0.000 volume 0.003 0.001 area 0.190 0.107
+-wrong IfcFlowSegment 757636 box 0.000 volume 0.002 0.001 area 0.126 0.047
+-wrong IfcFlowSegment 748248 box 0.000 volume 0.006 0.005 area 0.432 0.339
+-wrong IfcFlowSegment 757050 box 0.000 volume 0.003 0.001 area 0.160 0.100
+-wrong IfcFlowSegment 745579 box 0.000 volume 0.002 0.001 area 0.118 0.061
+-wrong IfcFlowSegment 748998 box 0.000 volume 0.005 0.004 area 0.371 0.291
+-wrong IfcFlowSegment 751737 box 0.000 volume 0.002 0.000 area 0.096 0.038
+-wrong IfcFlowSegment 749075 box 0.000 volume 0.005 0.004 area 0.367 0.287
+-wrong IfcFlowSegment 748563 box 0.000 volume 0.004 0.003 area 0.301 0.236
+-wrong IfcFlowSegment 757489 box 0.000 volume 0.001 0.000 area 0.078 0.034
+-wrong IfcFlowSegment 757426 box 0.000 volume 0.001 0.000 area 0.078 0.034
+-wrong IfcFlowSegment 746313 box 0.000 volume 0.004 0.003 area 0.257 0.201
+-wrong IfcFlowSegment 754380 box 0.000 volume 0.004 0.003 area 0.253 0.198
+-wrong IfcFlowSegment 748572 box 0.000 volume 0.004 0.003 area 0.250 0.196
+-wrong IfcFlowSegment 753534 box 0.000 volume 0.003 0.003 area 0.244 0.191
+-wrong IfcFlowSegment 753426 box 0.000 volume 0.003 0.003 area 0.242 0.190
+-wrong IfcFlowSegment 758794 box 0.000 volume 0.003 0.003 area 0.239 0.187
+-wrong IfcFlowSegment 758811 box 0.000 volume 0.003 0.002 area 0.223 0.175
+-wrong IfcFlowSegment 756903 box 0.000 volume 0.001 0.000 area 0.069 0.033
+-wrong IfcFlowSegment 746804 box 0.000 volume 0.001 0.001 area 0.082 0.047
+-wrong IfcFlowSegment 746199 box 0.000 volume 0.001 0.001 area 0.083 0.050
+-wrong IfcFlowSegment 758826 box 0.000 volume 0.003 0.002 area 0.193 0.151
+-wrong IfcFlowSegment 758856 box 0.000 volume 0.002 0.002 area 0.155 0.121
+-wrong IfcFlowSegment 748521 box 0.000 volume 0.001 0.000 area 0.061 0.035
+-wrong IfcFlowSegment 745653 box 0.000 volume 0.001 0.000 area 0.050 0.025
+-wrong IfcFlowSegment 745873 box 0.000 volume 0.002 0.001 area 0.133 0.104
+-wrong IfcFlowSegment 759111 box 0.000 volume 0.002 0.001 area 0.127 0.100
+-wrong IfcFlowSegment 748385 box 0.000 volume 0.002 0.001 area 0.120 0.094
+-wrong IfcFlowSegment 757400 box 0.000 volume 0.001 0.000 area 0.047 0.028
+-wrong IfcFlowSegment 757488 box 0.000 volume 0.001 0.000 area 0.047 0.028
+-wrong IfcFlowSegment 749038 box 0.000 volume 0.001 0.001 area 0.084 0.066
+-wrong IfcFlowSegment 748529 box 0.000 volume 0.001 0.001 area 0.066 0.052
+-wrong IfcFlowSegment 752647 box 0.000 volume 0.000 0.000 area 0.031 0.018
+-wrong IfcFlowSegment 757670 box 0.000 volume 0.001 0.000 area 0.047 0.037
+-wrong IfcFlowSegment 747325 box 0.000 volume 0.000 0.000 area 0.040 0.031
+-wrong IfcFlowSegment 753433 box 0.000 volume 0.000 0.000 area 0.039 0.030
+-wrong IfcFlowSegment 757679 box 0.000 volume 0.000 0.000 area 0.033 0.026
+-wrong IfcFlowSegment 753543 box 0.000 volume 0.000 0.000 area 0.017 0.013
+-wrong IfcFlowSegment 753504 box 0.000 volume 0.000 0.000 area 0.017 0.013
+-wrong IfcFlowSegment 757686 box 0.000 volume 0.000 0.000 area 0.017 0.013
+-wrong IfcFlowSegment 752024 box 0.000 volume 0.000 0.000 area 0.015 0.011
+-wrong IfcFlowSegment 748376 box 0.000 volume 0.000 0.000 area 0.012 0.010
+-wrong IfcFlowSegment 752094 box 0.000 volume 0.000 0.000 area 0.012 0.009
+-wrong IfcFlowSegment 747158 box 0.000 volume 0.000 0.000 area 0.010 0.008
+-none IfcRailing 570900 box 0.000 volume 0.000 1.990 area 0.000 97.693
+-none IfcRailing 570896 box 0.000 volume 0.000 1.248 area 0.000 61.236
+-none IfcRailing 572347 box 0.000 volume 0.000 1.074 area 0.000 52.708
+-none IfcRailing 572208 box 0.000 volume 0.000 1.074 area 0.000 52.708
+-none IfcRailing 572477 box 0.000 volume 0.000 1.074 area 0.000 52.708
+-none IfcRailing 567822 box 0.000 volume 0.000 1.074 area 0.000 52.708
+-none IfcRailing 800472 box 0.000 volume 0.000 0.193 area 0.000 10.103
+-none IfcRailing 799426 box 0.000 volume 0.000 0.193 area 0.000 10.103
+-none IfcRailing 800529 box 0.000 volume 0.000 0.193 area 0.000 10.103
+-none IfcRailing 800415 box 0.000 volume 0.000 0.193 area 0.000 10.103
+-none IfcRailing 800496 box 0.000 volume 0.000 0.193 area 0.000 10.103
+-none IfcRailing 800553 box 0.000 volume 0.000 0.193 area 0.000 10.103
+-none IfcRailing 800439 box 0.000 volume 0.000 0.193 area 0.000 10.103
+-none IfcRailing 800380 box 0.000 volume 0.000 0.193 area 0.000 10.103
+-wrong IfcRoof 573584 box 0.000 volume 24456.924 1439.407 area 8081.119 4586.012
+-wrong IfcRoof 579558 box 0.000 volume 79.636 46.266 area 192.778 172.326
+-wrong IfcSlab 572762 box 0.000 volume 3362.636 2020.267 area 6459.904 4058.852
+-wrong IfcSlab 572710 box 0.000 volume 3362.636 2020.267 area 6459.904 4058.852
+-wrong IfcSlab 572814 box 0.000 volume 3362.636 2020.267 area 6459.904 4058.852
+-wrong IfcSlab 563982 box 0.000 volume 3362.485 2020.297 area 6459.619 4058.903
+-wrong IfcSlab 808114 box 0.000 volume 2914.467 2163.860 area 6141.355 4593.951
+-wrong IfcSlab 655738 box 0.000 volume 1810.198 1179.838 area 3849.016 2655.583
+-wrong IfcSlab 558069 box 0.000 volume 1305.015 842.456 area 2601.518 1725.612
+-wrong IfcSlab 1166427 box 0.000 volume 1569.047 1329.115 area 2413.392 2084.794
+-wrong IfcSlab 655660 box 0.000 volume 323.227 481.099 area 741.099 1228.511
+-wrong IfcSlab 682867 box 0.000 volume 27.958 10.672 area 99.679 169.709
+-wrong IfcSlab 682810 box 0.000 volume 27.958 10.672 area 99.679 169.709
++wrong IfcFlowFitting 769409 box 0.004 volume 0.028 0.024 area 0.511 0.483
++wrong IfcFlowFitting 736458 box 0.004 volume 0.028 0.024 area 0.511 0.483
++wrong IfcFlowFitting 770514 box 0.002 volume 0.019 0.017 area 0.402 0.389
++wrong IfcFlowFitting 735852 box 0.003 volume 0.018 0.017 area 0.395 0.383
++wrong IfcFlowFitting 737638 box 0.003 volume 0.017 0.016 area 0.384 0.373
++wrong IfcFlowFitting 736266 box 0.004 volume 0.017 0.016 area 0.384 0.373
++wrong IfcFlowFitting 736179 box 0.004 volume 0.016 0.015 area 0.370 0.359
++wrong IfcFlowFitting 770584 box 0.004 volume 0.015 0.015 area 0.366 0.356
++wrong IfcFlowFitting 770595 box 0.004 volume 0.015 0.015 area 0.366 0.356
++wrong IfcFlowFitting 770221 box 0.004 volume 0.014 0.013 area 0.348 0.339
++wrong IfcFlowFitting 770529 box 0.004 volume 0.014 0.013 area 0.348 0.339
++wrong IfcFlowFitting 726244 box 0.004 volume 0.004 0.004 area 0.144 0.135
++wrong IfcFlowFitting 727454 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 726770 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 726794 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 726784 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 726762 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 726440 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 726425 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 727216 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 727309 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 727295 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 726448 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 727323 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 727437 box 0.004 volume 0.004 0.004 area 0.144 0.134
++wrong IfcFlowFitting 727445 box 0.004 volume 0.004 0.004 area 0.143 0.134
++wrong IfcFlowFitting 726408 box 0.004 volume 0.004 0.003 area 0.139 0.130
++wrong IfcFlowFitting 726400 box 0.004 volume 0.004 0.003 area 0.139 0.130
++wrong IfcFlowFitting 726078 box 0.004 volume 0.004 0.003 area 0.136 0.127
++wrong IfcFlowFitting 726230 box 0.004 volume 0.004 0.003 area 0.135 0.127
++wrong IfcFlowFitting 754432 box 0.000 volume 0.004 0.003 area 0.211 0.205
++wrong IfcFlowFitting 749086 box 0.000 volume 0.004 0.003 area 0.215 0.209
++wrong IfcFlowFitting 748570 box 0.000 volume 0.004 0.003 area 0.214 0.208
++wrong IfcFlowFitting 748181 box 0.000 volume 0.004 0.003 area 0.214 0.208
++wrong IfcFlowFitting 747332 box 0.000 volume 0.004 0.003 area 0.214 0.208
++wrong IfcFlowFitting 747197 box 0.000 volume 0.004 0.003 area 0.214 0.208
++wrong IfcFlowFitting 748711 box 0.000 volume 0.004 0.003 area 0.214 0.208
++wrong IfcFlowFitting 748170 box 0.000 volume 0.004 0.003 area 0.214 0.208
++wrong IfcFlowFitting 757168 box 0.000 volume 0.003 0.003 area 0.189 0.184
++wrong IfcFlowFitting 758767 box 0.000 volume 0.003 0.003 area 0.194 0.189
++wrong IfcFlowFitting 752659 box 0.000 volume 0.003 0.003 area 0.187 0.182
++wrong IfcFlowFitting 745602 box 0.000 volume 0.003 0.003 area 0.203 0.199
++wrong IfcFlowFitting 748548 box 0.000 volume 0.003 0.003 area 0.154 0.151
++wrong IfcFlowFitting 745005 box 0.003 volume 0.005 0.005 area 0.214 0.209
++wrong IfcFlowFitting 745436 box 0.003 volume 0.005 0.005 area 0.214 0.209
++wrong IfcFlowFitting 735066 box 0.003 volume 0.005 0.005 area 0.214 0.209
++wrong IfcFlowFitting 745465 box 0.003 volume 0.005 0.005 area 0.214 0.209
++wrong IfcFlowFitting 735185 box 0.003 volume 0.005 0.005 area 0.214 0.209
++wrong IfcFlowFitting 735126 box 0.003 volume 0.005 0.005 area 0.214 0.209
++wrong IfcFlowFitting 735202 box 0.003 volume 0.005 0.005 area 0.214 0.209
++wrong IfcFlowFitting 757436 box 0.000 volume 0.003 0.002 area 0.154 0.152
++wrong IfcFlowFitting 757490 box 0.000 volume 0.003 0.002 area 0.154 0.152
++wrong IfcFlowFitting 757012 box 0.000 volume 0.003 0.002 area 0.154 0.152
++wrong IfcFlowFitting 757643 box 0.000 volume 0.003 0.002 area 0.153 0.151
++wrong IfcFlowFitting 757655 box 0.000 volume 0.003 0.002 area 0.152 0.151
++wrong IfcFlowFitting 739232 box 0.000 volume 0.001 0.001 area 0.055 0.055
++wrong IfcFlowFitting 731905 box 0.000 volume 0.001 0.001 area 0.055 0.055
++wrong IfcFlowFitting 731618 box 0.000 volume 0.001 0.001 area 0.055 0.055
++wrong IfcFlowFitting 740356 box 0.000 volume 0.001 0.001 area 0.055 0.055
++wrong IfcFlowFitting 731367 box 0.000 volume 0.001 0.001 area 0.055 0.055
++wrong IfcFlowFitting 740316 box 0.002 volume 0.004 0.003 area 0.226 0.221
++wrong IfcFlowFitting 739819 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 741210 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 731372 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 731895 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 731608 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 731622 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 731310 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 731909 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 732029 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 741495 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 739834 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 731344 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 731901 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 739846 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 740745 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 737988 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 740011 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 738489 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 739171 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 731767 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 731626 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 728661 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 731443 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 732470 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 731820 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 1825632 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 730687 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 739572 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 739330 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 757310 box 0.001 volume 0.002 0.002 area 0.144 0.142
++wrong IfcFlowFitting 740999 box 0.005 volume 0.000 0.000 area 0.029 0.025
++wrong IfcFlowFitting 728617 box 0.005 volume 0.000 0.000 area 0.028 0.025
++wrong IfcFlowFitting 757322 box 0.001 volume 0.002 0.002 area 0.143 0.141
++wrong IfcFlowFitting 740312 box 0.001 volume 0.003 0.003 area 0.218 0.212
++wrong IfcFlowFitting 739205 box 0.005 volume 0.000 0.000 area 0.028 0.024
++wrong IfcFlowFitting 740385 box 0.005 volume 0.000 0.000 area 0.026 0.024
++wrong IfcFlowFitting 753515 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 753637 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 753548 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 753541 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 759118 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 752106 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 748392 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 748374 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 757693 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 757684 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 752378 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 752038 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 753438 box 0.000 volume 0.001 0.001 area 0.071 0.070
++wrong IfcFlowFitting 756921 box 0.000 volume 0.002 0.002 area 0.135 0.134
++wrong IfcFlowFitting 740684 box 0.005 volume 0.000 0.000 area 0.024 0.022
++wrong IfcFlowFitting 741094 box 0.005 volume 0.000 0.000 area 0.024 0.022
++wrong IfcFlowFitting 749098 box 0.000 volume 0.002 0.002 area 0.131 0.130
++wrong IfcFlowFitting 756912 box 0.000 volume 0.002 0.002 area 0.131 0.130
++wrong IfcFlowFitting 732020 box 0.003 volume 0.001 0.001 area 0.055 0.052
++wrong IfcFlowFitting 729766 box 0.003 volume 0.001 0.001 area 0.055 0.052
++wrong IfcFlowFitting 731818 box 0.003 volume 0.001 0.001 area 0.055 0.052
++wrong IfcFlowFitting 732468 box 0.003 volume 0.001 0.001 area 0.055 0.052
++wrong IfcFlowFitting 739568 box 0.003 volume 0.001 0.001 area 0.055 0.052
++wrong IfcFlowFitting 751981 box 0.000 volume 0.001 0.001 area 0.062 0.061
++wrong IfcFlowFitting 749005 box 0.000 volume 0.002 0.002 area 0.126 0.125
++close IfcFlowFitting 740371 box 0.000 volume 0.008 0.008 area 0.227 0.227
++close IfcFlowFitting 739560 box 0.000 volume 0.008 0.008 area 0.228 0.227
++close IfcFlowFitting 732010 box 0.000 volume 0.008 0.008 area 0.228 0.228
++close IfcFlowFitting 729757 box 0.000 volume 0.008 0.008 area 0.228 0.228
++close IfcFlowFitting 731810 box 0.000 volume 0.008 0.008 area 0.228 0.228
++close IfcFlowFitting 732460 box 0.000 volume 0.008 0.008 area 0.228 0.228
++close IfcFlowFitting 741483 box 0.000 volume 0.008 0.008 area 0.228 0.228
++wrong IfcFlowFitting 749045 box 0.000 volume 0.002 0.002 area 0.125 0.124
++wrong IfcFlowFitting 757273 box 0.000 volume 0.002 0.002 area 0.122 0.122
++wrong IfcFlowFitting 745667 box 0.000 volume 0.002 0.002 area 0.122 0.121
++wrong IfcFlowFitting 749055 box 0.000 volume 0.002 0.002 area 0.121 0.120
++wrong IfcFlowFitting 758868 box 0.000 volume 0.002 0.002 area 0.121 0.120
++wrong IfcFlowFitting 1827401 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1827387 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1827429 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1827415 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1827435 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1827421 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1825200 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1825758 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1827407 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1827393 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1825819 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1825788 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1825825 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1825794 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1825764 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 1825636 box 0.003 volume 0.000 0.000 area 0.016 0.014
++wrong IfcFlowFitting 749072 box 0.000 volume 0.002 0.002 area 0.120 0.120
++wrong IfcFlowFitting 757181 box 0.000 volume 0.002 0.002 area 0.119 0.119
++wrong IfcFlowFitting 745576 box 0.000 volume 0.002 0.002 area 0.119 0.118
++wrong IfcFlowFitting 746814 box 0.000 volume 0.002 0.002 area 0.119 0.118
++wrong IfcFlowFitting 757332 box 0.000 volume 0.002 0.002 area 0.118 0.118
++wrong IfcFlowFitting 732033 box 0.005 volume 0.000 0.000 area 0.019 0.017
++wrong IfcFlowFitting 732017 box 0.005 volume 0.000 0.000 area 0.019 0.017
++wrong IfcFlowFitting 739565 box 0.005 volume 0.000 0.000 area 0.019 0.017
++wrong IfcFlowFitting 739570 box 0.005 volume 0.000 0.000 area 0.019 0.017
++wrong IfcFlowFitting 749035 box 0.000 volume 0.002 0.002 area 0.118 0.117
++wrong IfcFlowFitting 741286 box 0.005 volume 0.000 0.000 area 0.018 0.016
++wrong IfcFlowFitting 741260 box 0.005 volume 0.000 0.000 area 0.018 0.016
++wrong IfcFlowFitting 757293 box 0.000 volume 0.002 0.002 area 0.117 0.117
++wrong IfcFlowFitting 748540 box 0.000 volume 0.002 0.002 area 0.113 0.113
++wrong IfcFlowFitting 757283 box 0.000 volume 0.002 0.002 area 0.113 0.112
++wrong IfcFlowFitting 741492 box 0.003 volume 0.001 0.001 area 0.055 0.053
++wrong IfcFlowFitting 740380 box 0.003 volume 0.001 0.001 area 0.056 0.053
++wrong IfcFlowFitting 757057 box 0.000 volume 0.002 0.002 area 0.112 0.112
++wrong IfcFlowFitting 748526 box 0.000 volume 0.002 0.002 area 0.112 0.112
++wrong IfcFlowFitting 751829 box 0.000 volume 0.002 0.002 area 0.111 0.111
++wrong IfcFlowFitting 745883 box 0.000 volume 0.002 0.002 area 0.111 0.111
++wrong IfcFlowFitting 749015 box 0.000 volume 0.002 0.002 area 0.111 0.111
++wrong IfcFlowFitting 747200 box 0.000 volume 0.002 0.002 area 0.110 0.110
++wrong IfcFlowFitting 751889 box 0.000 volume 0.002 0.002 area 0.109 0.109
++wrong IfcFlowFitting 751869 box 0.000 volume 0.002 0.002 area 0.108 0.108
++close IfcFlowFitting 757667 box 0.000 volume 0.002 0.002 area 0.107 0.107
++close IfcFlowFitting 745566 box 0.000 volume 0.002 0.002 area 0.106 0.106
++close IfcFlowFitting 748996 box 0.000 volume 0.002 0.002 area 0.105 0.105
++wrong IfcFlowFitting 739179 box 0.005 volume 0.000 0.000 area 0.013 0.011
++wrong IfcFlowFitting 740698 box 0.005 volume 0.000 0.000 area 0.013 0.011
++close IfcFlowFitting 758781 box 0.000 volume 0.002 0.002 area 0.105 0.105
++close IfcFlowFitting 753921 box 0.000 volume 0.002 0.002 area 0.105 0.105
++close IfcFlowFitting 751879 box 0.000 volume 0.002 0.002 area 0.104 0.104
++close IfcFlowFitting 749025 box 0.000 volume 0.002 0.002 area 0.104 0.104
++close IfcFlowFitting 757586 box 0.000 volume 0.002 0.002 area 0.104 0.104
++close IfcFlowFitting 753934 box 0.000 volume 0.002 0.002 area 0.104 0.104
++close IfcFlowFitting 757263 box 0.000 volume 0.002 0.002 area 0.103 0.104
++close IfcFlowFitting 757253 box 0.000 volume 0.002 0.002 area 0.103 0.103
++close IfcFlowFitting 757022 box 0.000 volume 0.002 0.002 area 0.102 0.102
++close IfcFlowFitting 745677 box 0.000 volume 0.002 0.002 area 0.102 0.102
++close IfcFlowFitting 751850 box 0.000 volume 0.002 0.002 area 0.102 0.102
++wrong IfcFlowFitting 1827395 box 0.004 volume 0.000 0.000 area 0.010 0.009
++wrong IfcFlowFitting 1827423 box 0.004 volume 0.000 0.000 area 0.010 0.009
++wrong IfcFlowFitting 1827437 box 0.004 volume 0.000 0.000 area 0.010 0.009
++wrong IfcFlowFitting 1827409 box 0.004 volume 0.000 0.000 area 0.010 0.009
++wrong IfcFlowFitting 1825638 box 0.004 volume 0.000 0.000 area 0.010 0.009
++wrong IfcFlowFitting 1825796 box 0.004 volume 0.000 0.000 area 0.010 0.009
++wrong IfcFlowFitting 1825766 box 0.004 volume 0.000 0.000 area 0.010 0.009
++wrong IfcFlowFitting 1825827 box 0.004 volume 0.000 0.000 area 0.010 0.009
++wrong IfcFlowFitting 738314 box 0.005 volume 0.000 0.000 area 0.011 0.009
++wrong IfcFlowFitting 738011 box 0.005 volume 0.000 0.000 area 0.011 0.009
++wrong IfcFlowFitting 739194 box 0.005 volume 0.000 0.000 area 0.010 0.009
++close IfcFlowSegment 757503 box 0.000 volume 0.102 0.101 area 6.959 6.957
++close IfcFlowSegment 757625 box 0.000 volume 0.094 0.094 area 6.449 6.447
++close IfcFlowSegment 757577 box 0.000 volume 0.094 0.094 area 6.445 6.443
++close IfcFlowSegment 758760 box 0.000 volume 0.085 0.085 area 5.823 5.821
++close IfcFlowSegment 757015 box 0.000 volume 0.068 0.068 area 4.638 4.637
++close IfcFlowSegment 745533 box 0.000 volume 0.051 0.051 area 3.515 3.514
++close IfcFlowSegment 757239 box 0.000 volume 0.047 0.047 area 3.217 3.216
++close IfcFlowSegment 751853 box 0.000 volume 0.029 0.029 area 2.002 2.001
++close IfcFlowSegment 753937 box 0.000 volume 0.028 0.028 area 1.955 1.954
++close IfcFlowSegment 751832 box 0.000 volume 0.028 0.028 area 1.923 1.923
++close IfcFlowSegment 757005 box 0.000 volume 0.022 0.022 area 1.545 1.544
++close IfcFlowSegment 749067 box 0.000 volume 0.021 0.021 area 1.415 1.415
++close IfcFlowSegment 748550 box 0.000 volume 0.017 0.017 area 1.182 1.181
++close IfcFlowSegment 757276 box 0.000 volume 0.015 0.015 area 1.037 1.037
++close IfcFlowSegment 745597 box 0.000 volume 0.015 0.015 area 1.009 1.009
++close IfcFlowSegment 749018 box 0.000 volume 0.014 0.014 area 0.947 0.947
++close IfcFlowSegment 748153 box 0.000 volume 0.011 0.011 area 0.777 0.777
++close IfcFlowSegment 757313 box 0.000 volume 0.010 0.010 area 0.716 0.716
++close IfcFlowSegment 753630 box 0.000 volume 0.009 0.009 area 0.622 0.621
++close IfcFlowSegment 749058 box 0.000 volume 0.009 0.009 area 0.597 0.597
++close IfcFlowSegment 757246 box 0.000 volume 0.009 0.009 area 0.591 0.590
++close IfcFlowSegment 759102 box 0.000 volume 0.008 0.008 area 0.551 0.550
++close IfcFlowSegment 748986 box 0.000 volume 0.008 0.008 area 0.566 0.565
++close IfcFlowSegment 751872 box 0.000 volume 0.008 0.008 area 0.556 0.556
++close IfcFlowSegment 752237 box 0.000 volume 0.008 0.008 area 0.540 0.540
++close IfcFlowSegment 747312 box 0.000 volume 0.007 0.007 area 0.511 0.510
++close IfcFlowSegment 754389 box 0.000 volume 0.007 0.007 area 0.479 0.479
++close IfcFlowSegment 749008 box 0.000 volume 0.007 0.007 area 0.455 0.455
++close IfcFlowSegment 757568 box 0.000 volume 0.006 0.006 area 0.440 0.440
++close IfcFlowSegment 748507 box 0.000 volume 0.006 0.006 area 0.427 0.427
++close IfcFlowSegment 745670 box 0.000 volume 0.006 0.006 area 0.408 0.408
++close IfcFlowSegment 758770 box 0.000 volume 0.006 0.005 area 0.382 0.382
++close IfcFlowSegment 757370 box 0.000 volume 0.005 0.005 area 0.379 0.379
++close IfcFlowSegment 745542 box 0.000 volume 0.005 0.005 area 0.371 0.371
++close IfcFlowSegment 757296 box 0.000 volume 0.005 0.005 area 0.360 0.360
++close IfcFlowSegment 748248 box 0.000 volume 0.005 0.005 area 0.339 0.339
++close IfcFlowSegment 751860 box 0.000 volume 0.005 0.005 area 0.329 0.329
++close IfcFlowSegment 757256 box 0.000 volume 0.004 0.004 area 0.302 0.302
++close IfcFlowSegment 748998 box 0.000 volume 0.004 0.004 area 0.291 0.291
++close IfcFlowSegment 749075 box 0.000 volume 0.004 0.004 area 0.287 0.287
++close IfcFlowSegment 752654 box 0.000 volume 0.004 0.004 area 0.264 0.263
++close IfcFlowSegment 749101 box 0.000 volume 0.004 0.004 area 0.260 0.260
++close IfcFlowSegment 751882 box 0.000 volume 0.003 0.003 area 0.243 0.242
++close IfcFlowSegment 748951 box 0.000 volume 0.003 0.003 area 0.240 0.239
++close IfcFlowSegment 748563 box 0.000 volume 0.003 0.003 area 0.236 0.236
++close IfcFlowSegment 745660 box 0.000 volume 0.003 0.003 area 0.234 0.234
++close IfcFlowSegment 757041 box 0.000 volume 0.003 0.003 area 0.224 0.224
++close IfcFlowSegment 751815 box 0.000 volume 0.003 0.003 area 0.218 0.218
++close IfcFlowSegment 746313 box 0.000 volume 0.003 0.003 area 0.202 0.201
++close IfcFlowSegment 754380 box 0.000 volume 0.003 0.003 area 0.198 0.198
++close IfcFlowSegment 748572 box 0.000 volume 0.003 0.003 area 0.196 0.196
++close IfcFlowSegment 753426 box 0.000 volume 0.003 0.003 area 0.190 0.190
++close IfcFlowSegment 758794 box 0.000 volume 0.003 0.003 area 0.187 0.187
++close IfcFlowSegment 758863 box 0.000 volume 0.003 0.003 area 0.188 0.188
++close IfcFlowSegment 757325 box 0.000 volume 0.003 0.003 area 0.188 0.188
++close IfcFlowSegment 753534 box 0.000 volume 0.003 0.003 area 0.191 0.191
++close IfcFlowSegment 757303 box 0.000 volume 0.003 0.003 area 0.185 0.185
++close IfcFlowSegment 758811 box 0.000 volume 0.002 0.002 area 0.175 0.175
++close IfcFlowSegment 757353 box 0.000 volume 0.002 0.002 area 0.175 0.175
++close IfcFlowSegment 757385 box 0.000 volume 0.002 0.002 area 0.160 0.160
++close IfcFlowSegment 758826 box 0.000 volume 0.002 0.002 area 0.151 0.151
++close IfcFlowSegment 749028 box 0.000 volume 0.002 0.002 area 0.135 0.135
++close IfcFlowSegment 756914 box 0.000 volume 0.002 0.002 area 0.134 0.133
++close IfcFlowSegment 759319 box 0.000 volume 0.002 0.002 area 0.123 0.123
++close IfcFlowSegment 758856 box 0.000 volume 0.002 0.002 area 0.121 0.121
++close IfcFlowSegment 756994 box 0.000 volume 0.002 0.002 area 0.116 0.116
++close IfcFlowSegment 757646 box 0.000 volume 0.002 0.002 area 0.110 0.110
++close IfcFlowSegment 753897 box 0.000 volume 0.001 0.001 area 0.107 0.107
++close IfcFlowSegment 745873 box 0.000 volume 0.001 0.001 area 0.104 0.104
++close IfcFlowSegment 759111 box 0.000 volume 0.001 0.001 area 0.100 0.100
++close IfcFlowSegment 757050 box 0.000 volume 0.001 0.001 area 0.100 0.100
++close IfcFlowSegment 748385 box 0.000 volume 0.001 0.001 area 0.094 0.094
++close IfcFlowSegment 751906 box 0.000 volume 0.001 0.001 area 0.091 0.091
++close IfcFlowSegment 757122 box 0.000 volume 0.001 0.001 area 0.088 0.088
++close IfcFlowSegment 758753 box 0.000 volume 0.001 0.001 area 0.079 0.079
++close IfcFlowSegment 757266 box 0.000 volume 0.001 0.001 area 0.072 0.072
++close IfcFlowSegment 749038 box 0.000 volume 0.001 0.001 area 0.066 0.066
++close IfcFlowSegment 745579 box 0.000 volume 0.001 0.001 area 0.061 0.061
++close IfcFlowSegment 748529 box 0.000 volume 0.001 0.001 area 0.052 0.052
++close IfcFlowSegment 746199 box 0.000 volume 0.001 0.001 area 0.050 0.050
++close IfcFlowSegment 746804 box 0.000 volume 0.001 0.001 area 0.048 0.047
++close IfcFlowSegment 757636 box 0.000 volume 0.001 0.001 area 0.047 0.047
++close IfcFlowSegment 751737 box 0.000 volume 0.000 0.000 area 0.038 0.038
++close IfcFlowSegment 757670 box 0.000 volume 0.000 0.000 area 0.037 0.037
++close IfcFlowSegment 748521 box 0.000 volume 0.000 0.000 area 0.035 0.035
++close IfcFlowSegment 757426 box 0.000 volume 0.000 0.000 area 0.034 0.034
++close IfcFlowSegment 757489 box 0.000 volume 0.000 0.000 area 0.034 0.034
++close IfcFlowSegment 756903 box 0.000 volume 0.000 0.000 area 0.033 0.033
++close IfcFlowSegment 747325 box 0.000 volume 0.000 0.000 area 0.031 0.031
++close IfcFlowSegment 753433 box 0.000 volume 0.000 0.000 area 0.030 0.030
++close IfcFlowSegment 757400 box 0.000 volume 0.000 0.000 area 0.028 0.028
++close IfcFlowSegment 757488 box 0.000 volume 0.000 0.000 area 0.028 0.028
++close IfcFlowSegment 757679 box 0.000 volume 0.000 0.000 area 0.026 0.026
++close IfcFlowSegment 745653 box 0.000 volume 0.000 0.000 area 0.025 0.025
++close IfcFlowSegment 752647 box 0.000 volume 0.000 0.000 area 0.019 0.018
++close IfcFlowSegment 753543 box 0.000 volume 0.000 0.000 area 0.013 0.013
++close IfcFlowSegment 753504 box 0.000 volume 0.000 0.000 area 0.013 0.013
++close IfcFlowSegment 757686 box 0.000 volume 0.000 0.000 area 0.013 0.013
++close IfcFlowSegment 752024 box 0.000 volume 0.000 0.000 area 0.011 0.011
++close IfcFlowSegment 748376 box 0.000 volume 0.000 0.000 area 0.010 0.010
++close IfcFlowSegment 752094 box 0.000 volume 0.000 0.000 area 0.009 0.009
++close IfcFlowSegment 747158 box 0.000 volume 0.000 0.000 area 0.008 0.008
++wrong IfcRailing 570900 box 0.008 volume 2.034 1.990 area 98.161 97.693
++wrong IfcRailing 570896 box 0.008 volume 1.276 1.248 area 61.542 61.236
++wrong IfcRailing 572347 box 0.008 volume 1.098 1.074 area 52.969 52.708
++wrong IfcRailing 572208 box 0.008 volume 1.098 1.074 area 52.969 52.708
++wrong IfcRailing 567822 box 0.008 volume 1.098 1.074 area 52.969 52.708
++wrong IfcRailing 572477 box 0.008 volume 1.098 1.074 area 52.969 52.708
++wrong IfcRailing 800529 box 0.000 volume 0.210 0.193 area 10.275 10.103
++wrong IfcRailing 800472 box 0.000 volume 0.210 0.193 area 10.275 10.103
++wrong IfcRailing 800415 box 0.000 volume 0.210 0.193 area 10.275 10.103
++wrong IfcRailing 799426 box 0.000 volume 0.210 0.193 area 10.275 10.103
++wrong IfcRailing 800496 box 0.000 volume 0.210 0.193 area 10.275 10.103
++wrong IfcRailing 800553 box 0.000 volume 0.210 0.193 area 10.275 10.103
++wrong IfcRailing 800439 box 0.000 volume 0.210 0.193 area 10.275 10.103
++wrong IfcRailing 800380 box 0.000 volume 0.210 0.193 area 10.275 10.103
++wrong IfcSlab 655738 box 0.000 volume 589.919 1179.838 area 1327.792 2655.583
++wrong IfcSlab 655660 box 0.000 volume 240.549 481.099 area 614.255 1228.511
++wrong IfcSlab 682810 box 0.000 volume 5.336 10.672 area 84.854 169.709
++wrong IfcSlab 682867 box 0.000 volume 5.336 10.672 area 84.854 169.709
+@@ -555,12 +360,5 @@
+-wrong IfcStair 569656 box 2.491 volume 1420.090 65.015 area 795.393 409.698
+-wrong IfcStair 572315 box 3.601 volume 768.899 53.904 area 510.158 269.830
+-wrong IfcStair 572176 box 3.601 volume 768.899 53.904 area 510.158 269.830
+-wrong IfcStair 572445 box 3.601 volume 768.899 53.904 area 510.158 269.830
+-wrong IfcStair 566529 box 3.601 volume 768.899 53.904 area 510.158 269.830
+-wrong IfcStair 569234 box 12.215 volume 389.829 21.015 area 372.276 83.647
+-wrong IfcStairFlight 569667 box 1.666 volume 1420.090 61.778 area 795.393 250.769
+-wrong IfcStairFlight 572318 box 0.547 volume 768.899 52.830 area 510.158 217.122
+-wrong IfcStairFlight 572179 box 0.547 volume 768.899 52.830 area 510.158 217.122
+-wrong IfcStairFlight 572448 box 0.547 volume 768.899 52.830 area 510.158 217.122
+-wrong IfcStairFlight 566533 box 0.547 volume 768.899 52.830 area 510.158 217.122
+-wrong IfcStairFlight 569255 box 12.215 volume 389.829 21.015 area 372.276 83.647
++close IfcStair 569656 box 0.008 volume 65.088 65.015 area 410.472 409.698
++close IfcStair 572315 box 0.008 volume 53.928 53.904 area 270.091 269.830
++close IfcStair 572176 box 0.008 volume 53.928 53.904 area 270.091 269.830
++close IfcStair 572445 box 0.008 volume 53.928 53.904 area 270.091 269.830
++close IfcStair 566529 box 0.008 volume 53.928 53.904 area 270.091 269.830
+@@ -728,70 +526,8 @@
+-wrong IfcWindow 617128 box 1.778 volume 202.801 3.252 area 207.123 96.413
+-wrong IfcWindow 617140 box 1.778 volume 188.178 3.081 area 197.119 91.666
+-wrong IfcWindow 617141 box 1.778 volume 180.337 2.984 area 191.750 89.063
+-wrong IfcWindow 617147 box 1.778 volume 180.337 2.984 area 191.750 89.063
+-wrong IfcWindow 617129 box 1.778 volume 180.337 2.984 area 191.750 89.063
+-wrong IfcWindow 616744 box 1.778 volume 180.337 2.984 area 191.750 89.063
+-wrong IfcWindow 1823394 box 2.352 volume 171.694 1.378 area 193.543 46.979
+-wrong IfcWindow 644052 box 2.352 volume 171.694 1.378 area 193.543 46.979
+-wrong IfcWindow 616640 box 2.871 volume 170.911 4.308 area 193.109 96.075
+-wrong IfcWindow 617146 box 1.762 volume 164.509 2.746 area 180.827 70.757
+-wrong IfcWindow 635651 box 1.955 volume 147.755 1.920 area 167.791 62.696
+-wrong IfcWindow 635662 box 1.955 volume 147.755 1.920 area 167.791 62.696
+-wrong IfcWindow 608471 box 1.772 volume 130.824 0.370 area 157.403 137.609
+-wrong IfcWindow 610030 box 1.772 volume 130.824 0.370 area 157.403 137.609
+-wrong IfcWindow 610031 box 1.772 volume 130.824 0.370 area 157.403 137.609
+-wrong IfcWindow 610023 box 1.772 volume 130.824 0.370 area 157.403 137.609
+-wrong IfcWindow 610034 box 1.772 volume 130.824 0.370 area 157.403 137.609
+-wrong IfcWindow 610022 box 1.772 volume 130.164 0.384 area 156.811 137.134
+-wrong IfcWindow 608142 box 1.772 volume 130.164 0.384 area 156.811 137.134
+-wrong IfcWindow 610035 box 1.772 volume 130.824 4.718 area 157.403 120.096
+-wrong IfcWindow 635644 box 1.816 volume 120.130 2.136 area 146.468 60.634
+-wrong IfcWindow 1823065 box 2.210 volume 113.221 0.901 area 143.632 25.183
+-wrong IfcWindow 1823111 box 2.210 volume 113.221 0.901 area 143.632 25.183
+-wrong IfcWindow 635632 box 2.210 volume 113.221 0.901 area 143.632 25.183
+-wrong IfcWindow 629494 box 2.210 volume 113.221 1.085 area 143.632 26.731
+-wrong IfcWindow 629491 box 2.210 volume 113.221 1.085 area 143.632 26.731
+-wrong IfcWindow 635633 box 2.871 volume 101.575 2.847 area 141.222 67.089
+-wrong IfcWindow 633576 box 1.772 volume 101.933 3.218 area 131.925 95.464
+-wrong IfcWindow 635638 box 1.772 volume 98.976 3.166 area 129.423 93.768
+-wrong IfcWindow 635648 box 1.772 volume 98.395 3.160 area 129.014 93.471
+-wrong IfcWindow 635649 box 1.772 volume 98.395 3.160 area 129.014 93.471
+-wrong IfcWindow 633789 box 1.772 volume 98.395 3.160 area 129.014 93.471
+-wrong IfcWindow 633853 box 1.772 volume 98.395 3.160 area 129.014 93.471
+-wrong IfcWindow 635650 box 1.745 volume 98.395 3.175 area 129.014 93.883
+-wrong IfcWindow 617131 box 1.575 volume 96.638 3.231 area 127.347 95.464
+-wrong IfcWindow 617130 box 1.575 volume 96.638 3.231 area 127.347 95.464
+-wrong IfcWindow 617143 box 1.575 volume 96.638 3.231 area 127.347 95.464
+-wrong IfcWindow 616913 box 1.575 volume 96.638 3.231 area 127.347 95.464
+-wrong IfcWindow 617142 box 1.575 volume 96.638 3.231 area 127.347 95.464
+-wrong IfcWindow 1703348 box 1.575 volume 96.638 3.231 area 127.347 95.464
+-wrong IfcWindow 616798 box 1.575 volume 96.638 3.231 area 127.347 95.464
+-wrong IfcWindow 617148 box 1.575 volume 96.638 3.231 area 127.347 95.464
+-wrong IfcWindow 635658 box 1.772 volume 95.495 3.107 area 126.535 91.782
+-wrong IfcWindow 635647 box 1.772 volume 95.495 3.107 area 126.535 91.782
+-wrong IfcWindow 633721 box 1.772 volume 95.495 3.107 area 126.535 91.782
+-wrong IfcWindow 635636 box 1.772 volume 95.495 3.107 area 126.535 91.782
+-wrong IfcWindow 635635 box 1.772 volume 95.495 3.107 area 126.535 91.782
+-wrong IfcWindow 635646 box 1.772 volume 95.495 3.107 area 126.535 91.782
+-wrong IfcWindow 635657 box 1.772 volume 95.495 3.107 area 126.535 91.782
+-wrong IfcWindow 635656 box 1.745 volume 95.495 3.122 area 126.535 92.187
+-wrong IfcWindow 635645 box 1.745 volume 95.495 3.122 area 126.535 92.187
+-wrong IfcWindow 633534 box 1.745 volume 95.495 3.122 area 126.535 92.187
+-wrong IfcWindow 635634 box 1.745 volume 95.495 3.122 area 126.535 92.187
+-wrong IfcWindow 635637 box 1.772 volume 94.913 3.086 area 125.839 91.355
+-wrong IfcWindow 647581 box 2.163 volume 91.338 0.947 area 124.381 23.115
+-wrong IfcWindow 635639 box 2.871 volume 89.553 4.281 area 133.750 97.659
+-wrong IfcWindow 635660 box 1.772 volume 85.968 2.832 area 117.293 73.037
+-wrong IfcWindow 635659 box 1.772 volume 85.968 2.832 area 117.293 73.037
+-wrong IfcWindow 635661 box 1.745 volume 85.968 2.847 area 117.293 73.449
+-wrong IfcWindow 634014 box 1.745 volume 66.734 2.388 area 101.269 67.179
+-wrong IfcWindow 635640 box 1.745 volume 66.337 2.377 area 100.810 66.900
+-wrong IfcWindow 651279 box 1.772 volume 57.131 2.101 area 90.457 51.273
+-wrong IfcWindow 649619 box 1.772 volume 57.131 2.101 area 90.457 51.273
+-wrong IfcWindow 651282 box 1.772 volume 57.131 2.101 area 90.457 51.273
+-wrong IfcWindow 630549 box 2.871 volume 55.101 0.793 area 90.971 27.478
+-wrong IfcWindow 652599 box 1.772 volume 47.867 1.833 area 79.604 44.726
+-wrong IfcWindow 651285 box 1.772 volume 42.848 1.687 area 73.726 41.180
+-wrong IfcWindow 649455 box 1.745 volume 41.747 0.896 area 73.192 22.188
+-wrong IfcWindow 804765 box 0.634 volume 10.851 0.685 area 29.839 23.309
+-wrong IfcWindow 804843 box 0.639 volume 10.585 0.685 area 29.352 23.309
++wrong IfcWindow 608471 box 0.000 volume 4.642 0.370 area 137.610 137.609
++wrong IfcWindow 610031 box 0.000 volume 4.642 0.370 area 137.610 137.609
++wrong IfcWindow 610030 box 0.000 volume 4.642 0.370 area 137.610 137.609
++wrong IfcWindow 610023 box 0.000 volume 4.642 0.370 area 137.610 137.609
++wrong IfcWindow 610034 box 0.000 volume 4.642 0.370 area 137.610 137.609
++wrong IfcWindow 610022 box 0.000 volume 4.624 0.384 area 137.135 137.134
++wrong IfcWindow 608142 box 0.000 volume 4.624 0.384 area 137.135 137.134
++wrong IfcWindow 610035 box 0.000 volume 4.169 4.718 area 120.097 120.096
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/box_bodies_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/box_bodies_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/box_bodies_vs_ifc.txt	2026-12-23 18:24:43.480481737 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/box_bodies_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -1 +1 @@
+-record-box bodies: 904; fill = Revit's body volume / its bounding box
++record-box bodies: 6; fill = Revit's body volume / its bounding box
+@@ -3,34 +2,0 @@
+-IfcMember                        206     206       0       0       0       0       0    1.000
+-IfcPipeFitting                   128       0       0      72      56       0       0    0.504
+-        94  M_Codo - Genérico:Estándar 2
+-        22  M_Transición - Genérica:Estándar 2
+-        12  M_Te - Genérica:Estándar 2
+-IfcColumn                        114      79      18      17       0       0       0    1.000
+-        25  Hormigón-Rectangular-Pilar:EH 30x30
+-         4  Hormigón-Rectangular-Pilar:EH 25x40
+-         4  Hormigón-Rectangular-Pilar:EH 40x40
+-IfcCableCarrierSegment           102       0       0      43      59       0       0    0.374
+-       102  Tubo con uniones:Tubo
+-IfcCableCarrierFitting            74       0       0      17      57       0       0    0.309
+-        74  M_Codo de tubo - Aluminio:Estándar
+-IfcWindow                         70       0       0       0      70       0       0    0.119
+-         4  OB 2H:T13 117 X 144
+-         4  OB 2H:T14 115 X 146
+-         4  OB 2H:T13 115 X 146
+-IfcDoor                           68       2       0       0      66       0       0    0.254
+-        64  LKS_PUE_Puerta 1 Hoja:72 x 210 cm
+-         1  Puerta 1 decorativa simple:117 x 212mm
+-         1  Puerta 1 decorativa simple:90 x 285mm
+-IfcPlate                          67      67       0       0       0       0       0    1.000
+-IfcBuildingElementProxy           43      17       0      15      11       0       0    0.528
+-        13  Rejilla de ventilacion:Rejilla de ventilacion
+-         8  Tendedero lineal:Tipo 1
+-         4  M_Calentador de agua - Sin depósito:2.3 L
+-IfcSlab                            9       2       0       7       0       0       0    0.646
+-         4  Suelo:LKS_T10 33cm
+-         1  Suelo:LKS_T6 32.7cm
+-         1  Suelo:LKS_GEN_300
+-IfcRoof                            8       2       0       2       4       0       0    0.453
+-         2  Cubierta básica:LKS_CUB_T5 20cm
+-         2  Cubierta básica:LKS-Cubierta Generica 30
+-         2  Cubierta básica:LKS-Cubierta Generica 4
+@@ -38,30 +4,2 @@
+-IfcStairFlight                     6       0       0       0       6       0       0    0.073
+-         6  Tramo monolítico:LKS_GEN_Tramo in-situ
+-IfcFlowSegment                     2       0       0       0       2       0       0    0.003
+-         2  Canalón:Canalón
+-IfcBeam                            1       0       1       0       0       0       0    0.972
+-         1  Hormigón-Viga rectangular:22 x 62 mm
+-total                            904     375      19     173     331       0       6
+-box bodies by class and reason (SavedMeshRefusal, #1645): 904 of 904 have one
+-IfcMember                        206
+-       206  not_offered: release_outside_2023_to_2027
+-IfcPipeFitting                   128
+-       128  not_offered: release_outside_2023_to_2027
+-IfcColumn                        114
+-       114  not_offered: release_outside_2023_to_2027
+-IfcCableCarrierSegment           102
+-       102  not_offered: release_outside_2023_to_2027
+-IfcCableCarrierFitting            74
+-        74  not_offered: release_outside_2023_to_2027
+-IfcWindow                         70
+-        70  not_offered: release_outside_2023_to_2027
+-IfcDoor                           68
+-        68  not_offered: release_outside_2023_to_2027
+-IfcPlate                          67
+-        67  not_offered: release_outside_2023_to_2027
+-IfcBuildingElementProxy           43
+-        43  not_offered: release_outside_2023_to_2027
+-IfcSlab                            9
+-         9  not_offered: release_outside_2023_to_2027
+-IfcRoof                            8
+-         8  not_offered: release_outside_2023_to_2027
++total                              6       0       0       0       0       0       6
++box bodies by class and reason (SavedMeshRefusal, #1645): 6 of 6 have one
+@@ -69,7 +7 @@
+-         6  not_offered: release_outside_2023_to_2027
+-IfcStairFlight                     6
+-         6  not_offered: release_outside_2023_to_2027
+-IfcFlowSegment                     2
+-         2  not_offered: release_outside_2023_to_2027
+-IfcBeam                            1
+-         1  not_offered: release_outside_2023_to_2027
++         6  not_a_candidate: whole_drawn_by_its_parts
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/door_bodies_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/door_bodies_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/door_bodies_vs_ifc.txt	2026-12-23 18:24:43.480481737 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/door_bodies_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -2,2 +2 @@
+-      2 mirror rule gives Revit's
+-     66 mirror rule wrong
++     68 rvt-rs's box is Revit's
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/duct_bodies_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/duct_bodies_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/duct_bodies_vs_ifc.txt	2026-12-23 18:24:43.480481737 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/duct_bodies_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -2 +2 @@
+-world box within 0.01 ft of Revit's: 102 of 104 (worst 3.00000 ft)
++world box within 0.01 ft of Revit's: 104 of 104 (worst 0.00022 ft)
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/frames_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/frames_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/frames_vs_ifc.txt	2026-12-23 18:24:43.480481737 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/frames_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -8 +8 @@
+-fitted rvt-rs -> Revit: translation (-0.002, 0.001, -0.075) rotation 0.0173 deg; residual median 0.0756 max 1.9295
++fitted rvt-rs -> Revit: translation (-0.002, 0.001, -0.045) rotation 0.0173 deg; residual median 0.0456 max 1.9595
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/glb_see_through_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/glb_see_through_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/glb_see_through_vs_ifc.txt	2026-12-23 18:24:43.480481737 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/glb_see_through_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -13,2 +13,3 @@
+-glb see-through: other IFCROOF: 8 nodes, 8 primitives; Category IFCROOF 4, Layer c0c0c0 4
+-glb see-through: other IFCSLAB: 34 nodes, 34 primitives; Category IFCSLAB 2, Layer 787878 6, Layer c8c8c8 10, Layer e0b27e 7, Layer e0e0e0 7, Layer ffffff 2
++glb see-through: other IFCRAILING: 14 nodes, 14 primitives; Category IFCRAILING 14
++glb see-through: other IFCROOF: 8 nodes, 8 primitives; Category IFCROOF 8
++glb see-through: other IFCSLAB: 9 nodes, 9 primitives; Category IFCSLAB 9
+@@ -22,9 +23,9 @@
+-glb see-through: window row 1: 2 of 63 within 10 per cent of Revit's see-through area
+-glb see-through:   miss window tag=608142 GLB 6.000 ft2 Revit 35.927 ft2
+-glb see-through:   miss window tag=608471 GLB 6.000 ft2 Revit 36.161 ft2
+-glb see-through:   miss window tag=610022 GLB 6.000 ft2 Revit 35.927 ft2
+-glb see-through:   miss window tag=610023 GLB 6.000 ft2 Revit 36.161 ft2
+-glb see-through:   miss window tag=610030 GLB 6.000 ft2 Revit 36.161 ft2
+-glb see-through:   miss window tag=610031 GLB 6.000 ft2 Revit 36.161 ft2
+-glb see-through:   miss window tag=610034 GLB 6.000 ft2 Revit 36.161 ft2
+-glb see-through:   miss window tag=616640 GLB 6.000 ft2 Revit 26.886 ft2
++glb see-through: window row 1: 0 of 63 within 10 per cent of Revit's see-through area
++glb see-through:   miss window tag=608142 GLB 137.135 ft2 Revit 35.927 ft2
++glb see-through:   miss window tag=608471 GLB 137.610 ft2 Revit 36.161 ft2
++glb see-through:   miss window tag=610022 GLB 137.135 ft2 Revit 35.927 ft2
++glb see-through:   miss window tag=610023 GLB 137.610 ft2 Revit 36.161 ft2
++glb see-through:   miss window tag=610030 GLB 137.610 ft2 Revit 36.161 ft2
++glb see-through:   miss window tag=610031 GLB 137.610 ft2 Revit 36.161 ft2
++glb see-through:   miss window tag=610034 GLB 137.610 ft2 Revit 36.161 ft2
++glb see-through:   miss window tag=616640 GLB 96.076 ft2 Revit 26.886 ft2
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt	2026-12-23 18:24:43.480481737 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -55 +55 @@
+-mcp answers: get_element property and quantity sets compared: 720
++mcp answers: get_element property and quantity sets compared: 735
+@@ -101,2 +101,2 @@
+-mcp answers: values: quantity values Revit export does not write: 38
+-mcp answers: values: quantity values in the answers: 38
++mcp answers: values: quantity values Revit export does not write: 83
++mcp answers: values: quantity values in the answers: 83
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/mesh_bodies_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/mesh_bodies_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/mesh_bodies_vs_ifc.txt	2026-12-23 18:24:43.480481737 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/mesh_bodies_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -1 +1 @@
+-saved_graphics_mesh bodies scored: 0; in Revit's export 0
++saved_graphics_mesh bodies scored: 912; in Revit's export 912
+@@ -2,0 +3,151 @@
++IfcMember                       206     206      206      206      206         206  1.0000
++      140     140      140      140      140         140  Montante rectangular:Montante rectangular - 5x5 cm
++       66      66       66       66       66          66  Montante rectangular:Montante rectangular - 2x2 cm
++IfcFlowFitting                  202      21        0      154       10         173  1.1011
++       94       0        0       64        0          94  M_Codo - Genérico:Estándar 2
++       74      14        0       56        0          47  M_Codo de tubo - Aluminio:Estándar
++       22       0        0       22        0          22  M_Transición - Genérica:Estándar 2
++       12       7        0       12       10          10  M_Te - Genérica:Estándar 2
++IfcColumn                       114     114      114      114      114         114  1.0000
++       55      55       55       55       55          55  Hormigón-Rectangular-Pilar:EH 30x30
++       30      30       30       30       30          30  Hormigón-Rectangular-Pilar:EH 20x50
++       12      12       12       12       12          12  Hormigón-Rectangular-Pilar:EH 25x50
++        7       7        7        7        7           7  Hormigón-Rectangular-Pilar:EH 25x40
++        6       6        6        6        6           6  Hormigón-Rectangular-Pilar:EH 40x40
++        4       4        4        4        4           4  Hormigón-Rectangular-Pilar:EH 30x40
++IfcFlowSegment                  104     104        2      104      104         104  1.0012
++      102     102        0      102      102         102  Tubo con uniones:Tubo
++        2       2        2        2        2           2  Canalón:Canalón
++IfcWindow                        70      62       62       70       10          70  1.0000
++        4       4        4        4        0           4  OB 2H:T13 117 X 144
++        4       4        4        4        0           4  OB 2H:T14 115 X 146
++        4       4        4        4        0           4  OB 2H:T13 115 X 146
++        3       0        0        3        0           3  OB 3H:T13 150 X 176
++        3       3        3        3        3           3  OB 1H:T16 57 X 87
++        3       3        3        3        0           3  OB 2H:T16 115 X 146
++IfcDoor                          68      68       68       68        4          68  1.0000
++       64      64       64       64        0          64  LKS_PUE_Puerta 1 Hoja:72 x 210 cm
++        2       2        2        2        2           2  Puerta elevada articulada:385 x 278
++        1       1        1        1        1           1  Puerta 1 decorativa simple:117 x 212mm
++        1       1        1        1        1           1  Puerta 1 decorativa simple:90 x 285mm
++IfcPlate                         67      67       67       67       67          67  1.0000
++       67      67       67       67       67          67  Panel de sistema:Acristalado
++IfcBuildingElementProxy          43      35       35       43       43          43  1.0000
++       13      13       13       13       13          13  Rejilla de ventilacion:Rejilla de ventilacion
++        8       8        8        8        8           8  Tendedero lineal:Tipo 1
++        8       0        0        8        8           8  M_Calentador de agua - Sin depósito:2.3 L
++        7       7        7        7        7           7  LKS_EME_Contador gas:Contador gas
++        6       6        6        6        6           6  LKS_IE_Caja:Caja
++        1       1        1        1        1           1  Toldo:Toldo
++IfcSlab                          15       9        9       15       15          15  1.0000
++        4       4        4        4        4           4  Suelo:LKS_T10 33cm
++        4       0        0        4        4           4  Cubierta básica:LKS-Cubierta Generica 4
++        2       2        2        2        2           2  Suelo:LKS_GEN_300
++        2       0        0        2        2           2  Cubierta básica:LKS-Cubierta Generica 30
++        2       2        2        2        2           2  Suelo:LKS_T7 34.2cm
++        1       1        1        1        1           1  Suelo:LKS_T6 32.7cm
++IfcRailing                       14       0        0       14        0           0  1.0923
++        8       0        0        8        0           0  Barandilla:500
++        6       0        0        6        0           0  Barandilla:1100 mm
++IfcStairFlight                    6       6        6        6        6           6  1.0000
++        6       6        6        6        6           6  Tramo monolítico:LKS_GEN_Tramo in-situ
++IfcRoof                           2       2        2        2        2           2  1.0000
++        2       2        2        2        2           2  Cubierta básica:LKS_CUB_T5 20cm
++IfcBeam                           1       1        1        1        1           1  1.0000
++        1       1        1        1        1           1  Hormigón-Viga rectangular:22 x 62 mm
++  736458 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1409, Revit's vertices to rvt-rs's surface 0.0007708 ft, rvt-rs's to Revit's 0.03063 ft
++  769409 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1409, Revit's vertices to rvt-rs's surface 0.00077 ft, rvt-rs's to Revit's 0.03063 ft
++  726244 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1736, Revit's vertices to rvt-rs's surface 0.0003979 ft, rvt-rs's to Revit's 0.01831 ft
++  727454 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1730, Revit's vertices to rvt-rs's surface 0.0003976 ft, rvt-rs's to Revit's 0.01824 ft
++  727323 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, Revit's vertices to rvt-rs's surface 0.0003976 ft, rvt-rs's to Revit's 0.01817 ft
++  727216 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, Revit's vertices to rvt-rs's surface 0.0003977 ft, rvt-rs's to Revit's 0.01817 ft
++  726448 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, Revit's vertices to rvt-rs's surface 0.0003993 ft, rvt-rs's to Revit's 0.01817 ft
++  727437 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, Revit's vertices to rvt-rs's surface 0.0003981 ft, rvt-rs's to Revit's 0.01817 ft
++  727295 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, Revit's vertices to rvt-rs's surface 0.0003993 ft, rvt-rs's to Revit's 0.01817 ft
++  727309 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, Revit's vertices to rvt-rs's surface 0.0003973 ft, rvt-rs's to Revit's 0.01817 ft
++  726794 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, Revit's vertices to rvt-rs's surface 0.0003972 ft, rvt-rs's to Revit's 0.01817 ft
++  726440 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, Revit's vertices to rvt-rs's surface 0.0003997 ft, rvt-rs's to Revit's 0.01817 ft
++  726425 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, Revit's vertices to rvt-rs's surface 0.0003998 ft, rvt-rs's to Revit's 0.01817 ft
++  726762 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, Revit's vertices to rvt-rs's surface 0.0003975 ft, rvt-rs's to Revit's 0.01817 ft
++  726770 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, Revit's vertices to rvt-rs's surface 0.0003985 ft, rvt-rs's to Revit's 0.01817 ft
++  volume 741210 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.3176, farthest vertex 0.009922 ft
++    rvt-rs shells 1, signed volumes (cubic ft): 0.0004
++    Revit shells 1, signed volumes (cubic ft): 0.0003
++  volume 739819 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.3183, farthest vertex 0.009948 ft
++    rvt-rs shells 1, signed volumes (cubic ft): 0.0004
++    Revit shells 1, signed volumes (cubic ft): 0.0003
++  volume 682867 IfcSlab 'Cubierta básica:LKS-Cubierta Generica 4': volume ratio 0.5000, farthest vertex 2.222e-06 ft
++    rvt-rs shells 1, signed volumes (cubic ft): 5.3360
++    Revit shells 1, signed volumes (cubic ft): 10.6719
++  volume 682810 IfcSlab 'Cubierta básica:LKS-Cubierta Generica 4': volume ratio 0.5000, farthest vertex 2.498e-06 ft
++    rvt-rs shells 1, signed volumes (cubic ft): 5.3360
++    Revit shells 1, signed volumes (cubic ft): 10.6719
++  volume 655660 IfcSlab 'Cubierta básica:LKS-Cubierta Generica 30': volume ratio 0.5000, farthest vertex 1.503e-06 ft
++    rvt-rs shells 1, signed volumes (cubic ft): 240.5493
++    Revit shells 1, signed volumes (cubic ft): 481.0985
++  volume 655738 IfcSlab 'Cubierta básica:LKS-Cubierta Generica 30': volume ratio 0.5000, farthest vertex 2.732e-06 ft
++    rvt-rs shells 1, signed volumes (cubic ft): 589.9191
++    Revit shells 1, signed volumes (cubic ft): 1179.8381
++  volume 682878 IfcSlab 'Cubierta básica:LKS-Cubierta Generica 4': volume ratio 0.5000, farthest vertex 2.451e-06 ft
++    rvt-rs shells 1, signed volumes (cubic ft): 3.7165
++    Revit shells 1, signed volumes (cubic ft): 7.4329
++  volume 682821 IfcSlab 'Cubierta básica:LKS-Cubierta Generica 4': volume ratio 0.5000, farthest vertex 2.718e-06 ft
++    rvt-rs shells 1, signed volumes (cubic ft): 3.7165
++    Revit shells 1, signed volumes (cubic ft): 7.4329
++  volume 608142 IfcWindow 'OB 3H:T16 150 X 175': volume ratio 12.0320, farthest vertex 0.009736 ft
++    rvt-rs shells 12, signed volumes (cubic ft): 3.2289 2.3361 -1.8868 0.3790 0.2533 0.2533 0.0284 0.0284
++    Revit shells 12, signed volumes (cubic ft): -6.1267 3.2289 2.3361 0.3790 0.2533 0.2533 0.0284 0.0284
++  volume 610022 IfcWindow 'OB 3H:T14 150 X 175': volume ratio 12.0320, farthest vertex 0.009736 ft
++    rvt-rs shells 12, signed volumes (cubic ft): 3.2289 2.3361 -1.8868 0.3790 0.2533 0.2533 0.0284 0.0284
++    Revit shells 12, signed volumes (cubic ft): -6.1267 3.2289 2.3361 0.3790 0.2533 0.2533 0.0284 0.0284
++  volume 610034 IfcWindow 'OB 3H:T13 150 X 176': volume ratio 12.5321, farthest vertex 0.009736 ft
++    rvt-rs shells 12, signed volumes (cubic ft): 3.2412 2.3361 -1.8868 0.3815 0.2551 0.2551 0.0284 0.0284
++    Revit shells 12, signed volumes (cubic ft): -6.1587 3.2412 2.3361 0.3815 0.2551 0.2551 0.0284 0.0284
++  volume 610023 IfcWindow 'OB 3H:T16 150 X 176': volume ratio 12.5321, farthest vertex 0.009736 ft
++    rvt-rs shells 12, signed volumes (cubic ft): 3.2412 2.3361 -1.8868 0.3815 0.2551 0.2551 0.0284 0.0284
++    Revit shells 12, signed volumes (cubic ft): -6.1587 3.2412 2.3361 0.3815 0.2551 0.2551 0.0284 0.0284
++  volume 610030 IfcWindow 'OB 3H:T14 150 X 176': volume ratio 12.5321, farthest vertex 0.009736 ft
++    rvt-rs shells 12, signed volumes (cubic ft): 3.2412 2.3361 -1.8868 0.3815 0.2551 0.2551 0.0284 0.0284
++    Revit shells 12, signed volumes (cubic ft): -6.1587 3.2412 2.3361 0.3815 0.2551 0.2551 0.0284 0.0284
++  volume 610031 IfcWindow 'OB 3H:T13 150 X 176': volume ratio 12.5321, farthest vertex 0.009736 ft
++    rvt-rs shells 12, signed volumes (cubic ft): 3.2412 2.3361 -1.8868 0.3815 0.2551 0.2551 0.0284 0.0284
++    Revit shells 12, signed volumes (cubic ft): -6.1587 3.2412 2.3361 0.3815 0.2551 0.2551 0.0284 0.0284
++  volume 608471 IfcWindow 'OB 3H:T13 150 X 176': volume ratio 12.5321, farthest vertex 0.009736 ft
++    rvt-rs shells 12, signed volumes (cubic ft): 3.2412 2.3361 -1.8868 0.3815 0.2551 0.2551 0.0284 0.0284
++    Revit shells 12, signed volumes (cubic ft): -6.1587 3.2412 2.3361 0.3815 0.2551 0.2551 0.0284 0.0284
++shell readings: 217 volume outliers read shell by shell: 40 explained by inscribed end faces, 14 explained by faces Revit's export holds twice, 163 another reason, 0 unread
++  reading 567822 IfcRailing 'Barandilla:1100 mm': volume ratio 1.0227, explained: equal 38, explained 1 (volume ratio 1.2053..1.2053, end-face area ratio 1.2057..1.2057)
++  reading 570896 IfcRailing 'Barandilla:1100 mm': volume ratio 1.0229, explained: equal 44, explained 1 (volume ratio 1.2054..1.2054, end-face area ratio 1.2057..1.2057)
++  reading 570900 IfcRailing 'Barandilla:1100 mm': volume ratio 1.0220, explained: equal 72, explained 1 (volume ratio 1.2042..1.2042, end-face area ratio 1.2057..1.2057)
++  reading 572208 IfcRailing 'Barandilla:1100 mm': volume ratio 1.0227, explained: equal 38, explained 1 (volume ratio 1.2053..1.2053, end-face area ratio 1.2057..1.2057)
++  reading 572347 IfcRailing 'Barandilla:1100 mm': volume ratio 1.0227, explained: equal 38, explained 1 (volume ratio 1.2053..1.2053, end-face area ratio 1.2057..1.2057)
++  reading 608142 IfcWindow 'OB 3H:T16 150 X 175': volume ratio 12.0320, other: equal 9, other 3 (volume ratio 1.0308..16994711618710784.0000, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
++  reading 608471 IfcWindow 'OB 3H:T13 150 X 176': volume ratio 12.5321, other: equal 9, other 3 (volume ratio 1.0308..48120938986439.2188, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
++  reading 610022 IfcWindow 'OB 3H:T14 150 X 175': volume ratio 12.0320, other: equal 9, other 3 (volume ratio 1.0308..272642432385731.4062, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
++  reading 610023 IfcWindow 'OB 3H:T16 150 X 176': volume ratio 12.5321, other: equal 9, other 3 (volume ratio 1.0308..109879600983042.0156, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
++  reading 610030 IfcWindow 'OB 3H:T14 150 X 176': volume ratio 12.5321, other: equal 9, other 3 (volume ratio 1.0308..27754020063218.4805, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
++  reading 610031 IfcWindow 'OB 3H:T13 150 X 176': volume ratio 12.5321, other: equal 9, other 3 (volume ratio 1.0308..22960655193034.1641, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
++  reading 610034 IfcWindow 'OB 3H:T13 150 X 176': volume ratio 12.5321, other: equal 9, other 3 (volume ratio 1.0308..27754020063218.4805, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
++  reading 610035 IfcWindow 'OB 3H:T 150 X 176': volume ratio 0.8838, other: equal 7, other 3 (volume ratio 1.0308..5237273986161.7773, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
++  reading 655660 IfcSlab 'Cubierta básica:LKS-Cubierta Generica 30': volume ratio 0.5000, doubled: doubled 1 (volume ratio 1.0000..1.0000, 52 triangles of Revit's repeat another)
++  reading 655738 IfcSlab 'Cubierta básica:LKS-Cubierta Generica 30': volume ratio 0.5000, doubled: doubled 1 (volume ratio 1.0000..1.0000, 12 triangles of Revit's repeat another)
++  reading 682810 IfcSlab 'Cubierta básica:LKS-Cubierta Generica 4': volume ratio 0.5000, doubled: doubled 1 (volume ratio 1.0000..1.0000, 12 triangles of Revit's repeat another)
++  reading 682821 IfcSlab 'Cubierta básica:LKS-Cubierta Generica 4': volume ratio 0.5000, doubled: doubled 1 (volume ratio 1.0000..1.0000, 12 triangles of Revit's repeat another)
++  reading 682867 IfcSlab 'Cubierta básica:LKS-Cubierta Generica 4': volume ratio 0.5000, doubled: doubled 1 (volume ratio 1.0000..1.0000, 12 triangles of Revit's repeat another)
++  reading 726078 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1525, other: other 1 (volume ratio 1.1525..1.1525, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 726230 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1514, other: other 1 (volume ratio 1.1514..1.1514, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 726244 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1736, other: other 1 (volume ratio 1.1736..1.1736, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 726400 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1597, other: other 1 (volume ratio 1.1597..1.1597, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 726408 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1597, other: other 1 (volume ratio 1.1597..1.1597, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 726425 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 726440 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 726448 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 726762 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 726770 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 726784 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 726794 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 727216 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 727295 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 727309 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 727323 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
++  reading 727437 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/plan_profiles_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/plan_profiles_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/plan_profiles_vs_ifc.txt	2026-12-23 18:24:43.424481929 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/plan_profiles_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -2,4 +2,2 @@
+-  IfcSlab area off: 7
+-  IfcSlab area within 0.1%: 2
+-  IfcSlab outline off: 7
+-  IfcSlab outline within 0.01 ft: 2
++  IfcSlab area within 0.1%: 9
++  IfcSlab outline within 0.01 ft: 9
+@@ -8,7 +5,0 @@
+-  572814 IfcSlab: area 3105.85 vs 1865.99 ft2 (66.45%), vertices 36.904 ft, outline 21.187 ft
+-  572762 IfcSlab: area 3105.85 vs 1865.99 ft2 (66.45%), vertices 36.904 ft, outline 21.187 ft
+-  572710 IfcSlab: area 3105.85 vs 1865.99 ft2 (66.45%), vertices 36.904 ft, outline 21.187 ft
+-  563982 IfcSlab: area 3105.71 vs 1866.02 ft2 (66.44%), vertices 36.903 ft, outline 21.185 ft
+-  558069 IfcSlab: area 1216.42 vs 785.26 ft2 (54.91%), vertices 27.258 ft, outline 9.473 ft
+-  808114 IfcSlab: area 2961.10 vs 2198.48 ft2 (34.69%), vertices 32.580 ft, outline 21.090 ft
+-  1166427 IfcSlab: area 1082.00 vs 916.55 ft2 (18.05%), vertices 30.285 ft, outline 7.596 ft
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt	2026-12-23 18:24:43.424481929 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -2 +2 @@
+-Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 853, which rvt-ifc --no-base-quantities leaves out
++Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 1662, which rvt-ifc --no-base-quantities leaves out
+@@ -3,0 +4,6 @@
++  Qto_BuildingElementProxyQuantities.NetVolume: 35
++  Qto_ColumnBaseQuantities.CrossSectionArea: 80
++  Qto_ColumnBaseQuantities.GrossVolume: 80
++  Qto_ColumnBaseQuantities.Length: 80
++  Qto_ColumnBaseQuantities.NetVolume: 114
++  Qto_ColumnBaseQuantities.OuterSurfaceArea: 80
+@@ -5,0 +12 @@
++  Qto_MemberBaseQuantities.NetVolume: 206
+@@ -7,0 +15,2 @@
++  Qto_PlateBaseQuantities.NetVolume: 67
++  Qto_PlateBaseQuantities.Width: 67
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/roof_bodies_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/roof_bodies_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/roof_bodies_vs_ifc.txt	2026-12-23 18:24:43.424481929 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/roof_bodies_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -2,7 +2,7 @@
+-vertices within 0.001 ft and volume within 0.0001 of Revit's: 2 of 8
+-every vertex of Revit's body within 0.001 ft of rvt-rs's surface: 7 of 8
+-  573584: differs, Revit 64 vertices, farthest 35.5 ft, from rvt-rs's surface at most 3.79 ft, volume rvt-rs 24456.924468 ft3, Revit 1439.406916 ft3
+-  579558: differs, Revit 16 vertices, farthest 1.12 ft, from rvt-rs's surface at most 1.32e-06 ft, volume rvt-rs 79.635548 ft3, Revit 46.265540 ft3
+-  655660: differs, Revit 24 vertices, farthest 16.1 ft, from rvt-rs's surface at most 1.31e-06 ft, volume rvt-rs 323.227399 ft3, Revit 240.549268 ft3
+-  655738: differs, Revit 8 vertices, farthest 12.7 ft, from rvt-rs's surface at most 2.68e-06 ft, volume rvt-rs 1810.198316 ft3, Revit 589.919052 ft3
+-  682810: differs, Revit 8 vertices, farthest 0.131 ft, from rvt-rs's surface at most 2.36e-06 ft, volume rvt-rs 27.958231 ft3, Revit 5.335934 ft3
++vertices within 0.001 ft and volume within 0.0001 of Revit's: 8 of 8
++every vertex of Revit's body within 0.001 ft of rvt-rs's surface: 8 of 8
++  573584: match, Revit 64 vertices, farthest 3.46e-06 ft, from rvt-rs's surface at most 2.78e-06 ft, volume rvt-rs 1439.406071 ft3, Revit 1439.406916 ft3
++  579558: match, Revit 16 vertices, farthest 2.45e-06 ft, from rvt-rs's surface at most 2.28e-06 ft, volume rvt-rs 46.265574 ft3, Revit 46.265540 ft3
++  655660: match, Revit 24 vertices, farthest 2.24e-06 ft, from rvt-rs's surface at most 1.61e-06 ft, volume rvt-rs 240.549294 ft3, Revit 240.549268 ft3
++  655738: match, Revit 8 vertices, farthest 2.83e-06 ft, from rvt-rs's surface at most 2.71e-06 ft, volume rvt-rs 589.919066 ft3, Revit 589.919052 ft3
++  682810: match, Revit 8 vertices, farthest 3e-06 ft, from rvt-rs's surface at most 2.36e-06 ft, volume rvt-rs 5.335987 ft3, Revit 5.335934 ft3
+@@ -10 +10 @@
+-  682867: differs, Revit 8 vertices, farthest 0.131 ft, from rvt-rs's surface at most 1.77e-06 ft, volume rvt-rs 27.958231 ft3, Revit 5.335934 ft3
++  682867: match, Revit 8 vertices, farthest 2.45e-06 ft, from rvt-rs's surface at most 1.77e-06 ft, volume rvt-rs 5.335987 ft3, Revit 5.335934 ft3
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/saved_meshes_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/saved_meshes_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/saved_meshes_vs_ifc.txt	2026-12-23 18:24:43.424481929 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/saved_meshes_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -2 +2 @@
+-file-wide offset removed (ft): [0.0, 0.0, 0.0]
++file-wide offset removed (ft): [0.0, -0.0, 0.0]
+@@ -4 +4,16 @@
+-total                            0         0       0       0      0       0
++IfcMember                      206       206       0       0      0       0
++IfcPipeFitting                 128       128       0       0      0       0
++IfcColumn                      114       114       0       0      0       0
++IfcCableCarrierSegment         102       102       0       0      0       0
++IfcCableCarrierFitting          74        74       0       0      0       0
++IfcWindow                       70        70       0       0      0       0
++IfcDoor                         68        68       0       0      0       0
++IfcPlate                        67        67       0       0      0       0
++IfcBuildingElementProxy         43        43       0       0      0       0
++IfcRailing                      14        14       0       0      0       0
++IfcSlab                          9         9       0       0      0       0
++IfcRoof                          8         8       0       0      0       0
++IfcStairFlight                   6         6       0       0      0       0
++IfcFlowSegment                   2         2       0       0      0       0
++IfcBeam                          1         1       0       0      0       0
++total                          912       912       0       0      0       0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/schema.txt measure-head/spent-bimspeed-vitoria-before-2018/schema.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/schema.txt	2026-12-23 18:24:43.424481929 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/schema.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -4 +4 @@
+-  placement composition: 1497 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 599 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/slab_layers_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/slab_layers_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/slab_layers_vs_ifc.txt	2026-12-23 18:24:43.425481926 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/slab_layers_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -1,6 +1 @@
+-IfcOpenShell cannot mesh: RuntimeError: No suitable IfcRepresentation found
+-11 floors, roofs and ceilings drawn in layers in the GLB
+-      4  IFCROOF in both
+-      7  IFCSLAB in both
+-      4  IfcOpenShell cannot mesh the IFC element
+-      7  Revit styles the whole body with one material
++0 floors, roofs and ceilings drawn in layers in the GLB
+@@ -8 +2,0 @@
+-      3  same
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/stair_bodies_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/stair_bodies_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/stair_bodies_vs_ifc.txt	2026-12-23 18:24:43.425481926 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/stair_bodies_vs_ifc.txt	2026-12-23 18:24:42.587484798 +0000
+@@ -2,14 +2,8 @@
+-  vertices within 0.001 ft and volume within 0.0001 of Revit's: 0 of 6
+-  every vertex of Revit's body within 0.001 ft of rvt-rs's surface: 1 of 6
+-    566533: differs, Revit 117 vertices, farthest 7.5 ft, from rvt-rs's surface at most 3.28 ft, volume rvt-rs 768.899176 ft3, Revit 52.830247 ft3, z rvt-rs 14.4357 to 24.2782, Revit 14.4357 to 23.7314
+-      farthest Revit vertex (6.5419, -7.8646, 19.8779), nearest rvt-rs vertex (9.8227, -2.7464, 24.2782) of 8
+-    569255: differs, Revit 28 vertices, farthest 2.48 ft, from rvt-rs's surface at most 1.94e-06 ft, volume rvt-rs 389.828718 ft3, Revit 21.014765 ft3, z rvt-rs 0.0000 to 14.4357, Revit 0.0000 to 2.2209
+-      farthest Revit vertex (2.4736, -21.9066, 1.6657), nearest rvt-rs vertex (2.4736, -20.0693, 0.0) of 8
+-    569667: differs, Revit 133 vertices, farthest 9.57 ft, from rvt-rs's surface at most 3.28 ft, volume rvt-rs 1420.090329 ft3, Revit 61.777742 ft3, z rvt-rs 1.1102 to 15.5459, Revit 2.2009 to 13.8803
+-      farthest Revit vertex (5.7545, -8.7832, 7.7729), nearest rvt-rs vertex (2.4736, -2.7464, 1.1102) of 8
+-    572179: differs, Revit 117 vertices, farthest 7.5 ft, from rvt-rs's surface at most 3.28 ft, volume rvt-rs 768.899176 ft3, Revit 52.830247 ft3, z rvt-rs 24.2782 to 34.1207, Revit 24.2782 to 33.5739
+-      farthest Revit vertex (6.5419, -7.8646, 29.7204), nearest rvt-rs vertex (9.8227, -2.7464, 34.1207) of 8
+-    572318: differs, Revit 117 vertices, farthest 7.5 ft, from rvt-rs's surface at most 3.28 ft, volume rvt-rs 768.899176 ft3, Revit 52.830247 ft3, z rvt-rs 34.1207 to 43.9633, Revit 34.1207 to 43.4164
+-      farthest Revit vertex (6.5419, -7.8646, 39.5629), nearest rvt-rs vertex (9.8227, -2.7464, 43.9633) of 8
+-    572448: differs, Revit 117 vertices, farthest 7.5 ft, from rvt-rs's surface at most 3.28 ft, volume rvt-rs 768.899176 ft3, Revit 52.830247 ft3, z rvt-rs 43.9633 to 53.8058, Revit 43.9633 to 53.2590
+-      farthest Revit vertex (6.5419, -7.8646, 49.4054), nearest rvt-rs vertex (9.8227, -2.7464, 53.8058) of 8
++  vertices within 0.001 ft and volume within 0.0001 of Revit's: 6 of 6
++  every vertex of Revit's body within 0.001 ft of rvt-rs's surface: 6 of 6
++    566533: match, Revit 117 vertices, farthest 3.16e-06 ft, from rvt-rs's surface at most 2.26e-06 ft, volume rvt-rs 52.830226 ft3, Revit 52.830247 ft3, z rvt-rs 14.4357 to 23.7314, Revit 14.4357 to 23.7314
++    569255: match, Revit 28 vertices, farthest 3e-06 ft, from rvt-rs's surface at most 1.95e-06 ft, volume rvt-rs 21.014763 ft3, Revit 21.014765 ft3, z rvt-rs 0.0000 to 2.2209, Revit 0.0000 to 2.2209
++    569667: match, Revit 133 vertices, farthest 3.74e-06 ft, from rvt-rs's surface at most 2.48e-06 ft, volume rvt-rs 61.777738 ft3, Revit 61.777742 ft3, z rvt-rs 2.2009 to 13.8803, Revit 2.2009 to 13.8803
++    572179: match, Revit 117 vertices, farthest 3.16e-06 ft, from rvt-rs's surface at most 2.65e-06 ft, volume rvt-rs 52.830227 ft3, Revit 52.830247 ft3, z rvt-rs 24.2782 to 33.5739, Revit 24.2782 to 33.5739
++    572318: match, Revit 117 vertices, farthest 3.16e-06 ft, from rvt-rs's surface at most 2.4e-06 ft, volume rvt-rs 52.830227 ft3, Revit 52.830247 ft3, z rvt-rs 34.1207 to 43.4164, Revit 34.1207 to 43.4164
++    572448: match, Revit 117 vertices, farthest 3.16e-06 ft, from rvt-rs's surface at most 2.23e-06 ft, volume rvt-rs 52.830227 ft3, Revit 52.830247 ft3, z rvt-rs 43.9633 to 53.2590, Revit 43.9633 to 53.2590
+@@ -17 +11 @@
+-  vertices within 0.001 ft and volume within 0.0001 of Revit's: 0 of 6
++  vertices within 0.001 ft and volume within 0.0001 of Revit's: 1 of 6
+@@ -19,12 +13,11 @@
+-    566529: differs, Revit 726 vertices, farthest 7.5 ft, from rvt-rs's surface at most 3.6 ft, volume rvt-rs 768.899176 ft3, Revit 53.903965 ft3, z rvt-rs 14.4357 to 24.2782, Revit 14.4357 to 27.8795
+-      farthest Revit vertex (6.5419, -7.8646, 19.8779), nearest rvt-rs vertex (9.8227, -2.7464, 24.2782) of 8
+-    569234: differs, Revit 28 vertices, farthest 2.48 ft, from rvt-rs's surface at most 1.94e-06 ft, volume rvt-rs 389.828718 ft3, Revit 21.014765 ft3, z rvt-rs 0.0000 to 14.4357, Revit 0.0000 to 2.2209
+-      farthest Revit vertex (2.4736, -21.9066, 1.6657), nearest rvt-rs vertex (2.4736, -20.0693, 0.0) of 8
+-    569656: differs, Revit 1527 vertices, farthest 9.62 ft, from rvt-rs's surface at most 3.28 ft, volume rvt-rs 1420.090329 ft3, Revit 65.015475 ft3, z rvt-rs 1.1102 to 15.5459, Revit 2.2009 to 18.0367
+-      farthest Revit vertex (5.7121, -9.4312, 7.2176), nearest rvt-rs vertex (2.4736, -2.7464, 1.1102) of 8
+-    572176: differs, Revit 726 vertices, farthest 7.5 ft, from rvt-rs's surface at most 3.6 ft, volume rvt-rs 768.899176 ft3, Revit 53.903965 ft3, z rvt-rs 24.2782 to 34.1207, Revit 24.2782 to 37.7220
+-      farthest Revit vertex (6.5419, -7.8646, 29.7204), nearest rvt-rs vertex (9.8227, -2.7464, 34.1207) of 8
+-    572315: differs, Revit 726 vertices, farthest 7.5 ft, from rvt-rs's surface at most 3.6 ft, volume rvt-rs 768.899176 ft3, Revit 53.903965 ft3, z rvt-rs 34.1207 to 43.9633, Revit 34.1207 to 47.5645
+-      farthest Revit vertex (6.5419, -7.8646, 39.5629), nearest rvt-rs vertex (9.8227, -2.7464, 43.9633) of 8
+-    572445: differs, Revit 726 vertices, farthest 7.5 ft, from rvt-rs's surface at most 3.6 ft, volume rvt-rs 768.899176 ft3, Revit 53.903965 ft3, z rvt-rs 43.9633 to 53.8058, Revit 43.9633 to 57.4070
+-      farthest Revit vertex (6.5419, -7.8646, 49.4054), nearest rvt-rs vertex (9.8227, -2.7464, 53.8058) of 8
++    566529: differs, Revit 726 vertices, farthest 0.00933 ft, from rvt-rs's surface at most 0.00928 ft, volume rvt-rs 53.928707 ft3, Revit 53.903965 ft3, z rvt-rs 14.4357 to 27.8871, Revit 14.4357 to 27.8795
++      farthest Revit vertex (5.6711, -6.1342, 22.9593), nearest rvt-rs vertex (5.6711, -6.1408, 22.9659) of 937
++    569234: match, Revit 28 vertices, farthest 3e-06 ft, from rvt-rs's surface at most 1.95e-06 ft, volume rvt-rs 21.014763 ft3, Revit 21.014765 ft3, z rvt-rs 0.0000 to 2.2209, Revit 0.0000 to 2.2209
++    569656: differs, Revit 1527 vertices, farthest 0.00933 ft, from rvt-rs's surface at most 0.00928 ft, volume rvt-rs 65.088311 ft3, Revit 65.015475 ft3, z rvt-rs 2.2009 to 18.0444, Revit 2.2009 to 18.0367
++      farthest Revit vertex (6.5202, -5.944, 12.9556), nearest rvt-rs vertex (6.5268, -5.944, 12.949) of 1849
++    572176: differs, Revit 726 vertices, farthest 0.00933 ft, from rvt-rs's surface at most 0.00928 ft, volume rvt-rs 53.928853 ft3, Revit 53.903965 ft3, z rvt-rs 24.2782 to 37.7297, Revit 24.2782 to 37.7220
++      farthest Revit vertex (5.6711, -6.1342, 32.8018), nearest rvt-rs vertex (5.6711, -6.1408, 32.8084) of 937
++    572315: differs, Revit 726 vertices, farthest 0.00933 ft, from rvt-rs's surface at most 0.00928 ft, volume rvt-rs 53.928998 ft3, Revit 53.903965 ft3, z rvt-rs 34.1207 to 47.5722, Revit 34.1207 to 47.5645
++      farthest Revit vertex (5.6711, -6.1342, 42.6443), nearest rvt-rs vertex (5.6711, -6.1408, 42.6509) of 937
++    572445: differs, Revit 726 vertices, farthest 0.00933 ft, from rvt-rs's surface at most 0.00928 ft, volume rvt-rs 53.929143 ft3, Revit 53.903965 ft3, z rvt-rs 43.9633 to 57.4147, Revit 43.9633 to 57.4070
++      farthest Revit vertex (5.6711, -6.1342, 52.4868), nearest rvt-rs vertex (5.6711, -6.1408, 52.4934) of 937
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/wall_heights_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/wall_heights_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/wall_heights_vs_ifc.txt	2026-12-23 18:24:43.648481161 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/wall_heights_vs_ifc.txt	2026-12-23 18:24:42.686484459 +0000
+@@ -1,17 +1,17 @@
+-cutter tag:558069 IfcSlab SweptSolid 13.3629 14.4357 9.8719 31.0503 -32.6349 24.8019
+-cutter tag:563982 IfcSlab SweptSolid 23.1955 24.2782 -12.8844 31.0570 -32.6349 38.0437
+-cutter tag:571384 IfcSlab SweptSolid 1.7917 2.7760 2.5228 9.7735 -20.0693 -3.0089
+-cutter tag:572710 IfcSlab SweptSolid 33.0381 34.1207 -12.8844 31.0590 -32.6349 38.0437
+-cutter tag:572762 IfcSlab SweptSolid 42.8806 43.9633 -12.8844 31.0590 -32.6349 38.0437
+-cutter tag:572814 IfcSlab SweptSolid 52.7231 53.8058 -12.8844 31.0590 -32.6349 38.0437
+-cutter tag:808114 IfcSlab SweptSolid -0.9843 0.0000 -12.8844 31.0503 -29.3541 38.0437
+-cutter tag:1166427 IfcSlab SweptSolid 12.9856 14.4357 -12.8844 2.4244 -32.6349 38.0437
+-cutter tag:1166537 IfcSlab SweptSolid 12.9856 14.4357 2.4244 9.8719 -32.6349 -13.3764
+-cutter tag:573584 IfcRoof SweptSolid 55.0813 62.8462 -13.5405 31.9426 -30.1087 39.1405
+-cutter tag:579558 IfcRoof SweptSolid 53.8058 54.9531 -3.8785 16.1748 -33.2456 -29.7843
+-cutter tag:655660 IfcRoof SweptSolid 11.8110 12.7953 1.1449 11.1514 -2.2543 30.5640
+-cutter tag:655738 IfcRoof SweptSolid 14.1076 15.0919 -13.3560 36.3697 14.2300 51.2161
+-cutter tag:682810 IfcRoof SweptSolid 13.5171 14.2060 3.8583 8.4380 14.2960 23.1569
+-cutter tag:682821 IfcRoof SweptSolid 12.7643 12.8955 4.3505 7.9459 14.7882 22.6648
+-cutter tag:682867 IfcRoof SweptSolid 13.5171 14.2060 3.8583 8.4380 0.8418 9.7026
+-cutter tag:682878 IfcRoof SweptSolid 12.7643 12.8955 4.3505 7.9459 1.3339 9.2105
++cutter tag:558069 IfcSlab Tessellation 13.3629 14.4357 9.8719 31.0503 -32.6349 24.8019
++cutter tag:563982 IfcSlab Tessellation 23.1955 24.2782 -12.8844 31.0570 -32.6349 38.0437
++cutter tag:571384 IfcSlab Tessellation 1.7917 2.7760 2.5228 9.7735 -20.0693 -3.0089
++cutter tag:572710 IfcSlab Tessellation 33.0381 34.1207 -12.8844 31.0590 -32.6349 38.0437
++cutter tag:572762 IfcSlab Tessellation 42.8806 43.9633 -12.8844 31.0590 -32.6349 38.0437
++cutter tag:572814 IfcSlab Tessellation 52.7231 53.8058 -12.8844 31.0590 -32.6349 38.0437
++cutter tag:808114 IfcSlab Tessellation -0.9843 0.0000 -12.8844 31.0503 -29.3541 38.0437
++cutter tag:1166427 IfcSlab Tessellation 12.9856 14.4357 -12.8844 2.4244 -32.6349 38.0437
++cutter tag:1166537 IfcSlab Tessellation 12.9856 14.4357 2.4244 9.8719 -32.6349 -13.3764
++cutter tag:573584 IfcRoof Tessellation 55.0813 62.8462 -13.5405 31.9426 -30.1087 39.1405
++cutter tag:579558 IfcRoof Tessellation 53.8058 54.9531 -3.8785 16.1748 -33.2456 -29.7843
++cutter tag:655660 IfcRoof Tessellation 11.8110 12.7953 1.1449 11.1514 -2.2543 30.5640
++cutter tag:655738 IfcRoof Tessellation 14.1076 15.0919 -13.3560 36.3697 14.2300 51.2161
++cutter tag:682810 IfcRoof MappedRepresentation 13.5171 14.2060 3.8583 8.4380 14.2960 23.1569
++cutter tag:682821 IfcRoof MappedRepresentation 12.7643 12.8955 4.3505 7.9459 14.7882 22.6648
++cutter tag:682867 IfcRoof MappedRepresentation 13.5171 14.2060 3.8583 8.4380 0.8418 9.7026
++cutter tag:682878 IfcRoof MappedRepresentation 12.7643 12.8955 4.3505 7.9459 1.3339 9.2105
+@@ -24 +24 @@
+-surfaces rvt-rs: 17 bodies, 204 triangles
++surfaces rvt-rs: 17 bodies, 1499 triangles
+@@ -26 +26 @@
+-over tag:1142592 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:- 655738:14.1076,15.0919:-
++over tag:1142592 563982:23.1955,24.2782:23.1955,24.2782
+@@ -31,2 +31,2 @@
+-over tag:1144262 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.7584,56.4708
+-over tag:1144441 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.7695,56.4902
++over tag:1144262 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.7570,56.4695:55.7584,56.4708
++over tag:1144441 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.7705,56.4912:55.7695,56.4902
+@@ -34,2 +34,2 @@
+-over tag:529332 808114:-0.9843,0.0000:-0.9843,0.0000 1166427:12.9856,14.4357:- 655738:14.1076,15.0919:-
+-over tag:529445 808114:-0.9843,0.0000:-0.9843,0.0000 1166427:12.9856,14.4357:12.9856,14.4357 655738:14.1076,15.0919:-
++over tag:529332 808114:-0.9843,0.0000:-0.9843,0.0000
++over tag:529445 808114:-0.9843,0.0000:-0.9843,0.0000 1166427:12.9856,14.4357:12.9856,14.4357
+@@ -42 +42 @@
+-over tag:531709 808114:-0.9843,0.0000:-0.9843,0.0000 1166427:12.9856,14.4357:-
++over tag:531709 808114:-0.9843,0.0000:-0.9843,0.0000
+@@ -45,2 +45,2 @@
+-over tag:538447 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:- 655738:14.1076,15.0919:-
+-over tag:538448 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357 655738:14.1076,15.0919:-
++over tag:538447 563982:23.1955,24.2782:23.1955,24.2782
++over tag:538448 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357
+@@ -52,2 +52 @@
+-over tag:538454 563982:23.1955,24.2782:- 572710:33.0381,34.1207:-
+-over tag:538455 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:-
++over tag:538455 563982:23.1955,24.2782:23.1955,24.2782
+@@ -55,2 +54,2 @@
+-over tag:538734 558069:13.3629,14.4357:13.3629,14.4357 563982:23.1955,24.2782:23.1955,24.2782 655738:14.1076,15.0919:-
+-over tag:538871 558069:13.3629,14.4357:13.3629,14.4357 563982:23.1955,24.2782:23.1955,24.2782 655738:14.1076,15.0919:-
++over tag:538734 558069:13.3629,14.4357:13.3629,14.4357 563982:23.1955,24.2782:23.1955,24.2782
++over tag:538871 558069:13.3629,14.4357:13.3629,14.4357 563982:23.1955,24.2782:23.1955,24.2782
+@@ -60,2 +58,0 @@
+-over tag:539924 563982:23.1955,24.2782:- 1166427:12.9856,14.4357:-
+-over tag:540054 558069:13.3629,14.4357:- 563982:23.1955,24.2782:-
+@@ -74,6 +71,6 @@
+-over tag:542200 558069:13.3629,14.4357:13.3629,14.4357 563982:23.1955,24.2782:23.1955,24.2782 655738:14.1076,15.0919:-
+-over tag:542260 558069:13.3629,14.4357:13.3629,14.4357 563982:23.1955,24.2782:23.1955,24.2782 655738:14.1076,15.0919:-
+-over tag:542493 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357 655738:14.1076,15.0919:-
+-over tag:542549 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357 655738:14.1076,15.0919:-
+-over tag:542693 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357 655738:14.1076,15.0919:-
+-over tag:542806 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357 655738:14.1076,15.0919:-
++over tag:542200 558069:13.3629,14.4357:13.3629,14.4357 563982:23.1955,24.2782:23.1955,24.2782
++over tag:542260 558069:13.3629,14.4357:13.3629,14.4357 563982:23.1955,24.2782:23.1955,24.2782
++over tag:542493 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357
++over tag:542549 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357
++over tag:542693 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357
++over tag:542806 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357
+@@ -83,3 +80,3 @@
+-over tag:543396 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357 655738:14.1076,15.0919:-
+-over tag:543494 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357 655738:14.1076,15.0919:-
+-over tag:543552 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357 655738:14.1076,15.0919:-
++over tag:543396 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357
++over tag:543494 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357
++over tag:543552 563982:23.1955,24.2782:23.1955,24.2782 1166427:12.9856,14.4357:12.9856,14.4357
+@@ -97 +93,0 @@
+-over tag:554745 572710:33.0381,34.1207:- 572762:42.8806,43.9633:-
+@@ -105,2 +100,0 @@
+-over tag:554755 563982:23.1955,24.2782:- 572710:33.0381,34.1207:-
+-over tag:554757 563982:23.1955,24.2782:- 572710:33.0381,34.1207:-
+@@ -142 +135,0 @@
+-over tag:554851 572762:42.8806,43.9633:- 572814:52.7231,53.8058:-
+@@ -150,2 +142,0 @@
+-over tag:554861 572710:33.0381,34.1207:- 572762:42.8806,43.9633:-
+-over tag:554863 572710:33.0381,34.1207:- 572762:42.8806,43.9633:-
+@@ -180,62 +171,61 @@
+-over tag:554950 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.6582,56.3659
+-over tag:554951 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.0105,57.7182
+-over tag:554952 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.7562,56.4773
+-over tag:554953 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:61.6386,62.3593
+-over tag:554954 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.1284,59.8626
+-over tag:554955 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.4917,60.2131
+-over tag:554956 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.4915,60.2129
+-over tag:554957 572814:52.7231,53.8058:- 573584:55.0813,62.8462:55.7701,56.4915
+-over tag:554958 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.7525,56.4649
+-over tag:554959 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:61.3664,62.0788
+-over tag:554960 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.7572,56.4914
+-over tag:554961 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.7751,56.4958
+-over tag:554964 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:60.8268,61.5479
+-over tag:554965 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.5217,58.2428
+-over tag:554966 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.7569,56.4780
+-over tag:554967 572762:42.8806,43.9633:- 572814:52.7231,53.8058:- 579558:53.8058,54.9531:54.0325,54.7243
+-over tag:554968 579558:53.8058,54.9531:53.8849,54.5475
+-over tag:554969 572762:42.8806,43.9633:- 572814:52.7231,53.8058:- 579558:53.8058,54.9531:54.0329,54.7773
+-over tag:554970 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.4054,60.1265
+-over tag:554971 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:60.9291,61.6505
+-over tag:554972 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.4058,60.1269
+-over tag:554973 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:60.9285,61.6498
+-over tag:554974 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:60.9092,61.6303
+-over tag:554975 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:60.9089,61.6300
+-over tag:554976 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:58.9213,59.6427
+-over tag:554977 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.9615,60.6822
+-over tag:554978 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:58.6968,59.4175
+-over tag:554979 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.3947,58.1288
+-over tag:554980 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.3868,60.1209
+-over tag:554981 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.8993,60.6335
+-over tag:554982 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:56.4891,57.2098
+-over tag:554983 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:56.7736,57.5077
+-over tag:554984 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.3548,58.0672
+-over tag:554985 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:58.7167,59.4291
+-over tag:554986 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.2291,57.9416
+-over tag:554987 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.2529,59.9653
+-over tag:554988 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.8749,60.5873
+-over tag:554989 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:58.9218,59.6431
+-over tag:554990 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.8587,58.5711
+-over tag:554991 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.8590,58.5714
+-over tag:554992 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.9758,58.6835
+-over tag:554993 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:56.7334,57.4411
+-over tag:554994 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.9139,58.6346
+-over tag:554995 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.3219,60.0560
+-over tag:554996 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:58.6945,59.4152
+-over tag:554997 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.8659,58.5866
+-over tag:574740 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.6917,56.3994
+-over tag:574741 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.0105,57.7182
+-over tag:574742 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.6595,56.3806
+-over tag:574743 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:61.6923,62.4130
+-over tag:574744 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.0121,59.7462
+-over tag:574745 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.3195,60.0408
+-over tag:574746 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.2654,59.9867
+-over tag:574748 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.7027,56.4151
+-over tag:574749 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:61.4163,62.1288
+-over tag:574750 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.7222,56.4563
+-over tag:574751 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.7156,56.4363
+-over tag:574752 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.7163,56.4377
+-over tag:574753 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:55.7161,56.4374
+-over tag:574754 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:60.8807,61.6018
+-over tag:652557 563982:23.1955,24.2782:-
+-over tag:653631 655660:11.8110,12.7953:- 655738:14.1076,15.0919:14.1076,15.0919
++over tag:554950 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.6599,56.3676:55.6582,56.3659
++over tag:554951 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:57.0121,57.7198:57.0105,57.7182
++over tag:554952 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.7531,56.4742:55.7562,56.4773
++over tag:554953 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554954 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554955 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554956 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554957 573584:55.7736,56.4949:55.7701,56.4915
++over tag:554958 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.7515,56.4639:55.7525,56.4649
++over tag:554959 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554960 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.7602,56.4943:55.7572,56.4914
++over tag:554961 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.7764,56.4971:55.7751,56.4958
++over tag:554964 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554965 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:57.5183,58.2394:57.5217,58.2428
++over tag:554966 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:55.7531,56.4742:55.7569,56.4780
++over tag:554967 579558:54.0327,54.7234:54.0325,54.7243
++over tag:554968 579558:53.8839,54.5465:53.8849,54.5475
++over tag:554969 579558:54.0327,54.7762:54.0329,54.7773
++over tag:554970 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554971 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554972 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554973 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554974 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554975 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554976 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554977 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554978 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554979 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:57.3978,58.1319:57.3947,58.1288
++over tag:554980 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554981 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554982 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:56.4904,57.2111:56.4891,57.2098
++over tag:554983 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:56.7763,57.5105:56.7736,57.5077
++over tag:554984 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:57.3534,58.0659:57.3548,58.0672
++over tag:554985 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554986 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:57.2278,57.9403:57.2291,57.9416
++over tag:554987 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554988 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554989 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554990 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554991 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554992 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554993 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:56.7351,57.4428:56.7334,57.4411
++over tag:554994 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554995 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058
++over tag:554996 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:58.6957,59.4164:58.6945,59.4152
++over tag:554997 572762:42.8806,43.9633:42.8806,43.9633 572814:52.7231,53.8058:52.7231,53.8058 573584:57.8671,58.5878:57.8659,58.5866
++over tag:574740 572814:52.7231,53.8058:52.7231,53.8058 573584:55.6934,56.4011:55.6917,56.3994
++over tag:574741 572814:52.7231,53.8058:52.7231,53.8058 573584:57.0121,57.7198:57.0105,57.7182
++over tag:574742 572814:52.7231,53.8058:52.7231,53.8058 573584:55.6561,56.3772:55.6595,56.3806
++over tag:574743 572814:52.7231,53.8058:52.7231,53.8058 573584:61.6928,62.4135:61.6923,62.4130
++over tag:574744 572814:52.7231,53.8058:52.7231,53.8058 573584:59.0153,59.7495:59.0121,59.7462
++over tag:574745 572814:52.7231,53.8058:52.7231,53.8058 573584:59.3228,60.0441:59.3195,60.0408
++over tag:574746 572814:52.7231,53.8058:52.7231,53.8058 573584:59.2689,59.9902:59.2654,59.9867
++over tag:574748 572814:52.7231,53.8058:52.7231,53.8058 573584:55.7015,56.4140:55.7027,56.4151
++over tag:574749 572814:52.7231,53.8058:52.7231,53.8058 573584:61.4155,62.1279:61.4163,62.1288
++over tag:574750 572814:52.7231,53.8058:52.7231,53.8058 573584:55.7251,56.4593:55.7222,56.4563
++over tag:574751 572814:52.7231,53.8058:52.7231,53.8058 573584:55.7168,56.4375:55.7156,56.4363
++over tag:574752 572814:52.7231,53.8058:52.7231,53.8058 573584:55.7196,56.4410:55.7163,56.4377
++over tag:574753 572814:52.7231,53.8058:52.7231,53.8058 573584:55.7196,56.4410:55.7161,56.4374
++over tag:574754 572814:52.7231,53.8058:52.7231,53.8058 573584:60.8773,61.5984:60.8807,61.6018
++over tag:653631 655738:14.1076,15.0919:14.1076,15.0919
+@@ -243,10 +233,9 @@
+-over tag:682803 563982:23.1955,24.2782:- 655660:11.8110,12.7953:11.8110,12.7953 655738:14.1076,15.0919:- 682810:13.5171,14.2060:13.5321,13.6636
+-over tag:682804 563982:23.1955,24.2782:- 655660:11.8110,12.7953:11.8110,12.7953 655738:14.1076,15.0919:- 682810:13.5171,14.2060:13.8108,13.9423
+-over tag:682805 563982:23.1955,24.2782:- 655660:11.8110,12.7953:11.8110,12.7953 655738:14.1076,15.0919:- 682810:13.5171,14.2060:14.0586,14.1901
+-over tag:682806 563982:23.1955,24.2782:- 655660:11.8110,12.7953:11.8110,12.7953 655738:14.1076,15.0919:- 682810:13.5171,14.2060:13.7798,13.9113
+-over tag:682860 563982:23.1955,24.2782:- 655660:11.8110,12.7953:11.8110,12.7953 682867:13.5171,14.2060:13.5321,13.6636
+-over tag:682861 563982:23.1955,24.2782:- 655660:11.8110,12.7953:11.8110,12.7953 682867:13.5171,14.2060:13.8108,13.9423
+-over tag:682862 563982:23.1955,24.2782:- 655660:11.8110,12.7953:11.8110,12.7953 682867:13.5171,14.2060:14.0586,14.1901
+-over tag:682863 563982:23.1955,24.2782:- 655660:11.8110,12.7953:11.8110,12.7953 682867:13.5171,14.2060:13.7798,13.9113
+-over tag:683336 1166427:12.9856,14.4357:-
+-over tag:683338 558069:13.3629,14.4357:13.3629,14.4357 655738:14.1076,15.0919:-
++over tag:682803 655660:11.8110,12.7953:11.8110,12.7953 682810:13.5325,13.6640:13.5321,13.6636
++over tag:682804 655660:11.8110,12.7953:11.8110,12.7953 682810:13.8113,13.9428:13.8108,13.9423
++over tag:682805 655660:11.8110,12.7953:11.8110,12.7953 682810:14.0591,14.1906:14.0586,14.1901
++over tag:682806 655660:11.8110,12.7953:11.8110,12.7953 682810:13.7803,13.9118:13.7798,13.9113
++over tag:682860 655660:11.8110,12.7953:11.8110,12.7953 682867:13.5325,13.6640:13.5321,13.6636
++over tag:682861 655660:11.8110,12.7953:11.8110,12.7953 682867:13.8113,13.9428:13.8108,13.9423
++over tag:682862 655660:11.8110,12.7953:11.8110,12.7953 682867:14.0591,14.1906:14.0586,14.1901
++over tag:682863 655660:11.8110,12.7953:11.8110,12.7953 682867:13.7803,13.9118:13.7798,13.9113
++over tag:683338 558069:13.3629,14.4357:13.3629,14.4357
+@@ -254,16 +243,16 @@
+-over tag:705842 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.7932,58.5056
+-over tag:705933 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:58.4646,59.1770
+-over tag:706031 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.7958,58.5083
+-over tag:706109 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.1245,57.8369
+-over tag:706284 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:58.2139,58.9346
+-over tag:706347 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:57.4482,58.1689
+-over tag:706416 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:58.2758,58.9965
+-over tag:706468 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.0091,59.7298
+-over tag:706542 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.2886,60.0100
+-over tag:706632 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.9109,60.6322
+-over tag:706704 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:60.5030,61.2243
+-over tag:706787 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.8808,60.6021
+-over tag:706847 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.2408,59.9621
+-over tag:706912 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:59.8762,60.5976
+-over tag:706947 572814:52.7231,53.8058:52.7231,53.8058 573584:55.0813,62.8462:60.5117,61.2330
+-over tag:707010 572814:52.7231,53.8058:- 573584:55.0813,62.8462:59.8762,60.5975
++over tag:705842 573584:57.7918,58.5043:57.7932,58.5056
++over tag:705933 572814:52.7231,53.8058:52.7231,53.8058 573584:58.4632,59.1757:58.4646,59.1770
++over tag:706031 572814:52.7231,53.8058:52.7231,53.8058 573584:57.7945,58.5070:57.7958,58.5083
++over tag:706109 572814:52.7231,53.8058:52.7231,53.8058 573584:57.1231,57.8356:57.1245,57.8369
++over tag:706284 572814:52.7231,53.8058:52.7231,53.8058 573584:58.2150,58.9357:58.2139,58.9346
++over tag:706347 572814:52.7231,53.8058:52.7231,53.8058 573584:57.4493,58.1700:57.4482,58.1689
++over tag:706416 572814:52.7231,53.8058:52.7231,53.8058 573584:58.2769,58.9976:58.2758,58.9965
++over tag:706468 572814:52.7231,53.8058:52.7231,53.8058 573584:59.0102,59.7309:59.0091,59.7298
++over tag:706542 572814:52.7231,53.8058:52.7231,53.8058 573584:59.2922,60.0135:59.2886,60.0100
++over tag:706632 572814:52.7231,53.8058:52.7231,53.8058 573584:59.9144,60.6357:59.9109,60.6322
++over tag:706704 572814:52.7231,53.8058:52.7231,53.8058 573584:60.5066,61.2279:60.5030,61.2243
++over tag:706787 572814:52.7231,53.8058:52.7231,53.8058 573584:59.8844,60.6057:59.8808,60.6021
++over tag:706847 572814:52.7231,53.8058:52.7231,53.8058 573584:59.2441,59.9654:59.2408,59.9621
++over tag:706912 572814:52.7231,53.8058:52.7231,53.8058 573584:59.8795,60.6009:59.8762,60.5976
++over tag:706947 572814:52.7231,53.8058:52.7231,53.8058 573584:60.5150,61.2363:60.5117,61.2330
++over tag:707010 573584:59.8795,60.6009:59.8762,60.5975
+@@ -523 +512 @@
+-crossed tag:1142592 top:563982:passes:over base:655738:passes:over
++crossed tag:1142592 top:563982:passes:over base:655738:passes:beside
+@@ -531,2 +520,2 @@
+-crossed tag:529332 top:1166427:passes:over top:655738:passes:over
+-crossed tag:529445 top:1166427:passes:over top:655738:passes:over
++crossed tag:529332 top:1166427:passes:beside top:655738:passes:beside
++crossed tag:529445 top:1166427:passes:over top:655738:passes:beside
+@@ -538 +527 @@
+-crossed tag:531709 top:1166427:passes:over top:655738:passes:beside
++crossed tag:531709 top:1166427:passes:beside top:655738:passes:beside
+@@ -541,2 +530,2 @@
+-crossed tag:538447 top:563982:passes:over base:655738:passes:over
+-crossed tag:538448 top:563982:passes:over base:655738:passes:over
++crossed tag:538447 top:563982:passes:over base:655738:passes:beside
++crossed tag:538448 top:563982:passes:over base:655738:passes:beside
+@@ -550,2 +539,2 @@
+-crossed tag:538734 top:563982:passes:over base:655738:passes:over
+-crossed tag:538871 top:563982:passes:over base:655738:passes:over
++crossed tag:538734 top:563982:passes:over base:655738:passes:beside
++crossed tag:538871 top:563982:passes:over base:655738:passes:beside
+@@ -555 +544 @@
+-crossed tag:539924 top:563982:passes:over base:1166427:passes:over
++crossed tag:539924 top:563982:passes:beside base:1166427:passes:beside
+@@ -557 +546 @@
+-crossed tag:540054 base:558069:passes:over top:563982:passes:over
++crossed tag:540054 base:558069:passes:beside top:563982:passes:beside
+@@ -570,6 +559,6 @@
+-crossed tag:542200 top:563982:passes:over base:655738:passes:over
+-crossed tag:542260 top:563982:passes:over base:655738:passes:over
+-crossed tag:542493 top:563982:passes:over base:655738:passes:over
+-crossed tag:542549 top:563982:passes:over base:655738:passes:over
+-crossed tag:542693 top:563982:passes:over base:655738:passes:over
+-crossed tag:542806 top:563982:passes:over base:655738:passes:over
++crossed tag:542200 top:563982:passes:over base:655738:passes:beside
++crossed tag:542260 top:563982:passes:over base:655738:passes:beside
++crossed tag:542493 top:563982:passes:over base:655738:passes:beside
++crossed tag:542549 top:563982:passes:over base:655738:passes:beside
++crossed tag:542693 top:563982:passes:over base:655738:passes:beside
++crossed tag:542806 top:563982:passes:over base:655738:passes:beside
+@@ -579,3 +568,3 @@
+-crossed tag:543396 top:563982:passes:over base:655738:passes:over
+-crossed tag:543494 top:563982:passes:over base:655738:passes:over
+-crossed tag:543552 top:563982:passes:over base:655738:passes:over
++crossed tag:543396 top:563982:passes:over base:655738:passes:beside
++crossed tag:543494 top:563982:passes:over base:655738:passes:beside
++crossed tag:543552 top:563982:passes:over base:655738:passes:beside
+@@ -600 +589 @@
+-crossed tag:554755 top:572710:passes:over
++crossed tag:554755 top:572710:passes:beside
+@@ -602 +591 @@
+-crossed tag:554757 top:572710:passes:over
++crossed tag:554757 top:572710:passes:beside
+@@ -645 +634 @@
+-crossed tag:554861 top:572762:passes:over
++crossed tag:554861 top:572762:passes:beside
+@@ -647 +636 @@
+-crossed tag:554863 top:572762:passes:over
++crossed tag:554863 top:572762:passes:beside
+@@ -691 +680 @@
+-crossed tag:554967 top:572814:passes:over
++crossed tag:554967 top:572814:passes:beside
+@@ -693 +682 @@
+-crossed tag:554969 top:572814:passes:over
++crossed tag:554969 top:572814:passes:beside
+@@ -730 +719 @@
+-crossed tag:653631 top:1166427:passes:beside base:655660:passes:over
++crossed tag:653631 top:1166427:passes:beside base:655660:passes:beside
+@@ -732,2 +721,2 @@
+-crossed tag:683336 top:1166427:passes:over top:655738:passes:beside
+-crossed tag:683338 top:558069:passes:over top:655738:passes:over
++crossed tag:683336 top:1166427:passes:beside top:655738:passes:beside
++crossed tag:683338 top:558069:passes:over top:655738:passes:beside

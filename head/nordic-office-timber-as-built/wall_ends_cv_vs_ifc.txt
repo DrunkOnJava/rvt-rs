@@ -1,0 +1,5 @@
+   1222  ends
+   1198  ends within 0.001 ft
+   1199  ends within 0.01 ft
+   1202  ends within 0.1 ft
+exit 0
