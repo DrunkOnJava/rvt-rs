@@ -64,7 +64,7 @@ only identifiers that exist in `src/`.
 | Autodesk rme_basic sample | 1 |
 | Vitoria spent Revit 2018 project | 1 |
 | a contributor's chair family (not in Measure) | 1 |
-| a contributor's Revit 2019 project (not in Measure) | 1 |
+| a contributor's Revit 2019 project (not in Measure) | 2 |
 
 Snowdon Towers and the MIT models are local only: their Revit exports cannot
 be fetched by Measure, so a rule resting on them is measured on this machine and
@@ -235,6 +235,7 @@ runs, would test the largest share of the rules below.
 | [RE-499](../reports/element-framing/RE-499-ramp-flights.md) | `RailingRecords::container_ramps`, `ramp_flights::attach`, `RAMP_CONTAINER_FIELD` | BIM4LCA office | 2024 | yes | "All five plain ramps are in one project" |
 | [RE-522](../reports/element-framing/RE-522-columns-cut-walls.md) | `cut_walls_at_columns`, `NativeWall::cut_by`, `WALL_CUT_BY_FIELD` | BIM4LCA office | 2024 | yes | "positive on one building saved four times by Revit 2024" |
 | [RE-537](../reports/element-framing/RE-537-beam-systems-and-trusses.md) | `native_assemblies::truss`, `TRUSS_REFERENCE_LEVEL_SOURCE` | Autodesk rst_advanced sample | 2015 to 2027 | yes, for a truss | "A truss names the Level its line is drawn from, `TrussCurveDriver.m_refLevelId`, which is Revit's storey for both." |
+| [RE-547](../reports/element-framing/RE-547-materials-from-their-records.md) | `shown_name`, `MaterialRecord::saved_name` (a saved name with a colon) | a contributor's Revit 2019 project (not in Measure) | 2019 | yes | "the rule rests on its two names" |
 | [RE-541](../reports/element-framing/RE-541-hvac-zones.md) | `native_zones`, `attach_zones` | Autodesk rme samples (one building) | 2015 to 2026 | yes | "`rme_basic` and `rme_advanced` are one building with the same 53 zones" |
 | [RE-515](../reports/element-framing/RE-515-builtin-parameter-names.md) | `builtin_parameter_names`, `local_only`, `revit_property_sets_local_only_values` | Snowdon Towers (local only) | 2025 | yes, for 28 of its 46 names | "28 match on Snowdon alone." |
 
