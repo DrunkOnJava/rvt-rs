@@ -33,8 +33,8 @@
 //! (`builtin_parameter_names`), each in the set its measured group
 //! gives, of its measured kind, and only on an element of an IFC class it was
 //! measured on (a category can hide a parameter, and Revit writes only those
-//! an element shows). Other built-ins have no name and are left out. An enumeration and a real of a spec not listed above are left out
-//! and counted.
+//! an element shows). Other built-ins have no name and are left out. An
+//! enumeration and a real of a spec not listed above are left out and counted.
 //!
 //! The group labels are Revit's English labels for the group type ids the
 //! measured models use; a group not in [`GROUP_LABELS`] is left out.
