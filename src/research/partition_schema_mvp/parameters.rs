@@ -460,7 +460,11 @@ pub(super) fn attach_calculated_is_external<'a>(
 /// host before it answers no, and that host's host after it. In Revit's exports by exporters 24.3.60
 /// and 26.5 all 206 proxies placed on an external element are external, and all 159 on one that isn't
 /// are not. They have nothing else to hold the rule to, so it's kept to what's written as a proxy.
-pub(super) fn attach_hosted_is_external(rf: &mut RevitFile, groups: [&mut Vec<DecodedElement>; 5]) {
+///
+/// And give each window its host's, whatever that is, where nothing on it or its type says
+/// (RE-576): a window type has no Function, so its wall or roof decides, on all 109 windows of those
+/// exports.
+pub(super) fn attach_hosted_is_external(rf: &mut RevitFile, groups: [&mut Vec<DecodedElement>; 6]) {
     let external = |element: &DecodedElement| {
         element.fields.iter().find_map(|(name, value)| match value {
             InstanceField::Bool(flag) if name == IS_EXTERNAL_FIELD => Some(*flag),
@@ -490,42 +494,42 @@ pub(super) fn attach_hosted_is_external(rf: &mut RevitFile, groups: [&mut Vec<De
         })
         .filter_map(|element| element.id.map(u64::from))
         .collect();
+    let windows: BTreeSet<u64> = elements()
+        .filter(|element| element.class == "Window" && external(element).is_none())
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
     let values: BTreeMap<u64, bool> = elements()
         .filter_map(|element| Some((u64::from(element.id?), external(element)?)))
         .collect();
-    // With nothing external no host can be.
-    if last_step.is_empty() || !values.values().any(|external| *external) {
+    let asked: BTreeSet<u64> = last_step.union(&windows).copied().collect();
+    if asked.is_empty() || values.is_empty() {
         return;
     }
     let known = |id: u64| values.contains_key(&id);
-    let Ok(hosts) = crate::native_hosts::instance_hosts(rf, &last_step, known) else {
+    let Ok(hosts) = crate::native_hosts::instance_hosts(rf, &asked, known) else {
         return;
     };
-    let hosted = |instance: u32| {
-        let mut at = u64::from(instance);
+    let hosted = |instance: u64| -> Option<bool> {
+        let mut at = instance;
         let mut seen: BTreeSet<u64> = BTreeSet::new();
-        while last_step.contains(&at) && seen.insert(at) {
-            match hosts.get(&at) {
-                Some(&host) => at = host,
-                None => return false,
-            }
+        while asked.contains(&at) && seen.insert(at) {
+            at = *hosts.get(&at)?;
         }
-        values.get(&at) == Some(&true)
+        values.get(&at).copied()
     };
-    let hosted: BTreeSet<u32> = last_step
+    let found: BTreeMap<u32, bool> = asked
         .iter()
-        .filter_map(|&id| u32::try_from(id).ok())
-        .filter(|&id| hosted(id))
+        .filter_map(|&id| Some((u32::try_from(id).ok()?, hosted(id)?)))
+        .filter(|(id, external)| *external || windows.contains(&u64::from(*id)))
         .collect();
     for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
-        if !element.id.is_some_and(|id| hosted.contains(&id)) {
+        let Some(&external) = element.id.and_then(|id| found.get(&id)) else {
             continue;
-        }
-        for (name, value) in element.fields.iter_mut() {
-            if name == IS_EXTERNAL_FIELD {
-                *value = InstanceField::Bool(true);
-            }
-        }
+        };
+        element.fields.retain(|(name, _)| name != IS_EXTERNAL_FIELD);
+        element
+            .fields
+            .push((IS_EXTERNAL_FIELD.into(), InstanceField::Bool(external)));
     }
 }
 

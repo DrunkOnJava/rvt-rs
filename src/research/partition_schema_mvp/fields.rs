@@ -1102,8 +1102,8 @@ pub const IS_EXTERNAL_FIELD: &str = "m_is_external";
 
 /// Classes whose `IsExternal` Revit's exporter takes from their type's
 /// Function, so one whose Function is not read gets none: a value calculated
-/// without it would be a guess (fail closed). A window's host does not give
-/// it: on the R2025 models the host wall's value is Revit's on 6 of 18.
+/// without it would be a guess (fail closed). A window's type has no Function,
+/// and its host gives it one after this (RE-576).
 pub(super) const IS_EXTERNAL_FUNCTION_CLASSES: &[&str] = &[
     "Wall",
     CURTAIN_WALL_CLASS,
