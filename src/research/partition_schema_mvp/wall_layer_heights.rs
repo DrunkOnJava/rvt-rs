@@ -118,19 +118,36 @@ struct Met<'a> {
     heights: Option<&'a Heights>,
     /// The heights its record box lies between.
     stands: [f64; 2],
-    /// Half its thickness, feet.
-    half: f64,
+    /// How far past this wall's end its near face and its far face are, feet.
+    faces: [f64; 2],
+}
+
+/// How far past the end `slot` of `wall` the near face and the far face of `other` are, which
+/// it meets squarely, feet. The other's line need not pass through that end.
+fn faces_past(wall: &WallAxis, slot: usize, other: &WallAxis) -> Option<[f64; 2]> {
+    let [point, far] = if slot == 0 {
+        [wall.start, wall.end]
+    } else {
+        [wall.end, wall.start]
+    };
+    let run = [far[0] - point[0], far[1] - point[1]];
+    let length = run[0].hypot(run[1]);
+    let past =
+        ((point[0] - other.start[0]) * run[0] + (point[1] - other.start[1]) * run[1]) / length;
+    let half = other.thickness_feet / 2.0;
+    past.is_finite().then_some([past - half, past + half])
 }
 
 /// How far past its line's end every layer that a wall has at `height` reaches, where they end
 /// together there and not each on its own line, `reach_feet`.
 ///
-/// Below or above the wall itself, where only its extended layers are, the wall that runs
-/// through goes as far as the farthest of them, and the one that stops only as far as the
-/// nearest, or to the near face of a wall that has all its layers there. Where a wall's extended
-/// layers start higher or end lower than it does, the others end as they do beside them, but for
-/// the wall that runs through past one whose layers are missing there too: all it has goes as
-/// far as the farthest.
+/// Below or above the wall itself, where only its extended layers are, they end at the far face
+/// of a wall that has all its layers there, or at its near face where this one stops. Where the
+/// other wall's layers are missing too, the wall that runs through goes as far as the farthest
+/// of its own, and the one that stops as far as the nearest. Where a wall's extended layers start
+/// higher or end lower than it does, the others end as they do beside them, but for the wall
+/// that runs through past one whose layers are missing there too: all it has goes as far as the
+/// farthest.
 fn together(own: &Heights, met: &Met, height: f64, reach_feet: &[f64]) -> Option<f64> {
     let reaches = own
         .there(height)
@@ -147,12 +164,14 @@ fn together(own: &Heights, met: &Met, height: f64, reach_feet: &[f64]) -> Option
         .heights
         .is_some_and(|other| other.there(height).any(|there| !there));
     let beyond = height < own.own[0] || height > own.own[1];
+    let beside = met.stands[0] < height && height < met.stands[1];
+    let [near_face, far_face] = met.faces;
     match (beyond, met.through) {
+        (true, through) if beside && !missing => Some(if through { far_face } else { near_face }),
         (true, true) => Some(far),
         (true, false) if missing => Some(near),
-        (true, false) => (met.stands[0] < height && height < met.stands[1]).then_some(-met.half),
         (false, true) if missing => Some(far),
-        (false, _) => None,
+        _ => None,
     }
 }
 
@@ -177,11 +196,13 @@ pub(super) fn attach_layer_heights(
     if heights.is_empty() {
         return;
     }
-    let bodies: BTreeMap<u32, ([f64; 2], f64)> = walls
+    let bodies: BTreeMap<u32, ([f64; 2], WallAxis)> = walls
         .iter()
         .filter_map(|wall| {
-            let half = float(wall, WALL_TYPE_THICKNESS_FIELD)? / 2.0;
-            Some((wall.id?, (stands(wall)?, half)))
+            Some((
+                wall.id?,
+                (stands(wall)?, wall_axis_from_fields(&wall.fields)?),
+            ))
         })
         .collect();
     for wall in walls.iter_mut() {
@@ -197,7 +218,12 @@ pub(super) fn attach_layer_heights(
                 let mut members = record.joins.iter().flatten().flatten();
                 members.any(|(member, end)| *member == u64::from(other) && *end < 2)
             });
-            let (true, Some(&(stands, half))) = (corner, bodies.get(&other)) else {
+            let (true, Some((_, axis)), Some((stands, other_axis))) =
+                (corner, bodies.get(&id), bodies.get(&other))
+            else {
+                continue;
+            };
+            let Some(faces) = faces_past(axis, slot, other_axis) else {
                 continue;
             };
             let Some(ends) = end_stretches(wall, slot, own.all, own.layers.len()) else {
@@ -206,8 +232,8 @@ pub(super) fn attach_layer_heights(
             let met = Met {
                 through,
                 heights: heights.get(&other),
-                stands,
-                half,
+                stands: *stands,
+                faces,
             };
             let changed = own.ends_by_height(&ends, &met);
             let same = |at: &EndStretch| {

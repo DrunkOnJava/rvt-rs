@@ -6,11 +6,13 @@ A wall type can unlock layers at its base or its top, and a wall says how far th
 layer of such a wall as a solid of its own. For each of these walls in Revit's IFC this prints how
 many of its layers' solids lie between the heights rvt-rs gives the layer: `right` where both are
 within 0.003 ft, `cut` where Revit's solid is shorter (a floor or a roof takes some of it), `wrong`
-where it goes further, `no solid` where Revit's body has none there.
+where it goes further, `no solid` where Revit's body has none there. Where Revit's body is one solid
+for the whole wall its layers can't be told apart, and each is `one solid`.
 
 It also counts, over the stretches of a wall's height where some of its layers are missing, the ends
 at which every layer that's there reaches as far as in Revit's body, by whether the stretch is
-`beyond` the wall's own height or `within` it, and by the kind of end.
+`beyond` the wall's own height or `within` it, and by the kind of end. An end that's wrong where all
+the layers are too says nothing about the missing ones: it's `wrong beside them too`.
 
 Counts only. With `--list` it names the walls that aren't right.
 
@@ -63,6 +65,9 @@ def heights(row, found):
     pairs = list(zip(row["heights"][::2], row["heights"][1::2]))
     face = row["thickness"] / 2
     for (width, _), (low, high) in zip(row["layers"], pairs):
+        if len(found) == 1:
+            yield "one solid"
+            continue
         middle = face - width / 2
         face -= width
         here = [s for s in found if s[0] - 1e-3 <= middle <= s[1] + 1e-3]
@@ -108,6 +113,14 @@ def stretches(row):
             yield middle, there, middle < base or middle > top
 
 
+def right_beside(drawn, row, slot):
+    """Whether the end is right where all of the wall's layers are, half way up them."""
+    pairs = list(zip(row["heights"][::2], row["heights"][1::2]))
+    height = (max(low for low, _ in pairs) + min(high for _, high in pairs)) / 2
+    want, got = reach_at(row, slot, height), corners.measure(drawn, row, slot, height)
+    return want is not None and corners.agree(got, want)
+
+
 def main():
     listed = "--list" in sys.argv
     probe, reference = [a for a in sys.argv[1:] if not a.startswith("--")][:2]
@@ -141,9 +154,10 @@ def main():
                     ends["not compared"] += 1
                     continue
                 right = all(abs(got[k] - want[k]) <= 2 * corners.TOLERANCE_FT for k in there)
-                ends[("beyond" if beyond else "within", kind, "right" if right else "wrong")] += 1
+                state = "right" if right else "wrong" if right_beside(drawn, row, slot) else "wrong beside them too"
+                ends[("beyond" if beyond else "within", kind, state)] += 1
                 if not right:
-                    wrong.append((tag, slot, kind, round(height, 2), [round(got[k], 3) for k in there], [round(want[k], 3) for k in there]))
+                    wrong.append((tag, slot, kind, state, round(height, 2), [round(got[k], 3) for k in there], [round(want[k], 3) for k in there]))
     print(f"walls with layers of another height: {len(wanted)}, {len(walls)} of them in Revit's export")
     print("  layers:", ", ".join(f"{k} {v}" for k, v in sorted(layers.items())) or "none")
     print("  walls whose layers are all right:", whole["right"], "of", len(walls))
