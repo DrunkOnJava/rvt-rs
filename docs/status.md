@@ -1621,8 +1621,8 @@ both, and for the others it's the room around the centre of their box. On eight 
 where 326 were, and none in one where Revit has it on its storey, where 20 were. A ceiling
 isn't read, 79 there. Mechanical equipment that stores no room goes in the one around it too,
 which is Revit's for all 151 pieces of a contributor's Revit 2019 project, one roof (#2411).
-A room with a face that can't be meshed is read by its floors and ceilings: all 37 such rooms
-of 26 files are (`reports/element-framing/RE-551-rooms-of-elements.md`).
+A room with a face that can't be meshed is read by its floors and ceilings: all 26 such rooms
+of nine projects are (`reports/element-framing/RE-551-rooms-of-elements.md`).
 
 **RE-530 (2026-12-22)** gives a pipe's and an electrical port their `SystemType`
 (#834). RE-371 wrote it for supply, return and exhaust air and supply hydronic pipes.
