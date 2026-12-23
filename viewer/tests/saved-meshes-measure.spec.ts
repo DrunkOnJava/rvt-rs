@@ -54,13 +54,9 @@ interface Model {
 // Core Interior first: it is the largest, and its memory answers the question
 // of the 4 GiB a tab can hold.
 const models: Model[] = [
-  { file: '2024_Core_Interior.rvt', release: 2024, loadTimeout: 300_000, drawsSavedMeshes: true },
-  { file: 'Revit_IFC5_Einhoven.rvt', release: 2023, loadTimeout: 120_000 },
-  ...['Architecture', 'Mechanical', 'Plumbing', 'Electrical'].map((discipline) => ({
-    file: `RE1-${discipline}.rvt`,
-    release: 2025,
-    loadTimeout: 120_000,
-  })),
+  { file: '2019-rme_advanced.rvt', release: 2019, loadTimeout: 600_000 },
+  { file: '2019-rac_advanced.rvt', release: 2019, loadTimeout: 300_000 },
+  { file: '2022-rac_advanced.rvt', release: 2022, loadTimeout: 300_000 },
 ];
 
 interface Diagnostics {

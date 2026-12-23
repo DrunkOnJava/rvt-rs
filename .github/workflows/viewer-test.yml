@@ -432,6 +432,15 @@ jobs:
       # It runs in a leg of its own, alone, so nothing else competes for the
       # CPU. Its one assertion about the toggle that gates a merge, on Core
       # Interior, is in the suite.
+      - name: Fetch three older samples for a one-off measurement
+        if: ${{ matrix.measure }}
+        working-directory: _project_corpus/Revit
+        run: |
+          get() { curl -sSf --retry 3 -o "$1" "$2"; echo "$3  $1" | sha256sum -c -; }
+          get 2019-rme_advanced.rvt https://revit.downloads.autodesk.com/download/2019RVT_RTM/Docs/InProd/rme_advanced_sample_project.rvt 976d3e356224fb9ea625a06f3c1c6739d3e9ff38d056bbdb3b9e2245c2485839
+          get 2019-rac_advanced.rvt https://revit.downloads.autodesk.com/download/2019RVT_RTM/Docs/InProd/rac_advanced_sample_project.rvt 3f6ec9f4650766b84c99c8d36db54b79d35ee3e570016a64461b2859cceff7f8
+          get 2022-rac_advanced.rvt https://revit.downloads.autodesk.com/download/2022RVT_RTM/Docs/InProd/racadvancedsampleproject.rvt 430176be888c85e1af36e4477cde23b73dc83f70ea48315a52e3ab93083fefe6
+
       - name: Measure the viewer with and without saved meshes
         if: ${{ matrix.measure && !cancelled() }}
         working-directory: viewer
