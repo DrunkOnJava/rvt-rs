@@ -1566,6 +1566,36 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-565 (2026-12-23)** reads the ends of layered walls where three or more meet, height by
+height. Of the walls that stand at one height, in the order the record lists them, the first
+two end as if they were alone and every later one stops flat at the earlier ones across it. A
+column or a floor that takes a wall's whole end takes the layers past it too. On the BIM4LCA
+models' two buildings 956 of 1,183 different walls have Revit's body in every version they're
+in, where 874 had, most of the gain on the timber housing, and on Snowdon Towers (local export)
+745 of 1,078, where 738 had. No whole wall is lost. Two walls that pass each other, one below and
+one above, are plain in Revit's body about as often as not, and nothing found says when
+(`reports/element-framing/RE-565-joints-of-three-walls.md`).
+
+**RE-564 (2026-12-23)** gives a wall's layers a base and a top of their own. A wall type can
+unlock layers at its base or its top, and each wall then says how far they go. rvt-rs drew
+every layer over the wall's full height. On `rac_advanced` (local export) 96 of 146 walls have
+Revit's body, where 84 had, and on the BIM4LCA models' two buildings 25 more different walls do.
+No wall that had it loses it. How layers end at a corner where some are missing rests on few ends
+(`reports/element-framing/RE-564-layers-of-another-height.md`).
+
+**RE-562 (2026-12-23)** reads four more kinds of corner of two walls. A wall of one layer takes
+part as all core, so the other's outer finish goes on across its end. A drawn line or a curtain
+wall in the join has no part in it. And outside the cores the softer finish is the outermost,
+right on 38 of 39 ends where the reverse was wrong on all. On `rac_advanced` (local export), where
+all four were found, 84 of 146 walls have Revit's body, where 75 had, on Snowdon Towers (local only) 738 of 1,078,
+where 727 had, and on the BIM4LCA models' two buildings 858 of 1,183 different walls are right in every
+version they're in, where 828 were. No whole wall is lost. Of 2,976 corner ends Revit leaves 64
+plain, and why isn't known (`reports/element-framing/RE-562-what-takes-part-in-a-corner.md`).
+
+**RE-563 (2026-12-23)** reads the record of a wall with an edited elevation profile for the walls
+beside it, its T joints and its free ends. Its own ends at a corner aren't, since Revit leaves some
+plain (`reports/element-framing/RE-563-walls-with-an-edited-profile.md`).
+
 **RE-559 (2026-12-22)** ends each layer at a T joint where Revit does when both walls have
 two of one function outside their cores: the inner of two boards passes the other wall's
 outer one. On `rac_advanced` (local export) 113 of 114 such ends are right in every layer,

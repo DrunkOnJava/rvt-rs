@@ -634,6 +634,10 @@ pub const WALL_JOIN_LAYER_REACH_FIELDS: [&str; 2] = [
 pub const WALL_JOIN_LAYER_BAND_FIELDS: [&str; 2] =
     ["m_wall_join_start_layer_band", "m_wall_join_end_layer_band"];
 
+/// Field holding the lowest and the highest height of each of a wall's layers, exterior first,
+/// model feet, where they aren't all as high (RE-564).
+pub const WALL_LAYER_HEIGHTS_FIELD: &str = "m_wall_layer_heights";
+
 /// Fields holding, at an angled join, how far past the start and the end of
 /// its centreline each of a wall's layers reaches along its exterior-side
 /// and its interior-side edge, exterior first, two values per layer, feet

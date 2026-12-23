@@ -15,24 +15,32 @@ where it is at one height or more and shorter at the others, and wrong
 otherwise. The expected end is the rule of
 `element_record_wall_joins::layer_reaches`, computed here from the same data:
 
-- at a square corner of two layered walls, the layers pair up by function, outer
+- at a square corner of two walls, the layers pair up by function, outer
   shell with outer shell, core with core and inner shell with inner shell; a
   layer of the wall that runs through reaches the outer edge of its partner, and
-  one of the wall that stops, its inner edge;
+  one of the wall that stops, its inner edge. Where no function pairs up the stronger comes
+  first from the outside in, but in the outer shells the softer finish does. A wall of one
+  layer is all core (RE-562);
 - the wall that runs through is the one the record's own join lists first;
 - where the record's step at that end leaves a wall out or, at a corner, joins the body of
   a strong one, the end is read by height (RE-556, `element_record_wall_joins::left_out_ends`): layer by
   layer where one layered wall makes a corner with this one and no strong wall stands,
   elsewhere flat at the near face of the first wall across it that the list has before it
   or, where none of those stands and a wall is left out, of the strong ones, and at the
-  joint where only one that continues it stands. Curtain walls don't count;
+  joint where only one that continues it stands;
+- where three walls or more meet end to end and the step does neither, the end is read by
+  height too (RE-565): of the walls that stand at a height the first two in the list end as if
+  they were alone, and a later one stops flat at the face of the earlier ones across it, or each
+  of its layers at the face of the one on its side where those differ;
+- curtain walls have no part in a join (RE-562);
 - where a wall that continues this one across the joint is listed before the
   walls that cross it, this one ends flat at the joint;
 - where the record joins the two at a mitre, each layer ends on the line from the
   outer corner to the inner one (RE-556);
 - a wall whose line ends beside the corner takes no part in it, where it has one layer or
   is listed after the two (RE-556). A layered one that is listed before them does, and
-  the end is left alone.
+  the end is left alone. So is an end that such a wall, square to it, meets over more of its
+  height than the other does, and only where the other doesn't (RE-562).
 
 Prints, for each kind of end, how many there are, on how many the rule is right,
 cut or wrong and how many it leaves alone, and on how many rvt-rs's own export is
@@ -81,15 +89,17 @@ def near(a, b, within=SAME_POINT_FT):
     return math.hypot(a[0] - b[0], a[1] - b[1]) <= within
 
 
-def order(ours, theirs, a, b, first):
+def order(ours, theirs, a, b, first, outside):
     """The layers `a` of one wall and `b` of the other, outside first, in the order the corner takes them:
-    (True, rank) for one of ours, (False, rank) for one of theirs."""
+    (True, rank) for one of ours, (False, rank) for one of theirs. `outside`: whether they're the
+    ones outside the walls' cores, where the softer finish is the outermost (RE-562)."""
     own, other = [(True, i) for i in a], [(False, i) for i in b]
     shared = {ours[i] for i in a} & {theirs[i] for i in b}
     if not shared:
         best_own = min((ours[i] for i in a), default=math.inf)
         best_other = min((theirs[i] for i in b), default=math.inf)
-        return own + other if best_own < best_other else other + own
+        own_first = not b or bool(a) and (best_own < best_other) != outside
+        return own + other if own_first else other + own
     function = min(shared)
 
     def last_run(layers, functions):
@@ -110,9 +120,9 @@ def order(ours, theirs, a, b, first):
     for x, y in zip(shares(own, start_a, end_a), shares(other, start_b, end_b)):
         middle += x + y if first else y + x
     return (
-        order(ours, theirs, a[:start_a], b[:start_b], first)
+        order(ours, theirs, a[:start_a], b[:start_b], first, outside)
         + middle
-        + order(ours, theirs, a[end_a:], b[end_b:], first)
+        + order(ours, theirs, a[end_a:], b[end_b:], first, outside)
     )
 
 
@@ -155,7 +165,7 @@ def mitre_rule(wall, other, point):
 
 def corner_rule(wall, other, point, into, through):
     """How far past the joint each layer reaches, exterior first, or None with the reason."""
-    if len(wall["layers"]) < 2 or len(other["layers"]) < 2:
+    if len(wall["layers"]) < 2:
         return None, "a wall of one layer"
     if wall["tapered"] or other["tapered"]:
         return None, "a tapered wall"
@@ -172,8 +182,8 @@ def corner_rule(wall, other, point, into, through):
         passed = [rank + (0 if through else 1) for rank in range(len(ours))]
     else:
         passed, before = [0] * len(ours), 0
-        for a, b in zip(own, their):
-            for mine, rank in order(ours, theirs, a, b, through):
+        for at, (a, b) in enumerate(zip(own, their)):
+            for mine, rank in order(ours, theirs, a, b, through, at == 0):
                 if mine:
                     passed[rank] = before
                 else:
@@ -192,10 +202,27 @@ def members(wall, point):
     return wall["native"][0 if near(wall["native_start"], point) else 1]
 
 
+def without_curtain_walls(own, joined, curtain):
+    """The walls joined at an end of wall `own` without the curtain walls, which have no part in how the
+    others end (RE-562). Where only the wall itself is left it's no join."""
+    left = [member for member in joined or [] if member[0] not in curtain]
+    return None if joined is None else left if any(i != own for i, _ in left) else []
+
+
 def shared_height(wall, others):
     low = max([wall["box"][2]] + [other["box"][2] for other in others])
     high = min([wall["box"][5]] + [other["box"][5] for other in others])
     return low, high
+
+
+def met_elsewhere(wall, other, third):
+    """Whether `third` is square to the wall and stands beside more of its height than `other` does,
+    and only where `other` doesn't, so that it decides most of the end (RE-562)."""
+    def shared(a, b):
+        return min(a["box"][5], b["box"][5]) - max(a["box"][2], b["box"][2])
+
+    ours, theirs = (unit((row["end"][0] - row["start"][0], row["end"][1] - row["start"][1])) for row in (wall, third))
+    return abs(dot(ours, theirs)) <= SQUARE and shared(third, wall) > shared(other, wall) and shared(third, other) <= HEIGHT_FT
 
 
 def read_end(rows, wall, slot):
@@ -225,6 +252,10 @@ def read_end(rows, wall, slot):
         elif len(other["layers"]) > 1 and len(at_corner) < 2:
             joined_first = True
     if len(at_corner) == 2 and any(other is None for other, _ in at_corner) and not joined_first:
+        kept = next(other for other, _ in at_corner if other is not None)
+        beside = [other for other, end in live if other is not None and end <= 1 and other is not kept]
+        if any(met_elsewhere(wall, kept, other) for other in beside):
+            return "meets another wall over most of its height", None, None, [kept]
         live = at_corner
     others = [other for other, _ in live if other is not None]
     if not others:
@@ -279,18 +310,82 @@ def read_end(rows, wall, slot):
     return "corner of three walls or more, other", None, None, others
 
 
-def left_out(rows, curtain, wall, slot):
+def moved_to(other, point):
+    """The wall as it is beside its place, with the end that's nearer to `point` on it."""
+    ends = sorted((other["start"], other["end"]), key=lambda end: math.dist(end, point))
+    far = (ends[1][0] - ends[0][0] + point[0], ends[1][1] - ends[0][1] + point[1])
+    return {**other, "start": tuple(point), "end": far}
+
+
+def own_heights(row):
+    """A wall's base and top without the layers that its type lets go on below or above it (RE-564)."""
+    base, top = row["box"][2], row["box"][5]
+    (down, below), (up, above) = row.get("extended") or ((0.0, []), (0.0, []))
+    count = len(row["layers"])
+    return base - min(down if len(below) < count else 0.0, 0.0), top - max(up if len(above) < count else 0.0, 0.0)
+
+
+def pass_unlike(wall, other):
+    """Whether each of two walls goes on where the other doesn't and their layers differ, so that
+    nothing says if the two are cleaned layer by layer (RE-565)."""
+    below, above = (a - b for a, b in zip(own_heights(wall), own_heights(other)))
+    ours, theirs = ([f for _, f in row["layers"]] for row in (wall, other))
+    return min(below * above, abs(below) - HEIGHT_FT, abs(above) - HEIGHT_FT) > 0 and theirs not in (ours, ours[::-1])
+
+
+def in_order(wall, here, own, point, into):
+    """How far each layer reaches at a height where `here` stand too, at a joint of three walls or
+    more whose step leaves none out, and where the end is flat next to it (RE-565); None where
+    that isn't read."""
+    count, before = len(wall["layers"]), [m for m in here if m[0] < own]
+    if len(before) < 2:
+        _, other, near_face, *_ = here[0]
+        if near_face is None:
+            return [0.0] * count, 0.0
+        reaches, _ = corner_rule(wall, moved_to(other, point), point, into, not before)
+        if reaches is None:
+            return None
+        reaches = [reach + near_face + other["thickness"] / 2 for reach in reaches]
+        flat = near_face if before else near_face + other["thickness"]
+        if pass_unlike(wall, other):
+            reaches = [flat] * count
+        return reaches, min(reaches) if before else max(reaches)
+    # Where the earlier walls on its two sides have different faces, each layer stops at the one on its side.
+    left_of = (-into[1], into[0])
+    sides = ([], [])
+    for _, other, face, *_ in before:
+        if face is not None:
+            near_end, far_end = sorted((other["start"], other["end"]), key=lambda end: math.dist(end, point))
+            along = (far_end[0] - near_end[0], far_end[1] - near_end[1])
+            sides[dot(along, left_of) < 0].append(face)
+    if not any(sides) or any(max(faces) - min(faces) > SAME_POINT_FT for faces in sides if faces):
+        return None
+    left, right = (faces[0] if faces else other_faces[0] for faces, other_faces in (sides, sides[::-1]))
+    if abs(left - right) <= SAME_POINT_FT:
+        left = right = min(left, right)
+    edge, reaches = wall["thickness"] / 2, []
+    for width, _ in wall["layers"]:
+        middle, edge = edge - width / 2, edge - width
+        reaches.append(left if middle * dot(wall["exterior"], left_of) > 0 else right)
+    return reaches, min(reaches)
+
+
+def by_height(rows, curtain, wall, slot):
     """`(low, high, reaches)` for each stretch of the wall's height, or None and why, at an end
-    whose step leaves a wall out or joins a strong one; `False` at any other end."""
+    whose step leaves a wall out or joins a strong one, or where three walls or more meet;
+    `False` at any other end."""
     point, far = (wall["start"], wall["end"])[:: 1 if slot == 0 else -1]
     into = unit((far[0] - point[0], far[1] - point[1]))
     if not wall["native_start"]:
         return False, None
     own_end = 0 if near(wall["native_start"], point) else 1
     omitted, strong = (wall["omitted"] or [None, None])[own_end], (wall["strong"] or [[], []])[own_end]
-    if (omitted is None and not strong) or (wall["join_types"] or [None, None])[own_end] != 0:
+    if (wall["join_types"] or [None, None])[own_end] != 0:
         return False, None
+    every_wall = omitted is None and not strong
     listed = [(i, end) for i, end in members(wall, point) or [] if i not in curtain]
+    if every_wall and any(i not in rows for i, _ in listed):
+        return False, None
     if omitted is None and any(end > 1 for i, end in listed if i != wall["id"]):
         return False, None  # A strong wall alone changes no T joint.
     if wall["id"] not in [i for i, _ in listed]:
@@ -321,21 +416,35 @@ def left_out(rows, curtain, wall, slot):
             continue
         near_face = meets(other)
         if near_face is False:
-            return None, "a wall at another angle"
+            return (False, None) if every_wall else (None, "a wall at another angle")
         joint = None if end > 1 else other["start"] if near(other["start"], other["native_start"]) == (end == 0) else other["end"]
         at_joint = end > 1 or near(joint, point)
         met.append((index, other, near_face, at_joint, end))
+    if every_wall and len(met) < 2:
+        return False, None
     strong = [(rows[i], meets(rows[i])) for i in strong if beside(rows[i])]
     if any(near_face is False for _, near_face in strong):
         return None, "a wall at another angle"
-    stands = lambda row, height: row["box"][2] < height < row["box"][5]
-    limits = {wall["box"][2], wall["box"][5]}
+    # At a joint of three walls or more a layer that goes on past its wall is no wall standing there.
+    reach = own_heights if every_wall else lambda row: (row["box"][2], row["box"][5])
+    stands = lambda row, height: reach(row)[0] < height < reach(row)[1]
+    base, top = reach(wall)
+    limits = {base, top}
     for row in [other for _, other, *_ in met] + [other for other, _ in strong]:
-        limits |= {z for z in (row["box"][2], row["box"][5]) if wall["box"][2] < z < wall["box"][5]}
+        limits |= {z for z in reach(row) if base < z < top}
     limits, read, count = sorted(limits), [], len(wall["layers"])
+    unsure = 0.0
     for low, high in zip(limits, limits[1:]):
         height = (low + high) / 2
         here = [m for m in met if stands(m[1], height)]
+        if every_wall:
+            end = in_order(wall, here, own, point, into) if here else (None, None)
+            if end is None:
+                return False, None
+            if here and sum(m[0] < own for m in here) < 2 and here[0][2] is not None and pass_unlike(wall, here[0][1]):
+                unsure += high - low
+            read.append((low, high, *end))
+            continue
         pair = [m for m in here if m[3]]
         first = [
             m for m in here if not m[3] and len(m[1]["layers"]) > 1 and sum(i < m[0] for i in [own] + [p[0] for p in pair]) < 2
@@ -360,6 +469,11 @@ def left_out(rows, curtain, wall, slot):
             return None, "a wall that runs through another"
         else:
             read.append((low, high, None, None))
+    if unsure > (top - base) / 2:
+        return False, None
+    if read:  # What goes on past the wall ends as it does just inside it.
+        read[0] = (wall["box"][2], *read[0][1:])
+        read[-1] = (read[-1][0], wall["box"][5], *read[-1][2:])
     out = []
     for index, (low, high, reaches, _) in enumerate(read):
         if reaches is None:
@@ -367,7 +481,7 @@ def left_out(rows, curtain, wall, slot):
             above = [flat for *_, flat in read[index:] if flat is not None][:1]
             flats = below + above
             if not flats or abs(flats[0] - flats[-1]) > SAME_POINT_FT:
-                return None, "no wall stands at some height"
+                return (False, None) if every_wall else (None, "no wall stands at some height")
             reaches = [flats[0]] * count
         out.append((low, high, reaches))
     return out, None
@@ -446,6 +560,8 @@ def main():
     printed = [json.loads(line) for line in open(args[0]) if line.startswith("{")]
     curtain = {row["curtain"] for row in printed if "curtain" in row}
     rows = {row["id"]: row for row in printed if "id" in row}
+    for row in rows.values():
+        row["native"] = row["native"] and [without_curtain_walls(row["id"], end, curtain) for end in row["native"]]
     layered = {str(i) for i, row in rows.items() if len(row["layers"]) > 1 and row["box"]}
     revit = {tag: body[2] for tag, body in meshes(args[1], tags=layered).items()}
     ours = {tag: body[2] for tag, body in meshes(model, tags=layered).items()} if model else {}
@@ -453,12 +569,16 @@ def main():
     for tag in sorted(layered & set(revit), key=int):
         wall = rows[int(tag)]
         for slot in (0, 1):
-            stretches, why = left_out(rows, curtain, wall, slot)
+            stretches, why = by_height(rows, curtain, wall, slot)
             if stretches:
                 heights = [low + (high - low) * part for low, high, _ in stretches for part in HEIGHTS if high - low > LOW_FT]
                 wants = [reaches for low, high, reaches in stretches for _ in HEIGHTS if high - low > LOW_FT]
                 got = [measure(revit[tag], wall, slot, height) for height in heights]
-                kind = f"a wall left out, read by height, {'the same' if len(stretches) == 1 else 'changing'}"
+                start_first = near(wall["native_start"], (wall["start"], wall["end"])[slot])
+                own_end = 0 if start_first else 1
+                steps = (wall["omitted"] or [None, None])[own_end], (wall["strong"] or [[], []])[own_end]
+                kind = "a wall left out" if any(steps) else "three walls or more"
+                kind = f"{kind}, read by height, {'the same' if len(stretches) == 1 else 'changing'}"
                 row = table[kind]
                 row["ends"] += 1
                 if tag in ours:

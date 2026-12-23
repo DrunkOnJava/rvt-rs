@@ -25,6 +25,10 @@
 //!   strong (RE-556);
 //! - `cutters`, the elements other than walls that the native record says cut
 //!   the wall or are joined to it (RE-322);
+//! - `extended`, how far above its base and its top the wall says the layers go that its
+//!   type unlocks there, each with those layers, `[feet, [layer..]]`, and `heights`, the
+//!   lowest and the highest height rvt-rs has each layer at, or `null` where all are as
+//!   high (RE-564, `tools/re/wall_layer_heights_vs_ifc.py`);
 //! - `tapered`, `roof_joined`, and `box`, the wall's element-record box.
 //!
 //! A curtain wall is `{"curtain": id}`. To standard error it says on how many walls,
@@ -144,7 +148,7 @@ fn main() -> anyhow::Result<()> {
                 }
             })
             .collect();
-        let numbers = |names: [&str; 2]| -> Vec<Value> {
+        let numbers = |names: &[&str]| -> Vec<Value> {
             names
                 .iter()
                 .map(|wanted| {
@@ -178,8 +182,15 @@ fn main() -> anyhow::Result<()> {
                 "layers": kept,
                 "shells": record.and_then(|r| r.shells),
                 "joins": joins,
-                "reaches": numbers(mvp::WALL_JOIN_LAYER_REACH_FIELDS),
-                "bands": numbers(mvp::WALL_JOIN_LAYER_BAND_FIELDS),
+                "reaches": numbers(&mvp::WALL_JOIN_LAYER_REACH_FIELDS),
+                "bands": numbers(&mvp::WALL_JOIN_LAYER_BAND_FIELDS),
+                "heights": numbers(&[mvp::WALL_LAYER_HEIGHTS_FIELD])[0],
+                "extended": record.and_then(|r| r.extended.as_ref()).map(|extended| {
+                    json!([
+                        [extended.base_feet, extended.base_layers],
+                        [extended.top_feet, extended.top_layers],
+                    ])
+                }),
                 "native": record.map(|r| &r.joins),
                 "native_start": record.map(|r| r.start),
                 "join_types": record.map(|r| r.join_types),

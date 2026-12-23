@@ -1,4 +1,4 @@
-//! A wall whose end changes with height (RE-521, RE-556).
+//! A wall whose end changes with height (RE-521, RE-556), or whose layers do (RE-564).
 //!
 //! At a corner of two layered walls Revit's export ends each layer on the layer
 //! of the other wall it pairs up with
@@ -6,7 +6,8 @@
 //! the height the two walls share: where one goes on above or below the other, its
 //! end is flat there, at the other's far or near face. Where three walls meet, it
 //! depends on which of them stand at a height
-//! ([`crate::element_record_wall_joins::left_out_ends`]). One outline cannot say
+//! ([`crate::element_record_wall_joins::left_out_ends`]). And a wall can have layers that
+//! start or end at another height than it does. One outline cannot say
 //! all that, so the wall is drawn as pieces standing on each other, one for each
 //! stretch of its height, as a wall under a floor in part is (RE-267).
 //!
@@ -18,15 +19,29 @@ use super::super::entities::{
     Extrusion, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape,
 };
 use super::{
-    ELEMENT_RECORD_PROPERTY_SET, WALL_LAYER_JOIN_BODY_SOURCE, WALL_LAYER_JOIN_HEIGHT_SOURCE,
-    WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
+    ELEMENT_RECORD_PROPERTY_SET, WALL_LAYER_HEIGHT_SOURCE, WALL_LAYER_JOIN_BODY_SOURCE,
+    WALL_LAYER_JOIN_HEIGHT_SOURCE, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
 };
 use crate::partition_schema_mvp::WallLayerBand;
+use std::ops::Range;
 
 /// How low, feet, a stretch of a wall may be and not be drawn on its own.
 const LOWEST_STRETCH_FEET: f64 = 1e-3;
 
-/// The stretch of `bands` that most of a wall from `base` to `top` is in.
+/// The runs of layers next to each other among those `present` marks.
+pub(super) fn runs(present: &[bool]) -> Vec<Range<usize>> {
+    let mut out: Vec<Range<usize>> = Vec::new();
+    for (layer, _) in present.iter().enumerate().filter(|(_, there)| **there) {
+        match out.last_mut() {
+            Some(run) if run.end == layer => run.end += 1,
+            _ => out.push(layer..layer + 1),
+        }
+    }
+    out
+}
+
+/// The stretch of `bands` that most of a wall from `base` to `top` is in, of those that have all
+/// its layers where any does.
 pub(super) fn tallest(bands: &[WallLayerBand], base: f64, top: f64) -> Option<&WallLayerBand> {
     let mut from = base;
     bands
@@ -35,18 +50,22 @@ pub(super) fn tallest(bands: &[WallLayerBand], base: f64, top: f64) -> Option<&W
             let to = band.top_feet.min(top);
             let high = to - from;
             from = from.max(to);
-            (high, band)
+            let whole = high > LOWEST_STRETCH_FEET && band.present.iter().all(|there| *there);
+            (whole, high, band)
         })
-        .max_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, band)| band)
+        .max_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)))
+        .map(|(.., band)| band)
 }
 
 /// A stretch of a wall's height.
 pub(super) struct Band {
     /// The height it ends at, model feet; infinite for the last.
     pub top_feet: f64,
-    /// The wall's outline there, in its body's frame.
-    pub outline: Vec<(f64, f64)>,
+    /// The outlines of the layers the wall has there, in its body's frame: one, but where a
+    /// layer between two others is missing, or all are.
+    pub outlines: Vec<Vec<(f64, f64)>>,
+    /// Whether it has all its layers there.
+    pub whole: bool,
 }
 
 /// The stretches of one wall's height.
@@ -65,7 +84,8 @@ impl Bands {
         top: f64,
     ) -> impl Iterator<Item = &[(f64, f64)]> {
         let pieces = self.pieces(level, top);
-        pieces.into_iter().map(|(_, band)| band.outline.as_slice())
+        let outlines = pieces.into_iter().flat_map(|(_, band)| &band.outlines);
+        outlines.map(Vec::as_slice)
     }
 
     /// The pieces of a wall from `base` to `top`: where each ends, model feet, and the
@@ -87,7 +107,7 @@ impl Bands {
                 break;
             };
             match out.last_mut() {
-                Some(last) if last.1.outline == band.outline => last.0 = to,
+                Some(last) if last.1.outlines == band.outlines => last.0 = to,
                 _ => out.push((to, band)),
             }
             from = to;
@@ -121,35 +141,45 @@ pub(super) fn stack_corner_bands(entities: &mut [IfcEntity], pending: &[(usize, 
             continue;
         }
         let pieces = bands.pieces(base, base + height);
-        let outline = |band: &Band| ProfileDef::ArbitraryClosed {
-            points: band.outline.clone(),
+        let profile = |outline: &Vec<(f64, f64)>| ProfileDef::ArbitraryClosed {
+            points: outline.clone(),
         };
-        let [first, rest @ ..] = &pieces[..] else {
+        let Some((first_top, first)) = pieces
+            .first()
+            .and_then(|(to, band)| Some((*to, band.outlines.first()?)))
+        else {
             continue;
         };
-        if rest.is_empty() {
-            body.profile_override = Some(outline(first.1));
+        if pieces.len() == 1 && pieces[0].1.outlines.len() == 1 {
+            body.profile_override = Some(profile(first));
         } else {
             let mut items = vec![SolidShape::ExtrudedArea(Extrusion {
-                height_feet: first.0 - base,
-                profile_override: Some(outline(first.1)),
+                height_feet: first_top - base,
+                profile_override: Some(profile(first)),
                 ..body.clone()
             })];
-            let mut from = first.0;
-            for (to, band) in rest {
-                items.push(SolidShape::PlacedExtrusion {
-                    profile: outline(band),
-                    origin_feet: [0.0, 0.0, from - base],
-                    axis: [0.0, 0.0, 1.0],
-                    ref_direction: [1.0, 0.0, 0.0],
-                    depth_feet: to - from,
-                });
+            let mut from = base;
+            for (at, (to, band)) in pieces.iter().enumerate() {
+                for outline in band.outlines.iter().skip(usize::from(at == 0)) {
+                    items.push(SolidShape::PlacedExtrusion {
+                        profile: profile(outline),
+                        origin_feet: [0.0, 0.0, from - base],
+                        axis: [0.0, 0.0, 1.0],
+                        ref_direction: [1.0, 0.0, 0.0],
+                        depth_feet: to - from,
+                    });
+                }
                 from = *to;
             }
             *solid_shape = Some(SolidShape::Compound(items));
+            let source = if pieces.iter().all(|(_, band)| band.whole) {
+                WALL_LAYER_JOIN_HEIGHT_SOURCE
+            } else {
+                WALL_LAYER_HEIGHT_SOURCE
+            };
             own.properties.push(Property {
                 name: WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY.into(),
-                value: PropertyValue::Text(WALL_LAYER_JOIN_HEIGHT_SOURCE.into()),
+                value: PropertyValue::Text(source.into()),
             });
         }
         for property in &mut own.properties {
