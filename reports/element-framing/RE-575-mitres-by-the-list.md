@@ -4,7 +4,7 @@
 **Issues:** #1194 (wall bodies against Revit's); follows RE-322 (the order a join lists its walls in, and the mitre), RE-556 (mitres of layered walls) and RE-565 (where three walls or more meet)
 **Artefacts:** the BIM4LCA housing in timber, as built and at permit, and in concrete as built (Revit 2024, CC BY-SA 4.0), each against Revit's own IFC4 export
 **Probe and scorer:** `probes/examples/probe_re521_layer_corners.rs`, `tools/re/wall_layer_corners_vs_ifc.py`
-**Status:** Positive, on one building: the housing is the only project here whose layered walls meet at mitres. MITRESTATUS
+**Status:** Positive, on one building: of the files compared, only the housing's layered walls change. MITRESTATUS
 
 ## 1. What was read
 
@@ -27,11 +27,11 @@ At each height, of the walls that stand there, the first two in the join's list 
 - **The mitre's line** goes through the point where the two centrelines cross, whether or not they end there. So each layer ends as far from that point, along the wall, as it lies to the side of the centreline.
 - **Its height:** on 1424143, 0.54 ft higher than its partner, the mitre goes on to the top. No other wall here is higher than its partner. rvt-rs reads a wall that stands up to 0.6 ft above or below it.
 - **What else cuts the wall** doesn't change its mitre. A floor cuts 1346757.
-- **Walls of one layer** follow the same list. The 31 mitred ends of such walls in the housing (27 in concrete and 4 in timber) keep the end they had, and 30 of them are on walls with Revit's body.
+- **Walls of one layer** keep the end they had. The housing has 31 mitred ends of such walls (27 in concrete and 4 in timber), 30 of them on walls with Revit's body. The rule holds on them as well, but such a wall takes its ends from its saved mesh where it's drawn as a box (RE-520), and a mitre of its own takes that away from its other end. On `rac_basic` 2024 a first version lost a wall that way, 493697, whose other end is slanted by its mesh.
 
 ## 3. What rvt-rs does now
 
-`element_record_wall_joins::mitred_end` reads the end between each two heights at which a wall of the list starts or ends, and takes it where it's the same at all of them. It leaves the end alone where one of the first two isn't square to the wall, has other layers, or has no line in the file, and for walls of one layer where the lines don't end at one point.
+`element_record_wall_joins::mitred_end` reads the end between each two heights at which a wall of the list starts or ends, and takes it where it's the same at all of them. It leaves the end alone where one of the first two isn't square to the wall, has other layers, or has no line in the file. For a wall of one layer it's still read only between two walls as high as each other whose lines end at one point.
 
 MITRERESULT
 
