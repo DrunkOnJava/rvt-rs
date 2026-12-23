@@ -36,11 +36,12 @@ By class, on the elements that store none:
 
 **The half foot** isn't from this report. mahach666 asked Revit 2022 itself, through its public API, which point gives its answer, and for a family that takes no host and carries no point of its own it's the centre of the box moved up to half a foot towards its Level, on 601 of 603 instances of two samples and a test file ([RvtIO #166](https://github.com/IOExtend/RvtIO/pull/166)). @WallanceLee brought it here ([#2464](https://github.com/DrunkOnJava/rvt-rs/pull/2464)) and measured it on their Revit 2019 project: 24 seats and a pool, which the centre alone left out, are in Revit's room, and the two pitches that it wrongly put in one are in none. Nothing else there changes.
 
-On the files here it says at once what took three rules before:
+On the eight projects here the centre alone is wrong only in Autodesk's two MEP samples, and the half foot puts nearly all of it right:
 
 - **Five fittings of `rme_advanced`** have their centre 0.2 to 0.33 ft above a space, and are in it in Revit's export. This report had them as unexplained.
-- **Five fittings, four of them different ones,** stand 0.13 to 0.29 ft over a floor that's laid 150 mm above the Level, and are in none in Revit's export: half a foot down they're under that floor. The next one, 2.02 ft over such a floor, is in the room. A fitting less than 2 ft over a laid floor was left out by name before.
-- **38 fittings, 8 plumbing fixtures and two air terminals** have a room on another Level around the centre of their box, and none in Revit's export. The first two kinds were looked up on their own Level alone before.
+- **43 pipe fittings,** counted in both samples, have a room or space around their centre and are in none in Revit's export. Five of them, four different ones, stand 0.13 to 0.29 ft over a floor that's laid 150 mm above the Level: half a foot down they're under it. The next one, 2.02 ft over such a floor, is in the room. The other 38 belong to another Level than the room, and half a foot towards it they're out. Two rules did this by name before: no fitting less than 2 ft over a laid floor, and no fitting or plumbing fixture on another Level than the room. Both are gone.
+- **Four air terminals** are the same.
+- **Conduit fittings** are the exception. 30 have a room or space around that point too, and Revit's export has none of them in one, so they stay on their storey.
 
 It's the box the record stores. Where its centre and the centre of what's drawn are in different rooms, Revit's export goes by the stored one, whatever the level of detail: five half-closed window shades of `rac_advanced` and a piece of equipment of the BIM4LCA office. The rooms are as high and as low in Revit's export as in the file, all 743 rooms and spaces of five projects at hand.
 
