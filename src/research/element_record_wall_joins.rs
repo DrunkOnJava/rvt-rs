@@ -414,7 +414,8 @@ pub struct ButtJoin {
 /// `[start, end]` (RE-70).
 ///
 /// An end is read when exactly one other wall overlapping it in elevation
-/// ends its centreline there too, perpendicular to it. Revit runs one of
+/// ends its centreline there too, perpendicular to it, or exactly one of several is in
+/// its own join (RE-568). Revit runs one of
 /// the two on to the other's far face and stops the other at its near
 /// face, and the wall that runs through is the one that names the other
 /// in its join lists (`partners`,
@@ -495,6 +496,15 @@ pub fn butt_joins(
                         > JOIN_EPS_FEET
                 })
                 .collect();
+            // A wall that ends here too without being in this end's own join has no part in it
+            // (RE-568): it stops at the side of one of the two, at the corner they make.
+            let joined_to = mates.iter().copied().find(|mate| {
+                natives
+                    .get(&wall.element_id)
+                    .and_then(|ends| listed_first(ends, slot, wall, lines[*mate], &lines))
+                    .is_some()
+            });
+            let mates = joined_to.map_or(mates, |mate| BTreeSet::from([mate]));
             let into = if slot == 0 {
                 along
             } else {
