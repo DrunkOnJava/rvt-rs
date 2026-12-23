@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-23
 **Issues:** #2468 (two panels of WallanceLee's Revit 2019 project that Revit's export leaves out); follows #309 (empty panels are left out, by their family's name) and RE-578 (a panel's own record names its type)
-**Artefacts:** Snowdon Towers Architectural 2024, `rac_advanced` 2026 and `rac_basic` 2018 (Autodesk's samples); the BIM4LCA housing in timber and office in concrete, as built (Revit 2024, CC BY-SA 4.0)
+**Artefacts:** Snowdon Towers Architectural 2024, `rac_advanced` 2019, 2023 and 2026, and `rac_basic` 2015 and 2018 (Autodesk's samples); the BIM4LCA housing in timber and office in concrete, as built (Revit 2024, CC BY-SA 4.0); the spent Vitoria project (Revit 2018, in Spanish)
 **Reader:** `rvt::research::native_instance_types::empty_panel_types`
-**Status:** Positive. EMPTYSTATUS
+**Status:** Positive on eight files, 2015 to 2026. None of them has an empty panel in another language than English, so that part rests on the member not being a name. EMPTYSTATUS
 
 ## 1. The gap
 
@@ -14,17 +14,20 @@ rvt-rs knew these by that name, which is Revit's English one, and on Revit 2024 
 
 ## 2. Where the file says it
 
-A panel type's record, `SysPanelFamSym`, has a member `m_empty`. On every type and every copy of one in five projects it's true for the empty family's and false for the others:
+A panel type's record, `SysPanelFamSym`, has a member `m_empty`. On every type, and every copy of one, it's true for the empty family's and false for the others:
 
 | file | types of the empty family | `m_empty` | other panel types | `m_empty` |
 |---|---:|---|---:|---|
 | Snowdon Towers Architectural 2024 | 5 | true on 5 | 140 | false on 140 |
-| `rac_advanced` 2026 | 1 | true | 164 | false on 164 |
+| `rac_advanced` 2023 and 2026, each | 1 | true | 164 | false on 164 |
+| `rac_advanced` 2019 | 1 | true | 161 | false on 161 |
 | BIM4LCA housing, timber, as built | 15 | true on 15 | 14 | false on 14 |
 | BIM4LCA office, concrete, as built | 270 | true on 270 | 161 | false on 161 |
+| `rac_basic` 2015 | 0 | | 24 | false on 24 |
 | `rac_basic` 2018 | 0 | | 25 | false on 25 |
+| Vitoria, Revit 2018, in Spanish | 0 | | 14 | false on 14 |
 
-So the member doesn't depend on the language, and the 2018 file has it as well.
+So it's there from Revit 2015 on, and true on an empty type of a 2019 save. The Spanish file calls its panels `Panel de sistema` and has the member as well.
 
 ## 3. What rvt-rs does
 
