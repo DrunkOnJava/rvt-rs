@@ -1304,6 +1304,17 @@ pub fn recover_partition_schema_mvp(
     rf.report_recovery_section(81, RECOVERY_SECTIONS);
     // --- A curtain mullion's or panel's IsExternal: its curtain wall's (RE-193, RE-269) ---
     attach_curtain_member_is_external(&out.walls, &mut out.products);
+    // --- A family instance's IsExternal is its host's, where no value of its own says (RE-573) ---
+    attach_hosted_is_external(
+        rf,
+        [
+            &mut out.walls,
+            &mut out.columns,
+            &mut out.doors,
+            &mut out.slabs,
+            &mut out.products,
+        ],
+    );
     rf.report_recovery_section(82, RECOVERY_SECTIONS);
     // --- The parameters named for a standard set's other properties (RE-194) ---
     attach_named_parameters(
