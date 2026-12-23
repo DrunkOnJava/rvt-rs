@@ -41,9 +41,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod assemblies;
 mod curtain;
+mod curtain_owners;
 mod fields;
 mod framing;
-mod glazed_roofs;
 mod instance_rooms;
 mod layers;
 mod levels;
@@ -68,9 +68,9 @@ mod walls;
 
 use assemblies::*;
 pub use curtain::*;
+use curtain_owners::*;
 pub use fields::*;
 pub use framing::*;
-use glazed_roofs::*;
 use instance_rooms::*;
 pub use layers::*;
 pub use levels::*;
@@ -377,6 +377,14 @@ pub fn recover_partition_schema_mvp(
                 .chain(out.rooms.iter_mut())
                 .chain(out.products.iter_mut()),
         );
+        // --- The roof of sloped glazing, or the one curtain wall of several, that owns a
+        // panel or mullion (RE-571) ---
+        attach_curtain_owners(
+            rf,
+            &out.walls,
+            &mut out.products,
+            [&mut out.doors, &mut out.windows],
+        );
         // --- A curtain mullion's or panel's IsExternal: its curtain wall's (RE-193, RE-269) ---
         attach_curtain_member_is_external(&out.walls, &mut out.products);
         // --- Whether a wall's top is joined to a roof or floor, from its
@@ -428,8 +436,6 @@ pub fn recover_partition_schema_mvp(
         attach_stair_and_railing_materials(rf, revit_version, &mut out.products);
         // --- Beam systems and trusses, with their beams under them (RE-537) ---
         attach_assemblies(rf, revit_version, &mut out.products);
-        // --- Roofs of sloped glazing, with their panels and mullions (RE-571) ---
-        attach_glazed_roofs(rf, &mut out.products, [&mut out.doors, &mut out.windows]);
         // --- Electrical equipment named by its panel name (RE-535) ---
         attach_electrical_equipment_names(rf, &mut out.products);
         // --- A Structural Foundations element's class, from its native
@@ -868,8 +874,14 @@ pub fn recover_partition_schema_mvp(
     attach_native_type_names(rf, revit_version, &mut out.products);
     // --- Beam systems and trusses, with their beams under them (RE-537) ---
     attach_assemblies(rf, revit_version, &mut out.products);
-    // --- Roofs of sloped glazing, with their panels and mullions (RE-571) ---
-    attach_glazed_roofs(rf, &mut out.products, [&mut out.doors, &mut out.windows]);
+    // --- The roof of sloped glazing, or the one curtain wall of several, that owns a
+    // panel or mullion (RE-571) ---
+    attach_curtain_owners(
+        rf,
+        &out.walls,
+        &mut out.products,
+        [&mut out.doors, &mut out.windows],
+    );
     // --- Toposolids' sub-divisions, which have no type (RE-524) ---
     name_sub_divisions(&mut out.products);
     rf.report_recovery_section(45, RECOVERY_SECTIONS);

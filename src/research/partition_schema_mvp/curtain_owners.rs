@@ -1,21 +1,24 @@
-//! Roofs of sloped glazing, with the panels and mullions in them.
+//! Curtain panels and mullions by the owner `Global/ElemTable` gives them: a roof of sloped
+//! glazing, or the one curtain wall of several.
 
 use super::*;
 
 /// The system family of a roof of sloped glazing, as an English Revit names it.
 const SLOPED_GLAZING_FAMILY: &str = "Sloped Glazing";
 
-/// Make each roof of sloped glazing the whole of its panels and mullions, as Revit's IFC4
-/// exports do (RE-571, #2468): an `IfcRoof` with no body of its own.
+/// Give each panel and mullion that has no whole yet the roof of sloped glazing or the curtain
+/// wall that owns it (RE-571, #2468), as Revit's IFC4 exports do. A door or window set in the
+/// grid in place of a panel is a part too.
 ///
-/// `Global/ElemTable` gives the roof as each part's owner. On Autodesk's `rac_advanced` the
-/// three such roofs own the 162 panels and mullions that Revit's export has under them, and no
-/// other. A door or window set in one in place of a panel is a part too, as in a curtain wall.
+/// On Autodesk's `rac_advanced` three such roofs own the 162 panels and mullions that Revit's
+/// export has under them, and no other. A corner mullion that stands on two walls' grids has no
+/// whole from the grids ([`attach_curtain_walls`]), and the owner is the wall Revit picks.
 ///
-/// A roof that no element record draws is added from its own record: it has nothing to draw. The
-/// parts are external, Revit's `IsExternal` on all 162.
-pub(super) fn attach_glazed_roofs(
+/// Such a roof has no body of its own, so one that no element record draws is added from its own
+/// record. Its parts are external, Revit's `IsExternal` on all 162.
+pub(super) fn attach_curtain_owners(
     rf: &mut RevitFile,
+    walls: &[DecodedElement],
     products: &mut Vec<DecodedElement>,
     openings: [&mut Vec<DecodedElement>; 2],
 ) {
@@ -44,11 +47,17 @@ pub(super) fn attach_glazed_roofs(
         .filter_map(|record| Some((record.current_id(), record.owner_id?)))
         .filter(|(id, _)| parts.contains(id))
         .collect();
-    let candidates: BTreeSet<u64> = owners.values().map(|&owner| u64::from(owner)).collect();
-    let roofs = match crate::native_glazed_roofs::glazed_roofs(rf, &candidates) {
-        Ok(roofs) if !roofs.is_empty() => roofs,
-        _ => return,
-    };
+    let curtain_walls: BTreeSet<u32> = walls
+        .iter()
+        .filter(|wall| wall.class == CURTAIN_WALL_CLASS)
+        .filter_map(|wall| wall.id)
+        .collect();
+    let candidates: BTreeSet<u64> = owners
+        .values()
+        .filter(|owner| !curtain_walls.contains(owner))
+        .map(|&owner| u64::from(owner))
+        .collect();
+    let roofs = crate::native_glazed_roofs::glazed_roofs(rf, &candidates).unwrap_or_default();
     let mut glazed: BTreeSet<u32> = BTreeSet::new();
     for part in products
         .iter_mut()
@@ -58,16 +67,22 @@ pub(super) fn attach_glazed_roofs(
         let owner = part
             .id
             .filter(|_| !has(part, AGGREGATE_WHOLE_FIELD))
-            .and_then(|id| owners.get(&id).copied())
-            .filter(|&owner| roofs.contains_key(&u64::from(owner)));
-        let Some(roof) = owner else {
+            .and_then(|id| owners.get(&id).copied());
+        let Some(owner) = owner else {
             continue;
         };
-        glazed.insert(roof);
+        let in_roof = roofs.contains_key(&u64::from(owner));
+        if !in_roof && !curtain_walls.contains(&owner) {
+            continue;
+        }
         part.fields.push((
             AGGREGATE_WHOLE_FIELD.into(),
-            InstanceField::ElementId { tag: 0, id: roof },
+            InstanceField::ElementId { tag: 0, id: owner },
         ));
+        if !in_roof {
+            continue;
+        }
+        glazed.insert(owner);
         if curtain_part(part) && !has(part, IS_EXTERNAL_FIELD) {
             part.fields
                 .push((IS_EXTERNAL_FIELD.into(), InstanceField::Bool(true)));
@@ -128,7 +143,7 @@ fn unrecorded_roof(id: u32, roof: &crate::native_glazed_roofs::GlazedRoof) -> De
             &roof.stream,
             0,
             "native_record",
-            "partition_schema_mvp::glazed_roofs",
+            "partition_schema_mvp::curtain_owners",
             0.8,
             None::<String>,
         ),
