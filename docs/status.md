@@ -725,7 +725,8 @@ RE1 Architecture (`reports/element-framing/RE-200-…` to `RE-206-…`).
 from its own record, on Revit 2015 and later. The 47 files measured have one
 for every material, where up to 146 of a file's had no name before, and all 210
 that Revit's exports of 18 files style have Revit's colour and transparency
-(`reports/element-framing/RE-547-materials-from-their-records.md`). **RE-548** adds
+(`reports/element-framing/RE-547-materials-from-their-records.md`). A saved name that has a
+colon is read from after its first one, as Revit gives it. **RE-548** adds
 those of stairs' runs, landings and supports, of railings, and of floors, roofs and
 foundation slabs whose layers don't fill their box, and **RE-550** gives a family
 element the material of each of its solids, paint included, as Revit's export does.
