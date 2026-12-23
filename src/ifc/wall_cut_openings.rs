@@ -86,6 +86,7 @@ pub(super) mod reason {
     pub const CABINET_FLAG: &str = "cabinet_cut_flag_not_set";
     pub const OUTSIDE_HEIGHT: &str = "opening_outside_wall_height";
     pub const WINDOW_FLAG: &str = "window_cut_flag_not_set";
+    pub const FILLER_MESH: &str = "door_or_window_in_a_wall_drawn_from_its_mesh";
     pub const CUTTER_NAMED_AGAIN: &str = "cutter_named_again_in_wall";
 }
 
@@ -821,8 +822,10 @@ pub(super) fn attach_wall_cut_openings(
             .entry(reason::WALL_NOT_FRAMED.to_string())
             .or_insert(0) += 1;
     };
-    // The walls an opening is written in already, and those that hold curtain walls
-    // alone and lack the opening of one of them.
+    // The walls an opening is written in already, and those whose saved mesh, if they
+    // have one layer, is better than what is written: those that hold curtain walls
+    // alone and lack the opening of one of them, and those with nothing in them but
+    // doors and windows of other walls (RE-572).
     let opened = super::saved_meshes::opened_hosts(entities);
     let mut cuts_left_out: BTreeSet<u32> = BTreeSet::new();
     let mut openings = Vec::new();
@@ -837,6 +840,7 @@ pub(super) fn attach_wall_cut_openings(
             continue;
         };
         let written_before = openings.len();
+        let mut past_ends = 0;
         let mut seen: BTreeSet<u64> = BTreeSet::new();
         for (position, step) in list.iter().enumerate() {
             // In a wall turned off the axes only a curtain wall's own cut is
@@ -954,6 +958,7 @@ pub(super) fn attach_wall_cut_openings(
                     .or_insert(0) += 1;
                 continue;
             }
+            past_ends += usize::from(cut.past_ends);
             openings.push(IfcEntity::WallCutOpening {
                 host: host.index,
                 number: (position + 1) as u32,
@@ -980,11 +985,14 @@ pub(super) fn attach_wall_cut_openings(
             .map(|step| step.cutter)
             .collect();
         let written = openings.len() - written_before;
-        let curtains_alone = !opened.contains(&host.index)
+        if opened.contains(&host.index) || written == 0 {
+            continue;
+        }
+        let curtains_alone = written < embedded.len()
             && list
                 .iter()
                 .all(|step| step.kind == WallCutKind::Embed || !named(*wall, step));
-        if curtains_alone && (1..embedded.len()).contains(&written) {
+        if curtains_alone || written == past_ends {
             cuts_left_out.extend(u32::try_from(*wall).ok());
         }
     }
