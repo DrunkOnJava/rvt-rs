@@ -100,6 +100,10 @@ struct Column {
 
 /// Take the columns of `pairs` out of the walls they name, by ElementId. Returns
 /// how many walls changed.
+///
+/// Where a column takes the whole end of a wall that stops at another, nothing of the wall
+/// is beyond the column: the layers that would go on to the other's have no end left to go on
+/// from (RE-565), as at an opening ([`end_layers_at_openings`]).
 pub(super) fn cut_walls_at_columns(model: &mut IfcModel, pairs: &BTreeMap<u32, Vec<u32>>) -> usize {
     if pairs.is_empty() {
         return 0;
@@ -109,6 +113,7 @@ pub(super) fn cut_walls_at_columns(model: &mut IfcModel, pairs: &BTreeMap<u32, V
         .iter()
         .filter_map(|entity| Some((tag(entity, "IFCCOLUMN")?, column_body(entity)?)))
         .collect();
+    let places = wall_places(model);
     let mut changed = 0;
     for entity in &mut model.entities {
         let Some(id) = tag(entity, "IFCWALL") else {
@@ -117,7 +122,7 @@ pub(super) fn cut_walls_at_columns(model: &mut IfcModel, pairs: &BTreeMap<u32, V
         let Some(named) = pairs.get(&id).filter(|named| named.len() <= COLUMNS_MAX) else {
             continue;
         };
-        if cut_wall(entity, named, &columns).is_some() {
+        if cut_wall(entity, named, &columns, &places).is_some() {
             changed += 1;
         }
     }
@@ -140,18 +145,20 @@ pub(super) fn end_layers_at_openings(model: &mut IfcModel) -> usize {
         return 0;
     }
     let openings = openings_by_host(model);
-    let places: HashMap<u32, WallPlace> = model
-        .entities
-        .iter()
-        .filter_map(|entity| Some((tag(entity, "IFCWALL")?, wall_place(entity)?)))
-        .collect();
+    let places = wall_places(model);
     let mut changed = 0;
     for index in layered {
         let Some(Openings::Kept(found)) = openings.get(&index) else {
             continue;
         };
         let entity = &mut model.entities[index];
-        let cutters = past_openings(entity, found, &places);
+        let boxes: Vec<Cutter> = found
+            .iter()
+            .filter_map(OpeningPrism::upright_box)
+            .zip(0..)
+            .map(|([[x0, x1], [y0, y1], [low, high]], at)| (at, [x0, x1, y0, y1], low, high))
+            .collect();
+        let cutters = past_ends(entity, &boxes, &places);
         if cutters.is_empty() || take_out(entity, &cutters).is_none() {
             continue;
         }
@@ -196,6 +203,15 @@ struct WallPlace {
     at: Point2,
     along: Point2,
     half: f64,
+}
+
+/// Where each wall of the model stands, by ElementId.
+fn wall_places(model: &IfcModel) -> HashMap<u32, WallPlace> {
+    model
+        .entities
+        .iter()
+        .filter_map(|entity| Some((tag(entity, "IFCWALL")?, wall_place(entity)?)))
+        .collect()
 }
 
 /// See [`WallPlace`]. `None` for a wall with no outline of its own.
@@ -273,15 +289,15 @@ fn stops_at(entity: &IfcEntity, places: &HashMap<u32, WallPlace>) -> Vec<WallPla
         .collect()
 }
 
-/// What lies past each of `openings` that takes a whole end at which the wall stops at
-/// another: from the opening on, across the wall's thickness, over the opening's
-/// height. It takes the end where it reaches the line the shortest layer stops at, or
-/// the near face of a wall that this one meets squarely: past that face the layers
-/// only run into the other wall's own. A wall that goes on to the other's line keeps
-/// what the opening leaves of it.
-fn past_openings(
+/// What lies past each of `boxes`, the openings or the columns, that takes a whole end at
+/// which the wall stops at another: from the box on, across the wall's thickness, over the
+/// box's height, under its number. It takes the end where it reaches the line the shortest
+/// layer stops at, or the near face of a wall that this one meets squarely: past that face
+/// the layers only run into the other wall's own. A wall that goes on to the other's line
+/// keeps what the box leaves of it.
+fn past_ends(
     entity: &IfcEntity,
-    openings: &[OpeningPrism],
+    boxes: &[Cutter],
     places: &HashMap<u32, WallPlace>,
 ) -> Vec<Cutter> {
     let IfcEntity::BuildingElement {
@@ -313,7 +329,7 @@ fn past_openings(
         let end = usize::from((at - ends[1]).abs() < (at - ends[0]).abs());
         stops[end] = true;
         // A wall that ends on the other's line does so by itself, not layer by layer:
-        // Revit keeps what lies between that line and the opening.
+        // Revit keeps what lies between that line and the box.
         let to_line = (at - ends[end]).abs() <= REACHES_FEET;
         if on(&other.along, along).abs() <= SQUARE_COSINE && !to_line {
             faces[end] = if end == 0 {
@@ -341,7 +357,8 @@ fn past_openings(
         square = [square[0].max(low), square[1].min(high)];
     }
     let mut out = Vec::new();
-    for [x, y, up] in openings.iter().filter_map(OpeningPrism::upright_box) {
+    for &(id, [x0, x1, y0, y1], low, high) in boxes {
+        let (x, y) = ([x0, x1], [y0, y1]);
         let (run, width) = if along == 0 { (x, y) } else { (y, x) };
         if width[0] > sides[0] + THROUGH_FEET || width[1] < sides[1] - THROUGH_FEET {
             continue;
@@ -354,10 +371,7 @@ fn past_openings(
                 [side[0], side[1], from, to]
             }
         };
-        let mut push = |rect: Rect| {
-            let id = u32::try_from(out.len()).unwrap_or(u32::MAX);
-            out.push((id, rect, up[0], up[1]));
-        };
+        let mut push = |rect: Rect| out.push((id, rect, low, high));
         if stops[1]
             && run[1] >= square[1] - REACHES_FEET
             && run[0] < square[1]
@@ -551,7 +565,12 @@ fn wall_prisms(body: &Extrusion, solid: Option<&SolidShape>) -> Option<Vec<Prism
 
 /// Take `named`'s columns out of the wall `entity`. `None` where they take
 /// nothing, or where the wall or what is left of it is not read.
-fn cut_wall(entity: &mut IfcEntity, named: &[u32], columns: &HashMap<u32, Column>) -> Option<()> {
+fn cut_wall(
+    entity: &mut IfcEntity,
+    named: &[u32],
+    columns: &HashMap<u32, Column>,
+    places: &HashMap<u32, WallPlace>,
+) -> Option<()> {
     let IfcEntity::BuildingElement {
         location_feet: Some(location),
         rotation_radians,
@@ -571,6 +590,9 @@ fn cut_wall(entity: &mut IfcEntity, named: &[u32], columns: &HashMap<u32, Column
         .collect();
     cutters.sort_by_key(|cutter| cutter.0);
     cutters.dedup_by_key(|cutter| cutter.0);
+    if layers_joined(entity) {
+        cutters.extend(past_ends(entity, &cutters, places));
+    }
     let cut_by = take_out(entity, &cutters)?;
     let IfcEntity::BuildingElement {
         property_set: Some(own),

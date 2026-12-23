@@ -1906,8 +1906,8 @@ pub struct EndStretch {
 pub struct LeftOutEnd {
     /// The stretches that make up the wall's height, lowest first.
     pub stretches: Vec<EndStretch>,
-    /// The perpendicular wall it stops at (false) or runs through (true), where it ends
-    /// the same way over its whole height.
+    /// The perpendicular wall it stops at (false) or runs through (true), where that's one
+    /// wall, and the same one wherever any stands.
     pub partner: Option<(u32, bool)>,
 }
 
@@ -2021,6 +2021,26 @@ struct EndRead {
     through: bool,
     /// The wall square to it that it runs through or stops at, where that's one wall.
     partner: Option<u32>,
+    /// Whether nothing known says if the layers end one by one there or all alike.
+    unsure: bool,
+}
+
+/// Whether each of two walls goes on where the other doesn't, one below and one above, and their
+/// layers differ. Of fourteen ends of such pairs that can be told Revit has nine plain and five
+/// layer by layer (RE-565). Where the layers are alike, nine of fourteen are layer by layer, and
+/// where one wall stands within the other's height nearly all are.
+fn pass_unlike(wall: &WallLine, other: &WallLine) -> bool {
+    let below = wall.base_feet - other.base_feet;
+    let above = wall.top_feet - other.top_feet;
+    let eps = LAYER_JOIN_HEIGHT_EPS_FEET;
+    let passes = (below > eps && above > eps) || (below < -eps && above < -eps);
+    let functions = |line: &WallLine| line.layers.iter().map(|(_, f)| *f).collect::<Vec<u32>>();
+    let (ours, mut theirs) = (functions(wall), functions(other));
+    let alike = ours == theirs || {
+        theirs.reverse();
+        ours == theirs
+    };
+    passes && !alike
 }
 
 /// How a layered wall ends at a height where `here` stand too, in the order the join lists
@@ -2028,7 +2048,8 @@ struct EndRead {
 ///
 /// The first two in that order end as if they were alone, layer by layer where they're square
 /// to each other ([`layer_reaches`]) and flush at the joint where one continues the other. A
-/// later one stops, flat, at the face of the earlier ones that are square to it.
+/// later one stops, flat, at the face of the earlier ones that are square to it. A pair that
+/// nothing says is cleaned layer by layer (`pass_unlike`) is flat too, and `unsure`.
 ///
 /// `None` where nothing before a later one is square to it, where those that are have different
 /// faces, or where the first two walls' layers can't be paired up.
@@ -2043,13 +2064,21 @@ fn in_order(wall: &WallLine, here: &[&Met], into: [f64; 2]) -> Option<EndRead> {
                 reach_feet: vec![0.0; count],
                 through: false,
                 partner: None,
+                unsure: false,
             });
         };
-        let place = (first.away, near + first.line.thickness_feet / 2.0);
+        let thick = first.line.thickness_feet;
+        let place = (first.away, near + thick / 2.0);
+        let mut reach_feet = nested_reaches(wall, first.line, place, into, (through, false))?;
+        let unsure = pass_unlike(wall, first.line);
+        if unsure {
+            reach_feet.fill(if through { near + thick } else { near });
+        }
         return Some(EndRead {
-            reach_feet: nested_reaches(wall, first.line, place, into, (through, false))?,
+            reach_feet,
             through,
             partner: Some(first.line.element_id),
+            unsure,
         });
     }
     let square: Vec<(f64, u32)> = here
@@ -2066,6 +2095,7 @@ fn in_order(wall: &WallLine, here: &[&Met], into: [f64; 2]) -> Option<EndRead> {
             [(_, only)] => Some(only),
             _ => None,
         },
+        unsure: false,
     })
 }
 
@@ -2149,6 +2179,7 @@ fn left_out_end(
     }
     let mut read: Vec<ReadStretch> = Vec::with_capacity(tops.len());
     let mut partners: Vec<(u32, bool)> = Vec::new();
+    let (mut unsure_feet, mut met_by_one) = (0.0, every_wall);
     let mut from = wall.base_feet;
     for to in tops {
         let middle = (from + to) / 2.0;
@@ -2178,6 +2209,8 @@ fn left_out_end(
         } else if every_wall {
             let end = in_order(wall, &here, into)?;
             partners.extend(end.partner.map(|other| (other, end.through)));
+            met_by_one &= end.partner.is_some();
+            unsure_feet += if end.unsure { to - from } else { 0.0 };
             Some((end.reach_feet, end.through))
         } else if let Some((other, through)) = pair {
             partners.push((other.element_id, through));
@@ -2208,6 +2241,10 @@ fn left_out_end(
         });
         from = to;
     }
+    // An end is left alone where nothing says how to read most of its height.
+    if unsure_feet > (wall.top_feet - wall.base_feet) / 2.0 {
+        return None;
+    }
     let mut stretches: Vec<EndStretch> = Vec::with_capacity(read.len());
     for (index, stretch) in read.iter().enumerate() {
         let reach_feet = match &stretch.reach {
@@ -2235,7 +2272,7 @@ fn left_out_end(
     partners.sort_unstable();
     partners.dedup();
     let partner = match partners[..] {
-        [only] if stretches.len() == 1 => Some(only),
+        [only] if stretches.len() == 1 || met_by_one => Some(only),
         _ => None,
     };
     Some(LeftOutEnd { stretches, partner })

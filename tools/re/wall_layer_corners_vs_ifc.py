@@ -301,6 +301,14 @@ def moved_to(other, point):
     return {**other, "start": tuple(point), "end": far}
 
 
+def pass_unlike(wall, other):
+    """Whether each of two walls goes on where the other doesn't and their layers differ, so that
+    nothing says if the two are cleaned layer by layer (RE-565)."""
+    below, above = (wall["box"][at] - other["box"][at] for at in (2, 5))
+    ours, theirs = ([f for _, f in row["layers"]] for row in (wall, other))
+    return min(below * above, abs(below) - HEIGHT_FT, abs(above) - HEIGHT_FT) > 0 and theirs not in (ours, ours[::-1])
+
+
 def in_order(wall, here, own, point, into):
     """How far each layer reaches at a height where `here` stand too, at a joint of three walls or
     more whose step leaves none out, and where the end is flat next to it (RE-565); None where
@@ -314,6 +322,9 @@ def in_order(wall, here, own, point, into):
         if reaches is None:
             return None
         reaches = [reach + near_face + other["thickness"] / 2 for reach in reaches]
+        flat = near_face if before else near_face + other["thickness"]
+        if pass_unlike(wall, other):
+            reaches = [flat] * count
         return reaches, min(reaches) if before else max(reaches)
     faces = [m[2] for m in before if m[2] is not None]
     if not faces or max(faces) - min(faces) > SAME_POINT_FT:
@@ -381,6 +392,7 @@ def by_height(rows, curtain, wall, slot):
     for row in [other for _, other, *_ in met] + [other for other, _ in strong]:
         limits |= {z for z in (row["box"][2], row["box"][5]) if wall["box"][2] < z < wall["box"][5]}
     limits, read, count = sorted(limits), [], len(wall["layers"])
+    unsure = 0.0
     for low, high in zip(limits, limits[1:]):
         height = (low + high) / 2
         here = [m for m in met if stands(m[1], height)]
@@ -388,6 +400,8 @@ def by_height(rows, curtain, wall, slot):
             end = in_order(wall, here, own, point, into) if here else (None, None)
             if end is None:
                 return False, None
+            if here and sum(m[0] < own for m in here) < 2 and here[0][2] is not None and pass_unlike(wall, here[0][1]):
+                unsure += high - low
             read.append((low, high, *end))
             continue
         pair = [m for m in here if m[3]]
@@ -414,6 +428,8 @@ def by_height(rows, curtain, wall, slot):
             return None, "a wall that runs through another"
         else:
             read.append((low, high, None, None))
+    if unsure > (wall["box"][5] - wall["box"][2]) / 2:
+        return False, None
     out = []
     for index, (low, high, reaches, _) in enumerate(read):
         if reaches is None:
