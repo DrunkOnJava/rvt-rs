@@ -40,7 +40,9 @@ A first version made no exception for nested parts. The full measurement showed 
 
 ## 4. An older exporter says otherwise, by a defect
 
-Exporter 24.0.20.20 gives the same Snowdon file 6 external proxies where 26.5.0.14 gives it 59. The 6 are the first in the file of each of 6 types. That's RE-269's defect. Before revit-ifc 24.2.20 the exporter keeps "not external" for a type once its first element is written, and every later element of the type reads that before it gets to its host. Autodesk removed it.
+Exporter 24.0.20.20 gives the same Snowdon file 6 external proxies where 26.5.0.14 gives it 59. The 6 are the first in the file of each of 6 types. That's RE-269's defect. The exporter keeps "not external" for a type once its first element is written, and every later element of the type reads that before it gets to its host. Autodesk removed it in revit-ifc 24.2.20 and in the exporters of Revit 2025 and later.
+
+Revit 2025's first exporter still had it, 25.0.2.419: of the three windows of one type in puzzbobb's model 12_Rooms_Door_Windows, all in an external wall, only the first is external. Exporters 24.3.60 and 26.5 have all 109 windows of `rac_advanced`, `rac_basic` and Snowdon Towers as external.
 
 For curtain panels and mullions the maintainer chose the later exporters' value (2026-10-30, RE-269). HOSTDECISION
 
