@@ -19,7 +19,7 @@ Records that hold more than 100,000 values, over every element record of each fi
 | `truss-f24.rvt` | 17,829 | 17 | framing members, family instances with bolt holes |
 | BIM4LCA housing, concrete and timber | 20,485 and 22,377 | 6 each | 5 family types, a legend's drawing |
 | `rac_advanced`, 2019 and 2026 | 17,197 and 17,231 | 1 each | the terrain's surface |
-| `rme_advanced`, 2024 | 27,760 | 1 | a stair type |
+| `rme_advanced` and `rme_basic`, 2024 | 29,390 and 27,760 | 1 each | a stair type |
 | Core Interior | 26,425 | 1 | a type of imported shape, with 4,932,012 values |
 
 Beyond these, only schedules, legends, render assets and images pass it.
