@@ -43,6 +43,7 @@ mod assemblies;
 mod curtain;
 mod fields;
 mod framing;
+mod glazed_roofs;
 mod instance_rooms;
 mod layers;
 mod levels;
@@ -69,6 +70,7 @@ use assemblies::*;
 pub use curtain::*;
 pub use fields::*;
 pub use framing::*;
+use glazed_roofs::*;
 use instance_rooms::*;
 pub use layers::*;
 pub use levels::*;
@@ -426,6 +428,8 @@ pub fn recover_partition_schema_mvp(
         attach_stair_and_railing_materials(rf, revit_version, &mut out.products);
         // --- Beam systems and trusses, with their beams under them (RE-537) ---
         attach_assemblies(rf, revit_version, &mut out.products);
+        // --- Roofs of sloped glazing, with their panels and mullions (RE-571) ---
+        attach_glazed_roofs(rf, &mut out.products, [&mut out.doors, &mut out.windows]);
         // --- Electrical equipment named by its panel name (RE-535) ---
         attach_electrical_equipment_names(rf, &mut out.products);
         // --- A Structural Foundations element's class, from its native
@@ -864,6 +868,8 @@ pub fn recover_partition_schema_mvp(
     attach_native_type_names(rf, revit_version, &mut out.products);
     // --- Beam systems and trusses, with their beams under them (RE-537) ---
     attach_assemblies(rf, revit_version, &mut out.products);
+    // --- Roofs of sloped glazing, with their panels and mullions (RE-571) ---
+    attach_glazed_roofs(rf, &mut out.products, [&mut out.doors, &mut out.windows]);
     // --- Toposolids' sub-divisions, which have no type (RE-524) ---
     name_sub_divisions(&mut out.products);
     rf.report_recovery_section(45, RECOVERY_SECTIONS);
