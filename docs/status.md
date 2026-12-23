@@ -1584,6 +1584,14 @@ placed so, all on the storey of Revit's own exports. Before, a ramp was on its B
 storey, and many of the others on none
 (`reports/element-framing/RE-553-storeys-of-elements-on-no-level.md`).
 
+**RE-557 (2026-12-22)** leaves out a family instance that draws nothing, as Revit's export
+does: a connection node made of plates and bolts that are families of their own, an opening
+family that only cuts, a column cut away whole. rvt-rs wrote each as its record's box. On
+eight files with Revit's own export all 185 are absent from it, and the 181 plants and people
+of three others, drawn from Autodesk's render library, are in it and stay. The diagnostics
+count them as `element_draws_nothing`. It needs the saved graphics, which are read by default
+from Revit 2023 on (`reports/element-framing/RE-557-elements-that-draw-nothing.md`).
+
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store
 both, and for the others it's the room around the centre of their box. On eight projects
