@@ -19,10 +19,12 @@ Revit's export does write both. On those walls it has the wall as one face set w
 A one-layer wall with openings is drawn from its mesh, and its openings stay, where
 
 - the mesh is one closed piece between the wall's two faces,
-- the body as it's drawn, less its openings, isn't that mesh by volume,
-- the mesh holds nothing of the wall in any of the openings: neither face has any area there.
+- the body as it's drawn, less its openings, isn't that mesh by box and volume,
+- cutting every opening out of the mesh again leaves it as it is.
 
-The last keeps an opening that rvt-rs writes too large from cutting more than Revit does. Such a wall keeps its body, and so does one with an opening whose box isn't known.
+The cutting is the one the GLB is made with (`src/ifc/opening_voids.rs`), so an opening may have any outline. The last test keeps an opening that rvt-rs writes too large from cutting more than Revit does. Such a wall keeps its body, and so does one with an opening that can't be read.
+
+A wall whose mesh is the plain wall between other ends keeps its own form, a rectangle extruded up, and gets those ends, as RE-520 has it. Now it has to be the mesh less its openings too.
 
 The same now goes for a one-layer wall whose ends rvt-rs drew by its neighbours' layers, with or without openings.
 
