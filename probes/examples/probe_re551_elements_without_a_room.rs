@@ -361,8 +361,9 @@ fn main() -> anyhow::Result<()> {
             });
             let draws = graphics.get(&id).and_then(drawn_box).map(|[low, high]| {
                 let centre = [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0);
+                let size = [0, 1, 2].map(|axis| high[axis] - low[axis]);
                 serde_json::json!({
-                    "size": [0, 1, 2].map(|axis| high[axis] - low[axis]),
+                    "size": size,
                     "heights": [low[2], high[2]],
                     "centre from the box's": from(centre),
                     "rooms": around(&solids, centre),
