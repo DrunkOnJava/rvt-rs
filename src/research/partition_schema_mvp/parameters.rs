@@ -370,7 +370,8 @@ pub(super) fn attach_load_bearing<'a>(elements: impl IntoIterator<Item = &'a mut
 /// [`crate::partition_room_parameters::FLOOR_STRUCTURAL_PARAMETER`]) the
 /// `LoadBearing` revit-ifc's `LoadBearingCalculator` (CLEANROOM.md source 5)
 /// takes from it, on Revit 2024 and later (RE-429). Unchecked is false for any
-/// element; checked is true for a floor alone, the one class Revit's exports
+/// element; checked is true for a floor alone, one of the Structural
+/// Foundations category included (RE-582), the one class Revit's exports
 /// of the BIM4LCA housing and the held-out models hold checked boxes on (the
 /// housing's stairs hold only unchecked ones), so a checked stair gets none.
 /// An element that already has a [`LOAD_BEARING_FIELD`] keeps it, and a
@@ -400,7 +401,7 @@ pub(super) fn attach_structural_load_bearing<'a>(
         };
         let bearing = match checked {
             0 => false,
-            1 if element.class == "Floor" => true,
+            1 if element.class == "Floor" || is_foundation_slab(element) => true,
             _ => continue,
         };
         element
@@ -409,15 +410,75 @@ pub(super) fn attach_structural_load_bearing<'a>(
     }
 }
 
+/// Whether `element` is a floor of the Structural Foundations category, as its record's class
+/// says.
+fn is_foundation_slab(element: &DecodedElement) -> bool {
+    element.class == "StructuralFoundation"
+        && element.fields.iter().any(|(name, value)| {
+            name == REVIT_CLASS_FIELD
+                && matches!(value, InstanceField::String(class) if class == "Floor")
+        })
+}
+
+/// Give each door and floor of `groups` with no [`TYPE_FUNCTION_FIELD`] its type's Function from
+/// the type's own native record, and each such floor, one of the Structural Foundations category
+/// included, the `LoadBearing` its Structural box gives ([`attach_structural_load_bearing`]) from
+/// its own ([`crate::native_hosts::type_functions`], RE-582), on Revit 2015 to 2023. A wall's come
+/// with its own record and its type's ([`attach_wall_type_functions`], [`attach_wall_load_bearing`]).
+pub(super) fn attach_type_functions_32(rf: &mut RevitFile, groups: [&mut Vec<DecodedElement>; 3]) {
+    let without = |element: &DecodedElement| {
+        matches!(
+            element.class.as_str(),
+            "Door" | "Floor" | "StructuralFoundation"
+        ) && !element
+            .fields
+            .iter()
+            .any(|(name, _)| name == TYPE_FUNCTION_FIELD)
+    };
+    let ids: BTreeSet<u64> = groups
+        .iter()
+        .flat_map(|elements| elements.iter())
+        .filter(|element| without(element))
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let Ok(read) = crate::native_hosts::type_functions(rf, &ids) else {
+        return;
+    };
+    for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
+        let Some(id) = element.id.map(u64::from).filter(|_| without(element)) else {
+            continue;
+        };
+        if let Some(&structural) = read.structural.get(&id) {
+            element
+                .fields
+                .push((LOAD_BEARING_FIELD.into(), InstanceField::Bool(structural)));
+        }
+        let function = read.functions.get(&id);
+        if let Some(value) = function.and_then(|&function| u32::try_from(function).ok()) {
+            element.fields.push((
+                TYPE_FUNCTION_FIELD.into(),
+                InstanceField::Integer {
+                    value: value.into(),
+                    signed: false,
+                    size: 4,
+                },
+            ));
+        }
+    }
+}
+
 /// Give each of `elements` the `IsExternal` revit-ifc calculates for it
 /// ([`calculated_is_external`], [`IS_EXTERNAL_FIELD`]) on the releases that
-/// read elements from their element records (RE-283): where a
+/// read elements from their element records (RE-283, RE-582): as on 2024 to 2027
+/// where the native records are read, from 2015 on. Before that only where a
 /// parameter named for it says (RE-193), a wall's type Function says, or, for
 /// the classes in [`IS_EXTERNAL_LAST_STEP_RECORD_CLASSES`], the calculation's
-/// last step, not external. Any other element gets none.
+/// last step, not external.
 pub(super) fn attach_record_is_external<'a>(
+    revit_version: u32,
     elements: impl IntoIterator<Item = &'a mut DecodedElement>,
 ) {
+    let native = crate::native_document::NATIVE_RELEASES.contains(&revit_version);
     let suffix = format!(".{IS_EXTERNAL_PARAMETER_NAME}");
     for element in elements {
         let named = element.fields.iter().any(|(name, _)| {
@@ -425,7 +486,8 @@ pub(super) fn attach_record_is_external<'a>(
                 .or_else(|| name.strip_prefix(TYPE_NAMED_PARAMETER_FIELD_PREFIX))
                 .is_some_and(|rest| rest == IS_EXTERNAL_PARAMETER_NAME || rest.ends_with(&suffix))
         });
-        let last_step = IS_EXTERNAL_LAST_STEP_RECORD_CLASSES.contains(&element.class.as_str());
+        let last_step =
+            native || IS_EXTERNAL_LAST_STEP_RECORD_CLASSES.contains(&element.class.as_str());
         let wall = element.class == "Wall" || element.class == CURTAIN_WALL_CLASS;
         if !(named || last_step || wall) {
             continue;
