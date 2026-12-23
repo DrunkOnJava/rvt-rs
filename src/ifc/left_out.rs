@@ -18,26 +18,46 @@ use std::collections::BTreeSet;
 /// The [`super::SkippedExportItem::reason`] of the elements [`leave_out`] takes out.
 pub(super) const DRAWS_NOTHING_REASON: &str = "element_draws_nothing";
 
-/// Whether Revit's exporter writes `entity` only with a body: a family instance written as none
-/// of the entities that stand without one. An opening is what a family that only cuts can be
-/// written as.
-fn needs_a_body(entity: &IfcEntity) -> bool {
+/// The ElementId of `entity` where it is a family instance.
+pub(super) fn family_instance(entity: &IfcEntity) -> Option<u64> {
     let IfcEntity::BuildingElement {
-        ifc_type,
+        type_guid: Some(tag),
         property_set: Some(set),
         ..
     } = entity
     else {
-        return false;
+        return None;
     };
-    let stands_without = matches!(
-        ifc_type.as_str(),
-        "IFCDOOR" | "IFCWINDOW" | "IFCOPENINGELEMENT" | "IFCSPACE"
-    );
-    !stands_without && set.properties.iter().any(|property| {
+    let is_one = set.properties.iter().any(|property| {
         property.name == "RevitClass"
             && matches!(&property.value, PropertyValue::Text(class) if class == "FamilyInstance")
-    })
+    });
+    is_one.then(|| tag.parse().ok()).flatten()
+}
+
+/// Whether Revit's exporter writes `entity` only with a body: a family instance written as none
+/// of the entities that stand without one. An opening is what a family that only cuts can be
+/// written as.
+fn needs_a_body(entity: &IfcEntity) -> bool {
+    let stands_without = matches!(
+        entity,
+        IfcEntity::BuildingElement { ifc_type, .. } if matches!(
+            ifc_type.as_str(),
+            "IFCDOOR" | "IFCWINDOW" | "IFCOPENINGELEMENT" | "IFCSPACE"
+        )
+    );
+    !stands_without && family_instance(entity).is_some()
+}
+
+/// Those of `draw_nothing`, elements by index into `model.entities`, that need a body. An
+/// element whose site model lines are written draws those, and isn't one.
+pub(super) fn gone(model: &IfcModel, draw_nothing: &BTreeSet<usize>) -> BTreeSet<usize> {
+    draw_nothing
+        .iter()
+        .copied()
+        .filter(|index| !model.site_footprints.contains_key(index))
+        .filter(|index| model.entities.get(*index).is_some_and(needs_a_body))
+        .collect()
 }
 
 /// Take those of `gone` out of `list`. Whether that emptied it.
@@ -47,20 +67,14 @@ fn loses_all(list: &mut Vec<usize>, gone: &BTreeSet<usize>) -> bool {
     list.is_empty() && before > 0
 }
 
-/// Take the elements of `draw_nothing`, by index into `model.entities`, that need a body out of
-/// `model`, and what stands or falls with each: its property sets, its ports and the openings
-/// cut in it. The other relations lose it, and one that then relates nothing goes too. An
-/// element whose site model lines are written draws those, and stays.
+/// Take the elements of `draw_nothing` that need a body ([`gone`]) out of `model`, and what
+/// stands or falls with each: its property sets, its ports and the openings cut in it. The
+/// other relations lose it, and one that then relates nothing goes too.
 pub(super) fn leave_out(
     model: &mut IfcModel,
     draw_nothing: &BTreeSet<usize>,
 ) -> Vec<LeftOutElement> {
-    let gone: BTreeSet<usize> = draw_nothing
-        .iter()
-        .copied()
-        .filter(|index| !model.site_footprints.contains_key(index))
-        .filter(|index| model.entities.get(*index).is_some_and(needs_a_body))
-        .collect();
+    let gone = gone(model, draw_nothing);
     if gone.is_empty() {
         return Vec::new();
     }

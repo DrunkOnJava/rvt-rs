@@ -156,6 +156,14 @@ struct Args {
     /// and implies `--saved-meshes` (#2424).
     #[arg(long, conflicts_with_all = ["placeholder", "no_saved_meshes"])]
     site_lines: bool,
+    /// Relate each family instance to the shared families nested in it, as an
+    /// `IfcRelAggregates` from the outer instance to its parts, so that a
+    /// viewer can select a chandelier with its lamps or a steel node with its
+    /// plates and bolts. An outer instance that draws nothing itself is then
+    /// kept, without a body. Off by default: Revit's own export writes them
+    /// unrelated, and leaves the empty ones out (#2368).
+    #[arg(long, conflicts_with = "placeholder")]
+    nested_parts: bool,
     /// Leave out the base quantities (the `Qto_` sets: lengths, areas and
     /// widths), as Revit's exporter does when its export setup's "Export
     /// base quantities" is off. Revit's built-in IFC4 setups turn it on, and
@@ -471,6 +479,7 @@ fn export_options(args: &Args) -> ExportOptions {
         .with_revit_set_placement(args.revit_set_placement)
         .with_site(args.site)
         .with_site_lines(args.site_lines)
+        .with_nested_parts(args.nested_parts)
         .with_no_base_quantities(args.no_base_quantities)
         .with_phase(args.phase.clone())
         .with_element_provenance(args.element_provenance)
