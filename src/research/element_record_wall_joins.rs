@@ -1630,11 +1630,15 @@ pub fn corner_joins(
     for wall in walls {
         let Some(ends) = native
             .get(&wall.element_id)
-            .filter(|ends| !ends.other_cutters && !ends.edited_profile)
+            .filter(|ends| !ends.edited_profile)
         else {
             continue;
         };
-        let cuts = [0, 1].map(|slot| corner_end(wall, slot, ends, &by_id));
+        // A floor or a column that cuts the wall leaves its mitres as they are (RE-575).
+        let cuts = [0, 1].map(|slot| {
+            let read = !ends.other_cutters || ends.join_types[slot] == Some(1);
+            read.then(|| corner_end(wall, slot, ends, &by_id)).flatten()
+        });
         if cuts.iter().any(Option::is_some) {
             out.insert(wall.element_id, cuts);
         }
@@ -1824,7 +1828,7 @@ fn corner_end(
 
 /// How much of a wall's height may stand above or below the wall it makes a mitre with, feet. The
 /// one such wall measured goes 0.54 ft further up and keeps the mitre there (RE-575).
-const MITRE_BEYOND_FEET: f64 = 1.0;
+const MITRE_BEYOND_FEET: f64 = 0.6;
 
 /// The end `slot` of `wall` where its join is a mitre (RE-322, RE-575).
 ///
