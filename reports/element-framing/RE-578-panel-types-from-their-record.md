@@ -4,7 +4,7 @@
 **Issues:** #2468 (WallanceLee's Revit 2019 project, and WallanceLee's reading of its records); follows RE-532 (any family instance can name its type itself), RE-477 (the rule) and RE-367 (these parts' types from their reference lists)
 **Artefacts:** Autodesk's `rac_basic` saved by Revit 2018, `rac_advanced` by 2019 and by 2023 (pinned in `research/autodesk-sample-projects.tsv`)
 **Reader:** `rvt::research::native_instance_types`
-**Status:** Positive. It gives every part the type RE-367's rule gives it, and needs no guess about a list. TYPESTATUS
+**Status:** Positive. It gives every part the type RE-367's rule gives it, and needs no guess about a list. On six of Autodesk's samples the exports stay the same, byte for byte.
 
 ## 1. The gap
 
@@ -26,7 +26,9 @@ So rvt-rs takes these two classes too, with the master symbol as the type, which
 
 ## 3. What it gives
 
-TYPERESULT
+Nothing changes on Autodesk's samples, where RE-367's rule found every type already. `rac_basic` as saved by Revit 2015 and 2018, `rac_advanced` by 2019 and 2023, `rme_basic` by 2023 and `rst_advanced` by 2019 export the same bytes as before, apart from the time stamp. So the record's own answer is the list's on all of their panels and mullions. On `rac_advanced` 2019 each of the 1,349 plates and 3,276 members has the name it has in Revit 2026's export of the 2026 save (local only).
+
+TYPEMEASURE
 
 ## Reproduce
 
