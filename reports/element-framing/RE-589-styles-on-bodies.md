@@ -1,7 +1,7 @@
 # RE-589: every item of a body carries its material's surface style, as in Revit's export
 
 **Date:** 2026-12-23
-**Issues:** #2357 (glass that came out black in a viewer), #2112 (an element with a glass part is drawn in one alpha); follows RE-500, RE-546 and RE-555 (what a saved face names)
+**Issues:** #2112 (an element with a glass part is drawn in one alpha); follows RE-500, RE-546 and RE-555 (what a saved face names)
 **Reference exports:** Revit's own of the eight BIM4LCA models, two buildings in four versions each (CC BY-SA 4.0). Local only: of Autodesk's Snowdon Towers Architectural 2024, `rac_advanced` 2026 and `rac_basic` 2024
 **Reader:** `src/ifc/body_styles.rs`
 **Scorer:** `tools/re/body_styles_vs_ifc.py`
@@ -13,9 +13,7 @@ IFC4 has two places for a colour. An `IfcStyledItem` can point at an item of a b
 
 Revit's export uses the first alone. On BIM4LCA's housing it has 3,254 styled items, each on an item of a body, and none on a material. rvt-rs used the second alone: 167, one for each material.
 
-Both are valid. But a viewer has to know the second to show anything, and some that do leave out the transparency. A contributor's screenshots (#2357) show what comes of it: glass panels solid black. A glass material can be nearly black: BIM4LCA's window glass is, at 97 % transparent.
-
-And hung on a material, a style says nothing about parts. A door is a frame, a leaf, a handle and a pane, each of its own material, and rvt-rs wrote it as one mesh.
+Both are valid. But a style that hangs on a material says nothing about parts. A door is a frame, a leaf, a handle and a pane, each of its own material, and rvt-rs wrote it as one mesh that nothing said the colours of. And a viewer made with files of the first form may not look for the second.
 
 ## 2. What Revit styles
 
@@ -51,7 +49,7 @@ A wall, floor or ceiling of several layers that isn't drawn from a mesh is a sol
 
 A floor or roof with a layer set that's drawn from its saved mesh is one item in Revit's export, too, in the style of its top layer, whatever its faces name: on all 10 with two materials on their faces.
 
-A roof without a layer set keeps what its faces name, which is what Revit shows: the membrane on top, a vapour barrier below. Revit's export writes 12 of the 20 such roofs as one item, in the style that covers most of it, and eight of one slope layer by layer. I found nothing that tells them apart: three of the 12 have one slope, too.
+For a roof without a layer set rvt-rs departs from Revit's export. Of the 20 such roofs with two materials on their faces, that writes 12 as one item, in the style that covers most of it. On eight of Snowdon Towers' that's a vapour barrier, and the membrane on top has its colour nowhere. The other eight, whose top and bottom are parallel, it writes layer by layer. Here all 20 have what their faces name, so each has its top material on top.
 
 ## 6. Measured
 
@@ -64,6 +62,7 @@ STYLESTABLE
 - A wall whose layers aren't placed has no style: 14 of Snowdon Towers' walls lean on one side, and others are drawn as their record's box.
 - Snowdon Towers has 18 walls inside curtain walls. Revit's export writes their layers, and here they have the two materials on their faces.
 - Two chairs of `rac_basic` have materials without a colour in the file.
+- The other way round, Revit's export leaves some items without a style on 22 railings of the office, nine of Snowdon Towers and eight lamps of `rac_basic`. Here every item of those has one.
 
 ## Reproduce
 
