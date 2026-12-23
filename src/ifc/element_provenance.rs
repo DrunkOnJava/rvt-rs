@@ -1088,6 +1088,8 @@ fn property_readers(name: &str, value: &str) -> &'static [&'static str] {
             ec::WALL_TOP_COVER_BODY_HEIGHT_SOURCE
             | ec::WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE
             | ec::WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE => WALL_TOP_READERS,
+            // RE-585: the plane of a layered wall's top is its saved mesh's.
+            super::saved_meshes::SAVED_MESH_BODY_SOURCE => &["saved_graphics"],
             _ => &[],
         },
         ec::WALL_BASE_SOURCE_PROPERTY => match value {

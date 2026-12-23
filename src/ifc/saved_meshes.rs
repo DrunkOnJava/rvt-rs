@@ -84,6 +84,7 @@ use super::mesh_wall_ends::{self, WallMesh, WallPrism, Written};
 use super::mesh_wall_quantities::{
     OpeningBox, WallFrame, WallMeshQuantities, wall_mesh_quantities,
 };
+use super::mesh_wall_tops::{self, TopPlane};
 use crate::native_saved_mesh::{GraphicsMeshes, Primitive, parts};
 use crate::native_wall_cuts::WallCutKind;
 use std::collections::{BTreeMap, BTreeSet};
@@ -1175,6 +1176,8 @@ fn attach_impl(
     // RE-520: where the mesh of each one-layer wall stands it, and the walls an
     // opening is written in.
     let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
+    // RE-585: the plane that cuts the top of a wall of several layers.
+    let mut wall_tops: Vec<(usize, TopPlane)> = Vec::new();
     let opening_counts = opening_counts(&model.entities);
     // The height of the box of each wall drawn from its mesh, which its
     // quantities are still held to.
@@ -1325,6 +1328,10 @@ fn attach_impl(
                         mesh_wall_ends::read(model, *index, primitives, written, through_left_out)
                     })
                     .flatten();
+                if layers.is_some_and(|count| count > 1) && matches!(written, Written::None) {
+                    let plane = mesh_wall_tops::read(model, *index, primitives);
+                    wall_tops.extend(plane.map(|plane| (*index, plane)));
+                }
                 match read {
                     Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
                     // A view-resolved instance leaves the wall's own solid
@@ -1803,6 +1810,7 @@ fn attach_impl(
     add_wall_quantities(model, &wall_quantities, &box_heights);
     leave_openings_to_mesh(model, &openings_in_mesh);
     mesh_wall_ends::stand(model, &wall_stands);
+    mesh_wall_tops::cut(model, &wall_tops);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
@@ -3595,6 +3603,7 @@ fn wall_body_height(model: &IfcModel, index: usize) -> Option<f64> {
     let built = solid_shape.is_none()
         || property_set.as_ref().is_some_and(|own| {
             has_text_property(own, "BodyHeightSource", WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE)
+                || has_text_property(own, "BodyHeightSource", SAVED_MESH_BODY_SOURCE)
                 || has_property(own, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY)
         });
     built.then_some(body.height_feet)
