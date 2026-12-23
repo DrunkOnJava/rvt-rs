@@ -4,16 +4,24 @@
 //! `SketchPlane` made for it there, and the plane's `GeomOnPlaneRef` names the element whose
 //! face it lies on. A part nested in another instance (`m_superInstanceId`), such as a window's
 //! trim, has that one's host in its record, and to the exporter it has none.
+//!
+//! Before it asks for a host, the exporter asks the element's type for its Function, which a
+//! door's and a floor's have ([`type_functions`], RE-582).
 
 use crate::RevitFile;
 use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
 use crate::native_json::element_id;
+use crate::native_metadata::identifier;
+use crate::partition_room_parameters::FUNCTION_PARAMETER;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn fields(class: &str) -> Option<&'static [&'static str]> {
     Some(match class {
-        "FamilyInstance" => &["m_id", "m_hostId", "m_superInstanceId"],
+        "FamilyInstance" => &["m_id", "m_hostId", "m_superInstanceId", "m_masterSymbolId"],
         "SketchPlane" => &["m_id", "m_geomRef", "m_elemId"],
+        "Floor" => &["m_id", "m_floorAttributesId"],
+        "FamilySymbol" => &["m_id", "m_params", "m_paramId", "m_int"],
+        "FloorAttributes" => &["m_id", "m_paramSet", "m_paramId", "m_value"],
         _ => &["m_id"],
     })
 }
@@ -87,4 +95,54 @@ pub fn instance_hosts(
         None => true,
     });
     Ok(hosts)
+}
+
+/// The Function of the type of each of `elements`, doors' and floors' ElementIds, whose type
+/// says one: 0 for an interior one (RE-582). A door's type holds it in the slot of
+/// [`FUNCTION_PARAMETER`] in its `FamilyParams`, and a floor's in its set of integers.
+pub fn type_functions(
+    rf: &mut RevitFile,
+    elements: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeMap<u64, i64>> {
+    let mut types: BTreeMap<u64, u64> = BTreeMap::new();
+    read(rf, elements.clone(), |class, record| {
+        let member = match class {
+            "FamilyInstance" => "m_masterSymbolId",
+            "Floor" => "m_floorAttributesId",
+            _ => return,
+        };
+        let root = record
+            .graph
+            .as_ref()
+            .and_then(|graph| graph.objects.first());
+        if let Some(of) = root
+            .and_then(|root| root.fields.get(member))
+            .and_then(element_id)
+        {
+            types.insert(record.identity.element_id, of);
+        }
+    })?;
+    let mut functions: BTreeMap<u64, i64> = BTreeMap::new();
+    read(rf, types.values().copied().collect(), |_, record| {
+        let mut objects = record.graph.iter().flat_map(|graph| &graph.objects);
+        let function = objects.find_map(|object| {
+            let (list, value) = match object.class_name.as_str() {
+                "FamilyParams" => ("m_params", "m_int"),
+                "ParamValueSetInt" => ("m_paramSet", "m_value"),
+                _ => return None,
+            };
+            let entry = object.fields.get(list)?.as_array()?.iter().find(|entry| {
+                entry.get("m_paramId").and_then(|id| identifier(id).ok())
+                    == Some(FUNCTION_PARAMETER)
+            })?;
+            entry.get(value)?.as_i64()
+        });
+        if let Some(function) = function {
+            functions.insert(record.identity.element_id, function);
+        }
+    })?;
+    Ok(types
+        .into_iter()
+        .filter_map(|(element, of)| Some((element, *functions.get(&of)?)))
+        .collect())
 }

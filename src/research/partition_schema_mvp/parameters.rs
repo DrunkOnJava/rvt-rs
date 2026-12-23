@@ -409,15 +409,57 @@ pub(super) fn attach_structural_load_bearing<'a>(
     }
 }
 
+/// Give each door and floor of `groups` with no [`TYPE_FUNCTION_FIELD`] its type's Function from
+/// the type's own native record ([`crate::native_hosts::type_functions`], RE-582), on Revit 2015 to
+/// 2023. A wall's comes with its own type record ([`attach_wall_type_functions`]).
+pub(super) fn attach_type_functions_32(rf: &mut RevitFile, groups: [&mut Vec<DecodedElement>; 2]) {
+    let without = |element: &DecodedElement| {
+        matches!(element.class.as_str(), "Door" | "Floor")
+            && !element
+                .fields
+                .iter()
+                .any(|(name, _)| name == TYPE_FUNCTION_FIELD)
+    };
+    let ids: BTreeSet<u64> = groups
+        .iter()
+        .flat_map(|elements| elements.iter())
+        .filter(|element| without(element))
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let Ok(functions) = crate::native_hosts::type_functions(rf, &ids) else {
+        return;
+    };
+    for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
+        let function = element
+            .id
+            .filter(|_| without(element))
+            .and_then(|id| functions.get(&u64::from(id)))
+            .and_then(|&function| u32::try_from(function).ok());
+        if let Some(value) = function {
+            element.fields.push((
+                TYPE_FUNCTION_FIELD.into(),
+                InstanceField::Integer {
+                    value: value.into(),
+                    signed: false,
+                    size: 4,
+                },
+            ));
+        }
+    }
+}
+
 /// Give each of `elements` the `IsExternal` revit-ifc calculates for it
 /// ([`calculated_is_external`], [`IS_EXTERNAL_FIELD`]) on the releases that
-/// read elements from their element records (RE-283): where a
+/// read elements from their element records (RE-283, RE-582): as on 2024 to 2027
+/// where the native records are read, from 2015 on. Before that only where a
 /// parameter named for it says (RE-193), a wall's type Function says, or, for
 /// the classes in [`IS_EXTERNAL_LAST_STEP_RECORD_CLASSES`], the calculation's
-/// last step, not external. Any other element gets none.
+/// last step, not external.
 pub(super) fn attach_record_is_external<'a>(
+    revit_version: u32,
     elements: impl IntoIterator<Item = &'a mut DecodedElement>,
 ) {
+    let native = crate::native_document::NATIVE_RELEASES.contains(&revit_version);
     let suffix = format!(".{IS_EXTERNAL_PARAMETER_NAME}");
     for element in elements {
         let named = element.fields.iter().any(|(name, _)| {
@@ -425,7 +467,8 @@ pub(super) fn attach_record_is_external<'a>(
                 .or_else(|| name.strip_prefix(TYPE_NAMED_PARAMETER_FIELD_PREFIX))
                 .is_some_and(|rest| rest == IS_EXTERNAL_PARAMETER_NAME || rest.ends_with(&suffix))
         });
-        let last_step = IS_EXTERNAL_LAST_STEP_RECORD_CLASSES.contains(&element.class.as_str());
+        let last_step =
+            native || IS_EXTERNAL_LAST_STEP_RECORD_CLASSES.contains(&element.class.as_str());
         let wall = element.class == "Wall" || element.class == CURTAIN_WALL_CLASS;
         if !(named || last_step || wall) {
             continue;

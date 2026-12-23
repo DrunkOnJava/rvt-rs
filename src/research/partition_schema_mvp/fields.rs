@@ -1120,16 +1120,14 @@ pub(super) const IS_EXTERNAL_FUNCTION_CLASSES: &[&str] = &[
 pub(super) const IS_EXTERNAL_UNKNOWN_CLASSES: &[&str] = &["CurtainWallMullion", "CurtainWallPanel"];
 
 /// Classes whose `IsExternal` is calculated as not external, the last step of
-/// RE-193's calculation, on the releases that read elements from their
-/// element records ([`crate::partition_element_records_2023`], Revit 2015 to
-/// 2023), where no parameter or type Function says otherwise (RE-285). Only
-/// the classes measured against a Revit export of such a release: the
-/// structural framing and columns of BIMcollab's Revit 2015 example and of
-/// modelo_bim. Any other class gets none there, but for a family instance of
-/// the Structural Foundations category, which takes the same last step in its
-/// own call once its native class is read (#2336): measured on modelo_bim's 4
-/// foundation slabs against Revit 2023's export, and on `rst_advanced`'s 2019
-/// save against Revit 24.3's and 26.5's, which upgrade it on opening.
+/// RE-193's calculation, on the releases before 2015, whose native records are
+/// not read for it, where no parameter or type Function says otherwise (RE-285):
+/// the structural framing and columns of BIMcollab's Revit 2015 example and of
+/// modelo_bim. From 2015 on every class takes that step as on 2024 (RE-582), a
+/// family instance of the Structural Foundations category in its own call once
+/// its native class is read (#2336): measured on modelo_bim's 4 foundation slabs
+/// against Revit 2023's export, and on `rst_advanced`'s 2019 save against Revit
+/// 24.3's and 26.5's, which upgrade it on opening.
 pub(super) const IS_EXTERNAL_LAST_STEP_RECORD_CLASSES: &[&str] =
     &["StructuralColumn", "StructuralFraming"];
 
