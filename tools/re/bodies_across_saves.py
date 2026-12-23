@@ -184,12 +184,14 @@ ROOMS_SHOWN = 20
 # from that mesh: 207 more, so 138 along their lines and 232 from saved meshes on every
 # save of 2025 to 2027 (Measure run 47544946149, head d1b35ec6). The floor of 232 fails
 # a change that puts one of them back on its line, and the floor of 138 one that takes any
-# of the 138.
+# of the 138. RE-579 closes the saved mesh of 23 more of rac_advanced's beams, so 6 are along
+# their lines and 31 from saved meshes on every save of 2025 to 2027 (Measure run 51397914687,
+# head b18090e3, the 43 compared all equal to the 2024 save's).
 MINIMUMS = {
     "racadvancedsampleproject": {
         BEAMS_AND_LANDINGS: {
-            "partition_beam_axis": 29,
-            SAVED_MESH: 8,
+            "partition_beam_axis": 6,
+            SAVED_MESH: 31,
             "native_landing_tread": 5,
         },
         STAIR_RUNS: {"partition_stair_run_sketch": 10},

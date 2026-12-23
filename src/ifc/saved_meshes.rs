@@ -835,9 +835,8 @@ pub(crate) fn attach_for_export(
 /// Available with `unstable-research`. The policy overrides the five Hermite
 /// trim and shared-edge environment switches, `RVT_AGREEING_STRIP_PLAN`,
 /// and `RVT_RESEARCH_PLANAR_CORNER` on the threads doing the meshing.
-/// Explicit requests enable the strip planner and planar-corner retry
-/// through [`SavedMeshRecovery::SharedBoundaryWithAgreeingStrip`] and
-/// [`SavedMeshRecovery::SharedBoundaryWithPlanarCorner`], respectively.
+/// An explicit request enables the strip planner through
+/// [`SavedMeshRecovery::SharedBoundaryWithAgreeingStrip`].
 /// Graph limits, cancellation, progress reporting, and other meshing controls
 /// work as in [`attach_scoped_with_limits_and_control`].
 #[cfg(feature = "unstable-research")]
