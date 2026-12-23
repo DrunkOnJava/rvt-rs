@@ -504,6 +504,10 @@ pub const RAMP_CONTAINER_FIELD: &str = "m_ramp_container";
 /// flight's `Qto_RampFlightBaseQuantities.Width`.
 pub const RAMP_WIDTH_FIELD: &str = "m_ramp_width";
 
+/// Field set on a roof of sloped glazing that has its panels and mullions as parts (RE-571): it
+/// has no body of its own.
+pub const GLAZED_ROOF_FIELD: &str = "m_glazed_roof";
+
 /// Classes that aggregate parts instead of carrying a body of their own.
 pub const AGGREGATE_WHOLE_CLASSES: &[&str] = &["Stair", CURTAIN_WALL_CLASS];
 
