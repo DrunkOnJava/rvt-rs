@@ -4,7 +4,7 @@
 **Issues:** #1194, #408 (walls); follows RE-521 (how layers end at a corner) and RE-562
 **Artefacts:** Autodesk's `rac_advanced` (2026), the BIM4LCA housing and office (CC BY-SA 4.0) and Snowdon Towers Architectural, each against Revit's own export. Those of `rac_advanced` and Snowdon Towers are local only
 **Probe:** `probes/examples/probe_re521_layer_corners.rs` (`extended`, `heights`). **Scorer:** `tools/re/wall_layer_heights_vs_ifc.py`
-**Status:** Positive. On 104 walls of nine files whose layers start or end at different heights rvt-rs has each layer at Revit's heights, and 42 more walls are Revit's as a whole, 37 counted once. No wall stops being Revit's and none is further from it. How the layers end at a corner where some are missing rests on few ends (section 3)
+**Status:** Positive. On 104 walls of nine files whose layers start or end at different heights 362 layers are at Revit's heights, 48 are shorter in Revit's body, since a floor or a roof cuts them, 11 can't be told apart there and none is wrong. 42 more walls are Revit's as a whole, 37 counted once. No wall stops being Revit's and none is further from it. How the layers end at a corner where some are missing rests on few ends (section 3)
 
 ## 1. What is in the file
 
@@ -40,7 +40,7 @@ At its ends a wall's layers stay as they are beside the missing ones (RE-521, RE
 - **Below or above the wall itself,** where only the unlocked layers are, they all end together. Beside a wall that has all its layers there, that's at its far face where this one runs through, and at its near face where it stops. Where the other wall's layers are missing too, those of the wall that runs through go as far as the farthest of them, and those of the other stop with the nearest.
 - **Where a wall's outer layers start higher than it does,** the rest of the wall that runs through goes as far as the farthest of what's left, if the other wall's outer layers are missing there too. Revit's two bodies overlap there by the thickness of a layer.
 
-On 113 of the 117 ends that can be told, every layer that's there reaches as far as in Revit's body. The other four are the two ends of 3039425 of the timber office, in both its versions (section 5). Ten more ends are wrong where all the layers are too, and so say nothing about the missing ones: they're plain (RE-562), or three walls meet there.
+On 113 of the 115 ends that can be told, every layer that's there reaches as far as in Revit's body. The other two are one end of 3039425 of the timber office, in both its versions (section 5). Ten more ends are wrong where all the layers are too, and so say nothing about the missing ones: they're plain (RE-562), or three walls meet there.
 
 Both exceptions rest on one building, the BIM4LCA housing, and were read off the walls they're checked on. `rac_advanced` has such joints too, but only one of its layers is unlocked, so its nearest and its farthest are the same. For a wall with all its layers there it's two ends: 1538935 stops at the near face of 1542256, and 1347200 of the office runs to the far face of 1494012. That one is plain over its whole height (RE-562), so it says little.
 
