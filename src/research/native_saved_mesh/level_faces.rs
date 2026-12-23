@@ -13,8 +13,9 @@ use anyhow::{Context, Result, bail, ensure};
 
 type Xyz = [f64; 3];
 
-/// The widest gap between two edges of a loop that is closed, feet: 3 mm.
-const GAP_FEET: f64 = 0.01;
+/// The widest gap between two edges of a loop that is closed, feet: 1.5 mm. The widest seen is
+/// 0.7 mm (#2411), and an edge as short as that may be joined at its far end, which doubles it.
+const GAP_FEET: f64 = 0.005;
 
 /// A plane this near to upright, by the height of its unit normal, isn't crossed. Neither is a
 /// cylinder whose axis is as near to it.
