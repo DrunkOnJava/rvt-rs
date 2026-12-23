@@ -14,7 +14,7 @@ Their own saved mesh has the right top. It isn't Revit's body all the same: the 
 
 ## 2. What tells such a wall
 
-On the two buildings as built the top of the saved mesh lies more than 0.003 ft below the drawn wall's on those twelve walls and on no other. The other 960 walls with a mesh that closes have the two at one height, and 898 of them are Revit's already.
+On the two buildings as built the top of the saved mesh lies more than 0.003 ft below the drawn wall's on those twelve walls and on no other. The other 953 walls with a mesh that closes have the two at one height, and 898 of them are Revit's already.
 
 On eight of the twelve the mesh is a prism of the wall's plan between its base and one plane, sloping 1 in 7. In Revit's body of wall 1567744 the four layers all end on that plane: the outside of one is at the height where the next begins.
 
