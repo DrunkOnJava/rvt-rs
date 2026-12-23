@@ -241,14 +241,16 @@ fn checked_in_schemas_are_valid_json_schema_documents() {
         assert_eq!(schema["type"], "object", "{name} should describe an object");
     }
 
-    let decoded = load_schema("decoded-elements.schema.json");
-    assert_eq!(
-        decoded["$schema"],
-        "https://json-schema.org/draft/2020-12/schema"
-    );
-    assert!(decoded["$id"].is_string());
-    assert!(decoded["title"].is_string());
-    assert_eq!(decoded["type"], "array");
+    for name in ["decoded-elements.schema.json", "all-elements.schema.json"] {
+        let list = load_schema(name);
+        assert_eq!(
+            list["$schema"],
+            "https://json-schema.org/draft/2020-12/schema"
+        );
+        assert!(list["$id"].is_string());
+        assert!(list["title"].is_string());
+        assert_eq!(list["type"], "array");
+    }
 }
 
 /// `summary.schema.json` embeds the metadata definition (the in-test
@@ -330,6 +332,72 @@ fn tier1_elements_cli_validates_decoded_and_counts_schemas() {
     validate(&load_schema("element-counts.schema.json"), &counts)
         .expect("element-counts schema validation");
     assert!(counts["total"].as_u64().is_some());
+}
+
+/// `rvt-elements --all` on RE1 Architecture: the list has each element that the file's own
+/// `Global/ElemTable` declares, once, whether or not it's in an export, and every one that
+/// Revit's own export names. Each `UniqueId` ends in its element's id (#2468).
+#[test]
+fn elements_all_lists_what_revit_exports_and_the_rest() {
+    let Some(dir) = std::env::var_os("RVT_PROJECT_CORPUS_DIR") else {
+        eprintln!("skipping: RVT_PROJECT_CORPUS_DIR not set");
+        return;
+    };
+    let model = Path::new(&dir).join("RE1-Architecture.rvt");
+    let revit = Path::new(&dir).join("RE1-Architecture.ifc");
+    if !model.exists() || !revit.exists() {
+        eprintln!("skipping: RE1-Architecture absent");
+        return;
+    }
+    let bin = env!("CARGO_BIN_EXE_rvt-elements");
+    let all = std::ffi::OsStr::new("--all");
+    let list = command_json(bin, &[model.as_os_str(), all]);
+    validate(&load_schema("all-elements.schema.json"), &list).expect("all-elements schema");
+    let list = list.as_array().expect("a list");
+    let mut held = std::collections::BTreeMap::new();
+    for element in list {
+        let id = element["id"].as_u64().expect("an id");
+        let unique = element["unique_id"].as_str().expect("a UniqueId");
+        assert!(unique.ends_with(&format!("-{id:08x}")), "{unique} of {id}");
+        held.insert(id, element["class_name"].as_str().expect("a class"));
+    }
+    assert_eq!(held.len(), list.len(), "each element is listed once");
+    let table = command_json(
+        env!("CARGO_BIN_EXE_rvt-elem-table"),
+        &[model.as_os_str(), "--json".as_ref()],
+    );
+    let declared: std::collections::BTreeSet<u64> = table["records"]
+        .as_array()
+        .expect("the table's records")
+        .iter()
+        .map(|record| record["id_secondary"].as_u64().expect("an id"))
+        .collect();
+    assert!(held.keys().eq(declared.iter()), "the list is the table's");
+
+    // Revit's export has an element's ElementId in its `Tag`, the last text of its line.
+    let export = std::fs::read_to_string(&revit).expect("Revit's export");
+    let mut tags = 0;
+    for line in export.lines().filter(|line| !line.contains("TYPE(")) {
+        let texts: Vec<&str> = line.split('\'').skip(1).step_by(2).collect();
+        let (Some(global_id), Some(tag)) = (texts.first(), texts.last()) else {
+            continue;
+        };
+        if global_id.len() != 22 || texts.len() < 2 {
+            continue;
+        }
+        if let Ok(tag) = tag.parse::<u64>() {
+            assert!(held.contains_key(&tag), "{line} isn't in the list");
+            tags += 1;
+        }
+    }
+    assert!(tags > 50, "{tags} elements of Revit's export compared");
+    for class in ["Level", "DBViewPlan", "BasicWallType"] {
+        assert!(held.values().any(|held| *held == class), "no {class}");
+    }
+
+    let counts = command_json(bin, &[model.as_os_str(), all, "--counts".as_ref()]);
+    validate(&load_schema("element-counts.schema.json"), &counts).expect("element-counts schema");
+    assert_eq!(counts["total"].as_u64(), Some(list.len() as u64));
 }
 
 /// `rvt-ifc --diagnostics` on `model` with the `extra` flags, parsed.
