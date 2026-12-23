@@ -74,7 +74,7 @@ Added on 2026-12-23. Autodesk serves `rst_basic` as saved by each release, and t
 | 2023, for comparison | | 315 | 281 |
 | 2024 | | 338 | 300 |
 
-No beam, column, floor, wall or footing of these saves is further from Revit's than without the meshes. The 2015 save holds other elements, so nothing in it can be matched. Two things are still wrong there and aren't on later saves: 17 of the 30 columns on the saves of 2016 to 2018, and 26 of the 37 floors on those of 2016 to 2022, where 17 are on the 2023 and 2024 ones.
+No beam, column, floor, wall or footing of these saves is further from Revit's than without the meshes. The 2015 save holds other elements, so nothing in it can be matched. On the saves of 2016 to 2018 the tops of 17 columns are 0.026 ft higher than in that export, all by the same amount and in the mesh that Revit saved, so the project itself is likely to differ there. The nine pile caps that were off on the older saves are Revit's since RE-577.
 
 ## Reproduce
 

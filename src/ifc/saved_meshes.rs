@@ -189,10 +189,10 @@ pub struct SavedMeshReport {
 /// BIM4LCA office 357 such meshes, none of them Revit's body. Only branches
 /// left out for their view semantics leave a mesh whole.
 ///
-/// `strict` counts every diagnostic as partial. A file of Revit 2015 to 2022
-/// is read with it (#1158): the two diagnostics the pass tolerates were
-/// measured on 2023 to 2027 alone, and RE-342 §5.6 names 271 owners of 24
-/// older files that stop at one of them without a measured whole mesh.
+/// `strict` counts every diagnostic but a view's component as partial. A file
+/// of Revit 2015 to 2022 is read with it (#1158): the nested detail filter,
+/// which the pass tolerates too, was measured on 2023 to 2027 alone. The
+/// component was measured on both (RE-577).
 fn is_partial(meshes: &GraphicsMeshes, strict: bool) -> bool {
     meshes
         .diagnostics
@@ -202,10 +202,11 @@ fn is_partial(meshes: &GraphicsMeshes, strict: bool) -> bool {
 
 /// Whether a decoder diagnostic leaves its mesh partial (see [`is_partial`]).
 fn leaves_partial(diagnostic: &str, strict: bool) -> bool {
-    strict
-        || (!diagnostic
-            .ends_with(crate::native_graphics_traversal::NESTED_DETAIL_FILTER_DIAGNOSTIC)
-            && !diagnostic.ends_with(crate::native_graphics_traversal::VIEW_COMPONENT_DIAGNOSTIC))
+    use crate::native_graphics_traversal::{
+        NESTED_DETAIL_FILTER_DIAGNOSTIC, VIEW_COMPONENT_DIAGNOSTIC,
+    };
+    !diagnostic.ends_with(VIEW_COMPONENT_DIAGNOSTIC)
+        && (strict || !diagnostic.ends_with(NESTED_DETAIL_FILTER_DIAGNOSTIC))
 }
 
 /// The indices of those of `empties`, elements whose saved graphics came back with no surface,
@@ -913,8 +914,9 @@ fn attach_impl(
     let mut report = SavedMeshReport::default();
     // #1158: `SavedMeshScope::All` (`rvt-ifc --saved-meshes`) names every
     // release. The native reader is measured on 2015 to 2027 (RE-342); on a
-    // file of 2015 to 2022 every diagnostic makes a mesh partial, because the
-    // diagnostics the pass tolerates were measured on 2023 to 2027 alone.
+    // file of 2015 to 2022 every diagnostic but one makes a mesh partial,
+    // because the others the pass tolerates were measured on 2023 to 2027
+    // alone (RE-577).
     let release = rf.layout_release()?;
     let strict = release < 2023;
     // Read the source record's category, never the possibly overridden IFC class.
