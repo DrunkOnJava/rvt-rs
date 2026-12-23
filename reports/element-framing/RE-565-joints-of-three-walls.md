@@ -58,10 +58,11 @@ LOSTTEXT
 
 ## 6. What is left
 
-PLAINTEXT
+- **Plain ends** (RE-562, section 6). Revit leaves some walls plain at both ends, whatever they meet, and nothing found tells which. At a joint of three walls that's so too. PLAINNAMES
 
-- Joints where a wall comes in at another angle, or where the earlier walls across a later one have different faces, are left alone.
-- A wall that stops at a joint's third wall over part of its height only is read by height, but not where nothing says how to read most of it (section 3).
+- **Another angle:** a joint where a wall comes in at any other angle than a right one or straight on is left alone, and so is a later wall where two earlier ones on the same side of it have different faces.
+- **A third wall at a mitred corner** isn't read. At the two such ends at hand, 1391674 and 1399323 of the timber housing, it stops flat at the face across it.
+- **Walls without a line.** 14 ends on the timber housing and 20 on Snowdon Towers list an ordinary wall that rvt-rs has no centreline for. Such a joint isn't read at all. The walls' own records hold one, so this is something else to fix.
 
 ## Reproduce
 
