@@ -4,7 +4,7 @@
 **Issues:** #2357 (a contributor's steel project); follows #2373, which raised the same limit for saved graphics
 **Artefacts:** the contributor's extract of one roof truss (`truss-f24.rvt`, sha256 `cd739084…`, Revit 2024), against Revit 2024's own export of it, and eighteen more projects from Revit 2019 to 2026. The truss, its export, Snowdon Towers and Revit's exports of Autodesk's samples are local only
 **Probe:** `probes/examples/probe_re561_large_records.rs`
-**Status:** Positive. No building element's record is lost to the limit on any of the nineteen files. On the truss 13 braces get Revit's class, and 41 more of their values are Revit's
+**Status:** Positive. No building element's record is lost to the limit on any of the nineteen files. On the truss 13 braces get Revit's class, and 41 more of their values are Revit's. On BIM4LCA's housing seven doors get their size
 
 ## 1. What was lost
 
@@ -17,7 +17,7 @@ Records that hold more than 100,000 values, over every element record of each fi
 | file | records | lost | what they are |
 |---|---:|---:|---|
 | `truss-f24.rvt` | 17,829 | 17 | framing members, family instances with bolt holes |
-| BIM4LCA housing, concrete and timber | 20,485 and 22,377 | 6 each | 5 family types, a legend's drawing |
+| BIM4LCA housing, concrete and timber | 20,485 and 22,377 | 6 each | 5 family types, those of seven doors, and a legend's drawing |
 | `rac_advanced`, 2019 and 2026 | 17,197 and 17,231 | 1 each | the terrain's surface |
 | `rme_advanced` and `rme_basic`, 2024 | 29,390 and 27,760 | 1 each | a stair type |
 | Core Interior | 26,425 | 1 | a type of imported shape, with 4,932,012 values |
@@ -36,7 +36,7 @@ Core Interior's shape type stays unread. No reader takes anything from it.
 
 On the truss 13 members whose usage is now read are `IfcMember` `.BRACE.`, as in Revit's export, where they were `IfcBeam`. Their `Pset_MemberCommon` has Revit's `IsExternal`, `LoadBearing` and `Reference`, 41 values in all with those of their types, and 53 values that Revit doesn't write are gone.
 
-MEASURE561
+On BIM4LCA's housing the types that are read now are those of seven doors. In each of its four files these doors get Revit's `OverallWidth` and `OverallHeight`, so that 72 of the 74 doors of the concrete building as built have them, where 65 had. None differs from Revit's. Of the held-out projects one export changes, and no count that is scored on it moves (Measure run [51257241591](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51257241591), SAMPLES561).
 
 ## 4. What is left
 
