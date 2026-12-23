@@ -157,8 +157,6 @@ def corner_rule(wall, other, point, into, through):
     """How far past the joint each layer reaches, exterior first, or None with the reason."""
     if len(wall["layers"]) < 2:
         return None, "a wall of one layer"
-    if len(other["layers"]) == 1 and not other["shells"]:
-        other = dict(other, shells=[0.0, 0.0])  # All core (RE-562).
     if wall["tapered"] or other["tapered"]:
         return None, "a tapered wall"
     far = other["end"] if near(other["start"], point) else other["start"]
