@@ -4,7 +4,7 @@
 **Issues:** #1194, #408 (walls); follows RE-215 (a symbol's cut loop) and RE-225 (its cut solid)
 **Artefacts:** the BIM4LCA housing and office in their eight versions (CC BY-SA 4.0) and Autodesk's `rac_basic` (2024) against Revit 2024's own exports, and six more projects whose families all cut loops. Revit's exports of Autodesk's samples and Snowdon Towers are local only
 **Probe:** `probes/examples/probe_re558_opening_solids.rs`. **Scorer:** `tools/re/opening_solids_vs_ifc.py`
-**Status:** Positive. All 1,351 openings of this kind that Revit's exports have are the family's cut solid, corner for corner
+**Status:** Positive. All 1,379 openings of this kind that Revit's exports have are the family's cut solid, corner for corner
 
 ## 1. What is in the file
 
@@ -14,10 +14,10 @@ Revit's export cuts the solid itself. Placed by the instance's own transform (`I
 
 | file | doors and windows | cut a loop | cut a solid | Revit's opening is that solid | how much of its box it fills |
 |---|---:|---:|---:|---:|---|
-| BIM4LCA housing, concrete, as built | 136 | 58 | 65 | 65 | 0.826 to 0.998 |
-| the same, at permit | 137 | 58 | 66 | 66 | 0.826 to 0.998 |
-| BIM4LCA housing, timber, as built | 138 | 60 | 65 | 65 | 0.830 to 0.998 |
-| the same, at permit | 139 | 60 | 66 | 66 | 0.830 to 0.998 |
+| BIM4LCA housing, concrete, as built | 136 | 58 | 72 | 72 | 0.826 to 0.998 |
+| the same, at permit | 137 | 58 | 73 | 73 | 0.826 to 0.998 |
+| BIM4LCA housing, timber, as built | 138 | 60 | 72 | 72 | 0.830 to 0.998 |
+| the same, at permit | 139 | 60 | 73 | 73 | 0.830 to 0.998 |
 | BIM4LCA office, concrete, as built | 537 | 187 | 280 | 276 | 0.752 to 0.998 |
 | the same, at permit | 533 | 187 | 274 | 270 | 0.723 to 0.998 |
 | BIM4LCA office, timber, as built | 530 | 185 | 274 | 270 | 0.745 to 0.998 |
@@ -26,7 +26,7 @@ Revit's export cuts the solid itself. Placed by the instance's own transform (`I
 
 "Is that solid" means that every corner of either lies on a corner of the other within 0.002 ft and the volumes agree within 0.1%. None fails it. The office's other four of each version are roof hatches, whose opening is in a roof and is written another way (#824).
 
-The housing and the office are two buildings in four versions each, so most of these are the same window again. There are 346 different ones: 67 in the housing, 276 in the office and 3 in `rac_basic`.
+The housing and the office are two buildings in four versions each, so most of these are the same window again. There are 358 different ones: 79 in the housing, 276 in the office and 3 in `rac_basic`.
 
 Every one of these solids is closed. On Snowdon Towers 15 of 38 aren't, and Revit's export of that file has no opening for any of the 38.
 
@@ -57,7 +57,7 @@ A wall that Revit writes as a set of faces is compared as written: Revit cut it 
 
 Two walls of `rac_basic` (430064 and 430859) are further from Revit's volume than before, though their openings are now exact. Each has a sliding door that runs into a pocket, and Revit cuts the pocket out of the wall as well. The larger box had made up for part of that.
 
-The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51259551826)) has the openings' boxes on every model whose Revit export has them. On BIM4LCA's eight files 3,222 of 3,258 are Revit's within 0.001 ft, where 3,084 were. A held-out house, scored as counts and never read for a rule, has all 19 that both exports have within 0.001 ft, where 13 were and six windows were up to a foot off.
+The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51274307240)) has the openings' boxes on every model whose Revit export has them. On BIM4LCA's eight files 3,250 of 3,258 are Revit's within 0.001 ft, where 3,084 were. The other eight are two doors of the office in each of its four versions. A held-out house, scored as counts and never read for a rule, has all 19 that both exports have within 0.001 ft, where 13 were and six windows were up to a foot off. The volume of its walls is 21.47% off Revit's in all, where it was 21.21%: only 9 of its 59 walls are Revit's, before and after.
 
 ## Reproduce
 

@@ -1600,8 +1600,8 @@ storey, and many of the others on none
 
 **RE-558 (2026-12-23)** cuts a door's or window's opening with the solid its family cuts, where
 that is no plain outline: a sill that steps up behind the frame, a splayed reveal. rvt-rs cut
-the solid's box, up to 38% too much. Revit's own exports cut the same solid on all 1,351
-openings of this kind, on nine files of three projects (346 different ones). The GLB still cuts
+the solid's box, up to 38% too much. Revit's own exports cut the same solid on all 1,379
+openings of this kind, on nine files of three projects (358 different ones). The GLB still cuts
 the box (`reports/element-framing/RE-558-opening-solids.md`).
 
 **RE-560 (2026-12-22)** writes structural connections: the bolts, washers, embeds and studs of
