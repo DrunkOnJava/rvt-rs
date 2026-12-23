@@ -1584,6 +1584,14 @@ placed so, all on the storey of Revit's own exports. Before, a ramp was on its B
 storey, and many of the others on none
 (`reports/element-framing/RE-553-storeys-of-elements-on-no-level.md`).
 
+**Nested parts (#2368, 2026-12-23).** `rvt-ifc --nested-parts` writes a family instance as the
+whole of the shared families nested in it, in an `IfcRelAggregates`. The outer instance's record
+lists the nested ones and theirs name it, and a link is taken where both agree. A part is then
+in the storey or the room through its whole, and an instance that draws nothing itself is
+written without a body. Snowdon Towers' chandelier 1612603 has its 16 pendants, and the node of
+a contributor's roof truss its 115 parts (both local only). It's off by default, since Revit's
+own export writes these elements unrelated.
+
 **RE-560 (2026-12-22)** writes structural connections: the bolts, washers, embeds and studs of
 Revit's Structural Connections category, each an `IfcBuildingElementProxy`. Revit's exports
 of a contributor's roof truss and of Snowdon Towers Structural (both local only) have 5,562 of
