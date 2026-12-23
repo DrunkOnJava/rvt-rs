@@ -2724,7 +2724,9 @@ fn face_meshes_indexed(
     fi: usize,
     hermite_perimeter: Option<&mut Option<bool>>,
 ) -> Result<Option<Vec<FaceMesh>>> {
-    if let Some(meshes) = face_region_meshes(g, index, fi)? {
+    // Where the regions' meshes don't tile the face, or one isn't read, it's the face as a whole
+    // or its refusal: `face_indexed` tests the regions' outlines itself.
+    if let Ok(Some(meshes)) = face_region_meshes(g, index, fi) {
         return Ok(Some(meshes));
     }
     Ok(face_indexed(g, index, fi, hermite_perimeter)?.map(|mesh| vec![mesh]))
