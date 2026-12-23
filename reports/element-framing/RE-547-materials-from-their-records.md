@@ -50,3 +50,16 @@ Every material Revit's exports style has Revit's colour and transparency, 210 of
 The full measurement covers this change with RE-548 and RE-550 and is in RE-550 §4.
 
 What an element is drawn in, where its type or the element itself says it, is RE-548's (stairs, railings and layers) and RE-550's (family elements).
+
+## 5. A saved name with a colon (2026-12-23)
+
+WallanceLee compared the materials of 14,824 elements of a Revit 2019 project with Revit's own (#2426, #2463). Three differed by their name alone, all in one of two mortars:
+
+| saved in `m_name` | Revit's API (`Material.Name`) and its IFC export |
+|---|---|
+| `1:1:4水泥石灰砂浆` | `1:4水泥石灰砂浆` |
+| `1:3水泥砂浆` | `3水泥砂浆` |
+
+Both are read from after the first colon. Revit takes no colon in a name that's typed, so few materials have one: none of the 6,232 in the 41 files looked at for it, Autodesk's samples of 2015 to 2027 and the BIM4LCA, Snowdon Towers and RE1 models among them. The project is private, so nothing CI fetches shows it, and the rule rests on its two names.
+
+`MaterialRecord::name` is the name from after the first colon, and `saved_name` all of it. `probe_re547_materials --colons` lists the materials of a file that have one, with both.
