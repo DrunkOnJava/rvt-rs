@@ -105,6 +105,7 @@ mod mesh_volume;
 mod mesh_wall_ends;
 mod mesh_wall_quantities;
 mod multistory_stairs;
+mod nested_parts;
 mod opening_solids;
 mod opening_voids;
 pub mod pbr;
