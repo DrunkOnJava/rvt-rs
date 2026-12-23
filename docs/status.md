@@ -736,7 +736,9 @@ projects have exactly Revit's materials (99.7 %), where 43,061 had
 
 **RE-570 (2026-12-23)** reads a material's appearance asset whole, and the textures in it: their
 image names, size, offset, turn and repeat. It's in `rvt::research::native_appearance_assets`
-and in no export, since Revit's own writes no textures and the images aren't in the file
+and in no export, since Revit's own writes no textures and the images aren't in the file. On a
+Revit 2019 project WallanceLee held it to their add-in's table: 17 of 18 uses of a texture have the
+same image, size, offset, turn and repeat, and the 18th isn't in the file as rvt-rs reads it
 (`reports/element-framing/RE-570-material-textures.md`).
 
 **RE-59 (2026-09-23)** contains an element whose record names two Levels,

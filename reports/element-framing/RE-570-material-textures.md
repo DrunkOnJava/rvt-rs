@@ -4,7 +4,7 @@
 **Issues:** #2469 (WallanceLee: which images a material's textures are, and how they lie on it); follows RE-547 (a material's name and colour from its own record)
 **Artefacts:** 30 saves of Autodesk's sample projects, Revit 2015 to 2027 (pinned in `research/autodesk-sample-projects.tsv`), RE1 Architecture (Revit 2025, MIT), Core Interior and Einhoven (MIT), two of the BIM4LCA models (CC BY-SA 4.0) and Snowdon Towers Architectural (local only)
 **Probe:** `probes/examples/probe_re570_material_textures.rs`
-**Status:** Positive. Every material that names an appearance has it read whole, with its textures' image names, size, offset, turn and repeat. The images aren't in the file. Nothing an export writes changes.
+**Status:** Positive. Every material that names an appearance has it read whole, with its textures' image names, size, offset, turn and repeat. On the one project held to a Revit add-in's own table, 17 of 18 uses of a texture are the same. The images aren't in the file. Nothing an export writes changes.
 
 ## 1. Where the file says it
 
@@ -38,6 +38,12 @@ On the other projects:
 | Snowdon Towers Architectural | 189 of 220 | 64 | 158 |
 
 The materials without one name none: `m_appearanceAssetId` is -1 on all 33 of Core Interior's and all 163 of the office's.
+
+**Held to an add-in.** WallanceLee's add-in reads the textures of a Revit 2019 project through Revit's API. It has 12 images that 15 materials use in 18 places, and WallanceLee compared the probe with that table ([their comment](https://github.com/DrunkOnJava/rvt-rs/issues/2469#issuecomment-7996085386)):
+
+- 11 of the 12 images are among those the file names on the same property, and so are 17 of the 18 uses: 8 of 9 for the colour or the pattern and 9 of 9 for the relief.
+- On all 17 the size is the same (the add-in keeps its reciprocal, equal to 2e-15), and so are the offset, the turn and the repeat. No texture of that project is offset or turned, so those two were only ever 0.
+- The 18th is on a material whose appearance has no image in the file. Where the add-in has it from isn't known yet.
 
 ## 3. What rvt-rs gives
 

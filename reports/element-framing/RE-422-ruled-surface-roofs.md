@@ -65,6 +65,15 @@ The done-when of #1683 asked for a rule that moves no other element's export. It
 
 Neither is touched here. #1706 holds them, and the done-when of #1683 is met by naming them.
 
+**Since then (2026-12-23).** Both are drawn from their saved meshes, by #2278 and #2280. Against Revit's own IFC4 export of the model:
+
+| roof | volume against Revit's | furthest between the two surfaces |
+|---|---:|---:|
+| 1916596 | -0.03% | under 0.00001 ft |
+| 964559 | +0.01% | 0.0195 ft |
+
+The 0.0195 ft (6 mm) lie along one curved seam across the roof, for which the file saves two placements. Which of them Revit's export follows hasn't been tested.
+
 ## 8. Reproduce
 
 The measurement runs are the ones in the header; each names the code it measured. The commits are kept under `refs/archive/2026-11-11/cited/` (`c0e125691fe2`, `a97c4ae67a9c`, `b4e2df588b44`, `bb4e21dc56a8`, `954eb50229e8`, `ecd6d328e3fd`, `1cd344d58c79`, `7e8053238ced`); the merged rule is the squash commit that carries this report.
