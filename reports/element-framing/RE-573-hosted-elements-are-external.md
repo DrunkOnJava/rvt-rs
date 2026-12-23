@@ -44,7 +44,7 @@ Exporter 24.0.20.20 gives the same Snowdon file 6 external proxies where 26.5.0.
 
 An early exporter of Revit 2025 has it as well, 25.0.2.419: of the three windows of one type in puzzbobb's model 12_Rooms_Door_Windows, all in an external wall, only the first is external. Exporters 24.3.60 and 26.5 have all 109 windows of `rac_advanced`, `rac_basic` and Snowdon Towers as external.
 
-For curtain panels and mullions the maintainer chose the later exporters' value (2026-10-30, RE-269). HOSTDECISION
+For curtain panels and mullions the maintainer chose the later exporters' value (2026-10-30, RE-269), and for every other element that takes its host's value too (2026-12-23). Where an early exporter of Revit 2024 or 2025 wrote a value wrong by a defect that Autodesk has fixed since, rvt-rs writes what the later ones write. Any other difference between exporters still means that the value is left out.
 
 The newer exports close what RE-269 left open, too. No export of a later exporter with an external curtain wall was at hand then. Now there are three: on `rac_advanced` all 4,463 panels and mullions on external curtain walls are external, on `rme_basic` all 2,078, and on Snowdon all 1,905.
 

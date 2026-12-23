@@ -160,11 +160,13 @@ CATEGORIES = [
         "Revit values the saved file does not decide, counted apart (RE-277, #1193): Pset_ColumnCommon.Slope 73",
         True),
     category(
-        "pset-cache-defects", "psets", "Curtain members' IsExternal in an export made from the exporter's own cache",
+        "pset-cache-defects", "psets", "IsExternal values that an exporter took from its own cache",
         "In the exports of an exporter that caches element types (Revit 24.0's, which made the BIM4LCA office's exports, 24.0.5.432), a curtain mullion's or panel's `IsExternal`, and their type's, "
         "is the cache's value, not the model's; the scorer takes an export to be one when a curtain member's type object holds the property itself. "
-        "rvt-rs writes the members' by their curtain wall's value, as later exporters do, and none on the types.",
-        "the maintainer, 2026-10-30; RE-269",
+        "rvt-rs writes the members' by their curtain wall's value, as later exporters do, and none on the types. "
+        "The same cache (Revit 25.0's first exporter has it too, 25.0.2.419) gives a window or a building element proxy false after the first one of its type. "
+        "Where a type's object holds false and one of its elements is external, the others' false is counted here where rvt-rs writes their host's value, true, and so is the type object's.",
+        "the maintainer, 2026-10-30 and 2026-12-23; RE-269, RE-573, RE-576",
         ["Revit values known to be wrong, left out (RE-235 §5, RE-269): "],
         r"^Revit values known to be wrong, left out \(RE-235 §5, RE-269\): \S+ on .+ (?P<n>\d+)$",
         "Revit values known to be wrong, left out (RE-235 §5, RE-269): Pset_MemberCommon.IsExternal on curtain members 10003",

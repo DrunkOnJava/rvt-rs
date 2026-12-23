@@ -367,7 +367,9 @@ pub fn recover_partition_schema_mvp(
                 .chain(out.rooms.iter_mut())
                 .chain(out.products.iter_mut()),
         );
+        attach_type_functions_32(rf, [&mut out.doors, &mut out.slabs, &mut out.products]);
         attach_record_is_external(
+            revit_version,
             out.walls
                 .iter_mut()
                 .chain(out.columns.iter_mut())
@@ -387,9 +389,23 @@ pub fn recover_partition_schema_mvp(
         );
         // --- A curtain mullion's or panel's IsExternal: its curtain wall's (RE-193, RE-269) ---
         attach_curtain_member_is_external(&out.walls, &mut out.products);
+        // --- A family instance's and a window's: its host's, as on 2024 to 2027 (RE-582) ---
+        attach_hosted_is_external(
+            rf,
+            [
+                &mut out.walls,
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.slabs,
+                &mut out.products,
+            ],
+        );
         // --- Whether a wall's top is joined to a roof or floor, from its
         // native record (RE-228, RE-284) ---
         attach_wall_top_joins(rf, revit_version, &mut out.walls, &mut wall_reads);
+        // --- Whether a wall is load bearing, from the same record (RE-429, RE-582) ---
+        attach_wall_load_bearing(rf, revit_version, out.walls.iter_mut(), &mut wall_reads);
 
         // --- A structural beam's or column's LoadBearing is its category's
         // (RE-285), unless a parameter named for it says otherwise ---
