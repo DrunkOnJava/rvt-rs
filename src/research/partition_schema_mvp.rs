@@ -41,6 +41,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod assemblies;
 mod curtain;
+mod curtain_owners;
 mod fields;
 mod framing;
 mod instance_rooms;
@@ -67,6 +68,7 @@ mod walls;
 
 use assemblies::*;
 pub use curtain::*;
+use curtain_owners::*;
 pub use fields::*;
 pub use framing::*;
 use instance_rooms::*;
@@ -374,6 +376,14 @@ pub fn recover_partition_schema_mvp(
                 .chain(out.slabs.iter_mut())
                 .chain(out.rooms.iter_mut())
                 .chain(out.products.iter_mut()),
+        );
+        // --- The roof of sloped glazing, or the one curtain wall of several, that owns a
+        // panel or mullion (RE-571) ---
+        attach_curtain_owners(
+            rf,
+            &out.walls,
+            &mut out.products,
+            [&mut out.doors, &mut out.windows],
         );
         // --- A curtain mullion's or panel's IsExternal: its curtain wall's (RE-193, RE-269) ---
         attach_curtain_member_is_external(&out.walls, &mut out.products);
@@ -864,6 +874,14 @@ pub fn recover_partition_schema_mvp(
     attach_native_type_names(rf, revit_version, &mut out.products);
     // --- Beam systems and trusses, with their beams under them (RE-537) ---
     attach_assemblies(rf, revit_version, &mut out.products);
+    // --- The roof of sloped glazing, or the one curtain wall of several, that owns a
+    // panel or mullion (RE-571) ---
+    attach_curtain_owners(
+        rf,
+        &out.walls,
+        &mut out.products,
+        [&mut out.doors, &mut out.windows],
+    );
     // --- Toposolids' sub-divisions, which have no type (RE-524) ---
     name_sub_divisions(&mut out.products);
     rf.report_recovery_section(45, RECOVERY_SECTIONS);

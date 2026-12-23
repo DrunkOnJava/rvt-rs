@@ -735,6 +735,13 @@ projects have exactly Revit's materials (99.7 %), where 43,061 had
 (`reports/element-framing/RE-548-stair-and-railing-materials.md`,
 `reports/element-framing/RE-550-materials-of-each-solid.md`).
 
+**RE-570 (2026-12-23)** reads a material's appearance asset whole, and the textures in it: their
+image names, size, offset, turn and repeat. It's in `rvt::research::native_appearance_assets`
+and in no export, since Revit's own writes no textures and the images aren't in the file. On a
+Revit 2019 project WallanceLee held it to their add-in's table: 17 of 18 uses of a texture have the
+same image, size, offset, turn and repeat, and rvt-rs finds no image for the 18th
+(`reports/element-framing/RE-570-material-textures.md`).
+
 **RE-59 (2026-09-23)** contains an element whose record names two Levels,
 its base and top constraint, in the base constraint: the higher of the two
 at or below the record's base, else the lower. That is the storey Revit's
@@ -1046,6 +1053,15 @@ stored one, and a 2015 template chains 236 redirects, beyond the old bound of
 2027 Autodesk family said `saved-parameters-unread`, and the IFC of all 28
 family and template files read is unchanged
 (`reports/element-framing/RE-508-family-types-from-records.md`).
+
+**`rvt-elements --all` (2026-12-23, #2468)** lists every element saved in the file, whether or not
+it becomes something in an export, on Revit 2015 to 2027: its ElementId, `UniqueId`, class,
+level, phases, owner and design option. On 49 files of 2015 to 2027 the list has each of the
+1,024,934 elements their `Global/ElemTable` declares, once. All 34,897 elements that Revit's own
+exports of eight projects name in a `Tag` are in it, and on the 34,103 that Revit writes in one
+piece the GlobalId is the one the `UniqueId` gives. An element in a partition over the limits the
+file was opened with is counted in a warning. `elements::saved_elements_lossy` and `_strict` and
+Python's `saved_elements()` give the same.
 
 **RE-207 (2026-10-22)** lists each element's saved parameters in
 `rvt-elements` and Python's `decoded_elements()`, on Revit 2023 to 2027
@@ -2001,6 +2017,19 @@ exports of the unfiltered Measure run 145 are byte for byte as before; the 2023
 `Pset_CoveringCommon` and `Pset_EnvironmentalImpactIndicators`, and its
 parameter values go from 19,973 to 19,979, as on every save from 2015 to 2022
 (`reports/element-framing/RE-451-lone-names-2023.md`).
+
+**RE-571 (2026-12-23)** writes a roof of sloped glazing as Revit's export does: an `IfcRoof` with no
+body of its own, and its panels and mullions as its parts. Such a roof's type is a
+`CurtainRoofAttributes`, and `Global/ElemTable` gives the roof as the owner of each part. On
+Autodesk's `rac_advanced` (local export) the three such roofs have exactly the 162 parts Revit gives
+them, with their `IsExternal`, where rvt-rs drew three solid roofs and left the parts beside them.
+The owner also settles the corner mullions that stand on two curtain walls where neither RE-72's
+grids nor RE-449's element data choose between them: 2 on the BIM4LCA concrete office as built and
+the 5 of `rac_advanced`'s 2027 save that RE-449 left alone. A roof without an element record is
+added from its own record. On one held-out Revit 2022 project, and on the six of the Revit 2019
+project of #2468 as WallanceLee measured it, name, storey and GlobalId are Revit's. Of those six
+roofs' 217 panels 14 are still in a curtain wall, by one of the older rules
+(`reports/element-framing/RE-571-sloped-glazing.md`).
 
 **RE-449 (2026-11-13)** gives a curtain part that names two curtain walls and
 no grid the wall the element data of its list names. Revit 2027 saves the 79

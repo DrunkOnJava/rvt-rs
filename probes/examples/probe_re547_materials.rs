@@ -30,7 +30,7 @@ fn main() -> anyhow::Result<()> {
         anyhow::bail!("usage: probe_re547_materials MODEL.rvt [--colons]");
     };
     let colons = !options.is_empty();
-    let mut rf = RevitFile::open(path)?;
+    let mut rf = RevitFile::open_with_limits(path, rvt::cli::open_limits(None, None, true))?;
     let materials = material_records(&mut rf);
     let shaded = materials
         .values()
@@ -59,6 +59,9 @@ fn main() -> anyhow::Result<()> {
                 material.saved_name, material.name
             );
         }
+    }
+    for stream in rf.unread_streams() {
+        eprintln!("not read: {stream}");
     }
     Ok(())
 }

@@ -139,6 +139,7 @@ real      mep_connections                  corpus=project
 real      mep_elements                     corpus=sample-projects
 real      mep_systems                      corpus=project
 real      native_current_records           corpus=project
+real      native_linked_models             corpus=project,nordic,sample-projects needs:project=re1_linked_models_ needs:nordic=nordic_linked_models_ needs:sample-projects=autodesk_basic_samples_expose_the_stored_link_reference
 real      native_partitions_walk           corpus=samples
 real      native_phases                    corpus=project,nordic needs:project=re1_family_,a_handle_exported_again_,a_handle_exported_at_one_phase_ needs:nordic=a_handle_exported_twice_keeps_
 real      nested_parts                     corpus=sample-projects
@@ -206,7 +207,7 @@ contract  binary_inventory                 corpus=none
 contract  field_type_coverage              corpus=samples
 contract  ifc_synthetic_project            corpus=none
 contract  ifc_synthetic_structural         corpus=none
-contract  json_schema_contracts            corpus=none,samples needs:samples=cli_json_outputs_validate_against_stable_schemas
+contract  json_schema_contracts            corpus=none,samples,project needs:samples=cli_json_outputs_validate_against_stable_schemas needs:project=elements_all_
 contract  project_count_fixtures           corpus=none,project needs:project=project_count_manifests_match_tier2_corpus
 contract  saved_mesh_face_regions          corpus=none
 contract  site_footprints                  corpus=none

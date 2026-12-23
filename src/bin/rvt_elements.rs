@@ -3,7 +3,9 @@
 //! Mirrors the Python `RevitFile.decoded_elements()` /
 //! `RevitFile.element_counts()` surfaces so CLI and Python share one
 //! JSON contract (`docs/schemas/decoded-elements.schema.json`,
-//! `docs/schemas/element-counts.schema.json`).
+//! `docs/schemas/element-counts.schema.json`). With `--all` it lists every element saved in
+//! the file instead (`docs/schemas/all-elements.schema.json`), also those that rvt-rs decodes no
+//! further: curtain grid lines, top rails, groups, views, types.
 
 #[path = "../allocator.rs"]
 mod allocator;
@@ -26,6 +28,7 @@ use std::path::PathBuf;
     about = "Dump production decoded elements or class counts as JSON",
     after_help = "Examples:\n  \
         rvt-elements model.rvt --counts\n  \
+        rvt-elements model.rvt --all > every-element.json\n  \
         rvt-elements model.rvt --min-confidence 0.55 > elements.json"
 )]
 struct Cli {
@@ -35,6 +38,12 @@ struct Cli {
     /// Emit `{total, by_class}` instead of the full element list.
     #[arg(long)]
     counts: bool,
+
+    /// List every element saved in the file, decoded further or not: its ElementId, `UniqueId`,
+    /// class, level, phases, owner and design option. A class is the file's own name for it,
+    /// such as `SWall` or `CurtainGridLine`. Revit 2015 to 2027.
+    #[arg(long, conflicts_with_all = ["no_typed", "min_confidence", "progress"])]
+    all: bool,
 
     /// Omit the `typed` projection (the typed view of the decoded classes) on each element.
     #[arg(long)]
@@ -46,6 +55,11 @@ struct Cli {
     // Tracker: M3-07.
     #[arg(long, default_value_t = 0.0)]
     min_confidence: f32,
+
+    /// Raise the stream and inflate limits for large models, as `rvt-ifc --large-model`
+    /// does: streams up to 2 GiB, 8 GiB inflated.
+    #[arg(long)]
+    large_model: bool,
 
     /// Print scan progress to stderr (`progress: <stage> <done>/<total>`).
     /// Useful on large project files where the walker runs for a while.
@@ -91,8 +105,40 @@ fn main() -> std::process::ExitCode {
     }
 }
 
+/// How many elements there are of each class.
+fn counts<'a>(classes: impl Iterator<Item = &'a str>) -> CountsOut {
+    let mut by_class = BTreeMap::<String, usize>::new();
+    for class in classes {
+        *by_class.entry(class.to_string()).or_insert(0) += 1;
+    }
+    CountsOut {
+        total: by_class.values().sum(),
+        by_class,
+    }
+}
+
 fn run(cli: Cli) -> anyhow::Result<()> {
-    let mut rf = RevitFile::open(&cli.file)?;
+    let limits = rvt::cli::open_limits(None, None, cli.large_model);
+    let mut rf = RevitFile::open_with_limits(&cli.file, limits)?;
+    if cli.all {
+        let read = rvt::elements::saved_elements_lossy(&mut rf);
+        let elements = read.value;
+        for warning in &read.diagnostics.warnings {
+            anyhow::ensure!(!elements.is_empty(), "{}", warning.message);
+            eprintln!("warning: {}", warning.message);
+        }
+        if !read.diagnostics.failed_streams.is_empty() && !cli.large_model {
+            eprintln!("  Re-run with --large-model to read them.");
+        }
+        let json = if cli.counts {
+            let classes = elements.iter().map(|element| element.class_name.as_str());
+            serde_json::to_string_pretty(&counts(classes))?
+        } else {
+            serde_json::to_string_pretty(&elements)?
+        };
+        println!("{json}");
+        return Ok(());
+    }
     let control = if cli.progress {
         rvt::control::WalkerControl::new().with_progress(|event| {
             let total = event.total.map(|t| format!("/{t}")).unwrap_or_default();
@@ -111,15 +157,8 @@ fn run(cli: Cli) -> anyhow::Result<()> {
     .collect();
 
     if cli.counts {
-        let mut by_class = BTreeMap::<String, usize>::new();
-        for element in &elements {
-            *by_class.entry(element.class.clone()).or_insert(0) += 1;
-        }
-        let out = CountsOut {
-            total: elements.len(),
-            by_class,
-        };
-        println!("{}", serde_json::to_string_pretty(&out)?);
+        let classes = elements.iter().map(|element| element.class.as_str());
+        println!("{}", serde_json::to_string_pretty(&counts(classes))?);
         return Ok(());
     }
 

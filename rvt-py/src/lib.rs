@@ -883,6 +883,54 @@ impl PyRevitFile {
         Ok(out)
     }
 
+    /// Every element saved in the file, decoded further or not, by ElementId.
+    ///
+    /// A list of dicts with `id`, `unique_id` (Revit's `UniqueId`), `class_name` and,
+    /// where the element has one, `level_id`, `owner_view_id`, `family_id`,
+    /// `owner_id`, `created_phase_id`, `demolished_phase_id` and
+    /// `design_option_id`, on Revit 2015 to 2027.
+    ///
+    /// A `UserWarning` says how many of the file's elements aren't in the list,
+    /// where a partition is over the limits the file was opened with. Raises
+    /// `ValueError` where none can be read.
+    fn saved_elements<'py>(&mut self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
+        let read = py.detach(|| elements::saved_elements_lossy(&mut self.inner));
+        for warning in &read.diagnostics.warnings {
+            if read.value.is_empty() {
+                return Err(PyValueError::new_err(warning.message.clone()));
+            }
+            let message = std::ffi::CString::new(warning.message.as_str()).unwrap_or_default();
+            PyErr::warn(
+                py,
+                &py.get_type::<pyo3::exceptions::PyUserWarning>(),
+                &message,
+                1,
+            )?;
+        }
+        let out = PyList::empty(py);
+        for element in read.value {
+            let entry = PyDict::new(py);
+            entry.set_item("id", element.id.get())?;
+            entry.set_item("unique_id", element.unique_id)?;
+            entry.set_item("class_name", element.class_name)?;
+            for (name, id) in [
+                ("level_id", element.level_id),
+                ("owner_view_id", element.owner_view_id),
+                ("family_id", element.family_id),
+                ("owner_id", element.owner_id),
+                ("created_phase_id", element.created_phase_id),
+                ("demolished_phase_id", element.demolished_phase_id),
+                ("design_option_id", element.design_option_id),
+            ] {
+                if let Some(id) = id {
+                    entry.set_item(name, id.get())?;
+                }
+            }
+            out.append(entry)?;
+        }
+        Ok(out)
+    }
+
     /// Count conservative production decoded elements.
     ///
     /// Returns `{ "total": int, "by_class": dict[str, int] }`.
