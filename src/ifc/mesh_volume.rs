@@ -1015,6 +1015,7 @@ mod tests {
             triangles: Vec::new(),
             hidden: false,
             filtered: false,
+            regions: Vec::new(),
         }
     }
 

@@ -30,7 +30,9 @@
 //! readings agree: the Level of the objects it names (each object
 //! `01 00 00 00 · u64 id · u64 Level id`), and the highest Level at or below
 //! its base ([`level_at_or_below`]). A plumbing fixture takes the Level of
-//! the objects it names on its own (RE-68 §6).
+//! the objects it names on its own (RE-68 §6). What's then still without one is
+//! on the Level its own native record is on, or on none, and then on the storey
+//! its bottom gives ([`storey_at_base`], RE-553).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -93,7 +95,7 @@ pub const BASE_AT_LEVEL_SOURCE: &str = "partition_element_record_base_at_level";
 pub const SAME_CLASS_HOST_SOURCE: &str = "partition_element_record_same_class_host";
 
 /// Value of [`LEVEL_BIND_SOURCE_FIELD`] for an element placed by its base
-/// elevation (RE-68, [`elevation_band_level`]).
+/// elevation (RE-68, RE-553, [`storey_at_base`]).
 pub const BASE_ELEVATION_SOURCE: &str = "partition_element_record_base_elevation";
 
 /// Value of [`LEVEL_BIND_SOURCE_FIELD`] for an element of Revit 2015 to 2023
@@ -101,54 +103,55 @@ pub const BASE_ELEVATION_SOURCE: &str = "partition_element_record_base_elevation
 /// names none (RE-369, #2395).
 pub const NATIVE_LEVEL_SOURCE: &str = "native_record_level";
 
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a beam or brace of Revit 2015 to 2023 that
+/// neither its own record nor its element record's second list gives a Level: the one
+/// its sketch plane lies on (RE-544, #2395).
+pub const SKETCH_PLANE_LEVEL_SOURCE: &str = "native_sketch_plane_level";
+
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a beam or brace of Revit 2015 to 2023 on a
+/// sketch plane that lies on no Level: the Level at height 0 that is also the file's first
+/// (RE-544, #2414).
+pub const OWN_PLANE_LEVEL_SOURCE: &str = "native_own_plane_first_level";
+
 /// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a column whose record names three
 /// or more Levels, given the highest of them at or below its record box's base
 /// ([`below_base_level`], #1842, RE-469).
 pub const COLUMN_BASE_LEVEL_SOURCE: &str = "partition_element_record_column_base_level";
 
-/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a footing whose record names no
-/// Level, given the highest Level of the model at or below its record box's
-/// base ([`level_at_or_below`], #1842, RE-469).
-pub const FOOTING_BASE_LEVEL_SOURCE: &str = "partition_element_record_footing_base_level";
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for an element whose reference lists name no one
+/// Level, and whose own native record is on one (`m_assocLevelId`, RE-553).
+pub const ASSOCIATED_LEVEL_SOURCE: &str = "native_associated_level";
 
-/// How far below a Level an element's base may sit and still be on that
-/// Level (RE-68). On Snowdon Towers Revit puts on the Level just above
-/// their base 5 elements whose base is 0.013 to 0.233 ft below it.
-pub const BELOW_LEVEL_TOLERANCE_FEET: f64 = 0.25;
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a beam system given the highest storey
+/// Level at or below the lowest end of its beams' lines (RE-537).
+pub const BEAM_SYSTEM_BASE_LEVEL_SOURCE: &str = "native_beam_system_base_level";
 
-/// How far below the next Level up an element's base must sit to be on the
-/// Level at or below it (RE-68). The nearest such base on Snowdon Towers is
-/// 0.333 ft below the next Level. Between this and
-/// [`BELOW_LEVEL_TOLERANCE_FEET`] no Level is chosen.
-pub const CLEAR_OF_LEVEL_FEET: f64 = 0.5;
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a truss given the Level its own record is
+/// drawn from (RE-537).
+pub const TRUSS_REFERENCE_LEVEL_SOURCE: &str = "native_truss_reference_level";
 
-/// The Level an element sits on by its base elevation (RE-68), within a
-/// fail-closed band:
-/// - the Level just above `base_feet` when the base is at most
-///   [`BELOW_LEVEL_TOLERANCE_FEET`] below it;
-/// - the Level at or below the base ([`level_at_or_below`]) when the next
-///   Level up is at least [`CLEAR_OF_LEVEL_FEET`] above it, or there is none;
-/// - `None` in between, or when two Levels share the elevation that decides.
-pub fn elevation_band_level(elevations: &BTreeMap<u32, f64>, base_feet: f64) -> Option<u32> {
+/// How far above the bottom of an element that's on no Level its storey may be (RE-553).
+/// Revit's export of the BIM4LCA office has a ramp on the storey 0.1 m (0.3281 ft) above its
+/// bottom, and that of Snowdon Towers leaves an element 0.3333 ft below a storey on the one
+/// beneath it.
+pub const STOREY_REACH_FEET: f64 = 0.33;
+
+/// The storey of an element that's on no Level, by the bottom of its record box, as in Revit's
+/// exports (RE-553): the highest of `storeys` at or below it, one up to [`STOREY_REACH_FEET`]
+/// above it included, or the lowest where there's none. `None` where two share that elevation.
+pub fn storey_at_base(storeys: &BTreeMap<u32, f64>, base_feet: f64) -> Option<u32> {
     if !base_feet.is_finite() {
         return None;
     }
-    let above = elevations
+    let below = storeys
         .values()
         .copied()
-        .filter(|at| *at > base_feet + 1e-3)
-        .fold(None, |low: Option<f64>, at| {
-            Some(low.map_or(at, |l| l.min(at)))
-        });
-    match above {
-        Some(up) if up - base_feet <= BELOW_LEVEL_TOLERANCE_FEET => {
-            let mut at_up = elevations.iter().filter(|(_, at)| **at == up);
-            let (id, _) = at_up.next()?;
-            at_up.next().is_none().then_some(*id)
-        }
-        Some(up) if up - base_feet < CLEAR_OF_LEVEL_FEET => None,
-        _ => level_at_or_below(elevations, base_feet),
-    }
+        .filter(|at| *at <= base_feet + STOREY_REACH_FEET)
+        .max_by(f64::total_cmp);
+    let at = below.or_else(|| storeys.values().copied().min_by(f64::total_cmp))?;
+    let mut on = storeys.iter().filter(|(_, storey)| **storey == at);
+    let (id, _) = on.next()?;
+    on.next().is_none().then_some(*id)
 }
 
 /// The highest Level whose elevation is at or below `base_feet` (within

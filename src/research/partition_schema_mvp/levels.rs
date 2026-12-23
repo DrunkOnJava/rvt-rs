@@ -126,9 +126,12 @@ pub(super) fn attach_level_parameters(
 /// record's class: a wall's Top Constraint (`m_upToLevelId`), a roof's Base
 /// Level (`m_baseLevelId`), a stair's Base and Top Level (`m_baseLevelId` and
 /// `m_topLevelId`; `m_bottomId` and `m_topId` on a sketched `Stairs`), a
-/// family instance's Schedule Level (`m_scheduleOnlyLevelId`) and a beam's or
-/// brace's Reference Level (`FamInstCurveDriver`'s `m_refLevelId`), and a
-/// duct's or pipe's (`m_idLevelStart`). Each list holds `m_id`, which the
+/// family instance's Schedule Level (`m_scheduleOnlyLevelId`), a beam's or
+/// brace's Reference Level (`FamInstCurveDriver`'s `m_refLevelId`), the sketch
+/// plane it lies on (`m_assocSketchPlaneId`) and its host, a beam system
+/// (`m_hostId`), what a sketch plane lies on
+/// (`OnDatumPlaneRef`'s `m_datumPlaneId`), and a duct's or pipe's start Level
+/// (`m_idLevelStart`). Each list holds `m_id`, which the
 /// check of a record against its identity reads; no other field of the graph
 /// is built (#1335), and a record of another class builds none but `m_id`.
 fn level_read_fields(class: &str) -> Option<&'static [&'static str]> {
@@ -137,7 +140,14 @@ fn level_read_fields(class: &str) -> Option<&'static [&'static str]> {
         "Roof" => &["m_id", "m_baseLevelId"],
         "StairsElement" => &["m_id", "m_baseLevelId", "m_topLevelId"],
         "Stairs" => &["m_id", "m_bottomId", "m_topId"],
-        "FamilyInstance" => &["m_id", "m_scheduleOnlyLevelId", "m_refLevelId"],
+        "FamilyInstance" => &[
+            "m_id",
+            "m_scheduleOnlyLevelId",
+            "m_refLevelId",
+            "m_assocSketchPlaneId",
+            "m_hostId",
+        ],
+        "SketchPlane" => &["m_id", "m_datumPlaneId"],
         "RbsDuctCurve" | "RbsPipeCurve" => &["m_id", "m_idLevelStart"],
         _ => &["m_id"],
     })
@@ -145,7 +155,8 @@ fn level_read_fields(class: &str) -> Option<&'static [&'static str]> {
 
 /// What one record names: its Element base's Level, and from its graph a
 /// roof's or stair's base Level, a wall's or stair's top Level, a Schedule
-/// Level, an MEP curve's start Level and a framing member's reference Level.
+/// Level, an MEP curve's start Level and a framing member's reference Level, or
+/// the sketch plane it lies on.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct NamedLevels {
     base: Option<u32>,
@@ -154,6 +165,18 @@ struct NamedLevels {
     schedule: Option<u32>,
     curve_start: Option<u32>,
     reference: Option<u32>,
+    sketch_plane: Option<u32>,
+    hosted: bool,
+}
+
+/// What a sketch plane lies on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LiesOn {
+    Level(u32),
+    /// Nothing (`DummyPlaneRef`).
+    Nothing,
+    /// The face of an element (`GeomOnPlaneRef`), or a datum that is no Level.
+    Other,
 }
 
 /// Keep `found` for `id`, or nothing where two copies of the record disagree.
@@ -182,13 +205,22 @@ fn agree_levels<T: PartialEq + Copy>(map: &mut BTreeMap<u32, Option<T>>, id: u32
 /// export puts it in (#2395), where its element record's list names none and
 /// where only its height or another element gave it one. A beam or brace takes it
 /// whatever its list says: the list may name the Level it reaches up from
-/// (RE-119).
+/// (RE-119). One whose own record names none has the Level its element record's
+/// second list names (`listed_framing`), or, where that names none, as on 2015, the
+/// one its sketch plane lies on. Either is its `Reference Level` too (RE-544). On a sketch
+/// plane that lies on nothing the second list's Level isn't Revit's for 3,436 of 4,031 beams
+/// of a contributor's project (#2414). Revit has all of them on the Level at height 0, which
+/// is also the file's first. So such a beam is given that one where one Level is both, and
+/// none otherwise, nor where it's in a beam system. One on a plane that lies on something
+/// else, or that isn't read, is given none.
 pub(super) fn attach_levels_32(
     rf: &mut RevitFile,
     revit_version: u32,
     levels: &[crate::partition_level_records::PartitionLevel],
+    listed_framing: &BTreeSet<u32>,
     groups: [&mut Vec<DecodedElement>; 6],
 ) {
+    use crate::element_record_level_refs as refs;
     use crate::native_document::{self, Options};
     use crate::native_json::identifier_i64;
     use crate::partition_level_parameters as lp;
@@ -254,9 +286,16 @@ pub(super) fn attach_levels_32(
         &groups,
     );
     let mut graphs: BTreeMap<u32, Option<NamedLevels>> = BTreeMap::new();
+    // The Level each sketch plane lies on.
+    let mut planes: BTreeMap<u32, Option<LiesOn>> = BTreeMap::new();
     if !graphed.is_empty() {
+        let framing = !ids(&|element| element.class == "StructuralFraming", &groups).is_empty();
         let graph_options = Options {
             selected_ids: graphed,
+            selected_classes: framing
+                .then(|| "SketchPlane".to_string())
+                .into_iter()
+                .collect(),
             graph_fields: Some(level_read_fields),
             releases: native_document::NATIVE_RELEASES,
             ..Options::default()
@@ -278,6 +317,18 @@ pub(super) fn attach_levels_32(
                     .and_then(identifier_i64)
                     .and_then(level)
             };
+            if record.class_name.as_deref() == Some("SketchPlane") {
+                let on = graph
+                    .objects
+                    .iter()
+                    .find_map(|object| match object.class_name.as_str() {
+                        "OnDatumPlaneRef" => field(object, "m_datumPlaneId").map(LiesOn::Level),
+                        "DummyPlaneRef" => Some(LiesOn::Nothing),
+                        _ => None,
+                    });
+                agree_levels(&mut planes, id, on.unwrap_or(LiesOn::Other));
+                return Ok(());
+            }
             let mut drivers = graph
                 .objects
                 .iter()
@@ -298,14 +349,31 @@ pub(super) fn attach_levels_32(
                     schedule: field(root, "m_scheduleOnlyLevelId"),
                     curve_start: field(root, "m_idLevelStart"),
                     reference,
+                    sketch_plane: root
+                        .fields
+                        .get("m_assocSketchPlaneId")
+                        .and_then(identifier_i64)
+                        .and_then(|id| u32::try_from(id).ok()),
+                    hosted: root
+                        .fields
+                        .get("m_hostId")
+                        .and_then(identifier_i64)
+                        .is_some_and(|id| id > 0),
                 },
             );
             Ok(())
         });
         if read.is_err() {
             graphs.clear();
+            planes.clear();
         }
     }
+    // The file's first Level, where that is at height 0.
+    let first = levels
+        .iter()
+        .min_by_key(|level| level.element_id)
+        .filter(|level| level.elevation_feet.abs() < 1e-6)
+        .map(|level| level.element_id);
     for element in groups.iter_mut().flat_map(|group| group.iter_mut()) {
         let Some(id) = element.id else {
             continue;
@@ -324,6 +392,23 @@ pub(super) fn attach_levels_32(
             None
         } else {
             named.schedule
+        };
+        // What the sketch plane of a beam or brace without a Level of its own lies on.
+        let plane = named
+            .sketch_plane
+            .filter(|_| element.class == "StructuralFraming" && named.reference.is_none())
+            .map(|plane| planes.get(&plane).copied().flatten())
+            .map(|on| on.unwrap_or(LiesOn::Other));
+        if matches!(plane, Some(LiesOn::Nothing | LiesOn::Other)) {
+            element.fields.retain(|(name, _)| {
+                name != refs::LEVEL_REFERENCE_FIELD && name != refs::LEVEL_BIND_SOURCE_FIELD
+            });
+        }
+        let on_first = first.filter(|_| plane == Some(LiesOn::Nothing) && !named.hosted);
+        let listed = record_level(element).filter(|_| listed_framing.contains(&id));
+        let lies_on = match plane {
+            Some(LiesOn::Level(level)) if listed.is_none() => Some(level),
+            _ => None,
         };
         let mut push = |field: &str, level: u32| {
             if let Some(name) = names.get(&level) {
@@ -347,20 +432,21 @@ pub(super) fn attach_levels_32(
         if !base_unrecovered {
             if let Some(level) = own {
                 push(lp::LEVEL_PARAMETER_FIELD, level);
-            } else if let Some(level) = named.reference {
+            } else if let Some(level) = named.reference.or(listed).or(lies_on).or(on_first) {
                 push(REFERENCE_LEVEL_FIELD, level);
             }
         }
         if let Some(level) = named.top {
             push(lp::TOP_LEVEL_PARAMETER_FIELD, level);
         }
-        let stands_on = own.or(named.reference).filter(|_| !base_unrecovered);
-        if let Some(level) = stands_on.filter(|_| !names_its_level(element)) {
-            rebind_record_level(
-                element,
-                level,
-                crate::element_record_level_refs::NATIVE_LEVEL_SOURCE,
-            );
+        let stands_on = own
+            .or(named.reference)
+            .map(|level| (level, refs::NATIVE_LEVEL_SOURCE))
+            .or(lies_on.map(|level| (level, refs::SKETCH_PLANE_LEVEL_SOURCE)))
+            .or(on_first.map(|level| (level, refs::OWN_PLANE_LEVEL_SOURCE)))
+            .filter(|_| !base_unrecovered);
+        if let Some((level, source)) = stands_on.filter(|_| !names_its_level(element)) {
+            rebind_record_level(element, level, source);
         }
     }
 }
@@ -399,9 +485,9 @@ pub(super) fn highest_level(named: &[u32], elevations: &BTreeMap<u32, f64>) -> O
     }
 }
 
-/// The releases on which a column that names three or more Levels, and a
-/// footing that names none, are given a Level by their base (#1842, RE-469):
-/// 2027, the release of the one model they were measured on (RE-353).
+/// The releases on which a column that names three or more Levels is given one
+/// by its base (#1842, RE-469): 2027, the release of the one model it was
+/// measured on (RE-353).
 const BASE_LEVEL_REVIT_VERSIONS: &[u32] = &[2027];
 
 /// RE-59: give each record-backed element whose record names two Levels
@@ -444,27 +530,13 @@ pub(super) fn resolve_base_constraint_levels(
         }
         // #1842, RE-469: on the release that is measured, a structural column
         // that names three or more Levels takes the highest at or below its
-        // base, and a footing whose record names no Level (not one, two or
-        // three or more: `named` keeps the last two kinds) the highest Level of
-        // the model at or below its base. Both rest on one model
-        // (docs/one-project-rules.md), which holds only those cases.
+        // base. It rests on one model (docs/one-project-rules.md).
         if element.class == "StructuralColumn" && named.len() > 2 {
             let level = base
                 .filter(|_| base_levels)
                 .and_then(|z| refs::below_base_level(&named, elevations, z));
             if let Some(level) = level {
                 bind_record_level(element, level, refs::COLUMN_BASE_LEVEL_SOURCE);
-            }
-            continue;
-        }
-        if base_levels
-            && element.class == "StructuralFoundation"
-            && named.is_empty()
-            && record_level(element).is_none()
-        {
-            let level = base.and_then(|z| refs::level_at_or_below(elevations, z));
-            if let Some(level) = level {
-                bind_record_level(element, level, refs::FOOTING_BASE_LEVEL_SOURCE);
             }
             continue;
         }
@@ -486,8 +558,10 @@ pub(super) fn resolve_base_constraint_levels(
     }
 }
 
-/// Bind each Revit 2023 structural framing element to the one Level at its
-/// record box's top, in place of the Level its record names (RE-119). A
+/// Bind each Revit 2023 structural framing element whose record's second list
+/// names no Level to the one Level at its record box's top, in place of the
+/// Level its first list names (RE-119). `listed` holds the others, which keep the
+/// Level the second list names, their Reference Level (RE-544). A
 /// beam sits under its reference Level: on a 2023 project Revit's export
 /// puts four beams spanning 3.2 to 4.0 m on the 4.0 m Level, and four
 /// foundation beams spanning -0.8 to 0.0 m on the 0.0 m Level, where their
@@ -501,11 +575,13 @@ pub(super) fn resolve_base_constraint_levels(
 /// those, and 2008 to 2014 have no sample file (RE-461).
 pub(super) fn resolve_framing_top_levels(
     elevations: &BTreeMap<u32, f64>,
+    listed: &BTreeSet<u32>,
     elements: &mut [&mut Vec<DecodedElement>],
 ) {
     const TOLERANCE_FEET: f64 = 1e-3;
     for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
-        if element.class != "StructuralFraming" {
+        if element.class != "StructuralFraming" || element.id.is_some_and(|id| listed.contains(&id))
+        {
             continue;
         }
         let float = |wanted: &str| {
@@ -688,6 +764,93 @@ pub(super) fn resolve_hosted_levels(
     }
 }
 
+/// The building storeys of `levels` and their elevations.
+pub(super) fn storeys_of(
+    levels: &[crate::partition_level_records::PartitionLevel],
+) -> BTreeMap<u32, f64> {
+    levels
+        .iter()
+        .filter(|level| level.building_story != Some(false))
+        .map(|level| (level.element_id, level.elevation_feet))
+        .collect()
+}
+
+/// RE-553: put each ramp on the storey its bottom gives
+/// ([`crate::element_record_level_refs::storey_at_base`]), in place of the Level its record
+/// lists. That one is its Base Level, which can be far below it: a ramp is on no Level.
+pub(super) fn resolve_ramp_levels(
+    storeys: &BTreeMap<u32, f64>,
+    elements: &mut [&mut Vec<DecodedElement>],
+) {
+    use crate::element_record_level_refs as refs;
+    for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
+        if element.class != "Ramp" {
+            continue;
+        }
+        let storey = record_base_feet(element).and_then(|base| refs::storey_at_base(storeys, base));
+        if let Some(storey) = storey {
+            rebind_record_level(element, storey, refs::BASE_ELEVATION_SOURCE);
+        }
+    }
+}
+
+/// The elements of `elements` that have a record box and no Level yet, but for the parts of
+/// another element, which are where their whole is.
+pub(super) fn unplaced_elements(elements: &[&[DecodedElement]]) -> BTreeSet<u32> {
+    elements
+        .iter()
+        .flat_map(|list| list.iter())
+        .filter(|element| {
+            record_level(element).is_none()
+                && record_base_feet(element).is_some()
+                && !STAIR_PART_CLASSES.contains(&element.class.as_str())
+                && !element
+                    .fields
+                    .iter()
+                    .any(|(name, _)| name == AGGREGATE_WHOLE_FIELD)
+        })
+        .filter_map(|element| element.id)
+        .collect()
+}
+
+/// RE-553: put each of the [`unplaced_elements`] on the Level its own native record is on, or,
+/// where it's on none, on the storey its bottom gives
+/// ([`crate::element_record_level_refs::storey_at_base`]), as in Revit's exports. `own` holds
+/// what those records say; an element whose record isn't read isn't in it and stays without.
+pub(super) fn place_on_storeys(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    own: &BTreeMap<u32, Option<u32>>,
+    elements: &mut [&mut Vec<DecodedElement>],
+) {
+    use crate::element_record_level_refs as refs;
+    if own.is_empty() {
+        return;
+    }
+    let levels = crate::partition_level_records::recover_partition_levels(rf, revit_version)
+        .unwrap_or_default();
+    let storeys = storeys_of(&levels);
+    if storeys.is_empty() {
+        return;
+    }
+    for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
+        let (level, source) = match element.id.and_then(|id| own.get(&id)) {
+            None => continue,
+            Some(Some(level)) => (
+                Some(*level).filter(|id| levels.iter().any(|level| level.element_id == *id)),
+                refs::ASSOCIATED_LEVEL_SOURCE,
+            ),
+            Some(None) => (
+                record_base_feet(element).and_then(|base| refs::storey_at_base(&storeys, base)),
+                refs::BASE_ELEVATION_SOURCE,
+            ),
+        };
+        if let Some(level) = level {
+            bind_record_level(element, level, source);
+        }
+    }
+}
+
 /// A record-backed element's base elevation, feet.
 pub(super) fn record_base_feet(element: &DecodedElement) -> Option<f64> {
     element.fields.iter().find_map(|(name, value)| match value {
@@ -728,19 +891,21 @@ pub(super) fn resolve_base_at_level(
 /// - An element takes the Level of the one element of its own class its
 ///   record names, where that has one: the parts of a nested light-fixture
 ///   family follow the fixture that holds them. Not a sub-division of a
-///   toposolid, which names the one it divides and stands on its own (RE-524).
-/// - Otherwise an element of [`ELEVATION_PLACED_CLASSES`] takes the Level
-///   its base elevation gives, within a fail-closed band
-///   ([`crate::element_record_level_refs::elevation_band_level`]).
+///   toposolid, which names the one it divides and stands on its own (RE-524),
+///   nor a foundation, which names the ones it joins (RE-553).
+/// - Otherwise an element of [`ELEVATION_PLACED_CLASSES`] takes the storey
+///   its base elevation gives
+///   ([`crate::element_record_level_refs::storey_at_base`]). The other classes
+///   are placed last ([`place_on_storeys`]).
 ///
 /// Measured on Snowdon Towers against every copy Revit writes of each
 /// element (a multistory stair and its railings appear once per storey).
 pub(super) fn resolve_remaining_levels(
-    elevations: &BTreeMap<u32, f64>,
+    storeys: &BTreeMap<u32, f64>,
     elements: &mut [&mut Vec<DecodedElement>],
 ) {
     use crate::element_record_level_refs as refs;
-    if elevations.is_empty() {
+    if storeys.is_empty() {
         return;
     }
     let leveled: BTreeMap<u32, (String, u32)> = elements
@@ -767,8 +932,8 @@ pub(super) fn resolve_remaining_levels(
                     .is_some_and(|(class, _)| *class == element.class)
             })
             .count();
-        if let (1, Some(&level), false) = (hosts, same_class.first(), element.class == "Toposolid")
-        {
+        let apart = matches!(element.class.as_str(), "Toposolid" | "StructuralFoundation");
+        if let (1, Some(&level), false) = (hosts, same_class.first(), apart) {
             bind_record_level(element, level, refs::SAME_CLASS_HOST_SOURCE);
             continue;
         }
@@ -776,7 +941,7 @@ pub(super) fn resolve_remaining_levels(
             continue;
         }
         if let Some(level) =
-            record_base_feet(element).and_then(|base| refs::elevation_band_level(elevations, base))
+            record_base_feet(element).and_then(|base| refs::storey_at_base(storeys, base))
         {
             bind_record_level(element, level, refs::BASE_ELEVATION_SOURCE);
         }

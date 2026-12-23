@@ -15,6 +15,9 @@
 //! rvt-sheet --src model.rvt --dst plan.svg             # older spelling, still accepted
 //! ```
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::Parser;
 use rvt::RevitFile;
 use rvt::ifc::{

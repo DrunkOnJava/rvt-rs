@@ -399,6 +399,161 @@ pub(super) fn attach_unnamed_materials(
     }
 }
 
+/// Give each wall foundation the material its type is drawn in
+/// ([`crate::partition_curtain_materials::foundation_type_materials`], RE-547).
+pub(super) fn attach_foundation_materials(rf: &mut RevitFile, products: &mut [DecodedElement]) {
+    if !products
+        .iter()
+        .any(|product| product.class == "StructuralFoundation")
+    {
+        return;
+    }
+    let records = crate::partition_materials::material_records(rf);
+    let materials = records.keys().copied().collect();
+    let Ok(types) = crate::partition_curtain_materials::foundation_type_materials(rf, &materials)
+    else {
+        return;
+    };
+    for product in products {
+        let type_id = product.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => Some(*id),
+            _ => None,
+        });
+        let material = type_id
+            .and_then(|type_id| types.get(&type_id))
+            .and_then(|material| records.get(material));
+        if let Some(material) = material {
+            set_type_materials(product, vec![material.name.clone()]);
+        }
+    }
+}
+
+/// The classes of the family instances revit-ifc looks up a duct or pipe system for
+/// (`BodyExporter.IsDuctCategory`, `IsPipeCategory`).
+const SYSTEM_PART_CLASSES: [&str; 7] = [
+    "DuctAccessory",
+    "DuctFitting",
+    "DuctTerminal",
+    "PipeAccessory",
+    "PipeFitting",
+    "PlumbingFixture",
+    "Sprinkler",
+];
+
+/// Give each family instance the materials its solids are drawn in
+/// ([`crate::native_solid_materials`], RE-550), in place of what its type's map and its
+/// parameters gave. A solid with none has the element's Structural Material, and where that
+/// is unset too it's `<Unnamed>`, as in Revit's exports; the one Revit 2018 export at hand
+/// writes that only for a material of Revit's own, so on a file from before 2024 such a solid
+/// adds nothing. Where revit-ifc would give it the material of its duct or pipe system's
+/// type, which no file at hand has, the element keeps what it had. A curtain wall's mullions
+/// and panels keep their type's or their category's (RE-166, RE-377).
+pub(super) fn attach_solid_materials(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    elements: [&mut Vec<DecodedElement>; 6],
+) {
+    use crate::native_solid_materials as solids;
+    use crate::partition_type_materials::UNNAMED_MATERIAL;
+    let ids: BTreeSet<u64> = elements
+        .iter()
+        .flat_map(|elements| elements.iter())
+        .filter(|element| !CURTAIN_AXES_CLASSES.contains(&element.class.as_str()))
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let found =
+        solids::family_instances(rf, &ids).and_then(|ids| solids::solid_materials(rf, &ids));
+    let Ok(found) = found else {
+        return;
+    };
+    let unset = found
+        .iter()
+        .filter(|(_, found)| found.unset || found.built_in);
+    let unset: BTreeSet<u64> = unset.map(|(id, _)| *id).collect();
+    let (Ok(structural), Ok(in_systems)) = (
+        solids::structural_materials(rf, &unset),
+        solids::a_system_has_a_material(rf),
+    ) else {
+        return;
+    };
+    let records = crate::partition_materials::material_records(rf);
+    for element in elements.into_iter().flatten() {
+        let Some(id) = element.id.map(u64::from) else {
+            continue;
+        };
+        let in_system = in_systems && SYSTEM_PART_CLASSES.contains(&element.class.as_str());
+        if in_system && unset.contains(&id) {
+            continue;
+        }
+        let Some(found) = found.get(&id) else {
+            continue;
+        };
+        let own = structural.get(&id);
+        let unnamed = own.is_none() && (found.built_in || (found.unset && revit_version >= 2024));
+        let mut materials = found.materials.clone();
+        materials.extend(own);
+        let names: Option<Vec<String>> = materials
+            .iter()
+            .map(|id| Some(records.get(id)?.name.clone()))
+            .chain(unnamed.then(|| Some(UNNAMED_MATERIAL.to_string())))
+            .collect();
+        if let Some(names) = names {
+            set_type_materials(element, names);
+        }
+    }
+}
+
+/// Give each run, landing and support of a stair, and each railing, the materials its type
+/// and its parts are drawn in ([`crate::native_stair_materials`],
+/// [`crate::native_railing_materials`], RE-548). One that is unset is `<Unnamed>` from Revit
+/// 2024 on. No export of an older file at hand shows one, and it adds nothing there. A railing
+/// whose parts aren't read has none: a railing type's own data holds no map of them.
+pub(super) fn attach_stair_and_railing_materials(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    products: &mut [DecodedElement],
+) {
+    use crate::partition_type_materials::UNNAMED_MATERIAL;
+    let mut parts: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut railings: BTreeSet<u64> = BTreeSet::new();
+    for element in products.iter() {
+        let Some(id) = element.id.map(u64::from) else {
+            continue;
+        };
+        if element.class == "Railing" {
+            railings.insert(id);
+        } else if STAIR_PART_CLASSES.contains(&element.class.as_str()) {
+            let type_id = element.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => Some(*id),
+                _ => None,
+            });
+            parts.extend(type_id.map(|type_id| (id, u64::from(type_id))));
+        }
+    }
+    let mut found =
+        crate::native_stair_materials::stair_part_materials(rf, &parts).unwrap_or_default();
+    found.extend(
+        crate::native_railing_materials::railing_materials(rf, &railings).unwrap_or_default(),
+    );
+    let records = crate::partition_materials::material_records(rf);
+    for element in products.iter_mut() {
+        let id = element.id.map(u64::from);
+        let names: Option<Vec<String>> = id.and_then(|id| found.get(&id)).and_then(|materials| {
+            materials
+                .iter()
+                .filter(|material| material.is_some() || revit_version >= 2024)
+                .map(|material| match material {
+                    Some(id) => Some(records.get(id)?.name.clone()),
+                    None => Some(UNNAMED_MATERIAL.to_string()),
+                })
+                .collect()
+        });
+        if names.is_some() || element.class == "Railing" {
+            set_type_materials(element, names.unwrap_or_default());
+        }
+    }
+}
+
 /// Give each curtain wall mullion and panel ([`CURTAIN_AXES_CLASSES`]) the
 /// material its type holds ([`crate::partition_curtain_materials`], RE-166),
 /// by name, as Revit's export associates it, in place of what a type map gave
@@ -647,26 +802,12 @@ pub(super) fn attach_rendered_content_materials(
             _ => None,
         })
     };
-    let types: BTreeSet<u64> = products
-        .iter()
-        .filter(|element| {
-            element
-                .fields
-                .iter()
-                .any(|(name, _)| name == TYPE_MATERIAL_FIELD)
-        })
-        .filter_map(type_of)
-        .collect();
+    let types: BTreeSet<u64> = products.iter().filter_map(type_of).collect();
     let Ok(rendered) = crate::native_rendered_content::rendered_content_types(rf, &types) else {
         return;
     };
     for element in products.iter_mut() {
-        if type_of(element).is_some_and(|id| rendered.contains(&id))
-            && element
-                .fields
-                .iter()
-                .any(|(name, _)| name == TYPE_MATERIAL_FIELD)
-        {
+        if type_of(element).is_some_and(|id| rendered.contains(&id)) {
             set_type_materials(element, vec![UNNAMED_MATERIAL.to_string()]);
         }
     }

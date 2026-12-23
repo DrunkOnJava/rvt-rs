@@ -32,6 +32,8 @@ No model here with a Revit export holds a duct accessory or a communication devi
 
 Conduits, which were exported without a type or a `PredefinedType`, are `CONDUITSEGMENT` on all 569 of the three files that have them (19, 20 and 530).
 
+Those are exports by Revit 2024. The reporter's, by Revit 2019 of a file of its own, sets no `PredefinedType` on any MEP element, its 810 cable trays among them ([#2400](https://github.com/DrunkOnJava/rvt-rs/issues/2400#issuecomment-7944088994)). So on a file saved before Revit 2024 rvt-rs leaves it out of a cable tray, a conduit and a flexible duct as well. Their type objects still state it.
+
 ## 3. Their types
 
 A pipe's own record names its type (RE-240). So do a conduit's (`RbsConduitCurve`), a cable tray's (`CableTray`) and a flexible duct's (`RbsFlexDuctCurve`), in the same field, `m_idType`. The type's record tells the system family that Revit puts before the type's name:

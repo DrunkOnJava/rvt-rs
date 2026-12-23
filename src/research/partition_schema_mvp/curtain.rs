@@ -98,7 +98,8 @@ fn data_confirmed_wall(
 /// `IsElementExternal` gives a family instance with no parameter and no type
 /// Function its host's value (CLEANROOM.md source 5; RE-193, RE-269): the
 /// curtain wall's own parameter or type Function, not the value of the property
-/// set parameter that wall's `Pset_CurtainWallCommon` is written from. Nothing
+/// set parameter that wall's `Pset_CurtainWallCommon` is written from. A part of
+/// a roof of sloped glazing is external (RE-571). Nothing
 /// for a part with no curtain wall or a curtain wall with no value; and a part
 /// that names two or more and has none of them as its wall (#1865) takes the
 /// value all of them have, where they have one and agree.
@@ -107,6 +108,13 @@ pub(super) fn attach_curtain_member_is_external(
     walls: &[DecodedElement],
     products: &mut [DecodedElement],
 ) {
+    let glazed_roofs = products
+        .iter()
+        .filter(|element| {
+            let mut fields = element.fields.iter();
+            fields.any(|(name, _)| name == GLAZED_ROOF_FIELD)
+        })
+        .filter_map(|roof| Some((roof.id?, true)));
     let external: BTreeMap<u32, bool> = walls
         .iter()
         .filter(|wall| wall.class == CURTAIN_WALL_CLASS)
@@ -117,6 +125,7 @@ pub(super) fn attach_curtain_member_is_external(
             })?;
             Some((wall.id?, value))
         })
+        .chain(glazed_roofs)
         .collect();
     for part in products.iter_mut() {
         if !CURTAIN_WALL_PART_CLASSES.contains(&part.class.as_str())

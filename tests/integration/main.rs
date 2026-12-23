@@ -9,8 +9,12 @@
 
 #[path = "../arc_wall_corpus.rs"]
 mod arc_wall_corpus;
+#[path = "../assemblies.rs"]
+mod assemblies;
 #[path = "../beam_ends.rs"]
 mod beam_ends;
+#[path = "../beam_levels_before_2024.rs"]
+mod beam_levels_before_2024;
 #[path = "../binary_inventory.rs"]
 mod binary_inventory;
 #[path = "../category_type_phase.rs"]
@@ -35,12 +39,16 @@ mod covering_finish;
 mod curtain_part_materials;
 #[path = "../curtain_wall_doors.rs"]
 mod curtain_wall_doors;
+#[path = "../curtain_wall_openings.rs"]
+mod curtain_wall_openings;
 #[path = "../curtain_walls.rs"]
 mod curtain_walls;
 #[path = "../cut_short_files.rs"]
 mod cut_short_files;
 #[path = "../design_options.rs"]
 mod design_options;
+#[path = "../door_operations.rs"]
+mod door_operations;
 #[path = "../door_overall_sizes.rs"]
 mod door_overall_sizes;
 #[path = "../door_type_global_ids.rs"]
@@ -73,6 +81,8 @@ mod element_provenance_offsets;
 mod element_record_stages;
 #[path = "../element_records_2025.rs"]
 mod element_records_2025;
+#[path = "../elements_that_draw.rs"]
+mod elements_that_draw;
 #[path = "../export_decisions_counts.rs"]
 mod export_decisions_counts;
 #[path = "../family_2014_extrusions.rs"]
@@ -91,6 +101,8 @@ mod fitting_nominal_diameter;
 mod fuzz_regressions;
 #[path = "../gltf_opening_cuts.rs"]
 mod gltf_opening_cuts;
+#[path = "../grids.rs"]
+mod grids;
 #[path = "../history_hardening.rs"]
 mod history_hardening;
 #[path = "../ifc_export_overrides.rs"]
@@ -113,6 +125,8 @@ mod iter_elements_typed;
 mod json_schema_contracts;
 #[path = "../landing_soffits.rs"]
 mod landing_soffits;
+#[path = "../layered_corners.rs"]
+mod layered_corners;
 #[path = "../level_names.rs"]
 mod level_names;
 #[path = "../level_parameters.rs"]
@@ -129,16 +143,24 @@ mod mep_systems;
 mod names_from_id_lists;
 #[path = "../native_current_records.rs"]
 mod native_current_records;
+#[path = "../native_linked_models.rs"]
+mod native_linked_models;
 #[path = "../native_partitions_walk.rs"]
 mod native_partitions_walk;
 #[path = "../native_phases.rs"]
 mod native_phases;
+#[path = "../nested_parts.rs"]
+mod nested_parts;
 #[path = "../old_add_in_data.rs"]
 mod old_add_in_data;
+#[path = "../old_save_revit_class.rs"]
+mod old_save_revit_class;
 #[path = "../old_wall_types.rs"]
 mod old_wall_types;
 #[path = "../opening_cut_limits.rs"]
 mod opening_cut_limits;
+#[path = "../opening_solids.rs"]
+mod opening_solids;
 #[path = "../parameter_diagnostics.rs"]
 mod parameter_diagnostics;
 #[path = "../partition_record_chain.rs"]
@@ -167,6 +189,8 @@ mod re15_geometry_invariants;
 mod re19_door_window_wall_negative;
 #[path = "../reference_values.rs"]
 mod reference_values;
+#[path = "../reinforcing_bars.rs"]
+mod reinforcing_bars;
 #[path = "../reproducible_outputs.rs"]
 mod reproducible_outputs;
 #[path = "../resource_limits_cli.rs"]
@@ -193,6 +217,8 @@ mod rvt_schedule_cli;
 mod samples;
 #[path = "../saved_hermite_recovery.rs"]
 mod saved_hermite_recovery;
+#[path = "../saved_mesh_face_regions.rs"]
+mod saved_mesh_face_regions;
 #[path = "../saved_mesh_limits.rs"]
 mod saved_mesh_limits;
 #[path = "../saved_shared_plane_boundary.rs"]
@@ -205,6 +231,8 @@ mod schema_registry_catalogs;
 mod segment_length;
 #[path = "../serial_number.rs"]
 mod serial_number;
+#[path = "../site_footprints.rs"]
+mod site_footprints;
 #[path = "../site_location.rs"]
 mod site_location;
 #[path = "../site_objects.rs"]
@@ -221,6 +249,8 @@ mod spatial_property_sets;
 mod stairs_before_2024;
 #[path = "../steel_sections.rs"]
 mod steel_sections;
+#[path = "../storeys_without_a_level.rs"]
+mod storeys_without_a_level;
 #[path = "../stream_layout.rs"]
 mod stream_layout;
 #[path = "../support_matrix.rs"]

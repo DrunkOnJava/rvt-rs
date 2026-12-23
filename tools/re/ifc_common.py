@@ -160,6 +160,23 @@ def _in_worker():
     _MESHING["parent"] = os.getppid()
 
 
+def _mesh_body(product):
+    """The shape of the product's one Body representation, or None. IfcOpenShell 0.9.0 on
+    Windows took the walls' Axis for their shape on an export of Revit's and failed on every
+    one (#1839). Where it takes the Body itself, naming it gives the same mesh."""
+    bodies = [
+        rep
+        for rep in (product.Representation.Representations if product.Representation else ())
+        if rep.RepresentationIdentifier == "Body"
+    ]
+    if len(bodies) != 1:
+        return None
+    try:
+        return ifcopenshell.geom.create_shape(_MESHING["settings"], product, bodies[0])
+    except RuntimeError:
+        return None
+
+
 def _mesh_one(part_id):
     """(vertices, faces, lost items) of the part, or the first line of why IfcOpenShell would
     not mesh it. The lost items travel back with the mesh, since a forked worker's globals never
@@ -171,7 +188,9 @@ def _mesh_one(part_id):
     try:
         shape = ifcopenshell.geom.create_shape(_MESHING["settings"], product)
     except RuntimeError as error:
-        return (str(error).strip().splitlines() or [""])[0] or type(error).__name__
+        shape = _mesh_body(product)
+        if shape is None:
+            return (str(error).strip().splitlines() or [""])[0] or type(error).__name__
     return (
         np.array(shape.geometry.verts, dtype=float).reshape(-1, 3),
         np.array(shape.geometry.faces, dtype=int).reshape(-1, 3),

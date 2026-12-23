@@ -12,6 +12,10 @@
 // built once per failed call and never travels far.
 #![allow(clippy::result_large_err)]
 
+#[cfg(feature = "fast-alloc")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 mod args;
 mod bounds;
 mod config;

@@ -277,7 +277,8 @@ pub(super) fn attach_opening_placement_axes(
 /// [`INSTANCE_GEOMETRY`]. On the RE1 models that is the element whose GlobalId Revit
 /// gives the type of every one of 162 family instances; it is the symbol
 /// itself for most, another FamilySymbol (often the instance's id plus one)
-/// for many furniture, fittings, mullions and panels. Revit 2024 and later.
+/// for many furniture, fittings, mullions and panels. Revit 2024 and later; before,
+/// [`attach_original_symbols_before_2024`].
 ///
 /// An instance of an [`OWN_GEOMETRY_SUB_OBJECT_CLASSES`] class whose copies
 /// there all hold both a `GInstance` and a `Geometry` sub-object
@@ -429,6 +430,73 @@ pub(super) fn attach_original_symbols<const N: usize>(
                     },
                 ));
             }
+        }
+    }
+}
+
+/// [`attach_original_symbols`] on Revit 2015 to 2023, from what each family instance's own
+/// record names ([`crate::native_instance_types::original_symbols`], RE-545).
+///
+/// Revit's exporters up to 2021 give the first type object they write of a type, that of its
+/// lowest ElementId, the type's own GlobalId and make up the others'. There the first takes
+/// the type in place of its symbol. Where another group is drawn by the type itself, it takes
+/// that symbol, so that no two have one GlobalId. A door's or window's type is made from its
+/// symbol on every release. Those exporters give a beam no type of its own.
+pub(super) fn attach_original_symbols_before_2024<const N: usize>(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    groups: [&mut Vec<DecodedElement>; N],
+) {
+    let ids: BTreeSet<u64> = groups
+        .iter()
+        .flat_map(|elements| elements.iter())
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let Ok(drawn_by) = crate::native_instance_types::original_symbols(rf, &ids) else {
+        return;
+    };
+    let of_element = |element: &DecodedElement| {
+        let mut drawn = *drawn_by.get(&u64::from(element.id?))?;
+        drawn.own_shape &= revit_version > 2021 || element.class != "StructuralFraming";
+        Some(drawn)
+    };
+    // Each type's first instance and the symbol that draws it.
+    let mut first: BTreeMap<(String, u64), (u32, u64)> = BTreeMap::new();
+    if revit_version <= 2021 {
+        for element in groups.iter().flat_map(|elements| elements.iter()) {
+            let (Some(id), Some(drawn)) = (element.id, of_element(element)) else {
+                continue;
+            };
+            if drawn.own_shape || matches!(element.class.as_str(), "Door" | "Window") {
+                continue;
+            }
+            let lowest = first
+                .entry((element.class.clone(), drawn.master))
+                .or_insert((id, drawn.symbol));
+            if id < lowest.0 {
+                *lowest = (id, drawn.symbol);
+            }
+        }
+    }
+    for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
+        let Some(drawn) = of_element(&*element) else {
+            continue;
+        };
+        let symbol = match first.get(&(element.class.clone(), drawn.master)) {
+            Some((_, of_first)) if drawn.symbol == *of_first => drawn.master,
+            Some((_, of_first)) if drawn.symbol == drawn.master => *of_first,
+            _ => drawn.symbol,
+        };
+        let id = if drawn.own_shape {
+            Some(INSTANCE_GEOMETRY)
+        } else {
+            u32::try_from(symbol).ok()
+        };
+        if let Some(id) = id {
+            element.fields.push((
+                ORIGINAL_SYMBOL_FIELD.into(),
+                InstanceField::ElementId { tag: 0, id },
+            ));
         }
     }
 }
@@ -828,7 +896,9 @@ pub(super) fn attach_cut_loop_sizes(
         drawn_by,
         hosts,
         solids,
+        symbol_solids,
         flips,
+        transforms: placed_at,
         ..
     }) = crate::native_symbol_cuts::instance_cuts_and_symbols(rf, &every_id)
     else {
@@ -875,9 +945,11 @@ pub(super) fn attach_cut_loop_sizes(
     }
     // RE-225: a door or window set in a wall whose symbol cuts a solid and
     // no loop carries the solid's extents, which Revit's export cuts its
-    // opening to (the BIM4LCA office's windows).
+    // opening to (the BIM4LCA office's windows). RE-558: the opening is that
+    // solid itself, placed by the instance's own transform.
+    let mut opening_solids = BTreeMap::new();
     for element in elements.iter_mut() {
-        let Some(id) = element.id.map(u64::from) else {
+        let Some((short_id, id)) = element.id.map(|id| (id, u64::from(id))) else {
             continue;
         };
         let in_wall = hosts
@@ -887,6 +959,12 @@ pub(super) fn attach_cut_loop_sizes(
         let Some(solid) = solids.get(&id).filter(|_| in_wall) else {
             continue;
         };
+        let cut = drawn_by
+            .get(&id)
+            .and_then(|symbol| symbol_solids.get(symbol));
+        if let Some((cut, transform)) = cut.zip(placed_at.get(&id)) {
+            opening_solids.insert(short_id, cut.placed(transform));
+        }
         for (name, value) in
             CUT_SOLID_SIZE_FIELDS
                 .iter()
@@ -897,6 +975,7 @@ pub(super) fn attach_cut_loop_sizes(
                 .push(((*name).into(), InstanceField::Float { value, size: 8 }));
         }
     }
+    rf.remember_opening_solids(opening_solids);
     for element in elements.iter_mut() {
         let Some(cut) = element.id.and_then(|id| loops.get(&u64::from(id))) else {
             continue;

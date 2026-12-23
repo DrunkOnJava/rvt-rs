@@ -85,6 +85,7 @@ pub mod camera;
 pub mod category_map;
 pub mod clipping;
 pub mod compare;
+mod door_operations;
 pub mod element_diff;
 pub mod element_meshes;
 pub mod element_provenance;
@@ -97,14 +98,20 @@ pub mod family_extrusions;
 mod family_revolutions;
 pub mod from_decoded;
 pub mod gltf;
+mod grids;
+mod left_out;
 mod mesh_beam_ends;
 mod mesh_volume;
 mod mesh_wall_ends;
 mod mesh_wall_quantities;
 mod multistory_stairs;
+mod nested_parts;
+mod opening_solids;
 mod opening_voids;
 pub mod pbr;
 mod ramp_flights;
+mod reinforcing_bars;
+mod repeated_meshes;
 pub mod revit_property_sets;
 pub mod revit_set_placement;
 pub mod saved_meshes;
@@ -112,6 +119,7 @@ pub mod scene_graph;
 pub mod schedule_csv;
 pub mod share;
 pub mod sheet;
+pub mod site_footprints;
 pub mod standard_property_sets;
 pub mod step_writer;
 mod storey_properties;
@@ -237,6 +245,11 @@ pub struct IfcModel {
     /// entry gets an opening the shape of its own body.
     #[serde(default)]
     pub opening_cuts: std::collections::BTreeMap<usize, entities::OpeningCut>,
+    /// The solid a door's or window's family cuts out of its wall, by index into `entities` of
+    /// the door or window and in its frame: its opening's body in the IFC, in place of the box of
+    /// `opening_cuts` (RE-558). The glTF export still cuts the box.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub opening_solids: std::collections::BTreeMap<usize, entities::SolidShape>,
     /// Further pieces of an element of separate loops that the STEP writer
     /// puts in their element's body, one item per piece, rather than
     /// writing each as an element of its own (#823), by index into
@@ -291,17 +304,23 @@ pub struct IfcModel {
     /// `Qto_RampFlightBaseQuantities.Width`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub ramp_flight_widths: std::collections::BTreeMap<usize, f64>,
-    /// For a door, window or light fixture drawn from its saved graphics whose
-    /// parts are of see-through and other materials, by index in `entities`:
-    /// each part's triangles in the order its body holds them, and the model
-    /// material its render style names (#2112). The glTF writer draws each part
-    /// in that material.
+    /// For a saved body drawn from its saved graphics whose parts name
+    /// materials, by index in `entities`: each part's triangles in the order
+    /// its body holds them, and the model material its render style names
+    /// (#2112, #2426 option 2). A door, window or light fixture's see-through
+    /// parts on 2024, and every part of any kind of element on 2019 and 2020,
+    /// are drawn in that material by the glTF writer.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub part_materials: std::collections::BTreeMap<usize, Vec<PartRun>>,
     /// The site's latitude, longitude and turn for `IfcSite`, set only when the
     /// export asks for the site (`ExportOptions::site`, RE-505).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_reference: Option<SiteReference>,
+    /// The site model lines of each element, by index into `entities`, one
+    /// group per style (#2424). Written only when the export asks for site
+    /// lines (`ExportOptions::site_lines`); empty otherwise.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub site_footprints: std::collections::BTreeMap<usize, Vec<entities::SiteFootprint>>,
 }
 
 /// A site as the IFC export writes it, in the form Revit's export writes it
@@ -384,17 +403,18 @@ pub struct LayerBand {
     pub transparency: f64,
 }
 
-/// One saved part's triangles in a door's, window's or light fixture's body,
-/// and, for a see-through part, the material its render style names (#2112).
+/// One saved part's triangles in a body, and the material its render style
+/// names (#2112, #2426 option 2).
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub struct PartRun {
     /// How many of the body's triangles, in order, the part holds.
     pub triangles: usize,
-    /// Its material, by index in `IfcModel::materials`, where the part is
-    /// see-through and the model holds a material of its render style's name
-    /// with its colour read; `None` for an opaque part or where the model holds
-    /// none, and the part takes the element's material.
+    /// Its material, by index in `IfcModel::materials`, where the model holds
+    /// a material of its render style's name with its colour read, and the part
+    /// takes it: every such part on 2019 and 2020 (#2426 option 2), a
+    /// see-through part only on 2024 (#2112). `None` where the style names none
+    /// and the part takes the element's material.
     pub material_index: Option<usize>,
 }
 
@@ -1095,8 +1115,7 @@ pub struct ExportedModelDiagnostics {
     /// The steps of the walls' native records that name a rectangular wall
     /// opening, a fire hose cabinet, a door in a second wall or a curtain
     /// wall and write no opening for it, by why (RE-321, RE-338):
-    /// `curtain_wall_within_half_foot_of_wall_end`,
-    /// `curtain_wall_box_beside_another_wall`,
+    /// `curtain_wall_line_not_read`, `curtain_wall_outline_not_a_rectangle`, `curtain_wall_in_a_wall_drawn_from_its_mesh`,
     /// `door_second_wall_parallel_to_door_wall` and the others of
     /// `docs/export-diagnostics.md`. Empty when every step is written or the
     /// export has no geometry.
@@ -1382,6 +1401,7 @@ impl Exporter for PlaceholderExporter {
             type_entity_sets: Default::default(),
             material_constituent_sets: Vec::new(),
             opening_cuts: Default::default(),
+            opening_solids: Default::default(),
             body_pieces: Default::default(),
             storey_properties: Default::default(),
             filler_sizes: Default::default(),
@@ -1393,6 +1413,7 @@ impl Exporter for PlaceholderExporter {
             ramp_flight_widths: Default::default(),
             part_materials: Default::default(),
             site_reference: None,
+            site_footprints: Default::default(),
         })
     }
 }
@@ -1867,11 +1888,21 @@ fn export_rvt_doc_reporting(
         no_building_story,
     );
     put_parts_with_their_wholes(&mut entities);
-    // B63: a room's furniture, fixtures and equipment are contained in its
-    // space, which needs both on their storeys.
-    export_content::contain_in_spaces(&mut entities);
+    // B63: the family instances in a room are contained in its space (RE-551).
+    export_content::contain_in_spaces(&mut entities, &record_handoffs);
     // B54: a family instance's connectors are ports, joined or not.
     attach_family_instance_ports(rf, &mut entities, &element_type_ids, &carrier_joins);
+    // RE-541: the zones that group its spaces.
+    attach_zones(rf, &mut entities);
+    // RE-543: each reinforcing bar along its own line, and the groups that hold them.
+    let revit_version = rf.basic_file_info().ok().map(|info| info.version);
+    let bars = reinforcing_bars::attach(
+        rf,
+        &mut entities,
+        &building_storeys,
+        &mut materials,
+        revit_version,
+    );
     // #824: the openings a face-hosted door's or window's symbol cuts in the
     // element whose face hosts it.
     attach_hosted_cut_openings(rf, &mut entities);
@@ -1887,12 +1918,15 @@ fn export_rvt_doc_reporting(
         None => Default::default(),
     };
 
-    if !policy.include_geometry {
+    if policy.include_geometry {
+        // RE-539: the grid lines that cross each storey.
+        grids::attach(rf, &mut entities, &building_storeys, revit_version);
+    } else {
         export_content::strip_building_element_geometry(&mut entities);
     }
 
     let recovered_units = recover_project_units(rf);
-    let global_ids = revit_model_global_ids(
+    let mut global_ids = revit_model_global_ids(
         rf,
         &entities,
         &building_storeys,
@@ -1900,6 +1934,7 @@ fn export_rvt_doc_reporting(
         &element_original_symbols,
         &element_flips,
     );
+    reinforcing_bars::give_global_ids(rf, &bars, &mut global_ids);
     let (material_layer_sets, material_layer_usages) =
         material_layer_sets_from_layers(&mut entities, &element_layers, &mut materials);
     let mut material_constituent_sets =
@@ -1917,6 +1952,8 @@ fn export_rvt_doc_reporting(
     let opening_cuts = early_opening_cuts
         .unwrap_or_else(|| opening_cuts_through_hosts(&entities, &record_handoffs));
     let filler_sizes = filler_sizes_from_handoffs(&record_handoffs);
+    // RE-542: which way each door opens.
+    door_operations::attach(rf, &mut entities, &filler_sizes);
     let mut wall_end_reads_unmarked = std::collections::BTreeMap::<String, usize>::new();
     for property in record_handoffs.values().flatten() {
         if let (export_content::WALL_END_NOT_MARKED_PROPERTY, entities::PropertyValue::Text(why)) =
@@ -1963,6 +2000,7 @@ fn export_rvt_doc_reporting(
         type_entity_sets,
         material_constituent_sets,
         opening_cuts,
+        opening_solids: Default::default(),
         body_pieces,
         storey_properties,
         filler_sizes,
@@ -1974,6 +2012,7 @@ fn export_rvt_doc_reporting(
         ramp_flight_widths,
         part_materials: Default::default(),
         site_reference: None,
+        site_footprints: Default::default(),
     })
 }
 
@@ -2507,6 +2546,7 @@ fn material_constituent_sets_from_types(
     let mut set_of: std::collections::BTreeMap<Vec<usize>, usize> = Default::default();
     for (entity_index, entity) in entities.iter().enumerate() {
         let entities::IfcEntity::BuildingElement {
+            ifc_type,
             type_guid,
             material_index: None,
             material_layer_set_index: None,
@@ -2523,6 +2563,12 @@ fn material_constituent_sets_from_types(
         else {
             continue;
         };
+        // RE-550: revit-ifc gives a covering one material, its first solid's, or none where
+        // that has none. Which solid is the first isn't read, so one of several gets none.
+        let unnamed = |name: &String| name == crate::partition_type_materials::UNNAMED_MATERIAL;
+        if ifc_type == "IFCCOVERING" && (names.len() != 1 || names.iter().any(unnamed)) {
+            continue;
+        }
         let mut sorted: Vec<&String> = names.iter().collect();
         sorted.sort();
         sorted.dedup();
@@ -2851,6 +2897,18 @@ fn material_layer_sets_from_layers(
     (sets, usages)
 }
 
+/// The GlobalId each element of `rf` stores in its own parameters (RE-540), empty on a
+/// release whose parameters aren't read.
+fn stored_element_global_ids(rf: &mut crate::RevitFile) -> std::collections::BTreeMap<u32, String> {
+    let (Ok(release), Ok(records)) = (rf.layout_release(), crate::elem_table::parse_records(rf))
+    else {
+        return Default::default();
+    };
+    let declared = crate::elem_table::declared_ids(&records);
+    crate::partition_ifc_export_overrides::scan_element_global_ids(rf, release, &declared)
+        .unwrap_or_default()
+}
+
 /// Revit's own GlobalIds (RE-48): for each building element whose `Tag`
 /// is an ElementId the file gives one to, by entity index, and for each
 /// storey whose name is exactly one Level's (Revit keeps Level names
@@ -2933,31 +2991,57 @@ fn revit_model_global_ids(
     if ids.is_empty() {
         return out;
     }
-    let mut seen = std::collections::BTreeSet::new();
+    let mut first: std::collections::BTreeMap<u32, usize> = Default::default();
+    // Revit's exporter reads no stored GlobalId of a curtain wall.
+    let mut curtain_walls: std::collections::BTreeSet<u32> = Default::default();
     for (index, entity) in entities.iter().enumerate() {
-        let entities::IfcEntity::BuildingElement {
-            type_guid: Some(tag),
-            ..
-        } = entity
-        else {
-            continue;
+        let id = match entity {
+            entities::IfcEntity::BuildingElement {
+                type_guid: Some(tag),
+                ifc_type,
+                ..
+            } => match tag.parse::<u32>() {
+                // RE-543: a bar's is made from its element's, which its group may have.
+                Ok(_) if ifc_type == "IFCREINFORCINGBAR" => continue,
+                Ok(id) => {
+                    if ifc_type == "IFCCURTAINWALL" {
+                        curtain_walls.insert(id);
+                    }
+                    id
+                }
+                Err(_) => continue,
+            },
+            // RE-538, RE-541, RE-543: a system's, zone's or group's GlobalId is its own
+            // element's.
+            entities::IfcEntity::DistributionSystem { id, .. }
+            | entities::IfcEntity::Zone { id, .. }
+            | entities::IfcEntity::Group { id, .. } => *id,
+            _ => continue,
         };
-        let Ok(id) = tag.parse::<u32>() else {
-            continue;
-        };
-        if !seen.insert(id) {
-            continue;
-        }
-        if let Some(global_id) = ids.get(&id) {
-            out.elements.insert(index, global_id.clone());
-        }
+        first.entry(id).or_insert(index);
     }
-    // RE-538: a system's GlobalId is its own element's.
-    for (index, entity) in entities.iter().enumerate() {
-        if let entities::IfcEntity::DistributionSystem { id, .. } = entity {
-            if let Some(global_id) = ids.get(id).filter(|_| seen.insert(*id)) {
-                out.elements.insert(index, global_id.clone());
-            }
+    // RE-540: an element that stores a GlobalId has that one, unless an element of a
+    // lower id has it: a pipe that is split keeps its parent's in both halves. One whose
+    // own is taken that way has none here, and the writer derives it. Nor does a stored
+    // one stand where the project, a storey or a type has it.
+    let own_ids = stored_element_global_ids(rf);
+    let types = element_type_ids.values().filter_map(|id| ids.get(id));
+    let above = [&out.project, &out.building, &out.site];
+    let reserved: std::collections::BTreeSet<String> = types
+        .chain(out.storeys.values())
+        .chain(above.into_iter().flatten())
+        .cloned()
+        .collect();
+    let mut taken: std::collections::BTreeSet<&str> = Default::default();
+    for (id, index) in &first {
+        let free = |global_id: &&String| !taken.contains(global_id.as_str());
+        let stored = own_ids
+            .get(id)
+            .filter(|own| !curtain_walls.contains(id) && !reserved.contains(*own))
+            .filter(free);
+        if let Some(global_id) = stored.or_else(|| ids.get(id).filter(free)) {
+            taken.insert(global_id);
+            out.elements.insert(*index, global_id.clone());
         }
     }
     for type_id in element_type_ids.values() {
@@ -2970,6 +3054,8 @@ fn revit_model_global_ids(
     // (B72). An instance that uses its own geometry has no original symbol;
     // its type, a door's too, is a sub-element of it (`InstanceAsType`).
     let mut doors_and_windows: std::collections::BTreeSet<u32> = Default::default();
+    // RE-545: a family written as a covering, a stair or a slab keeps its one type.
+    let mut of_one_type: std::collections::BTreeSet<u32> = Default::default();
     // The doors and windows set in a host: RE-167 says only that a door with
     // no host is not flipped.
     let mut hosted: std::collections::BTreeSet<u32> = Default::default();
@@ -2983,6 +3069,11 @@ fn revit_model_global_ids(
         else {
             continue;
         };
+        if revit_version < 2024
+            && matches!(ifc_type.as_str(), "IFCCOVERING" | "IFCSTAIR" | "IFCSLAB")
+        {
+            of_one_type.extend(tag.parse::<u32>());
+        }
         if ifc_type != "IFCDOOR" && ifc_type != "IFCWINDOW" {
             continue;
         }
@@ -2994,6 +3085,9 @@ fn revit_model_global_ids(
         }
     }
     for (element, original) in element_original_symbols {
+        if of_one_type.contains(element) {
+            continue;
+        }
         if *original == crate::partition_schema_mvp::INSTANCE_GEOMETRY {
             if let Some(global_id) = ids.get(element).and_then(|own| {
                 crate::revit_global_ids::sub_element_global_id(own, INSTANCE_AS_TYPE)
@@ -3005,7 +3099,19 @@ fn revit_model_global_ids(
         let Some(global_id) = ids.get(original) else {
             continue;
         };
-        if doors_and_windows.contains(element) {
+        if doors_and_windows.contains(element) && revit_version < 2024 {
+            // RE-545: before 2024 the symbol that draws a door or window is of one side
+            // already. Up to 2021 its type is a sub-element of it. Revit 2022's and 2023's
+            // exporters don't agree on theirs, so its GlobalId is one of rvt-rs's own.
+            let style = if revit_version <= 2021 {
+                crate::revit_global_ids::sub_element_global_id(global_id, DOOR_STYLE)
+            } else {
+                let key = format!("rvt-rs: the type drawn by {global_id}");
+                Some(crate::revit_global_ids::hashed_global_id(&key))
+            };
+            out.element_types
+                .extend(style.map(|style| (*element, style)));
+        } else if doors_and_windows.contains(element) {
             // A hosted door whose flip was not read (its host's frame or its
             // facing) gets no Revit GlobalId for its type rather than one
             // hashed with a guessed flip; the writer derives one (#1947).
@@ -3028,6 +3134,12 @@ fn revit_model_global_ids(
 /// revit-ifc's sub-element index for a family instance written as its own
 /// type (`IFCFamilyInstanceSubElements.InstanceAsType`).
 const INSTANCE_AS_TYPE: u16 = 2048;
+
+/// revit-ifc's sub-element index for the type of a door or window
+/// (`IFCDoorSubElements.DoorStyle`, `IFCWindowSubElements.WindowStyle`), up to its 22.5
+/// and in its 23.1. Its 22.6 and 23.2.3 hash the type's GlobalId, as later ones do
+/// (`door_type_global_id`).
+const DOOR_STYLE: u16 = 21;
 
 /// How far, in feet, a cut solid's corner may lie from its plan footprint's
 /// and its ends from the host's faces (#824).
@@ -3387,23 +3499,27 @@ fn attach_family_instance_ports(
     // RE-526: a conduit or cable tray joined to equipment at a connector with a port.
     for join in carrier_joins {
         let ((element, id, index), (_, other, other_index)) = (join.carrier, join.equipment);
-        let ported = read
-            .instances
-            .get(&u64::from(other))
-            .is_some_and(|ports| ports.iter().any(|port| port.index == other_index));
-        if !ported {
+        let ported = |id: u32, index: u32| {
+            read.instances
+                .get(&u64::from(id))
+                .is_some_and(|ports| ports.iter().any(|port| port.index == index))
+        };
+        if !ported(other, other_index) {
             continue;
         }
-        entities.push(entities::IfcEntity::Port {
-            element,
-            id,
-            index,
-            predefined_type: Some(crate::native_connectors::CABLE_CARRIER_PORT.to_string()),
-            flow_direction: Some("SOURCEANDSINK".to_string()),
-            location_feet: None,
-            direction: None,
-            system_type: Some(crate::native_connectors::CABLE_CARRIER_SYSTEM.to_string()),
-        });
+        // A fitting is an instance, whose ports are written above.
+        if !ported(id, index) {
+            entities.push(entities::IfcEntity::Port {
+                element,
+                id,
+                index,
+                predefined_type: Some(crate::native_connectors::CABLE_CARRIER_PORT.to_string()),
+                flow_direction: Some("SOURCEANDSINK".to_string()),
+                location_feet: None,
+                direction: None,
+                system_type: Some(crate::native_connectors::CABLE_CARRIER_SYSTEM.to_string()),
+            });
+        }
         let mut ends = [join.carrier, join.equipment];
         ends.sort();
         let [(a, a_id, a_index), (b, b_id, b_index)] = ends;
@@ -3420,6 +3536,47 @@ fn attach_family_instance_ports(
     apply_partner_directions(entities, &segments);
     apply_partner_systems(entities);
     write_distribution_systems(entities, &read.systems);
+}
+
+/// Write each HVAC zone that holds an exported space (RE-541). A file with no MEP space
+/// has no zone to look for.
+fn attach_zones(rf: &mut crate::RevitFile, entities: &mut Vec<entities::IfcEntity>) {
+    let is_mep_space = |set: &entities::PropertySet| {
+        set.properties.iter().any(|property| {
+            property.name == export_content::SPACE_KIND_PROPERTY
+                && matches!(&property.value, entities::PropertyValue::Text(kind)
+                    if kind == export_content::SPACE_KIND_MEP_SPACE)
+        })
+    };
+    let spaces: std::collections::BTreeMap<u64, usize> = entities
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entity)| match entity {
+            entities::IfcEntity::BuildingElement {
+                type_guid: Some(tag),
+                property_set: Some(set),
+                ..
+            } if is_mep_space(set) => Some((tag.parse().ok()?, index)),
+            _ => None,
+        })
+        .collect();
+    if spaces.is_empty() {
+        return;
+    }
+    for (id, zone) in crate::native_zones::zones(rf).unwrap_or_default() {
+        let members: Vec<usize> = zone
+            .spaces
+            .iter()
+            .filter_map(|space| spaces.get(space).copied())
+            .collect();
+        if let (Ok(id), false) = (u32::try_from(id), members.is_empty()) {
+            entities.push(entities::IfcEntity::Zone {
+                id,
+                name: zone.name,
+                spaces: members,
+            });
+        }
+    }
 }
 
 /// Write each of `systems` that has an exported member as Revit's IFC4 exports do
@@ -6541,15 +6698,22 @@ fn production_walker_stats(
     stats
 }
 
-/// Each element's type name, the `Reference` in any of its `Pset_` sets, by
-/// its index in `model.entities`: what an opening of the element's own
+/// Each element's type name, the `Reference` in any of its `Pset_` sets or what an element
+/// left out had there, by its index in `model.entities`: what an opening of the element's own
 /// geometry (a floor's sketch void, a face-hosted cut) carries as its
 /// `Pset_OpeningElementCommon.Reference` and
 /// `Pset_EnvironmentalImpactIndicators.Reference`, as Revit's export writes
 /// them (RE-237, RE-382).
 pub(crate) fn host_references(model: &IfcModel) -> std::collections::HashMap<usize, String> {
     let mut out = std::collections::HashMap::new();
-    for entity in &model.entities {
+    for (index, entity) in model.entities.iter().enumerate() {
+        if let entities::IfcEntity::LeftOut {
+            reference: Some(reference),
+            ..
+        } = entity
+        {
+            out.insert(index, reference.clone());
+        }
         let entities::IfcEntity::ElementPropertySet { element, set } = entity else {
             continue;
         };
@@ -6642,6 +6806,12 @@ fn pset_property_value_count(model: &IfcModel) -> usize {
             } if members.iter().any(|member| is_written_element(*member)) => {
                 usize::from(object_type.is_some() || name.is_some())
             }
+            // RE-541: a zone's `Reference`, `IsExternal` and air-side `Name`.
+            entities::IfcEntity::Zone { spaces, .. }
+                if spaces.iter().any(|space| is_written_element(*space)) =>
+            {
+                3
+            }
             _ => 0,
         })
         .sum();
@@ -6671,7 +6841,11 @@ fn pset_property_value_count(model: &IfcModel) -> usize {
         .entities
         .iter()
         .map(|entity| match entity {
-            entities::IfcEntity::WallCutOpening { reference_from, .. } => {
+            entities::IfcEntity::WallCutOpening {
+                reference_from,
+                outline_feet,
+                ..
+            } if outline_feet.len() >= 3 => {
                 2 * usize::from(references.contains_key(reference_from))
                     + cutter_values.get(reference_from).copied().unwrap_or(0)
             }

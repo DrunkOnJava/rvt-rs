@@ -316,6 +316,8 @@ enum ElementTail {
     /// `Tag, NumberOfRisers, NumberOfTreads, RiserHeight,
     /// TreadLength, PredefinedType` — `IfcStairFlight`. Arity 13.
     StairFlight,
+    /// `Tag, AssemblyPlace, PredefinedType` — `IfcElementAssembly`. Arity 10.
+    Assembly,
 }
 
 /// Which tail an emitted STEP entity name takes.
@@ -338,6 +340,7 @@ fn element_tail_for(ifc_upper: &str) -> ElementTail {
         "IFCSPACE" => ElementTail::Space,
         "IFCREINFORCINGBAR" => ElementTail::ReinforcingBar,
         "IFCSTAIRFLIGHT" => ElementTail::StairFlight,
+        "IFCELEMENTASSEMBLY" => ElementTail::Assembly,
         _ => ElementTail::TagPredefined,
     }
 }
@@ -422,6 +425,8 @@ pub(super) fn type_entity_for(
     let tail = match ifc_upper {
         "IFCDOOR" | "IFCWINDOW" => format!("{pt},.NOTDEFINED.,$,$"),
         "IFCFURNITURE" => format!(".NOTDEFINED.,{pt}"),
+        // RE-543: Revit's exports set none of a bar type's sizes.
+        "IFCREINFORCINGBAR" => format!("{pt},$,$,$,$,$,$"),
         // #763: a family instance written as a space; `LongName` follows.
         "IFCSPACE" => format!("{pt},$"),
         "IFCWALL"
@@ -671,9 +676,12 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
                     }
                 }
                 groups.push(TypeObject {
-                    // #763: Revit names a family instance's `IfcSpaceType`
-                    // after its type alone.
-                    name: if entity_name == "IFCSPACETYPE" {
+                    // #763, RE-543: Revit names a family instance's `IfcSpaceType`
+                    // and a bar's type after its type alone.
+                    name: if matches!(
+                        entity_name.as_str(),
+                        "IFCSPACETYPE" | "IFCREINFORCINGBARTYPE"
+                    ) {
                         type_name
                     } else {
                         format!("{family}:{type_name}")
@@ -692,6 +700,26 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
                     global_id,
                     first_element: element_id,
                 });
+            }
+        }
+    }
+    // RE-542: a door type opens the way its doors do, where that is one way.
+    let door_operations: HashMap<usize, &str> = model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::DoorOperations { operations } => Some(operations),
+            _ => None,
+        })
+        .flatten()
+        .map(|(index, operation)| (*index, operation.as_str()))
+        .collect();
+    for group in &mut groups {
+        let mut said = group.elements.iter().map(|door| door_operations.get(door));
+        let first = said.next().flatten();
+        if group.entity == "IFCDOORTYPE" && said.all(|other| other == first) {
+            if let Some(operation) = first.and_then(|operation| step_enum_token(operation)) {
+                group.tail = format!(".{}.,.{operation}.,$,$", group.predefined);
             }
         }
     }
@@ -844,6 +872,7 @@ fn revit_ifc_type_entity_name(step_name: &str) -> Option<&'static str> {
         "IFCVALVETYPE" => "IfcValveType",
         "IFCSOLARDEVICETYPE" => "IfcSolarDeviceType",
         "IFCTRANSPORTELEMENTTYPE" => "IfcTransportElementType",
+        "IFCREINFORCINGBARTYPE" => "IfcReinforcingBarType",
         "IFCGEOGRAPHICELEMENTTYPE" => "IfcGeographicElementType",
         "IFCSPACETYPE" => "IfcSpaceType",
         _ => return None,
@@ -892,6 +921,8 @@ fn element_attribute_tail(
         ElementTail::Space => format!("{long_name_quoted},.ELEMENT.,{pt},$"),
         ElementTail::ReinforcingBar => format!("{tag_quoted},$,$,$,$,{pt},$"),
         ElementTail::StairFlight => format!("{tag_quoted},$,$,$,$,{pt}"),
+        // Revit's exports leave where it is put together open (RE-537).
+        ElementTail::Assembly => format!("{tag_quoted},.NOTDEFINED.,{pt}"),
     }
 }
 
@@ -975,7 +1006,7 @@ fn solid_kind(shape: &SolidShape) -> &'static str {
         | SolidShape::RevolvedArea { .. }
         | SolidShape::PlacedRevolvedArea { .. }
         | SolidShape::PlacedExtrusion { .. } => "SweptSolid",
-        SolidShape::SweptPath { .. } => "AdvancedSweptSolid",
+        SolidShape::SweptPath { .. } | SolidShape::SweptDisk { .. } => "AdvancedSweptSolid",
         SolidShape::FacetedBrep { .. } => "Brep",
         SolidShape::TriangulatedFaceSet { .. } => "Tessellation",
         SolidShape::BooleanResult { .. } => "CSG",
@@ -1492,7 +1523,6 @@ impl StepWriter<'_> {
         points: &[(f64, f64)],
         segments: &[super::entities::CurveSegment],
     ) -> usize {
-        use super::entities::CurveSegment;
         let coords = points
             .iter()
             .map(|(x, y)| format!("({:.6},{:.6})", x * 0.3048, y * 0.3048))
@@ -1500,6 +1530,72 @@ impl StepWriter<'_> {
             .join(",");
         let list_id = self.id();
         self.emit_entity(list_id, format!("IFCCARTESIANPOINTLIST2D(({coords}))"));
+        self.emit_segments(list_id, segments)
+    }
+
+    /// Emit the `FootPrint` representation of a site element's lines (#2424): an
+    /// `IfcGeometricSet` of `IfcIndexedPolyCurve`s per colour, each with an
+    /// `IfcStyledItem` and an `IfcCurveStyle` carrying its RGB colour.
+    /// Returns the representation's id, or `None` where there is no curve.
+    fn emit_site_footprint(
+        &mut self,
+        geom_ctx: usize,
+        footprints: &[super::entities::SiteFootprint],
+    ) -> Option<usize> {
+        let mut sets = Vec::with_capacity(footprints.len());
+        for footprint in footprints {
+            let mut items = Vec::with_capacity(footprint.curves.len());
+            for curve in &footprint.curves {
+                items.push(self.emit_indexed_poly_curve(&curve.points, &curve.segments));
+            }
+            if items.is_empty() {
+                continue;
+            }
+            let items = items
+                .iter()
+                .map(|id| format!("#{id}"))
+                .collect::<Vec<_>>()
+                .join(",");
+            let set = self.id();
+            self.emit_entity(set, format!("IFCGEOMETRICSET(({items}))"));
+            let [r, g, b] = footprint.rgb;
+            let colour = self.id();
+            self.emit_entity(
+                colour,
+                format!(
+                    "IFCCOLOURRGB($,{:.6},{:.6},{:.6})",
+                    r as f64 / 255.0,
+                    g as f64 / 255.0,
+                    b as f64 / 255.0
+                ),
+            );
+            let curve_style = self.id();
+            self.emit_entity(curve_style, format!("IFCCURVESTYLE($,$,$,#{colour},$)"));
+            let styled = self.id();
+            self.emit_entity(styled, format!("IFCSTYLEDITEM(#{set},(#{curve_style}),$)"));
+            sets.push(format!("#{set}"));
+        }
+        if sets.is_empty() {
+            return None;
+        }
+        let rep = self.id();
+        self.emit_entity(
+            rep,
+            format!(
+                "IFCSHAPEREPRESENTATION(#{geom_ctx},'FootPrint','GeometricSet',({}))",
+                sets.join(",")
+            ),
+        );
+        Some(rep)
+    }
+
+    /// Emit an `IFCINDEXEDPOLYCURVE` over the points of `list_id`. Returns its entity id.
+    fn emit_segments(
+        &mut self,
+        list_id: usize,
+        segments: &[super::entities::CurveSegment],
+    ) -> usize {
+        use super::entities::CurveSegment;
         // IFC indices count from 1.
         let index = |i: usize| (i + 1).to_string();
         let segments = segments
@@ -1621,6 +1717,117 @@ impl StepWriter<'_> {
                 (vec![id], kind)
             }
         }
+    }
+
+    /// The `Body` representation of `shape`.
+    fn emit_solid_body(
+        &mut self,
+        shape: &SolidShape,
+        solid_position: usize,
+        z_axis: usize,
+        geom_ctx: usize,
+    ) -> usize {
+        let (solid_ids, rep_type) = self.emit_solid_items(shape, solid_position, z_axis);
+        let items = solid_ids
+            .iter()
+            .map(|id| format!("#{id}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let body = self.id();
+        self.emit_entity(
+            body,
+            format!("IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','{rep_type}',({items}))"),
+        );
+        body
+    }
+
+    /// The `Body` representation of an element whose body is the representation map `map`, where
+    /// its own placement puts it. `unmoved` is the operator that moves nothing, one for all.
+    fn emit_mapped_body(
+        &mut self,
+        map: usize,
+        unmoved: &mut Option<usize>,
+        geom_ctx: usize,
+    ) -> usize {
+        let operator = *unmoved.get_or_insert_with(|| {
+            let origin = self.id();
+            self.emit_entity(origin, "IFCCARTESIANPOINT((0.,0.,0.))");
+            let operator = self.id();
+            self.emit_entity(
+                operator,
+                format!("IFCCARTESIANTRANSFORMATIONOPERATOR3D($,$,#{origin},1.,$)"),
+            );
+            operator
+        });
+        let item = self.id();
+        self.emit_entity(item, format!("IFCMAPPEDITEM(#{map},#{operator})"));
+        let body = self.id();
+        self.emit_entity(
+            body,
+            format!("IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','MappedRepresentation',(#{item}))"),
+        );
+        body
+    }
+
+    /// A triangle mesh as an `IfcTriangulatedFaceSet`, `closed` its attribute of that name.
+    fn emit_face_set(
+        &mut self,
+        vertices_feet: &[[f64; 3]],
+        triangles: &[super::entities::BrepTriangle],
+        closed: &str,
+    ) -> usize {
+        let list_id = self.id();
+        let _ = write!(self.out, "#{list_id}=IFCCARTESIANPOINTLIST3D((");
+        for (i, [x, y, z]) in vertices_feet.iter().enumerate() {
+            let (xm, ym, zm) = (x * 0.3048, y * 0.3048, z * 0.3048);
+            if self.non_finite.is_none() && (!xm.is_finite() || !ym.is_finite() || !zm.is_finite())
+            {
+                self.non_finite = Some(list_id);
+            }
+            if i > 0 {
+                self.out.push(',');
+            }
+            self.out.push('(');
+            push_f64_6(&mut self.out, xm);
+            self.out.push(',');
+            push_f64_6(&mut self.out, ym);
+            self.out.push(',');
+            push_f64_6(&mut self.out, zm);
+            self.out.push(')');
+        }
+        self.out.push_str("));\n");
+        if self.out.len() >= SPILL_BYTES {
+            self.spill();
+        }
+        // `CoordIndex` is 1-based; triangles pointing outside the
+        // list are left out rather than written dangling.
+        let count = vertices_feet.len();
+        let set_id = self.id();
+        let _ = write!(
+            self.out,
+            "#{set_id}=IFCTRIANGULATEDFACESET(#{list_id},$,{closed},("
+        );
+        let mut first = true;
+        for t in triangles {
+            if (t.0 as usize) < count && (t.1 as usize) < count && (t.2 as usize) < count {
+                if !first {
+                    self.out.push(',');
+                }
+                first = false;
+                self.out.push('(');
+                push_u32(&mut self.out, t.0 + 1);
+                self.out.push(',');
+                push_u32(&mut self.out, t.1 + 1);
+                self.out.push(',');
+                push_u32(&mut self.out, t.2 + 1);
+                self.out.push(')');
+            }
+        }
+        self.out.push_str("),$);\n");
+        if self.out.len() >= SPILL_BYTES {
+            self.spill();
+        }
+        set_id
     }
 
     /// The union of solids `first` and `rest`, as nested `IfcBooleanResult`s.
@@ -1958,61 +2165,10 @@ impl StepWriter<'_> {
             SolidShape::TriangulatedFaceSet {
                 vertices_feet,
                 triangles,
-            } => {
-                let list_id = self.id();
-                let _ = write!(self.out, "#{list_id}=IFCCARTESIANPOINTLIST3D((");
-                for (i, [x, y, z]) in vertices_feet.iter().enumerate() {
-                    let (xm, ym, zm) = (x * 0.3048, y * 0.3048, z * 0.3048);
-                    if self.non_finite.is_none()
-                        && (!xm.is_finite() || !ym.is_finite() || !zm.is_finite())
-                    {
-                        self.non_finite = Some(list_id);
-                    }
-                    if i > 0 {
-                        self.out.push(',');
-                    }
-                    self.out.push('(');
-                    push_f64_6(&mut self.out, xm);
-                    self.out.push(',');
-                    push_f64_6(&mut self.out, ym);
-                    self.out.push(',');
-                    push_f64_6(&mut self.out, zm);
-                    self.out.push(')');
-                }
-                self.out.push_str("));\n");
-                if self.out.len() >= SPILL_BYTES {
-                    self.spill();
-                }
-                // `CoordIndex` is 1-based; triangles pointing outside the
-                // list are left out rather than written dangling.
-                let count = vertices_feet.len();
-                let set_id = self.id();
-                let _ = write!(
-                    self.out,
-                    "#{set_id}=IFCTRIANGULATEDFACESET(#{list_id},$,$,("
-                );
-                let mut first = true;
-                for t in triangles {
-                    if (t.0 as usize) < count && (t.1 as usize) < count && (t.2 as usize) < count {
-                        if !first {
-                            self.out.push(',');
-                        }
-                        first = false;
-                        self.out.push('(');
-                        push_u32(&mut self.out, t.0 + 1);
-                        self.out.push(',');
-                        push_u32(&mut self.out, t.1 + 1);
-                        self.out.push(',');
-                        push_u32(&mut self.out, t.2 + 1);
-                        self.out.push(')');
-                    }
-                }
-                self.out.push_str("),$);\n");
-                if self.out.len() >= SPILL_BYTES {
-                    self.spill();
-                }
-                (set_id, "Tessellation")
-            }
+            } => (
+                self.emit_face_set(vertices_feet, triangles, "$"),
+                "Tessellation",
+            ),
             SolidShape::SweptPath {
                 profile,
                 directrix_points_feet,
@@ -2086,6 +2242,32 @@ impl StepWriter<'_> {
                 // IFC4 reserves `SweptSolid` for extruded and revolved
                 // solids; a fixed-reference sweep is `AdvancedSweptSolid`
                 // (IfcShapeRepresentationTypes, #1430).
+                (solid_id, "AdvancedSweptSolid")
+            }
+            SolidShape::SweptDisk {
+                points_feet,
+                segments,
+                radius_feet,
+            } => {
+                let coords = points_feet
+                    .iter()
+                    .map(|point| {
+                        let [x, y, z] = point.map(|feet| feet * 0.3048);
+                        format!("({x:.6},{y:.6},{z:.6})")
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",");
+                let list = self.id();
+                self.emit_entity(list, format!("IFCCARTESIANPOINTLIST3D(({coords}))"));
+                let directrix = self.emit_segments(list, segments);
+                let solid_id = self.id();
+                self.emit_entity(
+                    solid_id,
+                    format!(
+                        "IFCSWEPTDISKSOLID(#{directrix},{:.6},$,$,$)",
+                        radius_feet * 0.3048
+                    ),
+                );
                 (solid_id, "AdvancedSweptSolid")
             }
             SolidShape::PlacedExtrusion {
@@ -2754,7 +2936,7 @@ impl StepWriter<'_> {
                 // is then left unset rather than written as opaque (#1820).
                 let transparency = mat
                     .transparency
-                    .map_or_else(|| "$".to_string(), |t| format!("{t:.6}"));
+                    .map_or_else(|| "$".to_string(), |t| format!("{:.6}", whole_percent(t)));
                 self.emit_entity(
                     rendering_id,
                     format!(
@@ -3088,6 +3270,8 @@ impl StepWriter<'_> {
         // and putting them on a named storey would state a containment
         // nothing measured.
         let mut unplaced_elements: Vec<usize> = Vec::new();
+        // RE-543: but Revit's exports put a reinforcing bar in the site there.
+        let mut site_elements: Vec<usize> = Vec::new();
         // A space is a spatial element, not a contained one: it is an
         // aggregated part of its storey (or of the building when no storey
         // join reached it), never in `IfcRelContainedInSpatialStructure`
@@ -3165,6 +3349,10 @@ impl StepWriter<'_> {
         // both plain extrusions, or neither has geometry. Any other piece is
         // written as an element of its own.
         let (piece_bodies, folded_pieces) = fold_body_pieces(model);
+        // A mesh that several elements have is written once, as a map of its own.
+        let repeated_meshes = super::repeated_meshes::find(&model.entities);
+        let mut mesh_maps: HashMap<usize, usize> = HashMap::new();
+        let mut unmoved: Option<usize> = None;
         let mut el_id_to_gid: HashMap<usize, &str> = HashMap::new();
         for (entity_idx, entity) in model.entities.iter().enumerate() {
             if folded_pieces.contains(&entity_idx) {
@@ -3270,6 +3458,16 @@ impl StepWriter<'_> {
                 //   2. solid_shape              (IFC-18/19/20 solid)
                 //   3. extrusion                (IFC-16 extruded area)
                 //   4. none                     (Representation = $)
+                // #2424: follow the Body with the element's `FootPrint`
+                // representation where its saved graphics gave site model
+                // lines. The representation is separate from the body and
+                // shares the element's `IfcProductDefinitionShape`.
+                let footprint_ref = model
+                    .site_footprints
+                    .get(&entity_idx)
+                    .and_then(|footprints| self.emit_site_footprint(geom_ctx, footprints))
+                    .map(|id| format!(",#{id}"))
+                    .unwrap_or_default();
                 let shape_ref = if let Some(rm_idx) = representation_map_index {
                     representation_map_ids.get(*rm_idx).map(|rep_map_id| {
                         // Mapped item: the instance's own
@@ -3312,29 +3510,39 @@ impl StepWriter<'_> {
                         let prod_shape_id = self.id();
                         self.emit_entity(
                             prod_shape_id,
-                            format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}))"),
+                            format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_ref}))"),
                         );
                         prod_shape_id
                     })
                 } else if let Some(shape) = solid_shape {
-                    let (solid_ids, rep_type) =
-                        self.emit_solid_items(shape, solid_position, z_axis);
-                    let items = solid_ids
-                        .iter()
-                        .map(|id| format!("#{id}"))
-                        .collect::<Vec<_>>()
-                        .join(",");
-                    let rep_id = self.id();
-                    self.emit_entity(
-                        rep_id,
-                        format!(
-                            "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','{rep_type}',({items}))"
-                        ),
-                    );
+                    let rep_id = match repeated_meshes.get(&entity_idx) {
+                        None => self.emit_solid_body(shape, solid_position, z_axis, geom_ctx),
+                        Some(first) => {
+                            let map = match mesh_maps.get(first) {
+                                Some(map) => *map,
+                                None => {
+                                    let body = self.emit_solid_body(
+                                        shape,
+                                        solid_position,
+                                        z_axis,
+                                        geom_ctx,
+                                    );
+                                    let map = self.id();
+                                    self.emit_entity(
+                                        map,
+                                        format!("IFCREPRESENTATIONMAP(#{axis_placement},#{body})"),
+                                    );
+                                    mesh_maps.insert(*first, map);
+                                    map
+                                }
+                            };
+                            self.emit_mapped_body(map, &mut unmoved, geom_ctx)
+                        }
+                    };
                     let prod_shape_id = self.id();
                     self.emit_entity(
                         prod_shape_id,
-                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}))"),
+                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_ref}))"),
                     );
                     Some(prod_shape_id)
                 } else if let Some(ex) = extrusion {
@@ -3430,7 +3638,7 @@ impl StepWriter<'_> {
                     let prod_shape_id = self.id();
                     self.emit_entity(
                         prod_shape_id,
-                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}))"),
+                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_ref}))"),
                     );
                     Some(prod_shape_id)
                 } else {
@@ -3559,6 +3767,9 @@ impl StepWriter<'_> {
                     }
                     Some(Placement::OnStorey(index)) => per_storey_elements[index].push(el_id),
                     Some(Placement::InBuilding) if is_space => unplaced_spaces.push(el_id),
+                    Some(Placement::InBuilding) if ifc_upper == "IFCREINFORCINGBAR" => {
+                        site_elements.push(el_id);
+                    }
                     Some(Placement::InBuilding) => unplaced_elements.push(el_id),
                     // A part reaches the structure through its whole.
                     Some(Placement::PartOf(_) | Placement::Folded) | None => {}
@@ -3704,41 +3915,64 @@ impl StepWriter<'_> {
                         let y_dim = cut.map_or(ex.depth_feet, |c| c.y_dim_feet) * 0.3048;
                         let [cx, cy] = cut.map_or([0.0, 0.0], |c| c.centre_feet);
                         let depth_m = ex.height_feet * 0.3048;
-                        let o_profile_origin = self.id();
-                        self.emit_entity(
-                            o_profile_origin,
-                            format!("IFCCARTESIANPOINT(({:.6},{:.6}))", cx * 0.3048, cy * 0.3048),
-                        );
-                        let o_profile_x = self.id();
-                        self.emit_entity(o_profile_x, "IFCDIRECTION((1.,0.))");
-                        let o_profile_place = self.id();
-                        self.emit_entity(
-                            o_profile_place,
-                            format!("IFCAXIS2PLACEMENT2D(#{o_profile_origin},#{o_profile_x})"),
-                        );
-                        let o_profile = self.id();
-                        self.emit_entity(
-                            o_profile,
-                            format!(
-                                "IFCRECTANGLEPROFILEDEF(.AREA.,$,#{o_profile_place},{x_dim:.6},{y_dim:.6})"
-                            ),
-                        );
-                        let (position, depth_m) =
-                            self.opening_solid_position(solid_position, cut, depth_m);
-                        let o_solid = self.id();
-                        self.emit_entity(
-                            o_solid,
-                            format!(
-                                "IFCEXTRUDEDAREASOLID(#{o_profile},#{position},#{z_axis},{depth_m:.6})"
-                            ),
-                        );
-                        let o_rep = self.id();
-                        self.emit_entity(
-                            o_rep,
-                            format!(
-                                "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','SweptSolid',(#{o_solid}))"
-                            ),
-                        );
+                        let solid = model.opening_solids.get(&entity_idx);
+                        let o_rep = if let Some(SolidShape::TriangulatedFaceSet {
+                            vertices_feet,
+                            triangles,
+                        }) = solid
+                        {
+                            // RE-558: the solid the family cuts.
+                            let set = self.emit_face_set(vertices_feet, triangles, ".T.");
+                            let o_rep = self.id();
+                            self.emit_entity(
+                                o_rep,
+                                format!(
+                                    "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','Tessellation',(#{set}))"
+                                ),
+                            );
+                            o_rep
+                        } else {
+                            let o_profile_origin = self.id();
+                            self.emit_entity(
+                                o_profile_origin,
+                                format!(
+                                    "IFCCARTESIANPOINT(({:.6},{:.6}))",
+                                    cx * 0.3048,
+                                    cy * 0.3048
+                                ),
+                            );
+                            let o_profile_x = self.id();
+                            self.emit_entity(o_profile_x, "IFCDIRECTION((1.,0.))");
+                            let o_profile_place = self.id();
+                            self.emit_entity(
+                                o_profile_place,
+                                format!("IFCAXIS2PLACEMENT2D(#{o_profile_origin},#{o_profile_x})"),
+                            );
+                            let o_profile = self.id();
+                            self.emit_entity(
+                                o_profile,
+                                format!(
+                                    "IFCRECTANGLEPROFILEDEF(.AREA.,$,#{o_profile_place},{x_dim:.6},{y_dim:.6})"
+                                ),
+                            );
+                            let (position, depth_m) =
+                                self.opening_solid_position(solid_position, cut, depth_m);
+                            let o_solid = self.id();
+                            self.emit_entity(
+                                o_solid,
+                                format!(
+                                    "IFCEXTRUDEDAREASOLID(#{o_profile},#{position},#{z_axis},{depth_m:.6})"
+                                ),
+                            );
+                            let o_rep = self.id();
+                            self.emit_entity(
+                                o_rep,
+                                format!(
+                                    "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','SweptSolid',(#{o_solid}))"
+                                ),
+                            );
+                            o_rep
+                        };
                         let o_prod_shape = self.id();
                         self.emit_entity(
                             o_prod_shape,
@@ -4223,6 +4457,11 @@ impl StepWriter<'_> {
             else {
                 continue;
             };
+            // RE-554: one whose wall is drawn from its saved mesh, which has the cut,
+            // has no outline left, and is not written.
+            if outline_feet.len() < 3 {
+                continue;
+            }
             let (Some(Some(host_el_id)), Some(Some(host_placement))) = (
                 entity_index_to_el_id.get(*host),
                 entity_index_to_placement.get(*host),
@@ -4844,6 +5083,123 @@ impl StepWriter<'_> {
             );
         }
 
+        // RE-541: each HVAC zone, grouping its spaces.
+        for (index, entity) in model.entities.iter().enumerate() {
+            let super::entities::IfcEntity::Zone { id, name, spaces } = entity else {
+                continue;
+            };
+            let refs: Vec<String> = spaces
+                .iter()
+                .filter(|space| is_building_element(**space))
+                .filter_map(|space| entity_index_to_el_id.get(*space).and_then(|slot| *slot))
+                .map(|el| format!("#{el}"))
+                .collect();
+            if refs.is_empty() {
+                continue;
+            }
+            let id_text = id.to_string();
+            let zone_gid = model
+                .global_ids
+                .elements
+                .get(&index)
+                .cloned()
+                .unwrap_or_else(|| gid(&["zone", &id_text]));
+            let zone = self.id();
+            self.emit_entity(
+                zone,
+                format!(
+                    "IFCZONE('{zone_gid}',#{owner_hist},'{}',$,$,$)",
+                    escape(&format!("{name}:{id}"))
+                ),
+            );
+            use super::entities::{Property, PropertyValue};
+            let property = |name: &str, value| Property {
+                name: name.into(),
+                value,
+            };
+            for (set, properties) in [
+                (
+                    "Pset_AirSideSystemInformation",
+                    vec![property("Name", PropertyValue::Label(name.clone()))],
+                ),
+                (
+                    "Pset_ZoneCommon",
+                    vec![
+                        property("Reference", PropertyValue::Identifier(name.clone())),
+                        // A Revit zone holds spaces, which are inside.
+                        property("IsExternal", PropertyValue::Boolean(false)),
+                    ],
+                ),
+            ] {
+                let set = PropertySet {
+                    name: set.into(),
+                    properties,
+                };
+                self.emit_property_set(
+                    owner_hist,
+                    zone,
+                    &set,
+                    &stable_guid(&zone_gid, &["property-set", &set.name]),
+                    &stable_guid(&zone_gid, &["defines-by-properties", &set.name]),
+                );
+            }
+            let group = self.id();
+            self.emit_entity(
+                group,
+                format!(
+                    "IFCRELASSIGNSTOGROUP('{}',#{owner_hist},$,$,({}),$,#{zone})",
+                    gid(&["zone_spaces", &id_text]),
+                    refs.join(","),
+                ),
+            );
+        }
+
+        // RE-543: the bars of each set of reinforcement and area reinforcement.
+        for (index, entity) in model.entities.iter().enumerate() {
+            let super::entities::IfcEntity::Group {
+                id,
+                name,
+                object_type,
+                members,
+            } = entity
+            else {
+                continue;
+            };
+            let refs: Vec<String> = members
+                .iter()
+                .filter_map(|member| entity_index_to_el_id.get(*member).and_then(|slot| *slot))
+                .map(|el| format!("#{el}"))
+                .collect();
+            if refs.is_empty() {
+                continue;
+            }
+            let id_text = id.to_string();
+            let group_gid = model
+                .global_ids
+                .elements
+                .get(&index)
+                .cloned()
+                .unwrap_or_else(|| gid(&["group", &id_text]));
+            let group = self.id();
+            self.emit_entity(
+                group,
+                format!(
+                    "IFCGROUP('{group_gid}',#{owner_hist},'{}',$,{})",
+                    escape(name),
+                    quoted_or_dollar(&escape(object_type.as_deref().unwrap_or_default())),
+                ),
+            );
+            let assigned = self.id();
+            self.emit_entity(
+                assigned,
+                format!(
+                    "IFCRELASSIGNSTOGROUP('{}',#{owner_hist},$,$,({}),$,#{group})",
+                    gid(&["group_members", &id_text]),
+                    refs.join(","),
+                ),
+            );
+        }
+
         // RE-162 (#528), RE-538: each MEP system, grouping its members, its ports
         // among them, and serving the building.
         for (index, entity) in model.entities.iter().enumerate() {
@@ -5234,25 +5590,127 @@ impl StepWriter<'_> {
             );
         }
 
-        for (idx, element_ids) in per_storey_elements
-            .iter()
-            .enumerate()
-            .map(|(idx, ids)| (Some(idx), ids))
-            .chain(std::iter::once((None, &unplaced_elements)))
-        {
+        // RE-539: the grids of each storey, in its plane.
+        let mut grids_on: HashMap<usize, usize> = HashMap::new();
+        for entity in &model.entities {
+            let super::entities::IfcEntity::Grid {
+                storey,
+                name,
+                axes,
+                global_id_key,
+            } = entity
+            else {
+                continue;
+            };
+            let (Some(level), true) = (
+                storeys.get(*storey),
+                matches!(axes.len(), 2 | 3) && axes.iter().all(|set| !set.is_empty()),
+            ) else {
+                continue;
+            };
+            let storey_gid = &storey_gids[*storey];
+            let nth = grids_on.entry(*storey).or_default();
+            let own_gid = gid(&["grid", storey_gid, &nth.to_string()]);
+            *nth += 1;
+            let grid_gid = global_id_key
+                .as_ref()
+                .filter(|_| model.global_ids.storeys.contains_key(storey))
+                .map(|key| {
+                    crate::revit_global_ids::hashed_global_id(&format!(
+                        "IfcGrid:{name}:{key}:{storey_gid}"
+                    ))
+                })
+                .filter(|global_id| used_gids.insert(global_id.clone()))
+                .unwrap_or(own_gid);
+            let point = self.id();
+            self.emit_entity(
+                point,
+                format!(
+                    "IFCCARTESIANPOINT((0.,0.,{:.6}))",
+                    level.elevation_feet * 0.3048
+                ),
+            );
+            let position = self.id();
+            self.emit_entity(position, format!("IFCAXIS2PLACEMENT3D(#{point},$,$)"));
+            let placement = self.id();
+            self.emit_entity(
+                placement,
+                format!(
+                    "IFCLOCALPLACEMENT(#{},#{position})",
+                    storey_placements[*storey]
+                ),
+            );
+            let mut curve_sets = Vec::new();
+            let mut sets = Vec::new();
+            for set in axes {
+                let mut ids = Vec::new();
+                for axis in set {
+                    let ends = [axis.start_feet, axis.end_feet].map(|[x, y]| (x, y));
+                    let line = super::entities::CurveSegment::Line([0, 1]);
+                    let curve = self.emit_indexed_poly_curve(&ends, &[line]);
+                    let axis_id = self.id();
+                    self.emit_entity(
+                        axis_id,
+                        format!(
+                            "IFCGRIDAXIS({},#{curve},.{}.)",
+                            quoted_or_dollar(&escape(&axis.name)),
+                            if axis.same_sense { "T" } else { "F" },
+                        ),
+                    );
+                    ids.push(format!("#{axis_id}"));
+                    let curve_set = self.id();
+                    self.emit_entity(curve_set, format!("IFCGEOMETRICCURVESET((#{curve}))"));
+                    curve_sets.push(format!("#{curve_set}"));
+                }
+                sets.push(format!("({})", ids.join(",")));
+            }
+            sets.resize(3, "$".into());
+            let representation = self.id();
+            self.emit_entity(
+                representation,
+                format!(
+                    "IFCSHAPEREPRESENTATION(#{geom_ctx},'FootPrint','GeometricCurveSet',({}))",
+                    curve_sets.join(",")
+                ),
+            );
+            let shape = self.id();
+            self.emit_entity(
+                shape,
+                format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{representation}))"),
+            );
+            let grid = self.id();
+            self.emit_entity(
+                grid,
+                format!(
+                    "IFCGRID('{grid_gid}',#{owner_hist},'{}',$,$,#{placement},#{shape},{},$)",
+                    escape(name),
+                    sets.join(","),
+                ),
+            );
+            per_storey_elements[*storey].push(grid);
+        }
+
+        let in_storeys = per_storey_elements.iter().enumerate().map(|(index, ids)| {
+            let storey_gid = &storey_gids[index];
+            let container_gid = stable_guid(storey_gid, &["contains", storey_gid]);
+            (storey_ids[index], container_gid, ids)
+        });
+        let elsewhere = [
+            (
+                building_id,
+                stable_guid(&building_gid, &["contains", "building"]),
+                &unplaced_elements,
+            ),
+            (
+                site_id,
+                stable_guid(&site_gid, &["contains", "site"]),
+                &site_elements,
+            ),
+        ];
+        for (target_storey, container_gid, element_ids) in in_storeys.chain(elsewhere) {
             if element_ids.is_empty() {
                 continue;
             }
-            let (target_storey, container_gid) = match idx {
-                Some(index) => (
-                    storey_ids[index],
-                    stable_guid(&storey_gids[index], &["contains", &storey_gids[index]]),
-                ),
-                None => (
-                    building_id,
-                    stable_guid(&building_gid, &["contains", "building"]),
-                ),
-            };
             let rel_id = self.id();
             let refs_list = element_ids
                 .iter()
@@ -5370,7 +5828,7 @@ fn push_u32(out: &mut String, mut n: u32) {
 /// `v` is finite, within ±100 km, and safely away from a halfway tie so `f64`
 /// scaling error cannot change the last digit; falls back to `write!("{v:.6}")`
 /// otherwise so output is bit-for-bit identical to `std`.
-fn push_f64_6(out: &mut String, v: f64) {
+pub(super) fn push_f64_6(out: &mut String, v: f64) {
     let abs = v.abs();
     if abs < 100_000.0 {
         let scaled = abs * 1_000_000.0;
@@ -5427,6 +5885,12 @@ fn holds_non_finite(body: &str) -> bool {
         }
     }
     start.is_some_and(|from| bad(&body[from..]))
+}
+
+/// A material's transparency as Revit's export writes it, in whole percent: its value times
+/// 100 in single precision, the fraction dropped (RE-547).
+fn whole_percent(transparency: f64) -> f64 {
+    f64::from((transparency as f32 * 100.0).trunc()) / 100.0
 }
 
 /// STEP-style string escape per ISO-10303-21:

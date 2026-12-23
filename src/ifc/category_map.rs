@@ -198,6 +198,18 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCMEMBER",
         predefined_type: Some("BRACE"),
     },
+    // RE-537: a beam system and a truss, each holding its beams, on the 106 and 2 of
+    // four projects' IFC4 exports by Revit 2024 and 2026.
+    Mapping {
+        revit_class: "BeamSystem",
+        ifc_type: "IFCELEMENTASSEMBLY",
+        predefined_type: Some("BEAM_GRID"),
+    },
+    Mapping {
+        revit_class: "Truss",
+        ifc_type: "IFCELEMENTASSEMBLY",
+        predefined_type: Some("TRUSS"),
+    },
     Mapping {
         revit_class: "StructuralTruss",
         ifc_type: "IFCMEMBER",
@@ -495,6 +507,12 @@ pub const MAPPINGS: &[Mapping] = &[
     },
     Mapping {
         revit_class: "Hardscape",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    // RE-560: Revit's IFC4 exports of two buildings write all 5,562 as proxies.
+    Mapping {
+        revit_class: "StructuralConnection",
         ifc_type: "IFCBUILDINGELEMENTPROXY",
         predefined_type: None,
     },
@@ -1408,21 +1426,37 @@ pub const PREDEFINED_TYPE_LEFT_OUT_CLASSES: [&str; 10] = [
 pub const PREDEFINED_TYPE_LEFT_OUT_CLASSES_FROM_SOURCE: [&str; 4] =
     ["IFCBEAM", "IFCCOLUMN", "IFCCOVERING", "IFCPLATE"];
 
+/// The first release whose own export is known to write a `PredefinedType` on the
+/// occurrence of a cable tray, a conduit or a flexible duct (RE-526, #2400). Revit 2019's
+/// own IFC4 export of a contributor's MEP project writes none on any of its 810 cable
+/// trays and 6,075 ducts, nor on any other MEP element, where Revit 2024's writes one on
+/// every tray, conduit and flexible duct. What the releases between the two write isn't
+/// known, so theirs is left out too.
+pub const MEP_SEGMENT_TYPE_FROM: u32 = 2024;
+
 /// Whether the occurrence of `ifc_type` in a file Revit `revit_version` saved is
 /// written without a `PredefinedType` (#1692, #1716): the entity is one of
 /// [`PREDEFINED_TYPE_LEFT_OUT_CLASSES`] or
 /// [`PREDEFINED_TYPE_LEFT_OUT_CLASSES_FROM_SOURCE`] and the release
-/// [`PREDEFINED_TYPE_LEFT_OUT_FROM`] or later. The occurrence only: the type
+/// [`PREDEFINED_TYPE_LEFT_OUT_FROM`] or later, or it is a cable tray, a conduit or a duct
+/// and the release is before [`MEP_SEGMENT_TYPE_FROM`]. The occurrence only: the type
 /// objects, their GlobalIds and the property sets that depend on a predefined type
 /// take the element's value as before, and so does the model; whatever reports
 /// the `PredefinedType` an element has in the export (the writer, the viewer's
 /// panel, the schedule, the MCP server) asks here, so that they agree.
 pub fn predefined_type_left_out(ifc_type: &str, revit_version: Option<u32>) -> bool {
-    revit_version.is_some_and(|version| version >= PREDEFINED_TYPE_LEFT_OUT_FROM)
+    let Some(version) = revit_version else {
+        return false;
+    };
+    let is = |class: &str| class.eq_ignore_ascii_case(ifc_type);
+    if is("IFCCABLECARRIERSEGMENT") || is("IFCDUCTSEGMENT") {
+        return version < MEP_SEGMENT_TYPE_FROM;
+    }
+    version >= PREDEFINED_TYPE_LEFT_OUT_FROM
         && PREDEFINED_TYPE_LEFT_OUT_CLASSES
             .iter()
             .chain(PREDEFINED_TYPE_LEFT_OUT_CLASSES_FROM_SOURCE.iter())
-            .any(|class| class.eq_ignore_ascii_case(ifc_type))
+            .any(|class| is(class))
 }
 
 /// The first release whose saves have a flight type that rvt-rs would write

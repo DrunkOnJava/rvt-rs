@@ -395,6 +395,10 @@ pub const OST_SITE: i64 = -2_001_260;
 /// Autodesk `BuiltInCategory.OST_Toposolid`: terrain, and its sub-divisions
 /// (RE-524).
 pub const OST_TOPOSOLID: i64 = -2_001_079;
+/// Autodesk `BuiltInCategory.OST_StructConnections`: the bolts, washers, embeds and studs of
+/// steel and concrete connections, families of their own that are mostly nested in others
+/// (RE-560).
+pub const OST_STRUCT_CONNECTIONS: i64 = -2_009_030;
 /// Autodesk `BuiltInCategory.OST_VerticalCirculation` — elevators.
 pub const OST_VERTICAL_CIRCULATION: i64 = -2_001_052;
 /// Autodesk `BuiltInCategory.OST_Ramps`.
@@ -424,6 +428,9 @@ pub const OST_ROOFS: i64 = -2_000_035;
 /// 59 slab edges outside a non-primary design option and none of the 9 in
 /// one (RE-40, #319).
 pub const OST_EDGE_SLAB: i64 = -2_001_392;
+
+/// Autodesk `BuiltInCategory.OST_Rebar`: reinforcing bars (RE-543).
+pub const OST_REBAR: i64 = -2_009_000;
 
 /// Categories whose placed element records export directly as typed IFC
 /// products, with the class name each is decoded as (RE-33).
@@ -476,13 +483,17 @@ pub const OST_EDGE_SLAB: i64 = -2_001_392;
 /// terrain files (Revit 2024) the instances the rule selects are the ones
 /// Revit's own IFC4 export writes, and none it lacks.
 ///
+/// RE-543 adds reinforcing bars: all 346 of `rst_basic` and 14 of Snowdon Towers
+/// Structural (local only) are in Revit's own IFC4 exports, and none they lack. One whose
+/// bars aren't read is left out after this.
+///
 /// RE-526 adds cable trays and their fittings, flexible ducts, pipe accessories and
 /// plumbing equipment: on `rme_advanced` the 17, 14 and 113, and on Snowdon Towers
 /// Plumbing the 126 and 35, of Revit's own IFC4 exports, and none they lack.
 ///
 /// #2392 adds pipe and duct insulation, each an `IfcCovering` of the host it
 /// insulates.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 55] = [
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 57] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -513,6 +524,7 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 55] = [
     (OST_STRUCTURAL_COLUMNS, "StructuralColumn"),
     (OST_STRUCTURAL_FOUNDATION, "StructuralFoundation"),
     (OST_GENERIC_MODEL, "GenericModel"),
+    (OST_STRUCT_CONNECTIONS, "StructuralConnection"),
     (OST_LIGHTING_FIXTURES, "LightingFixture"),
     (OST_DUCT_TERMINAL, "DuctTerminal"),
     (OST_FOOD_SERVICE_EQUIPMENT, "FoodServiceEquipment"),
@@ -538,6 +550,7 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 55] = [
     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
     (OST_MASS, "Mass"),
+    (OST_REBAR, "Rebar"),
 ];
 
 /// Smallest bounding-box extent, in feet, a placed instance needs on every
@@ -738,7 +751,7 @@ pub struct PartitionElementRecord {
     /// The second counted reference list at `+0x88`, which follows the first
     /// and is framed like it, verbatim (RE-174, RE-454): the list a free-standing
     /// beam's Reference Level is a member of. Empty when either list does not
-    /// decode, and on Revit 2008 to 2023, whose records are not read this way.
+    /// decode.
     #[serde(default)]
     pub second_references: Vec<u64>,
     /// `true` when the frame carries no ElementId at `+0x00` (the second
@@ -1534,7 +1547,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 63] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 65] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1573,6 +1586,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 63] = [
     (OST_STRUCTURAL_COLUMNS, "StructuralColumn"),
     (OST_STRUCTURAL_FOUNDATION, "StructuralFoundation"),
     (OST_GENERIC_MODEL, "GenericModel"),
+    (OST_STRUCT_CONNECTIONS, "StructuralConnection"),
     (OST_LIGHTING_FIXTURES, "LightingFixture"),
     (OST_DUCT_TERMINAL, "DuctTerminal"),
     (OST_FOOD_SERVICE_EQUIPMENT, "FoodServiceEquipment"),
@@ -1598,6 +1612,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 63] = [
     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
     (OST_MASS, "Mass"),
+    (OST_REBAR, "Rebar"),
 ];
 
 /// Placed-instance frames in `buf`, per category, that carry the bbox

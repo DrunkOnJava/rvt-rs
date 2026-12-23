@@ -72,7 +72,7 @@ fn main() -> anyhow::Result<()> {
             }
         }
     }
-    let mut rf = RevitFile::open(&path)?;
+    let mut rf = RevitFile::open_with_limits(&path, rvt::cli::open_limits(None, None, true))?;
     let options = |ids: BTreeSet<u64>, classes: BTreeSet<String>| Options {
         selected_ids: ids,
         selected_classes: classes,
@@ -128,6 +128,9 @@ fn main() -> anyhow::Result<()> {
                 .map_or("-", String::as_str);
             println!("  names {path} {other} {class}");
         }
+    }
+    for stream in rf.unread_streams() {
+        eprintln!("not read: {stream}");
     }
     Ok(())
 }

@@ -3,7 +3,8 @@
 //! that export's.
 //!
 //! RE-526 (#2400): conduits with their type, flexible ducts, and the ports of conduits
-//! and their fittings, none where a conduit meets a panel.
+//! and their fittings, none where a conduit meets a panel. A conduit and a flexible duct
+//! of a file saved before 2024 state no predefined type; their type objects do.
 //!
 //! RE-530 (#834): what each duct's, pipe's and circuit's port carries.
 //!
@@ -12,6 +13,8 @@
 //! RE-535: the names of its panels, its sketched stairs and its model text.
 //!
 //! RE-538: its 238 systems, as `IfcDistributionSystem`s.
+//!
+//! RE-541: its 51 HVAC zones.
 //!
 //! Runs against `RVT_SAMPLE_PROJECTS_DIR`, a folder holding the file
 //! (tools/fetch-autodesk-samples.sh). Skips when absent.
@@ -55,16 +58,21 @@ fn rme_basic_2023_conduits_and_flexible_ducts_are_revits() {
     let Some(step) = step() else {
         return;
     };
-    let conduits = lines(step, "IFCCABLECARRIERSEGMENT", ".CONDUITSEGMENT.");
-    assert_eq!(conduits.len(), 20);
     let conduit = "Conduit without Fittings:Rigid Nonmetallic Conduit (RNC Sch 80)";
-    assert!(conduits.iter().all(|line| line.contains(conduit)));
+    let conduits = lines(step, "IFCCABLECARRIERSEGMENT", conduit);
+    assert_eq!(conduits.len(), 20);
+    assert!(conduits.iter().all(|line| line.ends_with(",$);")));
+    let conduit_types = lines(step, "IFCCABLECARRIERSEGMENTTYPE", ".CONDUITSEGMENT.");
+    assert_eq!(conduit_types.len(), 1);
     assert!(conduits.iter().any(|line| {
         line.contains("('2asTCmYYn3dx0cpA551qDg',") && line.contains(&format!("'{conduit}:683780'"))
     }));
 
-    let ducts = lines(step, "IFCDUCTSEGMENT", ".FLEXIBLESEGMENT.");
+    let ducts = lines(step, "IFCDUCTSEGMENT", "'Flex Duct Round:Flex - Round:");
     assert_eq!(ducts.len(), 113);
+    assert!(ducts.iter().all(|line| line.ends_with(",$);")));
+    let duct_types = lines(step, "IFCDUCTSEGMENTTYPE", ".FLEXIBLESEGMENT.");
+    assert_eq!(duct_types.len(), 1);
     assert!(ducts.iter().any(|line| {
         line.contains("('06KwTXz657lg540QjITh$a',")
             && line.contains("'Flex Duct Round:Flex - Round:419070'")
@@ -168,7 +176,23 @@ fn rme_basic_2023_systems_are_revits() {
             .iter()
             .any(|line| { line.contains("('2g3pwqJVH2Q89NwiSLsbmX',") && line.contains(supply) })
     );
-    // Each holds its elements and, but for a circuit, its ports.
+    // Each holds its elements and, but for a circuit, its ports. The other groups are the
+    // 51 zones of RE-541.
     let groups = lines(step, "IFCRELASSIGNSTOGROUP", "");
-    assert_eq!(groups.len(), 238);
+    assert_eq!(groups.len(), 238 + 51);
+}
+
+#[test]
+fn rme_basic_2023_zones_are_revits() {
+    let Some(step) = step() else {
+        return;
+    };
+    let zones = lines(step, "IFCZONE", "");
+    assert_eq!(zones.len(), 51);
+    assert!(
+        zones
+            .iter()
+            .any(|line| line.contains("('2oBLA5YgD2FBMABn8wAmXw',")
+                && line.contains("'1:379574',$,$,$)"))
+    );
 }

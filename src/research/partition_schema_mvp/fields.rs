@@ -66,6 +66,9 @@ pub const CLASS_TAG_FIELD: &str = "m_class_tag";
 /// Field carrying the name of that class in the file's own schema (RE-76).
 pub const REVIT_CLASS_FIELD: &str = "m_revit_class";
 
+/// Field naming the room, or the MEP space, a family instance is in (RE-551).
+pub const ROOM_ID_FIELD: &str = "m_in_room";
+
 /// Field carrying a Structural Foundations element's class from its native
 /// record (`ContFooting` or `FamilyInstance`), on a save of 2015 to 2023 whose
 /// element records name no class (#2281); read only where
@@ -501,6 +504,10 @@ pub const RAMP_CONTAINER_FIELD: &str = "m_ramp_container";
 /// flight's `Qto_RampFlightBaseQuantities.Width`.
 pub const RAMP_WIDTH_FIELD: &str = "m_ramp_width";
 
+/// Field set on a roof of sloped glazing that has its panels and mullions as parts (RE-571): it
+/// has no body of its own.
+pub const GLAZED_ROOF_FIELD: &str = "m_glazed_roof";
+
 /// Classes that aggregate parts instead of carrying a body of their own.
 pub const AGGREGATE_WHOLE_CLASSES: &[&str] = &["Stair", CURTAIN_WALL_CLASS];
 
@@ -624,6 +631,17 @@ pub const WALL_JOIN_LAYER_REACH_FIELDS: [&str; 2] = [
     "m_wall_join_end_layer_reaches",
 ];
 
+/// Fields holding a layered wall's start and its end where they change with height: for
+/// each stretch of its height, lowest first, its lowest and highest height, then how far
+/// past its centreline's end each layer reaches there, exterior first, feet (RE-521,
+/// RE-556).
+pub const WALL_JOIN_LAYER_BAND_FIELDS: [&str; 2] =
+    ["m_wall_join_start_layer_band", "m_wall_join_end_layer_band"];
+
+/// Field holding the lowest and the highest height of each of a wall's layers, exterior first,
+/// model feet, where they aren't all as high (RE-564).
+pub const WALL_LAYER_HEIGHTS_FIELD: &str = "m_wall_layer_heights";
+
 /// Fields holding, at an angled join, how far past the start and the end of
 /// its centreline each of a wall's layers reaches along its exterior-side
 /// and its interior-side edge, exterior first, two values per layer, feet
@@ -641,6 +659,10 @@ pub const WALL_JOIN_THROUGH_FIELDS: [&str; 2] =
 /// Field holding a floor's, roof's or ceiling's layers, top first, in the
 /// form of [`WALL_LAYERS_FIELD`] (RE-57).
 pub const SLAB_LAYERS_FIELD: &str = "m_slab_layers";
+
+/// Field holding, in the form of [`SLAB_LAYERS_FIELD`], the type's layers of a floor, roof,
+/// building pad or foundation slab whose body isn't their stack, for their materials (RE-548).
+pub const SLAB_UNPLACED_LAYERS_FIELD: &str = "m_slab_unplaced_layers";
 
 /// Field holding the total thickness of a floor's type's layers, feet,
 /// whether or not the floor's record box is that deep (RE-295).
@@ -1527,12 +1549,12 @@ pub const FRAMING_TOP_LEVEL_SOURCE: &str = "structural_framing_top_level";
 /// Classes Revit's export places by elevation when their record names no
 /// Level of their own (RE-68): on Snowdon Towers every unplaced slab edge,
 /// light fixture, wall sweep, generic model, hardscape element and stair is
-/// on the Level [`crate::element_record_level_refs::elevation_band_level`]
+/// on the storey [`crate::element_record_level_refs::storey_at_base`]
 /// gives, while plumbing fixtures follow the Level object they name instead.
 /// A gutter is placed the same way (RE-319): both of `ALD26 Before`'s, whose
 /// records name no Level, are on the storey of Revit's export. So is a
-/// sub-division of a toposolid (RE-524): 58 of the 62 on the BIM4LCA terrain files
-/// are on the storey this gives, and it gives the other four none.
+/// sub-division of a toposolid (RE-524). Every other class is placed last, by its
+/// own native record first (RE-553).
 pub const ELEVATION_PLACED_CLASSES: &[&str] = &[
     "SlabEdge",
     "LightingFixture",

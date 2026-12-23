@@ -176,10 +176,11 @@ const FRAME: Coverage = Recorded {
     rules: &["selected"],
 };
 
-/// A wall's or beam's location line: every copy of its element data agrees.
+/// A wall's or beam's location line: every copy of its element data agrees, or a wall whose
+/// copies don't takes it from its own current record (RE-556).
 const LINE: Coverage = Recorded {
-    readers: &["bounded_line"],
-    rules: &["agreeing"],
+    readers: &["bounded_line", "native_wall_line"],
+    rules: &["agreeing", "native"],
 };
 
 /// Every `BodySource` on the models below, and how its value sources are
@@ -451,6 +452,7 @@ const MIN_READERS: &[(&str, &[&str])] = &[
         &[
             "selected_frame",
             "bounded_line",
+            "native_wall_line",
             "wall_type_layers",
             "saved_graphics",
             "instance_transform",
@@ -476,6 +478,7 @@ const MIN_READERS: &[(&str, &[&str])] = &[
         &[
             "selected_frame",
             "bounded_line",
+            "native_wall_line",
             "wall_type_layers",
             "saved_graphics",
             "instance_transform",
@@ -681,6 +684,38 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
     (
         "BodyEndSource",
         "wall_end_stepped_to_joined_walls",
+        Sourced {
+            all: &["native_wall"],
+            any: &[],
+        },
+    ),
+    (
+        "LayerJoinHeightSource",
+        "wall_corner_shared_height",
+        Sourced {
+            all: &["native_wall"],
+            any: &[],
+        },
+    ),
+    (
+        "LayerJoinHeightSource",
+        "wall_layer_extensions",
+        Sourced {
+            all: &["native_wall"],
+            any: &[],
+        },
+    ),
+    (
+        "LayerJoinHeightSource",
+        "wall_end_at_opening",
+        Sourced {
+            all: &["native_wall"],
+            any: &[],
+        },
+    ),
+    (
+        "LayerJoinHeightSource",
+        "wall_end_at_floor",
         Sourced {
             all: &["native_wall"],
             any: &[],
@@ -914,7 +949,17 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
     ),
     (
         "LevelBindSource",
-        "partition_element_record_footing_base_level",
+        "native_associated_level",
+        Gap { reason: BINDING },
+    ),
+    (
+        "LevelBindSource",
+        "native_beam_system_base_level",
+        Gap { reason: BINDING },
+    ),
+    (
+        "LevelBindSource",
+        "native_truss_reference_level",
         Gap { reason: BINDING },
     ),
     (
@@ -945,6 +990,16 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
     (
         "LevelBindSource",
         "native_record_level",
+        Gap { reason: BINDING },
+    ),
+    (
+        "LevelBindSource",
+        "native_sketch_plane_level",
+        Gap { reason: BINDING },
+    ),
+    (
+        "LevelBindSource",
+        "native_own_plane_first_level",
         Gap { reason: BINDING },
     ),
     (

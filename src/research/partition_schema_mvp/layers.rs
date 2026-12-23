@@ -4,10 +4,16 @@ use super::*;
 
 /// The layers [`WALL_LAYERS_FIELD`] records on a wall with no
 /// [`WALL_EXTERIOR_FIELDS`]: its type's, where its data does not place it
-/// (RE-88).
+/// (RE-88). A floor's, roof's or pad's are [`SLAB_UNPLACED_LAYERS_FIELD`]'s (RE-548).
 pub fn unplaced_wall_layers_from_fields(
     fields: &[(String, InstanceField)],
 ) -> Option<Vec<crate::ifc::LayerBand>> {
+    let slab = fields
+        .iter()
+        .find_map(|(name, value)| (name == SLAB_UNPLACED_LAYERS_FIELD).then_some(value));
+    if let Some(layers) = slab.and_then(layer_bands_from_field) {
+        return Some(layers);
+    }
     if fields
         .iter()
         .any(|(name, _)| WALL_EXTERIOR_FIELDS.contains(&name.as_str()))
@@ -177,10 +183,69 @@ pub(super) fn materials_and_names(
     Some((materials, names))
 }
 
+/// Give each curtain panel that is a wall ([`CURTAIN_PANEL_WALL_CLASS`]) the materials of its
+/// wall type's layers (RE-548). Revit's exports write it as an `IfcCurtainWall`, with a
+/// constituent for each and no layer set.
+pub(super) fn attach_panel_wall_materials(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    products: &mut [DecodedElement],
+) {
+    let type_of = |element: &DecodedElement| {
+        element.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => Some(*id),
+            _ => None,
+        })
+    };
+    let types: BTreeSet<u32> = products
+        .iter()
+        .filter(|product| product.class == CURTAIN_PANEL_WALL_CLASS)
+        .filter_map(type_of)
+        .collect();
+    if types.is_empty() {
+        return;
+    }
+    let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
+        return;
+    };
+    let Some((materials, names)) = materials_and_names(rf, revit_version, &declared) else {
+        return;
+    };
+    let layers = crate::partition_compound_structure::scan_type_layers(
+        rf,
+        revit_version,
+        &types,
+        &materials,
+        &declared,
+    );
+    let Ok(layers) = layers else {
+        return;
+    };
+    for product in products {
+        if product.class != CURTAIN_PANEL_WALL_CLASS {
+            continue;
+        }
+        let Some(layers) = type_of(product).and_then(|id| layers.get(&id)) else {
+            continue;
+        };
+        let materials: Option<Vec<String>> = layers
+            .iter()
+            .filter(|layer| layer.width_feet > 0.0)
+            .map(|layer| names.get(&layer.material?).cloned())
+            .collect();
+        if let Some(materials) = materials {
+            set_type_materials(product, materials);
+        }
+    }
+}
+
 /// Give each floor, building pad, roof and ceiling its type's layers, top
 /// first, each with its material's shading (RE-57), where they add up to its
-/// record box's height: the plate is then exactly its layers. A roof drawn
-/// along its slope (RE-56) is left out.
+/// record box's height: the plate is then exactly its layers. Where they don't, as on a
+/// sloped floor, and on a roof drawn along its slope (RE-56) and a foundation slab, they are
+/// kept for their materials alone ([`SLAB_UNPLACED_LAYERS_FIELD`], RE-548), but for a roof's
+/// before Revit 2024. A floor's or pad's layer that takes its category's material, where that
+/// has none, is `<Unnamed>`, as Revit's exports write it.
 pub(super) fn attach_slab_layers(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -196,10 +261,14 @@ pub(super) fn attach_slab_layers(
             _ => None,
         })
     };
-    elements.retain(|element| {
+    let stacked = |element: &DecodedElement| {
         STACKED_LAYER_CLASSES.contains(&element.class.as_str())
-            && type_of(element).is_some()
             && roof_slope_from_fields(&element.fields).is_none()
+    };
+    elements.retain(|element| {
+        type_of(element).is_some()
+            && (STACKED_LAYER_CLASSES.contains(&element.class.as_str())
+                || element.class == "StructuralFoundation")
     });
     if elements.is_empty() {
         return;
@@ -290,13 +359,36 @@ pub(super) fn attach_slab_layers(
                 },
             ));
         }
-        if !height.is_some_and(|h| (h - total).abs() <= SLAB_LAYER_HEIGHT_TOLERANCE_FEET) {
+        let placed = stacked(element)
+            && height.is_some_and(|h| (h - total).abs() <= SLAB_LAYER_HEIGHT_TOLERANCE_FEET);
+        // Revit 2018's IFC4 export lists the structural layer's material alone for a roof
+        // whose layers slope, and Revit 2024's every layer's: before 2024 it has none.
+        let release_32bit = crate::partition_element_records_2023::is_32bit_release(revit_version);
+        if !placed && element.class == "Roof" && release_32bit {
             continue;
         }
-        let bands = layer_bands_field(type_layers, &appearances, &names);
-        if matches!(&bands, InstanceField::Vector(items) if !items.is_empty()) {
-            element.fields.push((SLAB_LAYERS_FIELD.into(), bands));
+        let field = if placed {
+            SLAB_LAYERS_FIELD
+        } else {
+            SLAB_UNPLACED_LAYERS_FIELD
+        };
+        let mut bands = layer_bands_field(type_layers, &appearances, &names);
+        if let InstanceField::Vector(items) = &mut bands {
+            if items.is_empty() {
+                continue;
+            }
+            if matches!(element.class.as_str(), "Floor" | "BuildingPad") {
+                let own = type_layers.iter().filter(|layer| layer.width_feet > 0.0);
+                for (item, layer) in items.iter_mut().zip(own) {
+                    if let (InstanceField::Vector(band), None) = (item, layer.material) {
+                        band.push(InstanceField::String(
+                            crate::partition_type_materials::UNNAMED_MATERIAL.into(),
+                        ));
+                    }
+                }
+            }
         }
+        element.fields.push((field.into(), bands));
     }
 }
 

@@ -5,8 +5,8 @@
 //! all its geometry to no material. The byte scan read a `1` and a `23` in the type's data
 //! as a map to material 23, "Default", and the export gave the beams that. Revit's own
 //! export of the project's 2024 save gives them "Softwood, Lumber", which is each beam's
-//! own parameter. The joists' and steel sections' types name their materials, and keep
-//! them.
+//! own parameter and what its solid is drawn in (RE-550). The joists and 14 of the steel
+//! sections have a material of their own too, and the other sections their type's.
 //!
 //! Runs against `RVT_SAMPLE_PROJECTS_DIR`, a folder holding
 //! `2023-rstbasicsampleproject.rvt` (tools/fetch-autodesk-samples.sh). Skips when absent.
@@ -60,15 +60,12 @@ fn rst_basic_2023_beams_take_no_material_from_a_stray_number() {
             .map(|(_, n)| n)
             .sum::<usize>()
     };
-    assert_eq!(
-        count("Timber_50 x150 _ContentGenerator", &[]),
-        65,
-        "{found:?}"
-    );
-    assert_eq!(count("SC15012", &["Metal - Light Gauge"]), 96, "{found:?}");
-    assert_eq!(
-        count("200UB25.4", &["Metal - Steel - 250 MPa"]),
-        35,
-        "{found:?}"
-    );
+    for (of, material, beams) in [
+        ("Timber_50 x150 _ContentGenerator", "Softwood, Lumber", 65),
+        ("SC15012", "Aluminum", 96),
+        ("200UB25.4", "Metal - Steel - 250 MPa", 21),
+        ("200UB25.4", "Metal - Steel - 345 MPa", 14),
+    ] {
+        assert_eq!(count(of, &[material]), beams, "{found:?}");
+    }
 }

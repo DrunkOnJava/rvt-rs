@@ -3,7 +3,8 @@
 
 Pairs every object that has a GlobalId and a representation by GlobalId and compares its class, its
 `BodySource` and `SavedMeshRefusal` properties and a fingerprint of each IfcTriangulatedFaceSet it draws (the
-SHA-256 of its point list and its index list). Any other item is compared by its IFC type alone: a box's size is
+SHA-256 of its point list and its index list). A face set that several objects share through an `IfcMappedItem`
+counts as each one's own. Any other item is compared by its IFC type alone: a box's size is
 not read. No geometry kernel runs and no model is built, so an export of 270 MB is read in minutes: the DATA
 section is parsed line by line, which needs the entities one to a line, as rvt-rs's writer writes them.
 
@@ -32,6 +33,7 @@ ENTITY = re.compile(r"^#(\d+)\s*=\s*([A-Z0-9_]+)\s*\((.*)\)\s*;\s*$")
 REF = re.compile(r"#(\d+)")
 GLOBAL_ID = re.compile(r"'[0-9A-Za-z_$]{22}'")
 NUMERIC_TAG = re.compile(r"'\d+'")
+MINUS_ZERO = re.compile(r"-(0\.0+)(?=[,)])")
 SAVED_MESH = "saved_graphics_mesh"
 PROPERTIES = ("BodySource", "SavedMeshRefusal")
 
@@ -109,6 +111,21 @@ def read(path):
                         for target in refs(args[4]):
                             properties[target][prop[0].strip("'")] = prop[2]
 
+    def prints_of(representation):
+        """A fingerprint of each item of `representation`, a mapped item's being those of what it maps."""
+        prints = []
+        for item in refs(top_level_args(entities[representation][1])[3]):
+            if kind_of(item) == "IFCTRIANGULATEDFACESET":
+                face_set = top_level_args(entities[item][1])
+                points = MINUS_ZERO.sub(r"\1", entities[refs(face_set[0])[0]][1])
+                prints.append(hashlib.sha256((points + "|" + face_set[3]).encode()).hexdigest()[:16])
+            elif kind_of(item) == "IFCMAPPEDITEM":
+                source = refs(top_level_args(entities[item][1])[0])[0]
+                prints += prints_of(refs(top_level_args(entities[source][1])[1])[0])
+            elif kind_of(item):
+                prints.append(kind_of(item))
+        return prints
+
     out = {}
     for index, (gid, kind, args) in objects.items():
         prints = []
@@ -116,15 +133,8 @@ def read(path):
             if kind_of(shape) != "IFCPRODUCTDEFINITIONSHAPE":
                 continue
             for representation in refs(top_level_args(entities[shape][1])[2]):
-                if kind_of(representation) != "IFCSHAPEREPRESENTATION":
-                    continue
-                for item in refs(top_level_args(entities[representation][1])[3]):
-                    if kind_of(item) == "IFCTRIANGULATEDFACESET":
-                        face_set = top_level_args(entities[item][1])
-                        points = entities[refs(face_set[0])[0]][1]
-                        prints.append(hashlib.sha256((points + "|" + face_set[3]).encode()).hexdigest()[:16])
-                    elif kind_of(item):
-                        prints.append(kind_of(item))
+                if kind_of(representation) == "IFCSHAPEREPRESENTATION":
+                    prints += prints_of(representation)
         tag = args[7].strip("'") if NUMERIC_TAG.fullmatch(args[7] or "") else ""
         out[gid] = (kind, tag, properties[index].get("BodySource", ""), properties[index].get("SavedMeshRefusal", ""), tuple(prints))
     return out
