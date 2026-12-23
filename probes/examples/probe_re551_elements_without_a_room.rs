@@ -2,16 +2,18 @@
 //! contributor's Revit 2019 project has 218 of them in rooms: 151 pieces of mechanical equipment,
 //! which rvt-rs looks up no room for, 42 parking spaces, 24 seats and a pool (#2411).
 //!
-//! By class, of the instances that are in no room in rvt-rs, it counts those with the centre of
-//! their box in a room as it is, and for the others how far up or down the centre has to go to be
-//! in one, in steps from 0.01 to 30 ft:
+//! By class, of the instances that are in no room in rvt-rs, it counts those with their origin in
+//! a room, those with the centre of their box in one, and for the others how far up or down the
+//! centre has to go to be in one, in steps from 0.01 to 30 ft:
 //!
-//! - `<class> <n> in a room=<n> up <feet>=<n> down <feet>=<n> .. in none=<n>`.
+//! - `<class> <n> origin in a room=<n> centre: in a room=<n> up <feet>=<n> .. in none=<n>`.
 //!
 //! These are counts only, with no names or ElementIds. With `--elements` it writes a JSON line for
 //! each of them instead, and with ElementIds one for each of those, whether or not it's in a room:
-//! the room rvt-rs has it in, the rooms around the centre of its box after that step, its box, its
-//! origin, its Level with its elevation, its host with its class and Level, and its group.
+//! the room rvt-rs has it in, the rooms around its origin, those around the centre of its box
+//! after that step, the size of its box and the heights it lies between, its origin from that
+//! centre, its Level with its elevation, its host with its class and Level, and its group. No
+//! line says where in the plan an element is.
 //!
 //! ```text
 //! cargo run --release -p rvt-probes --example probe_re551_elements_without_a_room -- model.rvt
@@ -44,13 +46,15 @@ struct Own {
     level: Option<u64>,
     host: Option<u64>,
     group: Option<u64>,
-    origin: Option<Vec<f64>>,
+    origin: Option<[f64; 3]>,
 }
 
 /// What the centres of a class's instances have around them.
 #[derive(Default)]
 struct Counts {
     all: usize,
+    /// How many have their origin in a room.
+    origin: usize,
     /// How many are in a room after a step up or down, in hundredths of a foot.
     after: BTreeMap<i64, usize>,
     none: usize,
@@ -92,8 +96,12 @@ fn own_places(rf: &mut RevitFile, ids: BTreeSet<u64>) -> anyhow::Result<BTreeMap
         let Some(first) = graph.objects.first() else {
             return Ok(());
         };
-        let numbers =
-            |value: &Fv| -> Option<Vec<f64>> { value.as_array()?.iter().map(Fv::as_f64).collect() };
+        let point = |value: &Fv| -> Option<[f64; 3]> {
+            let [x, y, z] = value.as_array()? else {
+                return None;
+            };
+            Some([x.as_f64()?, y.as_f64()?, z.as_f64()?])
+        };
         let own = Own {
             class: first.class_name.clone(),
             level: first.fields.get("m_assocLevelId").and_then(id_of),
@@ -103,7 +111,7 @@ fn own_places(rf: &mut RevitFile, ids: BTreeSet<u64>) -> anyhow::Result<BTreeMap
                 .iter()
                 .filter(|object| object.class_name.ends_with("GroupMembership"))
                 .find_map(|object| id_of(object.fields.get("m_groupId")?)),
-            origin: first.fields.get("m_instOrigin").and_then(numbers),
+            origin: first.fields.get("m_instOrigin").and_then(point),
         };
         found.insert(record.identity.element_id, own);
         Ok(())
@@ -205,8 +213,10 @@ fn main() -> anyhow::Result<()> {
                 let rooms = around(&solids, [x, y, z + step]);
                 (!rooms.is_empty()).then_some((step, rooms))
             });
+        let at_origin = own.origin.map(|origin| around(&solids, origin));
         let of_class = classes.entry(class).or_default();
         of_class.all += 1;
+        of_class.origin += usize::from(at_origin.as_ref().is_some_and(|rooms| !rooms.is_empty()));
         match &moved {
             Some((step, _)) => {
                 let step = (step * 100.0).round() as i64;
@@ -226,20 +236,31 @@ fn main() -> anyhow::Result<()> {
                     "level": level(host.and_then(|host| host.level)),
                 })
             });
+            let size = [0, 1, 2].map(|axis| bounds[axis + 3] - bounds[axis]);
+            let from_centre = own.origin.map(|at| [at[0] - x, at[1] - y, at[2] - z]);
             let (step, rooms) = moved.unzip();
             println!(
                 "{}",
                 serde_json::json!({
-                    "id": id, "class": class, "room": room, "step": step, "rooms": rooms,
-                    "box": bounds, "origin": own.origin, "level": level(own.level),
-                    "host": host, "group": own.group,
+                    "id": id, "class": class, "room": room, "rooms at its origin": at_origin,
+                    "step": step, "rooms": rooms,
+                    "size": size,
+                    "heights": [bounds[2], bounds[5]],
+                    "origin from the centre": from_centre,
+                    "level": level(own.level), "host": host, "group": own.group,
                 })
             );
         }
     }
     if !list_all && asked.is_empty() {
-        for (class, Counts { all, after, none }) in classes {
-            let mut line = format!("{class} {all}");
+        for (class, counts) in classes {
+            let Counts {
+                all,
+                origin,
+                after,
+                none,
+            } = counts;
+            let mut line = format!("{class} {all} origin in a room={origin} centre:");
             for (step, count) in after {
                 line += &match step {
                     0 => format!(" in a room={count}"),
