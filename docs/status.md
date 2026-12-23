@@ -1800,8 +1800,15 @@ changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
 **RE-578 (2026-12-23)** gives a curtain panel or mullion of those releases its type the same way. Its
 type is a `SysPanelFamSym` or `SysMullionFamSym`, which RE-532 didn't look for, so one whose reference
-list doesn't single it out had none (#2468). TYPESTATUSDOC
+list doesn't single it out had none (#2468). The exports of six of Autodesk's samples, where every
+part had its type already, stay the same
 (`reports/element-framing/RE-578-panel-types-from-their-record.md`).
+
+**RE-580 (2026-12-23)** leaves out a curtain panel that fills its grid cell with nothing by its type's
+own record, `SysPanelFamSym.m_empty`, as Revit's export does. Until now that was by the English name
+of its family and on Revit 2024 to 2027 alone, so a file in another language, or any from before 2024,
+had a glass panel there (#2468)
+(`reports/element-framing/RE-580-empty-panels-by-their-type.md`).
 
 **RE-543 (2026-12-22)** writes reinforcing bars: each along the centre line Revit saves for
 it, as an `IfcReinforcingBar` with an `IfcSweptDiskSolid`, and an `IfcGroup` for the bars

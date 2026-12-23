@@ -5107,8 +5107,9 @@ pub(crate) fn build_export_diagnostics_and_decisions(
         }
     }
     // #309: empty curtain panels are left out as Revit's own export leaves
-    // them out, recognised by their family's name. A type of theirs with a
-    // material set would contradict that name, and is reported.
+    // them out, recognised by their type's own record (RE-580) or their
+    // family's name. A type of theirs with a material set would contradict
+    // that, and is reported.
     let empty_panels = layout
         .and_then(|version| {
             crate::partition_schema_mvp::scan_empty_curtain_panels(rf, version).ok()

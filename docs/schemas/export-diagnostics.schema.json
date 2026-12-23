@@ -18,7 +18,7 @@
   "$defs": {
     "element_record_stage_counts": {
       "type": "object",
-      "description": "What became of the frames at the element-record markers of one partition stream, or of the whole file (#1389). markers = frame_outside_stream + category_out_of_range + box_not_valid + no_declared_id + records; records = not_placed_instances + placed_instances; placed_instances = without_volume + with_volume; with_volume = superseded + nested_components + selected; selected = in_non_primary_design_option + not_in_export_phase + nested_in_door_or_window + category_not_exported + handed_to_export. declared_id and id_from_enclosing_record are counted beside the steps and do not enter them.",
+      "description": "What became of the frames at the element-record markers of one partition stream, or of the whole file (#1389). markers = frame_outside_stream + category_out_of_range + box_not_valid + no_declared_id + records; records = not_placed_instances + placed_instances; placed_instances = without_volume + with_volume; with_volume = superseded + nested_components + selected; selected = in_non_primary_design_option + not_in_export_phase + nested_in_door_or_window + category_not_exported + empty_curtain_panel + handed_to_export. declared_id and id_from_enclosing_record are counted beside the steps and do not enter them.",
       "required": [
         "markers",
         "records",
@@ -47,6 +47,7 @@
         "not_in_export_phase": { "type": "integer", "minimum": 0, "description": "Selected frames of an element that does not exist in the export phase." },
         "nested_in_door_or_window": { "type": "integer", "minimum": 0, "description": "Selected frames of a component nested in a door or window." },
         "category_not_exported": { "type": "integer", "minimum": 0, "description": "Selected frames whose category no class of the export has." },
+        "empty_curtain_panel": { "type": "integer", "minimum": 0, "description": "Selected frames of a curtain panel that fills its grid cell with nothing: its type's m_empty is set (RE-580). Revit's export leaves them out." },
         "handed_to_export": { "type": "integer", "minimum": 0, "description": "Selected frames that became elements handed to the export." },
         "stream_not_read": { "type": "integer", "minimum": 0, "description": "Partition streams that did not inflate, so that their markers are not counted: 1 on the entry of such a stream. It enters no step." }
       }
@@ -276,7 +277,7 @@
             },
             "stopped_at": {
               "type": "string",
-              "description": "Present only when written_to_model is 0: the stage the records stopped at. One of elem_table_not_read, schema_has_no_element_marker, stream_not_read, no_markers, the stage the markers stopped at most often (frame_outside_stream, category_out_of_range, box_not_valid, no_declared_id), no_placed_instances, without_volume, nested_components, the way the selected frames were left out most often (in_non_primary_design_option, not_in_export_phase, nested_in_door_or_window, category_not_exported), or, of the elements handed to the export, the cause that set aside most (id_already_held, below_min_confidence, class_not_exported)."
+              "description": "Present only when written_to_model is 0: the stage the records stopped at. One of elem_table_not_read, schema_has_no_element_marker, stream_not_read, no_markers, the stage the markers stopped at most often (frame_outside_stream, category_out_of_range, box_not_valid, no_declared_id), no_placed_instances, without_volume, nested_components, the way the selected frames were left out most often (in_non_primary_design_option, not_in_export_phase, nested_in_door_or_window, category_not_exported, empty_curtain_panel), or, of the elements handed to the export, the cause that set aside most (id_already_held, below_min_confidence, class_not_exported)."
             }
           }
         },
