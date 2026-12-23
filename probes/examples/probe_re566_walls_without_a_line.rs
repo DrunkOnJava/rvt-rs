@@ -7,7 +7,10 @@
 //! For each wall of the export without an axis this prints what each of those reads gives:
 //!   wall <id> type=<id | -> layers=<n | -> orientation=<word>/<flip | -> line=<partition|native|arc|->
 //!     native=<section>/<flip>/<joins read> | - fields=<how many it carries>
-//! and then, over all of them, how many lack each.
+//! and then, over all of them, how many lack each. Then it holds the orientation of every plain
+//! wall to the one its own current record gives (`m_wallCrossSection`, `m_isFlipped`), and
+//! prints how many agree and each that doesn't:
+//!   differs <id> partition=<word>/<flip> native=<section>/<flip> axis=<bool>
 //!
 //! Counts and ElementIds only.
 //!
@@ -92,5 +95,40 @@ fn main() -> anyhow::Result<()> {
         ids.len(),
         recovered.walls.len()
     );
+    let all: BTreeSet<u32> = recovered
+        .walls
+        .iter()
+        .filter(|wall| wall.class != mvp::CURTAIN_WALL_CLASS)
+        .filter_map(|wall| wall.id)
+        .collect();
+    let wide: BTreeSet<u64> = all.iter().map(|&id| u64::from(id)).collect();
+    let native = rvt::research::native_walls::native_walls(&mut rf, &wide)?;
+    let orientations = pcs::scan_wall_orientations(&mut rf, version, &all)?;
+    let mut held: BTreeMap<&str, usize> = BTreeMap::new();
+    for &id in &all {
+        let own = native
+            .get(&u64::from(id))
+            .and_then(|own| Some((own.cross_section?, own.flipped?)));
+        let what = match (orientations.get(&id), own) {
+            (None, None) => "neither",
+            (Some(_), None) => "partition only",
+            (None, Some(_)) => "native only",
+            (Some(a), Some((section, flipped))) => {
+                if i64::from(a.word) == section && a.flip == flipped {
+                    "agree"
+                } else {
+                    println!(
+                        "differs {id} partition={}/{} native={section}/{flipped} axis={}",
+                        a.word,
+                        a.flip,
+                        !ids.contains(&id)
+                    );
+                    "differ"
+                }
+            }
+        };
+        *held.entry(what).or_default() += 1;
+    }
+    println!("orientation of {} plain walls: {held:?}", all.len());
     Ok(())
 }
