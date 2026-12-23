@@ -44,8 +44,10 @@ fn record_box(element: &DecodedElement) -> Option<([f64; 3], f64)> {
 
 /// How far the centre of an instance's box is moved towards the elevation of its associated
 /// Level when its room is looked up, feet: Revit's test point for a family instance that
-/// stores no room and has no room calculation point (RE-551, #2411). It says why a fitting a
-/// quarter of a foot over a floor laid above its Level is in no room.
+/// takes no host, stores no room and has no room calculation point (RE-551, #2411). Revit has
+/// another point for one on a wall, a floor, a ceiling or a work plane; this one is taken for
+/// those as well, since the host isn't read here. It says why a fitting a quarter of a foot
+/// over a floor laid above its Level is in no room.
 pub const LEVEL_PULL_FEET: f64 = 0.5;
 
 /// The centre of an instance's box for the room lookup: moved by at most [`LEVEL_PULL_FEET`]

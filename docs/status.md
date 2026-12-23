@@ -1650,8 +1650,8 @@ from Revit 2023 on (`reports/element-framing/RE-557-elements-that-draw-nothing.m
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store
 both, and for the others it's the room around the centre of their box, moved up to half a foot
-towards their Level: Revit's own test point, which mahach666 found and WallanceLee brought here
-(#2464). On eight projects 5,410 elements are in Revit's room or space, where 1,829 were, none
+towards their Level. That's Revit's own test point for a family that takes no host, which
+mahach666 found and WallanceLee brought here (#2464). On eight projects 5,410 elements are in Revit's room or space, where 1,829 were, none
 is in another one, where 326 were, and none in one where Revit has it on its storey, where 20
 were. A ceiling isn't read, 79 there. Mechanical equipment that stores no room goes in the one
 around it too, which is Revit's for all 151 pieces of a contributor's Revit 2019 project, one
