@@ -454,6 +454,21 @@ pub(crate) fn all_transparent_alpha<'a>(
     alpha.filter(|alpha| *alpha < 1.0)
 }
 
+/// Whether the body of `entity` is its saved mesh, or is cut by it (RE-588).
+fn is_from_saved_mesh(entity: &IfcEntity) -> bool {
+    let IfcEntity::BuildingElement { property_set, .. } = entity else {
+        return false;
+    };
+    let mut properties = property_set.iter().flat_map(|set| &set.properties);
+    properties.any(|property| {
+        let is_source = ["BodySource", super::wall_columns::WALL_CUT_SOURCE_PROPERTY]
+            .contains(&property.name.as_str());
+        is_source
+            && matches!(&property.value, super::entities::PropertyValue::Text(text)
+                if text == super::saved_meshes::SAVED_MESH_BODY_SOURCE)
+    })
+}
+
 /// Where `entity`'s body came from: its `BodySource` property, else its
 /// body's shape.
 fn geometry_source(entity: &IfcEntity, body: Option<Body<'_>>) -> GeometrySource {
@@ -567,6 +582,16 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
         let placement = Placement::new(*location_feet, *rotation_radians);
         let body = element_body(ent, &model.representation_maps);
         let provenance = geometry_source(ent, body);
+        // The saved mesh has the element's openings already. Cut again, it would lose the faces
+        // inside them, which lie on the sides of what is cut out.
+        let has_openings = is_from_saved_mesh(ent);
+        let cut = |entity_index: usize, mesh: body_geometry::Mesh| {
+            if has_openings {
+                (mesh, false)
+            } else {
+                cut(entity_index, mesh)
+            }
+        };
         let body_matrix = placement_matrix(&placement);
         let draw =
             |geometry, openings_not_cut, drawn, matrix, element_material, parts| ElementDraw {
@@ -618,11 +643,7 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
                         let mesh = body_geometry::body_mesh(Body::Solid(solid))?;
                         meshes.get_mut(*layer)?.append(mesh);
                     }
-                    let cut = meshes.into_iter().map(|mesh| match provenance {
-                        // It has its openings already (see below).
-                        GeometrySource::SavedMesh => (mesh, false),
-                        _ => cut(entity_index, mesh),
-                    });
+                    let cut = meshes.into_iter().map(|mesh| cut(entity_index, mesh));
                     Some(cut.collect())
                 }),
             };
@@ -711,10 +732,6 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
                         let runs = order_by_material(&mut mesh, runs);
                         (mesh, runs, false)
                     }
-                    // Its saved mesh has its openings already. Cut again, it
-                    // would lose the faces inside them, which lie on the
-                    // sides of what is cut out.
-                    None if provenance == GeometrySource::SavedMesh => (mesh, Vec::new(), false),
                     None => {
                         let (mesh, stopped) = cut(entity_index, mesh);
                         (mesh, Vec::new(), stopped)
