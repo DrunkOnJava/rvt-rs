@@ -1584,6 +1584,12 @@ placed so, all on the storey of Revit's own exports. Before, a ramp was on its B
 storey, and many of the others on none
 (`reports/element-framing/RE-553-storeys-of-elements-on-no-level.md`).
 
+**RE-558 (2026-12-23)** cuts a door's or window's opening with the solid its family cuts, where
+that is no plain outline: a sill that steps up behind the frame, a splayed reveal. rvt-rs cut
+the solid's box, up to 38% too much. Revit's own exports cut the same solid on all 1,351
+openings of this kind, on nine files of three projects (346 different ones). The GLB still cuts
+the box (`reports/element-framing/RE-558-opening-solids.md`).
+
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store
 both, and for the others it's the room around the centre of their box. On eight projects
