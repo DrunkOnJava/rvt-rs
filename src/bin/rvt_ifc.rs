@@ -170,6 +170,12 @@ struct Args {
     /// so does rvt-ifc by default (RE-242).
     #[arg(long)]
     no_base_quantities: bool,
+    /// Leave out the reinforcing bars and the groups that hold them. A structural model can
+    /// have more bars than everything else together, so without them the file is a good deal
+    /// smaller, for a check that needs none. How many elements were left out is in the
+    /// summary and in the diagnostics (#1829).
+    #[arg(long)]
+    no_reinforcement: bool,
     /// Write a JSON diagnostics sidecar for bug reports and support.
     ///
     /// The sidecar includes input metadata, decoded/exported element counts,
@@ -481,6 +487,7 @@ fn export_options(args: &Args) -> ExportOptions {
         .with_site_lines(args.site_lines)
         .with_nested_parts(args.nested_parts)
         .with_no_base_quantities(args.no_base_quantities)
+        .with_no_reinforcement(args.no_reinforcement)
         .with_phase(args.phase.clone())
         .with_element_provenance(args.element_provenance)
         .with_export_decisions(args.export_decisions)
@@ -1113,6 +1120,17 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
     if let Some(item) = steel {
         lines.push(format!(
             "  not written, though Revit's own export may have them: {} steel connections",
+            item.count
+        ));
+    }
+    // #1829: left out by --no-reinforcement, so nobody takes it for a loss.
+    let bars = diagnostics
+        .skipped
+        .iter()
+        .find(|item| item.reason == "element_record_reinforcement_off");
+    if let Some(item) = bars {
+        lines.push(format!(
+            "  not written, as --no-reinforcement asks: {} reinforcing bar elements, each a bar or a set of bars",
             item.count
         ));
     }
