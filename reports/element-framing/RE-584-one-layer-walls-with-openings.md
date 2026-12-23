@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-23
 **Issues:** #1194 (walls with Revit's body); follows RE-520 (a one-layer wall without openings)
-**Reference exports:** Revit's own of the eight BIM4LCA models, two buildings in four versions each (CC BY-SA 4.0). ONELAYERREFS
+**Reference exports:** Revit's own of the eight BIM4LCA models, two buildings in four versions each (CC BY-SA 4.0). As checks, local only: Autodesk's Snowdon Towers Architectural 2024, `rac_advanced` 2026 and `rac_basic` 2024, with Revit's exports of them
 **Reader:** `src/ifc/mesh_wall_ends.rs`
-**Status:** ONELAYERSTATUS
+**Status:** Positive on three buildings: 29 walls become Revit's and none gets worse.
 
 ## 1. What the saved mesh is for such a wall
 
@@ -30,7 +30,16 @@ The same now goes for a one-layer wall whose ends rvt-rs drew by its neighbours'
 
 ## 3. Measured
 
-ONELAYERTABLE
+Different walls, each counted once, that become Revit's (volume within 0.1 %, box within 2 mm) in at least one version of the building:
+
+| | walls that become Revit's | that get worse |
+|---|---:|---:|
+| BIM4LCA housing, 406 walls in four versions | 7 | 0 |
+| BIM4LCA office, 777 walls in four versions | 12 | 0 |
+| Snowdon Towers, 1,078 walls (local only) | 10 | 0 |
+| `rac_advanced` 2026 and `rac_basic` 2024, 193 walls (local only) | 0 | 0 |
+
+RE-588 has the total of RE-584 to RE-588 together.
 
 ## Reproduce
 

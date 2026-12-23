@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-23
 **Issues:** #1194 (walls with Revit's body); follows #1478 (a wall under a roof drawn from its slopes) and RE-520 (a one-layer wall's saved mesh)
-**Reference exports:** Revit's own of the eight BIM4LCA models, two buildings in four versions each (CC BY-SA 4.0). ROOFREFS
+**Reference exports:** Revit's own of the eight BIM4LCA models, two buildings in four versions each (CC BY-SA 4.0). As checks, local only: Autodesk's Snowdon Towers Architectural 2024, `rac_advanced` 2026 and `rac_basic` 2024, with Revit's exports of them
 **Reader:** `src/ifc/mesh_wall_tops.rs`
-**Status:** ROOFSTATUS
+**Status:** Positive on two buildings: 15 walls become Revit's and none gets worse. It draws nothing on the other three projects.
 
 ## 1. What was wrong
 
@@ -30,7 +30,9 @@ The wall keeps its plan, layer by layer. A mesh with any other step, hole or slo
 
 ## 4. Measured
 
-ROOFTABLE
+Ten different walls of the housing become Revit's (volume within 0.1 %, box within 2 mm) in at least one of its four versions, and five of `rac_advanced` 2026 (local only). None gets worse. On the office, Snowdon Towers and `rac_basic` 2024 no wall is cut this way.
+
+RE-588 takes what this leaves: a mesh with a step, a hole or two slopes.
 
 ## Reproduce
 

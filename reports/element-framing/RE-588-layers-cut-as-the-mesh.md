@@ -1,10 +1,10 @@
 # RE-588: a layered wall's own ends and its saved mesh's cuts make Revit's body
 
 **Date:** 2026-12-23
-**Issues:** #1194 (walls with Revit's body), #408; follows RE-521 (each layer ends at its own place at a corner), RE-584 to RE-586 (what a wall's saved mesh gives)
+**Issues:** #1194 (walls with Revit's body), #408; follows RE-521 (each layer ends at its own place at a corner) and RE-584 to RE-586 (what a wall's saved mesh gives)
 **Reference exports:** Revit's own of the eight BIM4LCA models, two buildings in four versions each (CC BY-SA 4.0), of Autodesk's Snowdon Towers Architectural 2024, `rac_advanced` 2026 and `rac_basic` 2024 (local only)
 **Reader:** `src/ifc/mesh_wall_layers.rs`
-**Status:** LAYERSSTATUS
+**Status:** Positive on five projects: 133 walls become Revit's, none that was right is lost, and one of 1,078 on Snowdon Towers gets worse for a reason of its own (§4).
 
 ## 1. Two halves
 
@@ -13,7 +13,7 @@ Revit's export writes a wall of several layers as an item for each. rvt-rs has t
 - **the wall made of its layers** ends each of them where Revit does, at a corner of two or more walls. It doesn't know of every roof, beam or other wall that cuts into it further in;
 - **the mesh that Revit saved** has every cut. But it has no layers, and ends flat at a corner.
 
-RE-586 tried the mesh alone where it lacked more than the ends could account for. That gave some walls the right volume and took a right corner away from them, by up to 1.1 ft.
+Where a wall has no corner the mesh alone is Revit's body (RE-586). This is about the others.
 
 ## 2. The rule
 
@@ -32,11 +32,39 @@ The mesh may be narrower than the plan, though: a whole layer can be cut away. T
 
 ## 3. What it says of walls that are right already
 
-The rule was first tried outside rvt-rs, on every layered wall of five models whose mesh closes. Of those that had Revit's body already 1,084 can be read this way, and all of them come out the same, within 0.1 % of their volume and 0.002 ft. LAYERSRIGHT
+The rule was first tried outside rvt-rs, on every layered wall of five models whose mesh closes. Of those that had Revit's body already 1,084 can be read this way, and all of them come out the same, within 0.1 % of their volume and 0.002 ft.
 
 ## 4. Measured
 
-LAYERSTABLE
+Different walls, each counted once, that become Revit's by this rule (volume within 0.1 %, box within 2 mm) in at least one version of the building:
+
+| | walls that become Revit's | nearer | further |
+|---|---:|---:|---:|
+| BIM4LCA housing, 406 walls in four versions | 12 | 11 | 0 |
+| BIM4LCA office, 777 walls in four versions | 29 | 6 | 0 |
+| Snowdon Towers, 1,078 walls (local only) | 78 | 23 | 1 |
+| `rac_advanced` 2026, 146 walls (local only) | 4 | 3 | 0 |
+| `rac_basic` 2024, 47 walls (local only) | 10 | 3 | 0 |
+
+Two walls want a word. One of the housing's goes from 30 % too much volume to 0.03 %, while its top is 0.1 ft below Revit's, which has a sliver there. And Snowdon Towers' 837426 goes from 0.2 % off to 4.1 %. It had two errors that cancelled out: it lacked this cut, and its layers end too early at one corner, where Revit's export ends the wall flat. A wall beside it, 752956, has the same corner and the same cut, and is Revit's now. Nothing found so far tells the two apart.
+
+With RE-584 to RE-587, walls that have Revit's body:
+
+| | before | now | of |
+|---|---:|---:|---:|
+| Snowdon Towers (local only) | 779 | 900 | 1,078 |
+| BIM4LCA office, right in every version | 666 | 702 | 777 |
+| BIM4LCA housing, right in every version | 357 | 377 | 406 |
+| `rac_advanced` 2026 (local only) | 96 | 105 | 146 |
+| `rac_basic` 2024 (local only) | 23 | 35 | 47 |
+
+No wall that had Revit's body loses it, on any of the eleven files. The rules were found on these five projects. WALLSHELD
+
+A mesh narrower than the wall, with a whole layer cut away, is on Snowdon Towers alone: 31 of its walls become Revit's by that. So is what tells a cut layer from a short one, which rests on two walls there.
+
+## 5. What it leaves
+
+The walls that are still wrong are mostly off at a corner, by 0.1 to 3 % of their volume. Some of the reasons for which the rule leaves a wall cost a few: a layer in two runs, a mesh that branches, an outline that changes between two depths where neither body has a corner, and an opening that can't be read, such as a pocket door's.
 
 ## Reproduce
 
