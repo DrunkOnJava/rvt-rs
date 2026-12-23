@@ -1,0 +1,450 @@
+counted apart: lines kept 1
+bodies by class: IfcWallStandardCase 350 123 35.1% 0 1 223 3 0 317.37%
+bodies by class: IfcFlowSegment 253 151 59.7% 0 102 0 0 0 0.00%
+bodies by class: IfcFlowFitting 206 0 0.0% 0 26 180 0 0 10.06%
+bodies by class: IfcMember 206 206 100.0% 0 0 0 0 0 0.00%
+bodies by class: IfcColumn 114 114 100.0% 0 0 0 0 0 0.00%
+bodies by class: IfcWindow 70 62 88.6% 0 0 8 0 0 18.32%
+bodies by class: IfcDoor 68 68 100.0% 0 0 0 0 0 0.00%
+bodies by class: IfcPlate 67 67 100.0% 0 0 0 0 0 0.00%
+bodies by class: IfcBuildingElementProxy 44 29 65.9% 0 0 15 0 0 6.34%
+bodies by class: IfcSlab 15 9 60.0% 0 0 6 0 0 5.88%
+bodies by class: IfcRailing 14 0 0.0% 0 0 14 0 0 3.44%
+bodies by class: IfcWall 12 0 0.0% 0 0 12 0 0 11.58%
+bodies by class: IfcCurtainWall 8 5 62.5% 0 0 3 0 0 805.12%
+bodies by class: IfcStair 6 1 16.7% 0 5 0 0 0 0.06%
+bodies by class: IfcStairFlight 6 6 100.0% 0 0 0 0 0 0.00%
+bodies by class: IfcElementAssembly 3 0 0.0% 0 0 0 3 0 100.00%
+bodies by class: IfcCovering 2 2 100.0% 0 0 0 0 0 0.00%
+bodies by class: IfcRoof 2 2 100.0% 0 0 0 0 0 0.00%
+bodies by class: IfcBeam 1 1 100.0% 0 0 0 0 0 0.00%
+bodies by class: total 1447 846 58.5% 0 134 461 6 0 129.20%
+materials: elements Revit gives materials: 660
+materials: of those, rvt-rs gives materials: 658, the same set: 658
+materials: different sets by Revit entity: {}
+materials: no materials from rvt-rs, by Revit entity: {'IfcRoof': 2}
+materials: different sets, how: none
+materials: elements sharing an earlier element's Tag, not compared, rvt-rs by entity: {}
+materials: elements sharing an earlier element's Tag, not compared, Revit by entity: {'IfcSlab': 6}
+unfilled: unfilled openings in Revit's export: 5; in rvt-rs's: 2; both: 0
+unfilled: IfcSlab in IfcSlab:
+unfilled:   revit: 5
+unfilled: written that Revit's export does not: 0
+unfilled: written that Revit's export does not, where its export is IFC2X3, counted apart (an IFC2X3 view removes no value): 2
+unfilled:   IfcCurtainWall in IfcWall: 1
+unfilled:   IfcDoor in IfcWall: 1
+unfilled: written that Revit's export does not but its export of a sibling file does, counted apart: 0
+psets: Revit values on objects rvt-rs writes: 6045; equal: 4987; different: 0; missing: 1058; rvt-rs values Revit does not write: 50
+psets: values on a key that more than one object of Revit's export holds, scored against the object held, in the totals above (#1576): 54 on 10 such keys; equal 18, different 0, missing 36
+psets: values on a key that more than one object of Revit's export holds, whose objects hold different values, counted apart (#1576): 0 on 0 such keys
+psets:   Pset_BeamCommon.IsExternal: 2, equal 1, different 0, missing 1
+psets:   Pset_BeamCommon.Reference: 2, equal 1, different 0, missing 1
+psets:   Pset_BeamCommon.Slope: 1, equal 1, different 0, missing 0
+psets:   Pset_BeamCommon.Span: 1, equal 1, different 0, missing 0
+psets:   Pset_BuildingCommon.IsLandmarked: 1, equal 1, different 0, missing 0
+psets:   Pset_BuildingCommon.NumberOfStoreys: 1, equal 1, different 0, missing 0
+psets:   Pset_BuildingElementProxyCommon.Reference: 51, equal 44, different 0, missing 7
+psets:   Pset_BuildingStoreyCommon.AboveGround: 7, equal 7, different 0, missing 0
+psets:   Pset_ColumnCommon.IsExternal: 120, equal 114, different 0, missing 6
+psets:   Pset_ColumnCommon.LoadBearing: 120, equal 120, different 0, missing 0
+psets:   Pset_ColumnCommon.Reference: 120, equal 114, different 0, missing 6
+psets:   Pset_CoveringCommon.Finish: 2, equal 2, different 0, missing 0
+psets:   Pset_CoveringCommon.Reference: 3, equal 2, different 0, missing 1
+psets:   Pset_CoveringCommon.TotalThickness: 3, equal 0, different 0, missing 3
+psets:   Pset_CurtainWallCommon.IsExternal: 11, equal 8, different 0, missing 3
+psets:   Pset_CurtainWallCommon.Reference: 11, equal 8, different 0, missing 3
+psets:   Pset_DistributionFlowElementCommon.Reference: 178, equal 0, different 0, missing 178
+psets:   Pset_DoorCommon.IsExternal: 68, equal 68, different 0, missing 0
+psets:   Pset_DoorCommon.Reference: 68, equal 68, different 0, missing 0
+psets:   Pset_DoorCommon.ThermalTransmittance: 68, equal 0, different 0, missing 68
+psets:   Pset_EnvironmentalImpactIndicators.Reference: 1475, equal 1439, different 0, missing 36
+psets:   Pset_ManufacturerTypeInformation.Manufacturer: 78, equal 0, different 0, missing 78
+psets:   Pset_MemberCommon.Reference: 208, equal 206, different 0, missing 2
+psets:   Pset_MemberCommon.Span: 206, equal 206, different 0, missing 0
+psets:   Pset_PipeFittingTypeCommon.Reference: 132, equal 132, different 0, missing 0
+psets:   Pset_PipeSegmentTypeCommon.Reference: 149, equal 149, different 0, missing 0
+psets:   Pset_PlateCommon.Reference: 67, equal 67, different 0, missing 0
+psets:   Pset_PlateCommon.ThermalTransmittance: 67, equal 0, different 0, missing 67
+psets:   Pset_RailingCommon.Height: 14, equal 0, different 0, missing 14
+psets:   Pset_RailingCommon.IsExternal: 14, equal 14, different 0, missing 0
+psets:   Pset_RailingCommon.Reference: 14, equal 14, different 0, missing 0
+psets:   Pset_ReinforcementBarPitchOfBeam.Reference: 2, equal 1, different 0, missing 1
+psets:   Pset_ReinforcementBarPitchOfColumn.Reference: 120, equal 114, different 0, missing 6
+psets:   Pset_ReinforcementBarPitchOfSlab.Reference: 19, equal 9, different 0, missing 10
+psets:   Pset_ReinforcementBarPitchOfWall.Reference: 369, equal 359, different 0, missing 10
+psets:   Pset_RoofCommon.IsExternal: 8, equal 8, different 0, missing 0
+psets:   Pset_RoofCommon.ProjectedArea: 8, equal 0, different 0, missing 8
+psets:   Pset_RoofCommon.Reference: 8, equal 8, different 0, missing 0
+psets:   Pset_RoofCommon.TotalArea: 8, equal 0, different 0, missing 8
+psets:   Pset_SlabCommon.IsExternal: 19, equal 9, different 0, missing 10
+psets:   Pset_SlabCommon.LoadBearing: 9, equal 9, different 0, missing 0
+psets:   Pset_SlabCommon.PitchAngle: 15, equal 9, different 0, missing 6
+psets:   Pset_SlabCommon.Reference: 19, equal 9, different 0, missing 10
+psets:   Pset_SlabCommon.ThermalTransmittance: 10, equal 0, different 0, missing 10
+psets:   Pset_SpaceCommon.Reference: 73, equal 73, different 0, missing 0
+psets:   Pset_StairCommon.IsExternal: 6, equal 6, different 0, missing 0
+psets:   Pset_StairCommon.NumberOfRiser: 6, equal 0, different 0, missing 6
+psets:   Pset_StairCommon.NumberOfTreads: 6, equal 0, different 0, missing 6
+psets:   Pset_StairCommon.Reference: 6, equal 6, different 0, missing 0
+psets:   Pset_StairCommon.RiserHeight: 6, equal 0, different 0, missing 6
+psets:   Pset_StairCommon.TreadLength: 6, equal 0, different 0, missing 6
+psets:   Pset_StairFlightCommon.NosingLength: 6, equal 0, different 0, missing 6
+psets:   Pset_StairFlightCommon.NumberOfRiser: 6, equal 0, different 0, missing 6
+psets:   Pset_StairFlightCommon.NumberOfTreads: 6, equal 0, different 0, missing 6
+psets:   Pset_StairFlightCommon.Reference: 6, equal 6, different 0, missing 0
+psets:   Pset_StairFlightCommon.RiserHeight: 6, equal 0, different 0, missing 6
+psets:   Pset_StairFlightCommon.TreadLength: 6, equal 0, different 0, missing 6
+psets:   Pset_StairFlightCommon.TreadLengthAtOffset: 6, equal 0, different 0, missing 6
+psets:   Pset_WallCommon.ExtendToStructure: 359, equal 359, different 0, missing 0
+psets:   Pset_WallCommon.IsExternal: 369, equal 359, different 0, missing 10
+psets:   Pset_WallCommon.LoadBearing: 359, equal 359, different 0, missing 0
+psets:   Pset_WallCommon.Reference: 369, equal 359, different 0, missing 10
+psets:   Pset_WallCommon.ThermalTransmittance: 360, equal 0, different 0, missing 360
+psets:   Pset_WindowCommon.IsExternal: 70, equal 67, different 0, missing 3
+psets:   Pset_WindowCommon.Reference: 70, equal 70, different 0, missing 0
+psets:   Pset_WindowCommon.ThermalTransmittance: 62, equal 0, different 0, missing 62
+psets: Revit values the saved file does not decide, counted apart (RE-277, #1193): Pset_ColumnCommon.Slope 114
+psets: Revit values known to be wrong, left out (RE-235 §5, RE-269): Pset_MemberCommon.IsExternal on curtain members 206
+psets: Revit values known to be wrong, left out (RE-235 §5, RE-269): Pset_MemberCommon.IsExternal on types 2
+psets: Revit values known to be wrong, left out (RE-235 §5, RE-269): Pset_PlateCommon.IsExternal on curtain members 67
+psets: Revit values on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut), not scored: 10
+psets:   Pset_EnvironmentalImpactIndicators.Reference: 5
+psets:   Pset_OpeningElementCommon.Reference: 5
+psets: IFC4 properties IFC2X3's definitions do not have, which Revit's IFC2X3 export cannot write, not scored: 120
+psets:   Pset_BeamCommon.Roll: 1
+psets:   Pset_BuildingElementProxyCommon.IsExternal: 44
+psets:   Pset_CoveringCommon.IsExternal: 2
+psets:   Pset_SpaceCommon.IsExternal: 73
+psets: IFC2X3 lengths IFC4 holds as quantities, not scored here: 502
+psets: rvt-rs values Revit does not write, on objects Revit writes and on others:
+psets:   Pset_BeamCommon.LoadBearing: 2, 0
+psets:   Pset_EnvironmentalImpactIndicators.Reference: 0, 2
+psets:   Pset_OpeningElementCommon.Reference: 0, 2
+psets:   Pset_PipeSegmentOccurrence.InvertElevation: 44, 0
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+Revit quantities on objects rvt-rs writes: 149; equal: 149; different: 0; missing: 0; rvt-rs quantities Revit does not write: 0
+Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 1792, which rvt-ifc --no-base-quantities leaves out
+walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 0
+walls whose Length is rvt-rs's curve's: 0; Revit's Axis's: 0; neither: 0
+walls rvt-rs gives a Length and Revit's export does not, against the length of Revit's Axis (within 1e-4 ft): equal 0; differ 0; no Axis 0
+walls the two exports give different types, their differing Width counted apart (RE-253): 0
+walls the two exports give different types, their other differing wall quantities counted apart (RE-253, RE-388): 0
+walls the two exports give different types whose record does not confirm rvt-rs's, their Width scored (RE-253): 0
+  Qto_PipeSegmentBaseQuantities.Length: 149, equal 149, different 0, missing 0
+values on a key that more than one object of Revit's export holds, counted apart (#1576): 0 of Revit's on 10 such keys, and 0 of rvt-rs's with none in the object held
+exit 0
+grids: Revit 0, rvt-rs 7; same storey and axes 0, same GlobalId 0
+grid axes: Revit 0, rvt-rs 63; same line 0, another line 0, only Revit's 0, only rvt-rs's 63; curved, not compared: Revit 0, rvt-rs 0
+systems: Revit 45, rvt-rs 45; same GlobalId 45
+systems the same by: name 45, ObjectType 45, elements 45, ports 0
+system elements: Revit 272, only Revit's 0, only rvt-rs's 0
+system ports: Revit 532, only Revit's 532, only rvt-rs's 532
+doors: Revit 68, rvt-rs 68; both 68
+door operations: the same 2, another 0, only Revit's 64, only rvt-rs's 0, neither 2
+door operations, Revit: {'NOTDEFINED': 2, 'SINGLE_SWING_LEFT': 28, 'SINGLE_SWING_RIGHT': 38}
+door operations, rvt-rs: {'NOTDEFINED': 66, 'SINGLE_SWING_RIGHT': 2}
+names:     359  family instance | IfcWall | Name differs | ObjectType differs
+names:     206  family instance | IfcMember | Name equal | ObjectType equal
+names:     149  family instance | IfcPipeSegment | Name differs | ObjectType differs
+names:     132  family instance | IfcPipeFitting | Name equal | ObjectType equal
+names:     114  family instance | IfcColumn | Name equal | ObjectType equal
+names:     102  family instance | IfcCableCarrierSegment | Name differs | ObjectType differs
+names:      74  family instance | IfcCableCarrierFitting | Name equal | ObjectType equal
+names:      70  family instance | IfcWindow | Name equal | ObjectType equal
+names:      68  family instance | IfcDoor | Name equal | ObjectType equal
+names:      67  family instance | IfcPlate | Name equal | ObjectType equal
+names:      44  family instance | IfcBuildingElementProxy | Name equal | ObjectType equal
+names:      14  family instance | IfcRailing | Name differs | ObjectType differs
+names:       9  family instance | IfcSlab | Name differs | ObjectType differs
+names:       8  family instance | IfcCurtainWall | Name differs | ObjectType differs
+names:       8  family instance | IfcRoof | Name differs | ObjectType differs
+names:       6  family instance | IfcStair | Name differs | ObjectType differs
+names:       6  family instance | IfcStairFlight | Name differs | ObjectType differs
+names:       2  family instance | IfcCovering | Name differs | ObjectType differs
+names:       2  family instance | IfcFlowSegment | Name differs | ObjectType differs
+names:       1  family instance | IfcBeam | Name equal | ObjectType equal
+names:     359  family instance | IfcWall | ObjectType pattern: other family, same type
+names:     149  family instance | IfcPipeSegment | ObjectType pattern: other family, same type
+names:     102  family instance | IfcCableCarrierSegment | ObjectType pattern: other family, same type
+names:      14  family instance | IfcRailing | ObjectType pattern: other family, same type
+names:       9  family instance | IfcSlab | ObjectType pattern: other family, same type
+names:       8  family instance | IfcCurtainWall | ObjectType pattern: other family, same type
+names:       8  family instance | IfcRoof | ObjectType pattern: other family, same type
+names:       6  family instance | IfcStair | ObjectType pattern: other family, same type
+names:       6  family instance | IfcStairFlight | ObjectType pattern: other family, same type
+names:       2  family instance | IfcCovering | ObjectType pattern: other family, same type
+names:       2  family instance | IfcFlowSegment | ObjectType pattern: rvt-rs writes none
+layer sets:       4  layer count: Revit's export names no layers
+layer sets:     621  layer names: Revit's, in Revit's order
+layer sets:       4  layer sets whose count differs from Revit's
+layer sets:     190  layer sets written
+layer sets:     186  positions not comparable
+layer sets:   whole layer sets within 0.001 ft of Revit's: 186 of 186
+layer sets:   whole layer sets within 0.01 ft of Revit's: 186 of 186
+layer sets:   whole layer sets within 0.1 ft of Revit's: 186 of 186
+opening boxes: openings in Revit's export: 135; in rvt-rs's: 133; both: 133
+opening boxes:   IfcDoor over 1 ft: 14
+opening boxes:   IfcDoor within 0.001 ft: 54
+opening boxes:   IfcWindow over 1 ft: 19
+opening boxes:   IfcWindow within 0.001 ft: 3
+opening boxes:   IfcWindow within 1.0 ft: 43
+opening boxes: unfilled openings in Revit's export: 5; in rvt-rs's: 2; both: 0
+class sets: Revit's export: 1520 paired elements and spaces, 0 untagged and 6 repeated Tags left out
+class sets: rvt-rs's export: 1514 paired elements and spaces, 0 untagged and 0 repeated Tags left out
+class sets: IfcBeam                               1      1      0      0  
+class sets: IfcBuildingElementProxy              44     44      0      0  
+class sets: IfcColumn                           114    114      0      0  
+class sets: IfcCovering                           2      2      0      0  
+class sets: IfcCurtainWall                        8      8      0      0  
+class sets: IfcDoor                              68     68      0      0  
+class sets: IfcElementAssembly                    3      0      0      3  
+class sets: IfcFlowFitting                      206      0    206      0  IfcCableCarrierFitting 74, IfcPipeFitting 132
+class sets: IfcFlowSegment                      253      2    251      0  IfcCableCarrierSegment 102, IfcPipeSegment 149
+class sets: IfcMember                           206    206      0      0  
+class sets: IfcPlate                             67     67      0      0  
+class sets: IfcRailing                           14     14      0      0  
+class sets: IfcRoof                               8      8      0      0  
+class sets: IfcSlab                               9      9      0      0  
+class sets: IfcSpace                             73     73      0      0  
+class sets: IfcStair                              6      6      0      0  
+class sets: IfcStairFlight                        6      6      0      0  
+class sets: IfcWall                              12     12      0      0  
+class sets: IfcWallStandardCase                 350      0    347      3  IfcWall 347
+class sets: IfcWindow                            70     70      0      0  
+global ids: elements: {"GlobalId = Revit's": 1420, 'differs': 21}
+global ids: storeys: 0 of 7 equal Revit's
+global ids: storeys whose GlobalId is one of Revit's: 0 of 7
+global ids: IfcProject: 0 of 1 equal Revit's
+global ids: IfcSite: 0 of 1 equal Revit's
+global ids: IfcBuilding: 0 of 1 equal Revit's
+global ids: spaces: 73 of 73 equal one of Revit's
+door axes: the rvt-rs export has 138 doors and windows, the Revit export 138; in both 138; only in the rvt-rs export 0; only in the Revit export 0
+door axes: doors paired 68; same 10; half turn 18; quarter turn 28; other 12
+door axes: doors placed by the rule 0; differ from Revit 0
+door axes: windows paired 70; same 5; half turn 16; quarter turn 28; other 21
+door axes: windows placed by the rule 0; differ from Revit 0
+door axes: placed by the rule that differ from Revit 0
+door axes: exit 0
+space profiles: matched by globalid
+space profiles: IfcSpace in rvt-rs 73, in Revit 73, with a body 73 and 73
+space profiles: in both 73, only in rvt-rs 0, only in Revit 0
+space profiles: only in Revit and in rvt-rs without a body 0, paired where the Revit top surface has no area 0
+space profiles: area within 0.1% 72, within 1% 72, off 1
+space profiles: outline within 0.01 ft 72, off 1
+space profiles: vertices within 0.01 ft 18, off 55
+space profiles: boundary within 0.01 ft 72, off 1
+space profiles: area within 0.1% and outline within 0.01 ft 72
+space profiles: lowest and highest vertex within 0.01 ft 73, off 0
+space profiles: body within 0.1% 64, within 1% 64, off 9
+space profiles: rvt-rs room stored solid: 73, area within 0.1% 72, outline within 0.01 ft 72, both 72, boundary within 0.01 ft 72
+space profiles: rvt-rs room stored solid height: 73, lowest and highest vertex within 0.01 ft 73
+space profiles: rvt-rs room stored solid body: 73, within 0.1% 64
+space kinds: IfcSpace 73
+space kinds: room 73
+space kinds: area 0
+space kinds: mep_space 0
+space kinds: family_instance 0
+space kinds: no SpaceKind 0
+space kinds: SpaceKind of another value 0
+space kinds: SpaceOutlineSource this scorer does not know 0
+space kinds: SpaceOutlineSource of an Area 0
+space kinds: area without an Area outline source 0
+space kinds: other kind with an Area outline source 0
+space kinds: spaces whose outline source agreement was not checked 0
+space kinds: PASS
+space kinds: exit 0
+space overlaps: upward faces, stored solid: 73 paired rooms, area within 0.1% of Revit's on 72
+space overlaps: downward faces, stored solid: 73 paired rooms, area within 0.1% of Revit's on 73
+space overlaps: every face, stored solid: 73 paired rooms, area within 0.1% of Revit's on 73
+mesh bodies: saved_graphics_mesh bodies scored: 919; in Revit's export 919
+mesh bodies: IfcMember                       206     206      206      206      206         206  1.0000
+mesh bodies: IfcFlowFitting                  206      26        0      103       12         179  1.1016
+mesh bodies: IfcColumn                       114     114      114      114      114         114  1.0000
+mesh bodies: IfcFlowSegment                  104     104        2      104      104         104  1.0012
+mesh bodies: IfcWindow                        70      62       62       70       10          70  1.0000
+mesh bodies: IfcDoor                          68      68       68       68        4          68  1.0000
+mesh bodies: IfcPlate                         67      67       67       67       67          67  1.0000
+mesh bodies: IfcBuildingElementProxy          44      29       29       44       44          44  1.0000
+mesh bodies: IfcSlab                          15       9        9       15       15          15  1.0000
+mesh bodies: IfcRailing                       14       0        0       14        0           0  1.0923
+mesh bodies: IfcStairFlight                    6       6        6        6        6           6  1.0000
+mesh bodies: IfcCovering                       2       2        2        2        2           2  1.0000
+mesh bodies: IfcRoof                           2       2        2        2        2           2  1.0000
+mesh bodies: IfcBeam                           1       1        1        1        1           1  1.0000
+mesh bodies: shell readings: 223 volume outliers read shell by shell: 35 explained by inscribed end faces, 21 explained by faces Revit's export holds twice, 167 another reason, 0 unread
+box bodies: record-box bodies: 6; fill = Revit's body volume / its bounding box
+box bodies: IfcStair                           6       0       0       0       0       0       6      nan
+box bodies: total                              6       0       0       0       0       0       6
+saved meshes: IfcMember                      206       206       0       0      0       0
+saved meshes: IfcPipeFitting                 132       132       0       0      0       0
+saved meshes: IfcColumn                      114       114       0       0      0       0
+saved meshes: IfcCableCarrierSegment         102       102       0       0      0       0
+saved meshes: IfcCableCarrierFitting          74        74       0       0      0       0
+saved meshes: IfcWindow                       70        70       0       0      0       0
+saved meshes: IfcDoor                         68        68       0       0      0       0
+saved meshes: IfcPlate                        67        67       0       0      0       0
+saved meshes: IfcBuildingElementProxy         44        44       0       0      0       0
+saved meshes: IfcRailing                      14        14       0       0      0       0
+saved meshes: IfcSlab                          9         9       0       0      0       0
+saved meshes: IfcRoof                          8         8       0       0      0       0
+saved meshes: IfcStairFlight                   6         6       0       0      0       0
+saved meshes: IfcFlowSegment                   2         2       0       0      0       0
+saved meshes: IfcCovering                      2         2       0       0      0       0
+saved meshes: IfcBeam                          1         1       0       0      0       0
+saved meshes: total                          919       919       0       0      0       0
+mcp answers: consistency basis: the export of this run
+mcp answers: consistency protocol: 5 compared, 0 differ
+mcp answers: consistency counts: 77 compared, 0 differ
+mcp answers: elements the export folds into the body of another element, not rows: 0
+mcp answers: rows that are opening elements, which the diagnostics do not count as building elements: 0
+mcp answers: IfcBeam: 1 rows
+mcp answers: IfcBuildingElementProxy: 44 rows
+mcp answers: IfcCableCarrierFitting: 74 rows
+mcp answers: IfcCableCarrierSegment: 102 rows
+mcp answers: IfcColumn: 114 rows
+mcp answers: IfcCovering: 2 rows
+mcp answers: IfcCurtainWall: 8 rows
+mcp answers: IfcDoor: 68 rows
+mcp answers: IfcFlowSegment: 2 rows
+mcp answers: IfcMember: 206 rows
+mcp answers: IfcPipeFitting: 132 rows
+mcp answers: IfcPipeSegment: 149 rows
+mcp answers: IfcPlate: 67 rows
+mcp answers: IfcRailing: 14 rows
+mcp answers: IfcRoof: 8 rows
+mcp answers: IfcSlab: 9 rows
+mcp answers: IfcSpace: 73 rows
+mcp answers: IfcStair: 6 rows
+mcp answers: IfcStairFlight: 6 rows
+mcp answers: IfcWall: 359 rows
+mcp answers: IfcWindow: 70 rows
+mcp answers: rows listed: 1514
+mcp answers: consistency parameter values: 1 compared, 0 differ
+mcp answers: consistency element membership: 1514 compared, 0 differ
+mcp answers: consistency element entities: 1514 compared, 0 differ
+mcp answers: consistency element names: 1514 compared, 0 differ
+mcp answers: consistency element long names: 1514 compared, 0 differ
+mcp answers: consistency element ids: 1514 compared, 0 differ
+mcp answers: consistency element predefined types: 1514 compared, 0 differ
+mcp answers: consistency element storeys: 1514 compared, 0 differ
+mcp answers: IFC openings the writer cuts for doors and windows, in no row: 135
+mcp answers: IFC elements and spaces: 1649
+mcp answers: consistency levels: 7 compared, 0 differ
+mcp answers: consistency rooms: 73 compared, 0 differ
+mcp answers: rooms: 73
+mcp answers: rooms with an area: 73
+mcp answers: rooms without an area: 0
+mcp answers: rooms of space kind room: 73
+mcp answers: rooms of space kind area: 0
+mcp answers: rooms of space kind mep_space: 0
+mcp answers: rooms of space kind family_instance: 0
+mcp answers: rooms with no space kind: 0
+mcp answers: rooms with an arc in their outline: 0
+mcp answers: consistency details: 95 compared, 0 differ
+mcp answers: consistency type objects: 95 compared, 0 differ
+mcp answers: type objects: plate types the export writes with no Tag, whose id is not compared: 5
+mcp answers: consistency type object sets: 95 compared, 0 differ
+mcp answers: get_element property and quantity sets compared: 754
+mcp answers: consistency diagnostics: 1 compared, 0 differ
+mcp answers: consistency export hash: 1 compared, 0 differ
+mcp answers: classes: Revit export, elements and spaces paired: 1520
+mcp answers: classes: Revit export, elements left out for no Tag: 0
+mcp answers: classes: Revit export, elements left out for a repeated Tag: 6
+mcp answers: classes: the answers, elements and spaces paired: 1514
+mcp answers: classes: the answers, rows left out for no Tag: 0
+mcp answers: classes: the answers, rows left out for a repeated Tag: 0
+mcp answers: class IfcBeam: revit 1, same 1, other 0, absent 0
+mcp answers: class IfcBuildingElementProxy: revit 44, same 44, other 0, absent 0
+mcp answers: class IfcColumn: revit 114, same 114, other 0, absent 0
+mcp answers: class IfcCovering: revit 2, same 2, other 0, absent 0
+mcp answers: class IfcCurtainWall: revit 8, same 8, other 0, absent 0
+mcp answers: class IfcDoor: revit 68, same 68, other 0, absent 0
+mcp answers: class IfcElementAssembly: revit 3, same 0, other 0, absent 3
+mcp answers: class IfcFlowFitting: revit 206, same 0, other 206, absent 0
+mcp answers: class IfcFlowSegment: revit 253, same 2, other 251, absent 0
+mcp answers: class IfcMember: revit 206, same 206, other 0, absent 0
+mcp answers: class IfcPlate: revit 67, same 67, other 0, absent 0
+mcp answers: class IfcRailing: revit 14, same 14, other 0, absent 0
+mcp answers: class IfcRoof: revit 8, same 8, other 0, absent 0
+mcp answers: class IfcSlab: revit 9, same 9, other 0, absent 0
+mcp answers: class IfcSpace: revit 73, same 73, other 0, absent 0
+mcp answers: class IfcStair: revit 6, same 6, other 0, absent 0
+mcp answers: class IfcStairFlight: revit 6, same 6, other 0, absent 0
+mcp answers: class IfcWall: revit 12, same 12, other 0, absent 0
+mcp answers: class IfcWallStandardCase: revit 350, same 0, other 347, absent 3
+mcp answers: class IfcWindow: revit 70, same 70, other 0, absent 0
+mcp answers: consistency class sets: 1514 compared, 0 differ
+mcp answers: storeys: rows the answers and Revit export share: 1441
+mcp answers: storeys: rows on a storey where Revit has another container: 54
+mcp answers: storeys: rows on a different storey from Revit: 21
+mcp answers: storeys: rows on the same storey as in Revit: 1366
+mcp answers: rooms: in the answers: 73
+mcp answers: rooms: Revit spaces with a body: 73
+mcp answers: rooms: paired by GlobalId: 73
+mcp answers: rooms: paired with an area in the answers: 73
+mcp answers: rooms: paired without an area in the answers: 0
+mcp answers: rooms: area within 0.1% of Revit: 72
+mcp answers: rooms: area within 1% of Revit: 72
+mcp answers: rooms: area more than 1% from Revit: 1
+mcp answers: values: sampled rows the answers and Revit export share: 90
+mcp answers: values: property values Revit export does not write: 108
+mcp answers: values: property values equal to Revit: 174
+mcp answers: values: property values in the answers: 282
+mcp answers: values: property or quantity values Revit writes that the answers lack: 238
+mcp answers: values: quantity values Revit export does not write: 85
+mcp answers: values: quantity values in the answers: 85
+mcp answers: consistency PASS: every check equal
+mcp answers: exit 0
+storeys: 1441 elements, 52 not on a storey
+storeys:      36  IfcPipeFitting
+storeys:      16  IfcBuildingElementProxy
+storeys: against Revit's export:
+storeys:    1418  same storey as Revit's
+storeys:      21  a different storey from Revit's
+storeys:       2  on a storey; Revit contains it in <IfcSpace>
+storeys:   different, by type: IfcColumn 14, IfcPipeSegment 4, IfcPipeFitting 3
+storeys:   different, by type, LevelBindSource and storeys from Revit's:
+storeys:         4  IfcColumn | partition_element_record_base_constraint | +3
+storeys:         4  IfcColumn | partition_element_record_base_constraint | +4
+storeys:         4  IfcPipeSegment | partition_element_record_reference_list | +1
+storeys:         3  IfcPipeFitting | partition_element_record_reference_list | +1
+storeys:         2  IfcColumn | partition_element_record_base_constraint | +1
+storeys:         2  IfcColumn | partition_element_record_base_constraint | +2
+storeys:         2  IfcColumn | partition_element_record_base_constraint | +5
+rooms: 1441 elements in both files, 73 spaces
+rooms:     1387  in none, as in Revit's
+rooms:       52  in Revit's space: IfcPipeFitting 36, IfcBuildingElementProxy 16
+rooms:        2  in no space, where Revit has one: IfcCovering 2
+schema validate: findings 0
+schema rules: findings 0
+wall heights: walls in both files 359 (rvt-rs 359, Revit 362)
+wall heights: cut by the 17 floors, roofs and footings whose plan box overlaps the wall:
+wall heights: exit 0
+wall heights: floors, roofs and footings with base Revit's and top Revit's: 17
+wall heights: base and top Revit's: 322
+wall heights: base Revit's, top not: 37
+wall heights: misses in the same storey: 37
+wall heights: base: cut, not Revit's: 28
+wall heights: base: uncut and Revit's: 331
+wall heights: top: cut, not Revit's: 319
+wall heights: top: uncut and Revit's: 14
+wall heights: top: uncut, Revit cuts: 26
+wall bodies: faces (across), axis-parallel: 285 walls; within 0.001 ft: 285 0.01 ft: 285 0.1 ft: 285 1.0 ft: 285; max 0.000 ft
+wall bodies: faces (across), angled: 74 walls; within 0.001 ft: 1 0.01 ft: 1 0.1 ft: 10 1.0 ft: 23; max 10.059 ft
+wall bodies: ends (along), axis-parallel: 285 walls; within 0.001 ft: 238 0.01 ft: 238 0.1 ft: 254 1.0 ft: 285; max 0.952 ft
+wall bodies: ends (along), angled: 74 walls; within 0.001 ft: 4 0.01 ft: 6 0.1 ft: 8 1.0 ft: 74; max 0.893 ft
+body sources: partition_element_record_bbox 79
+body sources: partition_element_record_join_trimmed 367
+body sources: partition_pipe_axis 149
+body sources: saved_graphics_mesh 919
