@@ -1552,8 +1552,7 @@ enum Meets {
 }
 
 /// One wall of a corner, in the frame of the wall whose end is read: `x` runs
-/// out past the joint along that wall, `y` across it, and the member's own
-/// end point is at `(x, y)`.
+/// out past the joint along that wall, and the member's own end point is at it.
 #[derive(Debug, Clone, Copy)]
 struct CornerMember {
     id: u32,
@@ -1561,7 +1560,6 @@ struct CornerMember {
     /// Plan unit vector along the member, away from the joint.
     away: [f64; 2],
     x: f64,
-    y: f64,
     /// Whether the member's own line ends at the joint.
     on_line: bool,
     thickness_feet: f64,
@@ -1692,7 +1690,6 @@ fn corner_end(
                 meets: Meets::Itself,
                 away: [0.0, 0.0],
                 x: 0.0,
-                y: 0.0,
                 on_line: true,
                 thickness_feet: wall.thickness_feet,
                 layered: wall.layers.len() > 1,
@@ -1739,7 +1736,6 @@ fn corner_end(
             meets,
             away: [(beyond[0] - joint[0]) / run, (beyond[1] - joint[1]) / run],
             x,
-            y,
             on_line: x.abs() <= CORNER_AGREE_FEET && y.abs() <= CORNER_AGREE_FEET,
             thickness_feet: other.thickness_feet,
             layered: other.layers.len() > 1,
@@ -1953,7 +1949,6 @@ fn mitre_partner(
         meets,
         away,
         x,
-        y,
         on_line: x.abs() <= CORNER_AGREE_FEET && y.abs() <= CORNER_AGREE_FEET,
         thickness_feet: line.thickness_feet,
         layered: line.layers.len() > 1,

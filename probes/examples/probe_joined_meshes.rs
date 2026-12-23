@@ -16,11 +16,18 @@
 //!
 //!   joined <id> type=<IFCWALL|..> parts=<n> source=<BodySource|-> status=<status|none> why=<kind|->
 //!     loopless=<n> empty_trim=<n> closed=<fine|coarse|no|-> volume=<ft3|-> z=<lo>,<hi>|-
-//!     hull=<x,y;..>|- body_z=<lo>,<hi>|- body=<x,y;..>|- layers=<n> pieces=<n>
+//!     hull=<x,y;..>|- body_z=<lo>,<hi>|- body=<x,y;..>|- body_volume=<ft3|-> layers=<n> pieces=<n>
+//!     ends=<a>,<b>|- sides=<s>|- section=<same|other|-> cut=<square|other|->
+//!
+//! The last four are for a beam that's drawn along its line where no mesh is read, held to that
+//! body (RE-581): the share of its section that the mesh covers at each end, the least share of a
+//! side, whether its width and height are the beam's, and whether both its ends are flat and square
+//! to the line. They're the numbers the export goes by for a mesh that isn't closed.
 //!
 //! `layers` counts the layers of the element's material layer set, 0 where it has none, and `pieces`
 //! the separate surfaces of the saved mesh. `parts` counts the exported entities with the element's Tag; `body` is the plan hull of them all
-//! and `hull` that of the saved mesh. `closed` is `fine` where, the triangles wound as their saved
+//! and `hull` that of the saved mesh. `body_volume` is what the exported body encloses, `-` where it
+//! doesn't close: a hollow section drawn solid has its ends and faces right. `closed` is `fine` where, the triangles wound as their saved
 //! normals point and their points welded at 1e-6 ft as the export's own quantities weld them, as many
 //! run along every edge one way as the other, and `coarse` where they do welded at 1e-3 ft. `why` is
 //! the mesh's first diagnostic, its digits masked. Then counts:
@@ -46,7 +53,8 @@ use std::io::Write;
 use rvt::RevitFile;
 use rvt::ifc::body_geometry::{Placement, body_mesh, element_body};
 use rvt::ifc::entities::{IfcEntity, PropertyValue};
-use rvt::ifc::{ExportOptions, IfcModel, run_export};
+use rvt::ifc::saved_meshes::beam_mesh_reading;
+use rvt::ifc::{ExportOptions, IfcModel, SavedMeshChoice, run_export};
 use rvt::research::native_document::Options;
 use rvt::research::native_saved_mesh::GraphicsMeshes;
 use rvt::research::native_saved_scene::extract_at_detail;
@@ -54,6 +62,8 @@ use rvt::research::native_saved_scene::extract_at_detail;
 const DETAIL: i64 = 3;
 const FINE_FEET: f64 = 1e-6;
 const COARSE_FEET: f64 = 1e-3;
+/// The `BodySource` of a beam drawn along its line.
+const ALONG_LINE: &str = "partition_beam_axis";
 
 type P3 = [f64; 3];
 
@@ -333,6 +343,31 @@ fn main() -> anyhow::Result<()> {
     let mut rf = RevitFile::open(&path)?;
     let model = run_export(&mut rf, &ExportOptions::default())?.model;
     let elements = drawn(&model, &types);
+    // The beams drawn along their lines, before any saved mesh is read. One whose body would be a
+    // box is drawn from its mesh whatever this says, and that box is no section to hold it to.
+    let options = ExportOptions::default().with_saved_meshes(SavedMeshChoice::Off);
+    let lines = run_export(&mut rf, &options)?.model;
+    let mut along_line: BTreeMap<u64, Option<&IfcEntity>> = BTreeMap::new();
+    for entity in &lines.entities {
+        if let IfcEntity::BuildingElement {
+            type_guid: Some(tag),
+            property_set: Some(set),
+            ..
+        } = entity
+        {
+            let along = set.properties.iter().any(|property| {
+                property.name == "BodySource"
+                    && matches!(&property.value, PropertyValue::Text(text) if text == ALONG_LINE)
+            });
+            if let Some(id) = tag.parse::<u64>().ok().filter(|_| along) {
+                // An element of several bodies has no one line.
+                along_line
+                    .entry(id)
+                    .and_modify(|held| *held = None)
+                    .or_insert(Some(entity));
+            }
+        }
+    }
     let options = Options {
         selected_ids: elements.keys().copied().collect(),
         max_graph_values: 1_000_000,
@@ -362,8 +397,23 @@ fn main() -> anyhow::Result<()> {
             ("no", None)
         };
         let loopless = element.map_or(0, |e| e.meshes.unbounded_faces);
+        let reading = element
+            .and_then(|e| beam_mesh_reading((*along_line.get(id)?)?, &e.meshes.primitives))
+            .map_or_else(
+                || "ends=- sides=- section=- cut=-".to_string(),
+                |of| {
+                    format!(
+                        "ends={:.4},{:.4} sides={:.4} section={} cut={}",
+                        of.ends[0],
+                        of.ends[1],
+                        of.sides,
+                        if of.same_section { "same" } else { "other" },
+                        if of.square { "square" } else { "other" },
+                    )
+                },
+            );
         println!(
-            "joined {id} type={} parts={} source={} status={} why={} loopless={loopless} empty_trim={} closed={closed} volume={} z={} hull={} body_z={} body={} layers={} pieces={}",
+            "joined {id} type={} parts={} source={} status={} why={} loopless={loopless} empty_trim={} closed={closed} volume={} z={} hull={} body_z={} body={} body_volume={} layers={} pieces={} {reading}",
             one.ifc_type,
             one.parts,
             if one.source.is_empty() {
@@ -381,6 +431,8 @@ fn main() -> anyhow::Result<()> {
             outline(&points),
             span(&one.points),
             outline(&one.points),
+            enclosed(&one.points, &one.triangles, COARSE_FEET)
+                .map_or_else(|| "-".to_string(), |v| format!("{v:.6}")),
             one.layers,
             pieces(&points, &triangles),
         );
