@@ -7,7 +7,7 @@
 //!
 //! The mesh shows the cut. Where it's a prism of the wall's plan under one plane ([`read`]),
 //! that plane is the roof's underside, and every layer of Revit's body ends on it. So the body
-//! made of the layers is cut along it ([`cut`]) and keeps its plan. On the BIM4LCA housing, whose
+//! made of the layers is cut along it ([`stand`]) and keeps its plan. On the BIM4LCA housing, whose
 //! roofs slope 1 in 7, eight walls stood up to 27 ft too high.
 //!
 //! A mesh with another step, hole or slope anywhere says more than one plane does, and such a
@@ -36,7 +36,7 @@ const LOOKS_UP: f64 = 1e-3;
 const HEIGHT_SOURCE: &str = "BodyHeightSource";
 
 /// A plane over the plan, `z = a·x + b·y + c` in the model's frame, feet.
-pub(super) type TopPlane = [f64; 3];
+type TopPlane = [f64; 3];
 
 /// The wall's stretches, lowest first: the outline of each in the wall's own frame, and the
 /// heights above its base that it runs between. `None` for a wall not made of its layers.
@@ -92,10 +92,10 @@ fn stretches(entity: &IfcEntity) -> Option<Vec<(Ring, f64, f64)>> {
     }
 }
 
-/// The plane that cuts the top of the layered wall at `index`, where its saved mesh
-/// `primitives` is a prism of the wall's plan from its drawn base up to one plane, and stands
-/// lower than the drawn body.
-pub(super) fn read(model: &IfcModel, index: usize, primitives: &[Primitive]) -> Option<TopPlane> {
+/// The body of the layered wall at `index` below the plane that cuts its top, where its saved
+/// mesh `primitives` is a prism of the wall's plan from its drawn base up to one plane, and
+/// stands lower than the drawn body.
+pub(super) fn read(model: &IfcModel, index: usize, primitives: &[Primitive]) -> Option<SolidShape> {
     let entity = model.entities.get(index)?;
     let IfcEntity::BuildingElement {
         location_feet: Some([_, _, base]),
@@ -132,11 +132,12 @@ pub(super) fn read(model: &IfcModel, index: usize, primitives: &[Primitive]) -> 
     }
     // Asked last: it costs the most.
     one_piece_volume(&triangles)?;
-    Some([
+    let plane = [
         -normal[0] / normal[2],
         -normal[1] / normal[2],
         dot(normal, on) / normal[2],
-    ])
+    ];
+    below(entity, plane)
 }
 
 /// `entity`, a wall made of its layers, below `plane`: one solid for each stretch of its height
@@ -189,21 +190,15 @@ fn below(entity: &IfcEntity, plane: TopPlane) -> Option<SolidShape> {
     }
 }
 
-/// Cut each wall of `found`, an index into the entities and what [`read`] gave for it, along its
-/// plane, and say so in its record's properties.
-pub(super) fn cut(model: &mut IfcModel, found: &[(usize, TopPlane)]) {
-    for &(index, plane) in found {
-        let Some(entity) = model.entities.get_mut(index) else {
-            continue;
-        };
-        let Some(solid) = below(entity, plane) else {
-            continue;
-        };
-        if let IfcEntity::BuildingElement {
+/// Give each wall of `found`, an index into the entities and what [`read`] gave for it, that
+/// body, and say so in its record's properties.
+pub(super) fn stand(model: &mut IfcModel, found: Vec<(usize, SolidShape)>) {
+    for (index, solid) in found {
+        if let Some(IfcEntity::BuildingElement {
             solid_shape,
             property_set: Some(own),
             ..
-        } = entity
+        }) = model.entities.get_mut(index)
         {
             *solid_shape = Some(solid);
             own.properties
