@@ -734,6 +734,11 @@ projects have exactly Revit's materials (99.7 %), where 43,061 had
 (`reports/element-framing/RE-548-stair-and-railing-materials.md`,
 `reports/element-framing/RE-550-materials-of-each-solid.md`).
 
+**RE-570 (2026-12-23)** reads a material's appearance asset whole, and the textures in it: their
+image names, size, offset, turn and repeat. It's in `rvt::research::native_appearance_assets`
+and in no export, since Revit's own writes no textures and the images aren't in the file
+(`reports/element-framing/RE-570-material-textures.md`).
+
 **RE-59 (2026-09-23)** contains an element whose record names two Levels,
 its base and top constraint, in the base constraint: the higher of the two
 at or below the record's base, else the lower. That is the storey Revit's
@@ -1686,11 +1691,13 @@ from Revit 2023 on (`reports/element-framing/RE-557-elements-that-draw-nothing.m
 
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store
-both, and for the others it's the room around the centre of their box. On eight projects
-5,405 elements are in Revit's room or space, where 1,829 were, none is in another one,
-where 326 were, and none in one where Revit has it on its storey, where 20 were. A ceiling
-isn't read, 79 there. Mechanical equipment that stores no room goes in the one around it too,
-which is Revit's for all 151 pieces of a contributor's Revit 2019 project, one roof (#2411).
+both, and for the others it's the room around the centre of their box, moved up to half a foot
+towards their Level. That's Revit's own test point for a family that takes no host, which
+mahach666 found and WallanceLee brought here (#2464). On eight projects 5,410 elements are in Revit's room or space, where 1,829 were, none
+is in another one, where 326 were, and none in one where Revit has it on its storey, where 20
+were. A ceiling isn't read, 79 there. Mechanical equipment that stores no room goes in the one
+around it too, which is Revit's for all 151 pieces of a contributor's Revit 2019 project, one
+roof (#2411).
 A room with a face that can't be meshed is read by its floors and ceilings: all 26 such rooms
 of nine projects are (`reports/element-framing/RE-551-rooms-of-elements.md`).
 
