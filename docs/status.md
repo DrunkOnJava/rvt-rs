@@ -1549,6 +1549,13 @@ office, 304 ends move, 238 of them to Revit's and 58 nearer to it, and 134 more 
 Revit's body: 2,672 of 3,829, where 2,538 had. Corners
 of three layered walls and those that hold a column are left
 (`reports/element-framing/RE-521-layered-corners.md`).
+**RE-561 (2026-12-23)** reads an element's native record whole however long the history of cuts
+in it is. Most readers stopped at 100,000 values and lost the record, and with it the
+element's structural usage and location line. The limit now grows with the record's length, up
+to 1,000,000. On a contributor's roof truss (local only) 13 braces are `IfcMember` now, as in
+Revit's export, and seven doors of the BIM4LCA housing have Revit's overall width and height
+(`reports/element-framing/RE-561-long-native-records.md`).
+
 **RE-556 (2026-12-22)** does it at mitres, at T joints and where three walls meet, each at
 every height: the end follows the walls that stand there, as the join's own step says. A
 wall whose data copies disagree has its line from its own record, where it was a plain box.
