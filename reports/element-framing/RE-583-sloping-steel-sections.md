@@ -16,9 +16,9 @@ On `rst_basic` that's 14 braces of 200 mm universal beams, drawn 432 mm deep and
 
 ## 2. The rule
 
-A sloping beam as wide as its type's section takes that section, where the depth its box gives is greater and the middle of the box lies on the beam's line. It's centred there. Cut in the middle, all 14 braces have Revit's section in the same place: the centre, the width and the depth agree within 0.0001 ft, the radii of gyration within 0.0003 ft and the area within 0.6 %, which is how finely Revit draws the fillets.
+A sloping beam as wide as its type's section takes that section, where the depth its box gives is greater. It's centred on the box. The beam's line has to agree: the centre lies on it, or half the section's depth above or below it.
 
-A sloping beam set down from its line would have only its box to say where its section is. No model has one that this could be checked on, so it keeps the body it had.
+All 14 braces hang below their line: it runs along the middle of the top flange, 0.333 ft from the centre of a section 0.666 ft deep. Cut in the middle, each has Revit's section in the same place. The centre, the width and the depth agree within 0.0001 ft, the radii of gyration within 0.0003 ft and the area within 0.6 %, which is how finely Revit draws the fillets.
 
 The ends aren't known from this. They're drawn square at the ends of the line, and Revit's are cut plumb. So the beam says where its depth is from (`SectionDepthSource`), and gets no volume or surface from its length.
 
