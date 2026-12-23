@@ -1833,6 +1833,12 @@ RE-477 did so for doors and windows. On sixteen of Autodesk's samples 383 elemen
 a type, all 383 with the type name of the same project's 2024 save, and no other type
 changes (`reports/element-framing/RE-532-family-instance-types-before-2024.md`).
 
+**RE-578 (2026-12-23)** gives a curtain panel or mullion of those releases its type the same way. Its
+type is a `SysPanelFamSym` or `SysMullionFamSym`, which RE-532 didn't look for, so one whose reference
+list doesn't single it out had none (#2468). The exports of six of Autodesk's samples, where every
+part had its type already, stay the same
+(`reports/element-framing/RE-578-panel-types-from-their-record.md`).
+
 **RE-543 (2026-12-22)** writes reinforcing bars: each along the centre line Revit saves for
 it, as an `IfcReinforcingBar` with an `IfcSweptDiskSolid`, and an `IfcGroup` for the bars
 of a set or area reinforcement. All 3,680 bars of `rst_basic` and 149 of Snowdon Towers
