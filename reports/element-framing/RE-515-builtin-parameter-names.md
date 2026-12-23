@@ -84,7 +84,7 @@ Built-ins rvt-rs does not read are not named: the reader takes a record's typed 
 | Snowdon HVAC | 50,173 | 53,842 | 0 | 0 | 0 | 59,911 → 56,242 |
 | the 19 R2025 models | 2,502 | 3,086 | 0 | 126 → 210 | 18 | 4,403 → 3,735 |
 
-- On the R2025 models every property that differs, before and after, is a length Revit's export writes at 1/304.8² of its value (the scorer counts them: 126 and 210).
+- On the R2025 models every property that differs, before and after, is a length Revit's export writes at 1/304.8² of its value (the scorer counts them: 126 and 210). [Measure run 51394009022](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51394009022) on the merge with `main` gives the same row.
 - On Snowdon Architectural the 193 more in another set are all in Revit's `(Type)` sets on the element, where its type has a type object that rvt-rs writes them on, as RE-210 §5 records for 13 type objects: Type Mark, Fire Rating and Assembly Code on 61 walls of one type (183), Default Elevation on 9 family types and one Description. Nothing more differs, and nothing more is written that Revit's export does not hold.
 
 Three names the rules of §2 give are left out, because on some elements the value read is not what Revit's export shows, where §3's pairing cannot see it (an earlier draft wrote them, and Snowdon Architectural then had 11 more that differ and 18 more not written by Revit):
