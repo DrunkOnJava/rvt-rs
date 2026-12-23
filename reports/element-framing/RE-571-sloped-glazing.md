@@ -4,7 +4,7 @@
 **Issues:** #2468 (WallanceLee: six roofs of sloped glazing that rvt-rs doesn't list), #1865 (corner mullions between two curtain walls); follows RE-46, RE-72 and RE-449 (a curtain wall and its parts), RE-31 (the owner in `Global/ElemTable`) and RE-537 (beam systems and trusses as assemblies)
 **Artefacts:** Autodesk's `rac_advanced`, its 2019, 2026 and 2027 saves, against Revit 2026's IFC4 export of the 2026 save (local only; the ids are the same in all three); for section 3 also `rac_basic`, `rme_basic` and Snowdon Towers Architectural (Revit's exports local only), RE1 Architecture (MIT) and the BIM4LCA office and housing (CC BY-SA 4.0)
 **Readers:** `rvt::research::native_glazed_roofs`, `partition_schema_mvp::curtain_owners`. **Scorer:** `tools/re/aggregates_vs_ifc.py`
-**Status:** Positive. The three such roofs of `rac_advanced` have Revit's name and storey, no body of their own, and exactly the 54 panels and mullions each that Revit's export has under them, on all three saves. GLAZEDSTATUS
+**Status:** Positive. The three such roofs of `rac_advanced` have Revit's name and storey, no body of their own, and exactly the 54 panels and mullions each that Revit's export has under them, on all three saves. The one such roof of a held-out Revit 2022 project, which has no element record, is written now, with Revit's class, name, type name, storey and GlobalId.
 
 ## 1. What was wrong
 
@@ -42,7 +42,7 @@ rvt-rs keeps its own rules for curtain walls (RE-46, RE-72, RE-449), which give 
 - **The roof** is an `IfcRoof` with no body, named `Sloped Glazing:<type>:<ElementId>`, on its storey, with its panels and mullions under it. A door or window set in the grid is one of its parts too, as in a curtain wall; no file here has one.
 - **Its parts** are external, as Revit has all 162. rvt-rs left that out.
 - **Its type** is an `IfcRoofType` with the name and GlobalId of Revit's. Revit writes an `IfcCurtainWallType` there, which IFC4 doesn't allow on an `IfcRoof` (`IfcRoof.CorrectTypeAssigned`).
-- **A roof without an element record** is added from its own record, on the Level that names. WallanceLee's six are like that. No file here has one, so that part rests on the same rule and on no measured file.
+- **A roof without an element record** is added from its own record, on the Level that names. WallanceLee's six are like that. Of the files here only a held-out project of hemanth1986's (Revit 2022) has one, and there it's Revit's (section 5).
 
 On `rac_advanced`, against Revit's export of the 2026 save:
 
@@ -57,7 +57,13 @@ On `rac_advanced`, against Revit's export of the 2026 save:
 
 On the BIM4LCA concrete office as built, 10,330 of 10,330 parts have Revit's whole, where 10,328 had.
 
-GLAZEDRESULT
+## 5. The full measurement
+
+[Measure run 51358456997](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51358456997) against `main`: 24 of 127 exports move. They're `rac_advanced`'s saves from 2015 to 2027, the four BIM4LCA offices and one held-out project.
+
+- **The held-out project** has one roof of sloped glazing that no element record draws. It wasn't written at all. Now its class, name, type name, storey, GlobalId and `Reference` are Revit's, and so is its panel's `IsExternal` (counts only).
+- **The offices:** each version has the corner mullions between two curtain walls in Revit's one, 2 of them in concrete. With their parts complete, 220 of 220 curtain walls have Revit's body in concrete, where 218 had, and 99 of 100 and 97 of 98 in timber, where 97 and 95 had.
+- **Nothing else:** no property or quantity differs from Revit's that didn't before, and none is lost. `ifcopenshell.validate` has no finding on 306 checks, and the same-project gates pass.
 
 ## Reproduce
 
