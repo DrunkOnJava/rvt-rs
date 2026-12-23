@@ -2030,9 +2030,10 @@ struct EndRead {
 }
 
 /// Whether each of two walls goes on where the other doesn't, one below and one above, and their
-/// layers differ. Of fourteen ends of such pairs that can be told Revit has nine plain and five
-/// layer by layer (RE-565). Where the layers are alike, nine of fourteen are layer by layer, and
-/// where one wall stands within the other's height nearly all are.
+/// layers' functions differ. Of the different ends of such pairs that can be told Revit has
+/// eight plain and seven layer by layer, and six and two at joints of three walls or more
+/// (RE-565). Where the functions are alike 12 of 17 are layer by layer, and where one wall
+/// stands within the other's height 1,614 of 1,668.
 fn pass_unlike(wall: &WallLine, own_feet: [f64; 2], met: &Met) -> bool {
     let other = met.line;
     let [below, above] = [0, 1].map(|end| own_feet[end] - met.heights_feet[end]);
