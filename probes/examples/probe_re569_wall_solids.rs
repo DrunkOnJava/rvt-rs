@@ -10,7 +10,9 @@
 //!
 //! Output, one JSON object a line, model feet:
 //!   {"id": <wall>, "partial": <anything not decoded>, "solids": [{"volume": <signed sum>,
-//!    "closed": <every edge has its reverse once>, "faces": <count>,
+//!    "closed": <every edge has its reverse once>, "pieces": <volumes that share no corner>,
+//!    "faces": <count>, "sloped": <faces neither upright nor level>,
+//!    "ends": [<area of the level faces at the lowest height>, <at the highest>],
 //!    "vertical": [[<net area>, <first loop's area or null>], ...]}, ...], "z": [<low>, <high>]}
 //!
 //! Usage:
@@ -65,6 +67,16 @@ fn solid(faces: &[&Primitive]) -> serde_json::Value {
     let mut volume = 0.0;
     let mut edges: HashMap<([i64; 3], [i64; 3]), u32> = HashMap::new();
     let mut vertical = Vec::new();
+    let mut level: Vec<(f64, f64)> = Vec::new();
+    let mut sloped = 0;
+    let mut roots: HashMap<[i64; 3], [i64; 3]> = HashMap::new();
+    fn root(roots: &mut HashMap<[i64; 3], [i64; 3]>, mut at: [i64; 3]) -> [i64; 3] {
+        while let Some(&up) = roots.get(&at).filter(|up| **up != at) {
+            at = up;
+        }
+        roots.entry(at).or_insert(at);
+        at
+    }
     for face in faces {
         let mut area = 0.0;
         for [a, b, c] in triangles(face) {
@@ -75,16 +87,52 @@ fn solid(faces: &[&Primitive]) -> serde_json::Value {
                 if key(from) != key(to) {
                     *edges.entry((key(from), key(to))).or_default() += 1;
                 }
+                let (x, y) = (root(&mut roots, key(from)), root(&mut roots, key(to)));
+                roots.insert(x, y);
             }
         }
-        if face.normals.iter().all(|normal| normal[2].abs() <= 1e-6) {
+        let up = |low: f64, high: f64| {
+            let mut normals = face.normals.iter().map(|normal| normal[2].abs());
+            normals.all(|z| (low..=high).contains(&z))
+        };
+        if up(0.0, 1e-6) {
             vertical.push(json!([area, face.first_loop_area]));
+        } else if up(1.0 - 1e-6, 2.0) {
+            level.push((face.vertices.first().map_or(0.0, |p| p[2]), area));
+        } else {
+            sloped += 1;
         }
     }
+    let corners: Vec<[i64; 3]> = roots.keys().copied().collect();
+    let pieces: BTreeSet<[i64; 3]> = corners.iter().map(|at| root(&mut roots, *at)).collect();
+    let heights = || {
+        faces
+            .iter()
+            .flat_map(|face| face.vertices.iter().map(|p| p[2]))
+    };
+    let ends = [
+        heights().fold(f64::INFINITY, f64::min),
+        heights().fold(f64::NEG_INFINITY, f64::max),
+    ]
+    .map(|end| -> f64 {
+        level
+            .iter()
+            .filter(|(z, _)| (z - end).abs() <= 1e-4)
+            .map(|(_, area)| area)
+            .sum()
+    });
     let closed = edges
         .iter()
         .all(|(&(from, to), &seen)| seen == 1 && edges.get(&(to, from)) == Some(&1));
-    json!({"volume": volume, "closed": closed, "faces": faces.len(), "vertical": vertical})
+    json!({
+        "volume": volume,
+        "closed": closed,
+        "pieces": pieces.len(),
+        "faces": faces.len(),
+        "sloped": sloped,
+        "ends": ends,
+        "vertical": vertical,
+    })
 }
 
 fn main() -> anyhow::Result<()> {
