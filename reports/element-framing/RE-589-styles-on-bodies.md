@@ -53,7 +53,20 @@ For a roof without a layer set rvt-rs departs from Revit's export. Of the 20 suc
 
 ## 6. Measured
 
-STYLESTABLE
+Bodies whose every item Revit's export styles. Before, none of them had a style. A share is the same within 1 % of the body's surface.
+
+| | styled in Revit's export | the same styles | each on the same share | a style that Revit's hasn't |
+|---|---:|---:|---:|---:|
+| BIM4LCA office, as built | 12,013 | 11,963 | 11,906 | 4 |
+| Snowdon Towers (local only) | 5,584 | 5,442 | 5,232 | 10 |
+| `rac_advanced` 2026 (local only) | 5,467 | 5,456 | 5,453 | 1 |
+| BIM4LCA housing, as built | 1,207 | 1,173 | 1,138 | 4 |
+| `rac_basic` 2024 (local only) | 410 | 399 | 380 | 1 |
+| together | 24,681 | 24,433 | 24,109 | 20 |
+
+No style that both files have differs in colour or transparency.
+
+STYLESMEASURE
 
 ## 7. What's left
 
