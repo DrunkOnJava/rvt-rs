@@ -7255,6 +7255,10 @@ pub const WALL_LAYER_HEIGHT_SOURCE: &str = "wall_layer_extensions";
 /// takes the wall's whole end, where Revit's export has no layer beyond it (RE-521).
 pub const WALL_LAYER_JOIN_END_AT_OPENING: &str = "wall_end_at_opening";
 
+/// [`WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY`]: all but what's over the lower top a wall has
+/// under a floor that covers its whole end (RE-565).
+pub const WALL_LAYER_JOIN_END_AT_FLOOR: &str = "wall_end_at_floor";
+
 /// `BodySource` of a curved wall drawn as the ring sector its arc makes
 /// (RE-75).
 pub const WALL_ARC_BODY_SOURCE: &str = "partition_wall_arc";
