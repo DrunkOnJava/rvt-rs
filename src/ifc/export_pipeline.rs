@@ -148,6 +148,11 @@ pub struct ExportOptions {
     /// Off by default: a real project's site gives its building's address
     /// away, and reading it is a pass over the file's records.
     pub site: bool,
+    /// Write the model lines of each `OST_SITE` element whose saved graphics
+    /// hold them as an `IfcGeometricSet` in the element's `FootPrint`
+    /// representation (#2424). Off by default: the lines are a second read of
+    /// the saved graphics and only plan-view annotations carry them.
+    pub site_lines: bool,
 }
 
 impl Default for ExportOptions {
@@ -167,6 +172,7 @@ impl Default for ExportOptions {
             element_provenance: false,
             export_decisions: false,
             site: false,
+            site_lines: false,
         }
     }
 }
@@ -273,6 +279,13 @@ impl ExportOptions {
     #[must_use]
     pub fn with_site(mut self, site: bool) -> Self {
         self.site = site;
+        self
+    }
+
+    /// Whether site elements' model lines are written as `FootPrint`.
+    #[must_use]
+    pub fn with_site_lines(mut self, site_lines: bool) -> Self {
+        self.site_lines = site_lines;
         self
     }
 }
@@ -831,6 +844,7 @@ fn run_export_steps(
             scope,
             options.saved_mesh_limits,
             rendered_content,
+            options.site_lines,
             control,
         ) {
             Ok(report) => {

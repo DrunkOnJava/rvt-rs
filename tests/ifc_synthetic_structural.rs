@@ -299,6 +299,7 @@ fn synthetic_structural_ifc_has_expected_entity_counts() {
         ramp_flight_widths: Default::default(),
         part_materials: Default::default(),
         site_reference: None,
+        site_footprints: Default::default(),
     };
 
     let step = write_step(&model);

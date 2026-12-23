@@ -204,6 +204,7 @@ contract  ifc_synthetic_project            corpus=none
 contract  ifc_synthetic_structural         corpus=none
 contract  json_schema_contracts            corpus=none,samples needs:samples=cli_json_outputs_validate_against_stable_schemas
 contract  project_count_fixtures           corpus=none,project needs:project=project_count_manifests_match_tier2_corpus
+contract  site_footprints                  corpus=none
 contract  support_matrix                   corpus=none
 contract  witness_registry                 corpus=none
 contract  witness_verdict                  corpus=none
