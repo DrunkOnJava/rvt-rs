@@ -94,6 +94,8 @@ By @WallanceLee ([#2463](https://github.com/DrunkOnJava/rvt-rs/pull/2463)). Wher
 
 On eight local files of seven projects (`rac_basic`, `rac_advanced`, `rme_basic`, Snowdon Towers, RE1 Architecture, the BIM4LCA housing and its office in concrete and in timber) this changes 66 windows, all in Snowdon Towers (2024, local only). 65 keep Revit's volume and surface, each in 10 to 18% more triangles. The last, 1532173, was its record box, since rvt-rs couldn't read one of its faces. It has 5.0011 ft³ and 240.38 ft² now, as in Revit's own export. On @WallanceLee's Revit 2019 project element 4949400 goes from 96 triangles in three styles to 168 in four, which is what their add-in reads from Revit for it ([#2426](https://github.com/DrunkOnJava/rvt-rs/issues/2426)).
 
+The regions are only for the colours. A corner of a region can lie along the edge of its face where the face next to it has no corner, so a mesh made of regions isn't closed there, and a wall's volume is only read from a closed one. So the face is kept whole, with its regions beside it (`Primitive::regions`), and an element is drawn from the regions only where its parts are coloured one by one. Everything that's measured on a mesh is measured on whole faces. Drawn from the regions throughout, 15 walls of the BIM4LCA timber office as built and 13 at permit lost their `NetVolume`. With whole faces every one is back, and two walls of `rac_basic` (2024, local only) have one that they lacked, since their face can be read now: 427092 with 12.3434 m³ and 849032 with 8.6359 m³, both as in Revit's export.
+
 ## 4. Not claimed
 
 - That regions explain #1247's 142 boxed doors and windows: the reporter's census (the same probe, counts only) will say which kinds block them.
