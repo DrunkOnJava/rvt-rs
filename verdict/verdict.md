@@ -1,0 +1,25 @@
+### Verdict
+
+- Exports (`ifc.sha256`): **66 of 127 identical**; **61 differ**: a left-out model, core-interior, einhoven, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, sample-2015-rac_advanced_sample_project, sample-2015-rac_basic_sample_project, sample-2015-rme_advanced_sample_project, sample-2015-rme_basic_sample_project, sample-2015-rst_advanced_sample_project, sample-2015-rst_basic_sample_project, sample-2016-rac_advanced_sample_project, sample-2016-rac_basic_sample_project, sample-2016-rst_basic_sample_project, sample-2017-rac_advanced_sample_project, sample-2017-rac_basic_sample_project, sample-2017-rst_basic_sample_project, sample-2018-rac_advanced_sample_project, sample-2018-rac_basic_sample_project, sample-2018-rst_basic_sample_project, sample-2019-rac_advanced_sample_project, sample-2019-rac_basic_sample_project, sample-2019-rme_advanced_sample_project, sample-2019-rme_basic_sample_project, sample-2019-rst_advanced_sample_project, sample-2019-rst_basic_sample_project, sample-2020-racadvancedsampleproject, sample-2020-racbasicsampleproject, and 21 more
+- Diagnostics (`diagnostics.json`): **56 of 102 identical**; **46 differ**: core-interior, einhoven, sample-2015-rac_advanced_sample_project, sample-2015-rac_basic_sample_project, sample-2015-rme_advanced_sample_project, sample-2015-rme_basic_sample_project, sample-2015-rst_advanced_sample_project, sample-2015-rst_basic_sample_project, sample-2016-rac_advanced_sample_project, sample-2016-rac_basic_sample_project, sample-2016-rst_basic_sample_project, sample-2017-rac_advanced_sample_project, sample-2017-rac_basic_sample_project, sample-2017-rst_basic_sample_project, sample-2018-rac_advanced_sample_project, sample-2018-rac_basic_sample_project, sample-2018-rst_basic_sample_project, sample-2019-rac_advanced_sample_project, sample-2019-rac_basic_sample_project, sample-2019-rme_advanced_sample_project, sample-2019-rme_basic_sample_project, sample-2019-rst_advanced_sample_project, sample-2019-rst_basic_sample_project, sample-2020-racadvancedsampleproject, sample-2020-racbasicsampleproject, sample-2020-rstbasicsampleproject, sample-2021-racadvancedsampleproject, sample-2021-racbasicsampleproject, sample-2021-rstbasicsampleproject, sample-2022-racadvancedsampleproject, sample-2022-racbasicsampleproject, sample-2022-rstbasicsampleproject, sample-2023-racadvancedsampleproject, sample-2023-racbasicsampleproject, sample-2023-rmebasicsampleproject, sample-2023-rstbasicsampleproject, sample-2024-racadvancedsampleproject, sample-2024-racbasicsampleproject, sample-2024-snowdon_towers_sample_structural, sample-2025-racadvancedsampleproject, and 6 more
+- Scorer differences: **632 lines in 63 files** beyond what only the head side writes; the first:
+
+```diff
+measure-head/core-interior/mcp_answers_vs_ifc.txt: -mcp answers: values: property values Revit export does not write: 122
+measure-head/core-interior/mcp_answers_vs_ifc.txt: -mcp answers: values: property values in the answers: 122
+measure-head/core-interior/mcp_answers_vs_ifc.txt: +mcp answers: values: property values Revit export does not write: 123
+measure-head/core-interior/mcp_answers_vs_ifc.txt: +mcp answers: values: property values in the answers: 123
+measure-head/core-interior/psets_vs_ifc.txt: -Revit's export writes no standard property set (its setup, RE-239 §5); rvt-rs values not scored: 4706
+measure-head/core-interior/psets_vs_ifc.txt: +Revit's export writes no standard property set (its setup, RE-239 §5); rvt-rs values not scored: 4707
+measure-head/core-interior/witness-magnetar-2024-core-interior-slim.json: -      "IFCPROPERTYSINGLEVALUE": 28740,
+measure-head/core-interior/witness-magnetar-2024-core-interior-slim.json: +      "IFCPROPERTYSINGLEVALUE": 28741,
+measure-head/core-interior/witness-magnetar-2024-core-interior-slim.json: -  "observation_hash_sha256": "4633c49826b43ecd3985170e7ef39693cab81c00aafd7507ccdf1561e1d2c061",
+measure-head/core-interior/witness-magnetar-2024-core-interior-slim.json: +  "observation_hash_sha256": "be7ea5ffdcfec1fcd37de987ebfd575ba3f3abbae46785f8545ad4b934ca831d",
+measure-head/core-interior/witness-magnetar-2024-core-interior.json: -      "IFCPROPERTYSINGLEVALUE": 28740,
+measure-head/core-interior/witness-magnetar-2024-core-interior.json: +      "IFCPROPERTYSINGLEVALUE": 28741,
+measure-head/core-interior/witness-magnetar-2024-core-interior.json: -  "observation_hash_sha256": "4633c49826b43ecd3985170e7ef39693cab81c00aafd7507ccdf1561e1d2c061",
+measure-head/core-interior/witness-magnetar-2024-core-interior.json: +  "observation_hash_sha256": "be7ea5ffdcfec1fcd37de987ebfd575ba3f3abbae46785f8545ad4b934ca831d",
+```
+- Validation (IfcOpenShell and the EXPRESS rules) at head: both read on 127 of 127 exports
+- Validation (IfcOpenShell and the EXPRESS rules) at base: both read on 127 of 127 exports
+

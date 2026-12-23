@@ -1,0 +1,390 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/mcp_answers_vs_ifc.txt measure-head/core-interior/mcp_answers_vs_ifc.txt
+--- measure-base/core-interior/mcp_answers_vs_ifc.txt	2026-12-23 19:47:10.602138604 +0000
++++ measure-head/core-interior/mcp_answers_vs_ifc.txt	2026-12-23 19:47:08.270160635 +0000
+@@ -70,2 +70,2 @@
+-mcp answers: values: property values Revit export does not write: 122
+-mcp answers: values: property values in the answers: 122
++mcp answers: values: property values Revit export does not write: 123
++mcp answers: values: property values in the answers: 123
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/psets_vs_ifc.txt measure-head/core-interior/psets_vs_ifc.txt
+--- measure-base/core-interior/psets_vs_ifc.txt	2026-12-23 19:47:10.602138604 +0000
++++ measure-head/core-interior/psets_vs_ifc.txt	2026-12-23 19:47:08.270160635 +0000
+@@ -4 +4 @@
+-Revit's export writes no standard property set (its setup, RE-239 §5); rvt-rs values not scored: 4706
++Revit's export writes no standard property set (its setup, RE-239 §5); rvt-rs values not scored: 4707
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/witness-magnetar-2024-core-interior-slim.json measure-head/core-interior/witness-magnetar-2024-core-interior-slim.json
+--- measure-base/core-interior/witness-magnetar-2024-core-interior-slim.json	2026-12-23 19:47:10.680137867 +0000
++++ measure-head/core-interior/witness-magnetar-2024-core-interior-slim.json	2026-12-23 19:47:08.357159814 +0000
+@@ -53 +53 @@
+-      "IFCPROPERTYSINGLEVALUE": 28740,
++      "IFCPROPERTYSINGLEVALUE": 28741,
+@@ -718 +718 @@
+-  "observation_hash_sha256": "4633c49826b43ecd3985170e7ef39693cab81c00aafd7507ccdf1561e1d2c061",
++  "observation_hash_sha256": "be7ea5ffdcfec1fcd37de987ebfd575ba3f3abbae46785f8545ad4b934ca831d",
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/witness-magnetar-2024-core-interior.json measure-head/core-interior/witness-magnetar-2024-core-interior.json
+--- measure-base/core-interior/witness-magnetar-2024-core-interior.json	2026-12-23 19:47:10.680137867 +0000
++++ measure-head/core-interior/witness-magnetar-2024-core-interior.json	2026-12-23 19:47:08.357159814 +0000
+@@ -53 +53 @@
+-      "IFCPROPERTYSINGLEVALUE": 28740,
++      "IFCPROPERTYSINGLEVALUE": 28741,
+@@ -718 +718 @@
+-  "observation_hash_sha256": "4633c49826b43ecd3985170e7ef39693cab81c00aafd7507ccdf1561e1d2c061",
++  "observation_hash_sha256": "be7ea5ffdcfec1fcd37de987ebfd575ba3f3abbae46785f8545ad4b934ca831d",
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rac_advanced_sample_project/schema.txt measure-head/sample-2015-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2015-rac_advanced_sample_project/schema.txt	2026-12-23 19:47:10.470139851 +0000
++++ measure-head/sample-2015-rac_advanced_sample_project/schema.txt	2026-12-23 19:47:08.044162771 +0000
+@@ -10 +10 @@
+-sets 11621 on 5735 objects and types
++sets 11631 on 5745 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rac_basic_sample_project/schema.txt measure-head/sample-2015-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2015-rac_basic_sample_project/schema.txt	2026-12-23 19:47:10.470139851 +0000
++++ measure-head/sample-2015-rac_basic_sample_project/schema.txt	2026-12-23 19:47:08.122162034 +0000
+@@ -10 +10 @@
+-sets 1026 on 490 objects and types
++sets 1027 on 491 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rme_advanced_sample_project/schema.txt measure-head/sample-2015-rme_advanced_sample_project/schema.txt
+--- measure-base/sample-2015-rme_advanced_sample_project/schema.txt	2026-12-23 19:47:10.554139058 +0000
++++ measure-head/sample-2015-rme_advanced_sample_project/schema.txt	2026-12-23 19:47:08.130161958 +0000
+@@ -4 +4 @@
+-  placement composition: 1511 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1625 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rme_basic_sample_project/schema.txt measure-head/sample-2015-rme_basic_sample_project/schema.txt
+--- measure-base/sample-2015-rme_basic_sample_project/schema.txt	2026-12-23 19:47:10.554139058 +0000
++++ measure-head/sample-2015-rme_basic_sample_project/schema.txt	2026-12-23 19:47:08.130161958 +0000
+@@ -4 +4 @@
+-  placement composition: 1508 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1622 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 14497 on 7272 objects and types
++sets 14498 on 7273 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rst_advanced_sample_project/schema.txt measure-head/sample-2015-rst_advanced_sample_project/schema.txt
+--- measure-base/sample-2015-rst_advanced_sample_project/schema.txt	2026-12-23 19:47:10.554139058 +0000
++++ measure-head/sample-2015-rst_advanced_sample_project/schema.txt	2026-12-23 19:47:08.130161958 +0000
+@@ -4 +4 @@
+-  placement composition: 354 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 342 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rst_basic_sample_project/schema.txt measure-head/sample-2015-rst_basic_sample_project/schema.txt
+--- measure-base/sample-2015-rst_basic_sample_project/schema.txt	2026-12-23 19:47:10.554139058 +0000
++++ measure-head/sample-2015-rst_basic_sample_project/schema.txt	2026-12-23 19:47:08.130161958 +0000
+@@ -4 +4 @@
+-  placement composition: 136 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 124 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rac_advanced_sample_project/schema.txt measure-head/sample-2016-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2016-rac_advanced_sample_project/schema.txt	2026-12-23 19:47:10.622138415 +0000
++++ measure-head/sample-2016-rac_advanced_sample_project/schema.txt	2026-12-23 19:47:08.199161306 +0000
+@@ -10 +10 @@
+-sets 11621 on 5735 objects and types
++sets 11631 on 5745 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rac_basic_sample_project/schema.txt measure-head/sample-2016-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2016-rac_basic_sample_project/schema.txt	2026-12-23 19:47:10.623784521 +0000
++++ measure-head/sample-2016-rac_basic_sample_project/schema.txt	2026-12-23 19:47:08.208161221 +0000
+@@ -10 +10 @@
+-sets 1014 on 484 objects and types
++sets 1015 on 485 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rst_basic_sample_project/schema.txt measure-head/sample-2016-rst_basic_sample_project/schema.txt
+--- measure-base/sample-2016-rst_basic_sample_project/schema.txt	2026-12-23 19:47:10.630138340 +0000
++++ measure-head/sample-2016-rst_basic_sample_project/schema.txt	2026-12-23 19:47:08.209161212 +0000
+@@ -10 +10 @@
+-sets 1419 on 521 objects and types
++sets 1421 on 523 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rac_advanced_sample_project/schema.txt measure-head/sample-2017-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2017-rac_advanced_sample_project/schema.txt	2026-12-23 19:47:10.677137896 +0000
++++ measure-head/sample-2017-rac_advanced_sample_project/schema.txt	2026-12-23 19:47:08.209161212 +0000
+@@ -10 +10 @@
+-sets 11621 on 5735 objects and types
++sets 11631 on 5745 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rac_basic_sample_project/schema.txt measure-head/sample-2017-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2017-rac_basic_sample_project/schema.txt	2026-12-23 19:47:10.677137896 +0000
++++ measure-head/sample-2017-rac_basic_sample_project/schema.txt	2026-12-23 19:47:08.209161212 +0000
+@@ -10 +10 @@
+-sets 1014 on 484 objects and types
++sets 1015 on 485 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rst_basic_sample_project/schema.txt measure-head/sample-2017-rst_basic_sample_project/schema.txt
+--- measure-base/sample-2017-rst_basic_sample_project/schema.txt	2026-12-23 19:47:10.677137896 +0000
++++ measure-head/sample-2017-rst_basic_sample_project/schema.txt	2026-12-23 19:47:08.209161212 +0000
+@@ -10 +10 @@
+-sets 1419 on 521 objects and types
++sets 1421 on 523 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rac_advanced_sample_project/schema.txt measure-head/sample-2018-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2018-rac_advanced_sample_project/schema.txt	2026-12-23 19:47:10.677137896 +0000
++++ measure-head/sample-2018-rac_advanced_sample_project/schema.txt	2026-12-23 19:47:08.265160683 +0000
+@@ -10 +10 @@
+-sets 11621 on 5735 objects and types
++sets 11631 on 5745 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rac_basic_sample_project/schema.txt measure-head/sample-2018-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2018-rac_basic_sample_project/schema.txt	2026-12-23 19:47:10.678137886 +0000
++++ measure-head/sample-2018-rac_basic_sample_project/schema.txt	2026-12-23 19:47:08.266578997 +0000
+@@ -10 +10 @@
+-sets 1014 on 484 objects and types
++sets 1015 on 485 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rst_basic_sample_project/schema.txt measure-head/sample-2018-rst_basic_sample_project/schema.txt
+--- measure-base/sample-2018-rst_basic_sample_project/schema.txt	2026-12-23 19:47:10.678137886 +0000
++++ measure-head/sample-2018-rst_basic_sample_project/schema.txt	2026-12-23 19:47:08.266578997 +0000
+@@ -10 +10 @@
+-sets 1419 on 521 objects and types
++sets 1421 on 523 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rac_advanced_sample_project/schema.txt measure-head/sample-2019-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2019-rac_advanced_sample_project/schema.txt	2026-12-23 19:47:10.700137678 +0000
++++ measure-head/sample-2019-rac_advanced_sample_project/schema.txt	2026-12-23 19:47:08.276160579 +0000
+@@ -10 +10 @@
+-sets 11621 on 5735 objects and types
++sets 11631 on 5745 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rac_basic_sample_project/schema.txt measure-head/sample-2019-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2019-rac_basic_sample_project/schema.txt	2026-12-23 19:47:10.701211026 +0000
++++ measure-head/sample-2019-rac_basic_sample_project/schema.txt	2026-12-23 19:47:08.276160579 +0000
+@@ -10 +10 @@
+-sets 1014 on 484 objects and types
++sets 1015 on 485 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rme_advanced_sample_project/schema.txt measure-head/sample-2019-rme_advanced_sample_project/schema.txt
+--- measure-base/sample-2019-rme_advanced_sample_project/schema.txt	2026-12-23 19:47:10.705137631 +0000
++++ measure-head/sample-2019-rme_advanced_sample_project/schema.txt	2026-12-23 19:47:08.277160569 +0000
+@@ -4 +4 @@
+-  placement composition: 1511 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1625 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rme_basic_sample_project/schema.txt measure-head/sample-2019-rme_basic_sample_project/schema.txt
+--- measure-base/sample-2019-rme_basic_sample_project/schema.txt	2026-12-23 19:47:10.710137584 +0000
++++ measure-head/sample-2019-rme_basic_sample_project/schema.txt	2026-12-23 19:47:08.277160569 +0000
+@@ -4 +4 @@
+-  placement composition: 1510 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1624 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rst_advanced_sample_project/schema.txt measure-head/sample-2019-rst_advanced_sample_project/schema.txt
+--- measure-base/sample-2019-rst_advanced_sample_project/schema.txt	2026-12-23 19:47:10.710137584 +0000
++++ measure-head/sample-2019-rst_advanced_sample_project/schema.txt	2026-12-23 19:47:08.277160569 +0000
+@@ -4 +4 @@
+-  placement composition: 360 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 348 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rst_basic_sample_project/schema.txt measure-head/sample-2019-rst_basic_sample_project/schema.txt
+--- measure-base/sample-2019-rst_basic_sample_project/schema.txt	2026-12-23 19:47:10.710137584 +0000
++++ measure-head/sample-2019-rst_basic_sample_project/schema.txt	2026-12-23 19:47:08.278160560 +0000
+@@ -10 +10 @@
+-sets 1419 on 521 objects and types
++sets 1421 on 523 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-racadvancedsampleproject/schema.txt measure-head/sample-2020-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2020-racadvancedsampleproject/schema.txt	2026-12-23 19:47:10.711353899 +0000
++++ measure-head/sample-2020-racadvancedsampleproject/schema.txt	2026-12-23 19:47:08.343159946 +0000
+@@ -10 +10 @@
+-sets 11621 on 5735 objects and types
++sets 11631 on 5745 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-racbasicsampleproject/schema.txt measure-head/sample-2020-racbasicsampleproject/schema.txt
+--- measure-base/sample-2020-racbasicsampleproject/schema.txt	2026-12-23 19:47:10.711353899 +0000
++++ measure-head/sample-2020-racbasicsampleproject/schema.txt	2026-12-23 19:47:08.356159823 +0000
+@@ -10 +10 @@
+-sets 1014 on 484 objects and types
++sets 1015 on 485 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-rstbasicsampleproject/schema.txt measure-head/sample-2020-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2020-rstbasicsampleproject/schema.txt	2026-12-23 19:47:10.711353899 +0000
++++ measure-head/sample-2020-rstbasicsampleproject/schema.txt	2026-12-23 19:47:08.356159823 +0000
+@@ -10 +10 @@
+-sets 1419 on 521 objects and types
++sets 1421 on 523 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racadvancedsampleproject/schema.txt measure-head/sample-2021-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2021-racadvancedsampleproject/schema.txt	2026-12-23 19:47:10.711353899 +0000
++++ measure-head/sample-2021-racadvancedsampleproject/schema.txt	2026-12-23 19:47:08.356159823 +0000
+@@ -10 +10 @@
+-sets 11656 on 5750 objects and types
++sets 11702 on 5796 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racbasicsampleproject/schema.txt measure-head/sample-2021-racbasicsampleproject/schema.txt
+--- measure-base/sample-2021-racbasicsampleproject/schema.txt	2026-12-23 19:47:10.779136932 +0000
++++ measure-head/sample-2021-racbasicsampleproject/schema.txt	2026-12-23 19:47:08.360159785 +0000
+@@ -10 +10 @@
+-sets 1014 on 484 objects and types
++sets 1015 on 485 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-rstbasicsampleproject/schema.txt measure-head/sample-2021-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2021-rstbasicsampleproject/schema.txt	2026-12-23 19:47:10.794136790 +0000
++++ measure-head/sample-2021-rstbasicsampleproject/schema.txt	2026-12-23 19:47:08.360159785 +0000
+@@ -10 +10 @@
+-sets 1419 on 521 objects and types
++sets 1421 on 523 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racadvancedsampleproject/schema.txt measure-head/sample-2022-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2022-racadvancedsampleproject/schema.txt	2026-12-23 19:47:10.794136790 +0000
++++ measure-head/sample-2022-racadvancedsampleproject/schema.txt	2026-12-23 19:47:08.363159757 +0000
+@@ -10 +10 @@
+-sets 11656 on 5750 objects and types
++sets 11702 on 5796 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racbasicsampleproject/schema.txt measure-head/sample-2022-racbasicsampleproject/schema.txt
+--- measure-base/sample-2022-racbasicsampleproject/schema.txt	2026-12-23 19:47:10.794136790 +0000
++++ measure-head/sample-2022-racbasicsampleproject/schema.txt	2026-12-23 19:47:08.363159757 +0000
+@@ -10 +10 @@
+-sets 1014 on 484 objects and types
++sets 1015 on 485 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-rstbasicsampleproject/schema.txt measure-head/sample-2022-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2022-rstbasicsampleproject/schema.txt	2026-12-23 19:47:10.795136781 +0000
++++ measure-head/sample-2022-rstbasicsampleproject/schema.txt	2026-12-23 19:47:08.364159747 +0000
+@@ -10 +10 @@
+-sets 1434 on 536 objects and types
++sets 1436 on 538 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-racadvancedsampleproject/schema.txt measure-head/sample-2023-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2023-racadvancedsampleproject/schema.txt	2026-12-23 19:47:10.802136715 +0000
++++ measure-head/sample-2023-racadvancedsampleproject/schema.txt	2026-12-23 19:47:08.364159747 +0000
+@@ -10 +10 @@
+-sets 11656 on 5750 objects and types
++sets 11702 on 5796 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-racbasicsampleproject/schema.txt measure-head/sample-2023-racbasicsampleproject/schema.txt
+--- measure-base/sample-2023-racbasicsampleproject/schema.txt	2026-12-23 19:47:10.802136715 +0000
++++ measure-head/sample-2023-racbasicsampleproject/schema.txt	2026-12-23 19:47:08.364159747 +0000
+@@ -10 +10 @@
+-sets 1014 on 484 objects and types
++sets 1015 on 485 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-rstbasicsampleproject/schema.txt measure-head/sample-2023-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2023-rstbasicsampleproject/schema.txt	2026-12-23 19:47:10.802136715 +0000
++++ measure-head/sample-2023-rstbasicsampleproject/schema.txt	2026-12-23 19:47:08.418159237 +0000
+@@ -10 +10 @@
+-sets 12474 on 4216 objects and types
++sets 12476 on 4218 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-racadvancedsampleproject/schema.txt measure-head/sample-2024-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2024-racadvancedsampleproject/schema.txt	2026-12-23 19:47:10.368140815 +0000
++++ measure-head/sample-2024-racadvancedsampleproject/schema.txt	2026-12-23 19:47:08.072162506 +0000
+@@ -4 +4 @@
+-  placement composition: 531 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 529 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2025-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2025-racadvancedsampleproject/bodies_across_saves.txt	2026-12-23 19:47:10.518139398 +0000
++++ measure-head/sample-2025-racadvancedsampleproject/bodies_across_saves.txt	2026-12-23 19:47:08.298160371 +0000
+@@ -24,2 +24,3 @@
+-bodies across saves: PASS
+-exit 0
++  beams and landings: 4 drawn as partition_beam_axis, fewer than the 6 it holds
++bodies across saves: FAIL (1 differences)
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racadvancedsampleproject/schema.txt measure-head/sample-2025-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2025-racadvancedsampleproject/schema.txt	2026-12-23 19:47:10.524139341 +0000
++++ measure-head/sample-2025-racadvancedsampleproject/schema.txt	2026-12-23 19:47:08.300160352 +0000
+@@ -4 +4 @@
+-  placement composition: 531 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 529 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2026-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-racadvancedsampleproject/bodies_across_saves.txt	2026-12-23 19:47:10.594138680 +0000
++++ measure-head/sample-2026-racadvancedsampleproject/bodies_across_saves.txt	2026-12-23 19:47:08.299160362 +0000
+@@ -34 +34 @@
+-properties: compared 9587 values (not counting Areas) the release lists add on 5683 paired elements against the 2025 save (equal 9587, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 107; Tags shared by more than one product, not paired: 0 here, 0 there)
++properties: compared 9588 values (not counting Areas) the release lists add on 5683 paired elements against the 2025 save (equal 9588, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 107; Tags shared by more than one product, not paired: 0 here, 0 there)
+@@ -68 +68 @@
+-properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 21, differ 0, only here 0, only there 0
++properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 22, differ 0, only here 0, only there 0
+@@ -125,2 +125,3 @@
+-bodies across saves: PASS
+-exit 0
++  beams and landings: 4 drawn as partition_beam_axis, fewer than the 6 it holds
++bodies across saves: FAIL (1 differences)
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racadvancedsampleproject/schema.txt measure-head/sample-2026-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2026-racadvancedsampleproject/schema.txt	2026-12-23 19:47:10.595138670 +0000
++++ measure-head/sample-2026-racadvancedsampleproject/schema.txt	2026-12-23 19:47:08.300160352 +0000
+@@ -4 +4 @@
+-  placement composition: 531 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 529 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2026-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-racbasicsampleproject/bodies_across_saves.txt	2026-12-23 19:47:10.594138680 +0000
++++ measure-head/sample-2026-racbasicsampleproject/bodies_across_saves.txt	2026-12-23 19:47:08.299160362 +0000
+@@ -19 +19 @@
+-properties: compared 735 values (not counting Areas) the release lists add on 470 paired elements against the 2025 save (equal 735, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 13; Tags shared by more than one product, not paired: 0 here, 0 there)
++properties: compared 737 values (not counting Areas) the release lists add on 470 paired elements against the 2025 save (equal 737, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 13; Tags shared by more than one product, not paired: 0 here, 0 there)
+@@ -47 +47 @@
+-properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 32, differ 0, only here 0, only there 0
++properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 34, differ 0, only here 0, only there 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2027-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-racadvancedsampleproject/bodies_across_saves.txt	2026-12-23 19:47:10.596138661 +0000
++++ measure-head/sample-2027-racadvancedsampleproject/bodies_across_saves.txt	2026-12-23 19:47:08.376159634 +0000
+@@ -34 +34 @@
+-properties: compared 9587 values (not counting Areas) the release lists add on 5683 paired elements against the 2025 save (equal 9587, differ 0, only here 0, only there 107; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
++properties: compared 9588 values (not counting Areas) the release lists add on 5683 paired elements against the 2025 save (equal 9588, differ 0, only here 0, only there 107; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
+@@ -68 +68 @@
+-properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 21, differ 0, only here 0, only there 0
++properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 22, differ 0, only here 0, only there 0
+@@ -125,2 +125,3 @@
+-bodies across saves: PASS
+-exit 0
++  beams and landings: 4 drawn as partition_beam_axis, fewer than the 6 it holds
++bodies across saves: FAIL (1 differences)
++exit 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racadvancedsampleproject/schema.txt measure-head/sample-2027-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2027-racadvancedsampleproject/schema.txt	2026-12-23 19:47:10.597138652 +0000
++++ measure-head/sample-2027-racadvancedsampleproject/schema.txt	2026-12-23 19:47:08.377159625 +0000
+@@ -4 +4 @@
+-  placement composition: 531 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 529 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2027-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-racbasicsampleproject/bodies_across_saves.txt	2026-12-23 19:47:10.596138661 +0000
++++ measure-head/sample-2027-racbasicsampleproject/bodies_across_saves.txt	2026-12-23 19:47:08.377159625 +0000
+@@ -19 +19 @@
+-properties: compared 735 values (not counting Areas) the release lists add on 470 paired elements against the 2025 save (equal 735, differ 0, only here 0, only there 13; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
++properties: compared 737 values (not counting Areas) the release lists add on 470 paired elements against the 2025 save (equal 737, differ 0, only here 0, only there 13; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
+@@ -48 +48 @@
+-properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 32, differ 0, only here 0, only there 0
++properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 34, differ 0, only here 0, only there 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt	2026-12-23 19:47:10.538139209 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt	2026-12-23 19:47:08.165161627 +0000
+@@ -97,4 +97,4 @@
+-mcp answers: values: property values Revit export does not write: 99
+-mcp answers: values: property values equal to Revit: 130
+-mcp answers: values: property values in the answers: 229
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 270
++mcp answers: values: property values Revit export does not write: 104
++mcp answers: values: property values equal to Revit: 170
++mcp answers: values: property values in the answers: 274
++mcp answers: values: property or quantity values Revit writes that the answers lack: 230
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/psets_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/psets_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/psets_vs_ifc.txt	2026-12-23 19:47:10.546139133 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/psets_vs_ifc.txt	2026-12-23 19:47:08.172161561 +0000
+@@ -1,2 +1,2 @@
+-Revit values on objects rvt-rs writes: 5218; equal: 3856; different: 0; missing: 1362; rvt-rs values Revit does not write: 51
+-values on a key that more than one object of Revit's export holds, scored against the object held, in the totals above (#1576): 54 on 10 such keys; equal 12, different 0, missing 42
++Revit values on objects rvt-rs writes: 5218; equal: 4284; different: 0; missing: 934; rvt-rs values Revit does not write: 51
++values on a key that more than one object of Revit's export holds, scored against the object held, in the totals above (#1576): 54 on 10 such keys; equal 18, different 0, missing 36
+@@ -18 +18 @@
+-  Pset_DoorCommon.IsExternal: 68, equal 0, different 0, missing 68
++  Pset_DoorCommon.IsExternal: 68, equal 68, different 0, missing 0
+@@ -30 +30 @@
+-  Pset_RailingCommon.IsExternal: 14, equal 0, different 0, missing 14
++  Pset_RailingCommon.IsExternal: 14, equal 14, different 0, missing 0
+@@ -36 +36 @@
+-  Pset_RoofCommon.IsExternal: 8, equal 0, different 0, missing 8
++  Pset_RoofCommon.IsExternal: 8, equal 8, different 0, missing 0
+@@ -40,2 +40,2 @@
+-  Pset_SlabCommon.IsExternal: 19, equal 0, different 0, missing 19
+-  Pset_SlabCommon.LoadBearing: 9, equal 0, different 0, missing 9
++  Pset_SlabCommon.IsExternal: 19, equal 9, different 0, missing 10
++  Pset_SlabCommon.LoadBearing: 9, equal 9, different 0, missing 0
+@@ -46 +46 @@
+-  Pset_StairCommon.IsExternal: 6, equal 0, different 0, missing 6
++  Pset_StairCommon.IsExternal: 6, equal 6, different 0, missing 0
+@@ -61 +61 @@
+-  Pset_WallCommon.LoadBearing: 247, equal 0, different 0, missing 247
++  Pset_WallCommon.LoadBearing: 247, equal 247, different 0, missing 0
+@@ -64 +64 @@
+-  Pset_WindowCommon.IsExternal: 70, equal 0, different 0, missing 70
++  Pset_WindowCommon.IsExternal: 70, equal 67, different 0, missing 3
+@@ -74 +74 @@
+-IFC4 properties IFC2X3's definitions do not have, which Revit's IFC2X3 export cannot write, not scored: 1
++IFC4 properties IFC2X3's definitions do not have, which Revit's IFC2X3 export cannot write, not scored: 117
+@@ -75,0 +76,2 @@
++  Pset_BuildingElementProxyCommon.IsExternal: 43
++  Pset_SpaceCommon.IsExternal: 73
+@@ -83 +84,0 @@
+-  Pset_WallCommon.LoadBearing: ('IfcBoolean', False) x247; on IfcWallStandardCase x235, IfcWall x12
+@@ -87,2 +87,0 @@
+-  Pset_WindowCommon.IsExternal: ('IfcBoolean', True) x70; on IfcWindow x70
+-  Pset_DoorCommon.IsExternal: ('IfcBoolean', False) x64, ('IfcBoolean', True) x4; on IfcDoor x68
+@@ -93 +91,0 @@
+-  Pset_SlabCommon.IsExternal: ('IfcBoolean', False) x13, ('IfcBoolean', True) x6; on IfcSlab x15, IfcSlabType x4
+@@ -95 +92,0 @@
+-  Pset_RailingCommon.IsExternal: ('IfcBoolean', False) x14; on IfcRailing x14
+@@ -97,0 +95 @@
++  Pset_SlabCommon.IsExternal: ('IfcBoolean', True) x6, ('IfcBoolean', False) x4; on IfcSlab x6, IfcSlabType x4
+@@ -99 +96,0 @@
+-  Pset_SlabCommon.LoadBearing: ('IfcBoolean', True) x9; on IfcSlab x9
+@@ -103 +99,0 @@
+-  Pset_RoofCommon.IsExternal: ('IfcBoolean', True) x8; on IfcSlab x6, IfcRoof x2
+@@ -106 +101,0 @@
+-  Pset_StairCommon.IsExternal: ('IfcBoolean', False) x6; on IfcStair x6
+@@ -121,0 +117 @@
++  Pset_WindowCommon.IsExternal: ('IfcBoolean', True) x3; on IfcWindow x3
+@@ -122,0 +119,5 @@
++  Pset_CurtainWallCommon.Reference: ('IfcIdentifier', 'LKS-INCRUSTADO') x1, ('IfcIdentifier', 'LKS-celosia') x1, ('IfcIdentifier', 'LKS-VACIO') x1; on IfcCurtainWallType x3
++  Pset_MemberCommon.Reference: ('IfcIdentifier', 'Montante rectangular - 5x5 cm') x1, ('IfcIdentifier', 'Montante rectangular - 2x2 cm') x1; on IfcMemberType x2
++  Pset_BeamCommon.IsExternal: ('IfcBoolean', False) x1; on IfcBeamType x1
++  Pset_BeamCommon.Reference: ('IfcIdentifier', '22 x 62 mm') x1; on IfcBeamType x1
++  Pset_ReinforcementBarPitchOfBeam.Reference: ('IfcLabel', '22 x 62 mm') x1; on IfcBeamType x1

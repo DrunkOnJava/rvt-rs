@@ -1,0 +1,100 @@
+class                          Revit   right           split   close   wrong    none   extra      off
+IfcMember                        414     414  100.0%       0       0       0       0       0    0.00%
+IfcGeographicElement              65      26   40.0%       0      17       9      13       0   94.28%
+IfcWasteTerminal                  28       1    3.6%       0      25       2       0       0  186.36%
+IfcWall                           14      12   85.7%       0       0       2       0       0    0.32%
+IfcBeam                            8       0    0.0%       0       0       8       0       0    8.11%
+IfcColumn                          5       5  100.0%       0       0       0       0       0    0.00%
+IfcCurtainWall                     4       4  100.0%       0       0       0       0       0    0.00%
+IfcFlowTerminal                    3       0    0.0%       0       3       0       0       0    0.21%
+IfcSlab                            3       1   33.3%       0       0       2       0       0   16.53%
+IfcRailing                         2       0    0.0%       0       0       2       0       0    8.95%
+IfcBuildingElementProxy            1       1  100.0%       0       0       0       0       0    0.00%
+IfcRampFlight                      1       1  100.0%       0       0       0       0       0    0.03%
+IfcStair                           1       1  100.0%       0       0       0       0       0    0.00%
+IfcStairFlight                     1       1  100.0%       0       0       0       0       0    0.00%
+total                            550     467   84.9%       0      45      25      13       0   93.18%
+wrong IfcBeam 1480639 box 0.000 volume 1.833 1.671 area 28.148 26.146
+wrong IfcBeam 1480682 box 0.000 volume 1.833 1.671 area 28.148 26.146
+wrong IfcBeam 1480596 box 0.000 volume 1.833 1.671 area 28.148 26.146
+wrong IfcBeam 1480768 box 0.000 volume 1.833 1.671 area 28.148 26.146
+wrong IfcBeam 1480562 box 0.000 volume 1.833 1.671 area 28.148 26.146
+wrong IfcBeam 1480725 box 0.000 volume 1.833 1.671 area 28.148 26.146
+wrong IfcBeam 1422250 box 0.000 volume 1.102 1.091 area 17.007 16.872
+wrong IfcBeam 1426981 box 0.000 volume 1.102 1.091 area 17.007 16.872
+close IfcFlowTerminal 1391846 box 0.000 volume 40.852 40.766 area 167.792 167.701
+close IfcFlowTerminal 1391855 box 0.000 volume 39.688 39.605 area 163.055 162.967
+close IfcFlowTerminal 1391837 box 0.000 volume 38.424 38.343 area 157.907 157.821
+none IfcGeographicElement 1346420 box 0.000 volume 0.000 244174.935 area 0.000 43720.562
+none IfcGeographicElement 1346300 box 0.000 volume 0.000 115491.130 area 0.000 40798.697
+wrong IfcGeographicElement 1393550 box 49.541 volume 2184.033 32.811 area 1306.049 3289.848
+wrong IfcGeographicElement 1393277 box 36.417 volume 2184.033 1313.897 area 1306.049 2371.848
+wrong IfcGeographicElement 1393298 box 36.417 volume 2184.033 1313.897 area 1306.049 2371.848
+wrong IfcGeographicElement 1414169 box 24.934 volume 970.640 733.718 area 659.348 1155.513
+wrong IfcGeographicElement 1414066 box 24.934 volume 970.640 733.718 area 659.348 1155.513
+wrong IfcGeographicElement 1414315 box 24.934 volume 970.640 733.718 area 659.348 1155.513
+wrong IfcGeographicElement 1393347 box 23.294 volume 2184.033 1960.140 area 1306.049 1736.310
+wrong IfcGeographicElement 1414250 box 16.732 volume 621.188 550.935 area 459.844 680.241
+wrong IfcGeographicElement 1414298 box 16.732 volume 621.188 550.935 area 459.844 680.241
+none IfcGeographicElement 1442734 box 0.000 volume 0.000 8.420 area 0.000 5329.697
+none IfcGeographicElement 1437191 box 0.000 volume 0.000 4.107 area 0.000 2512.001
+none IfcGeographicElement 1435178 box 0.000 volume 0.000 1.841 area 0.000 1128.898
+none IfcGeographicElement 1410715 box 0.000 volume 0.000 1.575 area 0.000 960.463
+none IfcGeographicElement 1446890 box 0.000 volume 0.000 0.963 area 0.000 589.094
+none IfcGeographicElement 1450675 box 0.000 volume 0.000 0.621 area 0.000 380.060
+none IfcGeographicElement 1446315 box 0.000 volume 0.000 0.455 area 0.000 280.054
+none IfcGeographicElement 1439124 box 0.000 volume 0.000 0.394 area 0.000 241.453
+none IfcGeographicElement 1447153 box 0.000 volume 0.000 0.155 area 0.000 94.890
+none IfcGeographicElement 1450372 box 0.000 volume 0.000 0.130 area 0.000 80.270
+none IfcGeographicElement 1448772 box 0.000 volume 0.000 0.059 area 0.000 36.405
+close IfcGeographicElement 1423780 box 0.000 volume 5.530 5.502 area 122.193 121.748
+close IfcGeographicElement 1435138 box 0.000 volume 5.530 5.502 area 122.193 121.748
+close IfcGeographicElement 1427344 box 0.000 volume 1.773 1.764 area 38.581 38.433
+close IfcGeographicElement 1431226 box 0.000 volume 1.773 1.764 area 38.581 38.433
+close IfcGeographicElement 1427467 box 0.000 volume 1.773 1.764 area 38.581 38.433
+close IfcGeographicElement 1451055 box 0.000 volume 1.773 1.764 area 38.581 38.433
+close IfcGeographicElement 1421668 box 0.000 volume 1.773 1.764 area 38.581 38.433
+close IfcGeographicElement 1427274 box 0.000 volume 1.773 1.764 area 38.581 38.433
+close IfcGeographicElement 1431227 box 0.000 volume 1.773 1.764 area 38.581 38.433
+close IfcGeographicElement 1405092 box 0.000 volume 3.512 3.506 area 67.524 67.313
+close IfcGeographicElement 1401149 box 0.000 volume 0.259 0.260 area 5.811 5.809
+close IfcGeographicElement 1401118 box 0.000 volume 0.259 0.260 area 5.811 5.809
+close IfcGeographicElement 1401141 box 0.000 volume 0.259 0.260 area 5.811 5.809
+close IfcGeographicElement 1435011 box 0.000 volume 0.259 0.260 area 5.811 5.809
+close IfcGeographicElement 1401157 box 0.000 volume 0.259 0.260 area 5.811 5.809
+close IfcGeographicElement 1435009 box 0.000 volume 0.259 0.260 area 5.811 5.809
+close IfcGeographicElement 1435010 box 0.000 volume 0.259 0.260 area 5.811 5.809
+wrong IfcRailing 1354471 box 0.000 volume 0.648 0.595 area 37.395 36.823
+wrong IfcRailing 1388793 box 0.000 volume 0.648 0.595 area 37.395 36.823
+wrong IfcSlab 1354434 box 0.000 volume 3785.496 4542.595 area 4933.296 9938.084
+wrong IfcSlab 1473225 box 0.000 volume 2.636 5.272 area 85.216 170.848
+wrong IfcWall 1459842 box 0.000 volume 83.220 82.499 area 220.391 881.228
+wrong IfcWall 1471677 box 0.000 volume 58.586 58.079 area 161.582 633.381
+wrong IfcWasteTerminal 1378985 box 5.249 volume 290.744 26.601 area 271.757 350.728
+wrong IfcWasteTerminal 1387854 box 5.249 volume 291.412 28.016 area 272.139 374.928
+close IfcWasteTerminal 1372207 box 0.000 volume 26.642 26.583 area 383.199 383.172
+close IfcWasteTerminal 1391702 box 0.001 volume 20.471 20.439 area 65.169 65.140
+close IfcWasteTerminal 1391693 box 0.001 volume 19.679 19.648 area 62.753 62.724
+close IfcWasteTerminal 1391711 box 0.001 volume 19.610 19.579 area 62.540 62.512
+close IfcWasteTerminal 1391720 box 0.001 volume 19.150 19.120 area 61.137 61.110
+close IfcWasteTerminal 1391756 box 0.001 volume 18.810 18.780 area 60.099 60.072
+close IfcWasteTerminal 1391729 box 0.001 volume 18.129 18.100 area 58.020 57.994
+close IfcWasteTerminal 1392797 box 0.001 volume 17.281 17.254 area 55.434 55.409
+close IfcWasteTerminal 1391738 box 0.001 volume 13.926 13.904 area 45.196 45.175
+close IfcWasteTerminal 1391747 box 0.001 volume 13.923 13.901 area 45.188 45.167
+close IfcWasteTerminal 1391774 box 0.001 volume 6.927 6.917 area 21.128 21.116
+close IfcWasteTerminal 1391765 box 0.001 volume 5.769 5.761 area 18.301 18.290
+close IfcWasteTerminal 1391792 box 0.001 volume 5.300 5.293 area 17.158 17.148
+close IfcWasteTerminal 1391783 box 0.001 volume 4.105 4.100 area 14.242 14.233
+close IfcWasteTerminal 1391828 box 0.000 volume 2.389 2.384 area 11.243 11.234
+close IfcWasteTerminal 1391801 box 0.001 volume 3.617 3.613 area 13.435 13.427
+close IfcWasteTerminal 1391810 box 0.001 volume 2.993 2.990 area 12.167 12.159
+close IfcWasteTerminal 1390874 box 0.000 volume 0.611 0.609 area 4.004 3.999
+close IfcWasteTerminal 1390856 box 0.000 volume 0.611 0.609 area 4.004 3.999
+close IfcWasteTerminal 1390865 box 0.000 volume 0.611 0.609 area 4.004 3.999
+close IfcWasteTerminal 1390901 box 0.000 volume 0.611 0.609 area 4.004 3.999
+close IfcWasteTerminal 1390883 box 0.000 volume 0.611 0.609 area 4.004 3.999
+close IfcWasteTerminal 1390919 box 0.000 volume 0.611 0.609 area 4.004 3.999
+close IfcWasteTerminal 1390910 box 0.000 volume 0.611 0.609 area 4.004 3.999
+close IfcWasteTerminal 1390892 box 0.000 volume 0.611 0.609 area 4.004 3.999
+exit 0

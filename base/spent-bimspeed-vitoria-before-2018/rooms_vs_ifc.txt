@@ -1,0 +1,4 @@
+1314 elements in both files, 73 spaces
+    1281  in none, as in Revit's
+      33  in Revit's space: IfcPipeFitting 25, IfcBuildingElementProxy 8
+exit 0

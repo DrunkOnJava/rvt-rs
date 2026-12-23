@@ -1,0 +1,62 @@
+class                          Revit   right           split   close   wrong    none   extra      off
+IfcFlowSegment                    63      63  100.0%       0       0       0       0       0    0.00%
+IfcFlowFitting                    54       0    0.0%       0       1      53       0       0   13.12%
+IfcFlowTerminal                    6       4   66.7%       0       2       0       0       0    0.00%
+total                            123      67   54.5%       0       3      53       0       0    1.08%
+wrong IfcFlowFitting 444676 box 0.007 volume 0.085 0.076 area 1.392 1.321
+wrong IfcFlowFitting 445080 box 0.005 volume 0.008 0.007 area 0.219 0.204
+wrong IfcFlowFitting 444721 box 0.003 volume 0.007 0.007 area 0.240 0.230
+wrong IfcFlowFitting 445172 box 0.004 volume 0.004 0.004 area 0.148 0.137
+wrong IfcFlowFitting 445210 box 0.004 volume 0.004 0.004 area 0.148 0.137
+wrong IfcFlowFitting 445111 box 0.004 volume 0.004 0.004 area 0.148 0.137
+wrong IfcFlowFitting 447853 box 0.008 volume 0.002 0.002 area 0.132 0.122
+wrong IfcFlowFitting 447684 box 0.000 volume 0.003 0.002 area 0.131 0.124
+wrong IfcFlowFitting 447181 box 0.000 volume 0.003 0.002 area 0.131 0.124
+wrong IfcFlowFitting 447397 box 0.000 volume 0.003 0.002 area 0.131 0.124
+wrong IfcFlowFitting 447727 box 0.000 volume 0.003 0.002 area 0.131 0.124
+wrong IfcFlowFitting 447766 box 0.000 volume 0.003 0.002 area 0.131 0.124
+wrong IfcFlowFitting 443941 box 0.000 volume 0.002 0.002 area 0.100 0.095
+wrong IfcFlowFitting 444497 box 0.000 volume 0.002 0.002 area 0.100 0.095
+wrong IfcFlowFitting 444607 box 0.000 volume 0.002 0.002 area 0.100 0.095
+wrong IfcFlowFitting 444392 box 0.000 volume 0.002 0.002 area 0.100 0.095
+wrong IfcFlowFitting 444103 box 0.000 volume 0.002 0.002 area 0.100 0.095
+wrong IfcFlowFitting 447845 box 0.002 volume 0.001 0.001 area 0.081 0.077
+wrong IfcFlowFitting 447864 box 0.002 volume 0.001 0.001 area 0.081 0.077
+wrong IfcFlowFitting 447692 box 0.000 volume 0.002 0.002 area 0.090 0.088
+wrong IfcFlowFitting 447598 box 0.000 volume 0.002 0.002 area 0.090 0.088
+wrong IfcFlowFitting 447187 box 0.000 volume 0.002 0.002 area 0.090 0.088
+wrong IfcFlowFitting 447185 box 0.000 volume 0.002 0.002 area 0.090 0.088
+wrong IfcFlowFitting 447861 box 0.000 volume 0.002 0.002 area 0.090 0.088
+wrong IfcFlowFitting 447735 box 0.000 volume 0.002 0.002 area 0.090 0.088
+wrong IfcFlowFitting 447774 box 0.000 volume 0.002 0.002 area 0.090 0.088
+wrong IfcFlowFitting 447350 box 0.000 volume 0.001 0.001 area 0.046 0.042
+wrong IfcFlowFitting 447179 box 0.000 volume 0.001 0.001 area 0.046 0.042
+wrong IfcFlowFitting 447243 box 0.000 volume 0.001 0.001 area 0.046 0.042
+wrong IfcFlowFitting 447354 box 0.000 volume 0.001 0.001 area 0.046 0.042
+wrong IfcFlowFitting 447376 box 0.000 volume 0.001 0.001 area 0.046 0.042
+wrong IfcFlowFitting 447596 box 0.000 volume 0.001 0.001 area 0.046 0.042
+wrong IfcFlowFitting 444373 box 0.000 volume 0.001 0.001 area 0.070 0.067
+wrong IfcFlowFitting 444599 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 447676 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 447762 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 447723 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 444095 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 443937 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 447555 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 444489 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 443907 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 444613 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 447694 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 444376 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 444107 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 447573 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 444503 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 443897 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 444396 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 443905 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 443813 box 0.000 volume 0.000 0.000 area 0.032 0.029
+wrong IfcFlowFitting 444370 box 0.004 volume 0.000 0.000 area 0.021 0.019
+close IfcFlowFitting 443957 box 0.000 volume 0.000 0.000 area 0.011 0.011
+close IfcFlowTerminal 443223 box 0.001 volume 0.013 0.013 area 0.505 0.505
+close IfcFlowTerminal 443513 box 0.000 volume 0.006 0.006 area 0.271 0.270
+exit 0
