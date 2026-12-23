@@ -52,7 +52,7 @@ impl Mesh {
         self.triangles.is_empty()
     }
 
-    fn append(&mut self, other: Mesh) {
+    pub(super) fn append(&mut self, other: Mesh) {
         let Ok(base) = u32::try_from(self.vertices.len()) else {
             return;
         };

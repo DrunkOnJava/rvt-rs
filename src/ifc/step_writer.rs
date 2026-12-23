@@ -1785,11 +1785,12 @@ impl StepWriter<'_> {
         body
     }
 
-    /// The `Body` representation of a body in its layers, each solid of `solids` in the surface
-    /// style of its material.
+    /// The `Body` representation of a body in its `layers`, each solid of `solids` in the
+    /// surface style of its layer's material.
     fn emit_layered_body(
         &mut self,
-        solids: &[(Option<usize>, SolidShape)],
+        layers: &super::body_styles::Layers,
+        solids: &[(usize, SolidShape)],
         solid_position: usize,
         z_axis: usize,
         geom_ctx: usize,
@@ -1800,7 +1801,8 @@ impl StepWriter<'_> {
         // Every one is a swept solid or a brep, which have a type in common.
         let rep_type = shared_representation_type(&kinds).unwrap_or("SolidModel");
         let mut items = Vec::with_capacity(solids.len());
-        for (material, solid) in solids {
+        for (layer, solid) in solids {
+            let material = layers.material(*layer);
             let style = material.and_then(|material| *surface_styles.get(material)?);
             let (ids, _) = self.emit_solid_items(solid, solid_position, z_axis);
             for id in ids {
@@ -3619,12 +3621,16 @@ impl StepWriter<'_> {
                         );
                         prod_shape_id
                     })
-                } else if let Some(solids) = layer_styles
+                } else if let Some((layers, solids)) = layer_styles
                     .get(&entity_idx)
                     .filter(|_| !piece_bodies.contains_key(&entity_idx))
-                    .and_then(|layers| layers.solids(extrusion.as_ref(), solid_shape.as_ref()))
+                    .and_then(|layers| {
+                        let solids = layers.solids(extrusion.as_ref(), solid_shape.as_ref())?;
+                        Some((layers, solids))
+                    })
                 {
                     let rep_id = self.emit_layered_body(
+                        layers,
                         &solids,
                         solid_position,
                         z_axis,

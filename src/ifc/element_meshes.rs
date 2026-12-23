@@ -526,6 +526,7 @@ fn placement_matrix(placement: &Placement) -> [f32; 16] {
 /// material lists its parts in its one draw).
 pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(ElementDraw<'m>)) {
     let materials = ElementMaterials::new(model);
+    let layers_of = super::body_styles::layers(model);
     // The openings each element is voided by, cut out of its body: neither the
     // GLB nor a mesh handed to a viewer has a void relation to subtract.
     let openings = openings_by_host(model);
@@ -550,6 +551,8 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
             material_index,
             location_feet,
             rotation_radians,
+            extrusion,
+            solid_shape,
             ..
         } = ent
         else {
@@ -602,11 +605,23 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
                 }
                 _ => None,
             };
+            let meshes: Option<Vec<(body_geometry::Mesh, bool)>> = match meshes {
+                Some(meshes) => {
+                    let cut = meshes.into_iter().map(|mesh| cut(entity_index, mesh));
+                    Some(cut.collect())
+                }
+                // A wall whose saved mesh is its body or cuts it has its openings already.
+                None => layers_of.get(&entity_index).and_then(|own| {
+                    let solids = own.solids_of_cut(extrusion.as_ref(), solid_shape.as_ref())?;
+                    let mut meshes = vec![body_geometry::Mesh::default(); widths.len()];
+                    for (layer, solid) in &solids {
+                        let mesh = body_geometry::body_mesh(Body::Solid(solid))?;
+                        meshes.get_mut(*layer)?.append(mesh);
+                    }
+                    Some(meshes.into_iter().map(|mesh| (mesh, false)).collect())
+                }),
+            };
             if let Some(meshes) = meshes {
-                let meshes: Vec<(body_geometry::Mesh, bool)> = meshes
-                    .into_iter()
-                    .map(|mesh| cut(entity_index, mesh))
-                    .collect();
                 let openings_not_cut = meshes.iter().any(|(_, stopped)| *stopped);
                 for ((mesh, _), band) in meshes.into_iter().zip(&layers.layers) {
                     let Some(mesh) = MeshData::new(mesh) else {

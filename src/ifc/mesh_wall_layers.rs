@@ -683,8 +683,9 @@ impl Piece {
         }
     }
 
-    /// Its surface in the element's axes.
-    fn mesh(&self, wall: &WallBox) -> Option<Mesh> {
+    /// Its surface in the element's axes, where `plan` puts a point along the wall and to its
+    /// left.
+    fn mesh(&self, plan: &dyn Fn(f64, f64) -> Point2) -> Option<Mesh> {
         let key = |p: &Point2| [p.0.to_bits(), p.1.to_bits()];
         let known: HashMap<[u64; 2], &Corner> = self
             .rings()
@@ -704,14 +705,14 @@ impl Piece {
             let [along, up] = known
                 .get(&key(&p))
                 .map_or([p.0, p.1], |corner| corner[side]);
-            let (x, y) = wall.plan_point(along, depth);
+            let (x, y) = plan(along, depth);
             [x, y, up]
         }))
     }
 
     /// The solid in the element's axes: the outline extruded across the wall, or where it
     /// changes with depth, a body of faces: those of `mesh`, its surface.
-    fn solid(&self, wall: &WallBox, mesh: Mesh) -> SolidShape {
+    fn solid(&self, plan: &dyn Fn(f64, f64) -> Point2, mesh: Mesh) -> SolidShape {
         if self.rings().flatten().any(|[front, back]| front != back) {
             return SolidShape::FacetedBrep {
                 vertices_feet: mesh.vertices,
@@ -726,9 +727,9 @@ impl Piece {
         let holes: Vec<Vec<Point2>> = self.holes.iter().map(|hole| points(hole, 0.5)).collect();
         let [front, back] = self.depths;
         // The outline's own up is the wall's where it's extruded towards the wall's right.
-        let (x, y) = wall.plan_point(0.0, back);
-        let (across_x, across_y) = wall.plan_point(0.0, -1.0);
-        let (along_x, along_y) = wall.plan_point(1.0, 0.0);
+        let (x, y) = plan(0.0, back);
+        let (across_x, across_y) = plan(0.0, -1.0);
+        let (along_x, along_y) = plan(1.0, 0.0);
         SolidShape::PlacedExtrusion {
             profile: if holes.is_empty() {
                 ProfileDef::ArbitraryClosed { points: outer }
@@ -844,9 +845,10 @@ pub(super) fn read(
     if through_left_out && cut_left_out(&wall, &triangles) {
         return None;
     }
+    let plan = |along: f64, left: f64| wall.plan_point(along, left);
     let meshes: Vec<Mesh> = pieces
         .iter()
-        .map(|piece| piece.mesh(&wall))
+        .map(|piece| piece.mesh(&plan))
         .collect::<Option<_>>()?;
     let made: Vec<Triangle> = meshes
         .iter()
@@ -862,12 +864,87 @@ pub(super) fn read(
     let mut solids: Vec<SolidShape> = pieces
         .iter()
         .zip(meshes)
-        .map(|(piece, mesh)| piece.solid(&wall, mesh))
+        .map(|(piece, mesh)| piece.solid(&plan, mesh))
         .collect();
     match solids.len() {
         0 | 1 => solids.pop(),
         _ => Some(SolidShape::Compound(solids)),
     }
+}
+
+/// The solids of a wall's layers, where its body is its saved mesh: the corners of that and its
+/// triangles, in the wall's own axes. `exterior` is the plan direction to its exterior face
+/// there, and `widths` its layers', the exterior one first. Each solid has the place of its
+/// layer among them. None where the mesh isn't closed or as thick as they are together, or where
+/// they don't add up to it.
+pub(super) fn layers_of_mesh(
+    corners: &[[f64; 3]],
+    triangles: &[BrepTriangle],
+    exterior: [f64; 2],
+    widths: &[f64],
+) -> Option<Vec<(usize, SolidShape)>> {
+    let [out_x, out_y] = exterior;
+    // Along the wall with its exterior to the left, to the left, and up.
+    let local = |index: usize| -> Option<[f64; 3]> {
+        let [x, y, z] = *corners.get(index)?;
+        Some([x * out_y - y * out_x, x * out_x + y * out_y, z])
+    };
+    let plan = |along: f64, left: f64| (along * out_y + left * out_x, left * out_y - along * out_x);
+    let triangles: Vec<Triangle> = triangles
+        .iter()
+        .map(|&BrepTriangle(a, b, c)| Some((local(a)?, local(b)?, local(c)?)))
+        .collect::<Option<_>>()?;
+    let of_mesh = levels(
+        triangles
+            .iter()
+            .flat_map(|&(a, b, c)| [a[1], b[1], c[1]])
+            .collect(),
+        SAME_FEET,
+    );
+    let (inside, outside) = (*of_mesh.first()?, *of_mesh.last()?);
+    let total: f64 = widths.iter().sum();
+    if (outside - inside - total).abs() > LAYER_THICKNESS_TOLERANCE_FEET {
+        return None;
+    }
+    // Where each layer ends, from the exterior face inwards; the last one at the other face.
+    let mut face = outside;
+    let mut ends: Vec<f64> = Vec::with_capacity(widths.len());
+    for width in widths {
+        face -= width;
+        ends.push(face);
+    }
+    *ends.last_mut()? = f64::NEG_INFINITY;
+    let depths = levels(
+        of_mesh
+            .into_iter()
+            .chain(ends.iter().copied().filter(|end| end.is_finite()))
+            .collect(),
+        SAME_FEET,
+    );
+    if depths.len() > MOST_DEPTHS {
+        return None;
+    }
+    let mesh = Welded::of(&triangles);
+    let mut pieces: Vec<(usize, Piece)> = Vec::new();
+    for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
+        let layer = ends.iter().position(|end| (front + back) / 2.0 > *end)?;
+        let at = |share: f64| mesh.section(front + share * (back - front));
+        for piece in Piece::all(between([at(0.25)?, at(0.5)?, at(0.75)?])?, [front, back])? {
+            let mut before = pieces.iter_mut().filter(|(at, _)| *at == layer);
+            match before.find(|(_, last)| last.goes_on(&piece)) {
+                Some((_, last)) => last.take(piece),
+                None => pieces.push((layer, piece)),
+            }
+        }
+    }
+    let volume: f64 = pieces.iter().map(|(_, piece)| piece.volume()).sum();
+    if volume <= 0.0 || !same_volume(volume_of(&triangles), volume) {
+        return None;
+    }
+    pieces
+        .iter()
+        .map(|(layer, piece)| Some((*layer, piece.solid(&plan, piece.mesh(&plan)?))))
+        .collect()
 }
 
 /// Where the layers of the wall at `index` meet, to the left of its middle, between its two

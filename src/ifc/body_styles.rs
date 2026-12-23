@@ -18,6 +18,7 @@ use super::body_geometry::{
     signed_area,
 };
 use super::entities::{BrepTriangle, Extrusion, IfcEntity, ProfileDef, SolidShape};
+use super::mesh_wall_layers::layers_of_mesh;
 use super::wall_columns::wall_prisms;
 use crate::vector_math::{cross, dot, sub};
 use std::collections::{BTreeSet, HashMap};
@@ -399,14 +400,22 @@ pub(super) fn layers(model: &IfcModel) -> HashMap<usize, Layers> {
 }
 
 impl Layers {
+    /// The material of the layer at `at`.
+    pub(super) fn material(&self, at: usize) -> Option<usize> {
+        self.layers.get(at)?.1
+    }
+
     /// The body of `extrusion` and `solid` in its layers: a solid of each, or several where the
-    /// wall is stepped, with its material. None where the body isn't one that's made of layers
-    /// this way, or they don't add up to it.
+    /// wall is stepped, with the layer's place among them. None where the body isn't one that's
+    /// made of layers this way, or they don't add up to it.
     pub(super) fn solids(
         &self,
         extrusion: Option<&Extrusion>,
         solid: Option<&SolidShape>,
-    ) -> Option<Vec<(Option<usize>, SolidShape)>> {
+    ) -> Option<Vec<(usize, SolidShape)>> {
+        if let Some(found) = self.solids_of_cut(extrusion, solid) {
+            return Some(found);
+        }
         let extrusion = extrusion?;
         let total: f64 = self.layers.iter().map(|&(width, _)| width).sum();
         let fits = |across: f64| (across - total).abs() <= LAYER_THICKNESS_TOLERANCE_FEET;
@@ -431,20 +440,18 @@ impl Layers {
                     depth_feet: extrusion.depth_feet,
                 });
             let mut top = extrusion.height_feet;
-            for (at, &(width, material)) in self.layers.iter().enumerate() {
+            for (at, &(width, _)) in self.layers.iter().enumerate() {
                 let bottom = if at + 1 == count { 0.0 } else { top - width };
                 if bottom >= top {
                     return None;
                 }
-                found.push((material, upright(profile.clone(), bottom, top)));
+                found.push((at, upright(profile.clone(), bottom, top)));
                 top = bottom;
             }
             return Some(found);
         };
         let offset = |p: &Point2| p.0 * exterior[0] + p.1 * exterior[1];
-        let Some(prisms) = wall_prisms(extrusion, solid) else {
-            return self.solids_across(extrusion, solid?, exterior);
-        };
+        let prisms = wall_prisms(extrusion, solid)?;
         let offsets = || prisms.iter().flat_map(|prism| &prism.ring).map(offset);
         let inside = offsets().fold(f64::INFINITY, f64::min);
         let outside = offsets().fold(f64::NEG_INFINITY, f64::max);
@@ -454,7 +461,7 @@ impl Layers {
         let area = |ring: &[Point2]| signed_area(ring).abs();
         let mut volume = 0.0;
         let mut face = outside;
-        for (at, &(width, material)) in self.layers.iter().enumerate() {
+        for (at, &(width, _)) in self.layers.iter().enumerate() {
             // The first and the last take what the widths are off by.
             let from = if at + 1 == count {
                 f64::NEG_INFINITY
@@ -471,7 +478,7 @@ impl Layers {
                 exact_section(&band, &[])?;
                 volume += area(&band) * (prism.high - prism.low);
                 let profile = ProfileDef::ArbitraryClosed { points: band };
-                found.push((material, upright(profile, prism.low, prism.high)));
+                found.push((at, upright(profile, prism.low, prism.high)));
             }
         }
         let whole: f64 = prisms
@@ -481,19 +488,27 @@ impl Layers {
         ((volume - whole).abs() <= SAME_VOLUME * whole).then_some(found)
     }
 
-    /// [`Self::solids`] for a wall whose body is solids that each lie within one layer: those
-    /// that are extruded across it, or are bodies of faces, as where its saved mesh cuts it.
-    fn solids_across(
+    /// [`Self::solids`] for a wall whose body has its openings already: its saved mesh, or
+    /// solids that each lie within one layer, as where that mesh cuts it (RE-588).
+    pub(super) fn solids_of_cut(
         &self,
-        extrusion: &Extrusion,
-        solid: &SolidShape,
-        exterior: [f64; 2],
-    ) -> Option<Vec<(Option<usize>, SolidShape)>> {
-        let SolidShape::Compound(items) = solid else {
-            return None;
+        extrusion: Option<&Extrusion>,
+        solid: Option<&SolidShape>,
+    ) -> Option<Vec<(usize, SolidShape)>> {
+        let exterior = self.exterior?;
+        let items = match solid? {
+            SolidShape::TriangulatedFaceSet {
+                vertices_feet,
+                triangles,
+            } => {
+                let widths: Vec<f64> = self.layers.iter().map(|&(width, _)| width).collect();
+                return layers_of_mesh(vertices_feet, triangles, exterior, &widths);
+            }
+            SolidShape::Compound(items) => items,
+            _ => return None,
         };
         // The wall's two faces, also where a whole layer is cut away.
-        let ring = wall_prisms(extrusion, None)?.pop()?.ring;
+        let ring = wall_prisms(extrusion?, None)?.pop()?.ring;
         let offset = |x: f64, y: f64| x * exterior[0] + y * exterior[1];
         let outside = ring
             .iter()
@@ -528,19 +543,19 @@ impl Layers {
             let middle = (from + to) / 2.0;
             let mut outer = outside;
             let mut own = None;
-            for (at, &(width, material)) in self.layers.iter().enumerate() {
+            for (at, &(width, _)) in self.layers.iter().enumerate() {
                 let inner = outer - width;
                 if middle >= inner || at + 1 == self.layers.len() {
-                    own = Some((inner, outer, material));
+                    own = Some((inner, outer, at));
                     break;
                 }
                 outer = inner;
             }
-            let (inner, outer, material) = own?;
+            let (inner, outer, layer) = own?;
             if from < inner - LAYER_FACE_FEET || to > outer + LAYER_FACE_FEET {
                 return None;
             }
-            found.push((material, item.clone()));
+            found.push((layer, item.clone()));
         }
         Some(found)
     }
