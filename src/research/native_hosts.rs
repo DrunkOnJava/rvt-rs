@@ -2,7 +2,8 @@
 //!
 //! A `FamilyInstance`'s record names its host in `m_hostId`. One placed on a face names the
 //! `SketchPlane` made for it there, and the plane's `GeomOnPlaneRef` names the element whose
-//! face it lies on.
+//! face it lies on. A part nested in another instance (`m_superInstanceId`), such as a window's
+//! trim, has that one's host in its record, and to the exporter it has none.
 
 use crate::RevitFile;
 use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
@@ -11,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 fn fields(class: &str) -> Option<&'static [&'static str]> {
     Some(match class {
-        "FamilyInstance" => &["m_id", "m_hostId"],
+        "FamilyInstance" => &["m_id", "m_hostId", "m_superInstanceId"],
         "SketchPlane" => &["m_id", "m_geomRef", "m_elemId"],
         _ => &["m_id"],
     })
@@ -41,8 +42,9 @@ fn read(
     Ok(())
 }
 
-/// The host of each of `instances` that is a family instance and has one, by ElementId. `known`
-/// says which ids are elements with a value of their own, which no sketch plane is.
+/// The host of each of `instances` that is a family instance of its own, not nested in another,
+/// and has one, by ElementId. `known` says which ids are elements with a value of their own,
+/// which no sketch plane is.
 pub fn instance_hosts(
     rf: &mut RevitFile,
     instances: &BTreeSet<u64>,
@@ -54,11 +56,12 @@ pub fn instance_hosts(
             .graph
             .as_ref()
             .and_then(|graph| graph.objects.first());
-        let host = root
-            .filter(|_| class == "FamilyInstance")
-            .and_then(|root| root.fields.get("m_hostId"))
-            .and_then(element_id);
-        if let Some(host) = host {
+        let named = |field: &str| {
+            root.filter(|_| class == "FamilyInstance")
+                .and_then(|root| root.fields.get(field))
+                .and_then(element_id)
+        };
+        if let (Some(host), None) = (named("m_hostId"), named("m_superInstanceId")) {
             hosts.insert(record.identity.element_id, host);
         }
     })?;

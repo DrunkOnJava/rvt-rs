@@ -453,13 +453,12 @@ pub(super) fn attach_calculated_is_external<'a>(
     }
 }
 
-/// Give each family instance whose `IsExternal` is only the last step of the calculation
+/// Give each building element proxy whose `IsExternal` is only the last step of the calculation
 /// ([`calculated_is_external`]) its host's, where that is external (RE-573).
 ///
 /// revit-ifc's `CategoryUtil.IsElementExternal` (CLEANROOM.md source 5) asks a family instance's
-/// host before it answers no, and that host's host after it. On Revit's exports of `rac_advanced`,
-/// `rac_basic` and `rme_basic` all 147 proxies hosted on an external element are external, and all
-/// 29 on one that isn't are not.
+/// host before it answers no, and that host's host after it. PROXYFACT No other class of these
+/// has a host with a value in them, so the rule is kept to proxies.
 pub(super) fn attach_hosted_is_external(rf: &mut RevitFile, groups: [&mut Vec<DecodedElement>; 5]) {
     let external = |element: &DecodedElement| {
         element.fields.iter().find_map(|(name, value)| match value {
@@ -468,9 +467,15 @@ pub(super) fn attach_hosted_is_external(rf: &mut RevitFile, groups: [&mut Vec<De
         })
     };
     let elements = || groups.iter().flat_map(|elements| elements.iter());
+    let proxy = |element: &DecodedElement| {
+        crate::ifc::category_map::lookup(&element.class)
+            .is_none_or(|mapping| mapping.ifc_type == "IFCBUILDINGELEMENTPROXY")
+    };
     let last_step: BTreeSet<u64> = elements()
         .filter(|element| {
-            external(element) == Some(false) && calculated_is_external(element, false).is_none()
+            proxy(element)
+                && external(element) == Some(false)
+                && calculated_is_external(element, false).is_none()
         })
         .filter_map(|element| element.id.map(u64::from))
         .collect();
