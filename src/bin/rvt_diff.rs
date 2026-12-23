@@ -13,6 +13,9 @@
 //! changed, and for each changed one the fields that differ. `--json` writes
 //! it all (`docs/schemas/rvt-diff-elements.schema.json`).
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::Parser;
 use rvt::ifc::element_diff::{ElementDiff, ElementState, diff_elements, element_states};
 use rvt::{RevitFile, compression};

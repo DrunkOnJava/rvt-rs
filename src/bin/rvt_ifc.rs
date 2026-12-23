@@ -6,6 +6,9 @@
 //! category). The same input gives the same bytes, apart from the time in
 //! the header and the owner history, which `SOURCE_DATE_EPOCH` fixes.
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::{Parser, ValueEnum};
 use rvt::{
     RevitFile,

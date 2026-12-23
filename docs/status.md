@@ -1532,6 +1532,15 @@ names a linked model among what bounds it is left out, as Revit's exports leave 
 (`element_record_space_bounded_by_link`)
 (`reports/element-framing/RE-528-mep-spaces.md`).
 
+**RE-554 (2026-12-22)** writes the opening of every curtain wall embedded in a wall, as
+long as in Revit's export. It reaches as far as the curtain wall's own line, or as its
+panels and mullions where it's cut back at another wall. Before, one was written only
+where the curtain wall lay half a foot inside its wall and no other wall stood beside it,
+85 of the 294 on the BIM4LCA offices, and the other walls were drawn closed. All 294
+are Revit's now, box and volume, on `rac_basic` and `rac_advanced` all 7, and on Snowdon
+Towers 18 of 22 (local only). A curtain wall that's joined to a roof, has something cut out
+of it or has an edited outline is left out and counted
+(`reports/element-framing/RE-554-curtain-wall-openings.md`).
 **RE-552 (2026-12-22)** writes a site family's model lines, such as the markings of a
 sports field, as the element's `FootPrint` with `rvt-ifc --site-lines`, as Revit's export
 does where its "Export 2D plan view elements" is on. It's off by default, as there. In a
@@ -2238,12 +2247,28 @@ prints it from any installed build.
 
 ## Roadmap Position
 
-- **v0.29.0** (2026-12-09) is the latest release: crates.io (`rvt` and
+- **v0.30.0** (2026-12-22) is the latest release: crates.io (`rvt` and
   `rvt-rs-mcp`, both published from the tag), the `rvt` wheels and sdist on
   PyPI, GitHub Release archives for Linux, macOS and Windows, and the container
   image, each checked from its published artifacts ([`install.md`](install.md));
   docs.rs had built `rvt` when they were checked (`rvt-rs-mcp` is a binary crate
-  with no documentation there). It ships serde_json 1.0.157, closing
+  with no documentation there). Against 0.29.0, over the elements that rvt-rs's
+  export and Revit's own both hold on 42 public models, those with Revit's materials
+  go from 92.1 to 99.8 %, those in Revit's room or space from 90.4 to 100 %, those
+  on Revit's storey from 99.6 to 99.96 %, walls with Revit's body from 58.5 to
+  68.4 % and all bodies from 91.4 to 92.5 %; 15 of 388,519 property and quantity
+  values are different, as in 0.29.0. On `rac_advanced` 2015 to 2020, against an IFC2X3
+  export that is counted apart, 174 more values equal Revit's on each save, and 12 more
+  are ones it doesn't write (344 to 356), two of them on curtain walls it holds; three
+  openings rvt-rs writes aren't in it. An export takes 0.79 to 0.98 of 0.29.0's time
+  and 1.04 to 1.36 of its peak memory on 14 files. What it does not measure:
+  reinforcing bars, MEP spaces' rooms and HVAC zones rest on local Revit exports of
+  Autodesk's samples, which Measure doesn't hold; and on Revit 2015 to 2023 the
+  scored exports are Vitoria's and BIMcollab's and the held-out projects', counts
+  only. `[0.30.0]` in [`CHANGELOG.md`](../CHANGELOG.md) gives what each change
+  measures and what it does not.
+- **v0.29.0** (2026-12-09): published on every channel, each checked from its
+  published artifacts. It ships serde_json 1.0.157, closing
   RUSTSEC-2026-0649, -0650 and -0659 in the 1.0.154 that 0.28.0 was built with:
   the published `rvt-rs-mcp` 0.29.0 crate's packed `Cargo.lock` pins 1.0.157,
   so `cargo install rvt-rs-mcp --locked` no longer installs 1.0.154. On Revit
@@ -2685,7 +2710,7 @@ prints it from any installed build.
   - elements outside the export phase left out (#328);
   - doors and windows drawn from their saved meshes by default in `rvt-ifc`;
   - Revit 2008 to 2014 exported experimentally.
-- `main` has everything v0.29.0 has, and is ahead of it by the fragments
+- `main` has everything v0.30.0 has, and is ahead of it by the fragments
   under [`changelog.d/`](../changelog.d/README.md).
 
 Open work is tracked as GitHub issues; [`docs/archive/TODO.md`](archive/TODO.md) is

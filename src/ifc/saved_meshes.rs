@@ -106,7 +106,7 @@ pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 
 /// The releases a one-layer wall takes its shape from its saved mesh on (RE-520):
 /// those it is measured on.
-const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
+pub(super) const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
 
 /// The releases on which a wall that a floor runs into through its whole thickness
 /// and out of its end keeps the body it has (`mesh_wall_ends::cut_through_end`).
@@ -1092,7 +1092,7 @@ fn attach_impl(
     // RE-520: where the mesh of each one-layer wall stands it, and the walls an
     // opening is written in.
     let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
-    let opened_walls = opened_hosts(model);
+    let opened_walls = opened_hosts(&model.entities);
     // The height of the box of each wall drawn from its mesh, which its
     // quantities are still held to.
     let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
@@ -1224,11 +1224,11 @@ fn attach_impl(
                     .flatten();
                 match read {
                     Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
-                    // Never a wall that embeds a curtain wall, which has a
-                    // rule of its own. A view-resolved instance leaves the
-                    // wall's own solid whole (#2020), and `read` asks for one
-                    // closed piece.
-                    Some(WallMesh::Other) if !hosts.contains_key(&element.identity.element_id) => {
+                    // A view-resolved instance leaves the wall's own solid
+                    // whole (#2020), and `read` asks for one closed piece. A
+                    // wall that embeds a curtain wall has its opening written,
+                    // and is never this, unless that one is left out (RE-554).
+                    Some(WallMesh::Other) => {
                         report.candidates += 1;
                         if let Some(height) = wall_body_height(model, *index) {
                             box_heights.insert(*index, height);
@@ -1321,7 +1321,10 @@ fn attach_impl(
                 covering_areas.push((*index, area));
             }
         }
-        if let Some(&index) = hosts.get(&element.identity.element_id) {
+        if let Some(&index) = hosts
+            .get(&element.identity.element_id)
+            .filter(|_| mesh_body.is_none())
+        {
             raise_embed_host(model, index, &element.meshes, &mut report, strict);
             return Ok(());
         }
@@ -3359,9 +3362,8 @@ fn wall_body_height(model: &IfcModel, index: usize) -> Option<f64> {
 /// hosted in, and whatever an opening of its own cuts. The region of an edited
 /// elevation profile that is cut in the wall's body has no outline left and is no
 /// opening (RE-380).
-fn opened_hosts(model: &IfcModel) -> BTreeSet<usize> {
-    model
-        .entities
+pub(super) fn opened_hosts(entities: &[IfcEntity]) -> BTreeSet<usize> {
+    entities
         .iter()
         .filter_map(|entity| match entity {
             IfcEntity::WallProfileOpening { outline_feet, .. } if outline_feet.is_empty() => None,

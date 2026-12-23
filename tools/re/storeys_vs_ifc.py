@@ -23,11 +23,12 @@ below (-) Revit's it put them, both storeys ranked in Revit's own list by
 `Elevation`; an rvt-rs storey whose name Revit's file does not have counts as
 `not in Revit's` (#1842). Counts only: no names or Tags.
 
-`-v` prints the elements whose storeys differ. Revit writes a multistory
-stair and its railings once per storey under one `Tag`; `--any-copy`
-counts a storey equal when it is the storey of any element sharing its
-`Tag`, where the default compares with one of them. Needs IfcOpenShell
-(the version tools/ci/requirements-ifc.txt pins).
+`-v` prints the elements whose storeys differ. Revit writes some elements
+once per storey under one `Tag`: a multistory stair and its railings, and
+every wall and column where the export splits them by level. The default
+compares with one of them, and counts apart an element that is on the storey
+of another; `--any-copy` counts that as equal. Needs IfcOpenShell (the version
+tools/ci/requirements-ifc.txt pins).
 """
 
 import collections
@@ -109,6 +110,7 @@ def main():
         return
     revit_model = ifcopenshell.open(args[1])
     theirs = storeys(revit_model, every=any_copy)
+    copies = storeys(revit_model, every=True)
     their_ranks = storey_ranks(revit_model)
     verdicts = collections.Counter()
     differ = collections.Counter()
@@ -122,6 +124,8 @@ def main():
             revit = mine if mine in revit else sorted(revit, key=str)[0]
         if mine == revit:
             verdicts["same storey as Revit's"] += 1
+        elif on_storey(mine) and mine in copies[key]:
+            verdicts["the storey of another of Revit's elements with its Tag"] += 1
         elif not on_storey(mine):
             verdicts["on no storey; Revit's is " + ("a storey" if on_storey(revit) else "another container")] += 1
         elif not on_storey(revit):

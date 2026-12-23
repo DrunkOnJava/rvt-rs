@@ -14,6 +14,9 @@
 //! rvt-schedule model.rvt --phase "Existing"    # the schedule of another phase
 //! ```
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::{Parser, ValueEnum};
 use rvt::RevitFile;
 use rvt::ifc::schedule_csv::{CsvOptions, LengthUnit, elements_csv, rooms_csv};
