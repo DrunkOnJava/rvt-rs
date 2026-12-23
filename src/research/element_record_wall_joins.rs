@@ -760,7 +760,8 @@ fn joined_stop(
 /// passes the other wall's finishes and stops at its core, and a finish
 /// stops at its face. A single-layer wall stops at the other wall's face.
 /// Layers of one function outside the core pair up in order from the outside
-/// (`shell_layers_passed`, RE-559).
+/// (`shell_layers_passed`, RE-559), and no layer outside `wall`'s core enters the other
+/// wall's, whatever their functions (RE-567).
 /// A layer inside `wall`'s core also runs on through the other wall's
 /// layers outside its core on the side `wall` meets, whatever their
 /// priority, so it reaches at least the other wall's core (RE-223): on the
@@ -967,25 +968,27 @@ fn tee_reaches(wall: &WallLine, host: &WallLine, into: [f64; 2]) -> Vec<f64> {
 /// How many of another wall's layers, `near_first` from the face it stops at, a layer of a
 /// wall's shell passes, with `before` layers of its own function further out in that shell.
 ///
-/// It passes those of a larger function number (RE-73). Those of its own function pair up with
-/// its shell's in order from the outside, and it stops at the one that is its own (RE-559): of
-/// two boards the outer one stops at the other wall's face, and the inner one passes that
-/// wall's outer board and stops at its inner. Where the other wall has fewer of them, within
-/// `near_shell` feet of its face, the rest all stop at its innermost.
+/// It passes those of a larger function number (RE-73) that lie outside the other wall's core,
+/// within `near_shell` feet of its face, and never enters that core (RE-567). Those of its own
+/// function pair up with its shell's in order from the outside, and it stops at the one that is
+/// its own (RE-559): of two boards the outer one stops at the other wall's face, and the inner
+/// one passes that wall's outer board and stops at its inner. Where the other wall has fewer of
+/// them the rest all stop at its innermost.
 fn shell_layers_passed(
     near_first: &[(f64, u32)],
     near_shell: f64,
     function: u32,
     before: usize,
 ) -> usize {
+    let mut depth = 0.0;
     let weaker = near_first
         .iter()
-        .take_while(|(_, other)| *other > function)
+        .take_while(|(width, other)| {
+            depth += width;
+            *other > function && depth <= near_shell + JOIN_EPS_FEET
+        })
         .count();
-    let mut depth = near_first[..weaker]
-        .iter()
-        .map(|(width, _)| width)
-        .sum::<f64>();
+    depth = near_first[..weaker].iter().map(|(width, _)| width).sum();
     let (mut own, mut alike) = (weaker, 0);
     for (index, (width, other)) in near_first.iter().enumerate().skip(weaker) {
         depth += width;
