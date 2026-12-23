@@ -453,6 +453,66 @@ pub(super) fn attach_calculated_is_external<'a>(
     }
 }
 
+/// Give each family instance whose `IsExternal` is only the last step of the calculation
+/// ([`calculated_is_external`]) its host's, where that is external (RE-573).
+///
+/// revit-ifc's `CategoryUtil.IsElementExternal` (CLEANROOM.md source 5) asks a family instance's
+/// host before it answers no, and that host's host after it. On Revit's exports of `rac_advanced`,
+/// `rac_basic` and `rme_basic` all 147 proxies hosted on an external element are external, and all
+/// 29 on one that isn't are not.
+pub(super) fn attach_hosted_is_external(rf: &mut RevitFile, groups: [&mut Vec<DecodedElement>; 5]) {
+    let external = |element: &DecodedElement| {
+        element.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::Bool(flag) if name == IS_EXTERNAL_FIELD => Some(*flag),
+            _ => None,
+        })
+    };
+    let elements = || groups.iter().flat_map(|elements| elements.iter());
+    let last_step: BTreeSet<u64> = elements()
+        .filter(|element| {
+            external(element) == Some(false) && calculated_is_external(element, false).is_none()
+        })
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let values: BTreeMap<u64, bool> = elements()
+        .filter_map(|element| Some((u64::from(element.id?), external(element)?)))
+        .collect();
+    // With nothing external no host can be.
+    if last_step.is_empty() || !values.values().any(|external| *external) {
+        return;
+    }
+    let known = |id: u64| values.contains_key(&id);
+    let Ok(hosts) = crate::native_hosts::instance_hosts(rf, &last_step, known) else {
+        return;
+    };
+    let hosted = |instance: u32| {
+        let mut at = u64::from(instance);
+        let mut seen: BTreeSet<u64> = BTreeSet::new();
+        while last_step.contains(&at) && seen.insert(at) {
+            match hosts.get(&at) {
+                Some(&host) => at = host,
+                None => return false,
+            }
+        }
+        values.get(&at) == Some(&true)
+    };
+    let hosted: BTreeSet<u32> = last_step
+        .iter()
+        .filter_map(|&id| u32::try_from(id).ok())
+        .filter(|&id| hosted(id))
+        .collect();
+    for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
+        if !element.id.is_some_and(|id| hosted.contains(&id)) {
+            continue;
+        }
+        for (name, value) in element.fields.iter_mut() {
+            if name == IS_EXTERNAL_FIELD {
+                *value = InstanceField::Bool(true);
+            }
+        }
+    }
+}
+
 pub(super) fn attach_named_parameters(
     rf: &mut RevitFile,
     revit_version: u32,
