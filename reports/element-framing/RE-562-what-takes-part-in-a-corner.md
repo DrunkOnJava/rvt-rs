@@ -4,7 +4,7 @@
 **Issues:** #1194, #408 (walls); follows RE-521 (corners of layered walls) and RE-556 (a wall's own record)
 **Artefacts:** eleven files of five projects: Autodesk's `rac_advanced` (2026) and `rac_basic` (2024), Snowdon Towers Architectural (2024), and the BIM4LCA housing and office, which are two buildings in four versions each. Revit's exports of Autodesk's samples and Snowdon Towers are local only
 **Probe:** `probes/examples/probe_re521_layer_corners.rs`. **Scorer:** `tools/re/wall_layer_corners_vs_ifc.py`
-**Status:** Positive. Over the eleven files, eight of which are two buildings, 2,816 of 3,310 ends at corners of two walls are Revit's in every layer, where 2,671 were, and 96 more walls are Revit's as a whole. No whole wall is lost. Why Revit leaves some corners plain isn't solved, with a new lead in section 6
+**Status:** Positive. Over the eleven files, eight of which are two buildings, 2,814 of 3,310 ends at corners of two walls are Revit's in every layer, where 2,671 were, and 96 more walls are Revit's as a whole. No whole wall is lost. Why Revit leaves some corners plain isn't solved, with a new lead in section 6
 
 RE-521 reads a corner layer by layer. It left four kinds of corner alone or wrong, for reasons that have nothing to do with the layers. "Right" below is every layer's end within 0.002 ft at five heights, and "cut" is right at one height or more and shorter at the others, where something else cuts the wall too.
 
@@ -66,8 +66,8 @@ Ends at corners of two walls that are Revit's in every layer, and walls that are
 | the same, at permit | 273 | 204 | 227 | 355 | 247 | 258 |
 | BIM4LCA office, concrete, as built | 226 | 181 | 187 | 607 | 545 | 553 |
 | the same, at permit | 218 | 164 | 176 | 589 | 519 | 528 |
-| BIM4LCA office, timber, as built | 444 | 397 | 402 | 611 | 453 | 457 |
-| the same, at permit | 446 | 388 | 400 | 586 | 445 | 452 |
+| BIM4LCA office, timber, as built | 444 | 397 | 401 | 611 | 453 | 457 |
+| the same, at permit | 446 | 388 | 399 | 586 | 445 | 452 |
 
 No wall stops being Revit's as a whole. Each wall counted once, 276 of the housing's 406 are right in every version that has them, where 260 were, and 582 of the office's 777, where 568 were.
 
