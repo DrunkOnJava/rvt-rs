@@ -1,4 +1,8 @@
-//! Recover small, witnessed trim gaps in an otherwise closed planar carrier.
+//! Recover small, witnessed trim gaps in an otherwise closed planar carrier (RE-579).
+//!
+//! A corner is moved only where three planes meet within [`GAP_FT`] of every stored end there,
+//! one edge's two stored sides both end within [`WITNESS_FT`] of that point, and the carrier so
+//! closed is one closed, oriented shell. Anything else keeps the refusal.
 use super::{
     FaceMesh, PLANAR_STATION_PAIR_BUDGET, PointerIndex, face_loops, loop_edges, plane_mesh, point,
     point_distance, validate_face_loop,
@@ -11,7 +15,9 @@ type Xyz = [f64; 3];
 type Uv = [f64; 2];
 type End = (usize, usize);
 const AGREEMENT_FT: f64 = 1e-7;
+/// How near an edge's two stored sides end to the planes' corner to witness it.
 const WITNESS_FT: f64 = 1e-9;
+/// How far a stored end may be from it: 0.03 mm (the maintainer, 2026-12-23, #2259).
 const GAP_FT: f64 = 1e-4;
 const MAX_FACES: usize = 128;
 const MAX_STATIONS: usize = 2048;
