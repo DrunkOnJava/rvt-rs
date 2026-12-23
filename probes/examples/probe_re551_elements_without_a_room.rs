@@ -1,0 +1,254 @@
+//! RE-551 OPEN: where the family instances stand that rvt-rs has in no room. Revit's export of a
+//! contributor's Revit 2019 project has 218 of them in rooms: 151 pieces of mechanical equipment,
+//! which rvt-rs looks up no room for, 42 parking spaces, 24 seats and a pool (#2411).
+//!
+//! By class, of the instances that are in no room in rvt-rs, it counts those with the centre of
+//! their box in a room as it is, and for the others how far up or down the centre has to go to be
+//! in one, in steps from 0.01 to 30 ft:
+//!
+//! - `<class> <n> in a room=<n> up <feet>=<n> down <feet>=<n> .. in none=<n>`.
+//!
+//! These are counts only, with no names or ElementIds. With `--elements` it writes a JSON line for
+//! each of them instead, and with ElementIds one for each of those, whether or not it's in a room:
+//! the room rvt-rs has it in, the rooms around the centre of its box after that step, its box, its
+//! origin, its Level with its elevation, its host with its class and Level, and its group.
+//!
+//! ```text
+//! cargo run --release -p rvt-probes --example probe_re551_elements_without_a_room -- model.rvt
+//! cargo run --release -p rvt-probes --example probe_re551_elements_without_a_room -- model.rvt 4483841 4665192
+//! ```
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use rvt::RevitFile;
+use rvt::research::element_record_plan_profiles::plan_profile_from_fields;
+use rvt::research::graph_value::Fv;
+use rvt::research::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+use rvt::research::native_instance_rooms::{RoomSolid, room_solids};
+use rvt::research::partition_level_records::recover_partition_levels;
+use rvt::research::partition_schema_mvp::{
+    ROOM_ID_FIELD, element_record_bbox, recover_partition_schema_mvp,
+};
+use rvt::walker::{InstanceField, WalkerLimits};
+
+/// How far the centre is moved, feet, the nearest first.
+const STEPS: [f64; 18] = [
+    0.01, 0.02, 0.05, 0.1, 0.2, 0.33, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 20.0,
+    30.0,
+];
+
+/// Where an element's own record has it.
+#[derive(Default)]
+struct Own {
+    class: String,
+    level: Option<u64>,
+    host: Option<u64>,
+    group: Option<u64>,
+    origin: Option<Vec<f64>>,
+}
+
+/// What the centres of a class's instances have around them.
+#[derive(Default)]
+struct Counts {
+    all: usize,
+    /// How many are in a room after a step up or down, in hundredths of a foot.
+    after: BTreeMap<i64, usize>,
+    none: usize,
+}
+
+/// The id a saved identifier holds, on every release, where it's one of an element.
+fn id_of(value: &Fv) -> Option<u64> {
+    ["m_id", "m_id64"]
+        .into_iter()
+        .find_map(|key| value.get(key))
+        .map_or_else(|| u64::try_from(value.as_i64()?).ok(), id_of)
+        .filter(|id| *id > 0)
+}
+
+/// The records of `ids`, by ElementId.
+fn own_places(rf: &mut RevitFile, ids: BTreeSet<u64>) -> anyhow::Result<BTreeMap<u64, Own>> {
+    let mut found = BTreeMap::new();
+    if ids.is_empty() {
+        return Ok(found);
+    }
+    let options = Options {
+        selected_ids: ids,
+        graph_fields: Some(|_| {
+            Some(&[
+                "m_id",
+                "m_assocLevelId",
+                "m_hostId",
+                "m_instOrigin",
+                "m_groupId",
+            ])
+        }),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    extract_graphs(rf, &options, |record| {
+        let Some(graph) = &record.graph else {
+            return Ok(());
+        };
+        let Some(first) = graph.objects.first() else {
+            return Ok(());
+        };
+        let numbers =
+            |value: &Fv| -> Option<Vec<f64>> { value.as_array()?.iter().map(Fv::as_f64).collect() };
+        let own = Own {
+            class: first.class_name.clone(),
+            level: first.fields.get("m_assocLevelId").and_then(id_of),
+            host: first.fields.get("m_hostId").and_then(id_of),
+            group: graph
+                .objects
+                .iter()
+                .filter(|object| object.class_name.ends_with("GroupMembership"))
+                .find_map(|object| id_of(object.fields.get("m_groupId")?)),
+            origin: first.fields.get("m_instOrigin").and_then(numbers),
+        };
+        found.insert(record.identity.element_id, own);
+        Ok(())
+    })?;
+    Ok(found)
+}
+
+/// The rooms, or else the MEP spaces, that hold `point`.
+fn around(solids: &[(bool, RoomSolid)], point: [f64; 3]) -> Vec<u32> {
+    let held = |of_rooms: bool| -> Vec<u32> {
+        solids
+            .iter()
+            .filter(|(room, solid)| {
+                *room == of_rooms && solid.box_holds(point) && solid.holds(point)
+            })
+            .map(|(_, solid)| solid.id)
+            .collect()
+    };
+    let rooms = held(true);
+    if rooms.is_empty() { held(false) } else { rooms }
+}
+
+fn main() -> anyhow::Result<()> {
+    let mut args = std::env::args().skip(1);
+    let Some(path) = args.next() else {
+        anyhow::bail!(
+            "usage: probe_re551_elements_without_a_room MODEL.rvt [--elements | ElementId ..]"
+        );
+    };
+    let rest: Vec<String> = args.collect();
+    let list_all = rest.iter().any(|arg| arg == "--elements");
+    let asked: BTreeSet<u64> = rest.iter().filter_map(|arg| arg.parse().ok()).collect();
+    let mut rf = RevitFile::open(&path)?;
+    let release = rf.basic_file_info()?.version;
+    let decoded = recover_partition_schema_mvp(&mut rf, release, WalkerLimits::default())?;
+    let levels: BTreeMap<u64, f64> = recover_partition_levels(&mut rf, release)?
+        .iter()
+        .map(|level| (u64::from(level.element_id), level.elevation_feet))
+        .collect();
+    let is_room: BTreeMap<u32, bool> = decoded
+        .rooms
+        .iter()
+        .filter(|room| matches!(room.class.as_str(), "Room" | "Space"))
+        .filter_map(|room| Some((room.id?, room.class == "Room")))
+        .collect();
+    let mut solids = room_solids(&mut rf, &is_room.keys().copied().map(u64::from).collect())?;
+    let saved: BTreeSet<u32> = solids.iter().map(|solid| solid.id).collect();
+    for room in &decoded.rooms {
+        let id = room
+            .id
+            .filter(|id| is_room.contains_key(id) && !saved.contains(id));
+        if let (Some(id), Some(outline), Some([_, _, low, _, _, high])) = (
+            id,
+            plan_profile_from_fields(&room.fields),
+            element_record_bbox(room),
+        ) {
+            solids.extend(RoomSolid::prism(id, false, outline, [low, high]));
+        }
+    }
+    println!(
+        "rooms and spaces {} with a solid {} by their outline {}",
+        is_room.len(),
+        saved.len(),
+        solids.len() - saved.len()
+    );
+    let solids: Vec<(bool, RoomSolid)> = solids
+        .into_iter()
+        .map(|solid| (is_room.get(&solid.id) == Some(&true), solid))
+        .collect();
+    let elements: Vec<_> = decoded
+        .products
+        .iter()
+        .filter_map(|element| {
+            let room = element.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::ElementId { id, .. } if name == ROOM_ID_FIELD => Some(*id),
+                _ => None,
+            });
+            let id = u64::from(element.id?);
+            let wanted = asked.contains(&id) || (asked.is_empty() && room.is_none());
+            let bounds = element_record_bbox(element).filter(|_| wanted)?;
+            Some((id, element.class.as_str(), room, bounds))
+        })
+        .collect();
+    let own = own_places(&mut rf, elements.iter().map(|(id, ..)| *id).collect())?;
+    let hosts = own_places(&mut rf, own.values().filter_map(|own| own.host).collect())?;
+    let mut classes: BTreeMap<&str, Counts> = BTreeMap::new();
+    for (id, class, room, bounds) in elements {
+        let Some(own) = own.get(&id) else {
+            continue;
+        };
+        if own.class != "FamilyInstance" && asked.is_empty() {
+            continue;
+        }
+        let [x, y, z] = [0, 1, 2].map(|axis| (bounds[axis] + bounds[axis + 3]) / 2.0);
+        let moved = [0.0]
+            .into_iter()
+            .chain(STEPS.into_iter().flat_map(|step| [step, -step]))
+            .find_map(|step| {
+                let rooms = around(&solids, [x, y, z + step]);
+                (!rooms.is_empty()).then_some((step, rooms))
+            });
+        let of_class = classes.entry(class).or_default();
+        of_class.all += 1;
+        match &moved {
+            Some((step, _)) => {
+                let step = (step * 100.0).round() as i64;
+                *of_class.after.entry(step).or_default() += 1;
+            }
+            None => of_class.none += 1,
+        }
+        if list_all || !asked.is_empty() {
+            let level = |level: Option<u64>| {
+                level.map(|id| serde_json::json!({"id": id, "elevation": levels.get(&id)}))
+            };
+            let host = own.host.map(|id| {
+                let host = hosts.get(&id);
+                serde_json::json!({
+                    "id": id,
+                    "class": host.map(|host| host.class.as_str()),
+                    "level": level(host.and_then(|host| host.level)),
+                })
+            });
+            let (step, rooms) = moved.unzip();
+            println!(
+                "{}",
+                serde_json::json!({
+                    "id": id, "class": class, "room": room, "step": step, "rooms": rooms,
+                    "box": bounds, "origin": own.origin, "level": level(own.level),
+                    "host": host, "group": own.group,
+                })
+            );
+        }
+    }
+    if !list_all && asked.is_empty() {
+        for (class, Counts { all, after, none }) in classes {
+            let mut line = format!("{class} {all}");
+            for (step, count) in after {
+                line += &match step {
+                    0 => format!(" in a room={count}"),
+                    up if up > 0 => format!(" up {}={count}", up as f64 / 100.0),
+                    down => format!(" down {}={count}", -down as f64 / 100.0),
+                };
+            }
+            println!("{line} in none={none}");
+        }
+    }
+    Ok(())
+}
