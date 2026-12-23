@@ -26,7 +26,7 @@ Revit's export cuts the solid itself. Placed by the instance's own transform (`I
 
 "Is that solid" means that every corner of either lies on a corner of the other within 0.002 ft and the volumes agree within 0.1%. None fails it. The office's other four of each version are roof hatches, whose opening is in a roof and is written another way (#824).
 
-The housing and the office are two buildings in four versions each, so most of these are the same window again. Different ones: DIFFERENT558.
+The housing and the office are two buildings in four versions each, so most of these are the same window again. There are 346 different ones: 67 in the housing, 276 in the office and 3 in `rac_basic`.
 
 Every one of these solids is closed. On Snowdon Towers 15 of 38 aren't, and Revit's export of that file has no opening for any of the 38.
 
