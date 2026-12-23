@@ -99,6 +99,11 @@ pub(super) struct WallMeshQuantities {
     /// one of them and every face beyond the four a jamb of one of them, and
     /// its base is not attached.
     pub sides: Option<WallSideAreas>,
+    /// The same of any wall, however many vertical faces it has: Revit's export writes them on
+    /// a wall whose type has several layers (RE-569).
+    pub any_sides: Option<WallSideAreas>,
+    /// How long the mesh is along the wall's own axis and across it, feet.
+    pub plan_feet: [f64; 2],
     /// The vertical span of the mesh, from its lowest corner to its highest,
     /// feet. It is the `Height` Revit's export writes, to the single
     /// precision of the saved corners, which is too coarse to write (RE-388),
@@ -411,6 +416,7 @@ pub(super) fn wall_mesh_quantities(
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), z| {
             (low.min(z), high.max(z))
         });
+    let any_sides = largest_side_areas(&mut sides);
     let mut found = side_areas(&mut sides);
     if found.is_none()
         && !base_attached
@@ -418,11 +424,15 @@ pub(super) fn wall_mesh_quantities(
         && jambs_explain(&vertical, frame, openings)
         && prism_less_openings(&horizontal, sloped, frame, openings, low, high)
     {
-        found = largest_side_areas(&mut sides);
+        found = any_sides;
     }
+    let corners = every.iter().flat_map(|&(a, b, c)| [a, b, c]);
+    let (along, left) = plan_ranges(frame, corners.map(|point| [point[0], point[1]]));
     Some(WallMeshQuantities {
         net_volume,
         sides: found,
+        any_sides,
+        plan_feet: [along[1] - along[0], left[1] - left[0]],
         height_feet: high - low,
     })
 }
