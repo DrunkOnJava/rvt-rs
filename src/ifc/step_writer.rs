@@ -4439,7 +4439,7 @@ impl StepWriter<'_> {
                     .extend(set.properties.iter().cloned());
             }
         }
-        for entity in &model.entities {
+        for (index, entity) in model.entities.iter().enumerate() {
             let super::entities::IfcEntity::WallCutOpening {
                 host,
                 number,
@@ -4468,60 +4468,78 @@ impl StepWriter<'_> {
             ) else {
                 continue;
             };
-            let profile_origin = self.id();
-            self.emit_entity(profile_origin, "IFCCARTESIANPOINT((0.,0.))");
-            let profile_x_axis = self.id();
-            self.emit_entity(profile_x_axis, "IFCDIRECTION((1.,0.))");
-            let profile_placement = self.id();
-            self.emit_entity(
-                profile_placement,
-                format!("IFCAXIS2PLACEMENT2D(#{profile_origin},#{profile_x_axis})"),
-            );
-            let body = Extrusion {
-                width_feet: 0.0,
-                depth_feet: 0.0,
-                height_feet: *thickness_feet,
-                profile_override: Some(super::entities::ProfileDef::ArbitraryClosed {
-                    points: outline_feet.clone(),
-                }),
+            let rep_id = if let Some(SolidShape::TriangulatedFaceSet {
+                vertices_feet,
+                triangles,
+            }) = model.opening_solids.get(&index)
+            {
+                // RE-572: the solid the family of a door or window cuts.
+                let set = self.emit_face_set(vertices_feet, triangles, ".T.");
+                let rep_id = self.id();
+                self.emit_entity(
+                    rep_id,
+                    format!("IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','Tessellation',(#{set}))"),
+                );
+                rep_id
+            } else {
+                let profile_origin = self.id();
+                self.emit_entity(profile_origin, "IFCCARTESIANPOINT((0.,0.))");
+                let profile_x_axis = self.id();
+                self.emit_entity(profile_x_axis, "IFCDIRECTION((1.,0.))");
+                let profile_placement = self.id();
+                self.emit_entity(
+                    profile_placement,
+                    format!("IFCAXIS2PLACEMENT2D(#{profile_origin},#{profile_x_axis})"),
+                );
+                let body = Extrusion {
+                    width_feet: 0.0,
+                    depth_feet: 0.0,
+                    height_feet: *thickness_feet,
+                    profile_override: Some(super::entities::ProfileDef::ArbitraryClosed {
+                        points: outline_feet.clone(),
+                    }),
+                };
+                let profile_id = self.emit_profile_def(&body, profile_placement);
+                let (sin, cos) = axis_turn_radians.sin_cos();
+                let start = (plane_offset_feet + thickness_feet / 2.0) * 0.3048;
+                let solid_origin = self.id();
+                self.emit_entity(
+                    solid_origin,
+                    format!(
+                        "IFCCARTESIANPOINT(({:.6},{:.6},0.))",
+                        -sin * start,
+                        cos * start
+                    ),
+                );
+                let solid_axis = self.id();
+                self.emit_entity(
+                    solid_axis,
+                    format!("IFCDIRECTION(({sin:.9},{:.9},0.))", -cos),
+                );
+                let solid_x = self.id();
+                self.emit_entity(solid_x, format!("IFCDIRECTION(({cos:.9},{sin:.9},0.))"));
+                let solid_position = self.id();
+                self.emit_entity(
+                    solid_position,
+                    format!("IFCAXIS2PLACEMENT3D(#{solid_origin},#{solid_axis},#{solid_x})"),
+                );
+                let solid_id = self.id();
+                self.emit_entity(
+                    solid_id,
+                    format!(
+                        "IFCEXTRUDEDAREASOLID(#{profile_id},#{solid_position},#{z_axis},{:.6})",
+                        thickness_feet * 0.3048
+                    ),
+                );
+                let rep_id = self.id();
+                self.emit_entity(
+                    rep_id,
+                    format!(
+                        "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','SweptSolid',(#{solid_id}))"
+                    ),
+                );
+                rep_id
             };
-            let profile_id = self.emit_profile_def(&body, profile_placement);
-            let (sin, cos) = axis_turn_radians.sin_cos();
-            let start = (plane_offset_feet + thickness_feet / 2.0) * 0.3048;
-            let solid_origin = self.id();
-            self.emit_entity(
-                solid_origin,
-                format!(
-                    "IFCCARTESIANPOINT(({:.6},{:.6},0.))",
-                    -sin * start,
-                    cos * start
-                ),
-            );
-            let solid_axis = self.id();
-            self.emit_entity(
-                solid_axis,
-                format!("IFCDIRECTION(({sin:.9},{:.9},0.))", -cos),
-            );
-            let solid_x = self.id();
-            self.emit_entity(solid_x, format!("IFCDIRECTION(({cos:.9},{sin:.9},0.))"));
-            let solid_position = self.id();
-            self.emit_entity(
-                solid_position,
-                format!("IFCAXIS2PLACEMENT3D(#{solid_origin},#{solid_axis},#{solid_x})"),
-            );
-            let solid_id = self.id();
-            self.emit_entity(
-                solid_id,
-                format!(
-                    "IFCEXTRUDEDAREASOLID(#{profile_id},#{solid_position},#{z_axis},{:.6})",
-                    thickness_feet * 0.3048
-                ),
-            );
-            let rep_id = self.id();
-            self.emit_entity(
-                rep_id,
-                format!("IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','SweptSolid',(#{solid_id}))"),
-            );
             let prod_shape_id = self.id();
             self.emit_entity(
                 prod_shape_id,

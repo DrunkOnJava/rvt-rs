@@ -285,9 +285,9 @@ pub enum IfcEntity {
     },
     /// The opening an element cuts in the wall at `host` (an index into
     /// `IfcModel::entities`) besides the one a door or window fills: a
-    /// rectangular wall opening's, a fire hose cabinet's, a door's in a
+    /// rectangular wall opening's, a fire hose cabinet's, a door's or window's in a
     /// second wall and a curtain wall's, voiding the wall with no filling
-    /// element, as Revit's export writes it (RE-321, #1165). `tag` is the
+    /// element, as Revit's export writes it (RE-321, #1165, RE-572). `tag` is the
     /// cutting element's ElementId and `name` the wall's. Placed as a
     /// [`IfcEntity::WallProfileOpening`] is: `outline_feet` in the wall's
     /// vertical plane, extruded `thickness_feet` centred on the plane
