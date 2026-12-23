@@ -289,7 +289,7 @@ calling it a breaking change.
 
 What the schedules contain is what rvt-rs decodes and the IFC export writes,
 so check `rvt-inspect model.rvt` first: project files whose element records
-decode (Revit 2023 to 2025, and experimentally 2011 to 2022, 2026 and 2027)
+decode (Revit 2023 to 2025, and experimentally 2008 to 2022, 2026 and 2027)
 give the elements those records type, such as walls, doors, windows,
 columns, slabs and, where they are read, rooms; other files give few or no
 rows. The browser viewer has the same two schedules as
