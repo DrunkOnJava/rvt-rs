@@ -59,35 +59,27 @@ pub struct GraphicsSelection {
     #[serde(skip)]
     pub site_markings: Vec<SiteMarking>,
 }
-thread_local! {
-    /// Set only while a site element's graphics are read for its model
-    /// lines (`site_markings`): the ordinary selection keeps curves out.
-    static SITE_MARKINGS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
+/// The most curves [`site_markings`] reads of one element.
+const SITE_CURVES: usize = 4_096;
 /// Re-walk a site element's admitted saved graphics counting the branches
 /// that hold only lines and arcs, and sample the tagged `GLine`/`GArc`
 /// leaves they reach (#2424). The curves keep the frame of `graph`; the
-/// caller turns them into the element's own frame.
+/// caller turns them into the element's own frame. An element with more than
+/// 4,096 has none, rather than some of them.
 pub fn site_markings<'a>(
     graph: &'a ObjectGraph,
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
     pre2023: bool,
 ) -> Vec<SiteMarking> {
-    struct Reset;
-    impl Drop for Reset {
-        fn drop(&mut self) {
-            SITE_MARKINGS.set(false);
-        }
+    let mut walk = Walker::new(graph, resolver, detail_level);
+    walk.pre2023 = pre2023;
+    walk.site_lines = true;
+    let read = walk.run().site_markings;
+    if read.len() > SITE_CURVES {
+        return Vec::new();
     }
-    SITE_MARKINGS.set(true);
-    let _reset = Reset;
-    let selection = if pre2023 {
-        select_graphics_pre2023_at_detail(graph, resolver, detail_level, false, false)
-    } else {
-        select_graphics_with_resolver_at_detail(graph, resolver, detail_level)
-    };
-    selection.site_markings
+    read
 }
 /// Select reachable Geometry/GPolyMesh carriers from object zero. Pointer edges
 /// are validated against their serialized source offset and token; token-only
@@ -308,6 +300,8 @@ struct Walker<'a, 'r> {
     rendered_assets: bool,
     /// Whether an instance with a scale is walked through, the scale unread.
     any_scale: bool,
+    /// Whether the curves are read too, for [`site_markings`].
+    site_lines: bool,
 }
 impl<'a, 'r> Walker<'a, 'r> {
     fn new(
@@ -334,6 +328,7 @@ impl<'a, 'r> Walker<'a, 'r> {
             pre2023: false,
             rendered_assets: false,
             any_scale: false,
+            site_lines: false,
         }
     }
     fn run(mut self) -> GraphicsSelection {
@@ -492,8 +487,7 @@ impl Walker<'_, '_> {
                     // A site element's model lines are exactly such a
                     // branch: when they are read, walk it instead of
                     // discarding it (#2424).
-                    if !SITE_MARKINGS.get()
-                        && children.iter().all(|&i| self.only_curves(i, &mut walk))
+                    if !self.site_lines && children.iter().all(|&i| self.only_curves(i, &mut walk))
                     {
                         self.result.excluded_non_surface_branches += 1;
                         return Ok(());
@@ -687,10 +681,9 @@ impl Walker<'_, '_> {
     }
     /// Samples one `GLine` or `GArc` leaf when [`site_markings`] asked for
     /// the curves and the leaf is a tagged visible model line (issue #2424
-    /// carries the admission fields). Nothing is recorded otherwise, and
-    /// at most 256 curves are kept.
+    /// carries the admission fields). Nothing is recorded otherwise.
     fn record_site_curve(&mut self, index: usize, matrix: GraphicsTransform) {
-        if !SITE_MARKINGS.get() || self.result.site_markings.len() >= 256 {
+        if !self.site_lines || self.result.site_markings.len() > SITE_CURVES {
             return;
         }
         let obj = &self.graph.objects[index];

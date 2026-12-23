@@ -149,10 +149,11 @@ struct Args {
     /// writes none and the run says so.
     #[arg(long, conflicts_with = "placeholder")]
     site: bool,
-    /// Write each site element's saved model lines as an IFC `FootPrint`
-    /// representation (one `IfcGeometricSet` of `IfcIndexedPolyCurve` lines
-    /// and arcs, with an `IfcCurveStyle` for their colour), as Revit's own
-    /// export does. Off by default, and implies `--saved-meshes` (#2424).
+    /// Write each site family's model lines as an IFC `FootPrint`
+    /// representation beside its body (`IfcIndexedPolyCurve` lines and arcs
+    /// in an `IfcGeometricSet` per colour), as Revit's own export does where
+    /// its "Export 2D plan view elements" is on. Off by default, as there,
+    /// and implies `--saved-meshes` (#2424).
     #[arg(long, conflicts_with_all = ["placeholder", "no_saved_meshes"])]
     site_lines: bool,
     /// Leave out the base quantities (the `Qto_` sets: lengths, areas and

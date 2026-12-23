@@ -929,7 +929,7 @@ pub struct SiteFootprintCurve {
     pub segments: Vec<CurveSegment>,
 }
 
-/// The site model lines of one element that share a style, emitted as one
+/// The site model lines of one element that share a colour, emitted as one
 /// `IfcGeometricSet` in the element's `FootPrint` representation (#2424).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]

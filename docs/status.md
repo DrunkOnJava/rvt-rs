@@ -1549,6 +1549,12 @@ are Revit's now, box and volume, on `rac_basic` and `rac_advanced` all 7, and on
 Towers 18 of 22 (local only). A curtain wall that's joined to a roof, has something cut out
 of it or has an edited outline is left out and counted
 (`reports/element-framing/RE-554-curtain-wall-openings.md`).
+**RE-552 (2026-12-22)** writes a site family's model lines, such as the markings of a
+sports field, as the element's `FootPrint` with `rvt-ifc --site-lines`, as Revit's export
+does where its "Export 2D plan view elements" is on. It's off by default, as there. In a
+contributor's Revit 2019 project both families with such lines have the 10 curves of
+Revit's export each, with the same centres, radii and ends
+(`reports/element-framing/RE-552-site-footprint-lines.md`).
 
 **RE-553 (2026-12-22)** puts an element that's on no Level, such as a ramp, a wall
 foundation, a skylight or a balcony, on the building storey at or below its bottom, or up
