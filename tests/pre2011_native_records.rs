@@ -19,10 +19,11 @@ use std::path::PathBuf;
 
 /// (the start of the file's SHA-256, release, elements the element table lists,
 /// graphs that decode, saved parameter values of the walked elements), as RE-511
-/// §1, §3 and §4 give them.
+/// §1, §3 and §4 give them. The values of the first 2009 file are those since RE-515,
+/// which names 21 more. The other 2009 file hasn't been read since.
 const FILES: [(&str, u32, usize, usize, usize); 4] = [
     ("8843cc306643", 2008, 17_949, 17_769, 721),
-    ("e5210c8d8b21", 2009, 25_053, 24_793, 1_154),
+    ("e5210c8d8b21", 2009, 25_053, 24_793, 1_175),
     ("e03dc3b19faa", 2009, 1_133, 1_133, 54),
     ("7b04b3f5feb9", 2010, 4_669, 4_656, 8),
 ];
