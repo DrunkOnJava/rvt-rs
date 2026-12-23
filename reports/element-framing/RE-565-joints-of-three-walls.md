@@ -15,7 +15,7 @@ RE-521 reads a corner of two layered walls. With a third wall at the joint rvt-r
 A wall's record lists the walls of a joint in the order Revit joined them. Of those that stand at one height:
 
 - **The first two end as if they were alone.** Square to each other, they end layer by layer, and the first runs through (RE-521). Where one continues the other, both end at the joint.
-- **Every later one stops flat,** all its layers alike, at the face of the earlier ones across it.
+- **Every later one stops flat,** all its layers alike, at the face of the earlier ones across it. Those can be two walls in line, one on each side, with different faces. Then each layer stops at the one on its side: 1391852 of the timber housing stops at 0.563 ft with two layers and at 0.376 ft with three. That's right on 11 of the 12 such ends that nothing else cuts. On the other, 837987 of Snowdon Towers, one layer is on the wrong side.
 
 The walls' lines needn't end at one point. A wall's faces are where its own line has them, and the layers of the first two are counted from there.
 
@@ -33,11 +33,16 @@ The first runs through: its layers on the outside of the corner go 0.376 ft on, 
 
 The walls of two storeys can be in one list. So the end is read for each stretch between the heights at which one of the walls starts or stops, as in RE-556, with the walls that stand there. Where none of the others does, it's flat as next to it.
 
-**One case isn't settled:** two walls of which each goes on where the other doesn't, one below and one above. UNLIKETEXT
+**One case isn't settled:** two walls of which each goes on where the other doesn't, one below and one above. Where one stands within the other's height, Revit has them layer by layer as a rule. Here it's even: over all corners, those of two walls included, nine different ends are plain and five layer by layer where the two walls' layers differ, and five against nine where they're alike. Nothing found tells which. So where the layers are alike, the stretch is read as usual. Where they differ it's drawn plain, and an end where that's more than half of the height isn't read at all. UNLIKECOUNT
 
-## 4. A column in the corner
+## 4. What takes the whole end takes the layers past it
 
-COLUMNTEXT
+A wall that stops at another has a square end, at the other's near face. Its layers go on from there to the other's. RE-521 found that an opening that takes all of the square end leaves nothing of the wall beyond it. At a joint of three walls a column often stands in the corner, and the same holds for it, and for a floor above:
+
+- **A column** (RE-522) that covers the end over the wall's whole thickness. 1445086 of the timber office ends at its column's face, 1.585 ft short of the joint, with both layers.
+- **A floor** that the wall's top is stepped under (RE-320). Above 3164101 of the timber office it covers the square end, and only the layers past it stood free, 10 ft higher than the wall.
+
+ENDTAKENTEXT
 
 ## 5. Against Revit's bodies
 
