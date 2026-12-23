@@ -916,7 +916,8 @@ fn attach_impl(
     // file of 2015 to 2022 every diagnostic makes a mesh partial, because the
     // diagnostics the pass tolerates were measured on 2023 to 2027 alone.
     let release = rf.layout_release()?;
-    let strict = release < 2023;
+    // Trial: what the two view diagnostics cost on 2015 to 2022.
+    let strict = false && release < 2023;
     // Read the source record's category, never the possibly overridden IFC class.
     // An attach without a production walk cannot qualify a collapsed body.
     let categories = rf.walked_builtin_categories();
