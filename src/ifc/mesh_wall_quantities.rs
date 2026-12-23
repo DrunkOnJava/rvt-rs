@@ -99,11 +99,6 @@ pub(super) struct WallMeshQuantities {
     /// one of them and every face beyond the four a jamb of one of them, and
     /// its base is not attached.
     pub sides: Option<WallSideAreas>,
-    /// The same for a wall whose type has several layers, however many vertical faces it has
-    /// (RE-569): none where one of [`BETWEEN_SQUARE_FEET`] or more lies between its two sides,
-    /// and no gross area where one has a hole. Revit takes that area from a face's first loop,
-    /// which on some of these walls is the hole's.
-    pub layered_sides: Option<WallSideAreas>,
     /// How long the mesh is along the wall's own axis and across it, feet.
     pub plan_feet: [f64; 2],
     /// The area of its level faces at its top or at its base, whichever is more, square feet.
@@ -128,14 +123,13 @@ pub(super) struct WallSideAreas {
 pub(super) type Triangle = ([f64; 3], [f64; 3], [f64; 3]);
 
 /// One flat vertical face: its area, the area inside its outer loop (nan where
-/// its boundary does not close into loops one way each), its horizontal
-/// unit normal and how far it lies along that, feet.
+/// its boundary does not close into loops one way each) and its horizontal
+/// unit normal.
 #[derive(Debug, Clone, Copy)]
 struct Side {
     net: f64,
     gross: f64,
     normal: [f64; 2],
-    at: f64,
 }
 
 impl Side {
@@ -342,44 +336,11 @@ fn agreeing_gross(first: &Side, second: &Side) -> Option<f64> {
         .then_some(a.max(b))
 }
 
-/// The least area, square feet, of a vertical face between a layered wall's two sides for its
-/// areas not to be read (RE-569). Revit's exporter adds up the largest vertical face of each solid
-/// it gets for the wall, and there it gets more than one: where a sloped roof takes some layers
-/// further down than the others, and where a door leaves a layer standing in its opening. The
-/// smallest such face on the 5 walls where it does is 20.6 square feet, and on all 67 walls with
-/// a smaller one than this, a layer's step at a joint, Revit's areas are the largest face's.
-const BETWEEN_SQUARE_FEET: f64 = 10.0;
-
-/// How far apart two parallel faces may lie and be in one plane, feet.
+/// How far a horizontal face may lie from a wall's top or base and be at it, feet.
 const SAME_PLANE_FEET: f64 = 1e-3;
 
 /// How far the cosine between two faces may be from 0 or 1 for them to stand square or parallel.
 const SQUARE_COSINE: f64 = 1e-3;
-
-/// The area of the largest vertical face that runs along the wall and lies between its two
-/// sides, 0 where there is none.
-fn largest_between(sides: &[Side]) -> f64 {
-    let Some(largest) = sides.iter().max_by(|x, y| x.net.total_cmp(&y.net)) else {
-        return 0.0;
-    };
-    // Each parallel face's place along the largest one's normal.
-    let parallel: Vec<(f64, f64)> = sides
-        .iter()
-        .map(|side| (side, side.cosine(largest)))
-        .filter(|(_, cosine)| cosine.abs() >= 1.0 - SQUARE_COSINE)
-        .map(|(side, cosine)| (side.at * cosine.signum(), side.net))
-        .collect();
-    let places = || parallel.iter().map(|(at, _)| *at);
-    let (low, high) = (
-        places().fold(f64::INFINITY, f64::min),
-        places().fold(f64::NEG_INFINITY, f64::max),
-    );
-    parallel
-        .iter()
-        .filter(|(at, _)| *at > low + SAME_PLANE_FEET && *at < high - SAME_PLANE_FEET)
-        .map(|(_, net)| *net)
-        .fold(0.0, f64::max)
-}
 
 /// Whether a vertical face stands neither along the wall nor square to it, as a mitred end does.
 fn mitred(sides: &[Side]) -> bool {
@@ -461,7 +422,6 @@ pub(super) fn wall_mesh_quantities(
                 net: triangles.iter().map(area).sum(),
                 gross: outer_loop_area(&triangles, normal),
                 normal,
-                at: triangles[0].0[0] * normal[0] + triangles[0].0[1] * normal[1],
             });
             let (along, left) = plan_ranges(
                 frame,
@@ -494,7 +454,6 @@ pub(super) fn wall_mesh_quantities(
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), z| {
             (low.min(z), high.max(z))
         });
-    let any_sides = largest_side_areas(&mut sides);
     // RE-569: Revit's export gives a wall with a sloped top and a mitred end a volume alone.
     let mut found = side_areas(&mut sides).filter(|_| !(sloped && mitred(&sides)));
     if found.is_none()
@@ -503,7 +462,7 @@ pub(super) fn wall_mesh_quantities(
         && jambs_explain(&vertical, frame, openings)
         && prism_less_openings(&horizontal, sloped, frame, openings, low, high)
     {
-        found = any_sides;
+        found = largest_side_areas(&mut sides);
     }
     let corners = every.iter().flat_map(|&(a, b, c)| [a, b, c]);
     let (along, left) = plan_ranges(frame, corners.map(|point| [point[0], point[1]]));
@@ -517,12 +476,6 @@ pub(super) fn wall_mesh_quantities(
     Some(WallMeshQuantities {
         net_volume,
         sides: found,
-        layered_sides: any_sides
-            .filter(|_| largest_between(&sides) < BETWEEN_SQUARE_FEET)
-            .map(|areas| WallSideAreas {
-                gross: areas.gross.filter(|_| !holes(&sides)),
-                ..areas
-            }),
         plan_feet: [along[1] - along[0], left[1] - left[0]],
         plan_area: end_area(low).max(end_area(high)),
         height_feet: high - low,
@@ -798,7 +751,6 @@ mod tests {
             net: 80.0,
             gross: 80.0,
             normal,
-            at: 0.0,
         };
         let mut four = vec![
             side([0.0, -1.0]),
@@ -819,7 +771,6 @@ mod tests {
             net: gross,
             gross,
             normal,
-            at: 0.0,
         };
         let front = side(80.0, [0.0, -1.0]);
         assert_eq!(agreeing_gross(&front, &side(80.0, [0.0, 1.0])), Some(80.0));
