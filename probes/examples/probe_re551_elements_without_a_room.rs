@@ -21,9 +21,10 @@
 //! `--check` it asks both readings of each solid that has both about 1,000 points in its box,
 //! and counts where they differ.
 //!
-//! With `--centres` it looks up each instance by three points: the centre of its box, which is
-//! what rvt-rs does, the centre of mass of what it draws, and the centre of its surface. Where
-//! they aren't in the same rooms it writes a line. Revit's export says which one is right.
+//! With `--centres` it looks up each instance by four points: the centre of its record's box,
+//! which is what rvt-rs does, and the centres of the boxes of what it draws at a coarse, a medium
+//! and a fine level of detail. Where they aren't in the same rooms it writes a line. Revit's
+//! export says which one is right.
 //!
 //! No line says where in the plan an element or a room is.
 //!
@@ -150,8 +151,12 @@ fn around(solids: &[(bool, RoomSolid)], point: [f64; 3]) -> Vec<u32> {
     if rooms.is_empty() { held(false) } else { rooms }
 }
 
-/// The saved graphics of `ids`, by ElementId.
-fn drawn(rf: &mut RevitFile, ids: BTreeSet<u64>) -> anyhow::Result<BTreeMap<u64, SavedElement>> {
+/// The saved graphics of `ids` at a level of detail, 3 the finest, by ElementId.
+fn drawn(
+    rf: &mut RevitFile,
+    ids: BTreeSet<u64>,
+    detail: i64,
+) -> anyhow::Result<BTreeMap<u64, SavedElement>> {
     if ids.is_empty() {
         return Ok(BTreeMap::new());
     }
@@ -162,7 +167,7 @@ fn drawn(rf: &mut RevitFile, ids: BTreeSet<u64>) -> anyhow::Result<BTreeMap<u64,
         max_graph_objects: 1_000_000,
         ..Options::default()
     };
-    let scene = extract_at_detail(rf, &options, 3)?;
+    let scene = extract_at_detail(rf, &options, detail)?;
     Ok(scene
         .elements
         .into_iter()
@@ -203,54 +208,7 @@ const BY_POINT: [&str; 13] = [
     "SpecialtyEquipment",
 ];
 
-/// The centre of mass of what `element` draws, and the centre of its surface. The first is `None`
-/// where the surface isn't closed enough to have one: no volume, or a centre outside its box.
-fn centres(element: &SavedElement) -> Option<(Option<[f64; 3]>, [f64; 3])> {
-    let [low, high] = drawn_box(element)?;
-    let (mut volume, mut mass) = (0.0, [0.0; 3]);
-    let (mut area, mut surface) = (0.0, [0.0; 3]);
-    for face in &element.meshes.primitives {
-        for corners in &face.triangles {
-            // From the box's corner, to keep the numbers small.
-            let [a, b, c] = corners.map(|at| {
-                let corner = face.vertices[at as usize];
-                [0, 1, 2].map(|axis| corner[axis] - low[axis])
-            });
-            let cross = |a: [f64; 3], b: [f64; 3]| {
-                [
-                    a[1] * b[2] - a[2] * b[1],
-                    a[2] * b[0] - a[0] * b[2],
-                    a[0] * b[1] - a[1] * b[0],
-                ]
-            };
-            let across = cross(b, c);
-            let six = a[0] * across[0] + a[1] * across[1] + a[2] * across[2];
-            let edges = |p: [f64; 3]| [0, 1, 2].map(|axis| p[axis] - a[axis]);
-            let double = cross(edges(b), edges(c))
-                .iter()
-                .map(|v| v * v)
-                .sum::<f64>()
-                .sqrt();
-            volume += six;
-            area += double;
-            for axis in 0..3 {
-                let sum = a[axis] + b[axis] + c[axis];
-                mass[axis] += six * sum / 4.0;
-                surface[axis] += double * sum / 3.0;
-            }
-        }
-    }
-    if area <= 0.0 {
-        return None;
-    }
-    let placed = |sums: [f64; 3], all: f64| [0, 1, 2].map(|axis| low[axis] + sums[axis] / all);
-    let mass = (volume.abs() > 1e-6)
-        .then(|| placed(mass, volume))
-        .filter(|at| (0..3).all(|axis| (low[axis]..=high[axis]).contains(&at[axis])));
-    Some((mass, placed(surface, area)))
-}
-
-/// A line for each instance whose three centres aren't in the same rooms.
+/// A line for each instance whose four centres aren't in the same rooms.
 fn print_centres(
     rf: &mut RevitFile,
     products: &[rvt::walker::DecodedElement],
@@ -267,8 +225,12 @@ fn print_centres(
         .filter(|(_, own)| own.class == "FamilyInstance")
         .map(|(id, _)| *id)
         .collect();
-    let graphics = drawn(rf, instances.clone())?;
-    let (mut with_body, mut with_mass, mut alike) = (0, 0, 0);
+    let levels = [(1, "coarse"), (2, "medium"), (3, "fine")];
+    let mut graphics = Vec::new();
+    for (level, _) in levels {
+        graphics.push(drawn(rf, instances.clone(), level)?);
+    }
+    let (mut with_body, mut alike) = (0, 0);
     let mut lines = Vec::new();
     for id in &instances {
         let Some((element, bounds)) = listed
@@ -277,15 +239,28 @@ fn print_centres(
         else {
             continue;
         };
-        let Some((mass, surface)) = graphics.get(id).and_then(centres) else {
-            continue;
+        let middle = |low: [f64; 3], high: [f64; 3]| {
+            let at = [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0);
+            (at[2], around(solids, at))
         };
+        let [a, b, c, d, e, f] = bounds;
+        let boxed = middle([a, b, c], [d, e, f]);
+        let drawn: Vec<Option<(f64, Vec<u32>)>> = graphics
+            .iter()
+            .map(|level| {
+                let [low, high] = level.get(id).and_then(drawn_box)?;
+                Some(middle(low, high))
+            })
+            .collect();
+        if drawn.iter().all(Option::is_none) {
+            continue;
+        }
         with_body += 1;
-        with_mass += usize::from(mass.is_some());
-        let boxed = [0, 1, 2].map(|axis| (bounds[axis] + bounds[axis + 3]) / 2.0);
-        let read = |at: [f64; 3]| (at[2], around(solids, at));
-        let (boxed, mass, surface) = (read(boxed), mass.map(read), read(surface));
-        if boxed.1 == surface.1 && mass.as_ref().is_none_or(|(_, rooms)| *rooms == boxed.1) {
+        // Nothing drawn at one level is a difference too.
+        if drawn
+            .iter()
+            .all(|at| at.as_ref().is_some_and(|(_, rooms)| *rooms == boxed.1))
+        {
             alike += 1;
             continue;
         }
@@ -294,13 +269,17 @@ fn print_centres(
             _ => None,
         });
         let shown = |(height, rooms): &(f64, Vec<u32>)| serde_json::json!({"height": height, "rooms": rooms});
-        lines.push(serde_json::json!({
+        let mut line = serde_json::json!({
             "id": id, "class": element.class, "room": room, "heights": [bounds[2], bounds[5]],
-            "box": shown(&boxed), "mass": mass.as_ref().map(shown), "surface": shown(&surface),
-        }));
+            "box": shown(&boxed),
+        });
+        for ((_, name), at) in levels.iter().zip(&drawn) {
+            line[*name] = serde_json::json!(at.as_ref().map(shown));
+        }
+        lines.push(line);
     }
     println!(
-        "instances {} with a body {with_body} with a centre of mass {with_mass} in the same rooms by all three {alike} others {}",
+        "instances {} with a body {with_body} in the same rooms by all four {alike} others {}",
         instances.len(),
         lines.len()
     );
@@ -346,7 +325,7 @@ fn print_unread_rooms(
 ) -> anyhow::Result<()> {
     let ids: BTreeSet<u64> = rooms.keys().copied().map(u64::from).collect();
     let levels = solids_by_their_levels(rf, &ids)?;
-    let saved = drawn(rf, ids)?;
+    let saved = drawn(rf, ids, 3)?;
     for (id, (is_room, heights)) in rooms {
         let element = saved.get(&u64::from(*id));
         let mut why: BTreeMap<&str, usize> = BTreeMap::new();
@@ -503,7 +482,7 @@ fn main() -> anyhow::Result<()> {
         .filter(|(id, _)| list_all || asked.contains(id))
         .collect();
     let family_points = own_points(&mut rf, &types)?;
-    let graphics = drawn(&mut rf, asked.clone())?;
+    let graphics = drawn(&mut rf, asked.clone(), 3)?;
     let own = own_places(&mut rf, elements.iter().map(|(id, ..)| *id).collect())?;
     let hosts = own_places(&mut rf, own.values().filter_map(|own| own.host).collect())?;
     let mut classes: BTreeMap<&str, Counts> = BTreeMap::new();
