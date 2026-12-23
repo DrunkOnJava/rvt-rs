@@ -46,10 +46,6 @@ const WELD_FEET: f64 = 1e-6;
 const PAST_THICKNESSES: f64 = 1.5;
 const LEAST_PAST_FEET: f64 = 1.0;
 
-/// The most the openings written in a wall may take off its new body, as a share of what they
-/// take off the drawn one. An opening that is where the mesh has its hole takes a rim at most.
-const MOST_TAKEN_AGAIN: f64 = 0.5;
-
 /// The most depths a wall is read at, and the most edges its section may have at one of them.
 /// The most of a wall measured are 14 and 176.
 const MOST_DEPTHS: usize = 64;
@@ -544,33 +540,41 @@ fn outlines(slabs: &[Slab]) -> Option<Vec<Vec<Point>>> {
 }
 
 /// The outlines of the wall between two depths, each corner where it is at both. They're read
-/// at a quarter of the way and at three, where no corner of the mesh or of a plan lies, and
-/// carried on. None where the two haven't the same corners.
-fn between(at: [Vec<Vec<Point>>; 2]) -> Option<Vec<Vec<Corner>>> {
-    let [near, far] = at;
-    if near.len() != far.len() {
+/// at a quarter of the way, halfway and at three quarters, where no corner of the mesh or of a
+/// plan lies, and carried on. None where the three haven't the same corners, each on a straight
+/// line: then something else changes on the way.
+fn between(at: [Vec<Vec<Point>>; 3]) -> Option<Vec<Vec<Corner>>> {
+    let [near, middle, far] = at;
+    if near.len() != middle.len() || far.len() != middle.len() {
         return None;
     }
+    let corner = |p: Point, halfway: Point, q: Point| {
+        let bends = |axis: usize| (p[axis] + q[axis]) / 2.0 - halfway[axis];
+        if (0..2).any(|axis| bends(axis).abs() > STRAIGHT_FEET) {
+            return None;
+        }
+        let moved = [q[0] - p[0], q[1] - p[1]];
+        Some(if moved.iter().all(|by| by.abs() <= STRAIGHT_FEET) {
+            [halfway; 2]
+        } else {
+            [
+                [0, 1].map(|axis| p[axis] - moved[axis] / 2.0),
+                [0, 1].map(|axis| q[axis] + moved[axis] / 2.0),
+            ]
+        })
+    };
     near.iter()
+        .zip(&middle)
         .zip(&far)
-        .map(|(near, far)| {
-            (near.len() == far.len()).then(|| {
-                near.iter()
-                    .zip(far)
-                    .map(|(p, q)| {
-                        let moved = [q[0] - p[0], q[1] - p[1]];
-                        if moved.iter().all(|by| by.abs() <= STRAIGHT_FEET) {
-                            let middle = [0, 1].map(|axis| (p[axis] + q[axis]) / 2.0);
-                            [middle; 2]
-                        } else {
-                            [
-                                [0, 1].map(|axis| p[axis] - moved[axis] / 2.0),
-                                [0, 1].map(|axis| q[axis] + moved[axis] / 2.0),
-                            ]
-                        }
-                    })
-                    .collect()
-            })
+        .map(|((near, middle), far)| {
+            if near.len() != middle.len() || far.len() != middle.len() {
+                return None;
+            }
+            near.iter()
+                .zip(middle)
+                .zip(far)
+                .map(|((p, halfway), q)| corner(*p, *halfway, *q))
+                .collect()
         })
         .collect()
 }
@@ -805,7 +809,8 @@ pub(super) fn read(
             }
             outlines(&slabs(&rings, &drawn, most_past)?)
         };
-        for piece in Piece::all(between([at(0.25)?, at(0.75)?])?, [front, back])? {
+        let rings = between([at(0.25)?, at(0.5)?, at(0.75)?])?;
+        for piece in Piece::all(rings, [front, back])? {
             match pieces.iter_mut().find(|last| last.goes_on(&piece)) {
                 Some(last) => last.take(piece),
                 None => pieces.push(piece),
@@ -830,12 +835,10 @@ pub(super) fn read(
         .map(|mesh| wall.triangles(mesh))
         .collect::<Option<Vec<_>>>()?
         .concat();
-    // The openings written in the wall are cut out of this body as well. Each must be where the
-    // mesh has a hole for it, and may be a little larger, as it was in the drawn body.
-    let taken = volume - volume_of(&wall.less_openings(index, openings, &made)?);
-    let fits = same_volume(volume - taken, volume)
-        || taken <= MOST_TAKEN_AGAIN * (volume_of(&whole) - held);
-    if !fits || !same_volume(volume_of(&made), volume) {
+    // The openings written in the wall are cut out of this body as well, so the mesh must have
+    // a hole for each of them already.
+    let left = volume_of(&wall.less_openings(index, openings, &made)?);
+    if !same_volume(volume_of(&made), volume) || !same_volume(left, volume) {
         return None;
     }
     let mut solids: Vec<SolidShape> = pieces
