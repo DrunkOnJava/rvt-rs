@@ -175,6 +175,10 @@ pub struct SavedMeshReport {
     /// Why the walls' native records were not read, where they were not: no
     /// wall that embeds a curtain wall is then drawn from its mesh.
     pub embed_error: Option<String>,
+    /// The elements, by index into the model's entities, whose saved graphics decode cleanly to
+    /// no surface and hold no rendered content (RE-557).
+    #[serde(skip)]
+    pub(crate) draw_nothing: BTreeSet<usize>,
 }
 
 /// Whether some face or branch of `meshes` did not decode (RE-224): on the
@@ -198,6 +202,63 @@ fn leaves_partial(diagnostic: &str, strict: bool) -> bool {
         || (!diagnostic
             .ends_with(crate::native_graphics_traversal::NESTED_DETAIL_FILTER_DIAGNOSTIC)
             && !diagnostic.ends_with(crate::native_graphics_traversal::VIEW_COMPONENT_DIAGNOSTIC))
+}
+
+/// The indices of those of `empties`, elements whose saved graphics came back with no surface,
+/// that hold no rendered content either (RE-557). The first reading keeps no field that tells a
+/// plant or a person of a render library, so these few are read again with the ones that do. An
+/// element that isn't read whole here draws something for all that is known, and so do all of
+/// them where the reading fails.
+fn without_rendered_content(
+    rf: &mut crate::RevitFile,
+    options: &crate::native_document::Options,
+    empties: BTreeMap<u64, usize>,
+    strict: bool,
+    recovery: Option<SavedMeshRecovery>,
+    control: &crate::control::WalkerControl,
+) -> anyhow::Result<BTreeSet<usize>> {
+    let mut found = BTreeSet::new();
+    if empties.is_empty() {
+        return Ok(found);
+    }
+    let options = crate::native_document::Options {
+        selected_ids: empties.keys().copied().collect(),
+        ..options.clone()
+    };
+    let pass = crate::native_saved_scene::extract_in_batches_with_recovery(
+        rf,
+        &options,
+        3,
+        // Each of these elements is counted already.
+        &control.without_progress(),
+        recovery,
+        crate::native_saved_scene::BatchPass {
+            rendered_assets: true,
+            site_marking_ids: None,
+        },
+        |element| {
+            let meshes = &element.meshes;
+            if meshes.primitives.is_empty()
+                && meshes.excluded_rendered_assets == 0
+                && !is_partial(meshes, strict)
+            {
+                found.extend(empties.get(&element.identity.element_id));
+            }
+            Ok(())
+        },
+    );
+    if let Err(error) = pass {
+        let cancelled = control.check().is_err()
+            || matches!(
+                error.downcast_ref::<crate::Error>(),
+                Some(crate::Error::Cancelled)
+            );
+        if cancelled {
+            return Err(error);
+        }
+        found.clear();
+    }
+    Ok(found)
 }
 
 /// Whether a wall's saved mesh failed to decode in a way that can leave out part
@@ -1155,6 +1216,8 @@ fn attach_impl(
     // primitive: their display mesh sits beside a `GImposter` (RE-300). A
     // partial one keeps its own refusal (a graph budget's, say).
     let rendered_retry = std::cell::RefCell::new(BTreeSet::<u64>::new());
+    // RE-557: the elements whose saved graphics came back with no surface, by ElementId.
+    let mut empties: BTreeMap<u64, usize> = BTreeMap::new();
     // #2424: the site model lines of OST_SITE elements, kept only when the
     // export asks for its FootPrint representation.
     let site_marking_ids: BTreeSet<u64> = if site_lines {
@@ -1284,8 +1347,10 @@ fn attach_impl(
                 whole && box_holds_hollow_mesh(&model.entities[*index], &element.meshes.primitives);
             // A beam whose saved graphics hold no surface (a family of
             // void forms only, which cuts its hosts and which Revit does
-            // not draw) keeps its body, and says so.
+            // not draw) keeps its body here, and says so. The export leaves
+            // it out (RE-557).
             if whole && element.meshes.primitives.is_empty() {
+                empties.insert(element.identity.element_id, *index);
                 refusals.push((*index, SAVED_MESH_NO_MESH.to_string()));
             }
             if whole
@@ -1390,6 +1455,9 @@ fn attach_impl(
         let primitives = &element.meshes.primitives;
         let partial = partial_refusal(&element.meshes, strict).filter(|_| mesh_body.is_none());
         if primitives.is_empty() {
+            if partial.is_none() {
+                empties.insert(element.identity.element_id, *index);
+            }
             refusals.push((
                 *index,
                 partial.unwrap_or_else(|| SAVED_MESH_NO_MESH.to_string()),
@@ -1700,6 +1768,8 @@ fn attach_impl(
             }
         }
     }
+    report.draw_nothing =
+        without_rendered_content(rf, &options, empties, strict, recovery, control)?;
     // #2424: the site model lines only become a FootPrint representation
     // when the export turns its saved site lines on.
     if site_lines {

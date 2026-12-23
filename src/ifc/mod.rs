@@ -99,6 +99,7 @@ mod family_revolutions;
 pub mod from_decoded;
 pub mod gltf;
 mod grids;
+mod left_out;
 mod mesh_beam_ends;
 mod mesh_volume;
 mod mesh_wall_ends;
@@ -6687,15 +6688,22 @@ fn production_walker_stats(
     stats
 }
 
-/// Each element's type name, the `Reference` in any of its `Pset_` sets, by
-/// its index in `model.entities`: what an opening of the element's own
+/// Each element's type name, the `Reference` in any of its `Pset_` sets or what an element
+/// left out had there, by its index in `model.entities`: what an opening of the element's own
 /// geometry (a floor's sketch void, a face-hosted cut) carries as its
 /// `Pset_OpeningElementCommon.Reference` and
 /// `Pset_EnvironmentalImpactIndicators.Reference`, as Revit's export writes
 /// them (RE-237, RE-382).
 pub(crate) fn host_references(model: &IfcModel) -> std::collections::HashMap<usize, String> {
     let mut out = std::collections::HashMap::new();
-    for entity in &model.entities {
+    for (index, entity) in model.entities.iter().enumerate() {
+        if let entities::IfcEntity::LeftOut {
+            reference: Some(reference),
+            ..
+        } = entity
+        {
+            out.insert(index, reference.clone());
+        }
         let entities::IfcEntity::ElementPropertySet { element, set } = entity else {
             continue;
         };

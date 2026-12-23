@@ -1555,11 +1555,18 @@ wall whose data copies disagree has its line from its own record, where it was a
 On four projects these rules weren't made on (local exports) 219 of 335 walls have Revit's
 body, 65 %, where 204 had. On the BIM4LCA models it's 2,966 of 3,829; those are two
 buildings, and of their 1,183 different walls 811 are right in every version they're in, 69 %,
-where 624 were. No wall that had it loses it. At a T joint two
-boards on one side still both stop at the other wall's face, where Revit runs the inner one
-further. Corners of three layered walls whose step leaves none out are left, and so are
-openings that aren't boxes
+where 624 were. No wall that had it loses it. Corners of three layered walls whose step leaves
+none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
+
+**RE-559 (2026-12-22)** ends each layer at a T joint where Revit does when both walls have
+two of one function outside their cores: the inner of two boards passes the other wall's
+outer one. On `rac_advanced` (local export) 113 of 114 such ends are right in every layer,
+where 50 were, and 26 more are on BIM4LCA's timber office. Few whole walls change: 75 of
+146 there are Revit's, where 71 were. An end that the wall's own record joins to nothing is
+no longer cut back by an older join list. Revit 2026's export also cuts a notch where such a
+layer passes the other wall's finish, and Revit 2024's mostly doesn't, so rvt-rs draws none
+(`reports/element-framing/RE-559-t-joint-layers.md`).
 
 **RE-554 (2026-12-22)** writes the opening of every curtain wall embedded in a wall, as
 long as in Revit's export. It reaches as far as the curtain wall's own line, or as its
@@ -1589,6 +1596,22 @@ that is no plain outline: a sill that steps up behind the frame, a splayed revea
 the solid's box, up to 38% too much. Revit's own exports cut the same solid on all 1,351
 openings of this kind, on nine files of three projects (346 different ones). The GLB still cuts
 the box (`reports/element-framing/RE-558-opening-solids.md`).
+
+**RE-560 (2026-12-22)** writes structural connections: the bolts, washers, embeds and studs of
+Revit's Structural Connections category, each an `IfcBuildingElementProxy`. Revit's exports
+of a contributor's roof truss and of Snowdon Towers Structural (both local only) have 5,562 of
+them. rvt-rs left them all out, and an export didn't say so. A connection placed with Revit's own steel tools
+is counted and not written, since no export at hand shows what Revit writes for it
+(`reports/element-framing/RE-560-structural-connections.md`).
+
+**RE-557 (2026-12-22)** leaves out a family instance that draws nothing, as Revit's export
+does: a connection node made of plates and bolts that are families of their own, an opening
+family that only cuts, a column cut away whole. rvt-rs wrote each as its record's box. Revit's
+own exports of four projects have none of the 152 there (131 of them in two files that are
+local only). They do have the 181 plants and people of three more (local only), which are drawn
+from Autodesk's render library, and those stay. The diagnostics count what's left out as
+`element_draws_nothing`. It needs the saved graphics, which are read by default
+from Revit 2023 on (`reports/element-framing/RE-557-elements-that-draw-nothing.md`).
 
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store

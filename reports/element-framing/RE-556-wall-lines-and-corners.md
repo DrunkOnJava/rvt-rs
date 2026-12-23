@@ -113,7 +113,7 @@ No wall that had Revit's body as a whole loses it. Of the 774 single ends that m
 
 **Where the rules come from.** Sections 1 to 4 are from the housing as built and the timber office at permit, and section 5 from the housings and the timber office as built. Snowdon Towers corrected section 5: the first version made seven of its walls wrong that had been right, all at ends with a strong wall that their list doesn't have. So these files are what the rules were made on, and not a test of them. Snowdon Towers now has 727 of its 1,078 walls right where it had 682, with 31 nearer, 8 further and none lost. 
 
-**Quantities.** On the BIM4LCA models `Length` equals Revit's on 407 walls, 361 before, and on the concrete housing as built `Height` on 278, 277 before. None differs. `GrossFootprintArea` falls from 106 to 100, on the two housings as built (1391850, 1724566, 1724612, 1724649, 1724359 and 2346498), and six of Core Interior's walls lose theirs, which Revit's export of that file can't confirm. These have one layer and were drawn as their record's box. They're drawn from their own line now, to the same shape, and the rule for the footprint (RE-292) only takes the box.
+**Quantities.** On the BIM4LCA models `Length` equals Revit's on 407 walls, 361 before, and on the concrete housing as built `Height` on 278, 277 before. None differs. `GrossFootprintArea` falls from 106 to 100, on the two housings as built (1391850, 1724566, 1724612, 1724649, 1724359 and 2346498), and six of Core Interior's walls lose theirs, which Revit's export of that file can't confirm. The housings' six have one layer and were drawn as their record's box. They're drawn from their own line now, to the same shape, and the rule for the footprint (RE-292) only takes the box. Core Interior's were shortened by an older join list, and their saved mesh puts the ends back, as an outline the rule doesn't take. RE-559 mends both.
 
 **Projects that no rule here was made on,** v0.30.0 against this and RE-521 together, each by the export its own Revit version wrote:
 
@@ -149,8 +149,7 @@ What the open projects show:
 
 ## 8. What is left
 
-- **The footprint area of a one-layer wall drawn from its line** (§6).
-- **Two layers of one function at a T joint** (§6).
+- ~~The footprint area of a one-layer wall drawn from its line~~ and ~~two layers of one function at a T joint~~ (§6): done in [RE-559](RE-559-t-joint-layers.md).
 - **T joints with two walls, one on the other,** where the lower one's line doesn't run through the point (§6).
 - **A strong wall that goes on from the end,** where the list has another across it. Three ends of Snowdon Towers go on to the joint there (734799, 751526, 889286), and the same case stops short on the BIM4LCA buildings. Nothing read so far tells the two apart.
 - **Openings that aren't boxes.** About 21 walls of the concrete housing are wrong only because a window's or door's opening has a sloped sill or a step, and rvt-rs cuts its box.

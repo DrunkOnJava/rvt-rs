@@ -4663,7 +4663,8 @@ fn layered_wall(decoded: &DecodedElement) -> bool {
 /// step that cuts, embeds or sweeps it
 /// ([`crate::partition_schema_mvp::WALL_WHOLE_FIELD`]) and no roof or floor
 /// joined to it, and its body is its record box cut back at its joins
-/// (`partition_element_record_join_trimmed`), a plain rectangle.
+/// (`partition_element_record_join_trimmed`), a plain rectangle, or that rectangle
+/// drawn from its own line (`partition_wall_centreline`, RE-559).
 /// revit-ifc's `PropertyUtil.CreateWallBaseQuantities` (CLEANROOM.md source 5)
 /// takes the side areas from the largest vertical face of the wall's solid,
 /// `NetVolume` from the solid's volume and `GrossVolume` as the wall type's
@@ -4703,16 +4704,18 @@ fn add_wall_areas_and_volumes(
             .iter()
             .any(|(name, value)| name == wanted && matches!(value, InstanceField::Bool(true)))
     };
-    let boxed = property_set.is_some_and(|set| {
+    // Drawn as its record's box, or as the same block from its own line (RE-559).
+    let block = property_set.is_some_and(|set| {
         set.properties.iter().any(|property| {
             property.name == "BodySource"
                 && matches!(&property.value, PropertyValue::Text(source)
-                    if source == crate::element_record_wall_joins::WALL_BODY_JOIN_TRIMMED)
+                    if source == crate::element_record_wall_joins::WALL_BODY_JOIN_TRIMMED
+                        || source == WALL_CENTRELINE_BODY_SOURCE)
         })
     });
     if !(flagged(crate::partition_schema_mvp::WALL_UNCUT_FIELD)
         && flagged(crate::partition_schema_mvp::WALL_WHOLE_FIELD)
-        && boxed)
+        && block)
     {
         return;
     }

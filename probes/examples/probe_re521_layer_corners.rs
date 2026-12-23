@@ -19,14 +19,17 @@
 //!   layer reach there, or `null`; `bands`, the same where the wall stands above
 //!   or below its partner, after the two heights between which it holds;
 //! - `native`, at the start and the end, the walls the native record joins
-//!   there in its order, each with the end it joins by, or `null`; `omitted`,
-//!   the wall each end's join step leaves out (RE-488), and `strong`, the ones whose
-//!   bodies it joins and counts as strong (RE-556);
+//!   there in its order, each with the end it joins by, `[]` where no join lists
+//!   that end and `null` where several do; `omitted`, the wall each end's join step
+//!   leaves out (RE-488), and `strong`, the ones whose bodies it joins and counts as
+//!   strong (RE-556);
 //! - `cutters`, the elements other than walls that the native record says cut
 //!   the wall or are joined to it (RE-322);
 //! - `tapered`, `roof_joined`, and `box`, the wall's element-record box.
 //!
-//! A curtain wall is `{"curtain": id}`.
+//! A curtain wall is `{"curtain": id}`. To standard error it says on how many walls,
+//! of any release and with or without a centreline, the record's own list of joins was
+//! read, and how many of their ends no join lists (RE-559).
 //!
 //! Usage:
 //!   cargo run --profile ci -p rvt-probes --example probe_re521_layer_corners -- \
@@ -84,6 +87,18 @@ fn main() -> anyhow::Result<()> {
         .filter_map(|wall| wall.id.map(u64::from))
         .collect();
     let native = rvt::research::native_walls::native_walls(&mut rf, &ids)?;
+    let read: Vec<_> = native.values().filter(|wall| wall.joins_read).collect();
+    let alone = read
+        .iter()
+        .flat_map(|wall| &wall.joins)
+        .filter(|list| list.as_ref().is_some_and(Vec::is_empty))
+        .count();
+    eprintln!(
+        "Revit {version}: own join lists read on {} of {} walls, {alone} of their {} ends in none",
+        read.len(),
+        native.len(),
+        2 * read.len()
+    );
     let mut rows = 0;
     for wall in &recovered.walls {
         if wall.class == mvp::CURTAIN_WALL_CLASS {

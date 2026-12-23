@@ -81,6 +81,8 @@ mod element_provenance_offsets;
 mod element_record_stages;
 #[path = "../element_records_2025.rs"]
 mod element_records_2025;
+#[path = "../elements_that_draw.rs"]
+mod elements_that_draw;
 #[path = "../export_decisions_counts.rs"]
 mod export_decisions_counts;
 #[path = "../family_2014_extrusions.rs"]

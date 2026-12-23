@@ -53,6 +53,10 @@ pub struct GraphicsSelection {
     pub excluded_non_surface_branches: usize,
     pub rejected_filters: usize,
     pub excluded_visibility_branches: usize,
+    /// How many of the branches left out are rendered content, a render library's asset that
+    /// stands for a plant or a person (RE-557). Counted only on the rendered-asset route, whose
+    /// reading keeps the fields that tell.
+    pub excluded_rendered_assets: usize,
     /// Observed converter-profile behavior, not universal Revit semantics.
     pub profile_observations: Vec<String>,
     /// Site model lines sampled by [`site_markings`]; empty otherwise.
@@ -479,6 +483,8 @@ impl Walker<'_, '_> {
                         }
                         if rendered_mesh.is_none() {
                             self.result.excluded_non_surface_branches += 1;
+                            self.result.excluded_rendered_assets +=
+                                usize::from(children.iter().any(|&i| self.is_rendered_asset(i)));
                             return Ok(());
                         }
                     }
@@ -767,6 +773,19 @@ impl Walker<'_, '_> {
                 .push(SiteMarking { style, points });
         }
     }
+    /// Whether `index` is a `GImposter` whose asset is a render library's: type 5, where a light
+    /// source's is type 3.
+    fn is_rendered_asset(&self, index: usize) -> bool {
+        let object = &self.graph.objects[index];
+        object.class_name == "GImposter"
+            && self
+                .target(index, &object.fields["m_oAsset"])
+                .is_ok_and(|asset| {
+                    let asset = &self.graph.objects[asset];
+                    asset.class_name == "Asset" && asset.fields["m_eAssetType"].as_i64() == Some(5)
+                })
+    }
+
     fn rendered_asset_mesh(&self, children: &[usize]) -> Option<usize> {
         let [_, _, _] = children else {
             return None;

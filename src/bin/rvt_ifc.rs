@@ -1060,6 +1060,7 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
         .filter_map(|item| {
             let what = match item.reason.as_str() {
                 "element_record_without_volume" => "without a 3D body",
+                "element_draws_nothing" => "that draw nothing of their own",
                 "element_record_in_non_primary_design_option" => "in non-primary design options",
                 "element_record_empty_curtain_panel" => "empty curtain panels",
                 "element_record_curtain_host_panel" => {
@@ -1093,6 +1094,17 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
         lines.push(format!(
             "  left out as Revit's own export leaves them out: {}",
             left_out.join(", ")
+        ));
+    }
+    // RE-560: what Revit's export writes for these has not been measured.
+    let steel = diagnostics
+        .skipped
+        .iter()
+        .find(|item| item.reason == "element_record_steel_connection");
+    if let Some(item) = steel {
+        lines.push(format!(
+            "  not written, though Revit's own export may have them: {} steel connections",
+            item.count
         ));
     }
     // #1389: a Revit 2008 to 2023 project none of whose element records was

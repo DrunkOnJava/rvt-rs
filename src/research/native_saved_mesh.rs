@@ -4097,8 +4097,15 @@ pub struct GraphicsMeshes {
     pub excluded_visibility_branches: usize,
     #[serde(default)]
     pub excluded_non_surface_branches: usize,
+    /// How many of those are rendered content
+    /// ([`crate::native_graphics_traversal::GraphicsSelection::excluded_rendered_assets`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub excluded_rendered_assets: usize,
     #[serde(default)]
     pub profile_observations: Vec<String>,
+}
+fn is_zero(count: &usize) -> bool {
+    *count == 0
 }
 /// Decode selected saved graphics. Positions and normals are in the owning
 /// document frame; length units remain Revit internal feet.
@@ -4204,6 +4211,7 @@ pub(crate) fn graphics_impl<'a>(
         rejected_filters: selection.rejected_filters,
         excluded_visibility_branches: selection.excluded_visibility_branches,
         excluded_non_surface_branches: selection.excluded_non_surface_branches,
+        excluded_rendered_assets: selection.excluded_rendered_assets,
         profile_observations: selection.profile_observations,
         ..Default::default()
     };

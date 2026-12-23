@@ -66,6 +66,9 @@ pub struct NativeWall {
     /// record's order and this wall included, each with the end it joins
     /// by. Empty where no join lists that end; `None` where several do.
     pub joins: [Option<Vec<(u64, u32)>>; 2],
+    /// Whether the record's list of its joins (`VWallDriver.m_controlJoinsSet`) was read.
+    /// Where it wasn't, [`Self::joins`] is empty at both ends too.
+    pub joins_read: bool,
     /// The `m_wallJoinType` of the join at the curve's start and at its end:
     /// 0 a butt join, 1 a mitre (RE-322). `None` where no join lists that end
     /// or several do.
@@ -1134,14 +1137,15 @@ pub fn native_walls_and_top_joins_into(
             }
         }
         let read = record_line(graph).map(|(start, end)| {
-            let controls: Vec<Fv> = graph
+            let controls: Option<Vec<Fv>> = graph
                 .objects
                 .iter()
                 .find(|object| object.class_name == "VWallDriver")
                 .and_then(|driver| driver.fields.get("m_controlJoinsSet"))
                 .and_then(Fv::as_array)
-                .map(|items| items.to_vec())
-                .unwrap_or_default();
+                .map(|items| items.to_vec());
+            let joins_read = controls.is_some();
+            let controls = controls.unwrap_or_default();
             let root = graph.objects.first().map(|object| &object.fields);
             let length = (end[0] - start[0]).hypot(end[1] - start[1]);
             let direction = [(end[0] - start[0]) / length, (end[1] - start[1]) / length];
@@ -1242,6 +1246,7 @@ pub fn native_walls_and_top_joins_into(
                 flipped: root.and_then(|fields| fields.get("m_isFlipped")?.as_bool()),
                 cross_section: root.and_then(|fields| fields.get("m_wallCrossSection")?.as_i64()),
                 joins: [0, 1].map(|end| end_join(id, &controls, end)),
+                joins_read,
                 join_types: [0, 1].map(|end| end_join_type(id, &controls, end)),
                 shells: None,
                 faces: face_offsets(&planes, start, direction),
