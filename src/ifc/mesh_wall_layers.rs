@@ -885,8 +885,8 @@ pub(super) fn layers_of_mesh(
 ) -> Option<Vec<(usize, SolidShape)>> {
     let [out_x, out_y] = exterior;
     // Along the wall with its exterior to the left, to the left, and up.
-    let local = |index: usize| -> Option<[f64; 3]> {
-        let [x, y, z] = *corners.get(index)?;
+    let local = |index: u32| -> Option<[f64; 3]> {
+        let [x, y, z] = *corners.get(usize::try_from(index).ok()?)?;
         Some([x * out_y - y * out_x, x * out_x + y * out_y, z])
     };
     let plan = |along: f64, left: f64| (along * out_y + left * out_x, left * out_y - along * out_x);
