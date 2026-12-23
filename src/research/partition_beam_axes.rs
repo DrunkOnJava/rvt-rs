@@ -44,6 +44,7 @@
 
 use crate::ifc::element_provenance::{CopyRule, ValueSource};
 use crate::le_bytes;
+use crate::vector_math::{dot, sub};
 use crate::{Result, RevitFile};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -982,7 +983,8 @@ pub const I_SECTION_TOLERANCE_FEET: f64 = 0.01;
 /// A level beam set down from its line has a record box that runs from the
 /// line, on the box's top, down to the steel's bottom: where the box is as
 /// wide as the section and deeper, and both ends of the line lie on its
-/// top, the section sits on the box's bottom. Otherwise `None`.
+/// top, the section sits on the box's bottom. A sloping beam's is centred
+/// on its body, where its line agrees ([`sloping_section`]). Otherwise `None`.
 pub fn i_section_body(
     body: BeamBody,
     section: &crate::partition_type_parameters::ISection,
@@ -997,6 +999,9 @@ pub fn i_section_body(
     if near(body.depth_feet, section.depth_feet) {
         return Some(body);
     }
+    if let Some(sloping) = sloping_section(body, section.depth_feet, start) {
+        return Some(sloping);
+    }
     let set_down = body.is_horizontal()
         && body.depth_feet > section.depth_feet
         && near(start[2], bbox[5])
@@ -1010,6 +1015,29 @@ pub fn i_section_body(
         depth_feet: section.depth_feet,
         ..body
     })
+}
+
+/// `body`, that of a sloping beam, as deep as its type's section (RE-583). A beam
+/// cut plumb at its ends stands taller than one cut square, so the depth solved
+/// from its record box is too great: at 45 degrees over twice `depth_feet`. Its
+/// centre is the section's all the same where `on_line`, a point of the beam's
+/// line, says so too: the section has the line through its centre, or along the
+/// middle of its top or its bottom. `None` where it has not, for a level beam, and
+/// for one whose solved depth is not greater.
+pub fn sloping_section(body: BeamBody, depth_feet: f64, on_line: [f64; 3]) -> Option<BeamBody> {
+    let near = |a: f64, b: f64| (a - b).abs() <= I_SECTION_TOLERANCE_FEET;
+    let [dx, dy, rise] = body.direction;
+    let run = dx.hypot(dy);
+    if body.is_horizontal() || run <= 0.0 || body.depth_feet <= depth_feet {
+        return None;
+    }
+    let from_line = sub(body.centre, on_line);
+    // How far the centre lies to the side of the line, and across it in the
+    // vertical plane it runs in.
+    let aside = dot(from_line, [-dy / run, dx / run, 0.0]);
+    let across = dot(from_line, [-dx * rise / run, -dy * rise / run, run]).abs();
+    let on_section = near(across, 0.0) || near(across, depth_feet / 2.0);
+    (near(aside, 0.0) && on_section).then_some(BeamBody { depth_feet, ..body })
 }
 
 /// The box along the line from `start` to `end` whose axis-aligned extent is
