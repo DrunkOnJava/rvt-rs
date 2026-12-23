@@ -72,6 +72,11 @@ pub fn room_lookup_centre(centre: [f64; 3], level_elevation: Option<f64>) -> [f6
     moved
 }
 
+/// EXPERIMENT ONLY: which parts of the lookup are off or on (`RVT_ROOM_TRY`).
+fn trying(part: char) -> bool {
+    std::env::var("RVT_ROOM_TRY").is_ok_and(|parts| parts.contains(part))
+}
+
 /// An element whose room is looked up.
 struct LookedUp {
     id: u64,
@@ -153,7 +158,7 @@ fn rooms_around(
             };
             // On its own Level where its class or an uneven room asks for it, and never where
             // both do: a fitting may run above the ceiling that ends such a room.
-            let held = match (element.on_level, solid.uneven) {
+            let held = match (element.on_level && !trying('l'), solid.uneven) {
                 (false, false) => true,
                 (true, true) => false,
                 _ => element.level.is_some() && element.level == *level,
@@ -168,6 +173,7 @@ fn rooms_around(
             }
             if solid.holds(point) {
                 if element.fitting
+                    && !trying('f')
                     && solid.is_just_over_a_laid_floor(point, FITTING_OVER_FLOOR_FEET)
                 {
                     continue 'elements;
@@ -226,7 +232,11 @@ pub(super) fn attach_instance_rooms(
         .iter()
         .filter_map(|element| {
             let id = u64::from(element.id?);
-            let on_level = *by_point.get(element.class.as_str())?;
+            let on_level = match by_point.get(element.class.as_str()) {
+                Some(on_level) => *on_level,
+                None if trying('c') => false,
+                None => return None,
+            };
             if !(ids.contains(&id) && !found.contains_key(&id)) {
                 return None;
             }
@@ -244,7 +254,10 @@ pub(super) fn attach_instance_rooms(
                 level,
                 on_level,
                 fitting: element.class.ends_with("Fitting"),
-                centre: room_lookup_centre([x, y, z + height / 2.0], elevation),
+                centre: room_lookup_centre(
+                    [x, y, z + height / 2.0],
+                    elevation.filter(|_| !trying('n')),
+                ),
             })
         })
         .collect();
