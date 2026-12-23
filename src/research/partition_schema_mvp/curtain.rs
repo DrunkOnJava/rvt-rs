@@ -246,12 +246,22 @@ pub(super) fn attach_mullion_plain_hosts(rf: &mut RevitFile, products: &mut [Dec
     }
 }
 
-/// Whether `element` is a curtain panel of the [`EMPTY_PANEL_FAMILY_NAME`]
-/// family.
-pub(super) fn is_empty_curtain_panel(element: &DecodedElement) -> bool {
+/// Whether `element` is a curtain panel that fills its grid cell with nothing:
+/// its type is one of `empty_types` ([`crate::native_instance_types::empty_panel_types`],
+/// RE-580), or of the [`EMPTY_PANEL_FAMILY_NAME`] family.
+pub(super) fn is_empty_curtain_panel(
+    element: &DecodedElement,
+    empty_types: &BTreeSet<u32>,
+) -> bool {
     element.class == "CurtainWallPanel"
-        && element.fields.iter().any(|(name, value)| {
-            matches!(value, InstanceField::String(family) if name == FAMILY_NAME_FIELD && family == EMPTY_PANEL_FAMILY_NAME)
+        && element.fields.iter().any(|(name, value)| match value {
+            InstanceField::String(family) => {
+                name == FAMILY_NAME_FIELD && family == EMPTY_PANEL_FAMILY_NAME
+            }
+            InstanceField::ElementId { id, .. } => {
+                name == TYPE_ID_FIELD && empty_types.contains(id)
+            }
+            _ => false,
         })
 }
 
@@ -337,7 +347,7 @@ pub(super) fn without_host_panels(
 /// would contradict the name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EmptyCurtainPanels {
-    /// Placed panels of the [`EMPTY_PANEL_FAMILY_NAME`] family.
+    /// Placed panels whose type is empty.
     pub count: usize,
     /// The same panels, in ElementId order, each with the frame it was read
     /// from.
@@ -346,9 +356,9 @@ pub struct EmptyCurtainPanels {
     pub types_with_material: BTreeSet<u32>,
 }
 
-/// Count the placed curtain panels of the [`EMPTY_PANEL_FAMILY_NAME`]
-/// family, the ones recovery leaves out, through the same name-entry type
-/// and family join ([`crate::partition_names::resolve_type`],
+/// Count the placed curtain panels that recovery leaves out as empty on Revit
+/// 2024 to 2027 (`is_empty_curtain_panel`), through the same name-entry type and
+/// family join ([`crate::partition_names::resolve_type`],
 /// [`crate::partition_names::resolve_family`]).
 pub fn scan_empty_curtain_panels(
     rf: &mut RevitFile,
@@ -369,7 +379,8 @@ pub fn scan_empty_curtain_panels(
         .filter(|(_, entry)| entry.name == EMPTY_PANEL_FAMILY_NAME)
         .map(|(id, _)| *id)
         .collect();
-    if empty_families.is_empty() {
+    let empty_types = rf.memoised_empty_panel_types();
+    if empty_families.is_empty() && empty_types.is_empty() {
         return Ok(out);
     }
     let records =
@@ -390,8 +401,9 @@ pub fn scan_empty_curtain_panels(
         ) else {
             continue;
         };
-        if crate::partition_names::resolve_family(&names, type_id)
-            .is_some_and(|family| empty_families.contains(&family))
+        if empty_types.contains(&type_id)
+            || crate::partition_names::resolve_family(&names, type_id)
+                .is_some_and(|family| empty_families.contains(&family))
         {
             panels.insert(record.element_id, record);
             types.insert(type_id);

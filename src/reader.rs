@@ -219,6 +219,8 @@ pub struct RevitFile {
     second_prologue_ids: Option<Arc<crate::partition_element_records::SecondPrologueIds>>,
     /// Memoised RE-38 family and type names.
     element_names: Option<Arc<crate::partition_names::ElementNames>>,
+    /// The curtain panel types that are empty ([`RevitFile::memoised_empty_panel_types`]).
+    empty_panel_types: Option<Arc<BTreeSet<u32>>>,
     /// Memoised design option sets and their primary options (RE-40).
     design_options: Option<Arc<crate::partition_design_options::DesignOptions>>,
     /// Memoised phase order and the elements not in the export phase (#328).
@@ -598,6 +600,7 @@ impl RevitFile {
             partition_strings: None,
             second_prologue_ids: None,
             element_names: None,
+            empty_panel_types: None,
             design_options: None,
             phase_filter: None,
             chosen_export_phase: None,
@@ -1540,6 +1543,19 @@ impl RevitFile {
         let computed =
             Arc::new(crate::partition_names::compute_element_names(self).unwrap_or_default());
         self.element_names = Some(Arc::clone(&computed));
+        computed
+    }
+
+    /// The curtain panel types that fill a grid cell with nothing
+    /// ([`crate::native_instance_types::empty_panel_types`], RE-580), read on the
+    /// first request and shared after. None where the native records can't be read.
+    pub(crate) fn memoised_empty_panel_types(&mut self) -> Arc<BTreeSet<u32>> {
+        if let Some(cached) = &self.empty_panel_types {
+            return Arc::clone(cached);
+        }
+        let computed =
+            Arc::new(crate::native_instance_types::empty_panel_types(self).unwrap_or_default());
+        self.empty_panel_types = Some(Arc::clone(&computed));
         computed
     }
 

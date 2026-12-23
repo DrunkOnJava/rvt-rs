@@ -19,8 +19,9 @@ pub const IFC_EXPORT_RELEASE_FIELD: &str = "m_ifc_export_release";
 
 /// The family Revit names its empty curtain panel type after (#309). Revit's
 /// IFC4 export leaves every panel of it out: all 24 on Snowdon Towers. The
-/// name is Revit's English one, so a file saved in another language keeps
-/// its empty panels. The panel type's unset material
+/// name is Revit's English one. The type's own record says it in every language
+/// ([`crate::native_instance_types::empty_panel_types`], RE-580), and this is for a
+/// file where that can't be read. The panel type's unset material
 /// ([`crate::partition_names::find_panel_type_materials`]) is only a
 /// cross-check, since a panel set to "By Category" may store no material
 /// either.
