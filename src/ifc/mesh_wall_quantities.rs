@@ -538,6 +538,7 @@ mod tests {
             triangles: vec![[0, 1, 2], [0, 2, 3]],
             hidden: false,
             filtered: false,
+            regions: Vec::new(),
         }
     }
 
@@ -681,6 +682,7 @@ mod tests {
             triangles,
             hidden: false,
             filtered: false,
+            regions: Vec::new(),
         };
         let triangles = oriented(&face).unwrap();
         let net: f64 = triangles.iter().map(area).sum();

@@ -2625,8 +2625,8 @@ fn region_meshes_tile(
     }
     (covered - parent_area).abs() <= area_tolerance
 }
-/// The meshes of a planar face whose regions carry render styles other than
-/// its own, when the regions tile the face. The regions may each hold several
+/// A planar face as a whole, with the meshes of its regions, where those carry
+/// render styles other than its own and tile it. The regions may each hold several
 /// rings (for example a trim with a hole beside the region that fills it),
 /// so the split is proven on their triangles rather than on one ring each.
 /// `None` leaves the face to [`face_indexed`]: it has no regions, is not a
@@ -2635,7 +2635,7 @@ fn face_region_meshes(
     g: &ObjectGraph,
     index: &PointerIndex<'_>,
     fi: usize,
-) -> Result<Option<Vec<FaceMesh>>> {
+) -> Result<Option<(FaceMesh, Vec<FaceMesh>)>> {
     let f = g.objects.get(fi).context("face index")?;
     ensure!(f.class_name == "Face", "not Face");
     if index.resolve(fi, &f.fields["m_pFirstLoop"])?.is_none() {
@@ -2713,21 +2713,22 @@ fn face_region_meshes(
         region_meshes_tile(&parent, &meshes, origin, x, y),
         FACE_REGIONS
     );
-    Ok(Some(meshes))
+    Ok(Some((parent, meshes)))
 }
-/// The meshes of one face. A planar face whose regions have another render
-/// style is drawn as those regions when they tile it; every other face keeps
-/// the single mesh of [`face_indexed`].
-fn face_meshes_indexed(
+/// One face as a whole, and its regions where it's a planar face that they tile and one of
+/// them has another render style. Every other face is the single mesh of [`face_indexed`].
+fn face_with_regions(
     g: &ObjectGraph,
     index: &PointerIndex<'_>,
     fi: usize,
     hermite_perimeter: Option<&mut Option<bool>>,
-) -> Result<Option<Vec<FaceMesh>>> {
-    if let Some(meshes) = face_region_meshes(g, index, fi)? {
-        return Ok(Some(meshes));
+) -> Result<Option<(FaceMesh, Vec<FaceMesh>)>> {
+    // Where the regions' meshes don't tile the face, or one isn't read, it's the face as a whole
+    // or its refusal: `face_indexed` tests the regions' outlines itself.
+    if let Ok(Some(split)) = face_region_meshes(g, index, fi) {
+        return Ok(Some(split));
     }
-    Ok(face_indexed(g, index, fi, hermite_perimeter)?.map(|mesh| vec![mesh]))
+    Ok(face_indexed(g, index, fi, hermite_perimeter)?.map(|whole| (whole, Vec::new())))
 }
 /// Returns no mesh for a face with no trimming boundary (an auxiliary surface).
 pub fn face(g: &ObjectGraph, fi: usize) -> Result<Option<FaceMesh>> {
@@ -2738,7 +2739,14 @@ pub fn face(g: &ObjectGraph, fi: usize) -> Result<Option<FaceMesh>> {
 /// part keeps its material (RE-555). Every other face is the single mesh of
 /// [`face`], including an auxiliary face with no trimming boundary (`None`).
 pub fn face_parts(g: &ObjectGraph, fi: usize) -> Result<Option<Vec<FaceMesh>>> {
-    face_meshes_indexed(g, &PointerIndex::new(g), fi, None)
+    let face = face_with_regions(g, &PointerIndex::new(g), fi, None)?;
+    Ok(face.map(|(whole, regions)| {
+        if regions.is_empty() {
+            vec![whole]
+        } else {
+            regions
+        }
+    }))
 }
 fn face_indexed(
     g: &ObjectGraph,
@@ -4283,6 +4291,22 @@ pub struct Primitive {
     /// holds any (RE-318).
     #[serde(default, skip_serializing_if = "is_false")]
     pub filtered: bool,
+    /// The regions the face is split into, where one of them has a render style of its own
+    /// ([`face_parts`]): together they cover it, and [`parts`] gives them in its place. The
+    /// primitive itself is the whole face, which shares its corners with the faces beside it
+    /// where a region's may lie along their edges.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub regions: Vec<Primitive>,
+}
+/// The parts that `primitives` are coloured by: the regions of a face that is split into some,
+/// in its place, and every other face itself.
+pub fn parts(primitives: &[Primitive]) -> impl Iterator<Item = &Primitive> {
+    primitives
+        .iter()
+        .flat_map(|primitive| match primitive.regions.as_slice() {
+            [] => std::slice::from_ref(primitive),
+            regions => regions,
+        })
 }
 fn is_false(value: &bool) -> bool {
     !*value
@@ -4470,6 +4494,7 @@ pub(crate) fn graphics_impl<'a>(
                         triangles: m.triangles,
                         hidden: selected.hidden,
                         filtered: selected.filtered,
+                        regions: Vec::new(),
                     }
                 };
                 #[cfg(feature = "unstable-research")]
@@ -4481,7 +4506,7 @@ pub(crate) fn graphics_impl<'a>(
                     .context("geometry faces")?
                 {
                     let fi = index.resolve(oi, ptr)?.context("null geometry face")?;
-                    let meshes = face_meshes_indexed(
+                    let mesh = face_with_regions(
                         g,
                         index,
                         fi,
@@ -4489,7 +4514,7 @@ pub(crate) fn graphics_impl<'a>(
                     );
                     #[cfg(feature = "unstable-research")]
                     if recover_planar_corner
-                        && meshes
+                        && mesh
                             .as_ref()
                             .is_err_and(|error| error.to_string() == "disconnected UV boundary")
                     {
@@ -4500,8 +4525,8 @@ pub(crate) fn graphics_impl<'a>(
                             break;
                         }
                     }
-                    match meshes? {
-                        Some(meshes) => {
+                    match mesh? {
+                        Some((whole, regions)) => {
                             let face = &g.objects[fi];
                             if let Some(si) = index.resolve(fi, &face.fields["m_pSurf"])? {
                                 let surface = &g.objects[si];
@@ -4513,9 +4538,9 @@ pub(crate) fn graphics_impl<'a>(
                                     out.has_collapsed_ruled_profile = true;
                                 }
                             }
-                            for mesh in meshes {
-                                decoded.push(primitive(mesh));
-                            }
+                            let mut whole = primitive(whole);
+                            whole.regions = regions.into_iter().map(primitive).collect();
+                            decoded.push(whole);
                         }
                         None => {
                             let empty_trim = empty_trims
@@ -4631,6 +4656,7 @@ pub(crate) fn graphics_impl<'a>(
                         triangles,
                         hidden: selected.hidden,
                         filtered: selected.filtered,
+                        regions: Vec::new(),
                     });
                     return transform(&mut decoded[0], selected.world_transform);
                 }
@@ -4681,6 +4707,7 @@ pub(crate) fn graphics_impl<'a>(
                     triangles,
                     hidden: selected.hidden,
                     filtered: selected.filtered,
+                    regions: Vec::new(),
                 })
             }
             for mesh in &mut decoded {
@@ -4747,7 +4774,9 @@ fn transform(p: &mut Primitive, m: [[f64; 4]; 4]) -> Result<()> {
             t.swap(1, 2)
         }
     }
-    Ok(())
+    p.regions
+        .iter_mut()
+        .try_for_each(|region| transform(region, m))
 }
 
 #[cfg(test)]
