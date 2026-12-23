@@ -549,22 +549,6 @@ fn local_mesh<'a>(
     (vertices, triangles)
 }
 
-/// Releases on which a saved part's render style is read as a material's
-/// ElementId (#2112): 2024, the release of the BIM4LCA files that measured it
-/// (42,020 of the office's 42,068 door, window and light parts), and 2019 and
-/// 2020 (RE-546), where it names a `MaterialElem` on 680,387 of 1,044,470 parts
-/// of one file and 24,208 of 98,554 of another.
-const PART_STYLE_REVIT_VERSIONS: &[u32] = &[2019, 2020, 2024];
-
-/// Releases on which every part of a saved body is drawn in the material its
-/// face's render style names (#2426 option 2), and the element is of any kind:
-/// 2019 and 2020, where the style names are Revit's own material names
-/// (RE-546: same set on 99.2% of the elements Revit's export has a mesh for on
-/// 2019 after #2439, and 99.1% before it on 2020). 2024 keeps RE-500's rule:
-/// there Revit's own export gives a door's opaque parts materials other than the
-/// ones their faces name, so only a see-through part takes its style's material.
-const PART_FACE_MATERIAL_REVIT_VERSIONS: &[u32] = &[2019, 2020];
-
 /// What the Saved mesh pass reads beyond what the export measured against
 /// Revit's own. The default is the export as it is, byte for byte; a switch
 /// is off until a front end asks for it, so a consumer that wants more opts
@@ -601,18 +585,14 @@ impl SavedMeshFidelity {
 /// model holds a material of that name whose colour it read (#2112), as the glTF
 /// writer takes a type's one material only where its colour was read.
 fn part_style_materials(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap<i64, usize> {
-    let Some(release) = model
-        .global_ids
-        .revit_version
-        .filter(|release| PART_STYLE_REVIT_VERSIONS.contains(release))
-    else {
+    let Some(release) = model.global_ids.revit_version else {
         return BTreeMap::new();
     };
     let Ok(records) = crate::elem_table::parse_records(rf) else {
         return BTreeMap::new();
     };
     let declared = crate::elem_table::declared_ids(&records);
-    // The 2024-onward layouts the frame scan reads are not 2019's or 2020's:
+    // The 2024-onward layouts the frame scan reads are not those of the releases before:
     // there a render style is a 32-bit material record (RE-546).
     let names = if release < 2024 {
         crate::partition_materials::scan_materials_32(rf, release, &declared).1
@@ -637,67 +617,36 @@ fn part_style_materials(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap
 }
 
 /// The runs of a body's triangles part by part, as [`local_mesh`] lays out its
-/// [`parts`], each part's run naming the material its face's render style names;
-/// `None` where no part names one, and the body keeps one material as before.
+/// [`parts`], each part's run naming the material its face's render style names
+/// (RE-555, RE-589). Parts beside each other of one material are one run. `None` where no part
+/// names one, and the body keeps one material.
 ///
-/// With `every_part` (RE-555, 2019 and 2020) every part whose style names a
-/// material takes it, of any kind of element. Otherwise only a body with both
-/// a see-through and an opaque part is drawn in parts, where one alpha for the
-/// whole body would draw it all glass or none: then an opaque part names no
-/// material and keeps the element's, since on the BIM4LCA files a door's opaque
-/// parts name materials Revit's own export does not style that door with
-/// (steel on 66 of the office's doors, pine on 11 of the housing's windows),
-/// while every see-through part's name is one it does (RE-500, row 6).
+/// A face can name a material that the element isn't made of; [`super::body_styles::settle`]
+/// sees to that when the element's materials are known.
 fn part_material_runs(
     primitives: &[Primitive],
     styles: &BTreeMap<i64, usize>,
-    materials: &[super::MaterialInfo],
-    every_part: bool,
 ) -> Option<Vec<super::PartRun>> {
-    let runs: Vec<super::PartRun> = parts(primitives)
-        .map(|primitive| {
-            let count = primitive
-                .triangles
-                .iter()
-                .filter(|t| t.iter().all(|&v| (v as usize) < primitive.vertices.len()))
-                .count();
-            super::PartRun {
-                triangles: count,
-                material_index: styles.get(&primitive.render_style_id).copied(),
-            }
-        })
-        .filter(|run| run.triangles > 0)
-        .collect();
-    if every_part {
-        // #2426 option 2: a part whose style names a material takes it. An
-        // element whose styles name none keeps one material, as before.
-        return runs
+    let mut runs: Vec<super::PartRun> = Vec::new();
+    for primitive in parts(primitives) {
+        let triangles = primitive
+            .triangles
             .iter()
-            .any(|run| run.material_index.is_some())
-            .then_some(runs);
+            .filter(|t| t.iter().all(|&v| (v as usize) < primitive.vertices.len()))
+            .count();
+        let material_index = styles.get(&primitive.render_style_id).copied();
+        match runs.last_mut() {
+            _ if triangles == 0 => {}
+            Some(last) if last.material_index == material_index => last.triangles += triangles,
+            _ => runs.push(super::PartRun {
+                triangles,
+                material_index,
+            }),
+        }
     }
-    // See-through as the glTF writer draws it: an alpha below 1 in f32, so that a
-    // transparency of 2.35e-38 (the "Render Material" ones) is opaque.
-    let clear = |run: &super::PartRun| {
-        run.material_index
-            .and_then(|index| materials.get(index)?.transparency)
-            .is_some_and(|t| t.is_finite() && ((1.0 - t.clamp(0.0, 1.0)) as f32) < 1.0)
-    };
-    if !(runs.iter().any(clear) && !runs.iter().all(clear)) {
-        return None;
-    }
-    Some(
-        runs.into_iter()
-            .map(|run| super::PartRun {
-                material_index: if clear(&run) {
-                    run.material_index
-                } else {
-                    None
-                },
-                ..run
-            })
-            .collect(),
-    )
+    runs.iter()
+        .any(|run| run.material_index.is_some())
+        .then_some(runs)
 }
 
 /// Which bounding-box bodies [`attach_scoped_with_control`] replaces.
@@ -1236,7 +1185,6 @@ fn attach_impl(
     // #2112: each saved part's render style is a material's ElementId; its
     // transparency is that material's, as the model read it by name.
     let style_materials = part_style_materials(rf, model);
-    let part_material_info = model.materials.clone();
     let mut part_runs: Vec<(usize, Vec<super::PartRun>)> = Vec::new();
     // The Planting and Entourage candidates (rendered content: trees, shrubs,
     // people) whose detail-3 graphics draw nothing and decoded whole, read
@@ -1595,27 +1543,9 @@ fn attach_impl(
                     .push((marking.style, path));
             }
         }
-        // #2426 option 2 (RE-555): on 2019 and 2020 every kind of element takes
-        // the material of each part's face; 2024 keeps the door, window and
-        // light fixture rule of RE-500.
+        // #2426 option 2 (RE-555, RE-589): each part takes the material of its face.
         let mut split = None;
-        let every_part = PART_FACE_MATERIAL_REVIT_VERSIONS.contains(&release);
-        let has_parts = every_part
-            || matches!(
-                ifc_type.to_ascii_uppercase().as_str(),
-                "IFCDOOR" | "IFCWINDOW" | "IFCLIGHTFIXTURE"
-            );
-        if let Some(runs) = has_parts
-            .then(|| {
-                part_material_runs(
-                    primitives,
-                    &style_materials,
-                    &part_material_info,
-                    every_part,
-                )
-            })
-            .flatten()
-        {
+        if let Some(runs) = part_material_runs(primitives, &style_materials) {
             part_runs.push((*index, runs));
             // A face split into regions of other materials is drawn by those here alone. What's
             // measured below is measured on whole faces: a region's corner on the edge of its

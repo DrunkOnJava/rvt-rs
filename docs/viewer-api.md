@@ -336,8 +336,10 @@ revolved or brep solid as that solid, all turned by the element's
 scaled by its node's matrix. An element with no body keeps its node,
 with no mesh. A family instance whose type draws in exactly one material
 (RE-82) is drawn in that material's colour when the colour was read
-(RE-53); one drawn in several materials keeps its category's, since a
-single body cannot show which part is which. An element with no material
+(RE-53). One drawn from its saved graphics is drawn in parts, each in the
+material its faces name (RE-555, RE-589). Any other one of several materials
+keeps its category's, since a single body cannot show which part is which.
+An element with no material
 of its own is drawn in its category's colour (`gltf::category_colour`, the plan's hues; rooms faint,
 windows and curtain panels translucent). Element nodes are in the model's
 frame (feet, +Z up) and
