@@ -928,7 +928,14 @@ pub(super) fn layers_of_mesh(
     let mut pieces: Vec<(usize, Piece)> = Vec::new();
     for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
         let layer = ends.iter().position(|end| (front + back) / 2.0 > *end)?;
-        let at = |share: f64| mesh.section(front + share * (back - front));
+        let at = |share: f64| {
+            let mut rings = mesh.section(front + share * (back - front))?;
+            // They go round what they hold clockwise.
+            for ring in &mut rings {
+                ring.reverse();
+            }
+            Some(rings)
+        };
         for piece in Piece::all(between([at(0.25)?, at(0.5)?, at(0.75)?])?, [front, back])? {
             let mut before = pieces.iter_mut().filter(|(at, _)| *at == layer);
             match before.find(|(_, last)| last.goes_on(&piece)) {
