@@ -107,10 +107,12 @@ fn re1_linked_models_have_their_type_and_instance_pairs() {
         ),
     ];
     let mut total = 0;
+    let mut every_model = true;
     for (name, links_wanted) in expected {
         let path = dir.join(name);
         if !path.is_file() {
-            eprintln!("skipping {name}: model absent");
+            eprintln!("{name} is not in this folder");
+            every_model = false;
             continue;
         }
         let links = read(&path);
@@ -123,7 +125,10 @@ fn re1_linked_models_have_their_type_and_instance_pairs() {
         );
         total += links.len();
     }
-    if total != 0 {
+    if total == 0 {
+        eprintln!("skipping: none of the RE1 models is in RVT_PROJECT_CORPUS_DIR");
+    }
+    if every_model {
         assert_eq!(total, 8, "the four RE1 models link each other in 8 pairs");
     }
 }
@@ -260,10 +265,13 @@ fn nordic_linked_models_keep_the_stored_linked_ifc_rotations() {
     ];
     let mut total = 0;
     let mut turned_ifc = 0;
+    // CI fetches the two models at building permit alone.
+    let mut every_model = true;
     for (name, wanted) in expected {
         let path = dir.join(name);
         if !path.is_file() {
-            eprintln!("skipping {name}: model absent");
+            eprintln!("{name} is not in this folder");
+            every_model = false;
             continue;
         }
         let links = read(&path);
@@ -277,9 +285,14 @@ fn nordic_linked_models_keep_the_stored_linked_ifc_rotations() {
         }
         total += links.len();
     }
-    if total != 0 {
+    if total == 0 {
+        eprintln!("skipping: none of the housing models is in RVT_NORDIC_LCA_DIR");
+    }
+    if every_model {
         assert_eq!(total, 14, "the four housing models hold 14 links");
         assert_eq!(turned_ifc, 7, "seven linked IFCs are turned");
+    }
+    if turned_ifc != 0 {
         let degrees = TURNED[1][0].atan2(TURNED[0][0]).to_degrees();
         assert!((degrees - 60.6317485270016).abs() < 1e-10, "{degrees}");
     }

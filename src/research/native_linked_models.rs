@@ -34,6 +34,11 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct LinkPlacement {
     /// The three rows of `m_Trf.m_3x3`, in Revit's internal coordinate
     /// orientation. The stored values are read as they are, not recomposed.
+    ///
+    /// A point of the linked model, multiplied by each row and moved by
+    /// [`Self::origin`], is that point in the host. The BIM4LCA housing models'
+    /// linked IFC files are turned that way by +60.63 degrees, which undoes the
+    /// -60.63 degrees Revit's own export of the host turns its site by.
     pub basis: [[f64; 3]; 3],
     /// `m_Trf.m_or`, the placement's origin in feet.
     pub origin: [f64; 3],
