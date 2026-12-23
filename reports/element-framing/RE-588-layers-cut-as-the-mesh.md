@@ -64,7 +64,7 @@ A mesh narrower than the wall, with a whole layer cut away, is on Snowdon Towers
 
 ## 5. What it leaves
 
-The walls that are still wrong are mostly off at a corner, by 0.1 to 3 % of their volume. Some of the reasons for which the rule leaves a wall cost a few: a layer in two runs, a mesh that branches, an outline that changes between two depths where neither body has a corner, and an opening that can't be read, such as a pocket door's.
+The walls that are still wrong are mostly off at a corner, by 0.1 to 3 % of their volume. Some of the reasons for which the rule leaves a wall cost a few: a layer in two runs, a mesh that branches, and an outline that changes between two depths where neither body has a corner. And one wall, `rac_basic`'s 430064, has two pocket doors. Whether the rule takes something off a wall is asked of the drawn body less its openings, and there each opening is the box round what the door cuts. The file has the solid the family cuts (RE-558), which is less, so the wall seems to have nothing to lose. None of the other walls that the rule leaves alone is wrong for that.
 
 ## Reproduce
 
