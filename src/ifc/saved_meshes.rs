@@ -82,7 +82,7 @@ use super::mesh_volume::{
 };
 use super::mesh_wall_ends::{self, WallMesh, WallPrism};
 use super::mesh_wall_quantities::{
-    OpeningBox, WallFrame, WallMeshQuantities, WallSideAreas, wall_mesh_quantities,
+    OpeningBox, WallFrame, WallMeshQuantities, wall_mesh_quantities,
 };
 use crate::native_saved_mesh::{GraphicsMeshes, Primitive, parts};
 use crate::native_wall_cuts::WallCutKind;
@@ -3009,10 +3009,9 @@ fn outline_rectangle(outline: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
 /// (RE-520), so that its quantities are those it would have as the box.
 ///
 /// How many layers a wall's type has says more (RE-569). Revit's export writes the areas, the
-/// `Height` and the `GrossVolume` on a wall of several, whatever its mesh's faces; the only
-/// ones it doesn't are three low walls at one roof edge of the BIM4LCA office, and the one of
-/// them whose mesh is closed has a top stepped at a floor, so such walls are left out. And
-/// each wall of one layer that has the areas has a `GrossFootprintArea` too, its plan's area.
+/// `Height` and the `GrossVolume` on a wall of several, however many faces its mesh has
+/// ([`WallMeshQuantities::layered_sides`]). And each wall of one layer that has the areas has a
+/// `GrossFootprintArea` too, its plan's area.
 fn add_wall_quantities(
     model: &mut IfcModel,
     found: &[(usize, WallMeshQuantities, Option<usize>)],
@@ -3033,20 +3032,12 @@ fn add_wall_quantities(
         let Some(&position) = held.get(index) else {
             continue;
         };
-        let layered = layers.is_some_and(|count| count > 1) && !stepped_top(model, *index);
-        // Revit takes the area with its holes from the first loop of a face, which on some of
-        // these is a hole's: rvt-rs can't tell on which, so none with a hole has it.
+        let layered = layers.is_some_and(|count| count > 1);
         let sides = quantities
             .sides
-            .or(quantities
-                .any_sides
-                .filter(|_| layered)
-                .map(|sides| WallSideAreas {
-                    gross: sides.gross.filter(|_| !sides.holes),
-                    ..sides
-                }));
+            .or(quantities.layered_sides.filter(|_| layered));
         let plan_area = if *layers == Some(1) {
-            confirmed_plan_area(model, *index, quantities.plan_feet)
+            confirmed_plan_area(model, *index, quantities)
         } else {
             None
         };
@@ -3129,18 +3120,6 @@ fn add_wall_quantities(
     }
 }
 
-/// Whether the top of the wall at `index` is stepped where a floor covers it in part.
-fn stepped_top(model: &IfcModel, index: usize) -> bool {
-    let Some(IfcEntity::BuildingElement {
-        property_set: Some(own),
-        ..
-    }) = model.entities.get(index)
-    else {
-        return false;
-    };
-    has_text_property(own, "BodyHeightSource", WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE)
-}
-
 /// How far the length and the thickness of a wall's mesh may lie from those of the plan it's
 /// drawn from, feet, for the plan to be Revit's (RE-569). The mesh's corners are single
 /// precision, which is 6e-5 ft at 1,000 ft; the nearest plan that isn't Revit's is 7.5e-4 ft
@@ -3148,9 +3127,9 @@ fn stepped_top(model: &IfcModel, index: usize) -> bool {
 const PLAN_AGREES_FEET: f64 = 2e-4;
 
 /// The plan area, square feet, of the wall at `index`, where the plan it's drawn from is a
-/// rectangle along its own axes and its mesh, `mesh` feet along the wall and across it, is as
-/// long and as thick.
-fn confirmed_plan_area(model: &IfcModel, index: usize, mesh: [f64; 2]) -> Option<f64> {
+/// rectangle along its own axes and `mesh` is as long and as thick and has the same area at its
+/// top or its base. A mitred end is as long as a square one and has less.
+fn confirmed_plan_area(model: &IfcModel, index: usize, mesh: &WallMeshQuantities) -> Option<f64> {
     let IfcEntity::BuildingElement {
         extrusion: Some(body),
         ..
@@ -3174,10 +3153,11 @@ fn confirmed_plan_area(model: &IfcModel, index: usize, mesh: [f64; 2]) -> Option
         && area.is_finite()
         && area > 0.0
         && (signed_area(&ring).abs() - area).abs() <= 1e-9 * area;
-    let agrees = sides
-        .iter()
-        .zip(&mesh)
-        .all(|(side, mesh)| (side - mesh).abs() <= PLAN_AGREES_FEET);
+    let agrees = (mesh.plan_area - area).abs() <= PLAN_AGREES_FEET * (sides[0] + sides[1])
+        && sides
+            .iter()
+            .zip(&mesh.plan_feet)
+            .all(|(side, mesh)| (side - mesh).abs() <= PLAN_AGREES_FEET);
     (rectangle && agrees).then_some(area)
 }
 

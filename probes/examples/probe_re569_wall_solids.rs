@@ -3,18 +3,18 @@
 //!
 //! FACT under test: revit-ifc's `PropertyUtil.CreateWallBaseQuantities` (CLEANROOM.md source 5)
 //! goes through a wall's solids one by one. Of each it takes the area of its largest vertical
-//! face, for `NetSideArea`, and the largest area inside the first loop of a vertical face, for
-//! `GrossSideArea`, and adds them up. The saved graphics hold the same solids, one `Geometry`
-//! object each, and each face's loops in the order the exporter gets them.
-//! `tools/re/wall_solids_vs_ifc.py` holds both sums to Revit's own export.
+//! face, for `NetSideArea`, and its volume, and adds them up. The saved graphics hold the wall as
+//! one `Geometry` object, whose largest vertical face is Revit's `NetSideArea` unless another one
+//! of some size lies between the wall's two sides.
+//! `tools/re/wall_solids_vs_ifc.py` holds both to Revit's own export.
 //!
 //! Output, one JSON object a line, model feet:
 //!   {"id": <wall>, "partial": <anything not decoded>, "solids": [{"volume": <signed sum>,
 //!    "closed": <every edge has its reverse once>, "pieces": <volumes that share no corner>,
 //!    "faces": <count>, "sloped": <faces neither upright nor level>,
 //!    "ends": [<area of the level faces at the lowest height>, <at the highest>],
-//!    "vertical": [[<net area>, <first loop's area or null>, <its normal's x>, <y>,
-//!    <how far it lies along its normal>], ...]}, ...], "z": [<low>, <high>]}
+//!    "vertical": [[<area>, <its normal's x>, <y>, <how far it lies along its normal>], ...]},
+//!    ...], "z": [<low>, <high>]}
 //!
 //! Usage:
 //!   cargo run --profile ci -p rvt-probes --example probe_re569_wall_solids -- MODEL.rvt
@@ -99,7 +99,7 @@ fn solid(faces: &[&Primitive]) -> serde_json::Value {
         if up(0.0, 1e-6) {
             let [x, y, _] = face.normals.first().copied().unwrap_or_default();
             let at = face.vertices.first().map_or(0.0, |p| p[0] * x + p[1] * y);
-            vertical.push(json!([area, face.first_loop_area, x, y, at]));
+            vertical.push(json!([area, x, y, at]));
         } else if up(1.0 - 1e-6, 2.0) {
             level.push((face.vertices.first().map_or(0.0, |p| p[2]), area));
         } else {

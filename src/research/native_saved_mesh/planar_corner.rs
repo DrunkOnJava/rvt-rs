@@ -412,7 +412,6 @@ pub(super) fn repair(
             normal,
             analytic_surface: None,
             trim_uv: Vec::new(),
-            first_loop_area: None,
         });
     }
     ensure!(
