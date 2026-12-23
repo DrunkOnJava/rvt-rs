@@ -28,6 +28,9 @@ otherwise. The expected end is the rule of
   elsewhere flat at the near face of the first wall across it that the list has before it
   or, where none of those stands and a wall is left out, of the strong ones, and at the
   joint where only one that continues it stands;
+- where three walls or more meet end to end and the step does neither, the end is read by
+  height too (RE-565): of the walls that stand at a height the first two in the list end as if
+  they were alone, and a later one stops flat at the face of the earlier ones across it;
 - curtain walls have no part in a join (RE-562);
 - where a wall that continues this one across the joint is listed before the
   walls that cross it, this one ends flat at the joint;
@@ -291,18 +294,49 @@ def read_end(rows, wall, slot):
     return "corner of three walls or more, other", None, None, others
 
 
-def left_out(rows, curtain, wall, slot):
+def moved_to(other, point):
+    """The wall as it is beside its place, with the end that's nearer to `point` on it."""
+    ends = sorted((other["start"], other["end"]), key=lambda end: math.dist(end, point))
+    far = (ends[1][0] - ends[0][0] + point[0], ends[1][1] - ends[0][1] + point[1])
+    return {**other, "start": tuple(point), "end": far}
+
+
+def in_order(wall, here, own, point, into):
+    """How far each layer reaches at a height where `here` stand too, at a joint of three walls or
+    more whose step leaves none out, and where the end is flat next to it (RE-565); None where
+    that isn't read."""
+    count, before = len(wall["layers"]), [m for m in here if m[0] < own]
+    if len(before) < 2:
+        _, other, near_face, *_ = here[0]
+        if near_face is None:
+            return [0.0] * count, 0.0
+        reaches, _ = corner_rule(wall, moved_to(other, point), point, into, not before)
+        if reaches is None:
+            return None
+        reaches = [reach + near_face + other["thickness"] / 2 for reach in reaches]
+        return reaches, min(reaches) if before else max(reaches)
+    faces = [m[2] for m in before if m[2] is not None]
+    if not faces or max(faces) - min(faces) > SAME_POINT_FT:
+        return None
+    return [min(faces)] * count, min(faces)
+
+
+def by_height(rows, curtain, wall, slot):
     """`(low, high, reaches)` for each stretch of the wall's height, or None and why, at an end
-    whose step leaves a wall out or joins a strong one; `False` at any other end."""
+    whose step leaves a wall out or joins a strong one, or where three walls or more meet;
+    `False` at any other end."""
     point, far = (wall["start"], wall["end"])[:: 1 if slot == 0 else -1]
     into = unit((far[0] - point[0], far[1] - point[1]))
     if not wall["native_start"]:
         return False, None
     own_end = 0 if near(wall["native_start"], point) else 1
     omitted, strong = (wall["omitted"] or [None, None])[own_end], (wall["strong"] or [[], []])[own_end]
-    if (omitted is None and not strong) or (wall["join_types"] or [None, None])[own_end] != 0:
+    if (wall["join_types"] or [None, None])[own_end] != 0:
         return False, None
+    every_wall = omitted is None and not strong
     listed = [(i, end) for i, end in members(wall, point) or [] if i not in curtain]
+    if every_wall and any(i not in rows for i, _ in listed):
+        return False, None
     if omitted is None and any(end > 1 for i, end in listed if i != wall["id"]):
         return False, None  # A strong wall alone changes no T joint.
     if wall["id"] not in [i for i, _ in listed]:
@@ -333,10 +367,12 @@ def left_out(rows, curtain, wall, slot):
             continue
         near_face = meets(other)
         if near_face is False:
-            return None, "a wall at another angle"
+            return (False, None) if every_wall else (None, "a wall at another angle")
         joint = None if end > 1 else other["start"] if near(other["start"], other["native_start"]) == (end == 0) else other["end"]
         at_joint = end > 1 or near(joint, point)
         met.append((index, other, near_face, at_joint, end))
+    if every_wall and len(met) < 2:
+        return False, None
     strong = [(rows[i], meets(rows[i])) for i in strong if beside(rows[i])]
     if any(near_face is False for _, near_face in strong):
         return None, "a wall at another angle"
@@ -348,6 +384,12 @@ def left_out(rows, curtain, wall, slot):
     for low, high in zip(limits, limits[1:]):
         height = (low + high) / 2
         here = [m for m in met if stands(m[1], height)]
+        if every_wall:
+            end = in_order(wall, here, own, point, into) if here else (None, None)
+            if end is None:
+                return False, None
+            read.append((low, high, *end))
+            continue
         pair = [m for m in here if m[3]]
         first = [
             m for m in here if not m[3] and len(m[1]["layers"]) > 1 and sum(i < m[0] for i in [own] + [p[0] for p in pair]) < 2
@@ -379,7 +421,7 @@ def left_out(rows, curtain, wall, slot):
             above = [flat for *_, flat in read[index:] if flat is not None][:1]
             flats = below + above
             if not flats or abs(flats[0] - flats[-1]) > SAME_POINT_FT:
-                return None, "no wall stands at some height"
+                return (False, None) if every_wall else (None, "no wall stands at some height")
             reaches = [flats[0]] * count
         out.append((low, high, reaches))
     return out, None
@@ -467,12 +509,16 @@ def main():
     for tag in sorted(layered & set(revit), key=int):
         wall = rows[int(tag)]
         for slot in (0, 1):
-            stretches, why = left_out(rows, curtain, wall, slot)
+            stretches, why = by_height(rows, curtain, wall, slot)
             if stretches:
                 heights = [low + (high - low) * part for low, high, _ in stretches for part in HEIGHTS if high - low > LOW_FT]
                 wants = [reaches for low, high, reaches in stretches for _ in HEIGHTS if high - low > LOW_FT]
                 got = [measure(revit[tag], wall, slot, height) for height in heights]
-                kind = f"a wall left out, read by height, {'the same' if len(stretches) == 1 else 'changing'}"
+                start_first = near(wall["native_start"], (wall["start"], wall["end"])[slot])
+                own_end = 0 if start_first else 1
+                steps = (wall["omitted"] or [None, None])[own_end], (wall["strong"] or [[], []])[own_end]
+                kind = "a wall left out" if any(steps) else "three walls or more"
+                kind = f"{kind}, read by height, {'the same' if len(stretches) == 1 else 'changing'}"
                 row = table[kind]
                 row["ends"] += 1
                 if tag in ours:
