@@ -45,6 +45,19 @@ An element counts where both exports have it. The same project's later save stan
 - **Nothing is written that Revit's IFC4 exports leave out.** Vitoria's is IFC2X3, whose definitions have no `IsExternal` for a building element proxy or a space. The scorer sets those apart.
 - **On 2024 and later** the only changes are the three pads and the one foundation slab, and all four values are Revit's.
 
+[Measure run 51413828999](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51413828999), with four other changes, holds it to projects it wasn't made on: eight held-out ones from Revit 2018 to 2023, each against its own export (counts only).
+
+| held-out projects of | `IsExternal` | before | `LoadBearing` | before |
+|---|---:|---:|---:|---:|
+| 2018 | 654 of 687 | 482 | 488 of 488 | 120 |
+| 2020 | 150 of 180 | 77 | 93 of 93 | 0 |
+| 2021, three | 1,727 of 1,795 | 773 | 838 of 838 | 15 |
+| 2022, two, and 2023 | 82 of 97 | 44 | 45 of 45 | 18 |
+
+None differs. On three of them 36 doors and windows have an `IsExternal` that Revit's export lacks, as they had a `Reference` it lacks: it has no such set on them.
+
+BIMcollab's Revit 2015 example (IFC2X3, passed through another tool) differs on five floors. Their Structural box is off (`-1001954` is 0), no parameter on them or their type is named for the property, and the file calls them load bearing. revit-ifc has gone by the box in every version that's public, from 2017 on (`SlabLoadBearingCalculator`, `LoadBearingCalculator`), and so do Revit's exports of 85 floors in five of the held-out projects. rvt-rs goes by it too.
+
 ## Reproduce
 
 ```bash

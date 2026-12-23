@@ -1584,7 +1584,8 @@ none out are left, and so are openings that aren't boxes
 and columns had it, and gives walls and floors `LoadBearing` there. On seven saves of five projects
 16,512 of 16,516 values of the first and all 2,136 of the second are those of Revit's own exports. The
 one that differs is a wall whose type changed between two saves, and three windows stand in walls that
-aren't written (`reports/element-framing/RE-582-external-and-load-bearing-before-2024.md`).
+aren't written. On eight held-out projects from Revit 2018 to 2023 (counts only) it's 2,613 of 2,759,
+where it was 1,376, and all 1,464, where it was 153, and none differs (`reports/element-framing/RE-582-external-and-load-bearing-before-2024.md`).
 
 **RE-576 (2026-12-23)** gives a window its host's `IsExternal`, since its type has no Function to say.
 All 109 windows of three Autodesk samples have the value of Revit's exporters 24.3.60 and 26.5, where
