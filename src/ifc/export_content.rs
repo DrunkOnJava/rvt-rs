@@ -4678,8 +4678,8 @@ fn layered_wall(decoded: &DecodedElement) -> bool {
 /// Such a wall is drawn as an extrusion, and revit-ifc's `WallExporter`
 /// (CLEANROOM.md source 5) hands `CreateWallBaseQuantities` the area of its
 /// footprint loop, which becomes `GrossFootprintArea`: its length times its
-/// thickness, Revit's on every one of those walls but the shortest, which is
-/// as long as it is thick and which Revit's export gives none (RE-292).
+/// thickness, Revit's on every one of those walls (RE-292). The one that Revit's
+/// export gives none has a type of three layers (RE-569).
 ///
 /// A wall whose type has several layers gets none of these (RE-405): Revit's
 /// export draws it layer by layer, and the volume of its solid is the sum of
@@ -4742,21 +4742,11 @@ fn add_wall_areas_and_volumes(
         return;
     };
     set.properties.extend(quantities);
-    let along = body.width_feet.max(body.depth_feet);
-    if along > FOOTPRINT_MIN_LENGTH_FACTOR * width {
-        set.properties.push(Property {
-            name: "GrossFootprintArea".into(),
-            value: PropertyValue::AreaSquareFeet(along * width),
-        });
-    }
+    set.properties.push(Property {
+        name: "GrossFootprintArea".into(),
+        value: PropertyValue::AreaSquareFeet(body.width_feet * body.depth_feet),
+    });
 }
-
-/// How many times its thickness a wall must be longer than to get a
-/// `GrossFootprintArea` (RE-292): the one such wall Revit's export writes
-/// none on is as long as it is thick (1.0 times), and the shortest it writes
-/// one on is 3.12 times. Nothing is measured in between; three is a round
-/// bound just under the measured 3.12.
-const FOOTPRINT_MIN_LENGTH_FACTOR: f64 = 3.0;
 
 /// A rectangular wall's `GrossSideArea`, `NetSideArea`, `GrossVolume` and
 /// `NetVolume` (RE-270): the longer side's area twice, the type's `width`

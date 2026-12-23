@@ -98,8 +98,8 @@ CATEGORIES = [
         "walls the two exports give different types, their differing Width counted apart (RE-253): 1",
         True),
     category(
-        "wall-quantities-other-type", "qtos", "A wall's volumes and side areas, where the two exports name different types",
-        "The same wall's `NetVolume`, `GrossVolume`, `NetSideArea` and `GrossSideArea`: rvt-rs takes them from the mesh Revit saved and the saved type's `Width`, so they follow the saved state, "
+        "wall-quantities-other-type", "qtos", "A wall's volumes and areas, where the two exports name different types",
+        "The same wall's `NetVolume`, `GrossVolume`, `NetSideArea`, `GrossSideArea` and `GrossFootprintArea`: rvt-rs takes them from the mesh Revit saved and the saved type's `Width`, so they follow the saved state, "
         "while Revit's export writes them from the state it was made from.",
         "the maintainer, 2026-11-09; RE-253, RE-388",
         ["their other differing wall quantities counted apart (RE-253, RE-388): "],
