@@ -22,7 +22,8 @@ use std::sync::Mutex;
 /// included, and `m_id`. A decode that keeps a field reads it, and checks it, as
 /// the full decode does, so a graph that is refused is refused for the same
 /// reason; what is left out reads as absent. A reader added to those modules
-/// that takes another field of these graphs must add its name here: CI fails
+/// that takes another field of these graphs must add it to the matching
+/// projection list: CI fails
 /// when the names differ (`tools/ci/saved-graphics-fields.py` holds the `m_`
 /// literals of the seven modules against this list), and Measure's
 /// `ifc.sha256` of the 126 exports moves when it does not, on the routes an
@@ -112,9 +113,45 @@ pub const SAVED_GRAPHICS_FIELDS: &[&str] = &[
     "m_yVec",
     "m_zVec",
 ];
-/// [`SAVED_GRAPHICS_FIELDS`] for a record of any class.
+// Reading assets adds these fields only on the rendered-asset route. The normal
+// traversal keeps the same projection and consumes the same graph budget.
+const SAVED_RENDERED_ASSET_FIELDS: &[&str] = &["m_eAssetType", "m_oAsset", "m_pEdges", "m_sName"];
+/// The style of a site family's model lines (#2424), added on that route alone.
+const SITE_LINE_FIELDS: &[&str] = &["m_categoryId"];
+
 fn saved_graphics_fields(_class: &str) -> Option<&'static [&'static str]> {
     Some(SAVED_GRAPHICS_FIELDS)
+}
+
+fn rendered_asset_graphics_fields(_class: &str) -> Option<&'static [&'static str]> {
+    static FIELDS: std::sync::OnceLock<Vec<&str>> = std::sync::OnceLock::new();
+    Some(FIELDS.get_or_init(|| {
+        SAVED_GRAPHICS_FIELDS
+            .iter()
+            .chain(SAVED_RENDERED_ASSET_FIELDS)
+            .copied()
+            .collect()
+    }))
+}
+
+fn site_line_graphics_fields(_class: &str) -> Option<&'static [&'static str]> {
+    static FIELDS: std::sync::OnceLock<Vec<&str>> = std::sync::OnceLock::new();
+    Some(FIELDS.get_or_init(|| {
+        SAVED_GRAPHICS_FIELDS
+            .iter()
+            .chain(SAVED_RENDERED_ASSET_FIELDS)
+            .chain(SITE_LINE_FIELDS)
+            .copied()
+            .collect()
+    }))
+}
+
+fn graphics_fields(rendered_assets: bool, site_lines: bool) -> native_document::GraphFields {
+    match (rendered_assets, site_lines) {
+        (_, true) => site_line_graphics_fields,
+        (true, false) => rendered_asset_graphics_fields,
+        (false, false) => saved_graphics_fields,
+    }
 }
 #[derive(Debug, Serialize)]
 pub struct SavedElement {
@@ -124,6 +161,11 @@ pub struct SavedElement {
     pub referenced_graph_sources: BTreeMap<u64, serde_json::Value>,
     pub status: String,
     pub meshes: GraphicsMeshes,
+    /// The element's sampled site model lines when the caller named its id
+    /// in the `site_marking_ids` of the batch extraction (#2424); empty
+    /// otherwise.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub site_markings: Vec<crate::native_graphics_traversal::SiteMarking>,
 }
 #[derive(Debug, Serialize)]
 pub struct SavedScene {
@@ -179,15 +221,33 @@ impl<'a> Records<'a> {
         self.get(id).and_then(|record| record.graph.as_ref())
     }
 }
+/// The switches of a batch extraction that do not shape the mesh itself:
+/// the rendered-asset reading, and the owners whose site model lines to
+/// sample (#2424).
+#[derive(Clone, Copy, Default)]
+pub(crate) struct BatchPass<'a> {
+    /// Whether a typed render-library asset's display mesh, in a filter the
+    /// `GImposter` rule sets aside (RE-300), is read.
+    pub rendered_assets: bool,
+    /// The owners whose curve-only branches are sampled for site model
+    /// lines. None on every other read.
+    pub site_marking_ids: Option<&'a BTreeSet<u64>>,
+}
 /// What meshing an owner takes besides its records.
 struct MeshRun<'a> {
     detail_level: i64,
     include_hidden: bool,
     include_filtered: bool,
+    /// Whether a typed render-library asset's display mesh, in a filter the
+    /// `GImposter` rule sets aside (RE-300), is read: the rendered content.
+    rendered_assets: bool,
     /// Whether the file is of Revit 2015 to 2022, whose saved graphics no
     /// export reads: only then are they meshed by
     /// [`native_saved_mesh::graphics_pre2023`] (RE-342).
     pre2023: bool,
+    /// The owners whose curve-only branches are to be sampled for site
+    /// model lines (#2424). None on every other read.
+    site_marking_ids: Option<&'a BTreeSet<u64>>,
     recovery: Option<SavedMeshRecovery>,
     control: &'a WalkerControl,
     /// Owners meshed so far, counted under a lock so the reports stay in
@@ -211,23 +271,14 @@ fn mesh_elements(
         // here, before `build` calls the progress callback.
         let mut meshes =
             native_saved_mesh::recovery::with_recovery(run.recovery, || match &r.graph {
-                Some(g) if run.pre2023 => native_saved_mesh::graphics_pre2023(
+                Some(g) => native_saved_mesh::graphics_impl(
                     g,
                     &resolver,
                     run.detail_level,
-                    run.include_hidden || run.include_filtered,
+                    run.include_hidden,
                     run.include_filtered,
-                ),
-                Some(g) if run.include_filtered => {
-                    native_saved_mesh::graphics_including_filtered(g, &resolver, run.detail_level)
-                }
-                Some(g) if run.include_hidden => {
-                    native_saved_mesh::graphics_including_hidden(g, &resolver, run.detail_level)
-                }
-                Some(g) => native_saved_mesh::graphics_with_resolver_at_detail(
-                    g,
-                    &resolver,
-                    run.detail_level,
+                    run.rendered_assets,
+                    run.pre2023,
                 ),
                 None => GraphicsMeshes::default(),
             });
@@ -261,6 +312,17 @@ fn mesh_elements(
                 );
             }
         }
+        let site_markings = match (run.site_marking_ids, &r.graph) {
+            (Some(ids), Some(graph)) if ids.contains(&id) => {
+                crate::native_graphics_traversal::site_markings(
+                    graph,
+                    &resolver,
+                    run.detail_level,
+                    run.pre2023,
+                )
+            }
+            _ => Vec::new(),
+        };
         let refs: BTreeSet<_> = meshes
             .primitives
             .iter()
@@ -282,6 +344,7 @@ fn mesh_elements(
             referenced_graph_sources,
             status: saved_element_status(&meshes).into(),
             meshes,
+            site_markings,
         })
     };
     let build = |id: u64| -> Result<SavedElement> {
@@ -364,25 +427,20 @@ pub fn extract_at_detail_with_control(
 ) -> Result<SavedScene> {
     extract_impl(file, options, detail_level, control, false, false)
 }
-fn extract_impl(
+/// The graphics of the elements read, by ElementId, with those of every symbol one of them is
+/// drawn by, and of the symbols that draw those.
+struct Graphics {
+    records: BTreeMap<u64, Record>,
+    /// The elements asked for.
+    roots: BTreeSet<u64>,
+    summaries: Vec<Summary>,
+}
+/// The [`Graphics`] of the elements `opts` selects, whose channel and fields the caller sets.
+fn read_graphics(
     file: &mut RevitFile,
-    options: &Options,
-    detail_level: i64,
+    mut opts: Options,
     control: &WalkerControl,
-    include_hidden: bool,
-    include_filtered: bool,
-) -> Result<SavedScene> {
-    ensure!(
-        (1..=3).contains(&detail_level),
-        "detail level must be 1, 2 or 3"
-    );
-    control.check()?;
-    control.report(Stage::SavedGraphics, 0, None);
-    let mut opts = options.clone();
-    opts.channels = BTreeSet::from([103]);
-    // Each element's `source` below carries its record's body digest.
-    opts.record_extras = true;
-    opts.graph_fields = Some(saved_graphics_fields);
+) -> Result<Graphics> {
     let mut records = BTreeMap::<u64, Record>::new();
     let first = native_document::extract_graphs(file, &opts, |r| {
         ensure!(
@@ -418,6 +476,110 @@ fn extract_impl(
             Ok(())
         })?);
     }
+    Ok(Graphics {
+        records,
+        roots,
+        summaries,
+    })
+}
+/// The fields of a graphics record that say which solids it draws and what in: those
+/// `native_graphics_traversal` reads, and a face's or a mesh's material and whether the face
+/// has a boundary. No point or curve is among them.
+const SOLID_FIELDS: &[&str] = &[
+    "m_3x3",
+    "m_GInfo",
+    "m_GRepId",
+    "m_Trf",
+    "m_bHasScale",
+    "m_bIsNestedDetailFamily",
+    "m_cda",
+    "m_comp",
+    "m_dir",
+    "m_eAssetType",
+    "m_elementId",
+    "m_flags",
+    "m_forbiddenTarget",
+    "m_id",
+    "m_instanceInfo",
+    "m_materialID",
+    "m_negateDirCondition",
+    "m_oAsset",
+    "m_oConditions",
+    "m_oEmbeddedSymbolGRep",
+    "m_or",
+    "m_other",
+    "m_pDoc",
+    "m_pEdges",
+    "m_pFaces",
+    "m_pFacetedTopology",
+    "m_pFirstLoop",
+    "m_pSurf",
+    "m_param",
+    "m_renderStyleId",
+    "m_resolveSymInView",
+    "m_sName",
+    "m_subNodes",
+    "m_symbolId",
+    "m_tag",
+    "m_targets",
+    "m_value",
+];
+/// The most field values one graph may hold (#2373): fewer in a 32-bit build, such as the
+/// browser's, whose memory ends at 4 GiB.
+pub(crate) const GRAPH_VALUES: usize = if cfg!(target_pointer_width = "32") {
+    1_000_000
+} else {
+    8_000_000
+};
+/// The graphics of `elements`, by ElementId, and those of the symbols that draw them. With
+/// `whole` everything meshing reads, otherwise [`SOLID_FIELDS`] alone.
+pub(crate) fn graphics_of(
+    file: &mut RevitFile,
+    elements: BTreeSet<u64>,
+    whole: bool,
+) -> Result<BTreeMap<u64, Record>> {
+    // No ids would select every record.
+    ensure!(!elements.is_empty(), "no elements to read the graphics of");
+    let fields: native_document::GraphFields = if whole {
+        graphics_fields(false, false)
+    } else {
+        |_| Some(SOLID_FIELDS)
+    };
+    let opts = Options {
+        selected_ids: elements,
+        channels: BTreeSet::from([103]),
+        graph_fields: Some(fields),
+        max_graph_values: GRAPH_VALUES,
+        max_graph_objects: 1_000_000,
+        releases: native_document::NATIVE_RELEASES,
+        ..Options::default()
+    };
+    Ok(read_graphics(file, opts, &WalkerControl::default())?.records)
+}
+fn extract_impl(
+    file: &mut RevitFile,
+    options: &Options,
+    detail_level: i64,
+    control: &WalkerControl,
+    include_hidden: bool,
+    include_filtered: bool,
+) -> Result<SavedScene> {
+    ensure!(
+        (1..=3).contains(&detail_level),
+        "detail level must be 1, 2 or 3"
+    );
+    control.check()?;
+    control.report(Stage::SavedGraphics, 0, None);
+    let mut opts = options.clone();
+    opts.channels = BTreeSet::from([103]);
+    // Each element's `source` below carries its record's body digest.
+    opts.record_extras = true;
+    opts.graph_fields = Some(graphics_fields(false, false));
+    let Graphics {
+        records,
+        roots,
+        summaries,
+    } = read_graphics(file, opts, control)?;
     control.check()?;
     control.report(Stage::SavedGraphics, 1, Some(1));
     let roots: Vec<u64> = roots.into_iter().collect();
@@ -428,7 +590,9 @@ fn extract_impl(
         detail_level,
         include_hidden,
         include_filtered,
+        rendered_assets: false,
         pre2023: file.layout_release()? < 2023,
+        site_marking_ids: None,
         recovery: None,
         control,
         done: &done,
@@ -626,15 +790,51 @@ pub fn extract_in_batches_with_control(
     control: &WalkerControl,
     visit: impl FnMut(SavedElement) -> Result<()>,
 ) -> Result<()> {
-    extract_in_batches_with_recovery(file, options, detail_level, control, None, visit)
+    extract_in_batches_with_recovery(
+        file,
+        options,
+        detail_level,
+        control,
+        None,
+        BatchPass::default(),
+        visit,
+    )
 }
 
+/// [`extract_in_batches_with_control`] with the rendered-asset reading on
+/// ([`crate::native_graphics_traversal::select_rendered_assets_with_resolver_at_detail`]),
+/// as the rendered-content pass of the Saved mesh export reads its candidates.
+pub fn extract_rendered_assets_with_control(
+    file: &mut RevitFile,
+    options: &Options,
+    detail_level: i64,
+    control: &WalkerControl,
+    visit: impl FnMut(SavedElement) -> Result<()>,
+) -> Result<()> {
+    extract_in_batches_with_recovery(
+        file,
+        options,
+        detail_level,
+        control,
+        None,
+        BatchPass {
+            rendered_assets: true,
+            ..BatchPass::default()
+        },
+        visit,
+    )
+}
+
+/// [`extract_in_batches_with_control`] under a recovery request, and with a
+/// typed render-library asset's display mesh read when `pass` says
+/// ([`native_saved_mesh::graphics_impl`]).
 pub(crate) fn extract_in_batches_with_recovery(
     file: &mut RevitFile,
     options: &Options,
     detail_level: i64,
     control: &WalkerControl,
     recovery: Option<SavedMeshRecovery>,
+    pass: BatchPass<'_>,
     mut visit: impl FnMut(SavedElement) -> Result<()>,
 ) -> Result<()> {
     ensure!(
@@ -646,7 +846,8 @@ pub(crate) fn extract_in_batches_with_recovery(
     let mut opts = options.clone();
     opts.channels = BTreeSet::from([103]);
     opts.record_extras = true;
-    opts.graph_fields = Some(saved_graphics_fields);
+    let site_lines = pass.site_marking_ids.is_some_and(|ids| !ids.is_empty());
+    opts.graph_fields = Some(graphics_fields(pass.rendered_assets, site_lines));
     // The pass walks the partitions once for each batch it reads. It inflates
     // them as it walks and the handle keeps no copy of them, which at this
     // stage was 36% to 43% of the largest files' peak resident memory (#1694).
@@ -737,7 +938,9 @@ pub(crate) fn extract_in_batches_with_recovery(
         detail_level,
         include_hidden: false,
         include_filtered: false,
+        rendered_assets: pass.rendered_assets,
         pre2023: file.layout_release()? < 2023,
+        site_marking_ids: pass.site_marking_ids,
         recovery,
         control,
         done: &done,

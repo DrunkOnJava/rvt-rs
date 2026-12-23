@@ -38,7 +38,10 @@ pub struct Options {
     pub selected_classes: BTreeSet<String>,
     pub channels: BTreeSet<u64>,
     pub max_group_bytes: usize,
+    /// The most values a record's graph may hold. Left at [`DEFAULT_GRAPH_VALUES`] it is more
+    /// for a longer record.
     pub max_graph_values: usize,
+    /// The most objects, as [`Self::max_graph_values`] is.
     pub max_graph_objects: usize,
     /// When set, only records of these classes are decoded as graphs; every
     /// other selected record is emitted with its Element base prefix alone
@@ -146,6 +149,24 @@ pub struct Options {
 /// group's bytes.
 pub const DEFAULT_MAX_GROUP_BYTES: usize = 256 * 1024 * 1024;
 
+/// The default [`Options::max_graph_values`] and [`Options::max_graph_objects`].
+pub const DEFAULT_GRAPH_VALUES: usize = 100_000;
+
+/// The most values, and the most objects, of one record under the default budget (RE-561).
+const LARGE_GRAPH_VALUES: usize = 1_000_000;
+
+/// The value or object budget of a record of `bytes` bytes. One that a reader sets is kept. The
+/// default grows with the record, by one for each byte, so that a record is read whole whose
+/// history of cuts is long (RE-561), while a short one made of empty containers can't take a
+/// reader further than before.
+fn graph_budget(requested: usize, bytes: usize) -> usize {
+    if requested == DEFAULT_GRAPH_VALUES {
+        requested.max(bytes.min(LARGE_GRAPH_VALUES))
+    } else {
+        requested
+    }
+}
+
 /// The group budget a read of `file` takes for `requested`. The default
 /// follows the file's inflate limit, so `--large-model`, which raises the
 /// limit, raises the budget with it: a group is part of a partition the read
@@ -211,8 +232,8 @@ impl Default for Options {
             selected_classes: BTreeSet::new(),
             channels: BTreeSet::from([102]),
             max_group_bytes: DEFAULT_MAX_GROUP_BYTES,
-            max_graph_values: 100_000,
-            max_graph_objects: 100_000,
+            max_graph_values: DEFAULT_GRAPH_VALUES,
+            max_graph_objects: DEFAULT_GRAPH_VALUES,
             graph_classes: None,
             releases: 2023..=2027,
             definition_filter: None,
@@ -1501,8 +1522,8 @@ fn extract_records(
                         continue;
                     }
                     let limits = native_parameters::GraphLimits {
-                        max_values: options.max_graph_values,
-                        max_objects: options.max_graph_objects,
+                        max_values: graph_budget(options.max_graph_values, body.len()),
+                        max_objects: graph_budget(options.max_graph_objects, body.len()),
                         ..Default::default()
                     };
                     let projected = options

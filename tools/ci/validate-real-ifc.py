@@ -31,6 +31,7 @@ STEP_TO_IFCOPENSHELL = {
     "IFCDOOR": "IfcDoor",
     "IFCELECTRICAPPLIANCE": "IfcElectricAppliance",
     "IFCFLOWCONTROLLER": "IfcFlowController",
+    "IFCFLOWTERMINAL": "IfcFlowTerminal",
     "IFCFOOTING": "IfcFooting",
     "IFCFURNITURE": "IfcFurniture",
     "IFCGRID": "IfcGrid",

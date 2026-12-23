@@ -56,6 +56,7 @@
 //! one whose mesh starts at its base.
 
 use super::IfcModel;
+use super::body_geometry::{extrusion_rings, signed_area};
 use super::entities::{
     BrepTriangle, IfcEntity, ProfileDef, Property, PropertySet, PropertyValue, SolidShape,
 };
@@ -63,14 +64,15 @@ use super::export_content::{
     BEAM_AXIS_BODY_SOURCE, BEAM_BOX_BODY_SOURCE, INSTANCE_ORIENTED_BODY_SOURCE,
     INSTANCE_TURNED_BODY_SOURCE, RECORD_BBOX_BODY_SOURCE, SAVED_MESH_ELEMENT_ID_SHARED,
     SAVED_MESH_NO_GRAPHICS, SAVED_MESH_NO_MESH, SAVED_MESH_NO_TRIANGLES,
-    SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_OFFERED_PREFIX, SAVED_MESH_PARTIAL_PREFIX,
-    SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY, SPACE_OUTLINE_SAVED_MESH,
-    SPACE_OUTLINE_SOURCE_PROPERTY, WALL_BASE_REFUSAL_PROPERTY, WALL_BASE_SOURCE_PROPERTY,
-    WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY, WALL_END_REFUSAL_PROPERTY,
-    WALL_END_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY, WALL_PROFILE_CUT_PROPERTY,
-    WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY, WALL_PROFILE_TOP_PROPERTY,
-    WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE, WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE,
-    WALL_TOP_STUB_PROPERTY,
+    SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_CLOSED, SAVED_MESH_NOT_OFFERED_PREFIX,
+    SAVED_MESH_PARTIAL_PREFIX, SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY,
+    SPACE_OUTLINE_SAVED_MESH, SPACE_OUTLINE_SOURCE_PROPERTY, SPACE_OUTLINE_STORED_SOLID,
+    SPACE_OUTLINE_STORED_SOLID_EDGES, SPACE_OUTLINE_STORED_SOLID_FACES, WALL_BASE_REFUSAL_PROPERTY,
+    WALL_BASE_SOURCE_PROPERTY, WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY,
+    WALL_END_REFUSAL_PROPERTY, WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
+    WALL_PROFILE_CHECK_PROPERTY, WALL_PROFILE_CUT_PROPERTY, WALL_PROFILE_REFUSAL_PROPERTY,
+    WALL_PROFILE_SOURCE_PROPERTY, WALL_PROFILE_TOP_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
+    WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE, WALL_TOP_STUB_PROPERTY,
 };
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
 use super::mesh_volume::{
@@ -82,7 +84,7 @@ use super::mesh_wall_ends::{self, WallMesh, WallPrism};
 use super::mesh_wall_quantities::{
     OpeningBox, WallFrame, WallMeshQuantities, wall_mesh_quantities,
 };
-use crate::native_saved_mesh::{GraphicsMeshes, Primitive};
+use crate::native_saved_mesh::{GraphicsMeshes, Primitive, parts};
 use crate::native_wall_cuts::WallCutKind;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
@@ -96,6 +98,12 @@ pub const SAVED_MESH_BODY_SOURCE: &str = "saved_graphics_mesh";
 /// rather than written. [`SAVED_MESH_REFUSAL_PROPERTY`] says why the mesh was
 /// not drawn.
 pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
+
+/// `BodySource` of a toposolid or a sub-division of one written with no body
+/// (RE-524), for the reason a railing is ([`RAILING_NO_BODY_SOURCE`]): on the
+/// BIM4LCA terrain files the box around the largest holds 2.5 times Revit's body of
+/// it, and the box around a thin sub-division up to 16,000 times.
+pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 
 /// The releases a one-layer wall takes its shape from its saved mesh on (RE-520):
 /// those it is measured on.
@@ -168,6 +176,10 @@ pub struct SavedMeshReport {
     /// Why the walls' native records were not read, where they were not: no
     /// wall that embeds a curtain wall is then drawn from its mesh.
     pub embed_error: Option<String>,
+    /// The elements, by index into the model's entities, whose saved graphics decode cleanly to
+    /// no surface and hold no rendered content (RE-557).
+    #[serde(skip)]
+    pub(crate) draw_nothing: BTreeSet<usize>,
 }
 
 /// Whether some face or branch of `meshes` did not decode (RE-224): on the
@@ -191,6 +203,63 @@ fn leaves_partial(diagnostic: &str, strict: bool) -> bool {
         || (!diagnostic
             .ends_with(crate::native_graphics_traversal::NESTED_DETAIL_FILTER_DIAGNOSTIC)
             && !diagnostic.ends_with(crate::native_graphics_traversal::VIEW_COMPONENT_DIAGNOSTIC))
+}
+
+/// The indices of those of `empties`, elements whose saved graphics came back with no surface,
+/// that hold no rendered content either (RE-557). The first reading keeps no field that tells a
+/// plant or a person of a render library, so these few are read again with the ones that do. An
+/// element that isn't read whole here draws something for all that is known, and so do all of
+/// them where the reading fails.
+fn without_rendered_content(
+    rf: &mut crate::RevitFile,
+    options: &crate::native_document::Options,
+    empties: BTreeMap<u64, usize>,
+    strict: bool,
+    recovery: Option<SavedMeshRecovery>,
+    control: &crate::control::WalkerControl,
+) -> anyhow::Result<BTreeSet<usize>> {
+    let mut found = BTreeSet::new();
+    if empties.is_empty() {
+        return Ok(found);
+    }
+    let options = crate::native_document::Options {
+        selected_ids: empties.keys().copied().collect(),
+        ..options.clone()
+    };
+    let pass = crate::native_saved_scene::extract_in_batches_with_recovery(
+        rf,
+        &options,
+        3,
+        // Each of these elements is counted already.
+        &control.without_progress(),
+        recovery,
+        crate::native_saved_scene::BatchPass {
+            rendered_assets: true,
+            site_marking_ids: None,
+        },
+        |element| {
+            let meshes = &element.meshes;
+            if meshes.primitives.is_empty()
+                && meshes.excluded_rendered_assets == 0
+                && !is_partial(meshes, strict)
+            {
+                found.extend(empties.get(&element.identity.element_id));
+            }
+            Ok(())
+        },
+    );
+    if let Err(error) = pass {
+        let cancelled = control.check().is_err()
+            || matches!(
+                error.downcast_ref::<crate::Error>(),
+                Some(crate::Error::Cancelled)
+            );
+        if cancelled {
+            return Err(error);
+        }
+        found.clear();
+    }
+    Ok(found)
 }
 
 /// Whether a wall's saved mesh failed to decode in a way that can leave out part
@@ -233,6 +302,52 @@ fn partial_refusal(meshes: &GraphicsMeshes, strict: bool) -> Option<String> {
             "{SAVED_MESH_PARTIAL_PREFIX}{}",
             kinds.into_iter().collect::<Vec<_>>().join("; ")
         )
+    })
+}
+
+/// The `SpaceOutlineSource`s whose plan area is Revit's (docs/rooms.md): a room drawn
+/// from its saved mesh for its ceiling alone keeps its own.
+const EXACT_SPACE_OUTLINES: [&str; 3] = [
+    SPACE_OUTLINE_STORED_SOLID,
+    SPACE_OUTLINE_STORED_SOLID_FACES,
+    SPACE_OUTLINE_STORED_SOLID_EDGES,
+];
+
+/// Why the room at `index` keeps the block its outline draws, `None` where its saved
+/// mesh stands for it (RE-529). An outline that is only approximate yields to a
+/// closed mesh alone: on the BIM4LCA office at permit an open one lacks the notch of
+/// a column that room 2302311's approximate outline has, as Revit's does.
+fn room_mesh_refusal(
+    model: &IfcModel,
+    index: usize,
+    meshes: &GraphicsMeshes,
+    strict: bool,
+) -> Option<String> {
+    if let Some(partial) = partial_refusal(meshes, strict) {
+        return Some(partial);
+    }
+    if meshes.primitives.is_empty() {
+        return Some(SAVED_MESH_NO_MESH.to_string());
+    }
+    let Some(IfcEntity::BuildingElement {
+        property_set: Some(set),
+        ..
+    }) = model.entities.get(index)
+    else {
+        return Some(SAVED_MESH_NO_MESH.to_string());
+    };
+    let (vertices, triangles) = local_mesh(&meshes.primitives, [0.0; 3], None);
+    let stands =
+        has_exact_outline(&set.properties) || closed_mesh_volume(&vertices, &triangles).is_some();
+    (!stands).then(|| SAVED_MESH_NOT_CLOSED.to_string())
+}
+
+/// Whether a space's outline is Revit's own ([`EXACT_SPACE_OUTLINES`]).
+fn has_exact_outline(properties: &[Property]) -> bool {
+    properties.iter().any(|property| {
+        property.name == SPACE_OUTLINE_SOURCE_PROPERTY
+            && matches!(&property.value, PropertyValue::Text(source)
+                if EXACT_SPACE_OUTLINES.contains(&source.as_str()))
     })
 }
 
@@ -306,6 +421,30 @@ pub fn note_not_offered(model: &mut IfcModel, why: &str) -> usize {
 /// storey, its stair and its properties; its `BodySource` becomes
 /// [`RAILING_NO_BODY_SOURCE`]. Returns how many railings lost their box.
 pub fn withhold_railing_boxes(model: &mut IfcModel) -> usize {
+    withhold_boxes(model, RAILING_NO_BODY_SOURCE, |ifc_type, _| {
+        ifc_type == "IFCRAILING"
+    })
+}
+
+/// RE-524: the same for a toposolid or a sub-division of one, whose record box
+/// would bury what stands on it ([`TOPOSOLID_NO_BODY_SOURCE`]).
+pub fn withhold_toposolid_boxes(rf: &crate::RevitFile, model: &mut IfcModel) -> usize {
+    let categories = rf.walked_builtin_categories();
+    withhold_boxes(model, TOPOSOLID_NO_BODY_SOURCE, |_, tag| {
+        tag.and_then(|tag| tag.parse::<u32>().ok())
+            .and_then(|id| categories.get(&id).copied().flatten())
+            == Some(crate::partition_element_records::OST_TOPOSOLID)
+    })
+}
+
+/// Take the body off every element `of` picks, by its entity and its `Tag`, that
+/// is still drawn as its record box, its `BodySource` becoming `source`. Returns
+/// how many lost their box.
+fn withhold_boxes(
+    model: &mut IfcModel,
+    source: &str,
+    of: impl Fn(&str, Option<&str>) -> bool,
+) -> usize {
     let mut withheld = 0;
     for entity in &mut model.entities {
         let IfcEntity::BuildingElement {
@@ -314,25 +453,26 @@ pub fn withhold_railing_boxes(model: &mut IfcModel) -> usize {
             solid_shape,
             representation_map_index,
             property_set: Some(set),
+            type_guid,
             ..
         } = entity
         else {
             continue;
         };
-        if ifc_type != "IFCRAILING" || (extrusion.is_none() && solid_shape.is_none()) {
+        if !of(ifc_type, type_guid.as_deref()) || (extrusion.is_none() && solid_shape.is_none()) {
             continue;
         }
-        let Some(source) = set
+        let Some(held) = set
             .properties
             .iter_mut()
             .find(|property| property.name == "BodySource")
         else {
             continue;
         };
-        if !matches!(&source.value, PropertyValue::Text(text) if text == RECORD_BBOX_BODY_SOURCE) {
+        if !matches!(&held.value, PropertyValue::Text(text) if text == RECORD_BBOX_BODY_SOURCE) {
             continue;
         }
-        source.value = PropertyValue::Text(RAILING_NO_BODY_SOURCE.into());
+        held.value = PropertyValue::Text(source.into());
         *extrusion = None;
         *solid_shape = None;
         *representation_map_index = None;
@@ -373,8 +513,8 @@ fn note_refusal(model: &mut IfcModel, index: usize, reason: String) {
 
 /// The vertices and triangles of `primitives`, in the frame of an element at
 /// `origin` turned `rotation_radians`, feet.
-fn local_mesh(
-    primitives: &[Primitive],
+fn local_mesh<'a>(
+    primitives: impl IntoIterator<Item = &'a Primitive>,
     origin: [f64; 3],
     rotation_radians: Option<f64>,
 ) -> (Vec<[f64; 3]>, Vec<BrepTriangle>) {
@@ -400,8 +540,51 @@ fn local_mesh(
 
 /// Releases on which a saved part's render style is read as a material's
 /// ElementId (#2112): 2024, the release of the BIM4LCA files that measured it
-/// (42,020 of the office's 42,068 door, window and light parts).
-const PART_STYLE_REVIT_VERSIONS: &[u32] = &[2024];
+/// (42,020 of the office's 42,068 door, window and light parts), and 2019 and
+/// 2020 (RE-546), where it names a `MaterialElem` on 680,387 of 1,044,470 parts
+/// of one file and 24,208 of 98,554 of another.
+const PART_STYLE_REVIT_VERSIONS: &[u32] = &[2019, 2020, 2024];
+
+/// Releases on which every part of a saved body is drawn in the material its
+/// face's render style names (#2426 option 2), and the element is of any kind:
+/// 2019 and 2020, where the style names are Revit's own material names
+/// (RE-546: same set on 99.2% of the elements Revit's export has a mesh for on
+/// 2019 after #2439, and 99.1% before it on 2020). 2024 keeps RE-500's rule:
+/// there Revit's own export gives a door's opaque parts materials other than the
+/// ones their faces name, so only a see-through part takes its style's material.
+const PART_FACE_MATERIAL_REVIT_VERSIONS: &[u32] = &[2019, 2020];
+
+/// What the Saved mesh pass reads beyond what the export measured against
+/// Revit's own. The default is the export as it is, byte for byte; a switch
+/// is off until a front end asks for it, so a consumer that wants more opts
+/// in without changing the others' output. Available with
+/// `unstable-research` on [`crate::ifc::ExportOptions`] and
+/// [`attach_scoped_with_limits_recovery_fidelity_and_control`], until it has
+/// been measured with its switch on.
+#[cfg(feature = "unstable-research")]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SavedMeshFidelity {
+    /// Read again, at detail 3 with the rendered-asset reading on
+    /// ([`crate::native_graphics_traversal::select_rendered_assets_with_resolver_at_detail`]),
+    /// the Planting and Entourage elements whose detail-3 graphics draw
+    /// nothing and decoded whole: a tree's, a shrub's or a person's display
+    /// mesh sits beside its `GImposter` in a filter RE-300 sets aside as a
+    /// light source's. A body the ordinary pass draws is never read again.
+    /// `RVT_RESEARCH_RENDERED_ASSETS=1` sets it on an export.
+    pub rendered_content: bool,
+}
+
+#[cfg(feature = "unstable-research")]
+impl SavedMeshFidelity {
+    /// The settings a viewer asks for: [`Self::rendered_content`].
+    #[must_use]
+    pub fn viewer() -> Self {
+        Self {
+            rendered_content: true,
+        }
+    }
+}
 
 /// Each material's index in the model's materials, by its ElementId, where the
 /// model holds a material of that name whose colour it read (#2112), as the glTF
@@ -418,8 +601,16 @@ fn part_style_materials(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap
         return BTreeMap::new();
     };
     let declared = crate::elem_table::declared_ids(&records);
-    let Ok(names) = crate::partition_materials::scan_material_names(rf, release, &declared) else {
-        return BTreeMap::new();
+    // The 2024-onward layouts the frame scan reads are not 2019's or 2020's:
+    // there a render style is a 32-bit material record (RE-546).
+    let names = if release < 2024 {
+        crate::partition_materials::scan_materials_32(rf, release, &declared).1
+    } else {
+        let Ok(names) = crate::partition_materials::scan_material_names(rf, release, &declared)
+        else {
+            return BTreeMap::new();
+        };
+        names
     };
     let by_name: BTreeMap<&str, usize> = model
         .materials
@@ -434,11 +625,15 @@ fn part_style_materials(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap
         .collect()
 }
 
-/// The runs of a body's triangles part by part, as [`local_mesh`] lays them
-/// out, a see-through part's run naming its material; `None` unless at least
-/// one part is see-through and at least one is not, where one alpha for the
-/// whole body would draw it all glass or none. An opaque part names no
-/// material and keeps the element's: on the BIM4LCA files a door's opaque
+/// The runs of a body's triangles part by part, as [`local_mesh`] lays out its
+/// [`parts`], each part's run naming the material its face's render style names;
+/// `None` where no part names one, and the body keeps one material as before.
+///
+/// With `every_part` (RE-555, 2019 and 2020) every part whose style names a
+/// material takes it, of any kind of element. Otherwise only a body with both
+/// a see-through and an opaque part is drawn in parts, where one alpha for the
+/// whole body would draw it all glass or none: then an opaque part names no
+/// material and keeps the element's, since on the BIM4LCA files a door's opaque
 /// parts name materials Revit's own export does not style that door with
 /// (steel on 66 of the office's doors, pine on 11 of the housing's windows),
 /// while every see-through part's name is one it does (RE-500, row 6).
@@ -446,9 +641,9 @@ fn part_material_runs(
     primitives: &[Primitive],
     styles: &BTreeMap<i64, usize>,
     materials: &[super::MaterialInfo],
+    every_part: bool,
 ) -> Option<Vec<super::PartRun>> {
-    let runs: Vec<super::PartRun> = primitives
-        .iter()
+    let runs: Vec<super::PartRun> = parts(primitives)
         .map(|primitive| {
             let count = primitive
                 .triangles
@@ -462,6 +657,14 @@ fn part_material_runs(
         })
         .filter(|run| run.triangles > 0)
         .collect();
+    if every_part {
+        // #2426 option 2: a part whose style names a material takes it. An
+        // element whose styles name none keeps one material, as before.
+        return runs
+            .iter()
+            .any(|run| run.material_index.is_some())
+            .then_some(runs);
+    }
     // See-through as the glTF writer draws it: an alpha below 1 in f32, so that a
     // transparency of 2.35e-38 (the "Render Material" ones) is opaque.
     let clear = |run: &super::PartRun| {
@@ -533,7 +736,7 @@ pub struct SavedMeshLimits {
 impl Default for SavedMeshLimits {
     fn default() -> Self {
         Self {
-            max_graph_values: NonZeroUsize::new(1_000_000).unwrap(),
+            max_graph_values: NonZeroUsize::new(crate::native_saved_scene::GRAPH_VALUES).unwrap(),
         }
     }
 }
@@ -586,7 +789,41 @@ pub fn attach_scoped_with_limits_and_control(
     limits: SavedMeshLimits,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
-    attach_impl(rf, model, scope, limits, None, control)
+    attach_impl(
+        rf,
+        model,
+        scope,
+        limits,
+        None,
+        AttachSwitches::default(),
+        control,
+    )
+}
+
+/// The export's attach ([`crate::ifc::run_export_with_limits_and_control`]):
+/// [`attach_scoped_with_limits_and_control`] with the rendered-content pass on
+/// where its options ask for it.
+pub(crate) fn attach_for_export(
+    rf: &mut crate::RevitFile,
+    model: &mut IfcModel,
+    scope: SavedMeshScope,
+    limits: SavedMeshLimits,
+    rendered_content: bool,
+    site_lines: bool,
+    control: &crate::control::WalkerControl,
+) -> anyhow::Result<SavedMeshReport> {
+    attach_impl(
+        rf,
+        model,
+        scope,
+        limits,
+        None,
+        AttachSwitches {
+            rendered_content,
+            site_lines,
+        },
+        control,
+    )
 }
 
 /// Attach Saved meshes with an explicit experimental recovery policy.
@@ -607,7 +844,50 @@ pub fn attach_scoped_with_limits_recovery_and_control(
     recovery: SavedMeshRecovery,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
-    attach_impl(rf, model, scope, limits, Some(recovery), control)
+    attach_impl(
+        rf,
+        model,
+        scope,
+        limits,
+        Some(recovery),
+        AttachSwitches::default(),
+        control,
+    )
+}
+
+/// [`attach_scoped_with_limits_recovery_and_control`] with the switches of
+/// [`SavedMeshFidelity`] as well: the one entry point that takes both, with
+/// the caller's limits and control. Available with `unstable-research`.
+#[cfg(feature = "unstable-research")]
+pub fn attach_scoped_with_limits_recovery_fidelity_and_control(
+    rf: &mut crate::RevitFile,
+    model: &mut IfcModel,
+    scope: SavedMeshScope,
+    limits: SavedMeshLimits,
+    recovery: SavedMeshRecovery,
+    fidelity: &SavedMeshFidelity,
+    control: &crate::control::WalkerControl,
+) -> anyhow::Result<SavedMeshReport> {
+    attach_impl(
+        rf,
+        model,
+        scope,
+        limits,
+        Some(recovery),
+        AttachSwitches {
+            rendered_content: fidelity.rendered_content,
+            site_lines: false,
+        },
+        control,
+    )
+}
+
+/// The two opt-in passes a Saved-meshes attach can carry: the rendered-asset
+/// reading (RE-300) and the site model lines (#2424).
+#[derive(Clone, Copy, Default)]
+struct AttachSwitches {
+    rendered_content: bool,
+    site_lines: bool,
 }
 
 fn attach_impl(
@@ -616,8 +896,17 @@ fn attach_impl(
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
     recovery: Option<SavedMeshRecovery>,
+    switches: AttachSwitches,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
+    let AttachSwitches {
+        rendered_content,
+        site_lines,
+    } = switches;
+    // `RVT_RESEARCH_RENDERED_ASSETS=1` turns the rendered-content pass on in
+    // any attach, as Measure can set no option.
+    let rendered_content =
+        rendered_content || crate::native_saved_mesh::recovery::rendered_assets_requested();
     let mut report = SavedMeshReport::default();
     // #1158: `SavedMeshScope::All` (`rvt-ifc --saved-meshes`) names every
     // release. The native reader is measured on 2015 to 2027 (RE-342); on a
@@ -714,6 +1003,32 @@ fn attach_impl(
             walls.entry(id).or_default().push(index);
         }
     }
+    // RE-529: the rooms under a ceiling that steps or slopes, which their outline
+    // draws straight up to its highest point, and those whose outline is approximate.
+    let uneven = rf.uneven_rooms().unwrap_or_default();
+    let mut rooms: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    for (index, entity) in model.entities.iter().enumerate() {
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            type_guid: Some(tag),
+            location_feet: Some(_),
+            property_set: Some(set),
+            ..
+        } = entity
+        else {
+            continue;
+        };
+        if ifc_type != "IFCSPACE"
+            || wholes.contains(&index)
+            || !scope.includes(ifc_type)
+            || is_replaceable_box(ifc_type, &set.properties)
+        {
+            continue;
+        }
+        if let Some(id) = tag.parse::<u32>().ok().filter(|id| uneven.contains(id)) {
+            rooms.entry(u64::from(id)).or_default().push(index);
+        }
+    }
     // RE-423: the beams drawn along their location line, whose base quantities
     // their saved mesh gives, whether or not the beam's own body is drawn from
     // it: that body is the extrusion of a resolved section and stays so, as a
@@ -801,6 +1116,7 @@ fn attach_impl(
     if by_id.is_empty()
         && hosts.is_empty()
         && walls.is_empty()
+        && rooms.is_empty()
         && beam_lines.is_empty()
         && column_rectangles.is_empty()
         && ceilings.is_empty()
@@ -816,6 +1132,7 @@ fn attach_impl(
             .keys()
             .chain(hosts.keys())
             .chain(walls.keys())
+            .chain(rooms.keys())
             .chain(beam_lines.keys())
             .chain(column_rectangles.keys())
             .chain(ceilings.keys())
@@ -854,19 +1171,24 @@ fn attach_impl(
     // #1801: the height of each column's mesh, whatever its faces.
     let mut column_heights: Vec<(usize, f64)> = Vec::new();
     // RE-388: what the mesh of each wall gives of its quantities.
-    let mut wall_quantities: Vec<(usize, WallMeshQuantities)> = Vec::new();
+    let mut wall_quantities: Vec<(usize, WallMeshQuantities, Option<usize>)> = Vec::new();
     // RE-520: where the mesh of each one-layer wall stands it, and the walls an
     // opening is written in.
     let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
-    let opened_walls = opened_hosts(model);
+    let opened_walls = opened_hosts(&model.entities);
     // The height of the box of each wall drawn from its mesh, which its
     // quantities are still held to.
     let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
     let release = rf.basic_file_info().map_or(0, |info| info.version);
-    let one_layer_walls = rf
-        .one_layer_walls()
+    let layer_counts = rf
+        .wall_layer_counts()
         .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
         .unwrap_or_default();
+    // RE-554: the one-layer walls that hold curtain walls alone and lack the opening of
+    // one of them. Their mesh has every cut, so where it becomes the wall's body the
+    // openings written for the others go.
+    let cuts_left_out = rf.walls_with_cuts_left_out().unwrap_or_default();
+    let mut openings_in_mesh: BTreeSet<usize> = BTreeSet::new();
     let through_left_out = THROUGH_CUT_LEFT_OUT_REVIT_VERSIONS.contains(&release);
     // #1046: what a wall's mesh needs besides itself to be read as a vertical
     // prism less the openings rvt-rs cuts in it, the wall's own axes and the
@@ -887,6 +1209,504 @@ fn attach_impl(
     let style_materials = part_style_materials(rf, model);
     let part_material_info = model.materials.clone();
     let mut part_runs: Vec<(usize, Vec<super::PartRun>)> = Vec::new();
+    // The Planting and Entourage candidates (rendered content: trees, shrubs,
+    // people) whose detail-3 graphics draw nothing and decoded whole, read
+    // again with the rendered-asset reading on when `rendered_content` asks
+    // for them. On Snowdon Towers Architectural 2026 all 127 have no detail-3
+    // primitive: their display mesh sits beside a `GImposter` (RE-300). A
+    // partial one keeps its own refusal (a graph budget's, say).
+    let rendered_retry = std::cell::RefCell::new(BTreeSet::<u64>::new());
+    // RE-557: the elements whose saved graphics came back with no surface, by ElementId.
+    let mut empties: BTreeMap<u64, usize> = BTreeMap::new();
+    // #2424: the site model lines of OST_SITE elements, kept only when the
+    // export asks for its FootPrint representation.
+    let site_marking_ids: BTreeSet<u64> = if site_lines {
+        by_id
+            .keys()
+            .copied()
+            .filter(|id| {
+                u32::try_from(*id)
+                    .ok()
+                    .and_then(|id| categories.get(&id).copied().flatten())
+                    == Some(crate::research::partition_element_records::OST_SITE)
+            })
+            .collect()
+    } else {
+        BTreeSet::new()
+    };
+    let mut site_line_paths: super::site_footprints::SiteLinePaths = BTreeMap::new();
+    let mut remaining_points: usize = 500_000;
+    // One element's placement, shared by the ordinary pass and the
+    // rendered-content pass (`rendered`), so an element the second draws is
+    // drawn exactly as any other.
+    let mut place = |element: crate::native_saved_scene::SavedElement,
+                     rendered: bool|
+     -> anyhow::Result<()> {
+        if by_id.contains_key(&element.identity.element_id)
+            || rooms.contains_key(&element.identity.element_id)
+        {
+            seen.insert(element.identity.element_id);
+        }
+        let category = u32::try_from(element.identity.element_id)
+            .ok()
+            .and_then(|id| categories.get(&id).copied().flatten());
+        if !rendered
+            && rendered_content
+            && element.meshes.primitives.is_empty()
+            && !is_partial(&element.meshes, strict)
+            && by_id.contains_key(&element.identity.element_id)
+            && !hosts.contains_key(&element.identity.element_id)
+            && matches!(
+                category,
+                Some(
+                    crate::partition_element_records::OST_PLANTING
+                        | crate::partition_element_records::OST_ENTOURAGE
+                )
+            )
+        {
+            // No refusal noted yet: the rendered-content pass notes its own.
+            rendered_retry
+                .borrow_mut()
+                .insert(element.identity.element_id);
+            return Ok(());
+        }
+        if element.meshes.has_collapsed_ruled_profile
+            && category != Some(crate::partition_element_records::OST_DUCT_FITTING)
+        {
+            // Preserve an existing decoder refusal for a body already partial.
+            // Complete bodies outside the measured category keep their boxes;
+            // their meshes must not supply quantities or raised wall bodies either.
+            let reason = partial_refusal(&element.meshes, strict)
+                .unwrap_or_else(|| COLLAPSED_RULED_CATEGORY_REFUSAL.into());
+            if let Some(indices) = by_id.get(&element.identity.element_id) {
+                report.partial += indices.len();
+                refusals.extend(indices.iter().map(|index| (*index, reason.clone())));
+            }
+            if let Some(&index) = hosts.get(&element.identity.element_id) {
+                report.embed_partial += 1;
+                refusals.push((index, reason));
+            }
+            return Ok(());
+        }
+        let mut mesh_body: Option<[usize; 1]> = None;
+        if let Some([index]) = walls.get(&element.identity.element_id).map(Vec::as_slice) {
+            let id = u32::try_from(element.identity.element_id).ok();
+            let layers = id.and_then(|id| layer_counts.get(&id).copied());
+            let one_layer = layers == Some(1);
+            let from_mesh = one_layer && id.is_some_and(|id| cuts_left_out.contains(&id));
+            let held = wall_openings.get(index);
+            let frame = held.map_or(WallFrame { turn: 0.0 }, |held| held.frame);
+            let boxes: &[OpeningBox] = held
+                .filter(|_| !from_mesh)
+                .map_or(&[], |held| held.boxes.as_slice());
+            // A mesh that decoded only in part can still hold one closed
+            // solid (another of its solids is what failed), and its
+            // quantities would be that solid's alone: refused, as a
+            // beam's and a column's are (#1947), unless all that failed is
+            // a view-resolved instance (#2020).
+            if !wall_mesh_partial(&element.meshes, strict) {
+                let primitives = &element.meshes.primitives;
+                let based = !no_base_join.contains(&element.identity.element_id);
+                if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
+                    wall_quantities.push((*index, found, layers));
+                }
+                let opened = opened_walls.contains(index) && !from_mesh;
+                let read = one_layer
+                    .then(|| {
+                        mesh_wall_ends::read(model, *index, primitives, opened, through_left_out)
+                    })
+                    .flatten();
+                match read {
+                    Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
+                    // A view-resolved instance leaves the wall's own solid
+                    // whole (#2020), and `read` asks for one closed piece. A
+                    // wall that embeds a curtain wall has its opening written,
+                    // and is never this, unless that one is left out (RE-554).
+                    Some(WallMesh::Other) => {
+                        report.candidates += 1;
+                        if let Some(height) = wall_body_height(model, *index) {
+                            box_heights.insert(*index, height);
+                        }
+                        mesh_body = Some([*index]);
+                        if from_mesh {
+                            openings_in_mesh.insert(*index);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if let Some([index]) = beam_lines
+            .get(&element.identity.element_id)
+            .map(Vec::as_slice)
+        {
+            let whole = partial_refusal(&element.meshes, strict).is_none();
+            // #2158: a body many times the beam's own mesh across its line
+            // is a record box that holds more than the beam: drawn from its
+            // mesh, as a box is.
+            let hollow =
+                whole && box_holds_hollow_mesh(&model.entities[*index], &element.meshes.primitives);
+            // A beam whose saved graphics hold no surface (a family of
+            // void forms only, which cuts its hosts and which Revit does
+            // not draw) keeps its body here, and says so. The export leaves
+            // it out (RE-557).
+            if whole && element.meshes.primitives.is_empty() {
+                empties.insert(element.identity.element_id, *index);
+                refusals.push((*index, SAVED_MESH_NO_MESH.to_string()));
+            }
+            if whole
+                && (box_section_holds_more(&model.entities[*index], &element.meshes.primitives)
+                    || hollow)
+            {
+                report.candidates += 1;
+                mesh_body = Some([*index]);
+            } else if whole {
+                let primitives = &element.meshes.primitives;
+                let read = mesh_beam_ends::read(&model.entities[*index], primitives);
+                if read == Some(BeamMesh::Other) {
+                    report.candidates += 1;
+                    mesh_body = Some([*index]);
+                } else if let Some(found) = beam_mesh_quantities(primitives) {
+                    beams.push((*index, found));
+                }
+                if let Some(BeamMesh::Ends(shifts)) = read {
+                    beam_ends.push((*index, shifts));
+                }
+            }
+        }
+        // #1710: a column whose mesh is a vertical prism of another section
+        // than its type's rectangle is drawn from its mesh, as a box is.
+        if let Some([index]) = column_rectangles
+            .get(&element.identity.element_id)
+            .map(Vec::as_slice)
+        {
+            let found = partial_refusal(&element.meshes, strict)
+                .is_none()
+                .then(|| column_mesh_quantities(&element.meshes.primitives))
+                .flatten();
+            if let Some(found) = found {
+                if section_not_rectangle(&model.entities[*index], found.cross_section_area) {
+                    report.candidates += 1;
+                    mesh_body = Some([*index]);
+                } else {
+                    columns.push((*index, found));
+                }
+            }
+        }
+        if let Some(&index) = ceilings
+            .get(&element.identity.element_id)
+            .and_then(|indices| indices.first())
+        {
+            let primitives = &element.meshes.primitives;
+            let found = partial_refusal(&element.meshes, strict)
+                .is_none()
+                .then(|| {
+                    one_piece_face_area(primitives).or_else(|| first_piece_face_area(primitives))
+                })
+                .flatten();
+            if let Some(area) = found {
+                covering_areas.push((index, area));
+            }
+        }
+        if let Some([index]) = instances
+            .get(&element.identity.element_id)
+            .map(Vec::as_slice)
+        {
+            let found = (partial_refusal(&element.meshes, strict).is_none()
+                && one_part(&element.meshes.primitives))
+            .then(|| one_piece_face_area(&element.meshes.primitives))
+            .flatten();
+            if let Some(area) = found {
+                covering_areas.push((*index, area));
+            }
+        }
+        if let Some(&index) = hosts
+            .get(&element.identity.element_id)
+            .filter(|_| mesh_body.is_none())
+        {
+            raise_embed_host(model, index, &element.meshes, &mut report, strict);
+            return Ok(());
+        }
+        if let Some([index]) = rooms.get(&element.identity.element_id).map(Vec::as_slice) {
+            match room_mesh_refusal(model, *index, &element.meshes, strict) {
+                None => {
+                    report.candidates += 1;
+                    mesh_body = Some([*index]);
+                }
+                Some(why) => refusals.push((*index, why)),
+            }
+        }
+        let indices: &[usize] = match &mesh_body {
+            Some(index) => index,
+            None => match by_id.get(&element.identity.element_id) {
+                Some(indices) => indices,
+                None => return Ok(()),
+            },
+        };
+        // A Tag carried by several entities (a slab's pieces) is ambiguous:
+        // leave them as they are.
+        let [index] = indices else {
+            refusals.extend(
+                indices
+                    .iter()
+                    .map(|index| (*index, SAVED_MESH_ELEMENT_ID_SHARED.to_string())),
+            );
+            return Ok(());
+        };
+        let primitives = &element.meshes.primitives;
+        let partial = partial_refusal(&element.meshes, strict).filter(|_| mesh_body.is_none());
+        if primitives.is_empty() {
+            if partial.is_none() {
+                empties.insert(element.identity.element_id, *index);
+            }
+            refusals.push((
+                *index,
+                partial.unwrap_or_else(|| SAVED_MESH_NO_MESH.to_string()),
+            ));
+            return Ok(());
+        }
+        if let Some(partial) = partial {
+            report.partial += 1;
+            refusals.push((*index, partial));
+            return Ok(());
+        }
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            location_feet: Some(origin),
+            rotation_radians,
+            solid_shape,
+            property_set: Some(set),
+            ..
+        } = &mut model.entities[*index]
+        else {
+            return Ok(());
+        };
+        let (vertices, triangles) = local_mesh(primitives, *origin, *rotation_radians);
+        if triangles.is_empty() {
+            refusals.push((*index, SAVED_MESH_NO_TRIANGLES.to_string()));
+            return Ok(());
+        }
+        // #2424: a site element's saved graphics can be a family of
+        // annotated model lines. Its sampled curves are turned into the
+        // element's own frame and kept for its FootPrint representation.
+        // Only the lines inside the element's own saved-mesh bounds count:
+        // that is what places the element's curves, as the body's bounds do.
+        if site_lines
+            && category == Some(crate::research::partition_element_records::OST_SITE)
+            && set.name == "RvtElementRecordGeometry"
+            && remaining_points > 0
+            && !element.site_markings.is_empty()
+            && !vertices.is_empty()
+        {
+            let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+            for v in &vertices {
+                for k in 0..3 {
+                    lo[k] = lo[k].min(v[k]);
+                    hi[k] = hi[k].max(v[k]);
+                }
+            }
+            let (lo, hi) = (
+                [lo[0] - 0.01, lo[1] - 0.01, lo[2] - 0.01],
+                [hi[0] + 0.01, hi[1] + 0.01, hi[2] + 0.01],
+            );
+            let (sin, cos) = (-rotation_radians.unwrap_or(0.0)).sin_cos();
+            for marking in &element.site_markings {
+                let path: Vec<[f64; 3]> = marking
+                    .points
+                    .iter()
+                    .map(|p| {
+                        let (dx, dy) = (p[0] - origin[0], p[1] - origin[1]);
+                        [dx * cos - dy * sin, dx * sin + dy * cos, p[2] - origin[2]]
+                    })
+                    .collect();
+                if path.len() < 2
+                    || path.len() > remaining_points
+                    || !path.iter().all(|p| {
+                        p.iter().all(|v| v.is_finite())
+                            && (0..3).all(|k| p[k] >= lo[k] && p[k] <= hi[k])
+                    })
+                {
+                    continue;
+                }
+                remaining_points -= path.len();
+                site_line_paths
+                    .entry(*index)
+                    .or_default()
+                    .push((marking.style, path));
+            }
+        }
+        // #2426 option 2 (RE-555): on 2019 and 2020 every kind of element takes
+        // the material of each part's face; 2024 keeps the door, window and
+        // light fixture rule of RE-500.
+        let mut split = None;
+        let every_part = PART_FACE_MATERIAL_REVIT_VERSIONS.contains(&release);
+        let has_parts = every_part
+            || matches!(
+                ifc_type.to_ascii_uppercase().as_str(),
+                "IFCDOOR" | "IFCWINDOW" | "IFCLIGHTFIXTURE"
+            );
+        if let Some(runs) = has_parts
+            .then(|| {
+                part_material_runs(
+                    primitives,
+                    &style_materials,
+                    &part_material_info,
+                    every_part,
+                )
+            })
+            .flatten()
+        {
+            part_runs.push((*index, runs));
+            // A face split into regions of other materials is drawn by those here alone. What's
+            // measured below is measured on whole faces: a region's corner on the edge of its
+            // face is none of the face beside it, so the mesh wouldn't be closed.
+            if primitives.iter().any(|face| !face.regions.is_empty()) {
+                split = Some(local_mesh(parts(primitives), *origin, *rotation_radians));
+            }
+        }
+        let volume = all_faces_flat(primitives)
+            .then(|| closed_mesh_volume(&vertices, &triangles))
+            .flatten();
+        let plate_width = volume
+            .filter(|_| ifc_type.eq_ignore_ascii_case("IFCPLATE"))
+            .and_then(|volume| box_plan_width(&vertices, &triangles, volume));
+        let column_volume = ifc_type
+            .eq_ignore_ascii_case("IFCCOLUMN")
+            .then(|| oriented_mesh_volume(primitives, *origin))
+            .flatten();
+        let column_height = ifc_type
+            .eq_ignore_ascii_case("IFCCOLUMN")
+            .then(|| {
+                let (low, high) = vertices
+                    .iter()
+                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
+                        (low.min(v[2]), high.max(v[2]))
+                    });
+                high - low
+            })
+            .filter(|height| height.is_finite() && *height > 0.0);
+        // RE-418: the mullion's own axis, from its record, turned into the
+        // element's frame as its mesh is.
+        let framing = framing_quantity_set(
+            ifc_type,
+            Some(&element.identity.element_id.to_string()),
+            &framing_members,
+        );
+        let member = volume
+            .filter(|_| ifc_type.eq_ignore_ascii_case("IFCMEMBER") && framing.is_none())
+            .and_then(|_| {
+                let id = u32::try_from(element.identity.element_id).ok()?;
+                let axis = *mullion_axes.as_deref()?.get(&id)?;
+                let turn = (*rotation_radians).unwrap_or(0.0);
+                let (sin, cos) = (-turn).sin_cos();
+                let local = [
+                    axis[0] * cos - axis[1] * sin,
+                    axis[0] * sin + axis[1] * cos,
+                    axis[2],
+                ];
+                let prism = prism_along(&vertices, &triangles, local)?;
+                // The end faces' centres in the model's frame, where mullions
+                // are compared with one another.
+                let (sin, cos) = turn.sin_cos();
+                let world = |p: [f64; 3]| {
+                    [
+                        origin[0] + p[0] * cos - p[1] * sin,
+                        origin[1] + p[0] * sin + p[1] * cos,
+                        origin[2] + p[2],
+                    ]
+                };
+                let placed = Placed {
+                    axis,
+                    ends: prism.ends.map(|end| world(end.centre)),
+                    areas: prism.ends.map(|end| end.area),
+                };
+                let kept = kept_ends.as_deref().and_then(|kept| kept.get(&id).copied());
+                Some(MemberMesh {
+                    index: *index,
+                    kept,
+                    prism,
+                    placed,
+                })
+            });
+        // RE-423: a beam's mesh, where it is a closed solid of flat faces, as
+        // the prism Revit's export extrudes its profile into.
+        let beam = volume
+            .filter(|_| framing.is_some())
+            .and_then(|_| beam_quantities(&vertices, &triangles));
+        // RE-424: a column's mesh, where it is a closed solid of flat faces, as
+        // the vertical prism Revit's export extrudes its profile into.
+        let column = volume
+            .filter(|_| ifc_type.eq_ignore_ascii_case("IFCCOLUMN"))
+            .and_then(|_| column_quantities(&vertices, &triangles));
+        let (vertices, triangles) = split.unwrap_or((vertices, triangles));
+        report.replaced += 1;
+        report.triangles += triangles.len();
+        *solid_shape = Some(SolidShape::TriangulatedFaceSet {
+            vertices_feet: vertices,
+            triangles,
+        });
+        if let Some(volume) = volume {
+            volumes.push((*index, volume));
+        }
+        if let Some(member) = member {
+            members.push(member);
+        }
+        if let Some(beam) = beam {
+            beams.push((*index, beam));
+        }
+        if let Some(column) = column {
+            columns.push((*index, column));
+        }
+        if let Some(volume) = column_volume {
+            column_volumes.push((*index, volume));
+        }
+        if let Some(height) = column_height {
+            column_heights.push((*index, height));
+        }
+        if let Some(width) = plate_width {
+            plate_widths.push((*index, width));
+        }
+        // The outline of an uneven room is still its stored solid's (RE-529).
+        let outlined = has_exact_outline(&set.properties);
+        for property in &mut set.properties {
+            if property.name == "BodySource" {
+                property.value = PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into());
+            } else if property.name == SPACE_OUTLINE_SOURCE_PROPERTY {
+                if !outlined {
+                    property.value = PropertyValue::Text(SPACE_OUTLINE_SAVED_MESH.into());
+                }
+            } else if property.name == "ProfileResolved" {
+                property.value = PropertyValue::Boolean(false);
+            }
+        }
+        // What describes a body that is no longer the outline block or the
+        // box: where its outline came from and why its shape was not drawn. An
+        // uneven room keeps it, as the room schedule reads its area from it.
+        let wall = matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE");
+        set.properties.retain(|property| {
+            if wall && BUILT_WALL_PROPERTIES.contains(&property.name.as_str()) {
+                return false;
+            }
+            outlined
+                || !matches!(
+                    property.name.as_str(),
+                    "ProfileSource"
+                        | "ProfileVertexCount"
+                        | "ProfileVoidCount"
+                        | SLAB_SHAPE_REFUSAL_PROPERTY
+                )
+        });
+        if rendered {
+            // Attached after an export that turned the pass off, the box said
+            // no pass was offered (#1645); this one drew it.
+            let not_offered = format!("{SAVED_MESH_NOT_OFFERED_PREFIX}saved_meshes_off");
+            set.properties.retain(|property| {
+                !(property.name == SAVED_MESH_REFUSAL_PROPERTY
+                    && matches!(&property.value, PropertyValue::Text(t) if *t == not_offered))
+            });
+        }
+        Ok(())
+    };
     // Each element is taken as it is meshed and its decoded graphs freed with
     // its batch of shared symbols, rather than all held until the last one is
     // meshed (#1075).
@@ -896,352 +1716,74 @@ fn attach_impl(
         3,
         control,
         recovery,
-        |element| {
-            if by_id.contains_key(&element.identity.element_id) {
-                seen.insert(element.identity.element_id);
-            }
-            let category = u32::try_from(element.identity.element_id)
-                .ok()
-                .and_then(|id| categories.get(&id).copied().flatten());
-            if element.meshes.has_collapsed_ruled_profile
-                && category != Some(crate::partition_element_records::OST_DUCT_FITTING)
-            {
-                // Preserve an existing decoder refusal for a body already partial.
-                // Complete bodies outside the measured category keep their boxes;
-                // their meshes must not supply quantities or raised wall bodies either.
-                let reason = partial_refusal(&element.meshes, strict)
-                    .unwrap_or_else(|| COLLAPSED_RULED_CATEGORY_REFUSAL.into());
-                if let Some(indices) = by_id.get(&element.identity.element_id) {
-                    report.partial += indices.len();
-                    refusals.extend(indices.iter().map(|index| (*index, reason.clone())));
+        crate::native_saved_scene::BatchPass {
+            rendered_assets: false,
+            site_marking_ids: Some(&site_marking_ids),
+        },
+        |element| place(element, false),
+    )?;
+    // The candidates read again at detail 3 with the rendered-asset reading
+    // on. One this reading leaves empty is refused as it was at detail 3 (no
+    // primitive), as is every candidate it does not reach.
+    let candidates = rendered_retry.take();
+    let mut drawn = BTreeSet::new();
+    if !candidates.is_empty() {
+        let rendered_options = crate::native_document::Options {
+            selected_ids: candidates.clone(),
+            ..options.clone()
+        };
+        let pass = crate::native_saved_scene::extract_in_batches_with_recovery(
+            rf,
+            &rendered_options,
+            3,
+            control,
+            recovery,
+            crate::native_saved_scene::BatchPass {
+                rendered_assets: true,
+                site_marking_ids: Some(&site_marking_ids),
+            },
+            |element| {
+                let id = element.identity.element_id;
+                let empty = element.meshes.primitives.is_empty();
+                place(element, true)?;
+                if !empty {
+                    drawn.insert(id);
                 }
-                if let Some(&index) = hosts.get(&element.identity.element_id) {
-                    report.embed_partial += 1;
-                    refusals.push((index, reason));
-                }
-                return Ok(());
+                Ok(())
+            },
+        );
+        if let Err(error) = pass {
+            // A cancellation ends the attach as the first pass's does. Any
+            // other failure of this optional pass leaves the candidates it did
+            // not draw with their boxes.
+            let cancelled = control.check().is_err()
+                || matches!(
+                    error.downcast_ref::<crate::Error>(),
+                    Some(crate::Error::Cancelled)
+                );
+            if cancelled {
+                return Err(error);
             }
-            let mut mesh_body: Option<[usize; 1]> = None;
-            if let Some([index]) = walls.get(&element.identity.element_id).map(Vec::as_slice) {
-                let held = wall_openings.get(index);
-                let frame = held.map_or(WallFrame { turn: 0.0 }, |held| held.frame);
-                let boxes: &[OpeningBox] = held.map_or(&[], |held| held.boxes.as_slice());
-                // A mesh that decoded only in part can still hold one closed
-                // solid (another of its solids is what failed), and its
-                // quantities would be that solid's alone: refused, as a
-                // beam's and a column's are (#1947), unless all that failed is
-                // a view-resolved instance (#2020).
-                if !wall_mesh_partial(&element.meshes, strict) {
-                    let primitives = &element.meshes.primitives;
-                    let based = !no_base_join.contains(&element.identity.element_id);
-                    if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
-                        wall_quantities.push((*index, found));
-                    }
-                    let opened = opened_walls.contains(index);
-                    let one_layer = u32::try_from(element.identity.element_id)
-                        .is_ok_and(|id| one_layer_walls.contains(&id));
-                    let read = one_layer
-                        .then(|| {
-                            mesh_wall_ends::read(
-                                model,
-                                *index,
-                                primitives,
-                                opened,
-                                through_left_out,
-                            )
-                        })
-                        .flatten();
-                    match read {
-                        Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
-                        // Never a wall that embeds a curtain wall, which has a
-                        // rule of its own. A view-resolved instance leaves the
-                        // wall's own solid whole (#2020), and `read` asks for one
-                        // closed piece.
-                        Some(WallMesh::Other)
-                            if !hosts.contains_key(&element.identity.element_id) =>
-                        {
-                            report.candidates += 1;
-                            if let Some(height) = wall_body_height(model, *index) {
-                                box_heights.insert(*index, height);
-                            }
-                            mesh_body = Some([*index]);
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            if let Some([index]) = beam_lines
-                .get(&element.identity.element_id)
-                .map(Vec::as_slice)
-            {
-                let whole = partial_refusal(&element.meshes, strict).is_none();
-                // #2158: a body many times the beam's own mesh across its line
-                // is a record box that holds more than the beam: drawn from its
-                // mesh, as a box is.
-                let hollow = whole
-                    && box_holds_hollow_mesh(&model.entities[*index], &element.meshes.primitives);
-                // A beam whose saved graphics hold no surface (a family of
-                // void forms only, which cuts its hosts and which Revit does
-                // not draw) keeps its body, and says so.
-                if whole && element.meshes.primitives.is_empty() {
+        }
+    }
+    // A candidate the pass did not hand back is refused as at detail 3. One it
+    // handed back empty was refused by `place` already.
+    for id in candidates.difference(&drawn) {
+        if let Some(indices) = by_id.get(id) {
+            for index in indices {
+                if !refusals.iter().any(|(i, _)| i == index) {
                     refusals.push((*index, SAVED_MESH_NO_MESH.to_string()));
                 }
-                if whole
-                    && (box_section_holds_more(&model.entities[*index], &element.meshes.primitives)
-                        || hollow)
-                {
-                    report.candidates += 1;
-                    mesh_body = Some([*index]);
-                } else if whole {
-                    let primitives = &element.meshes.primitives;
-                    let read = mesh_beam_ends::read(&model.entities[*index], primitives);
-                    if read == Some(BeamMesh::Other) {
-                        report.candidates += 1;
-                        mesh_body = Some([*index]);
-                    } else if let Some(found) = beam_mesh_quantities(primitives) {
-                        beams.push((*index, found));
-                    }
-                    if let Some(BeamMesh::Ends(shifts)) = read {
-                        beam_ends.push((*index, shifts));
-                    }
-                }
             }
-            // #1710: a column whose mesh is a vertical prism of another section
-            // than its type's rectangle is drawn from its mesh, as a box is.
-            if let Some([index]) = column_rectangles
-                .get(&element.identity.element_id)
-                .map(Vec::as_slice)
-            {
-                let found = partial_refusal(&element.meshes, strict)
-                    .is_none()
-                    .then(|| column_mesh_quantities(&element.meshes.primitives))
-                    .flatten();
-                if let Some(found) = found {
-                    if section_not_rectangle(&model.entities[*index], found.cross_section_area) {
-                        report.candidates += 1;
-                        mesh_body = Some([*index]);
-                    } else {
-                        columns.push((*index, found));
-                    }
-                }
-            }
-            if let Some(&index) = ceilings
-                .get(&element.identity.element_id)
-                .and_then(|indices| indices.first())
-            {
-                let primitives = &element.meshes.primitives;
-                let found = partial_refusal(&element.meshes, strict)
-                    .is_none()
-                    .then(|| {
-                        one_piece_face_area(primitives)
-                            .or_else(|| first_piece_face_area(primitives))
-                    })
-                    .flatten();
-                if let Some(area) = found {
-                    covering_areas.push((index, area));
-                }
-            }
-            if let Some([index]) = instances
-                .get(&element.identity.element_id)
-                .map(Vec::as_slice)
-            {
-                let found = (partial_refusal(&element.meshes, strict).is_none()
-                    && one_part(&element.meshes.primitives))
-                .then(|| one_piece_face_area(&element.meshes.primitives))
-                .flatten();
-                if let Some(area) = found {
-                    covering_areas.push((*index, area));
-                }
-            }
-            if let Some(&index) = hosts.get(&element.identity.element_id) {
-                raise_embed_host(model, index, &element.meshes, &mut report, strict);
-                return Ok(());
-            }
-            let indices: &[usize] = match &mesh_body {
-                Some(index) => index,
-                None => match by_id.get(&element.identity.element_id) {
-                    Some(indices) => indices,
-                    None => return Ok(()),
-                },
-            };
-            // A Tag carried by several entities (a slab's pieces) is ambiguous:
-            // leave them as they are.
-            let [index] = indices else {
-                refusals.extend(
-                    indices
-                        .iter()
-                        .map(|index| (*index, SAVED_MESH_ELEMENT_ID_SHARED.to_string())),
-                );
-                return Ok(());
-            };
-            let primitives = &element.meshes.primitives;
-            let partial = partial_refusal(&element.meshes, strict).filter(|_| mesh_body.is_none());
-            if primitives.is_empty() {
-                refusals.push((
-                    *index,
-                    partial.unwrap_or_else(|| SAVED_MESH_NO_MESH.to_string()),
-                ));
-                return Ok(());
-            }
-            if let Some(partial) = partial {
-                report.partial += 1;
-                refusals.push((*index, partial));
-                return Ok(());
-            }
-            let IfcEntity::BuildingElement {
-                ifc_type,
-                location_feet: Some(origin),
-                rotation_radians,
-                solid_shape,
-                property_set: Some(set),
-                ..
-            } = &mut model.entities[*index]
-            else {
-                return Ok(());
-            };
-            let (vertices, triangles) = local_mesh(primitives, *origin, *rotation_radians);
-            if triangles.is_empty() {
-                refusals.push((*index, SAVED_MESH_NO_TRIANGLES.to_string()));
-                return Ok(());
-            }
-            let has_parts = matches!(
-                ifc_type.to_ascii_uppercase().as_str(),
-                "IFCDOOR" | "IFCWINDOW" | "IFCLIGHTFIXTURE"
-            );
-            if let Some(runs) = has_parts
-                .then(|| part_material_runs(primitives, &style_materials, &part_material_info))
-                .flatten()
-            {
-                part_runs.push((*index, runs));
-            }
-            let volume = all_faces_flat(primitives)
-                .then(|| closed_mesh_volume(&vertices, &triangles))
-                .flatten();
-            let plate_width = volume
-                .filter(|_| ifc_type.eq_ignore_ascii_case("IFCPLATE"))
-                .and_then(|volume| box_plan_width(&vertices, &triangles, volume));
-            let column_volume = ifc_type
-                .eq_ignore_ascii_case("IFCCOLUMN")
-                .then(|| oriented_mesh_volume(primitives, *origin))
-                .flatten();
-            let column_height = ifc_type
-                .eq_ignore_ascii_case("IFCCOLUMN")
-                .then(|| {
-                    let (low, high) = vertices
-                        .iter()
-                        .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), v| {
-                            (low.min(v[2]), high.max(v[2]))
-                        });
-                    high - low
-                })
-                .filter(|height| height.is_finite() && *height > 0.0);
-            // RE-418: the mullion's own axis, from its record, turned into the
-            // element's frame as its mesh is.
-            let framing = framing_quantity_set(
-                ifc_type,
-                Some(&element.identity.element_id.to_string()),
-                &framing_members,
-            );
-            let member = volume
-                .filter(|_| ifc_type.eq_ignore_ascii_case("IFCMEMBER") && framing.is_none())
-                .and_then(|_| {
-                    let id = u32::try_from(element.identity.element_id).ok()?;
-                    let axis = *mullion_axes.as_deref()?.get(&id)?;
-                    let turn = (*rotation_radians).unwrap_or(0.0);
-                    let (sin, cos) = (-turn).sin_cos();
-                    let local = [
-                        axis[0] * cos - axis[1] * sin,
-                        axis[0] * sin + axis[1] * cos,
-                        axis[2],
-                    ];
-                    let prism = prism_along(&vertices, &triangles, local)?;
-                    // The end faces' centres in the model's frame, where mullions
-                    // are compared with one another.
-                    let (sin, cos) = turn.sin_cos();
-                    let world = |p: [f64; 3]| {
-                        [
-                            origin[0] + p[0] * cos - p[1] * sin,
-                            origin[1] + p[0] * sin + p[1] * cos,
-                            origin[2] + p[2],
-                        ]
-                    };
-                    let placed = Placed {
-                        axis,
-                        ends: prism.ends.map(|end| world(end.centre)),
-                        areas: prism.ends.map(|end| end.area),
-                    };
-                    let kept = kept_ends.as_deref().and_then(|kept| kept.get(&id).copied());
-                    Some(MemberMesh {
-                        index: *index,
-                        kept,
-                        prism,
-                        placed,
-                    })
-                });
-            // RE-423: a beam's mesh, where it is a closed solid of flat faces, as
-            // the prism Revit's export extrudes its profile into.
-            let beam = volume
-                .filter(|_| framing.is_some())
-                .and_then(|_| beam_quantities(&vertices, &triangles));
-            // RE-424: a column's mesh, where it is a closed solid of flat faces, as
-            // the vertical prism Revit's export extrudes its profile into.
-            let column = volume
-                .filter(|_| ifc_type.eq_ignore_ascii_case("IFCCOLUMN"))
-                .and_then(|_| column_quantities(&vertices, &triangles));
-            report.replaced += 1;
-            report.triangles += triangles.len();
-            *solid_shape = Some(SolidShape::TriangulatedFaceSet {
-                vertices_feet: vertices,
-                triangles,
-            });
-            if let Some(volume) = volume {
-                volumes.push((*index, volume));
-            }
-            if let Some(member) = member {
-                members.push(member);
-            }
-            if let Some(beam) = beam {
-                beams.push((*index, beam));
-            }
-            if let Some(column) = column {
-                columns.push((*index, column));
-            }
-            if let Some(volume) = column_volume {
-                column_volumes.push((*index, volume));
-            }
-            if let Some(height) = column_height {
-                column_heights.push((*index, height));
-            }
-            if let Some(width) = plate_width {
-                plate_widths.push((*index, width));
-            }
-            for property in &mut set.properties {
-                if property.name == "BodySource" {
-                    property.value = PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into());
-                } else if property.name == SPACE_OUTLINE_SOURCE_PROPERTY {
-                    property.value = PropertyValue::Text(SPACE_OUTLINE_SAVED_MESH.into());
-                } else if property.name == "ProfileResolved" {
-                    property.value = PropertyValue::Boolean(false);
-                }
-            }
-            // What describes a body that is no longer the outline block or the
-            // box: where its outline came from and why its shape was not drawn.
-            let wall = matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE");
-            set.properties.retain(|property| {
-                if wall && BUILT_WALL_PROPERTIES.contains(&property.name.as_str()) {
-                    return false;
-                }
-                !matches!(
-                    property.name.as_str(),
-                    "ProfileSource"
-                        | "ProfileVertexCount"
-                        | "ProfileVoidCount"
-                        | SLAB_SHAPE_REFUSAL_PROPERTY
-                )
-            });
-            Ok(())
-        },
-    )?;
+        }
+    }
+    report.draw_nothing =
+        without_rendered_content(rf, &options, empties, strict, recovery, control)?;
+    // #2424: the site model lines only become a FootPrint representation
+    // when the export turns its saved site lines on.
+    if site_lines {
+        super::site_footprints::attach(rf, model, site_line_paths);
+    }
     drop_column_box_quantities(model, &column_volumes);
     shorten_column_box_lengths(model, &column_heights);
     model.part_materials.extend(part_runs);
@@ -1252,11 +1794,12 @@ fn attach_impl(
     move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
     add_wall_quantities(model, &wall_quantities, &box_heights);
+    leave_openings_to_mesh(model, &openings_in_mesh);
     mesh_wall_ends::stand(model, &wall_stands);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
-    for (id, indices) in &by_id {
+    for (id, indices) in by_id.iter().chain(&rooms) {
         if !seen.contains(id) {
             refusals.extend(
                 indices
@@ -1269,6 +1812,42 @@ fn attach_impl(
         note_refusal(model, index, reason);
     }
     Ok(report)
+}
+
+/// Leave out the openings written in those of `walls` whose body is their saved mesh,
+/// which has them cut already, and count them (RE-554).
+fn leave_openings_to_mesh(model: &mut IfcModel, walls: &BTreeSet<usize>) {
+    let drawn: BTreeSet<usize> = walls
+        .iter()
+        .copied()
+        .filter(|&index| {
+            matches!(
+                model.entities.get(index),
+                Some(IfcEntity::BuildingElement {
+                    solid_shape: Some(SolidShape::TriangulatedFaceSet { .. }),
+                    ..
+                })
+            )
+        })
+        .collect();
+    let mut left = 0;
+    for entity in &mut model.entities {
+        if let IfcEntity::WallCutOpening {
+            host, outline_feet, ..
+        } = entity
+        {
+            if drawn.contains(host) && !outline_feet.is_empty() {
+                outline_feet.clear();
+                left += 1;
+            }
+        }
+    }
+    if left > 0 {
+        *model
+            .wall_cut_openings_left_out
+            .entry(super::wall_cut_openings::reason::CURTAIN_MESH.to_string())
+            .or_insert(0) += left;
+    }
 }
 
 /// How far, relative to the rectangle's, the section of a column's mesh may
@@ -1746,6 +2325,7 @@ fn add_mesh_volumes(
             "IFCPLATE" => ("Qto_PlateBaseQuantities", &["NetVolume"]),
             "IFCCOLUMN" => ("Qto_ColumnBaseQuantities", &["NetVolume"]),
             "IFCBUILDINGELEMENTPROXY" => ("Qto_BuildingElementProxyQuantities", &["NetVolume"]),
+            "IFCSPACE" => ("Qto_SpaceBaseQuantities", &["NetVolume"]),
             _ => continue,
         };
         let volume_property = |name: &str| Property {
@@ -2427,9 +3007,13 @@ fn outline_rectangle(outline: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
 ///
 /// `box_heights` gives that height for a wall whose box the mesh has replaced
 /// (RE-520), so that its quantities are those it would have as the box.
+///
+/// A wall of one layer that has the areas has a `GrossFootprintArea` too, its plan's area, and
+/// one with a sloped top and a mitred end has none of them (RE-569). A layered wall's depends on
+/// the kind of export: Revit's Reference View writes none.
 fn add_wall_quantities(
     model: &mut IfcModel,
-    found: &[(usize, WallMeshQuantities)],
+    found: &[(usize, WallMeshQuantities, Option<usize>)],
     box_heights: &BTreeMap<usize, f64>,
 ) {
     if found.is_empty() {
@@ -2443,9 +3027,18 @@ fn add_wall_quantities(
             }
         }
     }
-    for (index, quantities) in found {
+    for (index, quantities, layers) in found {
         let Some(&position) = held.get(index) else {
             continue;
+        };
+        let one_layer = *layers == Some(1);
+        let sides = quantities
+            .sides
+            .filter(|_| !(one_layer && quantities.sloped_and_mitred));
+        let plan_area = if one_layer {
+            confirmed_plan_area(model, *index, quantities)
+        } else {
+            None
         };
         let body_height = box_heights
             .get(index)
@@ -2482,7 +3075,7 @@ fn add_wall_quantities(
         if let Some(height) = body_height {
             if height_agrees == Some(false) {
                 set.properties.retain(|property| property.name != "Height");
-            } else if quantities.sides.is_some() && !has_property(set, "Height") {
+            } else if sides.is_some() && !has_property(set, "Height") {
                 set.properties.push(Property {
                     name: "Height".into(),
                     value: PropertyValue::PositiveLengthFeet(height),
@@ -2510,10 +3103,13 @@ fn add_wall_quantities(
             "NetVolume",
             PropertyValue::VolumeCubicFeet(quantities.net_volume),
         );
-        let Some(sides) = quantities.sides else {
+        let Some(sides) = sides else {
             continue;
         };
         add("NetSideArea", PropertyValue::AreaSquareFeet(sides.net));
+        if let Some(area) = plan_area {
+            add("GrossFootprintArea", PropertyValue::AreaSquareFeet(area));
+        }
         if let Some(gross) = sides.gross {
             add("GrossSideArea", PropertyValue::AreaSquareFeet(gross));
             if let Some(width) = width {
@@ -2521,6 +3117,47 @@ fn add_wall_quantities(
             }
         }
     }
+}
+
+/// How far the length and the thickness of a wall's mesh may lie from those of the plan it's
+/// drawn from, feet, for the plan to be Revit's (RE-569). The mesh's corners are single
+/// precision, which is 6e-5 ft at 1,000 ft; the nearest plan that isn't Revit's is 7.5e-4 ft
+/// longer.
+const PLAN_AGREES_FEET: f64 = 2e-4;
+
+/// The plan area, square feet, of the wall at `index`, where the plan it's drawn from is a
+/// rectangle along its own axes and `mesh` is as long and as thick and has the same area at its
+/// top or its base. A mitred end is as long as a square one and has less.
+fn confirmed_plan_area(model: &IfcModel, index: usize, mesh: &WallMeshQuantities) -> Option<f64> {
+    let IfcEntity::BuildingElement {
+        extrusion: Some(body),
+        ..
+    } = model.entities.get(index)?
+    else {
+        return None;
+    };
+    let (ring, holes) = extrusion_rings(body)?;
+    let range = |axis: fn(&(f64, f64)) -> f64| {
+        let (low, high) = ring
+            .iter()
+            .map(axis)
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), at| {
+                (low.min(at), high.max(at))
+            });
+        high - low
+    };
+    let sides = [range(|p| p.0), range(|p| p.1)];
+    let area = sides[0] * sides[1];
+    let rectangle = holes.is_empty()
+        && area.is_finite()
+        && area > 0.0
+        && (signed_area(&ring).abs() - area).abs() <= 1e-9 * area;
+    let agrees = (mesh.plan_area - area).abs() <= PLAN_AGREES_FEET * (sides[0] + sides[1])
+        && sides
+            .iter()
+            .zip(&mesh.plan_feet)
+            .all(|(side, mesh)| (side - mesh).abs() <= PLAN_AGREES_FEET);
+    (rectangle && agrees).then_some(area)
 }
 
 /// Give each curtain panel of `widths` (an index into the entities and the
@@ -2885,13 +3522,15 @@ fn has_text_property(set: &PropertySet, name: &str, text: &str) -> bool {
     })
 }
 
-/// Whether a wall's body is a plain extrusion or one with RE-320's stepped top,
-/// which a saved mesh includes. A base cut at a floor (#1384) is neither.
+/// Whether a wall's body is a plain extrusion, one with RE-320's stepped top,
+/// which a saved mesh includes, or one whose layers interlock with another wall's
+/// over a part of its height (RE-521). A base cut at a floor (#1384) is neither.
 fn plain_or_stepped(solid_shape: &Option<SolidShape>, property_set: &Option<PropertySet>) -> bool {
     match (solid_shape, property_set) {
         (None, Some(set)) => !has_property(set, WALL_BASE_SOURCE_PROPERTY),
         (Some(_), Some(set)) => {
-            has_text_property(set, "BodyHeightSource", WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE)
+            (has_text_property(set, "BodyHeightSource", WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE)
+                || has_property(set, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY))
                 && !has_property(set, WALL_BASE_SOURCE_PROPERTY)
         }
         _ => false,
@@ -2918,10 +3557,10 @@ pub(super) const BUILT_WALL_PROPERTIES: [&str; 13] = [
 ];
 
 /// The height of the body of the wall at `index`, where it is the extrusion of
-/// its box, or where its top is cut along a sloped roof (#1478): that solid keeps
-/// the box's extrusion, whose height is the record's, and Revit's export writes
-/// that height as the wall's `Height` (25 of 25 on the R2025 models, which matched
-/// it before the cut).
+/// its box, that extrusion in pieces (RE-521), or where its top is cut along a
+/// sloped roof (#1478): that solid keeps the box's extrusion, whose height is the
+/// record's, and Revit's export writes that height as the wall's `Height` (25 of
+/// 25 on the R2025 models, which matched it before the cut).
 fn wall_body_height(model: &IfcModel, index: usize) -> Option<f64> {
     let IfcEntity::BuildingElement {
         extrusion: Some(body),
@@ -2935,6 +3574,7 @@ fn wall_body_height(model: &IfcModel, index: usize) -> Option<f64> {
     let built = solid_shape.is_none()
         || property_set.as_ref().is_some_and(|own| {
             has_text_property(own, "BodyHeightSource", WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE)
+                || has_property(own, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY)
         });
     built.then_some(body.height_feet)
 }
@@ -2943,12 +3583,16 @@ fn wall_body_height(model: &IfcModel, index: usize) -> Option<f64> {
 /// hosted in, and whatever an opening of its own cuts. The region of an edited
 /// elevation profile that is cut in the wall's body has no outline left and is no
 /// opening (RE-380).
-fn opened_hosts(model: &IfcModel) -> BTreeSet<usize> {
-    model
-        .entities
+pub(super) fn opened_hosts(entities: &[IfcEntity]) -> BTreeSet<usize> {
+    entities
         .iter()
         .filter_map(|entity| match entity {
-            IfcEntity::WallProfileOpening { outline_feet, .. } if outline_feet.is_empty() => None,
+            IfcEntity::WallProfileOpening { outline_feet, .. }
+            | IfcEntity::WallCutOpening { outline_feet, .. }
+                if outline_feet.is_empty() =>
+            {
+                None
+            }
             IfcEntity::BuildingElement {
                 host_element_index: Some(host),
                 ..

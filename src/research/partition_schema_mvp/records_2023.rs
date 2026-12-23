@@ -2,6 +2,15 @@
 
 use super::*;
 
+/// What [`recover_2023_records`] read of the records, besides the elements.
+pub(super) struct OldRecords {
+    /// Each record's first reference list, for the readers it names (RE-366).
+    pub(super) references: BTreeMap<u32, Vec<u64>>,
+    /// The beams and braces whose second list names a Level, which is their Reference
+    /// Level (RE-544).
+    pub(super) listed_framing: BTreeSet<u32>,
+}
+
 /// Revit 2023 elements from their partition element records (RE-81): each
 /// placed instance of a [`crate::partition_element_records::RECOVERED_CATEGORIES`]
 /// category, with its box as its body, into the bucket its category
@@ -16,7 +25,7 @@ pub(super) fn recover_2023_records(
     revit_version: u32,
     out: &mut PartitionSchemaMvp,
     wall_reads: &mut crate::native_walls::WallReads,
-) -> BTreeMap<u32, Vec<u64>> {
+) -> OldRecords {
     use crate::partition_element_records as per;
     // The frames that stop are listed only for the log of decisions.
     let want_frames = rf.recording_frame_decisions();
@@ -64,20 +73,24 @@ pub(super) fn recover_2023_records(
     // Each record names its Level in its reference list, as on 2024
     // (RE-107).
     let level_ids = level_element_ids(rf, revit_version).unwrap_or_default();
-    // A door or window the reference-list join leaves untyped is typed from its
-    // own native record, its master symbol's and that symbol's family's
-    // (RE-477): the list holds the master symbol, not Revit's type.
-    let untyped_openings: BTreeSet<u64> = selected
+    // A family instance the reference-list join leaves untyped is typed from its
+    // own native record, its master symbol's and that symbol's family's (RE-477
+    // for doors and windows, RE-532 for the rest): the list holds the master
+    // symbol, not Revit's type.
+    let untyped: BTreeSet<u64> = selected
         .values()
         .filter(|record| {
-            matches!(record.builtin_category, per::OST_DOORS | per::OST_WINDOWS)
+            Some(record.class_tag) == family_instance
+                && per::RECOVERED_CATEGORIES
+                    .iter()
+                    .any(|(category, _)| *category == record.builtin_category)
                 && !nested.contains(&record.element_id)
                 && !names.contains_key(&record.element_id)
         })
         .map(|record| u64::from(record.element_id))
         .collect();
     let native_types =
-        crate::native_instance_types::instance_types(rf, &untyped_openings).unwrap_or_default();
+        crate::native_instance_types::instance_types(rf, &untyped).unwrap_or_default();
     for record in selected.values() {
         if nested.contains(&record.element_id) {
             stages.counts_mut(&record.stream).nested_in_door_or_window += 1;
@@ -150,7 +163,7 @@ pub(super) fn recover_2023_records(
             per::OST_DOORS => out.doors.push(decoded),
             per::OST_WINDOWS => out.windows.push(decoded),
             per::OST_FLOORS | per::OST_BUILDING_PAD => out.slabs.push(decoded),
-            per::OST_ROOMS => out.rooms.push(decoded),
+            per::OST_ROOMS | per::OST_MEP_SPACES => out.rooms.push(decoded),
             per::OST_COLUMNS => out.columns.push(decoded),
             _ => out.products.push(decoded),
         }
@@ -216,11 +229,21 @@ pub(super) fn recover_2023_records(
     if CURTAIN_WALL_2023_REVIT_VERSIONS.contains(&revit_version) {
         attach_curtain_walls_2023(rf, &selected, &mut out.walls, &mut out.products, wall_reads);
     }
-    // Each record's reference list, as read, for the readers it names (RE-366).
-    selected
-        .into_iter()
-        .map(|(id, record)| (id, record.references))
-        .collect()
+    let listed_framing = framing
+        .iter()
+        .filter(|record| {
+            !crate::element_record_level_refs::named_levels(&record.second_references, &level_ids)
+                .is_empty()
+        })
+        .map(|record| record.element_id)
+        .collect();
+    OldRecords {
+        references: selected
+            .into_iter()
+            .map(|(id, record)| (id, record.references))
+            .collect(),
+        listed_framing,
+    }
 }
 
 /// Give each wall the type its own native record names

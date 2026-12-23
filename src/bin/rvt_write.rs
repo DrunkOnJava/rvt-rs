@@ -33,6 +33,9 @@
 //! ```
 // Tracker: WRT-13, WRT-11, WRT-04.
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::Parser;
 use rvt::writer::{StreamFraming, StreamPatch, write_with_patches_verified};
 use serde::Deserialize;

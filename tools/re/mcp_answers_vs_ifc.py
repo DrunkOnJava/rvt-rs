@@ -26,7 +26,9 @@ default decode does not take):
 - every room is an IfcSpace whose Name is its number (or `<name>:<ElementId>` without one), with
   the same LongName, storey, outline source and space kind (`space_kind`, #1437: what the space
   is, equal to `RvtElementRecordGeometry.SpaceKind`), and an area equal to that of its body's plan
-  outline (an `IfcIndexedPolyCurve`'s arcs counted as themselves, not as their chords, #1443);
+  outline (an `IfcIndexedPolyCurve`'s arcs counted as themselves, not as their chords, #1443), or
+  half of what the faces of a body drawn by its faces cover in plan, a room's whose floor or
+  ceiling steps or slopes (RE-529);
 - `get_element` on the sampled elements: the property and quantity sets, the trust markers, the
   type object (entity, Name, Tag and sets; an `IfcPlateType` is written with no Tag, #1594, so the
   id the server answers for it is counted and not compared), the placement (the translation, not
@@ -336,12 +338,17 @@ class Written:
         storey = self.storey_entity(product)
         return storey.Name if storey is not None else None
 
-    def profile_area(self, product):
-        """The plan area of the product's extruded body's profile, square metres, or None."""
+    def plan_area(self, product):
+        """The plan area of the product's body, square metres: its extruded outline's, or that of a body drawn by its faces. None where it has neither."""
         if product.Representation is None:
             return None
         for representation in product.Representation.Representations or ():
             for item in representation.Items or ():
+                # A mesh that several elements share, which moves nothing.
+                while item.is_a("IfcMappedItem") and len(item.MappingSource.MappedRepresentation.Items) == 1:
+                    item = item.MappingSource.MappedRepresentation.Items[0]
+                if item.is_a("IfcTriangulatedFaceSet"):
+                    return faces_plan_area(item.Coordinates.CoordList, item.CoordIndex) * self.metres**2
                 if not item.is_a("IfcExtrudedAreaSolid"):
                     continue
                 profile = item.SweptArea
@@ -436,6 +443,15 @@ def arc_sweep(start, middle, end):
     through_middle = (angle(middle) - angle(start)) % math.tau
     sweep = counter_clockwise if through_middle < counter_clockwise else counter_clockwise - math.tau
     return math.hypot(start[0] - cx, start[1] - cy), sweep
+
+
+def faces_plan_area(points, triangles):
+    """The plan area of a closed body with upright sides, by its triangles (three 1-based indices each), in the file's units squared: its floor and its ceiling each cover it once."""
+    area = 0.0
+    for corners in triangles:
+        a, b, c = (points[index - 1] for index in corners)
+        area += abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2.0
+    return area / 2.0
 
 
 def ring_area(curve):
@@ -777,7 +793,7 @@ def check_rooms(report, answers, written, require_space_kind=False):
         area = room.get("area_square_metres")
         if area is not None:
             with_area += 1
-            drawn = written.profile_area(product)
+            drawn = written.plan_area(product)
             if drawn is None:
                 fail("no outline", f"{label}: area {area} m2 and no plan outline in the IFC")
             elif abs(area - drawn) > max(AREA_ABSOLUTE, RELATIVE * max(area, drawn)):

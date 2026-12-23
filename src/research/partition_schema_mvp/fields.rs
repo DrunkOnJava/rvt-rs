@@ -44,10 +44,10 @@ pub const FAMILY_NAME_FIELD: &str = "m_family_name";
 /// Field carrying the type's ElementId (RE-38).
 pub const TYPE_ID_FIELD: &str = "m_type_id";
 
-/// Field set (true) on a Revit 2015 to 2023 door or window whose
+/// Field set (true) on a Revit 2015 to 2023 family instance whose
 /// [`TYPE_ID_FIELD`], [`TYPE_NAME_FIELD`] and [`FAMILY_NAME_FIELD`] come from its
 /// own native record because the reference-list join found no type
-/// ([`crate::native_instance_types`], RE-477). The scanned material map of that
+/// ([`crate::native_instance_types`], RE-477, RE-532). The scanned material map of that
 /// type id is not the type's: on the spent Revit 2018 project it names a set
 /// apart from Revit's for 53 of 55 windows, so the element takes none.
 pub const TYPE_FROM_NATIVE_RECORD_FIELD: &str = "m_type_from_native_record";
@@ -65,6 +65,9 @@ pub const CLASS_TAG_FIELD: &str = "m_class_tag";
 
 /// Field carrying the name of that class in the file's own schema (RE-76).
 pub const REVIT_CLASS_FIELD: &str = "m_revit_class";
+
+/// Field naming the room, or the MEP space, a family instance is in (RE-551).
+pub const ROOM_ID_FIELD: &str = "m_in_room";
 
 /// Field carrying a Structural Foundations element's class from its native
 /// record (`ContFooting` or `FamilyInstance`), on a save of 2015 to 2023 whose
@@ -488,6 +491,10 @@ pub const TYPE_WITHOUT_GEOMETRY_FIELD: &str = "m_type_without_geometry";
 /// belongs to (#323).
 pub const AGGREGATE_WHOLE_FIELD: &str = "m_aggregate_whole";
 
+/// Field naming the ElementId of the duct or pipe, or the fitting or accessory
+/// of one, that an insulation element covers (#2392).
+pub const INSULATION_HOST_FIELD: &str = "m_insulation_host";
+
 /// Field set on a ramp Revit's export writes as a container (#2007): an
 /// `IfcRamp` with no body of its own and one `IfcRampFlight` that carries it
 /// ([`crate::native_stairs::RailingRecords::container_ramps`]).
@@ -496,6 +503,10 @@ pub const RAMP_CONTAINER_FIELD: &str = "m_ramp_container";
 /// ([`crate::native_stairs::RAMP_WIDTH_PARAMETER`], #2186), written as its
 /// flight's `Qto_RampFlightBaseQuantities.Width`.
 pub const RAMP_WIDTH_FIELD: &str = "m_ramp_width";
+
+/// Field set on a roof of sloped glazing that has its panels and mullions as parts (RE-571): it
+/// has no body of its own.
+pub const GLAZED_ROOF_FIELD: &str = "m_glazed_roof";
 
 /// Classes that aggregate parts instead of carrying a body of their own.
 pub const AGGREGATE_WHOLE_CLASSES: &[&str] = &["Stair", CURTAIN_WALL_CLASS];
@@ -530,8 +541,13 @@ pub const CURTAIN_WALL_PART_CLASSES: &[&str] = &["CurtainWallPanel", "CurtainWal
 pub const STAIR_PART_CLASSES: &[&str] = &["StairsRun", "StairsLanding", "StairsStringer"];
 
 /// Field holding an element's IFC `Name` where Revit's export does not name
-/// it `Family:Type:ElementId`: a stair and its parts (RE-65).
+/// it `Family:Type:ElementId`: a stair and its parts (RE-65), and a sub-division
+/// of a toposolid (RE-524).
 pub const ELEMENT_NAME_FIELD: &str = "m_element_name";
+
+/// What Revit's export names a sub-division of a toposolid by, before its
+/// ElementId, and refers to it as (RE-524).
+pub const SUB_DIVISION_NAME: &str = "Sub-Division";
 
 /// Value of [`FAMILY_NAME_SOURCE_FIELD`] for a stair component's family,
 /// read from its type's construction flag (RE-65).
@@ -615,6 +631,17 @@ pub const WALL_JOIN_LAYER_REACH_FIELDS: [&str; 2] = [
     "m_wall_join_end_layer_reaches",
 ];
 
+/// Fields holding a layered wall's start and its end where they change with height: for
+/// each stretch of its height, lowest first, its lowest and highest height, then how far
+/// past its centreline's end each layer reaches there, exterior first, feet (RE-521,
+/// RE-556).
+pub const WALL_JOIN_LAYER_BAND_FIELDS: [&str; 2] =
+    ["m_wall_join_start_layer_band", "m_wall_join_end_layer_band"];
+
+/// Field holding the lowest and the highest height of each of a wall's layers, exterior first,
+/// model feet, where they aren't all as high (RE-564).
+pub const WALL_LAYER_HEIGHTS_FIELD: &str = "m_wall_layer_heights";
+
 /// Fields holding, at an angled join, how far past the start and the end of
 /// its centreline each of a wall's layers reaches along its exterior-side
 /// and its interior-side edge, exterior first, two values per layer, feet
@@ -632,6 +659,10 @@ pub const WALL_JOIN_THROUGH_FIELDS: [&str; 2] =
 /// Field holding a floor's, roof's or ceiling's layers, top first, in the
 /// form of [`WALL_LAYERS_FIELD`] (RE-57).
 pub const SLAB_LAYERS_FIELD: &str = "m_slab_layers";
+
+/// Field holding, in the form of [`SLAB_LAYERS_FIELD`], the type's layers of a floor, roof,
+/// building pad or foundation slab whose body isn't their stack, for their materials (RE-548).
+pub const SLAB_UNPLACED_LAYERS_FIELD: &str = "m_slab_unplaced_layers";
 
 /// Field holding the total thickness of a floor's type's layers, feet,
 /// whether or not the floor's record box is that deep (RE-295).
@@ -1183,6 +1214,16 @@ pub const WALL_TOP_CUTTERS_FIELD: &str = "m_wall_top_cutters";
 /// join does not ([`crate::native_walls::WallRecords::pair_only`], RE-320).
 pub const WALL_TOP_PAIR_ONLY_FIELD: &str = "m_wall_top_pair_only";
 
+/// Field holding the ElementIds of the elements the cut pairs of a wall's own
+/// record name ([`crate::native_walls::NativeWall::cut_by`], RE-522): a column
+/// among them takes its volume out of the wall.
+pub const WALL_CUT_BY_FIELD: &str = "m_wall_cut_by";
+
+/// Releases on which a column is taken out of a wall whose own record is cut by
+/// it (RE-522): 2024, the release of the one building that has such walls. No
+/// sample project of Revit 2015 to 2027 has one, so no other release is measured.
+pub const WALL_COLUMN_CUT_REVIT_VERSIONS: &[u32] = &[2024];
+
 /// Field set on a wall whose native record holds no step that cuts, embeds or
 /// sweeps its solid ([`crate::native_walls::WallRecords::whole`], RE-270).
 pub const WALL_WHOLE_FIELD: &str = "m_wall_whole";
@@ -1226,13 +1267,14 @@ pub const DUCT_SHAPE_FIELD: &str = "m_duct_shape";
 
 /// The classes of the family instances whose connectors are read for joins:
 /// the MEP categories, whose families carry connectors.
-pub(super) const JOINED_CLASSES: [&str; 18] = [
+pub(super) const JOINED_CLASSES: [&str; 20] = [
     "DuctFitting",
     "PipeFitting",
     "DuctTerminal",
     "DuctAccessory",
     "PipeAccessory",
     "PlumbingFixture",
+    "PlumbingEquipment",
     "Sprinkler",
     "MechanicalEquipment",
     "ElectricalEquipment",
@@ -1241,6 +1283,7 @@ pub(super) const JOINED_CLASSES: [&str; 18] = [
     "LightingDevice",
     "FireAlarmDevice",
     "DataDevice",
+    "CommunicationDevice",
     "CableTrayFitting",
     "ConduitFitting",
     "SpecialtyEquipment",
@@ -1506,10 +1549,12 @@ pub const FRAMING_TOP_LEVEL_SOURCE: &str = "structural_framing_top_level";
 /// Classes Revit's export places by elevation when their record names no
 /// Level of their own (RE-68): on Snowdon Towers every unplaced slab edge,
 /// light fixture, wall sweep, generic model, hardscape element and stair is
-/// on the Level [`crate::element_record_level_refs::elevation_band_level`]
+/// on the storey [`crate::element_record_level_refs::storey_at_base`]
 /// gives, while plumbing fixtures follow the Level object they name instead.
 /// A gutter is placed the same way (RE-319): both of `ALD26 Before`'s, whose
-/// records name no Level, are on the storey of Revit's export.
+/// records name no Level, are on the storey of Revit's export. So is a
+/// sub-division of a toposolid (RE-524). Every other class is placed last, by its
+/// own native record first (RE-553).
 pub const ELEVATION_PLACED_CLASSES: &[&str] = &[
     "SlabEdge",
     "LightingFixture",
@@ -1518,4 +1563,5 @@ pub const ELEVATION_PLACED_CLASSES: &[&str] = &[
     "Hardscape",
     "Stair",
     "Gutter",
+    "Toposolid",
 ];

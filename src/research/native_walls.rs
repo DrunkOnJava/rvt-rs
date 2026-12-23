@@ -47,7 +47,7 @@ use crate::graph_value::Fv;
 
 use crate::RevitFile;
 use crate::native_document::{Options, extract_graphs};
-use crate::native_json::{element_id_i64, identifier_u64};
+use crate::native_json::{element_id_i64, identifier_i64, identifier_u64};
 use crate::native_wall_types::{WallType, type_function, wall_type_id, wall_types};
 
 /// A wall's curve and the joins at its ends, from its native record.
@@ -66,6 +66,12 @@ pub struct NativeWall {
     /// record's order and this wall included, each with the end it joins
     /// by. Empty where no join lists that end; `None` where several do.
     pub joins: [Option<Vec<(u64, u32)>>; 2],
+    /// Whether the record's list of its joins (`VWallDriver.m_controlJoinsSet`) was read.
+    /// Where it wasn't, [`Self::joins`] is empty at both ends too.
+    pub joins_read: bool,
+    /// Whether its elevation profile was edited: the record builds it from an outline
+    /// (`ExtrusionGStep`), RE-563.
+    pub edited_profile: bool,
     /// The `m_wallJoinType` of the join at the curve's start and at its end:
     /// 0 a butt join, 1 a mitre (RE-322). `None` where no join lists that end
     /// or several do.
@@ -84,6 +90,10 @@ pub struct NativeWall {
     /// The wall the `JoinEndGStep.m_omittedTarget` of the curve's start and
     /// of its end names, `None` where it names none (RE-488).
     pub omitted: [Option<u64>; 2],
+    /// The walls whose bodies the same steps join at the curve's start and at its end
+    /// and count as strong: the first `m_weakIdx` of `m_geomJoined` (RE-556). One whose
+    /// id can't be read is `u64::MAX`.
+    pub strong: [Vec<u64>; 2],
     /// Whether the record holds a `JoinToRoofGStep`: a roof or floor joined
     /// to the wall's top or base (RE-488).
     pub roof_joined: bool,
@@ -93,8 +103,138 @@ pub struct NativeWall {
     /// The other element of each `CleanPairGStep` and `CutPairGStep`
     /// (`m_otherId`) and `WallEmbedWallGStep` (`m_instId`).
     pub partners: Vec<u64>,
+    /// The other element of each `CutPairGStep` this wall's own record holds, but
+    /// for a step that says their outlines overlap and their solids don't
+    /// (`m_bOutlinesOverlapWithoutInt`), in ascending order. Where it is a column
+    /// whose body the wall's runs into, Revit's export takes the column out of the
+    /// wall: on all 631 such pairs of the BIM4LCA office's four Revit 2024 files
+    /// (RE-522). What the same step says of another element, or in the column's
+    /// record, is not read.
+    pub cut_by: Vec<u64>,
     /// `m_WallAttributesId`, the type the record names.
     pub type_id: Option<u64>,
+    /// The layers that start or end at another height than the wall (RE-564).
+    pub extended: Option<LayerExtension>,
+}
+
+/// The layers of a wall that start or end at another height than the wall (RE-564): those its
+/// type unlocks at its base or its top, by their places among its layers with a width, exterior
+/// first, and how far the wall says they go.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayerExtension {
+    /// How far above the wall's base its [`Self::base_layers`] start, feet; negative below it.
+    pub base_feet: f64,
+    /// The layers that start there.
+    pub base_layers: Vec<usize>,
+    /// How far above the wall's top its [`Self::top_layers`] end, feet; negative below it.
+    pub top_feet: f64,
+    /// The layers that end there.
+    pub top_layers: Vec<usize>,
+}
+
+impl LayerExtension {
+    /// The base and the top of the wall without what these layers add below or above it, where
+    /// it has `count` layers and all of them lie between the heights `all`, its record box's.
+    pub fn own_heights(&self, all: [f64; 2], count: usize) -> [f64; 2] {
+        // Where every layer goes, it's the wall that does.
+        let goes = |feet: f64, layers: &[usize]| if layers.len() < count { feet } else { 0.0 };
+        [
+            all[0] - goes(self.base_feet, &self.base_layers).min(0.0),
+            all[1] - goes(self.top_feet, &self.top_layers).max(0.0),
+        ]
+    }
+}
+
+/// The built-in parameters of a wall's `ParamValueSetDouble` that say how far the layers its
+/// type unlocks go past its base and its top, feet (RE-564).
+const EXTENSION_PARAMETERS: [i64; 2] = [-1_012_829, -1_012_828];
+
+/// The least a layer goes past its wall, feet. Some walls hold what's left of a sum there, a
+/// few times 1e-13.
+const LEAST_EXTENSION_FEET: f64 = 1e-3;
+
+/// How far past its base and its top a wall says its unlocked layers go, feet.
+fn extension_distances(graph: &crate::native_parameters::ObjectGraph) -> [f64; 2] {
+    let set = graph
+        .objects
+        .iter()
+        .find(|object| object.class_name == "ParamValueSetDouble")
+        .and_then(|set| set.fields.get("m_paramSet")?.as_array());
+    EXTENSION_PARAMETERS.map(|wanted| {
+        set.into_iter()
+            .flatten()
+            .find(|entry| entry.get("m_paramId").and_then(identifier_i64) == Some(wanted))
+            .and_then(|entry| entry.get("m_value")?.as_f64())
+            .filter(|feet| feet.is_finite())
+            .unwrap_or(0.0)
+    })
+}
+
+/// The layers a wall type unlocks at its base and at its top, by their places among the layers
+/// of its `CompoundStructure` with a width, exterior first (RE-564). Its
+/// `VerticalRegionsStructure` lists the regions of its section that are, and which layer each
+/// belongs to. `None` where either isn't read, or neither end has any.
+fn unlocked_layers(structure: &Fv, regions: &Fv) -> Option<[Vec<usize>; 2]> {
+    let widths: Vec<f64> = structure
+        .get("m_layers")?
+        .as_array()?
+        .iter()
+        .map(|layer| layer.get("m_layerWidth")?.as_f64())
+        .collect::<Option<_>>()?;
+    let layer_of: BTreeMap<u64, usize> = regions
+        .get("m_regionToLayerMap")?
+        .as_array()?
+        .iter()
+        .map(|pair| {
+            let layer = usize::try_from(pair.get("second")?.as_u64()?).ok()?;
+            Some((pair.get("first")?.as_u64()?, layer))
+        })
+        .collect::<Option<_>>()?;
+    let place = |layer: usize| {
+        let before = widths.get(..layer)?;
+        (*widths.get(layer)? > 0.0).then(|| before.iter().filter(|width| **width > 0.0).count())
+    };
+    let unlocked = |list: &str| {
+        let layers: BTreeSet<usize> = regions
+            .get(list)?
+            .as_array()?
+            .iter()
+            .map(|region| place(*layer_of.get(&region.as_u64()?)?))
+            .collect::<Option<_>>()?;
+        Some(layers.into_iter().collect::<Vec<_>>())
+    };
+    let both = [
+        unlocked("m_extendableRegionIdsBottom")?,
+        unlocked("m_extendableRegionIdsTop")?,
+    ];
+    both.iter().any(|layers| !layers.is_empty()).then_some(both)
+}
+
+/// The [`LayerExtension`] of a wall that says its layers go `distances` past its base and its
+/// top and whose type unlocks `layers` there. `None` where none goes anywhere.
+fn layer_extension(distances: [f64; 2], layers: &[Vec<usize>; 2]) -> Option<LayerExtension> {
+    let [base, top] = [0, 1].map(|end| {
+        let goes = distances[end].abs() > LEAST_EXTENSION_FEET;
+        if goes {
+            layers[end].clone()
+        } else {
+            Vec::new()
+        }
+    });
+    // A distance that no layer goes says nothing of the wall.
+    let feet = |end: usize, layers: &[usize]| {
+        if layers.is_empty() {
+            0.0
+        } else {
+            distances[end]
+        }
+    };
+    (!base.is_empty() || !top.is_empty()).then_some(LayerExtension {
+        base_feet: feet(0, &base),
+        base_layers: base,
+        top_feet: feet(1, &top),
+        top_layers: top,
+    })
 }
 
 /// The widths of a `CompoundStructure`'s layers outside its core, on its
@@ -443,74 +583,23 @@ fn location_curve(graph: &crate::native_parameters::ObjectGraph) -> Option<([f64
     line_ends(&graph.objects.get(location_curve_index(graph)?)?.fields)
 }
 
-/// Whether the object at `index` is a `GLine` that only
-/// `WallRunTimeData.m_prevLocLine` names: every pointer to it, and there is at
-/// least one, is that member of a `WallRunTimeData` object (RE-360).
-fn is_previous_location_line(graph: &crate::native_parameters::ObjectGraph, index: usize) -> bool {
-    if graph
-        .objects
-        .get(index)
-        .is_none_or(|object| object.class_name != "GLine")
-    {
-        return false;
-    }
-    let owners: Vec<_> = graph
-        .edges
-        .iter()
-        .filter(|edge| edge.target_object_index == index)
-        .collect();
-    !owners.is_empty()
-        && owners.iter().all(|edge| {
-            graph
-                .objects
-                .get(edge.source_object_index)
-                .is_some_and(|source| {
-                    source.class_name == "WallRunTimeData"
-                        && source
-                            .fields
-                            .pointer("/m_prevLocLine/offset")
-                            .and_then(Fv::as_u64)
-                            == u64::try_from(edge.pointer_offset).ok()
-                })
-        })
-}
-
-/// The plan start and end of a wall's location line from its record: the one
-/// level `GLine` it holds; or, where it holds a second curve that only
-/// `WallRunTimeData.m_prevLocLine` names, the level `GLine` that
-/// `VWallDriver.m_pCrv` names, which Revit 2027's save stores beside it on 18
-/// of `rac_advanced`'s 180 walls (RE-360). A record that holds any other set of
-/// curves is not read.
+/// The plan start and end of a wall's location line from its record: the one level `GLine` it
+/// holds or, where it holds more curves, the one `VWallDriver.m_pCrv` names. Those of an edited
+/// elevation profile are there too (RE-563), and Revit 2027's save stores the line's previous
+/// place beside it (RE-360).
 fn record_line(graph: &crate::native_parameters::ObjectGraph) -> Option<([f64; 2], [f64; 2])> {
-    let curves: Vec<usize> = graph
+    let is_curve = |class: &str| matches!(class, "GLine" | "GArc");
+    let mut curves = graph
         .objects
         .iter()
-        .enumerate()
-        .filter(|(_, object)| matches!(object.class_name.as_str(), "GLine" | "GArc"))
-        .map(|(index, _)| index)
-        .collect();
-    match curves.as_slice() {
-        [only] => {
-            let curve = graph.objects.get(*only)?;
-            (curve.class_name == "GLine")
-                .then(|| line_ends(&curve.fields))
-                .flatten()
-        }
-        [first, second] => {
-            let located = location_curve_index(graph)?;
-            let other = if located == *first {
-                *second
-            } else if located == *second {
-                *first
-            } else {
-                return None;
-            };
-            is_previous_location_line(graph, other)
-                .then(|| line_ends(&graph.objects.get(located)?.fields))
-                .flatten()
-        }
-        _ => None,
+        .filter(|object| is_curve(object.class_name.as_str()));
+    let only = curves.next()?;
+    if curves.next().is_some() {
+        return location_curve(graph);
     }
+    (only.class_name == "GLine")
+        .then(|| line_ends(&only.fields))
+        .flatten()
 }
 
 /// `m_realJoined` of the one `JoinEndGStep` of the curve's start and of its end
@@ -952,6 +1041,42 @@ pub fn native_walls_and_top_joins(
     native_walls_and_top_joins_into(rf, walls, &BTreeSet::new(), &mut WallReads::default())
 }
 
+/// The drawn lines among the elements that the joins of `found` list beside `walls` (RE-562). A
+/// room separation or an area boundary that ends at a wall's joint is in its list too, and has
+/// no part in how the walls end there.
+fn drawn_lines(
+    rf: &mut RevitFile,
+    found: &BTreeMap<u64, (NativeWall, Option<u64>)>,
+    walls: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeSet<u64>> {
+    let listed = found.values().flat_map(|(wall, _)| &wall.joins);
+    let others: BTreeSet<u64> = listed
+        .flatten()
+        .flatten()
+        .map(|(member, _)| *member)
+        .filter(|member| !walls.contains(member))
+        .collect();
+    let mut lines = BTreeSet::new();
+    // No ids would select every record.
+    if others.is_empty() {
+        return Ok(lines);
+    }
+    let options = Options {
+        selected_ids: others,
+        releases: crate::native_document::NATIVE_RELEASES,
+        // Only their class is asked for.
+        graph_classes: Some(BTreeSet::new()),
+        ..Options::default()
+    };
+    extract_graphs(rf, &options, |record| {
+        if record.class_name.as_deref() == Some("CurveElem") {
+            lines.insert(record.identity.element_id);
+        }
+        Ok(())
+    })?;
+    Ok(lines)
+}
+
 /// [`native_walls_and_top_joins`], leaving in `reads` what the same records
 /// give a reader of the walls' types: each of `walls`' type ids, and the
 /// Function of each `BasicWallType` record the read takes besides (#1237);
@@ -998,6 +1123,8 @@ pub fn native_walls_and_top_joins_into(
     let mut found: BTreeMap<u64, (NativeWall, Option<u64>)> = BTreeMap::new();
     let mut located_lines: BTreeMap<u64, ([f64; 2], [f64; 2])> = BTreeMap::new();
     let mut types: BTreeMap<u64, [f64; 2]> = BTreeMap::new();
+    let mut extensions: BTreeMap<u64, [f64; 2]> = BTreeMap::new();
+    let mut unlocked: BTreeMap<u64, [Vec<usize>; 2]> = BTreeMap::new();
     extract_graphs(rf, &options, |record| {
         if let Some(graph) = record.graph.as_ref() {
             let id = record.identity.element_id;
@@ -1020,13 +1147,21 @@ pub fn native_walls_and_top_joins_into(
             if let Some(function) = type_function(graph) {
                 functions.insert(id, function);
             }
-            if let Some(shells) = graph
-                .objects
-                .iter()
-                .find(|object| object.class_name == "CompoundStructure")
-                .and_then(|structure| shell_widths(&structure.fields))
-            {
+            let object = |name: &str| {
+                let mut objects = graph.objects.iter();
+                objects
+                    .find(|object| object.class_name == name)
+                    .map(|object| &object.fields)
+            };
+            let structure = object("CompoundStructure");
+            if let Some(shells) = structure.and_then(shell_widths) {
                 types.insert(id, shells);
+            }
+            if let Some(layers) = structure
+                .zip(object("VerticalRegionsStructure"))
+                .and_then(|(structure, regions)| unlocked_layers(structure, regions))
+            {
+                unlocked.insert(id, layers);
             }
             return Ok(());
         }
@@ -1109,6 +1244,10 @@ pub fn native_walls_and_top_joins_into(
         if class != "SWall" {
             return Ok(());
         }
+        let extension = extension_distances(graph);
+        if extension != [0.0; 2] {
+            extensions.insert(id, extension);
+        }
         if let Some((start, end)) = location_curve(graph) {
             let real = real_joined(graph, id);
             if real.iter().any(Option::is_some) {
@@ -1122,14 +1261,15 @@ pub fn native_walls_and_top_joins_into(
             }
         }
         let read = record_line(graph).map(|(start, end)| {
-            let controls: Vec<Fv> = graph
+            let controls: Option<Vec<Fv>> = graph
                 .objects
                 .iter()
                 .find(|object| object.class_name == "VWallDriver")
                 .and_then(|driver| driver.fields.get("m_controlJoinsSet"))
                 .and_then(Fv::as_array)
-                .map(|items| items.to_vec())
-                .unwrap_or_default();
+                .map(|items| items.to_vec());
+            let joins_read = controls.is_some();
+            let controls = controls.unwrap_or_default();
             let root = graph.objects.first().map(|object| &object.fields);
             let length = (end[0] - start[0]).hypot(end[1] - start[1]);
             let direction = [(end[0] - start[0]) / length, (end[1] - start[1]) / length];
@@ -1141,6 +1281,7 @@ pub fn native_walls_and_top_joins_into(
                 .collect();
             let mut exposed = [Vec::new(), Vec::new()];
             let mut omitted = [None, None];
+            let mut strong = [Vec::new(), Vec::new()];
             let mut stepped = [false, false];
             for step in graph
                 .objects
@@ -1168,6 +1309,16 @@ pub fn native_walls_and_top_joins_into(
                         .get("m_omittedTarget")
                         .and_then(|target| target.get("m_elemId"))
                         .and_then(identifier_u64);
+                    let count = step.get("m_weakIdx").and_then(Fv::as_u64);
+                    strong[slot] = step
+                        .get("m_geomJoined")
+                        .and_then(Fv::as_array)
+                        .into_iter()
+                        .flatten()
+                        .take(count.map_or(0, |count| usize::try_from(count).unwrap_or(usize::MAX)))
+                        .map(|wall| wall.get("m_elemId").and_then(identifier_u64))
+                        .map(|id| id.unwrap_or(u64::MAX))
+                        .collect();
                 }
             }
             let side_joins = graph
@@ -1203,24 +1354,42 @@ pub fn native_walls_and_top_joins_into(
                 })
                 .map(|other| other.unwrap_or(u64::MAX))
                 .collect();
+            let cut_by: BTreeSet<u64> = graph
+                .objects
+                .iter()
+                .filter(|object| object.class_name == "CutPairGStep")
+                .filter(|object| {
+                    let apart = object.fields.get("m_bOutlinesOverlapWithoutInt");
+                    apart.and_then(Fv::as_bool) != Some(true)
+                })
+                .filter_map(|object| object.fields.get("m_otherId").and_then(identifier_u64))
+                .collect();
             let wall = NativeWall {
                 start,
                 end,
                 flipped: root.and_then(|fields| fields.get("m_isFlipped")?.as_bool()),
                 cross_section: root.and_then(|fields| fields.get("m_wallCrossSection")?.as_i64()),
                 joins: [0, 1].map(|end| end_join(id, &controls, end)),
+                joins_read,
+                edited_profile: graph
+                    .objects
+                    .iter()
+                    .any(|object| object.class_name == "ExtrusionGStep"),
                 join_types: [0, 1].map(|end| end_join_type(id, &controls, end)),
                 shells: None,
                 faces: face_offsets(&planes, start, direction),
                 exposed,
                 omitted,
+                strong,
                 roof_joined: graph
                     .objects
                     .iter()
                     .any(|object| object.class_name == "JoinToRoofGStep"),
                 side_joins,
                 partners,
+                cut_by: cut_by.into_iter().collect(),
                 type_id: None,
+                extended: None,
             };
             let type_id = root.and_then(|fields| identifier_u64(fields.get("m_WallAttributesId")?));
             (wall, type_id)
@@ -1286,10 +1455,23 @@ pub fn native_walls_and_top_joins_into(
     reads.bearing_read.extend(&facts_read);
     reads.top_joined.extend(facts_top_joined);
     reads.top_joins_read.extend(facts_read);
+    // Where this read fails, a join that names a line stays one that isn't read.
+    let lines = drawn_lines(rf, &found, walls).unwrap_or_default();
     let walls = found
         .into_iter()
         .map(|(id, (mut wall, type_id))| {
+            for join in wall.joins.iter_mut().flatten() {
+                join.retain(|(member, _)| !lines.contains(member));
+            }
             wall.shells = type_id.and_then(|type_id| types.get(&type_id).copied());
+            // A top joined to a roof or a floor takes every layer up to that.
+            let joined = top_joined.get(&id) == Some(&true);
+            wall.extended = extensions
+                .get(&id)
+                .zip(type_id.and_then(|type_id| unlocked.get(&type_id)))
+                .and_then(|([base, top], layers)| {
+                    layer_extension([*base, if joined { 0.0 } else { *top }], layers)
+                });
             wall.type_id = type_id;
             (id, wall)
         })

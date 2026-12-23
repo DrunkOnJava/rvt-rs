@@ -245,6 +245,17 @@ pub const IFC_EXPORT_PREDEFINEDTYPE: i64 = -1_019_016;
 /// IFC predefined type.
 pub const IFC_EXPORT_PREDEFINEDTYPE_TYPE: i64 = -1_019_017;
 
+/// Autodesk `BuiltInParameter.IFC_GUID`, the GlobalId an element stores (RE-540).
+pub const IFC_GUID: i64 = crate::revit_global_ids::IFC_GUID_PARAMETER as i64;
+
+/// The four parameters that say what an element exports as.
+const EXPORT_KEYS: [i64; 4] = [
+    IFC_EXPORT_ELEMENT_AS,
+    IFC_EXPORT_ELEMENT_TYPE_AS,
+    IFC_EXPORT_PREDEFINEDTYPE,
+    IFC_EXPORT_PREDEFINEDTYPE_TYPE,
+];
+
 /// Furthest an export parameter entry has to sit past the element-data
 /// header of the element it belongs to. The furthest measured is `0x1ac`,
 /// on `2024_Core_Interior.rvt`.
@@ -261,6 +272,9 @@ pub struct ExportParameters {
     pub type_export_as: Option<String>,
     /// [`IFC_EXPORT_PREDEFINEDTYPE_TYPE`], verbatim (e.g. `"CLADDING"`).
     pub type_predefined_type: Option<String>,
+    /// [`IFC_GUID`], a GlobalId.
+    #[serde(default)]
+    pub global_id: Option<String>,
 }
 
 impl ExportParameters {
@@ -270,6 +284,7 @@ impl ExportParameters {
             IFC_EXPORT_PREDEFINEDTYPE => Some(&mut self.predefined_type),
             IFC_EXPORT_ELEMENT_TYPE_AS => Some(&mut self.type_export_as),
             IFC_EXPORT_PREDEFINEDTYPE_TYPE => Some(&mut self.type_predefined_type),
+            IFC_GUID => Some(&mut self.global_id),
             _ => None,
         }
     }
@@ -304,7 +319,8 @@ impl ExportParameters {
 }
 
 /// One export parameter value: an IFC entity name for the two "export as"
-/// keys, an enumerator-shaped identifier for the two predefined types.
+/// keys, an enumerator-shaped identifier for the two predefined types, and a
+/// GlobalId for [`IFC_GUID`].
 fn export_parameter_value(buf: &[u8], at: usize, key: i64) -> Option<String> {
     let units = le_bytes::u32_at(buf, at)? as usize;
     if !(1..=MAX_VALUE_CHARS).contains(&units) {
@@ -314,10 +330,13 @@ fn export_parameter_value(buf: &[u8], at: usize, key: i64) -> Option<String> {
     let mut value = String::with_capacity(units);
     for unit in le_bytes::u16_units(bytes) {
         let byte = u8::try_from(unit).ok()?;
-        if !(byte.is_ascii_alphanumeric() || byte == b'_') {
+        if !(byte.is_ascii_alphanumeric() || byte == b'_' || (key == IFC_GUID && byte == b'$')) {
             return None;
         }
         value.push(char::from(byte));
+    }
+    if key == IFC_GUID && crate::revit_global_ids::expand_ifc_guid(&value).is_none() {
+        return None;
     }
     let entity = matches!(key, IFC_EXPORT_ELEMENT_AS | IFC_EXPORT_ELEMENT_TYPE_AS);
     if entity {
@@ -329,6 +348,28 @@ fn export_parameter_value(buf: &[u8], at: usize, key: i64) -> Option<String> {
         }
     }
     Some(value)
+}
+
+/// The value a family gives one of the export parameters of its types, where `hit`
+/// is the parameter's id in the type's `FamilyParams` (RE-536): there the value stands
+/// before the id, `u32 n · n UTF-16 units · f64 · i32 · i64 ElementId · i64
+/// BuiltInParameter`, and a text's number, integer and ElementId are 0, 0 and -1. A
+/// family that leaves the parameter empty has `n` 0, which is no value.
+fn family_parameter_value(buf: &[u8], hit: usize, key: i64) -> Option<String> {
+    const NO_NUMBERS: [u8; 20] = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    ];
+    let end = hit.checked_sub(NO_NUMBERS.len())?;
+    if buf.get(end..hit)? != NO_NUMBERS {
+        return None;
+    }
+    // No unit of an identifier is as small as a length can be, so at most one length
+    // stands exactly its own number of units before the end.
+    (1..=MAX_VALUE_CHARS).find_map(|units| {
+        let at = end.checked_sub(4 + units * 2)?;
+        (le_bytes::u32_at(buf, at)? as usize == units)
+            .then(|| export_parameter_value(buf, at, key))?
+    })
 }
 
 /// Every IFC export parameter in one inflated partition, by the ElementId
@@ -343,12 +384,15 @@ fn export_parameter_value(buf: &[u8], at: usize, key: i64) -> Option<String> {
 /// be declared in `Global/ElemTable`. A key an element sets to two
 /// different values is dropped. Revit 2024 and later read the owner from
 /// the data object instead ([`find_export_parameters_in_objects`]).
+///
+/// A family whose own parameters include one of them gives it to each of its types in
+/// the type's `FamilyParams` instead, the value before the id (RE-536).
 pub fn find_export_parameters(
     buf: &[u8],
     header: &[u8; 10],
     declared: &BTreeSet<u32>,
 ) -> BTreeMap<u32, ExportParameters> {
-    parameters_by_header(buf, header, declared).0
+    parameters_by_header(buf, header, declared, &EXPORT_KEYS).0
 }
 
 /// What one partition holds: the parameters by owner, and the `(owner, key)`
@@ -360,8 +404,9 @@ fn parameters_by_header(
     buf: &[u8],
     header: &[u8; 10],
     declared: &BTreeSet<u32>,
+    keys: &[i64],
 ) -> PartitionParameters {
-    collect_export_parameters(buf, declared, |hit| {
+    collect_export_parameters(buf, declared, keys, |hit| {
         let from = hit.saturating_sub(EXPORT_PARAMETER_WINDOW);
         let start = memchr::memmem::rfind(&buf[from..hit], header)?;
         le_bytes::u64_at(buf, from + start + header.len()).and_then(|id| u32::try_from(id).ok())
@@ -385,7 +430,7 @@ pub fn find_export_parameters_in_objects(
     objects: &[(usize, crate::partition_room_parameters::DataObject)],
     declared: &BTreeSet<u32>,
 ) -> BTreeMap<u32, ExportParameters> {
-    parameters_in_objects(buf, objects, declared).0
+    parameters_in_objects(buf, objects, declared, &EXPORT_KEYS).0
 }
 
 /// [`find_export_parameters_in_objects`], with the keys it dropped.
@@ -393,32 +438,31 @@ fn parameters_in_objects(
     buf: &[u8],
     objects: &[(usize, crate::partition_room_parameters::DataObject)],
     declared: &BTreeSet<u32>,
+    keys: &[i64],
 ) -> PartitionParameters {
     use crate::partition_room_parameters::DATA_OBJECT_HEADER;
-    collect_export_parameters(buf, declared, |hit| {
+    collect_export_parameters(buf, declared, keys, |hit| {
         let index = objects.partition_point(|(p, _)| *p <= hit).checked_sub(1)?;
         let (p, object) = objects[index];
         (hit >= p + DATA_OBJECT_HEADER && hit + 8 <= object.end).then_some(object.element_id)
     })
 }
 
-/// Every export parameter entry in `buf` whose owner `owner_of` finds and
+/// Every entry of one of `keys` in `buf` whose owner `owner_of` finds and
 /// `declared` holds, by owner. A key an owner sets to two different values
 /// is dropped, and named in the second part of the answer.
 fn collect_export_parameters(
     buf: &[u8],
     declared: &BTreeSet<u32>,
+    keys: &[i64],
     owner_of: impl Fn(usize) -> Option<u32>,
 ) -> PartitionParameters {
     let mut found: BTreeMap<(u32, i64), Option<String>> = BTreeMap::new();
-    for key in [
-        IFC_EXPORT_ELEMENT_AS,
-        IFC_EXPORT_ELEMENT_TYPE_AS,
-        IFC_EXPORT_PREDEFINEDTYPE,
-        IFC_EXPORT_PREDEFINEDTYPE_TYPE,
-    ] {
+    for &key in keys {
         for hit in memchr::memmem::find_iter(buf, &key.to_le_bytes()) {
-            let Some(value) = export_parameter_value(buf, hit + 8, key) else {
+            let Some(value) = export_parameter_value(buf, hit + 8, key)
+                .or_else(|| family_parameter_value(buf, hit, key))
+            else {
                 continue;
             };
             let Some(owner) = owner_of(hit).filter(|owner| declared.contains(owner)) else {
@@ -480,6 +524,29 @@ pub fn scan_export_parameters(
     revit_version: u32,
     declared: &BTreeSet<u32>,
 ) -> Result<BTreeMap<u32, ExportParameters>> {
+    scan_parameters(rf, revit_version, declared, &EXPORT_KEYS)
+}
+
+/// The GlobalId each element stores in its own [`IFC_GUID`] parameter (RE-540), read as
+/// [`scan_export_parameters`] reads the others.
+pub fn scan_element_global_ids(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    declared: &BTreeSet<u32>,
+) -> Result<BTreeMap<u32, String>> {
+    let read = scan_parameters(rf, revit_version, declared, &[IFC_GUID])?;
+    Ok(read
+        .into_iter()
+        .filter_map(|(id, parameters)| Some((id, parameters.global_id?)))
+        .collect())
+}
+
+fn scan_parameters(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    declared: &BTreeSet<u32>,
+    keys: &[i64],
+) -> Result<BTreeMap<u32, ExportParameters>> {
     let Some(header) = crate::partition_names::element_data_header(revit_version) else {
         return Ok(BTreeMap::new());
     };
@@ -494,9 +561,9 @@ pub fn scan_export_parameters(
             let Ok(objects) = rf.memoised_partition_data_objects(&stream) else {
                 continue;
             };
-            parameters_in_objects(inflated.bytes(), &objects, declared)
+            parameters_in_objects(inflated.bytes(), &objects, declared, keys)
         } else {
-            parameters_by_header(inflated.bytes(), &header, declared)
+            parameters_by_header(inflated.bytes(), &header, declared, keys)
         };
         for (owner, parameters) in found {
             for (key, value) in [
@@ -507,6 +574,7 @@ pub fn scan_export_parameters(
                     IFC_EXPORT_PREDEFINEDTYPE_TYPE,
                     parameters.type_predefined_type,
                 ),
+                (IFC_GUID, parameters.global_id),
             ] {
                 if let Some(value) = value {
                     copies

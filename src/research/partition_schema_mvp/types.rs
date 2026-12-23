@@ -589,11 +589,42 @@ pub(super) fn attach_wall_sweep_types(
     }
 }
 
-/// Give each pipe, wall sweep and ramp still without a type, or a name of
-/// its own, the type its native record names
-/// ([`crate::native_element_types::system_type_names`], RE-240). Its family
-/// is then its class's system family ([`system_family`]), and a sweep's is
-/// Wall Sweep, as RE-69 names it. A wall sweep and a ramp on the releases of
+/// Name each sub-division of a toposolid as Revit's export does (RE-524):
+/// `Sub-Division:<ElementId>`. A sub-division is a toposolid with no type whose
+/// record names the one it divides.
+pub(super) fn name_sub_divisions(products: &mut [DecodedElement]) {
+    let toposolids: BTreeSet<u32> = products
+        .iter()
+        .filter(|element| element.class == "Toposolid")
+        .filter_map(|element| element.id)
+        .collect();
+    for element in products.iter_mut() {
+        let Some(id) = element.id.filter(|id| toposolids.contains(id)) else {
+            continue;
+        };
+        let typed = element
+            .fields
+            .iter()
+            .any(|(name, _)| name == TYPE_ID_FIELD || name == TYPE_NAME_FIELD);
+        let divides =
+            element_ids_field(element, crate::element_record_level_refs::REFERENCES_FIELD)
+                .iter()
+                .any(|named| toposolids.contains(named));
+        if !typed && divides {
+            element.fields.push((
+                ELEMENT_NAME_FIELD.into(),
+                InstanceField::String(format!("{SUB_DIVISION_NAME}:{id}")),
+            ));
+        }
+    }
+}
+
+/// Give each pipe, conduit, cable tray, flexible duct, wall sweep, ramp, railing and
+/// building pad still without a type, or a name of its own, the type its native record
+/// names ([`crate::native_element_types::system_types_in`], RE-240, RE-526, RE-534). Its family
+/// is then the one its type's record tells, or its class's system family
+/// ([`system_family`]), and a sweep's is Wall Sweep, as RE-69 names it. A wall
+/// sweep and a ramp on the releases of
 /// [`SWEEP_RAMP_NATIVE_TYPE_REVIT_VERSIONS`] only (#1945).
 pub(super) fn attach_native_type_names(
     rf: &mut RevitFile,
@@ -621,7 +652,8 @@ pub(super) fn attach_native_type_names(
     // wall sweeps and ramps are kept to 2024 above, and recovery's 2015 to 2023
     // branch types its pipes before this (`attach_native_pipes`). Levels keep
     // the default releases.
-    let Ok(found) = crate::native_element_types::system_type_names_in(
+    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
+    let Ok(found) = crate::native_element_types::system_types_in(
         rf,
         &wanted,
         crate::native_document::NATIVE_RELEASES,
@@ -629,10 +661,10 @@ pub(super) fn attach_native_type_names(
         return;
     };
     for element in products.iter_mut() {
-        let Some((type_id, name)) = element.id.and_then(|id| found.get(&u64::from(id))) else {
+        let Some(named) = element.id.and_then(|id| found.get(&u64::from(id))) else {
             continue;
         };
-        let Ok(type_id) = u32::try_from(*type_id) else {
+        let Ok(type_id) = u32::try_from(named.id) else {
             continue;
         };
         element.fields.push((
@@ -642,15 +674,18 @@ pub(super) fn attach_native_type_names(
                 id: type_id,
             },
         ));
-        element
-            .fields
-            .push((TYPE_NAME_FIELD.into(), InstanceField::String(name.clone())));
+        element.fields.push((
+            TYPE_NAME_FIELD.into(),
+            InstanceField::String(named.name.clone()),
+        ));
         // A system family's name is not in the file (`system_family`); Revit's
         // exports name a wall foundation's family `Wall Foundation` (#2318).
         let family = match element.class.as_str() {
             "WallSweep" => Some("Wall Sweep"),
             "StructuralFoundation" => Some("Wall Foundation"),
-            _ => None,
+            _ => named
+                .family
+                .map(|family| localized_system_family(family, locale.as_deref())),
         };
         if let Some(family) = family {
             element.fields.push((
@@ -920,6 +955,7 @@ pub(super) fn attach_family_and_type_names(rf: &mut RevitFile, elements: &mut [D
 /// - a curtain wall (RE-46) is a Curtain Wall, and a railing a Railing;
 /// - a floor is a Floor, and a building pad a Pad;
 /// - a slab edge is a Slab Edge, and a ramp a Ramp (RE-64);
+/// - a toposolid is a Toposolid (RE-524);
 /// - a wall, ceiling or roof whose type has compound layers (`has_layers`)
 ///   is a Basic Wall, a Compound Ceiling or a Basic Roof, since a Curtain
 ///   or Stacked Wall, a Basic Ceiling and Sloped Glazing have none;
@@ -939,6 +975,7 @@ pub fn system_family(class: &str, has_layers: bool) -> Option<&'static str> {
         ("BuildingPad", _) => Some("Pad"),
         ("SlabEdge", _) => Some("Slab Edge"),
         ("Ramp", _) => Some("Ramp"),
+        ("Toposolid", _) => Some("Toposolid"),
         ("Pipe", _) => Some("Pipe Types"),
         ("Wall" | "CurtainWallPanel", true) => Some("Basic Wall"),
         ("Ceiling", true) => Some("Compound Ceiling"),
@@ -956,7 +993,11 @@ pub fn system_family(class: &str, has_layers: bool) -> Option<&'static str> {
 /// in Revit's own export, 28 walls, 3 floors and 1 roof, and no other
 /// system family occurs in them (RE-123). One Revit 2019 file saved in
 /// `CHS` names 2,193 walls 基本墙, 145 floors 楼板 and 9 curtain walls 幕墙
-/// in the Revit API, as its owner reports (#2397). Every other family, and
+/// in the Revit API, and the cable trays with fittings of the same owner's
+/// projects 带配件的电缆桥架, as the owner reports (#2397, #2400, #2468), with the families of
+/// stairs and their parts, railings and pads (#2414). Two of those, 组合楼梯 and 预浇注楼梯,
+/// are not the words of Autodesk's Chinese help, which has 装配楼梯 and 预制楼梯 in its 2018
+/// to 2021 and 2024 editions: the names here are the program's. Every other family, and
 /// every other locale, keeps the `ENU` name [`system_family`] gives, which is
 /// what the `ENU` files measure.
 pub fn localized_system_family(family: &'static str, locale: Option<&str>) -> &'static str {
@@ -967,6 +1008,16 @@ pub fn localized_system_family(family: &'static str, locale: Option<&str>) -> &'
         (Some("CHS"), "Basic Wall") => "基本墙",
         (Some("CHS"), "Floor") => "楼板",
         (Some("CHS"), "Curtain Wall") => "幕墙",
+        (Some("CHS"), "Sloped Glazing") => "玻璃斜窗",
+        (Some("CHS"), "Cable Tray with Fittings") => "带配件的电缆桥架",
+        (Some("CHS"), "Railing") => "栏杆扶手",
+        (Some("CHS"), "Pad") => "建筑地坪",
+        (Some("CHS"), "Assembled Stair") => "组合楼梯",
+        (Some("CHS"), "Precast Stair") => "预浇注楼梯",
+        (Some("CHS"), "Cast-In-Place Stair") => "现场浇注楼梯",
+        (Some("CHS"), "Monolithic Run") => "整体梯段",
+        (Some("CHS"), "Non-Monolithic Run") => "非整体梯段",
+        (Some("CHS"), "Monolithic Landing") => "整体平台",
         _ => family,
     }
 }

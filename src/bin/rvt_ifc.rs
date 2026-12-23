@@ -6,6 +6,9 @@
 //! category). The same input gives the same bytes, apart from the time in
 //! the header and the owner history, which `SOURCE_DATE_EPOCH` fixes.
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::{Parser, ValueEnum};
 use rvt::{
     RevitFile,
@@ -96,7 +99,8 @@ struct Args {
     saved_meshes: bool,
     /// Limit the field values read from one Saved graphics graph.
     /// Graphs beyond the limit keep their usual fallback. The default is
-    /// 1,000,000. The selected Saved scope and other reading limits apply.
+    /// 8,000,000, and 1,000,000 in a 32-bit build. The selected Saved scope
+    /// and other reading limits apply.
     #[arg(long, conflicts_with_all = ["placeholder", "no_saved_meshes"])]
     saved_mesh_graph_values: Option<NonZeroUsize>,
     /// Keep every element as its record's bounding box, and the walls that
@@ -145,6 +149,21 @@ struct Args {
     /// writes none and the run says so.
     #[arg(long, conflicts_with = "placeholder")]
     site: bool,
+    /// Write each site family's model lines as an IFC `FootPrint`
+    /// representation beside its body (`IfcIndexedPolyCurve` lines and arcs
+    /// in an `IfcGeometricSet` per colour), as Revit's own export does where
+    /// its "Export 2D plan view elements" is on. Off by default, as there,
+    /// and implies `--saved-meshes` (#2424).
+    #[arg(long, conflicts_with_all = ["placeholder", "no_saved_meshes"])]
+    site_lines: bool,
+    /// Relate each family instance to the shared families nested in it, as an
+    /// `IfcRelAggregates` from the outer instance to its parts, so that a
+    /// viewer can select a chandelier with its lamps or a steel node with its
+    /// plates and bolts. An outer instance that draws nothing itself is then
+    /// kept, without a body. Off by default: Revit's own export writes them
+    /// unrelated, and leaves the empty ones out (#2368).
+    #[arg(long, conflicts_with = "placeholder")]
+    nested_parts: bool,
     /// Leave out the base quantities (the `Qto_` sets: lengths, areas and
     /// widths), as Revit's exporter does when its export setup's "Export
     /// base quantities" is off. Revit's built-in IFC4 setups turn it on, and
@@ -441,7 +460,7 @@ fn export_options(args: &Args) -> ExportOptions {
     };
     let saved_meshes = if args.no_saved_meshes {
         SavedMeshChoice::Off
-    } else if args.saved_meshes {
+    } else if args.saved_meshes || args.site_lines {
         SavedMeshChoice::All
     } else {
         SavedMeshChoice::Default
@@ -459,6 +478,8 @@ fn export_options(args: &Args) -> ExportOptions {
         .with_revit_property_sets(args.revit_property_sets)
         .with_revit_set_placement(args.revit_set_placement)
         .with_site(args.site)
+        .with_site_lines(args.site_lines)
+        .with_nested_parts(args.nested_parts)
         .with_no_base_quantities(args.no_base_quantities)
         .with_phase(args.phase.clone())
         .with_element_provenance(args.element_provenance)
@@ -1048,11 +1069,24 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
         .filter_map(|item| {
             let what = match item.reason.as_str() {
                 "element_record_without_volume" => "without a 3D body",
+                "element_draws_nothing" => "that draw nothing of their own",
                 "element_record_in_non_primary_design_option" => "in non-primary design options",
                 "element_record_empty_curtain_panel" => "empty curtain panels",
                 "element_record_curtain_host_panel" => {
                     "curtain panels that are the host panel of another curtain wall"
                 }
+                "element_record_insulation_without_host" => {
+                    "insulation of ducts, pipes, fittings or accessories that are not exported"
+                }
+                "element_record_rebar_without_centre_line" => {
+                    "reinforcing bars whose centre line is not saved or not read"
+                }
+                "element_record_family_instance_in_terrain" => {
+                    "family instances in the terrain's category"
+                }
+                "element_record_space_bounded_by_link" => "MEP spaces a linked model bounds",
+                "grid_line_not_straight" => "curved or sloping grid lines",
+                "grid_line_beyond_limit" => "grid lines, more than any building has",
                 "room_not_in_export_phase" => "rooms in a phase other than the export phase",
                 "element_record_family_type_draws_nothing" => {
                     "plumbing fixtures whose type draws nothing visible"
@@ -1069,6 +1103,17 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
         lines.push(format!(
             "  left out as Revit's own export leaves them out: {}",
             left_out.join(", ")
+        ));
+    }
+    // RE-560: what Revit's export writes for these has not been measured.
+    let steel = diagnostics
+        .skipped
+        .iter()
+        .find(|item| item.reason == "element_record_steel_connection");
+    if let Some(item) = steel {
+        lines.push(format!(
+            "  not written, though Revit's own export may have them: {} steel connections",
+            item.count
         ));
     }
     // #1389: a Revit 2008 to 2023 project none of whose element records was
@@ -1119,6 +1164,7 @@ fn ifc_type_display(upper: &str) -> String {
         "IfcDuctSegment",
         "IfcElectricAppliance",
         "IfcFlowController",
+        "IfcFlowTerminal",
         "IfcFooting",
         "IfcFurniture",
         "IfcLightFixture",
@@ -1138,6 +1184,7 @@ fn ifc_type_display(upper: &str) -> String {
         "IfcStairFlight",
         "IfcSystemFurnitureElement",
         "IfcTransportElement",
+        "IfcValve",
         "IfcWall",
         "IfcWindow",
     ];

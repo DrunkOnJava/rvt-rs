@@ -42,7 +42,7 @@
 #               project         RVT_PROJECT_CORPUS_DIR (magnetar MIT + RE1 MIT)
 #               nordic          RVT_NORDIC_LCA_DIR (VTT BIM4LCA)
 #               r2025           RVT_R2025_DIR (puzzbobb Revit 2025 models)
-#               sample-projects RVT_SAMPLE_PROJECTS_DIR (Autodesk 2023 samples)
+#               sample-projects RVT_SAMPLE_PROJECTS_DIR (Autodesk 2019 and 2023 samples)
 #               family-2014     RVT_FAMILY_2014_DIR (DynamoRevit 2014 families)
 #               family-blend    RVT_FAMILY_BLEND_DIR (blend families)
 #             Targets with no available corpus are omitted from the run instead
@@ -86,7 +86,9 @@ local     pre2011_native_records
 local     tapered_walls_2025
 
 real      arc_wall_corpus                  corpus=project
+real      assemblies                       corpus=sample-projects
 real      beam_ends                        corpus=nordic
+real      beam_levels_before_2024          corpus=sample-projects
 real      cfb_roundtrip_delta              corpus=none,samples,project needs:samples=cfb_roundtrip_delta_baseline needs:project=cfb_project_patch_modes_
 real      common_reference                 corpus=project
 real      corpus_tier2_health              corpus=project
@@ -95,8 +97,10 @@ real      column_node_z                    corpus=nordic local=rme_advanced_colu
 real      covering_finish                  corpus=project
 real      curtain_part_materials           corpus=project
 real      curtain_wall_doors               corpus=project
+real      curtain_wall_openings            corpus=nordic
 real      curtain_walls                    corpus=project
 real      design_options                   corpus=project
+real      door_operations                  corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rme_basic_
 real      door_overall_sizes               corpus=project
 real      door_type_global_ids             corpus=project
 real      duct_and_pipe_ports              corpus=project
@@ -106,12 +110,14 @@ real      duct_segment_shape               corpus=project
 real      duct_segment_type_common         corpus=project
 real      elem_table_corpus                corpus=none,samples,project needs:samples=family_files_ needs:project=project_2023_,project_2024_,owner_ids_,declared_element_ids_
 real      elem_table_frame                 corpus=samples,project needs:samples=family_tables_ needs:project=project_tables_ local=snowdon_tables_rise_by_element_id
-real      element_materials                corpus=project,r2025 needs:project=core_interior_ needs:r2025=r2025_
+real      element_materials                corpus=project,r2025,sample-projects,nordic needs:project=core_interior_ needs:r2025=r2025_ needs:sample-projects=rst_basic_ needs:nordic=nordic_
+real      element_meshes                   corpus=none,sample-projects needs:sample-projects=visitor_matches_build_gltf_samples
 real      element_names                    corpus=none,project needs:project=core_interior_,re1_
 real      element_parameters               corpus=nordic,r2025 needs:nordic=nordic_parameters_ needs:r2025=r2025_ local=nordic_office_parameters_
 real      element_provenance_offsets       corpus=project,nordic needs:project=project_corpus_ needs:nordic=nordic_office_
 real      element_record_stages            corpus=none,project needs:project=einhoven_stage_counts_
 real      element_records_2025             corpus=project
+real      elements_that_draw               corpus=sample-projects
 real      export_decisions_counts          corpus=project,nordic needs:project=project_corpus_ needs:nordic=nordic_office_
 real      family_2014_extrusions           corpus=family-2014
 real      family_blends                    corpus=none,family-blend needs:family-blend=blends_agree_with_their_saved_meshes
@@ -119,21 +125,30 @@ real      family_types                     corpus=samples
 real      family_instance_ports            corpus=project
 real      fitting_nominal_diameter         corpus=project
 real      gltf_opening_cuts                corpus=project
+real      grids                            corpus=sample-projects
 real      ifc_export_overrides             corpus=project
 real      ifc_roundtrip                    corpus=samples
+real      instance_types_before_2024       corpus=sample-projects
 real      invert_elevation                 corpus=project
 real      is_external                      corpus=project
 real      iter_elements_typed              corpus=project skip=production_iter_elements_tier1,decode_instance_prefer_typed_fails_closed
 real      landing_soffits                  corpus=nordic
+real      layered_corners                  corpus=nordic
 real      level_names                      corpus=project
 real      level_parameters                 corpus=nordic local=racadvanced_level_parameters_are_revits,level_parameters_survey_are_revits
 real      level_shared_elevation           corpus=nordic
 real      mep_connections                  corpus=project
+real      mep_elements                     corpus=sample-projects
 real      mep_systems                      corpus=project
 real      native_current_records           corpus=project
+real      native_linked_models             corpus=project,nordic,sample-projects needs:project=re1_linked_models_ needs:nordic=nordic_linked_models_ needs:sample-projects=autodesk_basic_samples_expose_the_stored_link_reference
 real      native_partitions_walk           corpus=samples
 real      native_phases                    corpus=project,nordic needs:project=re1_family_,a_handle_exported_again_,a_handle_exported_at_one_phase_ needs:nordic=a_handle_exported_twice_keeps_
+real      nested_parts                     corpus=sample-projects
+real      old_add_in_data                  corpus=sample-projects
+real      old_save_revit_class             corpus=sample-projects
 real      old_wall_types                   corpus=sample-projects
+real      opening_solids                   corpus=nordic
 real      partition_record_chain           corpus=project
 real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
 real      port_nesting                     corpus=project
@@ -145,6 +160,7 @@ real      railing_type                     corpus=project
 real      re15_geometry_invariants         corpus=project
 real      re19_door_window_wall_negative   corpus=project
 real      reference_values                 corpus=project
+real      reinforcing_bars                 corpus=sample-projects
 real      revit_global_ids                 corpus=project
 real      revit_property_sets              corpus=project local=nordic_office_fire_exit_is_revits_in_identity_data
 real      rooms_floors_from_records_only   corpus=samples
@@ -157,18 +173,23 @@ real      schema_registry_catalogs         corpus=samples
 real      segment_length                   corpus=project
 real      serial_number                    corpus=project
 real      site_location                    corpus=project,nordic,samples,sample-projects needs:project=site_location_equals,site_location_needs needs:nordic=site_location_turned needs:samples=site_location_absent needs:sample-projects=site_location_offset
+real      site_objects                     corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rac_basic_
 real      space_common                     corpus=project
-real      space_containment                corpus=project
+real      space_containment                corpus=project,sample-projects,nordic needs:sample-projects=rac_basic_ needs:project=elements_are_,spaces_ needs:nordic=nordic_
 real      space_types                      corpus=project
 real      spatial_property_sets            corpus=project
+real      stairs_before_2024               corpus=sample-projects
 real      steel_sections                   corpus=sample-projects
+real      storeys_without_a_level          corpus=sample-projects
 real      symbol_graphics                  corpus=nordic
 real      type_global_ids                  corpus=project
+real      type_materials_from_records      corpus=sample-projects
 real      typed_no_geometry_types          corpus=project
 real      unfilled_openings                corpus=project
 real      value_sources_offsets            corpus=project,nordic,r2025 needs:project=project_corpus_value_sources_,family_extrusion_value_sources_ needs:nordic=nordic_office_ needs:r2025=r2025_value_sources_
 real      views                            corpus=nordic
 real      walker_to_ifc_integration        corpus=samples,project needs:samples=every_family_release,export_diagnostics_sidecar,export_quality_modes needs:project=einhoven_,production_iter_elements_,diagnostic_ifc_export_,arcwall_2024_
+real      wall_columns                     corpus=nordic
 real      wall_ends                        corpus=nordic
 real      wall_profile_openings            corpus=project
 
@@ -188,8 +209,10 @@ contract  binary_inventory                 corpus=none
 contract  field_type_coverage              corpus=samples
 contract  ifc_synthetic_project            corpus=none
 contract  ifc_synthetic_structural         corpus=none
-contract  json_schema_contracts            corpus=none,samples needs:samples=cli_json_outputs_validate_against_stable_schemas
+contract  json_schema_contracts            corpus=none,samples,project needs:samples=cli_json_outputs_validate_against_stable_schemas needs:project=elements_all_
 contract  project_count_fixtures           corpus=none,project needs:project=project_count_manifests_match_tier2_corpus
+contract  saved_mesh_face_regions          corpus=none
+contract  site_footprints                  corpus=none
 contract  support_matrix                   corpus=none
 contract  witness_registry                 corpus=none
 contract  witness_verdict                  corpus=none

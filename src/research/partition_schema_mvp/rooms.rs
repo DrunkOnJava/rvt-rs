@@ -2,7 +2,10 @@
 
 use super::*;
 
-/// Recover room instances from partition element records (#90, RE-29).
+/// Recover rooms and MEP spaces from partition element records (#90, RE-29,
+/// RE-528: a space's record is a room's, of another category, on
+/// `rme_basic` and `rme_advanced` the 87 spaces Revit's exports write beside
+/// the 76 rooms).
 ///
 /// `OST_Rooms` under the #211 instance rule reproduces the exported
 /// room ElementId set exactly; the number, name and host Level come
@@ -17,14 +20,16 @@ pub fn rooms_from_partition_category_records(
     revit_version: u32,
     level_ids: &BTreeSet<u32>,
 ) -> Result<Vec<DecodedElement>> {
-    let Some(records) = category_records(
-        rf,
-        revit_version,
+    let mut records = Vec::new();
+    for category in [
         crate::partition_element_records::OST_ROOMS,
-    )?
-    else {
+        crate::partition_element_records::OST_MEP_SPACES,
+    ] {
+        records.extend(category_records(rf, revit_version, category)?.unwrap_or_default());
+    }
+    if records.is_empty() {
         return Ok(Vec::new());
-    };
+    }
     let room_ids: BTreeSet<u32> = records
         .iter()
         .filter(|record| record.is_exported_instance())
@@ -55,6 +60,40 @@ pub fn rooms_from_partition_category_records(
         }
     }
     Ok(rooms)
+}
+
+/// Leave out the MEP spaces that a linked model bounds, as Revit's exports do
+/// (RE-528), and count them in the export diagnostics.
+///
+/// Of the 389 spaces of eight files with a Revit export, the 87 of `rme_basic` and the
+/// 87 of `rme_advanced` are bounded by the file's own walls and are in its export; the
+/// 215 of Snowdon Towers' and RE1's MEP files are bounded by the architecture they link
+/// and none is.
+pub(super) fn without_spaces_bounded_by_links(rf: &mut RevitFile, rooms: &mut Vec<DecodedElement>) {
+    if !rooms.iter().any(|room| room.class == "Space") {
+        return;
+    }
+    let phases = rf.memoised_phase_filter();
+    let mut left_out = Vec::new();
+    rooms.retain(|room| {
+        let linked = room.class == "Space"
+            && room
+                .id
+                .is_some_and(|id| phases.bounded_by_link.contains(&u64::from(id)));
+        if linked {
+            left_out.push(crate::partition_element_records::LeftOutElement {
+                element_id: room.id,
+                class: room.class.clone(),
+                stream: room.provenance.source_stream.clone(),
+                offset: room.provenance.source_offset,
+                detail: None,
+            });
+        }
+        !linked
+    });
+    if !left_out.is_empty() {
+        rf.note_left_out("element_record_space_bounded_by_link", left_out);
+    }
 }
 
 /// Give each room in `rooms` the number and name its parameter entries
@@ -127,6 +166,7 @@ pub(super) fn attach_room_outlines(
         }
     }
     let recording = rf.recording_value_sources();
+    let mut uneven = BTreeSet::new();
     for room in rooms.iter_mut() {
         let (Some(id), Some(stream)) = (room.id, element_source_stream(room)) else {
             continue;
@@ -229,6 +269,11 @@ pub(super) fn attach_room_outlines(
                 }
             }
             room.fields.extend(fields);
+            if source == prb::ROOM_OUTLINE_SOURCE_APPROXIMATE
+                || prb::solids_are_uneven(inflated.bytes(), headers, bbox)
+            {
+                uneven.insert(id);
+            }
             // RE-296: a room whose solid is a prism of that outline.
             if walk
                 && ROOM_PRISM_REVIT_VERSIONS.contains(&revit_version)
@@ -239,6 +284,7 @@ pub(super) fn attach_room_outlines(
             }
         }
     }
+    rf.remember_uneven_rooms(uneven);
 }
 
 /// Give each room whose native record holds its stored solid's faces (two
@@ -320,7 +366,13 @@ pub fn room_instances_from_records(
     select_instance_records(records)
         .values()
         .map(|record| {
-            let mut decoded = element_record_decoded(record, "Room", level_ids);
+            let class =
+                if record.builtin_category == crate::partition_element_records::OST_MEP_SPACES {
+                    "Space"
+                } else {
+                    "Room"
+                };
+            let mut decoded = element_record_decoded(record, class, level_ids);
             if let Some(block) = parameters.get(&record.element_id) {
                 decoded
                     .fields

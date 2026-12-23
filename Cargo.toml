@@ -1,6 +1,6 @@
 [package]
 name = "rvt"
-version = "0.29.0"
+version = "0.30.0"
 edition = "2024"
 rust-version = "1.87"
 license = "Apache-2.0"
@@ -67,6 +67,9 @@ dhat-heap = ["dep:dhat"]
 # (RELEASE.md, "What 1.0 keeps stable"). The probes, tests and benches get
 # this feature through the self dev-dependency below.
 unstable-research = []
+# mimalloc as the allocator of the CLIs (src/allocator.rs). The releases turn it on
+# for Linux. Off by default: it compiles C, and the default build needs no C compiler.
+fast-alloc = ["dep:mimalloc"]
 
 [dependencies]
 # Microsoft Compound File Binary (OLE) container — reads the outer
@@ -113,6 +116,8 @@ thiserror = "2"
 # feature is enabled — default builds have zero cost. Pinned to 0.3
 # (current stable API).
 dhat = { version = "0.3", optional = true }
+# The CLIs' allocator in a release (`fast-alloc`). MIT, compiled from C.
+mimalloc = { version = "0.1.52", optional = true }
 md-5 = "0.11"
 
 # The browser's clock for the IFC header's timestamp: `std::time::SystemTime`

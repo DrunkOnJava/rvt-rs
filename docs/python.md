@@ -1,4 +1,4 @@
-# rvt-rs — Python bindings (v0.29.0)
+# rvt-rs — Python bindings (v0.30.0)
 
 `rvt` is a Python package built on top of the Rust `rvt` crate. It
 exposes the file reader, metadata, schema introspection, the
@@ -25,12 +25,12 @@ For all installation paths, including release smoke tests, see
 pip install rvt
 ```
 
-**PyPI `rvt` 0.29.0 is the current release.** Wheels target Python ≥ 3.8
+**PyPI `rvt` 0.30.0 is the current release.** Wheels target Python ≥ 3.8
 via pyo3's `abi3-py38` feature, so one wheel per OS/architecture covers
 every supported Python minor. The matching Rust crate is on crates.io
 (`cargo add rvt`); platforms and the other install channels are in
 [`install.md`](install.md). This page describes `main`, which can be ahead
-of the latest release: what has landed since 0.29.0 is in the fragments
+of the latest release: what has landed since 0.30.0 is in the fragments
 under [`changelog.d/`](../changelog.d/README.md).
 
 ### From source
@@ -96,7 +96,7 @@ with open("my-family.ifc", "w") as out:
 ## API reference
 
 Every signature below is verified against
-[`rvt-py/src/lib.rs`](../rvt-py/src/lib.rs) on `main` (0.29.0).
+[`rvt-py/src/lib.rs`](../rvt-py/src/lib.rs) on `main` (0.30.0).
 
 ### Module-level
 
@@ -389,6 +389,7 @@ Field kinds:
 
 ```text
 decoded_elements(self) -> list[dict]
+saved_elements(self) -> list[dict]
 element_counts(self) -> dict
 export_diagnostics(self, saved_meshes: bool = True, phase: str | int | None = None, element_provenance: bool = False, export_decisions: bool = False) -> dict
 ```
@@ -403,6 +404,19 @@ cannot be read keeps its elements and raises a `UserWarning`), `provenance`
 (also listed as `rvt.MVP_TYPED_CLASSES`), or `None` for other classes.
 JSON contract: [`decoded-elements.schema.json`](schemas/decoded-elements.schema.json).
 CLI mirror: `rvt-elements file.rvt`.
+
+`saved_elements()` returns every element saved in the file, decoded further or
+not, by ElementId: `id`, `unique_id` (Revit's `UniqueId`), `class_name` and,
+where the element has one, `level_id`, `owner_view_id`, `family_id`,
+`owner_id`, `created_phase_id`, `demolished_phase_id` and `design_option_id`.
+Curtain grid lines, top rails, groups, views and types are among them, so this
+is the list to match a file with another program's by. `class_name` is the
+file's own name for the class (`SWall`, `CurtainGridLine`), which isn't always
+the Revit API's. Revit 2015 to 2027. Where a partition is over the limits the
+file was opened with, a `UserWarning` says how many of the file's elements
+aren't in the list.
+JSON contract: [`all-elements.schema.json`](schemas/all-elements.schema.json).
+CLI mirror: `rvt-elements file.rvt --all`.
 
 `element_counts()` returns `{"total": int, "by_class": {class: count}}`.
 `total` matches

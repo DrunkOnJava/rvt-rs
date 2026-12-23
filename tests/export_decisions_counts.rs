@@ -56,7 +56,7 @@ fn u64_at(buf: &[u8], at: usize) -> Option<u64> {
 }
 
 /// The reasons whose entries are frames of the element-record partitions.
-const FRAME_REASONS: [&str; 9] = [
+const FRAME_REASONS: [&str; 14] = [
     "element_record_without_element_id",
     "element_record_without_volume",
     "element_record_in_non_primary_design_option",
@@ -66,6 +66,11 @@ const FRAME_REASONS: [&str; 9] = [
     "element_record_family_space_without_body",
     "element_record_family_type_draws_nothing",
     "element_record_curtain_host_panel",
+    "element_record_insulation_without_host",
+    "element_record_family_instance_in_terrain",
+    "element_record_space_bounded_by_link",
+    "element_record_rebar_without_centre_line",
+    "element_record_steel_connection",
 ];
 
 /// One export of a model, and what its log must show.
@@ -86,7 +91,7 @@ struct Case {
 /// reason in its default export; exported at its first phase it leaves out its
 /// 11 rooms, which are frames to re-read. A model of the corpus that is not
 /// named here is checked against its diagnostics alone.
-const CASES: [Case; 5] = [
+const CASES: [Case; 6] = [
     Case {
         model: "2024_Core_Interior",
         phase: None,
@@ -108,6 +113,14 @@ const CASES: [Case; 5] = [
         model: "RE1-Architecture",
         phase: Some("Existing"),
         reasons: &["room_not_in_export_phase"],
+        frames: true,
+    },
+    // Its 9 MEP spaces are bounded by the architecture it links (RE-528), and
+    // Revit's own export holds none.
+    Case {
+        model: "RE1-Mechanical",
+        phase: None,
+        reasons: &["element_record_space_bounded_by_link"],
         frames: true,
     },
     // Einhoven keeps no box: every boxed element of a Revit 2023 file is drawn

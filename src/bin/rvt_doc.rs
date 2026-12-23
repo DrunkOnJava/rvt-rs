@@ -7,6 +7,9 @@
 //! entry-point detector is extended (see `docs/format-reconnaissance.md`
 //! §Q6.5).
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::Parser;
 use rvt::walker::{
     ADocumentInstance, InstanceField, WalkerLimits, read_adocument_lossy_with_limits,

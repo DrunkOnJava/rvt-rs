@@ -67,6 +67,12 @@ def test_element_counts_match_decoded_list(tier1_arch):
     assert counts["by_class"] == by_class
 
 
+def test_saved_elements_says_when_none_can_be_read(tier1_arch):
+    # The synthetic fixture has no element records of its own.
+    with pytest.raises(ValueError, match="can't be listed"):
+        tier1_arch.saved_elements()
+
+
 def test_export_diagnostics_and_write_ifc_modes(tier1_arch):
     diagnostics = tier1_arch.export_diagnostics()
     assert diagnostics["schema_version"] == 1

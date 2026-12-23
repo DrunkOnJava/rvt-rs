@@ -303,8 +303,16 @@ pub struct RevitFile {
     /// ElementId, set when the partition's mullions are read, for the pass that
     /// draws them from saved meshes (RE-418).
     mullion_axes: Option<Arc<BTreeMap<u32, [f64; 3]>>>,
-    /// The walls whose type has one layer (RE-520).
-    one_layer_walls: Option<Arc<BTreeSet<u32>>>,
+    /// The columns each wall gives way to (RE-522).
+    wall_columns: Option<Arc<BTreeMap<u32, Vec<u32>>>>,
+    /// The solid each door's or window's family cuts out of its wall, where it
+    /// is, in the model's frame (RE-558).
+    opening_solids: Option<Arc<BTreeMap<u32, crate::native_symbol_cuts::CutSolid>>>,
+    /// How many layers the type of each wall has (RE-520, RE-569).
+    wall_layer_counts: Option<Arc<BTreeMap<u32, usize>>>,
+    /// The walls whose saved mesh has cuts that no opening is written for (RE-554).
+    walls_with_cuts_left_out: Option<Arc<BTreeSet<u32>>>,
+    uneven_rooms: Option<Arc<BTreeSet<u32>>>,
     /// Memoised `Formats/Latest` classes: a dozen partition readers each
     /// read and parsed the schema again for a few class tags.
     schema_classes_memo: Option<Arc<crate::formats::SchemaClasses>>,
@@ -323,6 +331,9 @@ pub struct RevitFile {
         (u32, u64),
         Arc<BTreeMap<u32, crate::partition_materials::MaterialAppearance>>,
     >,
+    /// Memoised materials as their own records hold them (RE-547): the name and
+    /// appearance steps both read them.
+    material_records: Option<Arc<BTreeMap<u32, crate::partition_materials::MaterialRecord>>>,
     /// Memoised type-definition records (`partition_type_records::scan_type_records`),
     /// by release, category and the hash of the declared ids they were read for.
     type_records: std::collections::HashMap<
@@ -374,6 +385,9 @@ pub struct RevitFile {
     /// check.
     host_panel_instances: BTreeMap<String, Vec<crate::partition_element_records::LeftOutElement>>,
     host_panel_error: Option<(usize, String)>,
+    /// Elements a rule of the recovery left out, by the reason the export
+    /// diagnostics count them under.
+    left_out: BTreeMap<&'static str, Vec<crate::partition_element_records::LeftOutElement>>,
     /// The copy of an element's data each reader took a value from, by
     /// ElementId, noted where the reader chose it (#1360). `None` unless the
     /// export asked for the provenance table: the readers then note nothing.
@@ -605,12 +619,17 @@ impl RevitFile {
             native_record_indexes: BTreeMap::new(),
             mullion_kept_ends: None,
             mullion_axes: None,
-            one_layer_walls: None,
+            wall_columns: None,
+            opening_solids: None,
+            wall_layer_counts: None,
+            walls_with_cuts_left_out: None,
+            uneven_rooms: None,
             schema_classes_memo: None,
             layout_release_memo: None,
             project_units_memo: None,
             material_names: std::collections::HashMap::new(),
             material_appearances: std::collections::HashMap::new(),
+            material_records: None,
             type_records: std::collections::HashMap::new(),
             elem_table_records: None,
             elem_table_declared_ids: None,
@@ -628,6 +647,7 @@ impl RevitFile {
             invisible_type_error: None,
             host_panel_instances: BTreeMap::new(),
             host_panel_error: None,
+            left_out: BTreeMap::new(),
             value_sources: None,
         })
     }
@@ -783,6 +803,21 @@ impl RevitFile {
         self.host_panel_error = Some((checked, error));
     }
 
+    /// The elements a rule of the recovery left out, by reason.
+    pub(crate) fn left_out(
+        &self,
+    ) -> &BTreeMap<&'static str, Vec<crate::partition_element_records::LeftOutElement>> {
+        &self.left_out
+    }
+
+    pub(crate) fn note_left_out(
+        &mut self,
+        reason: &'static str,
+        elements: impl IntoIterator<Item = crate::partition_element_records::LeftOutElement>,
+    ) {
+        self.left_out.entry(reason).or_default().extend(elements);
+    }
+
     /// Forget what an earlier production walk noted for its diagnostics: the
     /// Areas left unwritten, the family spaces left out for want of a body,
     /// the error that stopped that check, and the doors and windows written
@@ -799,6 +834,7 @@ impl RevitFile {
         self.invisible_type_error = None;
         self.host_panel_instances.clear();
         self.host_panel_error = None;
+        self.left_out.clear();
         self.unread_type_doors_windows.clear();
         self.disagreeing_type_texts.clear();
         if let Some(noted) = self.value_sources.as_mut() {
@@ -851,8 +887,9 @@ impl RevitFile {
     /// under `reader`, where the record was read once for `from` and `owner`
     /// uses it: a type's parameters, read for the instances of the type
     /// (#1368). The record is `from`'s, so it is listed in `parts` with
-    /// `from`'s id. Does nothing unless [`Self::record_value_sources`] is on
-    /// and `from` has one.
+    /// `from`'s id. One that `owner` takes a second value from its own record
+    /// under keeps its place. Does nothing unless
+    /// [`Self::record_value_sources`] is on and `from` has one.
     pub(crate) fn attribute_value_source(
         &mut self,
         from: u32,
@@ -868,6 +905,10 @@ impl RevitFile {
             .cloned();
         if let Some(mut source) = source {
             source.reader = as_reader.to_string();
+            if from == owner {
+                self.note_value_source(owner, source);
+                return;
+            }
             // The record is the other element's: name it in `parts`.
             if let (true, Some(stream), Some(offset)) = (
                 source.parts.is_empty(),
@@ -1280,15 +1321,67 @@ impl RevitFile {
         self.mullion_axes.clone()
     }
 
-    /// Keep the walls whose type has one layer, by ElementId (RE-520).
-    pub(crate) fn remember_one_layer_walls(&mut self, walls: BTreeSet<u32>) {
-        self.one_layer_walls = Some(Arc::new(walls));
+    /// Keep the columns each wall gives way to, by ElementId (RE-522).
+    pub(crate) fn remember_wall_columns(&mut self, columns: BTreeMap<u32, Vec<u32>>) {
+        self.wall_columns = Some(Arc::new(columns));
     }
 
-    /// The walls whose type has one layer ([`Self::remember_one_layer_walls`]),
+    /// The columns each wall gives way to ([`Self::remember_wall_columns`]), or
+    /// none where the partition's columns were not read.
+    pub(crate) fn wall_columns(&self) -> Option<Arc<BTreeMap<u32, Vec<u32>>>> {
+        self.wall_columns.clone()
+    }
+
+    /// Keep the solid each door's or window's family cuts, by ElementId (RE-558).
+    pub(crate) fn remember_opening_solids(
+        &mut self,
+        solids: BTreeMap<u32, crate::native_symbol_cuts::CutSolid>,
+    ) {
+        self.opening_solids = Some(Arc::new(solids));
+    }
+
+    /// The solid each door's or window's family cuts out of its wall
+    /// ([`Self::remember_opening_solids`]), or none where they were not read.
+    pub(crate) fn opening_solids(
+        &self,
+    ) -> Option<Arc<BTreeMap<u32, crate::native_symbol_cuts::CutSolid>>> {
+        self.opening_solids.clone()
+    }
+
+    /// Keep how many layers the type of each wall has, by the wall's ElementId (RE-520).
+    pub(crate) fn remember_wall_layer_counts(&mut self, counts: BTreeMap<u32, usize>) {
+        self.wall_layer_counts = Some(Arc::new(counts));
+    }
+
+    /// How many layers the type of each wall has ([`Self::remember_wall_layer_counts`]),
     /// or none where the partition's wall types were not read.
-    pub(crate) fn one_layer_walls(&self) -> Option<Arc<BTreeSet<u32>>> {
-        self.one_layer_walls.clone()
+    pub(crate) fn wall_layer_counts(&self) -> Option<Arc<BTreeMap<u32, usize>>> {
+        self.wall_layer_counts.clone()
+    }
+
+    /// Keep the walls that hold curtain walls alone and lack the opening of one of
+    /// them, by ElementId (RE-554).
+    pub(crate) fn remember_walls_with_cuts_left_out(&mut self, walls: BTreeSet<u32>) {
+        self.walls_with_cuts_left_out = Some(Arc::new(walls));
+    }
+
+    /// The walls whose saved mesh has a cut that no opening is written for
+    /// ([`Self::remember_walls_with_cuts_left_out`]).
+    pub(crate) fn walls_with_cuts_left_out(&self) -> Option<Arc<BTreeSet<u32>>> {
+        self.walls_with_cuts_left_out.clone()
+    }
+
+    /// Keep the rooms and MEP spaces that their outline drawn to their full height
+    /// is not, by ElementId (RE-529): the floor or ceiling steps or slopes, or the
+    /// outline is approximate.
+    pub(crate) fn remember_uneven_rooms(&mut self, rooms: BTreeSet<u32>) {
+        self.uneven_rooms = Some(Arc::new(rooms));
+    }
+
+    /// The rooms [`Self::remember_uneven_rooms`] kept, or none where no room's
+    /// solid was read.
+    pub(crate) fn uneven_rooms(&self) -> Option<Arc<BTreeSet<u32>>> {
+        self.uneven_rooms.clone()
     }
 
     /// Keep the record index of `channel` a native pass recorded (#1032).
@@ -1339,6 +1432,21 @@ impl RevitFile {
         names: Arc<BTreeMap<u32, String>>,
     ) {
         self.material_names.insert(key, names);
+    }
+
+    /// The memoised material records (RE-547).
+    pub(crate) fn cached_material_records(
+        &self,
+    ) -> Option<Arc<BTreeMap<u32, crate::partition_materials::MaterialRecord>>> {
+        self.material_records.clone()
+    }
+
+    /// Memoise the material records (RE-547).
+    pub(crate) fn cache_material_records(
+        &mut self,
+        records: Arc<BTreeMap<u32, crate::partition_materials::MaterialRecord>>,
+    ) {
+        self.material_records = Some(records);
     }
 
     /// The memoised material appearances for `key`.

@@ -63,6 +63,26 @@ pub fn wall_top_cutters_from_fields(fields: &[(String, InstanceField)]) -> Vec<u
         .unwrap_or_default()
 }
 
+/// The ElementIds [`WALL_CUT_BY_FIELD`] records: the elements the cut pairs of a
+/// wall's own record name (RE-522). Empty where it holds none.
+pub fn wall_cut_by_from_fields(fields: &[(String, InstanceField)]) -> Vec<u32> {
+    fields
+        .iter()
+        .find_map(|(name, value)| match value {
+            InstanceField::Vector(items) if name == WALL_CUT_BY_FIELD => Some(
+                items
+                    .iter()
+                    .filter_map(|item| match item {
+                        InstanceField::ElementId { id, .. } => Some(*id),
+                        _ => None,
+                    })
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
 /// The ElementIds [`WALL_BASE_CUTTERS_FIELD`] records: what a wall's base join
 /// names (#1384). Empty where it holds none.
 pub fn wall_base_cutters_from_fields(fields: &[(String, InstanceField)]) -> Vec<u32> {
@@ -1140,13 +1160,13 @@ pub(super) fn attach_wall_layers(
     ) else {
         return;
     };
-    // RE-520: the walls of one layer, whether or not their line is read.
-    let one_layer = walls.iter().filter_map(|wall| {
+    // RE-520: how many layers each wall has, whether or not its line is read.
+    let counts = walls.iter().filter_map(|wall| {
         let layers = layers.get(&type_of(wall)?)?;
-        let one = layers.iter().filter(|l| l.width_feet > 0.0).count() == 1;
-        wall.id.filter(|_| one)
+        let count = layers.iter().filter(|l| l.width_feet > 0.0).count();
+        Some((wall.id?, count))
     });
-    rf.remember_one_layer_walls(one_layer.collect());
+    rf.remember_wall_layer_counts(counts.collect());
     // W6: each wall's native record, for the walls its ends meet, whether
     // its top is joined to a roof or floor (RE-228), and whether anything
     // joins to or cuts it (RE-266).
@@ -1211,6 +1231,23 @@ pub(super) fn attach_wall_layers(
         if let Some(joined) = wall.id.and_then(|id| top_joined.get(&u64::from(id))) {
             wall.fields
                 .push((WALL_TOP_JOINED_FIELD.into(), InstanceField::Bool(*joined)));
+        }
+        // RE-522: the elements its own cut pairs name.
+        let cut_by: Vec<InstanceField> = wall
+            .id
+            .and_then(|id| native.get(&u64::from(id)))
+            .into_iter()
+            .flat_map(|record| &record.cut_by)
+            .filter_map(|&id| {
+                Some(InstanceField::ElementId {
+                    tag: 0,
+                    id: u32::try_from(id).ok()?,
+                })
+            })
+            .collect();
+        if !cut_by.is_empty() {
+            wall.fields
+                .push((WALL_CUT_BY_FIELD.into(), InstanceField::Vector(cut_by)));
         }
         // RE-364 section 9: every wall of Autodesk's samples holds, on 2015 to
         // 2023, the step classes, so the uncut flag, of its later save. Its
@@ -1366,19 +1403,41 @@ pub(super) fn attach_wall_layers(
         let (Some(id), Some(type_id)) = (wall.id, type_of(wall)) else {
             continue;
         };
-        // W6: a wall its partition data gives no orientation takes its
-        // native record's word and flip, which equal the partition data's on
-        // every wall that has both.
-        let orientation = orientations
+        // A wall's word and flip are its native record's. The scan of the partition data finds
+        // them by the eight bytes before them, which can stand earlier in the wall's data too: on
+        // ten walls of a housing project twelve zero bytes follow there, which read as a wall that
+        // leans (RE-566). So it's for a wall without such a record.
+        let scanned = orientations
             .get(&id)
-            .map(|orientation| (orientation.word, orientation.flip))
-            .or_else(|| {
-                let wall = native.get(&u64::from(id))?;
-                Some((u32::try_from(wall.cross_section?).ok()?, wall.flipped?))
-            });
+            .map(|orientation| (orientation.word, orientation.flip));
+        let recorded = native.get(&u64::from(id)).and_then(|wall| {
+            let word = u32::try_from(wall.cross_section?).ok()?;
+            Some((word, wall.flipped?))
+        });
+        if recorded.is_some() && scanned.is_some() && recorded != scanned {
+            rf.forget_value_source(id, "wall_orientation");
+        }
+        let orientation = recorded.or(scanned);
         let (Some(type_layers), Some((word, flip))) = (layers.get(&type_id), orientation) else {
             continue;
         };
+        // Its line, from the partition data, or where that has several copies that
+        // disagree (RE-216), from the native record, which is the current one.
+        let line: Option<([f64; 2], [f64; 2])> = lines
+            .get(&id)
+            .map(|line| {
+                let (start, end) = (line.start(), line.end());
+                ([start[0], start[1]], [end[0], end[1]])
+            })
+            .or_else(|| {
+                let wall = native
+                    .get(&u64::from(id))
+                    .filter(|_| !arcs.contains_key(&id))?;
+                Some((wall.start, wall.end))
+            });
+        if line.is_some() && !lines.contains_key(&id) {
+            rf.attribute_value_source(id, "native_wall", id, "native_wall_line");
+        }
         let thickness: f64 = type_layers.iter().map(|layer| layer.width_feet).sum();
         let measured = thickness.is_finite() && thickness > 0.0;
         // RE-86: a wall with word 2 whose type leans only its exterior face
@@ -1386,7 +1445,7 @@ pub(super) fn attach_wall_layers(
         // straight tapered wall is measured.
         let taper = face_angles
             .get(&type_id)
-            .filter(|_| word == 2 && lines.contains_key(&id))
+            .filter(|_| word == 2 && line.is_some())
             .and_then(|&[first, exterior, third]| {
                 (first == 0.0 && third == 0.0 && exterior > 0.0 && exterior < FRAC_PI_4)
                     .then_some(exterior)
@@ -1399,8 +1458,7 @@ pub(super) fn attach_wall_layers(
         // project confirms where the line's overrun them. The control joins
         // that tell a butt end are read there since #1584 (RE-364 section 10),
         // and this rule has not been measured with them.
-        let along_a_model_axis = lines.get(&id).is_some_and(|line| {
-            let (start, end) = (line.start(), line.end());
+        let along_a_model_axis = line.is_some_and(|(start, end)| {
             let (dx, dy) = (end[0] - start[0], end[1] - start[1]);
             let length = dx.hypot(dy);
             (dx / length).abs() <= 1e-6 || (dy / length).abs() <= 1e-6
@@ -1412,8 +1470,7 @@ pub(super) fn attach_wall_layers(
         let float = |value: f64| InstanceField::Float { value, size: 8 };
         // The direction the exterior side is taken from: the line's, or the
         // arc's tangent at its middle (RE-75).
-        let (dx, dy) = if let Some(line) = lines.get(&id) {
-            let (start, end) = (line.start(), line.end());
+        let (dx, dy) = if let Some((start, end)) = line {
             let (dx, dy) = (end[0] - start[0], end[1] - start[1]);
             let length = dx.hypot(dy);
             if !length.is_finite() || length <= 1e-9 {
@@ -1518,6 +1575,7 @@ pub(super) fn attach_wall_layers(
         attach_native_tee_reaches(walls, &native);
         attach_wall_corner_reaches(walls, &layers, &native);
         attach_wall_lengths(walls, &native, &located_lines);
+        attach_layer_heights(walls, &native);
     }
 }
 

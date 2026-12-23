@@ -1,11 +1,11 @@
 {
   "name": "rvt-viewer",
   "private": true,
-  "version": "0.29.0",
+  "version": "0.30.0",
   "type": "module",
   "description": "In-browser Revit viewer powered by rvt-rs compiled to WebAssembly. Zero upload — every byte stays in the tab.",
   "license": "Apache-2.0",
-  "packageManager": "pnpm@12.6.0",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "stage:demos": "node scripts/stage-demos.mjs",
     "predev": "pnpm run stage:demos",

@@ -35,6 +35,7 @@ pub fn product_instances_from_partition_records(
         &declared,
     )?;
     let records = without_non_primary_options(rf, records);
+    let records = without_family_instances_in_terrain(rf, records);
     let mut by_category: BTreeMap<i64, Vec<_>> = BTreeMap::new();
     for record in records {
         by_category
@@ -49,6 +50,73 @@ pub fn product_instances_from_partition_records(
         }
     }
     Ok(out)
+}
+
+/// `records` without the family instances of the terrain's category (RE-524),
+/// which the export diagnostics count. The terrain and its sub-divisions are of
+/// the class `Toposolid`; on the one file that has a family instance there, a
+/// Revit 2026 house, it and the toposolid name each other, it is as wide as the
+/// house, and Revit's export does not write it.
+fn without_family_instances_in_terrain(
+    rf: &mut RevitFile,
+    mut records: Vec<crate::partition_element_records::PartitionElementRecord>,
+) -> Vec<crate::partition_element_records::PartitionElementRecord> {
+    use crate::partition_element_records::{LeftOutElement, OST_TOPOSOLID};
+    let family_instance = rf.memoised_schema_classes().ok().and_then(|classes| {
+        classes
+            .classes
+            .iter()
+            .find(|class| class.name == "FamilyInstance")
+            .map(|class| class.tag)
+    });
+    let mut left_out: BTreeMap<u32, LeftOutElement> = BTreeMap::new();
+    records.retain(|record| {
+        let in_terrain =
+            record.builtin_category == OST_TOPOSOLID && Some(record.class_tag) == family_instance;
+        if in_terrain && record.is_exported_instance() {
+            left_out.insert(
+                record.element_id,
+                LeftOutElement::from_record(record, "Toposolid"),
+            );
+        }
+        !in_terrain
+    });
+    if !left_out.is_empty() {
+        rf.note_left_out(
+            "element_record_family_instance_in_terrain",
+            left_out.into_values(),
+        );
+    }
+    records
+}
+
+/// Leave out the structural connections that aren't known to be family instances (RE-560), which
+/// the export diagnostics count. The steel connections of Revit 2018 and later are of the
+/// category too, a class of their own, and no export at hand shows what Revit writes for one.
+pub(super) fn without_steel_connections(rf: &mut RevitFile, products: &mut Vec<DecodedElement>) {
+    let mut left_out = Vec::new();
+    products.retain(|element| {
+        let kept = element.class != "StructuralConnection"
+            || element.fields.iter().any(|(name, value)| {
+                name == REVIT_CLASS_FIELD
+                    && matches!(value, InstanceField::String(class) if class == "FamilyInstance")
+            });
+        if !kept {
+            let framed =
+                element.provenance.record_kind.as_deref() == Some("partition_element_record");
+            left_out.push(crate::partition_element_records::LeftOutElement {
+                element_id: element.id,
+                class: element.class.clone(),
+                stream: element.provenance.source_stream.clone().filter(|_| framed),
+                offset: element.provenance.source_offset.filter(|_| framed),
+                detail: None,
+            });
+        }
+        kept
+    });
+    if !left_out.is_empty() {
+        rf.note_left_out("element_record_steel_connection", left_out);
+    }
 }
 
 /// The `OST_Columns` and `OST_Walls` records of one file, from a

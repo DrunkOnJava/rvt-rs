@@ -650,15 +650,13 @@ projectSampleTest(
     await expect(selectedStorey).toHaveCount(1);
     await expect(selectedStorey).toContainText(storeyName);
 
-    // Einhoven recovers 36 materials but binds none of them to a wall
-    // (only two windows carry a set), so the wall's material band is
-    // omitted outright — and because
-    // the diagnostics do not call material a decode gap, the panel
-    // must not claim it was "not recovered" either.
+    // The wall's line comes from its own record (RE-556), so it has its layer.
+    // That takes its category's material (RE-548), and the panel must not
+    // claim a material was "not recovered" either.
     await wallNode.click();
     // The wall has several property groups (RE-440); the first is enough here.
     await expect(info.locator('[data-group="properties"]').first()).toBeVisible();
-    await expect(info.locator('[data-group="material"]')).toHaveCount(0);
+    await expect(info.locator('[data-group="layers"]')).toContainText('Default Wall');
     await expect(info).not.toContainText(/Not recovered:[^\n]*material/);
 
     expect(await viewportScreenshotHasVisibleContent(page)).toBe(true);

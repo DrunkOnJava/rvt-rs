@@ -28,6 +28,7 @@ use crate::geometry::{
     recover_door_host, recover_floor_boundary, recover_level_elevation,
     recover_wall_location_curve_from_wall, recover_window_host,
 };
+use crate::native_connectors::{CABLE_CARRIER_PORT, CABLE_CARRIER_SYSTEM};
 use crate::partition_area_boundaries::ArcMids;
 use crate::walker::{DecodedElement, InstanceField};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -35,6 +36,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 mod column_quantities;
 mod landing_soffit;
 mod wall_areas;
+mod wall_corner_bands;
 mod wall_profile;
 mod wall_tops;
 
@@ -110,13 +112,28 @@ pub struct TypedProductionAppend {
     /// [`CUT_LOOP_SIZE_PROPERTIES`], [`CUT_SOLID_SIZE_PROPERTIES`],
     /// [`INSTANCE_BOX_SIZE_PROPERTIES`], [`SYMBOL_WIRE_WIDTH_PROPERTY`] and,
     /// for a property its parameters name in an opening's set,
-    /// [`CUTTER_OPENING_PROPERTY_PREFIX`].
+    /// [`CUTTER_OPENING_PROPERTY_PREFIX`]. And what says which room a family
+    /// instance is in (`contain_in_spaces`).
     pub record_handoffs: BTreeMap<usize, Vec<Property>>,
     /// The joins between two connectors that the writer leaves out because a
     /// connector of either end is named with two partners and the two sides'
     /// lists do not settle which is real, by reason (RE-371, #1524). Counted
     /// in `exported.port_joins_left_out`.
     pub port_joins_left_out: BTreeMap<String, usize>,
+    /// The joins of a conduit or cable tray with equipment (RE-526), written only
+    /// where the equipment's connector has a port.
+    pub carrier_joins: std::collections::BTreeSet<CarrierJoin>,
+}
+
+/// One end of a join between two connectors: its element's entity, ElementId and
+/// connector index.
+pub type ConnectorEnd = (usize, u32, u32);
+
+/// A conduit or cable tray joined to an element that is not one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CarrierJoin {
+    pub carrier: ConnectorEnd,
+    pub equipment: ConnectorEnd,
 }
 
 /// What a quality mode allows the document exporter to emit.
@@ -227,6 +244,9 @@ pub(crate) fn is_distribution_element(ifc_type: &str) -> bool {
                 | "IFCLIGHTFIXTURE"
                 | "IFCELECTRICAPPLIANCE"
                 | "IFCALARM"
+                | "IFCVALVE"
+                | "IFCCABLECARRIERSEGMENT"
+                | "IFCCABLECARRIERFITTING"
         )
 }
 
@@ -269,13 +289,18 @@ fn door_symbol_flipped(door: [f64; 2], wall: [f64; 2], wall_turn: f64, facing: [
     positive_hinge_side != facing_positive
 }
 
+/// Property of an insulation covering: the ElementId of the duct or pipe, or of
+/// the fitting or accessory, that it covers, as text (#2392).
+pub const INSULATION_HOST_PROPERTY: &str = "HostElementId";
+
 /// The record properties that say what an element is rather than where it
 /// is or how it is drawn, which an export without geometry keeps,
 /// along with the type's text parameters (RE-77).
 // Tracker: B74.
-const IDENTITY_PROPERTIES: [&str; 10] = [
+const IDENTITY_PROPERTIES: [&str; 11] = [
     crate::element_record_level_refs::LEVEL_ELEMENT_ID_PROPERTY,
     "LevelBindSource",
+    INSULATION_HOST_PROPERTY,
     ROOM_ELEMENT_ID_PROPERTY,
     ROOM_NUMBER_PROPERTY,
     ROOM_NAME_PROPERTY,
@@ -302,6 +327,45 @@ fn identity_property_set(mut set: PropertySet, decoded: &DecodedElement) -> Prop
             || type_parameters.contains(&property.name.as_str())
     });
     set
+}
+
+/// What a beam system or truss is (RE-537), as the record's property set says it of an
+/// element with a box: the writer reads its storey and `ObjectType` from it.
+fn assembly_property_set(decoded: &DecodedElement) -> PropertySet {
+    use crate::element_record_level_refs as refs;
+    use crate::partition_schema_mvp as mvp;
+    let text = |wanted: &str| {
+        decoded.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::String(text) if name == wanted => {
+                Some(PropertyValue::Text(text.clone()))
+            }
+            _ => None,
+        })
+    };
+    let level = decoded.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::ElementId { id, .. } if name == refs::LEVEL_REFERENCE_FIELD => {
+            Some(PropertyValue::Integer(i64::from(*id)))
+        }
+        _ => None,
+    });
+    PropertySet {
+        name: ELEMENT_RECORD_PROPERTY_SET.into(),
+        properties: [
+            (refs::LEVEL_ELEMENT_ID_PROPERTY, level),
+            ("LevelBindSource", text(refs::LEVEL_BIND_SOURCE_FIELD)),
+            (FAMILY_NAME_PROPERTY, text(mvp::FAMILY_NAME_FIELD)),
+            ("FamilyNameSource", text(mvp::FAMILY_NAME_SOURCE_FIELD)),
+            (TYPE_NAME_PROPERTY, text(mvp::TYPE_NAME_FIELD)),
+        ]
+        .into_iter()
+        .filter_map(|(name, value)| {
+            Some(Property {
+                name: name.into(),
+                value: value?,
+            })
+        })
+        .collect(),
+    }
 }
 
 /// An Area's body (RE-317): its placement, the extrusion of its boundary and
@@ -709,6 +773,7 @@ pub fn append_typed_production_elements(
     // RE-84: doors and windows whose type draws no geometry.
     let mut without_geometry: std::collections::BTreeSet<usize> = Default::default();
     let mut pending_parts: Vec<(usize, u32)> = Vec::new();
+    let mut pending_coverings: Vec<(usize, u32)> = Vec::new();
     let mut pending_bounded: Vec<wall_areas::Pending> = Vec::new();
     // RE-291: each column whose type is a plain rectangle, and the elements its pairs name.
     let mut pending_columns: Vec<column_quantities::Pending> = Vec::new();
@@ -756,6 +821,8 @@ pub fn append_typed_production_elements(
     // #1473: each profile-edited wall's entity index and the two ends of its
     // profile, for the cut-out carried on to the wall's end.
     let mut pending_profiles: Vec<wall_profile::Pending> = Vec::new();
+    // RE-521: walls that stand above or below a wall they meet at a corner.
+    let mut pending_bands: Vec<(usize, wall_corner_bands::Bands)> = Vec::new();
     let mut slab_shapes: HashMap<u32, wall_tops::SlabTop> = HashMap::new();
     // RE-351: every Roof record, and whether its record box is exactly its
     // type's layers and its plan outline is read, the only roofs whose
@@ -1074,25 +1141,28 @@ pub fn append_typed_production_elements(
                 // A value that is no enumerator is left unset: what Revit writes
                 // for one is not measured.
                 // #1713: roofs, stairs, stair flights and proxies the same way, each
-                // on the releases `NOTDEFINED_DEFAULTS` gives it.
-                (decoded.fields.iter().any(|(name, value)| match value {
-                    InstanceField::Integer { value, .. }
-                        if name == crate::partition_schema_mvp::FURNITURE_RELEASE_FIELD =>
-                    {
-                        u32::try_from(*value).is_ok_and(|release| {
-                            crate::partition_schema_mvp::NOTDEFINED_DEFAULTS.iter().any(
-                                |(entity, releases)| {
-                                    *entity == effective.ifc_type && releases.contains(&release)
-                                },
-                            )
-                        })
-                    }
-                    _ => false,
-                }) && !decoded.fields.iter().any(|(name, value)| {
-                    matches!(value, InstanceField::String(text)
+                // on the releases `NOTDEFINED_DEFAULTS` gives it. A toposolid's
+                // mapping has a default of its own, `TERRAIN` (RE-524).
+                (effective.predefined_type.is_none()
+                    && decoded.fields.iter().any(|(name, value)| match value {
+                        InstanceField::Integer { value, .. }
+                            if name == crate::partition_schema_mvp::FURNITURE_RELEASE_FIELD =>
+                        {
+                            u32::try_from(*value).is_ok_and(|release| {
+                                crate::partition_schema_mvp::NOTDEFINED_DEFAULTS.iter().any(
+                                    |(entity, releases)| {
+                                        *entity == effective.ifc_type && releases.contains(&release)
+                                    },
+                                )
+                            })
+                        }
+                        _ => false,
+                    })
+                    && !decoded.fields.iter().any(|(name, value)| {
+                        matches!(value, InstanceField::String(text)
                             if name == crate::partition_schema_mvp::IFC_PREDEFINED_TYPE_FIELD
                                 && !text.trim().is_empty())
-                }))
+                    }))
                 .then_some("NOTDEFINED")
             })
             .or(effective.predefined_type);
@@ -1107,9 +1177,9 @@ pub fn append_typed_production_elements(
             _ => None,
         });
         // Revit names electrical equipment `Family:<Panel Name>:ElementId`
-        // (RE1 Electrical: `262416-PANEL:RE-1:428352`), from an instance
-        // parameter rvt-rs does not read, so it gets no `Family:Type` name.
-        let named_by_type = decoded.class != "ElectricalEquipment";
+        // (RE1 Electrical: `262416-PANEL:RE-1:428352`): its name is read with its
+        // panel name (RE-535), and one left without is given none by its type.
+        let equipment = decoded.class == "ElectricalEquipment";
         // RE-154: the type name. A door or window whose type draws no
         // geometry is written as its opening (RE-84), which takes none.
         let opening_only = matches!(decoded.class.as_str(), "Door" | "Window")
@@ -1150,15 +1220,22 @@ pub fn append_typed_production_elements(
             })
         })
         .flatten();
+        // RE-524: a sub-division of a toposolid has no type, and Revit's export
+        // refers to it by what it is.
+        let sub_division = (decoded.class == "Toposolid" && own_name.is_some())
+            .then(|| crate::partition_schema_mvp::SUB_DIVISION_NAME.to_string());
         let reference_type = family_and_type(&decoded)
-            .filter(|_| own_name.is_none() && !opening_only)
+            .filter(|_| {
+                (own_name.is_none() || equipment || decoded.class == "Rebar") && !opening_only
+            })
             .map(|(_, type_name)| type_name)
             .or(duct_type)
-            .or(run_type);
+            .or(run_type)
+            .or(sub_division);
         let name = match (
             own_name,
             decoded.id,
-            family_and_type(&decoded).filter(|_| named_by_type),
+            family_and_type(&decoded).filter(|_| !equipment),
         ) {
             (Some(name), _, _) => name,
             // RE-38: `Family:Type:ElementId`, the name Revit's own export
@@ -1174,6 +1251,7 @@ pub fn append_typed_production_elements(
         let mut extrusion = None;
         let mut property_set = None;
         let mut record_handoffs: Vec<Property> = Vec::new();
+        let mut corner_bands: Option<wall_corner_bands::Bands> = None;
         let mut pending_host_id = None;
         let mut piece_bodies: Vec<Extrusion> = Vec::new();
         let mut void_bodies: Vec<VoidBody> = Vec::new();
@@ -1190,6 +1268,11 @@ pub fn append_typed_production_elements(
             // (#204 columns, #211 walls / doors / windows). Checked
             // before the class arms so a schema-field decoder is never
             // asked to read element-record fields.
+            // RE-571: a roof of sloped glazing is its panels and mullions.
+            let glazed_roof = decoded.fields.iter().any(|(name, value)| {
+                name == crate::partition_schema_mvp::GLAZED_ROOF_FIELD
+                    && matches!(value, InstanceField::Bool(true))
+            });
             let element_record_geometry = if is_partition_element_record(&decoded) {
                 element_record_geometry_from_decoded(&decoded)
             } else {
@@ -1204,8 +1287,10 @@ pub fn append_typed_production_elements(
                 handoffs,
                 pieces,
                 void_openings,
+                corner_bands: bands,
             }) = element_record_geometry
             {
+                corner_bands = bands;
                 location_feet = Some(location);
                 rotation_radians = rotation;
                 solid_shape = solid;
@@ -1213,8 +1298,13 @@ pub fn append_typed_production_elements(
                 void_bodies = void_openings;
                 // #323 / RE-46: a stair or curtain wall is carried by its
                 // parts, as in Revit's export; its own record box would
-                // double their volume. It is held until the parts are known.
-                if crate::partition_schema_mvp::AGGREGATE_WHOLE_CLASSES
+                // double their volume. It is held until the parts are known,
+                // which a roof of sloped glazing's are.
+                if glazed_roof {
+                    solid_shape = None;
+                    piece_bodies.clear();
+                    void_bodies.clear();
+                } else if crate::partition_schema_mvp::AGGREGATE_WHOLE_CLASSES
                     .contains(&decoded.class.as_str())
                 {
                     held_body = Some(body);
@@ -1248,6 +1338,12 @@ pub fn append_typed_production_elements(
                             // provenance only — do not claim an extruded body.
                             property_set = Some(geom);
                         }
+                    }
+                    "Roof" if glazed_roof => {
+                        property_set = Some(assembly_property_set(&decoded));
+                    }
+                    "BeamSystem" | "Truss" => {
+                        property_set = Some(assembly_property_set(&decoded));
                     }
                     // #763: an Area's record holds no box, but it is named as a
                     // room's is. RE-317: where its boundary lines give it a
@@ -1320,6 +1416,19 @@ pub fn append_typed_production_elements(
             held_body = None;
             solid_shape = None;
         }
+        if policy.include_geometry {
+            record_handoffs.extend(decoded.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::ElementId { id, .. }
+                    if name == crate::partition_schema_mvp::ROOM_ID_FIELD =>
+                {
+                    Some(Property {
+                        name: ROOM_ID_HANDOFF.into(),
+                        value: PropertyValue::Integer(i64::from(*id)),
+                    })
+                }
+                _ => None,
+            }));
+        }
         // #1600 (RE-378): a wall whose edited elevation profile closes below
         // its record box ends at the profile's highest point. Before the
         // quantities below, which take the body's height.
@@ -1382,6 +1491,11 @@ pub fn append_typed_production_elements(
         }) {
             pending_parts.push((entity_index, whole));
         }
+        if let Some(host) =
+            crate::partition_schema_mvp::insulation_host_from_fields(&decoded.fields)
+        {
+            pending_coverings.push((entity_index, host));
+        }
         if let Some(id) = decoded.id {
             let joins = crate::partition_schema_mvp::connector_joins_from_fields(&decoded.fields);
             if !joins.is_empty() {
@@ -1435,6 +1549,9 @@ pub fn append_typed_production_elements(
                         );
                     }
                 }
+                // A flexible duct has the same two; where they are is not read.
+                "FlexDuct" => curve_ends.push((entity_index, id, "DUCT")),
+                "Conduit" | "CableTray" => curve_ends.push((entity_index, id, CABLE_CARRIER_PORT)),
                 "Pipe" => {
                     curve_ends.push((entity_index, id, "PIPE"));
                     let flows = crate::partition_schema_mvp::pipe_flow_directions_from_fields(
@@ -1661,6 +1778,9 @@ pub fn append_typed_production_elements(
         });
         if !record_handoffs.is_empty() {
             out.record_handoffs.insert(entity_index, record_handoffs);
+        }
+        if let Some(bands) = corner_bands.filter(|_| policy.include_geometry) {
+            pending_bands.push((entity_index, bands));
         }
         if policy.include_geometry && decoded.class == "Wall" {
             let named = crate::partition_schema_mvp::wall_top_cutters_from_fields(&decoded.fields);
@@ -2045,7 +2165,13 @@ pub fn append_typed_production_elements(
     }
 
     // RE-267: a wall's top is cut at the underside of the floor that covers it.
-    wall_tops::cut_wall_tops(entities, &pending_tops, &plate_roofs, &sloped_roofs);
+    wall_tops::cut_wall_tops(
+        entities,
+        &pending_tops,
+        &plate_roofs,
+        &sloped_roofs,
+        &pending_bands,
+    );
 
     // #1396: a wall with an edited elevation profile that stops short of the
     // wall beneath it is drawn to that wall's face, where its base is still cut.
@@ -2081,6 +2207,11 @@ pub fn append_typed_production_elements(
     // has the underside of the floor that cut it for its top, which that
     // floor then clears.
     wall_areas::add_bounded_wall_quantities(entities, &pending_bounded);
+
+    // RE-521: a wall's layers interlock with another's at a corner only over the
+    // height the two share. Last of the passes over the walls, which read each as
+    // one extrusion.
+    wall_corner_bands::stack_corner_bands(entities, &pending_bands);
 
     // RE-291: the base quantities of the columns a clean pair joins, where
     // nothing they are paired with cuts them.
@@ -2140,6 +2271,16 @@ pub fn append_typed_production_elements(
     for (whole, parts) in parts_by_whole {
         entities.push(entities::IfcEntity::Aggregate { whole, parts });
     }
+    // #2392: the insulation of each duct or pipe, in one relation.
+    let mut coverings_by_host: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (covering, host) in pending_coverings {
+        if let Some(&host) = out.id_to_entity.get(&host) {
+            coverings_by_host.entry(host).or_default().push(covering);
+        }
+    }
+    for (host, coverings) in coverings_by_host {
+        entities.push(entities::IfcEntity::HostCoverings { host, coverings });
+    }
 
     // RE-138 (#528): a join is written when both elements are exported as
     // elements that take ports, distribution elements and proxies (whose
@@ -2160,6 +2301,14 @@ pub fn append_typed_production_elements(
                     if ifc_type == "IFCBUILDINGELEMENTPROXY"
             )
     };
+    let is_cable_carrier = |index: usize| {
+        matches!(
+            entities.get(index),
+            Some(entities::IfcEntity::BuildingElement { ifc_type, .. })
+                if matches!(ifc_type.as_str(), "IFCCABLECARRIERSEGMENT" | "IFCCABLECARRIERFITTING")
+        )
+    };
+    let mut carriers_at_equipment: std::collections::BTreeSet<(u32, u32)> = Default::default();
     let mut connections: std::collections::BTreeSet<[(usize, u32, u32); 2]> = Default::default();
     let mut conflicting: std::collections::BTreeSet<[(usize, u32, u32); 2]> = Default::default();
     // #847: each connector's joins, read from either side's list.
@@ -2220,10 +2369,32 @@ pub fn append_typed_production_elements(
             }
             let mut ends = [(entity, id, index), (other, other_id, other_index)];
             ends.sort();
+            // RE-526: Revit's exports write a conduit's or cable tray's join with
+            // equipment, and either side's port, only where the equipment's connector
+            // is an electrical one, which is read with the instances' ports.
+            let join = match ends.map(|(element, ..)| is_cable_carrier(element)) {
+                [true, false] => Some(CarrierJoin {
+                    carrier: ends[0],
+                    equipment: ends[1],
+                }),
+                [false, true] => Some(CarrierJoin {
+                    carrier: ends[1],
+                    equipment: ends[0],
+                }),
+                _ => None,
+            };
             if kept((id, index)) == Some((other_id, other_index))
                 && kept((other_id, other_index)) == Some((id, index))
             {
-                connections.insert(ends);
+                match join {
+                    Some(join) => {
+                        carriers_at_equipment.insert((join.carrier.1, join.carrier.2));
+                        out.carrier_joins.insert(join);
+                    }
+                    None => {
+                        connections.insert(ends);
+                    }
+                }
             } else {
                 conflicting.insert(ends);
             }
@@ -2249,9 +2420,14 @@ pub fn append_typed_production_elements(
             b_index,
         });
     }
-    // B54: both ends of every duct and pipe, joined or not.
+    // B54: both ends of every duct and pipe, joined or not, and of every conduit and
+    // cable tray but those at equipment (RE-526).
     for (element, id, kind) in curve_ends {
+        let carrier = kind == CABLE_CARRIER_PORT;
         for index in 0..2 {
+            if carrier && carriers_at_equipment.contains(&(id, index)) {
+                continue;
+            }
             let place = pipe_ends
                 .get(&element)
                 .and_then(|ends| pipe_port_point(id, index, ends, &joined));
@@ -2266,10 +2442,11 @@ pub fn append_typed_production_elements(
                     .get(&element)
                     .and_then(|flows| flows.get(&index))
                     .and_then(|&direction| crate::native_connectors::flow_direction_of(direction))
+                    .or(carrier.then_some("SOURCEANDSINK"))
                     .map(str::to_string),
                 location_feet: place.map(|(point, _)| point),
                 direction: place.map(|(_, outward)| outward),
-                system_type: None,
+                system_type: carrier.then(|| CABLE_CARRIER_SYSTEM.to_string()),
             });
         }
         for &(index, point, along) in duct_taps.get(&element).into_iter().flatten() {
@@ -2432,13 +2609,22 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
     // gutter's Level parameter are not measured: the one export that holds
     // them, Revit 2018's IFC2X3, writes no Revit parameter-group set on any
     // element. So none is written. RE-352: nor is a Furniture Systems
-    // element's: the name of its Level parameter is not measured.
+    // element's: the name of its Level parameter is not measured. RE-526: nor a
+    // pipe or duct accessory's, plumbing equipment's, a communication device's or
+    // a flexible duct's.
     if matches!(
         ifc_type,
         "IFCCABLECARRIERSEGMENT" | "IFCCABLECARRIERFITTING"
-    ) || decoded.class == "Gutter"
-        || decoded.class == "FurnitureSystem"
-    {
+    ) || matches!(
+        decoded.class.as_str(),
+        "Gutter"
+            | "FurnitureSystem"
+            | "FlexDuct"
+            | "PipeAccessory"
+            | "DuctAccessory"
+            | "PlumbingEquipment"
+            | "CommunicationDevice"
+    ) {
         return None;
     }
     let text = |wanted: &str| {
@@ -2706,6 +2892,9 @@ pub(super) fn reference_set_kinds(
 /// each by Tag: `rst_basic`'s 4 in Revit 24.3's and 26.5's exports of its
 /// 2024 save and 26.5's of its 2026 save, and Snowdon Towers Structural's 9
 /// in 26.5's (exports kept local).
+/// `Pset_ElementComponentCommon` and `Pset_ReinforcingBarCommon` join for reinforcing bars
+/// (RE-543): Revit's IFC4 exports write the bar type's name there on each of the 3,680 of
+/// `rst_basic` (local).
 const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_AirTerminalTypeCommon",
     "Pset_BeamCommon",
@@ -2717,6 +2906,7 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_DuctFittingTypeCommon",
     "Pset_DuctSegmentTypeCommon",
     "Pset_ElectricApplianceTypeCommon",
+    "Pset_ElementComponentCommon",
     "Pset_EnvironmentalImpactIndicators",
     "Pset_FireSuppressionTerminalTypeCommon",
     "Pset_FootingCommon",
@@ -2730,6 +2920,7 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_RailingCommon",
     "Pset_RampCommon",
     "Pset_RampFlightCommon",
+    "Pset_ReinforcingBarCommon",
     "Pset_ReinforcementBarPitchOfBeam",
     "Pset_ReinforcementBarPitchOfColumn",
     "Pset_ReinforcementBarPitchOfSlab",
@@ -3189,8 +3380,13 @@ fn record_type_common(
             })
             .filter(|_| common),
     };
+    // Not always `<entity>Type`: a gutter's is `IfcPipeSegmentType`, and a plumbing
+    // fixture's `IfcDistributionElementType`.
+    let Some((type_entity, _)) = super::step_writer::type_entity_for(&upper, None) else {
+        return;
+    };
     commons
-        .entry((type_id, format!("{upper}TYPE")))
+        .entry((type_id, type_entity))
         .and_modify(|seen| {
             if seen.as_ref() != Some(&found) {
                 *seen = None;
@@ -4480,7 +4676,8 @@ fn layered_wall(decoded: &DecodedElement) -> bool {
 /// step that cuts, embeds or sweeps it
 /// ([`crate::partition_schema_mvp::WALL_WHOLE_FIELD`]) and no roof or floor
 /// joined to it, and its body is its record box cut back at its joins
-/// (`partition_element_record_join_trimmed`), a plain rectangle.
+/// (`partition_element_record_join_trimmed`), a plain rectangle, or that rectangle
+/// drawn from its own line (`partition_wall_centreline`, RE-559).
 /// revit-ifc's `PropertyUtil.CreateWallBaseQuantities` (CLEANROOM.md source 5)
 /// takes the side areas from the largest vertical face of the wall's solid,
 /// `NetVolume` from the solid's volume and `GrossVolume` as the wall type's
@@ -4494,8 +4691,8 @@ fn layered_wall(decoded: &DecodedElement) -> bool {
 /// Such a wall is drawn as an extrusion, and revit-ifc's `WallExporter`
 /// (CLEANROOM.md source 5) hands `CreateWallBaseQuantities` the area of its
 /// footprint loop, which becomes `GrossFootprintArea`: its length times its
-/// thickness, Revit's on every one of those walls but the shortest, which is
-/// as long as it is thick and which Revit's export gives none (RE-292).
+/// thickness, Revit's on every one of those walls (RE-292). The one that Revit's
+/// export gives none has a type of three layers (RE-569).
 ///
 /// A wall whose type has several layers gets none of these (RE-405): Revit's
 /// export draws it layer by layer, and the volume of its solid is the sum of
@@ -4520,16 +4717,18 @@ fn add_wall_areas_and_volumes(
             .iter()
             .any(|(name, value)| name == wanted && matches!(value, InstanceField::Bool(true)))
     };
-    let boxed = property_set.is_some_and(|set| {
+    // Drawn as its record's box, or as the same block from its own line (RE-559).
+    let block = property_set.is_some_and(|set| {
         set.properties.iter().any(|property| {
             property.name == "BodySource"
                 && matches!(&property.value, PropertyValue::Text(source)
-                    if source == crate::element_record_wall_joins::WALL_BODY_JOIN_TRIMMED)
+                    if source == crate::element_record_wall_joins::WALL_BODY_JOIN_TRIMMED
+                        || source == WALL_CENTRELINE_BODY_SOURCE)
         })
     });
     if !(flagged(crate::partition_schema_mvp::WALL_UNCUT_FIELD)
         && flagged(crate::partition_schema_mvp::WALL_WHOLE_FIELD)
-        && boxed)
+        && block)
     {
         return;
     }
@@ -4556,21 +4755,11 @@ fn add_wall_areas_and_volumes(
         return;
     };
     set.properties.extend(quantities);
-    let along = body.width_feet.max(body.depth_feet);
-    if along > FOOTPRINT_MIN_LENGTH_FACTOR * width {
-        set.properties.push(Property {
-            name: "GrossFootprintArea".into(),
-            value: PropertyValue::AreaSquareFeet(along * width),
-        });
-    }
+    set.properties.push(Property {
+        name: "GrossFootprintArea".into(),
+        value: PropertyValue::AreaSquareFeet(body.width_feet * body.depth_feet),
+    });
 }
-
-/// How many times its thickness a wall must be longer than to get a
-/// `GrossFootprintArea` (RE-292): the one such wall Revit's export writes
-/// none on is as long as it is thick (1.0 times), and the shortest it writes
-/// one on is 3.12 times. Nothing is measured in between; three is a round
-/// bound just under the measured 3.12.
-const FOOTPRINT_MIN_LENGTH_FACTOR: f64 = 3.0;
 
 /// A rectangular wall's `GrossSideArea`, `NetSideArea`, `GrossVolume` and
 /// `NetVolume` (RE-270): the longer side's area twice, the type's `width`
@@ -5096,203 +5285,66 @@ fn pipe_invert_height(fields: &[(String, InstanceField)]) -> Option<f64> {
     Some(start[2] - inner / 2.0)
 }
 
-/// The entities a room's space contains in Revit's export: on RE1
-/// Architecture its furniture, sanitary terminals and equipment written as
-/// proxies, and no wall, door, slab, covering or curtain wall. On the
-/// BIM4LCA office (#792) Revit's export also puts its waste, fire
-/// suppression and air terminals and electric appliances in their rooms'
-/// spaces. RE-352: and Revit's IFC4 export of Autodesk's 2018 `rac_basic`
-/// contains its 3 system furniture elements in a space (3 of 3).
-// Tracker: B63.
-const ROOM_CONTENT_TYPES: [&str; 8] = [
-    "IFCFURNITURE",
-    "IFCSANITARYTERMINAL",
-    "IFCBUILDINGELEMENTPROXY",
-    "IFCWASTETERMINAL",
-    "IFCFIRESUPPRESSIONTERMINAL",
-    "IFCAIRTERMINAL",
-    "IFCELECTRICAPPLIANCE",
-    "IFCSYSTEMFURNITUREELEMENT",
+/// Hand-off naming the room or the MEP space an element is in (`ROOM_ID_FIELD`).
+const ROOM_ID_HANDOFF: &str = "RoomElementId";
+
+/// The entities that Revit's exports never contain in a room (RE-551). A family written as one
+/// of these, such as a wall ladder as `IfcStair`, goes through that entity's own export, and only
+/// the general one asks for the family's room (revit-ifc, `FamilyInstanceExporter`).
+const NEVER_IN_A_ROOM: [&str; 13] = [
+    "IFCBEAM",
+    "IFCCOLUMN",
+    "IFCCOVERING",
+    "IFCDOOR",
+    "IFCMEMBER",
+    "IFCPLATE",
+    "IFCRAILING",
+    "IFCRAMP",
+    "IFCROOF",
+    "IFCSLAB",
+    "IFCSTAIR",
+    "IFCWALL",
+    "IFCWINDOW",
 ];
 
-/// A closed plan loop, model feet.
-type PlanLoop = Vec<(f64, f64)>;
-
-/// The outline vertices [`contain_in_spaces`] may walk in all. A storey of
-/// 1,000 rooms of 20 vertices under 10,000 pieces of furniture takes 2e8 at
-/// most, every room tested for every piece; past this a crafted file is
-/// stacking spaces to hang the export (#1845).
-const SPACE_CONTAINMENT_BUDGET: usize = 1_000_000_000;
-
-/// A space's plan outline and voids in model coordinates: its body's profile
-/// moved to its placement.
-fn space_plan_outline(
-    location: &[f64; 3],
-    rotation: f64,
-    extrusion: &Extrusion,
-) -> Option<(PlanLoop, Vec<PlanLoop>)> {
-    let (sin, cos) = rotation.sin_cos();
-    let place = |ring: &[(f64, f64)]| -> PlanLoop {
-        ring.iter()
-            .map(|(x, y)| {
-                (
-                    location[0] + x * cos - y * sin,
-                    location[1] + x * sin + y * cos,
-                )
-            })
-            .collect()
-    };
-    match &extrusion.profile_override {
-        Some(entities::ProfileDef::ArbitraryClosed { points }) => Some((place(points), Vec::new())),
-        Some(entities::ProfileDef::ArbitraryWithVoids { points, voids }) => Some((
-            place(points),
-            voids.iter().map(|ring| place(ring)).collect(),
-        )),
-        None => {
-            let (w, d) = (extrusion.width_feet / 2.0, extrusion.depth_feet / 2.0);
-            Some((place(&[(-w, -d), (w, -d), (w, d), (-w, d)]), Vec::new()))
-        }
-        // An Area with arcs: its outline tessellated, which a point test takes.
-        Some(
-            entities::ProfileDef::IndexedPolyCurve { .. }
-            | entities::ProfileDef::IndexedPolyCurveWithVoids { .. },
-        ) => {
-            let (outer, holes) = super::body_geometry::extrusion_rings(extrusion)?;
-            Some((
-                place(&outer),
-                holes.iter().map(|ring| place(ring)).collect(),
-            ))
-        }
-        Some(_) => None,
-    }
-}
-
-/// Contain each room's furniture, fixtures and equipment in its space, as
-/// Revit's export does: a family instance written as one of
-/// [`ROOM_CONTENT_TYPES`], hosted by nothing, whose location lies in the plan
-/// outline of a space on its storey, or, where it lies in none, whose plan box
-/// overlaps exactly one, as a cabinet recessed into a room's wall does (RE1
-/// Architecture's 375441, 0.08 ft outside its room). Everything else stays in
-/// its storey.
+/// Contain each family instance in the room or MEP space it is in ([`ROOM_ID_HANDOFF`]), as
+/// Revit's exports do (RE-551), where that is exported. A part of an aggregate stays with its
+/// whole, and an entity of [`NEVER_IN_A_ROOM`] on its storey. So does one that's an `IfcSpace`
+/// itself (#763), where Revit's exports have it in the room: IFC contains no space in another
+/// (SPS002, SPS007).
 // Tracker: B63.
-pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>) {
-    use crate::element_record_plan_profiles::inside;
-    let is_family_instance = |set: &Option<PropertySet>| {
-        set.as_ref().is_some_and(|set| {
-            set.properties.iter().any(|p| {
-                p.name == "RevitClass"
-                    && matches!(&p.value, PropertyValue::Text(class) if class == "FamilyInstance")
-            })
+pub(super) fn contain_in_spaces(
+    entities: &mut Vec<entities::IfcEntity>,
+    handoffs: &BTreeMap<usize, Vec<Property>>,
+) {
+    let spaces: BTreeMap<i64, usize> = entities
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entity)| match entity {
+            entities::IfcEntity::BuildingElement {
+                ifc_type,
+                type_guid: Some(id),
+                ..
+            } if ifc_type == "IFCSPACE" => Some((id.parse().ok()?, index)),
+            _ => None,
         })
-    };
-    // #1437: an Area is what its kind says, taken from its class, and not one
-    // of the outline sources an earlier release happened to give Areas.
-    let is_area = |set: &Option<PropertySet>| {
-        set.as_ref().is_some_and(|set| {
-            set.properties.iter().any(|p| {
-                p.name == SPACE_KIND_PROPERTY
-                    && matches!(&p.value, PropertyValue::Text(kind) if kind == SPACE_KIND_AREA)
-            })
-        })
-    };
-    let mut spaces = Vec::new();
-    for (index, entity) in entities.iter().enumerate() {
-        let entities::IfcEntity::BuildingElement {
-            ifc_type,
-            storey_index: Some(storey),
-            location_feet: Some(location),
-            rotation_radians,
-            extrusion: Some(extrusion),
-            property_set,
-            ..
-        } = entity
-        else {
-            continue;
-        };
-        // #763: a family instance written as a space holds nothing; the
-        // furniture around it stays in its room. RE-317: nor does an Area,
-        // which Revit's export draws over its rooms.
-        if ifc_type != "IFCSPACE" || is_family_instance(property_set) || is_area(property_set) {
-            continue;
-        }
-        if let Some((outer, voids)) =
-            space_plan_outline(location, rotation_radians.unwrap_or(0.0), extrusion)
-        {
-            spaces.push((index, *storey, outer, voids));
-        }
-    }
-    // Each storey's spaces, in order: each content looked through every space
-    // of the model for its storey's (#1845).
-    let mut storey_spaces: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for (at, (_, storey, ..)) in spaces.iter().enumerate() {
-        storey_spaces.entry(*storey).or_default().push(at);
-    }
-    // The outline vertices the pass's tests have walked: a crafted file can
-    // stack every space on one storey under every content, contents × spaces
-    // × vertices with no end. Past the budget nothing is contained in a
-    // space, and each content stays in its storey.
-    let work = std::cell::Cell::new(0usize);
+        .collect();
+    let are_spaces: std::collections::BTreeSet<usize> = spaces.values().copied().collect();
+    let parts = super::step_writer::aggregate_wholes(entities);
     let mut contents: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for (index, entity) in entities.iter().enumerate() {
-        if work.get() > SPACE_CONTAINMENT_BUDGET {
-            crate::budget::stopped("space_containment");
-            return;
-        }
-        let entities::IfcEntity::BuildingElement {
-            ifc_type,
-            storey_index: Some(storey),
-            location_feet: Some(location),
-            rotation_radians,
-            extrusion,
-            host_element_index: None,
-            property_set,
-            ..
-        } = entity
-        else {
-            continue;
-        };
-        if !ROOM_CONTENT_TYPES.contains(&ifc_type.as_str()) || !is_family_instance(property_set) {
-            continue;
-        }
-        let holds = |outer: &PlanLoop, voids: &[PlanLoop], point: (f64, f64)| {
-            let vertices = outer.len() + voids.iter().map(|ring| ring.len()).sum::<usize>();
-            work.set(work.get().saturating_add(vertices));
-            inside(outer, point) && !voids.iter().any(|ring| inside(ring, point))
-        };
-        let point = (location[0], location[1]);
-        let on_storey = || {
-            storey_spaces
-                .get(storey)
-                .into_iter()
-                .flatten()
-                .map(|&at| &spaces[at])
-        };
-        let mut space = on_storey()
-            .find(|(_, _, outer, voids)| holds(outer, voids, point))
-            .map(|(space, ..)| *space);
-        if space.is_none() {
-            let plan_box = extrusion
-                .as_ref()
-                .filter(|body| body.profile_override.is_none())
-                .and_then(|body| {
-                    space_plan_outline(location, rotation_radians.unwrap_or(0.0), body)
-                })
-                .map(|(outline, _)| outline);
-            if let Some(plan_box) = plan_box {
-                let overlapping: Vec<usize> = on_storey()
-                    .filter(|(_, _, outer, voids)| {
-                        plan_box.iter().any(|&corner| holds(outer, voids, corner))
-                            || outer.iter().any(|&vertex| inside(&plan_box, vertex))
-                    })
-                    .map(|(space, ..)| *space)
-                    .collect();
-                if let [only] = overlapping[..] {
-                    space = Some(only);
-                }
-            }
-        }
-        if let Some(space) = space {
-            contents.entry(space).or_default().push(index);
+    for (index, facts) in handoffs {
+        let space = facts.iter().find_map(|fact| match &fact.value {
+            PropertyValue::Integer(id) if fact.name == ROOM_ID_HANDOFF => spaces.get(id),
+            _ => None,
+        });
+        let never = matches!(
+            entities.get(*index),
+            Some(entities::IfcEntity::BuildingElement { ifc_type, .. })
+                if NEVER_IN_A_ROOM.contains(&ifc_type.as_str())
+        );
+        let apart = never || parts.contains_key(index) || are_spaces.contains(index);
+        if let Some(space) = space.filter(|_| !apart) {
+            contents.entry(*space).or_default().push(*index);
         }
     }
     for (space, elements) in contents {
@@ -5308,7 +5360,7 @@ pub(super) fn contain_in_spaces(entities: &mut Vec<entities::IfcEntity>) {
 fn space_common_property_set(decoded: &DecodedElement) -> Option<PropertySet> {
     use crate::partition_schema_mvp as mvp;
     let family_space = space_by_export_value(decoded);
-    if decoded.class != "Room" && decoded.class != "Area" && !family_space {
+    if !matches!(decoded.class.as_str(), "Room" | "Space" | "Area") && !family_space {
         return None;
     }
     let text = |wanted: &str| {
@@ -5496,6 +5548,9 @@ struct RecordGeometry {
     /// Each tagged void of a floor's sketch (RE-151): the piece it is in, its
     /// tag, its outline in the body's frame and the floor's thickness.
     void_openings: Vec<VoidBody>,
+    /// The plans of a wall that stands above or below a wall it meets at a
+    /// corner (RE-521).
+    corner_bands: Option<wall_corner_bands::Bands>,
 }
 
 /// A tagged void of a floor's sketch (RE-151): the piece it is in, its tag,
@@ -5680,6 +5735,10 @@ pub const SAVED_MESH_NO_GRAPHICS: &str = "no_saved_graphics";
 /// [`SAVED_MESH_REFUSAL_PROPERTY`] of an element whose saved graphics decode to
 /// no surface and report nothing they could not read.
 pub const SAVED_MESH_NO_MESH: &str = "no_saved_mesh";
+
+/// [`SAVED_MESH_REFUSAL_PROPERTY`] of a room whose outline is approximate and whose
+/// saved mesh is no closed solid (RE-529).
+pub const SAVED_MESH_NOT_CLOSED: &str = "not_a_closed_solid";
 
 /// [`SAVED_MESH_REFUSAL_PROPERTY`] of an element whose saved mesh holds no
 /// triangle.
@@ -7178,8 +7237,30 @@ pub const WALL_CENTRELINE_BODY_SOURCE: &str = "partition_wall_centreline";
 pub const WALL_TAPERED_BODY_SOURCE: &str = "partition_wall_tapered_section";
 
 /// `BodySource` of a wall drawn from its centreline whose layers end where
-/// its layered butt joins put them (RE-71).
+/// its layered butt joins put them (RE-71), or aren't all as high (RE-564).
 pub const WALL_LAYER_JOIN_BODY_SOURCE: &str = "partition_wall_centreline_layer_joins";
+
+/// Property of a wall whose layers interlock with another's at a corner over only
+/// a part of its height ([`WALL_LAYER_JOIN_HEIGHT_SOURCE`], RE-521), or aren't all as high
+/// ([`WALL_LAYER_HEIGHT_SOURCE`], RE-564): its body is
+/// pieces standing on each other, and its `extrusion` is still the whole prism.
+pub const WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY: &str = "LayerJoinHeightSource";
+
+/// [`WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY`]: the height the wall shares with
+/// the wall it meets.
+pub const WALL_LAYER_JOIN_HEIGHT_SOURCE: &str = "wall_corner_shared_height";
+
+/// [`WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY`]: how far each layer goes below or above the
+/// wall, or stops short of it, as the wall and its type say (RE-564).
+pub const WALL_LAYER_HEIGHT_SOURCE: &str = "wall_layer_extensions";
+
+/// [`WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY`]: all but the height of an opening that
+/// takes the wall's whole end, where Revit's export has no layer beyond it (RE-521).
+pub const WALL_LAYER_JOIN_END_AT_OPENING: &str = "wall_end_at_opening";
+
+/// [`WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY`]: all but what's over the lower top a wall has
+/// under a floor that covers its whole end (RE-565).
+pub const WALL_LAYER_JOIN_END_AT_FLOOR: &str = "wall_end_at_floor";
 
 /// `BodySource` of a curved wall drawn as the ring sector its arc makes
 /// (RE-75).
@@ -7464,12 +7545,16 @@ fn tapered_wall_solid(
 /// band per layer across the wall. An end no layered join decides keeps
 /// `body`'s end for every layer.
 ///
+/// It holds the wall's `layers`, which are next to each other: all of them but where some are
+/// not as high as the wall (RE-564).
+///
 /// `None` when the layers do not add up to the body's thickness, the
 /// exterior is not across the line, or a layer would have no length.
 fn layered_wall_profile(
     body: &WallCentrelineBody,
     axis: &crate::partition_schema_mvp::WallAxis,
     ends: &crate::partition_schema_mvp::WallLayerEnds,
+    layers: std::ops::Range<usize>,
 ) -> Option<Vec<(f64, f64)>> {
     let [sx, sy] = axis.start;
     let length = (axis.end[0] - sx).hypot(axis.end[1] - sy);
@@ -7495,6 +7580,11 @@ fn layered_wall_profile(
     let mut top = total / 2.0;
     let mut bands = Vec::with_capacity(ends.widths.len());
     for (index, width) in ends.widths.iter().enumerate() {
+        let upper = top;
+        top -= width;
+        if !layers.contains(&index) {
+            continue;
+        }
         // Each layer ends along both of its edges, square or slanted (RE-74).
         let low = start.as_ref().map_or([middle - run / 2.0; 2], |reach| {
             [-reach[index][0], -reach[index][1]]
@@ -7507,8 +7597,7 @@ fn layered_wall_profile(
         {
             return None;
         }
-        bands.push((low, high, top, top - width));
-        top -= width;
+        bands.push((low, high, upper, top));
     }
     // Along the exterior face to the end, down the end's steps, back along
     // the interior face and up the start's steps.
@@ -8075,9 +8164,21 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
     });
     // RE-71: a wall whose layered butt joins end each layer on its own line
     // is the staircase they make.
-    let layer_ends = wall_axis
+    //
+    // RE-521, RE-556: one whose end changes with height is pieces standing on each other.
+    // Every pass but the last sees the wall as its tallest piece.
+    let layer_bands = wall_axis
         .filter(|_| wall_taper.is_none())
-        .and_then(|_| crate::partition_schema_mvp::wall_layer_ends_from_fields(&decoded.fields));
+        .and_then(|_| crate::partition_schema_mvp::wall_layer_bands_from_fields(&decoded.fields));
+    let layer_ends = layer_bands
+        .as_deref()
+        .and_then(|bands| wall_corner_bands::tallest(bands, z, z + height))
+        .map(|band| band.ends.clone())
+        .or_else(|| {
+            wall_axis.filter(|_| wall_taper.is_none()).and_then(|_| {
+                crate::partition_schema_mvp::wall_layer_ends_from_fields(&decoded.fields)
+            })
+        });
     let wall_centreline = wall_axis
         .and_then(|axis| match wall_taper {
             Some(taper) => tapered_wall_body(axis, taper, [x, y], width, depth, height),
@@ -8093,9 +8194,29 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
                 || (body.depth_feet - depth).abs() > 1e-9
         });
     let wall_profile = match (wall_centreline, wall_axis, layer_ends.as_ref()) {
-        (Some(body), Some(axis), Some(ends)) => layered_wall_profile(&body, &axis, ends),
+        (Some(body), Some(axis), Some(ends)) => {
+            layered_wall_profile(&body, &axis, ends, 0..ends.widths.len())
+        }
         _ => None,
     };
+    // The plans of those pieces, in the body's frame, which is the box's where the two
+    // are one.
+    let corner_plans = wall_axis.zip(layer_bands).and_then(|(axis, bands)| {
+        let body = wall_centreline_body(axis, [x, y], width, depth)?;
+        bands
+            .iter()
+            .map(|band| {
+                Some(wall_corner_bands::Band {
+                    top_feet: band.top_feet,
+                    outlines: wall_corner_bands::runs(&band.present)
+                        .into_iter()
+                        .map(|layers| layered_wall_profile(&body, &axis, &band.ends, layers))
+                        .collect::<Option<_>>()?,
+                    whole: band.present.iter().all(|there| *there),
+                })
+            })
+            .collect::<Option<Vec<_>>>()
+    });
     // The sketched plan profile, when the element's `OST_SketchLines`
     // records closed one (#31, RE-25). It is recovered in project
     // plan coordinates and the body is placed at the record's plan
@@ -8453,6 +8574,12 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
             })),
         });
     }
+    if let Some(host) = crate::partition_schema_mvp::insulation_host_from_fields(&decoded.fields) {
+        properties.push(Property {
+            name: INSULATION_HOST_PROPERTY.into(),
+            value: PropertyValue::Text(host.to_string()),
+        });
+    }
     if let Some(profile) = profile.as_ref() {
         properties.push(Property {
             name: "ProfileSource".into(),
@@ -8708,7 +8835,7 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
     // `IfcSpace.Name` and the name in `IfcSpace.LongName`, as Revit's own
     // exporter does; the ElementId, which an `IfcSpace` has no `Tag` for,
     // is its own property.
-    if class == "Room" {
+    if matches!(class, "Room" | "Space") {
         if let Some(id) = decoded.id {
             properties.push(Property {
                 name: ROOM_ELEMENT_ID_PROPERTY.into(),
@@ -8716,10 +8843,9 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
             });
         }
     }
-    // RE-313: a Revit Space, or a family instance written as an `IfcSpace`,
-    // is its record's box (turned with the instance where it is turned) unless
-    // a carrier drew more.
-    if class == "Space" || space_by_export_value(decoded) {
+    // RE-313: a family instance written as an `IfcSpace` is its record's box
+    // (turned with the instance where it is turned) unless a carrier drew more.
+    if space_by_export_value(decoded) {
         let resolved = properties.iter().any(|property| {
             property.name == "ProfileResolved"
                 && matches!(property.value, PropertyValue::Boolean(true))
@@ -8745,8 +8871,8 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
     }
     // RE-313, RE-316: whether the room's outline is its stored solid's (as the
     // walk reads it, or resolved from the faces up to the solid's end, exactly
-    // or approximately) or its box.
-    if class == "Room" {
+    // or approximately) or its box. RE-528: an MEP space's the same.
+    if matches!(class, "Room" | "Space") {
         let source = profile
             .is_some()
             .then(|| {
@@ -9098,7 +9224,15 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
         }),
         solid => solid,
     };
+    let corner_bands =
+        corner_plans
+            .filter(|_| solid.is_none())
+            .map(|bands| wall_corner_bands::Bands {
+                bands,
+                body: body.clone(),
+            });
     Some(RecordGeometry {
+        corner_bands,
         location,
         rotation,
         body,

@@ -124,7 +124,12 @@
 # probe_2044_cut_beam_lines (RE-506: how many beams a column cuts and how many of
 # those hold a line, never an id), the `site` lines of tools/re/site_vs_ifc.py (#2218:
 # whether each side writes the site's latitude, longitude, turn and north and
-# whether they agree, never an angle of the site), and
+# whether they agree, never an angle of the site), the lines of
+# tools/re/grids_vs_ifc.py and tools/re/systems_vs_ifc.py (RE-539, RE-538: how many
+# grids, axes and MEP systems pair and how many of those are Revit's, as numbers
+# beside fixed words, never a name or a GlobalId), those of
+# tools/re/door_operations_vs_ifc.py (RE-542: how many doors have which value of IFC's own
+# list of operations, never a Tag), and
 # ifc.sha256, the hash of rvt-rs's own export; every other file is deleted.
 set -euo pipefail
 
@@ -345,6 +350,18 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
       # How many elements of each class one file holds that the other does not (#1692): counts beside IFC class names.
       grep -E "^  not paired by Tag: in Revit's only \{(('Ifc[A-Za-z0-9]+': [0-9]+)(, )?)*\}, in rvt-rs's only \{(('Ifc[A-Za-z0-9]+': [0-9]+)(, )?)*\}$" "$f" | sed -E 's/^ +/predefined types: /' || true
     done
+    for f in "$dir"grids_vs_ifc.txt; do
+      [ -f "$f" ] || continue
+      grep -E "^grids: Revit [0-9]+, rvt-rs [0-9]+; same storey and axes [0-9]+, same GlobalId [0-9]+$|^grid axes: Revit [0-9]+, rvt-rs [0-9]+; same line [0-9]+, another line [0-9]+, only Revit's [0-9]+, only rvt-rs's [0-9]+; curved, not compared: Revit [0-9]+, rvt-rs [0-9]+$" "$f" || true
+    done
+    for f in "$dir"systems_vs_ifc.txt; do
+      [ -f "$f" ] || continue
+      grep -E "^systems: Revit [0-9]+, rvt-rs [0-9]+; same GlobalId [0-9]+$|^systems the same by: ((name|ObjectType|class|PredefinedType|Reference|elements|ports) [0-9]+(, )?)+$|^system (elements|ports): Revit [0-9]+, only Revit's [0-9]+, only rvt-rs's [0-9]+$" "$f" || true
+    done
+    for f in "$dir"door_operations_vs_ifc.txt; do
+      [ -f "$f" ] || continue
+      grep -E "^doors: Revit [0-9]+, rvt-rs [0-9]+; both [0-9]+$|^door operations: the same [0-9]+, another [0-9]+, only Revit's [0-9]+, only rvt-rs's [0-9]+, neither [0-9]+$|^door operations, (Revit|rvt-rs): \{(('[A-Z_]+': [0-9]+)(, )?)*\}$" "$f" || true
+    done
     for f in "$dir"names_vs_ifc.txt; do
       [ -f "$f" ] || continue
       grep -E '^ +[0-9]+  (system family|family instance|[a-z ]+) \| Ifc[A-Za-z]+ \| Name (equal|differs) \| ObjectType (equal|differs)$' "$f" | sed 's/^/names: /' || true
@@ -431,7 +448,11 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     fi
     for f in "$dir"storeys_vs_ifc.txt; do
       [ -f "$f" ] || continue
-      grep -E "^([0-9]+ elements, [0-9]+ not on a storey|against Revit's export:| +[0-9]+  Ifc[A-Za-z0-9]+| +[0-9]+  (same storey as Revit's|on no storey; Revit's is (a storey|another container)|on a storey; Revit contains it in <Ifc[A-Za-z0-9]+>|a different storey from Revit's)|  different, by type: Ifc[A-Za-z0-9]+ [0-9]+(, Ifc[A-Za-z0-9]+ [0-9]+)*)$" "$f" | sed 's/^/storeys: /' || true
+      grep -E "^([0-9]+ elements, [0-9]+ not on a storey|against Revit's export:| +[0-9]+  Ifc[A-Za-z0-9]+| +[0-9]+  (same storey as Revit's|the storey of another of Revit's elements with its Tag|on no storey; Revit's is (a storey|another container)|on a storey; Revit contains it in <Ifc[A-Za-z0-9]+>|a different storey from Revit's)|  different, by type: Ifc[A-Za-z0-9]+ [0-9]+(, Ifc[A-Za-z0-9]+ [0-9]+)*|  different, by type, LevelBindSource and storeys from Revit's:| +[0-9]+  Ifc[A-Za-z0-9]+ [|] [a-z0-9_-]+ [|] ([+-]?[0-9]+|not in Revit's))$" "$f" | sed 's/^/storeys: /' || true
+    done
+    for f in "$dir"rooms_vs_ifc.txt; do
+      [ -f "$f" ] || continue
+      grep -E "^([0-9]+ elements in both files, [0-9]+ spaces| +[0-9]+  (in none, as in Revit's|(in Revit's space|in another space than Revit's|in a space, where Revit has none|in no space, where Revit has one): Ifc[A-Za-z0-9]+ [0-9]+(, Ifc[A-Za-z0-9]+ [0-9]+)*))$" "$f" | sed 's/^/rooms: /' || true
     done
     # The IFC4 schema's findings on the export (#1430), as counts: the number
     # of findings of the default validation and of the EXPRESS rules check,

@@ -17,14 +17,14 @@
 //! - a door's further wall (`WallCutoutGStep` naming an `IfcDoor`, with
 //!   `m_bCutSomething` 0): the door's own opening box, where the wall runs
 //!   across the door's wall;
-//! - a curtain wall (`WallEmbedWallGStep`): its box along the wall and up,
-//!   and across the wall the wall's thickness and half a foot beyond each
-//!   face, written only where nothing trims it: Revit cuts the opening back
-//!   where the curtain wall reaches the wall's end or another wall lies
-//!   beside its box, by amounts nothing read gives.
+//! - a curtain wall (`WallEmbedWallGStep`): along the wall as far as its own
+//!   location line, or as its panels and mullions where it's cut back at
+//!   another wall ([`curtain_ends`], RE-554), up its record's box, and across
+//!   the wall the wall's thickness and half a foot beyond each face.
 //!
 //! Every step that is not written is counted with its reason.
 
+use super::body_geometry::{Placement, body_mesh, element_body};
 use super::entities::{IfcEntity, OpeningCut, ProfileDef, Property, PropertySet, PropertyValue};
 use super::export_content::CUTTER_OPENING_PROPERTY_PREFIX;
 use crate::RevitFile;
@@ -34,15 +34,12 @@ use std::collections::{BTreeMap, BTreeSet};
 /// How far a curtain wall's opening runs past each face of its host, feet:
 /// Revit extends the cut half a foot either side (RE-321).
 const CURTAIN_OVERRUN_FEET: f64 = 0.5;
-/// The least a curtain wall's box must lie inside its wall's body at each
-/// end for the opening to be its box, feet.
-const CURTAIN_INSET_FEET: f64 = 0.5;
+/// How far apart two ends of a curtain wall may lie and be one, feet.
+const CURTAIN_END_FEET: f64 = 0.01;
 /// The least a cabinet's box must reach into the wall for an opening, feet.
 const MIN_REACH_FEET: f64 = 0.05;
 /// The least extent of any side of an opening, feet.
 const MIN_EXTENT_FEET: f64 = 0.01;
-/// How much two boxes must overlap on each axis to touch, feet.
-const OVERLAP_FEET: f64 = 0.001;
 /// How far an opening's plane may lie outside its wall's body, feet.
 const PLANE_TOLERANCE_FEET: f64 = 0.02;
 /// How far a wall's turn may be from a multiple of a right angle for the
@@ -56,12 +53,10 @@ const DOOR_SLENDERNESS: f64 = 2.0;
 /// the opening where the box only touches the wall's face or end, and on the
 /// office where it lies up to 0.164 ft off.
 const DOOR_REACH_FEET: f64 = 0.25;
-/// How far a cabinet's, door's or curtain wall's box may rise above its
-/// wall's top or fall below its base, feet.
+/// How far a cabinet's or door's box may rise above its wall's top or fall
+/// below its base, feet. A curtain wall's opening passes both, as in Revit's
+/// exports.
 const HEIGHT_TOLERANCE_FEET: f64 = 0.05;
-/// How far two copies of an element's record box may differ on any side for
-/// them to agree, feet.
-const COPY_TOLERANCE_FEET: f64 = 0.01;
 
 /// Why a step of a wall's record writes no opening, as the diagnostics
 /// count it (`exported.wall_cut_openings_left_out`).
@@ -69,9 +64,10 @@ pub(super) mod reason {
     pub const RECTANGLE_NOT_READ: &str = "rectangular_opening_not_read";
     pub const RECTANGLE_NOT_IN_WALL: &str = "rectangular_opening_not_in_wall";
     pub const CURTAIN_BOX_NOT_READ: &str = "curtain_wall_box_not_read";
-    pub const CURTAIN_NOT_IN_WALL: &str = "curtain_wall_not_in_wall";
-    pub const CURTAIN_AT_WALL_END: &str = "curtain_wall_within_half_foot_of_wall_end";
-    pub const CURTAIN_BESIDE_WALL: &str = "curtain_wall_box_beside_another_wall";
+    pub const CURTAIN_PARTS_NOT_READ: &str = "curtain_wall_parts_not_read";
+    pub const CURTAIN_LINE_NOT_READ: &str = "curtain_wall_line_not_read";
+    pub const CURTAIN_OUTLINE: &str = "curtain_wall_outline_not_a_rectangle";
+    pub const CURTAIN_MESH: &str = "curtain_wall_in_a_wall_drawn_from_its_mesh";
     pub const CABINET_SOLID_NOT_READ: &str = "cabinet_cut_solid_not_read";
     pub const CABINET_NOT_IN_WALL: &str = "cabinet_not_reaching_wall";
     pub const DOOR_FLAG_NOT_READ: &str = "door_cut_flag_not_read";
@@ -86,7 +82,6 @@ pub(super) mod reason {
     pub const SHADOW_CUTOUT: &str = "shadow_cutout_step_not_read";
     pub const CABINET_FLAG: &str = "cabinet_cut_flag_not_set";
     pub const OUTSIDE_HEIGHT: &str = "opening_outside_wall_height";
-    pub const CURTAIN_COPIES: &str = "curtain_wall_record_copies_disagree";
     pub const DOOR_CUT_ELSEWHERE: &str = "door_cuts_a_wall_it_is_not_hosted_in_as_its_own";
     pub const CUTTER_NAMED_AGAIN: &str = "cutter_named_again_in_wall";
 }
@@ -116,9 +111,33 @@ struct Host {
     band: [f64; 2],
     /// The body's height, feet.
     height: f64,
+    /// Whether the wall runs along the model's X or Y axis.
+    square: bool,
 }
 
 impl Host {
+    /// How far a point lies along the wall's axis, across it (to the left) and
+    /// up, relative to the wall's placement, feet.
+    fn at(&self, point: [f64; 3]) -> [f64; 3] {
+        let (dx, dy) = (point[0] - self.location[0], point[1] - self.location[1]);
+        [
+            dx * self.axis[0] + dy * self.axis[1],
+            dx * self.left[0] + dy * self.left[1],
+            point[2] - self.location[2],
+        ]
+    }
+
+    /// The extents of `corners` along the wall's axis, across it and up.
+    fn extents(&self, corners: &[[f64; 3]]) -> [[f64; 2]; 3] {
+        let mut out = [[f64::INFINITY, f64::NEG_INFINITY]; 3];
+        for point in corners.iter().map(|corner| self.at(*corner)) {
+            for (extent, value) in out.iter_mut().zip(point) {
+                *extent = [extent[0].min(value), extent[1].max(value)];
+            }
+        }
+        out
+    }
+
     /// The extent of a world box along the wall's axis, across it (to the
     /// left) and up, relative to the wall's placement, feet.
     fn ranges(&self, world: &[f64; 6]) -> ([f64; 2], [f64; 2], [f64; 2]) {
@@ -139,53 +158,34 @@ impl Host {
             [world[2] - self.location[2], world[5] - self.location[2]],
         )
     }
-
-    /// The world box of an extent along the wall's axis, across it and up
-    /// (relative to the wall's placement), feet.
-    fn world_box(&self, along: [f64; 2], left: [f64; 2], up: [f64; 2]) -> [f64; 6] {
-        let mut low = [f64::INFINITY; 2];
-        let mut high = [f64::NEG_INFINITY; 2];
-        for a in along {
-            for l in left {
-                let x = self.location[0] + a * self.axis[0] + l * self.left[0];
-                let y = self.location[1] + a * self.axis[1] + l * self.left[1];
-                low = [low[0].min(x), low[1].min(y)];
-                high = [high[0].max(x), high[1].max(y)];
-            }
-        }
-        [
-            low[0],
-            low[1],
-            self.location[2] + up[0],
-            high[0],
-            high[1],
-            self.location[2] + up[1],
-        ]
-    }
 }
 
-/// The box of an element's record where every copy of the record found gives
-/// it to within [`COPY_TOLERANCE_FEET`] on every side: the first.
-fn agreed_box(copies: &[[f64; 6]]) -> Option<[f64; 6]> {
-    let first = *copies.first()?;
-    copies
+/// The bottom and the top of the box of an element's record, feet.
+fn record_heights(entity: &IfcEntity) -> Option<[f64; 2]> {
+    let IfcEntity::BuildingElement {
+        location_feet: Some(location),
+        property_set: Some(set),
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    let height = set
+        .properties
         .iter()
-        .all(|copy| {
-            copy.iter()
-                .zip(&first)
-                .all(|(a, b)| (a - b).abs() <= COPY_TOLERANCE_FEET)
-        })
-        .then_some(first)
-}
-
-/// Whether two world boxes share volume.
-fn boxes_touch(a: &[f64; 6], b: &[f64; 6]) -> bool {
-    (0..3).all(|axis| a[axis + 3].min(b[axis + 3]) - a[axis].max(b[axis]) > OVERLAP_FEET)
+        .find_map(|property| match property.value {
+            PropertyValue::LengthFeet(height) if property.name == "BoundingBoxHeight" => {
+                Some(height)
+            }
+            _ => None,
+        })?;
+    Some([location[2], location[2] + height])
 }
 
 /// Whether a wall's body is RE-320's stepped one, #1478's, cut along a sloped
 /// roof, #1384's, cut at the top
-/// of the floor it stands on, or #1396's, drawn to the wall beneath it: its
+/// of the floor it stands on, #1396's, drawn to the wall beneath it, or RE-521's,
+/// whose layers interlock with another wall's over a part of its height: its
 /// `extrusion` is still the whole prism, and an opening voids every piece of
 /// the body.
 fn is_stepped(set: Option<&PropertySet>) -> bool {
@@ -200,6 +200,7 @@ fn is_stepped(set: Option<&PropertySet>) -> bool {
                 (name, PropertyValue::Text(_)) => {
                     name == super::export_content::WALL_BASE_SOURCE_PROPERTY
                         || name == super::export_content::WALL_END_SOURCE_PROPERTY
+                        || name == super::export_content::WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY
                 }
                 _ => false,
             })
@@ -271,9 +272,6 @@ fn host_of(index: usize, entity: &IfcEntity) -> Option<(u64, Host)> {
         std::f64::consts::FRAC_PI_2
     };
     let turn = rotation + local_turn;
-    if (2.0 * turn).sin().abs() > AXIS_TOLERANCE {
-        return None;
-    }
     let axis = [turn.cos(), turn.sin()];
     let left = [-turn.sin(), turn.cos()];
     let (sin, cos) = rotation.sin_cos();
@@ -298,6 +296,7 @@ fn host_of(index: usize, entity: &IfcEntity) -> Option<(u64, Host)> {
             along,
             band,
             height: body.height_feet,
+            square: (2.0 * turn).sin().abs() <= AXIS_TOLERANCE,
         },
     ))
 }
@@ -362,41 +361,108 @@ fn cabinet_cut(host: &Host, world: &[f64; 6], cabinet: usize) -> Result<Cut, &'s
     })
 }
 
-/// A curtain wall embedded in the wall: its box along the wall and up, and
-/// across the wall the wall's band and half a foot more on each side, where
-/// the box lies at least half a foot inside the wall's body at both ends and
-/// no other wall's box touches the opening.
+/// A panel or a mullion of a curtain wall, by the corners of its body in the
+/// model's frame, feet.
+struct CurtainPart {
+    corners: Vec<[f64; 3]>,
+    mullion: bool,
+}
+
+/// The panels and mullions that `entities` draws of each of the curtain walls
+/// `wanted`, by the curtain wall's index.
+fn curtain_parts(
+    entities: &[IfcEntity],
+    wanted: &BTreeSet<usize>,
+) -> BTreeMap<usize, Vec<CurtainPart>> {
+    let mut out: BTreeMap<usize, Vec<CurtainPart>> = BTreeMap::new();
+    for (part, whole) in super::step_writer::aggregate_wholes(entities) {
+        if !wanted.contains(&whole) {
+            continue;
+        }
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            location_feet,
+            rotation_radians,
+            ..
+        } = &entities[part]
+        else {
+            continue;
+        };
+        let Some(mesh) = element_body(&entities[part], &[]).and_then(body_mesh) else {
+            continue;
+        };
+        let placement = Placement::new(*location_feet, *rotation_radians);
+        let corners: Vec<[f64; 3]> = mesh
+            .vertices
+            .iter()
+            .map(|corner| placement.apply(*corner))
+            .collect();
+        if !corners.is_empty() && corners.iter().flatten().all(|value| value.is_finite()) {
+            out.entry(whole).or_default().push(CurtainPart {
+                corners,
+                mullion: ifc_type.eq_ignore_ascii_case("IFCMEMBER"),
+            });
+        }
+    }
+    out
+}
+
+/// How far along `host` the opening of a curtain wall with these `parts` and
+/// this location line reaches, at each end (RE-554).
+///
+/// Where a mullion stands upright at the end, that's the nearer of the two: a
+/// curtain wall is cut back where it meets another wall, and its line isn't, and
+/// a mullion can stand out past the line. Where glass or a rail ends there, it's
+/// the line. On every end of the 320 openings that Revit's exports of six files
+/// have, one of the two is Revit's, and this says which.
+fn curtain_ends(host: &Host, parts: &[CurtainPart], line: [[f64; 3]; 2]) -> [f64; 2] {
+    let extents: Vec<([[f64; 2]; 3], bool)> = parts
+        .iter()
+        .map(|part| (host.extents(&part.corners), part.mullion))
+        .collect();
+    let on_line = line.map(|point| host.at(point)[0]);
+    [-1.0, 1.0].map(|outward: f64| {
+        let side = usize::from(outward > 0.0);
+        let line_end = (on_line[0] * outward).max(on_line[1] * outward);
+        let part_end = extents
+            .iter()
+            .map(|([along, _, _], _)| along[side] * outward)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let post = extents.iter().any(|([along, _, up], mullion)| {
+            *mullion
+                && along[side] * outward > part_end - CURTAIN_END_FEET
+                && up[1] - up[0] > along[1] - along[0]
+        });
+        outward
+            * if post {
+                part_end.min(line_end)
+            } else {
+                line_end
+            }
+    })
+}
+
+/// A curtain wall embedded in the wall: along the wall as [`curtain_ends`] says,
+/// between the `heights` of its record, and across the wall the wall's band and
+/// half a foot more on each side.
 fn curtain_cut(
     host: &Host,
-    world: &[f64; 6],
+    heights: [f64; 2],
+    parts: &[CurtainPart],
+    line: [[f64; 3]; 2],
     curtain: usize,
-    others: &[[f64; 6]],
-) -> Result<Cut, &'static str> {
-    let (along, left, up) = host.ranges(world);
-    if overlap(left, host.band) <= 0.0 {
-        return Err(reason::CURTAIN_NOT_IN_WALL);
-    }
-    if along[0] < host.along[0] + CURTAIN_INSET_FEET
-        || along[1] > host.along[1] - CURTAIN_INSET_FEET
-    {
-        return Err(reason::CURTAIN_AT_WALL_END);
-    }
-    let left = [
-        host.band[0] - CURTAIN_OVERRUN_FEET,
-        host.band[1] + CURTAIN_OVERRUN_FEET,
-    ];
-    let opening = host.world_box(along, left, up);
-    if others.iter().any(|other| boxes_touch(&opening, other)) {
-        return Err(reason::CURTAIN_BESIDE_WALL);
-    }
-    Ok(Cut {
-        along,
-        left,
-        up,
+) -> Cut {
+    Cut {
+        along: curtain_ends(host, parts, line),
+        left: [
+            host.band[0] - CURTAIN_OVERRUN_FEET,
+            host.band[1] + CURTAIN_OVERRUN_FEET,
+        ],
+        up: heights.map(|height| height - host.location[2]),
         recess: false,
         reference_from: curtain,
         quantities: true,
-    })
+    }
 }
 
 /// The world box of the opening a door cuts in its own wall, from its
@@ -633,35 +699,12 @@ pub(super) fn attach_wall_cut_openings(
             _ => {}
         }
     }
-    // The boxes a curtain wall's opening is tested against: every other
-    // wall's body where rvt-rs draws one, else its record's box.
-    let neighbours: Vec<(u64, [f64; 6])> = if framed.is_empty() {
-        Vec::new()
-    } else {
-        let unwritten: BTreeSet<u64> = walls
-            .iter()
-            .filter(|id| !hosts.contains_key(*id))
-            .copied()
-            .collect();
-        let mut boxes: Vec<(u64, [f64; 6])> = hosts
-            .iter()
-            .map(|(id, host)| {
-                (
-                    *id,
-                    host.world_box(host.along, host.band, [0.0, host.height]),
-                )
-            })
-            .collect();
-        for (id, copies) in native_wall_cuts::frame_boxes(rf, &unwritten) {
-            boxes.extend(copies.into_iter().map(|copy| (id, copy)));
-        }
-        boxes
-    };
-    let frames = if framed.is_empty() {
-        BTreeMap::new()
-    } else {
-        native_wall_cuts::frame_boxes(rf, &framed)
-    };
+    let embedded: BTreeSet<usize> = framed
+        .iter()
+        .filter_map(|id| curtains.get(id).copied())
+        .collect();
+    let parts = curtain_parts(entities, &embedded);
+    let lines = native_wall_cuts::wall_location_lines(rf, &framed).unwrap_or_default();
     let rectangles = native_wall_cuts::rect_opening_boxes(rf, &rects).unwrap_or_default();
     let boxes = native_wall_cuts::instance_cut_boxes(rf, &placed).unwrap_or_default();
     let global_ids = crate::revit_global_ids::revit_global_ids(rf).unwrap_or_default();
@@ -671,59 +714,80 @@ pub(super) fn attach_wall_cut_openings(
             .and_then(|id| global_ids.get(&id))
             .cloned()
     };
+
+    // Whether a framed wall would write or count a step of its record (#1947):
+    // every step the loop below does not pass over, a door's included unless it
+    // is the door's own opening, and a shadow step of a cutter it reads.
+    let named = |wall: u64, step: &native_wall_cuts::WallCutStep| match step.kind {
+        WallCutKind::Embed => curtains.contains_key(&step.cutter),
+        WallCutKind::Cutout => {
+            cabinets.contains_key(&step.cutter)
+                || doors.get(&step.cutter).is_some_and(|door| {
+                    let holders = wall_entities.get(&wall).map_or(&[][..], Vec::as_slice);
+                    !(step.cuts_something == Some(true)
+                        && hosted_in(&entities[*door]).is_some_and(|own| holders.contains(&own)))
+                })
+        }
+        WallCutKind::RectOpening => true,
+        WallCutKind::ShadowCutout => {
+            curtains.contains_key(&step.cutter)
+                || cabinets.contains_key(&step.cutter)
+                || doors.contains_key(&step.cutter)
+        }
+    };
+    // The opening a curtain wall cuts in the wall it is embedded in.
+    let curtain_wall_cut = |id: u64, curtain: usize, host: &Host| {
+        let line = lines.get(&id);
+        let ends = line.and_then(|line| line.ends);
+        match (
+            record_heights(&entities[curtain]),
+            parts.get(&curtain),
+            ends,
+        ) {
+            (None, _, _) => Err(reason::CURTAIN_BOX_NOT_READ),
+            (_, None, _) => Err(reason::CURTAIN_PARTS_NOT_READ),
+            (_, _, None) => Err(reason::CURTAIN_LINE_NOT_READ),
+            _ if !line.is_some_and(|line| line.rectangle) => Err(reason::CURTAIN_OUTLINE),
+            (Some(heights), Some(parts), Some(ends)) => {
+                Ok(curtain_cut(host, heights, parts, ends, curtain))
+            }
+        }
+    };
+    let not_framed = |left_out: &mut BTreeMap<String, usize>| {
+        *left_out
+            .entry(reason::WALL_NOT_FRAMED.to_string())
+            .or_insert(0) += 1;
+    };
+    // The walls an opening is written in already, and those that hold curtain walls
+    // alone and lack the opening of one of them.
+    let opened = super::saved_meshes::opened_hosts(entities);
+    let mut cuts_left_out: BTreeSet<u32> = BTreeSet::new();
     let mut openings = Vec::new();
     for (wall, list) in &steps {
         let Some(host) = hosts.get(wall) else {
             // A wall rvt-rs does not frame as an axis-aligned prism (curved,
-            // turned off the axes, stepped otherwise than RE-320's, a body
-            // of several pieces, or an ElementId held twice) has no opening
-            // written, and each step of its record that a framed wall would
-            // write or count is counted (#1947): every step the loop below
-            // does not pass over, a door's included unless it is the door's
-            // own opening, and a shadow step of a cutter it reads.
-            let holders: &[usize] = wall_entities.get(wall).map_or(&[], Vec::as_slice);
-            for step in list {
-                let named = match step.kind {
-                    WallCutKind::Embed => curtains.contains_key(&step.cutter),
-                    WallCutKind::Cutout => {
-                        cabinets.contains_key(&step.cutter)
-                            || doors.get(&step.cutter).is_some_and(|door| {
-                                !(step.cuts_something == Some(true)
-                                    && hosted_in(&entities[*door])
-                                        .is_some_and(|own| holders.contains(&own)))
-                            })
-                    }
-                    WallCutKind::RectOpening => true,
-                    WallCutKind::ShadowCutout => {
-                        curtains.contains_key(&step.cutter)
-                            || cabinets.contains_key(&step.cutter)
-                            || doors.contains_key(&step.cutter)
-                    }
-                };
-                if named {
-                    *left_out
-                        .entry(reason::WALL_NOT_FRAMED.to_string())
-                        .or_insert(0) += 1;
-                }
+            // stepped otherwise than RE-320's, a body of several pieces, or an
+            // ElementId held twice) has no opening written.
+            for _ in list.iter().filter(|step| named(*wall, step)) {
+                not_framed(&mut left_out);
             }
             continue;
         };
-        let near: Vec<[f64; 6]> = neighbours
-            .iter()
-            .filter(|(id, _)| id != wall)
-            .map(|(_, world)| *world)
-            .collect();
+        let written_before = openings.len();
         let mut seen: BTreeSet<u64> = BTreeSet::new();
         for (position, step) in list.iter().enumerate() {
+            // In a wall turned off the axes only a curtain wall's own cut is
+            // written: the others are read as boxes along the axes, and Revit's
+            // opening for a mirrored one is another there (RE-554).
+            if !host.square && (step.kind != WallCutKind::Embed || step.mirrors.is_some()) {
+                if named(*wall, step) {
+                    not_framed(&mut left_out);
+                }
+                continue;
+            }
             let cut = match step.kind {
                 WallCutKind::Embed => match curtains.get(&step.cutter) {
-                    Some(curtain) => match frames.get(&step.cutter) {
-                        Some(copies) => match agreed_box(copies) {
-                            Some(world) => curtain_cut(host, &world, *curtain, &near),
-                            None => Err(reason::CURTAIN_COPIES),
-                        },
-                        None => Err(reason::CURTAIN_BOX_NOT_READ),
-                    },
+                    Some(curtain) => curtain_wall_cut(step.cutter, *curtain, host),
                     None => continue,
                 },
                 WallCutKind::Cutout => {
@@ -789,7 +853,7 @@ pub(super) fn attach_wall_cut_openings(
                     continue;
                 }
             };
-            if step.kind != WallCutKind::RectOpening
+            if !matches!(step.kind, WallCutKind::RectOpening | WallCutKind::Embed)
                 && (cut.up[0] < -HEIGHT_TOLERANCE_FEET
                     || cut.up[1] > host.height + HEIGHT_TOLERANCE_FEET)
             {
@@ -839,7 +903,21 @@ pub(super) fn attach_wall_cut_openings(
                 quantities: cut.quantities,
             });
         }
+        let embedded: BTreeSet<u64> = list
+            .iter()
+            .filter(|step| step.kind == WallCutKind::Embed && curtains.contains_key(&step.cutter))
+            .map(|step| step.cutter)
+            .collect();
+        let written = openings.len() - written_before;
+        let curtains_alone = !opened.contains(&host.index)
+            && list
+                .iter()
+                .all(|step| step.kind == WallCutKind::Embed || !named(*wall, step));
+        if curtains_alone && (1..embedded.len()).contains(&written) {
+            cuts_left_out.extend(u32::try_from(*wall).ok());
+        }
     }
+    rf.remember_walls_with_cuts_left_out(cuts_left_out);
     // RE-386: Revit's export gives each opening the properties of its
     // cutter's own sets (revit-ifc's `OpeningUtil.CreateOpening`, CLEANROOM.md
     // source 5), so a door's `FireExit` is also its second-wall openings'.

@@ -220,7 +220,8 @@ pub enum IfcEntity {
         #[serde(default)]
         system_type: Option<String>,
     },
-    /// An MEP system (RE-162, #528): the Revit system element `id`, named
+    /// An MEP system (RE-162, #528) whose own native record is not read; one that is
+    /// is an [`IfcEntity::DistributionSystem`]: the Revit system element `id`, named
     /// `name`, grouping the building elements at `members` (indices into
     /// `IfcModel::entities`). The writer emits an `IfcSystem` with an
     /// `IfcRelAssignsToGroup` of its members and an `IfcRelServicesBuildings`
@@ -301,7 +302,8 @@ pub enum IfcEntity {
     /// wall has its `Qto_WallBaseQuantities.Width`: no opening of a measured
     /// export lacks a `Depth` Revit writes. With base quantities off neither
     /// the wall nor the opening has a quantity set, as in Revit's export
-    /// (#1947).
+    /// (#1947). One with no outline is not written: its wall is drawn from its
+    /// saved mesh, which has the cut (RE-554).
     WallCutOpening {
         host: usize,
         number: u32,
@@ -344,6 +346,89 @@ pub enum IfcEntity {
     /// [`IfcEntity::WallCutOpening`] whose `reference_from` is `element`, and
     /// writes them nowhere else.
     CutterOpeningSet { element: usize, set: PropertySet },
+    /// The insulation of a duct or pipe, or of a fitting or accessory of one
+    /// (#2392): the `IfcCovering`s at `coverings` cover the building element at
+    /// `host` (indices into `IfcModel::entities`). Written as one
+    /// `IfcRelCoversBldgElements`, as Revit's export relates them; each covering
+    /// stays in its storey.
+    HostCoverings { host: usize, coverings: Vec<usize> },
+    /// An MEP system as Revit's IFC4 exports write it (RE-538): the Revit system
+    /// element `id`, named `name`, of the system type `object_type`, grouping the
+    /// building elements at `members` (indices into `IfcModel::entities`) and those of
+    /// their ports in it (`ports`, each an ElementId and a connector index, as
+    /// [`IfcEntity::Port`] holds them). Written as an `IfcDistributionSystem` with its
+    /// `Pset_DistributionSystemCommon`, an `IfcRelAssignsToGroup` and an
+    /// `IfcRelServicesBuildings`, where [`IfcEntity::System`] gives an `IfcSystem`.
+    DistributionSystem {
+        id: u32,
+        name: Option<String>,
+        /// A duct or pipe system's type; a circuit has none.
+        object_type: Option<String>,
+        /// The IFC4 `IfcDistributionSystemEnum`, where its classification is one
+        /// measured on Revit's exports.
+        predefined_type: Option<String>,
+        members: Vec<usize>,
+        ports: Vec<(u32, u32)>,
+    },
+    /// The grid lines that cross a storey (RE-539): an `IfcGrid` named `name` on the storey
+    /// at `storey` (an index into `IfcModel::building_storeys`). `axes` holds its U axes,
+    /// its V axes and, for lines of three directions, its W axes.
+    Grid {
+        storey: usize,
+        name: String,
+        axes: Vec<Vec<GridAxis>>,
+        /// The directions of its sets as Revit's hash of the grid's GlobalId holds them,
+        /// where the file's release is one whose are known.
+        global_id_key: Option<String>,
+    },
+    /// An HVAC zone (RE-541): the Revit zone element `id`, named `name`, grouping the
+    /// `IfcSpace`s at `spaces` (indices into `IfcModel::entities`). Written as an
+    /// `IfcZone` with its `Pset_ZoneCommon` and `Pset_AirSideSystemInformation`, and an
+    /// `IfcRelAssignsToGroup`.
+    Zone {
+        id: u32,
+        name: String,
+        spaces: Vec<usize>,
+    },
+    /// Which way doors open (RE-542): the index of each into `IfcModel::entities`, with a
+    /// value of IFC4's `IfcDoorTypeOperationEnum`. The writer gives it to the
+    /// `IfcDoorType` whose doors all have it. A door has none of its own, as in the
+    /// exports of Revit 2026: IFC4 keeps it for a door without a type.
+    DoorOperations { operations: Vec<(usize, String)> },
+    /// An `IfcGroup` of building elements (indices into `IfcModel::entities`) and the
+    /// `IfcRelAssignsToGroup` that holds them: the bars of a set of reinforcement, or of an
+    /// area reinforcement (RE-543).
+    Group {
+        /// The ElementId of the Revit element it stands for, whose GlobalId it has.
+        id: u32,
+        name: String,
+        object_type: Option<String>,
+        members: Vec<usize>,
+    },
+    /// An element that was taken out after the model was built, because its saved graphics
+    /// draw nothing and Revit's export has no such element (RE-557), or a relation or a
+    /// property set that went with it. It keeps its place, so that every index into
+    /// `IfcModel::entities` stands. Nothing of it is written.
+    LeftOut {
+        /// The element's ElementId.
+        tag: Option<String>,
+        /// Its type's name, the `Reference` of an opening it cuts in a wall
+        /// ([`IfcEntity::WallCutOpening`]).
+        reference: Option<String>,
+    },
+}
+
+/// One line of an [`IfcEntity::Grid`], written as an `IfcGridAxis`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct GridAxis {
+    /// The grid line's name, the text in its bubble.
+    pub name: String,
+    /// Its ends in plan, model feet.
+    pub start_feet: [f64; 2],
+    pub end_feet: [f64; 2],
+    /// Whether it runs the way the first axis of its set does.
+    pub same_sense: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -689,6 +774,15 @@ pub enum SolidShape {
     /// placed in the element's frame: a spiral run's treads, one extrusion
     /// each at its own height (#357).
     Compound(Vec<SolidShape>),
+    /// A disk swept along lines and arcs: a reinforcing bar (RE-543). Emits
+    /// `IfcSweptDiskSolid` along an `IfcIndexedPolyCurve`, as Revit's export draws one.
+    SweptDisk {
+        /// The points of its centre line, in feet, element-local.
+        points_feet: Vec<[f64; 3]>,
+        /// Its pieces, end to end, by index into `points_feet`.
+        segments: Vec<CurveSegment>,
+        radius_feet: f64,
+    },
 }
 
 /// Named cross-sections for an extrusion. Feeds one of
@@ -824,8 +918,8 @@ pub struct IndexedCurve {
     pub segments: Vec<CurveSegment>,
 }
 
-/// One segment of a [`ProfileDef::IndexedPolyCurve`], by 0-based indices
-/// into its points.
+/// One segment of a [`ProfileDef::IndexedPolyCurve`] or a [`SolidShape::SweptDisk`], by
+/// 0-based indices into its points.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum CurveSegment {
@@ -834,6 +928,28 @@ pub enum CurveSegment {
     /// `IFCARCINDEX`: a circular arc from the first point through the
     /// second to the third.
     Arc([usize; 3]),
+}
+
+/// One curve of an element's site-line `FootPrint` representation (#2424),
+/// in the element's own frame in feet. `points` are 2D plan coordinates and
+/// `segments` join them as lines and three-point arcs, emitted as one
+/// `IfcIndexedPolyCurve`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SiteFootprintCurve {
+    pub points: Vec<(f64, f64)>,
+    pub segments: Vec<CurveSegment>,
+}
+
+/// The site model lines of one element that share a colour, emitted as one
+/// `IfcGeometricSet` in the element's `FootPrint` representation (#2424).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SiteFootprint {
+    /// The style colour, sRGB channels, from the style's `GStyle.m_color`
+    /// (`0x00BBGGRR`).
+    pub rgb: [u8; 3],
+    pub curves: Vec<SiteFootprintCurve>,
 }
 
 /// One layer of a compound building-element material assembly

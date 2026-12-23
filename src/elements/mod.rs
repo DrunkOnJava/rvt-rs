@@ -40,12 +40,14 @@ pub mod floor;
 pub mod level;
 pub mod openings;
 pub mod parameters;
+pub mod saved;
 pub mod simple_decoder;
 pub mod styling;
 pub mod typed_json;
 pub mod wall;
 pub mod zones;
 
+pub use saved::{SavedElement, saved_elements_lossy, saved_elements_strict};
 pub use simple_decoder::SimpleDecoder;
 
 use std::sync::LazyLock;

@@ -29,11 +29,22 @@ pub struct SelectedGraphics {
     /// anyway. Only a selection made including filtered branches holds any
     /// (RE-318).
     pub filtered: bool,
+    /// The selected carrier belongs to a validated render-library asset filter.
+    #[serde(skip)]
+    pub(crate) rendered_asset_mesh: bool,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct TraversalDiagnostic {
     pub object_index: usize,
     pub message: String,
+}
+/// One sampled site model line: the style it draws with (the
+/// `GStyleElem` ElementId of the supplied record) and its points in the
+/// frame the graphics walk was given (#2424).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SiteMarking {
+    pub style: i64,
+    pub points: Vec<[f64; 3]>,
 }
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct GraphicsSelection {
@@ -42,8 +53,37 @@ pub struct GraphicsSelection {
     pub excluded_non_surface_branches: usize,
     pub rejected_filters: usize,
     pub excluded_visibility_branches: usize,
+    /// How many of the branches left out are rendered content, a render library's asset that
+    /// stands for a plant or a person (RE-557). Counted only on the rendered-asset route, whose
+    /// reading keeps the fields that tell.
+    pub excluded_rendered_assets: usize,
     /// Observed converter-profile behavior, not universal Revit semantics.
     pub profile_observations: Vec<String>,
+    /// Site model lines sampled by [`site_markings`]; empty otherwise.
+    #[serde(skip)]
+    pub site_markings: Vec<SiteMarking>,
+}
+/// The most curves [`site_markings`] reads of one element.
+const SITE_CURVES: usize = 4_096;
+/// Re-walk a site element's admitted saved graphics counting the branches
+/// that hold only lines and arcs, and sample the tagged `GLine`/`GArc`
+/// leaves they reach (#2424). The curves keep the frame of `graph`; the
+/// caller turns them into the element's own frame. An element with more than
+/// 4,096 has none, rather than some of them.
+pub fn site_markings<'a>(
+    graph: &'a ObjectGraph,
+    resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
+    detail_level: i64,
+    pre2023: bool,
+) -> Vec<SiteMarking> {
+    let mut walk = Walker::new(graph, resolver, detail_level);
+    walk.pre2023 = pre2023;
+    walk.site_lines = true;
+    let read = walk.run().site_markings;
+    if read.len() > SITE_CURVES {
+        return Vec::new();
+    }
+    read
 }
 /// Select reachable Geometry/GPolyMesh carriers from object zero. Pointer edges
 /// are validated against their serialized source offset and token; token-only
@@ -72,7 +112,18 @@ pub fn select_graphics_with_resolver_at_detail<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsSelection {
-    select_graphics_impl(graph, resolver, detail_level, false, false, false)
+    select_graphics_impl(graph, resolver, detail_level, false, false, false, false)
+}
+/// [`select_graphics_with_resolver_at_detail`] with the rendered-asset reading
+/// on: a filter the `GImposter` rule (RE-300) sets aside has its typed
+/// render-library asset's display mesh selected, as the rendered-content pass
+/// of the Saved mesh export does.
+pub fn select_rendered_assets_with_resolver_at_detail<'a>(
+    graph: &'a ObjectGraph,
+    resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
+    detail_level: i64,
+) -> GraphicsSelection {
+    select_graphics_impl(graph, resolver, detail_level, false, false, true, false)
 }
 /// [`select_graphics_with_resolver_at_detail`] for the graphics of a file of
 /// Revit 2015 to 2022, which no export reads: an `InstanceInfo` with no
@@ -97,6 +148,7 @@ pub fn select_graphics_pre2023_at_detail<'a>(
         detail_level,
         include_hidden,
         include_filtered,
+        false,
         true,
     )
 }
@@ -109,7 +161,7 @@ pub fn select_graphics_including_hidden_at_detail<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsSelection {
-    select_graphics_impl(graph, resolver, detail_level, true, false, false)
+    select_graphics_impl(graph, resolver, detail_level, true, false, false, false)
 }
 /// [`select_graphics_including_hidden_at_detail`], also walking the children
 /// of a filter whose conditions reject the context or are not read, each
@@ -120,39 +172,64 @@ pub fn select_graphics_including_filtered_at_detail<'a>(
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
 ) -> GraphicsSelection {
-    select_graphics_impl(graph, resolver, detail_level, true, true, false)
+    select_graphics_impl(graph, resolver, detail_level, true, true, false, false)
 }
-fn select_graphics_impl<'a>(
+/// The walk behind every `select_graphics*` entry point. `rendered_assets`
+/// reads, in a filter the `GImposter` rule (RE-300) sets aside, the display mesh
+/// of a typed render-library asset ([`Walker::rendered_asset_mesh`]): the
+/// rendered content (trees, shrubs, people) Revit draws at Fine. Off on every
+/// route but the rendered-content pass and
+/// [`select_rendered_assets_with_resolver_at_detail`].
+pub(crate) fn select_graphics_impl<'a>(
+    graph: &'a ObjectGraph,
+    resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
+    detail_level: i64,
+    include_hidden: bool,
+    include_filtered: bool,
+    rendered_assets: bool,
+    pre2023: bool,
+) -> GraphicsSelection {
+    let rendered_assets = !pre2023 && rendered_assets;
+    select_graphics_profile(
+        graph,
+        resolver,
+        detail_level,
+        include_hidden,
+        include_filtered,
+        pre2023,
+        rendered_assets,
+    )
+}
+
+fn select_graphics_profile<'a>(
     graph: &'a ObjectGraph,
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
     detail_level: i64,
     include_hidden: bool,
     include_filtered: bool,
     pre2023: bool,
+    rendered_assets: bool,
 ) -> GraphicsSelection {
-    let mut walk = Walker {
-        graph,
-        edge_indexes: HashMap::from([(graph as *const ObjectGraph as usize, edge_index(graph))]),
-        resolver,
-        detail_level,
-        source_owner_id: None,
-        ancestry: Vec::new(),
-        result: GraphicsSelection::default(),
-        visits: 0,
-        include_hidden,
-        hidden_depth: 0,
-        include_filtered,
-        filtered_depth: 0,
-        pre2023,
-    };
-    if !(1..=3).contains(&detail_level) {
-        walk.fail(0, "detail level must be1,2,or3");
-    } else if graph.objects.is_empty() {
-        walk.fail(0, "empty graphics graph");
-    } else {
-        walk.visit(0, IDENTITY, &mut Vec::new());
-    }
-    walk.result
+    let mut walk = Walker::new(graph, resolver, detail_level);
+    walk.include_hidden = include_hidden;
+    walk.include_filtered = include_filtered;
+    walk.pre2023 = pre2023;
+    walk.rendered_assets = rendered_assets;
+    walk.run()
+}
+/// The solids and meshes an element is drawn by at Fine, for what they are drawn in
+/// ([`crate::native_solid_materials`]). An instance with a scale is walked through, which
+/// changes no material, and rendered content is told from a light source.
+pub(crate) fn select_solids<'a>(
+    graph: &'a ObjectGraph,
+    resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
+    pre2023: bool,
+) -> GraphicsSelection {
+    let mut walk = Walker::new(graph, resolver, 3);
+    walk.pre2023 = pre2023;
+    walk.rendered_assets = !pre2023;
+    walk.any_scale = true;
+    walk.run()
 }
 type EdgeIndex = HashMap<(usize, usize, u64), Option<usize>>;
 fn edge_index(graph: &ObjectGraph) -> EdgeIndex {
@@ -222,6 +299,52 @@ struct Walker<'a, 'r> {
     /// Whether the graphics are a file of Revit 2015 to 2022's, the only ones
     /// a set `m_bHasScale` is read in (RE-342).
     pre2023: bool,
+    /// Whether a light-source-shaped filter holding a typed render-library
+    /// asset's display mesh has that mesh read ([`Self::rendered_asset_mesh`]).
+    rendered_assets: bool,
+    /// Whether an instance with a scale is walked through, the scale unread.
+    any_scale: bool,
+    /// Whether the curves are read too, for [`site_markings`].
+    site_lines: bool,
+}
+impl<'a, 'r> Walker<'a, 'r> {
+    fn new(
+        graph: &'a ObjectGraph,
+        resolver: &'r dyn Fn(u64) -> Option<&'a ObjectGraph>,
+        detail_level: i64,
+    ) -> Self {
+        Self {
+            graph,
+            edge_indexes: HashMap::from([(
+                graph as *const ObjectGraph as usize,
+                edge_index(graph),
+            )]),
+            resolver,
+            detail_level,
+            source_owner_id: None,
+            ancestry: Vec::new(),
+            result: GraphicsSelection::default(),
+            visits: 0,
+            include_hidden: false,
+            hidden_depth: 0,
+            include_filtered: false,
+            filtered_depth: 0,
+            pre2023: false,
+            rendered_assets: false,
+            any_scale: false,
+            site_lines: false,
+        }
+    }
+    fn run(mut self) -> GraphicsSelection {
+        if !(1..=3).contains(&self.detail_level) {
+            self.fail(0, "detail level must be1,2,or3");
+        } else if self.graph.objects.is_empty() {
+            self.fail(0, "empty graphics graph");
+        } else {
+            self.visit(0, IDENTITY, &mut Vec::new());
+        }
+        self.result
+    }
 }
 impl Walker<'_, '_> {
     fn fail(&mut self, index: usize, message: &str) {
@@ -315,11 +438,13 @@ impl Walker<'_, '_> {
                 path: path.clone(),
                 hidden: self.hidden_depth > 0,
                 filtered: self.filtered_depth > 0,
+                rendered_asset_mesh: false,
             }),
             // A `GGTag` is a group of one `GPoint`, a point with a test point for
             // selecting it: walked as a group, its point is no surface (RE-401).
             "GElement" | "GGroup" | "GFilter" | "GGTag" => {
                 let children = self.children(index)?;
+                let mut rendered_mesh = None;
                 if obj.class_name == "GFilter" {
                     if children.is_empty() {
                         return Ok(());
@@ -328,7 +453,9 @@ impl Walker<'_, '_> {
                     // rendering asset of scalar properties) with the shape and
                     // lines that draw it, no part of the fixture's body
                     // (RE-300). Only a filter of such leaves is one; any
-                    // other child is walked as before.
+                    // other child is walked as before. On the rendered-asset
+                    // route a filter that holds a library asset's display mesh
+                    // has that mesh read, under the filter's conditions.
                     let classes: Vec<&str> = children
                         .iter()
                         .map(|&i| self.graph.objects[i].class_name.as_str())
@@ -351,12 +478,23 @@ impl Walker<'_, '_> {
                             )
                         })
                     {
-                        self.result.excluded_non_surface_branches += 1;
-                        return Ok(());
+                        if self.rendered_assets {
+                            rendered_mesh = self.rendered_asset_mesh(&children);
+                        }
+                        if rendered_mesh.is_none() {
+                            self.result.excluded_non_surface_branches += 1;
+                            self.result.excluded_rendered_assets +=
+                                usize::from(children.iter().any(|&i| self.is_rendered_asset(i)));
+                            return Ok(());
+                        }
                     }
                     // Curves are deliberately outside this surface-only selector.
                     let mut walk = CurveWalk::default();
-                    if children.iter().all(|&i| self.only_curves(i, &mut walk)) {
+                    // A site element's model lines are exactly such a
+                    // branch: when they are read, walk it instead of
+                    // discarding it (#2424).
+                    if !self.site_lines && children.iter().all(|&i| self.only_curves(i, &mut walk))
+                    {
                         self.result.excluded_non_surface_branches += 1;
                         return Ok(());
                     }
@@ -411,16 +549,12 @@ impl Walker<'_, '_> {
                     }
                     if rejected {
                         self.filtered_depth += 1;
-                        for child in children {
-                            self.visit(child, matrix, path)
-                        }
+                        self.visit_filter_carriers(children, rendered_mesh, matrix, path);
                         self.filtered_depth -= 1;
                         return Ok(());
                     }
                 }
-                for child in children {
-                    self.visit(child, matrix, path)
-                }
+                self.visit_filter_carriers(children, rendered_mesh, matrix, path);
             }
             "GComponentRef" => {
                 // Component visibility depends on serialized symbol and view context.
@@ -468,9 +602,11 @@ impl Walker<'_, '_> {
             "GInstance" => {
                 let has_scale = obj.fields["m_bHasScale"].as_bool();
                 if has_scale != Some(false)
+                    && !self.any_scale
                     && !(self.pre2023
                         && has_scale == Some(true)
                         && self.unscaled_legacy_instance(index, obj))
+                    && !(has_scale == Some(true) && self.unscaled_instance(index, obj))
                 {
                     return Err("scaled instance mode is not qualified".into());
                 }
@@ -536,12 +672,176 @@ impl Walker<'_, '_> {
             // flags and vectors, and none is a pointer (#2373).
             "GLine" | "GArc" | "GEllipse" | "GCurve" | "GNurbSpline" | "GPolyLine"
             | "GPolyline" | "GPoint" | "GBiFlipControl" | "GFlipControl" => {
+                if matches!(
+                    self.graph.objects[index].class_name.as_str(),
+                    "GLine" | "GArc"
+                ) {
+                    self.record_site_curve(index, matrix);
+                }
                 self.result.excluded_non_surface_branches += 1
             }
+            "GText" => self.result.excluded_non_surface_branches += 1,
             other => return Err(format!("unsupported reachable graphics class {other}")),
         }
         Ok(())
     }
+    /// Samples one `GLine` or `GArc` leaf when [`site_markings`] asked for
+    /// the curves and the leaf is a tagged visible model line (issue #2424
+    /// carries the admission fields). Nothing is recorded otherwise.
+    fn record_site_curve(&mut self, index: usize, matrix: GraphicsTransform) {
+        if !self.site_lines || self.result.site_markings.len() > SITE_CURVES {
+            return;
+        }
+        let obj = &self.graph.objects[index];
+        let class = obj.class_name.as_str();
+        if !matches!(class, "GLine" | "GArc") {
+            return;
+        }
+        let fields = &obj.fields;
+        let info = &fields["m_GInfo"];
+        let tagged = info["m_tag"].as_i64().is_some_and(|tag| tag >= 0)
+            && info["m_flags"]
+                .as_u64()
+                .is_some_and(|flags| flags & 0x200 != 0);
+        if !tagged {
+            return;
+        }
+        // On these leaves the GInfo category id is the GStyleElem's
+        // ElementId; `attach_site_footprints` reads that style's GStyle
+        // colour.
+        let Ok(style) = crate::native_metadata::identifier(&info["m_categoryId"]) else {
+            return;
+        };
+        if style <= 0 {
+            return;
+        }
+        let mut points: Vec<[f64; 3]> = Vec::new();
+        if class == "GLine" {
+            let (Some(origin), Some(dir), Some(range)) = (
+                json_triple(&fields["m_origin"]),
+                json_triple(&fields["m_dirVec"]),
+                json_pair(&fields["m_endParams"]),
+            ) else {
+                return;
+            };
+            for t in range {
+                let p = std::array::from_fn(|k| origin[k] + dir[k] * t);
+                points.push(apply(matrix, p));
+            }
+        } else {
+            let (Some(centre), Some(x), Some(y), Some(radius), Some(range)) = (
+                json_triple(&fields["m_center"]),
+                json_triple(&fields["m_xVec"]),
+                json_triple(&fields["m_yVec"]),
+                fields["m_radius"].as_f64(),
+                json_pair(&fields["m_endParams"]),
+            ) else {
+                return;
+            };
+            if !radius.is_finite()
+                || radius <= 0.0
+                || !range.iter().all(|a| a.is_finite() && a.abs() <= 1e3)
+            {
+                return;
+            }
+            let (start, end) = if (range[1] - range[0]).abs() < 1e-9 {
+                (range[0], range[0] + std::f64::consts::TAU)
+            } else {
+                (range[0], range[1])
+            };
+            if (end - start).abs() > std::f64::consts::TAU + 1e-6 {
+                return;
+            }
+            // A fixed 24-step resolution, four samples a step (#2424).
+            const STEPS: usize = 24;
+            const STRIDE: usize = 4;
+            let samples = STEPS * STRIDE;
+            for s in 0..=samples {
+                let a = start + (end - start) * s as f64 / samples as f64;
+                let p =
+                    std::array::from_fn(|k| centre[k] + radius * (a.cos() * x[k] + a.sin() * y[k]));
+                points.push(apply(matrix, p));
+            }
+        }
+        if points.len() >= 2
+            && points
+                .iter()
+                .all(|p| p.iter().all(|v| v.is_finite()) && (p[2] - points[0][2]).abs() < 1e-5)
+        {
+            self.result
+                .site_markings
+                .push(SiteMarking { style, points });
+        }
+    }
+    /// Whether `index` is a `GImposter` whose asset is a render library's: type 5, where a light
+    /// source's is type 3.
+    fn is_rendered_asset(&self, index: usize) -> bool {
+        let object = &self.graph.objects[index];
+        object.class_name == "GImposter"
+            && self
+                .target(index, &object.fields["m_oAsset"])
+                .is_ok_and(|asset| {
+                    let asset = &self.graph.objects[asset];
+                    asset.class_name == "Asset" && asset.fields["m_eAssetType"].as_i64() == Some(5)
+                })
+    }
+
+    fn rendered_asset_mesh(&self, children: &[usize]) -> Option<usize> {
+        let [_, _, _] = children else {
+            return None;
+        };
+        let child = |class| {
+            children
+                .iter()
+                .copied()
+                .find(|&index| self.graph.objects[index].class_name == class)
+        };
+        let imposter = child("GImposter")?;
+        let shell = &self.graph.objects[child("Geometry")?].fields;
+        let mesh = child("GPolyMesh")?;
+        let topology = self
+            .target(mesh, &self.graph.objects[mesh].fields["m_pFacetedTopology"])
+            .ok()?;
+        let asset = self
+            .target(imposter, &self.graph.objects[imposter].fields["m_oAsset"])
+            .ok()?;
+        let asset = &self.graph.objects[asset];
+        // A rendered library asset is type 5. Light sources use type 3.
+        // The empty Geometry sibling proves this is the asset's own display
+        // mesh and keeps a mixed solid/asset group on the existing path.
+        (self.graph.objects[topology].class_name == "FacetedTopology8"
+            && asset.class_name == "Asset"
+            && asset.fields["m_eAssetType"].as_i64() == Some(5)
+            && asset.fields["m_sName"]
+                .as_str()
+                .is_some_and(|name| !name.is_empty())
+            && shell["m_pFaces"].as_array().is_some_and(<[Fv]>::is_empty)
+            && shell["m_pEdges"].as_array().is_some_and(<[Fv]>::is_empty))
+        .then_some(mesh)
+    }
+
+    fn visit_filter_carriers(
+        &mut self,
+        children: Vec<usize>,
+        rendered_mesh: Option<usize>,
+        matrix: GraphicsTransform,
+        path: &mut Vec<usize>,
+    ) {
+        if let Some(mesh) = rendered_mesh {
+            let start = self.result.selected.len();
+            // The imposter has its own transform. The sibling mesh is already
+            // in the symbol frame and should take only the graphics placement.
+            self.visit(mesh, matrix, path);
+            for selected in &mut self.result.selected[start..] {
+                selected.rendered_asset_mesh = true;
+            }
+        } else {
+            for child in children {
+                self.visit(child, matrix, path);
+            }
+        }
+    }
+
     /// Whether a `GInstance` whose `m_bHasScale` is set names an
     /// `InstanceInfo` of the older schema (no `m_GRepId`, the three fields
     /// `default_representation` accepts) whose 3x3 matrix is a rotation, the
@@ -564,6 +864,25 @@ impl Walker<'_, '_> {
         info.class_name == "InstanceInfo"
             && info.fields.get("m_GRepId").is_none()
             && default_representation(&info.fields, self.pre2023)
+            && read_transform(&info.fields["m_Trf"]).is_ok_and(|t| rotation(&t))
+    }
+    /// Whether a `GInstance` whose `m_bHasScale` is set names an
+    /// `InstanceInfo` of the later schema (`m_GRepId` 0, the default
+    /// representation) whose 3x3 matrix is a rotation (`rotation`: no scale,
+    /// shear or mirror to 1e-9). The instance carries no scale of its own
+    /// beside that matrix, so a rotation there leaves nothing for the flag to
+    /// scale: the walk draws it with the matrix, as it draws an unflagged
+    /// instance. A flagged matrix that scales or mirrors stays refused.
+    fn unscaled_instance(&self, index: usize, obj: &crate::native_parameters::GraphObject) -> bool {
+        let Ok(info) = self.target(index, &obj.fields["m_instanceInfo"]) else {
+            return false;
+        };
+        let info = &self.graph.objects[info];
+        info.class_name == "InstanceInfo"
+            && info
+                .fields
+                .get("m_GRepId")
+                .is_some_and(|id| id.as_u64() == Some(0))
             && read_transform(&info.fields["m_Trf"]).is_ok_and(|t| rotation(&t))
     }
     fn only_curves(&self, index: usize, walk: &mut CurveWalk) -> bool {
@@ -682,6 +1001,18 @@ fn graphics_visibility(flags: u64) -> u8 {
     } else {
         2
     }
+}
+/// Applies a row-major affine matrix to a point.
+fn apply(m: GraphicsTransform, p: [f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|r| m[r][0] * p[0] + m[r][1] * p[1] + m[r][2] * p[2] + m[r][3])
+}
+fn json_triple(v: &Fv) -> Option<[f64; 3]> {
+    let a = v.as_array().filter(|a| a.len() == 3)?;
+    Some([a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?])
+}
+fn json_pair(v: &Fv) -> Option<[f64; 2]> {
+    let a = v.as_array().filter(|a| a.len() == 2)?;
+    Some([a[0].as_f64()?, a[1].as_f64()?])
 }
 fn read_transform(v: &Fv) -> Result<GraphicsTransform, String> {
     let rows = v["m_3x3"]

@@ -79,6 +79,15 @@ Keys:
   Floor / Door / Window / Room / Material; ``None`` for other classes.
 """
 
+TypedSavedElement = dict[str, Union[int, str]]
+"""Return shape of one entry in `RevitFile.saved_elements()`.
+
+Keys: ``id`` (int), ``unique_id`` (str), ``class_name`` (str, the file's own
+name for the class of the element's record) and, where the element has one,
+``level_id``, ``owner_view_id``, ``family_id``, ``owner_id``,
+``created_phase_id``, ``demolished_phase_id`` and ``design_option_id`` (int).
+"""
+
 TypedElementCounts = dict[str, Union[int, dict[str, int]]]
 """Return shape of `RevitFile.element_counts()`.
 
@@ -318,6 +327,19 @@ class RevitFile:
         (``write_ifc(phase=...)``). A project whose last phase holds no room
         has the rooms of the latest phase that holds any, and a
         ``RuntimeWarning`` says so.
+        """
+
+    def saved_elements(self) -> list[TypedSavedElement]:
+        """Return every element saved in the file, decoded further or not,
+        by ElementId: its ``UniqueId``, class, level, phases, owner and
+        design option. Curtain grid lines, top rails, groups, views and
+        types are among them. Matches ``rvt-elements --all``. Revit 2015 to
+        2027.
+
+        A ``UserWarning`` says how many of the file's elements aren't in the
+        list, where a partition is over the limits the file was opened with
+        (``max_stream_bytes``, ``max_inflate_bytes``). Raises ``ValueError``
+        where none can be read.
         """
 
     def element_counts(self) -> TypedElementCounts:

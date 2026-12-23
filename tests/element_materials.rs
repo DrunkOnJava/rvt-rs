@@ -23,10 +23,20 @@
 //! styles (RE-206). Revit's export writes "Default Wall" for every one, 5 to
 //! 9 a model; each must have Revit's set.
 //!
+//! A family element's materials are those its solids are drawn in (RE-550): a structural
+//! element's own, where its type has another. A wall foundation has its type's (RE-547). The
+//! materials below are those of Revit 2024's own export of `rst_basic`'s 2024 save; the older
+//! saves hold the same elements.
+//!
+//! Paint is one of them. BIM4LCA's housing at building permit (CC BY-SA 4.0,
+//! <https://cris.vtt.fi/en/publications/bim-files-to-download/>) paints its beams, windows and
+//! doors, and the counts below are those of Revit's own export of it.
+//!
 //! Runs against `RVT_PROJECT_CORPUS_DIR` (the model) and
-//! `../IFC Exports/2024_Core_Interior_slim.ifc` (Revit's export), and
+//! `../IFC Exports/2024_Core_Interior_slim.ifc` (Revit's export),
 //! `RVT_R2025_DIR` (or `RVT_PROJECT_CORPUS_DIR/r2025/`, the R2025 models and
-//! Revit's exports as `tools/ci/fetch-r2025-models.sh` lays them out). Skips
+//! Revit's exports as `tools/ci/fetch-r2025-models.sh` lays them out),
+//! `RVT_SAMPLE_PROJECTS_DIR` (tools/fetch-autodesk-samples.sh) and `RVT_NORDIC_LCA_DIR`. Skips
 //! what is absent.
 
 use rvt::RevitFile;
@@ -283,4 +293,95 @@ fn r2025_walls_take_their_category_material() {
         "every R2025 wall has Revit's material set; {} of {walls} differ (model, tag, rvt-rs, Revit): {differing:?}",
         differing.len()
     );
+}
+
+/// An element's class and Tag, and its material in Revit's export.
+const STRUCTURAL: [(&str, &str, &str); 4] = [
+    // Its type's is "Metal - Light Gauge".
+    ("IFCBEAM", "1046298", "Aluminum"),
+    // Its type's is "Metal - Steel - 250 MPa".
+    ("IFCCOLUMN", "1046264", "Metal - Steel - 345 MPa"),
+    // Its type's is "Metal - Steel - 345 MPa".
+    ("IFCSLAB", "512321", "Concrete - Cast-in-Place Concrete"),
+    // A wall foundation, whose type names it.
+    (
+        "IFCFOOTING",
+        "1178019",
+        "Concrete - Cast-in-Place Concrete - 35 MPa",
+    ),
+];
+
+#[test]
+fn rst_basic_elements_take_their_own_structural_material() {
+    let Some(dir) = std::env::var_os("RVT_SAMPLE_PROJECTS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_SAMPLE_PROJECTS_DIR is unset");
+        return;
+    };
+    for file in [
+        "2019-rst_basic_sample_project.rvt",
+        "2023-rstbasicsampleproject.rvt",
+    ] {
+        let path = dir.join(file);
+        if !path.is_file() {
+            eprintln!("skipping: {file} is absent");
+            continue;
+        }
+        let mut rf = RevitFile::open(&path).expect("open");
+        let model = RvtDocExporter
+            .export_with_diagnostics(&mut rf)
+            .expect("export")
+            .model;
+        let step = write_step(&model);
+        for (class, tag, material) in STRUCTURAL {
+            let materials = materials_by_tag(&step, class);
+            assert_eq!(
+                materials.get(tag),
+                Some(&BTreeSet::from([material.to_string()])),
+                "{file}: {class} {tag}"
+            );
+        }
+        let aluminium = materials_by_tag(&step, "IFCBEAM")
+            .into_values()
+            .filter(|names| names.contains("Aluminum"))
+            .count();
+        assert_eq!(aluminium, 96, "{file}: the light gauge joists");
+    }
+}
+
+/// How many elements of a class have each set of materials.
+fn sets_of(step: &str, class: &str) -> BTreeMap<String, usize> {
+    let mut found = BTreeMap::new();
+    for names in materials_by_tag(step, class).into_values() {
+        let names: Vec<String> = names.into_iter().collect();
+        *found.entry(names.join(" | ")).or_insert(0) += 1;
+    }
+    found
+}
+
+#[test]
+fn nordic_housing_elements_take_the_paint_on_their_solids() {
+    let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_NORDIC_LCA_DIR is unset");
+        return;
+    };
+    let path = dir.join("ARK_NordicLCA_Housing_Concrete_BuildingPermit.rvt");
+    if !path.is_file() {
+        eprintln!("skipping: ARK_NordicLCA_Housing_Concrete_BuildingPermit.rvt is absent");
+        return;
+    }
+    let mut rf = RevitFile::open(&path).expect("open");
+    let model = RvtDocExporter
+        .export_with_diagnostics(&mut rf)
+        .expect("export")
+        .model;
+    let step = write_step(&model);
+    let glass = "M31.60 Lasilevyt, ikkunat";
+    let white = r"NCS S 0502-Y Valkoinen, matta, ruisku";
+    let windows = sets_of(&step, "IFCWINDOW");
+    assert_eq!(windows.get(&format!("{glass} | {white}")), Some(&54));
+    let doors = sets_of(&step, "IFCDOOR");
+    let leaf = format!("{white} | Puu - tammi, h\\X2\\00F6\\X0\\yl\\X2\\00E4\\X0\\tty");
+    assert_eq!(doors.get(&leaf), Some(&39), "{doors:?}");
+    let beams = sets_of(&step, "IFCBEAM");
+    assert_eq!(beams.get("RAL 9010 valkoinen"), Some(&20), "{beams:?}");
 }

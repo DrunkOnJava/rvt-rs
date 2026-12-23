@@ -59,10 +59,13 @@
 //!
 //! ## Native records
 //!
+//! - [`native_appearance_assets`]: What a material is rendered in: its appearance asset's properties and textures (RE-570, #2469)
 //! - [`native_area_regions`]: An Area's region from Revit's own plan topology, with area-rule offsets and arcs (#1261, RE-333)
+//! - [`native_assemblies`]: Structural beam systems and trusses, and the beams each holds (RE-537, #1444)
 //! - [`native_column_joins`]: The wall a column is first joined to, and the side of it the column stands on (RE-202, #355)
 //! - [`native_connectors`]: A family symbol's connectors, from its own native record and its family's (#528)
 //! - [`native_document`]: Streaming current-record extraction with structural schemas and native IDs
+//! - [`native_door_operations`]: Which way a door opens, from its type's drawing and the floor plan it is seen in (RE-542)
 //! - [`native_duct_shapes`]: A duct type's shape, from its native record
 //! - [`native_element`]: Bounded native Element base fields, using the structurally decoded schema
 //! - [`native_family_types`]: A family file's own types and their parameter values, from its `FamilyTypeTable` (#1189, RE-508)
@@ -73,10 +76,14 @@
 //! - [`native_extensible_storage`]: File-local Extensible Storage definitions
 //! - [`native_family_forms`]: Whether a loaded family draws visible geometry with no material, from its embedded document (RE-204, #355)
 //! - [`native_form_geometry`]: A family file's own document, read record by record without the project index (RE-327, #156)
+//! - [`native_glazed_roofs`]: Roofs of sloped glazing, whose type has a curtain grid and no layers (RE-571)
 //! - [`native_graphics_traversal`]: Bounded traversal of saved graphics under the default 3D context
+//! - [`native_grids`]: A project's grid lines: each one's name, its line in plan and how far up and down it reaches (RE-539)
 //! - [`native_index`]: Native project identities and creation-episode UniqueIds
 //! - [`native_instance_materials`]: The materials a family instance's own parameters give it (RE-200, #355)
+//! - [`native_instance_rooms`]: The room Revit has a family instance in, stored or by a point (RE-551)
 //! - [`native_instance_types`]: The type and family of a Revit 2015 to 2023 family instance, from its own native record and the symbol and family records it names (RE-477, #1603)
+//! - [`native_linked_models`]: Each linked model's type and instance ElementIds, name, saved path and placement, from its `RvtLinkSymbol` and `RvtLinkInstance` records (#2290)
 //! - [`native_metadata`]: Lossless projections of selected saved metadata from a complete native graph
 //! - [`native_mullion_hosts`]: Which curtain mullions Revit's export draws as an extrusion of their section (RE-243)
 //! - [`native_multistory_stairs`]: The sets of a multistory stair and the Levels each spans, read by member name (#1977, RE-463)
@@ -86,15 +93,20 @@
 //! - [`native_parametric_surface`]: Typed evaluators for the non-planar surfaces observed in saved graphs
 //! - [`native_phases`]: The project's phase order, and the elements a last-phase export leaves out (RE-184, #328)
 //! - [`native_project_units`]: The project's display unit for every spec, from its `UnitsElem` (RE-445)
+//! - [`native_railing_materials`]: The materials a railing's rails, balusters and hand rails are drawn in (RE-548)
+//! - [`native_rebar`]: Reinforcing bars, their centre lines, types and places in a set (RE-543)
 //! - [`native_rendered_content`]: Family types whose family is rendered content (RE-202, #355)
 //! - [`native_saved_mesh`]: Tessellation of bounded saved planar and cylindrical BRep faces
 //! - [`native_saved_scene`]: Current native saved-graphics extraction with explicit shared-symbol closure
+//! - [`native_solid_materials`]: What each solid of an element's saved body is drawn in (RE-550)
 //! - [`native_segments`]: Forward-only physical partition markers and continuation groups
 //! - [`native_symbol_cuts`]: The outline a door or window cuts in its host, from the native record of the symbol that draws it (RE-215)
+//! - [`native_stair_materials`]: The materials a stair's runs, landings and supports are drawn in (RE-548)
 //! - [`native_stairs`]: A Revit 2025 stair run's sketch and type, read by member name from its native records (#357)
 //! - [`native_type_materials`]: The materials a family type's geometry is drawn in (RE-203, #355)
 //! - [`native_wall_cuts`]: The elements a wall's native record names as cutting it, and the boxes of those that cut an opening (RE-321, #1165)
 //! - [`native_wall_types`]: A wall's type Function, from the native records of the wall and its type (RE-185, RE-193)
+//! - [`native_zones`]: HVAC zones and the spaces each holds (RE-541)
 //!
 //! ## Other research
 //!
@@ -120,10 +132,13 @@ pub mod evidence;
 pub mod geo_location;
 pub mod graph_value;
 pub mod identity;
+pub mod native_appearance_assets;
 pub mod native_area_regions;
+pub mod native_assemblies;
 pub mod native_column_joins;
 pub mod native_connectors;
 pub mod native_document;
+pub mod native_door_operations;
 pub mod native_duct_shapes;
 pub mod native_element;
 pub mod native_element_parameters;
@@ -134,30 +149,40 @@ pub mod native_extensible_storage;
 pub mod native_family_forms;
 pub mod native_family_types;
 pub mod native_form_geometry;
+pub mod native_glazed_roofs;
 pub mod native_graphics_traversal;
+pub mod native_grids;
 pub mod native_index;
 pub mod native_instance_materials;
+pub mod native_instance_rooms;
 pub mod native_instance_types;
 pub(crate) mod native_json;
+pub mod native_linked_models;
 pub mod native_metadata;
 pub mod native_mullion_hosts;
 pub mod native_multistory_stairs;
+pub(crate) mod native_nested_instances;
 pub mod native_parameter_definitions;
 pub mod native_parameters;
 pub mod native_parametric_mesh;
 pub mod native_parametric_surface;
 pub mod native_phases;
 pub mod native_project_units;
+pub mod native_railing_materials;
+pub mod native_rebar;
 pub mod native_rendered_content;
 pub mod native_saved_mesh;
 pub mod native_saved_scene;
 pub mod native_segments;
+pub mod native_solid_materials;
+pub mod native_stair_materials;
 pub mod native_stairs;
 pub mod native_symbol_cuts;
 pub mod native_type_materials;
 pub mod native_wall_cuts;
 pub mod native_wall_types;
 pub mod native_walls;
+pub mod native_zones;
 pub mod partition_arc_walls;
 pub mod partition_area_boundaries;
 pub mod partition_area_records;

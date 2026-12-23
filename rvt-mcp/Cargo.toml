@@ -1,6 +1,6 @@
 [package]
 name = "rvt-rs-mcp"
-version = "0.29.0"
+version = "0.30.0"
 edition = "2024"
 # rmcp 3.x declares 1.88, so this crate does too. The workspace and the `rvt`
 # crate stay at 1.87: nothing in `rvt` depends on this crate.
@@ -26,9 +26,14 @@ include = [
 [lints]
 workspace = true
 
+[features]
+# mimalloc as the server's allocator, as for the CLIs (`rvt`'s feature of the same name).
+# The releases turn it on for Linux.
+fast-alloc = ["dep:mimalloc"]
+
 [dependencies]
 # The core library: every answer comes from the model its IFC exporter builds.
-rvt = { path = "..", version = "=0.29.0" }
+rvt = { path = "..", version = "=0.30.0" }
 # stdio only: no HTTP transport feature, so the dependency tree carries no HTTP
 # client or server (tools/ci/audit-mcp-network.sh checks it). Not
 # `transport-io` either: it switches on tokio's `net` (and with it mio and
@@ -51,6 +56,7 @@ sha2 = "0.11"
 tempfile = "3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
+mimalloc = { version = "0.1.52", optional = true }
 
 [dev-dependencies]
 # The end-to-end test drives the built binary with rmcp's own client.
