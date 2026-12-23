@@ -11,7 +11,8 @@
 //! name several has its mesh in parts, one for each ([`BodyStyle::Parts`]).
 
 use super::IfcModel;
-use super::entities::IfcEntity;
+use super::entities::{BrepTriangle, IfcEntity, SolidShape};
+use crate::vector_math::{cross, dot, sub};
 use std::collections::{BTreeSet, HashMap};
 
 /// The materials of an element's body, by index in `IfcModel::materials`. Each has a colour.
@@ -32,19 +33,40 @@ pub(super) fn of(model: &IfcModel) -> HashMap<usize, BodyStyle> {
             .get(index)
             .is_some_and(|material| material.color_packed.is_some())
     };
+    let mut found = HashMap::new();
+    for (index, own) in materials(model) {
+        let mut of_element = own.into_iter();
+        // Their one material: none where it has several, or one of them isn't known.
+        let whole = of_element
+            .next()
+            .flatten()
+            .filter(|&index| coloured(index) && of_element.next().is_none());
+        let style = match model.part_materials.get(&index) {
+            Some(runs) => Some(BodyStyle::Parts(
+                runs.iter()
+                    .map(|run| {
+                        let own = run.material_index.filter(|&index| coloured(index));
+                        (run.triangles, own.or(whole))
+                    })
+                    .collect(),
+            )),
+            None => whole.map(BodyStyle::One),
+        };
+        found.extend(style.map(|style| (index, style)));
+    }
+    found
+}
+
+/// The materials each building element is made of, by its index in `entities`: none in a set
+/// for one of its layers that has no material. Empty for an element with none.
+fn materials(model: &IfcModel) -> Vec<(usize, BTreeSet<Option<usize>>)> {
     let mut constituents: HashMap<usize, &[usize]> = HashMap::new();
     for set in &model.material_constituent_sets {
         for &element in &set.elements {
             constituents.insert(element, &set.material_indices);
         }
     }
-    // Their one material: none where they have several, or one of them isn't known.
-    let one = |materials: BTreeSet<Option<usize>>| {
-        let mut materials = materials.into_iter();
-        let first = materials.next()?.filter(|&index| coloured(index))?;
-        materials.next().is_none().then_some(first)
-    };
-    let mut found = HashMap::new();
+    let mut found = Vec::new();
     for (index, entity) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
             ifc_type,
@@ -62,39 +84,119 @@ pub(super) fn of(model: &IfcModel) -> HashMap<usize, BodyStyle> {
         let layers = material_layer_set_index.and_then(|set| model.material_layer_sets.get(set));
         let profiles =
             material_profile_set_index.and_then(|set| model.material_profile_sets.get(set));
-        let whole = if let Some(set) = layers {
-            one(set
-                .layers
+        let own: BTreeSet<Option<usize>> = if let Some(set) = layers {
+            set.layers
                 .iter()
                 .map(|layer| layer.material_index)
-                .collect())
+                .collect()
         } else if let Some(set) = profiles {
-            one(set
-                .profiles
-                .iter()
+            let profiles = set.profiles.iter();
+            profiles
                 .map(|profile| Some(profile.material_index))
-                .collect())
+                .collect()
         } else if material_index.is_some() {
-            one(BTreeSet::from([*material_index]))
+            BTreeSet::from([*material_index])
         } else {
-            constituents
-                .get(&index)
-                .and_then(|materials| one(materials.iter().copied().map(Some).collect()))
+            let own = constituents.get(&index).copied().unwrap_or_default();
+            own.iter().copied().map(Some).collect()
         };
-        let style = match model.part_materials.get(&index) {
-            Some(runs) => Some(BodyStyle::Parts(
-                runs.iter()
-                    .map(|run| {
-                        let own = run.material_index.filter(|&index| coloured(index));
-                        (run.triangles, own.or(whole))
-                    })
-                    .collect(),
-            )),
-            None => whole.map(BodyStyle::One),
-        };
-        found.extend(style.map(|style| (index, style)));
+        found.push((index, own));
     }
     found
+}
+
+/// Give each part of a body in `model.part_materials` a material that its element is made of.
+///
+/// A saved face names the material Revit draws it in, and Revit's export gives it that one where
+/// the element is made of it. A face that names another, or none, has there the opaque one of
+/// the element's materials that covers most of it: white steel on the plain steel of the
+/// BIM4LCA office's doors, and a television's black on its screen. Where none of the element's
+/// materials is on a face, a single one is on all of them.
+///
+/// That's Revit's own on 20,682 of 20,740 bodies of five projects (RE-589). An element whose
+/// materials aren't known keeps what its faces name, which is right on all 384 such bodies.
+pub(super) fn settle(model: &mut IfcModel) {
+    let own: HashMap<usize, BTreeSet<Option<usize>>> = materials(model).into_iter().collect();
+    // As the glTF writer draws it: an alpha below 1 in f32, so that a transparency of 2.35e-38
+    // (the "Render Material" ones) is opaque.
+    let clear: BTreeSet<usize> = model
+        .materials
+        .iter()
+        .enumerate()
+        .filter(|(_, material)| {
+            let transparency = material.transparency.filter(|t| t.is_finite());
+            transparency.is_some_and(|t| ((1.0 - t.clamp(0.0, 1.0)) as f32) < 1.0)
+        })
+        .map(|(index, _)| index)
+        .collect();
+    for (index, runs) in &mut model.part_materials {
+        let own: BTreeSet<usize> = match own.get(index) {
+            Some(own) if !own.is_empty() => own.iter().copied().flatten().collect(),
+            _ => continue,
+        };
+        let mut covered: HashMap<usize, f64> = HashMap::new();
+        for (run, area) in runs.iter().zip(areas(model.entities.get(*index), runs)) {
+            if let Some(material) = run.material_index.filter(|material| own.contains(material)) {
+                *covered.entry(material).or_default() += area;
+            }
+        }
+        let most = covered
+            .into_iter()
+            .max_by(|(a, covers), (b, others)| {
+                let opaque = |material: &usize| !clear.contains(material);
+                opaque(a)
+                    .cmp(&opaque(b))
+                    .then(covers.total_cmp(others))
+                    .then(b.cmp(a))
+            })
+            .map(|(material, _)| material);
+        let single = own.first().copied().filter(|_| own.len() == 1);
+        for run in runs {
+            if !run
+                .material_index
+                .is_some_and(|material| own.contains(&material))
+            {
+                run.material_index = most.or(single);
+            }
+        }
+    }
+}
+
+/// The area of each of `runs` on the mesh of `entity`, square feet: zero for each where its body
+/// isn't the mesh they're of.
+fn areas(entity: Option<&IfcEntity>, runs: &[super::PartRun]) -> Vec<f64> {
+    let none = || vec![0.0; runs.len()];
+    let Some(IfcEntity::BuildingElement {
+        solid_shape:
+            Some(SolidShape::TriangulatedFaceSet {
+                vertices_feet,
+                triangles,
+            }),
+        ..
+    }) = entity
+    else {
+        return none();
+    };
+    if runs.iter().map(|run| run.triangles).sum::<usize>() != triangles.len() {
+        return none();
+    }
+    let area = |triangle: &BrepTriangle| {
+        let [a, b, c] = [triangle.0, triangle.1, triangle.2]
+            .map(|corner| vertices_feet.get(corner as usize).copied());
+        let (Some(a), Some(b), Some(c)) = (a, b, c) else {
+            return 0.0;
+        };
+        let normal = cross(sub(b, a), sub(c, a));
+        dot(normal, normal).sqrt() / 2.0
+    };
+    let mut rest = triangles.as_slice();
+    runs.iter()
+        .map(|run| {
+            let (own, others) = rest.split_at(run.triangles);
+            rest = others;
+            own.iter().map(area).sum()
+        })
+        .collect()
 }
 
 /// The one material of all the bodies each of the model's representation maps stands for, by the
