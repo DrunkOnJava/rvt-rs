@@ -1619,7 +1619,8 @@ pub enum CornerEnd {
 ///   layered wall, Revit's layers nest and a rule for the outermost does not
 ///   give the others (RE-322 section 5).
 ///
-/// A mitre (`m_wallJoinType` 1) is read by [`mitred_end`].
+/// A mitre (`m_wallJoinType` 1) is read by `mitred_end` (RE-575): the first two walls of the list
+/// that stand at a height make it, and a later one stops flat against them.
 pub fn corner_joins(
     walls: &[WallLine],
     native: &BTreeMap<u32, NativeEnds>,
