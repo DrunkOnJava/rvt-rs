@@ -305,6 +305,9 @@ pub struct RevitFile {
     mullion_axes: Option<Arc<BTreeMap<u32, [f64; 3]>>>,
     /// The columns each wall gives way to (RE-522).
     wall_columns: Option<Arc<BTreeMap<u32, Vec<u32>>>>,
+    /// The solid each door's or window's family cuts out of its wall, where it
+    /// is, in the model's frame (RE-558).
+    opening_solids: Option<Arc<BTreeMap<u32, crate::native_symbol_cuts::CutSolid>>>,
     /// The walls whose type has one layer (RE-520).
     one_layer_walls: Option<Arc<BTreeSet<u32>>>,
     /// The walls whose saved mesh has cuts that no opening is written for (RE-554).
@@ -617,6 +620,7 @@ impl RevitFile {
             mullion_kept_ends: None,
             mullion_axes: None,
             wall_columns: None,
+            opening_solids: None,
             one_layer_walls: None,
             walls_with_cuts_left_out: None,
             uneven_rooms: None,
@@ -1326,6 +1330,22 @@ impl RevitFile {
     /// none where the partition's columns were not read.
     pub(crate) fn wall_columns(&self) -> Option<Arc<BTreeMap<u32, Vec<u32>>>> {
         self.wall_columns.clone()
+    }
+
+    /// Keep the solid each door's or window's family cuts, by ElementId (RE-558).
+    pub(crate) fn remember_opening_solids(
+        &mut self,
+        solids: BTreeMap<u32, crate::native_symbol_cuts::CutSolid>,
+    ) {
+        self.opening_solids = Some(Arc::new(solids));
+    }
+
+    /// The solid each door's or window's family cuts out of its wall
+    /// ([`Self::remember_opening_solids`]), or none where they were not read.
+    pub(crate) fn opening_solids(
+        &self,
+    ) -> Option<Arc<BTreeMap<u32, crate::native_symbol_cuts::CutSolid>>> {
+        self.opening_solids.clone()
     }
 
     /// Keep the walls whose type has one layer, by ElementId (RE-520).

@@ -918,6 +918,10 @@ fn run_export_steps(
             recount_exported(&mut diagnostics, &model);
         }
     }
+    // RE-558: an opening is the solid its door's or window's family cuts.
+    if let Some(solids) = rf.opening_solids() {
+        super::opening_solids::attach(&mut model, &solids);
+    }
     // RE-521: a wall's layers don't go on past an opening that takes its end.
     if super::wall_columns::end_layers_at_openings(&mut model) > 0 {
         recount_exported(&mut diagnostics, &model);
