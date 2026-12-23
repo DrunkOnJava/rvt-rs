@@ -47,6 +47,31 @@ fn record_box(element: &DecodedElement) -> Option<([f64; 3], f64)> {
 /// 0.29 ft over the floor in none, and the next one, 2.02 ft over it, in the room (RE-551).
 const FITTING_OVER_FLOOR_FEET: f64 = 2.0;
 
+/// How far the centre of an instance's box is moved towards the elevation of its associated
+/// Level when its room is looked up, feet: Revit's test point for a family instance that
+/// stores no room and has no room calculation point (RE-551, #2411).
+pub const LEVEL_PULL_FEET: f64 = 0.5;
+
+/// The centre of an instance's box for the room lookup: moved by at most [`LEVEL_PULL_FEET`]
+/// towards `level_elevation`, the elevation of its associated Level. The centre stands still
+/// when that elevation is unknown or already at it.
+///
+/// Revit reports the room of an instance with no room calculation point at the centre of the
+/// box of its own geometry moved this way. A family instance with a room calculation point is
+/// looked up at that point instead, and never here.
+pub fn room_lookup_centre(centre: [f64; 3], level_elevation: Option<f64>) -> [f64; 3] {
+    let Some(elevation) = level_elevation else {
+        return centre;
+    };
+    let delta = elevation - centre[2];
+    if !delta.is_finite() || delta.abs() <= 1e-9 {
+        return centre;
+    }
+    let mut moved = centre;
+    moved[2] += delta.signum() * LEVEL_PULL_FEET.min(delta.abs());
+    moved
+}
+
 /// An element whose room is looked up.
 struct LookedUp {
     id: u64,
@@ -57,7 +82,9 @@ struct LookedUp {
     on_level: bool,
     /// Whether it's a duct or a pipe fitting.
     fitting: bool,
-    /// The centre of its box.
+    /// The centre of its box, moved towards the elevation of its associated Level
+    /// ([`room_lookup_centre`]); the room lookup's point where its family stores no room
+    /// calculation point that could be read.
     centre: [f64; 3],
 }
 
@@ -66,10 +93,11 @@ struct LookedUp {
 const ROOM_WORK_BUDGET: usize = 1_000_000_000;
 
 /// The room of `rooms`, or else the MEP space, around each of `elements`: around its family's
-/// room calculation point where its family carries one, else around the centre of its box. A
-/// room whose saved solid isn't read is its outline up to its height. Where its solid isn't
-/// even that holds only what stands on its Level and isn't a fitting, which may run above its
-/// ceiling. An element in two rooms has none, and neither has a fitting just over a floor laid
+/// room calculation point where its family carries one, else around the centre of its box
+/// moved up to half a foot towards the elevation of its associated Level (the point of
+/// [`LookedUp::centre`]). A room whose saved solid isn't read is its outline up to its height.
+/// Where its solid isn't even that holds only what stands on its Level and isn't a fitting,
+/// which may run above its ceiling. An element in two rooms has none, and neither has a fitting just over a floor laid
 /// in its room ([`FITTING_OVER_FLOOR_FEET`]).
 fn rooms_around(
     rf: &mut RevitFile,
@@ -170,6 +198,7 @@ pub(super) fn attach_instance_rooms(
     rooms: &[DecodedElement],
     products: &mut [DecodedElement],
     unplaced: BTreeSet<u32>,
+    level_elevations: &BTreeMap<u32, f64>,
 ) -> BTreeMap<u32, Option<u32>> {
     let is_instance = |element: &DecodedElement| {
         element.fields.iter().any(|(name, value)| {
@@ -198,8 +227,13 @@ pub(super) fn attach_instance_rooms(
         .filter_map(|element| {
             let id = u64::from(element.id?);
             let on_level = *by_point.get(element.class.as_str())?;
+            if !(ids.contains(&id) && !found.contains_key(&id)) {
+                return None;
+            }
             let ([x, y, z], height) = record_box(element)?;
-            (ids.contains(&id) && !found.contains_key(&id)).then(|| LookedUp {
+            let level = record_level(element);
+            let elevation = level.and_then(|level| level_elevations.get(&level).copied());
+            Some(LookedUp {
                 id,
                 of_type: element.fields.iter().find_map(|(name, value)| match value {
                     InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => {
@@ -207,10 +241,10 @@ pub(super) fn attach_instance_rooms(
                     }
                     _ => None,
                 }),
-                level: record_level(element),
+                level,
                 on_level,
                 fitting: element.class.ends_with("Fitting"),
-                centre: [x, y, z + height / 2.0],
+                centre: room_lookup_centre([x, y, z + height / 2.0], elevation),
             })
         })
         .collect();
@@ -228,4 +262,69 @@ pub(super) fn attach_instance_rooms(
         .into_iter()
         .filter_map(|id| Some((id, places.get(&u64::from(id))?.level)))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn close(actual: [f64; 3], expected: [f64; 3]) -> bool {
+        actual
+            .iter()
+            .zip(expected)
+            .all(|(a, e)| (a - e).abs() < 1e-12)
+    }
+
+    #[test]
+    fn centre_above_its_level_is_lowered_by_at_most_half_a_foot() {
+        // A seat near the ceiling of a room whose Level is far below: 1 ft up is
+        // lowered 0.5 ft, 0.3 ft up is lowered onto the Level and no further.
+        assert!(close(
+            room_lookup_centre([1.0, 2.0, 11.0], Some(10.0)),
+            [1.0, 2.0, 10.5]
+        ));
+        assert!(close(
+            room_lookup_centre([1.0, 2.0, 10.3], Some(10.0)),
+            [1.0, 2.0, 10.0]
+        ));
+    }
+
+    #[test]
+    fn centre_below_its_level_is_raised_by_at_most_half_a_foot() {
+        // A pool whose centre is 0.4757 ft below the Level it is on: raised onto
+        // the Level, not past it; 1 ft below is raised 0.5 ft.
+        assert!(close(
+            room_lookup_centre([1.0, 2.0, 9.5243], Some(10.0)),
+            [1.0, 2.0, 10.0]
+        ));
+        assert!(close(
+            room_lookup_centre([1.0, 2.0, 9.0], Some(10.0)),
+            [1.0, 2.0, 9.5]
+        ));
+    }
+
+    #[test]
+    fn centre_on_its_level_or_almost_on_it_stands_still() {
+        for z in [10.0, 10.0 + 5e-10, 10.0 - 5e-10] {
+            assert!(close(
+                room_lookup_centre([1.0, 2.0, z], Some(10.0)),
+                [1.0, 2.0, z]
+            ));
+        }
+    }
+
+    #[test]
+    fn centre_stands_still_without_a_known_or_finite_elevation() {
+        for elevation in [
+            None,
+            Some(f64::NAN),
+            Some(f64::INFINITY),
+            Some(f64::NEG_INFINITY),
+        ] {
+            assert!(close(
+                room_lookup_centre([1.0, 2.0, 9.0], elevation),
+                [1.0, 2.0, 9.0]
+            ));
+        }
+    }
 }
