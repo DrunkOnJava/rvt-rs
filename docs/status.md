@@ -1549,17 +1549,31 @@ office, 304 ends move, 238 of them to Revit's and 58 nearer to it, and 134 more 
 Revit's body: 2,672 of 3,829, where 2,538 had. Corners
 of three layered walls and those that hold a column are left
 (`reports/element-framing/RE-521-layered-corners.md`).
+**RE-561 (2026-12-23)** reads an element's native record whole however long the history of cuts
+in it is. Most readers stopped at 100,000 values and lost the record, and with it the
+element's structural usage and location line. The limit now grows with the record's length, up
+to 1,000,000. On a contributor's roof truss (local only) 13 braces are `IfcMember` now, as in
+Revit's export, and seven doors of the BIM4LCA housing have Revit's overall width and height
+(`reports/element-framing/RE-561-long-native-records.md`).
+
 **RE-556 (2026-12-22)** does it at mitres, at T joints and where three walls meet, each at
 every height: the end follows the walls that stand there, as the join's own step says. A
 wall whose data copies disagree has its line from its own record, where it was a plain box.
 On four projects these rules weren't made on (local exports) 219 of 335 walls have Revit's
 body, 65 %, where 204 had. On the BIM4LCA models it's 2,966 of 3,829; those are two
 buildings, and of their 1,183 different walls 811 are right in every version they're in, 69 %,
-where 624 were. No wall that had it loses it. At a T joint two
-boards on one side still both stop at the other wall's face, where Revit runs the inner one
-further. Corners of three layered walls whose step leaves none out are left, and so are
-openings that aren't boxes
+where 624 were. No wall that had it loses it. Corners of three layered walls whose step leaves
+none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
+
+**RE-559 (2026-12-22)** ends each layer at a T joint where Revit does when both walls have
+two of one function outside their cores: the inner of two boards passes the other wall's
+outer one. On `rac_advanced` (local export) 113 of 114 such ends are right in every layer,
+where 50 were, and 26 more are on BIM4LCA's timber office. Few whole walls change: 75 of
+146 there are Revit's, where 71 were. An end that the wall's own record joins to nothing is
+no longer cut back by an older join list. Revit 2026's export also cuts a notch where such a
+layer passes the other wall's finish, and Revit 2024's mostly doesn't, so rvt-rs draws none
+(`reports/element-framing/RE-559-t-joint-layers.md`).
 
 **RE-554 (2026-12-22)** writes the opening of every curtain wall embedded in a wall, as
 long as in Revit's export. It reaches as far as the curtain wall's own line, or as its
@@ -1612,8 +1626,10 @@ from Revit 2023 on (`reports/element-framing/RE-557-elements-that-draw-nothing.m
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store
 both, and for the others it's the room around the centre of their box. On eight projects
 5,405 elements are in Revit's room or space, where 1,829 were, none is in another one,
-where 326 were, and 7 are in one where Revit has them on their storey. A ceiling isn't
-read, 79 there (`reports/element-framing/RE-551-rooms-of-elements.md`).
+where 326 were, and none in one where Revit has it on its storey, where 20 were. A ceiling
+isn't read, 79 there. Mechanical equipment that stores no room goes in the one around it too,
+which is Revit's for all 151 pieces of a contributor's Revit 2019 project, one roof (#2411)
+(`reports/element-framing/RE-551-rooms-of-elements.md`).
 
 **RE-530 (2026-12-22)** gives a pipe's and an electrical port their `SystemType`
 (#834). RE-371 wrote it for supply, return and exhaust air and supply hydronic pipes.

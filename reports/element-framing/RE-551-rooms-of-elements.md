@@ -26,16 +26,17 @@ By class, on the elements that store none:
 |---|---:|---|---|
 | furniture, casework, furniture systems, specialty equipment, generic models, parking, entourage, electrical equipment | 411 | 2 (wall ladders written as `IfcStair`, section 3) | the room around the point, on any storey |
 | site families | 0 | 0 | the same |
+| mechanical equipment | 0 | 0 | the same |
 | plants | 0 | 0 | none |
 | duct and pipe fittings | 1,127 | 5 on their own Level, 38 on another | the same, on the element's own Level alone, and none just over a laid floor (below) |
 | plumbing fixtures | 27 | 8, all on another Level | the same |
 | conduit fittings | 0 | 8 | none |
 | air terminals | 0 | 2 | none |
-| lights, electrical and lighting devices, mechanical equipment, sprinklers | 0 | 0 | none |
+| lights, electrical and lighting devices, sprinklers | 0 | 0 | none |
 
 **The five fittings** (four elements, one of them in both MEP samples) stand 0.13 to 0.29 ft over a floor that's laid 150 mm above the Level, in two rooms. The next fitting over such a floor stands 2.02 ft above it, and it's in the room in Revit's export too. Three elbows as low in an elevator shaft, which has no such floor, are in it. What Revit does there isn't known, so a fitting less than 2 ft over a laid floor stays on its storey.
 
-The site families have their rule from a contributor's Revit 2019 project, where Revit's export has 13 in rooms, and 73 parking spaces ([#2411](https://github.com/DrunkOnJava/rvt-rs/issues/2411)). No plant is in a room there or here, though all 30 here are outside every room, so nothing says what Revit does with one inside.
+The site families have their rule from a contributor's Revit 2019 project, where Revit's export has 13 in rooms, and 73 parking spaces ([#2411](https://github.com/DrunkOnJava/rvt-rs/issues/2411)). Mechanical equipment has its from there too. In the eight projects every piece that Revit has in a room stores it. The contributor's 151 solar collectors store none, and Revit's export has all 151 in the room around the centre of their box. That's one room, the roof, of one project, and the file has no other piece, so nothing there says when one with a room around it is in none. No plant is in a room there or here, though all 30 here are outside every room, so nothing says what Revit does with one inside.
 
 ## 3. The rule
 
@@ -79,4 +80,5 @@ The two are `IfcCovering`s. Of the 64 more on held-out models 52 are in Vitoria'
 - **Ceilings:** 79 of the 84. Revit's exporter puts one in the one space it bounds (`CeilingExporter`), which rvt-rs doesn't read.
 - **Five fittings of `rme_advanced`** near the top of one space, which are in it in Revit's export.
 - **Why a fitting just over a laid floor is in no room** in Revit's export, and how far up that goes: between 0.29 and 2.02 ft nothing says.
-- **An element on a release from 2015 to 2022** is held to two Revit 2018 exports only, and to what @WallanceLee measures on a Revit 2019 project.
+- **An element on a release from 2015 to 2022** is held to two Revit 2018 exports only, and to what @WallanceLee measures on a Revit 2019 project: of the 1,149 elements that rvt-rs puts in a room there, 1,147 are in Revit's, none is in another, and two pitches are on their storey in Revit's export ([#2411](https://github.com/DrunkOnJava/rvt-rs/issues/2411)). That was without the 151 solar collectors.
+- **67 elements of that project** are in a room only in Revit's export: 42 parking spaces, 24 seats and a pool. Rooms are 12 ft and more over the parking spaces' centres, none of them Revit's. The seats' centres are 0.2 ft over a room and the pool's 0.5 ft under one. `probes/examples/probe_re551_elements_without_a_room.rs` lists what's around each.

@@ -229,7 +229,8 @@ fn without_rendered_content(
         rf,
         &options,
         3,
-        control,
+        // Each of these elements is counted already.
+        &control.without_progress(),
         recovery,
         crate::native_saved_scene::BatchPass {
             rendered_assets: true,

@@ -687,14 +687,24 @@ pub(super) fn attach_wall_butt_joins(
         &read,
     )
     .unwrap_or_default();
-    let ends = native_ends(walls, &lines, native);
-    let found = joins::butt_joins(&lines, &partners, &joined, &ends);
+    let records = native_ends(walls, &lines, native);
+    let found = joins::butt_joins(&lines, &partners, &joined, &records);
     for wall in walls.iter_mut() {
-        let Some(ends) = wall.id.and_then(|id| found.get(&id)) else {
+        let Some((id, ends)) = wall.id.and_then(|id| Some((id, found.get(&id)?))) else {
             continue;
         };
         for (slot, join) in ends.iter().enumerate() {
-            let Some(join) = join else {
+            // The join lists can be an older copy's: an end whose own record lists no wall
+            // isn't joined (RE-559).
+            let read = native
+                .get(&u64::from(id))
+                .is_some_and(|wall| wall.joins_read);
+            let alone = read
+                && records
+                    .get(&id)
+                    .and_then(|own| own.members[slot].as_ref())
+                    .is_some_and(Vec::is_empty);
+            let Some(join) = join.as_ref().filter(|_| !alone) else {
                 continue;
             };
             wall.fields.push((
