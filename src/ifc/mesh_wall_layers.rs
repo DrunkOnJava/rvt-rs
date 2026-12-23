@@ -9,13 +9,16 @@
 //!
 //! What comes out is a solid for each depth between two corners of either: an extrusion across
 //! the wall, or where a mitre or a roof that slopes across the wall changes the runs with
-//! depth, a body of faces. Revit's export writes such a wall as an item for each layer, too.
+//! depth, a body of faces. None goes on past the face where two layers meet, as Revit's export
+//! writes such a wall as an item for each layer.
 //!
 //! On the walls of five projects whose body is Revit's already the runs give that same body
 //! back, on all 1,084 that are read. Of those that aren't, 104 become Revit's.
 
 use super::IfcModel;
-use super::body_geometry::{Mesh, Point2, exact_section, prism, signed_area};
+use super::body_geometry::{
+    LAYER_THICKNESS_TOLERANCE_FEET, Mesh, Placement, Point2, exact_section, prism, signed_area,
+};
 use super::entities::{BrepTriangle, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
 use super::mesh_wall_ends::{
     WallBox, cut_left_out, drawn_triangles, same_volume, volume_of, wall_volume,
@@ -799,7 +802,15 @@ pub(super) fn read(
     }
     let (drawn, saved) = (of_items(1), of_mesh(1));
     let [right, left] = reaches(&drawn)?;
-    let depths = levels(drawn.into_iter().chain(saved).collect(), SAME_FEET);
+    let between = layer_faces(model, index, &wall, [right, left]);
+    let depths = levels(
+        drawn
+            .into_iter()
+            .chain(saved)
+            .chain(between.clone())
+            .collect(),
+        SAME_FEET,
+    );
     if depths.len() > MOST_DEPTHS {
         return None;
     }
@@ -818,8 +829,11 @@ pub(super) fn read(
             outlines(&slabs(&rings, &drawn, most_past)?)
         };
         let rings = between([at(0.25)?, at(0.5)?, at(0.75)?])?;
+        // A piece goes on through the wall as far as its layer does.
+        let new_layer = between.iter().any(|face| (face - front).abs() <= SAME_FEET);
         for piece in Piece::all(rings, [front, back])? {
-            match pieces.iter_mut().find(|last| last.goes_on(&piece)) {
+            let mut before = pieces.iter_mut().filter(|_| !new_layer);
+            match before.find(|last| last.goes_on(&piece)) {
                 Some(last) => last.take(piece),
                 None => pieces.push(piece),
             }
@@ -858,6 +872,50 @@ pub(super) fn read(
         0 | 1 => solids.pop(),
         _ => Some(SolidShape::Compound(solids)),
     }
+}
+
+/// Where the layers of the wall at `index` meet, to the left of its middle, between its two
+/// `faces`. Empty where they aren't known, or don't add up to the wall.
+fn layer_faces(model: &IfcModel, index: usize, wall: &WallBox, faces: [f64; 2]) -> Vec<f64> {
+    let Some(IfcEntity::BuildingElement {
+        type_guid: Some(tag),
+        location_feet,
+        rotation_radians,
+        ..
+    }) = model.entities.get(index)
+    else {
+        return Vec::new();
+    };
+    let layers = tag
+        .parse()
+        .ok()
+        .and_then(|id: u32| model.element_layers.get(&id));
+    let Some(layers) = layers.filter(|layers| !layers.stacked) else {
+        return Vec::new();
+    };
+    let placement = Placement::new(*location_feet, *rotation_radians);
+    let [x, y] = layers.exterior_normal;
+    let exterior = (
+        x * placement.cos + y * placement.sin,
+        y * placement.cos - x * placement.sin,
+    );
+    let [_, outward] = wall.along_and_left(exterior);
+    let [right, left] = faces;
+    let total: f64 = layers.layers.iter().map(|layer| layer.width_feet).sum();
+    if outward.abs() < 0.5 || (left - right - total).abs() > LAYER_THICKNESS_TOLERANCE_FEET {
+        return Vec::new();
+    }
+    let mut face = if outward > 0.0 { left } else { right };
+    let mut found = Vec::new();
+    for layer in layers
+        .layers
+        .iter()
+        .take(layers.layers.len().saturating_sub(1))
+    {
+        face -= outward.signum() * layer.width_feet;
+        found.push(face);
+    }
+    found
 }
 
 /// Give each wall of `found`, an index into the entities and what [`read`] gave for it, that
