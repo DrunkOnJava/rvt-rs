@@ -49,6 +49,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use anyhow::Result;
 use rvt::RevitFile;
 use rvt::research::native_document::{NATIVE_RELEASES, Options};
+use rvt::research::native_saved_mesh;
 use rvt::research::native_saved_scene::{extract_at_detail, extract_including_filtered};
 
 /// Prints every part the saved graphics of `ids` hold, drawn or left out.
@@ -84,7 +85,7 @@ fn list_parts(rf: &mut RevitFile, ids: BTreeSet<u64>, name: impl Fn(i64) -> Stri
         for note in notes {
             println!("note {id} {note}");
         }
-        for part in parts.flat_map(|e| &e.meshes.primitives) {
+        for part in parts.flat_map(|e| native_saved_mesh::parts(&e.meshes.primitives)) {
             let span = |axis: usize| {
                 let values = || part.vertices.iter().map(move |vertex| vertex[axis]);
                 values().fold(f64::MIN, f64::max) - values().fold(f64::MAX, f64::min)
@@ -170,7 +171,7 @@ fn main() -> Result<()> {
     for element in &scene.elements {
         let mut styles: BTreeMap<i64, usize> = BTreeMap::new();
         let (mut element_parts, mut element_triangles) = (0usize, 0usize);
-        for primitive in &element.meshes.primitives {
+        for primitive in native_saved_mesh::parts(&element.meshes.primitives) {
             let count = primitive
                 .triangles
                 .iter()

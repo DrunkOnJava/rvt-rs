@@ -84,7 +84,7 @@ use super::mesh_wall_ends::{self, WallMesh, WallPrism};
 use super::mesh_wall_quantities::{
     OpeningBox, WallFrame, WallMeshQuantities, WallSideAreas, wall_mesh_quantities,
 };
-use crate::native_saved_mesh::{GraphicsMeshes, Primitive};
+use crate::native_saved_mesh::{GraphicsMeshes, Primitive, parts};
 use crate::native_wall_cuts::WallCutKind;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
@@ -513,8 +513,8 @@ fn note_refusal(model: &mut IfcModel, index: usize, reason: String) {
 
 /// The vertices and triangles of `primitives`, in the frame of an element at
 /// `origin` turned `rotation_radians`, feet.
-fn local_mesh(
-    primitives: &[Primitive],
+fn local_mesh<'a>(
+    primitives: impl IntoIterator<Item = &'a Primitive>,
     origin: [f64; 3],
     rotation_radians: Option<f64>,
 ) -> (Vec<[f64; 3]>, Vec<BrepTriangle>) {
@@ -625,8 +625,8 @@ fn part_style_materials(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap
         .collect()
 }
 
-/// The runs of a body's triangles part by part, as [`local_mesh`] lays them
-/// out, each part's run naming the material its face's render style names;
+/// The runs of a body's triangles part by part, as [`local_mesh`] lays out its
+/// [`parts`], each part's run naming the material its face's render style names;
 /// `None` where no part names one, and the body keeps one material as before.
 ///
 /// With `every_part` (RE-555, 2019 and 2020) every part whose style names a
@@ -643,8 +643,7 @@ fn part_material_runs(
     materials: &[super::MaterialInfo],
     every_part: bool,
 ) -> Option<Vec<super::PartRun>> {
-    let runs: Vec<super::PartRun> = primitives
-        .iter()
+    let runs: Vec<super::PartRun> = parts(primitives)
         .map(|primitive| {
             let count = primitive
                 .triangles
@@ -1539,6 +1538,7 @@ fn attach_impl(
         // #2426 option 2 (RE-555): on 2019 and 2020 every kind of element takes
         // the material of each part's face; 2024 keeps the door, window and
         // light fixture rule of RE-500.
+        let mut split = None;
         let every_part = PART_FACE_MATERIAL_REVIT_VERSIONS.contains(&release);
         let has_parts = every_part
             || matches!(
@@ -1557,6 +1557,12 @@ fn attach_impl(
             .flatten()
         {
             part_runs.push((*index, runs));
+            // A face split into regions of other materials is drawn by those here alone. What's
+            // measured below is measured on whole faces: a region's corner on the edge of its
+            // face is none of the face beside it, so the mesh wouldn't be closed.
+            if primitives.iter().any(|face| !face.regions.is_empty()) {
+                split = Some(local_mesh(parts(primitives), *origin, *rotation_radians));
+            }
         }
         let volume = all_faces_flat(primitives)
             .then(|| closed_mesh_volume(&vertices, &triangles))
@@ -1632,6 +1638,7 @@ fn attach_impl(
         let column = volume
             .filter(|_| ifc_type.eq_ignore_ascii_case("IFCCOLUMN"))
             .and_then(|_| column_quantities(&vertices, &triangles));
+        let (vertices, triangles) = split.unwrap_or((vertices, triangles));
         report.replaced += 1;
         report.triangles += triangles.len();
         *solid_shape = Some(SolidShape::TriangulatedFaceSet {
