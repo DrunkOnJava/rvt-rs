@@ -153,6 +153,8 @@ mod old_save_revit_class;
 mod old_wall_types;
 #[path = "../opening_cut_limits.rs"]
 mod opening_cut_limits;
+#[path = "../opening_solids.rs"]
+mod opening_solids;
 #[path = "../parameter_diagnostics.rs"]
 mod parameter_diagnostics;
 #[path = "../partition_record_chain.rs"]
