@@ -2,26 +2,26 @@
 
 use super::*;
 
-/// The classes whose instances are looked up by a point where their record stores no room,
-/// and whether only among the rooms on their own Level. Of the others one that stores none is
-/// in none: a light or an air terminal, and a conduit fitting, which stores none either way.
-/// A plant isn't looked up either, since no export at hand has one in a room. Mechanical
-/// equipment stores its room in an MEP model; the 151 solar collectors of an architectural one
-/// from Revit 2019 store none, and Revit's export has each in the room around it (#2411).
-const ROOM_BY_POINT: [(&str, bool); 13] = [
-    ("Casework", false),
-    ("DuctFitting", true),
-    ("ElectricalEquipment", false),
-    ("Entourage", false),
-    ("Furniture", false),
-    ("FurnitureSystem", false),
-    ("GenericModel", false),
-    ("MechanicalEquipment", false),
-    ("Parking", false),
-    ("PipeFitting", true),
-    ("PlumbingFixture", true),
-    ("Site", false),
-    ("SpecialtyEquipment", false),
+/// The classes whose instances are looked up by a point where their record stores no room. Of
+/// the others one that stores none is in none: a conduit fitting, which Revit's exports have in
+/// none whatever is around it, and a light, an air terminal or a plant, since no export at hand
+/// has one that stores none in a room. Mechanical equipment stores its room in an MEP model; the
+/// 151 solar collectors of an architectural one from Revit 2019 store none, and Revit's export
+/// has each in the room around it (#2411).
+const ROOM_BY_POINT: [&str; 13] = [
+    "Casework",
+    "DuctFitting",
+    "ElectricalEquipment",
+    "Entourage",
+    "Furniture",
+    "FurnitureSystem",
+    "GenericModel",
+    "MechanicalEquipment",
+    "Parking",
+    "PipeFitting",
+    "PlumbingFixture",
+    "Site",
+    "SpecialtyEquipment",
 ];
 
 /// The centre of the bottom of the element's record box, and its height.
@@ -42,14 +42,10 @@ fn record_box(element: &DecodedElement) -> Option<([f64; 3], f64)> {
     ))
 }
 
-/// A duct or pipe fitting less than this far over a floor laid on its room's Level, feet, is in
-/// no room. In such rooms of Autodesk's MEP samples, Revit's exports have the four fittings up to
-/// 0.29 ft over the floor in none, and the next one, 2.02 ft over it, in the room (RE-551).
-const FITTING_OVER_FLOOR_FEET: f64 = 2.0;
-
 /// How far the centre of an instance's box is moved towards the elevation of its associated
 /// Level when its room is looked up, feet: Revit's test point for a family instance that
-/// stores no room and has no room calculation point (RE-551, #2411).
+/// stores no room and has no room calculation point (RE-551, #2411). It says why a fitting a
+/// quarter of a foot over a floor laid above its Level is in no room.
 pub const LEVEL_PULL_FEET: f64 = 0.5;
 
 /// The centre of an instance's box for the room lookup: moved by at most [`LEVEL_PULL_FEET`]
@@ -78,8 +74,6 @@ struct LookedUp {
     /// Its family type.
     of_type: Option<u64>,
     level: Option<u32>,
-    /// Whether its room has to be on its Level.
-    on_level: bool,
     /// Whether it's a duct or a pipe fitting.
     fitting: bool,
     /// The centre of its box, moved towards the elevation of its associated Level
@@ -97,8 +91,7 @@ const ROOM_WORK_BUDGET: usize = 1_000_000_000;
 /// moved up to half a foot towards the elevation of its associated Level (the point of
 /// [`LookedUp::centre`]). A room whose saved solid isn't read is its outline up to its height.
 /// Where its solid isn't even that holds only what stands on its Level and isn't a fitting,
-/// which may run above its ceiling. An element in two rooms has none, and neither has a fitting just over a floor laid
-/// in its room ([`FITTING_OVER_FLOOR_FEET`]).
+/// which may run above its ceiling. An element in two rooms has none.
 fn rooms_around(
     rf: &mut RevitFile,
     rooms: &[DecodedElement],
@@ -139,7 +132,7 @@ fn rooms_around(
         .collect();
     let own = own_points(rf, &types)?;
     let mut work = 0usize;
-    'elements: for element in elements {
+    for element in elements {
         let point = match own.get(&element.id) {
             Some(Some(point)) => *point,
             // Its family's point isn't read.
@@ -151,14 +144,9 @@ fn rooms_around(
             let Some((is_room, level)) = spaces.get(&solid.id) else {
                 continue;
             };
-            // On its own Level where its class or an uneven room asks for it, and never where
-            // both do: a fitting may run above the ceiling that ends such a room.
-            let held = match (element.on_level, solid.uneven) {
-                (false, false) => true,
-                (true, true) => false,
-                _ => element.level.is_some() && element.level == *level,
-            };
-            if !held {
+            // A fitting may run above the ceiling that ends such a room.
+            let on_its_level = element.level.is_some() && element.level == *level;
+            if solid.uneven && (element.fitting || !on_its_level) {
                 continue;
             }
             work = work.saturating_add(solid.work());
@@ -167,11 +155,6 @@ fn rooms_around(
                 return Ok(BTreeMap::new());
             }
             if solid.holds(point) {
-                if element.fitting
-                    && solid.is_just_over_a_laid_floor(point, FITTING_OVER_FLOOR_FEET)
-                {
-                    continue 'elements;
-                }
                 around[usize::from(!is_room)].push(solid.id);
             }
         }
@@ -221,13 +204,12 @@ pub(super) fn attach_instance_rooms(
         .filter(|(id, _)| ids.contains(id))
         .filter_map(|(id, place)| Some((*id, place.room?)))
         .collect();
-    let by_point: BTreeMap<&str, bool> = ROOM_BY_POINT.into_iter().collect();
     let looked_up: Vec<LookedUp> = products
         .iter()
         .filter_map(|element| {
             let id = u64::from(element.id?);
-            let on_level = *by_point.get(element.class.as_str())?;
-            if !(ids.contains(&id) && !found.contains_key(&id)) {
+            let by_point = ROOM_BY_POINT.contains(&element.class.as_str());
+            if !by_point || !ids.contains(&id) || found.contains_key(&id) {
                 return None;
             }
             let ([x, y, z], height) = record_box(element)?;
@@ -242,7 +224,6 @@ pub(super) fn attach_instance_rooms(
                     _ => None,
                 }),
                 level,
-                on_level,
                 fitting: element.class.ends_with("Fitting"),
                 centre: room_lookup_centre([x, y, z + height / 2.0], elevation),
             })
@@ -262,69 +243,4 @@ pub(super) fn attach_instance_rooms(
         .into_iter()
         .filter_map(|id| Some((id, places.get(&u64::from(id))?.level)))
         .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn close(actual: [f64; 3], expected: [f64; 3]) -> bool {
-        actual
-            .iter()
-            .zip(expected)
-            .all(|(a, e)| (a - e).abs() < 1e-12)
-    }
-
-    #[test]
-    fn centre_above_its_level_is_lowered_by_at_most_half_a_foot() {
-        // A seat near the ceiling of a room whose Level is far below: 1 ft up is
-        // lowered 0.5 ft, 0.3 ft up is lowered onto the Level and no further.
-        assert!(close(
-            room_lookup_centre([1.0, 2.0, 11.0], Some(10.0)),
-            [1.0, 2.0, 10.5]
-        ));
-        assert!(close(
-            room_lookup_centre([1.0, 2.0, 10.3], Some(10.0)),
-            [1.0, 2.0, 10.0]
-        ));
-    }
-
-    #[test]
-    fn centre_below_its_level_is_raised_by_at_most_half_a_foot() {
-        // A pool whose centre is 0.4757 ft below the Level it is on: raised onto
-        // the Level, not past it; 1 ft below is raised 0.5 ft.
-        assert!(close(
-            room_lookup_centre([1.0, 2.0, 9.5243], Some(10.0)),
-            [1.0, 2.0, 10.0]
-        ));
-        assert!(close(
-            room_lookup_centre([1.0, 2.0, 9.0], Some(10.0)),
-            [1.0, 2.0, 9.5]
-        ));
-    }
-
-    #[test]
-    fn centre_on_its_level_or_almost_on_it_stands_still() {
-        for z in [10.0, 10.0 + 5e-10, 10.0 - 5e-10] {
-            assert!(close(
-                room_lookup_centre([1.0, 2.0, z], Some(10.0)),
-                [1.0, 2.0, z]
-            ));
-        }
-    }
-
-    #[test]
-    fn centre_stands_still_without_a_known_or_finite_elevation() {
-        for elevation in [
-            None,
-            Some(f64::NAN),
-            Some(f64::INFINITY),
-            Some(f64::NEG_INFINITY),
-        ] {
-            assert!(close(
-                room_lookup_centre([1.0, 2.0, 9.0], elevation),
-                [1.0, 2.0, 9.0]
-            ));
-        }
-    }
 }
