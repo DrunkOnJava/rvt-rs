@@ -1163,8 +1163,8 @@ pub fn layered_extrusion_meshes(
 /// A stepped wall's body (RE-320): a [`SolidShape::Compound`] of the wall's
 /// plan to a height and pieces of that plan standing on it, cut into its
 /// layers like [`layered_extrusion_meshes`] cuts an extrusion. The layers are
-/// laid across the first item's plan, and every piece is clipped to them.
-/// `None` for any other shape.
+/// laid across all the items' plans together, since not each need have every layer
+/// (RE-564), and every piece is clipped to them. `None` for any other shape.
 pub fn layered_stepped_meshes(
     shape: &SolidShape,
     exterior: [f64; 2],
@@ -1178,19 +1178,6 @@ pub fn layered_stepped_meshes(
     };
     let (plan, holes) = extrusion_rings(base)?;
     if !holes.is_empty() || plan.len() < 3 || widths.is_empty() {
-        return None;
-    }
-    let (min, max) = plan
-        .iter()
-        .map(|p| p.0 * exterior[0] + p.1 * exterior[1])
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), s| {
-            (lo.min(s), hi.max(s))
-        });
-    let total: f64 = widths.iter().sum();
-    if !total.is_finite()
-        || total <= 0.0
-        || ((max - min) - total).abs() > LAYER_THICKNESS_TOLERANCE_FEET
-    {
         return None;
     }
     let mut parts: Vec<(Ring, f64, f64)> = vec![(plan, 0.0, base.height_feet)];
@@ -1217,6 +1204,20 @@ pub fn layered_stepped_meshes(
     if parts
         .iter()
         .any(|(_, z, height)| !(z.is_finite() && height.is_finite() && *height > 0.0))
+    {
+        return None;
+    }
+    let (min, max) = parts
+        .iter()
+        .flat_map(|(ring, ..)| ring)
+        .map(|p| p.0 * exterior[0] + p.1 * exterior[1])
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), s| {
+            (lo.min(s), hi.max(s))
+        });
+    let total: f64 = widths.iter().sum();
+    if !total.is_finite()
+        || total <= 0.0
+        || ((max - min) - total).abs() > LAYER_THICKNESS_TOLERANCE_FEET
     {
         return None;
     }

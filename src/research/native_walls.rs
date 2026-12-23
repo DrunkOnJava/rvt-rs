@@ -47,7 +47,7 @@ use crate::graph_value::Fv;
 
 use crate::RevitFile;
 use crate::native_document::{Options, extract_graphs};
-use crate::native_json::{element_id_i64, identifier_u64};
+use crate::native_json::{element_id_i64, identifier_i64, identifier_u64};
 use crate::native_wall_types::{WallType, type_function, wall_type_id, wall_types};
 
 /// A wall's curve and the joins at its ends, from its native record.
@@ -113,6 +113,128 @@ pub struct NativeWall {
     pub cut_by: Vec<u64>,
     /// `m_WallAttributesId`, the type the record names.
     pub type_id: Option<u64>,
+    /// The layers that start or end at another height than the wall (RE-564).
+    pub extended: Option<LayerExtension>,
+}
+
+/// The layers of a wall that start or end at another height than the wall (RE-564): those its
+/// type unlocks at its base or its top, by their places among its layers with a width, exterior
+/// first, and how far the wall says they go.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayerExtension {
+    /// How far above the wall's base its [`Self::base_layers`] start, feet; negative below it.
+    pub base_feet: f64,
+    /// The layers that start there.
+    pub base_layers: Vec<usize>,
+    /// How far above the wall's top its [`Self::top_layers`] end, feet; negative below it.
+    pub top_feet: f64,
+    /// The layers that end there.
+    pub top_layers: Vec<usize>,
+}
+
+impl LayerExtension {
+    /// The base and the top of the wall without what these layers add below or above it, where
+    /// it has `count` layers and all of them lie between the heights `all`, its record box's.
+    pub fn own_heights(&self, all: [f64; 2], count: usize) -> [f64; 2] {
+        // Where every layer goes, it's the wall that does.
+        let goes = |feet: f64, layers: &[usize]| if layers.len() < count { feet } else { 0.0 };
+        [
+            all[0] - goes(self.base_feet, &self.base_layers).min(0.0),
+            all[1] - goes(self.top_feet, &self.top_layers).max(0.0),
+        ]
+    }
+}
+
+/// The built-in parameters of a wall's `ParamValueSetDouble` that say how far the layers its
+/// type unlocks go past its base and its top, feet (RE-564).
+const EXTENSION_PARAMETERS: [i64; 2] = [-1_012_829, -1_012_828];
+
+/// The least a layer goes past its wall, feet. Some walls hold what's left of a sum there, a
+/// few times 1e-13.
+const LEAST_EXTENSION_FEET: f64 = 1e-3;
+
+/// How far past its base and its top a wall says its unlocked layers go, feet.
+fn extension_distances(graph: &crate::native_parameters::ObjectGraph) -> [f64; 2] {
+    let set = graph
+        .objects
+        .iter()
+        .find(|object| object.class_name == "ParamValueSetDouble")
+        .and_then(|set| set.fields.get("m_paramSet")?.as_array());
+    EXTENSION_PARAMETERS.map(|wanted| {
+        set.into_iter()
+            .flatten()
+            .find(|entry| entry.get("m_paramId").and_then(identifier_i64) == Some(wanted))
+            .and_then(|entry| entry.get("m_value")?.as_f64())
+            .filter(|feet| feet.is_finite())
+            .unwrap_or(0.0)
+    })
+}
+
+/// The layers a wall type unlocks at its base and at its top, by their places among the layers
+/// of its `CompoundStructure` with a width, exterior first (RE-564). Its
+/// `VerticalRegionsStructure` lists the regions of its section that are, and which layer each
+/// belongs to. `None` where either isn't read, or neither end has any.
+fn unlocked_layers(structure: &Fv, regions: &Fv) -> Option<[Vec<usize>; 2]> {
+    let widths: Vec<f64> = structure
+        .get("m_layers")?
+        .as_array()?
+        .iter()
+        .map(|layer| layer.get("m_layerWidth")?.as_f64())
+        .collect::<Option<_>>()?;
+    let layer_of: BTreeMap<u64, usize> = regions
+        .get("m_regionToLayerMap")?
+        .as_array()?
+        .iter()
+        .map(|pair| {
+            let layer = usize::try_from(pair.get("second")?.as_u64()?).ok()?;
+            Some((pair.get("first")?.as_u64()?, layer))
+        })
+        .collect::<Option<_>>()?;
+    let place = |layer: usize| {
+        let before = widths.get(..layer)?;
+        (*widths.get(layer)? > 0.0).then(|| before.iter().filter(|width| **width > 0.0).count())
+    };
+    let unlocked = |list: &str| {
+        let layers: BTreeSet<usize> = regions
+            .get(list)?
+            .as_array()?
+            .iter()
+            .map(|region| place(*layer_of.get(&region.as_u64()?)?))
+            .collect::<Option<_>>()?;
+        Some(layers.into_iter().collect::<Vec<_>>())
+    };
+    let both = [
+        unlocked("m_extendableRegionIdsBottom")?,
+        unlocked("m_extendableRegionIdsTop")?,
+    ];
+    both.iter().any(|layers| !layers.is_empty()).then_some(both)
+}
+
+/// The [`LayerExtension`] of a wall that says its layers go `distances` past its base and its
+/// top and whose type unlocks `layers` there. `None` where none goes anywhere.
+fn layer_extension(distances: [f64; 2], layers: &[Vec<usize>; 2]) -> Option<LayerExtension> {
+    let [base, top] = [0, 1].map(|end| {
+        let goes = distances[end].abs() > LEAST_EXTENSION_FEET;
+        if goes {
+            layers[end].clone()
+        } else {
+            Vec::new()
+        }
+    });
+    // A distance that no layer goes says nothing of the wall.
+    let feet = |end: usize, layers: &[usize]| {
+        if layers.is_empty() {
+            0.0
+        } else {
+            distances[end]
+        }
+    };
+    (!base.is_empty() || !top.is_empty()).then_some(LayerExtension {
+        base_feet: feet(0, &base),
+        base_layers: base,
+        top_feet: feet(1, &top),
+        top_layers: top,
+    })
 }
 
 /// The widths of a `CompoundStructure`'s layers outside its core, on its
@@ -1001,6 +1123,8 @@ pub fn native_walls_and_top_joins_into(
     let mut found: BTreeMap<u64, (NativeWall, Option<u64>)> = BTreeMap::new();
     let mut located_lines: BTreeMap<u64, ([f64; 2], [f64; 2])> = BTreeMap::new();
     let mut types: BTreeMap<u64, [f64; 2]> = BTreeMap::new();
+    let mut extensions: BTreeMap<u64, [f64; 2]> = BTreeMap::new();
+    let mut unlocked: BTreeMap<u64, [Vec<usize>; 2]> = BTreeMap::new();
     extract_graphs(rf, &options, |record| {
         if let Some(graph) = record.graph.as_ref() {
             let id = record.identity.element_id;
@@ -1023,13 +1147,21 @@ pub fn native_walls_and_top_joins_into(
             if let Some(function) = type_function(graph) {
                 functions.insert(id, function);
             }
-            if let Some(shells) = graph
-                .objects
-                .iter()
-                .find(|object| object.class_name == "CompoundStructure")
-                .and_then(|structure| shell_widths(&structure.fields))
-            {
+            let object = |name: &str| {
+                let mut objects = graph.objects.iter();
+                objects
+                    .find(|object| object.class_name == name)
+                    .map(|object| &object.fields)
+            };
+            let structure = object("CompoundStructure");
+            if let Some(shells) = structure.and_then(shell_widths) {
                 types.insert(id, shells);
+            }
+            if let Some(layers) = structure
+                .zip(object("VerticalRegionsStructure"))
+                .and_then(|(structure, regions)| unlocked_layers(structure, regions))
+            {
+                unlocked.insert(id, layers);
             }
             return Ok(());
         }
@@ -1111,6 +1243,10 @@ pub fn native_walls_and_top_joins_into(
         }
         if class != "SWall" {
             return Ok(());
+        }
+        let extension = extension_distances(graph);
+        if extension != [0.0; 2] {
+            extensions.insert(id, extension);
         }
         if let Some((start, end)) = location_curve(graph) {
             let real = real_joined(graph, id);
@@ -1253,6 +1389,7 @@ pub fn native_walls_and_top_joins_into(
                 partners,
                 cut_by: cut_by.into_iter().collect(),
                 type_id: None,
+                extended: None,
             };
             let type_id = root.and_then(|fields| identifier_u64(fields.get("m_WallAttributesId")?));
             (wall, type_id)
@@ -1327,6 +1464,14 @@ pub fn native_walls_and_top_joins_into(
                 join.retain(|(member, _)| !lines.contains(member));
             }
             wall.shells = type_id.and_then(|type_id| types.get(&type_id).copied());
+            // A top joined to a roof or a floor takes every layer up to that.
+            let joined = top_joined.get(&id) == Some(&true);
+            wall.extended = extensions
+                .get(&id)
+                .zip(type_id.and_then(|type_id| unlocked.get(&type_id)))
+                .and_then(|([base, top], layers)| {
+                    layer_extension([*base, if joined { 0.0 } else { *top }], layers)
+                });
             wall.type_id = type_id;
             (id, wall)
         })
