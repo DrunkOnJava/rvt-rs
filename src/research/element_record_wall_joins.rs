@@ -1634,9 +1634,10 @@ pub fn corner_joins(
         else {
             continue;
         };
-        // A floor or a column that cuts the wall leaves its mitres as they are (RE-575).
+        // A floor or a column that cuts a layered wall leaves its mitres as they are (RE-575).
+        let layered = wall.layers.len() > 1;
         let cuts = [0, 1].map(|slot| {
-            let read = !ends.other_cutters || ends.join_types[slot] == Some(1);
+            let read = !ends.other_cutters || (layered && ends.join_types[slot] == Some(1));
             read.then(|| corner_end(wall, slot, ends, &by_id)).flatten()
         });
         if cuts.iter().any(Option::is_some) {
@@ -1837,6 +1838,10 @@ const MITRE_BEYOND_FEET: f64 = 0.6;
 /// each two heights at which a wall starts or ends, and only where it's the same at all of them. A
 /// wall of the list that has no line could stand at any height, so where one comes before the two
 /// are found the end is left alone.
+///
+/// A wall of one layer has the ends of its saved mesh where it's drawn as a box (RE-520), slanted
+/// ones too, and a mitre here takes that away from its other end. So it's read only between two
+/// walls as high as each other whose lines end at one point (RE-322).
 fn mitred_end(
     wall: &WallLine,
     slot: usize,
@@ -1963,6 +1968,9 @@ fn stops_at_mitre(
     into: [f64; 2],
     by_id: &BTreeMap<u32, &WallLine>,
 ) -> Option<CornerEnd> {
+    if wall.layers.len() < 2 {
+        return None;
+    }
     let [first, second] = pair.map(|(id, joined)| {
         let line = by_id.get(&id)?;
         mitre_partner(wall, line, joined, point, into)
@@ -2020,8 +2028,9 @@ fn mitre_end(
     // The outer corner is on the side the other wall runs away from.
     let outward = if towards > 0.0 { -1.0 } else { 1.0 };
     if wall.layers.len() == 1 && line.layers.len() == 1 {
-        return other
-            .on_line
+        let level = |a: f64, b: f64| (a - b).abs() <= LAYER_JOIN_HEIGHT_EPS_FEET;
+        let alike = level(wall.base_feet, line.base_feet) && level(wall.top_feet, line.top_feet);
+        return (alike && other.on_line)
             .then(|| CornerEnd::Mitre(vec![[outward * half, -outward * half]]));
     }
     let own_faces_out = towards < 0.0;
