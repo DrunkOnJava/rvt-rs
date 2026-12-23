@@ -321,6 +321,11 @@ impl RoomSolid {
         }
     }
 
+    /// Whether it's no more than the room's outline up to its height, where its solid isn't read.
+    pub fn is_outline(&self) -> bool {
+        matches!(self.shape, Shape::Prism(_))
+    }
+
     /// Whether the solid holds `point`. Of a mesh, a ray from it leaves the solid an odd
     /// number of times. The ray's direction is one no wall or floor runs along.
     pub fn holds(&self, point: [f64; 3]) -> bool {

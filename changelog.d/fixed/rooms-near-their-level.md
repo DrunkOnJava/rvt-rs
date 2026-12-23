@@ -4,4 +4,4 @@
   that level can belong to the room only there. On @WallanceLee's Revit 2019 project this puts 24 seats and one pool in
   the rooms Revit reports, and takes two site elements that rvt-rs had wrongly placed out of rooms. On Autodesk's
   `rme_advanced` it puts five fittings in Revit's space. It also takes the place of two rules that rvt-rs had for
-  fittings and plumbing fixtures.
+  fittings. Of those the one for another Level stays only where a room is read as no more than its outline.

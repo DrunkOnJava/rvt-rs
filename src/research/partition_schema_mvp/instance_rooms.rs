@@ -2,26 +2,28 @@
 
 use super::*;
 
-/// The classes whose instances are looked up by a point where their record stores no room. Of
-/// the others one that stores none is in none: a conduit fitting, which Revit's exports have in
-/// none whatever is around it, and a light, an air terminal or a plant, since no export at hand
-/// has one that stores none in a room. Mechanical equipment stores its room in an MEP model; the
+/// The classes whose instances are looked up by a point where their record stores no room,
+/// and whether only among those on their own Level where a room is no more than its outline:
+/// one of the storey above can stand in that where the room's solid ends lower. Of the others
+/// one that stores none is in none: a conduit fitting, which Revit's exports have in none
+/// whatever is around it, and a light, an air terminal or a plant, since no export at hand has
+/// one that stores none in a room. Mechanical equipment stores its room in an MEP model; the
 /// 151 solar collectors of an architectural one from Revit 2019 store none, and Revit's export
 /// has each in the room around it (#2411).
-const ROOM_BY_POINT: [&str; 13] = [
-    "Casework",
-    "DuctFitting",
-    "ElectricalEquipment",
-    "Entourage",
-    "Furniture",
-    "FurnitureSystem",
-    "GenericModel",
-    "MechanicalEquipment",
-    "Parking",
-    "PipeFitting",
-    "PlumbingFixture",
-    "Site",
-    "SpecialtyEquipment",
+const ROOM_BY_POINT: [(&str, bool); 13] = [
+    ("Casework", false),
+    ("DuctFitting", true),
+    ("ElectricalEquipment", false),
+    ("Entourage", false),
+    ("Furniture", false),
+    ("FurnitureSystem", false),
+    ("GenericModel", false),
+    ("MechanicalEquipment", false),
+    ("Parking", false),
+    ("PipeFitting", true),
+    ("PlumbingFixture", true),
+    ("Site", false),
+    ("SpecialtyEquipment", false),
 ];
 
 /// The centre of the bottom of the element's record box, and its height.
@@ -76,8 +78,8 @@ struct LookedUp {
     /// Its family type.
     of_type: Option<u64>,
     level: Option<u32>,
-    /// Whether it's a duct or a pipe fitting.
-    fitting: bool,
+    /// Whether a room that's no more than its outline has to be on its Level.
+    on_level: bool,
     /// The centre of its box, moved towards the elevation of its associated Level
     /// ([`room_lookup_centre`]); the room lookup's point where its family stores no room
     /// calculation point that could be read.
@@ -91,9 +93,10 @@ const ROOM_WORK_BUDGET: usize = 1_000_000_000;
 /// The room of `rooms`, or else the MEP space, around each of `elements`: around its family's
 /// room calculation point where its family carries one, else around the centre of its box
 /// moved up to half a foot towards the elevation of its associated Level (the point of
-/// [`LookedUp::centre`]). A room whose saved solid isn't read is its outline up to its height.
-/// Where its solid isn't even that holds only what stands on its Level and isn't a fitting,
-/// which may run above its ceiling. An element in two rooms has none.
+/// [`LookedUp::centre`]). A room whose saved solid isn't read is its outline up to its height,
+/// and a fitting or a plumbing fixture is in that on its own Level alone. Where its solid isn't
+/// even that holds only what stands on its Level and isn't a fitting, which may run above its
+/// ceiling. An element in two rooms has none.
 fn rooms_around(
     rf: &mut RevitFile,
     rooms: &[DecodedElement],
@@ -146,9 +149,14 @@ fn rooms_around(
             let Some((is_room, level)) = spaces.get(&solid.id) else {
                 continue;
             };
-            // A fitting may run above the ceiling that ends such a room.
-            let on_its_level = element.level.is_some() && element.level == *level;
-            if solid.uneven && (element.fitting || !on_its_level) {
+            // On its own Level where its class or an uneven room asks for it, and never where
+            // both do: a fitting may run above the ceiling that ends such a room.
+            let held = match (element.on_level && solid.is_outline(), solid.uneven) {
+                (false, false) => true,
+                (true, true) => false,
+                _ => element.level.is_some() && element.level == *level,
+            };
+            if !held {
                 continue;
             }
             work = work.saturating_add(solid.work());
@@ -206,12 +214,13 @@ pub(super) fn attach_instance_rooms(
         .filter(|(id, _)| ids.contains(id))
         .filter_map(|(id, place)| Some((*id, place.room?)))
         .collect();
+    let by_point: BTreeMap<&str, bool> = ROOM_BY_POINT.into_iter().collect();
     let looked_up: Vec<LookedUp> = products
         .iter()
         .filter_map(|element| {
             let id = u64::from(element.id?);
-            let by_point = ROOM_BY_POINT.contains(&element.class.as_str());
-            if !by_point || !ids.contains(&id) || found.contains_key(&id) {
+            let on_level = *by_point.get(element.class.as_str())?;
+            if !ids.contains(&id) || found.contains_key(&id) {
                 return None;
             }
             let ([x, y, z], height) = record_box(element)?;
@@ -226,7 +235,7 @@ pub(super) fn attach_instance_rooms(
                     _ => None,
                 }),
                 level,
-                fitting: element.class.ends_with("Fitting"),
+                on_level,
                 centre: room_lookup_centre([x, y, z + height / 2.0], elevation),
             })
         })
