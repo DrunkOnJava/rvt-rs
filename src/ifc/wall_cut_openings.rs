@@ -14,9 +14,11 @@
 //!   the box of the solid its symbol cuts, as its instance places it,
 //!   written where it reaches into the wall; it is a recess where its depth
 //!   is less than the wall's thickness;
-//! - a door's further wall (`WallCutoutGStep` naming an `IfcDoor`, with
-//!   `m_bCutSomething` 0): the door's own opening box, where the wall runs
-//!   across the door's wall;
+//! - a door's or window's further wall (`WallCutoutGStep` naming an `IfcDoor`
+//!   or `IfcWindow` that stands in another wall): its own opening, where the
+//!   wall runs across its wall or its family cuts a solid, and else 10 ft
+//!   deep. A step whose `m_bCutSomething` is 1 has one wherever it reaches the
+//!   wall (RE-572); one that is 0, a door's alone, where RE-471 says;
 //! - a curtain wall (`WallEmbedWallGStep`): along the wall as far as its own
 //!   location line, or as its panels and mullions where it's cut back at
 //!   another wall ([`curtain_ends`], RE-554), up its record's box, and across
@@ -28,6 +30,7 @@ use super::body_geometry::{Placement, body_mesh, element_body};
 use super::entities::{IfcEntity, OpeningCut, ProfileDef, Property, PropertySet, PropertyValue};
 use super::export_content::CUTTER_OPENING_PROPERTY_PREFIX;
 use crate::RevitFile;
+use crate::native_symbol_cuts::CutSolid;
 use crate::native_wall_cuts::{self, WallCutKind};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -82,7 +85,8 @@ pub(super) mod reason {
     pub const SHADOW_CUTOUT: &str = "shadow_cutout_step_not_read";
     pub const CABINET_FLAG: &str = "cabinet_cut_flag_not_set";
     pub const OUTSIDE_HEIGHT: &str = "opening_outside_wall_height";
-    pub const DOOR_CUT_ELSEWHERE: &str = "door_cuts_a_wall_it_is_not_hosted_in_as_its_own";
+    pub const WINDOW_FLAG: &str = "window_cut_flag_not_set";
+    pub const FILLER_MESH: &str = "door_or_window_in_a_wall_drawn_from_its_mesh";
     pub const CUTTER_NAMED_AGAIN: &str = "cutter_named_again_in_wall";
 }
 
@@ -308,6 +312,9 @@ struct Cut {
     up: [f64; 2],
     recess: bool,
     reference_from: usize,
+    /// Whether it may reach past the wall's top and base, as a door's does
+    /// where the wall ends below its head.
+    past_ends: bool,
     /// Whether `Width` is written beside `Height` and `Depth`: the opening a
     /// door cuts in a second wall takes the two only, since Revit's `Width`
     /// there is the thickness of the wall the door stands in and this
@@ -338,6 +345,7 @@ fn rect_cut(host: &Host, rectangle: &[f64; 6]) -> Result<Cut, &'static str> {
         up,
         recess: false,
         reference_from: host.index,
+        past_ends: false,
         quantities: true,
     })
 }
@@ -357,6 +365,7 @@ fn cabinet_cut(host: &Host, world: &[f64; 6], cabinet: usize) -> Result<Cut, &'s
         up,
         recess,
         reference_from: cabinet,
+        past_ends: false,
         quantities: true,
     })
 }
@@ -461,6 +470,7 @@ fn curtain_cut(
         up: heights.map(|height| height - host.location[2]),
         recess: false,
         reference_from: curtain,
+        past_ends: false,
         quantities: true,
     }
 }
@@ -548,50 +558,67 @@ fn door_y_axis(door: &IfcEntity) -> [f64; 2] {
     [-angle.sin(), angle.cos()]
 }
 
-/// A door that also cuts a second wall: its own opening box, where the wall
-/// runs across the door's wall and the box reaches it. The door's wall runs
-/// along the long side of the box. Where the second wall runs along it too,
-/// the opening is as wide and as tall as the box and
-/// [`DOOR_PARALLEL_DEPTH_FEET`] deep across the walls, centred on the box's
-/// face on the side the door's local Y (`y_axis`, in plan) points away from
-/// (RE-471), where the second wall spans the same heights as the wall the door
-/// stands in (`door_wall`); a door whose Y lies along its wall, or whose walls
-/// span other heights, is not written.
-fn door_cut(
-    host: &Host,
-    world: &[f64; 6],
+/// A door or window whose record's step cuts a wall it does not stand in.
+struct Filler {
+    index: usize,
+    /// The world box of its own opening.
+    world: [f64; 6],
+    /// Its local Y axis in plan.
     y_axis: [f64; 2],
-    door_wall: Option<[f64; 2]>,
-    door: usize,
-) -> Result<Cut, &'static str> {
+    /// The heights of the wall it stands in, and whether that wall runs along
+    /// the model's X axis, where rvt-rs frames it.
+    own_heights: Option<[f64; 2]>,
+    own_along_x: Option<bool>,
+    /// Whether the step says it takes something out of the wall
+    /// (`m_bCutSomething`).
+    cuts: bool,
+    /// Whether its family cuts a solid, and not an outline.
+    solid: bool,
+}
+
+/// The opening a door or window makes in a second wall that it reaches.
+///
+/// Where that wall runs across its own, or its family cuts a solid, it is its own
+/// opening again. Where the second wall runs along its own, it is as wide and
+/// as tall as its own and [`DOOR_PARALLEL_DEPTH_FEET`] deep across the walls,
+/// centred on the box's face on the side its local Y points away from
+/// (RE-471); one whose Y lies along its wall is not written.
+///
+/// A step that says it takes something out of the wall has its opening whatever
+/// the heights of the two walls, and past the wall's top and base (RE-572):
+/// Revit writes 33 of the 34 different ones on Snowdon Towers Architectural
+/// and the BIM4LCA models. One that does not is written along its wall where the second wall
+/// spans the same heights (RE-471).
+fn door_cut(host: &Host, filler: &Filler) -> Result<Cut, &'static str> {
+    let mut world = filler.world;
     let (dx, dy) = (world[3] - world[0], world[4] - world[1]);
     let (long, thin) = if dx >= dy { (dx, dy) } else { (dy, dx) };
-    if !(thin > MIN_EXTENT_FEET && long >= DOOR_SLENDERNESS * thin) {
+    let slender = thin > MIN_EXTENT_FEET && long >= DOOR_SLENDERNESS * thin;
+    let Some(own_along_x) = filler.own_along_x.or(slender.then_some(dx >= dy)) else {
         return Err(reason::DOOR_WALL_AXIS_NOT_READ);
-    }
-    let wall_runs_along_x = host.axis[0].abs() > 0.5;
-    let door_wall_runs_along_x = dx >= dy;
-    let mut world = *world;
-    if wall_runs_along_x == door_wall_runs_along_x {
-        let across = usize::from(door_wall_runs_along_x);
-        let toward = y_axis[across];
-        if toward.abs() < 0.5 {
+    };
+    if own_along_x == (host.axis[0].abs() > 0.5) {
+        let across = usize::from(own_along_x);
+        let toward = filler.y_axis[across];
+        if toward.abs() < 0.5 && !filler.solid {
             return Err(reason::DOOR_WALL_PARALLEL);
         }
         let wall = [host.location[2], host.location[2] + host.height];
-        let same_heights = door_wall.is_some_and(|door_wall| {
-            (0..2).all(|end| (door_wall[end] - wall[end]).abs() <= DOOR_WALL_HEIGHT_TOLERANCE_FEET)
+        let same_heights = filler.own_heights.is_some_and(|own| {
+            (0..2).all(|end| (own[end] - wall[end]).abs() <= DOOR_WALL_HEIGHT_TOLERANCE_FEET)
         });
-        if !same_heights {
+        if !(filler.cuts || same_heights) {
             return Err(reason::DOOR_WALL_HEIGHTS_DIFFER);
         }
-        let face = if toward > 0.0 {
-            world[across]
-        } else {
-            world[across + 3]
-        };
-        world[across] = face - DOOR_PARALLEL_DEPTH_FEET / 2.0;
-        world[across + 3] = face + DOOR_PARALLEL_DEPTH_FEET / 2.0;
+        if !filler.solid {
+            let face = if toward > 0.0 {
+                world[across]
+            } else {
+                world[across + 3]
+            };
+            world[across] = face - DOOR_PARALLEL_DEPTH_FEET / 2.0;
+            world[across + 3] = face + DOOR_PARALLEL_DEPTH_FEET / 2.0;
+        }
     }
     let (along, left, up) = host.ranges(&world);
     if overlap(left, host.band) < -DOOR_REACH_FEET || overlap(along, host.along) < -DOOR_REACH_FEET
@@ -603,9 +630,39 @@ fn door_cut(
         left,
         up,
         recess: false,
-        reference_from: door,
+        reference_from: filler.index,
+        past_ends: filler.cuts,
         quantities: false,
     })
+}
+
+/// The world box of the solid a family cuts, as its instance `entity` places
+/// it, where that stands on a quarter turn.
+fn solid_box(entity: &IfcEntity, solid: &CutSolid) -> Option<[f64; 6]> {
+    let IfcEntity::BuildingElement {
+        rotation_radians, ..
+    } = entity
+    else {
+        return None;
+    };
+    if (2.0 * rotation_radians.unwrap_or(0.0)).sin().abs() > AXIS_TOLERANCE {
+        return None;
+    }
+    let mut world = [f64::INFINITY; 6];
+    world[3..].fill(f64::NEG_INFINITY);
+    for vertex in &solid.vertices {
+        for (axis, &at) in vertex.iter().enumerate() {
+            world[axis] = world[axis].min(at);
+            world[axis + 3] = world[axis + 3].max(at);
+        }
+    }
+    world.iter().all(|value| value.is_finite()).then_some(world)
+}
+
+/// Whether `entity` is a window.
+fn is_window(entity: &IfcEntity) -> bool {
+    matches!(entity, IfcEntity::BuildingElement { ifc_type, .. }
+        if ifc_type.eq_ignore_ascii_case("IFCWINDOW"))
 }
 
 /// Write each opening the native records of the walls in `entities` name
@@ -625,7 +682,7 @@ pub(super) fn attach_wall_cut_openings(
     let mut hosts: BTreeMap<u64, Host> = BTreeMap::new();
     let mut curtains: BTreeMap<u64, usize> = BTreeMap::new();
     let mut cabinets: BTreeMap<u64, usize> = BTreeMap::new();
-    let mut doors: BTreeMap<u64, usize> = BTreeMap::new();
+    let mut fillers: BTreeMap<u64, usize> = BTreeMap::new();
     let mut walls: BTreeSet<u64> = BTreeSet::new();
     // Every entity holding each wall's ElementId, so a door's step in a wall
     // that is not framed (one whose id two entities hold included) can be
@@ -653,8 +710,8 @@ pub(super) fn attach_wall_cut_openings(
             &mut curtains
         } else if ifc_type.eq_ignore_ascii_case("IFCFIRESUPPRESSIONTERMINAL") {
             &mut cabinets
-        } else if ifc_type.eq_ignore_ascii_case("IFCDOOR") {
-            &mut doors
+        } else if ifc_type.eq_ignore_ascii_case("IFCDOOR") || is_window(entity) {
+            &mut fillers
         } else {
             if ifc_type.eq_ignore_ascii_case("IFCWALL") {
                 walls.insert(id);
@@ -670,11 +727,17 @@ pub(super) fn attach_wall_cut_openings(
         hosts.remove(id);
         curtains.remove(id);
         cabinets.remove(id);
-        doors.remove(id);
+        fillers.remove(id);
     }
     if hosts.is_empty() {
         return left_out;
     }
+    let runs_along_x: BTreeMap<usize, bool> = hosts
+        .values()
+        .filter(|host| host.square)
+        .map(|host| (host.index, host.axis[0].abs() > 0.5))
+        .collect();
+    let solids = rf.opening_solids().unwrap_or_default();
     let Ok(mut steps) = native_wall_cuts::wall_cut_steps(rf, &walls) else {
         return left_out;
     };
@@ -722,17 +785,18 @@ pub(super) fn attach_wall_cut_openings(
         WallCutKind::Embed => curtains.contains_key(&step.cutter),
         WallCutKind::Cutout => {
             cabinets.contains_key(&step.cutter)
-                || doors.get(&step.cutter).is_some_and(|door| {
+                || fillers.get(&step.cutter).is_some_and(|filler| {
                     let holders = wall_entities.get(&wall).map_or(&[][..], Vec::as_slice);
-                    !(step.cuts_something == Some(true)
-                        && hosted_in(&entities[*door]).is_some_and(|own| holders.contains(&own)))
+                    let entity = &entities[*filler];
+                    !((step.cuts_something == Some(true) || is_window(entity))
+                        && hosted_in(entity).is_some_and(|own| holders.contains(&own)))
                 })
         }
         WallCutKind::RectOpening => true,
         WallCutKind::ShadowCutout => {
             curtains.contains_key(&step.cutter)
                 || cabinets.contains_key(&step.cutter)
-                || doors.contains_key(&step.cutter)
+                || fillers.contains_key(&step.cutter)
         }
     };
     // The opening a curtain wall cuts in the wall it is embedded in.
@@ -758,8 +822,10 @@ pub(super) fn attach_wall_cut_openings(
             .entry(reason::WALL_NOT_FRAMED.to_string())
             .or_insert(0) += 1;
     };
-    // The walls an opening is written in already, and those that hold curtain walls
-    // alone and lack the opening of one of them.
+    // The walls an opening is written in already, and those whose saved mesh, if they
+    // have one layer, is better than what is written: those that hold curtain walls
+    // alone and lack the opening of one of them, and those with nothing in them but
+    // doors and windows of other walls (RE-572).
     let opened = super::saved_meshes::opened_hosts(entities);
     let mut cuts_left_out: BTreeSet<u32> = BTreeSet::new();
     let mut openings = Vec::new();
@@ -774,6 +840,7 @@ pub(super) fn attach_wall_cut_openings(
             continue;
         };
         let written_before = openings.len();
+        let mut past_ends = 0;
         let mut seen: BTreeSet<u64> = BTreeSet::new();
         for (position, step) in list.iter().enumerate() {
             // In a wall turned off the axes only a curtain wall's own cut is
@@ -797,35 +864,40 @@ pub(super) fn attach_wall_cut_openings(
                             (Some(true), None) => Err(reason::CABINET_SOLID_NOT_READ),
                             _ => Err(reason::CABINET_FLAG),
                         }
-                    } else if let Some(door) = doors.get(&step.cutter) {
-                        match step.cuts_something {
-                            Some(true) => {
-                                if hosted_in(&entities[*door]) == Some(host.index) {
-                                    continue;
-                                }
-                                Err(reason::DOOR_CUT_ELSEWHERE)
-                            }
-                            None => Err(reason::DOOR_FLAG_NOT_READ),
-                            Some(false) => {
-                                let world = door_cuts
-                                    .get(door)
-                                    .and_then(|cut| door_box(&entities[*door], cut));
-                                match world {
-                                    Some(world) => {
-                                        let door_wall = hosted_in(&entities[*door])
-                                            .and_then(|wall| entities.get(wall))
-                                            .and_then(body_heights);
-                                        door_cut(
-                                            host,
-                                            &world,
-                                            door_y_axis(&entities[*door]),
-                                            door_wall,
-                                            *door,
-                                        )
-                                    }
-                                    None => Err(reason::DOOR_OPENING_NOT_READ),
-                                }
-                            }
+                    } else if let Some(&index) = fillers.get(&step.cutter) {
+                        let filler = &entities[index];
+                        let own = hosted_in(filler);
+                        let window = is_window(filler);
+                        if own == Some(host.index) && (window || step.cuts_something == Some(true))
+                        {
+                            continue;
+                        }
+                        let solid = u32::try_from(step.cutter)
+                            .ok()
+                            .and_then(|id| solids.get(&id));
+                        let world = match solid {
+                            Some(solid) => solid_box(filler, solid),
+                            None => door_cuts.get(&index).and_then(|cut| door_box(filler, cut)),
+                        };
+                        match (step.cuts_something, world) {
+                            (None, _) => Err(reason::DOOR_FLAG_NOT_READ),
+                            (Some(false), _) if window => Err(reason::WINDOW_FLAG),
+                            (_, None) => Err(reason::DOOR_OPENING_NOT_READ),
+                            (Some(cuts), Some(world)) => door_cut(
+                                host,
+                                &Filler {
+                                    index,
+                                    world,
+                                    y_axis: door_y_axis(filler),
+                                    own_heights: own
+                                        .and_then(|wall| entities.get(wall))
+                                        .and_then(body_heights),
+                                    own_along_x: own
+                                        .and_then(|wall| runs_along_x.get(&wall).copied()),
+                                    cuts,
+                                    solid: solid.is_some(),
+                                },
+                            ),
                         }
                     } else {
                         continue;
@@ -838,7 +910,7 @@ pub(super) fn attach_wall_cut_openings(
                 WallCutKind::ShadowCutout => {
                     if curtains.contains_key(&step.cutter)
                         || cabinets.contains_key(&step.cutter)
-                        || doors.contains_key(&step.cutter)
+                        || fillers.contains_key(&step.cutter)
                     {
                         Err(reason::SHADOW_CUTOUT)
                     } else {
@@ -853,10 +925,13 @@ pub(super) fn attach_wall_cut_openings(
                     continue;
                 }
             };
-            if !matches!(step.kind, WallCutKind::RectOpening | WallCutKind::Embed)
-                && (cut.up[0] < -HEIGHT_TOLERANCE_FEET
-                    || cut.up[1] > host.height + HEIGHT_TOLERANCE_FEET)
-            {
+            let outside = if cut.past_ends {
+                overlap(cut.up, [0.0, host.height]) <= MIN_EXTENT_FEET
+            } else {
+                cut.up[0] < -HEIGHT_TOLERANCE_FEET
+                    || cut.up[1] > host.height + HEIGHT_TOLERANCE_FEET
+            };
+            if !matches!(step.kind, WallCutKind::RectOpening | WallCutKind::Embed) && outside {
                 *left_out
                     .entry(reason::OUTSIDE_HEIGHT.to_string())
                     .or_insert(0) += 1;
@@ -883,6 +958,7 @@ pub(super) fn attach_wall_cut_openings(
                     .or_insert(0) += 1;
                 continue;
             }
+            past_ends += usize::from(cut.past_ends);
             openings.push(IfcEntity::WallCutOpening {
                 host: host.index,
                 number: (position + 1) as u32,
@@ -909,11 +985,14 @@ pub(super) fn attach_wall_cut_openings(
             .map(|step| step.cutter)
             .collect();
         let written = openings.len() - written_before;
-        let curtains_alone = !opened.contains(&host.index)
+        if opened.contains(&host.index) || written == 0 {
+            continue;
+        }
+        let curtains_alone = written < embedded.len()
             && list
                 .iter()
                 .all(|step| step.kind == WallCutKind::Embed || !named(*wall, step));
-        if curtains_alone && (1..embedded.len()).contains(&written) {
+        if curtains_alone || written == past_ends {
             cuts_left_out.extend(u32::try_from(*wall).ok());
         }
     }
