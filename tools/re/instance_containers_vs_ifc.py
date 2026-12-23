@@ -7,11 +7,11 @@ saved graphics hold no surface. Each is looked up by its Tag in Revit's own IFC 
 the same file: absent, there without a body, or there with one.
 
 Prints counts by what the instance holds and whether it has a surface of its own, then by
-IFC class for those that hold others and have none, and up to 40 of each that go against
-the majority.
+IFC class for those that hold others and have none, and, with `--list`, up to 40 of each
+that go against the majority.
 
 Usage:
-    python3 tools/re/instance_containers_vs_ifc.py containers.jsonl revit.ifc
+    python3 tools/re/instance_containers_vs_ifc.py containers.jsonl revit.ifc [--list]
 """
 
 import collections
@@ -24,11 +24,12 @@ LISTED = 40
 
 
 def main():
-    if len(sys.argv) != 3:
+    args = [a for a in sys.argv[1:] if a != "--list"]
+    if len(args) != 2:
         raise SystemExit(__doc__)
-    rows = [json.loads(line) for line in open(sys.argv[1]) if line.startswith("{")]
+    rows = [json.loads(line) for line in open(args[0]) if line.startswith("{")]
     revit = {}
-    for element in ifcopenshell.open(sys.argv[2]).by_type("IfcElement"):
+    for element in ifcopenshell.open(args[1]).by_type("IfcElement"):
         if element.Tag and not element.is_a("IfcOpeningElement"):
             revit[element.Tag] = "with a body" if element.Representation else "without a body"
     table, classes, listed = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter), {}
@@ -49,7 +50,7 @@ def main():
     print("those that hold others and have no surface of their own, by class:")
     for name, counts in sorted(classes.items()):
         print(f"  {name}: " + ", ".join(f"{count} {where}" for where, count in counts.most_common()))
-    for (kind, where), found in sorted(listed.items()):
+    for (kind, where), found in sorted(listed.items()) if "--list" in sys.argv else []:
         most = table[kind].most_common(1)[0][0]
         if where != most:
             print(f"{kind}, {where} ({len(found)}):")
