@@ -155,6 +155,7 @@ pub(crate) mod native_json;
 pub mod native_metadata;
 pub mod native_mullion_hosts;
 pub mod native_multistory_stairs;
+pub(crate) mod native_nested_instances;
 pub mod native_parameter_definitions;
 pub mod native_parameters;
 pub mod native_parametric_mesh;

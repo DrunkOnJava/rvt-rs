@@ -147,6 +147,8 @@ mod native_current_records;
 mod native_partitions_walk;
 #[path = "../native_phases.rs"]
 mod native_phases;
+#[path = "../nested_parts.rs"]
+mod nested_parts;
 #[path = "../old_add_in_data.rs"]
 mod old_add_in_data;
 #[path = "../old_save_revit_class.rs"]

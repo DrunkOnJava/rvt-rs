@@ -44,6 +44,9 @@ def body_points(element):
         if body.RepresentationIdentifier != "Body":
             continue
         for item in body.Items:
+            # A mesh that several elements share, which moves nothing.
+            while item.is_a("IfcMappedItem"):
+                item = item.MappingSource.MappedRepresentation.Items[0]
             if item.is_a("IfcTriangulatedFaceSet") or item.is_a("IfcPolygonalFaceSet"):
                 return np.array(item.Coordinates.CoordList, dtype=float)
     return None

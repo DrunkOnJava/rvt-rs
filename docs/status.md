@@ -1611,6 +1611,20 @@ placed so, all on the storey of Revit's own exports. Before, a ramp was on its B
 storey, and many of the others on none
 (`reports/element-framing/RE-553-storeys-of-elements-on-no-level.md`).
 
+**Shared meshes (2026-12-23).** A mesh that several elements have, as two bolts or chairs of one
+type that stand the same way do, is written once: in the IFC as an `IfcRepresentationMap` that
+each element's body maps, as Revit's own export does it, and in the GLB as one buffer they
+share. No body moves or changes. The BIM4LCA office goes from 123 to 77 MB as IFC and from 69
+to 35 MB as GLB.
+
+**Nested parts (#2368, 2026-12-23).** `rvt-ifc --nested-parts` writes a family instance as the
+whole of the shared families nested in it, in an `IfcRelAggregates`. The outer instance's record
+lists the nested ones and theirs name it, and a link is taken where both agree. A part is then
+in the storey or the room through its whole, and an instance that draws nothing itself is
+written without a body. Snowdon Towers' chandelier 1612603 has its 16 pendants, and the node of
+a contributor's roof truss its 115 parts (both local only). It's off by default, since Revit's
+own export writes these elements unrelated.
+
 **RE-558 (2026-12-23)** cuts a door's or window's opening with the solid its family cuts, where
 that is no plain outline: a sill that steps up behind the frame, a splayed reveal. rvt-rs cut
 the solid's box, up to 38% too much. Revit's own exports cut the same solid on all 1,379
@@ -1639,8 +1653,9 @@ both, and for the others it's the room around the centre of their box. On eight 
 5,405 elements are in Revit's room or space, where 1,829 were, none is in another one,
 where 326 were, and none in one where Revit has it on its storey, where 20 were. A ceiling
 isn't read, 79 there. Mechanical equipment that stores no room goes in the one around it too,
-which is Revit's for all 151 pieces of a contributor's Revit 2019 project, one roof (#2411)
-(`reports/element-framing/RE-551-rooms-of-elements.md`).
+which is Revit's for all 151 pieces of a contributor's Revit 2019 project, one roof (#2411).
+A room with a face that can't be meshed is read by its floors and ceilings: all 26 such rooms
+of nine projects are (`reports/element-framing/RE-551-rooms-of-elements.md`).
 
 **RE-530 (2026-12-22)** gives a pipe's and an electrical port their `SystemType`
 (#834). RE-371 wrote it for supply, return and exhaust air and supply hydronic pipes.
