@@ -390,8 +390,7 @@ impl RoomSolid {
     }
 }
 
-/// Each of `rooms` by the floors and ceilings of its saved solid ([`level_faces`]), or why it
-/// can't be read so.
+/// Each of `rooms` by the floors and ceilings of its saved solid, or why it can't be read so.
 pub fn solids_by_their_levels(
     rf: &mut RevitFile,
     rooms: &BTreeSet<u64>,
