@@ -15,7 +15,7 @@ const SLOPED_GLAZING_FAMILY: &str = "Sloped Glazing";
 /// whole from the grids ([`attach_curtain_walls`]), and the owner is the wall Revit picks.
 ///
 /// Such a roof has no body of its own, so one that no element record draws is added from its own
-/// record. Its parts are external, Revit's `IsExternal` on all 162.
+/// record.
 pub(super) fn attach_curtain_owners(
     rf: &mut RevitFile,
     walls: &[DecodedElement],
@@ -79,13 +79,8 @@ pub(super) fn attach_curtain_owners(
             AGGREGATE_WHOLE_FIELD.into(),
             InstanceField::ElementId { tag: 0, id: owner },
         ));
-        if !in_roof {
-            continue;
-        }
-        glazed.insert(owner);
-        if curtain_part(part) && !has(part, IS_EXTERNAL_FIELD) {
-            part.fields
-                .push((IS_EXTERNAL_FIELD.into(), InstanceField::Bool(true)));
+        if in_roof {
+            glazed.insert(owner);
         }
     }
     let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
