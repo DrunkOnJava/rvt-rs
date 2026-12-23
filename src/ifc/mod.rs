@@ -295,11 +295,12 @@ pub struct IfcModel {
     /// `Qto_RampFlightBaseQuantities.Width`.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub ramp_flight_widths: std::collections::BTreeMap<usize, f64>,
-    /// For a door, window or light fixture drawn from its saved graphics whose
-    /// parts are of see-through and other materials, by index in `entities`:
-    /// each part's triangles in the order its body holds them, and the model
-    /// material its render style names (#2112). The glTF writer draws each part
-    /// in that material.
+    /// For a saved body drawn from its saved graphics whose parts name
+    /// materials, by index in `entities`: each part's triangles in the order
+    /// its body holds them, and the model material its render style names
+    /// (#2112, #2426 option 2). A door, window or light fixture's see-through
+    /// parts on 2024, and every part of any kind of element on 2019 and 2020,
+    /// are drawn in that material by the glTF writer.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub part_materials: std::collections::BTreeMap<usize, Vec<PartRun>>,
     /// The site's latitude, longitude and turn for `IfcSite`, set only when the
@@ -393,17 +394,18 @@ pub struct LayerBand {
     pub transparency: f64,
 }
 
-/// One saved part's triangles in a door's, window's or light fixture's body,
-/// and, for a see-through part, the material its render style names (#2112).
+/// One saved part's triangles in a body, and the material its render style
+/// names (#2112, #2426 option 2).
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub struct PartRun {
     /// How many of the body's triangles, in order, the part holds.
     pub triangles: usize,
-    /// Its material, by index in `IfcModel::materials`, where the part is
-    /// see-through and the model holds a material of its render style's name
-    /// with its colour read; `None` for an opaque part or where the model holds
-    /// none, and the part takes the element's material.
+    /// Its material, by index in `IfcModel::materials`, where the model holds
+    /// a material of its render style's name with its colour read, and the part
+    /// takes it: every such part on 2019 and 2020 (#2426 option 2), a
+    /// see-through part only on 2024 (#2112). `None` where the style names none
+    /// and the part takes the element's material.
     pub material_index: Option<usize>,
 }
 
