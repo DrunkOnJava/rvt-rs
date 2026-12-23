@@ -27,9 +27,9 @@
 //!
 //! An opening written in the wall, for a door, a window or anything else, is a hole
 //! the mesh has already. Revit's export writes such a wall as that mesh with the
-//! opening beside it (RE-584), and so is it written here, where the mesh holds
-//! nothing of the wall in any of its openings: cutting them again takes nothing.
-//! Where it does hold something the wall keeps the body it has.
+//! opening beside it (RE-584), and so is it written here where cutting every opening
+//! out of the mesh again takes nothing. Where it does take something the wall keeps
+//! the body it has.
 //!
 //! On the eight large BIM4LCA models, Snowdon Towers and Autodesk's `rst_basic`
 //! and `rme_basic` samples saved by Revit 2023, 2024 and 2026, against Revit's
@@ -39,13 +39,14 @@
 //! in every cut and in volume on 71, and has its volume on five of the rest.
 
 use super::IfcModel;
-use super::body_geometry::{Placement, Point2, body_mesh, element_body};
+use super::body_geometry::{Mesh, Placement, Point2, body_mesh, element_body};
 use super::entities::{IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
 use super::export_content::{
     WALL_BASE_REFUSAL_PROPERTY, WALL_CENTRELINE_BODY_SOURCE, WALL_END_REFUSAL_PROPERTY,
     WALL_LAYER_JOIN_BODY_SOURCE,
 };
-use super::mesh_wall_quantities::{OpeningBox, Triangle, one_piece_volume, oriented};
+use super::mesh_wall_quantities::{Triangle, one_piece_volume, oriented};
+use super::opening_voids::OpeningCutter;
 use super::saved_meshes::{
     BODY_ENDS_SOURCE_PROPERTY, BUILT_WALL_PROPERTIES, SAVED_MESH_BODY_SOURCE,
 };
@@ -104,9 +105,29 @@ impl WallPrism {
         self.start == [-wall.half_length; 2] && self.end == [wall.half_length; 2]
     }
 
-    fn volume(&self, wall: &WallBox) -> f64 {
-        let along = (self.end[0] - self.start[0] + self.end[1] - self.start[1]) / 2.0;
-        along * 2.0 * wall.half_width * (self.heights[1] - self.heights[0])
+    /// The surface of the wall standing there.
+    fn triangles(&self, wall: &WallBox) -> Vec<Triangle> {
+        let half = wall.half_width;
+        let plan = [
+            [self.start[0], -half],
+            [self.end[0], -half],
+            [self.end[1], half],
+            [self.start[1], half],
+        ];
+        let [base, top] = self.heights;
+        let at = |i: usize, up: f64| [plan[i % 4][0], plan[i % 4][1], up];
+        let sides = (0..4).flat_map(|i| {
+            let (a, b) = (at(i, base), at(i + 1, base));
+            let (c, d) = (at(i + 1, top), at(i, top));
+            [(a, b, c), (a, c, d)]
+        });
+        let levels = [
+            (at(0, base), at(2, base), at(1, base)),
+            (at(0, base), at(3, base), at(2, base)),
+            (at(0, top), at(1, top), at(2, top)),
+            (at(0, top), at(2, top), at(3, top)),
+        ];
+        sides.chain(levels).collect()
     }
 }
 
@@ -171,28 +192,6 @@ impl WallBox {
         })
     }
 
-    /// How far `opening` reaches along the wall and above its base.
-    fn reach(&self, opening: &OpeningBox) -> ([f64; 2], [f64; 2]) {
-        let [low, high] = opening.heights;
-        let corners = opening.corners.map(|[x, y]| self.local([x, y, low]));
-        let (from, to) = span(corners.iter().map(|p| p[0]));
-        let base = corners[0][2];
-        ([from, to], [base, base + high - low])
-    }
-
-    /// The volume `opening` takes from the box, through its whole thickness.
-    fn taken(&self, opening: &OpeningBox) -> f64 {
-        self.taken_within(opening, [f64::NEG_INFINITY, f64::INFINITY])
-    }
-
-    /// The volume `opening` takes from the box between two places along the wall.
-    fn taken_within(&self, opening: &OpeningBox, [start, end]: [f64; 2]) -> f64 {
-        let ([from, to], [low, high]) = self.reach(opening);
-        let along = to.min(self.half_length).min(end) - from.max(-self.half_length).max(start);
-        let up = high.min(self.height) - low.max(0.0);
-        along.max(0.0) * up.max(0.0) * 2.0 * self.half_width
-    }
-
     /// A point of the model along the wall, to its left and above its base.
     fn local(&self, p: [f64; 3]) -> [f64; 3] {
         let [x, y, up] = sub(p, self.placement.origin);
@@ -203,6 +202,48 @@ impl WallBox {
         } else {
             [y, -x, up]
         }
+    }
+
+    /// The mesh of `triangles`, given along the wall, in the element's axes.
+    fn mesh(&self, triangles: &[Triangle]) -> Mesh {
+        let mut mesh = Mesh::default();
+        for &(a, b, c) in triangles {
+            let Ok(first) = u32::try_from(mesh.vertices.len()) else {
+                break;
+            };
+            mesh.vertices.extend([a, b, c].map(|[along, left, up]| {
+                let (x, y) = self.plan_point(along, left);
+                [x, y, up]
+            }));
+            mesh.triangles.push([first, first + 1, first + 2]);
+        }
+        mesh
+    }
+
+    /// `body`, given along the wall, less the openings written in it: the one at `index`.
+    fn less_openings(
+        &self,
+        index: usize,
+        openings: &OpeningCutter,
+        body: &[Triangle],
+    ) -> Option<Vec<Triangle>> {
+        self.triangles(&openings.cut(index, self.mesh(body))?)
+    }
+
+    /// The triangles of `mesh`, given in the element's axes, along the wall.
+    fn triangles(&self, mesh: &Mesh) -> Option<Vec<Triangle>> {
+        let at = |i: u32| {
+            let [x, y, up] = *mesh.vertices.get(i as usize)?;
+            Some(if self.along_x {
+                [x, y, up]
+            } else {
+                [y, -x, up]
+            })
+        };
+        mesh.triangles
+            .iter()
+            .map(|&[a, b, c]| Some((at(a)?, at(b)?, at(c)?)))
+            .collect()
     }
 
     /// A plan point, along the wall and to its left, in the element's axes.
@@ -235,26 +276,22 @@ fn span(values: impl Iterator<Item = f64>) -> (f64, f64) {
     })
 }
 
-/// The openings written in a wall.
-#[derive(Debug, Clone, Copy)]
-pub(super) enum Written<'a> {
-    None,
-    /// Every one of them is one of these boxes.
-    Boxes(&'a [OpeningBox]),
-    /// One of them is of another form.
-    Unknown,
+/// The volume the surface `triangles` holds.
+fn volume_of(triangles: &[Triangle]) -> f64 {
+    let doubled: f64 = triangles.iter().map(|&(a, b, c)| dot(a, cross(b, c))).sum();
+    doubled.abs() / 6.0
 }
 
 /// What the saved mesh `primitives` of the one-layer wall at `index` says of the
 /// body it is drawn as (see the module's documentation): none where the mesh cannot
-/// say, or is that body. `openings` are those written in the wall, and
-/// `through_left_out` says that Revit's export of the file's release leaves out a
-/// cut that [`cut_through_end`] finds.
+/// say, or is that body. `openings` cuts what is written in the walls, and is none
+/// where the wall's go once its mesh is its body. `through_left_out` says that Revit's
+/// export of the file's release leaves out a cut that [`cut_through_end`] finds.
 pub(super) fn read(
     model: &IfcModel,
     index: usize,
     primitives: &[Primitive],
-    openings: Written<'_>,
+    openings: Option<&OpeningCutter>,
     through_left_out: bool,
 ) -> Option<WallMesh> {
     let wall = WallBox::of(model, index)?;
@@ -268,90 +305,45 @@ pub(super) fn read(
     if !same(right, -wall.half_width) || !same(left, wall.half_width) {
         return None;
     }
-    // The mesh of a wall an opening is written in is less what that takes, so its
-    // volume can't show a step in the wall's top or base: where the wall is drawn
-    // with one, the mesh's own must be level.
-    let opened = !matches!(openings, Written::None);
+    let openings = openings.filter(|openings| openings.opens(index));
+    let less_openings = |body: &[Triangle]| match openings {
+        Some(openings) => wall.less_openings(index, openings, body),
+        None => Some(body.to_vec()),
+    };
+    // What a wall's openings take is off its mesh, so one drawn with a step in its top
+    // or base stands where its mesh does only if the mesh's own are level.
     let stands = prism(&wall, &triangles)
-        .filter(|found| wall.boxed && (wall.plain || !opened || found.level));
+        .filter(|found| wall.boxed && (wall.plain || openings.is_none() || found.level));
     let drawn = |found: &WallPrism| wall.plain && found.is_box(&wall);
-    if opened && stands.as_ref().is_none_or(drawn) {
-        let Written::Boxes(boxes) = openings else {
-            return None;
-        };
-        let volume = one_piece_volume(&triangles)?;
-        if let Some(found) = &stands {
-            let taken: f64 = boxes.iter().map(|opening| wall.taken(opening)).sum();
-            if same_volume(found.volume(&wall) - taken, volume)
-                || (through_left_out && cut_through_end(&wall, found, &triangles))
-            {
-                return None;
-            }
-        }
-        return boxes
-            .iter()
-            .all(|opening| is_open(&wall, &triangles, opening))
-            .then_some(WallMesh::Other);
-    }
+    let stand = |found: WallPrism| (!drawn(&found)).then_some(WallMesh::Stands(found));
     // Asked once the rest leaves something to say: it costs the most.
     let volume = one_piece_volume(&triangles)?;
-    match stands {
-        // The mesh is less what its openings take, so its volume says nothing.
-        Some(found) if opened => Some(WallMesh::Stands(found)),
-        Some(found) if same_volume(found.volume(&wall), volume) => {
-            (!drawn(&found)).then_some(WallMesh::Stands(found))
+    let mut standing = None;
+    if let Some(found) = stands {
+        let left = less_openings(&found.triangles(&wall)).map(|body| volume_of(&body));
+        if left.is_none_or(|left| same_volume(left, volume)) {
+            return stand(found);
         }
-        Some(found) if through_left_out && cut_through_end(&wall, &found, &triangles) => None,
-        _ => (!drawn_as(model, index, &wall, &triangles, volume)).then_some(WallMesh::Other),
-    }
-}
-
-/// Whether `triangles`, the mesh of `wall`, hold nothing of it where `opening` is
-/// written: neither of its faces has any area there, but for a rim as wide as two
-/// points may lie apart and be one.
-fn is_open(wall: &WallBox, triangles: &[Triangle], opening: &OpeningBox) -> bool {
-    let (along, up) = wall.reach(opening);
-    let half = wall.half_width;
-    let held: f64 = triangles
-        .iter()
-        .filter(|(a, b, c)| {
-            [-half, half]
-                .iter()
-                .any(|&side| [a, b, c].iter().all(|p| same(p[1], side)))
-        })
-        .map(|triangle| area_within(triangle, along, up))
-        .sum();
-    held <= SAME_FEET * 2.0 * (along[1] - along[0] + up[1] - up[0])
-}
-
-/// The area of `triangle`, one on a face of the wall, within a rectangle of that face.
-fn area_within(triangle: &Triangle, along: [f64; 2], up: [f64; 2]) -> f64 {
-    let mut ring: Vec<[f64; 2]> = [triangle.0, triangle.1, triangle.2]
-        .iter()
-        .map(|p| [p[0], p[2]])
-        .collect();
-    for (axis, [low, high]) in [(0, along), (1, up)] {
-        for (at, way) in [(low, 1.0), (high, -1.0)] {
-            let within = |p: &[f64; 2]| (p[axis] - at) * way >= 0.0;
-            let mut cut = Vec::with_capacity(ring.len() + 1);
-            for (p, q) in ring.iter().zip(ring.iter().cycle().skip(1)) {
-                if within(p) {
-                    cut.push(*p);
-                }
-                if within(p) != within(q) {
-                    let share = (at - p[axis]) / (q[axis] - p[axis]);
-                    cut.push([0, 1].map(|i| p[i] + share * (q[i] - p[i])));
-                }
-            }
-            ring = cut;
+        // The body it would have there is not the mesh. It still ends where the mesh does.
+        let through = through_left_out && cut_through_end(&wall, &found, &triangles);
+        standing = openings.is_some().then(|| stand(found)).flatten();
+        if through {
+            return standing;
         }
     }
-    ring.iter()
-        .zip(ring.iter().cycle().skip(1))
-        .map(|(p, q)| p[0] * q[1] - q[0] * p[1])
-        .sum::<f64>()
-        .abs()
-        / 2.0
+    let is_drawn = drawn_triangles(model, index, &wall)
+        .and_then(|body| less_openings(&body))
+        .is_some_and(|body| same_body(&body, &triangles, volume));
+    if is_drawn && !in_pieces(model, index) {
+        return None;
+    }
+    let has_openings =
+        less_openings(&triangles).is_some_and(|mesh| same_body(&mesh, &triangles, volume));
+    if has_openings {
+        Some(WallMesh::Other)
+    } else {
+        standing
+    }
 }
 
 /// How far from each end of a wall of several layers its mesh may end another way than
@@ -372,19 +364,14 @@ const MISSING_SHARE: f64 = 0.01;
 /// away from its ends, by more than its ends can differ (RE-586): by a roof that slopes, or
 /// a wall, floor or beam that runs into it. The mesh is wrong at a corner only, where each
 /// layer of Revit's body ends at its own place, and the drawn body is wrong in its middle, so
-/// the mesh is the nearer one where that is the larger difference. `openings` are those
-/// written in the wall: the mesh must have every one of them already.
+/// the mesh is the nearer one where that is the larger difference. It must have every
+/// opening written in the wall already.
 pub(super) fn cut_in_the_middle(
     model: &IfcModel,
     index: usize,
     primitives: &[Primitive],
-    openings: Written<'_>,
+    openings: &OpeningCutter,
 ) -> bool {
-    let boxes: &[OpeningBox] = match openings {
-        Written::None => &[],
-        Written::Boxes(boxes) => boxes,
-        Written::Unknown => return false,
-    };
     let Some(wall) = WallBox::of(model, index) else {
         return false;
     };
@@ -398,33 +385,24 @@ pub(super) fn cut_in_the_middle(
         let Some(oriented) = oriented(primitive) else {
             return false;
         };
-        triangles.extend(
-            oriented
-                .into_iter()
-                .map(|(a, b, c)| (wall.local(a), wall.local(b), wall.local(c))),
-        );
+        for (a, b, c) in oriented {
+            triangles.push((wall.local(a), wall.local(b), wall.local(c)));
+        }
     }
-    let Some(drawn) = drawn_triangles(model, index, &wall) else {
+    let less_openings = |body: &[Triangle]| wall.less_openings(index, openings, body);
+    let Some(drawn) = drawn_triangles(model, index, &wall).and_then(|body| less_openings(&body))
+    else {
         return false;
     };
     let whole = [f64::NEG_INFINITY, f64::INFINITY];
-    let taken = |along: [f64; 2]| -> f64 {
-        boxes
-            .iter()
-            .map(|opening| wall.taken_within(opening, along))
-            .sum()
-    };
-    let [body, body_middle] =
-        [whole, middle].map(|along| volume_within(&drawn, along) - taken(along));
+    let [body, body_middle] = [whole, middle].map(|along| volume_within(&drawn, along));
     let [mesh, mesh_middle] = [whole, middle].map(|along| volume_within(&triangles, along));
     let missing = body_middle - mesh_middle;
     let at_ends = ((body - body_middle) - (mesh - mesh_middle)).abs();
     missing > MISSING_SHARE * body_middle
         && missing > at_ends
         && one_piece_volume(&triangles).is_some()
-        && boxes
-            .iter()
-            .all(|opening| is_open(&wall, &triangles, opening))
+        && less_openings(&triangles).is_some_and(|left| same_body(&left, &triangles, mesh))
 }
 
 /// The volume, cubic feet, of what the closed surface `triangles` holds between two places
@@ -533,56 +511,30 @@ fn corners(triangles: &[Triangle]) -> impl Iterator<Item = [f64; 3]> + '_ {
     triangles.iter().flat_map(|&(a, b, c)| [a, b, c])
 }
 
-/// Whether the body the wall is drawn as is one piece with the mesh's volume and
-/// its extents.
-fn drawn_as(
-    model: &IfcModel,
-    index: usize,
-    wall: &WallBox,
-    triangles: &[Triangle],
-    volume: f64,
-) -> bool {
-    let Some(entity) = model.entities.get(index) else {
-        return false;
-    };
-    if let IfcEntity::BuildingElement {
+/// Whether the wall at `index` is drawn in several pieces, where Revit's export writes one
+/// mesh.
+fn in_pieces(model: &IfcModel, index: usize) -> bool {
+    matches!(model.entities.get(index), Some(IfcEntity::BuildingElement {
         solid_shape: Some(SolidShape::Compound(pieces)),
         ..
-    } = entity
-    {
-        if pieces.len() > 1 {
-            return false;
-        }
-    }
-    let Some(drawn) = drawn_triangles(model, index, wall) else {
-        return false;
-    };
-    let held: f64 = drawn
-        .iter()
-        .map(|&(a, b, c)| dot(a, cross(b, c)))
-        .sum::<f64>()
-        / 6.0;
-    same_volume(held.abs(), volume)
-        && (0..3).all(|axis| {
-            let (low, high) = span(corners(triangles).map(|p| p[axis]));
-            let (from, to) = span(corners(&drawn).map(|p| p[axis]));
-            same(low, from) && same(high, to)
-        })
+    }) if pieces.len() > 1)
 }
 
-/// The body the wall at `index` is drawn as, in the wall's own axes.
+/// The body the wall at `index` is drawn as, along the wall.
 fn drawn_triangles(model: &IfcModel, index: usize, wall: &WallBox) -> Option<Vec<Triangle>> {
     let entity = model.entities.get(index)?;
     let body = element_body(entity, &model.representation_maps).and_then(body_mesh)?;
-    let at = |i: u32| {
-        body.vertices
-            .get(i as usize)
-            .map(|p| wall.local(wall.placement.apply(*p)))
-    };
-    body.triangles
-        .iter()
-        .map(|&[a, b, c]| Some((at(a)?, at(b)?, at(c)?)))
-        .collect()
+    wall.triangles(&body)
+}
+
+/// Whether `body` has the box of `mesh` and its volume, `volume`.
+fn same_body(body: &[Triangle], mesh: &[Triangle], volume: f64) -> bool {
+    same_volume(volume_of(body), volume)
+        && (0..3).all(|axis| {
+            let (low, high) = span(corners(mesh).map(|p| p[axis]));
+            let (from, to) = span(corners(body).map(|p| p[axis]));
+            same(low, from) && same(high, to)
+        })
 }
 
 /// Where `triangles`, the mesh of `wall` in the wall's own axes, stand it: none

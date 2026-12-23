@@ -28,7 +28,7 @@ So a wall is cut in its middle or it isn't, with nothing between.
 
 A wall of several layers is drawn from its mesh where the mesh lacks over 1 % of the drawn middle's volume, and more than the two differ by at the ends. The drawn body is wrong by at least the first and the mesh by at most the second, so the mesh is the nearer. A wall under one sloping plane has Revit's own body by RE-585 and isn't asked.
 
-With openings in the wall their volume is taken off the drawn body, and the mesh has to have every one of them already (RE-584).
+With openings in the wall they are cut out of the drawn body first, and the mesh has to have every one of them already (RE-584).
 
 A wall too short to have a middle keeps its body.
 
