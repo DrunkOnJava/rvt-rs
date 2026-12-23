@@ -20,7 +20,7 @@ use super::body_geometry::{
 use super::entities::{BrepTriangle, Extrusion, IfcEntity, ProfileDef, SolidShape};
 use super::wall_columns::wall_prisms;
 use crate::vector_math::{cross, dot, sub};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap};
 
 /// How far a solid may reach past the face of the layer it's in, feet: layers' widths may be off
 /// the wall's by as much.
@@ -79,40 +79,24 @@ pub(super) fn of(model: &IfcModel) -> HashMap<usize, BodyStyle> {
     found
 }
 
-/// The one material of a floor or roof that's drawn from its saved mesh, where Revit's export
-/// writes it as a single item, too, whatever its faces name (RE-589). With a layer set it's the
-/// top layer's, on all 10 such bodies of three projects. A roof without one has the material
-/// that covers most of it, on all 12.
+/// The material of the top layer of a floor or roof with a layer set that's drawn from its saved
+/// mesh: Revit's export writes such a one as a single item, too, in that layer's style,
+/// whatever its faces name, on all 10 of three projects (RE-589).
 fn of_one_mesh(model: &IfcModel, index: usize) -> Option<usize> {
-    let entity = model.entities.get(index)?;
     let IfcEntity::BuildingElement {
         ifc_type,
-        material_layer_set_index,
+        material_layer_set_index: Some(set),
         solid_shape: Some(SolidShape::TriangulatedFaceSet { .. }),
         ..
-    } = entity
+    } = model.entities.get(index)?
     else {
         return None;
     };
-    let roof = ifc_type == "IFCROOF";
-    if !roof && ifc_type != "IFCSLAB" {
+    if !matches!(ifc_type.as_str(), "IFCSLAB" | "IFCROOF") {
         return None;
     }
-    if let Some(set) = material_layer_set_index {
-        let layers = &model.material_layer_sets.get(*set)?.layers;
-        return layers.iter().find_map(|layer| layer.material_index);
-    }
-    let runs = model.part_materials.get(&index).filter(|_| roof)?;
-    let mut covered: BTreeMap<usize, f64> = BTreeMap::new();
-    for (run, area) in runs.iter().zip(areas(Some(entity), runs)) {
-        if let Some(material) = run.material_index {
-            *covered.entry(material).or_default() += area;
-        }
-    }
-    let most = covered
-        .into_iter()
-        .max_by(|(a, covers), (b, others)| covers.total_cmp(others).then(b.cmp(a)));
-    most.map(|(material, _)| material)
+    let layers = &model.material_layer_sets.get(*set)?.layers;
+    layers.iter().find_map(|layer| layer.material_index)
 }
 
 /// The materials each building element is made of, by its index in `entities`: none in a set
@@ -173,7 +157,8 @@ fn materials(model: &IfcModel) -> Vec<(usize, BTreeSet<Option<usize>>)> {
 ///
 /// That's Revit's own on 20,682 of 20,740 bodies of five projects (RE-589). An element whose
 /// materials aren't known, or are the unnamed one alone, keeps what its faces name. That's right
-/// on all 384 bodies of the first kind.
+/// on all 384 bodies of the first kind. So does a roof: a membrane is on a face of it but has no
+/// thickness, and isn't among its materials for that.
 pub(super) fn settle(model: &mut IfcModel) {
     let own: HashMap<usize, BTreeSet<Option<usize>>> = materials(model).into_iter().collect();
     // As the glTF writer draws it: an alpha below 1 in f32, so that a transparency of 2.35e-38
@@ -196,6 +181,11 @@ pub(super) fn settle(model: &mut IfcModel) {
         .map(|(index, _)| index)
         .collect();
     for (index, runs) in &mut model.part_materials {
+        let roof = matches!(model.entities.get(*index),
+            Some(IfcEntity::BuildingElement { ifc_type, .. }) if ifc_type == "IFCROOF");
+        if roof {
+            continue;
+        }
         let own: BTreeSet<usize> = own
             .get(index)
             .into_iter()
