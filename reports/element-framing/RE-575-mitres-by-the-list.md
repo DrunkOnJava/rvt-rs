@@ -43,7 +43,7 @@ Walls with Revit's body, by box and by volume, on local exports:
 
 No wall loses it. In the two housing models four more walls get closer to Revit's body: 1346777, whose top steps under a floor, and 1674637, 1675166 and 1675194, which have something else wrong with them as well. In the others nothing moves. Over the BIM4LCA models' two buildings 1,023 of 1,183 different walls have Revit's body in every version they're in, where 1,011 had.
 
-MITREMEASURE
+[Measure run 51381101402](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51381101402) measured this on top of RE-572. Compared with RE-572's own run, the four housing models are the only exports of 127 that move. No property or quantity differs from Revit's that didn't before, `ifcopenshell.validate` has no finding on 306 checks, and the same-project gates pass.
 
 ## 4. What is left
 
