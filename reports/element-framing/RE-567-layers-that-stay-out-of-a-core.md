@@ -4,7 +4,7 @@
 **Issues:** #1194, #408 (walls); follows RE-73 (T joints), RE-223 (a type's core) and RE-559 (two layers of one function)
 **Artefacts:** Autodesk's `rac_advanced` (2026) and `rac_basic` (2024), the BIM4LCA office and housing in their eight versions, and Snowdon Towers Architectural (2024). The exports of Autodesk's samples and Snowdon Towers are local only
 **Probe:** `probes/examples/probe_re521_layer_corners.rs`. **Scorer:** `tools/re/wall_layer_corners_vs_ifc.py`, its row "meets another wall's middle"
-**Status:** Positive. TEESTATUS
+**Status:** Positive. 43 more T-joint ends of the timber office have Revit's layers in both of its versions, 38 more of its walls have Revit's body, and nothing else changes on thirteen local files.
 
 ## 1. A sliver at 43 ends
 
@@ -34,7 +34,7 @@ A layer outside its own wall's core passes the other wall's layers only as far a
 
 The timber office's 43 are the same 43 ends in both of its versions, and no other end changes. So the rule rests on one building. On the other files its two readings are the same: over all eleven, 137 different ends have a wall of such a layer stop at one that's all core, and nothing says otherwise.
 
-TEEWALLS
+Whole walls by box and volume, with this rule alone, on thirteen local files: the timber office goes from 496 to 534 of 611 as built and from 479 to 517 of 586 at permit. They're the same 38 walls. No other file changes and no wall is lost.
 
 ## 3. What is left at T joints
 

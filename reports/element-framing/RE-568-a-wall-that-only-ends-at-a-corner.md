@@ -4,7 +4,7 @@
 **Issues:** #1194, #408 (walls); follows RE-521 (corners of two layered walls) and RE-565 (joints of three)
 **Artefacts:** the same as in RE-567. The exports of Autodesk's samples and Snowdon Towers are local only
 **Probe:** `probes/examples/probe_re521_layer_corners.rs`. **Scorer:** `tools/re/wall_layer_corners_vs_ifc.py`
-**Status:** Positive. CORNERSTATUS
+**Status:** Positive. The rule for a corner of two walls is right on 35 of the 36 ends it now reaches, and 31 different walls more have Revit's body.
 
 ## 1. Three lines at one point, two walls in the joint
 
@@ -18,7 +18,18 @@ Where an end's own join is a corner of two walls at its height (RE-521), another
 
 Over eleven files 36 different ends are like that, at eleven places of three projects. The rule for a corner of two is Revit's end in every layer on 35 of them. The other, 736143 of Snowdon Towers, is plain in Revit's body.
 
-CORNERWALLS
+Whole walls by box and volume, with this rule alone, on thirteen local files:
+
+| Walls with Revit's body | walls | before | now |
+|---|---:|---:|---:|
+| Snowdon Towers | 1,078 | 745 | 766 |
+| BIM4LCA office, timber, as built | 611 | 534 | 540 |
+| BIM4LCA office, timber, at permit | 586 | 517 | 523 |
+| BIM4LCA office, concrete, at permit | 589 | 538 | 540 |
+| BIM4LCA housing, timber, as built | 367 | 311 | 313 |
+| BIM4LCA housing, timber, at permit | 355 | 313 | 315 |
+
+The other seven don't change. Counted once each that's 31 walls, and none is lost. One gets further from Revit's: 697710 of Snowdon Towers has 8.4 ft³ too much instead of 4.8, of 3,179. Its end at such a corner is right now, and what it lacked there no longer hides what it has too much elsewhere.
 
 ## 3. What is left
 
