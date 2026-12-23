@@ -4617,7 +4617,9 @@ impl StepWriter<'_> {
             // `Width` stays out: Revit's is the thickness of the wall the
             // door stands in, and the outline here is 0.2 mm wider than that
             // on two of the four openings read on the BIM4LCA office.
-            if wall_widths.contains_key(host) {
+            // RE-572: on one cut from a solid Revit writes the family's own width,
+            // height, area and volume, and no depth. They aren't read.
+            if wall_widths.contains_key(host) && !model.opening_solids.contains_key(&index) {
                 let extent = |axis: fn(&(f64, f64)) -> f64| {
                     let low = outline_feet.iter().map(axis).fold(f64::INFINITY, f64::min);
                     let high = outline_feet

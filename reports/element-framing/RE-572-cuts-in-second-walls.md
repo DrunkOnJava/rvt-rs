@@ -31,6 +31,7 @@ Every step of a door or window in a wall it doesn't stand in, in three buildings
 ## 3. What rvt-rs writes
 
 - **The opening of a door or window whose step has the flag,** wherever it reaches the wall: its own opening again where the walls cross or its family cuts a solid, and else 10 ft deep. The solid is written as Revit writes it.
+- **The quantities** `Height` and `Depth` go on an opening 10 ft deep or cut by an outline, as before. On one cut from a solid Revit writes the family's own width, height, area and volume. Those aren't read, so such an opening has none.
 - **The direction of the door's own wall** comes from the wall. Before, it was the longer side of the opening, which a deep solid gets wrong.
 - **A wall of one layer with nothing in it but such openings** is still drawn from its saved mesh on Revit 2023 to 2027. The mesh has every cut, also those that rvt-rs can't write, and then the openings are left out (`door_or_window_in_a_wall_drawn_from_its_mesh`).
 
