@@ -532,6 +532,73 @@ fn convex_pieces(plan: &[Point2]) -> Option<Vec<Ring>> {
         .then_some(pieces)
 }
 
+/// The most corners a wall's plan is cut into strips with.
+const STRIP_CORNERS_MAX: usize = 256;
+
+/// The convex pieces a wall's plan is made of: strips along the wall where every edge runs along
+/// or across its longest one, as with layers that end one by one, and otherwise
+/// [`convex_pieces`]. Those can cut such a plan slantwise from end to end, and what a joined
+/// column takes out of a wall is only read where the edges run along and across it (RE-565).
+fn wall_pieces(plan: &[Point2]) -> Option<Vec<Ring>> {
+    strips(plan).or_else(|| convex_pieces(plan))
+}
+
+/// The rectangles between the lines that `plan` has along its longest edge. `None` where an
+/// edge runs any other way than along or across that one, or they don't make up the plan.
+fn strips(plan: &[Point2]) -> Option<Vec<Ring>> {
+    let n = plan.len();
+    if is_convex(plan) || n > STRIP_CORNERS_MAX {
+        return None;
+    }
+    let edge = |i: usize| {
+        let (a, b) = (plan[i], plan[(i + 1) % n]);
+        (b.0 - a.0, b.1 - a.1)
+    };
+    let (dx, dy) = (0..n)
+        .map(edge)
+        .max_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)))?;
+    let length = dx.hypot(dy);
+    if !(length.is_finite() && length > JOIN_TOLERANCE_FEET) {
+        return None;
+    }
+    let (ux, uy) = (dx / length, dy / length);
+    // Along that edge, and across it to its left.
+    let turned = |(x, y): Point2| (x * ux + y * uy, y * ux - x * uy);
+    let square = (0..n).map(edge).map(turned).all(|(along, across)| {
+        along.abs() <= JOIN_TOLERANCE_FEET || across.abs() <= JOIN_TOLERANCE_FEET
+    });
+    if !square {
+        return None;
+    }
+    let ring: Vec<Point2> = plan.iter().copied().map(turned).collect();
+    let mut lines: Vec<f64> = ring.iter().map(|p| p.1).collect();
+    lines.sort_by(f64::total_cmp);
+    lines.dedup_by(|a, b| *a - *b <= JOIN_TOLERANCE_FEET);
+    let back = |along: f64, across: f64| (along * ux - across * uy, along * uy + across * ux);
+    let mut out: Vec<Ring> = Vec::new();
+    for pair in lines.windows(2) {
+        let middle = (pair[0] + pair[1]) / 2.0;
+        let mut ends: Vec<f64> = (0..n)
+            .map(|i| (ring[i], ring[(i + 1) % n]))
+            .filter(|(a, b)| (a.1 < middle) != (b.1 < middle))
+            .map(|(a, b)| (a.0 + b.0) / 2.0)
+            .collect();
+        ends.sort_by(f64::total_cmp);
+        out.extend(ends.chunks_exact(2).map(|run| {
+            vec![
+                back(run[0], pair[0]),
+                back(run[1], pair[0]),
+                back(run[1], pair[1]),
+                back(run[0], pair[1]),
+            ]
+        }));
+    }
+    let whole = area(plan);
+    let drawn: f64 = out.iter().map(|piece| area(piece)).sum();
+    let tolerance = TRIANGULATION_TOLERANCE_SQUARE_FEET + 1e-9 * whole;
+    ((drawn - whole).abs() <= tolerance).then(|| join_pieces(out))
+}
+
 /// The elements a wall's top is stepped at, by underside, lowest first.
 type Levels<'a> = Vec<(f64, Vec<&'a Cutter>)>;
 
@@ -553,7 +620,7 @@ struct Stepped {
 /// inside other walls ([`embedded`]).
 fn steps(wall: &Wall, levels: &[(f64, Vec<&Cutter>)], neighbours: &[&Wall]) -> Option<Stepped> {
     let alone = levels.len() == 1 && levels[0].1.len() == 1;
-    let base = convex_pieces(&wall.plan)?;
+    let base = wall_pieces(&wall.plan)?;
     let mut pieces = base.clone();
     let mut out = Vec::with_capacity(levels.len());
     let mut stub = false;
@@ -1347,7 +1414,7 @@ fn covered_pieces(cutter: &Cutter, wall: &Wall) -> Option<Vec<Ring>> {
     if cut > COVER_TOLERANCE_SQUARE_FEET {
         return None;
     }
-    let base = convex_pieces(&wall.plan)?;
+    let base = wall_pieces(&wall.plan)?;
     let mut inside: Vec<Ring> = Vec::new();
     for triangle in &cutter.outline {
         if overlap(wall, triangle) <= PIECE_ROUNDING_SQUARE_FEET {
