@@ -149,6 +149,12 @@ struct Args {
     /// writes none and the run says so.
     #[arg(long, conflicts_with = "placeholder")]
     site: bool,
+    /// Write each site element's saved model lines as an IFC `FootPrint`
+    /// representation (one `IfcGeometricSet` of `IfcIndexedPolyCurve` lines
+    /// and arcs, with an `IfcCurveStyle` for their colour), as Revit's own
+    /// export does. Off by default, and implies `--saved-meshes` (#2424).
+    #[arg(long, conflicts_with_all = ["placeholder", "no_saved_meshes"])]
+    site_lines: bool,
     /// Leave out the base quantities (the `Qto_` sets: lengths, areas and
     /// widths), as Revit's exporter does when its export setup's "Export
     /// base quantities" is off. Revit's built-in IFC4 setups turn it on, and
@@ -445,7 +451,7 @@ fn export_options(args: &Args) -> ExportOptions {
     };
     let saved_meshes = if args.no_saved_meshes {
         SavedMeshChoice::Off
-    } else if args.saved_meshes {
+    } else if args.saved_meshes || args.site_lines {
         SavedMeshChoice::All
     } else {
         SavedMeshChoice::Default
@@ -463,6 +469,7 @@ fn export_options(args: &Args) -> ExportOptions {
         .with_revit_property_sets(args.revit_property_sets)
         .with_revit_set_placement(args.revit_set_placement)
         .with_site(args.site)
+        .with_site_lines(args.site_lines)
         .with_no_base_quantities(args.no_base_quantities)
         .with_phase(args.phase.clone())
         .with_element_provenance(args.element_provenance)

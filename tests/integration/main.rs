@@ -219,6 +219,8 @@ mod schema_registry_catalogs;
 mod segment_length;
 #[path = "../serial_number.rs"]
 mod serial_number;
+#[path = "../site_footprints.rs"]
+mod site_footprints;
 #[path = "../site_location.rs"]
 mod site_location;
 #[path = "../site_objects.rs"]

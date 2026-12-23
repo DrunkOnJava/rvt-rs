@@ -374,5 +374,6 @@ pub fn build_ifc_model(inputs: &[ElementInput<'_>], options: BuilderOptions) -> 
         ramp_flight_widths: Default::default(),
         part_materials: Default::default(),
         site_reference: None,
+        site_footprints: Default::default(),
     }
 }
