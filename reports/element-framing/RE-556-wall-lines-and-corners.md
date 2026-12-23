@@ -155,7 +155,7 @@ What the open projects show:
 - **Openings that aren't boxes.** About 21 walls of the concrete housing are wrong only because a window's or door's opening has a sloped sill or a step, and rvt-rs cuts its box.
 - **Corners of three layered walls whose step leaves none out,** and mitres of walls with different layers.
 - **Other corners whose list names a curtain wall.** rvt-rs reads none of them yet. Passing the curtain wall over is right on most, not all.
-- **Walls joined to a roof or cut by an element that isn't a wall** keep the end they had at a mitre (RE-322).
+- **Walls joined to a roof or cut by an element that isn't a wall** keep the end they had at a mitre (RE-322). (Not since RE-575.)
 
 ## Reproduce
 

@@ -1185,8 +1185,9 @@ fn attach_impl(
         .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
         .unwrap_or_default();
     // RE-554: the one-layer walls that hold curtain walls alone and lack the opening of
-    // one of them. Their mesh has every cut, so where it becomes the wall's body the
-    // openings written for the others go.
+    // one of them, and those that only doors and windows of other walls cut (RE-572).
+    // Their mesh has every cut, so where it becomes the wall's body the openings written
+    // for the others go.
     let cuts_left_out = rf.walls_with_cuts_left_out().unwrap_or_default();
     let mut openings_in_mesh: BTreeSet<usize> = BTreeSet::new();
     let through_left_out = THROUGH_CUT_LEFT_OUT_REVIT_VERSIONS.contains(&release);
@@ -1830,23 +1831,37 @@ fn leave_openings_to_mesh(model: &mut IfcModel, walls: &BTreeSet<usize>) {
             )
         })
         .collect();
-    let mut left = 0;
+    let curtains: BTreeSet<usize> = model
+        .entities
+        .iter()
+        .enumerate()
+        .filter(|(_, entity)| {
+            matches!(entity, IfcEntity::BuildingElement { ifc_type, .. }
+                if ifc_type == "IFCCURTAINWALL")
+        })
+        .map(|(index, _)| index)
+        .collect();
     for entity in &mut model.entities {
         if let IfcEntity::WallCutOpening {
-            host, outline_feet, ..
+            host,
+            outline_feet,
+            reference_from,
+            ..
         } = entity
         {
             if drawn.contains(host) && !outline_feet.is_empty() {
                 outline_feet.clear();
-                left += 1;
+                let why = if curtains.contains(reference_from) {
+                    super::wall_cut_openings::reason::CURTAIN_MESH
+                } else {
+                    super::wall_cut_openings::reason::FILLER_MESH
+                };
+                *model
+                    .wall_cut_openings_left_out
+                    .entry(why.to_string())
+                    .or_insert(0) += 1;
             }
         }
-    }
-    if left > 0 {
-        *model
-            .wall_cut_openings_left_out
-            .entry(super::wall_cut_openings::reason::CURTAIN_MESH.to_string())
-            .or_insert(0) += left;
     }
 }
 

@@ -1619,14 +1619,8 @@ pub enum CornerEnd {
 ///   layered wall, Revit's layers nest and a rule for the outermost does not
 ///   give the others (RE-322 section 5).
 ///
-/// A mitre (`m_wallJoinType` 1) of two walls whose lines end at
-/// one point at right angles ends each on the line through the outer corner,
-/// where the outer faces meet, and the inner corner, where the inner faces
-/// meet: half the other wall's thickness past the line's end along the outer
-/// edge, and as much short of it along the inner. Every layer of a wall ends on
-/// that line. It's read where both walls have one layer, or the same layers from the
-/// outer corner to the inner. A wall of the join whose line ends beside the joint is
-/// passed over.
+/// A mitre (`m_wallJoinType` 1) is read by `mitred_end` (RE-575): the first two walls of the list
+/// that stand at a height make it, and a later one stops flat against them.
 pub fn corner_joins(
     walls: &[WallLine],
     native: &BTreeMap<u32, NativeEnds>,
@@ -1637,11 +1631,16 @@ pub fn corner_joins(
     for wall in walls {
         let Some(ends) = native
             .get(&wall.element_id)
-            .filter(|ends| !ends.other_cutters && !ends.edited_profile)
+            .filter(|ends| !ends.edited_profile)
         else {
             continue;
         };
-        let cuts = [0, 1].map(|slot| corner_end(wall, slot, ends, &by_id));
+        // A floor that cuts a layered wall leaves its mitres as they are (RE-575).
+        let layered = wall.layers.len() > 1;
+        let cuts = [0, 1].map(|slot| {
+            let read = !ends.other_cutters || (layered && ends.join_types[slot] == Some(1));
+            read.then(|| corner_end(wall, slot, ends, &by_id)).flatten()
+        });
         if cuts.iter().any(Option::is_some) {
             out.insert(wall.element_id, cuts);
         }
@@ -1655,11 +1654,11 @@ fn corner_end(
     ends: &NativeEnds,
     by_id: &BTreeMap<u32, &WallLine>,
 ) -> Option<CornerEnd> {
-    let mitred = match ends.join_types[slot] {
-        Some(0) => false,
-        Some(1) => true,
+    match ends.join_types[slot] {
+        Some(0) => {}
+        Some(1) => return mitred_end(wall, slot, ends, by_id),
         _ => return None,
-    };
+    }
     if wall.layers.is_empty() {
         return None;
     }
@@ -1747,25 +1746,6 @@ fn corner_end(
         });
     }
     let itself = itself?;
-    if mitred {
-        // A wall that ends beside the joint takes no part in it, but for a layered one that
-        // is joined before the two.
-        let pair = corner
-            .iter()
-            .rposition(|member| member.on_line)
-            .unwrap_or_default();
-        if corner[..pair]
-            .iter()
-            .any(|member| !member.on_line && member.layered)
-        {
-            return None;
-        }
-        let mut others = corner
-            .iter()
-            .filter(|member| member.on_line && member.meets != Meets::Itself);
-        let other = others.next().filter(|_| others.next().is_none())?;
-        return mitre_end(wall, into, other, by_id.get(&other.id)?);
-    }
     if corner.len() < 3 || !corner.iter().any(|member| member.meets == Meets::Across) {
         return None;
     }
@@ -1848,22 +1828,197 @@ fn corner_end(
     })
 }
 
-/// The mitre `wall` makes with `other` at one end, when both walls have one
-/// layer or the same layers from the corner's outside in, and the same base and
-/// top, `other` runs away at a right angle from
-/// the point `wall`'s line ends at, and its own line ends there too.
+/// How much of a wall's height may stand above or below the wall it makes a mitre with, feet. The
+/// one such wall measured goes 0.54 ft further up and keeps the mitre there (RE-575).
+const MITRE_BEYOND_FEET: f64 = 0.6;
+
+/// The end `slot` of `wall` where its join is a mitre (RE-322, RE-575).
+///
+/// Of the walls that stand at a height the first two in the join's list make the mitre, and one
+/// listed after them ends flat at the near face of the one it runs into. The end is read between
+/// each two heights at which a wall starts or ends, and only where it's the same at all of them. A
+/// wall of the list that has no line could stand at any height, so where one comes before the two
+/// are found the end is left alone.
+///
+/// A wall of one layer has the ends of its saved mesh where it's drawn as a box (RE-520), slanted
+/// ones too, and a mitre here takes that away from its other end. So it's read only between two
+/// walls as high as each other whose lines end at one point (RE-322).
+fn mitred_end(
+    wall: &WallLine,
+    slot: usize,
+    ends: &NativeEnds,
+    by_id: &BTreeMap<u32, &WallLine>,
+) -> Option<CornerEnd> {
+    let members = ends.members[slot].as_ref()?;
+    let itself = (wall.element_id, u32::try_from(slot).ok()?);
+    if !members.contains(&itself) {
+        return None;
+    }
+    let (point, far) = if slot == 0 {
+        (wall.start, wall.end)
+    } else {
+        (wall.end, wall.start)
+    };
+    let into = unit_vector(point, far)?;
+    let mut heights = vec![wall.base_feet, wall.top_feet];
+    for line in members.iter().filter_map(|(id, _)| by_id.get(id)) {
+        let within = |height: &f64| *height > wall.base_feet && *height < wall.top_feet;
+        heights.extend([line.base_feet, line.top_feet].into_iter().filter(within));
+    }
+    heights.sort_by(f64::total_cmp);
+    let mut found: Option<CornerEnd> = None;
+    let mut alone = 0.0;
+    for stretch in heights.windows(2) {
+        let height = stretch[1] - stretch[0];
+        if height <= LAYER_JOIN_HEIGHT_EPS_FEET {
+            continue;
+        }
+        let middle = (stretch[0] + stretch[1]) / 2.0;
+        let mut pair: Vec<(u32, u32)> = Vec::new();
+        for &(id, end) in members {
+            let line = by_id.get(&id);
+            if line.is_some_and(|line| line.base_feet > middle || line.top_feet < middle) {
+                continue;
+            }
+            pair.push((id, end));
+            if pair.len() == 2 {
+                break;
+            }
+        }
+        let others: Vec<(u32, u32)> = pair
+            .iter()
+            .copied()
+            .filter(|(id, _)| *id != wall.element_id)
+            .collect();
+        if others.is_empty() {
+            alone += height;
+            continue;
+        }
+        let end = match others[..] {
+            [(id, joined)] if pair.len() == 2 => {
+                let line = by_id.get(&id)?;
+                mitre_end(
+                    wall,
+                    into,
+                    &mitre_partner(wall, line, joined, point, into)?,
+                    line,
+                )?
+            }
+            [first, second] => stops_at_mitre(wall, [first, second], point, into, by_id)?,
+            _ => return None,
+        };
+        match &found {
+            Some(held) if !same_end(held, &end) => return None,
+            Some(_) => {}
+            None => found = Some(end),
+        }
+    }
+    found.filter(|_| alone <= MITRE_BEYOND_FEET)
+}
+
+/// The plan unit vector from `from` to `to`.
+fn unit_vector(from: [f64; 2], to: [f64; 2]) -> Option<[f64; 2]> {
+    let run = (to[0] - from[0]).hypot(to[1] - from[1]);
+    (run.is_finite() && run > 1e-9).then(|| [(to[0] - from[0]) / run, (to[1] - from[1]) / run])
+}
+
+/// `line` as `wall`, which ends at `point` and runs along `into`, meets it at a mitre with its end
+/// `joined`. `None` where it isn't square to `wall` or straight on, or its end is too far off.
+fn mitre_partner(
+    wall: &WallLine,
+    line: &WallLine,
+    joined: u32,
+    point: [f64; 2],
+    into: [f64; 2],
+) -> Option<CornerMember> {
+    let (joint, beyond) = match joined {
+        0 => (line.start, line.end),
+        1 => (line.end, line.start),
+        _ => return None,
+    };
+    let away = unit_vector(joint, beyond)?;
+    let cosine = into[0] * away[0] + into[1] * away[1];
+    let meets = if cosine.abs() <= PERPENDICULAR_EPS {
+        Meets::Across
+    } else if cosine < -(1.0 - COLLINEAR_EPS) {
+        Meets::Along
+    } else {
+        return None;
+    };
+    let offset = [joint[0] - point[0], joint[1] - point[1]];
+    let x = -(offset[0] * into[0] + offset[1] * into[1]);
+    let y = -offset[0] * into[1] + offset[1] * into[0];
+    (x.hypot(y) <= wall.thickness_feet + line.thickness_feet).then_some(CornerMember {
+        id: line.element_id,
+        meets,
+        away,
+        x,
+        y,
+        on_line: x.abs() <= CORNER_AGREE_FEET && y.abs() <= CORNER_AGREE_FEET,
+        thickness_feet: line.thickness_feet,
+        layered: line.layers.len() > 1,
+    })
+}
+
+/// Where `wall` ends at a mitre that two other walls make: flat at the near face of the one square
+/// to it.
+fn stops_at_mitre(
+    wall: &WallLine,
+    pair: [(u32, u32); 2],
+    point: [f64; 2],
+    into: [f64; 2],
+    by_id: &BTreeMap<u32, &WallLine>,
+) -> Option<CornerEnd> {
+    if wall.layers.len() < 2 {
+        return None;
+    }
+    let [first, second] = pair.map(|(id, joined)| {
+        let line = by_id.get(&id)?;
+        mitre_partner(wall, line, joined, point, into)
+    });
+    let across = match (first?, second?) {
+        (across, other) | (other, across)
+            if across.meets == Meets::Across && other.meets == Meets::Along =>
+        {
+            across
+        }
+        _ => return None,
+    };
+    Some(CornerEnd::Reach {
+        reach_feet: across.x - across.thickness_feet / 2.0,
+        partner: Some((across.id, false)),
+    })
+}
+
+/// Whether two ends of a wall are the same.
+fn same_end(first: &CornerEnd, second: &CornerEnd) -> bool {
+    match (first, second) {
+        (CornerEnd::Reach { reach_feet: a, .. }, CornerEnd::Reach { reach_feet: b, .. }) => {
+            (a - b).abs() <= CORNER_AGREE_FEET
+        }
+        (CornerEnd::Mitre(a), CornerEnd::Mitre(b)) => {
+            a.len() == b.len()
+                && a.iter().zip(b).all(|(a, b)| {
+                    a.iter()
+                        .zip(b)
+                        .all(|(a, b)| (a - b).abs() <= CORNER_AGREE_FEET)
+                })
+        }
+        _ => false,
+    }
+}
+
+/// The mitre `wall` makes with `other`, square to it: every layer ends on the line through the outer
+/// corner, where the two walls' outer faces meet, and the inner one, where the inner faces do. It
+/// goes through the point where the two centrelines cross, also where neither ends there (RE-575).
+/// Read where both walls have one layer, or the same layers from the outer corner to the inner.
 fn mitre_end(
     wall: &WallLine,
     into: [f64; 2],
     other: &CornerMember,
     line: &WallLine,
 ) -> Option<CornerEnd> {
-    if other.meets != Meets::Across
-        || other.x.abs() > CORNER_AGREE_FEET
-        || other.y.abs() > CORNER_AGREE_FEET
-        || (wall.base_feet - line.base_feet).abs() > LAYER_JOIN_HEIGHT_EPS_FEET
-        || (wall.top_feet - line.top_feet).abs() > LAYER_JOIN_HEIGHT_EPS_FEET
-    {
+    if other.meets != Meets::Across || wall.layers.is_empty() {
         return None;
     }
     let half = other.thickness_feet / 2.0;
@@ -1874,7 +2029,10 @@ fn mitre_end(
     // The outer corner is on the side the other wall runs away from.
     let outward = if towards > 0.0 { -1.0 } else { 1.0 };
     if wall.layers.len() == 1 && line.layers.len() == 1 {
-        return Some(CornerEnd::Mitre(vec![[outward * half, -outward * half]]));
+        let level = |a: f64, b: f64| (a - b).abs() <= LAYER_JOIN_HEIGHT_EPS_FEET;
+        let alike = level(wall.base_feet, line.base_feet) && level(wall.top_feet, line.top_feet);
+        return (alike && other.on_line)
+            .then(|| CornerEnd::Mitre(vec![[outward * half, -outward * half]]));
     }
     let own_faces_out = towards < 0.0;
     let theirs_faces_out = line.exterior[0] * into[0] + line.exterior[1] * into[1] < 0.0;
@@ -1902,7 +2060,7 @@ fn mitre_end(
         .map(|(width, _)| {
             let outer = at;
             at -= width;
-            [outward * outer, outward * at]
+            [other.x + outward * outer, other.x + outward * at]
         })
         .collect();
     Some(CornerEnd::Mitre(edges))

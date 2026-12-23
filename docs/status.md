@@ -1582,6 +1582,21 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
+join. Of the walls that stand at a height the first two make the mitre, through the point where their
+centrelines cross, and a later one stops flat against them. That's Revit's on all 80 mitred ends of
+layered walls in the BIM4LCA housing, the one project here where it changes a wall. There 13
+more walls have Revit's body in timber and two in concrete, and over the BIM4LCA models' two
+buildings 1,023 of 1,183 different walls have it in every version they're in, where 1,011 had. No
+wall loses it (`reports/element-framing/RE-575-mitres-by-the-list.md`).
+
+**RE-572 (2026-12-23)** writes the opening a door or window makes in a second wall that it cuts.
+The step in that wall's record has a flag, `m_bCutSomething`, and where it's set Revit's export has
+the opening, whatever the heights of the two walls. rvt-rs refused those. On Snowdon Towers (local
+export) 779 of 1,078 walls have Revit's body, where 766 had, and over the BIM4LCA models' two
+buildings 1,011 of 1,183 different walls have it in every version they're in, where 1,008 had. No
+wall loses it (`reports/element-framing/RE-572-cuts-in-second-walls.md`).
+
 **RE-569 (2026-12-23)** finds that the number of layers of a wall's type says which quantities
 Revit's export writes on it. A wall of one layer that has its side areas has a footprint area too,
 however short it is. On the reference models 1,194 of Revit's 1,442 footprint areas are equal, where

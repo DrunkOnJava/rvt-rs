@@ -11,17 +11,28 @@ use crate::native_symbol_cuts::CutSolid;
 use std::collections::BTreeMap;
 
 /// Gives the opening of each door and window of `model` the one of `solids`, by ElementId and
-/// in the model's frame, that its family cuts.
+/// in the model's frame, that its family cuts. An opening it cuts in a second wall is the same
+/// solid (RE-572), in that wall's frame.
 pub(super) fn attach(model: &mut IfcModel, solids: &BTreeMap<u32, CutSolid>) {
     let mut found = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
+        let (tag, placed) = match entity {
+            IfcEntity::BuildingElement {
+                type_guid: Some(tag),
+                host_element_index: Some(_),
+                ..
+            } => (tag, entity),
+            IfcEntity::WallCutOpening { host, tag, .. } => match model.entities.get(*host) {
+                Some(wall) => (tag, wall),
+                None => continue,
+            },
+            _ => continue,
+        };
         let IfcEntity::BuildingElement {
-            type_guid: Some(tag),
             location_feet: Some(location),
             rotation_radians,
-            host_element_index: Some(_),
             ..
-        } = entity
+        } = placed
         else {
             continue;
         };
