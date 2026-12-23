@@ -528,9 +528,14 @@ def main(argv):
         if (key, pset, prop) in their_cache:
             cache_defects[(pset, prop, "types" if key.startswith("type:") else "curtain members")] += 1
             continue
-        if (key, pset, prop) in hosted_cache and not same(ours.get((key, pset, prop), "missing"), value):
-            cache_defects[(pset, prop, "types" if key.startswith("type:") else "elements after the first of a type")] += 1
-            continue
+        if (key, pset, prop) in hosted_cache:
+            # An element's counts only where rvt-rs writes the host's value, true: one it
+            # leaves out is missing, and one it has as false is equal.
+            on_type = key.startswith("type:")
+            mine = ours.get((key, pset, prop), "missing")
+            if (on_type and mine == "missing") or (not on_type and mine != "missing" and mine[1] is True):
+                cache_defects[(pset, prop, "types" if on_type else "elements after the first of a type")] += 1
+                continue
         if pset.startswith("quantities:"):
             as_quantities += 1
             continue
