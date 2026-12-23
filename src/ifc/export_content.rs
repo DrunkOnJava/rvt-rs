@@ -5747,7 +5747,7 @@ pub const SAVED_MESH_PARTIAL_PREFIX: &str = "partial: ";
 pub const SAVED_MESH_NOT_CANDIDATE_PREFIX: &str = "not_a_candidate: ";
 
 /// The start of the [`SAVED_MESH_REFUSAL_PROPERTY`] of a box body that no pass
-/// offered a saved mesh (#1645): followed by `release_outside_2023_to_2027` (the
+/// offered a saved mesh (#1645): followed by `release_outside_2015_to_2027` (the
 /// release's saved graphics are not read), `release_not_read` (the file's
 /// release could not be read), `saved_meshes_off` (the caller turned the pass
 /// off) or `pass_failed` (the pass stopped on an error, which the export notes
