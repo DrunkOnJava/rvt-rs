@@ -12,8 +12,9 @@ It prints, for each class and for each way the saved mesh closes, how many of th
 their ends, faces and heights where Revit has them, from the mesh and from the body; then how far
 apart in plan the mesh and the body are (within 0.001 ft, within 5 cm, over 5 cm) and, in each band,
 which of the two is Revit's; and how many of the closed meshes hold Revit's volume (1 in 10,000).
-For a beam whose mesh isn't closed fine it says whether that mesh is the whole beam (RE-581), and
-what it lacks where it isn't.
+For a beam drawn along its line it says what its mesh lacks to be the whole beam (RE-581), which
+decides where the mesh isn't closed fine, and the least share of its section or a side that a mesh
+closed fine covers: that one is whole, so it says how the measure does on whole beams.
 "Revit's is the body" over 5 cm counts the elements a rule that takes the mesh would make worse
 against Revit's export. Counts only, unless `--list` names the elements, which then needs a model
 whose ElementIds may be shown.
@@ -114,7 +115,7 @@ def slope(points):
 
 
 def lacks(row):
-    """What an open mesh lacks to be the whole beam, by the numbers the probe read; None where it read none."""
+    """What a mesh lacks to be the whole beam, by the numbers the probe read; None where it read none."""
     if row.get("ends", "-") == "-":
         return None
     least = min(float(v) for v in row["ends"].split(","))
@@ -149,6 +150,7 @@ def main():
     volumes = collections.defaultdict(collections.Counter)
     held_back = collections.defaultdict(collections.Counter)
     whole = collections.Counter()
+    covers = collections.defaultdict(list)
     listed = []
     unpaired = collections.Counter()
     for tag, row in rows.items():
@@ -182,6 +184,8 @@ def main():
         if (lack := lacks(row)) is not None:
             where = " and ".join(f"{name}'s ends {word(far[name][0])}" for name in ("mesh", "body"))
             whole[(row["type"], row["closed"], lack, where)] += 1
+            if row["closed"] == "fine" and row["section"] == "same":
+                covers[row["type"]].append(min(float(v) for v in [*row["ends"].split(","), row["sides"]]))
         if far["mesh"][0] <= EXACT < far["body"][0]:
             pieces = "one piece" if row.get("pieces") == "1" else "several pieces"
             runs = "" if row["type"].startswith("IFCWALL") else f", {slope(revit)}"
@@ -236,6 +240,9 @@ def main():
             print(f"joined meshes: {kind}, closed {closed}, body {source}, mesh ends are Revit's and body ends aren't: {reason}: {n}")
     for (kind, closed, lack, where), n in sorted(whole.items()):
         print(f"joined meshes: {kind}, closed {closed}, to be the whole beam the mesh lacks {lack}; {where}: {n}")
+    for kind, shares in sorted(covers.items()):
+        under = sum(share < WHOLE for share in shares)
+        print(f"joined meshes: {kind}, closed fine, the section the beam's: the least covered is {min(shares):.4f}, under {WHOLE} on {under} of {len(shares)}")
     for row in sorted(listed, reverse=True)[:listing]:
         print("  ", *row)
 
