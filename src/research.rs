@@ -76,6 +76,7 @@
 //! - [`native_extensible_storage`]: File-local Extensible Storage definitions
 //! - [`native_family_forms`]: Whether a loaded family draws visible geometry with no material, from its embedded document (RE-204, #355)
 //! - [`native_form_geometry`]: A family file's own document, read record by record without the project index (RE-327, #156)
+//! - [`native_glazed_roofs`]: Roofs of sloped glazing, whose type has a curtain grid and no layers (RE-571)
 //! - [`native_graphics_traversal`]: Bounded traversal of saved graphics under the default 3D context
 //! - [`native_grids`]: A project's grid lines: each one's name, its line in plan and how far up and down it reaches (RE-539)
 //! - [`native_index`]: Native project identities and creation-episode UniqueIds
@@ -147,6 +148,7 @@ pub mod native_extensible_storage;
 pub mod native_family_forms;
 pub mod native_family_types;
 pub mod native_form_geometry;
+pub mod native_glazed_roofs;
 pub mod native_graphics_traversal;
 pub mod native_grids;
 pub mod native_index;
