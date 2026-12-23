@@ -103,6 +103,15 @@ pub(super) fn recover_2023_records(
             stages.counts_mut(&record.stream).category_not_exported += 1;
             continue;
         };
+        // A curtain panel that fills its grid cell with nothing is left out, as
+        // Revit's export does (RE-580).
+        if native_types
+            .get(&u64::from(record.element_id))
+            .is_some_and(|native| native.empty)
+        {
+            stages.counts_mut(&record.stream).empty_curtain_panel += 1;
+            continue;
+        }
         stages.counts_mut(&record.stream).handed_to_export += 1;
         stages.handed.insert(record.element_id, *class);
         let mut decoded = element_record_decoded(record, class, &level_ids);

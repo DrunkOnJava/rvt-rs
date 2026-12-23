@@ -493,7 +493,7 @@ recovery for them before the walk is made.
 | `not_placed_instances`, `placed_instances` | Records that are container members or type symbols, and those that pass the RE-21 instance rule. |
 | `without_volume`, `with_volume` | Placed instances whose box has no volume (Revit's export leaves them out, #309), and those whose box has. These are frames of every category, and an element can have a frame of each. |
 | `superseded`, `nested_components`, `selected` | Of the frames with volume, those a newer frame of the same ElementId replaces, the nested MEP components the export leaves out (#96), and the newest frame of each ElementId. |
-| `in_non_primary_design_option`, `not_in_export_phase`, `nested_in_door_or_window`, `category_not_exported`, `handed_to_export` | Of the selected frames, those left out for their design option, their phase, being nested in a door or window, or a category no class of the export has, and those that became elements handed to the export. |
+| `in_non_primary_design_option`, `not_in_export_phase`, `nested_in_door_or_window`, `category_not_exported`, `empty_curtain_panel`, `handed_to_export` | Of the selected frames, those left out for their design option, their phase, being nested in a door or window, a category no class of the export has, or being a curtain panel that fills its grid cell with nothing (RE-580), and those that became elements handed to the export. |
 
 A frame is counted once, at the first check it fails, and the checks run in the
 order of the scan: a field outside the stream stops it at the first one read; the
@@ -776,12 +776,12 @@ written as doors and windows though nothing read tells whether their type
 draws geometry"). One that is a cased opening in Revit is its opening alone
 in Revit's export.
 
-`element_record_empty_curtain_panel` counts placed curtain panels of the
-"Empty System Panel" family, the panel type that fills a grid cell with
-nothing. Revit's own IFC export leaves every one of them out, and so does
-rvt-rs: all 24 on Snowdon Towers. They are recognised by that family's name,
-which is Revit's English one, so a file saved in another language keeps its
-empty panels. As a cross-check, an empty panel type stores no material (the
+`element_record_empty_curtain_panel` counts placed curtain panels of an empty
+type, which fills a grid cell with nothing. In English its family is "Empty
+System Panel". Revit's own IFC export leaves every one of them out, and so does
+rvt-rs: all 24 on Snowdon Towers. The type's own record says it in any language
+(`SysPanelFamSym.m_empty`, RE-580). On Revit 2015 to 2023 they're counted in
+`element_record_stages`, as `empty_curtain_panel`. As a cross-check, an empty panel type stores no material (the
 `u64` after its type-object tag is unset), where Snowdon's glazed and solid
 panel types name "Glass" and "Default". An empty-family type that carries a
 material is reported in `warnings`. The material alone isn't used, because a
