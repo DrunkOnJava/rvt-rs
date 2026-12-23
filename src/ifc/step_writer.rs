@@ -16,8 +16,10 @@
 //! Design principle: string-based emission, no external IFC library
 //! dependency, fully `#![deny(unsafe_code)]`-clean.
 
+use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
+use std::hash::{Hash, Hasher};
 
 use super::IfcModel;
 use super::body_styles::BodyStyle;
@@ -945,6 +947,9 @@ struct StepWriter<'a> {
     /// ISO 10303-21's REAL cannot express: [`write_step_to`] refuses the
     /// model rather than write a file no IFC reader opens.
     non_finite: Option<usize>,
+    /// The point lists written so far, by two hashes of their text: elements that have one mesh
+    /// in different materials share its points.
+    point_lists: HashMap<[u64; 2], usize>,
 }
 
 /// A writer [`write_step_to`] streams to, the bytes it took and its first
@@ -1114,6 +1119,7 @@ impl StepWriter<'_> {
             timestamp,
             space_materials: false,
             non_finite: None,
+            point_lists: HashMap::new(),
         }
     }
 
@@ -1860,10 +1866,14 @@ impl StepWriter<'_> {
         self.emit_faces(points, vertices_feet.len(), triangles.iter(), closed)
     }
 
-    /// The corners of a mesh as an `IfcCartesianPointList3D`.
+    /// The corners of a mesh as an `IfcCartesianPointList3D`: the one that's written already,
+    /// where another mesh has the same.
     fn emit_point_list(&mut self, vertices_feet: &[[f64; 3]]) -> usize {
+        let start = self.out.len();
         let list_id = self.id();
-        let _ = write!(self.out, "#{list_id}=IFCCARTESIANPOINTLIST3D((");
+        let _ = write!(self.out, "#{list_id}=");
+        let points = self.out.len();
+        self.out.push_str("IFCCARTESIANPOINTLIST3D((");
         for (i, [x, y, z]) in vertices_feet.iter().enumerate() {
             let (xm, ym, zm) = (x * 0.3048, y * 0.3048, z * 0.3048);
             if self.non_finite.is_none() && (!xm.is_finite() || !ym.is_finite() || !zm.is_finite())
@@ -1882,6 +1892,18 @@ impl StepWriter<'_> {
             self.out.push(')');
         }
         self.out.push_str("));\n");
+        let text = &self.out[points..];
+        let hashes = [0_u8, 1].map(|seed| {
+            let mut hasher = DefaultHasher::new();
+            (seed, text).hash(&mut hasher);
+            hasher.finish()
+        });
+        if let Some(&written) = self.point_lists.get(&hashes) {
+            self.out.truncate(start);
+            self.next_id = list_id;
+            return written;
+        }
+        self.point_lists.insert(hashes, list_id);
         if self.out.len() >= SPILL_BYTES {
             self.spill();
         }
