@@ -1343,6 +1343,7 @@ fn attach_impl(
                         &openings,
                         through_left_out,
                     ) {
+                        eprintln!("layers {} whole mesh", id.unwrap_or_default());
                         Some(WallMesh::Other)
                     } else {
                         let solid = mesh_wall_layers::read(
@@ -1351,6 +1352,12 @@ fn attach_impl(
                             primitives,
                             &openings,
                             through_left_out,
+                        );
+                        let why = mesh_wall_layers::WHY.with(|w| w.get());
+                        eprintln!(
+                            "layers {} {}",
+                            id.unwrap_or_default(),
+                            if solid.is_some() { "drawn" } else { why }
                         );
                         wall_layers.extend(solid.map(|solid| (index, solid)));
                         None

@@ -55,6 +55,10 @@ const MOST_TAKEN_AGAIN: f64 = 0.5;
 const MOST_DEPTHS: usize = 64;
 const MOST_EDGES: usize = 2048;
 
+thread_local! {
+    pub(super) static WHY: std::cell::Cell<&'static str> = const { std::cell::Cell::new("") };
+}
+
 /// A point of a section: along the wall and up.
 type Point = [f64; 2];
 
@@ -743,6 +747,7 @@ pub(super) fn read(
     openings: &OpeningCutter,
     through_left_out: bool,
 ) -> Option<SolidShape> {
+    WHY.with(|w| w.set("box"));
     let wall = WallBox::of(model, index)?;
     let IfcEntity::BuildingElement {
         extrusion: Some(body),
@@ -752,6 +757,7 @@ pub(super) fn read(
     else {
         return None;
     };
+    WHY.with(|w| w.set("our items"));
     let items: Vec<Item> = wall_prisms(body, solid_shape.as_ref())?
         .into_iter()
         .map(|prism| Item {
@@ -760,6 +766,7 @@ pub(super) fn read(
             high: prism.high,
         })
         .collect();
+    WHY.with(|w| w.set("mesh open"));
     let mut triangles: Vec<Triangle> = Vec::new();
     for primitive in primitives {
         for (a, b, c) in oriented(primitive)? {
@@ -783,11 +790,13 @@ pub(super) fn read(
     );
     let faces = |levels: &[f64]| Some([*levels.first()?, *levels.last()?]);
     let ([right, left], [mesh_right, mesh_left]) = (faces(&drawn)?, faces(&saved)?);
+    WHY.with(|w| w.set("mesh outside"));
     // The mesh may be narrower: a whole layer can be cut away.
     if mesh_right < right - SAME_FEET || mesh_left > left + SAME_FEET {
         return None;
     }
     let depths = levels(drawn.into_iter().chain(saved).collect(), SAME_FEET);
+    WHY.with(|w| w.set("depths"));
     if depths.len() > MOST_DEPTHS {
         return None;
     }
@@ -797,30 +806,48 @@ pub(super) fn read(
     for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
         let at = |share: f64| {
             let depth = front + share * (back - front);
-            let (rings, drawn) = (mesh.section(depth)?, stretches(&items, depth)?);
+            WHY.with(|w| w.set("section"));
+            let rings = mesh.section(depth)?;
+            WHY.with(|w| w.set("two runs"));
+            let drawn = stretches(&items, depth)?;
             // A layer no longer than the corners at its two ends can be missing for them alone.
             let short = |stretch: &Stretch| stretch.ends[1] - stretch.ends[0] <= 2.0 * most_past;
+            WHY.with(|w| w.set("short layer"));
             if rings.is_empty() && drawn.iter().all(short) {
                 return None;
             }
-            outlines(&slabs(&rings, &drawn, most_past)?)
+            WHY.with(|w| w.set("slabs"));
+            let slabs = slabs(&rings, &drawn, most_past)?;
+            WHY.with(|w| w.set("outlines"));
+            outlines(&slabs)
         };
-        for piece in Piece::all(between([at(0.25)?, at(0.75)?])?, [front, back])? {
+        let both = [at(0.25)?, at(0.75)?];
+        WHY.with(|w| w.set("between"));
+        let both = between(both)?;
+        WHY.with(|w| w.set("holes"));
+        for piece in Piece::all(both, [front, back])? {
             match pieces.iter_mut().find(|last| last.goes_on(&piece)) {
                 Some(last) => last.take(piece),
                 None => pieces.push(piece),
             }
         }
     }
+    WHY.with(|w| w.set("our openings unread"));
     let volume: f64 = pieces.iter().map(Piece::volume).sum();
     let whole = drawn_triangles(model, index, &wall)?;
     let held = volume_of(&wall.less_openings(index, openings, &whole)?);
-    if volume >= held || same_volume(held, volume) || wall_volume(&triangles).is_none() {
+    if volume >= held || same_volume(held, volume) {
+        WHY.with(|w| w.set("takes nothing"));
         return None;
     }
+    WHY.with(|w| w.set("mesh not one body"));
+    wall_volume(&triangles)?;
+    WHY.with(|w| w.set("left out"));
+
     if through_left_out && cut_left_out(&wall, &triangles) {
         return None;
     }
+    WHY.with(|w| w.set("no triangulation"));
     let meshes: Vec<Mesh> = pieces
         .iter()
         .map(|piece| piece.mesh(&wall))
@@ -832,10 +859,17 @@ pub(super) fn read(
         .concat();
     // The openings written in the wall are cut out of this body as well. Each must be where the
     // mesh has a hole for it, and may be a little larger, as it was in the drawn body.
+    WHY.with(|w| w.set("openings unread"));
     let taken = volume - volume_of(&wall.less_openings(index, openings, &made)?);
     let fits = same_volume(volume - taken, volume)
         || taken <= MOST_TAKEN_AGAIN * (volume_of(&whole) - held);
+    WHY.with(|w| w.set("opening not in the mesh"));
     if !fits || !same_volume(volume_of(&made), volume) {
+        eprintln!(
+            "layers-taken {taken} of {} volume {volume} made {}",
+            volume_of(&whole) - held,
+            volume_of(&made)
+        );
         return None;
     }
     let mut solids: Vec<SolidShape> = pieces
