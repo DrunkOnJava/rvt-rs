@@ -24,8 +24,8 @@
 //! column are saved with other points on each side, which leaves slivers. On a
 //! contributor's concrete frame 26 beams have such a mesh, and it has Revit's ends on
 //! all 26 (#1839). On `rst_basic` 14 braces at 45 degrees hold an open one that runs on
-//! past the end Revit cuts, where a face with no boundary stands: what's there covers a
-//! fifth of the section at most.
+//! past the end Revit cuts, where a face with no boundary stands: what's there covers an
+//! eighth of the section.
 
 use super::IfcModel;
 use super::body_geometry::{Placement, body_mesh, element_body};
@@ -47,9 +47,10 @@ const SAME_FEET: f64 = 1e-3;
 const ALONG_COSINE: f64 = 1e-3;
 
 /// The share of the beam's section, and of each of its sides, that the faces of an
-/// open mesh must cover for it to be the whole beam. The rounded corners of a rolled
-/// section are chords in the mesh, which leaves out up to 0.4% of it on `rst_basic`,
-/// and what's left of the ends of its braces covers 20% at most.
+/// open mesh must cover for it to be the whole beam. Of 1,138 beams with a closed mesh
+/// of the drawn section's size 1,115 cover that much, a rolled section with chords for
+/// its rounded corners included, and the others are steel sections drawn as a rectangle.
+/// The braces of `rst_basic` whose open mesh is wrong cover 13% (RE-581).
 const WHOLE: f64 = 0.99;
 
 /// The run of a beam's body, feet: the centre of its section where it starts,

@@ -4,7 +4,7 @@
 **Issues:** #1839 (HWT-25's concrete frame CHL, a Revit 2027 save, counts only); follows RE-517 (a beam ends where its saved mesh does)
 **Reference exports:** Revit's own exports of `rst_basic` 2024 and Snowdon Towers Structural 2024 (local only, as in RE-517) and of the BIM4LCA housing and office in concrete and in timber, as built (CC BY-SA 4.0). CHL's stay with HWT-25
 **Scorer:** `tools/re/joined_meshes_vs_ifc.py` on `probes/examples/probe_joined_meshes.rs`
-**Status:** Positive on the files here, where it changes nothing yet: every open mesh it would accept is drawn already. The case it's for is on CHL. WHOLESTATUS
+**Status:** The measure tells a whole beam's mesh from an incomplete one on every beam here it can be tried on. No beam here has an open mesh that's whole, so the case it's for rests on CHL. WHOLESTATUS
 
 ## 1. What was left of RE-517
 
@@ -32,20 +32,18 @@ It's read as a closed one then: where both cuts are square the ends of the line'
 
 Whether it takes CHL's 16 beams isn't known yet. The probe prints the shares now, and the scorer counts what a mesh lacks, so the next run there will say.
 
-## 3. Held to Revit's exports
+## 3. What it says of beams that are known
 
-The share of the section that an open mesh's faces cover at its ends, on the 30 beams and members here that have one:
+A beam whose mesh closes is whole, so the measure can be tried on those. On `rst_basic`, Snowdon Towers Structural and the four BIM4LCA models it says so of 1,115 of the 1,138 that have the drawn beam's width and height. The other 23 are steel sections that rvt-rs draws as a full rectangle before it reads the mesh, so theirs is the wrong section to hold a mesh to.
 
-| | beams | covered at an end | the mesh against Revit's body |
+| | beams | covered at an end | the mesh's ends against Revit's |
 |---|---:|---|---|
-| `rst_basic`, 45-degree braces | 14 | 6 to 20 % | 0.75 ft too long |
-| `rst_basic`, others | 9 | 99.9 to 100.1 % | equal |
-| Snowdon Towers Structural | 4 | 100 % | equal |
-| BIM4LCA offices | 3 | 100 % | equal |
+| mesh closes, width and height the drawn beam's | 1,115 | 99.8 % or more | equal |
+| the same, a steel section drawn as a rectangle | 23 | 17 to 75 % | equal |
+| `rst_basic`'s 45-degree braces, mesh open | 14 | 13 % | 0.75 ft too long |
 
-- **The braces** stay as they are. Their mesh runs on past the end that Revit cuts, and the faces that would close it have no boundary.
-- **The other 16** are drawn from their mesh already, in place of a box.
-- **Of the beams drawn along their line** none here has an open mesh but the braces, so no export changes. WHOLERESULT
+- **The braces** stay as they are. Their mesh runs on past the end that Revit cuts, and the faces that would close it have no boundary. Its height isn't the brace's either.
+- **No other beam that's drawn along its line** has an open mesh here, so no export changes. WHOLERESULT
 
 ## Reproduce
 
