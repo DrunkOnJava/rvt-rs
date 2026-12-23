@@ -105,6 +105,7 @@ mod mesh_volume;
 mod mesh_wall_ends;
 mod mesh_wall_quantities;
 mod multistory_stairs;
+mod opening_solids;
 mod opening_voids;
 pub mod pbr;
 mod ramp_flights;
@@ -242,6 +243,11 @@ pub struct IfcModel {
     /// entry gets an opening the shape of its own body.
     #[serde(default)]
     pub opening_cuts: std::collections::BTreeMap<usize, entities::OpeningCut>,
+    /// The solid a door's or window's family cuts out of its wall, by index into `entities` of
+    /// the door or window and in its frame: its opening's body in the IFC, in place of the box of
+    /// `opening_cuts` (RE-558). The glTF export still cuts the box.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub opening_solids: std::collections::BTreeMap<usize, entities::SolidShape>,
     /// Further pieces of an element of separate loops that the STEP writer
     /// puts in their element's body, one item per piece, rather than
     /// writing each as an element of its own (#823), by index into
@@ -1386,6 +1392,7 @@ impl Exporter for PlaceholderExporter {
             type_entity_sets: Default::default(),
             material_constituent_sets: Vec::new(),
             opening_cuts: Default::default(),
+            opening_solids: Default::default(),
             body_pieces: Default::default(),
             storey_properties: Default::default(),
             filler_sizes: Default::default(),
@@ -1984,6 +1991,7 @@ fn export_rvt_doc_reporting(
         type_entity_sets,
         material_constituent_sets,
         opening_cuts,
+        opening_solids: Default::default(),
         body_pieces,
         storey_properties,
         filler_sizes,
