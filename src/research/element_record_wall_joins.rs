@@ -523,12 +523,12 @@ pub fn butt_joins(
             }
             let square = cosine.abs() <= PERPENDICULAR_EPS;
             let layered = wall.layers.len() > 1;
-            // The record's own order comes first: the join lists can be those of an
-            // older copy of the wall's data (RE-216). On Snowdon Towers the two agree on
-            // all 657 ends that both decide.
             let elsewhere = natives
                 .get(&wall.element_id)
                 .is_some_and(|ends| met_elsewhere(ends, slot, wall, other, &lines));
+            // The record's own order comes first: the join lists can be those of an
+            // older copy of the wall's data (RE-216). On Snowdon Towers the two agree on
+            // all 657 ends that both decide.
             let first = natives
                 .get(&wall.element_id)
                 .filter(|ends| square && layered && !elsewhere && !ends.edited_profile)
