@@ -802,13 +802,9 @@ pub(super) fn read(
     }
     let (drawn, saved) = (of_items(1), of_mesh(1));
     let [right, left] = reaches(&drawn)?;
-    let between = layer_faces(model, index, &wall, [right, left]);
+    let meet = layer_faces(model, index, &wall, [right, left]);
     let depths = levels(
-        drawn
-            .into_iter()
-            .chain(saved)
-            .chain(between.clone())
-            .collect(),
+        drawn.into_iter().chain(saved).chain(meet.clone()).collect(),
         SAME_FEET,
     );
     if depths.len() > MOST_DEPTHS {
@@ -830,7 +826,7 @@ pub(super) fn read(
         };
         let rings = between([at(0.25)?, at(0.5)?, at(0.75)?])?;
         // A piece goes on through the wall as far as its layer does.
-        let new_layer = between.iter().any(|face| (face - front).abs() <= SAME_FEET);
+        let new_layer = meet.iter().any(|face| (face - front).abs() <= SAME_FEET);
         for piece in Piece::all(rings, [front, back])? {
             let mut before = pieces.iter_mut().filter(|_| !new_layer);
             match before.find(|last| last.goes_on(&piece)) {
