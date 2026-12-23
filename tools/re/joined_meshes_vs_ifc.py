@@ -189,7 +189,8 @@ def main():
                 counts[head][f"{name}: {what} {word(distance)}"] += 1
         revits = volume(triangles)
         if row.get("body_volume", "-") != "-" and revits > 0:
-            bodies[(row["type"], row["source"])][held_volume(float(row["body_volume"]), revits)] += 1
+            with_mesh = "no saved mesh" if row["closed"] == "-" else "a saved mesh"
+            bodies[(row["type"], with_mesh, row["source"])][held_volume(float(row["body_volume"]), revits)] += 1
         if row["closed"] in ("fine", "coarse"):
             ours = float(row["volume"])
             same = revits > 0 and abs(ours - revits) <= SAME_VOLUME * revits
@@ -253,8 +254,8 @@ def main():
     for (kind, closed, source), reasons in sorted(held_back.items()):
         for reason, n in reasons.most_common():
             print(f"joined meshes: {kind}, closed {closed}, body {source}, mesh ends are Revit's and body ends aren't: {reason}: {n}")
-    for (kind, source), held in sorted(bodies.items()):
-        print(f"joined meshes: {kind} drawn from {source}, its volume against Revit's: " + "; ".join(f"{w} {n}" for w, n in held.most_common()))
+    for (kind, with_mesh, source), held in sorted(bodies.items()):
+        print(f"joined meshes: {kind} with {with_mesh}, drawn from {source}, its volume against Revit's: " + "; ".join(f"{w} {n}" for w, n in held.most_common()))
     for (kind, closed, lack, where), n in sorted(whole.items()):
         print(f"joined meshes: {kind}, closed {closed}, to be the whole beam the mesh lacks {lack}; {where}: {n}")
     for kind, shares in sorted(covers.items()):
