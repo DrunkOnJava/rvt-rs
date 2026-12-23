@@ -26,11 +26,16 @@ A family instance of the category is an `IfcBuildingElementProxy`, as in both ex
 
 ## 3. Whole files
 
-WHOLEFILES560
+Element for element, by ElementId, with RE-557's rule beside this one: `truss-f24.rvt` has the 7,428 elements of Revit's export and no other, and Snowdon Towers Structural its 1,311. Every one of the 5,562 has Revit's GlobalId, name, class and material. All 50 on Snowdon Towers are on Revit's storey, and 5,420 of the truss's 5,512. The other 92 are on the storey above it (§4).
+
+Bodies, by box, volume and area (`tools/re/bodies_by_class_vs_ifc.py`): all 50 on Snowdon Towers are Revit's. On the truss the 5,512 stand in the same boxes to 0.001 ft, but none counts as right: a bolt's and a washer's round faces are cut into other facets in the file's saved mesh than in Revit's export. 4,176 are within 1% in area and 1,336 bolts are 1.5% off.
+
+The file gets large: the truss's IFC goes from 34 MB to 191 MB, since each bolt's mesh is written out. Its 7,425 bodies are only 543 different meshes, and writing each once is the next change.
 
 ## 4. What is left
 
 - What Revit's export writes for a steel connection.
+- **The storey of a nested part.** On the truss 257 elements, 92 of them bolts and washers, are on the storey their own bottom gives (RE-553), and in Revit's export one lower. Most are nested in a node, whose Level Revit's exporter asks first (`LevelUtil.GetBaseLevelIdForElement` in revit-ifc). The node's Level alone doesn't settle it: 74 parts of a node on the lower storey are on the upper one in Revit's export.
 - **Three more kinds of difference on these files,** not part of this: 13 members of the truss are `IfcMember` `.BRACE.` in Revit's export and `IfcBeam` here. Revit 2026's export of Snowdon Towers Structural writes 602 joists as `IfcBeam` `.JOIST.` and 25 purlins as `IfcMember` `.PURLIN.`, where rvt-rs has `IfcBeam` `.BEAM.`
 
 ## Reproduce
