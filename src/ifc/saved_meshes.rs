@@ -75,6 +75,8 @@ use super::export_content::{
     WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE, WALL_TOP_STUB_PROPERTY,
 };
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
+#[cfg(feature = "unstable-research")]
+pub use super::mesh_beam_ends::{BeamMeshReading, beam_mesh_reading};
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,

@@ -18,7 +18,7 @@ A first rule for the other 16 asked for a flat face over the whole section at bo
 | cut by an upright plane at 0.4 to 17 degrees | 6 |
 | a square face over the whole section, 495 mm short of where the beam ends | 2 |
 
-So no end there is one flat face, and the mesh is right anyway. The edge of a cut on a curve is saved with other points on the cut than on the beam's sides, which leaves slivers between them.
+So each has at least one end that isn't one flat face over the section, and the mesh is right anyway. The edge of a cut on a curve is saved with other points on the cut than on the beam's sides, which leaves slivers between them.
 
 ## 2. The rule
 
@@ -28,7 +28,9 @@ A mesh that isn't closed is the whole beam where it covers what the beam does:
 - each of the four sides covers at least 99 % of the drawn beam's, over the length that no end is cut from,
 - its width and height are the drawn beam's.
 
-It's read as a closed one then: a square cut moves the end of the line's body, and any other cut has the beam drawn from its mesh.
+It's read as a closed one then: where both cuts are square the ends of the line's body move, and otherwise the beam is drawn from its mesh.
+
+Whether it takes CHL's 16 beams isn't known yet. The probe prints the shares now, and the scorer counts what a mesh lacks, so the next run there will say.
 
 ## 3. Held to Revit's exports
 

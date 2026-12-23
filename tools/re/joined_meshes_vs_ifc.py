@@ -12,6 +12,8 @@ It prints, for each class and for each way the saved mesh closes, how many of th
 their ends, faces and heights where Revit has them, from the mesh and from the body; then how far
 apart in plan the mesh and the body are (within 0.001 ft, within 5 cm, over 5 cm) and, in each band,
 which of the two is Revit's; and how many of the closed meshes hold Revit's volume (1 in 10,000).
+For a beam whose mesh isn't closed fine it says whether that mesh is the whole beam (RE-581), and
+what it lacks where it isn't.
 "Revit's is the body" over 5 cm counts the elements a rule that takes the mesh would make worse
 against Revit's export. Counts only, unless `--list` names the elements, which then needs a model
 whose ElementIds may be shown.
@@ -34,6 +36,7 @@ from mesh_bodies_vs_ifc import meshes, volume  # noqa: E402
 EXACT = 0.001
 NEAR = 0.05 / 0.3048
 SAME_VOLUME = 1e-4
+WHOLE = 0.99  # `WHOLE` of src/ifc/mesh_beam_ends.rs
 
 
 def points(text):
@@ -110,6 +113,21 @@ def slope(points):
     return "sloped" if abs(axis[2]) > math.sin(math.radians(1)) else "level"
 
 
+def lacks(row):
+    """What an open mesh lacks to be the whole beam, by the numbers the probe read; None where it read none."""
+    if row.get("ends", "-") == "-":
+        return None
+    least = min(float(v) for v in row["ends"].split(","))
+    missing = []
+    if row["section"] != "same":
+        missing.append("another section than the beam's")
+    if least < WHOLE:
+        missing.append(f"an end covered {'under half' if least < 0.5 else 'by half or more, not 99%'}")
+    if float(row["sides"]) < WHOLE:
+        missing.append("a side covered under 99%")
+    return ", ".join(missing) or f"nothing, {'cut square' if row['cut'] == 'square' else 'another cut'}"
+
+
 def word(distance):
     return "Revit's" if distance <= EXACT else "near" if distance <= NEAR else "off"
 
@@ -130,6 +148,7 @@ def main():
     kinds = collections.defaultdict(collections.Counter)
     volumes = collections.defaultdict(collections.Counter)
     held_back = collections.defaultdict(collections.Counter)
+    whole = collections.Counter()
     listed = []
     unpaired = collections.Counter()
     for tag, row in rows.items():
@@ -160,6 +179,9 @@ def main():
             volumes[head]["Revit's volume" if same else "another volume"] += 1
         if len(far) < 2:
             continue
+        if (lack := lacks(row)) is not None:
+            where = " and ".join(f"{name}'s ends {word(far[name][0])}" for name in ("mesh", "body"))
+            whole[(row["type"], row["closed"], lack, where)] += 1
         if far["mesh"][0] <= EXACT < far["body"][0]:
             pieces = "one piece" if row.get("pieces") == "1" else "several pieces"
             runs = "" if row["type"].startswith("IFCWALL") else f", {slope(revit)}"
@@ -212,6 +234,8 @@ def main():
     for (kind, closed, source), reasons in sorted(held_back.items()):
         for reason, n in reasons.most_common():
             print(f"joined meshes: {kind}, closed {closed}, body {source}, mesh ends are Revit's and body ends aren't: {reason}: {n}")
+    for (kind, closed, lack, where), n in sorted(whole.items()):
+        print(f"joined meshes: {kind}, closed {closed}, to be the whole beam the mesh lacks {lack}; {where}: {n}")
     for row in sorted(listed, reverse=True)[:listing]:
         print("  ", *row)
 

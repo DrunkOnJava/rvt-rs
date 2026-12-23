@@ -17,6 +17,12 @@
 //!   joined <id> type=<IFCWALL|..> parts=<n> source=<BodySource|-> status=<status|none> why=<kind|->
 //!     loopless=<n> empty_trim=<n> closed=<fine|coarse|no|-> volume=<ft3|-> z=<lo>,<hi>|-
 //!     hull=<x,y;..>|- body_z=<lo>,<hi>|- body=<x,y;..>|- layers=<n> pieces=<n>
+//!     ends=<a>,<b>|- sides=<s>|- section=<same|other|-> cut=<square|other|->
+//!
+//! The last four are for a beam whose mesh isn't closed `fine`, beside the beam as it's drawn along
+//! its line with no mesh read (RE-581): the share of its section that the mesh covers at each end,
+//! the least share of a side, whether its width and height are the beam's, and whether both its ends
+//! are flat and square to the line.
 //!
 //! `layers` counts the layers of the element's material layer set, 0 where it has none, and `pieces`
 //! the separate surfaces of the saved mesh. `parts` counts the exported entities with the element's Tag; `body` is the plan hull of them all
@@ -46,7 +52,8 @@ use std::io::Write;
 use rvt::RevitFile;
 use rvt::ifc::body_geometry::{Placement, body_mesh, element_body};
 use rvt::ifc::entities::{IfcEntity, PropertyValue};
-use rvt::ifc::{ExportOptions, IfcModel, run_export};
+use rvt::ifc::saved_meshes::beam_mesh_reading;
+use rvt::ifc::{ExportOptions, IfcModel, SavedMeshChoice, run_export};
 use rvt::research::native_document::Options;
 use rvt::research::native_saved_mesh::GraphicsMeshes;
 use rvt::research::native_saved_scene::extract_at_detail;
@@ -333,6 +340,25 @@ fn main() -> anyhow::Result<()> {
     let mut rf = RevitFile::open(&path)?;
     let model = run_export(&mut rf, &ExportOptions::default())?.model;
     let elements = drawn(&model, &types);
+    // The beams along their lines, before any saved mesh is read.
+    let options = ExportOptions::default().with_saved_meshes(SavedMeshChoice::Off);
+    let lines = run_export(&mut rf, &options)?.model;
+    let mut along_line: BTreeMap<u64, Option<&IfcEntity>> = BTreeMap::new();
+    for entity in &lines.entities {
+        if let IfcEntity::BuildingElement {
+            type_guid: Some(tag),
+            ..
+        } = entity
+        {
+            if let Ok(id) = tag.parse::<u64>() {
+                // An element of several bodies has no one line.
+                along_line
+                    .entry(id)
+                    .and_modify(|held| *held = None)
+                    .or_insert(Some(entity));
+            }
+        }
+    }
     let options = Options {
         selected_ids: elements.keys().copied().collect(),
         max_graph_values: 1_000_000,
@@ -362,8 +388,24 @@ fn main() -> anyhow::Result<()> {
             ("no", None)
         };
         let loopless = element.map_or(0, |e| e.meshes.unbounded_faces);
+        let reading = element
+            .filter(|_| matches!(closed, "coarse" | "no") && one.ifc_type != "IFCWALL")
+            .and_then(|e| beam_mesh_reading((*along_line.get(id)?)?, &e.meshes.primitives))
+            .map_or_else(
+                || "ends=- sides=- section=- cut=-".to_string(),
+                |of| {
+                    format!(
+                        "ends={:.4},{:.4} sides={:.4} section={} cut={}",
+                        of.ends[0],
+                        of.ends[1],
+                        of.sides,
+                        if of.same_section { "same" } else { "other" },
+                        if of.square { "square" } else { "other" },
+                    )
+                },
+            );
         println!(
-            "joined {id} type={} parts={} source={} status={} why={} loopless={loopless} empty_trim={} closed={closed} volume={} z={} hull={} body_z={} body={} layers={} pieces={}",
+            "joined {id} type={} parts={} source={} status={} why={} loopless={loopless} empty_trim={} closed={closed} volume={} z={} hull={} body_z={} body={} layers={} pieces={} {reading}",
             one.ifc_type,
             one.parts,
             if one.source.is_empty() {

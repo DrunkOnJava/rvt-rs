@@ -19,7 +19,7 @@
 //!   the other 10, sloped beams whose record box is over twice their width.
 //!
 //! A mesh that does not close is read the same way where it's a whole beam all the
-//! same ([`is_whole`], RE-581): what looks out of each of its ends covers the section,
+//! same ([`WHOLE`], RE-581): what looks out of each of its ends covers the section,
 //! however the end is cut, and its sides are there. The edges of a cut against a round
 //! column are saved with other points on each side, which leaves slivers. On a
 //! contributor's concrete frame 26 beams have such a mesh, and it has Revit's ends on
@@ -31,7 +31,7 @@ use super::IfcModel;
 use super::body_geometry::{Placement, body_mesh, element_body};
 use super::entities::{Extrusion, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
 use super::mesh_volume::all_faces_flat;
-use super::mesh_wall_quantities::{one_piece_volume, oriented};
+use super::mesh_wall_quantities::{Triangle, one_piece_volume, oriented};
 use super::saved_meshes::{BODY_ENDS_SOURCE_PROPERTY, SAVED_MESH_BODY_SOURCE};
 use crate::native_saved_mesh::Primitive;
 use crate::vector_math::{cross, dot, sub};
@@ -130,48 +130,13 @@ fn span(points: impl Iterator<Item = [f64; 3]>, axis: [f64; 3]) -> (f64, f64) {
 
 /// The area of `triangles`, wound outwards, seen along `axis`: that of the faces that
 /// look its way, then that of the faces that look the other way.
-fn seen_along(triangles: impl Iterator<Item = [[f64; 3]; 3]>, axis: [f64; 3]) -> [f64; 2] {
-    triangles.fold([0.0; 2], |[front, back], [a, b, c]| {
-        let area = dot(cross(sub(b, a), sub(c, a)), axis) / 2.0;
-        [front + area.max(0.0), back + (-area).max(0.0)]
-    })
-}
-
-/// Whether an open mesh is the whole beam: `mesh`, whose section is that of `body`, the
-/// beam as it's drawn along `direction`, `length` long. Whatever the cut, what looks out
-/// of an end is as large as the section, seen along the beam. Each side is as large as
-/// the body's over the length that no end is cut from.
-fn is_whole(
-    mesh: &[[[f64; 3]; 3]],
-    body: &[[[f64; 3]; 3]],
-    direction: [f64; 3],
-    sides: [[f64; 3]; 2],
-    length: f64,
-) -> bool {
-    let seen = |triangles: &[[[f64; 3]; 3]], axis| seen_along(triangles.iter().copied(), axis);
-    let covers = |axis, share: f64| {
-        let (mesh, body) = (seen(mesh, axis), seen(body, axis));
-        (0..2).all(|i| body[i] > 0.0 && mesh[i] >= WHOLE * share * body[i])
-    };
-    // The run between the innermost corners of the faces that look out of the two ends.
-    let (mut from, mut to) = (f64::NEG_INFINITY, f64::INFINITY);
-    for &[a, b, c] in mesh {
-        let normal = cross(sub(b, a), sub(c, a));
-        let turned = dot(normal, direction);
-        if turned.abs() <= ALONG_COSINE * dot(normal, normal).sqrt() {
-            continue;
-        }
-        for p in [a, b, c] {
-            let at = dot(p, direction);
-            if turned < 0.0 {
-                from = from.max(at);
-            } else {
-                to = to.min(at);
-            }
-        }
-    }
-    let uncut = ((to - from) / length).max(0.0);
-    covers(direction, 1.0) && sides.into_iter().all(|axis| covers(axis, uncut))
+fn seen_along(triangles: &[[[f64; 3]; 3]], axis: [f64; 3]) -> [f64; 2] {
+    triangles
+        .iter()
+        .fold([0.0; 2], |[front, back], &[a, b, c]| {
+            let area = dot(cross(sub(b, a), sub(c, a)), axis) / 2.0;
+            [front + area.max(0.0), back + (-area).max(0.0)]
+        })
 }
 
 /// What the saved mesh of a beam drawn along its line says of its body, where
@@ -186,96 +151,217 @@ pub(super) enum BeamMesh {
     Other,
 }
 
-/// Read the saved mesh `primitives` of `entity`, a beam drawn along its line
-/// (see the module's documentation). `None` where the mesh fills the body's own
-/// box, or is neither one closed piece nor the whole beam ([`is_whole`]).
-pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamMesh> {
-    let IfcEntity::BuildingElement {
-        location_feet,
-        rotation_radians,
-        ..
-    } = entity
-    else {
-        return None;
-    };
-    let (start, direction, length) = run(entity)?;
-    let placement = Placement::new(*location_feet, *rotation_radians);
-    let drawn = body_mesh(element_body(entity, &[])?)?;
-    let body: Vec<[f64; 3]> = drawn
-        .vertices
-        .iter()
-        .map(|p| sub(placement.apply(*p), start))
-        .collect();
-    let plan = direction[0].hypot(direction[1]);
-    if plan <= 1e-6 {
-        return None;
-    }
-    // Across the line level, and across it in the line's vertical plane.
-    let across = [-direction[1] / plan, direction[0] / plan, 0.0];
-    let up = [
-        -direction[2] * direction[0] / plan,
-        -direction[2] * direction[1] / plan,
-        plan,
-    ];
-    let mut triangles = Vec::new();
-    for primitive in primitives {
-        triangles.extend(oriented(primitive)?);
-    }
-    let corners = || {
-        triangles
+/// A beam's saved mesh beside the beam as it's drawn along its line, both from where
+/// that line starts.
+struct Compared {
+    direction: [f64; 3],
+    /// Across the line level, and across it in the line's vertical plane.
+    sides: [[f64; 3]; 2],
+    length: f64,
+    body: Vec<[[f64; 3]; 3]>,
+    mesh: Vec<[[f64; 3]; 3]>,
+    /// The mesh's triangles where they are in the model.
+    triangles: Vec<Triangle>,
+    /// Where the mesh starts and stops along the beam.
+    first: f64,
+    last: f64,
+    /// Whether its width and height are the drawn beam's.
+    same_section: bool,
+}
+
+impl Compared {
+    fn of(entity: &IfcEntity, primitives: &[Primitive]) -> Option<Self> {
+        let IfcEntity::BuildingElement {
+            location_feet,
+            rotation_radians,
+            ..
+        } = entity
+        else {
+            return None;
+        };
+        let (start, direction, length) = run(entity)?;
+        let plan = direction[0].hypot(direction[1]);
+        if plan <= 1e-6 {
+            return None;
+        }
+        let sides = [
+            [-direction[1] / plan, direction[0] / plan, 0.0],
+            [
+                -direction[2] * direction[0] / plan,
+                -direction[2] * direction[1] / plan,
+                plan,
+            ],
+        ];
+        let placement = Placement::new(*location_feet, *rotation_radians);
+        let drawn = body_mesh(element_body(entity, &[])?)?;
+        let points: Vec<[f64; 3]> = drawn
+            .vertices
             .iter()
-            .flat_map(|&(a, b, c)| [a, b, c])
-            .map(move |p| sub(p, start))
-    };
-    let same = |a: f64, b: f64| (a - b).abs() <= SAME_FEET;
-    let (first, last) = span(corners(), direction);
-    if last - first <= SAME_FEET {
-        return None;
-    }
-    // The section as the body draws it, a rolled one's from its type: the size
-    // solved from the record box (`SectionWidth`, `SectionDepth`) can be a hair
-    // off it.
-    let same_section = [across, up].iter().all(|&axis| {
-        let ((low, high), (from, to)) = (span(corners(), axis), span(body.iter().copied(), axis));
-        same(low, from) && same(high, to)
-    });
-    let shifts = [first, last - length].map(|shift| if same(shift, 0.0) { 0.0 } else { shift });
-    if same_section && shifts == [0.0; 2] {
-        return None;
-    }
-    // The closed piece is asked last: it is the test that costs the most.
-    let closed = one_piece_volume(&triangles).is_some();
-    if !closed {
-        let faces: Vec<[[f64; 3]; 3]> = triangles
+            .map(|p| sub(placement.apply(*p), start))
+            .collect();
+        let body = drawn
+            .triangles
+            .iter()
+            .map(|corners| corners.map(|corner| points[corner as usize]))
+            .collect();
+        let mut triangles = Vec::new();
+        for primitive in primitives {
+            triangles.extend(oriented(primitive)?);
+        }
+        let mesh: Vec<[[f64; 3]; 3]> = triangles
             .iter()
             .map(|&(a, b, c)| [a, b, c].map(|p| sub(p, start)))
             .collect();
-        let along_line: Vec<[[f64; 3]; 3]> = drawn
-            .triangles
-            .iter()
-            .map(|corners| corners.map(|corner| body[corner as usize]))
-            .collect();
-        if !same_section || !is_whole(&faces, &along_line, direction, [across, up], length) {
+        let corners = || mesh.iter().flatten().copied();
+        let (first, last) = span(corners(), direction);
+        if last - first <= SAME_FEET {
+            return None;
+        }
+        // The section as the body draws it, a rolled one's from its type: the size
+        // solved from the record box (`SectionWidth`, `SectionDepth`) can be a hair
+        // off it.
+        let same_section = sides.iter().all(|&axis| {
+            let ((low, high), (from, to)) =
+                (span(corners(), axis), span(points.iter().copied(), axis));
+            same(low, from) && same(high, to)
+        });
+        Some(Self {
+            direction,
+            sides,
+            length,
+            body,
+            mesh,
+            triangles,
+            first,
+            last,
+            same_section,
+        })
+    }
+
+    fn closed(&self) -> bool {
+        one_piece_volume(&self.triangles).is_some()
+    }
+
+    /// Whether every face is one of the two ends or runs along the beam. Its corners
+    /// are not enough to say so: a curved face, a rolled section's fillet, is saved
+    /// with corners along its length too.
+    fn square(&self) -> bool {
+        self.mesh.iter().all(|&[a, b, c]| {
+            let along = [a, b, c].map(|p| dot(p, self.direction));
+            along.iter().all(|&at| same(at, self.first))
+                || along.iter().all(|&at| same(at, self.last))
+                || self.runs_along([a, b, c])
+        })
+    }
+
+    fn runs_along(&self, [a, b, c]: [[f64; 3]; 3]) -> bool {
+        let normal = cross(sub(b, a), sub(c, a));
+        dot(normal, self.direction).abs() <= ALONG_COSINE * dot(normal, normal).sqrt()
+    }
+
+    /// The share of the beam that the mesh covers: of its section at each end, by the
+    /// faces that look out of that end, seen along the beam however they're turned; and
+    /// of each of its sides, the least, over the length that no end is cut from.
+    fn covered(&self) -> ([f64; 2], f64) {
+        let share = |axis, length: f64| {
+            let [mesh, body] = [&self.mesh, &self.body].map(|of| seen_along(of, axis));
+            [0, 1].map(|way: usize| {
+                if body[way] > 0.0 {
+                    mesh[way] / (body[way] * length)
+                } else {
+                    0.0
+                }
+            })
+        };
+        let [out_last, out_first] = share(self.direction, 1.0);
+        // The run between the innermost corners of the faces that look out of the ends.
+        let (mut from, mut to) = (f64::NEG_INFINITY, f64::INFINITY);
+        for &[a, b, c] in self.mesh.iter().filter(|face| !self.runs_along(**face)) {
+            let out_of_last = dot(cross(sub(b, a), sub(c, a)), self.direction) > 0.0;
+            for at in [a, b, c].map(|p| dot(p, self.direction)) {
+                if out_of_last {
+                    to = to.min(at);
+                } else {
+                    from = from.max(at);
+                }
+            }
+        }
+        let uncut = (to - from) / self.length;
+        let sides = if uncut > 0.0 {
+            self.sides
+                .iter()
+                .flat_map(|&axis| share(axis, uncut))
+                .fold(f64::INFINITY, f64::min)
+        } else {
+            1.0
+        };
+        ([out_first, out_last], sides)
+    }
+}
+
+/// Whether two places along an axis are one.
+fn same(a: f64, b: f64) -> bool {
+    (a - b).abs() <= SAME_FEET
+}
+
+/// Read the saved mesh `primitives` of `entity`, a beam drawn along its line
+/// (see the module's documentation). `None` where the mesh fills the body's own
+/// box, or is neither one closed piece nor the whole beam.
+pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamMesh> {
+    let pair = Compared::of(entity, primitives)?;
+    let shifts = [pair.first, pair.last - pair.length]
+        .map(|shift| if same(shift, 0.0) { 0.0 } else { shift });
+    if pair.same_section && shifts == [0.0; 2] {
+        return None;
+    }
+    // The closed piece is asked last: it is the test that costs the most.
+    if !pair.closed() {
+        let (ends, sides) = pair.covered();
+        if !pair.same_section || ends[0].min(ends[1]).min(sides) < WHOLE {
             return None;
         }
     }
-    // Every face is one of the two ends or runs along the beam. Its corners
-    // are not enough to say so: a curved face, a rolled section's fillet, is
-    // saved with corners along its length too.
-    let square = triangles.iter().all(|&(a, b, c)| {
-        let along = [a, b, c].map(|p| dot(sub(p, start), direction));
-        let normal = cross(sub(b, a), sub(c, a));
-        along.iter().all(|&at| same(at, first))
-            || along.iter().all(|&at| same(at, last))
-            || dot(normal, direction).abs() <= ALONG_COSINE * dot(normal, normal).sqrt()
-    });
-    if same_section && square {
+    let square = pair.square();
+    if pair.same_section && square {
         return Some(BeamMesh::Ends(shifts));
     }
     // A cut at a slant across a curved face is drawn by the release that saved
     // the file (see `saved_meshes::box_holds_hollow_mesh`), so a sloped beam is
     // drawn from its mesh only where that cannot be.
-    (direction[2].abs() <= 1e-6 || square || all_faces_flat(primitives)).then_some(BeamMesh::Other)
+    (pair.direction[2].abs() <= 1e-6 || square || all_faces_flat(primitives))
+        .then_some(BeamMesh::Other)
+}
+
+/// What a beam's saved mesh shows beside the beam drawn along its line: what decides
+/// whether the beam is drawn from it (RE-517, RE-581). For a probe.
+#[cfg(feature = "unstable-research")]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BeamMeshReading {
+    /// Whether the mesh is one closed piece.
+    pub closed: bool,
+    /// Whether its width and height are the drawn beam's.
+    pub same_section: bool,
+    /// The share of the section that it covers at the start and at the end of the line.
+    pub ends: [f64; 2],
+    /// The least share of a side that it covers.
+    pub sides: f64,
+    /// Whether both ends are flat and square to the line.
+    pub square: bool,
+}
+
+/// [`BeamMeshReading`] of the saved mesh `primitives` of `entity`, a beam as it's drawn
+/// along its line. `None` for a body of another form, or an upright one.
+#[cfg(feature = "unstable-research")]
+pub fn beam_mesh_reading(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamMeshReading> {
+    let pair = Compared::of(entity, primitives)?;
+    let (ends, sides) = pair.covered();
+    Some(BeamMeshReading {
+        closed: pair.closed(),
+        same_section: pair.same_section,
+        ends,
+        sides,
+        square: pair.square(),
+    })
 }
 
 /// Move the ends of each beam of `found`, an index into the entities and the
