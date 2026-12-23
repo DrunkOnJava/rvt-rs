@@ -99,11 +99,13 @@ mod family_revolutions;
 pub mod from_decoded;
 pub mod gltf;
 mod grids;
+mod left_out;
 mod mesh_beam_ends;
 mod mesh_volume;
 mod mesh_wall_ends;
 mod mesh_wall_quantities;
 mod multistory_stairs;
+mod opening_solids;
 mod opening_voids;
 pub mod pbr;
 mod ramp_flights;
@@ -242,6 +244,11 @@ pub struct IfcModel {
     /// entry gets an opening the shape of its own body.
     #[serde(default)]
     pub opening_cuts: std::collections::BTreeMap<usize, entities::OpeningCut>,
+    /// The solid a door's or window's family cuts out of its wall, by index into `entities` of
+    /// the door or window and in its frame: its opening's body in the IFC, in place of the box of
+    /// `opening_cuts` (RE-558). The glTF export still cuts the box.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub opening_solids: std::collections::BTreeMap<usize, entities::SolidShape>,
     /// Further pieces of an element of separate loops that the STEP writer
     /// puts in their element's body, one item per piece, rather than
     /// writing each as an element of its own (#823), by index into
@@ -1386,6 +1393,7 @@ impl Exporter for PlaceholderExporter {
             type_entity_sets: Default::default(),
             material_constituent_sets: Vec::new(),
             opening_cuts: Default::default(),
+            opening_solids: Default::default(),
             body_pieces: Default::default(),
             storey_properties: Default::default(),
             filler_sizes: Default::default(),
@@ -1984,6 +1992,7 @@ fn export_rvt_doc_reporting(
         type_entity_sets,
         material_constituent_sets,
         opening_cuts,
+        opening_solids: Default::default(),
         body_pieces,
         storey_properties,
         filler_sizes,
@@ -6680,15 +6689,22 @@ fn production_walker_stats(
     stats
 }
 
-/// Each element's type name, the `Reference` in any of its `Pset_` sets, by
-/// its index in `model.entities`: what an opening of the element's own
+/// Each element's type name, the `Reference` in any of its `Pset_` sets or what an element
+/// left out had there, by its index in `model.entities`: what an opening of the element's own
 /// geometry (a floor's sketch void, a face-hosted cut) carries as its
 /// `Pset_OpeningElementCommon.Reference` and
 /// `Pset_EnvironmentalImpactIndicators.Reference`, as Revit's export writes
 /// them (RE-237, RE-382).
 pub(crate) fn host_references(model: &IfcModel) -> std::collections::HashMap<usize, String> {
     let mut out = std::collections::HashMap::new();
-    for entity in &model.entities {
+    for (index, entity) in model.entities.iter().enumerate() {
+        if let entities::IfcEntity::LeftOut {
+            reference: Some(reference),
+            ..
+        } = entity
+        {
+            out.insert(index, reference.clone());
+        }
         let entities::IfcEntity::ElementPropertySet { element, set } = entity else {
             continue;
         };

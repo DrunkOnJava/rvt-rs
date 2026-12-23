@@ -81,6 +81,8 @@ mod element_provenance_offsets;
 mod element_record_stages;
 #[path = "../element_records_2025.rs"]
 mod element_records_2025;
+#[path = "../elements_that_draw.rs"]
+mod elements_that_draw;
 #[path = "../export_decisions_counts.rs"]
 mod export_decisions_counts;
 #[path = "../family_2014_extrusions.rs"]
@@ -153,6 +155,8 @@ mod old_save_revit_class;
 mod old_wall_types;
 #[path = "../opening_cut_limits.rs"]
 mod opening_cut_limits;
+#[path = "../opening_solids.rs"]
+mod opening_solids;
 #[path = "../parameter_diagnostics.rs"]
 mod parameter_diagnostics;
 #[path = "../partition_record_chain.rs"]

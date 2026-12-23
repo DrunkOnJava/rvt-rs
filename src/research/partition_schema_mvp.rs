@@ -475,6 +475,7 @@ pub fn recover_partition_schema_mvp(
                 attach_revit_classes(&classes, elements);
             }
         }
+        without_steel_connections(rf, &mut out.products);
         // --- The room each family instance is in (RE-551), and what's still on no Level, on
         // the storey its bottom gives (RE-553) ---
         let unplaced = unplaced_elements(&[
@@ -698,6 +699,7 @@ pub fn recover_partition_schema_mvp(
             attach_revit_classes(&classes, elements);
         }
     }
+    without_steel_connections(rf, &mut out.products);
 
     rf.report_recovery_section(24, RECOVERY_SECTIONS);
     // --- A turned family instance's plan axis (RE-87) ---

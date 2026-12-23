@@ -782,7 +782,7 @@ fn run_export_steps(
     };
     let mut model = result.model;
     let mut diagnostics = result.diagnostics;
-    let decisions = result.decisions;
+    let mut decisions = result.decisions;
     let mut notes = Vec::new();
     // #1359: the rooms of an earlier phase, written because the last phase
     // holds none.
@@ -848,6 +848,16 @@ fn run_export_steps(
             control,
         ) {
             Ok(report) => {
+                // RE-557: a family instance that draws nothing is no element of Revit's export.
+                let left_out = super::left_out::leave_out(&mut model, &report.draw_nothing);
+                super::record_left_out(
+                    &mut diagnostics.skipped,
+                    &mut decisions,
+                    super::left_out::DRAWS_NOTHING_REASON,
+                    None,
+                    left_out,
+                    super::ClassesBy::Class,
+                );
                 recount_exported(&mut diagnostics, &model);
                 if report.candidates > 0 {
                     notes.push(ExportNote::SavedMeshes {
@@ -907,6 +917,10 @@ fn run_export_steps(
         if super::wall_columns::cut_walls_at_columns(&mut model, &columns) > 0 {
             recount_exported(&mut diagnostics, &model);
         }
+    }
+    // RE-558: an opening is the solid its door's or window's family cuts.
+    if let Some(solids) = rf.opening_solids() {
+        super::opening_solids::attach(&mut model, &solids);
     }
     // RE-521: a wall's layers don't go on past an opening that takes its end.
     if super::wall_columns::end_layers_at_openings(&mut model) > 0 {

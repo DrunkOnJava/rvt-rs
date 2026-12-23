@@ -719,6 +719,8 @@ fn joined_stop(
 /// meets, and stops at the first of equal or higher priority. So a core
 /// passes the other wall's finishes and stops at its core, and a finish
 /// stops at its face. A single-layer wall stops at the other wall's face.
+/// Layers of one function outside the core pair up in order from the outside
+/// (`shell_layers_passed`, RE-559).
 /// A layer inside `wall`'s core also runs on through the other wall's
 /// layers outside its core on the side `wall` meets, whatever their
 /// priority, so it reaches at least the other wall's core (RE-223): on the
@@ -889,24 +891,76 @@ fn tee_reaches(wall: &WallLine, host: &WallLine, into: [f64; 2]) -> Vec<f64> {
     let mut from_exterior = 0.0;
     wall.layers
         .iter()
-        .map(|(width, function)| {
-            let by_priority = -half
-                + near_first
-                    .iter()
-                    .take_while(|(_, other)| other > function)
-                    .map(|(width, _)| width)
-                    .sum::<f64>();
+        .enumerate()
+        .map(|(index, (width, function))| {
             let core = wall.shells.is_some_and(|[exterior, interior]| {
                 from_exterior >= exterior - JOIN_EPS_FEET
                     && from_exterior + width <= wall.thickness_feet - interior + JOIN_EPS_FEET
             });
             from_exterior += width;
+            let passed = match (wall.shells, near_shell) {
+                (Some([exterior, _]), Some(shell)) if !core => {
+                    let further_out = if from_exterior <= exterior + JOIN_EPS_FEET {
+                        &wall.layers[..index]
+                    } else {
+                        &wall.layers[index + 1..]
+                    };
+                    let before = further_out.iter().filter(|(_, other)| other == function);
+                    shell_layers_passed(&near_first, shell, *function, before.count())
+                }
+                _ => near_first
+                    .iter()
+                    .take_while(|(_, other)| other > function)
+                    .count(),
+            };
+            let by_priority = near_first[..passed]
+                .iter()
+                .fold(-half, |past, (width, _)| past + width);
             match near_shell {
                 Some(shell) if core => by_priority.max(shell - half),
                 _ => by_priority,
             }
         })
         .collect()
+}
+
+/// How many of another wall's layers, `near_first` from the face it stops at, a layer of a
+/// wall's shell passes, with `before` layers of its own function further out in that shell.
+///
+/// It passes those of a larger function number (RE-73). Those of its own function pair up with
+/// its shell's in order from the outside, and it stops at the one that is its own (RE-559): of
+/// two boards the outer one stops at the other wall's face, and the inner one passes that
+/// wall's outer board and stops at its inner. Where the other wall has fewer of them, within
+/// `near_shell` feet of its face, the rest all stop at its innermost.
+fn shell_layers_passed(
+    near_first: &[(f64, u32)],
+    near_shell: f64,
+    function: u32,
+    before: usize,
+) -> usize {
+    let weaker = near_first
+        .iter()
+        .take_while(|(_, other)| *other > function)
+        .count();
+    let mut depth = near_first[..weaker]
+        .iter()
+        .map(|(width, _)| width)
+        .sum::<f64>();
+    let (mut own, mut alike) = (weaker, 0);
+    for (index, (width, other)) in near_first.iter().enumerate().skip(weaker) {
+        depth += width;
+        if depth > near_shell + JOIN_EPS_FEET || *other < function {
+            break;
+        }
+        if *other == function {
+            own = index;
+            if alike == before {
+                break;
+            }
+            alike += 1;
+        }
+    }
+    own
 }
 
 /// Where the line through `from` along `direction` meets the line through
@@ -1378,8 +1432,8 @@ pub const LAYER_JOIN_HEIGHT_EPS_FEET: f64 = 1e-3;
 pub struct NativeEnds {
     /// The walls in the join at the wall's start and at its end, in the order
     /// the record lists them, the wall included, each with the end it joins
-    /// by (0 its start, 1 its end, 2 or 3 its middle). `None` where no join
-    /// lists that end or several do.
+    /// by (0 its start, 1 its end, 2 or 3 its middle). Empty where no join lists
+    /// that end, and `None` where several do.
     pub members: [Option<Vec<(u32, u32)>>; 2],
     /// The same lists without the curtain walls they name, for [`left_out_ends`] (RE-556).
     pub basic_members: [Option<Vec<(u32, u32)>>; 2],

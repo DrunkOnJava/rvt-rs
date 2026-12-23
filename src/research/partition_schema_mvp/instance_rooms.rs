@@ -5,8 +5,10 @@ use super::*;
 /// The classes whose instances are looked up by a point where their record stores no room,
 /// and whether only among the rooms on their own Level. Of the others one that stores none is
 /// in none: a light or an air terminal, and a conduit fitting, which stores none either way.
-/// A plant isn't looked up either, since no export at hand has one in a room.
-const ROOM_BY_POINT: [(&str, bool); 12] = [
+/// A plant isn't looked up either, since no export at hand has one in a room. Mechanical
+/// equipment stores its room in an MEP model; the 151 solar collectors of an architectural one
+/// from Revit 2019 store none, and Revit's export has each in the room around it (#2411).
+const ROOM_BY_POINT: [(&str, bool); 13] = [
     ("Casework", false),
     ("DuctFitting", true),
     ("ElectricalEquipment", false),
@@ -14,6 +16,7 @@ const ROOM_BY_POINT: [(&str, bool); 12] = [
     ("Furniture", false),
     ("FurnitureSystem", false),
     ("GenericModel", false),
+    ("MechanicalEquipment", false),
     ("Parking", false),
     ("PipeFitting", true),
     ("PlumbingFixture", true),

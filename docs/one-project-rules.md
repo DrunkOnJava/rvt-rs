@@ -64,6 +64,7 @@ only identifiers that exist in `src/`.
 | Autodesk rme_basic sample | 1 |
 | Vitoria spent Revit 2018 project | 1 |
 | a contributor's chair family (not in Measure) | 1 |
+| a contributor's Revit 2019 project (not in Measure) | 1 |
 
 Snowdon Towers and the MIT models are local only: their Revit exports cannot
 be fetched by Measure, so a rule resting on them is measured on this machine and
@@ -229,6 +230,7 @@ runs, would test the largest share of the rules below.
 | [RE-394](../reports/element-framing/RE-394-analytic-family-revolutions.md) | `IfcBuildingElementProxy`, `IfcRevolvedAreaSolid`, `PlacedRevolvedArea` | synthetic fixtures | 2020 | no, it names this model only | "Export coverage is REV-A, REV-B, REV-BT and ARC-A, confirmed by Revit's own IFC; ARC-B and ARC-BT remain reader research evidence and are not exported; mixed line/arc profiles, project instances and other releases are unmeasured." |
 | [RE-477](../reports/element-framing/RE-477-pre-2024-window-and-door-types-from-the-native-record.md) | `native_instance_types`, `in_group`, `ElementGroupMembership`, `TYPE_FROM_NATIVE_RECORD_FIELD` | Vitoria spent Revit 2018 project | 2015 to 2023 | no, it names this model only | "The group rule rests on 2 doors of one project; it is listed in `docs/one-project-rules.md`." |
 | [RE-498](../reports/element-framing/RE-498-coordinated-join-and-plane-anchor.md) | `coordinated_keeps`, `COORDINATED_LIMIT`, `refined_plane_edge`, `PLANE_ANCHOR_LIMIT` | a contributor's chair family (not in Measure) | 2024 | yes | "Both are fitted to one family on one save" |
+| [RE-551](../reports/element-framing/RE-551-rooms-of-elements.md) | `ROOM_BY_POINT` (mechanical equipment) | a contributor's Revit 2019 project (not in Measure) | 2019 | yes | "That's one room, the roof, of one project, and the file has no other piece" |
 | [RE-499](../reports/element-framing/RE-499-ramp-flights.md) | `RailingRecords::container_ramps`, `ramp_flights::attach`, `RAMP_CONTAINER_FIELD` | BIM4LCA office | 2024 | yes | "All five plain ramps are in one project" |
 | [RE-522](../reports/element-framing/RE-522-columns-cut-walls.md) | `cut_walls_at_columns`, `NativeWall::cut_by`, `WALL_CUT_BY_FIELD` | BIM4LCA office | 2024 | yes | "positive on one building saved four times by Revit 2024" |
 | [RE-537](../reports/element-framing/RE-537-beam-systems-and-trusses.md) | `native_assemblies::truss`, `TRUSS_REFERENCE_LEVEL_SOURCE` | Autodesk rst_advanced sample | 2015 to 2027 | yes, for a truss | "A truss names the Level its line is drawn from, `TrussCurveDriver.m_refLevelId`, which is Revit's storey for both." |

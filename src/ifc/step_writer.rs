@@ -1769,6 +1769,67 @@ impl StepWriter<'_> {
         body
     }
 
+    /// A triangle mesh as an `IfcTriangulatedFaceSet`, `closed` its attribute of that name.
+    fn emit_face_set(
+        &mut self,
+        vertices_feet: &[[f64; 3]],
+        triangles: &[super::entities::BrepTriangle],
+        closed: &str,
+    ) -> usize {
+        let list_id = self.id();
+        let _ = write!(self.out, "#{list_id}=IFCCARTESIANPOINTLIST3D((");
+        for (i, [x, y, z]) in vertices_feet.iter().enumerate() {
+            let (xm, ym, zm) = (x * 0.3048, y * 0.3048, z * 0.3048);
+            if self.non_finite.is_none() && (!xm.is_finite() || !ym.is_finite() || !zm.is_finite())
+            {
+                self.non_finite = Some(list_id);
+            }
+            if i > 0 {
+                self.out.push(',');
+            }
+            self.out.push('(');
+            push_f64_6(&mut self.out, xm);
+            self.out.push(',');
+            push_f64_6(&mut self.out, ym);
+            self.out.push(',');
+            push_f64_6(&mut self.out, zm);
+            self.out.push(')');
+        }
+        self.out.push_str("));\n");
+        if self.out.len() >= SPILL_BYTES {
+            self.spill();
+        }
+        // `CoordIndex` is 1-based; triangles pointing outside the
+        // list are left out rather than written dangling.
+        let count = vertices_feet.len();
+        let set_id = self.id();
+        let _ = write!(
+            self.out,
+            "#{set_id}=IFCTRIANGULATEDFACESET(#{list_id},$,{closed},("
+        );
+        let mut first = true;
+        for t in triangles {
+            if (t.0 as usize) < count && (t.1 as usize) < count && (t.2 as usize) < count {
+                if !first {
+                    self.out.push(',');
+                }
+                first = false;
+                self.out.push('(');
+                push_u32(&mut self.out, t.0 + 1);
+                self.out.push(',');
+                push_u32(&mut self.out, t.1 + 1);
+                self.out.push(',');
+                push_u32(&mut self.out, t.2 + 1);
+                self.out.push(')');
+            }
+        }
+        self.out.push_str("),$);\n");
+        if self.out.len() >= SPILL_BYTES {
+            self.spill();
+        }
+        set_id
+    }
+
     /// The union of solids `first` and `rest`, as nested `IfcBooleanResult`s.
     fn emit_union(&mut self, first: usize, rest: &[usize]) -> usize {
         let mut solid_id = first;
@@ -2104,61 +2165,10 @@ impl StepWriter<'_> {
             SolidShape::TriangulatedFaceSet {
                 vertices_feet,
                 triangles,
-            } => {
-                let list_id = self.id();
-                let _ = write!(self.out, "#{list_id}=IFCCARTESIANPOINTLIST3D((");
-                for (i, [x, y, z]) in vertices_feet.iter().enumerate() {
-                    let (xm, ym, zm) = (x * 0.3048, y * 0.3048, z * 0.3048);
-                    if self.non_finite.is_none()
-                        && (!xm.is_finite() || !ym.is_finite() || !zm.is_finite())
-                    {
-                        self.non_finite = Some(list_id);
-                    }
-                    if i > 0 {
-                        self.out.push(',');
-                    }
-                    self.out.push('(');
-                    push_f64_6(&mut self.out, xm);
-                    self.out.push(',');
-                    push_f64_6(&mut self.out, ym);
-                    self.out.push(',');
-                    push_f64_6(&mut self.out, zm);
-                    self.out.push(')');
-                }
-                self.out.push_str("));\n");
-                if self.out.len() >= SPILL_BYTES {
-                    self.spill();
-                }
-                // `CoordIndex` is 1-based; triangles pointing outside the
-                // list are left out rather than written dangling.
-                let count = vertices_feet.len();
-                let set_id = self.id();
-                let _ = write!(
-                    self.out,
-                    "#{set_id}=IFCTRIANGULATEDFACESET(#{list_id},$,$,("
-                );
-                let mut first = true;
-                for t in triangles {
-                    if (t.0 as usize) < count && (t.1 as usize) < count && (t.2 as usize) < count {
-                        if !first {
-                            self.out.push(',');
-                        }
-                        first = false;
-                        self.out.push('(');
-                        push_u32(&mut self.out, t.0 + 1);
-                        self.out.push(',');
-                        push_u32(&mut self.out, t.1 + 1);
-                        self.out.push(',');
-                        push_u32(&mut self.out, t.2 + 1);
-                        self.out.push(')');
-                    }
-                }
-                self.out.push_str("),$);\n");
-                if self.out.len() >= SPILL_BYTES {
-                    self.spill();
-                }
-                (set_id, "Tessellation")
-            }
+            } => (
+                self.emit_face_set(vertices_feet, triangles, "$"),
+                "Tessellation",
+            ),
             SolidShape::SweptPath {
                 profile,
                 directrix_points_feet,
@@ -3905,41 +3915,64 @@ impl StepWriter<'_> {
                         let y_dim = cut.map_or(ex.depth_feet, |c| c.y_dim_feet) * 0.3048;
                         let [cx, cy] = cut.map_or([0.0, 0.0], |c| c.centre_feet);
                         let depth_m = ex.height_feet * 0.3048;
-                        let o_profile_origin = self.id();
-                        self.emit_entity(
-                            o_profile_origin,
-                            format!("IFCCARTESIANPOINT(({:.6},{:.6}))", cx * 0.3048, cy * 0.3048),
-                        );
-                        let o_profile_x = self.id();
-                        self.emit_entity(o_profile_x, "IFCDIRECTION((1.,0.))");
-                        let o_profile_place = self.id();
-                        self.emit_entity(
-                            o_profile_place,
-                            format!("IFCAXIS2PLACEMENT2D(#{o_profile_origin},#{o_profile_x})"),
-                        );
-                        let o_profile = self.id();
-                        self.emit_entity(
-                            o_profile,
-                            format!(
-                                "IFCRECTANGLEPROFILEDEF(.AREA.,$,#{o_profile_place},{x_dim:.6},{y_dim:.6})"
-                            ),
-                        );
-                        let (position, depth_m) =
-                            self.opening_solid_position(solid_position, cut, depth_m);
-                        let o_solid = self.id();
-                        self.emit_entity(
-                            o_solid,
-                            format!(
-                                "IFCEXTRUDEDAREASOLID(#{o_profile},#{position},#{z_axis},{depth_m:.6})"
-                            ),
-                        );
-                        let o_rep = self.id();
-                        self.emit_entity(
-                            o_rep,
-                            format!(
-                                "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','SweptSolid',(#{o_solid}))"
-                            ),
-                        );
+                        let solid = model.opening_solids.get(&entity_idx);
+                        let o_rep = if let Some(SolidShape::TriangulatedFaceSet {
+                            vertices_feet,
+                            triangles,
+                        }) = solid
+                        {
+                            // RE-558: the solid the family cuts.
+                            let set = self.emit_face_set(vertices_feet, triangles, ".T.");
+                            let o_rep = self.id();
+                            self.emit_entity(
+                                o_rep,
+                                format!(
+                                    "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','Tessellation',(#{set}))"
+                                ),
+                            );
+                            o_rep
+                        } else {
+                            let o_profile_origin = self.id();
+                            self.emit_entity(
+                                o_profile_origin,
+                                format!(
+                                    "IFCCARTESIANPOINT(({:.6},{:.6}))",
+                                    cx * 0.3048,
+                                    cy * 0.3048
+                                ),
+                            );
+                            let o_profile_x = self.id();
+                            self.emit_entity(o_profile_x, "IFCDIRECTION((1.,0.))");
+                            let o_profile_place = self.id();
+                            self.emit_entity(
+                                o_profile_place,
+                                format!("IFCAXIS2PLACEMENT2D(#{o_profile_origin},#{o_profile_x})"),
+                            );
+                            let o_profile = self.id();
+                            self.emit_entity(
+                                o_profile,
+                                format!(
+                                    "IFCRECTANGLEPROFILEDEF(.AREA.,$,#{o_profile_place},{x_dim:.6},{y_dim:.6})"
+                                ),
+                            );
+                            let (position, depth_m) =
+                                self.opening_solid_position(solid_position, cut, depth_m);
+                            let o_solid = self.id();
+                            self.emit_entity(
+                                o_solid,
+                                format!(
+                                    "IFCEXTRUDEDAREASOLID(#{o_profile},#{position},#{z_axis},{depth_m:.6})"
+                                ),
+                            );
+                            let o_rep = self.id();
+                            self.emit_entity(
+                                o_rep,
+                                format!(
+                                    "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','SweptSolid',(#{o_solid}))"
+                                ),
+                            );
+                            o_rep
+                        };
                         let o_prod_shape = self.id();
                         self.emit_entity(
                             o_prod_shape,
