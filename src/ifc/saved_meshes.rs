@@ -82,7 +82,7 @@ use super::mesh_volume::{
 };
 use super::mesh_wall_ends::{self, WallMesh, WallPrism};
 use super::mesh_wall_quantities::{
-    OpeningBox, WallFrame, WallMeshQuantities, wall_mesh_quantities,
+    OpeningBox, WallFrame, WallMeshQuantities, WallSideAreas, wall_mesh_quantities,
 };
 use crate::native_saved_mesh::{GraphicsMeshes, Primitive};
 use crate::native_wall_cuts::WallCutKind;
@@ -3027,9 +3027,17 @@ fn add_wall_quantities(
             continue;
         };
         let layered = layers.is_some_and(|count| count > 1) && !stepped_top(model, *index);
+        // Revit takes the area with its holes from the first loop of a face, which on some of
+        // these is a hole's: rvt-rs can't tell on which, so none with a hole has it.
         let sides = quantities
             .sides
-            .or(quantities.any_sides.filter(|_| layered));
+            .or(quantities
+                .any_sides
+                .filter(|_| layered)
+                .map(|sides| WallSideAreas {
+                    gross: sides.gross.filter(|_| !sides.holes),
+                    ..sides
+                }));
         let plan_area = if *layers == Some(1) {
             confirmed_plan_area(model, *index, quantities.plan_feet)
         } else {

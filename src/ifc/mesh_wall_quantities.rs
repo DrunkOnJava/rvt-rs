@@ -116,8 +116,11 @@ pub(super) struct WallMeshQuantities {
 pub(super) struct WallSideAreas {
     /// The area of the largest vertical face, its holes taken out.
     pub net: f64,
-    /// The area inside the outer loop of the wall's sides, where both agree.
+    /// The same with its holes: where no vertical face has one it's the same area (RE-569), and
+    /// else the area inside the outer loop of the wall's two sides, where both agree.
     pub gross: Option<f64>,
+    /// Whether a vertical face has a hole, or loops that aren't read.
+    pub holes: bool,
 }
 
 pub(super) type Triangle = ([f64; 3], [f64; 3], [f64; 3]);
@@ -339,16 +342,24 @@ fn side_areas(sides: &mut [Side]) -> Option<WallSideAreas> {
 }
 
 /// The areas of the wall whose vertical faces are `sides`: its largest face
-/// less its holes, and the area inside the outer loops of its two largest where
-/// they face opposite ways and agree on it.
+/// less its holes, and with them ([`WallSideAreas::gross`]).
 fn largest_side_areas(sides: &mut [Side]) -> Option<WallSideAreas> {
     sides.sort_by(|x, y| y.net.total_cmp(&x.net));
     let largest = sides.first()?;
+    let holes = !sides
+        .iter()
+        .all(|side| (side.gross - side.net).abs() <= SIDES_AGREE * side.net);
+    let gross = if holes {
+        sides
+            .get(1)
+            .and_then(|second| agreeing_gross(largest, second))
+    } else {
+        Some(largest.net)
+    };
     Some(WallSideAreas {
         net: largest.net,
-        gross: sides
-            .get(1)
-            .and_then(|second| agreeing_gross(largest, second)),
+        gross,
+        holes,
     })
 }
 
