@@ -9,11 +9,12 @@
 //! An element of one material has it on every item. One drawn from a saved mesh whose faces
 //! name several has its mesh in parts, one for each ([`BodyStyle::Parts`]). And a wall, floor or
 //! ceiling of several layers is a solid for each layer ([`Layers`]), as Revit's export writes
-//! it: on Snowdon Towers all 947 of them.
+//! it in IFC4's Reference View: on Snowdon Towers all 947 of them. In any other view that's one
+//! solid (revit-ifc's `ExporterUtil.CanExportParts`, CLEANROOM.md source 5).
 
 use super::body_geometry::{
-    LAYER_THICKNESS_TOLERANCE_FEET, Placement, Point2, clip_ring_to_band, exact_section,
-    signed_area,
+    LAYER_THICKNESS_TOLERANCE_FEET, Placement, Point2, Ring, exact_section, signed_area,
+    without_spikes,
 };
 use super::entities::{BrepTriangle, Extrusion, IfcEntity, ProfileDef, SolidShape};
 use super::wall_columns::wall_prisms;
@@ -24,6 +25,9 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 /// How far a solid may reach past the face of the layer it's in, feet: layers' widths may be off
 /// the wall's by as much.
 const LAYER_FACE_FEET: f64 = LAYER_THICKNESS_TOLERANCE_FEET;
+
+/// How near a line a point is on it, feet.
+const ON_LINE_FEET: f64 = 1e-6;
 
 /// How small a piece of a layer's plan is none, square feet.
 const SLIVER_SQUARE_FEET: f64 = 1e-6;
@@ -367,6 +371,119 @@ impl BodyStyle {
     }
 }
 
+/// What lies of the plan `ring` between two lines across `normal`, `from` and `to` along it: an
+/// outline for each piece, since a layer of a wall with steps in its plan can be in several.
+/// None where one of them isn't an outline whose sides meet at its corners alone.
+fn parts_in_band(ring: &[Point2], normal: [f64; 2], [from, to]: [f64; 2]) -> Option<Vec<Ring>> {
+    let mut ring = ring.to_vec();
+    if signed_area(&ring) < 0.0 {
+        ring.reverse();
+    }
+    let [x, y] = normal;
+    let mut parts = Vec::new();
+    for part in parts_below(&ring, normal, to)? {
+        parts.extend(parts_below(&part, [-x, -y], -from)?);
+    }
+    parts.retain(|part| signed_area(part) > SLIVER_SQUARE_FEET);
+    parts.iter().all(|part| is_simple(part)).then_some(parts)
+}
+
+/// The pieces of the counter-clockwise `ring` below the line across `normal` that's `limit`
+/// along it. None where the line isn't crossed in turns, as an outline crosses it.
+fn parts_below(ring: &[Point2], normal: [f64; 2], limit: f64) -> Option<Vec<Ring>> {
+    let above = |p: Point2| {
+        let by = p.0 * normal[0] + p.1 * normal[1] - limit;
+        if by.abs() <= ON_LINE_FEET { 0.0 } else { by }
+    };
+    // Along the line the way a counter-clockwise outline runs with the piece below it.
+    let along = |p: Point2| p.1 * normal[0] - p.0 * normal[1];
+    let n = ring.len();
+    let Some(first) = (0..n).find(|&i| above(ring[i]) >= 0.0) else {
+        return Some(vec![ring.to_vec()]);
+    };
+    // The stretches of the outline below the line, each from it and back to it.
+    let mut stretches: Vec<Ring> = Vec::new();
+    let mut open: Ring = Ring::new();
+    for step in 0..n {
+        let (p, q) = (ring[(first + step) % n], ring[(first + step + 1) % n]);
+        let (a, b) = (above(p), above(q));
+        let crossing = || {
+            let share = a / (a - b);
+            (p.0 + share * (q.0 - p.0), p.1 + share * (q.1 - p.1))
+        };
+        if a >= 0.0 && b < 0.0 {
+            open = vec![if a == 0.0 { p } else { crossing() }];
+        }
+        if b < 0.0 {
+            open.push(q);
+        } else if a < 0.0 {
+            open.push(if b == 0.0 { q } else { crossing() });
+            stretches.push(std::mem::take(&mut open));
+        }
+    }
+    // Each ends on the line and goes on along it to where the next one starts.
+    let ends_at = |of: fn(&Ring) -> Option<&Point2>| -> Option<Vec<(f64, usize)>> {
+        let mut found: Vec<(f64, usize)> = Vec::with_capacity(stretches.len());
+        for (index, stretch) in stretches.iter().enumerate() {
+            found.push((along(*of(stretch)?), index));
+        }
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        Some(found)
+    };
+    let (starts, ends) = (ends_at(|s| s.first())?, ends_at(|s| s.last())?);
+    let mut next = vec![0; stretches.len()];
+    for (rank, (&(end, from), &(start, to))) in ends.iter().zip(&starts).enumerate() {
+        let following = ends.get(rank + 1).map_or(f64::INFINITY, |&(end, _)| end);
+        if start < end - ON_LINE_FEET || start > following + ON_LINE_FEET {
+            return None;
+        }
+        next[from] = to;
+    }
+    let mut taken = vec![false; stretches.len()];
+    let mut parts = Vec::new();
+    for first in 0..stretches.len() {
+        let mut part = Ring::new();
+        let mut at = first;
+        while !taken[at] {
+            taken[at] = true;
+            part.extend_from_slice(&stretches[at]);
+            at = next[at];
+        }
+        let part = without_spikes(part);
+        if part.len() >= 3 {
+            parts.push(part);
+        }
+    }
+    Some(parts)
+}
+
+/// Whether no two sides of `ring` meet but at the corner between them.
+fn is_simple(ring: &[Point2]) -> bool {
+    type Side = (Point2, Point2);
+    let n = ring.len();
+    let side = |i: usize| -> Side { (ring[i % n], ring[(i + 1) % n]) };
+    let turn = |(a, b): Side, p: Point2| (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0);
+    let off = |(a, b): Side, p: Point2| {
+        let (x, y) = (b.0 - a.0, b.1 - a.1);
+        let along = ((p.0 - a.0) * x + (p.1 - a.1) * y) / (x * x + y * y);
+        let share = along.clamp(0.0, 1.0);
+        (a.0 + share * x - p.0).hypot(a.1 + share * y - p.1)
+    };
+    let meet = |s: Side, t: Side| {
+        let crosses = turn(s, t.0) * turn(s, t.1) < 0.0 && turn(t, s.0) * turn(t, s.1) < 0.0;
+        let nearest = off(s, t.0)
+            .min(off(s, t.1))
+            .min(off(t, s.0))
+            .min(off(t, s.1));
+        crosses || nearest <= ON_LINE_FEET
+    };
+    (0..n).all(|i| {
+        (i + 2..n)
+            .filter(|&j| (j + 1) % n != i)
+            .all(|j| !meet(side(i), side(j)))
+    })
+}
+
 /// The layers of a body that isn't drawn from a mesh.
 pub(super) struct Layers {
     /// The plan direction to the wall's exterior face, in its own axes. None where the layers
@@ -498,14 +615,12 @@ impl Layers {
             let to = if at == 0 { f64::INFINITY } else { face };
             face -= width;
             for prism in &prisms {
-                let band = clip_ring_to_band(&prism.ring, exterior, from, to);
-                if band.len() < 3 || area(&band) <= SLIVER_SQUARE_FEET {
-                    continue;
+                for part in parts_in_band(&prism.ring, exterior, [from, to])? {
+                    exact_section(&part, &[])?;
+                    volume += area(&part) * (prism.high - prism.low);
+                    let profile = ProfileDef::ArbitraryClosed { points: part };
+                    found.push((material, upright(profile, prism.low, prism.high)));
                 }
-                exact_section(&band, &[])?;
-                volume += area(&band) * (prism.high - prism.low);
-                let profile = ProfileDef::ArbitraryClosed { points: band };
-                found.push((material, upright(profile, prism.low, prism.high)));
             }
         }
         let whole: f64 = prisms

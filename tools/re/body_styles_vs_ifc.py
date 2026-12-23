@@ -7,7 +7,8 @@ read a colour and a transparency. For every element with a `Tag` and a body in b
 the items it stands for, and the area under it. By class it counts:
 
     both           elements with a body in both files
-    revit          those whose every item Revit's export styles
+    apart          those of several layers that Revit's export writes as one solid
+    revit          the others whose every item Revit's export styles
     styled         those of them whose every item rvt-rs styles
     names          those whose styles are the ones Revit's export has, by name
     shares         those where each of these covers the same share of the body, within 1 %
@@ -17,7 +18,13 @@ the items it stands for, and the area under it. By class it counts:
 A style on under 0.1 % of a body isn't counted. Face sets and breps are read from the file.
 Any other item is meshed on its own, with no opening cut out of it.
 
-The first lines say how many styles both files have by name, and on how many of those the
+Revit writes a wall, floor or ceiling of several layers as an item for each only in IFC4's
+Reference View (revit-ifc's `ExporterUtil.CanExportParts`, CLEANROOM.md source 5). In any other
+view it's one solid in one style, which says nothing of the layers. So where the export is in
+another view, an element with several styles here and one item there is `apart`, and in none of
+the other columns.
+
+The first line says which view the export is in. The next say how many styles both files have by name, and on how many of those the
 colour or the transparency differs, by over 0.01.
 
 Needs IfcOpenShell (the version tools/ci/requirements-ifc.txt pins).
@@ -30,6 +37,7 @@ With a class, such as IfcDoor, it lists the elements of it whose styles or share
 """
 
 import collections
+import re
 import sys
 
 import ifcopenshell
@@ -39,7 +47,7 @@ import numpy as np
 SAME_SHARE = 0.01
 LEAST_SHARE = 1e-3
 SAME_COLOUR = 0.01
-COLUMNS = ("both", "revit", "styled", "names", "shares", "wrong", "extra")
+COLUMNS = ("both", "apart", "revit", "styled", "names", "shares", "wrong", "extra")
 SETTINGS = ifcopenshell.geom.settings()
 
 
@@ -104,8 +112,16 @@ def surface_styles(model):
     return of_item, looks
 
 
+def view_of(model):
+    """The view a file's header names, such as `ReferenceView_V1.2`."""
+    description = " ".join(model.header.file_description.description)
+    named = re.search(r"ViewDefinition \[([^]]*)\]", description)
+    return named.group(1).strip() if named else "none"
+
+
 def bodies(path, only=None):
-    """Tag -> (class, area by style name, None for no style) of each element with a body."""
+    """Tag -> (class, area by style name, None for no style, number of items) of each element
+    with a body, each style's look by its name, and the file's view."""
     model = ifcopenshell.open(path)
     of_item, looks = surface_styles(model)
     areas = {}
@@ -128,14 +144,16 @@ def bodies(path, only=None):
         if tag in found or (only is not None and tag not in only):
             continue
         styles = collections.Counter()
+        count = 0
         for representation in element.Representation.Representations:
             if representation.RepresentationIdentifier == "Body":
                 for item in representation.Items:
                     for style, area in items(item):
                         styles[style] += area
+                        count += 1
         if sum(styles.values()) > 0:
-            found[tag] = (element.is_a(), styles)
-    return found, looks
+            found[tag] = (element.is_a(), styles, count)
+    return found, looks, view_of(model)
 
 
 def shares(styles):
@@ -144,14 +162,18 @@ def shares(styles):
 
 
 def main(argv):
-    theirs, their_looks = bodies(argv[2])
-    ours, our_looks = bodies(argv[1], theirs)
+    theirs, their_looks, view = bodies(argv[2])
+    ours, our_looks, _ = bodies(argv[1], theirs)
+    layered_view = view.startswith("ReferenceView")
     wanted = argv[3] if len(argv) > 3 else None
     counts = collections.defaultdict(collections.Counter)
     for tag in sorted(ours, key=lambda tag: (len(tag), tag)):
-        entity, revit = theirs[tag]
+        entity, revit, items = theirs[tag]
         own, count = ours[tag][1], counts[entity]
         count["both"] += 1
+        if not layered_view and items == 1 and len(own.keys() - {None}) > 1:
+            count["apart"] += 1
+            continue
         if None in revit:
             count["extra"] += None not in own
             continue
@@ -171,6 +193,7 @@ def main(argv):
         for name in both
         if any(abs(a - b) > SAME_COLOUR for a, b in zip(our_looks[name], their_looks[name]))
     ]
+    print(f"view of Revit's export: {view}")
     print(f"surface styles in both files, by name: {len(both)}")
     print(f"with another colour or transparency in Revit's export: {len(other)}")
     print(f"{'':26}" + "".join(f"{column:>8}" for column in COLUMNS))

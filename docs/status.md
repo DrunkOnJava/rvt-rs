@@ -1623,7 +1623,7 @@ none out are left, and so are openings that aren't boxes
 `IfcStyledItem` on every item, as Revit's export does. rvt-rs hung it on the material alone, which
 says nothing of a body's parts, such as a door's pane. A body drawn from its saved mesh is
 written in parts, one for each material its faces name, on every release, and a layered wall, floor
-or ceiling as a solid for each layer. On five projects (three of them local only) 24,433 of 24,681
+or ceiling as a solid for each layer, as in Revit's Reference View exports. On five projects (three of them local only) 24,433 of 24,681
 bodies have exactly the styles of Revit's export, where none had. The GLB draws those parts in
 their own materials, too (`reports/element-framing/RE-589-styles-on-bodies.md`).
 

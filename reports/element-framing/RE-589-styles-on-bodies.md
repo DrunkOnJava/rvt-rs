@@ -45,7 +45,9 @@ A part of a mesh isn't closed. That's of no account to a viewer, unless it has t
 
 ## 5. Layers
 
-A wall, floor or ceiling of several layers that isn't drawn from a mesh is a solid for each layer in Revit's export, on 1,822 of the 1,826 of the five projects. The other four are walls of the office that it writes as one, in the style of their first layer. A layer of no material has no style there. rvt-rs writes it so now, where its body is upright and the layers add up to it. The solids together are the body it had.
+A wall, floor or ceiling of several layers that isn't drawn from a mesh is a solid for each layer in these exports of Revit's, on 1,822 of the 1,826 of the five projects. The other four are walls of the office that it writes as one, in the style of their first layer. A layer of no material has no style there. rvt-rs writes it so now, where its body is upright and the layers add up to it. The solids together are the body it had. A layer that the steps in a wall's plan cut into pieces is a solid for each piece.
+
+That's the form of one view. Revit's exporter writes an item for each layer only in IFC4's Reference View (`ExporterUtil.CanExportParts` in Autodesk's open-source exporter revit-ifc). In a Coordination View or a Design Transfer View such a wall is one solid, in one style. The exports compared here say the same: every one in the Reference View has the layers, and none in another view. rvt-rs follows the Reference View, which shows most, though its own header names IFC4's Design Transfer View, which allows both. The scorer sets a layered element of an export in another view apart.
 
 A floor or roof with a layer set that's drawn from its saved mesh is one item in Revit's export, too, in the style of its top layer, whatever its faces name: on all 10 with two materials on their faces.
 
