@@ -31,7 +31,7 @@ Every panel, mullion, door and curtain wall that Revit's export puts under a cur
 
 The 89 are the mullions of Snowdon's solar panels. Their owner is a wall that Revit's export doesn't have. In none of the seven does a curtain wall or one of these roofs own an element of Revit's export that isn't its part there.
 
-rvt-rs keeps its own rules for curtain walls (RE-46, RE-72, RE-449), which give the 89 their wall. The owner is used only for a part that those leave without a whole, and only where it's one of these roofs or a curtain wall:
+rvt-rs keeps its own rules for curtain walls (RE-46, RE-72, RE-449), which give the 89 their wall. (Since RE-574 the owner comes first, and the 89 are in their owner's owner.) Here the owner is used only for a part that those leave without a whole, and only where it's one of these roofs or a curtain wall:
 
 - the 162 parts of the three roofs;
 - the office's 1417045 and 1430620, corner mullions on the grids of two curtain walls;
