@@ -27,7 +27,7 @@
 //! `layers` counts the layers of the element's material layer set, 0 where it has none, and `pieces`
 //! the separate surfaces of the saved mesh. `parts` counts the exported entities with the element's Tag; `body` is the plan hull of them all
 //! and `hull` that of the saved mesh. `body_volume` is what the exported body encloses, `-` where it
-//! doesn't close: a hollow section drawn solid has its ends and faces right. `closed` is `fine` where, the triangles wound as their saved
+//! doesn't close or comes from a saved mesh: a hollow section drawn solid has its ends and faces right. `closed` is `fine` where, the triangles wound as their saved
 //! normals point and their points welded at 1e-6 ft as the export's own quantities weld them, as many
 //! run along every edge one way as the other, and `coarse` where they do welded at 1e-3 ft. `why` is
 //! the mesh's first diagnostic, its digits masked. Then counts:
@@ -431,7 +431,9 @@ fn main() -> anyhow::Result<()> {
             outline(&points),
             span(&one.points),
             outline(&one.points),
+            // A body from a saved mesh has both sides of each face, which enclose nothing.
             enclosed(&one.points, &one.triangles, COARSE_FEET)
+                .filter(|volume| *volume > FINE_FEET)
                 .map_or_else(|| "-".to_string(), |v| format!("{v:.6}")),
             one.layers,
             pieces(&points, &triangles),
