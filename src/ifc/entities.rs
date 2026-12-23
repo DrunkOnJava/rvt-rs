@@ -405,6 +405,17 @@ pub enum IfcEntity {
         object_type: Option<String>,
         members: Vec<usize>,
     },
+    /// An element that was taken out after the model was built, because its saved graphics
+    /// draw nothing and Revit's export has no such element (RE-557), or a relation or a
+    /// property set that went with it. It keeps its place, so that every index into
+    /// `IfcModel::entities` stands. Nothing of it is written.
+    LeftOut {
+        /// The element's ElementId.
+        tag: Option<String>,
+        /// Its type's name, the `Reference` of an opening it cuts in a wall
+        /// ([`IfcEntity::WallCutOpening`]).
+        reference: Option<String>,
+    },
 }
 
 /// One line of an [`IfcEntity::Grid`], written as an `IfcGridAxis`.

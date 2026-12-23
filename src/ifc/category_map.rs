@@ -510,6 +510,12 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCBUILDINGELEMENTPROXY",
         predefined_type: None,
     },
+    // RE-560: Revit's IFC4 exports of two buildings write all 5,562 as proxies.
+    Mapping {
+        revit_class: "StructuralConnection",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
     // RE-524: Revit's IFC4 export of the BIM4LCA terrain files writes every
     // toposolid and sub-division as terrain.
     Mapping {
