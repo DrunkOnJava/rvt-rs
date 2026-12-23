@@ -224,6 +224,14 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
       grep -E "^different sets, how: (none|([a-zA-Z' -]+ [0-9]+(, )?)+)$" "$f" | sed 's/^/materials: /' || true
       grep -E "^elements sharing an earlier element's Tag, not compared, (rvt-rs|Revit) by entity: \{((')?Ifc[A-Za-z0-9]+(')?: [0-9]+(, )?)*\}$" "$f" | sed 's/^/materials: /' || true
     done
+    # tools/re/body_styles_vs_ifc.py (RE-589): how many bodies carry Revit's surface
+    # styles, as counts beside an IFC class name. It prints no style's name, and an
+    # element's Tag only when it's given a class, which Measure doesn't do.
+    for f in "$dir"body_styles_vs_ifc.txt; do
+      [ -f "$f" ] || continue
+      grep -E "^(surface styles in both files, by name|with another colour or transparency in Revit's export): [0-9]+$" "$f" | sed 's/^/body styles: /' || true
+      grep -E "^(Ifc[A-Za-z0-9]+|total)( +[0-9]+){7}$" "$f" | sed -E 's/ +/ /g; s/^/body styles: /' || true
+    done
     # tools/re/unfilled_openings_vs_ifc.py (#1165): how many openings nothing
     # fills each side writes, by the class of the cutter and the host, and the
     # per-class counts; never a Tag (the lines naming one carry a comma).
