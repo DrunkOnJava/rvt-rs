@@ -88,6 +88,12 @@ The 18 windows are exact against Revit's export, not only within the bar. Each f
 
 **The stricter check changes no export.** The first version of the reader (fe9be560) was measured above. Exports-only runs of the review's stricter tiling check (1c6f05e7, run 41792431082) and of the pure core factored out with its tests (63a2caa2, run 41793017480) give an `ifc.sha256` equal to run 41791824472's on all 111 models, on the head side and on the base side.
 
+### Regions with a style of their own (2026-12-23)
+
+By @WallanceLee ([#2463](https://github.com/DrunkOnJava/rvt-rs/pull/2463)). Where a region has another render style than its face, the regions are drawn one by one, each with its own, and a region may have holes: a frame, say, and the panel that fills it. They have to tile the face as above, tested on their triangles instead of their outlines: each lies inside the face, no two share any area, and together they have the face's, each within 1e-7 of it. Where they don't, or one can't be read, the face is read as before.
+
+On eight local files of seven projects (`rac_basic`, `rac_advanced`, `rme_basic`, Snowdon Towers, RE1 Architecture, the BIM4LCA housing and its office in concrete and in timber) this changes 66 windows, all in Snowdon Towers (2024, local only). 65 have the volume and the surface they had, in 229 triangles for 208. The last, 1532173, was its record box, since rvt-rs couldn't read one of its faces. It has 5.0011 ft³ and 240.38 ft² now, as in Revit's own export. On @WallanceLee's Revit 2019 project element 4949400 goes from 96 triangles in three styles to 168 in four, which is what their add-in reads from Revit for it ([#2426](https://github.com/DrunkOnJava/rvt-rs/issues/2426)).
+
 ## 4. Not claimed
 
 - That regions explain #1247's 142 boxed doors and windows: the reporter's census (the same probe, counts only) will say which kinds block them.
