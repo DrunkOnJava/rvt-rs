@@ -175,6 +175,10 @@ pub struct SavedMeshReport {
     /// Why the walls' native records were not read, where they were not: no
     /// wall that embeds a curtain wall is then drawn from its mesh.
     pub embed_error: Option<String>,
+    /// The elements, by index into the model's entities, whose saved graphics decode cleanly to
+    /// no surface and hold no rendered content (RE-557).
+    #[serde(skip)]
+    pub(crate) draw_nothing: BTreeSet<usize>,
 }
 
 /// Whether some face or branch of `meshes` did not decode (RE-224): on the
@@ -1284,8 +1288,12 @@ fn attach_impl(
                 whole && box_holds_hollow_mesh(&model.entities[*index], &element.meshes.primitives);
             // A beam whose saved graphics hold no surface (a family of
             // void forms only, which cuts its hosts and which Revit does
-            // not draw) keeps its body, and says so.
+            // not draw) keeps its body here, and says so. The export leaves
+            // it out (RE-557).
             if whole && element.meshes.primitives.is_empty() {
+                if element.meshes.excluded_rendered_assets == 0 {
+                    report.draw_nothing.insert(*index);
+                }
                 refusals.push((*index, SAVED_MESH_NO_MESH.to_string()));
             }
             if whole
@@ -1390,6 +1398,9 @@ fn attach_impl(
         let primitives = &element.meshes.primitives;
         let partial = partial_refusal(&element.meshes, strict).filter(|_| mesh_body.is_none());
         if primitives.is_empty() {
+            if partial.is_none() && element.meshes.excluded_rendered_assets == 0 {
+                report.draw_nothing.insert(*index);
+            }
             refusals.push((
                 *index,
                 partial.unwrap_or_else(|| SAVED_MESH_NO_MESH.to_string()),

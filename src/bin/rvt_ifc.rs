@@ -1060,6 +1060,7 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
         .filter_map(|item| {
             let what = match item.reason.as_str() {
                 "element_record_without_volume" => "without a 3D body",
+                "element_draws_nothing" => "that draw nothing of their own",
                 "element_record_in_non_primary_design_option" => "in non-primary design options",
                 "element_record_empty_curtain_panel" => "empty curtain panels",
                 "element_record_curtain_host_panel" => {
