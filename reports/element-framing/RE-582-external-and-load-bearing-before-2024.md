@@ -10,7 +10,7 @@
 
 revit-ifc works `IsExternal` out in steps (`CategoryUtil.IsElementExternal`, read and cited): a parameter named for it, the Function of the element's type, the host, a roof's yes, and no for the rest. On files from before Revit 2024 rvt-rs did that for walls alone, and for structural framing and columns. A door, a window, a floor, a stair, a railing, a roof, a room or a covering had no value.
 
-`LoadBearing` was written there for columns and beams, whose category decides, and for no wall or floor.
+`LoadBearing` was written there for columns and beams, whose category decides, and for a wall or floor only where the project has a parameter of that name (RE-283), as BIMcollab's has for its walls.
 
 ## 2. Where the answers are
 
@@ -56,7 +56,7 @@ An element counts where both exports have it. The same project's later save stan
 
 None differs. On three of them 36 doors and windows have an `IsExternal` that Revit's export lacks, as they had a `Reference` it lacks: it has no such set on them.
 
-BIMcollab's Revit 2015 example (IFC2X3, passed through another tool) differs on five floors. Their Structural box is off (`-1001954` is 0), no parameter on them or their type is named for the property, and the file calls them load bearing. revit-ifc has gone by the box in every version that's public, from 2017 on (`SlabLoadBearingCalculator`, `LoadBearingCalculator`), and so do Revit's exports of 85 floors in five of the held-out projects. rvt-rs goes by it too.
+BIMcollab's Revit 2015 example (IFC2X3, passed through another tool) differs on five floors. Their Structural box is off (`-1001954` is 0), no parameter on them or their type is named for the property, and the file calls them load bearing. revit-ifc goes by the box in its code of 2017 and of 2026 (`LoadBearingCalculator`, branches `Revit2017` and `Release_26.x.x`), and so do Revit's exports of 85 floors in five of the held-out projects. rvt-rs goes by it too.
 
 ## Reproduce
 
