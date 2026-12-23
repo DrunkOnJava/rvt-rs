@@ -57,6 +57,8 @@ A wall that Revit writes as a set of faces is compared as written: Revit cut it 
 
 Two walls of `rac_basic` (430064 and 430859) are further from Revit's volume than before, though their openings are now exact. Each has a sliding door that runs into a pocket, and Revit cuts the pocket out of the wall as well. The larger box had made up for part of that.
 
+The full measurement ([run](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51259551826)) has the openings' boxes on every model whose Revit export has them. On BIM4LCA's eight files 3,222 of 3,258 are Revit's within 0.001 ft, where 3,084 were. A held-out house, scored as counts and never read for a rule, has all 19 that both exports have within 0.001 ft, where 13 were and six windows were up to a foot off.
+
 ## Reproduce
 
 ```bash
