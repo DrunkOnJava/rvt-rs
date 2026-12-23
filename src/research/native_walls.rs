@@ -136,6 +136,10 @@ pub struct LayerExtension {
 /// type unlocks go past its base and its top, feet (RE-564).
 const EXTENSION_PARAMETERS: [i64; 2] = [-1_012_829, -1_012_828];
 
+/// The least a layer goes past its wall, feet. Some walls hold what's left of a sum there, a
+/// few times 1e-13.
+const LEAST_EXTENSION_FEET: f64 = 1e-3;
+
 /// How far past its base and its top a wall says its unlocked layers go, feet.
 fn extension_distances(graph: &crate::native_parameters::ObjectGraph) -> [f64; 2] {
     let set = graph
@@ -197,7 +201,7 @@ fn unlocked_layers(structure: &Fv, regions: &Fv) -> Option<[Vec<usize>; 2]> {
 /// top and whose type unlocks `layers` there. `None` where none goes anywhere.
 fn layer_extension(distances: [f64; 2], layers: &[Vec<usize>; 2]) -> Option<LayerExtension> {
     let [base, top] = [0, 1].map(|end| {
-        let goes = distances[end] != 0.0;
+        let goes = distances[end].abs() > LEAST_EXTENSION_FEET;
         if goes {
             layers[end].clone()
         } else {
@@ -1439,10 +1443,14 @@ pub fn native_walls_and_top_joins_into(
                 join.retain(|(member, _)| !lines.contains(member));
             }
             wall.shells = type_id.and_then(|type_id| types.get(&type_id).copied());
+            // A top joined to a roof or a floor takes every layer up to that.
+            let joined = top_joined.get(&id) == Some(&true);
             wall.extended = extensions
                 .get(&id)
                 .zip(type_id.and_then(|type_id| unlocked.get(&type_id)))
-                .and_then(|(distances, layers)| layer_extension(*distances, layers));
+                .and_then(|([base, top], layers)| {
+                    layer_extension([*base, if joined { 0.0 } else { *top }], layers)
+                });
             wall.type_id = type_id;
             (id, wall)
         })

@@ -13,7 +13,7 @@ In Revit a wall type can unlock layers at its base or its top, and each wall of 
 - **The wall** has the two distances among its own parameters (`ParamValueSetDouble`): -1012829 how far above its base those layers start, -1012828 how far above its top they end. Less than zero is below.
 - **The type** says which layers: its `VerticalRegionsStructure` lists the regions of its section that are unlocked at the base and at the top (`m_extendableRegionIdsBottom`, `m_extendableRegionIdsTop`), and which layer each region belongs to (`m_regionToLayerMap`). A layer's number there is its position: on 577 of 588 regions of the 214 wall types in eight files a region lies exactly where that layer does. The other 11 are in two types that aren't a plain stack, one of them tapered.
 
-A wall can have a distance though its type unlocks nothing. Then it does nothing: four walls of Snowdon Towers have one.
+Two kinds of distance do nothing. A wall can have one though its type unlocks nothing: four walls of Snowdon Towers do. And a wall whose top is joined to a roof or a floor has all its layers go up to that: 1534703 of the timber housing says 0.25 ft, and in Revit's body its other layers go as high, to 0.004 ft.
 
 ## 2. Where each layer starts and ends
 
