@@ -1584,6 +1584,13 @@ placed so, all on the storey of Revit's own exports. Before, a ramp was on its B
 storey, and many of the others on none
 (`reports/element-framing/RE-553-storeys-of-elements-on-no-level.md`).
 
+**RE-560 (2026-12-22)** writes structural connections: the bolts, washers, embeds and studs of
+Revit's Structural Connections category, each an `IfcBuildingElementProxy`. Revit's exports
+of a contributor's roof truss and of Snowdon Towers Structural (both local only) have 5,562 of
+them, and rvt-rs had none and didn't say so. A connection placed with Revit's own steel tools
+is counted and not written, since no export at hand shows what Revit writes for it
+(`reports/element-framing/RE-560-structural-connections.md`).
+
 **RE-557 (2026-12-22)** leaves out a family instance that draws nothing, as Revit's export
 does: a connection node made of plates and bolts that are families of their own, an opening
 family that only cuts, a column cut away whole. rvt-rs wrote each as its record's box. On
