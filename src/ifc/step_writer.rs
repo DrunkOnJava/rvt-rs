@@ -1785,6 +1785,36 @@ impl StepWriter<'_> {
         body
     }
 
+    /// The `Body` representation of a body in its layers, each solid of `solids` in the surface
+    /// style of its material.
+    fn emit_layered_body(
+        &mut self,
+        solids: &[(Option<usize>, SolidShape)],
+        solid_position: usize,
+        z_axis: usize,
+        geom_ctx: usize,
+        surface_styles: &[Option<usize>],
+    ) -> usize {
+        let mut items = Vec::with_capacity(solids.len());
+        for (material, solid) in solids {
+            let style = material.and_then(|material| *surface_styles.get(material)?);
+            let (ids, _) = self.emit_solid_items(solid, solid_position, z_axis);
+            for id in ids {
+                self.emit_styled_item(id, style);
+                items.push(format!("#{id}"));
+            }
+        }
+        let body = self.id();
+        self.emit_entity(
+            body,
+            format!(
+                "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','SweptSolid',({}))",
+                items.join(",")
+            ),
+        );
+        body
+    }
+
     /// The `Body` representation of an element whose body is the representation map `map`, where
     /// its own placement puts it. `unmoved` is the operator that moves nothing, one for all.
     fn emit_mapped_body(
@@ -3421,6 +3451,7 @@ impl StepWriter<'_> {
         let (piece_bodies, folded_pieces) = fold_body_pieces(model);
         // A mesh that several elements have is written once, as a map of its own.
         let repeated_meshes = super::repeated_meshes::find(&model.entities, &body_styles);
+        let layer_styles = super::body_styles::layers(model);
         let mut mesh_maps: HashMap<usize, usize> = HashMap::new();
         let mut unmoved: Option<usize> = None;
         let mut el_id_to_gid: HashMap<usize, &str> = HashMap::new();
@@ -3584,6 +3615,24 @@ impl StepWriter<'_> {
                         );
                         prod_shape_id
                     })
+                } else if let Some(solids) = layer_styles
+                    .get(&entity_idx)
+                    .filter(|_| !piece_bodies.contains_key(&entity_idx))
+                    .and_then(|layers| layers.solids(extrusion.as_ref(), solid_shape.as_ref()))
+                {
+                    let rep_id = self.emit_layered_body(
+                        &solids,
+                        solid_position,
+                        z_axis,
+                        geom_ctx,
+                        &surface_styles,
+                    );
+                    let prod_shape_id = self.id();
+                    self.emit_entity(
+                        prod_shape_id,
+                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_ref}))"),
+                    );
+                    Some(prod_shape_id)
                 } else if let Some(shape) = solid_shape {
                     let style = body_styles.get(&entity_idx);
                     let rep_id = match repeated_meshes.get(&entity_idx) {

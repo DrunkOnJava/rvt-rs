@@ -8,12 +8,25 @@
 //! black in one (#2357).
 //!
 //! An element of one material has it on every item. One drawn from a saved mesh whose faces
-//! name several has its mesh in parts, one for each ([`BodyStyle::Parts`]).
+//! name several has its mesh in parts, one for each ([`BodyStyle::Parts`]). And a wall, floor or
+//! ceiling of several layers is a solid for each layer ([`Layers`]), as Revit's export writes
+//! it: on Snowdon Towers all 947 of them.
 
 use super::IfcModel;
-use super::entities::{BrepTriangle, IfcEntity, SolidShape};
+use super::body_geometry::{
+    LAYER_THICKNESS_TOLERANCE_FEET, Placement, Point2, clip_ring_to_band, exact_section,
+    signed_area,
+};
+use super::entities::{BrepTriangle, Extrusion, IfcEntity, ProfileDef, SolidShape};
+use super::wall_columns::wall_prisms;
 use crate::vector_math::{cross, dot, sub};
 use std::collections::{BTreeSet, HashMap};
+
+/// How small a piece of a layer's plan is none, square feet.
+const SLIVER_SQUARE_FEET: f64 = 1e-6;
+
+/// How far a wall's layers may be off its volume, as a share of it.
+const SAME_VOLUME: f64 = 1e-6;
 
 /// The materials of an element's body, by index in `IfcModel::materials`. Each has a colour.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -267,5 +280,152 @@ impl BodyStyle {
             }
         }
         Some(found)
+    }
+}
+
+/// The layers of a body that isn't drawn from a mesh.
+pub(super) struct Layers {
+    /// The plan direction to the wall's exterior face, in its own axes. None where the layers
+    /// are stacked from the top down, as a floor's are.
+    exterior: Option<[f64; 2]>,
+    /// Each one's width, feet, and material: the exterior or the top one first.
+    layers: Vec<(f64, Option<usize>)>,
+}
+
+/// The layers of each element of several, by its index in `entities`.
+pub(super) fn layers(model: &IfcModel) -> HashMap<usize, Layers> {
+    let mut by_name: HashMap<&str, usize> = HashMap::new();
+    for (index, material) in model.materials.iter().enumerate() {
+        if material.color_packed.is_some() {
+            by_name.entry(material.name.as_str()).or_insert(index);
+        }
+    }
+    let mut found = HashMap::new();
+    for (index, entity) in model.entities.iter().enumerate() {
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            type_guid: Some(tag),
+            location_feet,
+            rotation_radians,
+            ..
+        } = entity
+        else {
+            continue;
+        };
+        let own = tag
+            .parse()
+            .ok()
+            .and_then(|id: u32| model.element_layers.get(&id));
+        let Some(own) = own.filter(|own| own.layers.len() > 1) else {
+            continue;
+        };
+        if !super::step_writer::associates_material(ifc_type) {
+            continue;
+        }
+        let exterior = (!own.stacked).then(|| {
+            let placement = Placement::new(*location_feet, *rotation_radians);
+            let [x, y] = own.exterior_normal;
+            [
+                x * placement.cos + y * placement.sin,
+                y * placement.cos - x * placement.sin,
+            ]
+        });
+        let layers = own.layers.iter().map(|layer| {
+            let name = layer.name.as_deref();
+            (
+                layer.width_feet,
+                name.and_then(|name| by_name.get(name).copied()),
+            )
+        });
+        found.insert(
+            index,
+            Layers {
+                exterior,
+                layers: layers.collect(),
+            },
+        );
+    }
+    found
+}
+
+impl Layers {
+    /// The body of `extrusion` and `solid` in its layers: a solid of each, or several where the
+    /// wall is stepped, with its material. None where the body isn't one that's made of layers
+    /// this way, or they don't add up to it.
+    pub(super) fn solids(
+        &self,
+        extrusion: Option<&Extrusion>,
+        solid: Option<&SolidShape>,
+    ) -> Option<Vec<(Option<usize>, SolidShape)>> {
+        let extrusion = extrusion?;
+        let total: f64 = self.layers.iter().map(|&(width, _)| width).sum();
+        let fits = |across: f64| (across - total).abs() <= LAYER_THICKNESS_TOLERANCE_FEET;
+        let upright = |profile: ProfileDef, from: f64, to: f64| SolidShape::PlacedExtrusion {
+            profile,
+            origin_feet: [0.0, 0.0, from],
+            axis: [0.0, 0.0, 1.0],
+            ref_direction: [1.0, 0.0, 0.0],
+            depth_feet: to - from,
+        };
+        let count = self.layers.len();
+        let mut found = Vec::with_capacity(count);
+        let Some(exterior) = self.exterior else {
+            if solid.is_some() || !fits(extrusion.height_feet) {
+                return None;
+            }
+            let profile = extrusion
+                .profile_override
+                .clone()
+                .unwrap_or(ProfileDef::Rectangle {
+                    width_feet: extrusion.width_feet,
+                    depth_feet: extrusion.depth_feet,
+                });
+            let mut top = extrusion.height_feet;
+            for (at, &(width, material)) in self.layers.iter().enumerate() {
+                let bottom = if at + 1 == count { 0.0 } else { top - width };
+                if bottom >= top {
+                    return None;
+                }
+                found.push((material, upright(profile.clone(), bottom, top)));
+                top = bottom;
+            }
+            return Some(found);
+        };
+        let prisms = wall_prisms(extrusion, solid)?;
+        let offset = |p: &Point2| p.0 * exterior[0] + p.1 * exterior[1];
+        let offsets = || prisms.iter().flat_map(|prism| &prism.ring).map(offset);
+        let inside = offsets().fold(f64::INFINITY, f64::min);
+        let outside = offsets().fold(f64::NEG_INFINITY, f64::max);
+        if !fits(outside - inside) {
+            return None;
+        }
+        let area = |ring: &[Point2]| signed_area(ring).abs();
+        let mut volume = 0.0;
+        let mut face = outside;
+        for (at, &(width, material)) in self.layers.iter().enumerate() {
+            // The first and the last take what the widths are off by.
+            let from = if at + 1 == count {
+                f64::NEG_INFINITY
+            } else {
+                face - width
+            };
+            let to = if at == 0 { f64::INFINITY } else { face };
+            face -= width;
+            for prism in &prisms {
+                let band = clip_ring_to_band(&prism.ring, exterior, from, to);
+                if band.len() < 3 || area(&band) <= SLIVER_SQUARE_FEET {
+                    continue;
+                }
+                exact_section(&band, &[])?;
+                volume += area(&band) * (prism.high - prism.low);
+                let profile = ProfileDef::ArbitraryClosed { points: band };
+                found.push((material, upright(profile, prism.low, prism.high)));
+            }
+        }
+        let whole: f64 = prisms
+            .iter()
+            .map(|prism| area(&prism.ring) * (prism.high - prism.low))
+            .sum();
+        ((volume - whole).abs() <= SAME_VOLUME * whole).then_some(found)
     }
 }
