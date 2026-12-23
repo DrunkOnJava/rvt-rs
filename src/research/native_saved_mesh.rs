@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
+pub(crate) mod level_faces;
 #[cfg(feature = "unstable-research")]
 mod planar_corner;
 pub(crate) mod recovery;
