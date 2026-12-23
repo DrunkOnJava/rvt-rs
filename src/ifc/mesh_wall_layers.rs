@@ -7,8 +7,9 @@
 //! gives the runs of wall there are, and the drawn body says where the first of them starts
 //! and the last one ends.
 //!
-//! What comes out is an extrusion across the wall for each depth over which the runs are the
-//! same. Revit's export writes such a wall as an item for each layer, too.
+//! What comes out is a solid for each depth between two corners of either: an extrusion across
+//! the wall, or where a mitre or a roof that slopes across the wall changes the runs with
+//! depth, a body of faces. Revit's export writes such a wall as an item for each layer, too.
 //!
 //! On the walls of five projects whose body is Revit's already the runs give that same body
 //! back, on all 1,084 that are read. Of those that aren't, 104 become Revit's.
@@ -73,14 +74,6 @@ impl Line {
     }
 }
 
-/// A side of a run of wall: its line in the middle of the layer, and how far that moves along
-/// the wall over a foot of depth. It moves only where the layer ends on a mitre.
-#[derive(Debug, Clone, Copy)]
-struct Side {
-    line: Line,
-    lean: f64,
-}
-
 /// An edge of a section that isn't level.
 struct Edge {
     low: f64,
@@ -102,24 +95,18 @@ struct Past {
 struct Stretch {
     low: f64,
     high: f64,
-    ends: [Side; 2],
+    ends: [f64; 2],
 }
 
-/// The runs of wall between two heights.
+/// The runs of wall at one depth between two heights, each from one line to another.
 struct Slab {
     low: f64,
     high: f64,
-    runs: Vec<[Side; 2]>,
+    runs: Vec<[Line; 2]>,
 }
 
-/// A corner of an outline: along the wall in the middle of the layer, up, and how far it moves
-/// along the wall over a foot of depth.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Corner {
-    along: f64,
-    up: f64,
-    lean: f64,
-}
+/// A corner of a solid: where it is at the front of its depths and at their back.
+type Corner = [Point; 2];
 
 /// A solid of the wall: the depths it runs between, its outline and the holes in that.
 struct Piece {
@@ -313,37 +300,27 @@ fn stretches(items: &[Item], depth: f64) -> Option<Vec<Stretch>> {
     let mut out: Vec<Stretch> = Vec::new();
     for (&low, &high) in limits.iter().zip(limits.iter().skip(1)) {
         let middle = (low + high) / 2.0;
-        let mut runs: Vec<[Side; 2]> = Vec::new();
+        let mut runs: Vec<[f64; 2]> = Vec::new();
         for item in items
             .iter()
             .filter(|item| item.low < middle && middle < item.high)
         {
-            let mut crossed: Vec<Side> = item
+            let mut crossed: Vec<f64> = item
                 .plan
                 .iter()
                 .zip(item.plan.iter().cycle().skip(1))
                 .filter(|(p, q)| (p[1] > depth) != (q[1] > depth))
-                .map(|(p, q)| {
-                    let lean = (q[0] - p[0]) / (q[1] - p[1]);
-                    Side {
-                        line: Line::upright(p[0] + lean * (depth - p[1])),
-                        lean: if lean.abs() <= SNAP_FEET { 0.0 } else { lean },
-                    }
-                })
+                .map(|(p, q)| p[0] + (q[0] - p[0]) * (depth - p[1]) / (q[1] - p[1]))
                 .collect();
-            crossed.sort_by(|a, b| a.line.offset.total_cmp(&b.line.offset));
+            crossed.sort_by(f64::total_cmp);
             runs.extend(crossed.chunks_exact(2).map(|pair| [pair[0], pair[1]]));
         }
-        runs.sort_by(|a, b| a[0].line.offset.total_cmp(&b[0].line.offset));
-        let mut whole: Option<[Side; 2]> = None;
+        runs.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let mut whole: Option<[f64; 2]> = None;
         for run in runs {
             match &mut whole {
                 None => whole = Some(run),
-                Some([_, end]) if run[0].line.offset <= end.line.offset + SAME_FEET => {
-                    if run[1].line.offset > end.line.offset {
-                        *end = run[1];
-                    }
-                }
+                Some([_, end]) if run[0] <= *end + SAME_FEET => *end = end.max(run[1]),
                 Some(_) => return None,
             }
         }
@@ -352,10 +329,11 @@ fn stretches(items: &[Item], depth: f64) -> Option<Vec<Stretch>> {
         };
         let goes_on = |last: &Stretch| {
             (last.high - low).abs() <= SNAP_FEET
-                && last.ends.iter().zip(&ends).all(|(a, b)| {
-                    (a.line.offset - b.line.offset).abs() <= SNAP_FEET
-                        && (a.lean - b.lean).abs() <= SNAP_FEET
-                })
+                && last
+                    .ends
+                    .iter()
+                    .zip(&ends)
+                    .all(|(a, b)| (a - b).abs() <= SNAP_FEET)
         };
         match out.last_mut() {
             Some(last) if goes_on(last) => last.high = high,
@@ -372,8 +350,7 @@ fn slabs(rings: &[Vec<Point>], drawn: &[Stretch], most_past: f64) -> Option<Vec<
     let (edges, past) = edges(rings);
     let mut out = Vec::new();
     for stretch in drawn {
-        let [start, end] = stretch.ends;
-        let [from, to] = [start.line.offset, end.line.offset];
+        let [from, to] = stretch.ends;
         let within = |up: f64| up > stretch.low && up < stretch.high;
         let mut cuts = vec![stretch.low, stretch.high];
         cuts.extend(
@@ -389,21 +366,12 @@ fn slabs(rings: &[Vec<Point>], drawn: &[Stretch], most_past: f64) -> Option<Vec<
             .map(|edge| (edge.low, edge.high, edge.line))
             .chain(past.iter().map(|past| (past.low, past.high, past.line)));
         for (low, high, line) in sloping {
-            for (at, lean) in [
-                (from, start.lean),
-                (to, end.lean),
-                (from + most_past, 0.0),
-                (to - most_past, 0.0),
-            ] {
-                let up = (at - line.offset) / line.slope;
-                if up > low && up < high && within(up) {
-                    // A slope that meets a mitre meets it at another height at each depth.
-                    if lean != 0.0 {
-                        return None;
-                    }
-                    cuts.push(up);
-                }
-            }
+            cuts.extend(
+                [from, to, from + most_past, to - most_past]
+                    .map(|at| (at - line.offset) / line.slope)
+                    .into_iter()
+                    .filter(|&up| up > low && up < high && within(up)),
+            );
         }
         let cuts = levels(cuts, SNAP_FEET);
         for (&low, &high) in cuts.iter().zip(cuts.iter().skip(1)) {
@@ -421,68 +389,51 @@ fn slabs(rings: &[Vec<Point>], drawn: &[Stretch], most_past: f64) -> Option<Vec<
                 .chunks_exact(2)
                 .filter(|pair| pair[1].0 - pair[0].0 > SNAP_FEET)
                 .collect();
-            let cut = |edge: &Edge| Side {
-                line: edge.line,
-                lean: 0.0,
-            };
-            let mut runs: Vec<[Side; 2]> = pairs
+            let mut runs: Vec<[Line; 2]> = pairs
                 .iter()
-                .map(|pair| [cut(pair[0].1), cut(pair[1].1)])
+                .map(|pair| [pair[0].1.line, pair[1].1.line])
                 .collect();
-            for (side, own) in [start, end].into_iter().enumerate() {
-                let (Some(pair), Some(run)) = (
-                    if side == 0 {
-                        pairs.first()
-                    } else {
-                        pairs.last()
-                    },
-                    if side == 0 {
-                        runs.first_mut()
-                    } else {
-                        runs.last_mut()
-                    },
-                ) else {
+            for (side, own) in [from, to].into_iter().enumerate() {
+                let ends = if side == 0 {
+                    (pairs.first(), runs.first_mut())
+                } else {
+                    (pairs.last(), runs.last_mut())
+                };
+                let (Some(pair), Some(run)) = ends else {
                     continue;
                 };
                 let (at, edge) = pair[side];
                 let outward = if side == 0 { 1.0 } else { -1.0 };
-                let further = (at - own.line.offset) * outward;
+                let further = (at - own) * outward;
                 if !edge.upright || further < -SAME_FEET || further > most_past {
                     continue;
                 }
-                run[side] = own;
+                run[side] = Line::upright(own);
                 for past in past
                     .iter()
                     .filter(|past| past.start == (side == 0))
                     .filter(|past| past.low < middle && middle < past.high)
                 {
                     let on = past.line.at(middle);
-                    if (on - own.line.offset) * outward > 0.0 && (at - on) * outward > 0.0 {
-                        if own.lean != 0.0 {
-                            return None;
-                        }
-                        run[side] = Side {
-                            line: past.line,
-                            lean: 0.0,
-                        };
+                    if (on - own) * outward > 0.0 && (at - on) * outward > 0.0 {
+                        run[side] = past.line;
                     }
                 }
             }
             let runs = runs
                 .into_iter()
                 .filter_map(|[left, right]| {
-                    let left = if left.line.at(middle) < from {
-                        start
+                    let left = if left.at(middle) < from {
+                        Line::upright(from)
                     } else {
                         left
                     };
-                    let right = if right.line.at(middle) > to {
-                        end
+                    let right = if right.at(middle) > to {
+                        Line::upright(to)
                     } else {
                         right
                     };
-                    (right.line.at(middle) - left.line.at(middle) > SNAP_FEET)
-                        .then_some([left, right])
+                    (right.at(middle) - left.at(middle) > SNAP_FEET).then_some([left, right])
                 })
                 .collect();
             out.push(Slab { low, high, runs });
@@ -494,50 +445,32 @@ fn slabs(rings: &[Vec<Point>], drawn: &[Stretch], most_past: f64) -> Option<Vec<
 /// The places along the wall at one height where a run's side is, each once, and which of them
 /// each run of the slab below and of the one above starts and ends at.
 struct Level {
-    corners: Vec<Corner>,
+    up: f64,
+    places: Vec<f64>,
     runs: [Vec<[usize; 2]>; 2],
 }
 
 impl Level {
-    fn of(up: f64, below: &[[Side; 2]], above: &[[Side; 2]]) -> Option<Level> {
-        let mut sides: Vec<(f64, f64)> = below
-            .iter()
-            .chain(above)
-            .flatten()
-            .map(|side| (side.line.at(up), side.lean))
-            .collect();
-        sides.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut corners: Vec<Corner> = Vec::new();
-        for (along, lean) in sides {
-            match corners.last_mut() {
-                Some(last) if along - last.along <= SAME_FEET / 2.0 => {
-                    // One place moves with depth one way only.
-                    if (last.lean - lean).abs() > SNAP_FEET {
-                        return None;
-                    }
-                }
-                _ => corners.push(Corner { along, up, lean }),
-            }
-        }
-        let place = |side: &Side| {
-            let along = side.line.at(up);
-            corners
-                .iter()
-                .rposition(|corner| corner.along <= along + SNAP_FEET)
+    fn of(up: f64, below: &[[Line; 2]], above: &[[Line; 2]]) -> Option<Level> {
+        let sides = below.iter().chain(above).flatten();
+        let places = levels(sides.map(|line| line.at(up)).collect(), SAME_FEET / 2.0);
+        let place = |line: &Line| {
+            let along = line.at(up);
+            places.iter().rposition(|&at| at <= along + SNAP_FEET)
         };
-        let places = |runs: &[[Side; 2]]| -> Option<Vec<[usize; 2]>> {
+        let of_runs = |runs: &[[Line; 2]]| -> Option<Vec<[usize; 2]>> {
             runs.iter()
                 .map(|[left, right]| Some([place(left)?, place(right)?]))
                 .collect()
         };
-        let runs = [places(below)?, places(above)?];
-        Some(Level { corners, runs })
+        let runs = [of_runs(below)?, of_runs(above)?];
+        Some(Level { up, places, runs })
     }
 }
 
 /// The outlines of the runs of `slabs`, with the wall on the left of every edge: the outer
 /// ones counter-clockwise and the holes clockwise. None where two of them meet in a point.
-fn outlines(slabs: &[Slab]) -> Option<Vec<Vec<Corner>>> {
+fn outlines(slabs: &[Slab]) -> Option<Vec<Vec<Point>>> {
     let mut levels: Vec<Level> = Vec::with_capacity(slabs.len() + 1);
     // The levels each slab stands between.
     let mut stands: Vec<[usize; 2]> = Vec::with_capacity(slabs.len());
@@ -554,7 +487,7 @@ fn outlines(slabs: &[Slab]) -> Option<Vec<Vec<Corner>>> {
         if !below {
             levels.push(Level::of(slab.low, &[], &slab.runs)?);
         }
-        let above: &[[Side; 2]] = joined(i + 1).map_or(&[], |next| next.runs.as_slice());
+        let above: &[[Line; 2]] = joined(i + 1).map_or(&[], |next| next.runs.as_slice());
         levels.push(Level::of(slab.high, &slab.runs, above)?);
         stands.push([levels.len() - 2, levels.len() - 1]);
     }
@@ -571,7 +504,7 @@ fn outlines(slabs: &[Slab]) -> Option<Vec<Vec<Corner>>> {
         }
     }
     for (at, level) in levels.iter().enumerate() {
-        for i in 0..level.corners.len().saturating_sub(1) {
+        for i in 0..level.places.len().saturating_sub(1) {
             let [below, above] = [0, 1].map(|side: usize| {
                 level.runs[side]
                     .iter()
@@ -589,16 +522,16 @@ fn outlines(slabs: &[Slab]) -> Option<Vec<Vec<Corner>>> {
     }
     let mut out = Vec::new();
     while let Some((&first, _)) = next.iter().next() {
-        let mut ring: Vec<Corner> = Vec::new();
+        let mut ring: Vec<Point> = Vec::new();
         let mut at = first;
         while let Some(to) = next.remove(&at) {
-            ring.push(levels[at.0].corners[at.1]);
+            ring.push([levels[at.0].places[at.1], levels[at.0].up]);
             at = to;
         }
         if at != first {
             return None;
         }
-        let ring = corners(ring);
+        let ring = turns(ring);
         if !ring.is_empty() {
             out.push(ring);
         }
@@ -606,40 +539,54 @@ fn outlines(slabs: &[Slab]) -> Option<Vec<Vec<Corner>>> {
     Some(out)
 }
 
-/// `ring` with the corners alone where it turns; empty where it holds nothing. A corner on a
-/// level edge is none, whatever moves with depth at its ends.
-fn corners(mut ring: Vec<Corner>) -> Vec<Corner> {
-    let (mut at, mut held) = (0, 0);
-    while ring.len() > 2 && held < ring.len() {
-        let n = ring.len();
-        let (before, p, after) = (ring[(at + n - 1) % n], ring[at], ring[(at + 1) % n]);
-        let level = (before.up - after.up).abs() <= SNAP_FEET;
-        let one_lean = before.lean == p.lean && p.lean == after.lean;
-        let point = |corner: Corner| [corner.along, corner.up];
-        if (level || one_lean) && is_straight(point(before), point(p), point(after)) {
-            ring.remove(at);
-            at = if at == 0 { 0 } else { at - 1 };
-            held = 0;
-        } else {
-            at = (at + 1) % n;
-            held += 1;
-        }
+/// The outlines of the wall between two depths, each corner where it is at both. They're read
+/// at a quarter of the way and at three, where no corner of the mesh or of a plan lies, and
+/// carried on. None where the two haven't the same corners.
+fn between(at: [Vec<Vec<Point>>; 2]) -> Option<Vec<Vec<Corner>>> {
+    let [near, far] = at;
+    if near.len() != far.len() {
+        return None;
     }
-    if ring.len() > 2 { ring } else { Vec::new() }
+    near.iter()
+        .zip(&far)
+        .map(|(near, far)| {
+            (near.len() == far.len()).then(|| {
+                near.iter()
+                    .zip(far)
+                    .map(|(p, q)| {
+                        let moved = [q[0] - p[0], q[1] - p[1]];
+                        if moved.iter().all(|by| by.abs() <= STRAIGHT_FEET) {
+                            let middle = [0, 1].map(|axis| (p[axis] + q[axis]) / 2.0);
+                            [middle; 2]
+                        } else {
+                            [
+                                [0, 1].map(|axis| p[axis] - moved[axis] / 2.0),
+                                [0, 1].map(|axis| q[axis] + moved[axis] / 2.0),
+                            ]
+                        }
+                    })
+                    .collect()
+            })
+        })
+        .collect()
 }
 
-fn points(ring: &[Corner]) -> Vec<Point2> {
+/// The points of `ring` at a share of the way from its front to its back.
+fn points(ring: &[Corner], share: f64) -> Vec<Point2> {
     ring.iter()
-        .map(|corner| (corner.along, corner.up))
+        .map(|[front, back]| {
+            let [along, up] = [0, 1].map(|axis| front[axis] + share * (back[axis] - front[axis]));
+            (along, up)
+        })
         .collect()
 }
 
 /// Whether `ring` goes round `p`.
-fn holds(ring: &[Corner], p: Corner) -> bool {
+fn holds(ring: &[Point2], p: Point2) -> bool {
     ring.iter()
         .zip(ring.iter().cycle().skip(1))
-        .filter(|(a, b)| (a.up > p.up) != (b.up > p.up))
-        .filter(|(a, b)| p.along < a.along + (b.along - a.along) * (p.up - a.up) / (b.up - a.up))
+        .filter(|(a, b)| (a.1 > p.1) != (b.1 > p.1))
+        .filter(|(a, b)| p.0 < a.0 + (b.0 - a.0) * (p.1 - a.1) / (b.1 - a.1))
         .count()
         % 2
         == 1
@@ -648,9 +595,8 @@ fn holds(ring: &[Corner], p: Corner) -> bool {
 impl Piece {
     /// The solids of `rings`, each outer ring with the holes in it, between two depths.
     fn all(rings: Vec<Vec<Corner>>, depths: [f64; 2]) -> Option<Vec<Piece>> {
-        let (outer, holes): (Vec<_>, Vec<_>) = rings
-            .into_iter()
-            .partition(|ring| signed_area(&points(ring)) > 0.0);
+        let size = |ring: &[Corner]| signed_area(&points(ring, 0.5));
+        let (outer, holes): (Vec<_>, Vec<_>) = rings.into_iter().partition(|ring| size(ring) > 0.0);
         let mut pieces: Vec<Piece> = outer
             .into_iter()
             .map(|outer| Piece {
@@ -660,51 +606,71 @@ impl Piece {
             })
             .collect();
         for hole in holes {
-            let first = *hole.first()?;
+            let first = *points(&hole, 0.5).first()?;
             pieces
                 .iter_mut()
-                .filter(|piece| holds(&piece.outer, first))
-                .min_by(|a, b| {
-                    let size = |piece: &Piece| signed_area(&points(&piece.outer));
-                    size(a).total_cmp(&size(b))
-                })?
+                .filter(|piece| holds(&points(&piece.outer, 0.5), first))
+                .min_by(|a, b| size(&a.outer).total_cmp(&size(&b.outer)))?
                 .holes
                 .push(hole);
         }
         Some(pieces)
     }
 
-    fn volume(&self) -> f64 {
-        let area = |ring: &Vec<Corner>| signed_area(&points(ring)).abs();
-        let holes: f64 = self.holes.iter().map(area).sum();
-        (area(&self.outer) - holes) * (self.depths[1] - self.depths[0])
+    fn rings(&self) -> impl Iterator<Item = &Vec<Corner>> {
+        std::iter::once(&self.outer).chain(&self.holes)
     }
 
-    /// Whether `next`, a solid of the depths behind this one, goes on from it.
+    /// The volume between its front and its back. The outline moves evenly, so its area is a
+    /// square of the depth, which three of them give exactly.
+    fn volume(&self) -> f64 {
+        let area = |share: f64| -> f64 {
+            self.rings()
+                .map(|ring| signed_area(&points(ring, share)))
+                .sum()
+        };
+        (area(0.0) + 4.0 * area(0.5) + area(1.0)) / 6.0 * (self.depths[1] - self.depths[0])
+    }
+
+    /// Whether `next`, a solid of the depths behind this one, goes on from it the same way.
     fn goes_on(&self, next: &Piece) -> bool {
+        let [here, there] = [self, next].map(|piece| piece.depths[1] - piece.depths[0]);
         let same = |a: &Vec<Corner>, b: &Vec<Corner>| {
             a.len() == b.len()
                 && a.iter().zip(b).all(|(p, q)| {
-                    p.lean == 0.0
-                        && q.lean == 0.0
-                        && (p.along - q.along).abs() <= STRAIGHT_FEET
-                        && (p.up - q.up).abs() <= STRAIGHT_FEET
+                    (0..2).all(|axis| {
+                        let slope = (p[1][axis] - p[0][axis]) / here;
+                        let straight_on = p[1][axis] + slope * there;
+                        (p[1][axis] - q[0][axis]).abs() <= STRAIGHT_FEET
+                            && (straight_on - q[1][axis]).abs() <= STRAIGHT_FEET
+                    })
                 })
         };
         (self.depths[1] - next.depths[0]).abs() <= SAME_FEET
-            && same(&self.outer, &next.outer)
             && self.holes.len() == next.holes.len()
-            && self.holes.iter().zip(&next.holes).all(|(a, b)| same(a, b))
+            && self.rings().zip(next.rings()).all(|(a, b)| same(a, b))
     }
 
-    /// The solid in the element's axes: the outline extruded across the wall, or where an end
-    /// moves with depth, a body of faces.
+    /// Take `next`, which goes on from this one, into it.
+    fn take(&mut self, next: Piece) {
+        self.depths[1] = next.depths[1];
+        let mine = std::iter::once(&mut self.outer).chain(&mut self.holes);
+        let others = std::iter::once(next.outer).chain(next.holes);
+        for (ring, other) in mine.zip(others) {
+            for (corner, further) in ring.iter_mut().zip(other) {
+                corner[1] = further[1];
+            }
+        }
+    }
+
+    /// The solid in the element's axes: the outline extruded across the wall, or where it
+    /// changes with depth, a body of faces.
     fn solid(&self, wall: &WallBox) -> Option<SolidShape> {
-        let outer = points(&self.outer);
-        let holes: Vec<Vec<Point2>> = self.holes.iter().map(|hole| points(hole)).collect();
+        let outer = points(&self.outer, 0.5);
+        let holes: Vec<Vec<Point2>> = self.holes.iter().map(|hole| points(hole, 0.5)).collect();
         let [front, back] = self.depths;
-        let all = || self.outer.iter().chain(self.holes.iter().flatten());
-        if all().all(|corner| corner.lean == 0.0) {
+        let corners = || self.rings().flatten();
+        if corners().all(|[front, back]| front == back) {
             // The outline's own up is the wall's where it's extruded towards the wall's right.
             let (x, y) = wall.plan_point(0.0, back);
             let (across_x, across_y) = wall.plan_point(0.0, -1.0);
@@ -724,29 +690,25 @@ impl Piece {
                 depth_feet: back - front,
             });
         }
-        let leans: HashMap<[u64; 2], f64> = all()
-            .map(|corner| ([corner.along.to_bits(), corner.up.to_bits()], corner.lean))
+        let key = |p: &Point2| [p.0.to_bits(), p.1.to_bits()];
+        let known: HashMap<[u64; 2], &Corner> = self
+            .rings()
+            .flat_map(|ring| points(ring, 0.5).into_iter().zip(ring))
+            .map(|(p, corner)| (key(&p), corner))
             .collect();
         let section = exact_section(&outer, &holes)?;
-        let known = |p: &Point2| leans.contains_key(&[p.0.to_bits(), p.1.to_bits()]);
-        if !section
-            .rings
-            .iter()
-            .flatten()
-            .chain(&section.cap_points)
-            .all(known)
-        {
+        let read = section.rings.iter().flatten().chain(&section.cap_points);
+        if !read.clone().all(|p| known.contains_key(&key(p))) {
             return None;
         }
-        let middle = (front + back) / 2.0;
-        let mesh = prism(&section, |p, t| {
-            let depth = back + t * (front - back);
-            let lean = leans
-                .get(&[p.0.to_bits(), p.1.to_bits()])
-                .copied()
-                .unwrap_or(0.0);
-            let (x, y) = wall.plan_point(p.0 + lean * (depth - middle), depth);
-            [x, y, p.1]
+        let mesh = prism(&section, |p, share| {
+            // From the back to the front, as the outline's own up is the wall's.
+            let (depth, side) = if share < 0.5 { (back, 1) } else { (front, 0) };
+            let [along, up] = known
+                .get(&key(&p))
+                .map_or([p.0, p.1], |corner| corner[side]);
+            let (x, y) = wall.plan_point(along, depth);
+            [x, y, up]
         });
         Some(SolidShape::FacetedBrep {
             vertices_feet: mesh.vertices,
@@ -823,15 +785,17 @@ pub(super) fn read(
     let most_past = f64::max(PAST_THICKNESSES * (left - right), LEAST_PAST_FEET);
     let mut pieces: Vec<Piece> = Vec::new();
     for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
-        let middle = (front + back) / 2.0;
-        let slabs = slabs(
-            &mesh.section(middle)?,
-            &stretches(&items, middle)?,
-            most_past,
-        )?;
-        for piece in Piece::all(outlines(&slabs)?, [front, back])? {
+        let at = |share: f64| {
+            let depth = front + share * (back - front);
+            outlines(&slabs(
+                &mesh.section(depth)?,
+                &stretches(&items, depth)?,
+                most_past,
+            )?)
+        };
+        for piece in Piece::all(between([at(0.25)?, at(0.75)?])?, [front, back])? {
             match pieces.iter_mut().find(|last| last.goes_on(&piece)) {
-                Some(last) => last.depths[1] = back,
+                Some(last) => last.take(piece),
                 None => pieces.push(piece),
             }
         }
