@@ -49,8 +49,8 @@ the four levels a file can reach are in the
 | Container, compression, metadata | Verified | MS-CFB container, Revit's gzip streams and PartAtom open on every release from 2016 to 2027, and a preview is checked on the 2024 family; 2015 project files open on Autodesk's sample projects, where PartAtom and previews are not measured, and 2008 to 2014 files on local files only. | Maintain compatibility and bounds checks against hostile input. |
 | `Formats/Latest` schema | Verified | The whole schema is read (#410: 4,126 classes on Revit 2024, where 395 were read before). A class's tag is its definition ordinal (#154), and element records name their class by it (RE-76). | Classify the three fields still unclassified (`ClassDefinitionRef::m_ref`, `VarParam::m_pSubst`, `VarSketchDimObj::m_dimValue`: no instance, or only null pointers), only with byte evidence (RE-323). |
 | ADocument walker | Partial | Document-level metadata for triage; the root ADocument walk is validated on 2024 to 2026. | Expand confidence across project releases and older files. |
-| Typed project elements | Partial | Elements come from their partition element records, typed by `BuiltInCategory` and matched against Revit's own exports. On Revit 2024 walls, doors, windows, columns, floor slabs and building pads match element for element (verified, RE-21); 2025 and 2023 are partial; 2026 is experimental (one local model), and so are 2015 to 2022 and 2027, measured against the same sample projects saved by Revit 2019, 2023 and 2026 (RE-181, RE-180, RE-179), but 2015's `rst_basic`, another model, and 2008 to 2014, measured on local files only. Since 0.29.0, site families and toposolids (2024+, RE-524), cable trays/fittings, flexible ducts, pipe and duct accessories, plumbing equipment and communication devices (RE-526), MEP spaces (RE-528), pipe and duct insulation (#2392, one contributor's Revit 2019 project), beam systems and trusses (RE-537, four local projects), grid lines (RE-539) and HVAC zones (RE-541, one building) are also exported. Schema-field walls and opening-index doors and windows stay unsupported (RE-19). | A Revit export of a 2016 to 2022 or 2027 project to measure against, and a second 2015 one (#421, #878, #879), instance and type parameters in IFC (#155, 0.30.0), held-out models (#408). |
-| IFC writer | Partial | IFC4 with storeys, IFC type objects, material layer sets, materials and stable generated GlobalIds. Bodies are exact where the element's data is decoded and the record's bounding box elsewhere, except railings (RE-509) and toposolids (RE-524), which have no body when their saved mesh is not drawn, and the diagnostics count each (#409). | The geometry issues open under the 0.30.0 milestone (below). |
+| Typed project elements | Partial | Elements come from their partition element records, typed by `BuiltInCategory` and matched against Revit's own exports. On Revit 2024 walls, doors, windows, columns, floor slabs and building pads match element for element (verified, RE-21); 2025 and 2023 are partial; 2026 is experimental (one local model), and so are 2015 to 2022 and 2027, measured against the same sample projects saved by Revit 2019, 2023 and 2026 (RE-181, RE-180, RE-179), but 2015's `rst_basic`, another model, and 2008 to 2014, measured on local files only. Since 0.29.0, site families and toposolids (2024+, RE-524), cable trays/fittings, flexible ducts, pipe and duct accessories, plumbing equipment and communication devices (RE-526), MEP spaces (RE-528), pipe and duct insulation (#2392, one contributor's Revit 2019 project), beam systems and trusses (RE-537, four local projects), grid lines (RE-539) and HVAC zones (RE-541, one building) are also exported. Schema-field walls and opening-index doors and windows stay unsupported (RE-19). | A Revit export of a 2016 to 2022 or 2027 project to measure against, and a second 2015 one (#421, #878, #879), instance and type parameters in IFC (#155, 0.31.0), held-out models (#408). |
+| IFC writer | Partial | IFC4 with storeys, IFC type objects, material layer sets, materials and stable generated GlobalIds. Bodies are exact where the element's data is decoded and the record's bounding box elsewhere, except railings (RE-509) and toposolids (RE-524), which have no body when their saved mesh is not drawn, and the diagnostics count each (#409). | The geometry issues open under the 0.31.0 milestone (below). |
 | Browser viewer | Partial | Zero-upload WebAssembly viewer over the same decode; its file status shows how much of a model is a stand-in box. | Keep the journey test, which since 0.7.0 opens, inspects, schedules, exports and checks the diagnostics of the six redistributable reference models, green as the viewer grows. |
 | Python and CLI | Partial | The `rvt` wheel on PyPI and prebuilt CLI archives on GitHub Releases, sharing the core's honesty bounds. | Stabilize JSON schemas and the one-shot inspect workflow. |
 | Write path | Partial | Stream-level patching only. Field-level semantic writes are unsupported and gated by [ADR-002](docs/decisions/ADR-002-semantic-write-api-gate.md). | Stay gated until openability can be proven. |
@@ -475,10 +475,24 @@ the four levels a file can reach are in the
   now slabs (#2281 stays open). `[0.29.0]` in [`CHANGELOG.md`](CHANGELOG.md)
   lists what each change does not measure.
 
-### 0.30.0: IFC geometry and element data
+- **0.30.0, 2026-12-22.** Materials, rooms and storeys are those of Revit's export on
+  nearly every element measured (99.8 %, 100 % and 99.96 % of the elements both
+  files hold, on 42 public models). Beams with a complete saved mesh end where Revit
+  cuts them (RE-517), walls give way to columns on Revit 2024 (RE-522) and have the
+  openings of nearly all the curtain walls in them (RE-554), which takes walls with
+  Revit's body from 58.5 to 68.4 %. Reinforcing
+  bars, MEP spaces, site families and toposolids, cable trays, insulation, beam
+  systems, trusses, grid lines and HVAC zones are exported, and a door's type says
+  which way it opens. Revit 2015 to 2023 files take their types, stairs and Levels
+  from their own records (RE-523, RE-532, RE-534, RE-544). 15 of 388,519 property and
+  quantity values are different from Revit's, as in 0.29.0. An export takes 2 to 21 %
+  less time and 4 to 36 % more memory on 14 files. `[0.30.0]` in
+  [`CHANGELOG.md`](CHANGELOG.md) lists what each change does not measure.
 
-The geometry and element-data work that continues after 0.29.0, moved from the
-0.29.0 milestone when 0.29.0 shipped. Each
+### 0.31.0: IFC geometry and element data
+
+The geometry and element-data work that continues after 0.30.0, moved from the
+0.30.0 milestone when 0.30.0 shipped. Each
 slice records a baseline, an improvement and a residual against Revit's own
 exports on the reference pack (#407), approximations stay labelled (#409), and
 a slice ships in the next release that contains it. Geometry open now: wall
