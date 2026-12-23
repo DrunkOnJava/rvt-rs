@@ -486,7 +486,13 @@ pub fn recover_partition_schema_mvp(
             &out.slabs,
             &out.products,
         ]);
-        let own = attach_instance_rooms(rf, &out.rooms, &mut out.products, unplaced);
+        let own = attach_instance_rooms(
+            rf,
+            &out.rooms,
+            &mut out.products,
+            unplaced,
+            &level_elevations,
+        );
         place_on_storeys(
             rf,
             revit_version,
@@ -1330,7 +1336,13 @@ pub fn recover_partition_schema_mvp(
         &out.slabs,
         &out.products,
     ]);
-    let own = attach_instance_rooms(rf, &out.rooms, &mut out.products, unplaced);
+    let own = attach_instance_rooms(
+        rf,
+        &out.rooms,
+        &mut out.products,
+        unplaced,
+        &level_elevations,
+    );
     place_on_storeys(
         rf,
         revit_version,
