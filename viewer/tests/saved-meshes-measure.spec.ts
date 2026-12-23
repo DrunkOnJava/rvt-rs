@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The viewer draws every element of a Revit 2023 to 2027 file that would be a
+// The viewer draws every element of a Revit 2015 to 2027 file that would be a
 // box from the mesh Revit saved for it (doors and windows alone until #1191),
 // with a toggle that keeps the boxes. The owner's condition for that default
 // (2026-10-30, and for every class 2026-11-09) was that the viewer's memory and

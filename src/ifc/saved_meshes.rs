@@ -17,8 +17,9 @@
 //! difference #227 measured against Revit's own export.
 //!
 //! Every element drawn as its record's box is drawn from its saved mesh by
-//! default on Revit 2023 to 2027 ([`default_scope`], [`SavedMeshScope::All`]:
-//! the maintainer, 2026-11-09, #1191), as doors and windows were from
+//! default on Revit 2015 to 2027 ([`default_scope`], [`SavedMeshScope::All`]:
+//! on 2023 to 2027 since 0.18.0, #1191, and on 2015 to 2022 since 0.31.0,
+//! #1158), as doors and windows were from
 //! 2026-10-29 for the CLIs and 2026-10-30 for Python and the viewer, and only
 //! where all of the mesh decodes (RE-224). Of the bodies scored on 31 models
 //! (Measure run 42612357300), the meshes of 17 classes have every vertex of
@@ -66,12 +67,13 @@ use super::export_content::{
     SAVED_MESH_NO_GRAPHICS, SAVED_MESH_NO_MESH, SAVED_MESH_NO_TRIANGLES,
     SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_CLOSED, SAVED_MESH_NOT_OFFERED_PREFIX,
     SAVED_MESH_PARTIAL_PREFIX, SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY,
-    SPACE_OUTLINE_SAVED_MESH, SPACE_OUTLINE_SOURCE_PROPERTY, SPACE_OUTLINE_STORED_SOLID,
-    SPACE_OUTLINE_STORED_SOLID_EDGES, SPACE_OUTLINE_STORED_SOLID_FACES, WALL_BASE_REFUSAL_PROPERTY,
-    WALL_BASE_SOURCE_PROPERTY, WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY,
-    WALL_END_REFUSAL_PROPERTY, WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
-    WALL_PROFILE_CHECK_PROPERTY, WALL_PROFILE_CUT_PROPERTY, WALL_PROFILE_REFUSAL_PROPERTY,
-    WALL_PROFILE_SOURCE_PROPERTY, WALL_PROFILE_TOP_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
+    SPACE_KIND_FAMILY_INSTANCE, SPACE_KIND_PROPERTY, SPACE_OUTLINE_SAVED_MESH,
+    SPACE_OUTLINE_SOURCE_PROPERTY, SPACE_OUTLINE_STORED_SOLID, SPACE_OUTLINE_STORED_SOLID_EDGES,
+    SPACE_OUTLINE_STORED_SOLID_FACES, WALL_BASE_REFUSAL_PROPERTY, WALL_BASE_SOURCE_PROPERTY,
+    WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY, WALL_END_REFUSAL_PROPERTY,
+    WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY,
+    WALL_PROFILE_CUT_PROPERTY, WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY,
+    WALL_PROFILE_TOP_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
     WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE, WALL_TOP_STUB_PROPERTY,
 };
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
@@ -105,8 +107,10 @@ pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
 /// it, and the box around a thin sub-division up to 16,000 times.
 pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 
-/// The releases a one-layer wall takes its shape from its saved mesh on (RE-520):
-/// those it is measured on.
+/// The releases a one-layer wall takes its shape from its saved mesh on (RE-520), every
+/// wall its quantities (RE-388, RE-569) and a room its body (RE-529): those they are
+/// measured on. Of a held-out Revit 2021 project's rooms 59 more have Revit's body drawn
+/// from their outline than from their mesh, and so do the 2 drawn as their box (#1158).
 const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
 
 /// The releases on which a wall that a floor runs into through its whole thickness
@@ -186,10 +190,10 @@ pub struct SavedMeshReport {
 /// BIM4LCA office 357 such meshes, none of them Revit's body. Only branches
 /// left out for their view semantics leave a mesh whole.
 ///
-/// `strict` counts every diagnostic as partial. A file of Revit 2015 to 2022
-/// is read with it (#1158): the two diagnostics the pass tolerates were
-/// measured on 2023 to 2027 alone, and RE-342 §5.6 names 271 owners of 24
-/// older files that stop at one of them without a measured whole mesh.
+/// `strict` counts every diagnostic but a view's component as partial. A file
+/// of Revit 2015 to 2022 is read with it (#1158): the nested detail filter,
+/// which the pass tolerates too, was measured on 2023 to 2027 alone. The
+/// component was measured on both (RE-577).
 fn is_partial(meshes: &GraphicsMeshes, strict: bool) -> bool {
     meshes
         .diagnostics
@@ -199,10 +203,11 @@ fn is_partial(meshes: &GraphicsMeshes, strict: bool) -> bool {
 
 /// Whether a decoder diagnostic leaves its mesh partial (see [`is_partial`]).
 fn leaves_partial(diagnostic: &str, strict: bool) -> bool {
-    strict
-        || (!diagnostic
-            .ends_with(crate::native_graphics_traversal::NESTED_DETAIL_FILTER_DIAGNOSTIC)
-            && !diagnostic.ends_with(crate::native_graphics_traversal::VIEW_COMPONENT_DIAGNOSTIC))
+    use crate::native_graphics_traversal::{
+        NESTED_DETAIL_FILTER_DIAGNOSTIC, VIEW_COMPONENT_DIAGNOSTIC,
+    };
+    !diagnostic.ends_with(VIEW_COMPONENT_DIAGNOSTIC)
+        && (strict || !diagnostic.ends_with(NESTED_DETAIL_FILTER_DIAGNOSTIC))
 }
 
 /// The indices of those of `empties`, elements whose saved graphics came back with no surface,
@@ -693,8 +698,8 @@ fn part_material_runs(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SavedMeshScope {
-    /// Every element drawn as its record's box: the default on Revit 2023 to
-    /// 2027 ([`default_scope`]), and `rvt-ifc --saved-meshes` on any release.
+    /// Every element drawn as its record's box: the default on Revit 2015 to
+    /// 2027 ([`default_scope`]).
     All,
     /// Doors and windows only, which `rvt-ifc` and `rvt-gltf` drew by default
     /// before #1191. No switch selects it now; a caller of the library asks
@@ -712,12 +717,12 @@ impl SavedMeshScope {
 }
 
 /// The bodies drawn from saved graphics by default, by `rvt-ifc`, `rvt-gltf`,
-/// the Python package and the viewer alike: every boxed element on Revit 2023
+/// the Python package and the viewer alike: every boxed element on Revit 2015
 /// to 2027, the releases whose saved graphics are read, and none on any
-/// other release.
+/// other release. Until 0.30.0 it was 2023 to 2027 (#1158).
 pub fn default_scope(rf: &mut crate::RevitFile) -> Option<SavedMeshScope> {
     let release = rf.basic_file_info().ok()?.version;
-    (2023..=2027)
+    crate::native_document::NATIVE_RELEASES
         .contains(&release)
         .then_some(SavedMeshScope::All)
 }
@@ -910,8 +915,9 @@ fn attach_impl(
     let mut report = SavedMeshReport::default();
     // #1158: `SavedMeshScope::All` (`rvt-ifc --saved-meshes`) names every
     // release. The native reader is measured on 2015 to 2027 (RE-342); on a
-    // file of 2015 to 2022 every diagnostic makes a mesh partial, because the
-    // diagnostics the pass tolerates were measured on 2023 to 2027 alone.
+    // file of 2015 to 2022 every diagnostic but one makes a mesh partial,
+    // because the others the pass tolerates were measured on 2023 to 2027
+    // alone (RE-577).
     let release = rf.layout_release()?;
     let strict = release < 2023;
     // Read the source record's category, never the possibly overridden IFC class.
@@ -957,8 +963,14 @@ fn attach_impl(
             continue;
         }
         let id = type_guid.as_deref().and_then(|tag| tag.parse::<u64>().ok());
+        let room = set.properties.iter().any(|property| {
+            property.name == SPACE_KIND_PROPERTY
+                && !matches!(&property.value, PropertyValue::Text(kind) if kind == SPACE_KIND_FAMILY_INSTANCE)
+        });
         let not_taken = if wholes.contains(&index) {
             Some("whole_drawn_by_its_parts")
+        } else if room && !MESH_WALL_REVIT_VERSIONS.contains(&release) {
+            Some("room_mesh_not_measured")
         } else if location_feet.is_none() {
             Some("no_location")
         } else if id.is_none() {
@@ -1005,7 +1017,11 @@ fn attach_impl(
     }
     // RE-529: the rooms under a ceiling that steps or slopes, which their outline
     // draws straight up to its highest point, and those whose outline is approximate.
-    let uneven = rf.uneven_rooms().unwrap_or_default();
+    let release = rf.basic_file_info().map_or(0, |info| info.version);
+    let uneven = rf
+        .uneven_rooms()
+        .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
+        .unwrap_or_default();
     let mut rooms: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
@@ -1146,8 +1162,7 @@ fn attach_impl(
     };
     // #1158: the scope names the bodies; the reader gate names the releases
     // it is measured on. `All` is measured on every native release
-    // (`NATIVE_RELEASES`, 2015 to 2027), so the switch reaches the releases
-    // `default_scope` leaves out. The default scope stays 2023 to 2027.
+    // (`NATIVE_RELEASES`, 2015 to 2027).
     if scope == SavedMeshScope::All {
         options.releases = crate::native_document::NATIVE_RELEASES;
     }
@@ -1179,7 +1194,6 @@ fn attach_impl(
     // The height of the box of each wall drawn from its mesh, which its
     // quantities are still held to.
     let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
-    let release = rf.basic_file_info().map_or(0, |info| info.version);
     let layer_counts = rf
         .wall_layer_counts()
         .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
@@ -1794,7 +1808,11 @@ fn attach_impl(
     add_beam_quantities(model, &mut beams);
     move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
-    add_wall_quantities(model, &wall_quantities, &box_heights);
+    // Which walls Revit's export gives which quantities is measured on these releases. On one
+    // held-out project of an earlier one it gives none of them to 151 walls (#1158).
+    if MESH_WALL_REVIT_VERSIONS.contains(&release) {
+        add_wall_quantities(model, &wall_quantities, &box_heights);
+    }
     leave_openings_to_mesh(model, &openings_in_mesh);
     mesh_wall_ends::stand(model, &wall_stands);
     add_plate_widths(model, &plate_widths);

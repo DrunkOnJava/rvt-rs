@@ -91,10 +91,11 @@ struct Args {
     diagnostic_proxies: bool,
     /// Draw every element whose body would be its record's bounding box
     /// (furniture, fixtures, equipment and the rest) from the mesh Revit
-    /// saved for display (#255), on any release. This is the default on Revit
-    /// 2023 to 2027, so the switch changes only Revit 2015 to 2022 files
-    /// (RE-342). The walls that embed a curtain wall are drawn so on Revit
-    /// 2024 to 2027 where Revit raised their base (RE-340).
+    /// saved for display (#255). This is the default on every release whose
+    /// saved graphics are read, Revit 2015 to 2027 (#1158); until 0.30.0 a
+    /// Revit 2015 to 2022 file needed the switch. The walls that embed a
+    /// curtain wall are drawn so on Revit 2024 to 2027 where Revit raised
+    /// their base (RE-340).
     #[arg(long, conflicts_with_all = ["placeholder", "no_saved_meshes"])]
     saved_meshes: bool,
     /// Limit the field values read from one Saved graphics graph.
@@ -452,10 +453,9 @@ fn run(args: Args) -> anyhow::Result<()> {
 
 /// The switches that change the model: the document exporter by default,
 /// `--placeholder` or `--diagnostic-proxies` for the others; the saved-graphics
-/// bodies are every boxed one on any release with `--saved-meshes`, none with
-/// `--no-saved-meshes`, and otherwise every boxed one on Revit 2023 to 2027
-/// and the walls that embed a curtain wall where Revit raised their base on
-/// Revit 2024 to 2027 (RE-340).
+/// bodies are none with `--no-saved-meshes`, and otherwise every boxed one on
+/// Revit 2015 to 2027 and the walls that embed a curtain wall where Revit
+/// raised their base on Revit 2024 to 2027 (RE-340).
 fn export_options(args: &Args) -> ExportOptions {
     let kind = if args.placeholder {
         ExportKind::Placeholder
