@@ -19,7 +19,13 @@
 //! With `--rooms` it writes a line for each room and MEP space whose solid isn't meshed: why,
 //! whether it's read by its floors and ceilings or why not, and whether its outline is. With
 //! `--check` it asks both readings of each solid that has both about 1,000 points in its box,
-//! and counts where they differ. No line says where in the plan an element or a room is.
+//! and counts where they differ.
+//!
+//! With `--centres` it looks up each instance by three points: the centre of its box, which is
+//! what rvt-rs does, the centre of mass of what it draws, and the centre of its surface. Where
+//! they aren't in the same rooms it writes a line. Revit's export says which one is right.
+//!
+//! No line says where in the plan an element or a room is.
 //!
 //! ```text
 //! cargo run --release -p rvt-probes --example probe_re551_elements_without_a_room -- model.rvt
@@ -180,6 +186,130 @@ fn drawn_box(element: &SavedElement) -> Option<[[f64; 3]; 2]> {
     })
 }
 
+/// The classes whose instances rvt-rs looks up by a point.
+const BY_POINT: [&str; 13] = [
+    "Casework",
+    "DuctFitting",
+    "ElectricalEquipment",
+    "Entourage",
+    "Furniture",
+    "FurnitureSystem",
+    "GenericModel",
+    "MechanicalEquipment",
+    "Parking",
+    "PipeFitting",
+    "PlumbingFixture",
+    "Site",
+    "SpecialtyEquipment",
+];
+
+/// The centre of mass of what `element` draws, and the centre of its surface. The first is `None`
+/// where the surface isn't closed enough to have one: no volume, or a centre outside its box.
+fn centres(element: &SavedElement) -> Option<(Option<[f64; 3]>, [f64; 3])> {
+    let [low, high] = drawn_box(element)?;
+    let (mut volume, mut mass) = (0.0, [0.0; 3]);
+    let (mut area, mut surface) = (0.0, [0.0; 3]);
+    for face in &element.meshes.primitives {
+        for corners in &face.triangles {
+            // From the box's corner, to keep the numbers small.
+            let [a, b, c] = corners.map(|at| {
+                let corner = face.vertices[at as usize];
+                [0, 1, 2].map(|axis| corner[axis] - low[axis])
+            });
+            let cross = |a: [f64; 3], b: [f64; 3]| {
+                [
+                    a[1] * b[2] - a[2] * b[1],
+                    a[2] * b[0] - a[0] * b[2],
+                    a[0] * b[1] - a[1] * b[0],
+                ]
+            };
+            let across = cross(b, c);
+            let six = a[0] * across[0] + a[1] * across[1] + a[2] * across[2];
+            let edges = |p: [f64; 3]| [0, 1, 2].map(|axis| p[axis] - a[axis]);
+            let double = cross(edges(b), edges(c))
+                .iter()
+                .map(|v| v * v)
+                .sum::<f64>()
+                .sqrt();
+            volume += six;
+            area += double;
+            for axis in 0..3 {
+                let sum = a[axis] + b[axis] + c[axis];
+                mass[axis] += six * sum / 4.0;
+                surface[axis] += double * sum / 3.0;
+            }
+        }
+    }
+    if area <= 0.0 {
+        return None;
+    }
+    let placed = |sums: [f64; 3], all: f64| [0, 1, 2].map(|axis| low[axis] + sums[axis] / all);
+    let mass = (volume.abs() > 1e-6)
+        .then(|| placed(mass, volume))
+        .filter(|at| (0..3).all(|axis| (low[axis]..=high[axis]).contains(&at[axis])));
+    Some((mass, placed(surface, area)))
+}
+
+/// A line for each instance whose three centres aren't in the same rooms.
+fn print_centres(
+    rf: &mut RevitFile,
+    products: &[rvt::walker::DecodedElement],
+    solids: &[(bool, RoomSolid)],
+) -> anyhow::Result<()> {
+    let listed: BTreeMap<u64, &rvt::walker::DecodedElement> = products
+        .iter()
+        .filter(|element| BY_POINT.contains(&element.class.as_str()))
+        .filter_map(|element| Some((u64::from(element.id?), element)))
+        .collect();
+    let own = own_places(rf, listed.keys().copied().collect())?;
+    let instances: BTreeSet<u64> = own
+        .iter()
+        .filter(|(_, own)| own.class == "FamilyInstance")
+        .map(|(id, _)| *id)
+        .collect();
+    let graphics = drawn(rf, instances.clone())?;
+    let (mut with_body, mut with_mass, mut alike) = (0, 0, 0);
+    let mut lines = Vec::new();
+    for id in &instances {
+        let Some((element, bounds)) = listed
+            .get(id)
+            .and_then(|element| Some((element, element_record_bbox(element)?)))
+        else {
+            continue;
+        };
+        let Some((mass, surface)) = graphics.get(id).and_then(centres) else {
+            continue;
+        };
+        with_body += 1;
+        with_mass += usize::from(mass.is_some());
+        let boxed = [0, 1, 2].map(|axis| (bounds[axis] + bounds[axis + 3]) / 2.0);
+        let read = |at: [f64; 3]| (at[2], around(solids, at));
+        let (boxed, mass, surface) = (read(boxed), mass.map(read), read(surface));
+        if boxed.1 == surface.1 && mass.as_ref().is_none_or(|(_, rooms)| *rooms == boxed.1) {
+            alike += 1;
+            continue;
+        }
+        let room = element.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::ElementId { id, .. } if name == ROOM_ID_FIELD => Some(*id),
+            _ => None,
+        });
+        let shown = |(height, rooms): &(f64, Vec<u32>)| serde_json::json!({"height": height, "rooms": rooms});
+        lines.push(serde_json::json!({
+            "id": id, "class": element.class, "room": room, "heights": [bounds[2], bounds[5]],
+            "box": shown(&boxed), "mass": mass.as_ref().map(shown), "surface": shown(&surface),
+        }));
+    }
+    println!(
+        "instances {} with a body {with_body} with a centre of mass {with_mass} in the same rooms by all three {alike} others {}",
+        instances.len(),
+        lines.len()
+    );
+    for line in lines {
+        println!("{line}");
+    }
+    Ok(())
+}
+
 /// How the two readings of `meshed` agree on points spread over its box: how many points, on how
 /// many they differ, and on how many of those also a hundredth of a foot to every side.
 fn compared(meshed: &RoomSolid, levels: &RoomSolid) -> [usize; 3] {
@@ -247,7 +377,7 @@ fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let Some(path) = args.next() else {
         anyhow::bail!(
-            "usage: probe_re551_elements_without_a_room MODEL.rvt [--elements | --rooms | --check | ElementId ..]"
+            "usage: probe_re551_elements_without_a_room MODEL.rvt [--elements | --rooms | --check | --centres | ElementId ..]"
         );
     };
     let rest: Vec<String> = args.collect();
@@ -340,6 +470,9 @@ fn main() -> anyhow::Result<()> {
         .into_iter()
         .map(|solid| (is_room.get(&solid.id) == Some(&true), solid))
         .collect();
+    if rest.iter().any(|arg| arg == "--centres") {
+        return print_centres(&mut rf, &decoded.products, &solids);
+    }
     let elements: Vec<_> = decoded
         .products
         .iter()
