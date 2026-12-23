@@ -4,7 +4,7 @@
 **Issues:** #1194, #408 (walls' bodies), #1165 (the openings nothing fills); follows RE-321 (the steps of a wall's record), RE-398 (shadow steps), RE-471 (a door's opening in a second wall along its own) and RE-558 (openings that are a solid)
 **Artefacts:** the BIM4LCA housing and office in concrete and in timber, as built and at permit (Revit 2024, CC BY-SA 4.0), and Snowdon Towers Architectural 2024 (Revit's export local only)
 **Scorer:** `tools/re/unfilled_openings_vs_ifc.py`
-**Status:** Positive. CUTSTATUS
+**Status:** Positive. All 38 openings this adds to the BIM4LCA models, each version of a building counted, are in Revit's exports. Walls with Revit's body go from 766 to 779 of 1,078 on Snowdon Towers, and none loses it.
 
 ## 1. The question
 
@@ -46,7 +46,11 @@ Walls with Revit's body, by box and by volume, on local exports:
 
 No wall loses it. Over the BIM4LCA models' two buildings 1,011 of 1,183 different walls have Revit's body in every version they're in, where 1,008 had. Nine more walls move closer to Revit's body without reaching it: something else is wrong with them as well.
 
-CUTRESULT
+[Measure run 51373385619](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51373385619) moves 9 of 127 exports: seven of the BIM4LCA housing and office models, Snowdon Towers Architectural 2024 and a held-out project.
+
+- **On the BIM4LCA models** 38 openings are new, each version of a building counted. All 38 have the GlobalId, box, volume and references of one in Revit's export, and the 16 that are a door's have its `FireExit`. Twelve of the solids had a `Height` that isn't Revit's. They have no quantities since (above).
+- **The held-out project** (Revit 2021) has 6 new openings, in 6 walls (counts only). In 4 of the walls the cut volume is now Revit's to 0.001 %, where it was 9 to 11 % off. The other 2 are closer and still far off, for another reason. The scorers count all 6 as openings that Revit's export lacks. That exporter (21.0, Coordination View) tags an opening with the id of its wall and not of the door, so no opening can be paired by its tag there.
+- `ifcopenshell.validate` has no finding on 306 checks.
 
 ## 4. What is left
 
