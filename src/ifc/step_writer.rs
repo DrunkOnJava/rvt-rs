@@ -4360,6 +4360,11 @@ impl StepWriter<'_> {
             else {
                 continue;
             };
+            // RE-554: one whose wall is drawn from its saved mesh, which has the cut,
+            // has no outline left, and is not written.
+            if outline_feet.len() < 3 {
+                continue;
+            }
             let (Some(Some(host_el_id)), Some(Some(host_placement))) = (
                 entity_index_to_el_id.get(*host),
                 entity_index_to_placement.get(*host),

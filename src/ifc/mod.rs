@@ -6815,7 +6815,11 @@ fn pset_property_value_count(model: &IfcModel) -> usize {
         .entities
         .iter()
         .map(|entity| match entity {
-            entities::IfcEntity::WallCutOpening { reference_from, .. } => {
+            entities::IfcEntity::WallCutOpening {
+                reference_from,
+                outline_feet,
+                ..
+            } if outline_feet.len() >= 3 => {
                 2 * usize::from(references.contains_key(reference_from))
                     + cutter_values.get(reference_from).copied().unwrap_or(0)
             }

@@ -1,6 +1,7 @@
 # RE-71 — Where each layer ends at a layered butt join
 
 **Date:** 2026-09-24
+**Since:** RE-521 (2026-12-21) reads the corners this report left: walls whose layers are not alike, and walls of different heights.
 **Issue:** #358
 **Result:**
 - At a butt join where both walls have several layers, Revit cleans the join layer by layer, and the layers nest like concentric Ls. Count both walls' layers from the outside of the corner:

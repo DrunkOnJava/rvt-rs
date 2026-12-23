@@ -302,7 +302,8 @@ pub enum IfcEntity {
     /// wall has its `Qto_WallBaseQuantities.Width`: no opening of a measured
     /// export lacks a `Depth` Revit writes. With base quantities off neither
     /// the wall nor the opening has a quantity set, as in Revit's export
-    /// (#1947).
+    /// (#1947). One with no outline is not written: its wall is drawn from its
+    /// saved mesh, which has the cut (RE-554).
     WallCutOpening {
         host: usize,
         number: u32,

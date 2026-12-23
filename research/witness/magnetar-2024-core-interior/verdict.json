@@ -47,7 +47,7 @@
     {
       "category": "materials",
       "field": "entity_counts.IFCMATERIAL",
-      "reason": "known_gap",
+      "reason": "decoder_baseline",
       "tracking_issue": 34,
       "unsupported_feature": "revit_compound_assemblies_and_walltype_widths"
     },
@@ -120,7 +120,7 @@
     "storeys.IFCBUILDINGSTOREY"
   ],
   "status": "PASS",
-  "verdict_hash_sha256": "f33df3cf480dfcd80b5fc721aadb68415bd6b896e45c032e258ca42747050952",
+  "verdict_hash_sha256": "bb8d1afa06c7d0cee765a081f31b14ce3a39d84aaafeb315239df265322515b8",
   "witnesses_compared": [
     "ifc-lite",
     "ifcopenshell",

@@ -42,7 +42,7 @@ only identifiers that exist in `src/`.
 | Project the rules rest on | Rules |
 |---|---:|
 | BIM4LCA office | 52 |
-| Snowdon Towers (local only) | 38 |
+| Snowdon Towers (local only) | 40 |
 | RE1 (IFC-ECS) | 12 |
 | Core Interior | 6 |
 | Autodesk rac_advanced sample | 5 |
@@ -212,6 +212,8 @@ runs, would test the largest share of the rules below.
 | [RE-401](../reports/element-framing/RE-401-ggtag-group.md) | `GGTag`, `GPoint`, `native_graphics_traversal` | Snowdon Towers (local only) | 2024 | yes | "The rule is not exercised on the BIM4LCA housing or the timber office (section 5.1), so it rests on Snowdon Towers Architectural alone, and on `rac_advanced`'s five roofs that no Revit export scores." |
 | [RE-422](../reports/element-framing/RE-422-ruled-surface-roofs.md) | `ruled_surface_component` | Snowdon Towers (local only) | 2024 | no, it names this model only | "The rule applies only to a component `main`'s guard would have refused, which are the four roofs and the 43 footings (`1cd344d58c79`)." |
 | [RE-434](../reports/element-framing/RE-434-pinched-plane-rings.md) | `split_pinched_rings`, `native_saved_mesh` | Snowdon Towers (local only) | 2024 | no, it names this model only | "**Status:** Positive. The area check failed on one face of one symbol, whose second loop is two lobes that touch at a point; split there, the face meshes, and all 21 elements that hold it are drawn from their saved meshes." |
+| [RE-556](../reports/element-framing/RE-556-wall-lines-and-corners.md) | `left_out_ends`, `NativeWall::strong`, `element_record_wall_joins` | Snowdon Towers (local only) | 2024 | yes | "It stops at 1299759, which only its step names." The seven ends whose list has no wall across them are all in this building |
+| [RE-556](../reports/element-framing/RE-556-wall-lines-and-corners.md) | `covers_what_is_over`, `wall_tops` | Snowdon Towers (local only) | 2024 | yes | "This rests on that one wall." |
 | [RE-457](../reports/element-framing/RE-457-foundation-slab-and-bracing-member.md) | `IfcSlab`, `BASESLAB`, `FOUNDATION_SLAB`, `ContFooting`, `IfcFooting`, `category_map` | a field reporter's Revit 2027 model (counts only) | 2027 | no, it names this model only | "both rules wait on the reporter's counts after a release, since no open model with a Revit export has a foundation or a bracing." |
 | [RE-457](../reports/element-framing/RE-457-foundation-slab-and-bracing-member.md) | `m_structUsage`, `IfcMember`, `IfcBeam`, `HORIZONTAL_BRACING_MEMBER`, `PredefinedType`, `category_map` | a field reporter's Revit 2027 model (counts only) | 2027 | no, it names this model only | "No open sample carries usage 8 (their values are 3 to 6), so no `IfcMember` is added and no `IfcBeam` is lost" |
 | [RE-469](../reports/element-framing/RE-469-column-and-footing-storeys-2027.md) | `below_base_level`, `COLUMN_BASE_LEVEL_SOURCE`, `resolve_base_constraint_levels` | a field reporter's Revit 2027 model (counts only) | 2027 | yes | "No model of ours with Revit's export holds a column that names three Levels." |

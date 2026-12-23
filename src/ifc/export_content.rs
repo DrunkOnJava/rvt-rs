@@ -36,6 +36,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 mod column_quantities;
 mod landing_soffit;
 mod wall_areas;
+mod wall_corner_bands;
 mod wall_profile;
 mod wall_tops;
 
@@ -820,6 +821,8 @@ pub fn append_typed_production_elements(
     // #1473: each profile-edited wall's entity index and the two ends of its
     // profile, for the cut-out carried on to the wall's end.
     let mut pending_profiles: Vec<wall_profile::Pending> = Vec::new();
+    // RE-521: walls that stand above or below a wall they meet at a corner.
+    let mut pending_bands: Vec<(usize, wall_corner_bands::Bands)> = Vec::new();
     let mut slab_shapes: HashMap<u32, wall_tops::SlabTop> = HashMap::new();
     // RE-351: every Roof record, and whether its record box is exactly its
     // type's layers and its plan outline is read, the only roofs whose
@@ -1248,6 +1251,7 @@ pub fn append_typed_production_elements(
         let mut extrusion = None;
         let mut property_set = None;
         let mut record_handoffs: Vec<Property> = Vec::new();
+        let mut corner_bands: Option<wall_corner_bands::Bands> = None;
         let mut pending_host_id = None;
         let mut piece_bodies: Vec<Extrusion> = Vec::new();
         let mut void_bodies: Vec<VoidBody> = Vec::new();
@@ -1278,8 +1282,10 @@ pub fn append_typed_production_elements(
                 handoffs,
                 pieces,
                 void_openings,
+                corner_bands: bands,
             }) = element_record_geometry
             {
+                corner_bands = bands;
                 location_feet = Some(location);
                 rotation_radians = rotation;
                 solid_shape = solid;
@@ -1760,6 +1766,9 @@ pub fn append_typed_production_elements(
         if !record_handoffs.is_empty() {
             out.record_handoffs.insert(entity_index, record_handoffs);
         }
+        if let Some(bands) = corner_bands.filter(|_| policy.include_geometry) {
+            pending_bands.push((entity_index, bands));
+        }
         if policy.include_geometry && decoded.class == "Wall" {
             let named = crate::partition_schema_mvp::wall_top_cutters_from_fields(&decoded.fields);
             if !named.is_empty() {
@@ -2143,7 +2152,13 @@ pub fn append_typed_production_elements(
     }
 
     // RE-267: a wall's top is cut at the underside of the floor that covers it.
-    wall_tops::cut_wall_tops(entities, &pending_tops, &plate_roofs, &sloped_roofs);
+    wall_tops::cut_wall_tops(
+        entities,
+        &pending_tops,
+        &plate_roofs,
+        &sloped_roofs,
+        &pending_bands,
+    );
 
     // #1396: a wall with an edited elevation profile that stops short of the
     // wall beneath it is drawn to that wall's face, where its base is still cut.
@@ -2179,6 +2194,11 @@ pub fn append_typed_production_elements(
     // has the underside of the floor that cut it for its top, which that
     // floor then clears.
     wall_areas::add_bounded_wall_quantities(entities, &pending_bounded);
+
+    // RE-521: a wall's layers interlock with another's at a corner only over the
+    // height the two share. Last of the passes over the walls, which read each as
+    // one extrusion.
+    wall_corner_bands::stack_corner_bands(entities, &pending_bands);
 
     // RE-291: the base quantities of the columns a clean pair joins, where
     // nothing they are paired with cuts them.
@@ -5522,6 +5542,9 @@ struct RecordGeometry {
     /// Each tagged void of a floor's sketch (RE-151): the piece it is in, its
     /// tag, its outline in the body's frame and the floor's thickness.
     void_openings: Vec<VoidBody>,
+    /// The plans of a wall that stands above or below a wall it meets at a
+    /// corner (RE-521).
+    corner_bands: Option<wall_corner_bands::Bands>,
 }
 
 /// A tagged void of a floor's sketch (RE-151): the piece it is in, its tag,
@@ -7211,6 +7234,19 @@ pub const WALL_TAPERED_BODY_SOURCE: &str = "partition_wall_tapered_section";
 /// its layered butt joins put them (RE-71).
 pub const WALL_LAYER_JOIN_BODY_SOURCE: &str = "partition_wall_centreline_layer_joins";
 
+/// Property of a wall whose layers interlock with another's at a corner over only
+/// a part of its height ([`WALL_LAYER_JOIN_HEIGHT_SOURCE`], RE-521): its body is
+/// pieces standing on each other, and its `extrusion` is still the whole prism.
+pub const WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY: &str = "LayerJoinHeightSource";
+
+/// [`WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY`]: the height the wall shares with
+/// the wall it meets.
+pub const WALL_LAYER_JOIN_HEIGHT_SOURCE: &str = "wall_corner_shared_height";
+
+/// [`WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY`]: all but the height of an opening that
+/// takes the wall's whole end, where Revit's export has no layer beyond it (RE-521).
+pub const WALL_LAYER_JOIN_END_AT_OPENING: &str = "wall_end_at_opening";
+
 /// `BodySource` of a curved wall drawn as the ring sector its arc makes
 /// (RE-75).
 pub const WALL_ARC_BODY_SOURCE: &str = "partition_wall_arc";
@@ -8105,9 +8141,21 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
     });
     // RE-71: a wall whose layered butt joins end each layer on its own line
     // is the staircase they make.
-    let layer_ends = wall_axis
+    //
+    // RE-521, RE-556: one whose end changes with height is pieces standing on each other.
+    // Every pass but the last sees the wall as its tallest piece.
+    let layer_bands = wall_axis
         .filter(|_| wall_taper.is_none())
-        .and_then(|_| crate::partition_schema_mvp::wall_layer_ends_from_fields(&decoded.fields));
+        .and_then(|_| crate::partition_schema_mvp::wall_layer_bands_from_fields(&decoded.fields));
+    let layer_ends = layer_bands
+        .as_deref()
+        .and_then(|bands| wall_corner_bands::tallest(bands, z, z + height))
+        .map(|band| band.ends.clone())
+        .or_else(|| {
+            wall_axis.filter(|_| wall_taper.is_none()).and_then(|_| {
+                crate::partition_schema_mvp::wall_layer_ends_from_fields(&decoded.fields)
+            })
+        });
     let wall_centreline = wall_axis
         .and_then(|axis| match wall_taper {
             Some(taper) => tapered_wall_body(axis, taper, [x, y], width, depth, height),
@@ -8126,6 +8174,20 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
         (Some(body), Some(axis), Some(ends)) => layered_wall_profile(&body, &axis, ends),
         _ => None,
     };
+    // The plans of those pieces, in the body's frame, which is the box's where the two
+    // are one.
+    let corner_plans = wall_axis.zip(layer_bands).and_then(|(axis, bands)| {
+        let body = wall_centreline_body(axis, [x, y], width, depth)?;
+        bands
+            .iter()
+            .map(|band| {
+                Some(wall_corner_bands::Band {
+                    top_feet: band.top_feet,
+                    outline: layered_wall_profile(&body, &axis, &band.ends)?,
+                })
+            })
+            .collect::<Option<Vec<_>>>()
+    });
     // The sketched plan profile, when the element's `OST_SketchLines`
     // records closed one (#31, RE-25). It is recovered in project
     // plan coordinates and the body is placed at the record's plan
@@ -9133,7 +9195,15 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
         }),
         solid => solid,
     };
+    let corner_bands =
+        corner_plans
+            .filter(|_| solid.is_none())
+            .map(|bands| wall_corner_bands::Bands {
+                bands,
+                body: body.clone(),
+            });
     Some(RecordGeometry {
+        corner_bands,
         location,
         rotation,
         body,
