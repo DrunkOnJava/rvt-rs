@@ -190,8 +190,8 @@ ROOMS_SHOWN = 20
 MINIMUMS = {
     "racadvancedsampleproject": {
         BEAMS_AND_LANDINGS: {
-            "partition_beam_axis": 6,
-            SAVED_MESH: 31,
+            "partition_beam_axis": 4,
+            SAVED_MESH: 33,
             "native_landing_tread": 5,
         },
         STAIR_RUNS: {"partition_stair_run_sketch": 10},
