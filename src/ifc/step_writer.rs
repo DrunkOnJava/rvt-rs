@@ -3641,11 +3641,13 @@ impl StepWriter<'_> {
                         );
                         prod_shape_id
                     })
-                } else if let Some(solids) = layer_styles
-                    .get(&entity_idx)
-                    .filter(|_| !piece_bodies.contains_key(&entity_idx))
-                    .and_then(|layers| layers.solids(extrusion.as_ref(), solid_shape.as_ref()))
-                {
+                } else if let Some(solids) = layer_styles.get(&entity_idx).and_then(|layers| {
+                    let mut solids = layers.solids(extrusion.as_ref(), solid_shape.as_ref())?;
+                    for piece in piece_bodies.get(&entity_idx).into_iter().flatten() {
+                        solids.extend(layers.solids(Some(piece), None)?);
+                    }
+                    Some(solids)
+                }) {
                     let rep_id = self.emit_layered_body(
                         &solids,
                         solid_position,
