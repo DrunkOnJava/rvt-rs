@@ -714,6 +714,14 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
         },
     ),
     (
+        "LayerJoinHeightSource",
+        "wall_end_at_floor",
+        Sourced {
+            all: &["native_wall"],
+            any: &[],
+        },
+    ),
+    (
         "BodyCutSource",
         "wall_cut_at_joined_columns",
         Sourced {

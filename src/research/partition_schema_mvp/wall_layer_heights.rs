@@ -34,7 +34,7 @@ impl Heights {
         // Where every layer goes, it's the wall that does.
         let goes = |feet: f64, layers: &[usize]| if layers.len() < count { feet } else { 0.0 };
         let (down, up) = (goes(extended.base_feet, base), goes(extended.top_feet, top));
-        let own = [all[0] - down.min(0.0), all[1] - up.max(0.0)];
+        let own = extended.own_heights(all, count);
         let layers: Vec<[f64; 2]> = (0..count)
             .map(|layer| {
                 [

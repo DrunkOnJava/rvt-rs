@@ -1213,6 +1213,25 @@ pub fn layer_reaches(
     runs_through: bool,
     alike: bool,
 ) -> Option<Vec<f64>> {
+    // The partner runs from the joint to its other end.
+    let far = if (other.start[0] - point[0]).hypot(other.start[1] - point[1]) <= JOIN_EPS_FEET {
+        other.end
+    } else {
+        other.start
+    };
+    let away = [far[0] - point[0], far[1] - point[1]];
+    nested_reaches(wall, other, (away, 0.0), into, (runs_through, alike))
+}
+
+/// [`layer_reaches`] of `wall` where `other` runs along `away` from the joint and its line
+/// passes `past_feet` past `wall`'s end.
+fn nested_reaches(
+    wall: &WallLine,
+    other: &WallLine,
+    (away, past_feet): ([f64; 2], f64),
+    into: [f64; 2],
+    (runs_through, alike): (bool, bool),
+) -> Option<Vec<f64>> {
     if !(2..=CORNER_LAYERS_MAX).contains(&wall.layers.len())
         || !(1..=CORNER_LAYERS_MAX).contains(&other.layers.len())
         || wall.tapered
@@ -1224,14 +1243,8 @@ pub fn layer_reaches(
         return None;
     }
     let dot = |a: [f64; 2], b: [f64; 2]| a[0] * b[0] + a[1] * b[1];
-    // The partner runs from the joint to its other end. On the side of
-    // `wall` it runs to, `wall`'s face is inside the corner.
-    let far = if (other.start[0] - point[0]).hypot(other.start[1] - point[1]) <= JOIN_EPS_FEET {
-        other.end
-    } else {
-        other.start
-    };
-    let partner_on_exterior = dot([far[0] - point[0], far[1] - point[1]], wall.exterior) > 0.0;
+    // On the side of `wall` the partner runs to, `wall`'s face is inside the corner.
+    let partner_on_exterior = dot(away, wall.exterior) > 0.0;
     // The partner is perpendicular, so its exterior points along `into` or
     // against it, away from `wall`.
     let partner_outside_first = dot(other.exterior, [-into[0], -into[1]]) >= 0.0;
@@ -1271,7 +1284,7 @@ pub fn layer_reaches(
     };
     // How far past the joint each of the partner's layer boundaries lies, from
     // the outside of the corner in.
-    let mut bound = other.thickness_feet * 0.5;
+    let mut bound = past_feet + other.thickness_feet * 0.5;
     let mut bounds = vec![bound];
     for (width, _) in &theirs {
         bound -= width;
@@ -1503,6 +1516,9 @@ pub struct NativeEnds {
     /// Whether an element other than a wall (a column, a curtain wall) cuts
     /// the wall or is joined to it.
     pub other_cutters: bool,
+    /// The wall's base and top without the layers that go on past them, where it has some
+    /// (RE-564). [`WallLine`] has those of its record box, which holds them too.
+    pub own_feet: Option<[f64; 2]>,
 }
 
 /// How far two faces may differ for them to be one, feet.
@@ -1893,8 +1909,8 @@ pub struct EndStretch {
 pub struct LeftOutEnd {
     /// The stretches that make up the wall's height, lowest first.
     pub stretches: Vec<EndStretch>,
-    /// The perpendicular wall it stops at (false) or runs through (true), where it ends
-    /// the same way over its whole height.
+    /// The perpendicular wall it stops at (false) or runs through (true), where that's one
+    /// wall, and the same one wherever any stands.
     pub partner: Option<(u32, bool)>,
 }
 
@@ -1904,10 +1920,11 @@ pub const END_STRETCHES_MAX: usize = 64;
 
 /// The ends of layered walls whose join's step names a wall it leaves out
 /// (`m_omittedTarget`) or, at a corner, joins the body of a strong one
-/// ([`NativeEnds::strong`]), by height (RE-556).
+/// ([`NativeEnds::strong`]), by height (RE-556), and those of a joint of three walls or
+/// more whose step does neither (RE-565, `in_order`).
 ///
 /// Three walls or more meet at such an end, and Revit's body depends on which of them
-/// stand at a height:
+/// stand at a height. Where the step leaves a wall out or joins a strong one:
 /// - where one layered wall alone makes a corner with this one (`corner_pair`) and none
 ///   of the strong ones stands, the two end layer by layer ([`layer_reaches`]);
 /// - else it stops flat at the near face of the first perpendicular wall that the join
@@ -1928,16 +1945,14 @@ pub fn left_out_ends(
         walls.iter().map(|wall| (wall.element_id, wall)).collect();
     let mut out = BTreeMap::new();
     for wall in walls {
-        let Some(ends) = native
-            .get(&wall.element_id)
-            .filter(|ends| !ends.edited_profile)
-        else {
+        let ends = native.get(&wall.element_id);
+        if ends.is_none_or(|ends| ends.edited_profile) {
             continue;
-        };
+        }
         if wall.layers.len() < 2 || wall.layers.len() > CORNER_LAYERS_MAX || wall.tapered {
             continue;
         }
-        let read = [0, 1].map(|slot| left_out_end(wall, slot, ends, &by_id));
+        let read = [0, 1].map(|slot| left_out_end(wall, slot, native, &by_id));
         if read.iter().any(Option::is_some) {
             out.insert(wall.element_id, read);
         }
@@ -1953,6 +1968,10 @@ struct Met<'a> {
     /// How far past the line's end its near face is where it's perpendicular, feet;
     /// `None` where it continues the wall.
     near_feet: Option<f64>,
+    /// Plan unit vector along it, away from the joint.
+    away: [f64; 2],
+    /// Its base and top, model feet.
+    heights_feet: [f64; 2],
 }
 
 impl<'a> Met<'a> {
@@ -1982,12 +2001,137 @@ impl<'a> Met<'a> {
         } else {
             return None;
         };
+        let off = |end: [f64; 2]| (end[0] - point[0]).hypot(end[1] - point[1]);
+        let sign = if off(line.start) <= off(line.end) {
+            1.0
+        } else {
+            -1.0
+        };
         Some(Self {
             line,
             before,
             near_feet,
+            away: along.map(|part| sign * part / run),
+            heights_feet: [line.base_feet, line.top_feet],
         })
     }
+}
+
+/// How a wall ends over a stretch of its height.
+struct EndRead {
+    /// How far past its line's end each layer reaches, exterior first, feet.
+    reach_feet: Vec<f64>,
+    /// Whether it runs through the wall it meets.
+    through: bool,
+    /// The wall square to it that it runs through or stops at, where that's one wall.
+    partner: Option<u32>,
+    /// Whether nothing known says if the layers end one by one there or all alike.
+    unsure: bool,
+}
+
+/// Whether each of two walls goes on where the other doesn't, one below and one above, and their
+/// layers' functions differ. Of the different ends of such pairs that can be told Revit has
+/// eight plain and seven layer by layer, and six and two at joints of three walls or more
+/// (RE-565). Where the functions are alike 12 of 17 are layer by layer, and where one wall
+/// stands within the other's height 1,614 of 1,668.
+fn pass_unlike(wall: &WallLine, own_feet: [f64; 2], met: &Met) -> bool {
+    let other = met.line;
+    let [below, above] = [0, 1].map(|end| own_feet[end] - met.heights_feet[end]);
+    let eps = LAYER_JOIN_HEIGHT_EPS_FEET;
+    let passes = (below > eps && above > eps) || (below < -eps && above < -eps);
+    let functions = |line: &WallLine| line.layers.iter().map(|(_, f)| *f).collect::<Vec<u32>>();
+    let (ours, mut theirs) = (functions(wall), functions(other));
+    let alike = ours == theirs || {
+        theirs.reverse();
+        ours == theirs
+    };
+    passes && !alike
+}
+
+/// How a layered wall ends at a height where `here` stand too, in the order the join lists
+/// them, at a butt joint of three walls or more whose step leaves none out (RE-565).
+///
+/// The first two in that order end as if they were alone, layer by layer where they're square
+/// to each other ([`layer_reaches`]) and flush at the joint where one continues the other. A
+/// later one stops, flat, at the face of the earlier ones that are square to it. Where those on
+/// its two sides have different faces, as two walls in line of different thickness do, each of
+/// its layers stops at the one on its side. A pair that nothing says is cleaned layer by layer
+/// (`pass_unlike`) is flat too, and `unsure`.
+///
+/// `None` where nothing before a later one is square to it, where those on one side of it have
+/// different faces, or where the first two walls' layers can't be paired up.
+fn in_order(wall: &WallLine, own_feet: [f64; 2], here: &[&Met], into: [f64; 2]) -> Option<EndRead> {
+    let count = wall.layers.len();
+    let before = here.iter().filter(|other| other.before).count();
+    if before < 2 {
+        let first = here.first()?;
+        let through = before == 0;
+        let Some(near) = first.near_feet else {
+            return Some(EndRead {
+                reach_feet: vec![0.0; count],
+                through: false,
+                partner: None,
+                unsure: false,
+            });
+        };
+        let thick = first.line.thickness_feet;
+        let place = (first.away, near + thick / 2.0);
+        let mut reach_feet = nested_reaches(wall, first.line, place, into, (through, false))?;
+        let unsure = pass_unlike(wall, own_feet, first);
+        if unsure {
+            reach_feet.fill(if through { near + thick } else { near });
+        }
+        return Some(EndRead {
+            reach_feet,
+            through,
+            partner: Some(first.line.element_id),
+            unsure,
+        });
+    }
+    // Over 0 for a plan direction to the left of this wall as it runs away from the joint.
+    let side = |[x, y]: [f64; 2]| into[0] * y - into[1] * x;
+    // The face of the earlier walls that run to its left, and of those that run to its right.
+    let mut faces = [None; 2];
+    let mut square = Vec::new();
+    for other in here.iter().filter(|other| other.before) {
+        let Some(face) = other.near_feet else {
+            continue;
+        };
+        let there: &mut Option<f64> = &mut faces[usize::from(side(other.away) < 0.0)];
+        if there.is_some_and(|set| (set - face).abs() > CORNER_AGREE_FEET) {
+            return None;
+        }
+        there.get_or_insert(face);
+        square.push(other.line.element_id);
+    }
+    let [mut left, mut right] = [faces[0].or(faces[1])?, faces[1].or(faces[0])?];
+    if (left - right).abs() <= CORNER_AGREE_FEET {
+        left = left.min(right);
+        right = left;
+    }
+    let mut edge = wall.thickness_feet / 2.0;
+    let reach_feet = wall
+        .layers
+        .iter()
+        .map(|(width, _)| {
+            let middle = edge - width / 2.0;
+            edge -= width;
+            if middle * side(wall.exterior) > 0.0 {
+                left
+            } else {
+                right
+            }
+        })
+        .collect();
+    Some(EndRead {
+        reach_feet,
+        through: false,
+        partner: match square[..] {
+            [only] => Some(only),
+            _ => None,
+        },
+        unsure: false,
+    })
 }
 
 /// A stretch of a wall's height as [`left_out_end`] first reads it: its heights, and how
@@ -2009,13 +2153,23 @@ impl ReadStretch {
 fn left_out_end(
     wall: &WallLine,
     slot: usize,
-    ends: &NativeEnds,
+    native: &BTreeMap<u32, NativeEnds>,
     by_id: &BTreeMap<u32, &WallLine>,
 ) -> Option<LeftOutEnd> {
+    let ends = native.get(&wall.element_id)?;
     let omitted = ends.omitted[slot];
-    if ends.join_types[slot] != Some(0) || (omitted.is_none() && ends.strong[slot].is_empty()) {
+    if ends.join_types[slot] != Some(0) {
         return None;
     }
+    let every_wall = omitted.is_none() && ends.strong[slot].is_empty();
+    // At a joint of three walls or more a layer that goes on past its wall is no wall that
+    // stands there (RE-565).
+    let heights = |line: &WallLine| {
+        let own = native.get(&line.element_id).and_then(|ends| ends.own_feet);
+        own.filter(|_| every_wall)
+            .unwrap_or([line.base_feet, line.top_feet])
+    };
+    let [base, top] = heights(wall);
     let listed = ends.members[slot].as_ref()?;
     let own = listed.iter().position(|(id, _)| *id == wall.element_id)?;
     let length = (wall.end[0] - wall.start[0]).hypot(wall.end[1] - wall.start[1]);
@@ -2039,7 +2193,14 @@ fn left_out_end(
         if *end > 1 && omitted.is_none() {
             return None;
         }
-        met.push(Met::new(wall, line, index < own, point, into)?);
+        met.push(Met {
+            heights_feet: heights(line),
+            ..Met::new(wall, line, index < own, point, into)?
+        });
+    }
+    // Two walls alone are read as a pair ([`butt_joins`]).
+    if every_wall && met.len() < 2 {
+        return None;
     }
     let mut strong: Vec<Met<'_>> = Vec::new();
     for id in &ends.strong[slot] {
@@ -2051,13 +2212,12 @@ fn left_out_end(
     let mut tops: Vec<f64> = met
         .iter()
         .chain(&strong)
-        .flat_map(|other| [other.line.base_feet, other.line.top_feet])
+        .flat_map(|other| other.heights_feet)
         .filter(|at| {
-            *at > wall.base_feet + LAYER_JOIN_HEIGHT_EPS_FEET
-                && *at < wall.top_feet - LAYER_JOIN_HEIGHT_EPS_FEET
+            *at > base + LAYER_JOIN_HEIGHT_EPS_FEET && *at < top - LAYER_JOIN_HEIGHT_EPS_FEET
         })
         .collect();
-    tops.push(wall.top_feet);
+    tops.push(top);
     tops.sort_by(f64::total_cmp);
     tops.dedup_by(|a, b| *a - *b <= LAYER_JOIN_HEIGHT_EPS_FEET);
     if tops.len() > END_STRETCHES_MAX {
@@ -2065,10 +2225,14 @@ fn left_out_end(
     }
     let mut read: Vec<ReadStretch> = Vec::with_capacity(tops.len());
     let mut partners: Vec<(u32, bool)> = Vec::new();
-    let mut from = wall.base_feet;
+    let (mut unsure_feet, mut met_by_one) = (0.0, every_wall);
+    let mut from = base;
     for to in tops {
         let middle = (from + to) / 2.0;
-        let stands = |line: &WallLine| line.base_feet < middle && middle < line.top_feet;
+        let stands = |line: &WallLine| {
+            let [low, high] = heights(line);
+            low < middle && middle < high
+        };
         let pair = corner_pair(listed, point, |id| by_id.get(&id).copied(), stands)
             .filter(|_| !strong.iter().any(|other| stands(other.line)))
             .and_then(|[first, second]| {
@@ -2089,7 +2253,15 @@ fn left_out_end(
         let strong_face = strong_here()
             .filter_map(|other| Some((other.line.element_id, other.near_feet?)))
             .min_by(|a, b| a.1.total_cmp(&b.1));
-        let reach = if let Some((other, through)) = pair {
+        let reach = if every_wall && here.is_empty() {
+            None
+        } else if every_wall {
+            let end = in_order(wall, [base, top], &here, into)?;
+            partners.extend(end.partner.map(|other| (other, end.through)));
+            met_by_one &= end.partner.is_some();
+            unsure_feet += if end.unsure { to - from } else { 0.0 };
+            Some((end.reach_feet, end.through))
+        } else if let Some((other, through)) = pair {
             partners.push((other.element_id, through));
             let reaches = layer_reaches(wall, other, point, into, through, false)?;
             Some((reaches, through))
@@ -2118,6 +2290,17 @@ fn left_out_end(
         });
         from = to;
     }
+    // An end is left alone where nothing says how to read most of its height.
+    if unsure_feet > (top - base) / 2.0 {
+        return None;
+    }
+    // What goes on past the wall ends as it does just inside it.
+    if let Some(lowest) = read.first_mut() {
+        lowest.heights_feet[0] = wall.base_feet;
+    }
+    if let Some(highest) = read.last_mut() {
+        highest.heights_feet[1] = wall.top_feet;
+    }
     let mut stretches: Vec<EndStretch> = Vec::with_capacity(read.len());
     for (index, stretch) in read.iter().enumerate() {
         let reach_feet = match &stretch.reach {
@@ -2145,7 +2328,7 @@ fn left_out_end(
     partners.sort_unstable();
     partners.dedup();
     let partner = match partners[..] {
-        [only] if stretches.len() == 1 => Some(only),
+        [only] if stretches.len() == 1 || met_by_one => Some(only),
         _ => None,
     };
     Some(LeftOutEnd { stretches, partner })
