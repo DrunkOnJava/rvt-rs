@@ -81,6 +81,7 @@
 use crate::Result;
 
 pub mod body_geometry;
+mod body_styles;
 pub mod camera;
 pub mod category_map;
 pub mod clipping;
