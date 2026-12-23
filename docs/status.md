@@ -2023,8 +2023,10 @@ them, with their `IsExternal`, where rvt-rs drew three solid roofs and left the 
 The owner also settles the corner mullions that stand on two curtain walls where neither RE-72's
 grids nor RE-449's element data choose between them: 2 on the BIM4LCA concrete office as built and
 the 5 of `rac_advanced`'s 2027 save that RE-449 left alone. A roof without an element record is
-added from its own record, as on one held-out Revit 2022 project, where its class, name, storey
-and GlobalId are Revit's (`reports/element-framing/RE-571-sloped-glazing.md`).
+added from its own record. On one held-out Revit 2022 project, and on the six of the Revit 2019
+project of #2468 as WallanceLee measured it, name, storey and GlobalId are Revit's. Of those six
+roofs' 217 panels 14 are still in a curtain wall whose box they're in
+(`reports/element-framing/RE-571-sloped-glazing.md`).
 
 **RE-449 (2026-11-13)** gives a curtain part that names two curtain walls and
 no grid the wall the element data of its list names. Revit 2027 saves the 79

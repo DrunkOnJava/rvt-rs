@@ -42,7 +42,7 @@ rvt-rs keeps its own rules for curtain walls (RE-46, RE-72, RE-449), which give 
 - **The roof** is an `IfcRoof` with no body, named `Sloped Glazing:<type>:<ElementId>`, on its storey, with its panels and mullions under it. A door or window set in the grid is one of its parts too, as in a curtain wall; no file here has one.
 - **Its parts** are external, as Revit has all 162. rvt-rs left that out.
 - **Its type** is an `IfcRoofType` with the name and GlobalId of Revit's. Revit writes an `IfcCurtainWallType` there, which IFC4 doesn't allow on an `IfcRoof` (`IfcRoof.CorrectTypeAssigned`).
-- **A roof without an element record** is added from its own record, on the Level that names. WallanceLee's six are like that. Of the files here only a held-out project of hemanth1986's (Revit 2022) has one, and there it's Revit's (section 5).
+- **A roof without an element record** is added from its own record, on the Level that names. WallanceLee's six are like that, and they're Revit's (section 6). Of the files here only a held-out project of hemanth1986's (Revit 2022) has one, and it's Revit's too (section 5).
 
 On `rac_advanced`, against Revit's export of the 2026 save:
 
@@ -64,6 +64,12 @@ On the BIM4LCA concrete office as built, 10,330 of 10,330 parts have Revit's who
 - **The held-out project** has one roof of sloped glazing that no element record draws. It wasn't written at all. Now its class, name, type name, storey, GlobalId and `Reference` are Revit's, and so is its panel's `IsExternal` (counts only).
 - **The offices:** in each version two more corner mullions are in the one of their two curtain walls that Revit has them in. With their parts complete, 220 of 220 curtain walls have Revit's body in concrete, where 218 had, and 99 of 100 and 97 of 98 in timber, where 97 and 95 had.
 - **Nothing else:** no property or quantity differs from Revit's that didn't before, and none is lost. `ifcopenshell.validate` has no finding on 306 checks, and the same-project gates pass.
+
+## 6. The project that reported it
+
+WallanceLee ran the branch on the Revit 2019 project of #2468 and held it to their add-in's table and Revit's own export ([their comment](https://github.com/DrunkOnJava/rvt-rs/issues/2468#issuecomment-7997370219)). `main` writes none of its six roofs of sloped glazing, which have no element record. The branch writes all six, with the names, GlobalIds and storeys of Revit's export.
+
+They have 203 of the 217 panels the table gives them, and five of the six have all of theirs. The other 14 are in a curtain wall, on `main` too. An older rule (RE-62) puts a panel that names no wall in the one curtain wall whose box it's in, and that comes before the owner.
 
 ## Reproduce
 
