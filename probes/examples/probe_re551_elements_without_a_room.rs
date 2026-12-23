@@ -21,10 +21,10 @@
 //! `--check` it asks both readings of each solid that has both about 1,000 points in its box,
 //! and counts where they differ.
 //!
-//! With `--centres` it looks up each instance by four points: the centre of its record's box,
-//! which is what rvt-rs does, and the centres of the boxes of what it draws at a coarse, a medium
-//! and a fine level of detail. Where they aren't in the same rooms it writes a line. Revit's
-//! export says which one is right.
+//! With `--centres` it looks up each instance by five points: the centre of its record's box,
+//! which is what rvt-rs does, the centres of the boxes of what it draws at a coarse, a medium and
+//! a fine level of detail, and the centre of mass of the last. Where they aren't in the same
+//! rooms it writes a line. Revit's export says which one is right.
 //!
 //! No line says where in the plan an element or a room is.
 //!
@@ -208,7 +208,33 @@ const BY_POINT: [&str; 13] = [
     "SpecialtyEquipment",
 ];
 
-/// A line for each instance whose four centres aren't in the same rooms.
+/// The centre of mass of what `element` draws. `None` where it has none: no volume, or a surface
+/// so open that the centre comes out outside its box.
+fn centre_of_mass(element: &SavedElement) -> Option<[f64; 3]> {
+    let [low, high] = drawn_box(element)?;
+    let (mut volume, mut sums) = (0.0, [0.0; 3]);
+    for face in &element.meshes.primitives {
+        for corners in &face.triangles {
+            // From the box's corner, to keep the numbers small.
+            let [a, b, c] = corners.map(|at| {
+                let corner = face.vertices[at as usize];
+                [0, 1, 2].map(|axis| corner[axis] - low[axis])
+            });
+            let part = a[0] * (b[1] * c[2] - b[2] * c[1])
+                + a[1] * (b[2] * c[0] - b[0] * c[2])
+                + a[2] * (b[0] * c[1] - b[1] * c[0]);
+            volume += part;
+            for axis in 0..3 {
+                sums[axis] += part * (a[axis] + b[axis] + c[axis]) / 4.0;
+            }
+        }
+    }
+    let at = [0, 1, 2].map(|axis| low[axis] + sums[axis] / volume);
+    let inside = (0..3).all(|axis| (low[axis]..=high[axis]).contains(&at[axis]));
+    (volume.abs() > 1e-6 && inside).then_some(at)
+}
+
+/// A line for each instance whose five centres aren't in the same rooms.
 fn print_centres(
     rf: &mut RevitFile,
     products: &[rvt::walker::DecodedElement],
@@ -245,7 +271,7 @@ fn print_centres(
         };
         let [a, b, c, d, e, f] = bounds;
         let boxed = middle([a, b, c], [d, e, f]);
-        let drawn: Vec<Option<(f64, Vec<u32>)>> = graphics
+        let mut drawn: Vec<Option<(f64, Vec<u32>)>> = graphics
             .iter()
             .map(|level| {
                 let [low, high] = level.get(id).and_then(drawn_box)?;
@@ -255,8 +281,12 @@ fn print_centres(
         if drawn.iter().all(Option::is_none) {
             continue;
         }
+        let mass = graphics
+            .last()
+            .and_then(|fine| centre_of_mass(fine.get(id)?));
+        drawn.push(mass.map(|at| (at[2], around(solids, at))));
         with_body += 1;
-        // Nothing drawn at one level is a difference too.
+        // One that isn't there is a difference too.
         if drawn
             .iter()
             .all(|at| at.as_ref().is_some_and(|(_, rooms)| *rooms == boxed.1))
@@ -273,13 +303,14 @@ fn print_centres(
             "id": id, "class": element.class, "room": room, "heights": [bounds[2], bounds[5]],
             "box": shown(&boxed),
         });
-        for ((_, name), at) in levels.iter().zip(&drawn) {
-            line[*name] = serde_json::json!(at.as_ref().map(shown));
+        let names = levels.iter().map(|(_, name)| *name).chain(["mass"]);
+        for (name, at) in names.zip(&drawn) {
+            line[name] = serde_json::json!(at.as_ref().map(shown));
         }
         lines.push(line);
     }
     println!(
-        "instances {} with a body {with_body} in the same rooms by all four {alike} others {}",
+        "instances {} with a body {with_body} in the same rooms by all five {alike} others {}",
         instances.len(),
         lines.len()
     );
