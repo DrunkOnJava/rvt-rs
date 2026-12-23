@@ -10,6 +10,9 @@
 //! - `2` — `--fail-on-diff` set and any structural divergence was found
 // Tracker: M5-05.
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::Parser;
 use rvt::ifc::compare::{compare_summaries, format_human_report, summarize_ifc_step};
 use std::path::PathBuf;

@@ -14,6 +14,9 @@
 //!   - diffing streams with `xxd` / `hexdump` between versions
 //!   - building a corpus for object-graph research
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::Parser;
 use rvt::{RevitFile, compression};
 use std::collections::HashSet;

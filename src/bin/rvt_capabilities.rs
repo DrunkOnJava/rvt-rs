@@ -4,6 +4,9 @@
 //! text summary. Does **not** claim ES remapping, compound openings, or
 //! converter-grade IFC.
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::{Parser, ValueEnum};
 use rvt::capability::CapabilityManifest;
 use std::process::ExitCode;

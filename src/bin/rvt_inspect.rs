@@ -1,5 +1,8 @@
 //! `rvt-inspect` — plain-language file health and export readiness.
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::Parser;
 use rvt::{
     RevitFile,

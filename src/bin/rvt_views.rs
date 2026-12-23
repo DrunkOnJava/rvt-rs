@@ -13,6 +13,9 @@
 //! unstable-research`), is left out of the release archives, and is not one of
 //! the CLIs RELEASE.md keeps stable.
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::Parser;
 use rvt::RevitFile;
 use std::path::PathBuf;

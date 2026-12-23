@@ -6,6 +6,9 @@
 //! generics like `std::pair< ElementId, double >`. This binary makes that
 //! metadata available as structured JSON or text.
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::{Parser, ValueEnum};
 use rvt::RevitFile;
 use std::path::PathBuf;

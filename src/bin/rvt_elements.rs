@@ -5,6 +5,9 @@
 //! JSON contract (`docs/schemas/decoded-elements.schema.json`,
 //! `docs/schemas/element-counts.schema.json`).
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::Parser;
 use rvt::RevitFile;
 use rvt::elements::typed_json::mvp_typed_view;

@@ -8,6 +8,9 @@
 //! The object-graph readers (`rvt::object_graph`) start from the
 //! structural hypotheses it generates.
 
+#[path = "../allocator.rs"]
+mod allocator;
+
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use rvt::corpus::{Sample, analyze_corpus};
 use rvt::ifc::RvtDocExporter;
