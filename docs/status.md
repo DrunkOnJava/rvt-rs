@@ -1578,8 +1578,8 @@ part as all core, so the other's outer finish goes on across its end. A drawn li
 wall in the join has no part in it. And outside the cores the softer finish is the outermost,
 right on 38 of 39 ends where the reverse was wrong on all. On `rac_advanced` (local export), where
 all four were found, 84 of 146 walls have Revit's body, where 75 had, on Snowdon Towers (local only) 738 of 1,078,
-where 727 had, and on the BIM4LCA models' two buildings 844 of 1,183 different walls are right in every
-version they're in, where 814 were. No whole wall is lost. Of 2,978 corner ends Revit leaves 66
+where 727 had, and on the BIM4LCA models' two buildings 858 of 1,183 different walls are right in every
+version they're in, where 828 were. No whole wall is lost. Of 2,978 corner ends Revit leaves 66
 plain, and why isn't known (`reports/element-framing/RE-562-what-takes-part-in-a-corner.md`).
 
 **RE-563 (2026-12-23)** reads the record of a wall with an edited elevation profile for the walls
