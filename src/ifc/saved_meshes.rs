@@ -1324,8 +1324,14 @@ fn attach_impl(
                     wall_tops.push((*index, solid));
                     None
                 } else if layered {
-                    mesh_wall_ends::cut_in_the_middle(model, *index, primitives, &openings)
-                        .then_some(WallMesh::Other)
+                    let cut = mesh_wall_ends::shows_a_cut(
+                        model,
+                        *index,
+                        primitives,
+                        &openings,
+                        through_left_out,
+                    );
+                    cut.then_some(WallMesh::Other)
                 } else if one_layer {
                     let openings = (!from_mesh).then_some(&openings);
                     mesh_wall_ends::read(model, *index, primitives, openings, through_left_out)

@@ -6,7 +6,7 @@
 //! is the body Revit's export writes. For a wall of several layers it is not:
 //! the export cuts each layer at its own place at a corner (RE-71), where the
 //! mesh ends flat, so such a wall keeps the body it has, unless something cuts
-//! it that rvt-rs doesn't know ([`cut_in_the_middle`]).
+//! it that rvt-rs doesn't know ([`shows_a_cut`]).
 //!
 //! So where the mesh of a one-layer wall is one closed piece, between the two
 //! faces of the wall's own box ([`read`]):
@@ -43,9 +43,10 @@ use super::body_geometry::{Mesh, Placement, Point2, body_mesh, element_body};
 use super::entities::{IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
 use super::export_content::{
     WALL_BASE_REFUSAL_PROPERTY, WALL_CENTRELINE_BODY_SOURCE, WALL_END_REFUSAL_PROPERTY,
-    WALL_LAYER_JOIN_BODY_SOURCE,
+    WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_BODY_SOURCE, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
+    WALL_TAPERED_BODY_SOURCE,
 };
-use super::mesh_wall_quantities::{Triangle, one_piece_volume, oriented};
+use super::mesh_wall_quantities::{ClosedPiece, Triangle, closed_pieces, oriented};
 use super::opening_voids::OpeningCutter;
 use super::saved_meshes::{
     BODY_ENDS_SOURCE_PROPERTY, BUILT_WALL_PROPERTIES, SAVED_MESH_BODY_SOURCE,
@@ -141,6 +142,8 @@ struct WallBox {
     height: f64,
     /// Whether the wall is drawn as this box, not in another plan inside it.
     boxed: bool,
+    /// Whether every layer ends flat at both ends of the box, one no further than another.
+    flat_ends: bool,
     /// Whether the box is the body, with nothing cut from it.
     plain: bool,
 }
@@ -165,13 +168,20 @@ impl WallBox {
             };
             (property.name == "BodySource").then_some(source.as_str())
         })?;
-        let ends_by_layer = source == WALL_LAYER_JOIN_BODY_SOURCE;
-        if !ends_by_layer
-            && ![WALL_BODY_JOIN_TRIMMED, WALL_CENTRELINE_BODY_SOURCE].contains(&source)
-        {
+        let tapered = source == WALL_TAPERED_BODY_SOURCE;
+        let straight = [WALL_BODY_JOIN_TRIMMED, WALL_CENTRELINE_BODY_SOURCE].contains(&source);
+        if !tapered && !straight && source != WALL_LAYER_JOIN_BODY_SOURCE {
             return None;
         }
-        let boxed = !ends_by_layer && body.profile_override.is_none();
+        let rectangle = body.profile_override.is_none();
+        let ends_by_layer = own.properties.iter().any(|property| {
+            [
+                WALL_END_SOURCE_PROPERTY,
+                WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
+            ]
+            .contains(&property.name.as_str())
+        });
+        let boxed = straight && rectangle;
         let along_x = body.width_feet >= body.depth_feet;
         let (length, width) = if along_x {
             (body.width_feet, body.depth_feet)
@@ -188,6 +198,7 @@ impl WallBox {
             half_width: width / 2.0,
             height: body.height_feet,
             boxed,
+            flat_ends: (tapered || straight) && rectangle && !ends_by_layer,
             plain: boxed && solid_shape.is_none(),
         })
     }
@@ -282,6 +293,33 @@ fn volume_of(triangles: &[Triangle]) -> f64 {
     doubled.abs() / 6.0
 }
 
+/// The most closed pieces a wall's mesh is read in. A wall cut through by beams or by
+/// openings of its full height has a few.
+const MOST_PIECES: usize = 64;
+
+/// The volume of a wall whose surface is `triangles`, given along it: closed, in one piece
+/// or in several that stand beside or over each other. Revit's export writes an item for
+/// each.
+fn wall_volume(triangles: &[Triangle]) -> Option<f64> {
+    let pieces = closed_pieces(triangles)?;
+    if pieces.len() > MOST_PIECES {
+        return None;
+    }
+    let apart = |a: &ClosedPiece, b: &ClosedPiece| {
+        (0..3).any(|axis| {
+            a.low[axis] >= b.high[axis] - SAME_FEET || b.low[axis] >= a.high[axis] - SAME_FEET
+        })
+    };
+    let all_apart = pieces
+        .iter()
+        .enumerate()
+        .all(|(i, a)| pieces[..i].iter().all(|b| apart(a, b)));
+    let one_way = pieces.iter().all(|piece| piece.volume > 0.0)
+        || pieces.iter().all(|piece| piece.volume < 0.0);
+    let volume = pieces.iter().map(|piece| piece.volume.abs()).sum::<f64>();
+    (all_apart && one_way && volume.is_finite()).then_some(volume)
+}
+
 /// What the saved mesh `primitives` of the one-layer wall at `index` says of the
 /// body it is drawn as (see the module's documentation): none where the mesh cannot
 /// say, or is that body. `openings` cuts what is written in the walls, and is none
@@ -317,7 +355,7 @@ pub(super) fn read(
     let drawn = |found: &WallPrism| wall.plain && found.is_box(&wall);
     let stand = |found: WallPrism| (!drawn(&found)).then_some(WallMesh::Stands(found));
     // Asked once the rest leaves something to say: it costs the most.
-    let volume = one_piece_volume(&triangles)?;
+    let volume = wall_volume(&triangles)?;
     let mut standing = None;
     if let Some(found) = stands {
         let left = less_openings(&found.triangles(&wall)).map(|body| volume_of(&body));
@@ -360,26 +398,25 @@ const LEAST_MIDDLE_FEET: f64 = 0.5;
 /// middle within 0.005 of the drawn body's, and the other 19 lack 0.088 or more of one.
 const MISSING_SHARE: f64 = 0.01;
 
-/// Whether the saved mesh `primitives` of the wall of several layers at `index` shows it cut
-/// away from its ends, by more than its ends can differ (RE-586): by a roof that slopes, or
-/// a wall, floor or beam that runs into it. The mesh is wrong at a corner only, where each
-/// layer of Revit's body ends at its own place, and the drawn body is wrong in its middle, so
-/// the mesh is the nearer one where that is the larger difference. It must have every
-/// opening written in the wall already.
-pub(super) fn cut_in_the_middle(
+/// Whether the saved mesh `primitives` of the wall of several layers at `index` shows a cut
+/// that the wall isn't drawn with (RE-586): a roof that slopes, or a wall, floor or beam that
+/// runs into it.
+///
+/// The mesh is wrong at a corner only, where each layer of Revit's body ends at its own
+/// place. So where the wall is drawn with flat ends and the mesh ends in the same places,
+/// anything it lacks is a cut. Elsewhere the wall is judged by its middle, and the mesh is
+/// the nearer of the two where it lacks more there than the two differ by at the ends. It
+/// must have every opening written in the wall already. `through_left_out` is as in [`read`].
+pub(super) fn shows_a_cut(
     model: &IfcModel,
     index: usize,
     primitives: &[Primitive],
     openings: &OpeningCutter,
+    through_left_out: bool,
 ) -> bool {
     let Some(wall) = WallBox::of(model, index) else {
         return false;
     };
-    let end = f64::max(END_THICKNESSES * 2.0 * wall.half_width, LEAST_END_FEET);
-    let middle = [end - wall.half_length, wall.half_length - end];
-    if middle[1] - middle[0] < LEAST_MIDDLE_FEET {
-        return false;
-    }
     let mut triangles: Vec<Triangle> = Vec::new();
     for primitive in primitives {
         let Some(oriented) = oriented(primitive) else {
@@ -388,6 +425,18 @@ pub(super) fn cut_in_the_middle(
         for (a, b, c) in oriented {
             triangles.push((wall.local(a), wall.local(b), wall.local(c)));
         }
+    }
+    let (start, last) = span(corners(&triangles).map(|p| p[0]));
+    let flat = wall.flat_ends && same(start, -wall.half_length) && same(last, wall.half_length);
+    let (end, least_missing) = if flat {
+        (0.0, SAME_VOLUME)
+    } else {
+        let end = f64::max(END_THICKNESSES * 2.0 * wall.half_width, LEAST_END_FEET);
+        (end, MISSING_SHARE)
+    };
+    let middle = [end - wall.half_length, wall.half_length - end];
+    if middle[1] - middle[0] < LEAST_MIDDLE_FEET {
+        return false;
     }
     let less_openings = |body: &[Triangle]| wall.less_openings(index, openings, body);
     let Some(drawn) = drawn_triangles(model, index, &wall).and_then(|body| less_openings(&body))
@@ -399,10 +448,13 @@ pub(super) fn cut_in_the_middle(
     let [mesh, mesh_middle] = [whole, middle].map(|along| volume_within(&triangles, along));
     let missing = body_middle - mesh_middle;
     let at_ends = ((body - body_middle) - (mesh - mesh_middle)).abs();
-    missing > MISSING_SHARE * body_middle
+    missing > least_missing * body_middle
         && missing > at_ends
-        && one_piece_volume(&triangles).is_some()
+        && wall_volume(&triangles).is_some()
         && less_openings(&triangles).is_some_and(|left| same_body(&left, &triangles, mesh))
+        && !(through_left_out
+            && prism(&wall, &triangles)
+                .is_some_and(|stands| cut_through_end(&wall, &stands, &triangles)))
 }
 
 /// The volume, cubic feet, of what the closed surface `triangles` holds between two places
