@@ -1096,6 +1096,17 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
             left_out.join(", ")
         ));
     }
+    // RE-560: what Revit's export writes for these has not been measured.
+    let steel = diagnostics
+        .skipped
+        .iter()
+        .find(|item| item.reason == "element_record_steel_connection");
+    if let Some(item) = steel {
+        lines.push(format!(
+            "  not written, though Revit's own export may have them: {} steel connections",
+            item.count
+        ));
+    }
     // #1389: a Revit 2008 to 2023 project none of whose element records was
     // written says where they stopped, on a line of its own (it can be the only
     // line, when nothing else was exported). A family file reads its elements

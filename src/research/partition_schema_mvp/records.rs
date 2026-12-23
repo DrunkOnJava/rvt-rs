@@ -90,6 +90,35 @@ fn without_family_instances_in_terrain(
     records
 }
 
+/// Leave out the structural connections that are no family instance (RE-560), which the export
+/// diagnostics count. The steel connections of Revit 2018 and later are of the category too, a
+/// class of their own, and no export at hand shows what Revit writes for one.
+pub(super) fn without_steel_connections(rf: &mut RevitFile, products: &mut Vec<DecodedElement>) {
+    let mut left_out = Vec::new();
+    products.retain(|element| {
+        let other = element.class == "StructuralConnection"
+            && element.fields.iter().any(|(name, value)| {
+                name == REVIT_CLASS_FIELD
+                    && matches!(value, InstanceField::String(class) if class != "FamilyInstance")
+            });
+        if other {
+            let framed =
+                element.provenance.record_kind.as_deref() == Some("partition_element_record");
+            left_out.push(crate::partition_element_records::LeftOutElement {
+                element_id: element.id,
+                class: element.class.clone(),
+                stream: element.provenance.source_stream.clone().filter(|_| framed),
+                offset: element.provenance.source_offset.filter(|_| framed),
+                detail: None,
+            });
+        }
+        !other
+    });
+    if !left_out.is_empty() {
+        rf.note_left_out("element_record_steel_connection", left_out);
+    }
+}
+
 /// The `OST_Columns` and `OST_Walls` records of one file, from a
 /// single partition sweep.
 ///
