@@ -691,6 +691,10 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
                         let runs = order_by_material(&mut mesh, runs);
                         (mesh, runs, false)
                     }
+                    // Its saved mesh has its openings already. Cut again, it
+                    // would lose the faces inside them, which lie on the
+                    // sides of what is cut out.
+                    None if provenance == GeometrySource::SavedMesh => (mesh, Vec::new(), false),
                     None => {
                         let (mesh, stopped) = cut(entity_index, mesh);
                         (mesh, Vec::new(), stopped)
