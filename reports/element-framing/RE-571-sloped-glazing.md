@@ -62,7 +62,7 @@ On the BIM4LCA concrete office as built, 10,330 of 10,330 parts have Revit's who
 [Measure run 51358456997](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51358456997) against `main`: 24 of 127 exports move. They're `rac_advanced`'s saves from 2015 to 2027, the four BIM4LCA offices and one held-out project.
 
 - **The held-out project** has one roof of sloped glazing that no element record draws. It wasn't written at all. Now its class, name, type name, storey, GlobalId and `Reference` are Revit's, and so is its panel's `IsExternal` (counts only).
-- **The offices:** each version has the corner mullions between two curtain walls in Revit's one, 2 of them in concrete. With their parts complete, 220 of 220 curtain walls have Revit's body in concrete, where 218 had, and 99 of 100 and 97 of 98 in timber, where 97 and 95 had.
+- **The offices:** in each version two more corner mullions are in the one of their two curtain walls that Revit has them in. With their parts complete, 220 of 220 curtain walls have Revit's body in concrete, where 218 had, and 99 of 100 and 97 of 98 in timber, where 97 and 95 had.
 - **Nothing else:** no property or quantity differs from Revit's that didn't before, and none is lost. `ifcopenshell.validate` has no finding on 306 checks, and the same-project gates pass.
 
 ## Reproduce
