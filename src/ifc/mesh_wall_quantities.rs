@@ -99,6 +99,9 @@ pub(super) struct WallMeshQuantities {
     /// one of them and every face beyond the four a jamb of one of them, and
     /// its base is not attached.
     pub sides: Option<WallSideAreas>,
+    /// Whether it has a sloped face and a mitred end: Revit's export gives such a wall of one
+    /// layer a volume and no areas (RE-569).
+    pub sloped_and_mitred: bool,
     /// How long the mesh is along the wall's own axis and across it, feet.
     pub plan_feet: [f64; 2],
     /// The area of its level faces at its top or at its base, whichever is more, square feet.
@@ -454,8 +457,7 @@ pub(super) fn wall_mesh_quantities(
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), z| {
             (low.min(z), high.max(z))
         });
-    // RE-569: Revit's export gives a wall with a sloped top and a mitred end a volume alone.
-    let mut found = side_areas(&mut sides).filter(|_| !(sloped && mitred(&sides)));
+    let mut found = side_areas(&mut sides);
     if found.is_none()
         && !base_attached
         && !openings.is_empty()
@@ -476,6 +478,7 @@ pub(super) fn wall_mesh_quantities(
     Some(WallMeshQuantities {
         net_volume,
         sides: found,
+        sloped_and_mitred: sloped && mitred(&sides),
         plan_feet: [along[1] - along[0], left[1] - left[0]],
         plan_area: end_area(low).max(end_area(high)),
         height_feet: high - low,

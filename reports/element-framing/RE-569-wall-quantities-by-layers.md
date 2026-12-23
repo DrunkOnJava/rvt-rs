@@ -55,7 +55,7 @@ A first version wrote the areas, the gross volume and the height on every layere
 
 - **`GrossFootprintArea`** on a wall of one layer that has the areas: the area of the plan it's drawn from. That plan has to be a rectangle, and the wall's mesh as long and as thick to 0.0002 ft, with the same area at its top or its base. A mitred end is as long as a square one and has less area.
 - **`GrossSideArea` and `GrossVolume`** on every wall that has its `NetSideArea` and no vertical face with a hole. It's the same area there. Before, the two largest faces had to agree on it.
-- **No areas** on a wall with a sloped top and a mitred end.
+- **No areas** on a wall of one layer with a sloped top and a mitred end.
 - RE-292's bound is gone.
 
 QUANTRESULT

@@ -3008,8 +3008,9 @@ fn outline_rectangle(outline: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
 /// `box_heights` gives that height for a wall whose box the mesh has replaced
 /// (RE-520), so that its quantities are those it would have as the box.
 ///
-/// A wall of one layer that has the areas has a `GrossFootprintArea` too, its plan's area
-/// (RE-569). A layered wall's depends on the kind of export: Revit's Reference View writes none.
+/// A wall of one layer that has the areas has a `GrossFootprintArea` too, its plan's area, and
+/// one with a sloped top and a mitred end has none of them (RE-569). A layered wall's depends on
+/// the kind of export: Revit's Reference View writes none.
 fn add_wall_quantities(
     model: &mut IfcModel,
     found: &[(usize, WallMeshQuantities, Option<usize>)],
@@ -3030,7 +3031,11 @@ fn add_wall_quantities(
         let Some(&position) = held.get(index) else {
             continue;
         };
-        let plan_area = if *layers == Some(1) {
+        let one_layer = *layers == Some(1);
+        let sides = quantities
+            .sides
+            .filter(|_| !(one_layer && quantities.sloped_and_mitred));
+        let plan_area = if one_layer {
             confirmed_plan_area(model, *index, quantities)
         } else {
             None
@@ -3070,7 +3075,7 @@ fn add_wall_quantities(
         if let Some(height) = body_height {
             if height_agrees == Some(false) {
                 set.properties.retain(|property| property.name != "Height");
-            } else if quantities.sides.is_some() && !has_property(set, "Height") {
+            } else if sides.is_some() && !has_property(set, "Height") {
                 set.properties.push(Property {
                     name: "Height".into(),
                     value: PropertyValue::PositiveLengthFeet(height),
@@ -3098,7 +3103,7 @@ fn add_wall_quantities(
             "NetVolume",
             PropertyValue::VolumeCubicFeet(quantities.net_volume),
         );
-        let Some(sides) = quantities.sides else {
+        let Some(sides) = sides else {
             continue;
         };
         add("NetSideArea", PropertyValue::AreaSquareFeet(sides.net));
