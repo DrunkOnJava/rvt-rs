@@ -872,11 +872,11 @@ pub(super) fn read(
     }
 }
 
-/// The solids of a wall's layers, where its body is its saved mesh: the corners of that and its
-/// triangles, in the wall's own axes. `exterior` is the plan direction to its exterior face
-/// there, and `widths` its layers', the exterior one first. Each solid has the place of its
-/// layer among them. None where the mesh isn't closed or as thick as they are together, or where
-/// they don't add up to it.
+/// The solids of a wall's layers, where its body is one mesh: `corners` and `triangles`, in the
+/// wall's own axes. `exterior` is the plan direction to its exterior face there, and `widths`
+/// its layers', the exterior one first. Each solid has the place of its layer among them. None
+/// where the mesh isn't closed or as thick as they are together, or where they don't add up to
+/// it.
 pub(super) fn layers_of_mesh(
     corners: &[[f64; 3]],
     triangles: &[BrepTriangle],

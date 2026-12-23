@@ -413,7 +413,7 @@ impl Layers {
         extrusion: Option<&Extrusion>,
         solid: Option<&SolidShape>,
     ) -> Option<Vec<(usize, SolidShape)>> {
-        if let Some(found) = self.solids_of_cut(extrusion, solid) {
+        if let Some(found) = self.solids_of_cut_wall(extrusion, solid) {
             return Some(found);
         }
         let extrusion = extrusion?;
@@ -488,9 +488,10 @@ impl Layers {
         ((volume - whole).abs() <= SAME_VOLUME * whole).then_some(found)
     }
 
-    /// [`Self::solids`] for a wall whose body has its openings already: its saved mesh, or
-    /// solids that each lie within one layer, as where that mesh cuts it (RE-588).
-    pub(super) fn solids_of_cut(
+    /// [`Self::solids`] for a wall whose body isn't upright prisms: one closed surface, as its
+    /// saved mesh or where a roof cuts its top, or solids that each lie within one layer
+    /// (RE-588).
+    pub(super) fn solids_of_cut_wall(
         &self,
         extrusion: Option<&Extrusion>,
         solid: Option<&SolidShape>,
@@ -498,6 +499,10 @@ impl Layers {
         let exterior = self.exterior?;
         let items = match solid? {
             SolidShape::TriangulatedFaceSet {
+                vertices_feet,
+                triangles,
+            }
+            | SolidShape::FacetedBrep {
                 vertices_feet,
                 triangles,
             } => {

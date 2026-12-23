@@ -610,15 +610,20 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
                     let cut = meshes.into_iter().map(|mesh| cut(entity_index, mesh));
                     Some(cut.collect())
                 }
-                // A wall whose saved mesh is its body or cuts it has its openings already.
                 None => layers_of.get(&entity_index).and_then(|own| {
-                    let solids = own.solids_of_cut(extrusion.as_ref(), solid_shape.as_ref())?;
+                    let solids =
+                        own.solids_of_cut_wall(extrusion.as_ref(), solid_shape.as_ref())?;
                     let mut meshes = vec![body_geometry::Mesh::default(); widths.len()];
                     for (layer, solid) in &solids {
                         let mesh = body_geometry::body_mesh(Body::Solid(solid))?;
                         meshes.get_mut(*layer)?.append(mesh);
                     }
-                    Some(meshes.into_iter().map(|mesh| (mesh, false)).collect())
+                    let cut = meshes.into_iter().map(|mesh| match provenance {
+                        // It has its openings already (see below).
+                        GeometrySource::SavedMesh => (mesh, false),
+                        _ => cut(entity_index, mesh),
+                    });
+                    Some(cut.collect())
                 }),
             };
             if let Some(meshes) = meshes {
