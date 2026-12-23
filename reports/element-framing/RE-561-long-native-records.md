@@ -17,7 +17,7 @@ Records that hold more than 100,000 values, over every element record of each fi
 | file | records | lost | what they are |
 |---|---:|---:|---|
 | `truss-f24.rvt` | 17,829 | 17 | framing members, family instances with bolt holes |
-| BIM4LCA housing, concrete and timber | 20,485 and 22,377 | 6 each | 5 door and window types, a legend's drawing |
+| BIM4LCA housing, concrete and timber | 20,485 and 22,377 | 6 each | 5 family types, a legend's drawing |
 | `rac_advanced`, 2019 and 2026 | 17,197 and 17,231 | 1 each | the terrain's surface |
 | `rme_advanced`, 2024 | 27,760 | 1 | a stair type |
 | Core Interior | 26,425 | 1 | a type of imported shape, with 4,932,012 values |
@@ -28,7 +28,7 @@ The longest of the building records has 458,382 values. All of them together tak
 
 ## 2. The rule
 
-The limit grows with the record, by one value for each byte it has, up to 1,000,000 (`graph_budget` in `native_document.rs`). A value takes at least a byte, and the shortest record that was lost has 439,391 bytes for its first 100,000 values. So a real record always fits, and a short record of empty containers inside containers, the kind a harmful file would have, still stops at 100,000. A reader that sets a limit of its own keeps it.
+The limit grows with the record, by one value for each byte it has, up to 1,000,000 (`graph_budget` in `native_document.rs`). A value takes at least a byte, and the shortest of the building records that were lost is 439,391 bytes long. So a real record fits, and a short record of empty containers inside containers, the kind a harmful file would have, still stops at 100,000. A reader that sets a limit of its own keeps it.
 
 Core Interior's shape type stays unread. No reader takes anything from it.
 
