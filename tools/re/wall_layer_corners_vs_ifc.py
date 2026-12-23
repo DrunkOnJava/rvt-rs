@@ -317,10 +317,18 @@ def moved_to(other, point):
     return {**other, "start": tuple(point), "end": far}
 
 
+def own_heights(row):
+    """A wall's base and top without the layers that its type lets go on below or above it (RE-564)."""
+    base, top = row["box"][2], row["box"][5]
+    (down, below), (up, above) = row.get("extended") or ((0.0, []), (0.0, []))
+    count = len(row["layers"])
+    return base - min(down if len(below) < count else 0.0, 0.0), top - max(up if len(above) < count else 0.0, 0.0)
+
+
 def pass_unlike(wall, other):
     """Whether each of two walls goes on where the other doesn't and their layers differ, so that
     nothing says if the two are cleaned layer by layer (RE-565)."""
-    below, above = (wall["box"][at] - other["box"][at] for at in (2, 5))
+    below, above = (a - b for a, b in zip(own_heights(wall), own_heights(other)))
     ours, theirs = ([f for _, f in row["layers"]] for row in (wall, other))
     return min(below * above, abs(below) - HEIGHT_FT, abs(above) - HEIGHT_FT) > 0 and theirs not in (ours, ours[::-1])
 
@@ -417,10 +425,13 @@ def by_height(rows, curtain, wall, slot):
     strong = [(rows[i], meets(rows[i])) for i in strong if beside(rows[i])]
     if any(near_face is False for _, near_face in strong):
         return None, "a wall at another angle"
-    stands = lambda row, height: row["box"][2] < height < row["box"][5]
-    limits = {wall["box"][2], wall["box"][5]}
+    # At a joint of three walls or more a layer that goes on past its wall is no wall standing there.
+    reach = own_heights if every_wall else lambda row: (row["box"][2], row["box"][5])
+    stands = lambda row, height: reach(row)[0] < height < reach(row)[1]
+    base, top = reach(wall)
+    limits = {base, top}
     for row in [other for _, other, *_ in met] + [other for other, _ in strong]:
-        limits |= {z for z in (row["box"][2], row["box"][5]) if wall["box"][2] < z < wall["box"][5]}
+        limits |= {z for z in reach(row) if base < z < top}
     limits, read, count = sorted(limits), [], len(wall["layers"])
     unsure = 0.0
     for low, high in zip(limits, limits[1:]):
@@ -458,8 +469,11 @@ def by_height(rows, curtain, wall, slot):
             return None, "a wall that runs through another"
         else:
             read.append((low, high, None, None))
-    if unsure > (wall["box"][5] - wall["box"][2]) / 2:
+    if unsure > (top - base) / 2:
         return False, None
+    if read:  # What goes on past the wall ends as it does just inside it.
+        read[0] = (wall["box"][2], *read[0][1:])
+        read[-1] = (read[-1][0], wall["box"][5], *read[-1][2:])
     out = []
     for index, (low, high, reaches, _) in enumerate(read):
         if reaches is None:

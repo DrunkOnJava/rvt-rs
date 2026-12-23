@@ -510,6 +510,8 @@ fn native_ends(
         }
         Some(if *reversed.get(&id)? { 1 - end } else { end })
     };
+    let drawn: BTreeMap<u32, &joins::WallLine> =
+        lines.iter().map(|line| (line.element_id, line)).collect();
     let curtain: BTreeSet<u32> = walls
         .iter()
         .filter(|wall| wall.class == CURTAIN_WALL_CLASS)
@@ -542,6 +544,14 @@ fn native_ends(
             Some((
                 id,
                 joins::NativeEnds {
+                    own_feet: wall
+                        .extended
+                        .as_ref()
+                        .zip(drawn.get(&id))
+                        .map(|(extended, line)| {
+                            let all = [line.base_feet, line.top_feet];
+                            extended.own_heights(all, line.layers.len())
+                        }),
                     members: [first, second].map(|end| narrow(id, &wall.joins[end])),
                     edited_profile: wall.edited_profile,
                     join_types: [wall.join_types[first], wall.join_types[second]],
