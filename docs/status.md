@@ -1618,6 +1618,11 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-576 (2026-12-23)** gives a window its host's `IsExternal`, since its type has no Function to say.
+All 109 windows of three Autodesk samples have the value of Revit's exporters 24.3.60 and 26.5, where
+they had none. With RE-573 every `IsExternal` rvt-rs writes on Snowdon Towers, 4,931 of them, is
+exporter 26.5's (`reports/element-framing/RE-576-windows-are-external-by-their-host.md`).
+
 **RE-573 (2026-12-23)** gives a building element proxy that's placed on another element that one's
 `IsExternal`, as Revit's exporter does where nothing on the element or its type says. In Revit's
 exports of three Autodesk samples by exporters 24.3.60 and 26.5 all 206 proxies placed on an external

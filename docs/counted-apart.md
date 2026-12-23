@@ -23,7 +23,7 @@ A value rvt-rs leaves out on purpose (a type object's `IsExternal`, a value Revi
 | `pset-sibling-openings`: Openings of a pair of exports that disagree | An unfilled opening rvt-rs writes that Revit's export of this file lacks and its export of a sibling file (the same building in another state) holds is a pair inconsistency, counted apart and never scored as a match. | the maintainer, 2026-11-03 and 2026-11-04; RE-321 §4, RE-338 | `psets_vs_ifc` |
 | `pset-known-wrong`: Property values Revit writes that are known to be wrong | The stair `WalkingLineOffset` values and the others listed in RE-235 §5: Revit's export writes them and rvt-rs leaves them out. | RE-235 §5 | `psets_vs_ifc` |
 | `pset-not-in-file`: Property values the saved file does not decide | A column's `Slope`: Revit's export takes it from the model's geometry as its API returns it when the exporter runs, which the saved file does not store (six columns with identical native records get it in one file of the BIM4LCA office and not the other). rvt-rs leaves it out. | Griffin, 2026-11-14; RE-277, #1193 | `psets_vs_ifc` |
-| `pset-cache-defects`: Curtain members' IsExternal in an export made from the exporter's own cache | In the exports of an exporter that caches element types (Revit 24.0's, which made the BIM4LCA office's exports, 24.0.5.432), a curtain mullion's or panel's `IsExternal`, and their type's, is the cache's value, not the model's; the scorer takes an export to be one when a curtain member's type object holds the property itself. rvt-rs writes the members' by their curtain wall's value, as later exporters do, and none on the types. | the maintainer, 2026-10-30; RE-269 | `psets_vs_ifc` |
+| `pset-cache-defects`: IsExternal values that an exporter took from its own cache | In the exports of an exporter that caches element types (Revit 24.0's, which made the BIM4LCA office's exports, 24.0.5.432), a curtain mullion's or panel's `IsExternal`, and their type's, is the cache's value, not the model's; the scorer takes an export to be one when a curtain member's type object holds the property itself. rvt-rs writes the members' by their curtain wall's value, as later exporters do, and none on the types. The same cache (Revit 25.0's first exporter has it too, 25.0.2.419) gives a window or a building element proxy false after the first one of its type. Where a type's object holds false and one of its elements is external, the others' false is counted here where rvt-rs writes their host's value, true, and so is the type object's. | the maintainer, 2026-10-30 and 2026-12-23; RE-269, RE-573, RE-576 | `psets_vs_ifc` |
 | `pset-property-set-file`: Values the export's own property set file places | Where the export's user-defined property set file maps a value into a set (glazing on walls, occupancy on rooms, the `FI_` sets), the model does not store the file, so the value is out of scope. | the maintainer, 2026-10-26; RE-239 | `psets_vs_ifc` |
 | `pset-openings-unwritten`: Property values on openings rvt-rs does not write | The same openings as for quantities: those a door or a wall cuts in a further host, and a curtain wall's or a cabinet's cut. | RE-338 | `psets_vs_ifc` |
 | `pset-no-standard-sets`: Revit's export written with no standard property set | Core Interior's export was made with no property sets, so the values rvt-rs writes beside it cannot be scored against it. | the maintainer, 2026-10-29; #1115, RE-239 §5 | `psets_vs_ifc` |
@@ -36,30 +36,30 @@ A value rvt-rs leaves out on purpose (a type object's `IsExternal`, a value Revi
 ## Counts in a Measure run
 
 <!-- counted-apart:counts -->
-Counts from Measure run [42874116446](https://github.com/DrunkOnJava/rvt-rs/actions/runs/42874116446) on `f7c0118d3b4d0f1b87b845d74ba329070910588b`, the quantity and property census of each model summed over its group (`-`: the scorer did not run on that group; `not kept`: the held-out count files keep no line of that category).
+Counts from Measure run [51398773600](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51398773600) on `2a12fd476d248ae5395eea15459ef682d7da42b3`, the quantity and property census of each model summed over its group (`-`: the scorer did not run on that group; `not kept`: the held-out count files keep no line of that category).
 
-| Category | BIM4LCA office, as built | BIM4LCA office, at permit | office terrain pair | Core Interior | Einhoven | RE1 | Revit 2025 models | IFC2X3 files (counts only) | held-out models (counts only) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `qto-setup-off` | 0 | 0 | 0 | 3,124 | - | 251 | 0 | 20,814 | 1,173 |
-| `qto-known-wrong` | 10,390 | 10,418 | 0 | 0 | - | 0 | 12 | 0 | 362 |
-| `qto-openings-unwritten` | 188 | 217 | 0 | 0 | - | 0 | 0 | 0 | 132 |
-| `wall-two-lengths` | 463 | 388 | 0 | 0 | - | 0 | 82 | 0 | 83 |
-| `wall-width-other-type` | 0 | 0 | 0 | 0 | - | 0 | 0 | 0 | 1 |
-| `wall-quantities-other-type` | 0 | 0 | 0 | 0 | - | 0 | 0 | 0 | 2 |
-| `qto-own-unit` | 0 | 0 | 0 | 0 | - | 0 | 0 | 0 | 0 |
-| `qto-repeated-key` | 10 | 10 | 20 | 0 | - | 0 | 104 | 0 | 587 |
-| `pset-repeated-key` | 12 | 12 | 0 | 0 | - | 0 | 0 | 0 | 30 |
-| `pset-sibling-openings` | 6 | 9 | 0 | 0 | - | 0 | 0 | 0 | 0 |
-| `pset-known-wrong` | 63 | 63 | 0 | 0 | - | 0 | 15 | 30 | 22 |
-| `pset-not-in-file` | - | - | - | - | - | - | - | - | - |
-| `pset-cache-defects` | 10,267 | 10,304 | 0 | 0 | - | 0 | 0 | 26,790 | 275 |
-| `pset-property-set-file` | 2,085 | 1,999 | 28 | 0 | - | 0 | 0 | 0 | 0 |
-| `pset-openings-unwritten` | 266 | 300 | 0 | 0 | - | 4 | 0 | 162 | 187 |
-| `pset-no-standard-sets` | 0 | 0 | 0 | 4,241 | - | 0 | 0 | 0 | 0 |
-| `pset-beyond-ifc2x3` | 0 | 0 | 0 | 0 | - | 88 | 0 | 774 | 410 |
-| `ifc2x3-lengths-as-quantities` | 0 | 0 | 0 | 0 | - | 219 | 0 | 0 | 502 |
-| `ifc2x3-values-twice` | 0 | 0 | 0 | 0 | - | 19 | 0 | 0 | 24 |
-| `ifc2x3-own-set` | 0 | 0 | 0 | 0 | - | 42 | 0 | 0 | 0 |
+| Category | BIM4LCA office, as built | BIM4LCA office, at permit | office terrain pair | BIM4LCA office, timber | BIM4LCA housing | Core Interior | Einhoven | RE1 | Revit 2025 models | IFC2X3 files (counts only) | held-out models (counts only) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `qto-setup-off` | 0 | 0 | 0 | 0 | 0 | 4,103 | - | 288 | 0 | 21,660 | 1,257 |
+| `qto-known-wrong` | 10,390 | 10,418 | 0 | 16,514 | 2,952 | 0 | - | 0 | 12 | 0 | 362 |
+| `qto-openings-unwritten` | 32 | 22 | 0 | 63 | 196 | 0 | - | 0 | 0 | 0 | 132 |
+| `wall-two-lengths` | 476 | 459 | 0 | 952 | 1,275 | 0 | - | 0 | 82 | 0 | 83 |
+| `wall-width-other-type` | 0 | 0 | 0 | 0 | 0 | 0 | - | 0 | 0 | 0 | 1 |
+| `wall-quantities-other-type` | 0 | 0 | 0 | 0 | 0 | 0 | - | 0 | 0 | 0 | 3 |
+| `qto-own-unit` | 0 | 0 | 0 | 0 | 0 | 0 | - | 0 | 0 | 0 | 0 |
+| `qto-repeated-key` | 10 | 10 | 20 | 34 | 88 | 0 | - | 0 | 104 | 0 | 587 |
+| `pset-repeated-key` | 12 | 12 | 0 | 24 | 42 | 0 | - | 0 | 0 | 0 | 30 |
+| `pset-sibling-openings` | 0 | 0 | 0 | 0 | 0 | 0 | - | 0 | 0 | 0 | 0 |
+| `pset-known-wrong` | 63 | 63 | 0 | 106 | 106 | 0 | - | 0 | 15 | 30 | 22 |
+| `pset-not-in-file` | 73 | 101 | 0 | 313 | 62 | 0 | - | 0 | 0 | 0 | 114 |
+| `pset-cache-defects` | 10,272 | 10,308 | 0 | 16,307 | 2,798 | 0 | - | 0 | 18 | 26,790 | 281 |
+| `pset-property-set-file` | 2,189 | 2,129 | 28 | 3,890 | 553 | 0 | - | 0 | 0 | 0 | 0 |
+| `pset-openings-unwritten` | 49 | 34 | 0 | 82 | 202 | 0 | - | 4 | 0 | 162 | 187 |
+| `pset-no-standard-sets` | 0 | 0 | 0 | 0 | 0 | 4,706 | - | 0 | 0 | 0 | 0 |
+| `pset-beyond-ifc2x3` | 0 | 0 | 0 | 0 | 0 | 0 | - | 88 | 0 | 822 | 429 |
+| `ifc2x3-lengths-as-quantities` | 0 | 0 | 0 | 0 | 0 | 0 | - | 219 | 0 | 0 | 502 |
+| `ifc2x3-values-twice` | 0 | 0 | 0 | 0 | 0 | 0 | - | 19 | 0 | 0 | 24 |
+| `ifc2x3-own-set` | 0 | 0 | 0 | 0 | 0 | 0 | - | 42 | 0 | 0 | 0 |
 <!-- /counted-apart:counts -->
 
 ## How this page is kept
