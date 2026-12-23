@@ -533,14 +533,24 @@ impl Layers {
         };
         let mut found = Vec::with_capacity(items.len());
         for item in items {
+            // The layer its middle is in, and then it may reach no further than that.
             let [from, to] = across(item)?;
-            let mut face = outside;
-            let within = self.layers.iter().find(|(width, _)| {
-                let (outer, inner) = (face, face - width);
-                face = inner;
-                from >= inner - LAYER_FACE_FEET && to <= outer + LAYER_FACE_FEET
-            });
-            found.push((within?.1, item.clone()));
+            let middle = (from + to) / 2.0;
+            let mut outer = outside;
+            let mut own = None;
+            for (at, &(width, material)) in self.layers.iter().enumerate() {
+                let inner = outer - width;
+                if middle >= inner || at + 1 == self.layers.len() {
+                    own = Some((inner, outer, material));
+                    break;
+                }
+                outer = inner;
+            }
+            let (inner, outer, material) = own?;
+            if from < inner - LAYER_FACE_FEET || to > outer + LAYER_FACE_FEET {
+                return None;
+            }
+            found.push((material, item.clone()));
         }
         Some(found)
     }
