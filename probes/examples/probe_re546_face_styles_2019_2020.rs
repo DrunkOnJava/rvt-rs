@@ -66,10 +66,13 @@ fn list_parts(rf: &mut RevitFile, ids: BTreeSet<u64>, name: impl Fn(i64) -> Stri
     let all = extract_including_filtered(rf, &options)?;
     for element in drawn.elements.iter().filter(|e| ids.contains(&e.id)) {
         let (id, meshes) = (element.id, &element.meshes);
+        // A face drawn in regions of several styles is as many parts, as in the lines below.
+        let drawn = native_saved_mesh::parts(&meshes.primitives)
+            .filter(|part| !part.hidden && !part.filtered)
+            .count();
         println!(
-            "element {id} status={} drawn={} filters={} hidden={} curves={} library={} unbounded={}",
+            "element {id} status={} drawn={drawn} filters={} hidden={} curves={} library={} unbounded={}",
             element.status,
-            meshes.primitives.len(),
             meshes.rejected_filters,
             meshes.excluded_visibility_branches,
             meshes.excluded_non_surface_branches,
