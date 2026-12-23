@@ -54,7 +54,8 @@ pub struct GraphicsSelection {
     pub rejected_filters: usize,
     pub excluded_visibility_branches: usize,
     /// How many of the branches left out are rendered content, a render library's asset that
-    /// stands for a plant or a person (RE-557).
+    /// stands for a plant or a person (RE-557). Counted only on the rendered-asset route, whose
+    /// reading keeps the fields that tell.
     pub excluded_rendered_assets: usize,
     /// Observed converter-profile behavior, not universal Revit semantics.
     pub profile_observations: Vec<String>,
