@@ -67,12 +67,13 @@ use super::export_content::{
     SAVED_MESH_NO_GRAPHICS, SAVED_MESH_NO_MESH, SAVED_MESH_NO_TRIANGLES,
     SAVED_MESH_NOT_CANDIDATE_PREFIX, SAVED_MESH_NOT_CLOSED, SAVED_MESH_NOT_OFFERED_PREFIX,
     SAVED_MESH_PARTIAL_PREFIX, SAVED_MESH_REFUSAL_PROPERTY, SLAB_SHAPE_REFUSAL_PROPERTY,
-    SPACE_OUTLINE_SAVED_MESH, SPACE_OUTLINE_SOURCE_PROPERTY, SPACE_OUTLINE_STORED_SOLID,
-    SPACE_OUTLINE_STORED_SOLID_EDGES, SPACE_OUTLINE_STORED_SOLID_FACES, WALL_BASE_REFUSAL_PROPERTY,
-    WALL_BASE_SOURCE_PROPERTY, WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY,
-    WALL_END_REFUSAL_PROPERTY, WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
-    WALL_PROFILE_CHECK_PROPERTY, WALL_PROFILE_CUT_PROPERTY, WALL_PROFILE_REFUSAL_PROPERTY,
-    WALL_PROFILE_SOURCE_PROPERTY, WALL_PROFILE_TOP_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
+    SPACE_KIND_FAMILY_INSTANCE, SPACE_KIND_PROPERTY, SPACE_OUTLINE_SAVED_MESH,
+    SPACE_OUTLINE_SOURCE_PROPERTY, SPACE_OUTLINE_STORED_SOLID, SPACE_OUTLINE_STORED_SOLID_EDGES,
+    SPACE_OUTLINE_STORED_SOLID_FACES, WALL_BASE_REFUSAL_PROPERTY, WALL_BASE_SOURCE_PROPERTY,
+    WALL_END_NOT_MARKED_PROPERTY, WALL_END_ORDER_DEPENDENT_PROPERTY, WALL_END_REFUSAL_PROPERTY,
+    WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY, WALL_PROFILE_CHECK_PROPERTY,
+    WALL_PROFILE_CUT_PROPERTY, WALL_PROFILE_REFUSAL_PROPERTY, WALL_PROFILE_SOURCE_PROPERTY,
+    WALL_PROFILE_TOP_PROPERTY, WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE,
     WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE, WALL_TOP_STUB_PROPERTY,
 };
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
@@ -107,9 +108,9 @@ pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
 pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 
 /// The releases a one-layer wall takes its shape from its saved mesh on (RE-520), every
-/// wall its quantities (RE-388, RE-569) and a room under an uneven ceiling its body
-/// (RE-529): those they are measured on. Of a held-out Revit 2021 project's rooms 59 more
-/// have Revit's body drawn from their outline than from their mesh (#1158).
+/// wall its quantities (RE-388, RE-569) and a room its body (RE-529): those they are
+/// measured on. Of a held-out Revit 2021 project's rooms 59 more have Revit's body drawn
+/// from their outline than from their mesh, and so do the 2 drawn as their box (#1158).
 const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
 
 /// The releases on which a wall that a floor runs into through its whole thickness
@@ -962,8 +963,14 @@ fn attach_impl(
             continue;
         }
         let id = type_guid.as_deref().and_then(|tag| tag.parse::<u64>().ok());
+        let room = set.properties.iter().any(|property| {
+            property.name == SPACE_KIND_PROPERTY
+                && !matches!(&property.value, PropertyValue::Text(kind) if kind == SPACE_KIND_FAMILY_INSTANCE)
+        });
         let not_taken = if wholes.contains(&index) {
             Some("whole_drawn_by_its_parts")
+        } else if room && !MESH_WALL_REVIT_VERSIONS.contains(&release) {
+            Some("room_mesh_not_measured")
         } else if location_feet.is_none() {
             Some("no_location")
         } else if id.is_none() {
