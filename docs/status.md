@@ -1867,8 +1867,10 @@ decode whole keeps its box. It was off by default on those releases, since on on
 the seven it also gives 151 walls quantities that Revit's export of them leaves out.
 
 **Bodies from saved graphics by default on Revit 2015 to 2022 (#1158, 2026-12-23).** What
-`--saved-meshes` gave there is the default now, as it has been from Revit 2023 on, and the
-quantities a wall's mesh gives are kept to Revit 2023 to 2027, where they're measured. OLDSTATUS
+`--saved-meshes` gave there is the default now, as it has been from Revit 2023 on. Two things a
+saved mesh gives are kept to Revit 2023 to 2027, where they're measured: a wall's quantities, and
+the body of a room under an uneven ceiling, which on one of the seven held-out projects is Revit's
+on 59 fewer rooms. OLDSTATUS
 
 **RE-523 (2026-12-21)** gives a wall of Revit 2015 to 2023 the type its own native
 record names (`m_WallAttributesId`) and that type's name, where rvt-rs picked one

@@ -18,8 +18,8 @@
 //!
 //! Every element drawn as its record's box is drawn from its saved mesh by
 //! default on Revit 2015 to 2027 ([`default_scope`], [`SavedMeshScope::All`]:
-//! the maintainer, 2026-11-09, #1191, for 2023 to 2027, and since 2026-12-23
-//! for 2015 to 2022 as well, #1158), as doors and windows were from
+//! on 2023 to 2027 since 0.18.0, #1191, and on 2015 to 2022 since 0.31.0,
+//! #1158), as doors and windows were from
 //! 2026-10-29 for the CLIs and 2026-10-30 for Python and the viewer, and only
 //! where all of the mesh decodes (RE-224). Of the bodies scored on 31 models
 //! (Measure run 42612357300), the meshes of 17 classes have every vertex of
@@ -106,8 +106,10 @@ pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
 /// it, and the box around a thin sub-division up to 16,000 times.
 pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 
-/// The releases a one-layer wall takes its shape from its saved mesh on (RE-520), and
-/// every wall its quantities (RE-388, RE-569): those they are measured on.
+/// The releases a one-layer wall takes its shape from its saved mesh on (RE-520), every
+/// wall its quantities (RE-388, RE-569) and a room under an uneven ceiling its body
+/// (RE-529): those they are measured on. Of a held-out Revit 2021 project's rooms 59 more
+/// have Revit's body drawn from their outline than from their mesh (#1158).
 const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
 
 /// The releases on which a wall that a floor runs into through its whole thickness
@@ -1006,7 +1008,11 @@ fn attach_impl(
     }
     // RE-529: the rooms under a ceiling that steps or slopes, which their outline
     // draws straight up to its highest point, and those whose outline is approximate.
-    let uneven = rf.uneven_rooms().unwrap_or_default();
+    let release = rf.basic_file_info().map_or(0, |info| info.version);
+    let uneven = rf
+        .uneven_rooms()
+        .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
+        .unwrap_or_default();
     let mut rooms: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
@@ -1179,7 +1185,6 @@ fn attach_impl(
     // The height of the box of each wall drawn from its mesh, which its
     // quantities are still held to.
     let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
-    let release = rf.basic_file_info().map_or(0, |info| info.version);
     let layer_counts = rf
         .wall_layer_counts()
         .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
