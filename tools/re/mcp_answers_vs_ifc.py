@@ -344,6 +344,9 @@ class Written:
             return None
         for representation in product.Representation.Representations or ():
             for item in representation.Items or ():
+                # A mesh that several elements share, which moves nothing.
+                while item.is_a("IfcMappedItem") and len(item.MappingSource.MappedRepresentation.Items) == 1:
+                    item = item.MappingSource.MappedRepresentation.Items[0]
                 if item.is_a("IfcTriangulatedFaceSet"):
                     return faces_plan_area(item.Coordinates.CoordList, item.CoordIndex) * self.metres**2
                 if not item.is_a("IfcExtrudedAreaSolid"):
