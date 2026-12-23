@@ -4,7 +4,7 @@
 **Issues:** #1046 (quantities Revit computes from its joined geometry), #1016 (quantities), W7 of [`docs/release-1.0-criteria.md`](../../docs/release-1.0-criteria.md); follows RE-292 (`GrossFootprintArea`), RE-388 (a wall's quantities from its saved mesh), RE-399 (which walls Revit leaves quantities off) and RE-405 (a layered wall's box isn't its solid)
 **Artefacts:** the BIM4LCA housing and office in concrete and in timber, each as built and at permit, and Autodesk's `rac_basic` and `rst_basic` (all Revit 2024, held to Revit's own IFC4 exports; the exports of the last two are local only)
 **Probe:** `probes/examples/probe_re569_wall_solids.rs`. **Scorers:** `tools/re/wall_solids_vs_ifc.py`, `tools/re/qtos_vs_ifc.py`
-**Status:** Positive. On nine files rvt-rs writes 1,112 of Revit's 1,362 footprint areas, where it wrote 342, and 200 to 280 more of each of a wall's side areas, gross volume and height. None is wrong. QUANTSTATUS
+**Status:** Positive for walls of one layer: QUANTSTATUS A layered wall's areas follow the number of layers too, but only in Revit's Reference View exports, so rvt-rs writes none it didn't write before.
 
 ## 1. The question that was closed
 
@@ -16,7 +16,7 @@ None of them looked at the number of layers in the wall's type.
 
 ## 2. What it says
 
-All walls of the eight files that Revit gives quantities and rvt-rs exports, by the number of layers rvt-rs reads for their type. Each version of a building is counted, and the different walls are in brackets.
+These are Reference View exports. All walls of the eight files that Revit gives quantities and rvt-rs exports, by the number of layers rvt-rs reads for their type. Each version of a building is counted, and the different walls are in brackets.
 
 | Revit's export has | one layer | two or more |
 |---|---:|---:|
@@ -45,31 +45,28 @@ Held to `NetSideArea` on the walls of more than one layer, whose saved mesh is c
 - **`GrossSideArea` is the same area where no vertical face has a hole,** on 1,890 of 1,890 walls that pass. Where one has, it's right on 51, larger on 58 and smaller on 23: the first loop of a face can be the hole's.
 - **On a wall of one layer** RE-388's gate, four vertical faces or fewer, lets one through that has a volume alone: 493612 of `rac_basic`, with a sloped top and a mitred end. 19 walls (6) with a sloped top and square ends have the full set, and so do 21 with a level top and a mitred end.
 
-## 4. What rvt-rs writes
+## 4. The kind of export decides on a layered wall
 
-- **On a layered wall** whose saved mesh is closed and in one piece: `NetSideArea`, unless a vertical face of 10 square feet or more lies between its two sides. `GrossSideArea` and `GrossVolume` where besides no vertical face has a hole, and `Height` where the mesh confirms it.
-- **On a wall of one layer** that has the areas: `GrossFootprintArea`, the area of the plan it's drawn from. That plan has to be a rectangle, and the wall's mesh as long and as thick to 0.0002 ft, with the same area at its top or its base. A mitred end is as long as a square one and has less area. One with a sloped top and a mitred end has no areas.
+The table of section 2 doesn't hold for every kind of export. revit-ifc's `WallExporter` writes a wall's quantities where it draws the wall along its axis. Where it doesn't, it writes them only when it exports by components, which is what the Reference View does with a wall of several layers.
+
+A first version wrote the areas, the gross volume and the height on every layered wall that section 3 allows. On the four BIM4LCA buildings' exports and `rac_basic`'s, all Reference View, that was right on every wall. On the held-out CIADD house, exported in another view, it wrote 27 quantities that Revit's export doesn't have ([Measure run 51344539024](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51344539024), counts only). Where Revit's exports disagree rvt-rs leaves a value out, so a layered wall keeps RE-388's gate and gets nothing new.
+
+## 5. What rvt-rs writes
+
+- **`GrossFootprintArea`** on a wall of one layer that has the areas: the area of the plan it's drawn from. That plan has to be a rectangle, and the wall's mesh as long and as thick to 0.0002 ft, with the same area at its top or its base. A mitred end is as long as a square one and has less area.
+- **`GrossSideArea` and `GrossVolume`** on every wall that has its `NetSideArea` and no vertical face with a hole. It's the same area there. Before, the two largest faces had to agree on it.
+- **No areas** on a wall with a sloped top and a mitred end.
 - RE-292's bound is gone.
-
-Values equal to Revit's on the nine files, before and after, with no different one among them:
-
-| | Revit's | before | after |
-|---|---:|---:|---:|
-| `GrossFootprintArea` | 1,362 | 342 | 1,112 |
-| `GrossSideArea` | 3,742 | 2,942 | 3,218 |
-| `GrossVolume` | 3,742 | 2,942 | 3,218 |
-| `NetSideArea` | 3,742 | 3,041 | 3,295 |
-| `Height` | 3,742 | 2,913 | 3,115 |
-
-493612's areas, which Revit doesn't write, are gone.
 
 QUANTRESULT
 
-## 5. What is left
+One wall of the held-out models had a footprint area that isn't Revit's, 0.8 times it. It's the wall whose export names another type than its saved file does (#1048, RE-253), so its `Width` and side areas were set apart already, and its footprint area now is too.
 
-- 208 layered walls with a large face between their sides whose areas are Revit's: nothing here tells them from the four that differ.
-- `GrossSideArea` and `GrossVolume` of a layered wall with a hole, and which walls of one layer with more than four faces have the areas.
-- 250 footprint areas: of walls with a mitred end or a plan that's no rectangle, and of walls whose areas aren't written.
+## 6. What is left
+
+- A layered wall's areas. They're Revit's in a Reference View export by the rule of section 3, for whoever wants that view's values.
+- Which walls of one layer with more than four faces have the areas.
+- The footprint areas of walls with a mitred end or a plan that's no rectangle, and of walls whose areas aren't written.
 - **`NetVolume` of an open mesh.** The volume a mesh's triangles enclose is Revit's `NetVolume` on 3,868 of the 3,871 walls held to it, open meshes among them, and within 0.01 % on the other three. rvt-rs leaves out the 217 whose mesh doesn't close.
 
 ## Reproduce
