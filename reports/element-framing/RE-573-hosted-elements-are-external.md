@@ -31,7 +31,8 @@ Every building element proxy that Revit's export gives an `IsExternal`:
 
 Snowdon's values are those of exporter 26.5.0.14. The 54 are the same nine window trims and muntins in each of six models.
 
-- **Columns, beams and structural members** in these have no host or one without a value. The exporter's rule is the same for them, but nothing here tests it, so rvt-rs doesn't apply it to them.
+- **Columns, beams and structural members** in these have no host or one without a value. The exporter's rule is the same for them, but nothing here tests it, so rvt-rs applies it only to what it writes as a proxy.
+- **Two stairs that are family instances** (1857214 and 1865267 of the BIM4LCA timber housing, of one type) stand on an external element. The export, by exporter 24.0.5.432, has the first as external and the second not, which is section 4's defect. Written as `IfcStair`, they're left as they were.
 - **Doors and windows** have their type's Function, which comes first: 131 doors in an external wall aren't external themselves.
 - **Curtain panels and mullions** have their own rule (RE-269).
 

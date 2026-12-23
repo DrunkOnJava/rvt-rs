@@ -459,7 +459,7 @@ pub(super) fn attach_calculated_is_external<'a>(
 /// revit-ifc's `CategoryUtil.IsElementExternal` (CLEANROOM.md source 5) asks a family instance's
 /// host before it answers no, and that host's host after it. In Revit's exports by exporters 24.3.60
 /// and 26.5 all 206 proxies placed on an external element are external, and all 159 on one that isn't
-/// are not. No other class has such a host in them, so the rule is kept to proxies.
+/// are not. They have nothing else to hold the rule to, so it's kept to what's written as a proxy.
 pub(super) fn attach_hosted_is_external(rf: &mut RevitFile, groups: [&mut Vec<DecodedElement>; 5]) {
     let external = |element: &DecodedElement| {
         element.fields.iter().find_map(|(name, value)| match value {
@@ -469,7 +469,17 @@ pub(super) fn attach_hosted_is_external(rf: &mut RevitFile, groups: [&mut Vec<De
     };
     let elements = || groups.iter().flat_map(|elements| elements.iter());
     let proxy = |element: &DecodedElement| {
-        crate::ifc::category_map::lookup(&element.class)
+        use crate::ifc::category_map::{lookup, lookup_export_override_for};
+        element
+            .fields
+            .iter()
+            .find_map(|(name, value)| match value {
+                InstanceField::String(entity) if name == IFC_EXPORT_AS_FIELD => {
+                    lookup_export_override_for(entity, &element.class)
+                }
+                _ => None,
+            })
+            .or_else(|| lookup(&element.class))
             .is_none_or(|mapping| mapping.ifc_type == "IFCBUILDINGELEMENTPROXY")
     };
     let last_step: BTreeSet<u64> = elements()
