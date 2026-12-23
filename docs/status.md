@@ -2021,7 +2021,8 @@ body of its own, and its panels and mullions as its parts. Such a roof's type is
 Autodesk's `rac_advanced` (local export) the three such roofs have exactly the 162 parts Revit gives
 them, with their `IsExternal`, where rvt-rs drew three solid roofs and left the parts beside them.
 The owner also settles the corner mullions that stand on two curtain walls where neither RE-72's
-grids nor RE-449's element data choose between them. OWNERCORNERS A roof without an element record
+grids nor RE-449's element data choose between them: 2 on the BIM4LCA concrete office as built and
+the 5 of `rac_advanced`'s 2027 save that RE-449 left alone. A roof without an element record
 is added from its own record, which rests on the same rule and on no file that Revit's export
 could check (`reports/element-framing/RE-571-sloped-glazing.md`).
 
