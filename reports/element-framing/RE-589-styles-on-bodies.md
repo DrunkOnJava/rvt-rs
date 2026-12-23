@@ -47,7 +47,7 @@ The mesh is written as one `IfcCartesianPointList3D` and an `IfcTriangulatedFace
 
 A wall, floor or ceiling of several layers that isn't drawn from a mesh is a solid for each layer in Revit's export, on 1,822 of the 1,826 of the five projects. The other four are walls of the office that it writes as one, in the style of their first layer. A layer of no material has no style there. rvt-rs writes it so now, where its body is upright and the layers add up to it. The solids together are the body it had.
 
-A floor or roof of several layers that's drawn from its saved mesh is one item in Revit's export, too, in the style of its top layer: on all 15.
+A floor or roof that's drawn from its saved mesh is mostly one item in Revit's export, too, and then it has one style, whatever its faces name. With a layer set that's the top layer's, on all 10 with two materials on their faces. A roof without one has the material that covers most of it, on all 12. Eight floors without one are written layer by layer, and keep what their faces name.
 
 ## 6. Measured
 

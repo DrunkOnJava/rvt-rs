@@ -20,7 +20,7 @@ use super::body_geometry::{
 use super::entities::{BrepTriangle, Extrusion, IfcEntity, ProfileDef, SolidShape};
 use super::wall_columns::wall_prisms;
 use crate::vector_math::{cross, dot, sub};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// How small a piece of a layer's plan is none, square feet.
 const SLIVER_SQUARE_FEET: f64 = 1e-6;
@@ -54,9 +54,9 @@ pub(super) fn of(model: &IfcModel) -> HashMap<usize, BodyStyle> {
             .next()
             .flatten()
             .filter(|&index| coloured(index) && of_element.next().is_none());
-        let top = one_mesh_of_layers(model, index).filter(|&index| coloured(index));
-        if let Some(top) = top {
-            found.insert(index, BodyStyle::One(top));
+        let one = of_one_mesh(model, index).filter(|&index| coloured(index));
+        if let Some(one) = one {
+            found.insert(index, BodyStyle::One(one));
             continue;
         }
         let style = match model.part_materials.get(&index) {
@@ -75,24 +75,40 @@ pub(super) fn of(model: &IfcModel) -> HashMap<usize, BodyStyle> {
     found
 }
 
-/// The material of the top layer of a floor or roof of several that's drawn from its saved mesh:
-/// Revit's export writes such a one as a single item too, in that layer's style, on all 15 of
-/// three projects (RE-589).
-fn one_mesh_of_layers(model: &IfcModel, index: usize) -> Option<usize> {
+/// The one material of a floor or roof that's drawn from its saved mesh, where Revit's export
+/// writes it as a single item, too, whatever its faces name (RE-589). With a layer set it's the
+/// top layer's, on all 10 such bodies of three projects. A roof without one has the material
+/// that covers most of it, on all 12.
+fn of_one_mesh(model: &IfcModel, index: usize) -> Option<usize> {
+    let entity = model.entities.get(index)?;
     let IfcEntity::BuildingElement {
         ifc_type,
-        material_layer_set_index: Some(set),
+        material_layer_set_index,
         solid_shape: Some(SolidShape::TriangulatedFaceSet { .. }),
         ..
-    } = model.entities.get(index)?
+    } = entity
     else {
         return None;
     };
-    if !matches!(ifc_type.as_str(), "IFCSLAB" | "IFCROOF") {
+    let roof = ifc_type == "IFCROOF";
+    if !roof && ifc_type != "IFCSLAB" {
         return None;
     }
-    let layers = &model.material_layer_sets.get(*set)?.layers;
-    layers.iter().find_map(|layer| layer.material_index)
+    if let Some(set) = material_layer_set_index {
+        let layers = &model.material_layer_sets.get(*set)?.layers;
+        return layers.iter().find_map(|layer| layer.material_index);
+    }
+    let runs = model.part_materials.get(&index).filter(|_| roof)?;
+    let mut covered: BTreeMap<usize, f64> = BTreeMap::new();
+    for (run, area) in runs.iter().zip(areas(Some(entity), runs)) {
+        if let Some(material) = run.material_index {
+            *covered.entry(material).or_default() += area;
+        }
+    }
+    let most = covered
+        .into_iter()
+        .max_by(|(a, covers), (b, others)| covers.total_cmp(others).then(b.cmp(a)));
+    most.map(|(material, _)| material)
 }
 
 /// The materials each building element is made of, by its index in `entities`: none in a set
@@ -152,7 +168,8 @@ fn materials(model: &IfcModel) -> Vec<(usize, BTreeSet<Option<usize>>)> {
 /// materials is on a face, a single one is on all of them.
 ///
 /// That's Revit's own on 20,682 of 20,740 bodies of five projects (RE-589). An element whose
-/// materials aren't known keeps what its faces name, which is right on all 384 such bodies.
+/// materials aren't known, or are the unnamed one alone, keeps what its faces name. That's right
+/// on all 384 bodies of the first kind.
 pub(super) fn settle(model: &mut IfcModel) {
     let own: HashMap<usize, BTreeSet<Option<usize>>> = materials(model).into_iter().collect();
     // As the glTF writer draws it: an alpha below 1 in f32, so that a transparency of 2.35e-38
@@ -167,11 +184,25 @@ pub(super) fn settle(model: &mut IfcModel) {
         })
         .map(|(index, _)| index)
         .collect();
+    let colourless: BTreeSet<usize> = model
+        .materials
+        .iter()
+        .enumerate()
+        .filter(|(_, material)| material.color_packed.is_none())
+        .map(|(index, _)| index)
+        .collect();
     for (index, runs) in &mut model.part_materials {
-        let own: BTreeSet<usize> = match own.get(index) {
-            Some(own) if !own.is_empty() => own.iter().copied().flatten().collect(),
-            _ => continue,
-        };
+        let own: BTreeSet<usize> = own
+            .get(index)
+            .into_iter()
+            .flatten()
+            .copied()
+            .flatten()
+            .filter(|material| !colourless.contains(material))
+            .collect();
+        if own.is_empty() {
+            continue;
+        }
         let mut covered: HashMap<usize, f64> = HashMap::new();
         for (run, area) in runs.iter().zip(areas(model.entities.get(*index), runs)) {
             if let Some(material) = run.material_index.filter(|material| own.contains(material)) {
