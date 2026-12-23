@@ -118,6 +118,10 @@ pub struct ExportOptions {
     pub revit_set_placement: bool,
     /// Leave out the base quantities (`--no-base-quantities`).
     pub no_base_quantities: bool,
+    /// Leave out the reinforcing bars and the groups of them (`--no-reinforcement`, #1829),
+    /// before their lines, shapes and types are read. The diagnostics count the elements left
+    /// out, as the `skipped` item `element_record_reinforcement_off`.
+    pub no_reinforcement: bool,
     /// Export this project phase, by its name (exactly) or its ElementId,
     /// instead of the project's last (`--phase`,
     /// [`RevitFile::set_export_phase`]). An unknown phase is
@@ -173,6 +177,7 @@ impl Default for ExportOptions {
             revit_property_sets: false,
             revit_set_placement: false,
             no_base_quantities: false,
+            no_reinforcement: false,
             phase: None,
             element_provenance: false,
             export_decisions: false,
@@ -250,6 +255,13 @@ impl ExportOptions {
     #[must_use]
     pub fn with_no_base_quantities(mut self, no_base_quantities: bool) -> Self {
         self.no_base_quantities = no_base_quantities;
+        self
+    }
+
+    /// Whether the reinforcing bars are left out.
+    #[must_use]
+    pub fn with_no_reinforcement(mut self, no_reinforcement: bool) -> Self {
+        self.no_reinforcement = no_reinforcement;
         self
     }
 
@@ -797,6 +809,7 @@ fn run_export_steps(
     if let Some(phase) = &options.phase {
         rf.set_export_phase(phase)?;
     }
+    rf.set_reinforcement_off(options.no_reinforcement);
     // #1360: the readers note the copy they take each value from only when the
     // table that lists them is asked for.
     rf.record_value_sources(options.element_provenance && options.kind != ExportKind::Placeholder);

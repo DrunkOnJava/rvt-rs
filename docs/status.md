@@ -1845,7 +1845,8 @@ it, as an `IfcReinforcingBar` with an `IfcSweptDiskSolid`, and an `IfcGroup` for
 of a set or area reinforcement. All 3,680 bars of `rst_basic` and 149 of Snowdon Towers
 Structural are those of Revit's own exports (local only), line, type, GlobalId and storey.
 Revit 2023 and later: older files don't save the line, and their bars are left out and
-counted (`reports/element-framing/RE-543-reinforcing-bars.md`).
+counted (`reports/element-framing/RE-543-reinforcing-bars.md`). `rvt-ifc --no-reinforcement`
+leaves the bars out and says how many elements that is, for a check that needs none (#1829).
 
 **RE-545 (2026-12-22)** splits a family's type on Revit 2015 to 2023 files as Revit's export
 does: one type object for each symbol that draws its instances, and one for each instance

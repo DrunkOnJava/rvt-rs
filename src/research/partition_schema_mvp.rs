@@ -197,6 +197,7 @@ pub fn recover_partition_schema_mvp(
             references,
             listed_framing,
         } = recover_2023_records(rf, revit_version, &mut out, &mut wall_reads);
+        without_reinforcement(rf, &mut out.products);
         without_spaces_bounded_by_links(rf, &mut out.rooms);
         attach_room_outlines(rf, revit_version, &mut out.rooms);
         // --- Pipes' types and centrelines, from their own native record
@@ -609,6 +610,7 @@ pub fn recover_partition_schema_mvp(
     rf.report_recovery_section(6, RECOVERY_SECTIONS);
     // --- Other product categories from element records (RE-33) ---
     out.products = product_instances_from_partition_records(rf, revit_version, &level_ids)?;
+    without_reinforcement(rf, &mut out.products);
     rf.report_recovery_section(7, RECOVERY_SECTIONS);
     // --- Which floors, ceilings and roofs nothing cuts (RE-295) ---
     attach_slab_uncut(rf, &mut [&mut out.slabs, &mut out.products]);
