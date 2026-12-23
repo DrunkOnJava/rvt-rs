@@ -1852,8 +1852,12 @@ its volume and surface area within 0.1%. On seven held-out projects of Revit 201
 2022 the switch takes 868 right bodies of 4,017 to 1,813, and on `rac_advanced`'s six
 saves of 2015 to 2020, held to Revit 2026's export of its 2026 save, 4,638 of 5,439 to
 between 5,023 and 5,031. No class of element loses a right body on any of them. A mesh that does not
-decode whole keeps its box. It is off by default on those releases: on one of the
-seven it also gives 151 walls quantities that Revit's export of them leaves out.
+decode whole keeps its box. It was off by default on those releases, since on one of
+the seven it also gives 151 walls quantities that Revit's export of them leaves out.
+
+**Bodies from saved graphics by default on Revit 2015 to 2022 (#1158, 2026-12-23).** What
+`--saved-meshes` gave there is the default now, as it has been from Revit 2023 on, and the
+quantities a wall's mesh gives are kept to Revit 2023 to 2027, where they're measured. OLDSTATUS
 
 **RE-523 (2026-12-21)** gives a wall of Revit 2015 to 2023 the type its own native
 record names (`m_WallAttributesId`) and that type's name, where rvt-rs picked one

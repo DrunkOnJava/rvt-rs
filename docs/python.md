@@ -441,7 +441,7 @@ family files, the spatial scaffold. What each release
 recovers is in [`status.md`](status.md). Raises `ValueError` if the file
 can't be parsed far enough to build a model.
 
-Every element of a Revit 2023 to 2027 file that would be a bounding box
+Every element of a Revit 2015 to 2027 file that would be a bounding box
 (doors, windows, furniture, fixtures, equipment and the rest) is drawn from
 the mesh Revit saved for it where all of a mesh decodes, as `rvt-ifc` draws
 them by default; `saved_meshes=False` keeps their bounding boxes, as

@@ -353,7 +353,7 @@ class RevitFile:
         have read, and the IFC is still returned, with a
         ``RuntimeWarning`` naming it. No option raises a work budget.
 
-        Every element of a Revit 2023 to 2027 file that would be a bounding
+        Every element of a Revit 2015 to 2027 file that would be a bounding
         box is drawn from the mesh Revit saved for it where all of a mesh
         decodes, as ``rvt-ifc`` draws them; ``saved_meshes=False`` keeps
         their bounding boxes (``rvt-ifc --no-saved-meshes``). On Revit 2024 to

@@ -17,8 +17,9 @@
 //! difference #227 measured against Revit's own export.
 //!
 //! Every element drawn as its record's box is drawn from its saved mesh by
-//! default on Revit 2023 to 2027 ([`default_scope`], [`SavedMeshScope::All`]:
-//! the maintainer, 2026-11-09, #1191), as doors and windows were from
+//! default on Revit 2015 to 2027 ([`default_scope`], [`SavedMeshScope::All`]:
+//! the maintainer, 2026-11-09, #1191, for 2023 to 2027, and since 2026-12-23
+//! for 2015 to 2022 as well, #1158), as doors and windows were from
 //! 2026-10-29 for the CLIs and 2026-10-30 for Python and the viewer, and only
 //! where all of the mesh decodes (RE-224). Of the bodies scored on 31 models
 //! (Measure run 42612357300), the meshes of 17 classes have every vertex of
@@ -105,8 +106,8 @@ pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
 /// it, and the box around a thin sub-division up to 16,000 times.
 pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 
-/// The releases a one-layer wall takes its shape from its saved mesh on (RE-520):
-/// those it is measured on.
+/// The releases a one-layer wall takes its shape from its saved mesh on (RE-520), and
+/// every wall its quantities (RE-388, RE-569): those they are measured on.
 const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
 
 /// The releases on which a wall that a floor runs into through its whole thickness
@@ -693,8 +694,8 @@ fn part_material_runs(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SavedMeshScope {
-    /// Every element drawn as its record's box: the default on Revit 2023 to
-    /// 2027 ([`default_scope`]), and `rvt-ifc --saved-meshes` on any release.
+    /// Every element drawn as its record's box: the default on Revit 2015 to
+    /// 2027 ([`default_scope`]).
     All,
     /// Doors and windows only, which `rvt-ifc` and `rvt-gltf` drew by default
     /// before #1191. No switch selects it now; a caller of the library asks
@@ -712,12 +713,12 @@ impl SavedMeshScope {
 }
 
 /// The bodies drawn from saved graphics by default, by `rvt-ifc`, `rvt-gltf`,
-/// the Python package and the viewer alike: every boxed element on Revit 2023
+/// the Python package and the viewer alike: every boxed element on Revit 2015
 /// to 2027, the releases whose saved graphics are read, and none on any
-/// other release.
+/// other release. Until 0.30.0 it was 2023 to 2027 (#1158).
 pub fn default_scope(rf: &mut crate::RevitFile) -> Option<SavedMeshScope> {
     let release = rf.basic_file_info().ok()?.version;
-    (2023..=2027)
+    crate::native_document::NATIVE_RELEASES
         .contains(&release)
         .then_some(SavedMeshScope::All)
 }
@@ -1146,8 +1147,7 @@ fn attach_impl(
     };
     // #1158: the scope names the bodies; the reader gate names the releases
     // it is measured on. `All` is measured on every native release
-    // (`NATIVE_RELEASES`, 2015 to 2027), so the switch reaches the releases
-    // `default_scope` leaves out. The default scope stays 2023 to 2027.
+    // (`NATIVE_RELEASES`, 2015 to 2027).
     if scope == SavedMeshScope::All {
         options.releases = crate::native_document::NATIVE_RELEASES;
     }
@@ -1793,7 +1793,11 @@ fn attach_impl(
     add_beam_quantities(model, &mut beams);
     move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
-    add_wall_quantities(model, &wall_quantities, &box_heights);
+    // Which walls Revit's export gives which quantities is measured on these releases. On one
+    // held-out project of an earlier one it gives none of them to 151 walls (#1158).
+    if MESH_WALL_REVIT_VERSIONS.contains(&release) {
+        add_wall_quantities(model, &wall_quantities, &box_heights);
+    }
     leave_openings_to_mesh(model, &openings_in_mesh);
     mesh_wall_ends::stand(model, &wall_stands);
     add_plate_widths(model, &plate_widths);

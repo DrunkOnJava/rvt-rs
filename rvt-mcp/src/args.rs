@@ -172,7 +172,7 @@ impl From<ModeArg> for ExportQualityMode {
 #[derive(Debug, Default, Clone, Copy, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MeshesArg {
-    /// Every element that would be its record's bounding box, on Revit 2023 to
+    /// Every element that would be its record's bounding box, on Revit 2015 to
     /// 2027, and the walls that embed a curtain wall where Revit raised their
     /// base, on Revit 2024 to 2027 (the default).
     #[default]
