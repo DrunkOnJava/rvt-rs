@@ -54,6 +54,11 @@ pub(super) fn of(model: &IfcModel) -> HashMap<usize, BodyStyle> {
             .next()
             .flatten()
             .filter(|&index| coloured(index) && of_element.next().is_none());
+        let top = one_mesh_of_layers(model, index).filter(|&index| coloured(index));
+        if let Some(top) = top {
+            found.insert(index, BodyStyle::One(top));
+            continue;
+        }
         let style = match model.part_materials.get(&index) {
             Some(runs) => Some(BodyStyle::Parts(
                 runs.iter()
@@ -68,6 +73,26 @@ pub(super) fn of(model: &IfcModel) -> HashMap<usize, BodyStyle> {
         found.extend(style.map(|style| (index, style)));
     }
     found
+}
+
+/// The material of the top layer of a floor or roof of several that's drawn from its saved mesh:
+/// Revit's export writes such a one as a single item too, in that layer's style, on all 15 of
+/// three projects (RE-589).
+fn one_mesh_of_layers(model: &IfcModel, index: usize) -> Option<usize> {
+    let IfcEntity::BuildingElement {
+        ifc_type,
+        material_layer_set_index: Some(set),
+        solid_shape: Some(SolidShape::TriangulatedFaceSet { .. }),
+        ..
+    } = model.entities.get(index)?
+    else {
+        return None;
+    };
+    if !matches!(ifc_type.as_str(), "IFCSLAB" | "IFCROOF") {
+        return None;
+    }
+    let layers = &model.material_layer_sets.get(*set)?.layers;
+    layers.iter().find_map(|layer| layer.material_index)
 }
 
 /// The materials each building element is made of, by its index in `entities`: none in a set
