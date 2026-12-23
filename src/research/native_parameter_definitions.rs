@@ -467,10 +467,26 @@ impl Registry {
     /// not claim HasValue, evaluated formula values, or instance inheritance.
     pub fn resolve_slot(&self, slot: &FamilyParameterSlots) -> Option<ResolvedFamilyParameter> {
         let storage_type = if slot.parameter_id < 0 {
-            self.builtin_definitions
-                .get(&slot.parameter_id)?
-                .storage_type
-                .as_str()
+            match self.builtin_definitions.get(&slot.parameter_id) {
+                Some(definition) => definition.storage_type.as_str(),
+                // The slot field Revit's export showed a named built-in in
+                // (RE-515 §4).
+                None => {
+                    let name = crate::builtin_parameter_names::lookup(slot.parameter_id)?;
+                    let field = name.slot_field?;
+                    let storage_type = name.kind.storage_type();
+                    let expected = match storage_type {
+                        "Double" => "m_value",
+                        "Integer" => "m_int",
+                        "String" => "m_str",
+                        _ => "m_elemId",
+                    };
+                    if field != expected {
+                        return None;
+                    }
+                    storage_type
+                }
+            }
         } else {
             self.definitions
                 .get(&slot.parameter_id)?
