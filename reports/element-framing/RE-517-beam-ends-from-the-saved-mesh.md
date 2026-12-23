@@ -58,6 +58,7 @@ No beam on these models is further from Revit's body than before. On the ten BIM
 
 - **A rolled section had no rounded corners.** rvt-rs wrote a steel beam's I section without the fillets between web and flange, so its volume was 0.874 of Revit's on a W8x10, 0.948 on a W16x26 and 0.975 on a W18x55. RE-519 reads them from the type.
 - **The 14 braces** of `rst_basic` keep the body along their line.
+- **A mesh that doesn't close** is read since RE-581, where it's the whole beam all the same.
 - **Beams that a column cuts on a 2023 save** (RE-122) keep that cut: 31 on `rst_basic`, 0.04 to 0.22 ft too long (RE-506). Their closed meshes end where Revit does too, so the same rule could take them.
 - **Saves of 2015 to 2022.** Their saved meshes aren't read.
 - **Saves of 2025 and 2027.** The rule runs on them, and no Revit export of one that holds beams is here to check it. The same project's later saves agree with its 2024 save (Measure's same-project gates).

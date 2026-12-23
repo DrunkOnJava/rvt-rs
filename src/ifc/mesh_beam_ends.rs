@@ -18,12 +18,14 @@
 //! - any other mesh is another body, which the beam is drawn from as a box is:
 //!   the other 10, sloped beams whose record box is over twice their width.
 //!
-//! A mesh that does not close still says where the beam ends where both of its
-//! end faces are there whole, and then only its ends are taken. On a contributor's
-//! concrete frame 26 beams have a mesh that is open, or closes within 0.001 ft
-//! only, and it has Revit's ends on all 26 (#1839). On `rst_basic` 14 braces at
-//! 45 degrees hold an open one that runs on past the end Revit cuts, where a face
-//! with no boundary stands: neither of their ends is there.
+//! A mesh that does not close is read the same way where it's a whole beam all the
+//! same ([`is_whole`], RE-581): what looks out of each of its ends covers the section,
+//! however the end is cut, and its sides are there. The edges of a cut against a round
+//! column are saved with other points on each side, which leaves slivers. On a
+//! contributor's concrete frame 26 beams have such a mesh, and it has Revit's ends on
+//! all 26 (#1839). On `rst_basic` 14 braces at 45 degrees hold an open one that runs on
+//! past the end Revit cuts, where a face with no boundary stands: what's there covers a
+//! fifth of the section at most.
 
 use super::IfcModel;
 use super::body_geometry::{Placement, body_mesh, element_body};
@@ -44,11 +46,11 @@ const SAME_FEET: f64 = 1e-3;
 /// 4.4e-6.
 const ALONG_COSINE: f64 = 1e-3;
 
-/// The share of the beam's section that the faces of an open mesh must cover at
-/// each end for the beam to end there. The rounded corners of a rolled section
-/// are chords in the mesh, which leaves out up to 0.2% of it on Snowdon Towers,
-/// and the ends that are missing on `rst_basic`'s braces cover 6% at most.
-const WHOLE_END: f64 = 0.99;
+/// The share of the beam's section, and of each of its sides, that the faces of an
+/// open mesh must cover for it to be the whole beam. The rounded corners of a rolled
+/// section are chords in the mesh, which leaves out up to 0.4% of it on `rst_basic`,
+/// and what's left of the ends of its braces covers 20% at most.
+const WHOLE: f64 = 0.99;
 
 /// The run of a beam's body, feet: the centre of its section where it starts,
 /// in the model's frame, the direction it runs in, a unit vector, and its
@@ -126,20 +128,50 @@ fn span(points: impl Iterator<Item = [f64; 3]>, axis: [f64; 3]) -> (f64, f64) {
         })
 }
 
-/// The area of the faces among `triangles` that lie across the beam, `at` along
-/// its `direction`.
-fn end_area(triangles: impl Iterator<Item = [[f64; 3]; 3]>, direction: [f64; 3], at: f64) -> f64 {
-    triangles
-        .filter(|corners| {
-            corners
-                .iter()
-                .all(|&p| (dot(p, direction) - at).abs() <= SAME_FEET)
-        })
-        .map(|[a, b, c]| {
-            let normal = cross(sub(b, a), sub(c, a));
-            dot(normal, normal).sqrt() / 2.0
-        })
-        .sum()
+/// The area of `triangles`, wound outwards, seen along `axis`: that of the faces that
+/// look its way, then that of the faces that look the other way.
+fn seen_along(triangles: impl Iterator<Item = [[f64; 3]; 3]>, axis: [f64; 3]) -> [f64; 2] {
+    triangles.fold([0.0; 2], |[front, back], [a, b, c]| {
+        let area = dot(cross(sub(b, a), sub(c, a)), axis) / 2.0;
+        [front + area.max(0.0), back + (-area).max(0.0)]
+    })
+}
+
+/// Whether an open mesh is the whole beam: `mesh`, whose section is that of `body`, the
+/// beam as it's drawn along `direction`, `length` long. Whatever the cut, what looks out
+/// of an end is as large as the section, seen along the beam. Each side is as large as
+/// the body's over the length that no end is cut from.
+fn is_whole(
+    mesh: &[[[f64; 3]; 3]],
+    body: &[[[f64; 3]; 3]],
+    direction: [f64; 3],
+    sides: [[f64; 3]; 2],
+    length: f64,
+) -> bool {
+    let seen = |triangles: &[[[f64; 3]; 3]], axis| seen_along(triangles.iter().copied(), axis);
+    let covers = |axis, share: f64| {
+        let (mesh, body) = (seen(mesh, axis), seen(body, axis));
+        (0..2).all(|i| body[i] > 0.0 && mesh[i] >= WHOLE * share * body[i])
+    };
+    // The run between the innermost corners of the faces that look out of the two ends.
+    let (mut from, mut to) = (f64::NEG_INFINITY, f64::INFINITY);
+    for &[a, b, c] in mesh {
+        let normal = cross(sub(b, a), sub(c, a));
+        let turned = dot(normal, direction);
+        if turned.abs() <= ALONG_COSINE * dot(normal, normal).sqrt() {
+            continue;
+        }
+        for p in [a, b, c] {
+            let at = dot(p, direction);
+            if turned < 0.0 {
+                from = from.max(at);
+            } else {
+                to = to.min(at);
+            }
+        }
+    }
+    let uncut = ((to - from) / length).max(0.0);
+    covers(direction, 1.0) && sides.into_iter().all(|axis| covers(axis, uncut))
 }
 
 /// What the saved mesh of a beam drawn along its line says of its body, where
@@ -156,7 +188,7 @@ pub(super) enum BeamMesh {
 
 /// Read the saved mesh `primitives` of `entity`, a beam drawn along its line
 /// (see the module's documentation). `None` where the mesh fills the body's own
-/// box, or is not one closed piece and does not hold both ends whole.
+/// box, or is neither one closed piece nor the whole beam ([`is_whole`]).
 pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamMesh> {
     let IfcEntity::BuildingElement {
         location_feet,
@@ -214,21 +246,16 @@ pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamM
     // The closed piece is asked last: it is the test that costs the most.
     let closed = one_piece_volume(&triangles).is_some();
     if !closed {
-        let faces = || {
-            triangles
-                .iter()
-                .map(|&(a, b, c)| [a, b, c].map(|p| sub(p, start)))
-        };
-        let section = end_area(
-            drawn
-                .triangles
-                .iter()
-                .map(|corners| corners.map(|corner| body[corner as usize])),
-            direction,
-            0.0,
-        );
-        let whole = |at: f64| end_area(faces(), direction, at) >= WHOLE_END * section;
-        if section <= 0.0 || !same_section || !whole(first) || !whole(last) {
+        let faces: Vec<[[f64; 3]; 3]> = triangles
+            .iter()
+            .map(|&(a, b, c)| [a, b, c].map(|p| sub(p, start)))
+            .collect();
+        let along_line: Vec<[[f64; 3]; 3]> = drawn
+            .triangles
+            .iter()
+            .map(|corners| corners.map(|corner| body[corner as usize]))
+            .collect();
+        if !same_section || !is_whole(&faces, &along_line, direction, [across, up], length) {
             return None;
         }
     }
@@ -244,9 +271,6 @@ pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamM
     });
     if same_section && square {
         return Some(BeamMesh::Ends(shifts));
-    }
-    if !closed {
-        return None;
     }
     // A cut at a slant across a curved face is drawn by the release that saved
     // the file (see `saved_meshes::box_holds_hollow_mesh`), so a sloped beam is
