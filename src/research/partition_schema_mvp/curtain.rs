@@ -778,7 +778,9 @@ pub(super) fn attach_curtain_walls(
 
 /// Give each curtain mullion and panel its type and family (RE-367), on a 32-bit
 /// release, where a name entry holds no category for
-/// [`crate::partition_names::resolve_type`] to test.
+/// [`crate::partition_names::resolve_type`] to test. One whose own record names
+/// them has them already ([`crate::native_instance_types`], RE-578); this is for
+/// the others.
 ///
 /// The type is the one id in its reference list that has a name entry and is
 /// no element's record, in `references`. The family is the id its type's data
@@ -790,6 +792,16 @@ pub(super) fn attach_curtain_part_types_32(
     references: &BTreeMap<u32, Vec<u64>>,
     products: &mut [DecodedElement],
 ) {
+    let is_part = |element: &DecodedElement| {
+        CURTAIN_WALL_PART_CLASSES.contains(&element.class.as_str())
+            && !element
+                .fields
+                .iter()
+                .any(|(name, _)| name == TYPE_NAME_FIELD)
+    };
+    if !products.iter().any(is_part) {
+        return;
+    }
     let Ok(table) = crate::elem_table::parse_records(rf) else {
         return;
     };
@@ -807,8 +819,6 @@ pub(super) fn attach_curtain_part_types_32(
         let type_id = named.next()?;
         named.next().is_none().then_some(type_id)
     };
-    let is_part =
-        |element: &DecodedElement| CURTAIN_WALL_PART_CLASSES.contains(&element.class.as_str());
     let types: BTreeSet<u32> = products
         .iter()
         .filter(|element| is_part(element))
