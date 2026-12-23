@@ -59,7 +59,11 @@ STYLESTABLE
 
 ## 7. What's left
 
-STYLESLEFT
+- An element of several materials that's drawn as its record's box has no style, since nothing says which part is which: 17 plumbing fixtures and seven doors of the housing, and 12 plumbing fixtures of the office.
+- A layer that has no material of its own has none here. Revit's export gives it another layer's style, the same one for every element of a type: 32 bodies of six types, on the housing and the office. Which layer that is depends on its function (the structural one, it seems), which isn't carried this far yet.
+- A wall whose layers aren't placed has no style: 14 of Snowdon Towers' walls lean on one side, and others are drawn as their record's box.
+- Snowdon Towers has 18 walls inside curtain walls. Revit's export writes their layers, and here they have the two materials on their faces.
+- Two chairs of `rac_basic` have materials without a colour in the file.
 
 ## Reproduce
 
