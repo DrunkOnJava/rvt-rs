@@ -3,7 +3,7 @@
 //!
 //! Where a family cuts no outline it holds the solid it cuts, and Revit's own export writes the
 //! opening as that solid. A step in the sill or a splayed reveal makes it smaller than the box
-//! rvt-rs cuts otherwise, by up to a quarter, and the wall with it larger.
+//! rvt-rs cuts otherwise, by up to 28%, and the wall with it larger.
 
 use super::IfcModel;
 use super::entities::{BrepTriangle, IfcEntity, SolidShape};
