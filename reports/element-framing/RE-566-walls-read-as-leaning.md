@@ -40,7 +40,7 @@ Walls that are Revit's as a whole, by box (0.002 ft) and volume (0.1%), before a
 | Snowdon Towers, 2024 (local only) | 1,078 | 745 | 745 |
 | `rac_advanced`, 2026 (local only) | 146 | 96 | 96 |
 
-Drawn from their centrelines all ten have Revit's body. Eight had it before too, from their record boxes, since nothing cuts their ends at an angle or in steps. Most of the gain is in the walls that meet them, whose joints can be read now: nine ends end as Revit's do that didn't, and none ends worse. The other files have no such wall.
+Drawn from their centrelines all ten have Revit's body. Eight had it before too, from their record boxes, since nothing cuts their ends at an angle or in steps. Most of the gain is in the walls that meet them, whose joints can be read now: nine ends end as Revit's do that didn't, and none ends worse. The concrete housing at permit, Snowdon Towers and `rac_advanced` have no such wall, and nothing moves there. Neither have the offices and `rac_basic`.
 
 ## 4. What is left without a centreline
 
