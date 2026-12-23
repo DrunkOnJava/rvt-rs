@@ -19,7 +19,7 @@ And hung on a material, a style says nothing about parts. A door is a frame, a l
 
 ## 2. What Revit styles
 
-On the housing, the office and Snowdon Towers every item of nearly every body is styled, and the names of a body's styles are the names of the element's materials. Those that aren't styled have no material: a faucet "by category".
+On the five projects every item is styled on 24,394 of the 25,339 bodies whose element has a material, and the names of a body's styles are the names of the element's materials. The others are by category or `<Unnamed>`: a faucet, a toilet's seat. None of the 23,309 styles hangs on a material.
 
 Openings, spaces, the site and grids carry no style. rvt-rs gives them none.
 
@@ -41,7 +41,9 @@ With that the names are Revit's on 20,682 of the 20,740.
 
 RE-500 had seen those steel faces and left all opaque faces alone for it. The element's own set wasn't as well known then.
 
-The mesh is written as one `IfcCartesianPointList3D` and an `IfcTriangulatedFaceSet` for each material, so a file hardly grows.
+The mesh is written as one `IfcCartesianPointList3D` and an `IfcTriangulatedFaceSet` for each material. Elements that have one mesh in different materials share its points.
+
+A part of a mesh isn't closed. That's of no account to a viewer, unless it has to cut an opening out of it: IfcOpenShell cut three of Snowdon Towers' walls wrongly that way. So a body that has an opening cut out of it stays one mesh, in the material that covers most of it.
 
 ## 5. Layers
 
