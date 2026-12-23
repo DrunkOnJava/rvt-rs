@@ -855,6 +855,12 @@ fn run_export_steps(
         Ok(None)
     };
 
+    // RE-565: a wall's layers don't go on past a floor that covers its whole end. Before the
+    // saved graphics, whose pass writes a wall's quantities by the height it's drawn with.
+    if super::wall_columns::end_layers_at_floors(&mut model) > 0 {
+        recount_exported(&mut diagnostics, &model);
+    }
+
     let scope = match (options.kind, options.saved_meshes) {
         (ExportKind::Placeholder, _) | (_, SavedMeshChoice::Off) => None,
         (_, SavedMeshChoice::All) => Some(SavedMeshScope::All),
@@ -971,10 +977,6 @@ fn run_export_steps(
         recount_exported(&mut diagnostics, &model);
     }
 
-    // RE-565: a wall's layers don't go on past a floor that covers its whole end.
-    if super::wall_columns::end_layers_at_floors(&mut model) > 0 {
-        recount_exported(&mut diagnostics, &model);
-    }
     // RE-522: a wall gives way to the columns joined to it. After the saved
     // meshes, which stand a wall of one layer where Revit cut it already.
     if let Some(columns) = rf.wall_columns() {
