@@ -1179,6 +1179,8 @@ fn attach_impl(
     let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
     // RE-585: the walls of several layers whose top one plane cuts.
     let mut wall_tops: Vec<(usize, SolidShape)> = Vec::new();
+    // RE-522: the walls that give way to a column, which are cut there once this is done.
+    let wall_columns = rf.wall_columns().unwrap_or_default();
     // RE-584: every opening written in a wall, to see that its mesh has them already.
     let openings = OpeningCutter::new(model);
     // The height of the box of each wall drawn from its mesh, which its
@@ -1324,13 +1326,15 @@ fn attach_impl(
                     wall_tops.push((*index, solid));
                     None
                 } else if layered {
-                    let cut = mesh_wall_ends::shows_a_cut(
-                        model,
-                        *index,
-                        primitives,
-                        &openings,
-                        through_left_out,
-                    );
+                    let at_columns = id.is_some_and(|id| wall_columns.contains_key(&id));
+                    let cut = !at_columns
+                        && mesh_wall_ends::shows_a_cut(
+                            model,
+                            *index,
+                            primitives,
+                            &openings,
+                            through_left_out,
+                        );
                     cut.then_some(WallMesh::Other)
                 } else if one_layer {
                     let openings = (!from_mesh).then_some(&openings);
