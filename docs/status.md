@@ -1586,10 +1586,11 @@ storey, and many of the others on none
 
 **RE-557 (2026-12-22)** leaves out a family instance that draws nothing, as Revit's export
 does: a connection node made of plates and bolts that are families of their own, an opening
-family that only cuts, a column cut away whole. rvt-rs wrote each as its record's box. On
-eight files with Revit's own export all 185 are absent from it, and the 181 plants and people
-of three others, drawn from Autodesk's render library, are in it and stay. The diagnostics
-count them as `element_draws_nothing`. It needs the saved graphics, which are read by default
+family that only cuts, a column cut away whole. rvt-rs wrote each as its record's box. Revit's
+own exports of four projects have none of the 152 there (131 of them in two files that are
+local only). They do have the 181 plants and people of three more (local only), which are drawn
+from Autodesk's render library, and those stay. The diagnostics count what's left out as
+`element_draws_nothing`. It needs the saved graphics, which are read by default
 from Revit 2023 on (`reports/element-framing/RE-557-elements-that-draw-nothing.md`).
 
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
