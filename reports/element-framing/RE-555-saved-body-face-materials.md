@@ -64,7 +64,8 @@ both sides have it. A material's area is equal at 0.1% relative tolerance.
 | material totals over the file equal, of Revit's materials | 1 / 64 | 40 / 64 | 3 / 48 | 17 / 48 |
 
 - No element's total area changed between the two runs (0 of 14,243 and 0 of 792), and no element that matched
-  before fails after (0 regressions): the change moves area between a body's materials only.
+  before fails after (0 regressions): on these two files the change moves area between a body's materials only.
+  It isn't so on every file (§6).
 - Of the 2019 elements Revit gives one material, 1,811 to 2,519 now equal it (the body is one span in that
   material); 2020 443 to 482.
 - The file-wide area of the large materials now equals Revit's: e.g. 2019 `Z_水泥砂浆` 0 to 1,137,101 against
@@ -98,7 +99,32 @@ The extra nodes and meshes are the additional material spans of the bodies that 
   spans' triangles and the file size were read.
 - The two private files are not on Measure.
 
-## 6. Reproduce
+## 6. On Autodesk's 2019 sample
+
+Checked by the maintainer on `765702ee` against `6121deef`, with a file anyone can download:
+`rac_advanced_sample_project.rvt` as saved by Revit 2019 (sha256
+`3f6ec9f4650766b84c99c8d36db54b79d35ee3e570016a64461b2859cceff7f8`), and an IFC2X3 export of that sample by
+Revit. Both GLBs are written with `--saved-meshes`. 342 of the 5,597 elements are drawn in other materials, the
+file grows by 0.19 %, and every material was in the model already.
+
+These are names, not areas. In an IFC2X3 export the one extrusion of a wall, floor or ceiling has one style for all
+its faces, so there the names are held to the element's own layers in Revit's export too.
+
+| in Revit's export | elements | the names in the GLB |
+| --- | ---: | --- |
+| doors 17, furniture 76, proxies 10, floors 15 | 118 | exactly Revit's styles |
+| lamps | 41 | all among Revit's, which also has one for the light source |
+| ceilings 65, floors 3, roof 1 | 69 | its style and its other layers: a floor's carpet above and its concrete below |
+| stair flights | 5 | Revit's two, and the element's own on a part whose style names none |
+| walls | 2 | Revit's one on both sides, and `Default Wall` on the top, the underside, the ends and inside the openings |
+| openings | 107 | no style in Revit's export |
+
+**Two walls gain surface** (144180 by 1.3 %, 162381 by 1.6 %): the faces inside their door openings. A saved mesh has
+its openings already, and `main` cut it at them once more, which took those faces away. A body drawn in parts isn't
+cut, so with this change both have the surface of Revit's body. Bodies drawn in one material are still cut twice; that
+is a defect of `main`, and its fix is a change of its own.
+
+## 7. Reproduce
 
 ```sh
 cargo run --profile ci --bin rvt-gltf -- --saved-meshes --large-model -o MODEL.glb MODEL.rvt
