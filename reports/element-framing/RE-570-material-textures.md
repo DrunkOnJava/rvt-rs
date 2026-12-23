@@ -43,11 +43,11 @@ The materials without one name none: `m_appearanceAssetId` is -1 on all 33 of Co
 
 - 11 of the 12 images are among those the file names on the same property, and so are 17 of the 18 uses: 8 of 9 for the colour or the pattern and 9 of 9 for the relief.
 - On all 17 the size is the same (the add-in keeps its reciprocal, equal to 2e-15), and so are the offset, the turn and the repeat. No texture of that project is offset or turned, so those two were only ever 0.
-- The 18th is on a material whose appearance has no image in the file. Where the add-in has it from isn't known yet.
+- For the 18th the probe gives the material the default appearance, without an image. The probe opened the file with the default limits then and didn't say whether it had read every partition. Now it reads them all or refuses.
 
 ## 3. What rvt-rs gives
 
-`rvt::research::native_appearance_assets::material_appearances` gives each material's `Appearance`: its ElementId, its name and its `Asset`, the tree of properties as it's saved. `Asset::textures` gives the textures in it, each with its property, its images in the file's order, its size and offset in feet, its turn and whether it repeats.
+`rvt::research::native_appearance_assets::material_appearances` gives each material's `Appearance`, and an error where the file has a partition past the limits it was opened with: its ElementId, its name and its `Asset`, the tree of properties as it's saved. `Asset::textures` gives the textures in it, each with its property, its images in the file's order, its size and offset in feet, its turn and whether it repeats.
 
 It isn't in an export. Revit's own IFC export writes no textures, and the images aren't in the file.
 

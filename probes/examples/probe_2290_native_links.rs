@@ -66,7 +66,7 @@ fn main() -> anyhow::Result<()> {
     let path = std::env::args()
         .nth(1)
         .expect("usage: probe_2290_native_links -- FILE.rvt");
-    let mut rf = RevitFile::open(&path)?;
+    let mut rf = RevitFile::open_with_limits(&path, rvt::cli::open_limits(None, None, true))?;
     let options = Options {
         selected_classes: BTreeSet::from([
             "RvtLinkSymbol".to_string(),

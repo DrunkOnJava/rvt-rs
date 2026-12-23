@@ -67,7 +67,7 @@ Neither is touched here. #1706 holds them, and the done-when of #1683 is met by 
 
 **Since then (2026-12-23).** Both are drawn from their saved meshes, by #2278 and #2280. Against Revit's own IFC4 export of the model:
 
-| roof | volume against Revit's | furthest between the two surfaces |
+| roof | volume against Revit's | furthest corner from the other's surface, both ways |
 |---|---:|---:|
 | 1916596 | -0.03% | under 0.00001 ft |
 | 964559 | +0.01% | 0.0195 ft |
