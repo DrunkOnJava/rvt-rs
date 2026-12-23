@@ -247,7 +247,8 @@ pub struct IfcModel {
     pub opening_cuts: std::collections::BTreeMap<usize, entities::OpeningCut>,
     /// The solid a door's or window's family cuts out of its wall, by index into `entities` of
     /// the door or window and in its frame: its opening's body in the IFC, in place of the box of
-    /// `opening_cuts` (RE-558). The glTF export still cuts the box.
+    /// `opening_cuts` (RE-558). An [`entities::IfcEntity::WallCutOpening`] it makes in a second
+    /// wall has it too, in that wall's frame (RE-572). The glTF export still cuts the box.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub opening_solids: std::collections::BTreeMap<usize, entities::SolidShape>,
     /// Further pieces of an element of separate loops that the STEP writer

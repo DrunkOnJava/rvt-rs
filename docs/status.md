@@ -210,7 +210,7 @@ own IFC export of the same file wherever one exists; the measured tables are in 
 [evidence page](evidence.md#what-rvt-rs-reads-from-real-projects) and the four
 levels a file can reach (opened, elements identified, geometry, properties)
 are in the [supported profile](supported-profile.md). On Revit 2023 to 2027
-files, and experimentally on 2015 to 2022 ones (RE-281), `rvt-elements` and Python also list each element's saved parameters,
+files, and experimentally on 2008 to 2022 ones (RE-281, RE-510, RE-511), `rvt-elements` and Python also list each element's saved parameters,
 named where the file defines them (RE-207), the browser viewer's info panel lists them for a selected element, and `rvt-ifc --revit-property-sets`
 writes the named ones in Revit's own property sets (RE-210). With
 `--revit-set-placement` it also writes properties where Revit's own exporter
@@ -863,8 +863,20 @@ every record group frames as on 2015 to 2017 and 98.7 to 99.4 per cent of the
 graphs decode; the 2013 `rac_advanced` sample's 59,683 saved parameter values
 equal its 2015 save's. `rvt-elements` and Python give these files' elements
 their saved parameters; the default export is unchanged. Revit 2008 to 2010
-store a partition as one gzip member with no record channels, not read
-(`reports/element-framing/RE-510-native-records-2011-2014.md`).
+store a partition as one gzip member with no record channels, which RE-511
+below reads (`reports/element-framing/RE-510-native-records-2011-2014.md`).
+
+**RE-511 (2026-12-06)** reads the native records of Revit 2008 to 2010. A
+partition of these releases is one gzip member holding its channels'
+sections one after the other, channels 101, 102 and 103, framed as from
+2011 on, with no id on 2008's channels 102 and 103, whose records are
+channel 101's in the same order. On the four local files held, all 10
+partitions frame, 98.7 to 100 per cent of the graphs decode, and every
+decoded graph names its record's id. `rvt-elements` and Python give their
+elements their saved parameters, with no later save of these models to
+check the values against; the default export is unchanged
+(`reports/element-framing/RE-511-native-records-2008-2010.md`).
+
 **RE-66 (2026-09-24)** reads a railing type's name from its type object
 when the type has no element data. On Snowdon all 131 railings now carry
 Revit's name, up from 101
@@ -1605,6 +1617,21 @@ buildings, and of their 1,183 different walls 811 are right in every version the
 where 624 were. No wall that had it loses it. Corners of three layered walls whose step leaves
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
+
+**RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
+join. Of the walls that stand at a height the first two make the mitre, through the point where their
+centrelines cross, and a later one stops flat against them. That's Revit's on all 80 mitred ends of
+layered walls in the BIM4LCA housing, the one project here where it changes a wall. There 13
+more walls have Revit's body in timber and two in concrete, and over the BIM4LCA models' two
+buildings 1,023 of 1,183 different walls have it in every version they're in, where 1,011 had. No
+wall loses it (`reports/element-framing/RE-575-mitres-by-the-list.md`).
+
+**RE-572 (2026-12-23)** writes the opening a door or window makes in a second wall that it cuts.
+The step in that wall's record has a flag, `m_bCutSomething`, and where it's set Revit's export has
+the opening, whatever the heights of the two walls. rvt-rs refused those. On Snowdon Towers (local
+export) 779 of 1,078 walls have Revit's body, where 766 had, and over the BIM4LCA models' two
+buildings 1,011 of 1,183 different walls have it in every version they're in, where 1,008 had. No
+wall loses it (`reports/element-framing/RE-572-cuts-in-second-walls.md`).
 
 **RE-569 (2026-12-23)** finds that the number of layers of a wall's type says which quantities
 Revit's export writes on it. A wall of one layer that has its side areas has a footprint area too,
