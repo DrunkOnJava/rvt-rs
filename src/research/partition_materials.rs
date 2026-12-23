@@ -83,10 +83,21 @@ impl MaterialAppearance {
 /// A material as its own record holds it (RE-547): the `Material` of its `MaterialElem`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MaterialRecord {
-    /// `m_name`.
+    /// Its name as Revit gives it: `m_name`, from after its first colon where it has one.
     pub name: String,
+    /// `m_name` as it's saved.
+    pub saved_name: String,
     /// `m_color`, `m_transparency` and `m_shininess`, `None` where one is out of range.
     pub appearance: Option<MaterialAppearance>,
+}
+
+/// A material's saved name as Revit's API and its IFC export give it: from after its first
+/// colon (RE-547 section 5). Revit takes no colon in a name that's typed, so few have one.
+fn shown_name(saved: &str) -> &str {
+    match saved.split_once(':') {
+        Some((_, shown)) if !shown.is_empty() => shown,
+        _ => saved,
+    }
 }
 
 impl MaterialRecord {
@@ -105,7 +116,8 @@ impl MaterialRecord {
             })
         };
         (!name.is_empty()).then(|| Self {
-            name: name.to_string(),
+            name: shown_name(name).to_string(),
+            saved_name: name.to_string(),
             appearance: appearance(),
         })
     }

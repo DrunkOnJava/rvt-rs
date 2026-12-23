@@ -133,8 +133,9 @@ on (clickable — it selects that storey in the tree), placement and extents
 in feet (none for an element of separate loops, whose body is several items),
 and each property set as labelled rows carrying their units, then the element's
 saved parameters (instance, then type) as read from the file when you select it:
-named ones with their value and unit, built-in ones by their id, behind a fold,
-because the file stores no name for them. The panel says when a release's
+named ones with their value and unit, and built-in ones by their id, behind a
+fold, because the file stores no name for them, except those rvt-rs has
+matched to Revit's own export (RE-515), which are named. The panel says when a release's
 parameters are not read, when an element has none and when a read failed. Host
 and hosted rows let you jump from a door or window to its wall and back.
 The schedule groups the elements by IFC type with a count per type, and each
@@ -288,7 +289,7 @@ calling it a breaking change.
 
 What the schedules contain is what rvt-rs decodes and the IFC export writes,
 so check `rvt-inspect model.rvt` first: project files whose element records
-decode (Revit 2023 to 2025, and experimentally 2011 to 2022, 2026 and 2027)
+decode (Revit 2023 to 2025, and experimentally 2008 to 2022, 2026 and 2027)
 give the elements those records type, such as walls, doors, windows,
 columns, slabs and, where they are read, rooms; other files give few or no
 rows. The browser viewer has the same two schedules as

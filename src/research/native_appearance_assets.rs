@@ -269,6 +269,9 @@ fn value(property: &Fv) -> Option<AssetValue> {
 
 /// The appearance of each material that has one, by the material's ElementId. One whose record
 /// isn't read whole is left out.
+///
+/// A material or its asset can be in any partition, so a file with one that's past the limits it was
+/// opened with is an error and not a list with gaps.
 pub fn material_appearances(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<u64, Appearance>> {
     let select = |class: &str| Options {
         selected_classes: BTreeSet::from([class.to_string()]),
@@ -277,7 +280,7 @@ pub fn material_appearances(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<u64, 
         ..Options::default()
     };
     let mut named: BTreeMap<u64, u64> = BTreeMap::new();
-    extract_graphs(rf, &select("MaterialElem"), |record| {
+    let summary = extract_graphs(rf, &select("MaterialElem"), |record| {
         let objects = record.graph.iter().flat_map(|graph| &graph.objects);
         let asset = objects
             .filter(|object| object.class_name == "Material")
@@ -287,6 +290,11 @@ pub fn material_appearances(rf: &mut RevitFile) -> anyhow::Result<BTreeMap<u64, 
         }
         Ok(())
     })?;
+    anyhow::ensure!(
+        summary.unread_partitions.is_empty(),
+        "partitions not read: {:?}. Open the file with limits that read them.",
+        summary.unread_partitions
+    );
     let mut assets: BTreeMap<u64, Appearance> = BTreeMap::new();
     extract_graphs(rf, &select("AppearanceAssetElem"), |record| {
         let element_id = record.identity.element_id;

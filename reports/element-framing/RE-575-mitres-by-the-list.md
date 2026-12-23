@@ -4,7 +4,7 @@
 **Issues:** #1194 (wall bodies against Revit's); follows RE-322 (the order a join lists its walls in, and the mitre), RE-556 (mitres of layered walls) and RE-565 (where three walls or more meet)
 **Artefacts:** the BIM4LCA housing in timber, as built and at permit, and in concrete as built (Revit 2024, CC BY-SA 4.0), each against Revit's own IFC4 export
 **Probe and scorer:** `probes/examples/probe_re521_layer_corners.rs`, `tools/re/wall_layer_corners_vs_ifc.py`
-**Status:** Positive, on one building: of the files compared, only the housing's layered walls change. MITRESTATUS
+**Status:** Positive, on one building: of the files compared, only the housing's layered walls change. All 80 mitred ends of its layered walls follow the rule in Revit's export, and 15 more of its walls have Revit's body, each version counted.
 
 ## 1. What was read
 
@@ -33,7 +33,17 @@ At each height, of the walls that stand there, the first two in the join's list 
 
 `element_record_wall_joins::mitred_end` reads the end between each two heights at which a wall of the list starts or ends, and takes it where it's the same at all of them. It leaves the end alone where one of the first two isn't square to the wall, has other layers, or has no line in the file. For a wall of one layer it's still read only between two walls as high as each other whose lines end at one point.
 
-MITRERESULT
+Walls with Revit's body, by box and by volume, on local exports:
+
+| | walls | before | now |
+|---|---:|---:|---:|
+| BIM4LCA housing, timber, as built | 367 | 316 | 329 |
+| BIM4LCA housing, concrete, as built | 369 | 336 | 338 |
+| the six other BIM4LCA models, Snowdon Towers, `rac_advanced` 2026 and `rac_basic` 2024 | 4,364 | 3,701 | 3,701 |
+
+No wall loses it. In the two housing models four more walls get closer to Revit's body: 1346777, whose top steps under a floor, and 1674637, 1675166 and 1675194, which have something else wrong with them as well. In the others nothing moves. Over the BIM4LCA models' two buildings 1,023 of 1,183 different walls have Revit's body in every version they're in, where 1,011 had.
+
+[Measure run 51381101402](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51381101402) measured this on top of RE-572. Compared with RE-572's own run, the four housing models are the only exports of 127 that move. No property or quantity differs from Revit's that didn't before, `ifcopenshell.validate` has no finding on 306 checks, and the same-project gates pass.
 
 ## 4. What is left
 

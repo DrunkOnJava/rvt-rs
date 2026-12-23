@@ -19,6 +19,10 @@
 //! - the family is the `Family` record the master symbol's `m_familyId` names,
 //!   and its name `Family.m_name`.
 //!
+//! A curtain panel's or mullion's symbol is a system family's, `SysPanelFamSym` or
+//! `SysMullionFamSym`, with the same members (RE-578). The one that draws it is a copy made
+//! for its size, so its type is the master symbol.
+//!
 //! [`original_symbols`] reads the symbol that draws each instance, by which Revit's export
 //! splits a type into its type objects (RE-545).
 //!
@@ -31,12 +35,15 @@ use crate::native_parameters::ObjectGraph;
 use crate::{RevitFile, native_document};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// The classes of a curtain panel's and a mullion's symbols (RE-578).
+const CURTAIN_SYMBOL_CLASSES: [&str; 2] = ["SysPanelFamSym", "SysMullionFamSym"];
+
 /// A family instance's type as Revit's export names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstanceType {
     /// Revit's ElementId for the type: the `m_symbolId` of the instance's
     /// `InstanceInfo`, or its master symbol's where the instance is a member
-    /// of a model group.
+    /// of a model group or a curtain panel or mullion.
     pub type_id: u64,
     /// The type's name: the `SymbolInfo.m_name` of the instance's master symbol.
     pub type_name: String,
@@ -81,8 +88,9 @@ fn root_id(graph: &ObjectGraph, field: &str) -> Option<u64> {
 /// The type of each of `instances` (family instances' ElementIds) that its
 /// native record, its master symbol's and that symbol's family's name in full.
 /// An instance whose record is not a `FamilyInstance`, that names no symbol or
-/// no master symbol, whose master symbol is not a `FamilySymbol` with a name
-/// and a family, or whose family is not a `Family` with a name, is left out.
+/// no master symbol, whose master symbol is not a `FamilySymbol`, or a curtain
+/// panel's or mullion's symbol, with a name and a family, or whose family is
+/// not a `Family` with a name, is left out.
 /// So is a member of a model group whose `m_symbolId` is neither its master
 /// symbol nor a symbol whose `m_masterId` names it: the master is then a
 /// guess. Each record is the current copy the native record path routes to.
@@ -100,12 +108,17 @@ pub fn instance_types(
     let mut grouped: BTreeSet<u64> = BTreeSet::new();
     let mut masters: BTreeMap<u64, u64> = BTreeMap::new();
     let mut symbol_masters: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut curtain_symbols: BTreeSet<u64> = BTreeSet::new();
     let mut symbol_names: BTreeMap<u64, String> = BTreeMap::new();
     let mut symbol_families: BTreeMap<u64, u64> = BTreeMap::new();
     let mut family_names: BTreeMap<u64, String> = BTreeMap::new();
     let options = native_document::Options {
         selected_ids: instances.clone(),
-        selected_classes: BTreeSet::from(["FamilySymbol".to_string(), "Family".to_string()]),
+        selected_classes: ["FamilySymbol", "Family"]
+            .into_iter()
+            .chain(CURTAIN_SYMBOL_CLASSES)
+            .map(str::to_string)
+            .collect(),
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
@@ -115,7 +128,10 @@ pub fn instance_types(
         };
         let id = record.identity.element_id;
         match record.class_name.as_deref() {
-            Some("FamilySymbol") => {
+            Some(class) if class == "FamilySymbol" || CURTAIN_SYMBOL_CLASSES.contains(&class) => {
+                if class != "FamilySymbol" {
+                    curtain_symbols.insert(id);
+                }
                 if let Some(master) = root_id(graph, "m_masterId") {
                     symbol_masters.insert(id, master);
                 }
@@ -156,7 +172,9 @@ pub fn instance_types(
         .iter()
         .filter_map(|(&instance, master)| {
             let drawn = *drawn_by.get(&instance)?;
-            let type_id = if grouped.contains(&instance) {
+            let type_id = if curtain_symbols.contains(master) {
+                *master
+            } else if grouped.contains(&instance) {
                 // The symbol that draws a group's instance is a copy of the
                 // master made for it; anything else is not measured.
                 (drawn == *master || symbol_masters.get(&drawn) == Some(master))

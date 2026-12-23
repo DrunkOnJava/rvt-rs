@@ -91,10 +91,11 @@ struct Args {
     diagnostic_proxies: bool,
     /// Draw every element whose body would be its record's bounding box
     /// (furniture, fixtures, equipment and the rest) from the mesh Revit
-    /// saved for display (#255), on any release. This is the default on Revit
-    /// 2023 to 2027, so the switch changes only Revit 2015 to 2022 files
-    /// (RE-342). The walls that embed a curtain wall are drawn so on Revit
-    /// 2024 to 2027 where Revit raised their base (RE-340).
+    /// saved for display (#255). This is the default on every release whose
+    /// saved graphics are read, Revit 2015 to 2027 (#1158); until 0.30.0 a
+    /// Revit 2015 to 2022 file needed the switch. The walls that embed a
+    /// curtain wall are drawn so on Revit 2024 to 2027 where Revit raised
+    /// their base (RE-340).
     #[arg(long, conflicts_with_all = ["placeholder", "no_saved_meshes"])]
     saved_meshes: bool,
     /// Limit the field values read from one Saved graphics graph.
@@ -170,6 +171,12 @@ struct Args {
     /// so does rvt-ifc by default (RE-242).
     #[arg(long)]
     no_base_quantities: bool,
+    /// Leave out the reinforcing bars and the groups that hold them. A structural model can
+    /// have more bars than everything else together, so without them the file is a good deal
+    /// smaller, for a check that needs none. How many elements were left out is in the
+    /// summary and in the diagnostics (#1829).
+    #[arg(long)]
+    no_reinforcement: bool,
     /// Write a JSON diagnostics sidecar for bug reports and support.
     ///
     /// The sidecar includes input metadata, decoded/exported element counts,
@@ -446,10 +453,9 @@ fn run(args: Args) -> anyhow::Result<()> {
 
 /// The switches that change the model: the document exporter by default,
 /// `--placeholder` or `--diagnostic-proxies` for the others; the saved-graphics
-/// bodies are every boxed one on any release with `--saved-meshes`, none with
-/// `--no-saved-meshes`, and otherwise every boxed one on Revit 2023 to 2027
-/// and the walls that embed a curtain wall where Revit raised their base on
-/// Revit 2024 to 2027 (RE-340).
+/// bodies are none with `--no-saved-meshes`, and otherwise every boxed one on
+/// Revit 2015 to 2027 and the walls that embed a curtain wall where Revit
+/// raised their base on Revit 2024 to 2027 (RE-340).
 fn export_options(args: &Args) -> ExportOptions {
     let kind = if args.placeholder {
         ExportKind::Placeholder
@@ -481,6 +487,7 @@ fn export_options(args: &Args) -> ExportOptions {
         .with_site_lines(args.site_lines)
         .with_nested_parts(args.nested_parts)
         .with_no_base_quantities(args.no_base_quantities)
+        .with_no_reinforcement(args.no_reinforcement)
         .with_phase(args.phase.clone())
         .with_element_provenance(args.element_provenance)
         .with_export_decisions(args.export_decisions)
@@ -1113,6 +1120,17 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
     if let Some(item) = steel {
         lines.push(format!(
             "  not written, though Revit's own export may have them: {} steel connections",
+            item.count
+        ));
+    }
+    // #1829: left out by --no-reinforcement, so nobody takes it for a loss.
+    let bars = diagnostics
+        .skipped
+        .iter()
+        .find(|item| item.reason == "element_record_reinforcement_off");
+    if let Some(item) = bars {
+        lines.push(format!(
+            "  not written, as --no-reinforcement asks: {} reinforcing bar elements, each a bar or a set of bars",
             item.count
         ));
     }

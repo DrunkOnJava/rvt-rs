@@ -69,7 +69,7 @@ Keys:
   decompressed stream bytes.
 - ``fields`` (list[TypedField]): decoded schema fields.
 - ``parameters`` (list[dict]): AProperty* value carriers, then, on Revit
-  2011 to 2027 files (2011 to 2022 experimentally), the saved parameters of the element and its type,
+  2008 to 2027 files (2008 to 2022 experimentally), the saved parameters of the element and its type,
   as ``rvt-elements`` lists them: ``name`` (str | None), ``parameter_id``
   (int), ``kind``, ``storage_type``, ``spec_type_id``, ``group_type_id``,
   ``value`` (internal units), ``si_value`` / ``si_unit``, ``target_name``,
@@ -375,7 +375,7 @@ class RevitFile:
         have read, and the IFC is still returned, with a
         ``RuntimeWarning`` naming it. No option raises a work budget.
 
-        Every element of a Revit 2023 to 2027 file that would be a bounding
+        Every element of a Revit 2015 to 2027 file that would be a bounding
         box is drawn from the mesh Revit saved for it where all of a mesh
         decodes, as ``rvt-ifc`` draws them; ``saved_meshes=False`` keeps
         their bounding boxes (``rvt-ifc --no-saved-meshes``). On Revit 2024 to

@@ -551,6 +551,13 @@ pub struct ExportDiagnostics {
     /// they were.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room_phase_fallback: Option<RoomPhaseFallback>,
+    /// With `rvt-ifc --revit-property-sets`, how many of the properties
+    /// written are built-in parameters whose name was matched on the Snowdon
+    /// models alone (RE-515, `builtin_parameter_names`' `local_only`), which
+    /// CI does not fetch and so cannot check. Absent without the option, so
+    /// every other export's diagnostics are the bytes they were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revit_property_sets_local_only_values: Option<usize>,
 }
 
 /// The rooms an export with no phase named writes from an earlier phase,
@@ -983,7 +990,7 @@ pub struct ExportedModelDiagnostics {
     /// left the mesh partial (RE-224), their digits written as `#` and joined
     /// by `; `, or `not_a_candidate: ` and why the pass did not look at the
     /// element's saved graphics (`whole_drawn_by_its_parts`, `no_location`,
-    /// `no_element_id`, `class_not_in_scope`).
+    /// `no_element_id`, `room_mesh_not_measured`, `class_not_in_scope`).
     #[serde(default)]
     pub saved_mesh_refusals: std::collections::BTreeMap<String, usize>,
     /// Of the exported walls whose base join names a floor, roof or ceiling
@@ -5617,6 +5624,7 @@ pub(crate) fn build_export_diagnostics_and_decisions(
         formats_latest_integrity,
         export_decisions: None,
         room_phase_fallback,
+        revit_property_sets_local_only_values: None,
     };
     record_unread_streams(&mut diagnostics, rf.unread_streams());
     record_work_budget_stops(&mut diagnostics, rf.budget_stops());

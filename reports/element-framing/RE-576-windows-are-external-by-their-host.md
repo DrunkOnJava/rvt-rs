@@ -30,7 +30,7 @@ A door's type has a Function and a window's has none, so revit-ifc's `CategoryUt
 
 A window with no value of its own takes its host's, on Revit 2024 to 2027. On local exports the 109 windows have Revit's value, where they had none, and no other value changes. On puzzbobb's model two of the three differ from its export, by the defect.
 
-WINDOWMEASURE
+[Measure run 51398773600](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51398773600) gives more windows Revit's value, and none another. On four held-out projects it's 37 windows, 103 where each save of a project is counted; on puzzbobb's six models the first window of each. The other 12 there are the defect's, and the scorer sets them apart since. In both versions of the BIM4LCA timber housing one door gains it too: a window in Revit that's exported as a door. No value differs that didn't before, and no other property moves. `ifcopenshell.validate` has no finding on 306 checks.
 
 ## Reproduce
 

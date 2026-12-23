@@ -10,7 +10,8 @@
 //! ```
 //!
 //! `asset` is the asset's name, or with `--properties` the asset with all its properties and
-//! what's connected to them. The last line, on stderr, counts them.
+//! what's connected to them. The last line, on stderr, counts them. The file is opened as with
+//! `--large-model`, and one with a partition past that is refused.
 //!
 //! ```text
 //! cargo run --release -p rvt-probes --example probe_re570_material_textures -- model.rvt [--properties]
@@ -28,7 +29,7 @@ fn main() -> anyhow::Result<()> {
     let [path] = paths.as_slice() else {
         anyhow::bail!("usage: probe_re570_material_textures MODEL.rvt [--properties]");
     };
-    let mut rf = RevitFile::open(path)?;
+    let mut rf = RevitFile::open_with_limits(path, rvt::cli::open_limits(None, None, true))?;
     let materials = material_records(&mut rf);
     let appearances = material_appearances(&mut rf)?;
     let (mut textured, mut textures, mut lengths) = (0, 0, 0);

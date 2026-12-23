@@ -12,8 +12,8 @@ pub enum SavedMeshRecovery {
     /// Use [`Self::SharedBoundary`] and plan matching oblique plane–cylinder
     /// edges when the saved samples agree.
     SharedBoundaryWithAgreeingStrip,
-    /// Use [`Self::SharedBoundary`] and retry a disconnected all-planar carrier
-    /// when its authored edges corroborate the corner.
+    /// The same as [`Self::SharedBoundary`]: a disconnected all-planar carrier
+    /// whose edges record its corner is closed with every policy (RE-579).
     SharedBoundaryWithPlanarCorner,
 }
 
@@ -47,12 +47,16 @@ pub(crate) fn agreeing_strip_enabled() -> bool {
     false
 }
 
-#[cfg(feature = "unstable-research")]
+/// Whether a disconnected all-planar carrier is closed at the corner its edges
+/// record ([`super::planar_corner`], RE-579): always, but in a research build
+/// with no policy set, where `RVT_RESEARCH_PLANAR_CORNER=0` gives a measurement
+/// the bodies without it.
 pub(crate) fn planar_corner_enabled() -> bool {
-    if let Some(recovery) = RECOVERY.get() {
-        return recovery == SavedMeshRecovery::SharedBoundaryWithPlanarCorner;
-    }
-    std::env::var_os("RVT_RESEARCH_PLANAR_CORNER").is_some_and(|value| value == "1")
+    #[cfg(feature = "unstable-research")]
+    return RECOVERY.get().is_some()
+        || std::env::var_os("RVT_RESEARCH_PLANAR_CORNER").is_none_or(|value| value != "0");
+    #[cfg(not(feature = "unstable-research"))]
+    true
 }
 
 /// `RVT_RESEARCH_RENDERED_ASSETS=1`: the switch Measure sets to turn the

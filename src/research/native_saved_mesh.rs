@@ -7,7 +7,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 pub(crate) mod level_faces;
-#[cfg(feature = "unstable-research")]
 mod planar_corner;
 pub(crate) mod recovery;
 
@@ -4452,7 +4451,6 @@ pub(crate) fn graphics_impl<'a>(
     // for each unbounded face cost faces × objects (#1833).
     let mut empty_trims = BTreeMap::new();
     let recover_hermite = hermite_recovery_enabled();
-    #[cfg(feature = "unstable-research")]
     let recover_planar_corner = recovery::planar_corner_enabled();
     // Evidence from one resolved owner cannot qualify another owner's Hermite faces.
     let mut hermite_perimeters = BTreeMap::<Option<u64>, bool>::new();
@@ -4497,9 +4495,7 @@ pub(crate) fn graphics_impl<'a>(
                         regions: Vec::new(),
                     }
                 };
-                #[cfg(feature = "unstable-research")]
                 let prior_unbounded = out.unbounded_faces;
-                #[cfg(feature = "unstable-research")]
                 let prior_empty_trim = out.empty_trim_faces;
                 for ptr in obj.fields["m_pFaces"]
                     .as_array()
@@ -4512,7 +4508,6 @@ pub(crate) fn graphics_impl<'a>(
                         fi,
                         recover_hermite.then_some(&mut hermite_perimeter),
                     );
-                    #[cfg(feature = "unstable-research")]
                     if recover_planar_corner
                         && mesh
                             .as_ref()

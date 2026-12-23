@@ -4,7 +4,7 @@
 **Issues:** #2468 (WallanceLee: 14 panels of a glazed roof in the curtain wall beside it), #1865; follows RE-571 (the owner in `Global/ElemTable`), RE-46, RE-62, RE-72 and RE-449 (the older rules)
 **Artefacts:** the seven projects of RE-571's section 3 with Revit's own IFC4 exports of them, and the BIM4LCA housing in concrete and the office in timber, as built
 **Reader:** `partition_schema_mvp::curtain_owners`. **Scorer:** `tools/re/aggregates_vs_ifc.py`
-**Status:** Positive, and it changes nothing on the files here: the owner and the older rules agree on all of them. OWNERSTATUS
+**Status:** Positive, and it changes nothing on the files here: the owner and the older rules agree on all of them. On the project it's for, the older rules left 14 panels in the wrong whole. That file isn't public, so WallanceLee has the branch to try.
 
 ## 1. What was wrong
 
@@ -33,7 +33,7 @@ A panel or mullion is part of its owner, where that's a curtain wall or a glazed
 
 The exports of nine files of seven projects (the six above, `rme_basic` 2024, the housing in concrete and the office in timber) are the same byte for byte as before, but for the time they were written.
 
-OWNERRESULT
+[Measure run 51373783425](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51373783425), which also held a change to `IsExternal`, has no part under another whole than before in any of 127 exports, held to Revit's exports and to the same projects' other saves.
 
 ## Reproduce
 

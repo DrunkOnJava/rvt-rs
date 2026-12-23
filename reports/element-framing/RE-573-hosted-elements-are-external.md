@@ -4,7 +4,7 @@
 **Issues:** #35 (each element's `IsExternal`); follows RE-193 (Revit's rule for it), RE-269 (a defect of older exporters) and RE-245 (the host in a family instance's record)
 **Artefacts:** Revit's own IFC4 exports of `rac_advanced` 2026 (exporter 26.5.0.14), `rac_basic` 2024 (24.3.60.12 and 26.5.0.14), `rme_basic` 2024 (24.3.60.12) and Snowdon Towers Architectural 2024 (24.0.20.20 and 26.5.0.14), all local only; six of puzzbobb's Revit 2025 models (25.0.2.419, Apache-2.0); the BIM4LCA housing and office (24.0.5.432, CC BY-SA 4.0)
 **Reader:** `rvt::research::native_hosts`. **Scorer:** `tools/re/is_external_vs_ifc.py`
-**Status:** Positive for building element proxies, the only elements measured. A proxy placed on an external element is external in every export of exporters 24.3.60 and 26.5, 206 of 206. A part nested in another family never is, 214 of 214. HOSTSTATUS
+**Status:** Positive for building element proxies, the only elements measured. A proxy placed on an external element is external in every export of exporters 24.3.60 and 26.5, 206 of 206. A part nested in another family never is, 214 of 214.
 
 ## 1. The step that was left out
 
@@ -54,7 +54,7 @@ With this rule each `IsExternal` rvt-rs writes on Snowdon is exporter 26.5.0.14'
 
 A proxy placed by itself that would be not external only because nothing says otherwise takes its host's value, on Revit 2024 to 2027. The host's host counts where that one has no value of its own either. Where the host has no value the answer stays no, as Revit's.
 
-HOSTRESULT
+[Measure run 51398773600](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51398773600) measured this together with RE-576, over 127 models. No proxy's value moves on a model that can be held to a Revit export there, since none of those has one placed on an external element, and nothing else differs that didn't before. `ifcopenshell.validate` has no finding on 306 checks.
 
 ## Reproduce
 

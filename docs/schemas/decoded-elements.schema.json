@@ -54,7 +54,7 @@
           "items": { "$ref": "#/$defs/field" }
         },
         "parameters": {
-          "description": "AProperty* value carriers for this row, then, on Revit 2011 to 2027 files (2011 to 2022 experimentally), the saved parameters of the element's native record and its type's (#35, RE-207, RE-281, RE-510).",
+          "description": "AProperty* value carriers for this row, then, on Revit 2008 to 2027 files (2008 to 2022 experimentally), the saved parameters of the element's native record and its type's (#35, RE-207, RE-281, RE-510, RE-511).",
           "type": "array",
           "items": {
             "type": "object",
@@ -73,7 +73,7 @@
       }
     },
     "savedParameter": {
-      "description": "research::native_element_parameters::ElementParameter: one saved value, in Revit's internal units, named by its definition's caption (null for a built-in or undefined id).",
+      "description": "research::native_element_parameters::ElementParameter: one saved value, in Revit's internal units, named by its definition's caption, or a built-in by the name Revit's own export showed for it (RE-515; null for an undefined id or a built-in not named).",
       "type": "object",
       "required": [
         "name",

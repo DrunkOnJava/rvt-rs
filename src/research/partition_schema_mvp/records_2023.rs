@@ -75,8 +75,8 @@ pub(super) fn recover_2023_records(
     let level_ids = level_element_ids(rf, revit_version).unwrap_or_default();
     // A family instance the reference-list join leaves untyped is typed from its
     // own native record, its master symbol's and that symbol's family's (RE-477
-    // for doors and windows, RE-532 for the rest): the list holds the master
-    // symbol, not Revit's type.
+    // for doors and windows, RE-578 for curtain panels and mullions, RE-532 for
+    // the rest): the list holds the master symbol, not Revit's type.
     let untyped: BTreeSet<u64> = selected
         .values()
         .filter(|record| {

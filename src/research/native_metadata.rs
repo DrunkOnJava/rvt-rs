@@ -427,6 +427,9 @@ pub fn project(graph: &ObjectGraph) -> Result<SavedMetadata> {
             );
         }
     }
+    // An Element of Revit 2008 to 2010 alone holds `m_groupMemberships`
+    // (RE-510 §2.3).
+    let before_2011 = root.fields.get("m_groupMemberships").is_some();
     for (source_object, object) in graph.objects.iter().enumerate() {
         if object.class_name != "FamilyParams" {
             continue;
@@ -447,9 +450,15 @@ pub fn project(graph: &ObjectGraph) -> Result<SavedMetadata> {
                 stored_instance_flag: value["m_instance"]
                     .as_bool()
                     .ok_or_else(|| anyhow::anyhow!("instance flag absent"))?,
-                reporting: value["m_reporting"]
-                    .as_bool()
-                    .ok_or_else(|| anyhow::anyhow!("reporting flag absent"))?,
+                // `NamedParam.m_reporting` came with Revit 2011: a slot of
+                // 2008 to 2010, whose schema has no such field, is not a
+                // reporting parameter (RE-511).
+                reporting: match value.get("m_reporting") {
+                    None if before_2011 => false,
+                    flag => flag
+                        .and_then(Fv::as_bool)
+                        .ok_or_else(|| anyhow::anyhow!("reporting flag absent"))?,
+                },
                 double_slot: required("m_value")?,
                 integer_slot: required("m_int")?,
                 string_slot: required("m_str")?,
