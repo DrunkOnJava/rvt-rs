@@ -308,8 +308,8 @@ pub struct RevitFile {
     /// The solid each door's or window's family cuts out of its wall, where it
     /// is, in the model's frame (RE-558).
     opening_solids: Option<Arc<BTreeMap<u32, crate::native_symbol_cuts::CutSolid>>>,
-    /// The walls whose type has one layer (RE-520).
-    one_layer_walls: Option<Arc<BTreeSet<u32>>>,
+    /// How many layers the type of each wall has (RE-520, RE-569).
+    wall_layer_counts: Option<Arc<BTreeMap<u32, usize>>>,
     /// The walls whose saved mesh has cuts that no opening is written for (RE-554).
     walls_with_cuts_left_out: Option<Arc<BTreeSet<u32>>>,
     uneven_rooms: Option<Arc<BTreeSet<u32>>>,
@@ -621,7 +621,7 @@ impl RevitFile {
             mullion_axes: None,
             wall_columns: None,
             opening_solids: None,
-            one_layer_walls: None,
+            wall_layer_counts: None,
             walls_with_cuts_left_out: None,
             uneven_rooms: None,
             schema_classes_memo: None,
@@ -1348,15 +1348,15 @@ impl RevitFile {
         self.opening_solids.clone()
     }
 
-    /// Keep the walls whose type has one layer, by ElementId (RE-520).
-    pub(crate) fn remember_one_layer_walls(&mut self, walls: BTreeSet<u32>) {
-        self.one_layer_walls = Some(Arc::new(walls));
+    /// Keep how many layers the type of each wall has, by the wall's ElementId (RE-520).
+    pub(crate) fn remember_wall_layer_counts(&mut self, counts: BTreeMap<u32, usize>) {
+        self.wall_layer_counts = Some(Arc::new(counts));
     }
 
-    /// The walls whose type has one layer ([`Self::remember_one_layer_walls`]),
+    /// How many layers the type of each wall has ([`Self::remember_wall_layer_counts`]),
     /// or none where the partition's wall types were not read.
-    pub(crate) fn one_layer_walls(&self) -> Option<Arc<BTreeSet<u32>>> {
-        self.one_layer_walls.clone()
+    pub(crate) fn wall_layer_counts(&self) -> Option<Arc<BTreeMap<u32, usize>>> {
+        self.wall_layer_counts.clone()
     }
 
     /// Keep the walls that hold curtain walls alone and lack the opening of one of

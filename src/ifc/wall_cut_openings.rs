@@ -586,8 +586,8 @@ struct Filler {
 ///
 /// A step that says it takes something out of the wall has its opening whatever
 /// the heights of the two walls, and past the wall's top and base (RE-572):
-/// Revit writes 33 of 34 on Snowdon Towers Architectural and the BIM4LCA
-/// models. One that does not is written along its wall where the second wall
+/// Revit writes 33 of the 34 different ones on Snowdon Towers Architectural
+/// and the BIM4LCA models. One that does not is written along its wall where the second wall
 /// spans the same heights (RE-471).
 fn door_cut(host: &Host, filler: &Filler) -> Result<Cut, &'static str> {
     let mut world = filler.world;

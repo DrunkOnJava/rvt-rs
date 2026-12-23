@@ -99,6 +99,13 @@ pub(super) struct WallMeshQuantities {
     /// one of them and every face beyond the four a jamb of one of them, and
     /// its base is not attached.
     pub sides: Option<WallSideAreas>,
+    /// Whether it has a sloped face and a mitred end: Revit's export gives such a wall of one
+    /// layer a volume and no areas (RE-569).
+    pub sloped_and_mitred: bool,
+    /// How long the mesh is along the wall's own axis and across it, feet.
+    pub plan_feet: [f64; 2],
+    /// The area of its level faces at its top or at its base, whichever is more, square feet.
+    pub plan_area: f64,
     /// The vertical span of the mesh, from its lowest corner to its highest,
     /// feet. It is the `Height` Revit's export writes, to the single
     /// precision of the saved corners, which is too coarse to write (RE-388),
@@ -111,7 +118,8 @@ pub(super) struct WallMeshQuantities {
 pub(super) struct WallSideAreas {
     /// The area of the largest vertical face, its holes taken out.
     pub net: f64,
-    /// The area inside the outer loop of the wall's sides, where both agree.
+    /// The same with its holes: where no vertical face has one it's the same area (RE-569), and
+    /// else the area inside the outer loop of the wall's two sides, where both agree.
     pub gross: Option<f64>,
 }
 
@@ -125,6 +133,13 @@ struct Side {
     net: f64,
     gross: f64,
     normal: [f64; 2],
+}
+
+impl Side {
+    /// The cosine of the angle between its normal and `other`'s.
+    fn cosine(&self, other: &Side) -> f64 {
+        self.normal[0] * other.normal[0] + self.normal[1] * other.normal[1]
+    }
 }
 
 /// The triangles of `primitive` wound as its normals point, with none that has
@@ -324,6 +339,23 @@ fn agreeing_gross(first: &Side, second: &Side) -> Option<f64> {
         .then_some(a.max(b))
 }
 
+/// How far a horizontal face may lie from a wall's top or base and be at it, feet.
+const SAME_PLANE_FEET: f64 = 1e-3;
+
+/// How far the cosine between two faces may be from 0 or 1 for them to stand square or parallel.
+const SQUARE_COSINE: f64 = 1e-3;
+
+/// Whether a vertical face stands neither along the wall nor square to it, as a mitred end does.
+fn mitred(sides: &[Side]) -> bool {
+    let largest = sides.iter().max_by(|x, y| x.net.total_cmp(&y.net));
+    largest.is_some_and(|largest| {
+        sides
+            .iter()
+            .map(|side| side.cosine(largest).abs())
+            .any(|cosine| cosine > SQUARE_COSINE && cosine < 1.0 - SQUARE_COSINE)
+    })
+}
+
 /// The areas of the wall whose vertical faces are `sides`, or none where it has
 /// more than [`MAX_VERTICAL_FACES`] or none.
 fn side_areas(sides: &mut [Side]) -> Option<WallSideAreas> {
@@ -333,17 +365,28 @@ fn side_areas(sides: &mut [Side]) -> Option<WallSideAreas> {
     largest_side_areas(sides)
 }
 
+/// Whether a vertical face has a hole, or loops that aren't read.
+fn holes(sides: &[Side]) -> bool {
+    !sides
+        .iter()
+        .all(|side| (side.gross - side.net).abs() <= SIDES_AGREE * side.net)
+}
+
 /// The areas of the wall whose vertical faces are `sides`: its largest face
-/// less its holes, and the area inside the outer loops of its two largest where
-/// they face opposite ways and agree on it.
+/// less its holes, and with them ([`WallSideAreas::gross`]).
 fn largest_side_areas(sides: &mut [Side]) -> Option<WallSideAreas> {
     sides.sort_by(|x, y| y.net.total_cmp(&x.net));
     let largest = sides.first()?;
+    let gross = if holes(sides) {
+        sides
+            .get(1)
+            .and_then(|second| agreeing_gross(largest, second))
+    } else {
+        Some(largest.net)
+    };
     Some(WallSideAreas {
         net: largest.net,
-        gross: sides
-            .get(1)
-            .and_then(|second| agreeing_gross(largest, second)),
+        gross,
     })
 }
 
@@ -366,6 +409,8 @@ pub(super) fn wall_mesh_quantities(
     // whether any face is sloped.
     let mut horizontal: Vec<(f64, [f64; 2], [f64; 2])> = Vec::new();
     let mut vertical: Vec<([f64; 2], [f64; 2], [f64; 2])> = Vec::new();
+    // RE-569: the height and the area of each horizontal face.
+    let mut level: Vec<(f64, f64)> = Vec::new();
     let mut sloped = false;
     for primitive in primitives {
         let triangles = oriented(primitive)?;
@@ -399,6 +444,7 @@ pub(super) fn wall_mesh_quantities(
                     .map(|point| [point[0], point[1]]),
             );
             horizontal.push((height, along, left));
+            level.push((height, triangles.iter().map(area).sum()));
         } else {
             sloped = true;
         }
@@ -420,9 +466,21 @@ pub(super) fn wall_mesh_quantities(
     {
         found = largest_side_areas(&mut sides);
     }
+    let corners = every.iter().flat_map(|&(a, b, c)| [a, b, c]);
+    let (along, left) = plan_ranges(frame, corners.map(|point| [point[0], point[1]]));
+    let end_area = |end: f64| -> f64 {
+        level
+            .iter()
+            .filter(|(height, _)| (height - end).abs() <= SAME_PLANE_FEET)
+            .map(|(_, area)| area)
+            .sum()
+    };
     Some(WallMeshQuantities {
         net_volume,
         sides: found,
+        sloped_and_mitred: sloped && mitred(&sides),
+        plan_feet: [along[1] - along[0], left[1] - left[0]],
+        plan_area: end_area(low).max(end_area(high)),
         height_feet: high - low,
     })
 }

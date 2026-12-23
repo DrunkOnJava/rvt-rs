@@ -1587,6 +1587,12 @@ export) 779 of 1,078 walls have Revit's body, where 766 had, and over the BIM4LC
 buildings 1,011 of 1,183 different walls have it in every version they're in, where 1,008 had. No
 wall loses it (`reports/element-framing/RE-572-cuts-in-second-walls.md`).
 
+**RE-569 (2026-12-23)** finds that the number of layers of a wall's type says which quantities
+Revit's export writes on it. A wall of one layer that has its side areas has a footprint area too,
+however short it is. QUANTCHANGE A layered wall has the areas in Revit's Reference View, however
+many faces it has, and not always in its other exports, so rvt-rs writes nothing new on one
+(`reports/element-framing/RE-569-wall-quantities-by-layers.md`).
+
 **RE-566, RE-567 and RE-568 (2026-12-23)** each remove one cause of wrong wall ends. Ten upright
 walls of the BIM4LCA housing were read as leaning, so they had no line and the joints that list
 them weren't read. At a T joint no layer outside a wall's own core enters the core of the wall it

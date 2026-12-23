@@ -97,10 +97,11 @@ TWO_LENGTHS_TOLERANCE_M = 1e-4 * 0.3048
 # scored.
 WALL_WIDTH = ("Qto_WallBaseQuantities", "Width")
 # The quantities rvt-rs takes from a wall's saved body or its type's Width
-# (RE-388). On a wall the two exports give different types and the record
-# confirms rvt-rs's, they follow the saved state, not the export's, like Width.
+# (RE-388), and its plan's area (RE-569). On a wall the two exports give
+# different types and the record confirms rvt-rs's, they follow the saved state,
+# not the export's, like Width.
 WALL_SET = "Qto_WallBaseQuantities"
-WALL_FROM_BODY = ("NetVolume", "GrossVolume", "NetSideArea", "GrossSideArea")
+WALL_FROM_BODY = ("NetVolume", "GrossVolume", "NetSideArea", "GrossSideArea", "GrossFootprintArea")
 
 REVIT_DEFECTS = {
     ("Qto_MemberBaseQuantities", "CrossSectionArea"): "MULLION",

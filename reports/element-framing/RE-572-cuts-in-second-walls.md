@@ -12,20 +12,20 @@ A door or window often cuts a second wall besides the one it stands in: the othe
 
 ## 2. What the flag says
 
-Every step of a door or window in a wall it doesn't stand in, on four of the BIM4LCA models as built and Snowdon Towers, against the opening Revit's export has there. "As predicted" is the box RE-471 gives: the door's own opening where the walls cross, and 10 ft deep about the opening's face where they run along each other.
+Every step of a door or window in a wall it doesn't stand in, in three buildings: BIM4LCA's housing and office, each in concrete and in timber as built, and Snowdon Towers. A cut that's in both versions of a building counts once. It's held to the opening Revit's export has there. "As predicted" is the box RE-471 gives: the door's own opening where the walls cross, and 10 ft deep about the opening's face where they run along each other.
 
 | flag | the walls | the family cuts | steps | Revit has it as predicted | has another | has none |
 |---|---|---|---:|---:|---:|---:|
 | 1 | across | either | 6 | 6 | 0 | 0 |
 | 1 | along | an outline | 28 | 27 | 0 | 1 |
-| 1 | along | a solid | 7 | 0 | 7 | 0 |
-| 0 | across | an outline | 46 | 45 | 0 | 1 |
-| 0 | along | an outline | 102 | 69 | 0 | 33 |
-| 0 | along | a solid | 6 | 0 | 6 | 0 |
+| 1 | along | a solid | 4 | 0 | 4 | 0 |
+| 0 | across | an outline | 39 | 38 | 0 | 1 |
+| 0 | along | an outline | 91 | 59 | 0 | 32 |
+| 0 | along | a solid | 5 | 0 | 5 | 0 |
 
 - **With the flag, Revit has the opening,** whatever the heights of the two walls and whether or not it goes past the wall's top.
 - **The one it lacks** is door 660430 in Snowdon's wall 1299867. The wall's body in Revit's export has the hole all the same, so the opening is right for the body.
-- **Where the family cuts a solid** the opening in the second wall is that solid again, not the 10 ft box, on all 7.
+- **Where the family cuts a solid** the opening in the second wall is that solid again, not the 10 ft box, on all 4.
 - **Without the flag** nothing is taken out of the wall's body. Most of those openings lie above or below the wall. RE-471's rule stays for doors, and a window's is left out.
 
 ## 3. What rvt-rs writes
