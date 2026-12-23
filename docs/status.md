@@ -1566,6 +1566,13 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-564 (2026-12-23)** gives a wall's layers a base and a top of their own. A wall type can
+unlock layers at its base or its top, and each wall then says how far they go. rvt-rs drew
+every layer over the wall's full height. On `rac_advanced` (local export) 96 of 146 walls have
+Revit's body, where 84 had, and on the BIM4LCA models' two buildings 25 more different walls do.
+No wall that had it loses it. How layers end at a corner where some are missing rests on few ends
+(`reports/element-framing/RE-564-layers-of-another-height.md`).
+
 **RE-562 (2026-12-23)** reads four more kinds of corner of two walls. A wall of one layer takes
 part as all core, so the other's outer finish goes on across its end. A drawn line or a curtain
 wall in the join has no part in it. And outside the cores the softer finish is the outermost,

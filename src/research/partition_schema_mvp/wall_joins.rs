@@ -25,7 +25,7 @@ pub fn wall_layer_ends_from_fields(fields: &[(String, InstanceField)]) -> Option
 }
 
 /// The numbers of the list field `wanted`.
-fn floats(fields: &[(String, InstanceField)], wanted: &str) -> Option<Vec<f64>> {
+pub(super) fn floats(fields: &[(String, InstanceField)], wanted: &str) -> Option<Vec<f64>> {
     fields.iter().find_map(|(name, value)| match value {
         InstanceField::Vector(items) if name == wanted => items
             .iter()
@@ -39,7 +39,7 @@ fn floats(fields: &[(String, InstanceField)], wanted: &str) -> Option<Vec<f64>> 
 }
 
 /// [`wall_layer_ends_from_fields`], with no reach where no join decides either end.
-fn layer_ends(fields: &[(String, InstanceField)]) -> Option<WallLayerEnds> {
+pub(super) fn layer_ends(fields: &[(String, InstanceField)]) -> Option<WallLayerEnds> {
     let square = WALL_JOIN_LAYER_REACH_FIELDS.map(|name| floats(fields, name));
     let slanted = WALL_JOIN_LAYER_EDGE_REACH_FIELDS.map(|name| floats(fields, name));
     let widths: Vec<f64> = fields
@@ -84,27 +84,56 @@ fn layer_ends(fields: &[(String, InstanceField)]) -> Option<WallLayerEnds> {
     })
 }
 
-/// A stretch of the height of a wall whose end changes with height (RE-521, RE-556).
+/// A stretch of the height of a wall whose end changes with height (RE-521, RE-556) or whose
+/// layers aren't all as high (RE-564).
 #[derive(Debug, Clone, PartialEq)]
 pub struct WallLayerBand {
     /// The height the stretch ends at, model feet; infinite for the last.
     pub top_feet: f64,
     /// The wall's ends there.
     pub ends: WallLayerEnds,
+    /// Whether each of its layers is there, exterior first.
+    pub present: Vec<bool>,
 }
 
-/// The stretches the [`WALL_JOIN_LAYER_BAND_FIELDS`] a wall carries cut its height into,
-/// lowest first. The lowest and the highest go on past the wall's base and top. `None`
-/// without one, or where one does not match the wall's layers or its stretches aren't in
-/// order.
+/// The stretches the [`WALL_JOIN_LAYER_BAND_FIELDS`] and the [`WALL_LAYER_HEIGHTS_FIELD`] a wall
+/// carries cut its height into, lowest first. The lowest and the highest go on past the wall's
+/// base and top. `None` without one, or where one does not match the wall's layers or its
+/// stretches aren't in order.
 pub fn wall_layer_bands_from_fields(
     fields: &[(String, InstanceField)],
 ) -> Option<Vec<WallLayerBand>> {
     let bands = WALL_JOIN_LAYER_BAND_FIELDS.map(|name| floats(fields, name));
-    if bands.iter().all(Option::is_none) {
+    let heights = floats(fields, WALL_LAYER_HEIGHTS_FIELD);
+    if bands.iter().all(Option::is_none) && heights.is_none() {
         return None;
     }
     let whole = layer_ends(fields)?;
+    // Each layer's heights, those that start lowest or end highest with no end there.
+    let heights: Vec<[f64; 2]> = match heights {
+        None => vec![[f64::NEG_INFINITY, f64::INFINITY]; whole.widths.len()],
+        Some(list) => {
+            if list.len() != 2 * whole.widths.len() || list.iter().any(|at| !at.is_finite()) {
+                return None;
+            }
+            let lowest = list
+                .iter()
+                .step_by(2)
+                .copied()
+                .fold(f64::INFINITY, f64::min);
+            let highest = list.iter().skip(1).step_by(2).copied();
+            let highest = highest.fold(f64::NEG_INFINITY, f64::max);
+            let open = |at: f64, end: f64, past: f64| if at == end { past } else { at };
+            list.chunks(2)
+                .map(|at| {
+                    [
+                        open(at[0], lowest, f64::NEG_INFINITY),
+                        open(at[1], highest, f64::INFINITY),
+                    ]
+                })
+                .collect()
+        }
+    };
     let each = whole.widths.len() + 2;
     let most = each * crate::element_record_wall_joins::END_STRETCHES_MAX;
     if bands.iter().flatten().any(|band| {
@@ -123,6 +152,8 @@ pub fn wall_layer_bands_from_fields(
         .iter()
         .flatten()
         .flat_map(|band| band.chunks(each).skip(1).map(|at| at[0]))
+        .chain(heights.iter().flatten().copied())
+        .filter(|at| at.is_finite())
         .chain([f64::INFINITY])
         .collect();
     limits.sort_by(f64::total_cmp);
@@ -142,7 +173,14 @@ pub fn wall_layer_bands_from_fields(
             ends.reach_feet[slot] =
                 here.map(|(_, at)| at[2..].iter().map(|reach| [*reach, *reach]).collect());
         }
-        out.push(WallLayerBand { top_feet: to, ends });
+        out.push(WallLayerBand {
+            top_feet: to,
+            ends,
+            present: heights
+                .iter()
+                .map(|[low, high]| *low <= from && to <= *high)
+                .collect(),
+        });
         from = to;
     }
     Some(out)
@@ -625,7 +663,7 @@ pub(super) fn attach_wall_corner_reaches(
 }
 
 /// Write an end that changes with height as its [`WALL_JOIN_LAYER_BAND_FIELDS`].
-fn push_stretches(
+pub(super) fn push_stretches(
     fields: &mut Vec<(String, InstanceField)>,
     slot: usize,
     stretches: &[crate::element_record_wall_joins::EndStretch],
