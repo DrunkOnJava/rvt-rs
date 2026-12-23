@@ -2540,9 +2540,205 @@ fn plane_regions_tile(
     );
     Ok(())
 }
+/// Whether the meshes of a planar face's regions tile the mesh of the face
+/// itself: every region lies inside the face (the area it shares with the
+/// face's triangles equals its own), no two regions share area, and their
+/// areas add up to the face's. The triangles are projected onto the parent
+/// surface's plane, so their number, not their ring count, sets the work.
+fn region_meshes_tile(
+    parent: &FaceMesh,
+    regions: &[FaceMesh],
+    origin: [f64; 3],
+    x: [f64; 3],
+    y: [f64; 3],
+) -> bool {
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let length = |v: [f64; 3]| dot(v, v).sqrt();
+    let x_length = length(x);
+    let y_length = length(y);
+    if !x_length.is_finite() || !y_length.is_finite() || x_length <= 1e-12 || y_length <= 1e-12 {
+        return false;
+    }
+    let u = x.map(|value| value / x_length);
+    let y_along_u = dot(y, u);
+    let y_orthogonal = std::array::from_fn(|k| y[k] - u[k] * y_along_u);
+    let y_orthogonal_length = length(y_orthogonal);
+    if !y_orthogonal_length.is_finite() || y_orthogonal_length <= 1e-12 {
+        return false;
+    }
+    let v = y_orthogonal.map(|value| value / y_orthogonal_length);
+    let project = |p: [f64; 3]| -> [f64; 2] {
+        let d = std::array::from_fn(|k| p[k] - origin[k]);
+        [dot(d, u), dot(d, v)]
+    };
+    let triangles = |mesh: &FaceMesh| -> Option<Vec<Triangle>> {
+        let mut out = Vec::with_capacity(mesh.triangles.len());
+        for t in &mesh.triangles {
+            let a = *mesh.vertices.get(t[0] as usize)?;
+            let b = *mesh.vertices.get(t[1] as usize)?;
+            let c = *mesh.vertices.get(t[2] as usize)?;
+            let mut triangle = [project(a), project(b), project(c)];
+            if cross(triangle[0], triangle[1], triangle[2]) < 0. {
+                triangle.swap(1, 2);
+            }
+            out.push(triangle);
+        }
+        Some(out)
+    };
+    let triangle_area = |t: &Triangle| cross(t[0], t[1], t[2]).abs() / 2.;
+    let Some(parent_triangles) = triangles(parent) else {
+        return false;
+    };
+    let parent_area: f64 = parent_triangles.iter().map(triangle_area).sum();
+    if !parent_area.is_finite() || parent_area <= 0. {
+        return false;
+    }
+    let tolerance = 1e-7;
+    let area_tolerance = tolerance * parent_area.max(1e-6);
+    let mut tiles: Vec<Vec<Triangle>> = Vec::with_capacity(regions.len());
+    let mut covered = 0.;
+    let mut work = 0usize;
+    for region in regions {
+        let Some(tile) = triangles(region) else {
+            return false;
+        };
+        let own_area: f64 = tile.iter().map(triangle_area).sum();
+        if !own_area.is_finite() {
+            return false;
+        }
+        let Ok(inside) = shared_area_of(&tile, &parent_triangles, &mut work) else {
+            return false;
+        };
+        if (inside - own_area).abs() > area_tolerance {
+            return false;
+        }
+        covered += own_area;
+        tiles.push(tile);
+    }
+    for (i, a) in tiles.iter().enumerate() {
+        for b in &tiles[i + 1..] {
+            match shared_area_of(a, b, &mut work) {
+                Ok(shared) if shared <= area_tolerance => {}
+                _ => return false,
+            }
+        }
+    }
+    (covered - parent_area).abs() <= area_tolerance
+}
+/// The meshes of a planar face whose regions carry render styles other than
+/// its own, when the regions tile the face. The regions may each hold several
+/// rings (for example a trim with a hole beside the region that fills it),
+/// so the split is proven on their triangles rather than on one ring each.
+/// `None` leaves the face to [`face_indexed`]: it has no regions, is not a
+/// planar face, or every region has the parent's render style.
+fn face_region_meshes(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    fi: usize,
+) -> Result<Option<Vec<FaceMesh>>> {
+    let f = g.objects.get(fi).context("face index")?;
+    ensure!(f.class_name == "Face", "not Face");
+    if index.resolve(fi, &f.fields["m_pFirstLoop"])?.is_none() {
+        return Ok(None);
+    }
+    let regions = f.fields["m_faceRegions"]
+        .as_array()
+        .context("face regions")?;
+    if regions.is_empty() {
+        return Ok(None);
+    }
+    let pi = index
+        .resolve(fi, &f.fields["m_pSurf"])?
+        .context("face surface")?;
+    let parent_surface = &g.objects[pi];
+    if parent_surface.class_name != "Plane" {
+        return Ok(None);
+    }
+    let parent_style = crate::native_metadata::identifier(&f.fields["m_renderStyleId"])
+        .context("render style id")?;
+    let basis = |si: usize| -> Result<[[f64; 3]; 3]> {
+        let s = &g.objects[si];
+        Ok([
+            point::<3>(&s.fields["m_origin"])?,
+            point::<3>(&s.fields["m_xVec"])?,
+            point::<3>(&s.fields["m_yVec"])?,
+        ])
+    };
+    let parent_basis = basis(pi)?;
+    let mut region_indices = Vec::with_capacity(regions.len());
+    let mut other_style = false;
+    for value in regions {
+        let ri = index.resolve(fi, value)?.context(FACE_REGIONS)?;
+        let region = &g.objects[ri];
+        ensure!(
+            region.class_name == "Face"
+                && region.fields["m_faceRegions"]
+                    .as_array()
+                    .is_some_and(|items| items.is_empty()),
+            FACE_REGIONS
+        );
+        let si = index
+            .resolve(ri, &region.fields["m_pSurf"])?
+            .context(FACE_REGIONS)?;
+        ensure!(g.objects[si].class_name == "Plane", FACE_REGIONS);
+        ensure!(
+            basis(si)?
+                .iter()
+                .flatten()
+                .zip(parent_basis.iter().flatten())
+                .all(|(a, b)| (a - b).abs() <= 1e-9),
+            FACE_REGIONS
+        );
+        let style = crate::native_metadata::identifier(&region.fields["m_renderStyleId"])
+            .context("render style id")?;
+        other_style |= style != parent_style;
+        region_indices.push((ri, si));
+    }
+    if !other_style {
+        return Ok(None);
+    }
+    ensure!(regions.len() <= 256, FACE_REGIONS);
+    let mut work = 0;
+    let mut station_pairs_left = PLANAR_STATION_PAIR_BUDGET;
+    let parent = plane_face_mesh(g, index, fi, pi, &mut work, &mut station_pairs_left)?
+        .context(FACE_REGIONS)?;
+    let mut meshes = Vec::with_capacity(region_indices.len());
+    for (ri, si) in region_indices {
+        let mesh = plane_face_mesh(g, index, ri, si, &mut work, &mut station_pairs_left)?
+            .context(FACE_REGIONS)?;
+        meshes.push(mesh);
+    }
+    let [origin, x, y] = parent_basis;
+    ensure!(
+        region_meshes_tile(&parent, &meshes, origin, x, y),
+        FACE_REGIONS
+    );
+    Ok(Some(meshes))
+}
+/// The meshes of one face. A planar face whose regions have another render
+/// style is drawn as those regions when they tile it; every other face keeps
+/// the single mesh of [`face_indexed`].
+fn face_meshes_indexed(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    fi: usize,
+    hermite_perimeter: Option<&mut Option<bool>>,
+) -> Result<Option<Vec<FaceMesh>>> {
+    if let Some(meshes) = face_region_meshes(g, index, fi)? {
+        return Ok(Some(meshes));
+    }
+    Ok(face_indexed(g, index, fi, hermite_perimeter)?.map(|mesh| vec![mesh]))
+}
 /// Returns no mesh for a face with no trimming boundary (an auxiliary surface).
 pub fn face(g: &ObjectGraph, fi: usize) -> Result<Option<FaceMesh>> {
     face_indexed(g, &PointerIndex::new(g), fi, None)
+}
+/// The meshes of one face. A planar face whose regions carry render styles
+/// other than its own is split into those regions when they tile it, so each
+/// part keeps its material (RE-555). Every other face is the single mesh of
+/// [`face`], including an auxiliary face with no trimming boundary (`None`).
+pub fn face_parts(g: &ObjectGraph, fi: usize) -> Result<Option<Vec<FaceMesh>>> {
+    face_meshes_indexed(g, &PointerIndex::new(g), fi, None)
 }
 fn face_indexed(
     g: &ObjectGraph,
@@ -2552,7 +2748,7 @@ fn face_indexed(
 ) -> Result<Option<FaceMesh>> {
     let f = g.objects.get(fi).context("face index")?;
     ensure!(f.class_name == "Face", "not Face");
-    let Some(mut li) = index.resolve(fi, &f.fields["m_pFirstLoop"])? else {
+    let Some(_) = index.resolve(fi, &f.fields["m_pFirstLoop"])? else {
         return Ok(None);
     };
     let regions = f.fields["m_faceRegions"]
@@ -2590,6 +2786,32 @@ fn face_indexed(
     if !regions.is_empty() {
         plane_regions_tile(g, index, fi, pi, regions, &mut work)?;
     }
+    let mut station_pairs_left = PLANAR_STATION_PAIR_BUDGET;
+    plane_face_mesh(g, index, fi, pi, &mut work, &mut station_pairs_left)
+}
+
+/// One planar face's own mesh: its loops, surface orientation and render style.
+/// A caller that reads face regions decides whether this face or its regions
+/// are the surface it draws.
+fn plane_face_mesh(
+    g: &ObjectGraph,
+    index: &PointerIndex<'_>,
+    fi: usize,
+    pi: usize,
+    work: &mut u64,
+    station_pairs_left: &mut u64,
+) -> Result<Option<FaceMesh>> {
+    let f = g.objects.get(fi).context("face index")?;
+    ensure!(f.class_name == "Face", "not Face");
+    let p = g.objects.get(pi).context("face surface")?;
+    ensure!(
+        p.class_name == "Plane",
+        "unsupported surface {}",
+        p.class_name
+    );
+    let Some(mut li) = index.resolve(fi, &f.fields["m_pFirstLoop"])? else {
+        return Ok(None);
+    };
     let origin = point::<3>(&p.fields["m_origin"])?;
     let x = point::<3>(&p.fields["m_xVec"])?;
     let y = point::<3>(&p.fields["m_yVec"])?;
@@ -2627,44 +2849,29 @@ fn face_indexed(
             None => break,
         }
     }
-    let mut station_pairs_left = PLANAR_STATION_PAIR_BUDGET;
-    let (vertices, triangles) = match plane_mesh(
-        &loops,
-        orient,
-        origin,
-        x,
-        y,
-        &mut work,
-        &mut station_pairs_left,
-    ) {
-        Err(error) if error.to_string().starts_with(AREA_MISMATCH) => {
-            // The outline of two lobes that touch at a vertex is one ring that visits
-            // it twice, which earcut covers a sliver beside (#1732): split, once.
-            match split_pinched_rings(&loops, &mut work, PLANAR_WORK_BUDGET)? {
-                Some(split) => {
-                    plane_mesh(
-                        &split,
-                        orient,
-                        origin,
-                        x,
-                        y,
-                        &mut work,
-                        &mut station_pairs_left,
-                    )
-                    .map_err(|second| {
-                        // A face the second try runs out of budget on says so.
-                        if second.to_string().starts_with(PLANAR_BUDGET_EXCEEDED) {
-                            second
-                        } else {
-                            error
-                        }
-                    })?
+    let (vertices, triangles) =
+        match plane_mesh(&loops, orient, origin, x, y, work, station_pairs_left) {
+            Err(error) if error.to_string().starts_with(AREA_MISMATCH) => {
+                // The outline of two lobes that touch at a vertex is one ring that visits
+                // it twice, which earcut covers a sliver beside (#1732): split, once.
+                match split_pinched_rings(&loops, work, PLANAR_WORK_BUDGET)? {
+                    Some(split) => {
+                        plane_mesh(&split, orient, origin, x, y, work, station_pairs_left).map_err(
+                            |second| {
+                                // A face the second try runs out of budget on says so.
+                                if second.to_string().starts_with(PLANAR_BUDGET_EXCEEDED) {
+                                    second
+                                } else {
+                                    error
+                                }
+                            },
+                        )?
+                    }
+                    None => return Err(error),
                 }
-                None => return Err(error),
             }
-        }
-        other => other?,
-    };
+            other => other?,
+        };
     let vertex_count = vertices.len();
     Ok(Some(FaceMesh {
         face_index: fi,
@@ -4274,7 +4481,7 @@ pub(crate) fn graphics_impl<'a>(
                     .context("geometry faces")?
                 {
                     let fi = index.resolve(oi, ptr)?.context("null geometry face")?;
-                    let mesh = face_indexed(
+                    let meshes = face_meshes_indexed(
                         g,
                         index,
                         fi,
@@ -4282,7 +4489,7 @@ pub(crate) fn graphics_impl<'a>(
                     );
                     #[cfg(feature = "unstable-research")]
                     if recover_planar_corner
-                        && mesh
+                        && meshes
                             .as_ref()
                             .is_err_and(|error| error.to_string() == "disconnected UV boundary")
                     {
@@ -4293,8 +4500,8 @@ pub(crate) fn graphics_impl<'a>(
                             break;
                         }
                     }
-                    match mesh? {
-                        Some(m) => {
+                    match meshes? {
+                        Some(meshes) => {
                             let face = &g.objects[fi];
                             if let Some(si) = index.resolve(fi, &face.fields["m_pSurf"])? {
                                 let surface = &g.objects[si];
@@ -4306,7 +4513,9 @@ pub(crate) fn graphics_impl<'a>(
                                     out.has_collapsed_ruled_profile = true;
                                 }
                             }
-                            decoded.push(primitive(m));
+                            for mesh in meshes {
+                                decoded.push(primitive(mesh));
+                            }
                         }
                         None => {
                             let empty_trim = empty_trims
