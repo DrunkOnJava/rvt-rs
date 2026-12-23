@@ -1,14 +1,17 @@
-//! RE-554: a curtain wall embedded in a wall cuts an opening as long as in Revit's export.
+//! RE-554: a curtain wall embedded in a wall cuts an opening as long as in Revit's export. And
+//! a wall that stands over one, drawn from its saved mesh, keeps its underside in the GLB.
 //!
-//! The sizes are those of the openings in Revit 2024's own export of the BIM4LCA office as built
+//! The sizes and surfaces are those of Revit 2024's own export of the BIM4LCA office as built
 //! (concrete, CC BY-SA 4.0). Runs against `RVT_NORDIC_LCA_DIR`, a folder holding
 //! `ARK_NordicLCA_Office_Concrete_As-Built.rvt`. Skips when absent.
 
 use rvt::RevitFile;
+use rvt::ifc::element_meshes::{ElementBody, GeometrySource, for_each_element_mesh};
 use rvt::ifc::entities::IfcEntity;
-use rvt::ifc::{ExportOptions, run_export};
+use rvt::ifc::{ExportOptions, IfcModel, run_export};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 /// Curtain wall, how long its opening is along the wall and how high, feet: the kinds of end
 /// this file has. A mullion past the line is only on the timber office.
@@ -25,21 +28,94 @@ const OPENINGS: [(&str, f64, f64); 5] = [
     ("1417025", 7.1373, 9.5144),
 ];
 
+/// A wall that stands over a curtain wall embedded in it, and its surface, square feet.
+const OVER_A_CURTAIN_WALL: [(u32, f64); 4] = [
+    (2_098_938, 137.80),
+    (2_105_250, 183.51),
+    (2_293_116, 360.18),
+    (2_294_996, 359.52),
+];
+
+/// The office's export, made once for the tests here. `None` where the file is absent.
+fn office() -> Option<&'static IfcModel> {
+    static MODEL: OnceLock<Option<IfcModel>> = OnceLock::new();
+    let model = MODEL.get_or_init(|| {
+        let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
+            eprintln!("skipping: RVT_NORDIC_LCA_DIR is not set");
+            return None;
+        };
+        let path = dir.join("ARK_NordicLCA_Office_Concrete_As-Built.rvt");
+        if !path.is_file() {
+            eprintln!("skipping {}: absent", path.display());
+            return None;
+        }
+        let mut rf = RevitFile::open(&path).expect("open");
+        Some(
+            run_export(&mut rf, &ExportOptions::default())
+                .expect("export")
+                .model,
+        )
+    });
+    model.as_ref()
+}
+
+/// The area of the triangles, square feet.
+fn surface(positions: &[f32], indices: &[u32]) -> f64 {
+    let corner = |index: u32| {
+        let at = index as usize * 3;
+        [0, 1, 2].map(|axis| f64::from(positions[at + axis]))
+    };
+    indices
+        .chunks_exact(3)
+        .map(|triangle| {
+            let [a, b, c] = [triangle[0], triangle[1], triangle[2]].map(corner);
+            let less = |to: [f64; 3]| [to[0] - a[0], to[1] - a[1], to[2] - a[2]];
+            let (u, v) = (less(b), less(c));
+            let across = [
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0],
+            ];
+            across.iter().map(|x| x * x).sum::<f64>().sqrt() / 2.0
+        })
+        .sum()
+}
+
 #[test]
-fn nordic_office_curtain_walls_cut_openings_as_long_as_in_revits_export() {
-    let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
-        eprintln!("skipping: RVT_NORDIC_LCA_DIR is not set");
+fn nordic_office_walls_over_a_curtain_wall_are_drawn_with_their_underside() {
+    let Some(model) = office() else {
         return;
     };
-    let path = dir.join("ARK_NordicLCA_Office_Concrete_As-Built.rvt");
-    if !path.is_file() {
-        eprintln!("skipping {}: absent", path.display());
-        return;
+    let mut drawn: BTreeMap<u32, f64> = BTreeMap::new();
+    for_each_element_mesh(model, |mesh| {
+        let Some(id) = mesh
+            .element_id
+            .filter(|id| OVER_A_CURTAIN_WALL.iter().any(|(wall, _)| wall == id))
+        else {
+            return;
+        };
+        assert_eq!(mesh.provenance, GeometrySource::SavedMesh, "wall {id}");
+        let ElementBody::Mesh { positions, indices } = mesh.body else {
+            panic!("wall {id} is drawn as a plain box");
+        };
+        // Every face is drawn from both sides.
+        *drawn.entry(id).or_default() += surface(positions, indices) / 2.0;
+    });
+    for (wall, expected) in OVER_A_CURTAIN_WALL {
+        let found = drawn.get(&wall).copied().unwrap_or_default();
+        assert!(
+            (found - expected).abs() < 0.05,
+            "wall {wall} is drawn with {found:.2} square feet, and Revit's body has {expected}"
+        );
     }
-    let mut rf = RevitFile::open(&path).expect("open");
-    let export = run_export(&mut rf, &ExportOptions::default()).expect("export");
-    let curtain_walls: Vec<&str> = export
-        .model
+}
+
+#[test]
+fn nordic_office_curtain_walls_cut_openings_as_long_as_in_revits_export() {
+    let Some(model) = office() else {
+        return;
+    };
+    let curtain_walls: Vec<&str> = model
         .entities
         .iter()
         .filter_map(|entity| match entity {
@@ -52,7 +128,7 @@ fn nordic_office_curtain_walls_cut_openings_as_long_as_in_revits_export() {
         })
         .collect();
     let mut sizes: BTreeMap<&str, Vec<[f64; 2]>> = BTreeMap::new();
-    for entity in &export.model.entities {
+    for entity in &model.entities {
         let IfcEntity::WallCutOpening {
             tag, outline_feet, ..
         } = entity
