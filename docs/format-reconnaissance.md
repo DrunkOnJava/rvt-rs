@@ -2927,6 +2927,28 @@ The native records of Revit 2011 to 2014 frame as those of 2015 to 2017 (RE-280)
 
 Rendered content (Planting and Entourage families: trees, shrubs, people) is the export's last box class on Autodesk's Snowdon Towers Architectural 2026 sample: 127 instances, all `no_saved_mesh`. Their saved graphics are there. At native detail 3 each one's display mesh is a `GPolyMesh` in a `GFilter` beside a `GImposter`, the filter RE-300 skips as a light source's. The rendered-asset test (`Walker::rendered_asset_mesh`) takes that mesh only where the imposter's `m_oAsset` is a named `Asset` of `m_eAssetType` 5, the filter's `Geometry` sibling is empty and the mesh is `FacetedTopology8`; on that file it takes all 127, 120,390 triangles (17 trees 23,426, 100 shrubs 93,556, 10 people 3,408), the silhouette Revit draws at Fine. `FacetedTopology8` derives from `FacetedTopology0` and adds the same unread `m_edgeVisFlagsArr`; under normal binding 2 its stored normals follow the winding on 183,078 of 183,078 facets (RE-342). Detail 1 draws the same trees as a crown and a trunk instead (1,605,760 triangles for the 17), a level Revit's export does not use; it is not read. The probe is `probes/examples/probe_rendered_content_viewer.rs` (default: 127 boxes, 1,524 triangles; `--viewer`, or `RVT_RESEARCH_RENDERED_ASSETS=1`: 127 meshes, 120,390 triangles).
 
+## Addendum — linked-model references and stored placements (#2290, 2026-12-23)
+
+A host project's links are native `RvtLinkSymbol` (the type) and
+`RvtLinkInstance` (one placement) records. The type's `SymbolInfo.m_name` and
+`RvtLinkSymbol.m_otherDocModelLocation.m_lastKnownModelPath.m_path` name the
+linked model and the path Revit saved for it. The instance's
+`InstanceInfo.m_symbolId` names its type, and `InstanceInfo.m_Trf` stores its
+placement as three rows `m_3x3` and the origin `m_or`; the instance record
+itself has no transform field. On the Revit 2019 host of #2290 both links sit
+in TransmissionData: symbols 5925394 (SITE) and 5965529 (MEP) with instances
+5925395 and 5965530. The stored `m_Trf` values agree exactly with the
+add-in's `GetTransform()`; `GetTotalTransform()` was not recorded, so the
+reader makes no claim about an offset or rotation that API adds.
+
+`rvt::research::native_linked_models::linked_models` returns each instance
+and type id, name, saved path and stored placement, and refuses a file with
+an unread partition or a selected record without the fields above. The real
+checks cover four RE1 models (8 links), four BIM4LCA housing models (14 links;
+seven linked IFCs are turned by 60.631748527 degrees about z) and Autodesk's
+2016 to 2027 `rst_basic` samples (one link each). The probe is
+`probes/examples/probe_2290_native_links.rs`.
+
 ## Addendum — RE-569 a wall's quantities by the layers of its type (2026-12-23)
 
 Revit's export writes the full set of a wall's quantities (`GrossSideArea`, `NetSideArea`, `GrossVolume`, `NetVolume`, `Height`) or its `NetVolume` alone, and `GrossFootprintArea` on some walls of the first kind. In the Reference View exports of the eight BIM4LCA files every wall whose type has several layers has the full set but three, which meet at one roof edge, and none but two has a footprint area; every wall of one layer that has the full set has the footprint area too, however short. `NetSideArea` is the area of the largest vertical face of the wall's saved mesh, except where another of 10 square feet or more lies between the wall's two sides: there Revit's exporter can get more than one solid and adds up the largest face of each. Another kind of export writes no areas on some layered walls, so rvt-rs writes only what the two have in common: the footprint area of walls of one layer. [RE-569](../reports/element-framing/RE-569-wall-quantities-by-layers.md); probe `probe_re569_wall_solids`.

@@ -1268,6 +1268,11 @@ pub fn append_typed_production_elements(
             // (#204 columns, #211 walls / doors / windows). Checked
             // before the class arms so a schema-field decoder is never
             // asked to read element-record fields.
+            // RE-571: a roof of sloped glazing is its panels and mullions.
+            let glazed_roof = decoded.fields.iter().any(|(name, value)| {
+                name == crate::partition_schema_mvp::GLAZED_ROOF_FIELD
+                    && matches!(value, InstanceField::Bool(true))
+            });
             let element_record_geometry = if is_partition_element_record(&decoded) {
                 element_record_geometry_from_decoded(&decoded)
             } else {
@@ -1293,8 +1298,13 @@ pub fn append_typed_production_elements(
                 void_bodies = void_openings;
                 // #323 / RE-46: a stair or curtain wall is carried by its
                 // parts, as in Revit's export; its own record box would
-                // double their volume. It is held until the parts are known.
-                if crate::partition_schema_mvp::AGGREGATE_WHOLE_CLASSES
+                // double their volume. It is held until the parts are known,
+                // which a roof of sloped glazing's are.
+                if glazed_roof {
+                    solid_shape = None;
+                    piece_bodies.clear();
+                    void_bodies.clear();
+                } else if crate::partition_schema_mvp::AGGREGATE_WHOLE_CLASSES
                     .contains(&decoded.class.as_str())
                 {
                     held_body = Some(body);
@@ -1328,6 +1338,9 @@ pub fn append_typed_production_elements(
                             // provenance only — do not claim an extruded body.
                             property_set = Some(geom);
                         }
+                    }
+                    "Roof" if glazed_roof => {
+                        property_set = Some(assembly_property_set(&decoded));
                     }
                     "BeamSystem" | "Truss" => {
                         property_set = Some(assembly_property_set(&decoded));

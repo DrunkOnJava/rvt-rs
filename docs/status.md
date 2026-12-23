@@ -2023,6 +2023,19 @@ exports of the unfiltered Measure run 145 are byte for byte as before; the 2023
 parameter values go from 19,973 to 19,979, as on every save from 2015 to 2022
 (`reports/element-framing/RE-451-lone-names-2023.md`).
 
+**RE-571 (2026-12-23)** writes a roof of sloped glazing as Revit's export does: an `IfcRoof` with no
+body of its own, and its panels and mullions as its parts. Such a roof's type is a
+`CurtainRoofAttributes`, and `Global/ElemTable` gives the roof as the owner of each part. On
+Autodesk's `rac_advanced` (local export) the three such roofs have exactly the 162 parts Revit gives
+them, with their `IsExternal`, where rvt-rs drew three solid roofs and left the parts beside them.
+The owner also settles the corner mullions that stand on two curtain walls where neither RE-72's
+grids nor RE-449's element data choose between them: 2 on the BIM4LCA concrete office as built and
+the 5 of `rac_advanced`'s 2027 save that RE-449 left alone. A roof without an element record is
+added from its own record. On one held-out Revit 2022 project, and on the six of the Revit 2019
+project of #2468 as WallanceLee measured it, name, storey and GlobalId are Revit's. Of those six
+roofs' 217 panels 14 are still in a curtain wall, by one of the older rules
+(`reports/element-framing/RE-571-sloped-glazing.md`).
+
 **RE-449 (2026-11-13)** gives a curtain part that names two curtain walls and
 no grid the wall the element data of its list names. Revit 2027 saves the 79
 corner mullions of Autodesk's `rac_advanced` with both walls of their corner in

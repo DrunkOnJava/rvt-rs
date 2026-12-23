@@ -143,6 +143,8 @@ mod mep_systems;
 mod names_from_id_lists;
 #[path = "../native_current_records.rs"]
 mod native_current_records;
+#[path = "../native_linked_models.rs"]
+mod native_linked_models;
 #[path = "../native_partitions_walk.rs"]
 mod native_partitions_walk;
 #[path = "../native_phases.rs"]
