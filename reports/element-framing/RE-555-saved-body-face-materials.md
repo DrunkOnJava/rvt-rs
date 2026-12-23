@@ -114,7 +114,7 @@ its faces, so there the names are held to the element's own layers in Revit's ex
 | --- | ---: | --- |
 | doors 100, windows 24, furniture 76, proxies 10, floors 15 | 225 | exactly Revit's styles |
 | lamps | 41 | all among Revit's, which also has one for the light source |
-| ceilings 65, floors 3, roof 1 | 69 | its style and its other layers: a floor's carpet above and its concrete below |
+| ceilings 65, floors 3, roof 1 | 69 | the element's own layers, such as a floor's carpet above and its concrete below. Revit's one style is among them on 67; two floors have `Default Floor`, which is none of their layers |
 | stair flights | 5 | Revit's two, and the element's own on a part whose style names none |
 | walls | 2 | Revit's one on both sides, and `Default Wall` on the top, the underside, the ends and inside the openings |
 
