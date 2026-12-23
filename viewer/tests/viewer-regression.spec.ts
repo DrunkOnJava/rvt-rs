@@ -650,12 +650,13 @@ projectSampleTest(
     await expect(selectedStorey).toHaveCount(1);
     await expect(selectedStorey).toContainText(storeyName);
 
-    // The wall's one layer takes its category's material (RE-548), and the
-    // panel must not claim a material was "not recovered" either.
+    // The wall's line comes from its own record (RE-556), so it has its layer.
+    // That takes its category's material (RE-548), and the panel must not
+    // claim a material was "not recovered" either.
     await wallNode.click();
     // The wall has several property groups (RE-440); the first is enough here.
     await expect(info.locator('[data-group="properties"]').first()).toBeVisible();
-    await expect(info.locator('[data-group="material"]')).toContainText('Default Wall');
+    await expect(info.locator('[data-group="layers"]')).toContainText('Default Wall');
     await expect(info).not.toContainText(/Not recovered:[^\n]*material/);
 
     expect(await viewportScreenshotHasVisibleContent(page)).toBe(true);

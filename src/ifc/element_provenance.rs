@@ -944,12 +944,14 @@ fn body_readers(body: &str) -> &'static [&'static str] {
         | crate::element_record_beam_cuts::BEAM_BODY_COLUMN_CUT => &[SELECTED_FRAME_READER],
         ec::WALL_CENTRELINE_BODY_SOURCE | ec::WALL_LAYER_JOIN_BODY_SOURCE => &[
             "bounded_line",
+            "native_wall_line",
             "wall_type_layers",
             "wall_orientation",
             "native_wall",
         ],
         ec::WALL_TAPERED_BODY_SOURCE => &[
             "bounded_line",
+            "native_wall_line",
             "wall_type_layers",
             "wall_orientation",
             "wall_type_face_angle",
@@ -1103,6 +1105,13 @@ fn property_readers(name: &str, value: &str) -> &'static [&'static str] {
         // mesh's.
         super::saved_meshes::BODY_ENDS_SOURCE_PROPERTY => match value {
             super::saved_meshes::SAVED_MESH_BODY_SOURCE => &["saved_graphics"],
+            _ => &[],
+        },
+        // RE-521: a corner's layers are ordered by the two walls' own records.
+        ec::WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY => match value {
+            ec::WALL_LAYER_JOIN_HEIGHT_SOURCE | ec::WALL_LAYER_JOIN_END_AT_OPENING => {
+                &["native_wall"]
+            }
             _ => &[],
         },
         // RE-522: the columns a wall gives way to are named in its own record.

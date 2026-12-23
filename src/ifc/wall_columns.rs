@@ -13,13 +13,22 @@
 //! other, and a column that is one upright box, an extrusion or a mesh, whose
 //! sides run along and across the wall. Every other wall and column is left as it
 //! is.
+//!
+//! The second step here ends a wall's layers at an opening that takes its whole end
+//! (RE-521). Where a wall stops at another, each of its layers goes on to the layer of
+//! the other it meets, past the wall's square end, but only where that end is: over the
+//! height of such an opening Revit's exports have nothing of the wall beyond it.
 
 use super::IfcModel;
 use super::body_geometry::{Placement, Point2, Ring, convex_hull, profile_rings, signed_area};
 use super::entities::{
     BrepTriangle, Extrusion, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape,
 };
-use super::export_content::ELEMENT_RECORD_PROPERTY_SET;
+use super::export_content::{
+    ELEMENT_RECORD_PROPERTY_SET, WALL_LAYER_JOIN_BODY_SOURCE, WALL_LAYER_JOIN_END_AT_OPENING,
+    WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
+};
+use super::opening_voids::{OpeningPrism, Openings, openings_by_host};
 use crate::vector_math::{cross, dot};
 use std::collections::{BTreeMap, HashMap};
 
@@ -41,6 +50,14 @@ const SAME_VOLUME: f64 = 1e-3;
 
 /// How low, feet, a stretch of a wall may be and not be drawn on its own.
 const LOWEST_STRETCH_FEET: f64 = 1e-3;
+
+/// How far short of a wall's faces an opening may stop and still go through it, feet.
+const THROUGH_FEET: f64 = 0.02;
+/// How far short of a wall's end an opening may stop and still take it, feet. One that
+/// leaves 0.013 ft leaves the layers.
+const REACHES_FEET: f64 = 1e-3;
+/// The cosine below which two walls meet squarely.
+const SQUARE_COSINE: f64 = 1e-6;
 
 /// The most columns one wall is cut at, and the most lines its outline is read on
 /// along each axis: a wall with more is left as it is.
@@ -68,6 +85,10 @@ struct Prism {
 
 /// A rectangle along the axes of a wall's frame: its lowest and highest X, then Y.
 type Rect = [f64; 4];
+
+/// What is taken out of a wall: its number, its plan in the wall's frame, and its
+/// lowest and highest point above the wall's base.
+type Cutter = (u32, Rect, f64, f64);
 
 /// A column's body in the model: the four corners of its plan, and its lowest and
 /// highest point.
@@ -101,6 +122,261 @@ pub(super) fn cut_walls_at_columns(model: &mut IfcModel, pairs: &BTreeMap<u32, V
         }
     }
     changed
+}
+
+/// Where an opening takes the whole end of a wall that stops at another, and whose
+/// layers go on to the other's, end them at the opening over its height. Returns how
+/// many walls changed. An opening that leaves a sliver of the square end, 0.013 ft on
+/// the BIM4LCA timber housing, leaves the layers too, as in Revit's export.
+pub(super) fn end_layers_at_openings(model: &mut IfcModel) -> usize {
+    let layered: Vec<usize> = model
+        .entities
+        .iter()
+        .enumerate()
+        .filter(|(_, entity)| tag(entity, "IFCWALL").is_some() && layers_joined(entity))
+        .map(|(index, _)| index)
+        .collect();
+    if layered.is_empty() {
+        return 0;
+    }
+    let openings = openings_by_host(model);
+    let places: HashMap<u32, WallPlace> = model
+        .entities
+        .iter()
+        .filter_map(|entity| Some((tag(entity, "IFCWALL")?, wall_place(entity)?)))
+        .collect();
+    let mut changed = 0;
+    for index in layered {
+        let Some(Openings::Kept(found)) = openings.get(&index) else {
+            continue;
+        };
+        let entity = &mut model.entities[index];
+        let cutters = past_openings(entity, found, &places);
+        if cutters.is_empty() || take_out(entity, &cutters).is_none() {
+            continue;
+        }
+        changed += 1;
+        let IfcEntity::BuildingElement {
+            property_set: Some(own),
+            ..
+        } = entity
+        else {
+            continue;
+        };
+        let name = WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY;
+        if !own.properties.iter().any(|property| property.name == name) {
+            own.properties.push(Property {
+                name: name.into(),
+                value: PropertyValue::Text(WALL_LAYER_JOIN_END_AT_OPENING.into()),
+            });
+        }
+    }
+    changed
+}
+
+/// Whether the wall's layers end where they meet another wall's.
+fn layers_joined(entity: &IfcEntity) -> bool {
+    let IfcEntity::BuildingElement {
+        property_set: Some(own),
+        ..
+    } = entity
+    else {
+        return false;
+    };
+    own.properties.iter().any(|property| {
+        property.name == "BodySource"
+            && matches!(&property.value, PropertyValue::Text(source)
+                if source == WALL_LAYER_JOIN_BODY_SOURCE)
+    })
+}
+
+/// Where a wall stands in plan: its line's middle, the direction it runs and half its
+/// thickness.
+struct WallPlace {
+    at: Point2,
+    along: Point2,
+    half: f64,
+}
+
+/// See [`WallPlace`]. `None` for a wall with no outline of its own.
+fn wall_place(entity: &IfcEntity) -> Option<WallPlace> {
+    let IfcEntity::BuildingElement {
+        location_feet: Some(location),
+        rotation_radians,
+        extrusion: Some(body),
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    let (wide, deep) = match body.profile_override.as_ref() {
+        Some(profile) => {
+            let [x0, x1, y0, y1] = bounds(&profile_rings(profile)?.0);
+            (x1 - x0, y1 - y0)
+        }
+        None => (body.width_feet, body.depth_feet),
+    };
+    let placement = Placement::new(Some(*location), *rotation_radians);
+    let along = if wide >= deep {
+        (placement.cos, placement.sin)
+    } else {
+        (-placement.sin, placement.cos)
+    };
+    Some(WallPlace {
+        at: (location[0], location[1]),
+        along,
+        half: wide.min(deep) / 2.0,
+    })
+}
+
+/// The walls this one stops at, in its own frame: where each lies, the direction it
+/// runs and half its thickness.
+fn stops_at(entity: &IfcEntity, places: &HashMap<u32, WallPlace>) -> Vec<WallPlace> {
+    let IfcEntity::BuildingElement {
+        location_feet: Some(location),
+        rotation_radians,
+        property_set: Some(own),
+        ..
+    } = entity
+    else {
+        return Vec::new();
+    };
+    let placement = Placement::new(Some(*location), *rotation_radians);
+    let value = |name: String| {
+        own.properties
+            .iter()
+            .find(|property| property.name == name)
+            .map(|property| &property.value)
+    };
+    ["Start", "End"]
+        .iter()
+        .filter_map(|end| {
+            let PropertyValue::Boolean(false) = value(format!("Join{end}RunsThrough"))? else {
+                return None;
+            };
+            let PropertyValue::Integer(id) = value(format!("Join{end}WallElementId"))? else {
+                return None;
+            };
+            let other = places.get(&u32::try_from(*id).ok()?)?;
+            let turned = |(x, y): Point2| {
+                (
+                    placement.cos * x + placement.sin * y,
+                    placement.cos * y - placement.sin * x,
+                )
+            };
+            Some(WallPlace {
+                at: turned((other.at.0 - location[0], other.at.1 - location[1])),
+                along: turned(other.along),
+                half: other.half,
+            })
+        })
+        .collect()
+}
+
+/// What lies past each of `openings` that takes a whole end at which the wall stops at
+/// another: from the opening on, across the wall's thickness, over the opening's
+/// height. It takes the end where it reaches the line the shortest layer stops at, or
+/// the near face of a wall that this one meets squarely: past that face the layers
+/// only run into the other wall's own. A wall that goes on to the other's line keeps
+/// what the opening leaves of it.
+fn past_openings(
+    entity: &IfcEntity,
+    openings: &[OpeningPrism],
+    places: &HashMap<u32, WallPlace>,
+) -> Vec<Cutter> {
+    let IfcEntity::BuildingElement {
+        extrusion: Some(body),
+        ..
+    } = entity
+    else {
+        return Vec::new();
+    };
+    let Some((ring, holes)) = body.profile_override.as_ref().and_then(profile_rings) else {
+        return Vec::new();
+    };
+    if !holes.is_empty() || ring.len() > CORNERS_MAX || !runs_along_axes(&ring, SAME_LINE_FEET) {
+        return Vec::new();
+    }
+    let [x0, x1, y0, y1] = bounds(&ring);
+    let along = usize::from(y1 - y0 > x1 - x0);
+    let on = |p: &Point2, axis: usize| if axis == 0 { p.0 } else { p.1 };
+    let (ends, sides) = if along == 0 {
+        ([x0, x1], [y0, y1])
+    } else {
+        ([y0, y1], [x0, x1])
+    };
+    // Which of its two ends, the lower and the higher along it, stop at another wall.
+    let mut stops = [false; 2];
+    let mut faces = [f64::NEG_INFINITY, f64::INFINITY];
+    for other in stops_at(entity, places) {
+        let at = on(&other.at, along);
+        let end = usize::from((at - ends[1]).abs() < (at - ends[0]).abs());
+        stops[end] = true;
+        // A wall that ends on the other's line does so by itself, not layer by layer:
+        // Revit keeps what lies between that line and the opening.
+        let to_line = (at - ends[end]).abs() <= REACHES_FEET;
+        if on(&other.along, along).abs() <= SQUARE_COSINE && !to_line {
+            faces[end] = if end == 0 {
+                at + other.half
+            } else {
+                at - other.half
+            };
+        }
+    }
+    // Each layer runs between two of the lines along the wall. The square end is
+    // where the shortest stops.
+    let mut across: Vec<f64> = ring.iter().map(|p| on(p, 1 - along)).collect();
+    across.sort_by(f64::total_cmp);
+    across.dedup_by(|a, b| *a - *b <= SAME_LINE_FEET);
+    let mut square = faces;
+    for pair in across.windows(2) {
+        let middle = (pair[0] + pair[1]) / 2.0;
+        let [low, high] = (0..ring.len())
+            .map(|at| (&ring[at], &ring[(at + 1) % ring.len()]))
+            .filter(|(a, b)| (on(a, 1 - along) < middle) != (on(b, 1 - along) < middle))
+            .map(|(a, _)| on(a, along))
+            .fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], at| {
+                [low.min(at), high.max(at)]
+            });
+        square = [square[0].max(low), square[1].min(high)];
+    }
+    let mut out = Vec::new();
+    for [x, y, up] in openings.iter().filter_map(OpeningPrism::upright_box) {
+        let (run, width) = if along == 0 { (x, y) } else { (y, x) };
+        if width[0] > sides[0] + THROUGH_FEET || width[1] < sides[1] - THROUGH_FEET {
+            continue;
+        }
+        let beyond = |from: f64, to: f64| {
+            let side = [sides[0] - 1.0, sides[1] + 1.0];
+            if along == 0 {
+                [from, to, side[0], side[1]]
+            } else {
+                [side[0], side[1], from, to]
+            }
+        };
+        let mut push = |rect: Rect| {
+            let id = u32::try_from(out.len()).unwrap_or(u32::MAX);
+            out.push((id, rect, up[0], up[1]));
+        };
+        if stops[1]
+            && run[1] >= square[1] - REACHES_FEET
+            && run[0] < square[1]
+            && ends[1] - run[1] > SAME_LINE_FEET
+        {
+            push(beyond(run[1], ends[1] + 1.0));
+        }
+        if stops[0]
+            && run[0] <= square[0] + REACHES_FEET
+            && run[1] > square[0]
+            && run[0] - ends[0] > SAME_LINE_FEET
+        {
+            push(beyond(ends[0] - 1.0, run[0]));
+        }
+    }
+    if out.len() > COLUMNS_MAX {
+        out.clear();
+    }
+    out
 }
 
 /// The ElementId of `entity`, where it is a building element of `class`.
@@ -279,6 +555,52 @@ fn cut_wall(entity: &mut IfcEntity, named: &[u32], columns: &HashMap<u32, Column
     let IfcEntity::BuildingElement {
         location_feet: Some(location),
         rotation_radians,
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    let placement = Placement::new(Some(*location), *rotation_radians);
+    let mut cutters: Vec<Cutter> = named
+        .iter()
+        .filter_map(|id| {
+            let column = columns.get(id)?;
+            let (low, high) = (column.low - location[2], column.high - location[2]);
+            Some((*id, rect_in(&placement, column)?, low, high))
+        })
+        .collect();
+    cutters.sort_by_key(|cutter| cutter.0);
+    cutters.dedup_by_key(|cutter| cutter.0);
+    let cut_by = take_out(entity, &cutters)?;
+    let IfcEntity::BuildingElement {
+        property_set: Some(own),
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    own.properties.push(Property {
+        name: WALL_CUT_SOURCE_PROPERTY.into(),
+        value: PropertyValue::Text(WALL_CUT_AT_JOINED_COLUMNS.into()),
+    });
+    own.properties.push(Property {
+        name: "CutByElementIds".into(),
+        value: PropertyValue::Text(
+            cut_by
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(","),
+        ),
+    });
+    Some(())
+}
+
+/// Take `cutters` out of the wall `entity`, and return the numbers of those that took
+/// something. `None` where none does, or where the wall or what is left of it is not
+/// read.
+fn take_out(entity: &mut IfcEntity, cutters: &[Cutter]) -> Option<Vec<u32>> {
+    let IfcEntity::BuildingElement {
         extrusion: Some(body),
         solid_shape,
         representation_map_index: None,
@@ -291,17 +613,6 @@ fn cut_wall(entity: &mut IfcEntity, named: &[u32], columns: &HashMap<u32, Column
     if own.name != ELEMENT_RECORD_PROPERTY_SET {
         return None;
     }
-    let placement = Placement::new(Some(*location), *rotation_radians);
-    let mut cutters: Vec<(u32, Rect, f64, f64)> = named
-        .iter()
-        .filter_map(|id| {
-            let column = columns.get(id)?;
-            let (low, high) = (column.low - location[2], column.high - location[2]);
-            Some((*id, rect_in(&placement, column)?, low, high))
-        })
-        .collect();
-    cutters.sort_by_key(|cutter| cutter.0);
-    cutters.dedup_by_key(|cutter| cutter.0);
     let prisms = wall_prisms(body, solid_shape.as_ref())?;
     if prisms.iter().any(|prism| prism.ring.len() > CORNERS_MAX) {
         return None;
@@ -310,7 +621,7 @@ fn cut_wall(entity: &mut IfcEntity, named: &[u32], columns: &HashMap<u32, Column
     let mut parts: Vec<Prism> = Vec::new();
     let mut cut_by: Vec<u32> = Vec::new();
     for prism in &prisms {
-        let here: Vec<&(u32, Rect, f64, f64)> = cutters
+        let here: Vec<&Cutter> = cutters
             .iter()
             .filter(|(_, _, low, high)| {
                 high.min(prism.high) - low.max(prism.low) > LOWEST_STRETCH_FEET
@@ -419,21 +730,7 @@ fn cut_wall(entity: &mut IfcEntity, named: &[u32], columns: &HashMap<u32, Column
             *solid_shape = Some(SolidShape::Compound(items));
         }
     }
-    own.properties.push(Property {
-        name: WALL_CUT_SOURCE_PROPERTY.into(),
-        value: PropertyValue::Text(WALL_CUT_AT_JOINED_COLUMNS.into()),
-    });
-    own.properties.push(Property {
-        name: "CutByElementIds".into(),
-        value: PropertyValue::Text(
-            cut_by
-                .iter()
-                .map(u32::to_string)
-                .collect::<Vec<_>>()
-                .join(","),
-        ),
-    });
-    Some(())
+    Some(cut_by)
 }
 
 /// The smaller side of the box around `ring`, a wall's thickness where the ring

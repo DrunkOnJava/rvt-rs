@@ -212,6 +212,12 @@ timber (as built and at building permit) and the two small housing terrain
 files. Each of the eight large models has a shard of its own, and a shard
 fetches and caches only its own pair (about 180 to 200 MB for the largest).
 
+**The eight large models are two buildings, and not eight.** Most walls are in several
+of them: the 3,829 that Revit's exports have too are 1,183 different ElementIds
+([RE-556](../reports/element-framing/RE-556-wall-lines-and-corners.md) §6). So a figure
+over all eight counts most of an error, or of a gain, several times. Quote it by
+building, or once per element, and beside a project that the rule wasn't made on.
+
 The housing is a second project, a different design from the office, and the
 timber office is a structural variant of the concrete office (a further state
 of one project, as built and at building permit are). All of them are

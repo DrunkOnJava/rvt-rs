@@ -84,6 +84,10 @@ pub struct NativeWall {
     /// The wall the `JoinEndGStep.m_omittedTarget` of the curve's start and
     /// of its end names, `None` where it names none (RE-488).
     pub omitted: [Option<u64>; 2],
+    /// The walls whose bodies the same steps join at the curve's start and at its end
+    /// and count as strong: the first `m_weakIdx` of `m_geomJoined` (RE-556). One whose
+    /// id can't be read is `u64::MAX`.
+    pub strong: [Vec<u64>; 2],
     /// Whether the record holds a `JoinToRoofGStep`: a roof or floor joined
     /// to the wall's top or base (RE-488).
     pub roof_joined: bool,
@@ -1149,6 +1153,7 @@ pub fn native_walls_and_top_joins_into(
                 .collect();
             let mut exposed = [Vec::new(), Vec::new()];
             let mut omitted = [None, None];
+            let mut strong = [Vec::new(), Vec::new()];
             let mut stepped = [false, false];
             for step in graph
                 .objects
@@ -1176,6 +1181,16 @@ pub fn native_walls_and_top_joins_into(
                         .get("m_omittedTarget")
                         .and_then(|target| target.get("m_elemId"))
                         .and_then(identifier_u64);
+                    let count = step.get("m_weakIdx").and_then(Fv::as_u64);
+                    strong[slot] = step
+                        .get("m_geomJoined")
+                        .and_then(Fv::as_array)
+                        .into_iter()
+                        .flatten()
+                        .take(count.map_or(0, |count| usize::try_from(count).unwrap_or(usize::MAX)))
+                        .map(|wall| wall.get("m_elemId").and_then(identifier_u64))
+                        .map(|id| id.unwrap_or(u64::MAX))
+                        .collect();
                 }
             }
             let side_joins = graph
@@ -1232,6 +1247,7 @@ pub fn native_walls_and_top_joins_into(
                 faces: face_offsets(&planes, start, direction),
                 exposed,
                 omitted,
+                strong,
                 roof_joined: graph
                     .objects
                     .iter()

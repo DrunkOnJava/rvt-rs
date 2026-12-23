@@ -49,6 +49,9 @@
 //! an edge and make a convex piece together joined. The holes and openings of
 //! an element count as uncovered where one element alone is named.
 //!
+//! A wall whose outline changes with its height (RE-521) is covered where the
+//! floor covers what stands over its underside, whatever sticks out below.
+//!
 //! An element that only a cut pair names, and never the top join, cuts the
 //! top only where it reaches the wall's top: a Join Geometry cut takes the
 //! volume the two share, which is the wall's top only where the element rises
@@ -133,6 +136,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use super::wall_corner_bands::Bands;
 use super::{
     ELEMENT_RECORD_PROPERTY_SET, FLOOR_SHAPE_BODY_SOURCE, WALL_BASE_COVER_BODY_BASE_SOURCE,
     WALL_BASE_COVER_IN_PART_BODY_BASE_SOURCE, WALL_BASE_REFUSAL_PROPERTY,
@@ -618,6 +622,12 @@ fn steps(wall: &Wall, levels: &[(f64, Vec<&Cutter>)], neighbours: &[&Wall]) -> O
 /// The wall `entity` is, where it is one plain extrusion with a plan and no
 /// holes.
 fn build_wall(entity: &IfcEntity) -> Option<Wall> {
+    build_wall_of(entity, None)
+}
+
+/// [`build_wall`], with `outline`, in the frame of its body, for its plan where one is
+/// given.
+fn build_wall_of(entity: &IfcEntity, outline: Option<&[Point2]>) -> Option<Wall> {
     let IfcEntity::BuildingElement {
         ifc_type,
         extrusion: Some(body),
@@ -637,6 +647,13 @@ fn build_wall(entity: &IfcEntity) -> Option<Wall> {
         return None;
     }
     let placement = Placement::new(Some(*location), *rotation_radians);
+    let other = outline.map(|points| Extrusion {
+        profile_override: Some(ProfileDef::ArbitraryClosed {
+            points: points.to_vec(),
+        }),
+        ..body.clone()
+    });
+    let body = other.as_ref().unwrap_or(body);
     let (mut plan, holes) = plan_outline(Body::Extrusion(body), &placement)?;
     if !holes.is_empty() {
         return None;
@@ -805,9 +822,26 @@ fn level_underside(id: u32, roofs: &Roofs) -> bool {
     roofs.get(&id).is_none_or(|plate| *plate)
 }
 
+/// Whether `cutter` covers all of what stands over its underside of the wall
+/// `entity`, whose outline changes with its height as `bands` says (RE-521): over the
+/// top of a lower wall it makes a corner with, a wall has no layer that sticks out.
+fn covers_what_is_over(cutter: &Cutter, entity: &IfcEntity, bands: &Bands, top: f64) -> bool {
+    let mut outlines = bands.outlines_over(cutter.underside, top).peekable();
+    outlines.peek().is_some()
+        && outlines.all(|outline| {
+            build_wall_of(entity, Some(outline)).is_some_and(|over| covers(cutter, &over))
+        })
+}
+
 /// For each of `pending` (a wall's entity index and the ElementIds its top
-/// join and cut pairs name) that is cut: its index and how.
-fn decide(entities: &[IfcEntity], pending: &[Pending], plates: &Roofs) -> Vec<(usize, Cut)> {
+/// join and cut pairs name) that is cut: its index and how. `bands` holds the walls whose
+/// outline changes with their height, by index.
+fn decide(
+    entities: &[IfcEntity],
+    pending: &[Pending],
+    plates: &Roofs,
+    bands: &HashMap<usize, &Bands>,
+) -> Vec<(usize, Cut)> {
     let Gathered {
         pieces,
         voids,
@@ -857,7 +891,16 @@ fn decide(entities: &[IfcEntity], pending: &[Pending], plates: &Roofs) -> Vec<(u
             if pair_only.contains(&id) && cutter.top < wall.top - UNDERSIDE_TOLERANCE_FEET {
                 continue;
             }
-            if covers(cutter, &wall) {
+            let over = || {
+                let bands = bands.get(index)?;
+                Some(covers_what_is_over(
+                    cutter,
+                    entities.get(*index)?,
+                    bands,
+                    wall.top,
+                ))
+            };
+            if covers(cutter, &wall) || over() == Some(true) {
                 if lowest.is_none_or(|(held, _)| level < held) {
                     lowest = Some((level, id));
                 }
@@ -961,11 +1004,13 @@ pub(super) fn cut_wall_tops(
     pending: &[Pending],
     plates: &Roofs,
     sloped_roofs: &HashSet<u32>,
+    bands: &[(usize, Bands)],
 ) {
     if pending.is_empty() {
         return;
     }
-    let cuts = decide(entities, pending, plates);
+    let bands = bands.iter().map(|(index, bands)| (*index, bands)).collect();
+    let cuts = decide(entities, pending, plates, &bands);
     let cut: HashSet<usize> = cuts.iter().map(|(index, _)| *index).collect();
     let sloped: Vec<(usize, u32, SolidShape)> = pending
         .iter()
