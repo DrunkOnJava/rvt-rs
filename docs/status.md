@@ -1598,6 +1598,14 @@ placed so, all on the storey of Revit's own exports. Before, a ramp was on its B
 storey, and many of the others on none
 (`reports/element-framing/RE-553-storeys-of-elements-on-no-level.md`).
 
+**Nested parts (#2368, 2026-12-23).** `rvt-ifc --nested-parts` writes a family instance as the
+whole of the shared families nested in it, in an `IfcRelAggregates`. The outer instance's record
+lists the nested ones and theirs name it, and a link is taken where both agree. A part is then
+in the storey or the room through its whole, and an instance that draws nothing itself is
+written without a body. Snowdon Towers' chandelier 1612603 has its 16 pendants, and the node of
+a contributor's roof truss its 115 parts (both local only). It's off by default, since Revit's
+own export writes these elements unrelated.
+
 **RE-558 (2026-12-23)** cuts a door's or window's opening with the solid its family cuts, where
 that is no plain outline: a sill that steps up behind the frame, a splayed reveal. rvt-rs cut
 the solid's box, up to 38% too much. Revit's own exports cut the same solid on all 1,379
