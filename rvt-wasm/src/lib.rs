@@ -74,8 +74,8 @@ fn install_panic_hook() {
 /// coverage cannot satisfy the requested bar — the viewer uses this to
 /// surface honest confidence rather than over-claiming geometry.
 ///
-/// Doors and windows are drawn from the meshes Revit saved for them, as
-/// `rvt-ifc` does by default, on Revit 2023 to 2027 files.
+/// Every element that would be a bounding box is drawn from the mesh Revit
+/// saved for it, as `rvt-ifc` does by default, on Revit 2015 to 2027 files.
 #[wasm_bindgen(js_name = openRvtBytesWithDiagnosticsMode)]
 pub fn open_rvt_bytes_with_diagnostics_mode(bytes: &[u8], mode: &str) -> Result<JsValue, JsValue> {
     install_panic_hook();
@@ -270,7 +270,7 @@ fn export_with_control(
     let quality_mode = ExportQualityMode::parse(mode).map_err(err_str)?;
     let mut rf = RevitFile::open_bytes_with_limits(bytes.to_vec(), open_limits).map_err(err_str)?;
     // The build `rvt-ifc` runs ([`run_export_with_limits_and_control`]), with every boxed
-    // element drawn from its saved mesh (Revit 2023 to 2027 only) unless
+    // element drawn from its saved mesh (Revit 2015 to 2027) unless
     // `saved_meshes` is false.
     let options = ExportOptions::default()
         .with_mode(quality_mode)

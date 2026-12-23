@@ -48,20 +48,21 @@ pub enum ExportKind {
 #[non_exhaustive]
 pub enum SavedMeshChoice {
     /// Every element whose body would be its record's bounding box, on Revit
-    /// 2023 to 2027, the releases whose saved graphics are read
+    /// 2015 to 2027, the releases whose saved graphics are read
     /// ([`default_scope`]), and the walls that embed a curtain wall where
     /// Revit raised their base, on Revit 2024 to 2027, the releases whose wall
     /// records name what embeds in them (RE-340): `rvt-ifc` with no switch
     /// (#1191; doors and windows alone until then).
     #[default]
     Default,
-    /// Every element whose body would be its record's bounding box, on every
-    /// release, Revit 2015 to 2022 included (RE-342): `rvt-ifc --saved-meshes`.
+    /// Every element whose body would be its record's bounding box (RE-342):
+    /// `rvt-ifc --saved-meshes`. The same as [`Default`](Self::Default) since
+    /// that takes in Revit 2015 to 2022 too (#1158).
     All,
     /// None: every element keeps its record's box, and walls that embed a
     /// curtain wall their record's body (`rvt-ifc --no-saved-meshes`).
     Off,
-    /// Doors and windows only, on Revit 2023 to 2027, and the walls that embed a
+    /// Doors and windows only, on Revit 2015 to 2027, and the walls that embed a
     /// curtain wall as for [`Default`](Self::Default): what `Default` was until
     /// #1191, reading less of the file. No `rvt-ifc` switch selects it.
     DoorsAndWindows,
@@ -943,7 +944,7 @@ fn run_export_steps(
         let why = if matches!(options.saved_meshes, SavedMeshChoice::Off) {
             "saved_meshes_off"
         } else if rf.basic_file_info().is_ok() {
-            "release_outside_2023_to_2027"
+            "release_outside_2015_to_2027"
         } else {
             "release_not_read"
         };
