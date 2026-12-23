@@ -4,7 +4,7 @@
 **Issues:** #1839 (HWT-25's concrete frame CHL, a Revit 2027 save, counts only); follows RE-517 (a beam ends where its saved mesh does)
 **Reference exports:** Revit's own exports of `rst_basic` 2024 and Snowdon Towers Structural 2024 (local only, as in RE-517) and of the BIM4LCA housing and office in concrete and in timber, as built (CC BY-SA 4.0). CHL's stay with HWT-25
 **Scorer:** `tools/re/joined_meshes_vs_ifc.py` on `probes/examples/probe_joined_meshes.rs`
-**Status:** Positive. On CHL all 16 beams it was made for have Revit's ends now, and no beam or wall there is worse. No file here has an open mesh that's whole, so the rule rests on that one project.
+**Status:** Positive. On CHL all 16 beams it was made for have Revit's ends now, and no beam or wall there is worse. No file here has an open mesh that's whole, so the rule rests on that one project. The rule for sloping tubes (§4) isn't measured on it yet.
 
 ## 1. What was left of RE-517
 
@@ -58,7 +58,7 @@ The same run on CHL showed 194 rectangular steel tubes whose closed mesh covers 
 
 A beam whose mesh fills under 90 % of its rectangle is drawn from the mesh since #2273, but a sloping one only where every face is flat. A plumb cut across a curved face leaves a curve that each Revit release saves with other points, so a project's bodies would differ from save to save. A tube has rounded corners. All 194 are cut square to their line, though, and a square cut leaves only the corners the section already has. So a sloping beam is taken now where both its ends are cut square, too.
 
-No file here has such a beam. The braces above are cut plumb and stay. The probe prints the volume of each drawn body, and the scorer holds it to Revit's, since its ends and faces don't show a solid tube. TUBERESULT
+No file here has such a beam. The braces above are cut plumb and stay. The probe prints the volume of each drawn body, and the scorer holds it to Revit's, since its ends and faces don't show a solid tube. CHL hasn't been run with this second part yet.
 
 ## Reproduce
 

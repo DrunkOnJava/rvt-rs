@@ -1919,7 +1919,7 @@ before (`reports/element-framing/RE-519-steel-section-fillets.md`).
 **RE-581 (2026-12-23)** takes that mesh where it isn't closed, too, if it's the whole beam all the
 same: seen along the beam its faces cover 99% of the section at each end, and each side is there. A
 cut against a round column leaves slivers in it. On a concrete frame of HWT-25's, all 895 beams with a
-saved mesh have Revit's ends now, 16 of them by this. No file here has one, and the 14 braces of
+saved mesh have Revit's ends now, 18 of them by this. No file here has one, and the 14 braces of
 `rst_basic` whose open mesh is wrong stay as they are. A sloping hollow section that's cut square is
 drawn from its mesh, too, where it was a solid bar
 (`reports/element-framing/RE-581-open-beam-meshes.md`).
