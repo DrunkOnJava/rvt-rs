@@ -488,7 +488,13 @@ pub fn recover_partition_schema_mvp(
             &out.slabs,
             &out.products,
         ]);
-        let own = attach_instance_rooms(rf, &out.rooms, &mut out.products, unplaced);
+        let own = attach_instance_rooms(
+            rf,
+            &out.rooms,
+            &mut out.products,
+            unplaced,
+            &level_elevations,
+        );
         place_on_storeys(
             rf,
             revit_version,
@@ -992,7 +998,7 @@ pub fn recover_partition_schema_mvp(
     // --- Level parameters from the per-element association record (RE-172),
     // stairs' Base and Top Level from the same record and the Level named in
     // the element record's id lists where the field holds none (RE-174) ---
-    let (level_parameters, (level_names, level_elevations)) =
+    let (level_parameters, (level_names, named_elevations)) =
         crate::partition_level_parameters::level_parameters(rf, revit_version);
     if !level_names.is_empty() {
         let mut lists = [
@@ -1010,7 +1016,7 @@ pub fn recover_partition_schema_mvp(
                     element,
                     &level_parameters,
                     &level_names,
-                    &level_elevations,
+                    &named_elevations,
                 );
             }
         }
@@ -1332,7 +1338,13 @@ pub fn recover_partition_schema_mvp(
         &out.slabs,
         &out.products,
     ]);
-    let own = attach_instance_rooms(rf, &out.rooms, &mut out.products, unplaced);
+    let own = attach_instance_rooms(
+        rf,
+        &out.rooms,
+        &mut out.products,
+        unplaced,
+        &level_elevations,
+    );
     place_on_storeys(
         rf,
         revit_version,

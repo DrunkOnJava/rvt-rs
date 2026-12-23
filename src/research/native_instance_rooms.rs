@@ -321,33 +321,9 @@ impl RoomSolid {
         }
     }
 
-    /// Whether `point` is less than `near` feet over a floor laid on the room's Level: the first
-    /// face of the solid under it, where that isn't as low as the solid goes.
-    pub fn is_just_over_a_laid_floor(&self, point: [f64; 3], near: f64) -> bool {
-        let [x, y, z] = point;
-        let height_under = |[a, b, c]: &[[f64; 3]; 3]| {
-            let turn = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
-            if turn == 0.0 {
-                return None;
-            }
-            let u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / turn;
-            let v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / turn;
-            let w = 1.0 - u - v;
-            let height = u * a[2] + v * b[2] + w * c[2];
-            (u >= 0.0 && v >= 0.0 && w >= 0.0 && height <= z).then_some(height)
-        };
-        let floor = match &self.shape {
-            Shape::Mesh(triangles) => triangles
-                .iter()
-                .filter_map(height_under)
-                .fold(f64::MIN, f64::max),
-            Shape::Levels(faces) => faces
-                .iter()
-                .filter_map(|face| face.height_at(point).filter(|height| *height <= z))
-                .fold(f64::MIN, f64::max),
-            Shape::Prism(_) => return false,
-        };
-        z - floor < near && floor - self.low[2] > 1e-3
+    /// Whether it's no more than the room's outline up to its height, where its solid isn't read.
+    pub fn is_outline(&self) -> bool {
+        matches!(self.shape, Shape::Prism(_))
     }
 
     /// Whether the solid holds `point`. Of a mesh, a ray from it leaves the solid an odd
