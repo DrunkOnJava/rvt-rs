@@ -505,6 +505,7 @@ fn native_ends(
                 id,
                 joins::NativeEnds {
                     members: [first, second].map(|end| narrow(id, &wall.joins[end])),
+                    edited_profile: wall.edited_profile,
                     join_types: [wall.join_types[first], wall.join_types[second]],
                     omitted: [first, second]
                         .map(|end| Some(u32::try_from(wall.omitted[end]?).unwrap_or(u32::MAX))),

@@ -69,6 +69,9 @@ pub struct NativeWall {
     /// Whether the record's list of its joins (`VWallDriver.m_controlJoinsSet`) was read.
     /// Where it wasn't, [`Self::joins`] is empty at both ends too.
     pub joins_read: bool,
+    /// Whether its elevation profile was edited: the record builds it from an outline
+    /// (`ExtrusionGStep`), RE-563.
+    pub edited_profile: bool,
     /// The `m_wallJoinType` of the join at the curve's start and at its end:
     /// 0 a butt join, 1 a mitre (RE-322). `None` where no join lists that end
     /// or several do.
@@ -1232,6 +1235,10 @@ pub fn native_walls_and_top_joins_into(
                 cross_section: root.and_then(|fields| fields.get("m_wallCrossSection")?.as_i64()),
                 joins: [0, 1].map(|end| end_join(id, &controls, end)),
                 joins_read,
+                edited_profile: graph
+                    .objects
+                    .iter()
+                    .any(|object| object.class_name == "ExtrusionGStep"),
                 join_types: [0, 1].map(|end| end_join_type(id, &controls, end)),
                 shells: None,
                 faces: face_offsets(&planes, start, direction),

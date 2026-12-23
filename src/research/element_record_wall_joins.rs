@@ -528,7 +528,7 @@ pub fn butt_joins(
             // all 657 ends that both decide.
             let first = natives
                 .get(&wall.element_id)
-                .filter(|_| square && layered)
+                .filter(|ends| square && layered && !ends.edited_profile)
                 .and_then(|ends| listed_first(ends, slot, wall, other, &lines));
             let named = match (names(wall, other), names(other, wall)) {
                 (true, false) => Some(true),
@@ -563,9 +563,9 @@ pub fn butt_joins(
             // Only a join the native record lists, and whose step leaves no wall
             // out, is cleaned as RE-521 reads it: of the 10 other ends it would
             // move on the reference models it is right on none.
-            let read = natives
-                .get(&wall.element_id)
-                .is_some_and(|ends| ends.members[slot].is_some() && ends.omitted[slot].is_none());
+            let read = natives.get(&wall.element_id).is_some_and(|ends| {
+                !ends.edited_profile && ends.members[slot].is_some() && ends.omitted[slot].is_none()
+            });
             let mut layer_reach_feet = layer_reaches(wall, other, point, into, runs_through, !read);
             if let Some(reaches) = layer_reach_feet
                 .as_mut()
@@ -1448,6 +1448,10 @@ pub struct NativeEnds {
     /// no part in how the others end (RE-556, RE-562). Empty where no join lists that end,
     /// and `None` where several do.
     pub members: [Option<Vec<(u32, u32)>>; 2],
+    /// Whether the wall's elevation profile was edited. Its own ends at a corner aren't read
+    /// from its joins then: Revit leaves some of them plain that it would cut layer by layer
+    /// on another wall (RE-563).
+    pub edited_profile: bool,
     /// The join's `m_wallJoinType` at each end: 0 a butt join, 1 a mitre.
     pub join_types: [Option<i64>; 2],
     /// The wall the step of each end's join leaves out (`m_omittedTarget`, RE-488),
@@ -1562,7 +1566,10 @@ pub fn corner_joins(
         walls.iter().map(|wall| (wall.element_id, wall)).collect();
     let mut out = BTreeMap::new();
     for wall in walls {
-        let Some(ends) = native.get(&wall.element_id).filter(|e| !e.other_cutters) else {
+        let Some(ends) = native
+            .get(&wall.element_id)
+            .filter(|ends| !ends.other_cutters && !ends.edited_profile)
+        else {
             continue;
         };
         let cuts = [0, 1].map(|slot| corner_end(wall, slot, ends, &by_id));
@@ -1881,7 +1888,10 @@ pub fn left_out_ends(
         walls.iter().map(|wall| (wall.element_id, wall)).collect();
     let mut out = BTreeMap::new();
     for wall in walls {
-        let Some(ends) = native.get(&wall.element_id) else {
+        let Some(ends) = native
+            .get(&wall.element_id)
+            .filter(|ends| !ends.edited_profile)
+        else {
             continue;
         };
         if wall.layers.len() < 2 || wall.layers.len() > CORNER_LAYERS_MAX || wall.tapered {
