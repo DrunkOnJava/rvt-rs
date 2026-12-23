@@ -1103,7 +1103,8 @@ pub const IS_EXTERNAL_FIELD: &str = "m_is_external";
 /// Classes whose `IsExternal` Revit's exporter takes from their type's
 /// Function, so one whose Function is not read gets none: a value calculated
 /// without it would be a guess (fail closed). A window's type has no Function,
-/// and its host gives it one after this (RE-576).
+/// and its host gives it one after this (RE-576). A building pad's type has none
+/// either and a pad has no host, so it isn't here: it takes the last step (RE-582).
 pub(super) const IS_EXTERNAL_FUNCTION_CLASSES: &[&str] = &[
     "Wall",
     CURTAIN_WALL_CLASS,
@@ -1111,7 +1112,6 @@ pub(super) const IS_EXTERNAL_FUNCTION_CLASSES: &[&str] = &[
     "Door",
     "Window",
     "Floor",
-    "BuildingPad",
 ];
 
 /// Classes whose `IsExternal` is not established: on the BIM4LCA office

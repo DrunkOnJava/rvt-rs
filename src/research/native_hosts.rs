@@ -20,7 +20,14 @@ fn fields(class: &str) -> Option<&'static [&'static str]> {
         "FamilyInstance" => &["m_id", "m_hostId", "m_superInstanceId", "m_masterSymbolId"],
         "SketchPlane" => &["m_id", "m_geomRef", "m_elemId"],
         "Floor" => &["m_id", "m_floorAttributesId"],
-        "FamilySymbol" => &["m_id", "m_params", "m_paramId", "m_int"],
+        "FamilySymbol" => &[
+            "m_id",
+            "m_params",
+            "m_int",
+            "m_paramSet",
+            "m_paramId",
+            "m_value",
+        ],
         "FloorAttributes" => &["m_id", "m_paramSet", "m_paramId", "m_value"],
         _ => &["m_id"],
     })
@@ -97,9 +104,10 @@ pub fn instance_hosts(
     Ok(hosts)
 }
 
-/// The Function of the type of each of `elements`, doors' and floors' ElementIds, whose type
-/// says one: 0 for an interior one (RE-582). A door's type holds it in the slot of
-/// [`FUNCTION_PARAMETER`] in its `FamilyParams`, and a floor's in its set of integers.
+/// The Function of the type of each of `elements`, the ElementIds of doors and floors, whose type
+/// says one: 0 for an interior one (RE-582). A type holds it in its set of integers under
+/// [`FUNCTION_PARAMETER`], and a door's in its `FamilyParams` where the family has the parameter
+/// as one of its own. None measured has both.
 pub fn type_functions(
     rf: &mut RevitFile,
     elements: &BTreeSet<u64>,
