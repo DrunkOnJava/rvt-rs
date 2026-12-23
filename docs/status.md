@@ -1598,6 +1598,12 @@ placed so, all on the storey of Revit's own exports. Before, a ramp was on its B
 storey, and many of the others on none
 (`reports/element-framing/RE-553-storeys-of-elements-on-no-level.md`).
 
+**Shared meshes (2026-12-23).** A mesh that several elements have, as two bolts or chairs of one
+type that stand the same way do, is written once: in the IFC as an `IfcRepresentationMap` that
+each element's body maps, as Revit's own export does it, and in the GLB as one buffer they
+share. No body moves or changes. The BIM4LCA office goes from 123 to 77 MB as IFC and from 69
+to 35 MB as GLB.
+
 **Nested parts (#2368, 2026-12-23).** `rvt-ifc --nested-parts` writes a family instance as the
 whole of the shared families nested in it, in an `IfcRelAggregates`. The outer instance's record
 lists the nested ones and theirs name it, and a link is taken where both agree. A part is then

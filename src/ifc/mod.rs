@@ -111,6 +111,7 @@ mod opening_voids;
 pub mod pbr;
 mod ramp_flights;
 mod reinforcing_bars;
+mod repeated_meshes;
 pub mod revit_property_sets;
 pub mod revit_set_placement;
 pub mod saved_meshes;
