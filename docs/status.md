@@ -1618,6 +1618,14 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-573 (2026-12-23)** gives a building element proxy that's placed on another element that one's
+`IsExternal`, as Revit's exporter does where nothing on the element or its type says. In Revit's
+exports of three Autodesk samples by exporters 24.3.60 and 26.5 all 206 proxies placed on an external
+element are external, where rvt-rs had them as not. The 214 nested in another family, such as a
+window's trim, aren't, and stay so. Early exporters of Revit 2024 and 2025 have a defect that calls
+all but the first of a type not external (RE-269), and there rvt-rs writes the later ones' value
+(`reports/element-framing/RE-573-hosted-elements-are-external.md`).
+
 **RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
 join. Of the walls that stand at a height the first two make the mitre, through the point where their
 centrelines cross, and a later one stops flat against them. That's Revit's on all 80 mitred ends of
