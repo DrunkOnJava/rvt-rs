@@ -24,9 +24,9 @@ The wall is read at every depth at which the mesh or the plan of the drawn wall 
 - the first run starts there and the last one ends there, whichever of the two is longer. But where the layer goes further past the mesh than 1.5 times the wall's thickness (or 1 ft, if that's more), the mesh is cut there and keeps its end,
 - a slope that reaches the end of the mesh, such as a roof's, goes on along its own line.
 
-The runs over all heights make an outline, with holes, and that's extruded over the depth. Depths with one outline make one solid. At a mitre the end moves with depth, and the solid is a body of faces.
+The runs over all heights make an outline, with holes. It's read at a quarter and at three quarters of the way between two depths. Where both are the same it's extruded, and depths that go on from each other make one solid. Where they differ, at a mitre or under a roof that slopes across the wall, the solid is a body of faces between the two.
 
-A wall keeps the body it has where this takes nothing off it. So it does where the mesh and the plan have other faces, where a slope meets a mitre, and where an opening written in the wall takes more than the mesh has cut for it.
+A wall keeps the body it has where this takes nothing off it. So it does where the mesh and the plan have other faces, and where an opening written in the wall isn't where the mesh has a hole. OPENINGSFIT
 
 ## 3. What it says of walls that are right already
 

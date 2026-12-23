@@ -46,6 +46,10 @@ const WELD_FEET: f64 = 1e-6;
 const PAST_THICKNESSES: f64 = 1.5;
 const LEAST_PAST_FEET: f64 = 1.0;
 
+/// The most the openings written in a wall may take off its new body, as a share of what they
+/// take off the drawn one. An opening that is where the mesh has its hole takes a rim at most.
+const MOST_TAKEN_AGAIN: f64 = 0.5;
+
 /// The most depths a wall is read at, and the most edges its section may have at one of them.
 /// The most of a wall measured are 14 and 176.
 const MOST_DEPTHS: usize = 64;
@@ -724,8 +728,8 @@ impl Piece {
 /// The body of the wall of several layers at `index` with the cuts of its saved mesh
 /// `primitives` (see the module's documentation): none where that takes nothing off the drawn
 /// body less its openings, where the two can't be read together, or where an opening written
-/// in the wall takes more than the mesh has cut for it. `through_left_out` says that Revit's
-/// export of the file's release leaves out a floor that runs into the wall through its whole
+/// in the wall isn't where the mesh has a hole. `through_left_out` says that Revit's export
+/// of the file's release leaves out a floor that runs into the wall through its whole
 /// thickness and out of its end ([`cut_left_out`]).
 pub(super) fn read(
     model: &IfcModel,
@@ -818,10 +822,13 @@ pub(super) fn read(
         1 => solids.pop()?,
         _ => SolidShape::Compound(solids),
     };
+    // The openings written in the wall are cut out of this body as well. Each must be where the
+    // mesh has a hole for it, and may be a little larger, as it was in the drawn body.
     let made = wall.triangles(&body_mesh(Body::Solid(&solid))?)?;
-    let left = wall.less_openings(index, openings, &made)?;
-    (same_volume(volume_of(&made), volume) && same_volume(volume_of(&left), volume))
-        .then_some(solid)
+    let taken = volume_of(&made) - volume_of(&wall.less_openings(index, openings, &made)?);
+    let fits = same_volume(volume_of(&made) - taken, volume_of(&made))
+        || taken <= MOST_TAKEN_AGAIN * (volume_of(&whole) - held);
+    (same_volume(volume_of(&made), volume) && fits).then_some(solid)
 }
 
 /// Give each wall of `found`, an index into the entities and what [`read`] gave for it, that
