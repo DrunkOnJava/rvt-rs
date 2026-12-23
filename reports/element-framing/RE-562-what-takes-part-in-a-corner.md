@@ -66,6 +66,7 @@ Four different ends were right and aren't now: 148769 of `rac_advanced`, 1542256
 
 Of the 2,978 ends whose layers the rule staggers 66 are plain in Revit's body: the wall that runs through ends flat at the other's far face, or the one that stops ends flat at its near face. RE-521 found nine on Snowdon Towers and nothing that tells them apart. This is what's known now.
 
+- **It belongs to the wall, not the corner.** Of the walls whose two ends the rule staggers 779 are layered at both and 20 plain at both. One is mixed. The wall beside a plain one can be layered. Revit's export writes each layer as a solid of its own, so a plain wall is one whose layers were cut from its whole body.
 - **The same corner can be either.** Walls 1348462 to 1348464 of the BIM4LCA concrete office are plain at permit and layered as built. The two files have the same walls in the same joins there.
 - **How the wall was built differs.** At permit every one of their window cuts has `WallCutoutGStep.m_bIsTrueBoolean` false, and as built it's true. The step that cleans joins (`WallJoinTweakGStep`) lists fewer edges for each joined wall.
 - **It's a strong sign and not a rule.** Over both files 22 of 55 ends are plain on walls with such a cut, and 9 of 314 on the others. Walls 1348465, 1348535 and 1348538 have only such cuts, and their ends are layered.
