@@ -59,6 +59,7 @@
 //!
 //! ## Native records
 //!
+//! - [`native_appearance_assets`]: What a material is rendered in: its appearance asset's properties and textures (RE-570, #2469)
 //! - [`native_area_regions`]: An Area's region from Revit's own plan topology, with area-rule offsets and arcs (#1261, RE-333)
 //! - [`native_assemblies`]: Structural beam systems and trusses, and the beams each holds (RE-537, #1444)
 //! - [`native_column_joins`]: The wall a column is first joined to, and the side of it the column stands on (RE-202, #355)
@@ -129,6 +130,7 @@ pub mod evidence;
 pub mod geo_location;
 pub mod graph_value;
 pub mod identity;
+pub mod native_appearance_assets;
 pub mod native_area_regions;
 pub mod native_assemblies;
 pub mod native_column_joins;

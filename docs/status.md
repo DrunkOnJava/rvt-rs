@@ -734,6 +734,11 @@ projects have exactly Revit's materials (99.7 %), where 43,061 had
 (`reports/element-framing/RE-548-stair-and-railing-materials.md`,
 `reports/element-framing/RE-550-materials-of-each-solid.md`).
 
+**RE-570 (2026-12-23)** reads a material's appearance asset whole, and the textures in it: their
+image names, size, offset, turn and repeat. It's in `rvt::research::native_appearance_assets`
+and in no export, since Revit's own writes no textures and the images aren't in the file
+(`reports/element-framing/RE-570-material-textures.md`).
+
 **RE-59 (2026-09-23)** contains an element whose record names two Levels,
 its base and top constraint, in the base constraint: the higher of the two
 at or below the record's base, else the lower. That is the storey Revit's
