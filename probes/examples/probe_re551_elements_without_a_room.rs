@@ -17,7 +17,8 @@
 //! ElementIds it also has the box of what the element draws, and the rooms around its centre.
 //!
 //! With `--rooms` it writes a line for each room and MEP space whose solid isn't meshed: why,
-//! whether it's read by its floors and ceilings or why not, and whether its outline is. With
+//! whether it's read by its floors and ceilings with the widest gap closed for that, or why it
+//! isn't, and whether its outline is, where that's needed. With
 //! `--check` it asks both readings of each solid that has both about 1,000 points in its box,
 //! and counts where they differ.
 //!
@@ -377,6 +378,9 @@ fn print_unread_rooms(
                     Ok(_) => "read",
                     Err(why) => why.as_str(),
                 }),
+                "widest gap closed": levels
+                    .get(&u64::from(*id))
+                    .and_then(|read| read.as_ref().ok()?.gap_feet),
             })
         );
     }

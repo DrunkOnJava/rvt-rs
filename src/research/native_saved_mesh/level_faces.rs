@@ -96,13 +96,14 @@ fn joined(edges: &[Vec<Xyz>]) -> Option<(Vec<Xyz>, f64)> {
         .min_by(|a, b| a.1.total_cmp(&b.1))
 }
 
-/// The faces of the solid that `graph` draws which aren't upright, in model feet.
+/// The faces of the solid that `graph` draws which aren't upright, in model feet, and the widest
+/// gap that was closed between two of their edges.
 ///
 /// An error where one of them isn't a plane, or where its edges leave a gap over [`GAP_FEET`].
 pub(crate) fn level_faces<'a>(
     graph: &'a ObjectGraph,
     resolver: &dyn Fn(u64) -> Option<&'a ObjectGraph>,
-) -> Result<Vec<LevelFace>> {
+) -> Result<(Vec<LevelFace>, f64)> {
     let selection = crate::native_graphics_traversal::select_graphics_impl(
         graph, resolver, 3, false, false, false, false,
     );
@@ -110,7 +111,7 @@ pub(crate) fn level_faces<'a>(
         bail!("{}", first.message);
     }
     let mut faces = Vec::new();
-    let mut points = 0usize;
+    let (mut points, mut widest) = (0usize, 0.0f64);
     for selected in &selection.selected {
         let owner = match selected.source_owner_id {
             None => graph,
@@ -190,7 +191,8 @@ pub(crate) fn level_faces<'a>(
                     .map(|edge| edge.into_iter().map(placed).collect())
                     .collect();
                 let (ring, gap) = joined(&edges).context("a loop without edges")?;
-                ensure!(gap <= GAP_FEET, "a gap of {gap:.4} ft in a loop");
+                ensure!(gap <= GAP_FEET, "a gap of {gap:.6} ft in a loop");
+                widest = widest.max(gap);
                 points += ring.len();
                 ensure!(points <= POINT_BUDGET, "too many points");
                 read.loops
@@ -201,5 +203,5 @@ pub(crate) fn level_faces<'a>(
         }
     }
     ensure!(!faces.is_empty(), "no floor");
-    Ok(faces)
+    Ok((faces, widest))
 }

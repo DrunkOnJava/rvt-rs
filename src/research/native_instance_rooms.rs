@@ -233,6 +233,9 @@ pub struct RoomSolid {
     /// Whether it's only the room's outline, of one whose solid isn't even: a ceiling or a
     /// step may end the room before the outline's top or bottom does.
     pub uneven: bool,
+    /// The widest gap that was closed between two edges of a floor or a ceiling, feet, where
+    /// it's read by those.
+    pub gap_feet: Option<f64>,
     shape: Shape,
     low: [f64; 3],
     high: [f64; 3],
@@ -260,14 +263,15 @@ impl RoomSolid {
         Some(Self {
             id,
             uneven,
+            gap_feet: None,
             shape: Shape::Prism(outline),
             low: [low_x, low_y, bottom],
             high: [high_x, high_y, top],
         })
     }
 
-    /// The solid that has these floors and ceilings.
-    fn of_levels(id: u32, faces: Vec<LevelFace>) -> Self {
+    /// The solid that has these floors and ceilings, whose edges left a gap of `gap_feet`.
+    fn of_levels(id: u32, (faces, gap_feet): (Vec<LevelFace>, f64)) -> Self {
         let mut low = [f64::INFINITY; 3];
         let mut high = [f64::NEG_INFINITY; 3];
         for face in &faces {
@@ -282,6 +286,7 @@ impl RoomSolid {
         Self {
             id,
             uneven: false,
+            gap_feet: Some(gap_feet),
             shape: Shape::Levels(faces),
             low,
             high,
@@ -448,6 +453,7 @@ pub fn room_solids(rf: &mut RevitFile, rooms: &BTreeSet<u64>) -> anyhow::Result<
         Some(RoomSolid {
             id: u32::try_from(element.identity.element_id).ok()?,
             uneven: false,
+            gap_feet: None,
             shape: Shape::Mesh(triangles),
             low,
             high,
