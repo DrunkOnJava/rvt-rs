@@ -1580,6 +1580,13 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-572 (2026-12-23)** writes the opening a door or window makes in a second wall that it cuts.
+The step in that wall's record has a flag, `m_bCutSomething`, and where it's set Revit's export has
+the opening, whatever the heights of the two walls. rvt-rs refused those. On Snowdon Towers (local
+export) 779 of 1,078 walls have Revit's body, where 766 had, and over the BIM4LCA models' two
+buildings 1,011 of 1,183 different walls have it in every version they're in, where 1,008 had. No
+wall loses it (`reports/element-framing/RE-572-cuts-in-second-walls.md`).
+
 **RE-566, RE-567 and RE-568 (2026-12-23)** each remove one cause of wrong wall ends. Ten upright
 walls of the BIM4LCA housing were read as leaning, so they had no line and the joints that list
 them weren't read. At a T joint no layer outside a wall's own core enters the core of the wall it

@@ -34,6 +34,17 @@ Every step of a door or window in a wall it doesn't stand in, on four of the BIM
 - **The direction of the door's own wall** comes from the wall. Before, it was the longer side of the opening, which a deep solid gets wrong.
 - **A wall of one layer with nothing in it but such openings** is still drawn from its saved mesh on Revit 2023 to 2027. The mesh has every cut, also those that rvt-rs can't write, and then the openings are left out (`door_or_window_in_a_wall_drawn_from_its_mesh`).
 
+Walls with Revit's body, by box and by volume, on local exports:
+
+| | walls | before | now |
+|---|---:|---:|---:|
+| Snowdon Towers Architectural | 1,078 | 766 | 779 |
+| BIM4LCA housing, timber, as built | 367 | 313 | 316 |
+| BIM4LCA housing, timber, at permit | 355 | 315 | 318 |
+| the six other BIM4LCA models, `rac_advanced` 2026 and `rac_basic` 2024 | 3,300 | 2,940 | 2,940 |
+
+No wall loses it. Over the BIM4LCA models' two buildings 1,011 of 1,183 different walls have Revit's body in every version they're in, where 1,008 had. Nine more walls move closer to Revit's body without reaching it: something else is wrong with them as well.
+
 CUTRESULT
 
 ## 4. What is left
