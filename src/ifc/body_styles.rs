@@ -22,6 +22,10 @@ use super::wall_columns::wall_prisms;
 use crate::vector_math::{cross, dot, sub};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+/// How far a solid may reach past the face of the layer it's in, feet: layers' widths may be off
+/// the wall's by as much.
+const LAYER_FACE_FEET: f64 = LAYER_THICKNESS_TOLERANCE_FEET;
+
 /// How small a piece of a layer's plan is none, square feet.
 const SLIVER_SQUARE_FEET: f64 = 1e-6;
 
@@ -447,8 +451,10 @@ impl Layers {
             }
             return Some(found);
         };
-        let prisms = wall_prisms(extrusion, solid)?;
         let offset = |p: &Point2| p.0 * exterior[0] + p.1 * exterior[1];
+        let Some(prisms) = wall_prisms(extrusion, solid) else {
+            return self.solids_across(extrusion, solid?, exterior);
+        };
         let offsets = || prisms.iter().flat_map(|prism| &prism.ring).map(offset);
         let inside = offsets().fold(f64::INFINITY, f64::min);
         let outside = offsets().fold(f64::NEG_INFINITY, f64::max);
@@ -483,5 +489,59 @@ impl Layers {
             .map(|prism| area(&prism.ring) * (prism.high - prism.low))
             .sum();
         ((volume - whole).abs() <= SAME_VOLUME * whole).then_some(found)
+    }
+
+    /// [`Self::solids`] for a wall whose body is solids that each lie within one layer: those
+    /// that are extruded across it, or are bodies of faces, as where its saved mesh cuts it.
+    fn solids_across(
+        &self,
+        extrusion: &Extrusion,
+        solid: &SolidShape,
+        exterior: [f64; 2],
+    ) -> Option<Vec<(Option<usize>, SolidShape)>> {
+        let SolidShape::Compound(items) = solid else {
+            return None;
+        };
+        // The wall's two faces, also where a whole layer is cut away.
+        let ring = wall_prisms(extrusion, None)?.pop()?.ring;
+        let offset = |x: f64, y: f64| x * exterior[0] + y * exterior[1];
+        let outside = ring
+            .iter()
+            .map(|p| offset(p.0, p.1))
+            .fold(f64::NEG_INFINITY, f64::max);
+        let across = |item: &SolidShape| -> Option<[f64; 2]> {
+            match item {
+                SolidShape::PlacedExtrusion {
+                    origin_feet: [x, y, _],
+                    axis: [ax, ay, _],
+                    depth_feet,
+                    ..
+                } if (offset(*ax, *ay).abs() - 1.0).abs() < 1e-6 => {
+                    let from = offset(*x, *y);
+                    let to = from + depth_feet * offset(*ax, *ay);
+                    Some([from.min(to), from.max(to)])
+                }
+                SolidShape::FacetedBrep { vertices_feet, .. } => {
+                    let offsets = || vertices_feet.iter().map(|&[x, y, _]| offset(x, y));
+                    Some([
+                        offsets().fold(f64::INFINITY, f64::min),
+                        offsets().fold(f64::NEG_INFINITY, f64::max),
+                    ])
+                }
+                _ => None,
+            }
+        };
+        let mut found = Vec::with_capacity(items.len());
+        for item in items {
+            let [from, to] = across(item)?;
+            let mut face = outside;
+            let within = self.layers.iter().find(|(width, _)| {
+                let (outer, inner) = (face, face - width);
+                face = inner;
+                from >= inner - LAYER_FACE_FEET && to <= outer + LAYER_FACE_FEET
+            });
+            found.push((within?.1, item.clone()));
+        }
+        Some(found)
     }
 }

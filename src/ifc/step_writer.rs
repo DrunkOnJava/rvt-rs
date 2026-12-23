@@ -1795,6 +1795,10 @@ impl StepWriter<'_> {
         geom_ctx: usize,
         surface_styles: &[Option<usize>],
     ) -> usize {
+        let kinds: std::collections::BTreeSet<&'static str> =
+            solids.iter().map(|(_, solid)| solid_kind(solid)).collect();
+        // Every one is a swept solid or a brep, which have a type in common.
+        let rep_type = shared_representation_type(&kinds).unwrap_or("SolidModel");
         let mut items = Vec::with_capacity(solids.len());
         for (material, solid) in solids {
             let style = material.and_then(|material| *surface_styles.get(material)?);
@@ -1808,7 +1812,7 @@ impl StepWriter<'_> {
         self.emit_entity(
             body,
             format!(
-                "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','SweptSolid',({}))",
+                "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','{rep_type}',({}))",
                 items.join(",")
             ),
         );
