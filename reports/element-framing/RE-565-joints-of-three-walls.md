@@ -15,7 +15,7 @@ RE-521 reads a corner of two layered walls. With a third wall at the joint rvt-r
 A wall's record lists the walls of a joint in the order Revit joined them. Of those that stand at one height:
 
 - **The first two end as if they were alone.** Square to each other, they end layer by layer, and the first runs through (RE-521). Where one continues the other, both end at the joint.
-- **Every later one stops flat,** all its layers alike, at the face of the earlier ones across it. Those can be two walls in line, one on each side, with different faces. Then each layer stops at the one on its side: 1391852 of the timber housing stops at 0.563 ft with two layers and at 0.376 ft with three. That's right on 11 of the 12 such ends that nothing else cuts. On the other, 837987 of Snowdon Towers, one layer is on the wrong side.
+- **Every later one stops flat,** all its layers alike, at the face of the earlier ones across it. Those can be two walls in line, one on each side, with different faces. Then each layer stops at the one on its side: 1391852 of the timber housing stops at 0.563 ft with two layers and at 0.376 ft with three. That's right on eight of the nine different ends of this kind that nothing else cuts. On the ninth, 837987 of Snowdon Towers, the middle layer goes with the other side.
 
 The walls' lines needn't end at one point. A wall's faces are where its own line has them, and the layers of the first two are counted from there.
 
