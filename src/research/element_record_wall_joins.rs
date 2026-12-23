@@ -1205,15 +1205,12 @@ pub fn layer_reaches(
         .filter(|_| !alike);
     let passed: Vec<usize> = if let Some((our_shells, their_shells)) = shells {
         let mut order = Vec::with_capacity(ours.len() + theirs.len());
-        for (a, b) in our_shells.into_iter().zip(their_shells) {
-            corner_order(
-                &our_functions,
-                &their_functions,
-                a,
-                b,
-                runs_through,
-                &mut order,
-            );
+        for (at, (a, b)) in our_shells.into_iter().zip(their_shells).enumerate() {
+            let place = CornerPlace {
+                ours_first: runs_through,
+                outside: at == 0,
+            };
+            corner_order(&our_functions, &their_functions, a, b, place, &mut order);
         }
         let mut before = 0;
         let mut passed = vec![0; ours.len()];
@@ -1338,6 +1335,15 @@ enum CornerLayer {
     Theirs,
 }
 
+/// Which layers of a corner [`corner_order`] puts in order.
+#[derive(Debug, Clone, Copy)]
+struct CornerPlace {
+    /// Whether the wall whose end is read runs through.
+    ours_first: bool,
+    /// Whether they're the ones outside the walls' cores, on the outside of the corner.
+    outside: bool,
+}
+
 /// The order in which the layers of one shell or core of two walls, `a` and `b`,
 /// come from the outside of their corner in, added to `order` (RE-521).
 ///
@@ -1346,13 +1352,14 @@ enum CornerLayer {
 /// one wall has more of joins the outermost pair. In a pair, the layer of the
 /// wall that runs through comes first. What lies outside the pair and what lies
 /// inside it are ordered the same way, each on its own. Where nothing pairs up,
-/// the wall with the stronger function there comes first.
+/// the wall with the stronger function there comes first, and outside the cores the one
+/// with the weaker: the softer finish is the outermost (RE-562).
 fn corner_order(
     ours: &[u32],
     theirs: &[u32],
     a: std::ops::Range<usize>,
     b: std::ops::Range<usize>,
-    ours_first: bool,
+    place: CornerPlace,
     order: &mut Vec<CornerLayer>,
 ) {
     let shared = ours[a.clone()]
@@ -1362,10 +1369,13 @@ fn corner_order(
         .copied();
     let Some(function) = shared else {
         let strongest = |functions: &[u32]| functions.iter().min().copied();
-        let (our_best, their_best) = (strongest(&ours[a.clone()]), strongest(&theirs[b.clone()]));
+        let own_first = match (strongest(&ours[a.clone()]), strongest(&theirs[b.clone()])) {
+            (Some(own), Some(other)) => (own < other) != place.outside,
+            (_, other) => other.is_none(),
+        };
         let own = a.map(CornerLayer::Ours);
         let other = b.map(|_| CornerLayer::Theirs);
-        if their_best.is_none() || our_best.is_some_and(|best| Some(best) < their_best) {
+        if own_first {
             order.extend(own);
             order.extend(other);
         } else {
@@ -1394,7 +1404,7 @@ fn corner_order(
         theirs,
         a.start..run_a.start,
         b.start..run_b.start,
-        ours_first,
+        place,
         order,
     );
     let pairs = run_a.len().min(run_b.len());
@@ -1406,7 +1416,7 @@ fn corner_order(
     for pair in 0..pairs {
         let own = share(&run_a, pair).map(CornerLayer::Ours);
         let other = share(&run_b, pair).map(|_| CornerLayer::Theirs);
-        if ours_first {
+        if place.ours_first {
             order.extend(own);
             order.extend(other);
         } else {
@@ -1419,7 +1429,7 @@ fn corner_order(
         theirs,
         run_a.end..a.end,
         run_b.end..b.end,
-        ours_first,
+        place,
         order,
     );
 }
@@ -1434,11 +1444,10 @@ pub const LAYER_JOIN_HEIGHT_EPS_FEET: f64 = 1e-3;
 pub struct NativeEnds {
     /// The walls in the join at the wall's start and at its end, in the order
     /// the record lists them, the wall included, each with the end it joins
-    /// by (0 its start, 1 its end, 2 or 3 its middle). Empty where no join lists
-    /// that end, and `None` where several do.
+    /// by (0 its start, 1 its end, 2 or 3 its middle), without the curtain walls, which have
+    /// no part in how the others end (RE-556, RE-562). Empty where no join lists that end,
+    /// and `None` where several do.
     pub members: [Option<Vec<(u32, u32)>>; 2],
-    /// The same lists without the curtain walls they name, for [`left_out_ends`] (RE-556).
-    pub basic_members: [Option<Vec<(u32, u32)>>; 2],
     /// The join's `m_wallJoinType` at each end: 0 a butt join, 1 a mitre.
     pub join_types: [Option<i64>; 2],
     /// The wall the step of each end's join leaves out (`m_omittedTarget`, RE-488),
@@ -1957,7 +1966,7 @@ fn left_out_end(
     if ends.join_types[slot] != Some(0) || (omitted.is_none() && ends.strong[slot].is_empty()) {
         return None;
     }
-    let listed = ends.basic_members[slot].as_ref()?;
+    let listed = ends.members[slot].as_ref()?;
     let own = listed.iter().position(|(id, _)| *id == wall.element_id)?;
     let length = (wall.end[0] - wall.start[0]).hypot(wall.end[1] - wall.start[1]);
     if !(length.is_finite() && length > 1e-9) {

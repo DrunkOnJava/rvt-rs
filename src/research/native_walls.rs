@@ -1318,10 +1318,6 @@ pub fn native_walls_and_top_joins_into(
         .map(|(id, (mut wall, type_id))| {
             for join in wall.joins.iter_mut().flatten() {
                 join.retain(|(member, _)| !lines.contains(member));
-                // The wall alone is no join.
-                if join.iter().all(|(member, _)| *member == id) {
-                    join.clear();
-                }
             }
             wall.shells = type_id.and_then(|type_id| types.get(&type_id).copied());
             wall.type_id = type_id;

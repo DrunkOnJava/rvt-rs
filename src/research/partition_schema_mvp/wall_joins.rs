@@ -477,16 +477,23 @@ fn native_ends(
         .filter(|wall| wall.class == CURTAIN_WALL_CLASS)
         .filter_map(|wall| wall.id)
         .collect();
-    let narrow = |join: &Option<Vec<(u64, u32)>>, all: bool| -> Option<Vec<(u32, u32)>> {
-        join.as_ref()?
+    // The join of wall `own`, without curtain walls. Where only the wall itself is left it's
+    // no join.
+    let narrow = |own: u32, join: &Option<Vec<(u64, u32)>>| -> Option<Vec<(u32, u32)>> {
+        let mut members = join
+            .as_ref()?
             .iter()
             .map(|&(id, end)| Some((u32::try_from(id).ok()?, end)))
-            .filter(|member| all || member.is_none_or(|(id, _)| !curtain.contains(&id)))
+            .filter(|member| member.is_none_or(|(id, _)| !curtain.contains(&id)))
             .map(|member| {
                 let (id, end) = member?;
                 Some((id, by_axis_end(id, end)?))
             })
-            .collect()
+            .collect::<Option<Vec<_>>>()?;
+        if members.iter().all(|(id, _)| *id == own) {
+            members.clear();
+        }
+        Some(members)
     };
     native
         .iter()
@@ -497,8 +504,7 @@ fn native_ends(
             Some((
                 id,
                 joins::NativeEnds {
-                    members: [first, second].map(|end| narrow(&wall.joins[end], true)),
-                    basic_members: [first, second].map(|end| narrow(&wall.joins[end], false)),
+                    members: [first, second].map(|end| narrow(id, &wall.joins[end])),
                     join_types: [wall.join_types[first], wall.join_types[second]],
                     omitted: [first, second]
                         .map(|end| Some(u32::try_from(wall.omitted[end]?).unwrap_or(u32::MAX))),
