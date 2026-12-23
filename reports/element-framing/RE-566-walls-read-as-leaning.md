@@ -4,13 +4,13 @@
 **Issues:** #1194, #408 (walls); follows RE-54 (the flip and the cross-section word), RE-126 (its bytes) and RE-565 (joints of three walls or more)
 **Artefacts:** the BIM4LCA housing and office, which are two buildings in four versions each, Snowdon Towers Architectural (2024), and Autodesk's `rac_advanced` (2026) and `rac_basic` (2024). Autodesk's samples, Snowdon Towers and Revit's exports of them are local only
 **Probe:** `probes/examples/probe_re566_walls_without_a_line.rs`
-**Status:** Positive. NOLINESTATUS
+**Status:** Positive. All ten have a centreline now and Revit's body, and with the walls that meet them ten more different walls are Revit's as a whole. None is lost
 
 ## 1. Walls without a centreline
 
 rvt-rs draws a wall from its centreline, its type's layers and its orientation: whether it stands upright, leans or tapers, and whether its exterior is on the other side. A wall that leans is left at its record box. RE-565 found joints on BIM4LCA's timber housing that it couldn't read, since they list an ordinary wall without a centreline. The probe says what each such wall lacks.
 
-On the timber housing four walls have none, 1881695, 1881697, 1881698 and 2188775, and on the concrete one as built six: 2177954, 2178008, 2178056, 2178510, 2178511 and 2178512. They lack nothing. Each is read as a wall that leans, and Revit's bodies stand upright.
+On the timber housing four walls have none, 1881695, 1881697, 1881698 and 2188775, and on the concrete one as built six: 2177954, 2178008, 2178056, 2178510, 2178511 and 2178512. They lack nothing. Each is read as a wall that leans, and Revit's bodies of them stand upright.
 
 ## 2. Two places that look alike
 
@@ -29,7 +29,18 @@ So the native record decides now, and the element data's reading is for a wall w
 
 ## 3. Against Revit's bodies
 
-NOLINETABLE
+Walls that are Revit's as a whole, by box (0.002 ft) and volume (0.1%), before and after this change alone:
+
+| file | walls | before | now |
+|---|---:|---:|---:|
+| BIM4LCA housing, concrete, as built | 369 | 337 | 341 |
+| the same, at permit | 345 | 324 | 324 |
+| BIM4LCA housing, timber, as built | 367 | 309 | 311 |
+| the same, at permit | 355 | 309 | 313 |
+| Snowdon Towers, 2024 (local only) | 1,078 | 745 | 745 |
+| `rac_advanced`, 2026 (local only) | 146 | 96 | 96 |
+
+Drawn from their centrelines all ten have Revit's body. Eight had it before too, from their record boxes, since nothing cuts their ends at an angle or in steps. Most of the gain is in the walls that meet them, whose joints can be read now: nine ends end as Revit's do that didn't, and none ends worse. The other files have no such wall.
 
 ## 4. What is left without a centreline
 
