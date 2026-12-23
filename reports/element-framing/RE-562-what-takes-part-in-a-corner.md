@@ -71,7 +71,7 @@ No wall stops being Revit's as a whole. Each wall counted once, 263 of the housi
 
 Four different ends were right and aren't now: 148769 of `rac_advanced`, 1542256 and 1566551 of the housing, and 1491862 of the timber office. Each was read before by something else and is read by the corner rule now. At all four Revit leaves the corner plain, and the wall goes on above or below the other one.
 
-Of the walls that were wrong as a whole and still are, 31 get nearer to Revit's volume and 27 further. Nine of those are on `rac_advanced`. The six of them that were looked at differ by the notch that Revit 2026's export cuts where a finish passes the other wall's, which rvt-rs doesn't draw (RE-559). The other 18 weren't gone through one by one.
+Of the walls that were wrong as a whole and still are, 31 get nearer to Revit's volume and 27 further, 21 of them by more than 0.1%. On 19 of the 21 one end is now nearer to Revit's in its layers, or Revit's exactly, and neither is worse. What's left is something else that was wrong before, and the wrong end had partly hidden it. The housing's 1538935 is the largest: its corner is Revit's now, while in Revit's export its top 0.97 ft is cut away too. 1566551 is one of the four ends above, and at Snowdon's 735573 neither end moves.
 
 ## 6. What is left: plain corners
 
