@@ -1570,6 +1570,7 @@ pub(super) fn attach_wall_layers(
         attach_native_tee_reaches(walls, &native);
         attach_wall_corner_reaches(walls, &layers, &native);
         attach_wall_lengths(walls, &native, &located_lines);
+        attach_layer_heights(walls, &native);
     }
 }
 

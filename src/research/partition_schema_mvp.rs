@@ -62,6 +62,7 @@ mod stair_bodies;
 mod stairs;
 mod types;
 mod wall_joins;
+mod wall_layer_heights;
 mod walls;
 
 use assemblies::*;
@@ -87,6 +88,7 @@ pub use stair_bodies::*;
 use stairs::*;
 pub use types::*;
 pub use wall_joins::*;
+use wall_layer_heights::*;
 pub use walls::*;
 
 /// Bundle of partition-derived MVP `DecodedElement`s.

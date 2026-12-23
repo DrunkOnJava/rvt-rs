@@ -699,6 +699,14 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
     ),
     (
         "LayerJoinHeightSource",
+        "wall_layer_extensions",
+        Sourced {
+            all: &["native_wall"],
+            any: &[],
+        },
+    ),
+    (
+        "LayerJoinHeightSource",
         "wall_end_at_opening",
         Sourced {
             all: &["native_wall"],

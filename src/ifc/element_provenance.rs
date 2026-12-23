@@ -1107,11 +1107,12 @@ fn property_readers(name: &str, value: &str) -> &'static [&'static str] {
             super::saved_meshes::SAVED_MESH_BODY_SOURCE => &["saved_graphics"],
             _ => &[],
         },
-        // RE-521: a corner's layers are ordered by the two walls' own records.
+        // RE-521: a corner's layers are ordered by the two walls' own records. RE-564: how
+        // far each goes past the wall is in its record too.
         ec::WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY => match value {
-            ec::WALL_LAYER_JOIN_HEIGHT_SOURCE | ec::WALL_LAYER_JOIN_END_AT_OPENING => {
-                &["native_wall"]
-            }
+            ec::WALL_LAYER_JOIN_HEIGHT_SOURCE
+            | ec::WALL_LAYER_HEIGHT_SOURCE
+            | ec::WALL_LAYER_JOIN_END_AT_OPENING => &["native_wall"],
             _ => &[],
         },
         // RE-522: the columns a wall gives way to are named in its own record.

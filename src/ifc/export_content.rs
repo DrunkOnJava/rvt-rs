@@ -7234,17 +7234,22 @@ pub const WALL_CENTRELINE_BODY_SOURCE: &str = "partition_wall_centreline";
 pub const WALL_TAPERED_BODY_SOURCE: &str = "partition_wall_tapered_section";
 
 /// `BodySource` of a wall drawn from its centreline whose layers end where
-/// its layered butt joins put them (RE-71).
+/// its layered butt joins put them (RE-71), or aren't all as high (RE-564).
 pub const WALL_LAYER_JOIN_BODY_SOURCE: &str = "partition_wall_centreline_layer_joins";
 
 /// Property of a wall whose layers interlock with another's at a corner over only
-/// a part of its height ([`WALL_LAYER_JOIN_HEIGHT_SOURCE`], RE-521): its body is
+/// a part of its height ([`WALL_LAYER_JOIN_HEIGHT_SOURCE`], RE-521), or aren't all as high
+/// ([`WALL_LAYER_HEIGHT_SOURCE`], RE-564): its body is
 /// pieces standing on each other, and its `extrusion` is still the whole prism.
 pub const WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY: &str = "LayerJoinHeightSource";
 
 /// [`WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY`]: the height the wall shares with
 /// the wall it meets.
 pub const WALL_LAYER_JOIN_HEIGHT_SOURCE: &str = "wall_corner_shared_height";
+
+/// [`WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY`]: how far each layer goes below or above the
+/// wall, or stops short of it, as the wall and its type say (RE-564).
+pub const WALL_LAYER_HEIGHT_SOURCE: &str = "wall_layer_extensions";
 
 /// [`WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY`]: all but the height of an opening that
 /// takes the wall's whole end, where Revit's export has no layer beyond it (RE-521).
@@ -7533,12 +7538,16 @@ fn tapered_wall_solid(
 /// band per layer across the wall. An end no layered join decides keeps
 /// `body`'s end for every layer.
 ///
+/// It holds the wall's `layers`, which are next to each other: all of them but where some are
+/// not as high as the wall (RE-564).
+///
 /// `None` when the layers do not add up to the body's thickness, the
 /// exterior is not across the line, or a layer would have no length.
 fn layered_wall_profile(
     body: &WallCentrelineBody,
     axis: &crate::partition_schema_mvp::WallAxis,
     ends: &crate::partition_schema_mvp::WallLayerEnds,
+    layers: std::ops::Range<usize>,
 ) -> Option<Vec<(f64, f64)>> {
     let [sx, sy] = axis.start;
     let length = (axis.end[0] - sx).hypot(axis.end[1] - sy);
@@ -7564,6 +7573,11 @@ fn layered_wall_profile(
     let mut top = total / 2.0;
     let mut bands = Vec::with_capacity(ends.widths.len());
     for (index, width) in ends.widths.iter().enumerate() {
+        let upper = top;
+        top -= width;
+        if !layers.contains(&index) {
+            continue;
+        }
         // Each layer ends along both of its edges, square or slanted (RE-74).
         let low = start.as_ref().map_or([middle - run / 2.0; 2], |reach| {
             [-reach[index][0], -reach[index][1]]
@@ -7576,8 +7590,7 @@ fn layered_wall_profile(
         {
             return None;
         }
-        bands.push((low, high, top, top - width));
-        top -= width;
+        bands.push((low, high, upper, top));
     }
     // Along the exterior face to the end, down the end's steps, back along
     // the interior face and up the start's steps.
@@ -8174,7 +8187,9 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
                 || (body.depth_feet - depth).abs() > 1e-9
         });
     let wall_profile = match (wall_centreline, wall_axis, layer_ends.as_ref()) {
-        (Some(body), Some(axis), Some(ends)) => layered_wall_profile(&body, &axis, ends),
+        (Some(body), Some(axis), Some(ends)) => {
+            layered_wall_profile(&body, &axis, ends, 0..ends.widths.len())
+        }
         _ => None,
     };
     // The plans of those pieces, in the body's frame, which is the box's where the two
@@ -8186,7 +8201,11 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
             .map(|band| {
                 Some(wall_corner_bands::Band {
                     top_feet: band.top_feet,
-                    outline: layered_wall_profile(&body, &axis, &band.ends)?,
+                    outlines: wall_corner_bands::runs(&band.present)
+                        .into_iter()
+                        .map(|layers| layered_wall_profile(&body, &axis, &band.ends, layers))
+                        .collect::<Option<_>>()?,
+                    whole: band.present.iter().all(|there| *there),
                 })
             })
             .collect::<Option<Vec<_>>>()
