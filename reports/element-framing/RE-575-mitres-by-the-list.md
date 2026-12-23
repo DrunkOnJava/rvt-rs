@@ -1,0 +1,48 @@
+# RE-575: the first two walls of the join's list make the mitre
+
+**Date:** 2026-12-23
+**Issues:** #1194 (wall bodies against Revit's); follows RE-322 (the order a join lists its walls in, and the mitre), RE-556 (mitres of layered walls) and RE-565 (where three walls or more meet)
+**Artefacts:** the BIM4LCA housing in timber, as built and at permit, and in concrete as built (Revit 2024, CC BY-SA 4.0), each against Revit's own IFC4 export
+**Probe and scorer:** `probes/examples/probe_re521_layer_corners.rs`, `tools/re/wall_layer_corners_vs_ifc.py`
+**Status:** Positive, on one building: the housing is the only project here whose layered walls meet at mitres. MITRESTATUS
+
+## 1. What was read
+
+RE-322 and RE-556 read a mitre (`m_wallJoinType` 1) where exactly one other wall's line ends at the same point as this one's, and both are as high. Of the three files' 80 mitred ends of layered walls that left out those where
+
+- the two lines end beside the corner. On four corners of the timber housing's lower storey both stop 45 mm past the point where they cross;
+- one of the two walls is higher than the other;
+- a third layered wall meets them there;
+- a wall of the list has no line in the file, or something else than a wall cuts this one.
+
+## 2. The list decides here too
+
+At each height, of the walls that stand there, the first two in the join's list make the mitre. A later one runs into them and stops. That's RE-565's rule for a butt join.
+
+| the end, by the walls that stand at its height | ends | in Revit's body |
+|---|---:|---|
+| one of the first two in the list | 76 | on the mitre's line, 76. On 7 something else cuts the wall too at some of the heights read |
+| after them | 4 | flat at the near face of the one of the two it runs into, 4 |
+
+- **The mitre's line** goes through the point where the two centrelines cross, whether or not they end there. So each layer ends as far from that point, along the wall, as it lies to the side of the centreline.
+- **Its height:** on 1424143, 0.54 ft higher than its partner, the mitre goes on to the top. No other wall here is higher than its partner. rvt-rs reads a wall that stands up to 0.6 ft above or below it.
+- **What else cuts the wall** doesn't change its mitre. A floor cuts 1346757.
+- **Walls of one layer** follow the same list. The 31 mitred ends of such walls in the housing (27 in concrete and 4 in timber) keep the end they had, and 30 of them are on walls with Revit's body.
+
+## 3. What rvt-rs does now
+
+`element_record_wall_joins::mitred_end` reads the end between each two heights at which a wall of the list starts or ends, and takes it where it's the same at all of them. It leaves the end alone where one of the first two isn't square to the wall, has other layers, or has no line in the file, and for walls of one layer where the lines don't end at one point.
+
+MITRERESULT
+
+## 4. What is left
+
+- **Walls whose top steps under a floor** (RE-320) have no layered ends yet, so 1346777's mitre isn't drawn.
+- **Mitres of walls with different layers.** The housing has none among the first two.
+
+## Reproduce
+
+```bash
+cargo run --profile ci -p rvt-probes --example probe_re521_layer_corners -- MODEL.rvt > corners.jsonl
+python3 tools/re/wall_layer_corners_vs_ifc.py corners.jsonl revit.ifc rvt-rs.ifc
+```

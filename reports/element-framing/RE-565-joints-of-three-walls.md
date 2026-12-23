@@ -92,7 +92,7 @@ No wall stops being Revit's as a whole. Of BIM4LCA's 1,183 different walls 956 a
 - **Plain ends** (RE-562, section 6). Revit leaves some walls plain at both ends, whatever they meet, and nothing found tells which. At a joint of three walls that's so too. Three ends were right before and aren't now, 148769 of `rac_advanced` and 3484876 and 1493966 of the concrete office, and 1566551 of the timber housing was right over most of its height. Revit has all four plain.
 
 - **Another angle:** a joint where a wall comes in at any other angle than a right one or straight on is left alone, and so is a later wall where two earlier ones on the same side of it have different faces.
-- **A third wall at a mitred corner** isn't read. At the two such ends at hand, 1391674 and 1399323 of the timber housing, it stops flat at the face across it.
+- **A third wall at a mitred corner** isn't read. At the two such ends at hand, 1391674 and 1399323 of the timber housing, it stops flat at the face across it. (Read since RE-575.)
 - **Walls without a centreline.** 14 ends on the timber housing and 20 on Snowdon Towers list a wall that rvt-rs had none for. Such a joint wasn't read at all. The housing's have one now (RE-566). Snowdon Towers' are curved, lean, or have no line in the data that's read.
 
 ## Reproduce

@@ -285,9 +285,9 @@ pub enum IfcEntity {
     },
     /// The opening an element cuts in the wall at `host` (an index into
     /// `IfcModel::entities`) besides the one a door or window fills: a
-    /// rectangular wall opening's, a fire hose cabinet's, a door's in a
+    /// rectangular wall opening's, a fire hose cabinet's, a door's or window's in a
     /// second wall and a curtain wall's, voiding the wall with no filling
-    /// element, as Revit's export writes it (RE-321, #1165). `tag` is the
+    /// element, as Revit's export writes it (RE-321, #1165, RE-572). `tag` is the
     /// cutting element's ElementId and `name` the wall's. Placed as a
     /// [`IfcEntity::WallProfileOpening`] is: `outline_feet` in the wall's
     /// vertical plane, extruded `thickness_feet` centred on the plane
@@ -299,8 +299,9 @@ pub enum IfcEntity {
     /// name of the entity at `reference_from`; `recess` says it does not pass
     /// through the wall; `quantities` says its `Qto_OpeningElementBaseQuantities`
     /// holds `Width` too. `Height` and `Depth` are written on every one whose
-    /// wall has its `Qto_WallBaseQuantities.Width`: no opening of a measured
-    /// export lacks a `Depth` Revit writes. With base quantities off neither
+    /// wall has its `Qto_WallBaseQuantities.Width`, but on one cut from a solid
+    /// (RE-572): no other opening of a measured export lacks a `Depth` Revit
+    /// writes. With base quantities off neither
     /// the wall nor the opening has a quantity set, as in Revit's export
     /// (#1947). One with no outline is not written: its wall is drawn from its
     /// saved mesh, which has the cut (RE-554).

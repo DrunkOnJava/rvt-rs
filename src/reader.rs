@@ -1360,7 +1360,8 @@ impl RevitFile {
     }
 
     /// Keep the walls that hold curtain walls alone and lack the opening of one of
-    /// them, by ElementId (RE-554).
+    /// them (RE-554), and those that only doors and windows of other walls cut
+    /// (RE-572), by ElementId.
     pub(crate) fn remember_walls_with_cuts_left_out(&mut self, walls: BTreeSet<u32>) {
         self.walls_with_cuts_left_out = Some(Arc::new(walls));
     }
