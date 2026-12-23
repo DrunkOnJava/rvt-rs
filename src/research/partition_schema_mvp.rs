@@ -945,9 +945,16 @@ pub fn recover_partition_schema_mvp(
     // out, as Revit leaves them out (RE-312, #1262) ---
     without_bodiless_family_spaces(rf, &mut out.products);
     rf.report_recovery_section(56, RECOVERY_SECTIONS);
-    // --- Empty curtain panels are left out, as Revit leaves them out (#309) ---
-    out.products
-        .retain(|product| !is_empty_curtain_panel(product));
+    // --- Empty curtain panels are left out, as Revit leaves them out (#309, RE-580) ---
+    if out
+        .products
+        .iter()
+        .any(|product| product.class == "CurtainWallPanel")
+    {
+        let empty_types = rf.memoised_empty_panel_types();
+        out.products
+            .retain(|product| !is_empty_curtain_panel(product, &empty_types));
+    }
     rf.report_recovery_section(57, RECOVERY_SECTIONS);
     // --- Curtain panels that are the host panel of another curtain wall's
     // grid are left out, as Revit leaves them out (#1975) ---

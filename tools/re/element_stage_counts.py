@@ -13,7 +13,8 @@ For the file and for each stream the steps must add up:
     placed_instances = without_volume + with_volume
     with_volume = superseded + nested_components + selected
     selected = in_non_primary_design_option + not_in_export_phase
-               + nested_in_door_or_window + category_not_exported + handed_to_export
+               + nested_in_door_or_window + category_not_exported + empty_curtain_panel
+               + handed_to_export
 
 and the streams' counts must sum to the file's. Beside them:
 
@@ -65,6 +66,7 @@ STEPS = [
             "not_in_export_phase",
             "nested_in_door_or_window",
             "category_not_exported",
+            "empty_curtain_panel",
             "handed_to_export",
         ],
     ),
@@ -94,6 +96,7 @@ EMPTY_STAGES = {
     "not_in_export_phase",
     "nested_in_door_or_window",
     "category_not_exported",
+    "empty_curtain_panel",
     "id_already_held",
     "below_min_confidence",
     "class_not_exported",
@@ -215,6 +218,7 @@ def main(argv):
         "not_in_export_phase",
         "nested_in_door_or_window",
         "category_not_exported",
+        "empty_curtain_panel",
         "handed_to_export",
     ]:
         print(f"  {field}: {total.get(field, 0)}")

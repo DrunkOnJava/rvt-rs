@@ -21,7 +21,8 @@
 //!
 //! A curtain panel's or mullion's symbol is a system family's, `SysPanelFamSym` or
 //! `SysMullionFamSym`, with the same members (RE-578). The one that draws it is a copy made
-//! for its size, so its type is the master symbol.
+//! for its size, so its type is the master symbol. A panel type whose `m_empty` is set fills
+//! its grid cell with nothing (RE-580, [`empty_panel_types`]).
 //!
 //! [`original_symbols`] reads the symbol that draws each instance, by which Revit's export
 //! splits a type into its type objects (RE-545).
@@ -49,6 +50,39 @@ pub struct InstanceType {
     pub type_name: String,
     /// The family's name: `Family.m_name` of the family the master symbol names.
     pub family_name: String,
+    /// Whether it's an empty curtain panel's type ([`empty_panel_types`]).
+    pub empty: bool,
+}
+
+/// Whether `graph` is the record of an empty curtain panel type (RE-580).
+fn is_empty_panel_type(graph: &ObjectGraph) -> bool {
+    graph.objects.first().is_some_and(|root| {
+        root.class_name == "SysPanelFamSym"
+            && root.fields.get("m_empty").and_then(Fv::as_bool) == Some(true)
+    })
+}
+
+/// What [`empty_panel_types`] reads of a panel type's record.
+const EMPTY_PANEL_FIELDS: &[&str] = &["m_id", "m_empty"];
+
+/// The curtain panel types that fill a grid cell with nothing: each `SysPanelFamSym` whose
+/// `m_empty` is set, by ElementId (RE-580). In English they're the types of the family
+/// "Empty System Panel". Errs where the native record path does not read the file's release.
+pub fn empty_panel_types(rf: &mut RevitFile) -> anyhow::Result<BTreeSet<u32>> {
+    let options = native_document::Options {
+        selected_classes: BTreeSet::from(["SysPanelFamSym".to_string()]),
+        graph_fields: Some(|class| (class == "SysPanelFamSym").then_some(EMPTY_PANEL_FIELDS)),
+        releases: native_document::NATIVE_RELEASES,
+        ..native_document::Options::default()
+    };
+    let mut empty = BTreeSet::new();
+    native_document::extract_graphs(rf, &options, |record| {
+        if record.graph.as_ref().is_some_and(is_empty_panel_type) {
+            empty.extend(u32::try_from(record.identity.element_id));
+        }
+        Ok(())
+    })?;
+    Ok(empty)
 }
 
 /// The non-empty string `field` of the first object of `class` in `graph`.
@@ -109,6 +143,7 @@ pub fn instance_types(
     let mut masters: BTreeMap<u64, u64> = BTreeMap::new();
     let mut symbol_masters: BTreeMap<u64, u64> = BTreeMap::new();
     let mut curtain_symbols: BTreeSet<u64> = BTreeSet::new();
+    let mut empty_symbols: BTreeSet<u64> = BTreeSet::new();
     let mut symbol_names: BTreeMap<u64, String> = BTreeMap::new();
     let mut symbol_families: BTreeMap<u64, u64> = BTreeMap::new();
     let mut family_names: BTreeMap<u64, String> = BTreeMap::new();
@@ -131,6 +166,9 @@ pub fn instance_types(
             Some(class) if class == "FamilySymbol" || CURTAIN_SYMBOL_CLASSES.contains(&class) => {
                 if class != "FamilySymbol" {
                     curtain_symbols.insert(id);
+                }
+                if is_empty_panel_type(graph) {
+                    empty_symbols.insert(id);
                 }
                 if let Some(master) = root_id(graph, "m_masterId") {
                     symbol_masters.insert(id, master);
@@ -190,6 +228,7 @@ pub fn instance_types(
                     type_id,
                     type_name,
                     family_name,
+                    empty: empty_symbols.contains(master),
                 },
             ))
         })
