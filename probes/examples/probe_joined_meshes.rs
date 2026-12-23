@@ -16,7 +16,7 @@
 //!
 //!   joined <id> type=<IFCWALL|..> parts=<n> source=<BodySource|-> status=<status|none> why=<kind|->
 //!     loopless=<n> empty_trim=<n> closed=<fine|coarse|no|-> volume=<ft3|-> z=<lo>,<hi>|-
-//!     hull=<x,y;..>|- body_z=<lo>,<hi>|- body=<x,y;..>|- layers=<n> pieces=<n>
+//!     hull=<x,y;..>|- body_z=<lo>,<hi>|- body=<x,y;..>|- body_volume=<ft3|-> layers=<n> pieces=<n>
 //!     ends=<a>,<b>|- sides=<s>|- section=<same|other|-> cut=<square|other|->
 //!
 //! The last four are for a beam that's drawn along its line where no mesh is read, held to that
@@ -26,7 +26,8 @@
 //!
 //! `layers` counts the layers of the element's material layer set, 0 where it has none, and `pieces`
 //! the separate surfaces of the saved mesh. `parts` counts the exported entities with the element's Tag; `body` is the plan hull of them all
-//! and `hull` that of the saved mesh. `closed` is `fine` where, the triangles wound as their saved
+//! and `hull` that of the saved mesh. `body_volume` is what the exported body encloses, `-` where it
+//! doesn't close: a hollow section drawn solid has its ends and faces right. `closed` is `fine` where, the triangles wound as their saved
 //! normals point and their points welded at 1e-6 ft as the export's own quantities weld them, as many
 //! run along every edge one way as the other, and `coarse` where they do welded at 1e-3 ft. `why` is
 //! the mesh's first diagnostic, its digits masked. Then counts:
@@ -412,7 +413,7 @@ fn main() -> anyhow::Result<()> {
                 },
             );
         println!(
-            "joined {id} type={} parts={} source={} status={} why={} loopless={loopless} empty_trim={} closed={closed} volume={} z={} hull={} body_z={} body={} layers={} pieces={} {reading}",
+            "joined {id} type={} parts={} source={} status={} why={} loopless={loopless} empty_trim={} closed={closed} volume={} z={} hull={} body_z={} body={} body_volume={} layers={} pieces={} {reading}",
             one.ifc_type,
             one.parts,
             if one.source.is_empty() {
@@ -430,6 +431,8 @@ fn main() -> anyhow::Result<()> {
             outline(&points),
             span(&one.points),
             outline(&one.points),
+            enclosed(&one.points, &one.triangles, COARSE_FEET)
+                .map_or_else(|| "-".to_string(), |v| format!("{v:.6}")),
             one.layers,
             pieces(&points, &triangles),
         );

@@ -12,6 +12,8 @@ It prints, for each class and for each way the saved mesh closes, how many of th
 their ends, faces and heights where Revit has them, from the mesh and from the body; then how far
 apart in plan the mesh and the body are (within 0.001 ft, within 5 cm, over 5 cm) and, in each band,
 which of the two is Revit's; and how many of the closed meshes hold Revit's volume (1 in 10,000).
+For each way a body is drawn it says how its volume compares with Revit's, which is how a hollow
+section drawn solid shows: its ends, faces and heights are all right.
 For a beam drawn along its line it says what its mesh lacks to be the whole beam (RE-581), which
 decides where the mesh isn't closed fine, and the least share of its section or a side that a mesh
 closed fine covers: that one is whole, so it says how the measure does on whole beams.
@@ -37,6 +39,7 @@ from mesh_bodies_vs_ifc import meshes, volume  # noqa: E402
 EXACT = 0.001
 NEAR = 0.05 / 0.3048
 SAME_VOLUME = 1e-4
+SAME_BODY = 0.01
 WHOLE = 0.99  # `WHOLE` of src/ifc/mesh_beam_ends.rs
 
 
@@ -129,6 +132,14 @@ def lacks(row):
     return ", ".join(missing) or f"nothing, {'cut square' if row['cut'] == 'square' else 'another cut'}"
 
 
+def held_volume(ours, revits):
+    """How a body's volume compares with Revit's."""
+    ratio = ours / revits
+    if abs(ratio - 1) <= SAME_BODY:
+        return "Revit's, within 1%"
+    return "over 1.5 times Revit's" if ratio > 1.5 else "under two thirds of Revit's" if ratio < 2 / 3 else "nearer than that"
+
+
 def word(distance):
     return "Revit's" if distance <= EXACT else "near" if distance <= NEAR else "off"
 
@@ -149,6 +160,7 @@ def main():
     kinds = collections.defaultdict(collections.Counter)
     volumes = collections.defaultdict(collections.Counter)
     held_back = collections.defaultdict(collections.Counter)
+    bodies = collections.defaultdict(collections.Counter)
     whole = collections.Counter()
     covers = collections.defaultdict(list)
     listed = []
@@ -175,8 +187,11 @@ def main():
             far[name] = apart(xy, own_z, corners, z, d)
             for what, distance in zip(("ends", "faces", "heights"), far[name]):
                 counts[head][f"{name}: {what} {word(distance)}"] += 1
+        revits = volume(triangles)
+        if row.get("body_volume", "-") != "-" and revits > 0:
+            bodies[(row["type"], row["source"])][held_volume(float(row["body_volume"]), revits)] += 1
         if row["closed"] in ("fine", "coarse"):
-            ours, revits = float(row["volume"]), volume(triangles)
+            ours = float(row["volume"])
             same = revits > 0 and abs(ours - revits) <= SAME_VOLUME * revits
             volumes[head]["Revit's volume" if same else "another volume"] += 1
         if len(far) < 2:
@@ -238,6 +253,8 @@ def main():
     for (kind, closed, source), reasons in sorted(held_back.items()):
         for reason, n in reasons.most_common():
             print(f"joined meshes: {kind}, closed {closed}, body {source}, mesh ends are Revit's and body ends aren't: {reason}: {n}")
+    for (kind, source), held in sorted(bodies.items()):
+        print(f"joined meshes: {kind} drawn from {source}, its volume against Revit's: " + "; ".join(f"{w} {n}" for w, n in held.most_common()))
     for (kind, closed, lack, where), n in sorted(whole.items()):
         print(f"joined meshes: {kind}, closed {closed}, to be the whole beam the mesh lacks {lack}; {where}: {n}")
     for kind, shares in sorted(covers.items()):

@@ -47,9 +47,10 @@ const SAME_FEET: f64 = 1e-3;
 const ALONG_COSINE: f64 = 1e-3;
 
 /// The share of the beam's section, and of each of its sides, that the faces of an
-/// open mesh must cover for it to be the whole beam. Of 1,138 beams with a closed mesh
-/// of the drawn section's size 1,115 cover that much, a rolled section with chords for
-/// its rounded corners included, and the others are steel sections drawn as a rectangle.
+/// open mesh must cover for it to be the whole beam. Of the beams measured whose mesh
+/// closes and has the drawn section's width and height, 1,138, all but 23 cover that much,
+/// a rolled section with chords for its rounded corners included. The 23 are steel
+/// sections drawn as a rectangle.
 /// The braces of `rst_basic` whose open mesh is wrong cover 13% (RE-581).
 const WHOLE: f64 = 0.99;
 
@@ -331,6 +332,13 @@ pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamM
     // drawn from its mesh only where that cannot be.
     (pair.direction[2].abs() <= 1e-6 || square || all_faces_flat(primitives))
         .then_some(BeamMesh::Other)
+}
+
+/// Whether the saved mesh `primitives` of `entity`, a beam drawn along its line, is cut
+/// flat and square to that line at both ends. Every release then saves the same corners
+/// for it, whatever its faces are.
+pub(super) fn cut_square(entity: &IfcEntity, primitives: &[Primitive]) -> bool {
+    Compared::of(entity, primitives).is_some_and(|pair| pair.square())
 }
 
 /// What a beam's saved mesh shows beside the beam drawn along its line: what decides
