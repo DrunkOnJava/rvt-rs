@@ -1184,12 +1184,12 @@ pub const WALL_TOP_JOIN_RECORD_REVIT_VERSIONS: &[u32] =
     &[2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023];
 
 /// Releases whose walls' `LoadBearing` is written from the Structural box and
-/// usage of their native record (RE-429): the box is set on walls of Revit
-/// 2024 files alone among the models Measure holds, so the rule's true is
-/// measured there, and the walls of the 2018 to 2023 and 2025 to 2027 models it
-/// holds are false in Revit's exports with the box unset. The 2015 to 2023
-/// records are not read for it.
-pub const WALL_LOAD_BEARING_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
+/// usage of their native record (RE-429, RE-582): of the 47 walls of `rac_basic`
+/// the 2015 and 2018 saves have the box set on the 11 that are load bearing in
+/// Revit's export of its 2024 save, and on no other.
+pub const WALL_LOAD_BEARING_REVIT_VERSIONS: &[u32] = &[
+    2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
+];
 
 /// Field set on a wall whose native record holds no `JoinToRoofGStep`,
 /// `CutPairGStep` or `WallCutoutGStep`

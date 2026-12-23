@@ -410,8 +410,10 @@ pub(super) fn attach_structural_load_bearing<'a>(
 }
 
 /// Give each door and floor of `groups` with no [`TYPE_FUNCTION_FIELD`] its type's Function from
-/// the type's own native record ([`crate::native_hosts::type_functions`], RE-582), on Revit 2015 to
-/// 2023. A wall's comes with its own type record ([`attach_wall_type_functions`]).
+/// the type's own native record, and each such floor the `LoadBearing` its Structural box gives
+/// ([`attach_structural_load_bearing`]) from its own ([`crate::native_hosts::type_functions`],
+/// RE-582), on Revit 2015 to 2023. A wall's come with its own record and its type's
+/// ([`attach_wall_type_functions`], [`attach_wall_load_bearing`]).
 pub(super) fn attach_type_functions_32(rf: &mut RevitFile, groups: [&mut Vec<DecodedElement>; 2]) {
     let without = |element: &DecodedElement| {
         matches!(element.class.as_str(), "Door" | "Floor")
@@ -426,16 +428,20 @@ pub(super) fn attach_type_functions_32(rf: &mut RevitFile, groups: [&mut Vec<Dec
         .filter(|element| without(element))
         .filter_map(|element| element.id.map(u64::from))
         .collect();
-    let Ok(functions) = crate::native_hosts::type_functions(rf, &ids) else {
+    let Ok(read) = crate::native_hosts::type_functions(rf, &ids) else {
         return;
     };
     for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
-        let function = element
-            .id
-            .filter(|_| without(element))
-            .and_then(|id| functions.get(&u64::from(id)))
-            .and_then(|&function| u32::try_from(function).ok());
-        if let Some(value) = function {
+        let Some(id) = element.id.map(u64::from).filter(|_| without(element)) else {
+            continue;
+        };
+        if let Some(&structural) = read.structural.get(&id) {
+            element
+                .fields
+                .push((LOAD_BEARING_FIELD.into(), InstanceField::Bool(structural)));
+        }
+        let function = read.functions.get(&id);
+        if let Some(value) = function.and_then(|&function| u32::try_from(function).ok()) {
             element.fields.push((
                 TYPE_FUNCTION_FIELD.into(),
                 InstanceField::Integer {
