@@ -13,7 +13,8 @@
 //!    "closed": <every edge has its reverse once>, "pieces": <volumes that share no corner>,
 //!    "faces": <count>, "sloped": <faces neither upright nor level>,
 //!    "ends": [<area of the level faces at the lowest height>, <at the highest>],
-//!    "vertical": [[<net area>, <first loop's area or null>], ...]}, ...], "z": [<low>, <high>]}
+//!    "vertical": [[<net area>, <first loop's area or null>, <its normal's x>, <y>,
+//!    <how far it lies along its normal>], ...]}, ...], "z": [<low>, <high>]}
 //!
 //! Usage:
 //!   cargo run --profile ci -p rvt-probes --example probe_re569_wall_solids -- MODEL.rvt
@@ -96,7 +97,9 @@ fn solid(faces: &[&Primitive]) -> serde_json::Value {
             normals.all(|z| (low..=high).contains(&z))
         };
         if up(0.0, 1e-6) {
-            vertical.push(json!([area, face.first_loop_area]));
+            let [x, y, _] = face.normals.first().copied().unwrap_or_default();
+            let at = face.vertices.first().map_or(0.0, |p| p[0] * x + p[1] * y);
+            vertical.push(json!([area, face.first_loop_area, x, y, at]));
         } else if up(1.0 - 1e-6, 2.0) {
             level.push((face.vertices.first().map_or(0.0, |p| p[2]), area));
         } else {

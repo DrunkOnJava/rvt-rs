@@ -71,13 +71,13 @@ def main():
         state = "partly read" if wall["partial"] else "whole"
         kinds[(several, state, "full set" if "NetSideArea" in theirs else "volume only")] += 1
         faces = [solid["vertical"] for solid in solids if solid["vertical"]]
-        first = [[loop for _, loop in solid if loop is not None] for solid in faces]
+        first = [[face[1] for face in solid if face[1] is not None] for solid in faces]
         ours = {
             "NetVolume": sum(abs(solid["volume"]) for solid in solids) * FOOT**3,
-            "NetSideArea": sum(max(net for net, _ in solid) for solid in faces) * FOOT**2,
+            "NetSideArea": sum(max(face[0] for face in solid) for solid in faces) * FOOT**2,
             "GrossSideArea": sum(max(loops, default=0.0) for loops in first) * FOOT**2,
         }
-        single = max((net for solid in faces for net, _ in solid), default=0.0) * FOOT**2
+        single = max((face[0] for solid in faces for face in solid), default=0.0) * FOOT**2
         for name, value in ours.items():
             if name not in theirs:
                 continue
