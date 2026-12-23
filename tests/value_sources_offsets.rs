@@ -391,7 +391,6 @@ const MIN_READERS: &[(&str, &[&str])] = &[
         &[
             "selected_frame",
             "bounded_line",
-            "native_wall_line",
             "saved_graphics",
             "sketch_lines",
             "type_section",

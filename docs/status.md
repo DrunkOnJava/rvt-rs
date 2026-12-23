@@ -1555,11 +1555,18 @@ wall whose data copies disagree has its line from its own record, where it was a
 On four projects these rules weren't made on (local exports) 219 of 335 walls have Revit's
 body, 65 %, where 204 had. On the BIM4LCA models it's 2,966 of 3,829; those are two
 buildings, and of their 1,183 different walls 811 are right in every version they're in, 69 %,
-where 624 were. No wall that had it loses it. At a T joint two
-boards on one side still both stop at the other wall's face, where Revit runs the inner one
-further. Corners of three layered walls whose step leaves none out are left, and so are
-openings that aren't boxes
+where 624 were. No wall that had it loses it. Corners of three layered walls whose step leaves
+none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
+
+**RE-559 (2026-12-22)** ends each layer at a T joint where Revit does when both walls have
+two of one function outside their cores: the inner of two boards passes the other wall's
+outer one. On `rac_advanced` (local export) 113 of 114 such ends are right in every layer,
+where 50 were, and 26 more are on BIM4LCA's timber office. Few whole walls change: 75 of
+146 there are Revit's, where 71 were. An end that the wall's own record joins to nothing is
+no longer cut back by an older join list. Revit 2026's export also cuts a notch where such a
+layer passes the other wall's finish, and Revit 2024's mostly doesn't, so rvt-rs draws none
+(`reports/element-framing/RE-559-t-joint-layers.md`).
 
 **RE-554 (2026-12-22)** writes the opening of every curtain wall embedded in a wall, as
 long as in Revit's export. It reaches as far as the curtain wall's own line, or as its
