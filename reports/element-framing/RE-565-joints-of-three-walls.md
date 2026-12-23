@@ -4,7 +4,7 @@
 **Issues:** #1194, #408 (walls); follows RE-521 (corners of two layered walls), RE-556 (joins that leave a wall out, and ends by height) and RE-322 (joints of walls of one layer)
 **Artefacts:** eleven files of five projects: Autodesk's `rac_advanced` (2026) and `rac_basic` (2024), Snowdon Towers Architectural (2024), and the BIM4LCA housing and office, which are two buildings in four versions each. Revit's exports of Autodesk's samples and Snowdon Towers are local only
 **Probe:** `probes/examples/probe_re521_layer_corners.rs`. **Scorer:** `tools/re/wall_layer_corners_vs_ifc.py`
-**Status:** Positive. THREESTATUS
+**Status:** Positive. Of 627 wall ends at such joints on ten files 476 are Revit's in every layer, where 282 were. 107 more different walls are Revit's as a whole, and none is lost
 
 ## 1. What was missing
 
@@ -52,7 +52,20 @@ A wall whose top is stepped under a floor is drawn in pieces, and those are now 
 
 The rule was read off the timber housing's joints. So the other files are the check, Snowdon Towers and the office above all. "Cut" is right at some heights and shorter at the others, where something else cuts the wall too.
 
-THREETABLE
+| file | ends read | the rule right | cut | wrong | exported right, before | now |
+|---|---:|---:|---:|---:|---:|---:|
+| `rac_advanced`, 2026 (local only) | 2 | 0 | 0 | 2 | 1 | 0 |
+| Snowdon Towers, 2024 (local only) | 53 | 49 | 2 | 2 | 34 | 50 |
+| BIM4LCA housing, concrete, as built | 51 | 46 | 3 | 2 | 30 | 46 |
+| the same, at permit | 53 | 48 | 4 | 1 | 43 | 48 |
+| BIM4LCA housing, timber, as built | 84 | 68 | 13 | 3 | 29 | 69 |
+| the same, at permit | 92 | 76 | 13 | 3 | 22 | 77 |
+| BIM4LCA office, concrete, as built | 52 | 22 | 18 | 12 | 22 | 27 |
+| the same, at permit | 34 | 16 | 10 | 8 | 13 | 19 |
+| BIM4LCA office, timber, as built | 106 | 51 | 17 | 38 | 44 | 71 |
+| the same, at permit | 100 | 49 | 15 | 36 | 44 | 69 |
+
+The rule says where the walls alone would end. On the offices a column often stands in the corner and takes the end off, so there the exported wall is right more often than the rule. `rac_basic` has no such end that can be read.
 
 Walls that are Revit's as a whole, by box (0.002 ft) and volume (0.1%):
 
@@ -72,15 +85,15 @@ Walls that are Revit's as a whole, by box (0.002 ft) and volume (0.1%):
 | BIM4LCA office, timber, as built | 611 | 467 | 496 |
 | the same, at permit | 586 | 452 | 479 |
 
-LOSTTEXT
+No wall stops being Revit's as a whole. Of BIM4LCA's 1,183 different walls 956 are right in every version that has them, where 874 were. Three ends were right before and aren't now (section 6).
 
 ## 6. What is left
 
-- **Plain ends** (RE-562, section 6). Revit leaves some walls plain at both ends, whatever they meet, and nothing found tells which. At a joint of three walls that's so too. PLAINNAMES
+- **Plain ends** (RE-562, section 6). Revit leaves some walls plain at both ends, whatever they meet, and nothing found tells which. At a joint of three walls that's so too. Three ends were right before and aren't now, 148769 of `rac_advanced` and 3484876 and 1493966 of the concrete office, and 1566551 of the timber housing was right over most of its height. Revit has all four plain.
 
 - **Another angle:** a joint where a wall comes in at any other angle than a right one or straight on is left alone, and so is a later wall where two earlier ones on the same side of it have different faces.
 - **A third wall at a mitred corner** isn't read. At the two such ends at hand, 1391674 and 1399323 of the timber housing, it stops flat at the face across it.
-- **Walls without a line.** 14 ends on the timber housing and 20 on Snowdon Towers list an ordinary wall that rvt-rs has no centreline for. Such a joint isn't read at all. The walls' own records hold one, so this is something else to fix.
+- **Walls without a centreline.** 14 ends on the timber housing and 20 on Snowdon Towers list a wall that rvt-rs has none for. Such a joint isn't read at all.
 
 ## Reproduce
 
