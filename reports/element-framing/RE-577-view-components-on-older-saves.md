@@ -3,7 +3,7 @@
 **Date:** 2026-12-23
 **Issues:** #1158 (Revit 2015 to 2022: bodies from saved graphics); follows RE-224 (which diagnostics leave a mesh whole) and RE-342 (saved graphics before Revit 2023)
 **Artefacts:** Autodesk's `rst_basic` saved by Revit 2016, 2019 and 2022, `rac_basic` by 2018 and `rac_advanced` by 2019 (pinned in `research/autodesk-sample-projects.tsv`), each against Revit's own IFC4 export of a later save of the same project: 2024 for the first two, 2026 for the last (local only)
-**Status:** Positive. 38 of the 38 slabs that kept their record's box for this reason are Revit's body from their mesh, and 15 chairs are within 0.005 ft and 0.3 % of it. VIEWSTATUS
+**Status:** Positive. 38 of the 38 slabs that kept their record's box for this reason are Revit's body from their mesh, and 15 chairs are within 0.005 ft and 0.3 % of it.
 
 ## 1. The reason
 
@@ -25,7 +25,7 @@ The chairs are held to a save seven years younger. Whether the 0.3 % is the proj
 
 On Revit 2015 to 2022 a mesh with this note alone is whole, as on later releases. The other one that later releases tolerate, a nested detail family's filter, still leaves a mesh partial there. None of these files has it.
 
-VIEWRESULT
+It lands with saved bodies as the default on those releases (#1158). [Measure run 51397914687](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51397914687) measures both together: on seven held-out projects of Revit 2018 to 2022 right bodies go from 885 to 1,953 of 4,017, where `--saved-meshes` gave 1,813 before this.
 
 ## Reproduce
 
