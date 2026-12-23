@@ -783,7 +783,8 @@ pub(super) fn read(
     );
     let faces = |levels: &[f64]| Some([*levels.first()?, *levels.last()?]);
     let ([right, left], [mesh_right, mesh_left]) = (faces(&drawn)?, faces(&saved)?);
-    if (right - mesh_right).abs() > SAME_FEET || (left - mesh_left).abs() > SAME_FEET {
+    // The mesh may be narrower: a whole layer can be cut away.
+    if mesh_right < right - SAME_FEET || mesh_left > left + SAME_FEET {
         return None;
     }
     let depths = levels(drawn.into_iter().chain(saved).collect(), SAME_FEET);
@@ -796,11 +797,13 @@ pub(super) fn read(
     for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
         let at = |share: f64| {
             let depth = front + share * (back - front);
-            outlines(&slabs(
-                &mesh.section(depth)?,
-                &stretches(&items, depth)?,
-                most_past,
-            )?)
+            let (rings, drawn) = (mesh.section(depth)?, stretches(&items, depth)?);
+            // A layer no longer than the corners at its two ends can be missing for them alone.
+            let short = |stretch: &Stretch| stretch.ends[1] - stretch.ends[0] <= 2.0 * most_past;
+            if rings.is_empty() && drawn.iter().all(short) {
+                return None;
+            }
+            outlines(&slabs(&rings, &drawn, most_past)?)
         };
         for piece in Piece::all(between([at(0.25)?, at(0.75)?])?, [front, back])? {
             match pieces.iter_mut().find(|last| last.goes_on(&piece)) {

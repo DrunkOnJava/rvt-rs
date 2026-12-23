@@ -1336,24 +1336,24 @@ fn attach_impl(
                     let index = *index;
                     if at_columns {
                         None
-                    } else if let Some(solid) = mesh_wall_layers::read(
+                    } else if mesh_wall_ends::shows_a_cut(
                         model,
                         index,
                         primitives,
                         &openings,
                         through_left_out,
                     ) {
-                        wall_layers.push((index, solid));
-                        None
+                        Some(WallMesh::Other)
                     } else {
-                        mesh_wall_ends::shows_a_cut(
+                        let solid = mesh_wall_layers::read(
                             model,
                             index,
                             primitives,
                             &openings,
                             through_left_out,
-                        )
-                        .then_some(WallMesh::Other)
+                        );
+                        wall_layers.extend(solid.map(|solid| (index, solid)));
+                        None
                     }
                 } else if one_layer {
                     let plan = mesh_wall_arcs::read(model, *index, primitives);
