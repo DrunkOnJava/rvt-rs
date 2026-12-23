@@ -16,8 +16,18 @@
 //! one, its Level with its elevation, its host with its class and Level, and its group. With
 //! ElementIds it also has the box of what the element draws, and the rooms around its centre.
 //!
-//! With `--rooms` it writes a line for each room and MEP space whose solid isn't read: why, and
-//! whether its outline is. No line says where in the plan an element or a room is.
+//! With `--rooms` it writes a line for each room and MEP space whose solid isn't meshed: why,
+//! whether it's read by its floors and ceilings with the widest gap closed for that, or why it
+//! isn't, and whether its outline is, where that's needed. With
+//! `--check` it asks both readings of each solid that has both about 1,000 points in its box,
+//! and counts where they differ.
+//!
+//! With `--centres` it looks up each instance by five points: the centre of its record's box,
+//! which is what rvt-rs does, the centres of the boxes of what it draws at a coarse, a medium and
+//! a fine level of detail, and the centre of mass of the last. Where they aren't in the same
+//! rooms it writes a line. Revit's export says which one is right.
+//!
+//! No line says where in the plan an element or a room is.
 //!
 //! ```text
 //! cargo run --release -p rvt-probes --example probe_re551_elements_without_a_room -- model.rvt
@@ -31,7 +41,9 @@ use rvt::RevitFile;
 use rvt::research::element_record_plan_profiles::plan_profile_from_fields;
 use rvt::research::graph_value::Fv;
 use rvt::research::native_document::{NATIVE_RELEASES, Options, extract_graphs};
-use rvt::research::native_instance_rooms::{RoomSolid, own_points, room_solids};
+use rvt::research::native_instance_rooms::{
+    RoomSolid, own_points, room_solids, solids_by_their_levels,
+};
 use rvt::research::native_saved_scene::{SavedElement, extract_at_detail};
 use rvt::research::partition_level_records::recover_partition_levels;
 use rvt::research::partition_schema_mvp::{
@@ -140,8 +152,12 @@ fn around(solids: &[(bool, RoomSolid)], point: [f64; 3]) -> Vec<u32> {
     if rooms.is_empty() { held(false) } else { rooms }
 }
 
-/// The saved graphics of `ids`, by ElementId.
-fn drawn(rf: &mut RevitFile, ids: BTreeSet<u64>) -> anyhow::Result<BTreeMap<u64, SavedElement>> {
+/// The saved graphics of `ids` at a level of detail, 3 the finest, by ElementId.
+fn drawn(
+    rf: &mut RevitFile,
+    ids: BTreeSet<u64>,
+    detail: i64,
+) -> anyhow::Result<BTreeMap<u64, SavedElement>> {
     if ids.is_empty() {
         return Ok(BTreeMap::new());
     }
@@ -152,7 +168,7 @@ fn drawn(rf: &mut RevitFile, ids: BTreeSet<u64>) -> anyhow::Result<BTreeMap<u64,
         max_graph_objects: 1_000_000,
         ..Options::default()
     };
-    let scene = extract_at_detail(rf, &options, 3)?;
+    let scene = extract_at_detail(rf, &options, detail)?;
     Ok(scene
         .elements
         .into_iter()
@@ -176,14 +192,172 @@ fn drawn_box(element: &SavedElement) -> Option<[[f64; 3]; 2]> {
     })
 }
 
+/// The classes whose instances rvt-rs looks up by a point.
+const BY_POINT: [&str; 13] = [
+    "Casework",
+    "DuctFitting",
+    "ElectricalEquipment",
+    "Entourage",
+    "Furniture",
+    "FurnitureSystem",
+    "GenericModel",
+    "MechanicalEquipment",
+    "Parking",
+    "PipeFitting",
+    "PlumbingFixture",
+    "Site",
+    "SpecialtyEquipment",
+];
+
+/// The centre of mass of what `element` draws. `None` where it has none: no volume, or a surface
+/// so open that the centre comes out outside its box.
+fn centre_of_mass(element: &SavedElement) -> Option<[f64; 3]> {
+    let [low, high] = drawn_box(element)?;
+    let (mut volume, mut sums) = (0.0, [0.0; 3]);
+    for face in &element.meshes.primitives {
+        for corners in &face.triangles {
+            // From the box's corner, to keep the numbers small.
+            let [a, b, c] = corners.map(|at| {
+                let corner = face.vertices[at as usize];
+                [0, 1, 2].map(|axis| corner[axis] - low[axis])
+            });
+            let part = a[0] * (b[1] * c[2] - b[2] * c[1])
+                + a[1] * (b[2] * c[0] - b[0] * c[2])
+                + a[2] * (b[0] * c[1] - b[1] * c[0]);
+            volume += part;
+            for axis in 0..3 {
+                sums[axis] += part * (a[axis] + b[axis] + c[axis]) / 4.0;
+            }
+        }
+    }
+    let at = [0, 1, 2].map(|axis| low[axis] + sums[axis] / volume);
+    let inside = (0..3).all(|axis| (low[axis]..=high[axis]).contains(&at[axis]));
+    (volume.abs() > 1e-6 && inside).then_some(at)
+}
+
+/// A line for each instance whose five centres aren't in the same rooms.
+fn print_centres(
+    rf: &mut RevitFile,
+    products: &[rvt::walker::DecodedElement],
+    solids: &[(bool, RoomSolid)],
+) -> anyhow::Result<()> {
+    let listed: BTreeMap<u64, &rvt::walker::DecodedElement> = products
+        .iter()
+        .filter(|element| BY_POINT.contains(&element.class.as_str()))
+        .filter_map(|element| Some((u64::from(element.id?), element)))
+        .collect();
+    let own = own_places(rf, listed.keys().copied().collect())?;
+    let instances: BTreeSet<u64> = own
+        .iter()
+        .filter(|(_, own)| own.class == "FamilyInstance")
+        .map(|(id, _)| *id)
+        .collect();
+    let levels = [(1, "coarse"), (2, "medium"), (3, "fine")];
+    let mut graphics = Vec::new();
+    for (level, _) in levels {
+        graphics.push(drawn(rf, instances.clone(), level)?);
+    }
+    let (mut with_body, mut alike) = (0, 0);
+    let mut lines = Vec::new();
+    for id in &instances {
+        let Some((element, bounds)) = listed
+            .get(id)
+            .and_then(|element| Some((element, element_record_bbox(element)?)))
+        else {
+            continue;
+        };
+        let middle = |low: [f64; 3], high: [f64; 3]| {
+            let at = [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0);
+            (at[2], around(solids, at))
+        };
+        let [a, b, c, d, e, f] = bounds;
+        let boxed = middle([a, b, c], [d, e, f]);
+        let mut drawn: Vec<Option<(f64, Vec<u32>)>> = graphics
+            .iter()
+            .map(|level| {
+                let [low, high] = level.get(id).and_then(drawn_box)?;
+                Some(middle(low, high))
+            })
+            .collect();
+        if drawn.iter().all(Option::is_none) {
+            continue;
+        }
+        let mass = graphics
+            .last()
+            .and_then(|fine| centre_of_mass(fine.get(id)?));
+        drawn.push(mass.map(|at| (at[2], around(solids, at))));
+        with_body += 1;
+        // One that isn't there is a difference too.
+        if drawn
+            .iter()
+            .all(|at| at.as_ref().is_some_and(|(_, rooms)| *rooms == boxed.1))
+        {
+            alike += 1;
+            continue;
+        }
+        let room = element.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::ElementId { id, .. } if name == ROOM_ID_FIELD => Some(*id),
+            _ => None,
+        });
+        let shown = |(height, rooms): &(f64, Vec<u32>)| serde_json::json!({"height": height, "rooms": rooms});
+        let mut line = serde_json::json!({
+            "id": id, "class": element.class, "room": room, "heights": [bounds[2], bounds[5]],
+            "box": shown(&boxed),
+        });
+        let names = levels.iter().map(|(_, name)| *name).chain(["mass"]);
+        for (name, at) in names.zip(&drawn) {
+            line[name] = serde_json::json!(at.as_ref().map(shown));
+        }
+        lines.push(line);
+    }
+    println!(
+        "instances {} with a body {with_body} in the same rooms by all five {alike} others {}",
+        instances.len(),
+        lines.len()
+    );
+    for line in lines {
+        println!("{line}");
+    }
+    Ok(())
+}
+
+/// How the two readings of `meshed` agree on points spread over its box: how many points, on how
+/// many they differ, and on how many of those also a hundredth of a foot to every side.
+fn compared(meshed: &RoomSolid, levels: &RoomSolid) -> [usize; 3] {
+    let (low, high) = meshed.extents();
+    let differ = |point: [f64; 3]| meshed.holds(point) != levels.holds(point);
+    let mut counts = [0; 3];
+    // The multiples of these three numbers spread evenly over a box.
+    let spread = [0.819_172_513, 0.671_043_606, 0.549_700_477];
+    for n in 1..=1000u32 {
+        let point = [0, 1, 2].map(|axis| {
+            let share = (f64::from(n) * spread[axis]).fract();
+            low[axis] + share * (high[axis] - low[axis])
+        });
+        counts[0] += 1;
+        if differ(point) {
+            counts[1] += 1;
+            let beside = (0..6).map(|side| {
+                let mut moved = point;
+                moved[side / 2] += if side % 2 == 0 { 0.01 } else { -0.01 };
+                moved
+            });
+            counts[2] += usize::from(beside.into_iter().all(differ));
+        }
+    }
+    counts
+}
+
 /// A line for each of `rooms`, by ElementId with whether it's a room and its record's heights,
-/// whose solid isn't read: why, and whether its outline is.
+/// whose solid isn't meshed: why, how else it's read, and whether its outline is.
 fn print_unread_rooms(
     rf: &mut RevitFile,
     rooms: &BTreeMap<u32, (bool, Option<[f64; 2]>)>,
     outlined: &BTreeSet<u32>,
 ) -> anyhow::Result<()> {
-    let saved = drawn(rf, rooms.keys().copied().map(u64::from).collect())?;
+    let ids: BTreeSet<u64> = rooms.keys().copied().map(u64::from).collect();
+    let levels = solids_by_their_levels(rf, &ids)?;
+    let saved = drawn(rf, ids, 3)?;
     for (id, (is_room, heights)) in rooms {
         let element = saved.get(&u64::from(*id));
         let mut why: BTreeMap<&str, usize> = BTreeMap::new();
@@ -200,6 +374,13 @@ fn print_unread_rooms(
                 "graphics": element.map(|element| element.status.as_str()), "why": why,
                 "faces": element.map(|element| element.meshes.primitives.len()),
                 "faces without an edge": element.map(|element| element.meshes.unbounded_faces),
+                "by its floors": levels.get(&u64::from(*id)).map(|read| match read {
+                    Ok(_) => "read",
+                    Err(why) => why.as_str(),
+                }),
+                "widest gap closed": levels
+                    .get(&u64::from(*id))
+                    .and_then(|read| read.as_ref().ok()?.gap_feet),
             })
         );
     }
@@ -210,7 +391,7 @@ fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let Some(path) = args.next() else {
         anyhow::bail!(
-            "usage: probe_re551_elements_without_a_room MODEL.rvt [--elements | --rooms | ElementId ..]"
+            "usage: probe_re551_elements_without_a_room MODEL.rvt [--elements | --rooms | --check | --centres | ElementId ..]"
         );
     };
     let rest: Vec<String> = args.collect();
@@ -231,6 +412,36 @@ fn main() -> anyhow::Result<()> {
         .collect();
     let mut solids = room_solids(&mut rf, &is_room.keys().copied().map(u64::from).collect())?;
     let saved: BTreeSet<u32> = solids.iter().map(|solid| solid.id).collect();
+    let meshed: BTreeSet<u32> = solids
+        .iter()
+        .filter(|solid| solid.is_meshed())
+        .map(|solid| solid.id)
+        .collect();
+    if rest.iter().any(|arg| arg == "--check") {
+        let levels =
+            solids_by_their_levels(&mut rf, &meshed.iter().copied().map(u64::from).collect())?;
+        let (mut both, mut points) = (0, [0; 3]);
+        let mut unread: BTreeMap<&str, usize> = BTreeMap::new();
+        for solid in solids.iter().filter(|solid| solid.is_meshed()) {
+            match levels.get(&u64::from(solid.id)) {
+                Some(Ok(by_levels)) => {
+                    both += 1;
+                    let counts = compared(solid, by_levels);
+                    points = [0, 1, 2].map(|n| points[n] + counts[n]);
+                }
+                Some(Err(why)) => *unread.entry(why).or_default() += 1,
+                None => *unread.entry("no record").or_default() += 1,
+            }
+        }
+        println!(
+            "meshed {} also by their floors {both} points {} differ {} and beside too {} unread {unread:?}",
+            meshed.len(),
+            points[0],
+            points[1],
+            points[2]
+        );
+        return Ok(());
+    }
     for room in &decoded.rooms {
         let id = room
             .id
@@ -246,9 +457,10 @@ fn main() -> anyhow::Result<()> {
     let outlined: BTreeSet<u32> = solids.iter().map(|solid| solid.id).collect();
     let outlined: BTreeSet<u32> = outlined.difference(&saved).copied().collect();
     println!(
-        "rooms and spaces {} with a solid {} by their outline {} with neither {}",
+        "rooms and spaces {} with a solid {} of them by its floors {} by their outline {} with neither {}",
         is_room.len(),
         saved.len(),
+        saved.len() - meshed.len(),
         outlined.len(),
         is_room.len() - saved.len() - outlined.len()
     );
@@ -263,7 +475,7 @@ fn main() -> anyhow::Result<()> {
     if rest.iter().any(|arg| arg == "--rooms") {
         let unread = is_room
             .iter()
-            .filter(|(id, _)| !saved.contains(id))
+            .filter(|(id, _)| !meshed.contains(id))
             .map(|(id, room)| (*id, (*room, heights.get(id).copied())))
             .collect();
         return print_unread_rooms(&mut rf, &unread, &outlined);
@@ -272,6 +484,9 @@ fn main() -> anyhow::Result<()> {
         .into_iter()
         .map(|solid| (is_room.get(&solid.id) == Some(&true), solid))
         .collect();
+    if rest.iter().any(|arg| arg == "--centres") {
+        return print_centres(&mut rf, &decoded.products, &solids);
+    }
     let elements: Vec<_> = decoded
         .products
         .iter()
@@ -302,7 +517,7 @@ fn main() -> anyhow::Result<()> {
         .filter(|(id, _)| list_all || asked.contains(id))
         .collect();
     let family_points = own_points(&mut rf, &types)?;
-    let graphics = drawn(&mut rf, asked.clone())?;
+    let graphics = drawn(&mut rf, asked.clone(), 3)?;
     let own = own_places(&mut rf, elements.iter().map(|(id, ..)| *id).collect())?;
     let hosts = own_places(&mut rf, own.values().filter_map(|own| own.host).collect())?;
     let mut classes: BTreeMap<&str, Counts> = BTreeMap::new();

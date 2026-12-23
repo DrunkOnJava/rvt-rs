@@ -33,7 +33,9 @@ The first runs through: its layers on the outside of the corner go 0.376 ft on, 
 
 The walls of two storeys can be in one list. So the end is read for each stretch between the heights at which one of the walls starts or stops, as in RE-556, with the walls that stand there. Where none of the others does, it's flat as next to it.
 
-**One case isn't settled:** two walls of which each goes on where the other doesn't, one below and one above. Where one stands within the other's height, Revit has them layer by layer as a rule. Here it's even: over all corners, those of two walls included, nine different ends are plain and five layer by layer where the two walls' layers differ, and five against nine where they're alike. Nothing found tells which. So where the layers are alike, the stretch is read as usual. Where they differ it's drawn plain, and an end where that's more than half of the height isn't read at all. UNLIKECOUNT
+A wall's heights are its own here, without a layer that its type lets go on past its top or its base (RE-564). Such a layer isn't a wall that stands in the way: 3598669 of the timber office starts at 179.30 ft, where the two walls below it end but for one layer each, and in Revit's body only the wall beside it stops it.
+
+**One case isn't settled:** two walls of which each goes on where the other doesn't, one below and one above. Where one stands within the other's height, Revit has them layer by layer as a rule, on 1,614 of the 1,668 different ends that can be told, corners of two walls included. Where they pass each other it's even: eight are plain and seven layer by layer where the functions of the two walls' layers differ, and five against 12 where they're alike. Nothing found tells which. So where they're alike the stretch is read as usual. Where they differ it's drawn plain, and an end where that's more than half of the height isn't read at all. Of the 15 different ends with a stretch drawn plain like this four are plain there in Revit's body (1346772, both ends of 1347020, 3477099) and one is layer by layer, 849032 of `rac_basic`. On three it's neither, and on seven something else takes the stretch away.
 
 ## 4. What takes the whole end takes the layers past it
 
@@ -42,7 +44,9 @@ A wall that stops at another has a square end, at the other's near face. Its lay
 - **A column** (RE-522) that covers the end over the wall's whole thickness. 1445086 of the timber office ends at its column's face, 1.585 ft short of the joint, with both layers.
 - **A floor** that the wall's top is stepped under (RE-320). Above 3164101 of the timber office it covers the square end, and only the layers past it stood free, 10 ft higher than the wall.
 
-ENDTAKENTEXT
+By itself this moves no wall to or from Revit's body on the thirteen files of section 5. It matters with the layers of section 2.
+
+A wall whose top is stepped under a floor is drawn in pieces, and those are now cut along its layers instead of into triangles. That's for the same reason: what a column takes out of a wall is only read where the pieces run along and across it. With three walls at its end, 1347198 of the timber office would have lost nine columns' cuts, 96 ft³. On the same wall of the concrete office at permit the cuts weren't read before either, and it goes from 49.8 ft³ too much to 7.7 ft³ too little. 156 more walls are the same solids as before in fewer pieces.
 
 ## 5. Against Revit's bodies
 
@@ -52,7 +56,21 @@ THREETABLE
 
 Walls that are Revit's as a whole, by box (0.002 ft) and volume (0.1%):
 
-WALLTABLE
+| file | walls | before | now |
+|---|---:|---:|---:|
+| `rac_advanced`, 2026 (local only) | 146 | 96 | 96 |
+| `rac_basic`, 2024 (local only) | 47 | 23 | 23 |
+| `rst_basic`, 2024 (local only) | 9 | 5 | 5 |
+| RE1 Architecture, 2025 | 7 | 1 | 1 |
+| Snowdon Towers, 2024 (local only) | 1,078 | 738 | 745 |
+| BIM4LCA housing, concrete, as built | 369 | 323 | 337 |
+| the same, at permit | 345 | 320 | 324 |
+| BIM4LCA housing, timber, as built | 367 | 274 | 309 |
+| the same, at permit | 355 | 258 | 309 |
+| BIM4LCA office, concrete, as built | 607 | 553 | 561 |
+| the same, at permit | 589 | 528 | 538 |
+| BIM4LCA office, timber, as built | 611 | 467 | 496 |
+| the same, at permit | 586 | 452 | 479 |
 
 LOSTTEXT
 

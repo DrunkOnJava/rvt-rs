@@ -127,7 +127,8 @@ def bodies(path, only=None, openings=True):
 
 def face_set_mesh(element, unit_scale):
     """(vertices in world metres, triangles) of an element whose one body item is an
-    `IfcTriangulatedFaceSet` with no opening cut from it, which is how rvt-rs writes the
+    `IfcTriangulatedFaceSet` with no opening cut from it, its own or one it shares through an
+    `IfcMappedItem` that moves nothing, which is how rvt-rs writes the
     mesh Revit saved for an element; None for any other body. The triangles are the ones
     the file holds: IfcOpenShell builds an OpenCASCADE face from each and meshes them
     again, and two 163,040-triangle sanitary terminals took 40% of the time a Revit 2026
@@ -142,6 +143,13 @@ def face_set_mesh(element, unit_scale):
     ):
         return None
     item = representations[0].Items[0]
+    if item.is_a("IfcMappedItem"):
+        if not np.allclose(ifcopenshell.util.placement.get_mappeditem_transformation(item), np.eye(4)):
+            return None
+        items = item.MappingSource.MappedRepresentation.Items
+        if len(items) != 1:
+            return None
+        item = items[0]
     if not item.is_a("IfcTriangulatedFaceSet") or item.PnIndex is not None:
         return None
     if not item.Coordinates.is_a("IfcCartesianPointList3D"):

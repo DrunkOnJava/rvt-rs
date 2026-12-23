@@ -1719,6 +1719,56 @@ impl StepWriter<'_> {
         }
     }
 
+    /// The `Body` representation of `shape`.
+    fn emit_solid_body(
+        &mut self,
+        shape: &SolidShape,
+        solid_position: usize,
+        z_axis: usize,
+        geom_ctx: usize,
+    ) -> usize {
+        let (solid_ids, rep_type) = self.emit_solid_items(shape, solid_position, z_axis);
+        let items = solid_ids
+            .iter()
+            .map(|id| format!("#{id}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let body = self.id();
+        self.emit_entity(
+            body,
+            format!("IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','{rep_type}',({items}))"),
+        );
+        body
+    }
+
+    /// The `Body` representation of an element whose body is the representation map `map`, where
+    /// its own placement puts it. `unmoved` is the operator that moves nothing, one for all.
+    fn emit_mapped_body(
+        &mut self,
+        map: usize,
+        unmoved: &mut Option<usize>,
+        geom_ctx: usize,
+    ) -> usize {
+        let operator = *unmoved.get_or_insert_with(|| {
+            let origin = self.id();
+            self.emit_entity(origin, "IFCCARTESIANPOINT((0.,0.,0.))");
+            let operator = self.id();
+            self.emit_entity(
+                operator,
+                format!("IFCCARTESIANTRANSFORMATIONOPERATOR3D($,$,#{origin},1.,$)"),
+            );
+            operator
+        });
+        let item = self.id();
+        self.emit_entity(item, format!("IFCMAPPEDITEM(#{map},#{operator})"));
+        let body = self.id();
+        self.emit_entity(
+            body,
+            format!("IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','MappedRepresentation',(#{item}))"),
+        );
+        body
+    }
+
     /// A triangle mesh as an `IfcTriangulatedFaceSet`, `closed` its attribute of that name.
     fn emit_face_set(
         &mut self,
@@ -3299,6 +3349,10 @@ impl StepWriter<'_> {
         // both plain extrusions, or neither has geometry. Any other piece is
         // written as an element of its own.
         let (piece_bodies, folded_pieces) = fold_body_pieces(model);
+        // A mesh that several elements have is written once, as a map of its own.
+        let repeated_meshes = super::repeated_meshes::find(&model.entities);
+        let mut mesh_maps: HashMap<usize, usize> = HashMap::new();
+        let mut unmoved: Option<usize> = None;
         let mut el_id_to_gid: HashMap<usize, &str> = HashMap::new();
         for (entity_idx, entity) in model.entities.iter().enumerate() {
             if folded_pieces.contains(&entity_idx) {
@@ -3461,20 +3515,30 @@ impl StepWriter<'_> {
                         prod_shape_id
                     })
                 } else if let Some(shape) = solid_shape {
-                    let (solid_ids, rep_type) =
-                        self.emit_solid_items(shape, solid_position, z_axis);
-                    let items = solid_ids
-                        .iter()
-                        .map(|id| format!("#{id}"))
-                        .collect::<Vec<_>>()
-                        .join(",");
-                    let rep_id = self.id();
-                    self.emit_entity(
-                        rep_id,
-                        format!(
-                            "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','{rep_type}',({items}))"
-                        ),
-                    );
+                    let rep_id = match repeated_meshes.get(&entity_idx) {
+                        None => self.emit_solid_body(shape, solid_position, z_axis, geom_ctx),
+                        Some(first) => {
+                            let map = match mesh_maps.get(first) {
+                                Some(map) => *map,
+                                None => {
+                                    let body = self.emit_solid_body(
+                                        shape,
+                                        solid_position,
+                                        z_axis,
+                                        geom_ctx,
+                                    );
+                                    let map = self.id();
+                                    self.emit_entity(
+                                        map,
+                                        format!("IFCREPRESENTATIONMAP(#{axis_placement},#{body})"),
+                                    );
+                                    mesh_maps.insert(*first, map);
+                                    map
+                                }
+                            };
+                            self.emit_mapped_body(map, &mut unmoved, geom_ctx)
+                        }
+                    };
                     let prod_shape_id = self.id();
                     self.emit_entity(
                         prod_shape_id,
@@ -5764,7 +5828,7 @@ fn push_u32(out: &mut String, mut n: u32) {
 /// `v` is finite, within ±100 km, and safely away from a halfway tie so `f64`
 /// scaling error cannot change the last digit; falls back to `write!("{v:.6}")`
 /// otherwise so output is bit-for-bit identical to `std`.
-fn push_f64_6(out: &mut String, v: f64) {
+pub(super) fn push_f64_6(out: &mut String, v: f64) {
     let abs = v.abs();
     if abs < 100_000.0 {
         let scaled = abs * 1_000_000.0;
