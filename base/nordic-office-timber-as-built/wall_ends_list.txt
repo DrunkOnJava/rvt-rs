@@ -1,0 +1,138 @@
+straight and angled walls in both: 611; both ends within 0.001 ft: 497
+BodySource | start (Revit's joins there) | end (Revit's joins there) | walls; short/long = rvt-rs's wall shorter/longer there
+    297  partition_wall_centreline_layer_joins | start ok [free] | end ok [free]
+    174  partition_element_record_join_trimmed | start ok [free] | end ok [free]
+     32  partition_element_record_join_trimmed | start short [free] | end ok [free]
+     25  saved_graphics_mesh | start ok [free] | end ok [free]
+     16  partition_wall_centreline_layer_joins | start ok [free] | end short [free]
+     13  partition_element_record_join_trimmed | start ok [free] | end short [free]
+     13  partition_element_record_join_trimmed | start short [free] | end short [free]
+     11  partition_wall_centreline_layer_joins | start short [free] | end ok [free]
+      6  partition_wall_centreline_layer_joins | start long [free] | end ok [free]
+      6  partition_wall_centreline_layer_joins | start ok [free] | end long [free]
+      4  partition_element_record_join_trimmed | start ok [free] | end long [free]
+      4  partition_element_record_join_trimmed | start long [free] | end ok [free]
+      2  saved_graphics_mesh | start ok [free] | end short [free]
+      2  partition_wall_centreline | start short [free] | end ok [free]
+      1  partition_element_record_join_trimmed | start short [free] | end long [free]
+      1  partition_wall_centreline | start ok [free] | end ok [free]
+      1  partition_element_record_join_trimmed | start long [free] | end short [free]
+      1  saved_graphics_mesh | start short [free] | end ok [free]
+      1  saved_graphics_mesh | start short [free] | end short [free]
+      1  partition_wall_centreline | start ok [free] | end short [free]
+the 114 walls with an end off by more than 0.001 ft, largest first (tag, BodySource, type, start and end shortfall ft, Revit's joins at start, at end, walls meeting its path):
+  2002928 partition_wall_centreline_layer_joins 'VS-2' start -5.9547 end +0.0000 start[] end[] path 0
+  1908202 partition_element_record_join_trimmed 'US-4' start +1.4272 end -0.0000 start[] end[] path 0
+  1494012 partition_element_record_join_trimmed 'KS-2' start -0.0000 end +1.1483 start[] end[] path 0
+  1630966 partition_element_record_join_trimmed 'US-3' start +1.0860 end -0.0000 start[] end[] path 0
+  3054728 partition_element_record_join_trimmed 'US-3' start -0.0000 end +1.0860 start[] end[] path 0
+  2991697 partition_element_record_join_trimmed 'US-3' start +1.0860 end -0.0000 start[] end[] path 0
+  3039425 partition_element_record_join_trimmed 'US-3' start +1.0860 end +0.0000 start[] end[] path 0
+  2984235 partition_element_record_join_trimmed 'US-3' start +0.3707 end +1.0860 start[] end[] path 0
+  2992096 partition_element_record_join_trimmed 'US-3' start +0.0000 end +1.0860 start[] end[] path 0
+  1348538 partition_element_record_join_trimmed 'US-1' start +1.0269 end +1.0269 start[] end[] path 0
+  1348465 partition_element_record_join_trimmed 'US-1' start +1.0269 end +1.0269 start[] end[] path 0
+  1348326 partition_element_record_join_trimmed 'US-1' start +1.0269 end +1.0269 start[] end[] path 0
+  1348462 partition_element_record_join_trimmed 'US-1' start -0.0000 end +1.0269 start[] end[] path 0
+  1348323 partition_element_record_join_trimmed 'US-1' start -0.0000 end +1.0269 start[] end[] path 0
+  1348537 partition_element_record_join_trimmed 'US-1' start +1.0269 end -0.0000 start[] end[] path 0
+  1348536 partition_element_record_join_trimmed 'US-1' start +1.0269 end -0.0000 start[] end[] path 0
+  1348463 partition_element_record_join_trimmed 'US-1' start +1.0269 end -0.0000 start[] end[] path 0
+  1429758 partition_wall_centreline_layer_joins 'US-1' start +0.0000 end +1.0269 start[] end[] path 0
+  1671972 partition_wall_centreline_layer_joins 'US-5' start +0.0000 end +0.9843 start[] end[] path 0
+  1621552 partition_element_record_join_trimmed 'US-6' start -0.1969 end +0.8530 start[] end[] path 0
+  1491862 partition_element_record_join_trimmed 'US-3' start -0.8071 end +0.0000 start[] end[] path 0
+  2599182 partition_wall_centreline_layer_joins 'VS-1' start +0.0000 end +0.6824 start[] end[] path 0
+  3532551 saved_graphics_mesh 'VS-11' start -0.0000 end +0.5774 start[] end[] path 0
+  1347201 partition_element_record_join_trimmed 'KS-2' start +0.2461 end -0.5741 start[] end[] path 0
+  1726266 partition_element_record_join_trimmed 'VS-4' start +0.0000 end -0.5741 start[] end[] path 0
+  3481662 partition_element_record_join_trimmed 'VS-2' start +0.5184 end -0.0000 start[] end[] path 0
+  3481604 partition_element_record_join_trimmed 'VS-2' start +0.5184 end +0.5184 start[] end[] path 0
+  3481439 partition_element_record_join_trimmed 'VS-2' start +0.5184 end -0.0000 start[] end[] path 0
+  1746100 partition_element_record_join_trimmed 'VS-2' start +0.5184 end -0.0000 start[] end[] path 0
+  3481450 partition_element_record_join_trimmed 'VS-2' start +0.5184 end +0.5184 start[] end[] path 0
+  2599119 partition_wall_centreline_layer_joins 'VS-1' start +0.5184 end -0.0000 start[] end[] path 0
+  2041479 saved_graphics_mesh 'VS-2' start +0.5184 end -0.0000 start[] end[] path 0
+  3015360 partition_element_record_join_trimmed 'VS-2' start +0.0000 end +0.5184 start[] end[] path 0
+  3121319 partition_wall_centreline_layer_joins 'VS-2' start +0.0000 end +0.5184 start[] end[] path 0
+  3016450 partition_wall_centreline_layer_joins 'VS-2' start +0.5184 end +0.0000 start[] end[] path 0
+  3481440 partition_wall_centreline_layer_joins 'VS-2' start +0.5184 end -0.0000 start[] end[] path 0
+  3128082 partition_wall_centreline_layer_joins 'VS-2' start +0.5184 end -0.0000 start[] end[] path 0
+  3481605 partition_element_record_join_trimmed 'VS-2' start +0.0000 end +0.5184 start[] end[] path 0
+  3481452 partition_element_record_join_trimmed 'VS-2' start +0.5184 end +0.0000 start[] end[] path 0
+  3481449 partition_element_record_join_trimmed 'VS-2' start +0.5184 end -0.0000 start[] end[] path 0
+  2041443 partition_element_record_join_trimmed 'VS-2' start +0.5184 end +0.0000 start[] end[] path 0
+  3063733 partition_element_record_join_trimmed 'VS-2' start +0.5184 end +0.0000 start[] end[] path 0
+  3121304 partition_wall_centreline_layer_joins 'VS-2' start +0.0000 end +0.5184 start[] end[] path 0
+  3481441 partition_wall_centreline_layer_joins 'VS-2' start +0.5184 end -0.0000 start[] end[] path 0
+  3014099 partition_wall_centreline_layer_joins 'VS-2' start +0.5184 end -0.0000 start[] end[] path 0
+  3481591 partition_wall_centreline_layer_joins 'VS-2' start +0.0000 end +0.5184 start[] end[] path 0
+  3128086 partition_wall_centreline_layer_joins 'VS-2' start -0.0000 end +0.5184 start[] end[] path 0
+  3481663 partition_wall_centreline_layer_joins 'VS-2' start +0.5184 end +0.0000 start[] end[] path 0
+  1619525 partition_element_record_join_trimmed 'VS-2' start +0.3707 end +0.5184 start[] end[] path 0
+  3481534 partition_element_record_join_trimmed 'VS-2' start +0.5184 end +0.0000 start[] end[] path 0
+  3064421 partition_wall_centreline_layer_joins 'VS-2' start +0.0000 end +0.5184 start[] end[] path 0
+  3063732 partition_element_record_join_trimmed 'VS-2' start +0.5184 end +0.0000 start[] end[] path 0
+  3098961 partition_wall_centreline_layer_joins 'VS-2' start +0.5184 end -0.0000 start[] end[] path 0
+  1348324 partition_element_record_join_trimmed 'US-1' start +0.4035 end -0.0000 start[] end[] path 0
+  1341937 partition_element_record_join_trimmed 'US-1' start +0.4035 end +0.0000 start[] end[] path 0
+  2639982 partition_element_record_join_trimmed 'VS-2' start -0.3707 end +0.0000 start[] end[] path 0
+  3465341 partition_element_record_join_trimmed 'VS-1' start -0.0000 end +0.3707 start[] end[] path 0
+  1486440 partition_element_record_join_trimmed 'US-3' start +0.3707 end +0.0000 start[] end[] path 0
+  3481264 partition_element_record_join_trimmed 'VS-11' start +0.3445 end -0.0000 start[] end[] path 0
+  3481263 partition_element_record_join_trimmed 'VS-11' start +0.3445 end -0.0000 start[] end[] path 0
+  2177212 partition_element_record_join_trimmed 'VS-11' start +0.3445 end -0.0000 start[] end[] path 0
+  2178961 partition_element_record_join_trimmed 'VS-11' start +0.3445 end -0.0000 start[] end[] path 0
+  3481198 partition_element_record_join_trimmed 'VS-11' start +0.3445 end +0.3445 start[] end[] path 0
+  1795538 partition_element_record_join_trimmed 'VS-11' start +0.3445 end +0.3445 start[] end[] path 0
+  1746444 partition_element_record_join_trimmed 'VS-11' start +0.0000 end +0.3445 start[] end[] path 0
+  2989442 partition_wall_centreline_layer_joins 'VS-3' start -0.0000 end -0.3445 start[] end[] path 0
+  3481426 partition_wall_centreline_layer_joins 'VS-11' start +0.0000 end -0.3377 start[] end[] path 0
+  2067348 partition_wall_centreline_layer_joins 'VS-3' start +0.3281 end -0.0000 start[] end[] path 0
+  1832500 partition_wall_centreline_layer_joins 'VS-3' start +0.3281 end +0.0000 start[] end[] path 0
+  3014164 partition_element_record_join_trimmed 'VS-11' start -0.2887 end -0.0000 start[] end[] path 0
+  3015331 partition_wall_centreline_layer_joins 'VS-3' start +0.0000 end -0.2887 start[] end[] path 0
+  3481747 partition_element_record_join_trimmed 'VS-3' start -0.2887 end +0.0000 start[] end[] path 0
+  2883991 partition_wall_centreline_layer_joins 'VS-3' start +0.0000 end -0.2887 start[] end[] path 0
+  3481594 partition_element_record_join_trimmed 'VS-3' start +0.0000 end -0.2887 start[] end[] path 0
+  3101565 partition_wall_centreline_layer_joins 'VS-3' start +0.0000 end -0.2887 start[] end[] path 0
+  3119693 partition_wall_centreline_layer_joins 'VS-3' start -0.2887 end +0.0000 start[] end[] path 0
+  3589188 partition_wall_centreline_layer_joins 'VS-3' start -0.2887 end +0.0000 start[] end[] path 0
+  3095056 partition_wall_centreline_layer_joins 'VS-3' start -0.2887 end +0.0000 start[] end[] path 0
+  3121307 partition_element_record_join_trimmed 'VS-3' start -0.0000 end +0.2854 start[] end[] path 0
+  3481593 partition_element_record_join_trimmed 'VS-3' start +0.2854 end +0.2854 start[] end[] path 0
+  3481619 partition_wall_centreline 'VS-3' start +0.2854 end +0.0000 start[] end[] path 0
+  3121349 partition_wall_centreline 'VS-3' start +0.2854 end +0.0000 start[] end[] path 0
+  3410885 partition_wall_centreline 'VS-3' start -0.0000 end +0.2854 start[] end[] path 0
+  3123285 partition_wall_centreline_layer_joins 'VS-3' start -0.0000 end +0.2854 start[] end[] path 0
+  3481634 partition_wall_centreline_layer_joins 'VS-3' start -0.0000 end +0.2854 start[] end[] path 0
+  3074316 partition_element_record_join_trimmed 'US-2' start +0.2657 end +0.0000 start[] end[] path 0
+  1347199 partition_element_record_join_trimmed 'KS-1' start -0.0000 end -0.2313 start[] end[] path 0
+  3015359 partition_wall_centreline_layer_joins 'VS-2' start +0.2264 end -0.0000 start[] end[] path 0
+  2178914 partition_element_record_join_trimmed 'VS-11' start +0.1936 end -0.0000 start[] end[] path 0
+  2177158 partition_element_record_join_trimmed 'VS-11' start +0.1936 end -0.0000 start[] end[] path 0
+  1746098 partition_element_record_join_trimmed 'VS-11' start +0.0000 end +0.1936 start[] end[] path 0
+  2174880 partition_element_record_join_trimmed 'VS-11' start +0.1936 end -0.0000 start[] end[] path 0
+  1795398 partition_element_record_join_trimmed 'VS-11' start +0.1181 end +0.1936 start[] end[] path 0
+  1746303 partition_element_record_join_trimmed 'VS-11' start +0.0000 end +0.1936 start[] end[] path 0
+  1815838 partition_element_record_join_trimmed 'VS-1' start +0.0000 end -0.1870 start[] end[] path 0
+  2964905 saved_graphics_mesh 'VS-11' start +0.0000 end +0.1706 start[] end[] path 0
+  3481539 partition_wall_centreline_layer_joins 'VS-11' start -0.0000 end +0.1181 start[] end[] path 0
+  3106383 partition_wall_centreline_layer_joins 'VS-11' start -0.0000 end +0.1181 start[] end[] path 0
+  3481532 partition_element_record_join_trimmed 'VS-3' start +0.0426 end +0.1181 start[] end[] path 0
+  3475481 partition_element_record_join_trimmed 'VS-3' start +0.0426 end +0.1181 start[] end[] path 0
+  3481194 partition_element_record_join_trimmed 'VS-11' start +0.1181 end -0.0000 start[] end[] path 0
+  3481193 partition_element_record_join_trimmed 'VS-11' start +0.1181 end -0.0000 start[] end[] path 0
+  1795397 partition_element_record_join_trimmed 'VS-11' start +0.1181 end -0.0000 start[] end[] path 0
+  3725017 partition_wall_centreline_layer_joins 'AK-1.otsa' start +0.0000 end +0.1083 start[] end[] path 0
+  3723545 partition_wall_centreline_layer_joins 'AK-1.otsa' start +0.0000 end +0.1083 start[] end[] path 0
+  3722632 partition_wall_centreline_layer_joins 'AK-1.otsa' start +0.0000 end -0.0853 start[] end[] path 0
+  2293158 partition_wall_centreline_layer_joins 'VS-2' start -0.0853 end +0.0000 start[] end[] path 0
+  3722599 partition_wall_centreline_layer_joins 'AK-1.otsa' start -0.0853 end -0.0000 start[] end[] path 0
+  2294996 saved_graphics_mesh 'VS-11' start +0.0426 end +0.0591 start[] end[] path 0
+  3066427 partition_element_record_join_trimmed 'VS-2.CLTpinta' start +0.0591 end -0.0000 start[] end[] path 0
+  3481151 partition_element_record_join_trimmed 'VS-11' start +0.0591 end -0.0000 start[] end[] path 0
+  3481266 partition_element_record_join_trimmed 'VS-11' start -0.0000 end +0.0591 start[] end[] path 0
+  3098321 partition_wall_centreline_layer_joins 'VS-3' start +0.0000 end +0.0591 start[] end[] path 0
+  1446930 partition_wall_centreline_layer_joins 'VS-3' start +0.0000 end +0.0591 start[] end[] path 0
+exit 0

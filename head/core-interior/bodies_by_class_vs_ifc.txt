@@ -1,0 +1,79 @@
+class                          Revit   right           split   close   wrong    none   extra      off
+IfcWall                          360     360  100.0%       0       0       0       0       0    0.00%
+IfcColumn                        256     187   73.0%       0       0      69       0       0    4.07%
+IfcDoor                          132     132  100.0%       0       0       0       0       0    0.00%
+IfcSlab                           80      79   98.8%       1       0       0       0       0    0.00%
+IfcShadingDevice                  20      20  100.0%       0       0       0       0       0    0.00%
+IfcWindow                          6       6  100.0%       0       0       0       0       0    0.00%
+total                            854     784   91.8%       1       0      69       0       0    0.14%
+wrong IfcColumn 61536 box 0.000 volume 57.333 43.000 area 122.667 163.667
+wrong IfcColumn 61538 box 0.000 volume 57.333 43.000 area 122.667 163.667
+wrong IfcColumn 61540 box 0.000 volume 57.333 43.000 area 122.667 163.667
+wrong IfcColumn 61541 box 0.000 volume 57.333 43.000 area 122.667 163.667
+wrong IfcColumn 61537 box 0.000 volume 57.333 43.000 area 122.667 163.667
+wrong IfcColumn 61557 box 0.000 volume 57.333 43.000 area 122.667 163.667
+wrong IfcColumn 61539 box 0.000 volume 57.333 43.000 area 122.667 163.667
+wrong IfcColumn 25389 box 0.000 volume 57.333 47.556 area 122.667 112.000
+wrong IfcColumn 25380 box 0.000 volume 57.333 47.556 area 122.667 112.000
+wrong IfcColumn 25383 box 0.000 volume 57.333 48.667 area 122.667 113.333
+wrong IfcColumn 25386 box 0.000 volume 57.333 48.667 area 122.667 113.333
+wrong IfcColumn 55226 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 29318 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 20375 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 59774 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 62417 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 29321 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 55229 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 20378 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 58893 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 59777 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 62420 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 58896 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 60655 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 29319 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 29322 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 29320 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 60658 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 55228 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 55230 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 20376 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 20377 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 55227 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 59775 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 59776 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 59778 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 62419 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 20379 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 25374 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 25375 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 25377 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 25376 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 62418 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 62421 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 58894 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 58897 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 58895 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 60656 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 60657 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 60659 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 55248 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 29340 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 59795 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 62438 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 20396 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 58914 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 60676 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 29323 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 55231 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 62422 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 20380 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 59779 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 58898 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 60660 box 0.000 volume 57.333 49.333 area 122.667 146.667
+wrong IfcColumn 25382 box 0.000 volume 57.333 52.000 area 122.667 117.333
+wrong IfcColumn 25388 box 0.000 volume 57.333 52.000 area 122.667 117.333
+wrong IfcColumn 25381 box 0.000 volume 57.333 52.000 area 122.667 117.333
+wrong IfcColumn 25387 box 0.000 volume 57.333 52.000 area 122.667 117.333
+wrong IfcColumn 25390 box 0.000 volume 57.333 53.333 area 122.667 118.667
+split IfcSlab 22756 box 0.000 volume 19624.500 19624.500 area 26874.000 53040.000
+exit 0

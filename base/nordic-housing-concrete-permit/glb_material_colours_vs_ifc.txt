@@ -1,0 +1,10 @@
+22 ('IfcBeam', 'name =', 'colour =')
+2 ('IfcBuildingElementProxy', 'name =', 'colour =')
+7 ('IfcColumn', 'name =', 'colour =')
+9 ('IfcDoor', 'name =', 'colour =')
+15 ('IfcFurniture', 'name =', 'colour =')
+354 ('IfcMember', 'name =', 'colour =')
+78 ('IfcPlate', 'name =', 'colour =')
+37 ('IfcRailing', 'name =', 'colour =')
+75 ('revit', 'multi')
+exit 0

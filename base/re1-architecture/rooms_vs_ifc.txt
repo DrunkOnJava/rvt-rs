@@ -1,0 +1,4 @@
+73 elements in both files, 11 spaces
+      39  in Revit's space: IfcFurniture 23, IfcBuildingElementProxy 9, IfcFlowTerminal 7
+      34  in none, as in Revit's
+exit 0

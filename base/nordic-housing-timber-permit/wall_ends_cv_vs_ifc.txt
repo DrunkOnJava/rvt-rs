@@ -1,0 +1,5 @@
+    710  ends
+    606  ends within 0.001 ft
+    606  ends within 0.01 ft
+    618  ends within 0.1 ft
+exit 0

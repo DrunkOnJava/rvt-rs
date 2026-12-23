@@ -1,0 +1,5 @@
+    710  ends
+    702  ends within 0.001 ft
+    702  ends within 0.01 ft
+    702  ends within 0.1 ft
+exit 0

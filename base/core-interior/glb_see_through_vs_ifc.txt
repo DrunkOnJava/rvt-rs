@@ -1,0 +1,12 @@
+glb see-through: 6 elements drawn with both an opaque and a see-through part
+glb see-through: other IFCCOLUMN: 256 nodes, 256 primitives; Category IFCCOLUMN 107, Default Wall 149
+glb see-through: other IFCSHADINGDEVICE: 20 nodes, 20 primitives; Layer 787878 20
+glb see-through: other IFCSLAB: 81 nodes, 81 primitives; Category IFCSLAB 12, Layer 787878 68, Layer 7f7f7f 1
+glb see-through: other IFCSPACE: 116 nodes, 116 primitives; Category IFCSPACE 116
+glb see-through: other IFCWALL: 360 nodes, 360 primitives; Default Wall 41, Layer 787878 4, Layer 7f7f7f 315
+glb see-through: door row 2: 132 of 132 drawn with nothing see-through, as Revit does
+glb see-through: window row 1: 6 of 6 within 10 per cent of Revit's see-through area
+glb see-through: window: of 6 split elements, 0 draw their opaque parts in rvt-rs's category colour as main draws the element, 6 in that colour at full alpha as the category draws translucent
+glb see-through: window row 7: 6 of 6 split elements carry one identity, the element's, on every node
+glb see-through: window row 6: 6 of 6 see-through part materials of split elements are style names Revit's export gives the element
+exit 0

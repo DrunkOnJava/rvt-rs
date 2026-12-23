@@ -1,0 +1,14 @@
+record-box bodies: 3; fill = Revit's body volume / its bounding box
+class                              n     box     90%     50%    <50%   >100%  no ref   median
+IfcWasteTerminal                   2       0       0       0       2       0       0    0.208
+         1  Molok_Domino 5m3_3x1_3:JÄ-3.syväkeräys
+         1  Molok_Domino 5m3_2_3_1_3:JÄ-1.syväkeräys
+IfcStair                           1       0       0       0       0       0       1      nan
+total                              3       0       0       0       2       0       1
+box bodies by class and reason (SavedMeshRefusal, #1645): 3 of 3 have one
+IfcWasteTerminal                   2
+         1  partial: disconnected UV boundary
+         1  partial: a trim loop does not close in the surface's parameters; disconnected UV boundary
+IfcStair                           1
+         1  not_a_candidate: whole_drawn_by_its_parts
+exit 0

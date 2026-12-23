@@ -1,0 +1,5 @@
+   1172  ends
+    950  ends within 0.001 ft
+    950  ends within 0.01 ft
+   1032  ends within 0.1 ft
+exit 0

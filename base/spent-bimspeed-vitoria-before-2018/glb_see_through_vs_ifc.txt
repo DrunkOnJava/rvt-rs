@@ -1,0 +1,31 @@
+glb see-through: 0 elements drawn with both an opaque and a see-through part
+glb see-through: other IFCBEAM: 1 nodes, 1 primitives; Category IFCBEAM 1
+glb see-through: other IFCBUILDINGELEMENTPROXY: 43 nodes, 43 primitives; Category IFCBUILDINGELEMENTPROXY 30, Reliable - Bone White 24 13
+glb see-through: other IFCCABLECARRIERFITTING: 74 nodes, 74 primitives; Category IFCCABLECARRIERFITTING 74
+glb see-through: other IFCCABLECARRIERSEGMENT: 102 nodes, 102 primitives; Category IFCCABLECARRIERSEGMENT 102
+glb see-through: other IFCCOLUMN: 114 nodes, 114 primitives; Hormigón - Hormigón moldeado in situ 114
+glb see-through: other IFCCURTAINWALL: 4 nodes, 4 primitives; Category IFCCURTAINWALL 4
+glb see-through: other IFCFLOWSEGMENT: 2 nodes, 2 primitives; Category IFCFLOWSEGMENT 2
+glb see-through: other IFCMEMBER: 206 nodes, 206 primitives; Category IFCMEMBER 206
+glb see-through: other IFCPIPEFITTING: 128 nodes, 128 primitives; Category IFCPIPEFITTING 128
+glb see-through: other IFCPIPESEGMENT: 140 nodes, 140 primitives; Category IFCPIPESEGMENT 140
+glb see-through: other IFCPLATE: 67 nodes, 67 primitives; LKS VIDRIO MURO CORTINA 67
+glb see-through: other IFCROOF: 8 nodes, 8 primitives; Category IFCROOF 4, Layer c0c0c0 4
+glb see-through: other IFCSLAB: 34 nodes, 34 primitives; Category IFCSLAB 2, Layer 787878 6, Layer c8c8c8 10, Layer e0b27e 7, Layer e0e0e0 7, Layer ffffff 2
+glb see-through: other IFCSPACE: 73 nodes, 73 primitives; Category IFCSPACE 73
+glb see-through: other IFCSTAIRFLIGHT: 6 nodes, 6 primitives; LKS_Generico 6
+glb see-through: other IFCWALL: 635 nodes, 635 primitives; Category IFCWALL 89, Layer 787878 262, Layer c0c0c0 8, Layer c8c8c8 50, Layer fcfcef 188, Layer ffffff 38
+glb see-through: door row 1: 0 of 2 within 10 per cent of Revit's see-through area
+glb see-through:   miss door tag=672628 GLB 0.000 ft2 Revit 23.464 ft2
+glb see-through:   miss door tag=674705 GLB 0.000 ft2 Revit 27.735 ft2
+glb see-through: door row 2: 2 of 2 drawn with nothing see-through, as Revit does
+glb see-through: window row 1: 2 of 63 within 10 per cent of Revit's see-through area
+glb see-through:   miss window tag=608142 GLB 6.000 ft2 Revit 35.927 ft2
+glb see-through:   miss window tag=608471 GLB 6.000 ft2 Revit 36.161 ft2
+glb see-through:   miss window tag=610022 GLB 6.000 ft2 Revit 35.927 ft2
+glb see-through:   miss window tag=610023 GLB 6.000 ft2 Revit 36.161 ft2
+glb see-through:   miss window tag=610030 GLB 6.000 ft2 Revit 36.161 ft2
+glb see-through:   miss window tag=610031 GLB 6.000 ft2 Revit 36.161 ft2
+glb see-through:   miss window tag=610034 GLB 6.000 ft2 Revit 36.161 ft2
+glb see-through:   miss window tag=616640 GLB 6.000 ft2 Revit 26.886 ft2
+exit 0
