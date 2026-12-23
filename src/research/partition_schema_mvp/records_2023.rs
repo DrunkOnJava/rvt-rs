@@ -75,8 +75,8 @@ pub(super) fn recover_2023_records(
     let level_ids = level_element_ids(rf, revit_version).unwrap_or_default();
     // A family instance the reference-list join leaves untyped is typed from its
     // own native record, its master symbol's and that symbol's family's (RE-477
-    // for doors and windows, RE-532 for the rest): the list holds the master
-    // symbol, not Revit's type.
+    // for doors and windows, RE-578 for curtain panels and mullions, RE-532 for
+    // the rest): the list holds the master symbol, not Revit's type.
     let untyped: BTreeSet<u64> = selected
         .values()
         .filter(|record| {
@@ -103,6 +103,15 @@ pub(super) fn recover_2023_records(
             stages.counts_mut(&record.stream).category_not_exported += 1;
             continue;
         };
+        // A curtain panel that fills its grid cell with nothing is left out, as
+        // Revit's export does (RE-580).
+        if native_types
+            .get(&u64::from(record.element_id))
+            .is_some_and(|native| native.empty)
+        {
+            stages.counts_mut(&record.stream).empty_curtain_panel += 1;
+            continue;
+        }
         stages.counts_mut(&record.stream).handed_to_export += 1;
         stages.handed.insert(record.element_id, *class);
         let mut decoded = element_record_decoded(record, class, &level_ids);

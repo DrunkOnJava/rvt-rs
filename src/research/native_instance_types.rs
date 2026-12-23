@@ -19,6 +19,11 @@
 //! - the family is the `Family` record the master symbol's `m_familyId` names,
 //!   and its name `Family.m_name`.
 //!
+//! A curtain panel's or mullion's symbol is a system family's, `SysPanelFamSym` or
+//! `SysMullionFamSym`, with the same members (RE-578). The one that draws it is a copy made
+//! for its size, so its type is the master symbol. A panel type whose `m_empty` is set fills
+//! its grid cell with nothing (RE-580, [`empty_panel_types`]).
+//!
 //! [`original_symbols`] reads the symbol that draws each instance, by which Revit's export
 //! splits a type into its type objects (RE-545).
 //!
@@ -31,17 +36,53 @@ use crate::native_parameters::ObjectGraph;
 use crate::{RevitFile, native_document};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// The classes of a curtain panel's and a mullion's symbols (RE-578).
+const CURTAIN_SYMBOL_CLASSES: [&str; 2] = ["SysPanelFamSym", "SysMullionFamSym"];
+
 /// A family instance's type as Revit's export names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstanceType {
     /// Revit's ElementId for the type: the `m_symbolId` of the instance's
     /// `InstanceInfo`, or its master symbol's where the instance is a member
-    /// of a model group.
+    /// of a model group or a curtain panel or mullion.
     pub type_id: u64,
     /// The type's name: the `SymbolInfo.m_name` of the instance's master symbol.
     pub type_name: String,
     /// The family's name: `Family.m_name` of the family the master symbol names.
     pub family_name: String,
+    /// Whether it's an empty curtain panel's type ([`empty_panel_types`]).
+    pub empty: bool,
+}
+
+/// Whether `graph` is the record of an empty curtain panel type (RE-580).
+fn is_empty_panel_type(graph: &ObjectGraph) -> bool {
+    graph.objects.first().is_some_and(|root| {
+        root.class_name == "SysPanelFamSym"
+            && root.fields.get("m_empty").and_then(Fv::as_bool) == Some(true)
+    })
+}
+
+/// What [`empty_panel_types`] reads of a panel type's record.
+const EMPTY_PANEL_FIELDS: &[&str] = &["m_id", "m_empty"];
+
+/// The curtain panel types that fill a grid cell with nothing: each `SysPanelFamSym` whose
+/// `m_empty` is set, by ElementId (RE-580). In English they're the types of the family
+/// "Empty System Panel". Errs where the native record path does not read the file's release.
+pub fn empty_panel_types(rf: &mut RevitFile) -> anyhow::Result<BTreeSet<u32>> {
+    let options = native_document::Options {
+        selected_classes: BTreeSet::from(["SysPanelFamSym".to_string()]),
+        graph_fields: Some(|class| (class == "SysPanelFamSym").then_some(EMPTY_PANEL_FIELDS)),
+        releases: native_document::NATIVE_RELEASES,
+        ..native_document::Options::default()
+    };
+    let mut empty = BTreeSet::new();
+    native_document::extract_graphs(rf, &options, |record| {
+        if record.graph.as_ref().is_some_and(is_empty_panel_type) {
+            empty.extend(u32::try_from(record.identity.element_id));
+        }
+        Ok(())
+    })?;
+    Ok(empty)
 }
 
 /// The non-empty string `field` of the first object of `class` in `graph`.
@@ -81,8 +122,9 @@ fn root_id(graph: &ObjectGraph, field: &str) -> Option<u64> {
 /// The type of each of `instances` (family instances' ElementIds) that its
 /// native record, its master symbol's and that symbol's family's name in full.
 /// An instance whose record is not a `FamilyInstance`, that names no symbol or
-/// no master symbol, whose master symbol is not a `FamilySymbol` with a name
-/// and a family, or whose family is not a `Family` with a name, is left out.
+/// no master symbol, whose master symbol is not a `FamilySymbol`, or a curtain
+/// panel's or mullion's symbol, with a name and a family, or whose family is
+/// not a `Family` with a name, is left out.
 /// So is a member of a model group whose `m_symbolId` is neither its master
 /// symbol nor a symbol whose `m_masterId` names it: the master is then a
 /// guess. Each record is the current copy the native record path routes to.
@@ -100,12 +142,18 @@ pub fn instance_types(
     let mut grouped: BTreeSet<u64> = BTreeSet::new();
     let mut masters: BTreeMap<u64, u64> = BTreeMap::new();
     let mut symbol_masters: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut curtain_symbols: BTreeSet<u64> = BTreeSet::new();
+    let mut empty_symbols: BTreeSet<u64> = BTreeSet::new();
     let mut symbol_names: BTreeMap<u64, String> = BTreeMap::new();
     let mut symbol_families: BTreeMap<u64, u64> = BTreeMap::new();
     let mut family_names: BTreeMap<u64, String> = BTreeMap::new();
     let options = native_document::Options {
         selected_ids: instances.clone(),
-        selected_classes: BTreeSet::from(["FamilySymbol".to_string(), "Family".to_string()]),
+        selected_classes: ["FamilySymbol", "Family"]
+            .into_iter()
+            .chain(CURTAIN_SYMBOL_CLASSES)
+            .map(str::to_string)
+            .collect(),
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
@@ -115,7 +163,13 @@ pub fn instance_types(
         };
         let id = record.identity.element_id;
         match record.class_name.as_deref() {
-            Some("FamilySymbol") => {
+            Some(class) if class == "FamilySymbol" || CURTAIN_SYMBOL_CLASSES.contains(&class) => {
+                if class != "FamilySymbol" {
+                    curtain_symbols.insert(id);
+                }
+                if is_empty_panel_type(graph) {
+                    empty_symbols.insert(id);
+                }
                 if let Some(master) = root_id(graph, "m_masterId") {
                     symbol_masters.insert(id, master);
                 }
@@ -156,7 +210,9 @@ pub fn instance_types(
         .iter()
         .filter_map(|(&instance, master)| {
             let drawn = *drawn_by.get(&instance)?;
-            let type_id = if grouped.contains(&instance) {
+            let type_id = if curtain_symbols.contains(master) {
+                *master
+            } else if grouped.contains(&instance) {
                 // The symbol that draws a group's instance is a copy of the
                 // master made for it; anything else is not measured.
                 (drawn == *master || symbol_masters.get(&drawn) == Some(master))
@@ -172,6 +228,7 @@ pub fn instance_types(
                     type_id,
                     type_name,
                     family_name,
+                    empty: empty_symbols.contains(master),
                 },
             ))
         })

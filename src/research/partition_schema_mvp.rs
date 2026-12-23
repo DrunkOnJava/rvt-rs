@@ -197,6 +197,7 @@ pub fn recover_partition_schema_mvp(
             references,
             listed_framing,
         } = recover_2023_records(rf, revit_version, &mut out, &mut wall_reads);
+        without_reinforcement(rf, &mut out.products);
         without_spaces_bounded_by_links(rf, &mut out.rooms);
         attach_room_outlines(rf, revit_version, &mut out.rooms);
         // --- Pipes' types and centrelines, from their own native record
@@ -367,7 +368,9 @@ pub fn recover_partition_schema_mvp(
                 .chain(out.rooms.iter_mut())
                 .chain(out.products.iter_mut()),
         );
+        attach_type_functions_32(rf, [&mut out.doors, &mut out.slabs, &mut out.products]);
         attach_record_is_external(
+            revit_version,
             out.walls
                 .iter_mut()
                 .chain(out.columns.iter_mut())
@@ -387,9 +390,23 @@ pub fn recover_partition_schema_mvp(
         );
         // --- A curtain mullion's or panel's IsExternal: its curtain wall's (RE-193, RE-269) ---
         attach_curtain_member_is_external(&out.walls, &mut out.products);
+        // --- A family instance's and a window's: its host's, as on 2024 to 2027 (RE-582) ---
+        attach_hosted_is_external(
+            rf,
+            [
+                &mut out.walls,
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.slabs,
+                &mut out.products,
+            ],
+        );
         // --- Whether a wall's top is joined to a roof or floor, from its
         // native record (RE-228, RE-284) ---
         attach_wall_top_joins(rf, revit_version, &mut out.walls, &mut wall_reads);
+        // --- Whether a wall is load bearing, from the same record (RE-429, RE-582) ---
+        attach_wall_load_bearing(rf, revit_version, out.walls.iter_mut(), &mut wall_reads);
 
         // --- A structural beam's or column's LoadBearing is its category's
         // (RE-285), unless a parameter named for it says otherwise ---
@@ -609,6 +626,7 @@ pub fn recover_partition_schema_mvp(
     rf.report_recovery_section(6, RECOVERY_SECTIONS);
     // --- Other product categories from element records (RE-33) ---
     out.products = product_instances_from_partition_records(rf, revit_version, &level_ids)?;
+    without_reinforcement(rf, &mut out.products);
     rf.report_recovery_section(7, RECOVERY_SECTIONS);
     // --- Which floors, ceilings and roofs nothing cuts (RE-295) ---
     attach_slab_uncut(rf, &mut [&mut out.slabs, &mut out.products]);
@@ -943,9 +961,16 @@ pub fn recover_partition_schema_mvp(
     // out, as Revit leaves them out (RE-312, #1262) ---
     without_bodiless_family_spaces(rf, &mut out.products);
     rf.report_recovery_section(56, RECOVERY_SECTIONS);
-    // --- Empty curtain panels are left out, as Revit leaves them out (#309) ---
-    out.products
-        .retain(|product| !is_empty_curtain_panel(product));
+    // --- Empty curtain panels are left out, as Revit leaves them out (#309, RE-580) ---
+    if out
+        .products
+        .iter()
+        .any(|product| product.class == "CurtainWallPanel")
+    {
+        let empty_types = rf.memoised_empty_panel_types();
+        out.products
+            .retain(|product| !is_empty_curtain_panel(product, &empty_types));
+    }
     rf.report_recovery_section(57, RECOVERY_SECTIONS);
     // --- Curtain panels that are the host panel of another curtain wall's
     // grid are left out, as Revit leaves them out (#1975) ---
@@ -1304,6 +1329,19 @@ pub fn recover_partition_schema_mvp(
     rf.report_recovery_section(81, RECOVERY_SECTIONS);
     // --- A curtain mullion's or panel's IsExternal: its curtain wall's (RE-193, RE-269) ---
     attach_curtain_member_is_external(&out.walls, &mut out.products);
+    // --- A family instance's and a window's IsExternal is its host's, where no value of its own
+    // says (RE-573, RE-576) ---
+    attach_hosted_is_external(
+        rf,
+        [
+            &mut out.walls,
+            &mut out.columns,
+            &mut out.doors,
+            &mut out.windows,
+            &mut out.slabs,
+            &mut out.products,
+        ],
+    );
     rf.report_recovery_section(82, RECOVERY_SECTIONS);
     // --- The parameters named for a standard set's other properties (RE-194) ---
     attach_named_parameters(

@@ -766,7 +766,7 @@
           "oneOf": [
             {
               "const": "default",
-              "description": "Every element that would be its record's bounding box, on Revit 2023 to\n2027, and the walls that embed a curtain wall where Revit raised their\nbase, on Revit 2024 to 2027 (the default).",
+              "description": "Every element that would be its record's bounding box, on Revit 2015 to\n2027, and the walls that embed a curtain wall where Revit raised their\nbase, on Revit 2024 to 2027 (the default).",
               "type": "string"
             },
             {

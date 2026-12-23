@@ -48,20 +48,21 @@ pub enum ExportKind {
 #[non_exhaustive]
 pub enum SavedMeshChoice {
     /// Every element whose body would be its record's bounding box, on Revit
-    /// 2023 to 2027, the releases whose saved graphics are read
+    /// 2015 to 2027, the releases whose saved graphics are read
     /// ([`default_scope`]), and the walls that embed a curtain wall where
     /// Revit raised their base, on Revit 2024 to 2027, the releases whose wall
     /// records name what embeds in them (RE-340): `rvt-ifc` with no switch
     /// (#1191; doors and windows alone until then).
     #[default]
     Default,
-    /// Every element whose body would be its record's bounding box, on every
-    /// release, Revit 2015 to 2022 included (RE-342): `rvt-ifc --saved-meshes`.
+    /// Every element whose body would be its record's bounding box (RE-342):
+    /// `rvt-ifc --saved-meshes`. The same as [`Default`](Self::Default) since
+    /// that takes in Revit 2015 to 2022 too (#1158).
     All,
     /// None: every element keeps its record's box, and walls that embed a
     /// curtain wall their record's body (`rvt-ifc --no-saved-meshes`).
     Off,
-    /// Doors and windows only, on Revit 2023 to 2027, and the walls that embed a
+    /// Doors and windows only, on Revit 2015 to 2027, and the walls that embed a
     /// curtain wall as for [`Default`](Self::Default): what `Default` was until
     /// #1191, reading less of the file. No `rvt-ifc` switch selects it.
     DoorsAndWindows,
@@ -118,6 +119,10 @@ pub struct ExportOptions {
     pub revit_set_placement: bool,
     /// Leave out the base quantities (`--no-base-quantities`).
     pub no_base_quantities: bool,
+    /// Leave out the reinforcing bars and the groups of them (`--no-reinforcement`, #1829),
+    /// before their lines, shapes and types are read. The diagnostics count the elements left
+    /// out, as the `skipped` item `element_record_reinforcement_off`.
+    pub no_reinforcement: bool,
     /// Export this project phase, by its name (exactly) or its ElementId,
     /// instead of the project's last (`--phase`,
     /// [`RevitFile::set_export_phase`]). An unknown phase is
@@ -173,6 +178,7 @@ impl Default for ExportOptions {
             revit_property_sets: false,
             revit_set_placement: false,
             no_base_quantities: false,
+            no_reinforcement: false,
             phase: None,
             element_provenance: false,
             export_decisions: false,
@@ -250,6 +256,13 @@ impl ExportOptions {
     #[must_use]
     pub fn with_no_base_quantities(mut self, no_base_quantities: bool) -> Self {
         self.no_base_quantities = no_base_quantities;
+        self
+    }
+
+    /// Whether the reinforcing bars are left out.
+    #[must_use]
+    pub fn with_no_reinforcement(mut self, no_reinforcement: bool) -> Self {
+        self.no_reinforcement = no_reinforcement;
         self
     }
 
@@ -797,6 +810,7 @@ fn run_export_steps(
     if let Some(phase) = &options.phase {
         rf.set_export_phase(phase)?;
     }
+    rf.set_reinforcement_off(options.no_reinforcement);
     // #1360: the readers note the copy they take each value from only when the
     // table that lists them is asked for.
     rf.record_value_sources(options.element_provenance && options.kind != ExportKind::Placeholder);
@@ -930,7 +944,7 @@ fn run_export_steps(
         let why = if matches!(options.saved_meshes, SavedMeshChoice::Off) {
             "saved_meshes_off"
         } else if rf.basic_file_info().is_ok() {
-            "release_outside_2023_to_2027"
+            "release_outside_2015_to_2027"
         } else {
             "release_not_read"
         };

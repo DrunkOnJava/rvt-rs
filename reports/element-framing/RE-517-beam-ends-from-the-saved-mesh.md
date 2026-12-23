@@ -60,9 +60,22 @@ No beam on these models is further from Revit's body than before. On the ten BIM
 - **The 14 braces** of `rst_basic` keep the body along their line.
 - **A mesh that doesn't close** is read since RE-581, where it's the whole beam all the same.
 - **Beams that a column cuts on a 2023 save** (RE-122) keep that cut: 31 on `rst_basic`, 0.04 to 0.22 ft too long (RE-506). Their closed meshes end where Revit does too, so the same rule could take them.
-- **Saves of 2015 to 2022.** Their saved meshes aren't read.
+- **Saves of 2015 to 2022.** Their saved meshes weren't read when this was written. They are since #1158, and the rule runs on them ([section 6](#6-saves-of-2016-to-2022)).
 - **Saves of 2025 and 2027.** The rule runs on them, and no Revit export of one that holds beams is here to check it. The same project's later saves agree with its 2024 save (Measure's same-project gates).
 - **A concrete frame whose columns stand at an angle to its beams,** HWT-25's case, is in no model that can be checked here.
+
+## 6. Saves of 2016 to 2022
+
+Added on 2026-12-23. Autodesk serves `rst_basic` as saved by each release, and the saves from 2016 on hold the same 370 beams as the 2024 one. Against Revit 24.3's export of that one (local only), beams whose extents are all within 0.001 ft of Revit's:
+
+| save | without the meshes | with them | same volume |
+|---|---:|---:|---:|
+| 2016 | 30 of 370 | 308 | 280 |
+| 2017 to 2022, each | 30 of 370 | 315 | 281 |
+| 2023, for comparison | | 315 | 281 |
+| 2024 | | 338 | 300 |
+
+No beam, column, floor, wall or footing of these saves is further from Revit's than without the meshes. The 2015 save holds other elements, so nothing in it can be matched. On the saves of 2016 to 2018 the tops of 17 columns are 0.026 ft higher than in that export, all by the same amount and in the mesh that Revit saved, so the project itself is likely to differ there. The nine pile caps that were off on the older saves are Revit's since RE-577.
 
 ## Reproduce
 

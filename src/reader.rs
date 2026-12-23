@@ -219,6 +219,8 @@ pub struct RevitFile {
     second_prologue_ids: Option<Arc<crate::partition_element_records::SecondPrologueIds>>,
     /// Memoised RE-38 family and type names.
     element_names: Option<Arc<crate::partition_names::ElementNames>>,
+    /// The curtain panel types that are empty ([`RevitFile::memoised_empty_panel_types`]).
+    empty_panel_types: Option<Arc<BTreeSet<u32>>>,
     /// Memoised design option sets and their primary options (RE-40).
     design_options: Option<Arc<crate::partition_design_options::DesignOptions>>,
     /// Memoised phase order and the elements not in the export phase (#328).
@@ -388,6 +390,8 @@ pub struct RevitFile {
     /// Elements a rule of the recovery left out, by the reason the export
     /// diagnostics count them under.
     left_out: BTreeMap<&'static str, Vec<crate::partition_element_records::LeftOutElement>>,
+    /// Whether the recovery leaves the reinforcing bars out ([`Self::set_reinforcement_off`]).
+    reinforcement_off: bool,
     /// The copy of an element's data each reader took a value from, by
     /// ElementId, noted where the reader chose it (#1360). `None` unless the
     /// export asked for the provenance table: the readers then note nothing.
@@ -598,6 +602,7 @@ impl RevitFile {
             partition_strings: None,
             second_prologue_ids: None,
             element_names: None,
+            empty_panel_types: None,
             design_options: None,
             phase_filter: None,
             chosen_export_phase: None,
@@ -648,6 +653,7 @@ impl RevitFile {
             host_panel_instances: BTreeMap::new(),
             host_panel_error: None,
             left_out: BTreeMap::new(),
+            reinforcement_off: false,
             value_sources: None,
         })
     }
@@ -816,6 +822,19 @@ impl RevitFile {
         elements: impl IntoIterator<Item = crate::partition_element_records::LeftOutElement>,
     ) {
         self.left_out.entry(reason).or_default().extend(elements);
+    }
+
+    /// Leave the reinforcing bars out of the recovery, or have them again (`rvt-ifc
+    /// --no-reinforcement`, #1829). A change drops the memoised production walk, which holds
+    /// what the other setting wrote.
+    pub(crate) fn set_reinforcement_off(&mut self, off: bool) {
+        if std::mem::replace(&mut self.reinforcement_off, off) != off {
+            self.walk = None;
+        }
+    }
+
+    pub(crate) fn reinforcement_off(&self) -> bool {
+        self.reinforcement_off
     }
 
     /// Forget what an earlier production walk noted for its diagnostics: the
@@ -1541,6 +1560,19 @@ impl RevitFile {
         let computed =
             Arc::new(crate::partition_names::compute_element_names(self).unwrap_or_default());
         self.element_names = Some(Arc::clone(&computed));
+        computed
+    }
+
+    /// The curtain panel types that fill a grid cell with nothing
+    /// ([`crate::native_instance_types::empty_panel_types`], RE-580), read on the
+    /// first request and shared after. None where the native records can't be read.
+    pub(crate) fn memoised_empty_panel_types(&mut self) -> Arc<BTreeSet<u32>> {
+        if let Some(cached) = &self.empty_panel_types {
+            return Arc::clone(cached);
+        }
+        let computed =
+            Arc::new(crate::native_instance_types::empty_panel_types(self).unwrap_or_default());
+        self.empty_panel_types = Some(Arc::clone(&computed));
         computed
     }
 

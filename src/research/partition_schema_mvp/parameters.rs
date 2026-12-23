@@ -370,7 +370,8 @@ pub(super) fn attach_load_bearing<'a>(elements: impl IntoIterator<Item = &'a mut
 /// [`crate::partition_room_parameters::FLOOR_STRUCTURAL_PARAMETER`]) the
 /// `LoadBearing` revit-ifc's `LoadBearingCalculator` (CLEANROOM.md source 5)
 /// takes from it, on Revit 2024 and later (RE-429). Unchecked is false for any
-/// element; checked is true for a floor alone, the one class Revit's exports
+/// element; checked is true for a floor alone, one of the Structural
+/// Foundations category included (RE-582), the one class Revit's exports
 /// of the BIM4LCA housing and the held-out models hold checked boxes on (the
 /// housing's stairs hold only unchecked ones), so a checked stair gets none.
 /// An element that already has a [`LOAD_BEARING_FIELD`] keeps it, and a
@@ -400,7 +401,7 @@ pub(super) fn attach_structural_load_bearing<'a>(
         };
         let bearing = match checked {
             0 => false,
-            1 if element.class == "Floor" => true,
+            1 if element.class == "Floor" || is_foundation_slab(element) => true,
             _ => continue,
         };
         element
@@ -409,15 +410,75 @@ pub(super) fn attach_structural_load_bearing<'a>(
     }
 }
 
+/// Whether `element` is a floor of the Structural Foundations category, as its record's class
+/// says.
+fn is_foundation_slab(element: &DecodedElement) -> bool {
+    element.class == "StructuralFoundation"
+        && element.fields.iter().any(|(name, value)| {
+            name == REVIT_CLASS_FIELD
+                && matches!(value, InstanceField::String(class) if class == "Floor")
+        })
+}
+
+/// Give each door and floor of `groups` with no [`TYPE_FUNCTION_FIELD`] its type's Function from
+/// the type's own native record, and each such floor, one of the Structural Foundations category
+/// included, the `LoadBearing` its Structural box gives ([`attach_structural_load_bearing`]) from
+/// its own ([`crate::native_hosts::type_functions`], RE-582), on Revit 2015 to 2023. A wall's come
+/// with its own record and its type's ([`attach_wall_type_functions`], [`attach_wall_load_bearing`]).
+pub(super) fn attach_type_functions_32(rf: &mut RevitFile, groups: [&mut Vec<DecodedElement>; 3]) {
+    let without = |element: &DecodedElement| {
+        matches!(
+            element.class.as_str(),
+            "Door" | "Floor" | "StructuralFoundation"
+        ) && !element
+            .fields
+            .iter()
+            .any(|(name, _)| name == TYPE_FUNCTION_FIELD)
+    };
+    let ids: BTreeSet<u64> = groups
+        .iter()
+        .flat_map(|elements| elements.iter())
+        .filter(|element| without(element))
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let Ok(read) = crate::native_hosts::type_functions(rf, &ids) else {
+        return;
+    };
+    for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
+        let Some(id) = element.id.map(u64::from).filter(|_| without(element)) else {
+            continue;
+        };
+        if let Some(&structural) = read.structural.get(&id) {
+            element
+                .fields
+                .push((LOAD_BEARING_FIELD.into(), InstanceField::Bool(structural)));
+        }
+        let function = read.functions.get(&id);
+        if let Some(value) = function.and_then(|&function| u32::try_from(function).ok()) {
+            element.fields.push((
+                TYPE_FUNCTION_FIELD.into(),
+                InstanceField::Integer {
+                    value: value.into(),
+                    signed: false,
+                    size: 4,
+                },
+            ));
+        }
+    }
+}
+
 /// Give each of `elements` the `IsExternal` revit-ifc calculates for it
 /// ([`calculated_is_external`], [`IS_EXTERNAL_FIELD`]) on the releases that
-/// read elements from their element records (RE-283): where a
+/// read elements from their element records (RE-283, RE-582): as on 2024 to 2027
+/// where the native records are read, from 2015 on. Before that only where a
 /// parameter named for it says (RE-193), a wall's type Function says, or, for
 /// the classes in [`IS_EXTERNAL_LAST_STEP_RECORD_CLASSES`], the calculation's
-/// last step, not external. Any other element gets none.
+/// last step, not external.
 pub(super) fn attach_record_is_external<'a>(
+    revit_version: u32,
     elements: impl IntoIterator<Item = &'a mut DecodedElement>,
 ) {
+    let native = crate::native_document::NATIVE_RELEASES.contains(&revit_version);
     let suffix = format!(".{IS_EXTERNAL_PARAMETER_NAME}");
     for element in elements {
         let named = element.fields.iter().any(|(name, _)| {
@@ -425,7 +486,8 @@ pub(super) fn attach_record_is_external<'a>(
                 .or_else(|| name.strip_prefix(TYPE_NAMED_PARAMETER_FIELD_PREFIX))
                 .is_some_and(|rest| rest == IS_EXTERNAL_PARAMETER_NAME || rest.ends_with(&suffix))
         });
-        let last_step = IS_EXTERNAL_LAST_STEP_RECORD_CLASSES.contains(&element.class.as_str());
+        let last_step =
+            native || IS_EXTERNAL_LAST_STEP_RECORD_CLASSES.contains(&element.class.as_str());
         let wall = element.class == "Wall" || element.class == CURTAIN_WALL_CLASS;
         if !(named || last_step || wall) {
             continue;
@@ -450,6 +512,86 @@ pub(super) fn attach_calculated_is_external<'a>(
                 .fields
                 .push((IS_EXTERNAL_FIELD.into(), InstanceField::Bool(external)));
         }
+    }
+}
+
+/// Give each building element proxy whose `IsExternal` is only the last step of the calculation
+/// ([`calculated_is_external`]) its host's, where that is external (RE-573).
+///
+/// revit-ifc's `CategoryUtil.IsElementExternal` (CLEANROOM.md source 5) asks a family instance's
+/// host before it answers no, and that host's host after it. In Revit's exports by exporters 24.3.60
+/// and 26.5 all 206 proxies placed on an external element are external, and all 159 on one that isn't
+/// are not. They have nothing else to hold the rule to, so it's kept to what's written as a proxy.
+///
+/// And give each window its host's, whatever that is, where nothing on it or its type says
+/// (RE-576): a window type has no Function, so its wall or roof decides, on all 109 windows of those
+/// exports.
+pub(super) fn attach_hosted_is_external(rf: &mut RevitFile, groups: [&mut Vec<DecodedElement>; 6]) {
+    let external = |element: &DecodedElement| {
+        element.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::Bool(flag) if name == IS_EXTERNAL_FIELD => Some(*flag),
+            _ => None,
+        })
+    };
+    let elements = || groups.iter().flat_map(|elements| elements.iter());
+    let proxy = |element: &DecodedElement| {
+        use crate::ifc::category_map::{lookup, lookup_export_override_for};
+        element
+            .fields
+            .iter()
+            .find_map(|(name, value)| match value {
+                InstanceField::String(entity) if name == IFC_EXPORT_AS_FIELD => {
+                    lookup_export_override_for(entity, &element.class)
+                }
+                _ => None,
+            })
+            .or_else(|| lookup(&element.class))
+            .is_none_or(|mapping| mapping.ifc_type == "IFCBUILDINGELEMENTPROXY")
+    };
+    let last_step: BTreeSet<u64> = elements()
+        .filter(|element| {
+            proxy(element)
+                && external(element) == Some(false)
+                && calculated_is_external(element, false).is_none()
+        })
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let windows: BTreeSet<u64> = elements()
+        .filter(|element| element.class == "Window" && external(element).is_none())
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let values: BTreeMap<u64, bool> = elements()
+        .filter_map(|element| Some((u64::from(element.id?), external(element)?)))
+        .collect();
+    let asked: BTreeSet<u64> = last_step.union(&windows).copied().collect();
+    if asked.is_empty() || values.is_empty() {
+        return;
+    }
+    let known = |id: u64| values.contains_key(&id);
+    let Ok(hosts) = crate::native_hosts::instance_hosts(rf, &asked, known) else {
+        return;
+    };
+    let hosted = |instance: u64| -> Option<bool> {
+        let mut at = instance;
+        let mut seen: BTreeSet<u64> = BTreeSet::new();
+        while asked.contains(&at) && seen.insert(at) {
+            at = *hosts.get(&at)?;
+        }
+        values.get(&at).copied()
+    };
+    let found: BTreeMap<u32, bool> = asked
+        .iter()
+        .filter_map(|&id| Some((u32::try_from(id).ok()?, hosted(id)?)))
+        .filter(|(id, external)| *external || windows.contains(&u64::from(*id)))
+        .collect();
+    for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
+        let Some(&external) = element.id.and_then(|id| found.get(&id)) else {
+            continue;
+        };
+        element.fields.retain(|(name, _)| name != IS_EXTERNAL_FIELD);
+        element
+            .fields
+            .push((IS_EXTERNAL_FIELD.into(), InstanceField::Bool(external)));
     }
 }
 

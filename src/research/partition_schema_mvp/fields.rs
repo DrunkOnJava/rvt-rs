@@ -19,8 +19,9 @@ pub const IFC_EXPORT_RELEASE_FIELD: &str = "m_ifc_export_release";
 
 /// The family Revit names its empty curtain panel type after (#309). Revit's
 /// IFC4 export leaves every panel of it out: all 24 on Snowdon Towers. The
-/// name is Revit's English one, so a file saved in another language keeps
-/// its empty panels. The panel type's unset material
+/// name is Revit's English one. The type's own record says it in every language
+/// ([`crate::native_instance_types::empty_panel_types`], RE-580), and this is for a
+/// file where that can't be read. The panel type's unset material
 /// ([`crate::partition_names::find_panel_type_materials`]) is only a
 /// cross-check, since a panel set to "By Category" may store no material
 /// either.
@@ -1102,8 +1103,9 @@ pub const IS_EXTERNAL_FIELD: &str = "m_is_external";
 
 /// Classes whose `IsExternal` Revit's exporter takes from their type's
 /// Function, so one whose Function is not read gets none: a value calculated
-/// without it would be a guess (fail closed). A window's host does not give
-/// it: on the R2025 models the host wall's value is Revit's on 6 of 18.
+/// without it would be a guess (fail closed). A window's type has no Function,
+/// and its host gives it one after this (RE-576). A building pad's type has none
+/// either and a pad has no host, so it isn't here: it takes the last step (RE-582).
 pub(super) const IS_EXTERNAL_FUNCTION_CLASSES: &[&str] = &[
     "Wall",
     CURTAIN_WALL_CLASS,
@@ -1111,7 +1113,6 @@ pub(super) const IS_EXTERNAL_FUNCTION_CLASSES: &[&str] = &[
     "Door",
     "Window",
     "Floor",
-    "BuildingPad",
 ];
 
 /// Classes whose `IsExternal` is not established: on the BIM4LCA office
@@ -1120,16 +1121,14 @@ pub(super) const IS_EXTERNAL_FUNCTION_CLASSES: &[&str] = &[
 pub(super) const IS_EXTERNAL_UNKNOWN_CLASSES: &[&str] = &["CurtainWallMullion", "CurtainWallPanel"];
 
 /// Classes whose `IsExternal` is calculated as not external, the last step of
-/// RE-193's calculation, on the releases that read elements from their
-/// element records ([`crate::partition_element_records_2023`], Revit 2015 to
-/// 2023), where no parameter or type Function says otherwise (RE-285). Only
-/// the classes measured against a Revit export of such a release: the
-/// structural framing and columns of BIMcollab's Revit 2015 example and of
-/// modelo_bim. Any other class gets none there, but for a family instance of
-/// the Structural Foundations category, which takes the same last step in its
-/// own call once its native class is read (#2336): measured on modelo_bim's 4
-/// foundation slabs against Revit 2023's export, and on `rst_advanced`'s 2019
-/// save against Revit 24.3's and 26.5's, which upgrade it on opening.
+/// RE-193's calculation, on the releases before 2015, whose native records are
+/// not read for it, where no parameter or type Function says otherwise (RE-285):
+/// the structural framing and columns of BIMcollab's Revit 2015 example and of
+/// modelo_bim. From 2015 on every class takes that step as on 2024 (RE-582), a
+/// family instance of the Structural Foundations category in its own call once
+/// its native class is read (#2336): measured on modelo_bim's 4 foundation slabs
+/// against Revit 2023's export, and on `rst_advanced`'s 2019 save against Revit
+/// 24.3's and 26.5's, which upgrade it on opening.
 pub(super) const IS_EXTERNAL_LAST_STEP_RECORD_CLASSES: &[&str] =
     &["StructuralColumn", "StructuralFraming"];
 
@@ -1186,12 +1185,12 @@ pub const WALL_TOP_JOIN_RECORD_REVIT_VERSIONS: &[u32] =
     &[2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023];
 
 /// Releases whose walls' `LoadBearing` is written from the Structural box and
-/// usage of their native record (RE-429): the box is set on walls of Revit
-/// 2024 files alone among the models Measure holds, so the rule's true is
-/// measured there, and the walls of the 2018 to 2023 and 2025 to 2027 models it
-/// holds are false in Revit's exports with the box unset. The 2015 to 2023
-/// records are not read for it.
-pub const WALL_LOAD_BEARING_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
+/// usage of their native record (RE-429, RE-582): of the 47 walls of `rac_basic`
+/// the 2015 and 2018 saves have the box set on the 11 that are load bearing in
+/// Revit's export of its 2024 save, and on no other.
+pub const WALL_LOAD_BEARING_REVIT_VERSIONS: &[u32] = &[
+    2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
+];
 
 /// Field set on a wall whose native record holds no `JoinToRoofGStep`,
 /// `CutPairGStep` or `WallCutoutGStep`

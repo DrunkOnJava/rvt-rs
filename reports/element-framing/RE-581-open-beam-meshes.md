@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-23
 **Issues:** #1839 (HWT-25's concrete frame CHL, a Revit 2027 save, counts only); follows RE-517 (a beam ends where its saved mesh does)
-**Reference exports:** Revit's own exports of `rst_basic` 2024 and Snowdon Towers Structural 2024 (local only, as in RE-517) and of the BIM4LCA housing and office in concrete and in timber, as built (CC BY-SA 4.0). CHL's stay with HWT-25
+**Reference exports:** Revit's own exports of `rst_basic` 2024 and Snowdon Towers Structural 2024 (local only, as in RE-517), of `rac_advanced` 2026 and `rst_advanced` 2019 (local only) and of the BIM4LCA housing and office in concrete and in timber, as built (CC BY-SA 4.0). CHL's stay with HWT-25
 **Scorer:** `tools/re/joined_meshes_vs_ifc.py` on `probes/examples/probe_joined_meshes.rs`
-**Status:** Positive. On CHL all 16 beams it was made for have Revit's ends now, and no beam or wall there is worse. No file here has an open mesh that's whole, so the rule rests on that one project. The rule for sloping tubes (§4) isn't measured on it yet.
+**Status:** Positive. On CHL all 16 beams it was made for have Revit's ends now, and no beam or wall there is worse. No file here has an open mesh that's whole, so that rule rests on that one project. The rule for sloping steel sections (§4) gives two rafters of an Autodesk sample Revit's body and twelve tubes of another one within 1 % of its volume, and isn't measured on CHL yet.
 
 ## 1. What was left of RE-517
 
@@ -50,7 +50,7 @@ A beam whose mesh closes is whole, so the measure can be tried on those. `rst_ba
 | `rst_basic`'s 45-degree braces, mesh open | 14 | 13 % | 0.75 ft too long |
 
 - **The braces** stay as they are. Their mesh runs on past the end that Revit cuts, and the faces that would close it have no boundary. Its height isn't the brace's either.
-- **No other beam that's drawn along its line** has an open mesh here, so no export changes. WHOLERESULT
+- **No other beam that's drawn along its line** has an open mesh here, so this rule changes no export.
 
 ## 4. Hollow sections that slope
 
@@ -58,7 +58,18 @@ The same run on CHL showed 194 rectangular steel tubes whose closed mesh covers 
 
 A beam whose mesh fills under 90 % of its rectangle is drawn from the mesh since #2273, but a sloping one only where every face is flat. A plumb cut across a curved face leaves a curve that each Revit release saves with other points, so a project's bodies would differ from save to save. A tube has rounded corners. All 194 are cut square to their line, though, and a square cut leaves only the corners the section already has. So a sloping beam is taken now where both its ends are cut square, too.
 
-No file here has such a beam. The braces above are cut plumb and stay. The probe prints the volume of each drawn body, and the scorer holds it to Revit's, since its ends and faces don't show a solid tube. CHL hasn't been run with this second part yet.
+Two of Autodesk's samples have such beams, and they were solid there as well:
+
+| sample | beams | volume against Revit's, before | now |
+|---|---|---:|---:|
+| `rac_advanced` 2026, and its saves of 2024, 2025 and 2027 | 2 rafters, wide flanges W310X28.3 | 8.48 times | 1.00 |
+| `rst_advanced` 2019, with the saved bodies of #1158 | 12 braces, round tubes HSS114.3X8.6 | 4.63 times | 1.01 |
+
+Their extents are Revit's within 0.003 ft before and after. `rst_basic` and `rst_advanced` saved by Revit 2015 have twelve such tubes each, too. [Measure run 51413828999](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51413828999), which holds four other changes, moves no other beam for this, and no class of element has fewer right bodies on any of the 66 models held to a Revit export.
+
+The same-project check counts how `rac_advanced`'s beams are drawn on each save of 2025 to 2027. With RE-579 6 were along their line and 31 from their mesh. It's 4 and 33 now.
+
+The braces above are cut plumb and stay. The probe prints the volume of each drawn body, and the scorer holds it to Revit's, since its ends and faces don't show a solid tube. CHL hasn't been run with this second part yet.
 
 ## Reproduce
 

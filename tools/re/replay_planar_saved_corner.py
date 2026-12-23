@@ -43,8 +43,8 @@ def verify_fixture(path, expected_name):
 def run(probe, source, enabled):
     env = {key: os.environ[key] for key in ("PATH", "TMPDIR", "LANG", "LC_ALL") if key in os.environ}
     env["RVT_MESH_WORKERS"] = "1"
-    if enabled:
-        env[OPTION] = "1"
+    if not enabled:
+        env[OPTION] = "0"
     data = subprocess.check_output(
         [probe, source, str(TAG), "--mesh"], env=env, timeout=180
     )

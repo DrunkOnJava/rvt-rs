@@ -2,6 +2,32 @@
 
 use super::*;
 
+/// Leave out every reinforcing bar element where the export asks for none (#1829), before
+/// its line, shape and type are read, and count them.
+pub(super) fn without_reinforcement(rf: &mut RevitFile, products: &mut Vec<DecodedElement>) {
+    if !rf.reinforcement_off() {
+        return;
+    }
+    let bars: Vec<_> = products
+        .extract_if(.., |element| element.class == "Rebar")
+        .map(|element| left_out_bar(&element))
+        .collect();
+    if !bars.is_empty() {
+        rf.note_left_out("element_record_reinforcement_off", bars);
+    }
+}
+
+fn left_out_bar(element: &DecodedElement) -> crate::partition_element_records::LeftOutElement {
+    let framed = element.provenance.record_kind.as_deref() == Some("partition_element_record");
+    crate::partition_element_records::LeftOutElement {
+        element_id: element.id,
+        class: element.class.clone(),
+        stream: element.provenance.source_stream.clone().filter(|_| framed),
+        offset: element.provenance.source_offset.filter(|_| framed),
+        detail: None,
+    }
+}
+
 /// Give each reinforcing bar element its type and name from its own record
 /// ([`crate::native_rebar`], RE-543), as Revit's export names it: `Rebar Bar:<type>`, its
 /// shape where it has one, and its ElementId.
@@ -31,15 +57,7 @@ pub(super) fn attach_bar_sets(rf: &mut RevitFile, products: &mut Vec<DecodedElem
             .and_then(|(id, set)| Some((id, u32::try_from(set.type_id).ok()?, set)))
             .filter(|(_, _, set)| !set.bars.is_empty());
         let Some((id, type_id, set)) = read else {
-            let framed =
-                element.provenance.record_kind.as_deref() == Some("partition_element_record");
-            left_out.push(crate::partition_element_records::LeftOutElement {
-                element_id: element.id,
-                class: element.class.clone(),
-                stream: element.provenance.source_stream.clone().filter(|_| framed),
-                offset: element.provenance.source_offset.filter(|_| framed),
-                detail: None,
-            });
+            left_out.push(left_out_bar(element));
             return false;
         };
         // Revit's export names no shape of a bar in an area reinforcement.
