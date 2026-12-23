@@ -1634,7 +1634,7 @@ pub fn corner_joins(
         else {
             continue;
         };
-        // A floor or a column that cuts a layered wall leaves its mitres as they are (RE-575).
+        // A floor that cuts a layered wall leaves its mitres as they are (RE-575).
         let layered = wall.layers.len() > 1;
         let cuts = [0, 1].map(|slot| {
             let read = !ends.other_cutters || (layered && ends.join_types[slot] == Some(1));
