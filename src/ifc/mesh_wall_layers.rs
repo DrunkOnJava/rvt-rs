@@ -15,7 +15,7 @@
 //! back, on all 1,084 that are read. Of those that aren't, 104 become Revit's.
 
 use super::IfcModel;
-use super::body_geometry::{Body, Point2, body_mesh, exact_section, prism, signed_area};
+use super::body_geometry::{Mesh, Point2, exact_section, prism, signed_area};
 use super::entities::{BrepTriangle, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
 use super::mesh_wall_ends::{
     WallBox, cut_left_out, drawn_triangles, same_volume, volume_of, wall_volume,
@@ -667,61 +667,66 @@ impl Piece {
         }
     }
 
-    /// The solid in the element's axes: the outline extruded across the wall, or where it
-    /// changes with depth, a body of faces.
-    fn solid(&self, wall: &WallBox) -> Option<SolidShape> {
-        let outer = points(&self.outer, 0.5);
-        let holes: Vec<Vec<Point2>> = self.holes.iter().map(|hole| points(hole, 0.5)).collect();
-        let [front, back] = self.depths;
-        let corners = || self.rings().flatten();
-        if corners().all(|[front, back]| front == back) {
-            // The outline's own up is the wall's where it's extruded towards the wall's right.
-            let (x, y) = wall.plan_point(0.0, back);
-            let (across_x, across_y) = wall.plan_point(0.0, -1.0);
-            let (along_x, along_y) = wall.plan_point(1.0, 0.0);
-            return Some(SolidShape::PlacedExtrusion {
-                profile: if holes.is_empty() {
-                    ProfileDef::ArbitraryClosed { points: outer }
-                } else {
-                    ProfileDef::ArbitraryWithVoids {
-                        points: outer,
-                        voids: holes,
-                    }
-                },
-                origin_feet: [x, y, 0.0],
-                axis: [across_x, across_y, 0.0],
-                ref_direction: [along_x, along_y, 0.0],
-                depth_feet: back - front,
-            });
-        }
+    /// Its surface in the element's axes.
+    fn mesh(&self, wall: &WallBox) -> Option<Mesh> {
         let key = |p: &Point2| [p.0.to_bits(), p.1.to_bits()];
         let known: HashMap<[u64; 2], &Corner> = self
             .rings()
             .flat_map(|ring| points(ring, 0.5).into_iter().zip(ring))
             .map(|(p, corner)| (key(&p), corner))
             .collect();
-        let section = exact_section(&outer, &holes)?;
-        let read = section.rings.iter().flatten().chain(&section.cap_points);
-        if !read.clone().all(|p| known.contains_key(&key(p))) {
+        let holes: Vec<Vec<Point2>> = self.holes.iter().map(|hole| points(hole, 0.5)).collect();
+        let section = exact_section(&points(&self.outer, 0.5), &holes)?;
+        let read = || section.rings.iter().flatten().chain(&section.cap_points);
+        if !read().all(|p| known.contains_key(&key(p))) {
             return None;
         }
-        let mesh = prism(&section, |p, share| {
-            // From the back to the front, as the outline's own up is the wall's.
+        let [front, back] = self.depths;
+        // From the back to the front, so that the outline's own up is the wall's.
+        Some(prism(&section, |p, share| {
             let (depth, side) = if share < 0.5 { (back, 1) } else { (front, 0) };
             let [along, up] = known
                 .get(&key(&p))
                 .map_or([p.0, p.1], |corner| corner[side]);
             let (x, y) = wall.plan_point(along, depth);
             [x, y, up]
-        });
-        Some(SolidShape::FacetedBrep {
-            vertices_feet: mesh.vertices,
-            triangles: mesh
-                .triangles
-                .into_iter()
-                .map(|[a, b, c]| BrepTriangle(a, b, c))
-                .collect(),
-        })
+        }))
+    }
+
+    /// The solid in the element's axes: the outline extruded across the wall, or where it
+    /// changes with depth, a body of faces: those of `mesh`, its surface.
+    fn solid(&self, wall: &WallBox, mesh: Mesh) -> SolidShape {
+        if self.rings().flatten().any(|[front, back]| front != back) {
+            return SolidShape::FacetedBrep {
+                vertices_feet: mesh.vertices,
+                triangles: mesh
+                    .triangles
+                    .into_iter()
+                    .map(|[a, b, c]| BrepTriangle(a, b, c))
+                    .collect(),
+            };
+        }
+        let outer = points(&self.outer, 0.5);
+        let holes: Vec<Vec<Point2>> = self.holes.iter().map(|hole| points(hole, 0.5)).collect();
+        let [front, back] = self.depths;
+        // The outline's own up is the wall's where it's extruded towards the wall's right.
+        let (x, y) = wall.plan_point(0.0, back);
+        let (across_x, across_y) = wall.plan_point(0.0, -1.0);
+        let (along_x, along_y) = wall.plan_point(1.0, 0.0);
+        SolidShape::PlacedExtrusion {
+            profile: if holes.is_empty() {
+                ProfileDef::ArbitraryClosed { points: outer }
+            } else {
+                ProfileDef::ArbitraryWithVoids {
+                    points: outer,
+                    voids: holes,
+                }
+            },
+            origin_feet: [x, y, 0.0],
+            axis: [across_x, across_y, 0.0],
+            ref_direction: [along_x, along_y, 0.0],
+            depth_feet: back - front,
+        }
     }
 }
 
@@ -813,22 +818,32 @@ pub(super) fn read(
     if through_left_out && cut_left_out(&wall, &triangles) {
         return None;
     }
-    let mut solids: Vec<SolidShape> = pieces
+    let meshes: Vec<Mesh> = pieces
         .iter()
-        .map(|piece| piece.solid(&wall))
+        .map(|piece| piece.mesh(&wall))
         .collect::<Option<_>>()?;
-    let solid = match solids.len() {
-        0 => return None,
-        1 => solids.pop()?,
-        _ => SolidShape::Compound(solids),
-    };
+    let made: Vec<Triangle> = meshes
+        .iter()
+        .map(|mesh| wall.triangles(mesh))
+        .collect::<Option<Vec<_>>>()?
+        .concat();
     // The openings written in the wall are cut out of this body as well. Each must be where the
     // mesh has a hole for it, and may be a little larger, as it was in the drawn body.
-    let made = wall.triangles(&body_mesh(Body::Solid(&solid))?)?;
-    let taken = volume_of(&made) - volume_of(&wall.less_openings(index, openings, &made)?);
-    let fits = same_volume(volume_of(&made) - taken, volume_of(&made))
+    let taken = volume - volume_of(&wall.less_openings(index, openings, &made)?);
+    let fits = same_volume(volume - taken, volume)
         || taken <= MOST_TAKEN_AGAIN * (volume_of(&whole) - held);
-    (same_volume(volume_of(&made), volume) && fits).then_some(solid)
+    if !fits || !same_volume(volume_of(&made), volume) {
+        return None;
+    }
+    let mut solids: Vec<SolidShape> = pieces
+        .iter()
+        .zip(meshes)
+        .map(|(piece, mesh)| piece.solid(&wall, mesh))
+        .collect();
+    match solids.len() {
+        0 | 1 => solids.pop(),
+        _ => Some(SolidShape::Compound(solids)),
+    }
 }
 
 /// Give each wall of `found`, an index into the entities and what [`read`] gave for it, that
