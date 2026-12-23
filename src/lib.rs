@@ -225,7 +225,7 @@ pub(crate) use research::{
     native_connectors, native_document, native_door_operations, native_duct_shapes, native_element,
     native_element_parameters, native_element_types, native_empty_faces, native_es_catalog,
     native_extensible_storage, native_family_forms, native_family_types, native_form_geometry,
-    native_glazed_roofs, native_graphics_traversal, native_grids, native_index,
+    native_glazed_roofs, native_graphics_traversal, native_grids, native_hosts, native_index,
     native_instance_materials, native_instance_rooms, native_instance_types, native_json,
     native_metadata, native_mullion_hosts, native_multistory_stairs, native_nested_instances,
     native_parameter_definitions, native_parameters, native_parametric_mesh,

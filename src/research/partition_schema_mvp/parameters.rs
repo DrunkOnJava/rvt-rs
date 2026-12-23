@@ -453,6 +453,86 @@ pub(super) fn attach_calculated_is_external<'a>(
     }
 }
 
+/// Give each building element proxy whose `IsExternal` is only the last step of the calculation
+/// ([`calculated_is_external`]) its host's, where that is external (RE-573).
+///
+/// revit-ifc's `CategoryUtil.IsElementExternal` (CLEANROOM.md source 5) asks a family instance's
+/// host before it answers no, and that host's host after it. In Revit's exports by exporters 24.3.60
+/// and 26.5 all 206 proxies placed on an external element are external, and all 159 on one that isn't
+/// are not. They have nothing else to hold the rule to, so it's kept to what's written as a proxy.
+///
+/// And give each window its host's, whatever that is, where nothing on it or its type says
+/// (RE-576): a window type has no Function, so its wall or roof decides, on all 109 windows of those
+/// exports.
+pub(super) fn attach_hosted_is_external(rf: &mut RevitFile, groups: [&mut Vec<DecodedElement>; 6]) {
+    let external = |element: &DecodedElement| {
+        element.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::Bool(flag) if name == IS_EXTERNAL_FIELD => Some(*flag),
+            _ => None,
+        })
+    };
+    let elements = || groups.iter().flat_map(|elements| elements.iter());
+    let proxy = |element: &DecodedElement| {
+        use crate::ifc::category_map::{lookup, lookup_export_override_for};
+        element
+            .fields
+            .iter()
+            .find_map(|(name, value)| match value {
+                InstanceField::String(entity) if name == IFC_EXPORT_AS_FIELD => {
+                    lookup_export_override_for(entity, &element.class)
+                }
+                _ => None,
+            })
+            .or_else(|| lookup(&element.class))
+            .is_none_or(|mapping| mapping.ifc_type == "IFCBUILDINGELEMENTPROXY")
+    };
+    let last_step: BTreeSet<u64> = elements()
+        .filter(|element| {
+            proxy(element)
+                && external(element) == Some(false)
+                && calculated_is_external(element, false).is_none()
+        })
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let windows: BTreeSet<u64> = elements()
+        .filter(|element| element.class == "Window" && external(element).is_none())
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let values: BTreeMap<u64, bool> = elements()
+        .filter_map(|element| Some((u64::from(element.id?), external(element)?)))
+        .collect();
+    let asked: BTreeSet<u64> = last_step.union(&windows).copied().collect();
+    if asked.is_empty() || values.is_empty() {
+        return;
+    }
+    let known = |id: u64| values.contains_key(&id);
+    let Ok(hosts) = crate::native_hosts::instance_hosts(rf, &asked, known) else {
+        return;
+    };
+    let hosted = |instance: u64| -> Option<bool> {
+        let mut at = instance;
+        let mut seen: BTreeSet<u64> = BTreeSet::new();
+        while asked.contains(&at) && seen.insert(at) {
+            at = *hosts.get(&at)?;
+        }
+        values.get(&at).copied()
+    };
+    let found: BTreeMap<u32, bool> = asked
+        .iter()
+        .filter_map(|&id| Some((u32::try_from(id).ok()?, hosted(id)?)))
+        .filter(|(id, external)| *external || windows.contains(&u64::from(*id)))
+        .collect();
+    for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
+        let Some(&external) = element.id.and_then(|id| found.get(&id)) else {
+            continue;
+        };
+        element.fields.retain(|(name, _)| name != IS_EXTERNAL_FIELD);
+        element
+            .fields
+            .push((IS_EXTERNAL_FIELD.into(), InstanceField::Bool(external)));
+    }
+}
+
 pub(super) fn attach_named_parameters(
     rf: &mut RevitFile,
     revit_version: u32,
