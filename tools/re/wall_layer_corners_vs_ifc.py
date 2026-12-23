@@ -38,7 +38,8 @@ otherwise. The expected end is the rule of
   outer corner to the inner one (RE-556);
 - a wall whose line ends beside the corner takes no part in it, where it has one layer or
   is listed after the two (RE-556). A layered one that is listed before them does, and
-  the end is left alone.
+  the end is left alone. So is an end that such a wall, square to it, meets over more of its
+  height than the other does, and only where the other doesn't (RE-562).
 
 Prints, for each kind of end, how many there are, on how many the rule is right,
 cut or wrong and how many it leaves alone, and on how many rvt-rs's own export is
@@ -213,6 +214,16 @@ def shared_height(wall, others):
     return low, high
 
 
+def met_elsewhere(wall, other, third):
+    """Whether `third` is square to the wall and stands beside more of its height than `other` does,
+    and only where `other` doesn't, so that it decides most of the end (RE-562)."""
+    def shared(a, b):
+        return min(a["box"][5], b["box"][5]) - max(a["box"][2], b["box"][2])
+
+    ours, theirs = (unit((row["end"][0] - row["start"][0], row["end"][1] - row["start"][1])) for row in (wall, third))
+    return abs(dot(ours, theirs)) <= SQUARE and shared(third, wall) > shared(other, wall) and shared(third, other) <= HEIGHT_FT
+
+
 def read_end(rows, wall, slot):
     """The kind of end, the rule's reaches (or None and why) and the walls it meets."""
     point, far = (wall["start"], wall["end"])[:: 1 if slot == 0 else -1]
@@ -240,6 +251,10 @@ def read_end(rows, wall, slot):
         elif len(other["layers"]) > 1 and len(at_corner) < 2:
             joined_first = True
     if len(at_corner) == 2 and any(other is None for other, _ in at_corner) and not joined_first:
+        kept = next(other for other, _ in at_corner if other is not None)
+        beside = [other for other, end in live if other is not None and end <= 1 and other is not kept]
+        if any(met_elsewhere(wall, kept, other) for other in beside):
+            return "meets another wall over most of its height", None, None, [kept]
         live = at_corner
     others = [other for other, _ in live if other is not None]
     if not others:
