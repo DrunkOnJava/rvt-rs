@@ -8125,7 +8125,8 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
         let body = if near(beam.depth_feet, section.height_feet) {
             Some(beam)
         } else {
-            crate::partition_beam_axes::sloping_section(beam, section.height_feet)
+            let (start, _) = beam_line?;
+            crate::partition_beam_axes::sloping_section(beam, section.height_feet, start)
         };
         body.map(|body| (body, section))
     });

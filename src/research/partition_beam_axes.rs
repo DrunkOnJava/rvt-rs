@@ -44,6 +44,7 @@
 
 use crate::ifc::element_provenance::{CopyRule, ValueSource};
 use crate::le_bytes;
+use crate::vector_math::{dot, sub};
 use crate::{Result, RevitFile};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -983,7 +984,8 @@ pub const I_SECTION_TOLERANCE_FEET: f64 = 0.01;
 /// line, on the box's top, down to the steel's bottom: where the box is as
 /// wide as the section and deeper, and both ends of the line lie on its
 /// top, the section sits on the box's bottom. A sloping beam's is centred
-/// on its body ([`sloping_section`]). Otherwise `None`.
+/// on its body, where its line runs through that ([`sloping_section`]).
+/// Otherwise `None`.
 pub fn i_section_body(
     body: BeamBody,
     section: &crate::partition_type_parameters::ISection,
@@ -998,7 +1000,7 @@ pub fn i_section_body(
     if near(body.depth_feet, section.depth_feet) {
         return Some(body);
     }
-    if let Some(sloping) = sloping_section(body, section.depth_feet) {
+    if let Some(sloping) = sloping_section(body, section.depth_feet, start) {
         return Some(sloping);
     }
     let set_down = body.is_horizontal()
@@ -1019,10 +1021,16 @@ pub fn i_section_body(
 /// `body`, that of a sloping beam, as deep as its type's section (RE-583). A beam
 /// cut plumb at its ends stands taller than one cut square, so the depth solved
 /// from its record box is too great: at 45 degrees over twice `depth_feet`. Its
-/// centre is the section's all the same. `None` for a level beam, and for one
+/// centre is the section's all the same where `on_line`, a point of the beam's
+/// line, says so too: the line runs through it. `None` for a beam set down from
+/// its line, whose centre only the box would give, for a level beam, and for one
 /// whose solved depth is not greater.
-pub fn sloping_section(body: BeamBody, depth_feet: f64) -> Option<BeamBody> {
-    (!body.is_horizontal() && body.depth_feet > depth_feet)
+pub fn sloping_section(body: BeamBody, depth_feet: f64, on_line: [f64; 3]) -> Option<BeamBody> {
+    let from_line = sub(body.centre, on_line);
+    let along = dot(from_line, body.direction);
+    let off_line = dot(from_line, from_line) - along * along;
+    let centred = off_line <= I_SECTION_TOLERANCE_FEET * I_SECTION_TOLERANCE_FEET;
+    (!body.is_horizontal() && body.depth_feet > depth_feet && centred)
         .then_some(BeamBody { depth_feet, ..body })
 }
 

@@ -16,9 +16,13 @@ On `rst_basic` that's 14 braces of 200 mm universal beams, drawn 432 mm deep and
 
 ## 2. The rule
 
-A sloping beam as wide as its type's section takes that section, where the depth its box gives is greater. It's centred where the solved body is: on all 14 braces Revit's body lies within 0.001 ft of it across the line, both ways.
+A sloping beam as wide as its type's section takes that section, where the depth its box gives is greater and the middle of the box lies on the beam's line. It's centred there. Cut in the middle, all 14 braces have Revit's section in the same place: the centre, the width and the depth agree within 0.0001 ft, the radii of gyration within 0.0003 ft and the area within 0.6 %, which is how finely Revit draws the fillets.
+
+A sloping beam set down from its line would have only its box to say where its section is. No model has one that this could be checked on, so it keeps the body it had.
 
 The ends aren't known from this. They're drawn square at the ends of the line, and Revit's are cut plumb. So the beam says where its depth is from (`SectionDepthSource`), and gets no volume or surface from its length.
+
+The braces' saved mesh doesn't close. An open mesh that covers the beam's whole section gives the beam its ends (RE-581), and set against the true section this one covers 2.27 times as much: it's another section, and its ends are wrong. So now an open mesh may cover no more than 1.01 of the section. Of the 501 beams of `rst_basic` 2024 and Snowdon Towers Structural whose mesh closes with the drawn section, none covers more than 1.002.
 
 ## 3. Measured
 
