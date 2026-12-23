@@ -483,6 +483,15 @@ fn local_mesh(
 /// of one file and 24,208 of 98,554 of another.
 const PART_STYLE_REVIT_VERSIONS: &[u32] = &[2019, 2020, 2024];
 
+/// Releases on which every part of a saved body is drawn in the material its
+/// face's render style names (#2426 option 2), and the element is of any kind:
+/// 2019 and 2020, where the style names are Revit's own material names
+/// (RE-546: same set on 99.2% of the elements Revit's export has a mesh for on
+/// 2019 after #2439, and 99.1% before it on 2020). 2024 keeps RE-500's rule:
+/// there Revit's own export gives a door's opaque parts materials other than the
+/// ones their faces name, so only a see-through part takes its style's material.
+const PART_FACE_MATERIAL_REVIT_VERSIONS: &[u32] = &[2019, 2020];
+
 /// What the Saved mesh pass reads beyond what the export measured against
 /// Revit's own. The default is the export as it is, byte for byte; a switch
 /// is off until a front end asks for it, so a consumer that wants more opts
@@ -555,10 +564,14 @@ fn part_style_materials(rf: &mut crate::RevitFile, model: &IfcModel) -> BTreeMap
 }
 
 /// The runs of a body's triangles part by part, as [`local_mesh`] lays them
-/// out, a see-through part's run naming its material; `None` unless at least
-/// one part is see-through and at least one is not, where one alpha for the
-/// whole body would draw it all glass or none. An opaque part names no
-/// material and keeps the element's: on the BIM4LCA files a door's opaque
+/// out, each part's run naming the material its face's render style names;
+/// `None` where no part names one, and the body keeps one material as before.
+///
+/// With `every_part` (RE-555, 2019 and 2020) every part whose style names a
+/// material takes it, of any kind of element. Otherwise only a body with both
+/// a see-through and an opaque part is drawn in parts, where one alpha for the
+/// whole body would draw it all glass or none: then an opaque part names no
+/// material and keeps the element's, since on the BIM4LCA files a door's opaque
 /// parts name materials Revit's own export does not style that door with
 /// (steel on 66 of the office's doors, pine on 11 of the housing's windows),
 /// while every see-through part's name is one it does (RE-500, row 6).
@@ -566,6 +579,7 @@ fn part_material_runs(
     primitives: &[Primitive],
     styles: &BTreeMap<i64, usize>,
     materials: &[super::MaterialInfo],
+    every_part: bool,
 ) -> Option<Vec<super::PartRun>> {
     let runs: Vec<super::PartRun> = primitives
         .iter()
@@ -582,6 +596,14 @@ fn part_material_runs(
         })
         .filter(|run| run.triangles > 0)
         .collect();
+    if every_part {
+        // #2426 option 2: a part whose style names a material takes it. An
+        // element whose styles name none keeps one material, as before.
+        return runs
+            .iter()
+            .any(|run| run.material_index.is_some())
+            .then_some(runs);
+    }
     // See-through as the glTF writer draws it: an alpha below 1 in f32, so that a
     // transparency of 2.35e-38 (the "Render Material" ones) is opaque.
     let clear = |run: &super::PartRun| {
@@ -1323,12 +1345,24 @@ fn attach_impl(
             refusals.push((*index, SAVED_MESH_NO_TRIANGLES.to_string()));
             return Ok(());
         }
-        let has_parts = matches!(
-            ifc_type.to_ascii_uppercase().as_str(),
-            "IFCDOOR" | "IFCWINDOW" | "IFCLIGHTFIXTURE"
-        );
+        // #2426 option 2 (RE-555): on 2019 and 2020 every kind of element takes
+        // the material of each part's face; 2024 keeps the door, window and
+        // light fixture rule of RE-500.
+        let every_part = PART_FACE_MATERIAL_REVIT_VERSIONS.contains(&release);
+        let has_parts = every_part
+            || matches!(
+                ifc_type.to_ascii_uppercase().as_str(),
+                "IFCDOOR" | "IFCWINDOW" | "IFCLIGHTFIXTURE"
+            );
         if let Some(runs) = has_parts
-            .then(|| part_material_runs(primitives, &style_materials, &part_material_info))
+            .then(|| {
+                part_material_runs(
+                    primitives,
+                    &style_materials,
+                    &part_material_info,
+                    every_part,
+                )
+            })
             .flatten()
         {
             part_runs.push((*index, runs));
