@@ -1017,7 +1017,8 @@ pub fn system_family(class: &str, has_layers: bool) -> Option<&'static str> {
 /// `CHS` names 2,193 walls 基本墙, 145 floors 楼板 and 9 curtain walls 幕墙
 /// in the Revit API, and the cable trays with fittings of the same owner's
 /// projects 带配件的电缆桥架, as the owner reports (#2397, #2400, #2468), with the families of
-/// stairs and their parts, railings and pads (#2414). Two of those, 组合楼梯 and 预浇注楼梯,
+/// pipes, ducts and compound ceilings (#2518) and those of
+/// stairs and their parts, railings and pads (#2414). Two of the last, 组合楼梯 and 预浇注楼梯,
 /// are not the words of Autodesk's Chinese help, which has 装配楼梯 and 预制楼梯 in its 2018
 /// to 2021 and 2024 editions: the names here are the program's. Every other family, and
 /// every other locale, keeps the `ENU` name [`system_family`] gives, which is
@@ -1032,6 +1033,10 @@ pub fn localized_system_family(family: &'static str, locale: Option<&str>) -> &'
         (Some("CHS"), "Curtain Wall") => "幕墙",
         (Some("CHS"), "Sloped Glazing") => "玻璃斜窗",
         (Some("CHS"), "Cable Tray with Fittings") => "带配件的电缆桥架",
+        (Some("CHS"), "Pipe Types") => "管道类型",
+        (Some("CHS"), "Rectangular Duct") => "矩形风管",
+        (Some("CHS"), "Round Duct") => "圆形风管",
+        (Some("CHS"), "Compound Ceiling") => "复合天花板",
         (Some("CHS"), "Railing") => "栏杆扶手",
         (Some("CHS"), "Pad") => "建筑地坪",
         (Some("CHS"), "Assembled Stair") => "组合楼梯",
