@@ -215,7 +215,8 @@ fn materials(model: &IfcModel) -> Vec<(usize, BTreeSet<Option<usize>>)> {
 /// BIM4LCA office's doors, and a television's black on its screen. Where none of the element's
 /// materials is on a face, a single one is on all of them.
 ///
-/// That's Revit's own on 20,682 of 20,740 bodies of five projects (RE-589). An element whose
+/// With it the styles are Revit's on 21,603 of the 21,654 bodies drawn from a saved mesh on five
+/// projects (RE-589). An element whose
 /// materials aren't known, or are the unnamed one alone, keeps what its faces name. That's right
 /// on all 384 bodies of the first kind. So does a roof: a membrane is on a face of it but has no
 /// thickness, and isn't among its materials for that.
