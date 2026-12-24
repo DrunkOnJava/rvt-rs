@@ -125,6 +125,9 @@ yarn-error.log*
 !corpus/
 !corpus/**
 !corpus/**/*.rvt
+# Original API-authored Revit 2020 viewport fixture for issue #1117 (Apache-2.0).
+!research/1117-viewports/
+!research/1117-viewports/**
 # `!corpus/**` would otherwise re-include Finder metadata.
 corpus/**/.DS_Store
 !docs/**/*.rvt.md

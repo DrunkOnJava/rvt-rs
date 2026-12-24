@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <!-- Copy to a Revit add-ins folder, replace the Assembly path, and use a
+       unique AddInId if another copy is installed. Write outputs to a
+       disposable public-safe folder (see the fixture README). -->
+  <AddIn Type="Application">
+    <Name>RvtViews1117</Name>
+    <Assembly>C:\Users\Public\Documents\my-1117-copy\RvtViews1117.dll</Assembly>
+    <AddInId>1117a001-6f4e-4e44-9b4b-4b6c6c966117</AddInId>
+    <FullClassName>RvtViews1117.App</FullClassName>
+    <VendorId>WALL</VendorId>
+    <VendorDescription>Original synthetic viewport fixture for rvt-rs issue 1117</VendorDescription>
+  </AddIn>
+</RevitAddIns>
