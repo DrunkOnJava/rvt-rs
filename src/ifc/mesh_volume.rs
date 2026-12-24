@@ -960,9 +960,19 @@ mod tests {
 
     #[test]
     fn a_cube_has_its_volume() {
-        let (vertices, triangles) = cube();
+        let (mut vertices, mut triangles) = cube();
         let volume = closed_mesh_volume(&vertices, &triangles).unwrap();
         assert!((volume - 1.0).abs() < 1e-12, "{volume}");
+        // A second one that touches it along one edge.
+        let (more, extra) = cube();
+        vertices.extend(more.into_iter().map(|[x, y, z]| [x + 1.0, y + 1.0, z]));
+        triangles.extend(
+            extra
+                .into_iter()
+                .map(|BrepTriangle(a, b, c)| BrepTriangle(a + 8, b + 8, c + 8)),
+        );
+        let volume = closed_mesh_volume(&vertices, &triangles).unwrap();
+        assert!((volume - 2.0).abs() < 1e-12, "{volume}");
     }
 
     #[test]
@@ -1012,6 +1022,10 @@ mod tests {
     fn a_repeated_triangle_leaves_no_volume() {
         let (vertices, mut triangles) = cube();
         triangles.push(triangles[0]);
+        assert_eq!(closed_mesh_volume(&vertices, &triangles), None);
+        // The whole cube twice, so each edge is used as often one way as the other.
+        let (vertices, mut triangles) = cube();
+        triangles.extend(cube().1);
         assert_eq!(closed_mesh_volume(&vertices, &triangles), None);
     }
 

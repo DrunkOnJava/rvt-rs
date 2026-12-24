@@ -1,8 +1,8 @@
 //! #2186: how far an open body's volume can lie from the closed body's, on the mesh the
 //! exporter hands `mesh_volume::bounded_open_mesh_volume`, before anything is written.
 //!
-//! FACT under test: the rule welds a body's vertices to a 1e-6 ft grid, refuses an edge used
-//! twice the same way, traces the open edges into loops (sorted, and at a point several open
+//! FACT under test: the rule welds a body's vertices to a 1e-6 ft grid, refuses an open body with
+//! an edge used twice the same way, traces the open edges into loops (sorted, and at a point several open
 //! edges leave, the one turning back most sharply on the edge it came in by), closes each loop
 //! with its smallest ears, and gives the volume only when the patches' unsigned area times the
 //! farthest vertex's distance from the centroid over three is within 1e-5 of the volume. This
@@ -15,9 +15,14 @@
 //!     sharpest_bound_relative=<r> straightest_bound_relative=<r> floor_relative=<r>
 //!     volume_cuft=<v> reach_ft=<ft>
 //! and for every triangulated body, one total:
-//!   bodies triangulated=<n> closed=<n> open_within=<n> open_refused=<n> refused_why=<..>
-//!     nearest_within=<ratio> nearest_refused=<ratio>
+//!   bodies triangulated=<n> closed=<n> closed_sharing=<n> open_within=<n> open_refused=<n>
+//!     refused_why=<..> nearest_within=<ratio> nearest_refused=<ratio>
 //! where `open_within` would get a volume from the rule and `open_refused` would not.
+//!
+//! A closed body may use an edge more than once, if it does so as often each way, as solids that
+//! touch along one do (RE-603, #2213). `closed_sharing` counts those among `closed`. The other
+//! bodies that use an edge more than once are refused as `uneven` (not as often each way),
+//! `drawn_twice` (a triangle is there twice) or `sharing_and_open`.
 //!
 //! ```text
 //! cargo run --profile ci -p rvt-probes --example probe_2186_flight_crack_checks -- MODEL.rvt
@@ -25,7 +30,7 @@
 use anyhow::Result;
 use rvt::RevitFile;
 use rvt::ifc::entities::{BrepTriangle, IfcEntity, SolidShape};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 const WELD_FEET: f64 = 1e-6;
 const CLOSING_RELATIVE: f64 = 1e-5;
@@ -53,7 +58,12 @@ struct Welded {
     volume: f64,
     reach: f64,
     degenerate: usize,
+    /// Edges used more than once one way.
     repeated: usize,
+    /// Those of them that aren't used as often the other way.
+    uneven: usize,
+    /// Whether two triangles have the same corners and wind the same way.
+    drawn_twice: bool,
     open: Vec<(u32, u32)>,
 }
 
@@ -84,6 +94,8 @@ fn weld(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Welded {
         })
         .fold(0.0_f64, f64::max);
     let mut edges: HashMap<(u32, u32), u32> = HashMap::new();
+    let mut faces: HashSet<[u32; 3]> = HashSet::new();
+    let mut drawn_twice = false;
     let (mut degenerate, mut sum) = (0, 0.0);
     for BrepTriangle(a, b, c) in triangles {
         let (ia, ib, ic) = (ids[*a as usize], ids[*b as usize], ids[*c as usize]);
@@ -94,10 +106,18 @@ fn weld(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Welded {
         for edge in [(ia, ib), (ib, ic), (ic, ia)] {
             *edges.entry(edge).or_insert(0) += 1;
         }
+        let mut face = [ia, ib, ic];
+        let first = (0..3).min_by_key(|&corner| face[corner]).unwrap_or(0);
+        face.rotate_left(first);
+        drawn_twice |= !faces.insert(face);
         let at = |id: u32| sub(points[id as usize], centre);
         sum += dot(at(ia), cross(at(ib), at(ic)));
     }
     let repeated = edges.values().filter(|&&seen| seen != 1).count();
+    let uneven = edges
+        .iter()
+        .filter(|&(&(f, t), seen)| *seen != 1 && edges.get(&(t, f)) != Some(seen))
+        .count();
     let mut open: Vec<(u32, u32)> = edges
         .keys()
         .filter(|&&(f, t)| !edges.contains_key(&(t, f)))
@@ -110,6 +130,8 @@ fn weld(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Welded {
         reach,
         degenerate,
         repeated,
+        uneven,
+        drawn_twice,
         open,
     }
 }
@@ -223,11 +245,17 @@ fn relative(w: &Welded, rings: &[Vec<u32>], area: impl Fn(&[[f64; 3]], &[u32]) -
 /// What the rule gives a body: Ok(None) closed, Ok(Some(ratio)) open with that bound,
 /// Err(why) refused before the bound.
 fn verdict(w: &Welded) -> std::result::Result<Option<f64>, &'static str> {
-    if w.repeated > 0 {
-        return Err("repeated");
+    if w.uneven > 0 {
+        return Err("uneven");
+    }
+    if w.repeated > 0 && w.drawn_twice {
+        return Err("drawn_twice");
     }
     if w.open.is_empty() {
         return Ok(None);
+    }
+    if w.repeated > 0 {
+        return Err("sharing_and_open");
     }
     if w.open.len() > MAX_OPEN_EDGES {
         return Err("over_cap");
@@ -245,7 +273,7 @@ fn main() -> Result<()> {
         .ok_or_else(|| anyhow::anyhow!("usage: probe_2186_flight_crack_checks MODEL.rvt"))?;
     let mut rf = RevitFile::open(&path)?;
     let run = rvt::ifc::run_export(&mut rf, &rvt::ifc::ExportOptions::default())?;
-    let (mut bodies, mut closed, mut within, mut refused_bound) = (0, 0, 0, 0);
+    let (mut bodies, mut closed, mut sharing, mut within, mut refused_bound) = (0, 0, 0, 0, 0);
     let mut refused_why: BTreeMap<&str, usize> = BTreeMap::new();
     let (mut nearest_within, mut nearest_refused) = (0.0_f64, f64::INFINITY);
     for entity in &run.model.entities {
@@ -272,7 +300,10 @@ fn main() -> Result<()> {
         bodies += 1;
         let w = weld(vertices_feet, triangles);
         match verdict(&w) {
-            Ok(None) => closed += 1,
+            Ok(None) => {
+                closed += 1;
+                sharing += usize::from(w.repeated > 0);
+            }
             Ok(Some(ratio)) if ratio <= CLOSING_RELATIVE => {
                 within += 1;
                 nearest_within = nearest_within.max(ratio);
@@ -312,7 +343,7 @@ fn main() -> Result<()> {
         .map(|(k, v)| format!("{k}:{v}"))
         .collect();
     println!(
-        "bodies triangulated={bodies} closed={closed} open_within={within} open_refused={} refused_why=bound:{refused_bound},{} nearest_within={nearest_within:.3e} nearest_refused={nearest_refused:.3e}",
+        "bodies triangulated={bodies} closed={closed} closed_sharing={sharing} open_within={within} open_refused={} refused_why=bound:{refused_bound},{} nearest_within={nearest_within:.3e} nearest_refused={nearest_refused:.3e}",
         refused_bound + refused_why.values().sum::<usize>(),
         why.join(","),
     );
