@@ -1636,7 +1636,13 @@ pub fn append_typed_production_elements(
                 property_set.as_ref(),
                 &decoded,
             );
-            add_tube_beam_quantities(&mut reference_sets, framing, solid_shape.as_ref());
+            let depth_of_type = property_set.as_ref().is_some_and(|set| {
+                let is_it = |property: &Property| property.name == SECTION_DEPTH_SOURCE_PROPERTY;
+                set.properties.iter().any(is_it)
+            });
+            if !depth_of_type {
+                add_tube_beam_quantities(&mut reference_sets, framing, solid_shape.as_ref());
+            }
             add_beam_span(&mut reference_sets, framing);
             add_beam_slope(&mut reference_sets, framing, &decoded);
             add_beam_roll(&mut reference_sets, framing, &decoded);
@@ -3832,6 +3838,8 @@ pub(crate) fn framing_sets(ifc_type: &str, class: &str) -> Option<FramingSets> {
 /// ([`crate::partition_schema_mvp::beam_line_from_fields`]), whatever the body is
 /// drawn from: a box along the line that is longer than it
 /// ([`BEAM_BOX_BODY_SOURCE`]), or a saved mesh. A beam with no line gets none.
+/// Before either comes the length its record and its drawing symbol give
+/// ([`crate::partition_schema_mvp::BEAM_LENGTH_FIELD`], RE-590), an arc's too.
 /// Its areas and volumes are left out here: that box is not the beam's section.
 /// A framing member's goes in its own set ([`FramingSets`]).
 fn add_beam_length(
@@ -3856,7 +3864,15 @@ fn add_beam_length(
                     _ => None,
                 })
         });
-    let Some(length) = along_axis_length.or_else(|| {
+    let stored = decoded.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::Float { value, .. }
+            if name == crate::partition_schema_mvp::BEAM_LENGTH_FIELD =>
+        {
+            Some(*value)
+        }
+        _ => None,
+    });
+    let Some(length) = stored.or(along_axis_length).or_else(|| {
         crate::partition_schema_mvp::beam_line_from_fields(&decoded.fields).map(|(start, end)| {
             (0..3)
                 .map(|axis| (end[axis] - start[axis]).powi(2))
@@ -3942,8 +3958,9 @@ fn add_beam_common(sets: &mut Vec<PropertySet>, framing: FramingSets, property: 
 /// of the 255 level ones (#1697, RE-428); before it only a level beam got it, 0.
 /// A vertical line gets none: `SlopeCalculator`'s location-line branch takes
 /// the line's angle against its projection on the plan, which a vertical line
-/// does not have, and where the 0 that the two IFC4 exports of `rst_advanced`
-/// 2019 write on its 10 vertical members comes from is not read (#2285).
+/// does not have. The 0 that Revit's exports write on 10 vertical members of `rst_advanced`
+/// 2019 and seven of a roof truss is the slope of the largest face on top of the member, the
+/// calculator's last resort (#2285, RE-590), which isn't read.
 fn add_beam_slope(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &DecodedElement) {
     if beam_extrusion_length(sets, framing).is_none() {
         return;
@@ -3977,33 +3994,34 @@ fn add_beam_slope(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &D
     );
 }
 
-/// Add an unrotated beam's `Pset_BeamCommon.Roll` 0 to `sets` (W7, RE-276):
-/// revit-ifc's `RollCalculator` (CLEANROOM.md source 5) takes the roll from
-/// the beam's Cross-Section Rotation parameter, in radians, whatever its
-/// value. rvt-rs reads that rotation from the beam's native record
-/// ([`crate::partition_schema_mvp::BEAM_ROTATION_FIELD`]) and writes the roll
-/// of a beam whose rotation is exactly 0, as it is on each of the 291 beams
-/// with a line in the BIM4LCA office and housing, as built and at permit, on
-/// beams written with the length of [`add_beam_length`] (#1697, RE-428). A
-/// rotated beam gets none: no measured beam is rotated, so its roll is not
-/// measured.
+/// Add a beam's `Pset_BeamCommon.Roll` to `sets` (W7, RE-276, RE-590): revit-ifc's
+/// `RollCalculator` (CLEANROOM.md source 5) takes the roll from the beam's Cross-Section
+/// Rotation parameter, in radians, whatever its value. It's
+/// [`crate::partition_schema_mvp::BEAM_ROLL_FIELD`], from the rotation the beam's native record
+/// stores. Revit's export writes that on every framing element of five projects whose rotation
+/// is read, up to 45 degrees either way. Written on beams that have the length of
+/// [`add_beam_length`] (#1697, RE-428).
 fn add_beam_roll(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &DecodedElement) {
     if beam_extrusion_length(sets, framing).is_none() {
         return;
     }
-    let unrotated = decoded.fields.iter().any(|(name, value)| {
-        name == crate::partition_schema_mvp::BEAM_ROTATION_FIELD
-            && matches!(value, InstanceField::Float { value, .. } if *value == 0.0)
+    let roll = decoded.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::Float { value, .. }
+            if name == crate::partition_schema_mvp::BEAM_ROLL_FIELD =>
+        {
+            Some(*value)
+        }
+        _ => None,
     });
-    if !unrotated {
+    let Some(roll) = roll else {
         return;
-    }
+    };
     add_beam_common(
         sets,
         framing,
         Property {
             name: "Roll".into(),
-            value: PropertyValue::AngleRadians(0.0),
+            value: PropertyValue::AngleRadians(roll),
         },
     );
 }
@@ -6452,6 +6470,15 @@ fn beam_i_solid(
     }
 }
 
+/// Property of a sloping beam drawn as its type's section where its record box is too deep
+/// for that section (RE-583), always [`TYPE_SECTION_DEPTH_SOURCE`]: its ends are drawn square,
+/// at the ends of its line, though they may be cut plumb. So it gets no quantity that rests on
+/// its length.
+pub const SECTION_DEPTH_SOURCE_PROPERTY: &str = "SectionDepthSource";
+
+/// See [`SECTION_DEPTH_SOURCE_PROPERTY`].
+pub const TYPE_SECTION_DEPTH_SOURCE: &str = "type_section";
+
 /// The `SectionShape` of a beam drawn as its type's rectangular tube (#1698).
 pub const TUBE_SECTION_SHAPE: &str = "RectangleHollow";
 
@@ -8097,15 +8124,24 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
             .map(|body| (body, section))
     });
     // #1698: a beam whose type is a rectangular tube, drawn as it where its
-    // body along its line is as wide and as deep as the tube's outside.
+    // body along its line is as wide and as deep as the tube's outside, or
+    // slopes (RE-583).
     let tube_beam = beam_closed.and_then(|beam| {
         let section = crate::partition_schema_mvp::hollow_section_from_fields(&decoded.fields)?;
         let near = |a: f64, b: f64| (a - b).abs() <= HOLLOW_SECTION_BOX_TOLERANCE_FEET;
-        (class == "StructuralFraming"
-            && i_beam.is_none()
-            && near(beam.width_feet, section.width_feet)
-            && near(beam.depth_feet, section.height_feet))
-        .then_some((beam, section))
+        if class != "StructuralFraming"
+            || i_beam.is_some()
+            || !near(beam.width_feet, section.width_feet)
+        {
+            return None;
+        }
+        let body = if near(beam.depth_feet, section.height_feet) {
+            Some(beam)
+        } else {
+            let (start, _) = beam_line?;
+            crate::partition_beam_axes::sloping_section(beam, section.height_feet, start)
+        };
+        body.map(|body| (body, section))
     });
     // RE-104: an upright structural column whose type is an I section,
     // turned to its X axis where that fills its record box.
@@ -8941,14 +8977,28 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
                 .sqrt(),
             _ => beam.length_feet,
         };
+        // RE-583: a sloping beam's type gives its depth where its box is too deep for it.
+        let of_type = i_beam
+            .map(|(body, _)| body)
+            .or(tube_beam.map(|(body, _)| body))
+            .filter(|body| !body.is_horizontal() && body.depth_feet < beam.depth_feet);
         for (name, value) in [
             ("AxisLength", axis_length),
             ("SectionWidth", beam.width_feet),
-            ("SectionDepth", beam.depth_feet),
+            (
+                "SectionDepth",
+                of_type.map_or(beam.depth_feet, |body| body.depth_feet),
+            ),
         ] {
             properties.push(Property {
                 name: name.into(),
                 value: PropertyValue::LengthFeet(value),
+            });
+        }
+        if of_type.is_some() {
+            properties.push(Property {
+                name: SECTION_DEPTH_SOURCE_PROPERTY.into(),
+                value: PropertyValue::Text(TYPE_SECTION_DEPTH_SOURCE.into()),
             });
         }
         if beam_longer.is_some() {
