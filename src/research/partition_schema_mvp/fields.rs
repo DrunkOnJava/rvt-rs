@@ -1070,7 +1070,7 @@ pub const DUCT_NORMAL_FIELDS: [&str; 3] = ["m_duct_normal_x", "m_duct_normal_y",
 pub const DUCT_OFFSET_FIELDS: [&str; 2] = ["m_duct_offset_start", "m_duct_offset_end"];
 
 /// Fields holding what a pipe's own record gives of Revit's `Constraints`
-/// (RE-606), feet, where its justification is centred and its reference level
+/// (RE-610), feet, where its justification is centred and its reference level
 /// is named: its Start and End Middle Elevation above that level
 /// (`m_dOffsetStart`, `m_dOffsetEnd`), its outer and inner diameters
 /// (`PipeDomainDesignPropertyManager`), and the run and rise of its line from
@@ -1085,7 +1085,7 @@ pub const PIPE_ELEVATION_FIELDS: [&str; 6] = [
 ];
 
 /// Field holding whether a pipe's Middle Elevation is its end's rather than its
-/// start's (`m_iEndReference` 1, RE-606).
+/// start's (`m_iEndReference` 1, RE-610).
 pub const PIPE_MIDDLE_AT_END_FIELD: &str = "m_pipe_middle_at_end";
 
 /// Field holding a duct's taps, where its own record drew it along its line

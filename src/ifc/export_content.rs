@@ -2766,13 +2766,13 @@ fn duct_elevation_properties(fields: &[(String, InstanceField)]) -> Vec<Property
 }
 
 /// Under this rise, feet, Revit's export gives a pipe's `Slope` as 0, and under
-/// this run it leaves it out (RE-606): on Snowdon Towers Plumbing (2025) rises
+/// this run it leaves it out (RE-610): on Snowdon Towers Plumbing (2025) rises
 /// to 3.3e-6 ft are 0 and from 7.1e-4 ft are not, and runs to 3.6e-5 ft have
 /// no slope and from 1.0e-4 ft have one. One tolerance between the two, not
 /// Revit's own, which no export shows.
 const PIPE_SLOPE_TOLERANCE_FEET: f64 = 6e-5;
 
-/// A pipe's elevations and slope among Revit's `Constraints` (RE-606), from
+/// A pipe's elevations and slope among Revit's `Constraints` (RE-610), from
 /// its own record's Start and End Middle Elevation above its reference level,
 /// its outer and inner diameters and its line, where its justification is
 /// centred: on Snowdon Towers Plumbing (2025) these are Revit's own on 3,051 of

@@ -819,15 +819,15 @@ struct NativePipe {
     directions: BTreeMap<u32, i64>,
     /// Each connector's first join to another element (RE-371).
     joins: Vec<(u32, u32, u32)>,
-    /// Its reference level (RE-606).
+    /// Its reference level (RE-610).
     level: Option<u32>,
-    /// What it gives of Revit's `Constraints` (RE-606), where its
+    /// What it gives of Revit's `Constraints` (RE-610), where its
     /// justification is centred.
     elevations: Option<RecordElevations>,
 }
 
 /// A pipe's record's Start and End Middle Elevation, its inner diameter and
-/// whether its Middle Elevation is its end's (RE-606).
+/// whether its Middle Elevation is its end's (RE-610).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct RecordElevations {
     offsets: [f64; 2],
@@ -1028,7 +1028,7 @@ fn pipe_directions(graph: &crate::native_parameters::ObjectGraph) -> BTreeMap<u3
         .collect()
 }
 
-/// Give a pipe what its own record holds of Revit's `Constraints` (RE-606):
+/// Give a pipe what its own record holds of Revit's `Constraints` (RE-610):
 /// its reference level's name, unless it has one, and its
 /// [`PIPE_ELEVATION_FIELDS`] and [`PIPE_MIDDLE_AT_END_FIELD`], where its
 /// justification is centred, its level is named and its line and outer
@@ -1077,7 +1077,7 @@ fn push_pipe_elevations(
     ));
 }
 
-/// What a pipe's own record gave of Revit's `Constraints` (RE-606), from its
+/// What a pipe's own record gave of Revit's `Constraints` (RE-610), from its
 /// [`PIPE_ELEVATION_FIELDS`] and [`PIPE_MIDDLE_AT_END_FIELD`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PipeElevations {
@@ -1164,7 +1164,7 @@ pub fn pipe_flow_directions_from_fields(fields: &[(String, InstanceField)]) -> B
 /// its box. Whatever draws it, where its justification is centred its
 /// reference level's name (`m_assocLevelId`, or before 2024 `m_idLevelStart`)
 /// and what its record gives of the rest of Revit's `Constraints` are given
-/// too (RE-606, [`PIPE_ELEVATION_FIELDS`]).
+/// too (RE-610, [`PIPE_ELEVATION_FIELDS`]).
 pub(super) fn attach_native_pipes(
     rf: &mut RevitFile,
     revit_version: u32,

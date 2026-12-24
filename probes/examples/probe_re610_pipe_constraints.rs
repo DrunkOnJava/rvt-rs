@@ -1,4 +1,4 @@
-//! RE-606: what a pipe's own record holds for Revit's `Constraints` set.
+//! RE-610: what a pipe's own record holds for Revit's `Constraints` set.
 //!
 //! One line per pipe, from the root of its `RbsPipeCurve` record and its one
 //! `GLine`, model feet:
@@ -18,7 +18,7 @@
 //! with its property sets:
 //!
 //! ```bash
-//! cargo run --profile ci -p rvt-probes --example probe_re606_pipe_constraints -- \
+//! cargo run --profile ci -p rvt-probes --example probe_re610_pipe_constraints -- \
 //!     MODEL.rvt > native.txt
 //! python3 tools/re/pipe_constraints_vs_ifc.py native.txt revit-with-revit-sets.ifc
 //! ```
@@ -40,7 +40,7 @@ fn main() {
         [flag, id, path] if flag == "--dump" => {
             (path, Some(id.parse::<i64>().expect("an element id")))
         }
-        _ => panic!("usage: probe_re606_pipe_constraints [--dump ID] MODEL.rvt"),
+        _ => panic!("usage: probe_re610_pipe_constraints [--dump ID] MODEL.rvt"),
     };
     let mut rf = RevitFile::open(path).expect("open the project");
     let options = nd::Options {

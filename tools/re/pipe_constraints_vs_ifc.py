@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Hold a pipe's `Constraints`, as its own record gives them, against Revit's own
-IFC export with Revit's property sets, by Tag (RE-606).
+IFC export with Revit's property sets, by Tag (RE-610).
 
-Reads the `pipe` and `level` lines `probes/examples/probe_re606_pipe_constraints.rs`
+Reads the `pipe` and `level` lines `probes/examples/probe_re610_pipe_constraints.rs`
 prints and, for every pipe justified at its centre, gives each value of Revit's
 `Constraints` set from its line, its outer and inner diameters, its reference level
 and the elevations of its two ends above it, as RE-371 gives a duct's:
@@ -44,7 +44,7 @@ LENGTH_TOLERANCE = 0.001
 RATIO_TOLERANCE = 1e-6
 # Revit leaves the slope off a pipe whose run is under this, and writes 0 for one
 # whose rise is: measured on Snowdon Plumbing 2025, runs to 3.6e-5 ft unsloped and
-# from 1.0e-4 ft sloped, rises to 3.3e-6 ft flat and from 7.1e-4 ft not (RE-606).
+# from 1.0e-4 ft sloped, rises to 3.3e-6 ft flat and from 7.1e-4 ft not (RE-610).
 SLOPE_TOLERANCE_FEET = 6e-5
 PIPE = re.compile(
     r"pipe (\d+) start (\S+) end (\S+) outer (\S+) inner (\S+) level (-?\d+) offsets (\S+),(\S+) reference (\S+) justify (\S+),(\S+)$"

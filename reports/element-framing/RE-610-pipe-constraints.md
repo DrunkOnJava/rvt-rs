@@ -1,4 +1,4 @@
-# RE-606: a pipe's `Constraints`, from its own record
+# RE-610: a pipe's `Constraints`, from its own record
 
 **Date:** 2026-12-24
 **Issue:** #96
@@ -76,7 +76,7 @@ Without the pipes' new values, every property set of every element of Snowdon Pl
 ## Reproduce
 
 ```bash
-cargo run --profile ci -p rvt-probes --example probe_re606_pipe_constraints -- \
+cargo run --profile ci -p rvt-probes --example probe_re610_pipe_constraints -- \
     "Snowdon Towers Sample Plumbing.rvt" > native.txt
 python3 tools/re/pipe_constraints_vs_ifc.py native.txt revit-with-revit-sets.ifc
 
