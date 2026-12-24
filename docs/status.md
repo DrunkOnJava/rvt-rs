@@ -1777,6 +1777,13 @@ placed so, all on the storey of Revit's own exports. Before, a ramp was on its B
 storey, and many of the others on none
 (`reports/element-framing/RE-553-storeys-of-elements-on-no-level.md`).
 
+**RE-598 (2026-12-24)** puts a part of a nested family on the storey of the family it's
+directly in, where that's a beam, a brace, a truss member or an instance on a work plane, as
+Revit's exports do. A column or wall is on the Level its own record names, where its element
+record lists two. 257 of the 7,428 elements of a contributor's steel project were on another
+storey than Revit's, and none is now. It rests on that one project
+(`reports/element-framing/RE-598-storeys-of-nested-parts.md`).
+
 **Shared meshes (2026-12-23).** A mesh that several elements have, as two bolts or chairs of one
 type that stand the same way do, is written once: in the IFC as an `IfcRepresentationMap` that
 each element's body maps, as Revit's own export does it, and in the GLB as one buffer they
