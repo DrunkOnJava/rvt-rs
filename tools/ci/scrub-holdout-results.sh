@@ -131,7 +131,9 @@
 # tools/re/door_operations_vs_ifc.py (RE-542: how many doors have which value of IFC's own
 # list of operations, never a Tag), those of tools/re/groups_vs_ifc.py and
 # tools/re/assemblies_vs_ifc.py (RE-599, RE-600: how many model groups and assemblies pair and how
-# many of those hold what Revit's do, as numbers beside fixed words), and
+# many of those hold what Revit's do, as numbers beside fixed words), the count lines of
+# tools/re/wall_axes_vs_ifc.py (RE-606: how many walls have an `Axis` on each side and how many
+# of those are Revit's, as numbers beside fixed words, never a Tag or a length), and
 # ifc.sha256, the hash of rvt-rs's own export; every other file is deleted.
 set -euo pipefail
 
@@ -373,6 +375,11 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     for f in "$dir"assemblies_vs_ifc.txt; do
       [ -f "$f" ] || continue
       grep -E "^assemblies: Revit [0-9]+, rvt-rs [0-9]+; same GlobalId [0-9]+$|^assemblies ([A-Z_]+|none) [0-9]+, the same by: ((name|ObjectType|PredefinedType|type|storey|parts) [0-9]+(, )?)+$|^assembly parts: Revit [0-9]+, only Revit's [0-9]+, of these in rvt-rs's file [0-9]+; only rvt-rs's [0-9]+, of these in Revit's file [0-9]+$" "$f" || true
+    done
+    for f in "$dir"wall_axes_vs_ifc.txt; do
+      [ -f "$f" ] || continue
+      grep -E "^wall axes: (of [0-9]+ walls in both files, Revit gives [0-9]+ an Axis and rvt-rs [0-9]+; only Revit [0-9]+, only rvt-rs [0-9]+|(line|arc|other), (the same|within 0\.001 ft|the same in plan, at another height|on the same line, longer or shorter|another line|of another kind): [0-9]+)$" "$f" || true
+      grep -E "^wall axes at (another height: Revit's is at (its body's foot|its storey|its body's foot and its storey|neither), (higher|lower) than here|another end: Revit's is further (in|out), and at the end of its body is (both|Revit's|rvt-rs's|neither)): [0-9]+$" "$f" || true
     done
     for f in "$dir"groups_vs_ifc.txt; do
       [ -f "$f" ] || continue

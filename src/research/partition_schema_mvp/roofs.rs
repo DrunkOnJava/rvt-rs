@@ -295,7 +295,7 @@ pub fn roof_extrusion_bottom(top: &[(f64, f64)], thickness: f64) -> Option<Vec<(
         .map(|pair| {
             let (du, dv) = (pair[1].0 - pair[0].0, pair[1].1 - pair[0].1);
             let length = du.hypot(dv);
-            (length > 0.0).then(|| (dv / length, -du / length))
+            (length > 0.0).then_some((dv / length, -du / length))
         })
         .collect::<Option<_>>()?;
     let mut offset = Vec::with_capacity(top.len());

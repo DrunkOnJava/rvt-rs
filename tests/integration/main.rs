@@ -301,6 +301,8 @@ mod viewports_against_api;
 mod views;
 #[path = "../walker_to_ifc_integration.rs"]
 mod walker_to_ifc_integration;
+#[path = "../wall_axis.rs"]
+mod wall_axis;
 #[path = "../wall_columns.rs"]
 mod wall_columns;
 #[path = "../wall_ends.rs"]
