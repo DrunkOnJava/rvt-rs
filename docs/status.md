@@ -1884,6 +1884,11 @@ Revit 2023 and later: older files don't save the line, and their bars are left o
 counted (`reports/element-framing/RE-543-reinforcing-bars.md`). `rvt-ifc --no-reinforcement`
 leaves the bars out and says how many elements that is, for a check that needs none (#1829).
 
+**RE-599 (2026-12-24)** writes each model group as an `IfcGroup` that holds its elements, the
+groups in it and the openings cut in its walls, on Revit 2015 to 2027. All 176 groups of six
+projects have the GlobalId, name and type of Revit's own exports, and every element that both
+files have is in the same groups (`reports/element-framing/RE-599-model-groups.md`, #2495).
+
 **RE-545 (2026-12-22)** splits a family's type on Revit 2015 to 2023 files as Revit's export
 does: one type object for each symbol that draws its instances, and one for each instance
 with a shape of its own. A Revit 2018 project has 353, as in Revit 2018's own export, where

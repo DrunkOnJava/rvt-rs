@@ -143,6 +143,8 @@ mod mep_connections;
 mod mep_elements;
 #[path = "../mep_systems.rs"]
 mod mep_systems;
+#[path = "../model_groups.rs"]
+mod model_groups;
 #[path = "../names_from_id_lists.rs"]
 mod names_from_id_lists;
 #[path = "../native_current_records.rs"]

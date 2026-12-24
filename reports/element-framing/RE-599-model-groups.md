@@ -1,0 +1,67 @@
+# RE-599: model groups
+
+**Date:** 2026-12-24
+**Issue:** #2495; follows RE-31 (which elements are in a group) and RE-543 (the first `IfcGroup`s that rvt-rs wrote)
+**Files:** the BIM4LCA office and housing, as built (CC BY-SA 4.0); BIM-Speed's Vitoria `ALD26 Before` (CC BY 4.0), with an export by Revit 2024 made in Autodesk's cloud (local only); and, local only, Snowdon Towers, `rac_basic` and `rac_advanced`. Each with Revit's own IFC4 export
+**Reader:** `src/research/native_model_groups.rs`; `src/ifc/model_groups.rs` writes them
+**Status:** exported by default. `tests/model_groups.rs` holds two of the projects to Revit's groups
+
+## 1. What the file stores
+
+A group is an `ElementGroup` record:
+
+- `ElementIdIndexPairSet.m_data` lists what it holds, each with its place in the group. That's elements of every kind, sketches, lines and dimensions among them, and other groups.
+- `GroupAssocMembership.m_groupId` names its type, an `ElementGroupType`, whose name is in `SymbolInfo.m_name`.
+- `m_excludedIndices` says which members of the type were taken out of this group.
+
+The type says what kind of group it is. A model group's has a `ModelGroupPlacementHelper`. That of a detail group, which belongs to one view, has a `ViewSpecificGroupPlacementHelper`.
+
+## 2. Which groups Revit writes
+
+| project | groups in the file | detail groups | model groups | of these in Revit's export |
+|---|---:|---:|---:|---:|
+| BIM4LCA office | 1,566 | 1,547 | 19 | 10 |
+| BIM4LCA housing | 21 | 15 | 6 | 3 |
+| Vitoria | 23 | 0 | 23 | 19 |
+| Snowdon Towers | 121 | 62 | 59 | 41 |
+| `rac_basic` 2024 | 22 | 0 | 22 | 21 |
+| `rac_advanced` 2026 | 88 | 6 | 82 | 82 |
+
+The 35 model groups that Revit leaves out are the ones with no member in the export. All 176 others hold at least one, or another group that does.
+
+Such a group is an `IfcGroup` with one `IfcRelAssignsToGroup`. It's named `Model Group:<type>:<ElementId>`, and its `ObjectType` is the same without the id. A group with members taken out has ` (members excluded)` after its type in the name alone (three groups).
+
+## 3. What a group holds
+
+**Elements.** In all 176 groups they're the members the file lists, those that are in the export.
+
+**Openings.** An opening that a door or window fills is in no group. One that nothing fills is in the group of the element it's cut in, whatever cuts it: 128 of 128 on the office and Snowdon Towers. Eight others there are in none, though the group lists the family instance that cuts each and holds the wall it's in. Their types draw nothing, so in the export such an instance is only the opening (RE-84).
+
+**Groups.** Twelve groups of `rac_basic` are in three others, an array of arrays.
+
+## 4. Measured
+
+On the six projects, against Revit's exports:
+
+| | Revit | rvt-rs |
+|---|---:|---:|
+| model groups with Revit's GlobalId, name and type | 176 | 176 |
+| elements in them | 4,155 | the same, and one more |
+| openings in them | 128 | 98 |
+
+The one more is an element of Snowdon Towers that Revit's export doesn't have. The 32 openings that are missing are the holes for sinks in Snowdon's counter tops, which rvt-rs doesn't write yet. Two others, on the office, are in walls where Revit's export has none.
+
+GROUPMEASURE
+
+RE-553 said that 21 columns and pipes of Vitoria are on another storey in Revit's export because they're in model groups. That was wrong: none of them is in one. They're the parts of three assemblies, which Revit writes as `IfcElementAssembly` (#1444).
+
+## 5. What stays open
+
+- Those holes in counter tops, and assemblies.
+- `IfcGroup`s for detail groups: Revit writes none.
+
+## Reproduce
+
+```bash
+cargo test --profile ci --test integration model_groups
+```
