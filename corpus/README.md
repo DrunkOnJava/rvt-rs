@@ -1,7 +1,8 @@
 # Redistributable project corpus
 
 License-free synthetic `.rvt` fixtures used for corpus health (Lane Three)
-and as stable inputs for later lanes (partition scanner, typed decoders).
+and as stable inputs for later lanes (partition scanner, typed decoders), and
+files that contributors made in Revit from nothing of Autodesk's.
 
 **Autodesk-owned samples are never committed here** (see [`SECURITY.md`](../SECURITY.md)).
 Real project corpora (for example `magnetar-io/revit-test-datasets`) stay
@@ -28,11 +29,24 @@ corpus/
       …
   tier2/
     README.md               # optional external corpus health
+  original-furniture-2020/  # saved by Revit 2020, with Revit's own IFC4 exports
+  original-walls-2019/      # saved by Revit 2019, with Revit's own IFC4 exports
 ```
 
 Known-count manifests consumed by `tests/project_count_fixtures.rs` live under
 [`tests/fixtures/project-counts/`](../tests/fixtures/project-counts/) and
 reference the relative `project_file` paths under `tier1/`.
+
+## Saved by Revit itself
+
+Each of these is a file that Revit saved and the IFC that the same Revit exported
+from it, so a test can hold rvt-rs to Revit's own output with nothing to download.
+The project starts without a template and its families are the contributor's own.
+
+| Folder | Revit | What it's for | By |
+|---|---|---|---|
+| [`original-furniture-2020`](original-furniture-2020/README.md) | 2020 | six pieces of furniture whose class and predefined type the parameters `IfcExportAs` and `IfcExportType` set, on the element in one file and on the type in the other ([#1695](https://github.com/DrunkOnJava/rvt-rs/issues/1695)) | @WallanceLee |
+| [`original-walls-2019`](original-walls-2019/README.md) | 2019 | six walls sharing one plan: wall type Function alone in one file; Yes/No wall parameters with per-wall `HasValue` in the other ([#1982](https://github.com/DrunkOnJava/rvt-rs/issues/1982)) | @WallanceLee |
 
 ## Tier one (always-on)
 

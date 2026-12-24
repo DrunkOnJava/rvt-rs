@@ -58,7 +58,11 @@ With RE-584 to RE-587, walls that have Revit's body:
 | `rac_advanced` 2026 (local only) | 96 | 105 | 146 |
 | `rac_basic` 2024 (local only) | 23 | 35 | 47 |
 
-No wall that had Revit's body loses it, on any of the eleven files. The rules were found on these five projects. On two that no wall rule was made on (local only), `rme_basic` 2024 goes from 120 to all 133 of its walls and `rst_basic` 2024 stays at 5 of 9. WALLSHELD
+No wall that had Revit's body loses it, on any of the eleven files. The rules were found on these five projects. On two that no wall rule was made on (local only), `rme_basic` 2024 goes from 120 to all 133 of its walls and `rst_basic` 2024 stays at 5 of 9.
+
+On the held-out projects, where only the counts are known, one moves: a house of Revit 2026 goes from 14 to 17 of its 59 walls with Revit's volume and box. The others stay as they were: a small house and office with 19 walls have 18 right as saved by Revit 2024 and 2025, 11 by 2026 and 2027, and none by 2022. It's 6 of 7 on two small files of Revit 2023 and 2025, 469 of 1,199 on five projects of Revit 2018 to 2021 and 49 of 114 on BIMcollab's example of Revit 2015. Before Revit 2023 a wall doesn't take its shape from its mesh yet (#1158). Why the small pair falls from 18 to 11 isn't known yet.
+
+[Measure run 51494321288](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51494321288) has all of it together with RE-583, RE-590 and RE-591. On the public reference models 4,136 of 4,366 walls have Revit's volume and box, where 3,996 had. Of those walls 3,829 are the BIM4LCA housing's and office's, each building in four versions. No quantity, property, type or storey moves by this.
 
 A mesh narrower than the wall, with a whole layer cut away, is on Snowdon Towers alone: 31 of its walls become Revit's by that. So is what tells a cut layer from a short one, which rests on two walls there.
 

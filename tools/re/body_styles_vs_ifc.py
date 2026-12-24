@@ -15,7 +15,7 @@ the items it stands for, and the area under it. By class it counts:
     wrong          those with a style that Revit's export doesn't have there
     extra          elements every item of which rvt-rs styles and Revit's export doesn't
 
-A style on under 0.1 % of a body isn't counted. Face sets and breps are read from the file.
+A style on under 0.1 % of a body isn't counted. Face sets and faceted breps are read from the file.
 Any other item is meshed on its own, with no opening cut out of it. Products of one `Tag` count
 as one body, since Revit's export gives the flights and stringers of an old stair the stair's.
 
@@ -44,6 +44,7 @@ import sys
 import ifcopenshell
 import ifcopenshell.geom
 import ifcopenshell.util.element
+import ifcopenshell.util.unit
 import numpy as np
 
 SAME_SHARE = 0.01
@@ -63,26 +64,29 @@ def polygon_area(points):
     return float(np.linalg.norm(np.cross(points, np.roll(points, -1, axis=0)).sum(axis=0)) / 2)
 
 
-def item_area(item):
-    """The area of a representation item's surface, square metres."""
+def item_area(item, metres):
+    """The area of a representation item's surface, square metres, where a coordinate of its
+    file is `metres` long. IfcOpenShell's own meshes are in metres."""
     if item.is_a("IfcTriangulatedFaceSet"):
-        points = np.array(item.Coordinates.CoordList, dtype=float)
+        points = np.array(item.Coordinates.CoordList, dtype=float) * metres
         return triangles_area(points, np.array(item.CoordIndex, dtype=int) - 1)
     if item.is_a("IfcPolygonalFaceSet"):
-        points = np.array(item.Coordinates.CoordList, dtype=float)
+        points = np.array(item.Coordinates.CoordList, dtype=float) * metres
         area = 0.0
         for face in item.Faces:
             area += polygon_area(points[np.array(face.CoordIndex) - 1])
             for hole in getattr(face, "InnerCoordIndices", None) or ():
                 area -= polygon_area(points[np.array(hole) - 1])
         return area
-    if item.is_a("IfcManifoldSolidBrep"):
+    # An advanced brep's faces are bounded by edges, not polygons: it's meshed below.
+    if item.is_a("IfcManifoldSolidBrep") and not item.is_a("IfcAdvancedBrep"):
         area = 0.0
         for face in item.Outer.CfsFaces:
             outer = [b for b in face.Bounds if b.is_a("IfcFaceOuterBound")] or face.Bounds[:1]
             for bound in face.Bounds:
                 sign = 1 if bound in outer else -1
-                area += sign * polygon_area([p.Coordinates for p in bound.Bound.Polygon])
+                corners = np.array([p.Coordinates for p in bound.Bound.Polygon], dtype=float)
+                area += sign * polygon_area(corners * metres)
         return area
     try:
         shape = ifcopenshell.geom.create_shape(SETTINGS, item)
@@ -133,6 +137,7 @@ def bodies(path, only=None):
     of each element with a body, each style's look by its name, and the file's view."""
     model = ifcopenshell.open(path)
     of_item, looks = surface_styles(model)
+    metres = ifcopenshell.util.unit.calculate_unit_scale(model)
     areas = {}
 
     def items(item, own=None):
@@ -142,7 +147,7 @@ def bodies(path, only=None):
                 yield from items(mapped, own)
             return
         if item.id() not in areas:
-            areas[item.id()] = item_area(item)
+            areas[item.id()] = item_area(item, metres)
         yield own, areas[item.id()]
 
     found = {}
