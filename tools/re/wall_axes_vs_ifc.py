@@ -3,10 +3,11 @@
 
 Revit writes a wall's location line as an `Axis` representation, and programs that lay walls out
 again read it. Pairs the walls of the two files by GlobalId and compares the curves in Revit's
-internal frame: the ends, in either order, and for an arc its middle. A straight wall whose ends
-differ may still have the same line, only longer or shorter, which is counted by itself. So is a
-curve that's the same in plan and lies at another height. For those two it also counts how Revit's
-curve lies to its own body and to the wall's storey.
+internal frame: the ends, in either order, and for an arc its middle. They're the same within 1e-4
+ft, and what's within 0.001 ft is counted by itself. A straight wall whose ends differ by more may
+still have the same line, only longer or shorter, and a curve that's the same in plan may lie at
+another height. For those two it also counts how Revit's curve lies to its own body and to the
+wall's storey.
 
 Needs IfcOpenShell.
 
@@ -28,6 +29,7 @@ import numpy as np
 from ifc_common import site_frame
 
 TOLERANCE_FEET = 1e-4
+NEAR_FEET = 1e-3
 
 
 def through(a, b, c):
@@ -119,9 +121,11 @@ def compare(ours, revit):
         return "of another kind", None
     turned = [np.abs(a - c).max(axis=0) for c in (b, b[::-1])]
     plan, z = min((max(d[0], d[1]), d[2]) for d in turned)
-    if plan <= TOLERANCE_FEET:
-        return ("the same", max(plan, z)) if z <= TOLERANCE_FEET else ("the same in plan, at another height", z)
-    if kind == "line" and off_line(a, b[0], b[1]) <= TOLERANCE_FEET:
+    if max(plan, z) <= NEAR_FEET:
+        return "the same" if max(plan, z) <= TOLERANCE_FEET else "within 0.001 ft", max(plan, z)
+    if plan <= NEAR_FEET:
+        return "the same in plan, at another height", z
+    if kind == "line" and off_line(a, b[0], b[1]) <= NEAR_FEET:
         return "on the same line, longer or shorter", plan
     return "another line", plan
 
@@ -152,7 +156,7 @@ def bodies(path, guids):
 
 def where_revit_has_them(ours, revit, revit_path, elsewhere, other_ends):
     """Count what Revit's own body and storey say of the curves that aren't the same."""
-    near = lambda a, b: abs(a - b) <= 10 * TOLERANCE_FEET
+    near = lambda a, b: abs(a - b) <= NEAR_FEET
     found = collections.Counter()
     for guid, (corners, level) in bodies(revit_path, elsewhere + other_ends).items():
         a, b = ours[guid][2], revit[guid][2]
@@ -164,7 +168,7 @@ def where_revit_has_them(ours, revit, revit_path, elsewhere, other_ends):
         along = (b[1] - b[0]) / np.linalg.norm(b[1] - b[0])
         body = sorted((corners - b[0]) @ along)
         for here, there, end, out in zip(sorted((a - b[0]) @ along), sorted((b - b[0]) @ along), (body[0], body[-1]), (-1, 1)):
-            if abs(here - there) > TOLERANCE_FEET:
+            if not near(here, there):
                 at = "both" if near(there, end) and near(here, end) else "Revit's" if near(there, end) else "rvt-rs's" if near(here, end) else "neither"
                 way = "further out" if (there - here) * out > 0 else "further in"
                 found[f"another end: Revit's is {way}, and at the end of its body is {at}"] += 1
