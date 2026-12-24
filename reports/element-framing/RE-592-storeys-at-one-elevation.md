@@ -16,7 +16,7 @@ A project can hold just that. In these two files `标高 1`, which Revit makes w
 
 Each Level has a native record of its own, on Revit 2015 to 2027: `Level.m_text` is its name, `m_isBuildingStory` its setting, and the plane it draws (`Plane.m_origin`) is at its elevation. Where two building stories share an elevation, every Level is held to its record. If one differs, or isn't read, the file has no storeys, as before.
 
-This doesn't say whose Level it is. Autodesk's `rac_basic` has two records of a building story `Level 1` at 0.0, 311 and 800333, which agree with each other in all three. The second belongs to something else in the project, and it's left out before any of this, by the record that owns it (`scan_partition_levels`). With this change the saves of 2015, 2018, 2023 and 2024 have the same six storeys as without it, one `Level 1` among them.
+This doesn't say whose Level it is. Autodesk's `rac_basic` has two records of a building story `Level 1` at 0.0, 311 and 800333, which agree with each other in all three. The second is a member of a container, 800214, as its element record says (`32bit-container-and-building-story.md`), so it's never among the Levels that are compared. With this change the saves of 2015, 2018, 2023 and 2024 have the same six storeys as without it, one `Level 1` among them.
 
 A file without such a pair isn't asked, so nothing changes for it.
 
