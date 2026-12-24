@@ -2487,6 +2487,14 @@ among their 9 samples hold the category). No other model in Measure places a
 Furniture System
 (`reports/element-framing/RE-352-furniture-systems.md`).
 
+**RE-591 (2026-12-24)** takes an element's class and predefined type from the shared parameters
+`IfcExportAs` and `IfcExportType` (or `IfcType`) on Revit 2015 to 2022, by their names, on the element
+or its type, as Revit's exporter does (#1695). Furniture, railings and roofs without one get
+`NOTDEFINED`. All 12 elements and 12 types of two files that Revit 2020 saved are as in its own export
+(`corpus/original-furniture-2020`), and on held-out files of Revit 2020 to 2022 (counts only) 12 of 12
+pieces of furniture, 2 of 2 railings and 3 of 4 roofs. Revit 2023's built-in parameters aren't read yet
+(`reports/element-framing/RE-591-export-parameters-by-name.md`).
+
 ## Performance
 
 Opening a large project is no longer a minutes-long wait. Every partition
