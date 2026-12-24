@@ -142,4 +142,6 @@ Measured on the change against `main` (`190ad580`), locally, by Tag, on every sa
 
 By Tag, this change's export has the class, the type's class and the type's `PredefinedType` of all 445 joists and 204 purlins in them. So 2027 has exports of its own to go by, from three projects. What differs is the 4 chords of usage 11 (§1), which rvt-rs writes as beams, and the `PredefinedType` of an occurrence: 27.2.0.39 still writes it, and the exports of RE-427, by 27.3.0, don't. rvt-rs goes by the later one.
 
+**The full Measure** ([51580029668](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51580029668), commit `00564f931` against `main`, with the samples, the BIM4LCA and Revit 2025 models and the held-out ones): four of 127 exports differ, the 2025 and 2027 saves of `rst_basic` and of `rac_advanced`. The same-project gates pass, with the two entries above.
+
 Not measured: Revit 2025 builds before 25.4 (the Revit 2025 models' exports came from 25.0.2, RE-266, and none of them holds framing).
