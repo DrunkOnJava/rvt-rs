@@ -517,17 +517,17 @@ pub(super) fn attach_named_beam_lines(
     }
 }
 
-/// How far a symbol's length may be from the curve of an element that it draws, feet: a sixteenth
-/// of an inch. The furthest that Revit's exports have it as the element's length is 0.96 mm.
+/// How far a symbol's length may be from that of the curve it's drawn on, feet: a sixteenth of an
+/// inch.
 const SYMBOL_LENGTH_TOLERANCE_FEET: f64 = 1.0 / 192.0;
 
 /// Give each structural-framing element with a location line, and each on an arc, the length that
 /// Revit's export writes for it, in [`BEAM_LENGTH_FIELD`] (RE-590).
 ///
-/// Framing of nearly one length shares a symbol, which is drawn at a rounded one: the `m_Length` of
-/// its `StructSetbackSymFamRef`. That's what Revit has as each one's length, on all 1,808 such
-/// lines and arcs of five projects, where the curve itself is up to 0.96 mm longer or shorter on
-/// 114. An arc drawn beside its curve has a symbol of another length, and keeps the curve's.
+/// That's the length its drawing symbol stores, the `m_Length` of a `StructSetbackSymFamRef`. It's
+/// the curve's own on most, and rounded on some, by up to 0.96 mm: Revit has the symbol's on each
+/// of those, on five projects. An arc drawn beside its curve has a symbol of another length, and
+/// keeps the curve's.
 pub(super) fn attach_beam_lengths(
     rf: &mut RevitFile,
     products: &mut [DecodedElement],
