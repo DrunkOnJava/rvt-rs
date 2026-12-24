@@ -4,7 +4,8 @@
 //! and the signed sum of its triangles' tetrahedra is a volume only where it
 //! is. [`closed_mesh_volume`] gives one only where the triangles, their
 //! vertices welded, form a closed surface wound one way: every directed edge
-//! has the opposite edge, once, and nothing else. [`all_faces_flat`] says
+//! has the opposite edge, once, and nothing else. [`solids_volume`] takes
+//! several solids that touch, too (RE-603). [`all_faces_flat`] says
 //! whether every face the mesh was cut from is a plane, because the volume of
 //! a polyhedron is its solid's, where a tessellated curved face is not.
 
@@ -42,22 +43,36 @@ pub(super) fn all_faces_flat(primitives: &[Primitive]) -> bool {
 
 /// The volume, cubic feet, of the closed surface `triangles` make of
 /// `vertices`, or none where they make no closed surface: a vertex that is not
-/// finite or not there, no triangle left, an edge that isn't used as often one
-/// way as the other, a triangle that's there twice, or no volume at all.
-///
-/// Solids that touch along an edge use it more than once each way. Their volume
-/// is the sum of theirs, as Revit's `NetVolume` is (RE-603).
+/// finite or not there, no triangle left, an edge without its opposite or with
+/// more than one triangle on a side, or no volume at all.
 pub(super) fn closed_mesh_volume(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<f64> {
-    closed_mesh(vertices, triangles).map(|mesh| mesh.volume)
+    closed_mesh(vertices, triangles)
+        .filter(|mesh| mesh.simple)
+        .map(|mesh| mesh.signed_volume.abs())
 }
 
-/// A closed surface a mesh makes (RE-423): its volume, cubic feet, how many
+/// The volume, cubic feet, of the solids `triangles` make of `vertices`, which
+/// may touch: an edge that several of them have is used as often one way as the
+/// other. It's the sum of theirs, as Revit's `NetVolume` is, also where one is
+/// there twice (RE-603). None where a face has no solid behind it
+/// ([`solid_behind_each_face`]): it's wound inwards, so the sum takes its solid
+/// away, or it's a sheet that's drawn from both sides.
+pub(super) fn solids_volume(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<f64> {
+    closed_mesh(vertices, triangles)
+        .filter(|mesh| {
+            mesh.simple || solid_behind_each_face(vertices, triangles, mesh.signed_volume.signum())
+        })
+        .map(|mesh| mesh.signed_volume.abs())
+}
+
+/// A closed surface a mesh makes (RE-423): its volume, cubic feet, below zero
+/// where it's wound inwards, how many
 /// vertices and triangles it has once welded, which give its Euler characteristic,
 /// and how many separate pieces it is in (the characteristic of several is the sum
 /// of theirs, so a solid with a hole through it beside a solid without one has the
 /// characteristic of a single solid with none).
 struct ClosedMesh {
-    volume: f64,
+    signed_volume: f64,
     vertices: usize,
     triangles: usize,
     components: usize,
@@ -84,7 +99,7 @@ fn join_roots(parent: &mut [u32], a: u32, b: u32) {
 }
 
 /// The closed surface `triangles` make of `vertices`, as [`closed_mesh_volume`]
-/// reads it.
+/// reads it, or several that share an edge ([`ClosedMesh::simple`]).
 fn closed_mesh(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<ClosedMesh> {
     let mut welded: HashMap<[i64; 3], u32> = HashMap::new();
     let mut ids = Vec::with_capacity(vertices.len());
@@ -110,6 +125,7 @@ fn closed_mesh(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<Clos
     let mut parent: Vec<u32> = (0..u32::try_from(welded.len()).ok()?).collect();
     let mut counted = 0usize;
     let mut sum = 0.0;
+    let mut twice_area = 0.0;
     for BrepTriangle(a, b, c) in triangles {
         let (ia, ib, ic) = (
             *ids.get(*a as usize)?,
@@ -132,7 +148,10 @@ fn closed_mesh(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<Clos
                 .copied()
                 .map(|p| sub(p, centre))
         };
-        sum += dot(at(a)?, cross(at(b)?, at(c)?));
+        let (a, b, c) = (at(a)?, at(b)?, at(c)?);
+        sum += dot(a, cross(b, c));
+        let normal = cross(sub(b, a), sub(c, a));
+        twice_area += dot(normal, normal).sqrt();
     }
     if edges.is_empty() {
         return None;
@@ -144,17 +163,16 @@ fn closed_mesh(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<Clos
         return None;
     }
     let simple = edges.values().all(|&seen| seen == 1);
-    if !simple && has_triangle_twice(triangles, &ids) {
-        return None;
-    }
-    let volume = sum.abs() / 6.0;
+    let signed_volume = sum / 6.0;
+    // A sheet drawn from both sides has no volume but for rounding.
+    let least = WELD_FEET * twice_area / 2.0;
     let components = used
         .iter()
         .map(|vertex| find_root(&mut parent, *vertex))
         .collect::<HashSet<u32>>()
         .len();
-    (volume.is_finite() && volume > 0.0).then_some(ClosedMesh {
-        volume,
+    (signed_volume.is_finite() && signed_volume.abs() > least).then_some(ClosedMesh {
+        signed_volume,
         vertices: used.len(),
         triangles: counted,
         components,
@@ -162,20 +180,56 @@ fn closed_mesh(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<Clos
     })
 }
 
-/// Whether two of `triangles` have the same corners, by `ids`, and wind the same way: a solid
-/// that's drawn twice, whose volume would count twice.
-fn has_triangle_twice(triangles: &[BrepTriangle], ids: &[u32]) -> bool {
-    let mut seen: HashSet<[u32; 3]> = HashSet::new();
-    triangles.iter().any(|BrepTriangle(a, b, c)| {
-        let mut corners =
-            [a, b, c].map(|corner| ids.get(*corner as usize).copied().unwrap_or(u32::MAX));
-        let [a, b, c] = corners;
-        if a == b || b == c || c == a {
-            return false;
+/// How far behind a face its solid is looked for, at most: feet.
+const BEHIND_FEET: f64 = 1e-4;
+
+/// The most triangles [`solid_behind_each_face`] looks behind, as its work
+/// grows with the square of their number.
+const MAX_FACES_LOOKED_BEHIND: usize = 5_000;
+
+/// Whether there's a solid right behind each of `triangles`: the surfaces go
+/// round a point there at least once, by the sum of the angles that all of them
+/// take up as seen from it. `outward` is 1 where they face out as a whole, and
+/// -1 where they face in. A triangle too narrow to look behind says nothing.
+fn solid_behind_each_face(vertices: &[[f64; 3]], triangles: &[BrepTriangle], outward: f64) -> bool {
+    if triangles.len() > MAX_FACES_LOOKED_BEHIND {
+        return false;
+    }
+    let corners: Option<Vec<[[f64; 3]; 3]>> = triangles
+        .iter()
+        .map(|BrepTriangle(a, b, c)| {
+            let at = |index: &u32| vertices.get(*index as usize).copied();
+            Some([at(a)?, at(b)?, at(c)?])
+        })
+        .collect();
+    let Some(corners) = corners else {
+        return false;
+    };
+    let length = |v: [f64; 3]| dot(v, v).sqrt();
+    corners.iter().all(|&[a, b, c]| {
+        let normal = cross(sub(b, a), sub(c, a));
+        let twice_area = length(normal);
+        let longest = length(sub(b, a))
+            .max(length(sub(c, b)))
+            .max(length(sub(a, c)));
+        // How far the middle of the triangle is from its nearest side.
+        let inside = twice_area / (3.0 * longest);
+        if inside.is_nan() || inside < 10.0 * WELD_FEET {
+            return true;
         }
-        let first = (0..3).min_by_key(|&at| corners[at]).unwrap_or(0);
-        corners.rotate_left(first);
-        !seen.insert(corners)
+        let behind = outward * BEHIND_FEET.min(inside / 10.0) / twice_area;
+        let point: [f64; 3] =
+            std::array::from_fn(|k| (a[k] + b[k] + c[k]) / 3.0 - behind * normal[k]);
+        let half_angles: f64 = corners
+            .iter()
+            .map(|corners| {
+                let [a, b, c] = corners.map(|corner| sub(corner, point));
+                let (la, lb, lc) = (length(a), length(b), length(c));
+                let below = la * lb * lc + dot(a, b) * lc + dot(b, c) * la + dot(c, a) * lb;
+                dot(a, cross(b, c)).atan2(below)
+            })
+            .sum();
+        (outward * half_angles / (2.0 * std::f64::consts::PI)).round() >= 1.0
     })
 }
 
@@ -717,14 +771,15 @@ fn longest_flat_prism(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Opti
         return None;
     }
     let end_area = (prism.ends[0].area + prism.ends[1].area) / 2.0;
-    if (closed.volume - end_area * prism.extent).abs() > PRISM_VOLUME_TOLERANCE * closed.volume {
+    let volume = closed.signed_volume.abs();
+    if (volume - end_area * prism.extent).abs() > PRISM_VOLUME_TOLERANCE * volume {
         return None;
     }
     Some(FlatPrism {
         axis,
         prism,
         end_area,
-        volume: closed.volume,
+        volume,
     })
 }
 
@@ -963,7 +1018,7 @@ mod tests {
         let (mut vertices, mut triangles) = cube();
         let volume = closed_mesh_volume(&vertices, &triangles).unwrap();
         assert!((volume - 1.0).abs() < 1e-12, "{volume}");
-        // A second one that touches it along one edge.
+        // A second one that touches it along one edge: two solids, not one.
         let (more, extra) = cube();
         vertices.extend(more.into_iter().map(|[x, y, z]| [x + 1.0, y + 1.0, z]));
         triangles.extend(
@@ -971,8 +1026,14 @@ mod tests {
                 .into_iter()
                 .map(|BrepTriangle(a, b, c)| BrepTriangle(a + 8, b + 8, c + 8)),
         );
-        let volume = closed_mesh_volume(&vertices, &triangles).unwrap();
+        assert_eq!(closed_mesh_volume(&vertices, &triangles), None);
+        let volume = solids_volume(&vertices, &triangles).unwrap();
         assert!((volume - 2.0).abs() < 1e-12, "{volume}");
+        // The second one inside out.
+        for triangle in &mut triangles[12..] {
+            *triangle = BrepTriangle(triangle.0, triangle.2, triangle.1);
+        }
+        assert_eq!(solids_volume(&vertices, &triangles), None);
     }
 
     #[test]
@@ -983,6 +1044,9 @@ mod tests {
         }
         let volume = closed_mesh_volume(&vertices, &triangles).unwrap();
         assert!((volume - 1.0).abs() < 1e-12, "{volume}");
+        triangles.extend(triangles.clone());
+        let volume = solids_volume(&vertices, &triangles).unwrap();
+        assert!((volume - 2.0).abs() < 1e-12, "{volume}");
     }
 
     #[test]
@@ -1023,10 +1087,13 @@ mod tests {
         let (vertices, mut triangles) = cube();
         triangles.push(triangles[0]);
         assert_eq!(closed_mesh_volume(&vertices, &triangles), None);
-        // The whole cube twice, so each edge is used as often one way as the other.
+        assert_eq!(solids_volume(&vertices, &triangles), None);
+        // The whole cube twice is two solids in one place.
         let (vertices, mut triangles) = cube();
         triangles.extend(cube().1);
         assert_eq!(closed_mesh_volume(&vertices, &triangles), None);
+        let volume = solids_volume(&vertices, &triangles).unwrap();
+        assert!((volume - 2.0).abs() < 1e-12, "{volume}");
     }
 
     #[test]
@@ -1044,6 +1111,22 @@ mod tests {
         assert_eq!(closed_mesh_volume(&[], &[]), None);
         let (vertices, _) = cube();
         assert_eq!(closed_mesh_volume(&vertices, &[]), None);
+        // A flat sheet drawn from both sides, cut along one diagonal and then along both.
+        let sheet = [
+            [0.1, 0.2, 0.3],
+            [1.1, 0.3, 0.5],
+            [1.2, 1.4, 0.7],
+            [0.2, 1.3, 0.5],
+        ];
+        let front = [BrepTriangle(0, 1, 2), BrepTriangle(0, 2, 3)];
+        for back in [
+            [BrepTriangle(0, 2, 1), BrepTriangle(0, 3, 2)],
+            [BrepTriangle(1, 0, 3), BrepTriangle(1, 3, 2)],
+        ] {
+            let triangles = [front, back].concat();
+            assert_eq!(closed_mesh_volume(&sheet, &triangles), None);
+            assert_eq!(solids_volume(&sheet, &triangles), None);
+        }
     }
 
     fn face(normals: Vec<[f64; 3]>) -> Primitive {
