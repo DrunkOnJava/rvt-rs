@@ -36,14 +36,18 @@
 //! [`FormDocument::sweep`] reads a sweep's path (a sketch or a `Path3d`) and
 //! profile (a sketch, or a profile family's type placed on its profile
 //! plane), and [`Sweep::solid`] carries the profile along a planar path of
-//! lines and arcs (RE-612).
+//! lines and arcs (RE-612). [`FormDocument::swept_blend`] reads a swept
+//! blend's path and its two profiles, and [`SweptBlend::solid`] moves the
+//! one into the other along a path of one line or one arc (RE-613).
 
 mod blend;
 mod revolution;
 mod sweep;
+mod swept_blend;
 pub use blend::{Blend, BlendSection, FIRST_OFFSET_PARAMETER, SECOND_OFFSET_PARAMETER};
 pub use revolution::{Revolution, RevolutionMesh};
 pub use sweep::{Sweep, SweepSolid, sweep_mesh_agreement};
+pub use swept_blend::{SweptBlend, SweptBlendSolid, swept_blend_mesh_agreement};
 
 use crate::graph_value::Fv;
 use crate::le_bytes;
@@ -1687,7 +1691,8 @@ impl FormDocument {
                 }
             }
             "ExtrusionElem" | "RevolutionElem" | "BlendElem" | "SweepElem" | "Path3d"
-            | "ProfileRefPlane" | "FamilySymbol" | "SketchPlane" | "VarSketch" => {}
+            | "SweptBlendElem" | "ProfileRefPlane" | "FamilySymbol" | "SketchPlane"
+            | "VarSketch" => {}
             _ => return,
         }
         if self.graphs.contains_key(&id) {

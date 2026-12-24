@@ -17,8 +17,9 @@
 //! offset from the path and its height above the path's plane. Where two
 //! curves meet at an angle the solid is mitred on the plane that halves it,
 //! an arc's solid running on about its centre to that plane. An ellipse in
-//! the path, a non-zero angle, offset or flip, a segmented path and a path
-//! that is not planar are refused.
+//! the path, a non-zero angle, offset (but a profile family's y offset,
+//! RE-613) or flip, a segmented path and a path that is not planar are
+//! refused.
 use super::*;
 
 /// The largest angle at which two path curves count as tangent, radians.
@@ -53,31 +54,31 @@ pub struct Sweep {
     pub visible: Option<i64>,
 }
 
-fn positive_id(value: Option<&Fv>) -> Option<u64> {
+pub(super) fn positive_id(value: Option<&Fv>) -> Option<u64> {
     value
         .and_then(identifier)
         .and_then(|n| u64::try_from(n).ok())
         .filter(|n| *n > 0)
 }
 
-fn unit3(a: V3) -> Option<V3> {
+pub(super) fn unit3(a: V3) -> Option<V3> {
     let n = norm3(a);
     (n > 1e-12).then(|| [a[0] / n, a[1] / n, a[2] / n])
 }
 
-fn scale3(a: V3, k: f64) -> V3 {
+pub(super) fn scale3(a: V3, k: f64) -> V3 {
     [a[0] * k, a[1] * k, a[2] * k]
 }
 
-fn add3(a: V3, b: V3) -> V3 {
+pub(super) fn add3(a: V3, b: V3) -> V3 {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
-fn dot2(a: V2, b: V2) -> f64 {
+pub(super) fn dot2(a: V2, b: V2) -> f64 {
     a[0] * b[0] + a[1] * b[1]
 }
 
-fn sub2(a: V2, b: V2) -> V2 {
+pub(super) fn sub2(a: V2, b: V2) -> V2 {
     [a[0] - b[0], a[1] - b[1]]
 }
 
@@ -96,7 +97,7 @@ fn cross2(a: V2, b: V2) -> f64 {
 }
 
 /// Any unit vector across `z`, from the world axis least along it.
-fn across(z: V3) -> Option<V3> {
+pub(super) fn across(z: V3) -> Option<V3> {
     let seed = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
         .into_iter()
         .min_by(|a, b| dot3(*a, z).abs().total_cmp(&dot3(*b, z).abs()))?;
@@ -266,9 +267,15 @@ impl FormDocument {
     /// A profile family's type's curves placed on the sweep's profile plane
     /// (`ProfileRefPlane` `plane`): the type's `m_arrProfileLoops` hold them
     /// in the profile's own coordinates, for the type's values, and its
-    /// point `(u, v)` stands at the plane's `m_attachmentPoint` plus `u`
-    /// along the plane's `m_xVec` and `v` along its `m_yVec`.
-    fn profile_family_curves(&self, symbol: u64, plane: u64) -> Result<Vec<Curve3>, String> {
+    /// point `(u, v)` stands at the plane's `m_attachmentPoint` plus
+    /// `u + shift[0]` along the plane's `m_xVec` and `v + shift[1]` along
+    /// its `m_yVec`.
+    fn profile_family_curves(
+        &self,
+        symbol: u64,
+        plane: u64,
+        shift: [f64; 2],
+    ) -> Result<Vec<Curve3>, String> {
         let graph = self.record_of(symbol, "FamilySymbol", "profile type")?;
         let local = loop_curves(graph, "m_arrProfileLoops", "profile type")?;
         if local.is_empty() {
@@ -284,6 +291,7 @@ impl FormDocument {
             .ok_or("profile plane without a Plane")?;
         let x = triple(surface.fields.get("m_xVec")).ok_or("profile plane x axis")?;
         let y = triple(surface.fields.get("m_yVec")).ok_or("profile plane y axis")?;
+        let origin = add3(origin, add3(scale3(x, shift[0]), scale3(y, shift[1])));
         let frame = Frame {
             origin,
             axes: [x, y, cross3(x, y)],
@@ -298,9 +306,77 @@ impl FormDocument {
             .collect()
     }
 
+    /// One entry of a form's `m_profileData`: the profile sketch's curves,
+    /// or a profile family's type's placed on its profile plane, with the
+    /// sketch's or type's id and whether it is a type. Errs, naming why, for
+    /// a non-zero angle, a non-zero offset other than a profile family's
+    /// `m_yOffset`, and a flipped profile.
+    pub(super) fn profile_of(&self, data: &Fv) -> Result<(u64, bool, Vec<Curve3>), String> {
+        let value = |name: &str| {
+            data.get(name)
+                .and_then(Fv::as_f64)
+                .ok_or_else(|| format!("no {name}"))
+        };
+        let family = positive_id(data.get("m_profileFamSymId")).is_some();
+        // A profile family's `m_yOffset` moves it along its plane's y axis
+        // (RE-613); an angle, an x offset and a sketch's offsets are not
+        // measured.
+        for name in ["m_angle", "m_xOffset", "m_yOffset"] {
+            if value(name)? != 0.0 && !(family && name == "m_yOffset") {
+                return Err(format!("{name} not 0"));
+            }
+        }
+        let shift = [0.0, value("m_yOffset")?];
+        if data
+            .get("m_flippedX")
+            .and_then(Fv::as_bool)
+            .ok_or("no m_flippedX")?
+        {
+            return Err("profile flipped".into());
+        }
+        match positive_id(data.get("m_profileFamSymId")) {
+            Some(symbol) => {
+                let plane = positive_id(data.get("m_profileRefPlaneId"))
+                    .ok_or("profile family without a profile plane")?;
+                Ok((
+                    symbol,
+                    true,
+                    self.profile_family_curves(symbol, plane, shift)?,
+                ))
+            }
+            None => {
+                let profile =
+                    positive_id(data.get("m_profileSketchId")).ok_or("no profile sketch")?;
+                Ok((profile, false, self.plain_sketch(profile)?))
+            }
+        }
+    }
+
+    /// A sketch's curves.
+    fn plain_sketch(&self, sketch: u64) -> Result<Vec<Curve3>, String> {
+        Ok(self
+            .sketch_curves(sketch)?
+            .into_iter()
+            .map(|c| c.curve)
+            .collect())
+    }
+
+    /// A sweep's or swept blend's path: its `Path3d` (`m_path3dId`) or its
+    /// sketch (`m_pathSketchId`), with the id and whether it is a `Path3d`.
+    pub(super) fn path_of(&self, root: &GraphObject) -> Result<(u64, bool, Vec<Curve3>), String> {
+        match positive_id(root.fields.get("m_path3dId")) {
+            Some(path) => Ok((path, true, self.path_3d_curves(path)?)),
+            None => {
+                let path =
+                    positive_id(root.fields.get("m_pathSketchId")).ok_or("no path sketch")?;
+                Ok((path, false, self.plain_sketch(path)?))
+            }
+        }
+    }
+
     /// The sweep `id` with its path's and profile's curves. Errs, naming
-    /// why, for a non-zero angle, offset or flip, a
-    /// segmented path, and a record or field the chain needs that is absent.
+    /// why, for a non-zero angle, offset or flip, a segmented path, and a
+    /// record or field the chain needs that is absent.
     pub fn sweep(&self, id: u64) -> Result<Sweep, String> {
         let graph = self.graphs.get(&id).ok_or("no sweep record")?;
         if self.repeated.contains(&id) {
@@ -316,21 +392,25 @@ impl FormDocument {
             .and_then(Fv::as_bool)
             .ok_or("no m_cutting")?;
         let data = root.fields.get("m_profileData").ok_or("no m_profileData")?;
-        let profile_symbol = positive_id(data.get("m_profileFamSymId"));
-        for name in ["m_angle", "m_xOffset", "m_yOffset"] {
-            let value = data
-                .get(name)
+        // The refusals in the order they were measured: the profile's
+        // angle, offsets (a profile family's y offset is read, RE-613) and
+        // flip, then a segmented path.
+        let value = |name: &str| {
+            data.get(name)
                 .and_then(Fv::as_f64)
-                .ok_or_else(|| format!("no {name}"))?;
-            if value != 0.0 {
+                .ok_or_else(|| format!("no {name}"))
+        };
+        let family = positive_id(data.get("m_profileFamSymId")).is_some();
+        for name in ["m_angle", "m_xOffset", "m_yOffset"] {
+            if value(name)? != 0.0 && !(family && name == "m_yOffset") {
                 return Err(format!("{name} not 0"));
             }
         }
-        let flipped = data
+        if data
             .get("m_flippedX")
             .and_then(Fv::as_bool)
-            .ok_or("no m_flippedX")?;
-        if flipped {
+            .ok_or("no m_flippedX")?
+        {
             return Err("profile flipped".into());
         }
         if root
@@ -341,46 +421,9 @@ impl FormDocument {
         {
             return Err("segmented path".into());
         }
-        let mut visible = None;
-        for object in graph
-            .objects
-            .iter()
-            .filter(|object| object.class_name == "ParamValueSetInt")
-        {
-            let entries = object.fields.get("m_paramSet").and_then(Fv::as_array);
-            for entry in entries.into_iter().flatten() {
-                if entry.get("m_paramId").and_then(identifier) == Some(VISIBLE_PARAMETER) {
-                    visible = entry.get("m_value").and_then(Fv::as_i64);
-                }
-            }
-        }
-        let sketch = |sketch: u64| -> Result<Vec<Curve3>, String> {
-            Ok(self
-                .sketch_curves(sketch)?
-                .into_iter()
-                .map(|c| c.curve)
-                .collect())
-        };
-        let (path_id, path_3d, path) = match positive_id(root.fields.get("m_path3dId")) {
-            Some(path) => (path, true, self.path_3d_curves(path)?),
-            None => {
-                let path =
-                    positive_id(root.fields.get("m_pathSketchId")).ok_or("no path sketch")?;
-                (path, false, sketch(path)?)
-            }
-        };
-        let (profile_id, profile_family, profile) = match profile_symbol {
-            Some(symbol) => {
-                let plane = positive_id(data.get("m_profileRefPlaneId"))
-                    .ok_or("profile family without a profile plane")?;
-                (symbol, true, self.profile_family_curves(symbol, plane)?)
-            }
-            None => {
-                let profile =
-                    positive_id(data.get("m_profileSketchId")).ok_or("no profile sketch")?;
-                (profile, false, sketch(profile)?)
-            }
-        };
+        let visible = stored_visible(graph);
+        let (path_id, path_3d, path) = self.path_of(root)?;
+        let (profile_id, profile_family, profile) = self.profile_of(data)?;
         Ok(Sweep {
             id,
             cutting,
@@ -393,6 +436,24 @@ impl FormDocument {
             visible,
         })
     }
+}
+
+/// A form's stored `Visible` (`IS_VISIBLE_PARAM`), where it holds one.
+pub(super) fn stored_visible(graph: &ObjectGraph) -> Option<i64> {
+    let mut visible = None;
+    for object in graph
+        .objects
+        .iter()
+        .filter(|object| object.class_name == "ParamValueSetInt")
+    {
+        let entries = object.fields.get("m_paramSet").and_then(Fv::as_array);
+        for entry in entries.into_iter().flatten() {
+            if entry.get("m_paramId").and_then(identifier) == Some(VISIBLE_PARAMETER) {
+                visible = entry.get("m_value").and_then(Fv::as_i64);
+            }
+        }
+    }
+    visible
 }
 
 /// Chains `curves` end to end into one run, each used once and turned the
