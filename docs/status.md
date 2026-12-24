@@ -1676,6 +1676,11 @@ and side areas are Revit 2024's, and on a Revit 2018 project 225 of 247 net volu
 different. Revit 2019's own exporter writes the net values under the names for gross ones
 (`reports/element-framing/RE-596-older-walls-areas-and-volumes.md`).
 
+**RE-601 (2026-12-24)** gives a wall of one layer the `Length` that Revit's exports do, on files of
+every release. RE-252 had found that a wall's `Length` is one of two, and not what decides. It's the
+number of layers, and on one of several the kind of export too
+(`reports/element-framing/RE-601-wall-lengths-by-layers.md`).
+
 **RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
 join. Of the walls that stand at a height the first two make the mitre, through the point where their
 centrelines cross, and a later one stops flat against them. That's Revit's on all 80 mitred ends of

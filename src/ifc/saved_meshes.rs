@@ -3042,6 +3042,11 @@ fn outline_rectangle(outline: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
 /// A wall of one layer that has the areas has a `GrossFootprintArea` too, its plan's area, and
 /// one with a sloped top and a mitred end has none of them (RE-569). A layered wall's depends on
 /// the kind of export: Revit's Reference View writes none.
+///
+/// A wall of one layer that has a `Height` or that footprint has a `Length` too: how long its plan
+/// is along its line (RE-601). Revit writes the length of the line cut back at the wall's joins, and
+/// on all 497 such walls of three projects that's how long the body is. On others of one layer it
+/// writes the whole line's.
 fn add_wall_quantities(
     model: &mut IfcModel,
     found: &[(usize, WallMeshQuantities, Option<usize>)],
@@ -3066,11 +3071,9 @@ fn add_wall_quantities(
         let sides = quantities
             .sides
             .filter(|_| !(one_layer && quantities.sloped_and_mitred));
-        let plan_area = if one_layer {
-            confirmed_plan_area(model, *index, quantities)
-        } else {
-            None
-        };
+        let plan = one_layer
+            .then(|| confirmed_plan(model, *index, quantities))
+            .flatten();
         let body_height = box_heights
             .get(index)
             .copied()
@@ -3122,6 +3125,28 @@ fn add_wall_quantities(
                 }
                 _ => None,
             });
+        let footprint = plan
+            .and_then(|plan| plan.rectangle_area)
+            .filter(|_| sides.is_some());
+        let length = plan
+            .filter(|_| footprint.is_some() || has_property(set, "Height"))
+            .zip(width)
+            .and_then(|(plan, width)| plan.length_feet(width));
+        if let Some(length) = length {
+            set.properties
+                .retain(|property| match (property.name.as_str(), &property.value) {
+                    ("Length", PropertyValue::PositiveLengthFeet(held)) => {
+                        (held - length).abs() <= PLAN_AGREES_FEET
+                    }
+                    _ => true,
+                });
+            if !has_property(set, "Length") {
+                set.properties.push(Property {
+                    name: "Length".into(),
+                    value: PropertyValue::PositiveLengthFeet(length),
+                });
+            }
+        }
         let mut add = |name: &str, value: PropertyValue| {
             if !has_property(set, name) {
                 set.properties.push(Property {
@@ -3138,7 +3163,7 @@ fn add_wall_quantities(
             continue;
         };
         add("NetSideArea", PropertyValue::AreaSquareFeet(sides.net));
-        if let Some(area) = plan_area {
+        if let Some(area) = footprint {
             add("GrossFootprintArea", PropertyValue::AreaSquareFeet(area));
         }
         if let Some(gross) = sides.gross {
@@ -3196,10 +3221,33 @@ fn keep_lengths_of_meshes(
 /// longer.
 const PLAN_AGREES_FEET: f64 = 2e-4;
 
-/// The plan area, square feet, of the wall at `index`, where the plan it's drawn from is a
-/// rectangle along its own axes and `mesh` is as long and as thick and has the same area at its
-/// top or its base. A mitred end is as long as a square one and has less.
-fn confirmed_plan_area(model: &IfcModel, index: usize, mesh: &WallMeshQuantities) -> Option<f64> {
+/// The plan that a wall is drawn from, along the axes of its body.
+#[derive(Clone, Copy)]
+struct WallPlan {
+    /// Its two sides, feet, a mitred end's to its tip.
+    sides: [f64; 2],
+    /// Its area, square feet, where it's a rectangle. A mitred end is as long as a square one and
+    /// has less.
+    rectangle_area: Option<f64>,
+}
+
+impl WallPlan {
+    /// How long it is along the wall, feet, where its other side is `width`, the thickness of the
+    /// wall's type. A wall drawn from its record's box can have that one first.
+    fn length_feet(&self, width: f64) -> Option<f64> {
+        let [first, second] = self.sides;
+        let is_width = |side: f64| (side - width).abs() <= PLAN_AGREES_FEET;
+        if is_width(second) {
+            Some(first)
+        } else {
+            is_width(first).then_some(second)
+        }
+    }
+}
+
+/// The plan that the wall at `index` is drawn from, where `mesh` is as long and as thick. Its area
+/// is given only where `mesh` has the same at its top or its base.
+fn confirmed_plan(model: &IfcModel, index: usize, mesh: &WallMeshQuantities) -> Option<WallPlan> {
     let IfcEntity::BuildingElement {
         extrusion: Some(body),
         ..
@@ -3219,16 +3267,20 @@ fn confirmed_plan_area(model: &IfcModel, index: usize, mesh: &WallMeshQuantities
     };
     let sides = [range(|p| p.0), range(|p| p.1)];
     let area = sides[0] * sides[1];
+    let as_large = sides
+        .iter()
+        .zip(&mesh.plan_feet)
+        .all(|(side, mesh)| (side - mesh).abs() <= PLAN_AGREES_FEET);
+    if !(area.is_finite() && area > 0.0 && as_large) {
+        return None;
+    }
     let rectangle = holes.is_empty()
-        && area.is_finite()
-        && area > 0.0
-        && (signed_area(&ring).abs() - area).abs() <= 1e-9 * area;
-    let agrees = (mesh.plan_area - area).abs() <= PLAN_AGREES_FEET * (sides[0] + sides[1])
-        && sides
-            .iter()
-            .zip(&mesh.plan_feet)
-            .all(|(side, mesh)| (side - mesh).abs() <= PLAN_AGREES_FEET);
-    (rectangle && agrees).then_some(area)
+        && (signed_area(&ring).abs() - area).abs() <= 1e-9 * area
+        && (mesh.plan_area - area).abs() <= PLAN_AGREES_FEET * (sides[0] + sides[1]);
+    Some(WallPlan {
+        sides,
+        rectangle_area: rectangle.then_some(area),
+    })
 }
 
 /// Give each curtain panel of `widths` (an index into the entities and the
