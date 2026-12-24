@@ -1,0 +1,530 @@
+{
+  "schema": "rvt-rs.dwg-witness.validation.autocad/1",
+  "artifact": {
+    "path": "artifact/ald26-before-p1-ea.dwg",
+    "sha256": "f2ccfdf5fe875ce62f18fdf5f3961080c3f1354c9416566f8f1f4f952704e9be",
+    "bytes": 173350
+  },
+  "native_reader": {
+    "application": "Autodesk AutoCAD 2021 Core Console",
+    "executable_file_version": "24.0.47.0.0",
+    "acadver": "24.0",
+    "method": "AutoLISP getvar and ssget \"X\" plus entget over the opened DWG",
+    "input": "a byte-identical copy of artifact/ald26-before-p1-ea.dwg"
+  },
+  "drawing": {
+    "header_version_autocad_acadver": "24.0",
+    "codepage": "ANSI_936",
+    "insunits": 4,
+    "insunits_name": "millimetres",
+    "measurement": 1,
+    "measurement_name": "metric",
+    "insunitsdefsource": 4,
+    "insunitsdeftarget": 4,
+    "lunits": 2,
+    "luprec": 4,
+    "layer_table_count": 32,
+    "extmin_mm": [
+      -7444.96,
+      -11668.4,
+      -0.177236
+    ],
+    "extmax_mm": [
+      12048.3,
+      15610.7,
+      1.5614
+    ],
+    "extents_note": "AutoCAD getvar EXTMIN/EXTMAX as printed by vl-princ-to-string; drawing units are millimetres."
+  },
+  "modelspace": {
+    "entity_count": 1558,
+    "entity_counts": {
+      "ARC": 19,
+      "ELLIPSE": 93,
+      "HATCH": 205,
+      "INSERT": 70,
+      "LINE": 1126,
+      "LWPOLYLINE": 17,
+      "MTEXT": 28
+    },
+    "layers_with_entities": [
+      {
+        "name": "A-AREA-BNDY-OTLN",
+        "entity_count": 17,
+        "entities": {
+          "LWPOLYLINE": 17
+        }
+      },
+      {
+        "name": "A-AREA-____-IDEN",
+        "entity_count": 17,
+        "entities": {
+          "MTEXT": 17
+        }
+      },
+      {
+        "name": "A-DOOR-____-OTLN",
+        "entity_count": 16,
+        "entities": {
+          "INSERT": 16
+        }
+      },
+      {
+        "name": "A-FLOR-HRAL-OTLN",
+        "entity_count": 4,
+        "entities": {
+          "INSERT": 4
+        }
+      },
+      {
+        "name": "A-FLOR-____-OTLN",
+        "entity_count": 8,
+        "entities": {
+          "HATCH": 3,
+          "LINE": 5
+        }
+      },
+      {
+        "name": "A-GENM-____-OTLN",
+        "entity_count": 4,
+        "entities": {
+          "INSERT": 4
+        }
+      },
+      {
+        "name": "A-GLAZ-____-OTLN",
+        "entity_count": 16,
+        "entities": {
+          "INSERT": 16
+        }
+      },
+      {
+        "name": "A-ROOF-____-OTLN",
+        "entity_count": 7,
+        "entities": {
+          "LINE": 7
+        }
+      },
+      {
+        "name": "A-WALL-____-MCUT",
+        "entity_count": 610,
+        "entities": {
+          "LINE": 610
+        }
+      },
+      {
+        "name": "A-WALL-____-OTLN",
+        "entity_count": 46,
+        "entities": {
+          "HATCH": 23,
+          "LINE": 23
+        }
+      },
+      {
+        "name": "A-WALL-____-PATT",
+        "entity_count": 161,
+        "entities": {
+          "HATCH": 161
+        }
+      },
+      {
+        "name": "E-POWR-CNDT-OTLN",
+        "entity_count": 77,
+        "entities": {
+          "ELLIPSE": 45,
+          "INSERT": 8,
+          "LINE": 24
+        }
+      },
+      {
+        "name": "E-POWR-____-CNTR",
+        "entity_count": 4,
+        "entities": {
+          "LINE": 4
+        }
+      },
+      {
+        "name": "I-WALL-____-OTLN",
+        "entity_count": 2,
+        "entities": {
+          "LINE": 2
+        }
+      },
+      {
+        "name": "M-EQPM-____-OTLN",
+        "entity_count": 3,
+        "entities": {
+          "INSERT": 3
+        }
+      },
+      {
+        "name": "P-PIPE-____-CNTR",
+        "entity_count": 26,
+        "entities": {
+          "LINE": 26
+        }
+      },
+      {
+        "name": "P-PIPE-____-OTLN",
+        "entity_count": 181,
+        "entities": {
+          "ARC": 19,
+          "ELLIPSE": 48,
+          "INSERT": 19,
+          "LINE": 95
+        }
+      },
+      {
+        "name": "S-COLS-____-MCUT",
+        "entity_count": 59,
+        "entities": {
+          "LINE": 59
+        }
+      },
+      {
+        "name": "S-COLS-____-OTLN",
+        "entity_count": 155,
+        "entities": {
+          "HATCH": 18,
+          "LINE": 137
+        }
+      },
+      {
+        "name": "S-GRID-____-IDEN",
+        "entity_count": 9,
+        "entities": {
+          "MTEXT": 9
+        }
+      },
+      {
+        "name": "S-GRID-____-OTLN",
+        "entity_count": 9,
+        "entities": {
+          "LINE": 9
+        }
+      },
+      {
+        "name": "S-STRS-____-IDEN",
+        "entity_count": 2,
+        "entities": {
+          "MTEXT": 2
+        }
+      },
+      {
+        "name": "S-STRS-____-MBND",
+        "entity_count": 25,
+        "entities": {
+          "LINE": 25
+        }
+      },
+      {
+        "name": "S-STRS-____-OTLN",
+        "entity_count": 100,
+        "entities": {
+          "LINE": 100
+        }
+      }
+    ]
+  },
+  "room_evidence": {
+    "room_label_count": 17,
+    "room_label_layer": "A-AREA-____-IDEN",
+    "room_labels_normalized": [
+      "1 RELLANO",
+      "1DER-BAÑ",
+      "1DER-COC",
+      "1DER-DES",
+      "1DER-DIST",
+      "1DER-HAB1",
+      "1DER-HAB2",
+      "1DER-HAB3",
+      "1DER-SAL",
+      "1IZQ-BAÑ",
+      "1IZQ-COC",
+      "1IZQ-DES",
+      "1IZQ-DIST",
+      "1IZQ-HAB1",
+      "1IZQ-HAB2",
+      "1IZQ-HAB3",
+      "1IZQ-SAL"
+    ],
+    "room_label_mtext": [
+      {
+        "handle": "177B",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1IZQ-HAB3",
+        "text": "1IZQ-HAB3"
+      },
+      {
+        "handle": "177C",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1IZQ-DIST",
+        "text": "1IZQ-DIST"
+      },
+      {
+        "handle": "177D",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1IZQ-HAB2",
+        "text": "1IZQ-HAB2"
+      },
+      {
+        "handle": "177E",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1IZQ-HAB1",
+        "text": "1IZQ-HAB1"
+      },
+      {
+        "handle": "177F",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1IZQ-BA\\fArial|b1|i0|c238|p34|;\\U+00D1",
+        "text": "1IZQ-BAÑ"
+      },
+      {
+        "handle": "1780",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1IZQ-COC",
+        "text": "1IZQ-COC"
+      },
+      {
+        "handle": "1781",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1IZQ-DES",
+        "text": "1IZQ-DES"
+      },
+      {
+        "handle": "1782",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1IZQ-SAL",
+        "text": "1IZQ-SAL"
+      },
+      {
+        "handle": "1783",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1DER-SAL",
+        "text": "1DER-SAL"
+      },
+      {
+        "handle": "1784",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1DER-HAB3",
+        "text": "1DER-HAB3"
+      },
+      {
+        "handle": "1785",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1DER-DIST",
+        "text": "1DER-DIST"
+      },
+      {
+        "handle": "1786",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1DER-HAB2",
+        "text": "1DER-HAB2"
+      },
+      {
+        "handle": "1787",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1DER-HAB1",
+        "text": "1DER-HAB1"
+      },
+      {
+        "handle": "1788",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1DER-BA\\fArial|b1|i0|c238|p34|;\\U+00D1",
+        "text": "1DER-BAÑ"
+      },
+      {
+        "handle": "1789",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1DER-COC",
+        "text": "1DER-COC"
+      },
+      {
+        "handle": "178A",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1DER-DES",
+        "text": "1DER-DES"
+      },
+      {
+        "handle": "178B",
+        "layer": "A-AREA-____-IDEN",
+        "raw": "1 RELLANO",
+        "text": "1 RELLANO"
+      }
+    ],
+    "room_boundary_layer": "A-AREA-BNDY-OTLN",
+    "closed_lwpolyline_count": 17,
+    "all_room_boundaries_closed": true,
+    "vertices_per_boundary": [
+      13,
+      7,
+      10,
+      7,
+      7,
+      8,
+      14,
+      8,
+      8,
+      8,
+      5,
+      12,
+      9,
+      8,
+      8,
+      16,
+      8
+    ],
+    "vertex_count_distribution": {
+      "5": 1,
+      "7": 3,
+      "8": 7,
+      "9": 1,
+      "10": 1,
+      "12": 1,
+      "13": 1,
+      "14": 1,
+      "16": 1
+    },
+    "boundary_lwpolylines": [
+      {
+        "handle": "1753",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 8,
+        "closed": true
+      },
+      {
+        "handle": "1754",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 16,
+        "closed": true
+      },
+      {
+        "handle": "1755",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 8,
+        "closed": true
+      },
+      {
+        "handle": "1756",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 8,
+        "closed": true
+      },
+      {
+        "handle": "1757",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 9,
+        "closed": true
+      },
+      {
+        "handle": "1758",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 12,
+        "closed": true
+      },
+      {
+        "handle": "1759",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 5,
+        "closed": true
+      },
+      {
+        "handle": "175A",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 8,
+        "closed": true
+      },
+      {
+        "handle": "175B",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 8,
+        "closed": true
+      },
+      {
+        "handle": "175C",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 8,
+        "closed": true
+      },
+      {
+        "handle": "175D",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 14,
+        "closed": true
+      },
+      {
+        "handle": "175E",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 8,
+        "closed": true
+      },
+      {
+        "handle": "175F",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 7,
+        "closed": true
+      },
+      {
+        "handle": "1760",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 7,
+        "closed": true
+      },
+      {
+        "handle": "1761",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 10,
+        "closed": true
+      },
+      {
+        "handle": "1762",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 7,
+        "closed": true
+      },
+      {
+        "handle": "1763",
+        "layer": "A-AREA-BNDY-OTLN",
+        "vertices": 13,
+        "closed": true
+      }
+    ],
+    "hatches_on_area_layers": 0,
+    "note": "Normalized labels strip AutoCAD MTEXT formatting and decode its DXF \\U+ escapes. The raw MTEXT spelling is retained in room_label_mtext."
+  },
+  "wall_evidence": {
+    "wall_related_layers_in_modelspace": {
+      "A-WALL-____-MCUT": {
+        "LINE": 610
+      },
+      "A-WALL-____-OTLN": {
+        "HATCH": 23,
+        "LINE": 23
+      },
+      "A-WALL-____-PATT": {
+        "HATCH": 161
+      },
+      "I-WALL-____-OTLN": {
+        "LINE": 2
+      },
+      "S-COLS-____-MCUT": {
+        "LINE": 59
+      },
+      "S-COLS-____-OTLN": {
+        "HATCH": 18,
+        "LINE": 137
+      }
+    },
+    "note": "Counts are native AutoCAD model-space entities, not a semantic wall count. Wall continuity and filled wall regions are present on the Revit default A-WALL/I-WALL layers."
+  },
+  "independent_container_check": {
+    "tool": "DrunkOnJava/dwg-rs 0.1.0-alpha.1 (dwg-info --json --crc; dwg-convert --verify)",
+    "version": "AC1032 (2018)",
+    "release": "2018",
+    "file_size": 173350,
+    "section_count": 11,
+    "sections_verified_ok": 11,
+    "sections_failed": 0,
+    "r2004_header_crc32_valid": true
+  }
+}
