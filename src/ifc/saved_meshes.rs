@@ -84,10 +84,14 @@ use super::mesh_volume::{
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
     partner_ends, partners_the_boxes_missed, prism_along,
 };
+use super::mesh_wall_arcs;
 use super::mesh_wall_ends::{self, WallMesh, WallPrism};
+use super::mesh_wall_layers;
 use super::mesh_wall_quantities::{
     OpeningBox, WallFrame, WallMeshQuantities, wall_mesh_quantities,
 };
+use super::mesh_wall_tops;
+use super::opening_voids::OpeningCutter;
 use crate::native_saved_mesh::{GraphicsMeshes, Primitive, parts};
 use crate::native_wall_cuts::WallCutKind;
 use std::collections::{BTreeMap, BTreeSet};
@@ -1140,7 +1144,16 @@ fn attach_impl(
     // RE-520: where the mesh of each one-layer wall stands it, and the walls an
     // opening is written in.
     let mut wall_stands: Vec<(usize, WallPrism)> = Vec::new();
-    let opened_walls = opened_hosts(&model.entities);
+    // RE-587: the plan of each curved wall of one layer between its mesh's ends.
+    let mut wall_arcs: Vec<(usize, Vec<super::body_geometry::Point2>)> = Vec::new();
+    // RE-585: the walls of several layers whose top one plane cuts.
+    let mut wall_tops: Vec<(usize, SolidShape)> = Vec::new();
+    // RE-588: the walls of several layers that take the cuts of their mesh.
+    let mut wall_layers: Vec<(usize, SolidShape)> = Vec::new();
+    // RE-522: the walls that give way to a column, which are cut there once this is done.
+    let wall_columns = rf.wall_columns().unwrap_or_default();
+    // RE-584: every opening written in a wall, to see that its mesh has them already.
+    let openings = OpeningCutter::new(model);
     // The height of the box of each wall drawn from its mesh, which its
     // quantities are still held to.
     let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
@@ -1274,18 +1287,49 @@ fn attach_impl(
                 if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
                     wall_quantities.push((*index, found, layers));
                 }
-                let opened = opened_walls.contains(index) && !from_mesh;
-                let read = one_layer
-                    .then(|| {
-                        mesh_wall_ends::read(model, *index, primitives, opened, through_left_out)
-                    })
+                let layered = layers.is_some_and(|count| count > 1);
+                let under_plane = (layered && !openings.opens(*index))
+                    .then(|| mesh_wall_tops::read(model, *index, primitives))
                     .flatten();
+                let read = if let Some(solid) = under_plane {
+                    wall_tops.push((*index, solid));
+                    None
+                } else if layered {
+                    let at_columns = id.is_some_and(|id| wall_columns.contains_key(&id));
+                    let index = *index;
+                    if at_columns {
+                        None
+                    } else if mesh_wall_ends::shows_a_cut(
+                        model,
+                        index,
+                        primitives,
+                        &openings,
+                        through_left_out,
+                    ) {
+                        Some(WallMesh::Other)
+                    } else {
+                        let solid = mesh_wall_layers::read(
+                            model,
+                            index,
+                            primitives,
+                            &openings,
+                            through_left_out,
+                        );
+                        wall_layers.extend(solid.map(|solid| (index, solid)));
+                        None
+                    }
+                } else if one_layer {
+                    let plan = mesh_wall_arcs::read(model, *index, primitives);
+                    wall_arcs.extend(plan.map(|plan| (*index, plan)));
+                    let openings = (!from_mesh).then_some(&openings);
+                    mesh_wall_ends::read(model, *index, primitives, openings, through_left_out)
+                } else {
+                    None
+                };
                 match read {
                     Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
                     // A view-resolved instance leaves the wall's own solid
-                    // whole (#2020), and `read` asks for one closed piece. A
-                    // wall that embeds a curtain wall has its opening written,
-                    // and is never this, unless that one is left out (RE-554).
+                    // whole (#2020), and `read` asks for one closed piece.
                     Some(WallMesh::Other) => {
                         report.candidates += 1;
                         if let Some(height) = wall_body_height(model, *index) {
@@ -1746,6 +1790,9 @@ fn attach_impl(
     }
     leave_openings_to_mesh(model, &openings_in_mesh);
     mesh_wall_ends::stand(model, &wall_stands);
+    mesh_wall_tops::stand(model, wall_tops);
+    mesh_wall_layers::stand(model, wall_layers);
+    mesh_wall_arcs::stand(model, wall_arcs);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
@@ -3540,6 +3587,7 @@ fn wall_body_height(model: &IfcModel, index: usize) -> Option<f64> {
     let built = solid_shape.is_none()
         || property_set.as_ref().is_some_and(|own| {
             has_text_property(own, "BodyHeightSource", WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE)
+                || has_text_property(own, "BodyHeightSource", SAVED_MESH_BODY_SOURCE)
                 || has_property(own, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY)
         });
     built.then_some(body.height_feet)
