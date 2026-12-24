@@ -280,6 +280,12 @@ fn nordic_linked_models_keep_the_stored_linked_ifc_rotations() {
             continue;
         }
         let links = read(&path);
+        // Each of these links was unloaded when its model was saved (RE-607).
+        let unloaded = |model: LinkedModel| LinkedModel {
+            unloaded: true,
+            ..model
+        };
+        let wanted: Vec<_> = wanted.into_iter().map(unloaded).collect();
         assert_eq!(links, wanted, "{name}");
         for model in &links {
             if model.placement.basis != IDENTITY {
