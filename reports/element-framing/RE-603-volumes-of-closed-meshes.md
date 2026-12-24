@@ -74,7 +74,7 @@ All quantities of each file, by `tools/re/qtos_vs_ifc.py`. Equal is within 1e-5 
 
 The last two columns are as they were before, and nothing but these volumes changes in the six exports.
 
-VOLMEASURE
+On the full Measure ([51560185953](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51560185953), commit `d7611c71d`, which has RE-604's stairs as well) 169 more quantities are Revit's on 12 models, and none differs. 18 of them are on four held-out projects, of which only the counts were read. Two IFC2X3 exports whose setup leaves these quantities out get 20 and 69 more that aren't in them.
 
 ## 4. What still has none
 
@@ -93,5 +93,6 @@ One flight of `rac_basic`, 513309, had a wrong `NetVolume` before this, 0.7101 w
 cargo run --profile ci -p rvt-probes --example probe_export_ifc -- model.rvt model.ifc
 python3 tools/re/qtos_vs_ifc.py model.ifc revit.ifc
 cargo run --profile ci -p rvt-probes --example probe_2186_flight_crack_checks -- model.rvt
-VOLRUN
+gh workflow run measure.yml --ref main -f ref=d7611c71da62a81ed870112af54577a191e97ab8 -f base=ec3775b6d03c2c6ecbd5f107365c2460e3fce218 \
+  -f nordic=true -f r2025=true -f samples=true -f holdout=true -f racadv=true -f bimcollab=true
 ```
