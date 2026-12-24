@@ -40,27 +40,27 @@ A value rvt-rs leaves out on purpose (a type object's `IsExternal`, a value Revi
 ## Counts in a Measure run
 
 <!-- counted-apart:counts -->
-Counts from Measure run [51540740234](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51540740234) on `53ae45c088e385d7b0b4df8994bc6bad5e313e8a`, the quantity and property census of each model summed over its group (`-`: the scorer did not run on that group; `not kept`: the held-out count files keep no line of that category).
+Counts from Measure run [51398773600](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51398773600) on `2a12fd476d248ae5395eea15459ef682d7da42b3`, the quantity and property census of each model summed over its group (`-`: the scorer did not run on that group; `not kept`: the held-out count files keep no line of that category).
 
 | Category | BIM4LCA office, as built | BIM4LCA office, at permit | office terrain pair | BIM4LCA office, timber | BIM4LCA housing | Core Interior | Einhoven | RE1 | Revit 2025 models | IFC2X3 files (counts only) | held-out models (counts only) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `qto-setup-off` | 0 | 0 | 0 | 0 | 0 | 4,393 | - | 288 | 0 | 61,464 | 3,900 |
+| `qto-setup-off` | 0 | 0 | 0 | 0 | 0 | 4,103 | - | 288 | 0 | 21,660 | 1,257 |
 | `qto-known-wrong` | 10,390 | 10,418 | 0 | 16,514 | 2,952 | 0 | - | 0 | 12 | 0 | 362 |
 | `qto-openings-unwritten` | 32 | 22 | 0 | 63 | 196 | 0 | - | 0 | 0 | 0 | 132 |
-| `wall-two-lengths` | 329 | 340 | 0 | 854 | 781 | 0 | - | 0 | 8 | 0 | 202 |
+| `wall-two-lengths` | 476 | 459 | 0 | 952 | 1,275 | 0 | - | 0 | 82 | 0 | 83 |
 | `wall-width-other-type` | 0 | 0 | 0 | 0 | 0 | 0 | - | 0 | 0 | 0 | 1 |
-| `wall-quantities-other-type` | 0 | 0 | 0 | 0 | 0 | 0 | - | 0 | 0 | 0 | 158 |
+| `wall-quantities-other-type` | 0 | 0 | 0 | 0 | 0 | 0 | - | 0 | 0 | 0 | 3 |
 | `qto-own-unit` | 0 | 0 | 0 | 0 | 0 | 0 | - | 0 | 0 | 0 | 0 |
 | `qto-repeated-key` | 10 | 10 | 20 | 34 | 88 | 0 | - | 0 | 104 | 0 | 587 |
 | `pset-repeated-key` | 12 | 12 | 0 | 24 | 42 | 0 | - | 0 | 0 | 0 | 30 |
 | `pset-sibling-openings` | 0 | 0 | 0 | 0 | 0 | 0 | - | 0 | 0 | 0 | 0 |
 | `pset-known-wrong` | 63 | 63 | 0 | 106 | 106 | 0 | - | 0 | 15 | 30 | 22 |
 | `pset-not-in-file` | 73 | 101 | 0 | 313 | 62 | 0 | - | 0 | 0 | 0 | 114 |
-| `pset-cache-defects` | 10,272 | 10,308 | 0 | 16,307 | 2,798 | 0 | - | 0 | 18 | 26,790 | 301 |
+| `pset-cache-defects` | 10,272 | 10,308 | 0 | 16,307 | 2,798 | 0 | - | 0 | 18 | 26,790 | 281 |
 | `pset-property-set-file` | 2,189 | 2,129 | 28 | 3,890 | 553 | 0 | - | 0 | 0 | 0 | 0 |
 | `pset-openings-unwritten` | 49 | 34 | 0 | 82 | 202 | 0 | - | 4 | 0 | 162 | 187 |
-| `pset-no-standard-sets` | 0 | 0 | 0 | 0 | 0 | 4,707 | - | 0 | 0 | 0 | 0 |
-| `pset-beyond-ifc2x3` | 0 | 0 | 0 | 0 | 0 | 0 | - | 88 | 0 | 2,454 | 925 |
+| `pset-no-standard-sets` | 0 | 0 | 0 | 0 | 0 | 4,706 | - | 0 | 0 | 0 | 0 |
+| `pset-beyond-ifc2x3` | 0 | 0 | 0 | 0 | 0 | 0 | - | 88 | 0 | 822 | 429 |
 | `ifc2x3-lengths-as-quantities` | 0 | 0 | 0 | 0 | 0 | 0 | - | 219 | 0 | 0 | 502 |
 | `ifc2x3-values-twice` | 0 | 0 | 0 | 0 | 0 | 0 | - | 19 | 0 | 0 | 24 |
 | `ifc2x3-own-set` | 0 | 0 | 0 | 0 | 0 | 0 | - | 42 | 0 | 0 | 0 |
