@@ -4,7 +4,7 @@
 **Issue:** #2500; follows RE-24 (a Level's name and elevation), RE-107 and RE-118 (which Levels are storeys)
 **Files:** `corpus/original-furniture-2020`, two projects that WallanceLee made with Revit 2020 (Apache-2.0), each with Revit 2020's own export. Revit 2024's export of both, made in Autodesk's cloud, and `rac_basic`'s saves (local only)
 **Reader:** `src/research/partition_level_records.rs` (`native_levels_agree`)
-**Status:** Positive on both files: 12 of 12 elements are on the storey of Revit 2024's export, where none had one. STOREYSMEASURE
+**Status:** Positive on one person's two small files: 12 of 12 elements are on the storey of Revit 2024's export, where none had one. No other file here has two building stories at one elevation.
 
 ## 1. What was wrong
 
@@ -18,7 +18,7 @@ Each Level has a native record of its own, on Revit 2015 to 2027: `Level.m_text`
 
 This doesn't say whose Level it is. Autodesk's `rac_basic` has two records of a building story `Level 1` at 0.0, 311 and 800333, which agree with each other in all three. The second is a member of a container, 800214, as its element record says (`32bit-container-and-building-story.md`), so it's never among the Levels that are compared. With this change the saves of 2015, 2018, 2023 and 2024 have the same six storeys as without it, one `Level 1` among them.
 
-A file without such a pair isn't asked, so nothing changes for it.
+A file without such a pair isn't asked, so nothing changes for it. In the full Measure no export of the 127 models moves by this (run [51516281226](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51516281226)), which shows only that: none of them has such a pair.
 
 ## 3. What Revit's exports do
 
