@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-furniture-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-furniture-2020/furniture-2020-type.rvt",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "20f71f4daecbc4e88fce133b7d02b279a6ddfaae797a81423e1887781f648b16",
+  "bytes": 876544,
+  "revit_release": "2020",
+  "file_type": ".rvt",
+  "redistribution": "public",
+  "notes": "Original Revit 2020 furniture project saved by WallanceLee for rvt-rs issue #1695. Authored from scratch: the project was created with Application.NewProjectDocument without a project template, and its six furniture families contain only programmatic solid extrusions; each family document used the installed blank Metric Furniture.rft only as an empty container. Revit build 20.0.0.377 (VersionBuild 20190327_2315(x64)); shared parameters IfcExportAs and IfcExportType bound to OST_Furniture at the type level on six types. Saved by Revit 2020 and distributed as saved. See README.md for the six-case matrix. Licensed under Apache-2.0."
+}
