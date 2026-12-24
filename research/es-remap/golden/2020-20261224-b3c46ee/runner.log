@@ -1,0 +1,13 @@
+09:49:03 driver: RvtEsRemapOracle C# add-in port of rvt_oracle.py (pyRevit not used); Revit 2020 build 20190327_2315(x64); project seed = Application.NewProjectDocument(UnitSystem.Metric), no template
+09:49:06 building seed in active document
+09:49:07 seed saved: .\seed-ES-remap-00.rvt (cfdb646d70b1)
+09:49:07 transition N1 (noop_baseline)
+09:49:09 transition N2 (noop_baseline)
+09:49:11 transition N3 (noop_baseline)
+09:49:12 transition N4 (noop_baseline)
+09:49:14 transition R1 (scalar)
+09:49:15 transition R2 (scalar)
+09:49:17 transition C1 (copy)
+09:49:18 transition C2 (copy)
+09:49:20 transition C3a (copy)
+09:49:23 transition C4a (copy)

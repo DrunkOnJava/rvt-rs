@@ -1,0 +1,85 @@
+{
+  "files": {
+    "C1": {
+      "path": "C1.rvt",
+      "sha256": "a272601779f76359ba58c6dee7072e00be4886a786b921c220aabb4424b07130"
+    },
+    "C2": {
+      "path": "C2.rvt",
+      "sha256": "b66a6ac424864d350c9ffa2e28d7f66c2fd56fccd8da8762d657f1a7891599b4"
+    },
+    "C3a": {
+      "path": "C3a.rvt",
+      "sha256": "f7ba4e418246bec184d77959774d69b30360de7c773925860a72f4b74bb2954c"
+    },
+    "C3a-source": {
+      "path": "C3a-source.rvt",
+      "sha256": "8d59b602c6f4052ddeccfbc4fad483918dfea9bc350f8a79eeda7f4bf508564f"
+    },
+    "C4a": {
+      "path": "C4a.rvt",
+      "sha256": "916424119b0e76ae12bf391b863172192fb9eb3e5ae40039962243d0b22dcb54"
+    },
+    "C4a-source": {
+      "path": "C4a-source.rvt",
+      "sha256": "2b8e79b4aae8d6134b574c9fc5f5b13edb0d7d965ec038b9ef2618f58856d8b6"
+    },
+    "N1": {
+      "path": "N1.rvt",
+      "sha256": "5d87a78cfda6a1b753e61349cc03e45c1cf31936816674c9b30d1f8cd2395b21"
+    },
+    "N2": {
+      "path": "N2.rvt",
+      "sha256": "e639906b95c80d9a09765b0b0ffc8a8ab10ac85d0d4c697ebc79529bb765cb15"
+    },
+    "N3": {
+      "path": "N3.rvt",
+      "sha256": "76c8a915425fab6795b91510a7d59968cbee628e82f3af4a3061b4a0d33bd7a5"
+    },
+    "N4": {
+      "path": "N4.rvt",
+      "sha256": "edb51c768385a0f807779cc6da87aab38eaf12e65c193bb05b54c34308192376"
+    },
+    "R1": {
+      "path": "R1.rvt",
+      "sha256": "45cfe0d6b364702eb5d83392e657df008fedab515da7e3ede65e84a57545f882"
+    },
+    "R2": {
+      "path": "R2.rvt",
+      "sha256": "fc680f14d0f1367bbb702559a4cb915d582a9fa048b8c09dfcce162cffd3066c"
+    },
+    "seed": {
+      "path": "seed-ES-remap-00.rvt",
+      "sha256": "7b36a5b2405b00661801512dc721350c66237aa32631135fcdd7d090e53e720d"
+    }
+  },
+  "fixture_id": "ES-remap-00",
+  "generated_at": "2026-12-24T09:51:59",
+  "law": {
+    "discovery_source": "owned_synthetics",
+    "mutations_per_transition": 1,
+    "production_corpora": "regression_only"
+  },
+  "observation_count": 180,
+  "revit_build": "20180216_1515(x64)",
+  "revit_version": 2019,
+  "schema_version": 1,
+  "seed_roles": {
+    "DS": 2449,
+    "T": 2447,
+    "W": 2446,
+    "X": 2448
+  },
+  "transitions": [
+    "N1",
+    "N2",
+    "N3",
+    "N4",
+    "R1",
+    "R2",
+    "C1",
+    "C2",
+    "C3a",
+    "C4a"
+  ]
+}
