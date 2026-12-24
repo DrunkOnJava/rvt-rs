@@ -183,23 +183,23 @@ pub(super) fn recover_2023_records(
     // RE-29): a 2023 record box is the untrimmed wall too, and its
     // reference list names the walls it joins (RE-120) ---
     let schema_classes = rf.memoised_schema_classes().ok();
+    // A wall at an angle isn't as thick as its box is narrow. It keeps its whole
+    // box, which its line or its saved mesh replaces, and cuts no other wall back
+    // by half of it (RE-593).
+    let angled = wall_reads
+        .angled(rf, &wall_ids_of(&out.walls))
+        .unwrap_or_default();
     let wall_records: Vec<per::PartitionElementRecord> = out
         .walls
         .iter()
         .filter_map(|wall| wall.id.and_then(|id| selected.get(&id)).cloned())
+        .filter(|record| !angled.contains(&u64::from(record.element_id)))
         .filter(|record| !is_non_straight_wall_class(schema_classes.as_deref(), record.class_tag))
         .collect();
     let trims = crate::element_record_wall_joins::join_trims(&wall_records);
-    // A wall at an angle isn't as thick as its box is narrow, so that trim says
-    // nothing of it. It keeps its whole box, which its line or its saved mesh
-    // replaces (RE-593).
-    let angled = wall_reads
-        .angled(rf, &wall_ids_of(&out.walls))
-        .unwrap_or_default();
     for wall in out.walls.iter_mut() {
         if let Some((record, trim)) = wall
             .id
-            .filter(|id| !angled.contains(&u64::from(*id)))
             .and_then(|id| Some((selected.get(&id)?, trims.get(&id)?)))
         {
             apply_wall_join_trim(wall, record, trim);
