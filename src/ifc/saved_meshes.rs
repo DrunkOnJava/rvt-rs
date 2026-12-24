@@ -113,11 +113,18 @@ pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
 /// it, and the box around a thin sub-division up to 16,000 times.
 pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 
-/// The releases a one-layer wall takes its shape from its saved mesh on (RE-520), every
-/// wall its quantities (RE-388, RE-569) and a room its body (RE-529): those they are
-/// measured on. Of a held-out Revit 2021 project's rooms 59 more have Revit's body drawn
-/// from their outline than from their mesh, and so do the 2 drawn as their box (#1158).
-const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
+/// The releases a room takes its body from its saved mesh on (RE-529): those it's measured on.
+/// Of a held-out Revit 2021 project's rooms 59 more have Revit's body drawn from their outline
+/// than from their mesh, and so do the 2 drawn as their box (#1158).
+const MESH_ROOM_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
+
+/// The releases a wall takes its shape or its cuts (RE-520, RE-584 to RE-588, RE-593) and its
+/// quantities (RE-388, RE-569, RE-596) from its saved mesh on.
+const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2027;
+
+/// The releases on which a wall's `Length` has to be that of the shape saved for it, too (RE-593).
+/// The joins alone gave one of 20 walls of a held-out Revit 2018 project a wrong one.
+const LENGTH_NEEDS_MESH_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2023;
 
 /// The releases on which a wall that a floor runs into through its whole thickness
 /// and out of its end keeps the body it has (`mesh_wall_ends::cut_through_end`).
@@ -274,16 +281,15 @@ fn without_rendered_content(
 }
 
 /// Whether a wall's saved mesh failed to decode in a way that can leave out part
-/// of the wall, so its quantities are not read from it (#1947): any diagnostic
+/// of the wall, so nothing is read from it (#1947): any diagnostic
 /// [`leaves_partial`] counts but a view-resolved instance, which on every
-/// measured wall leaves the wall's own solid whole (#2020). Bodies, beams and
-/// columns keep [`partial_refusal`]'s wider test.
-fn wall_mesh_partial(meshes: &GraphicsMeshes, strict: bool) -> bool {
+/// measured wall leaves the wall's own solid whole (#2020), on Revit 2015 to 2022
+/// too (RE-593). Bodies, beams and columns keep [`partial_refusal`]'s wider test.
+fn wall_mesh_partial(meshes: &GraphicsMeshes) -> bool {
     meshes.diagnostics.iter().any(|diagnostic| {
-        leaves_partial(diagnostic, strict)
-            && (strict
-                || !diagnostic
-                    .ends_with(crate::native_graphics_traversal::VIEW_RESOLVED_INSTANCE_DIAGNOSTIC))
+        leaves_partial(diagnostic, false)
+            && !diagnostic
+                .ends_with(crate::native_graphics_traversal::VIEW_RESOLVED_INSTANCE_DIAGNOSTIC)
     })
 }
 
@@ -923,7 +929,7 @@ fn attach_impl(
         });
         let not_taken = if wholes.contains(&index) {
             Some("whole_drawn_by_its_parts")
-        } else if room && !MESH_WALL_REVIT_VERSIONS.contains(&release) {
+        } else if room && !MESH_ROOM_REVIT_VERSIONS.contains(&release) {
             Some("room_mesh_not_measured")
         } else if location_feet.is_none() {
             Some("no_location")
@@ -974,7 +980,7 @@ fn attach_impl(
     let release = rf.basic_file_info().map_or(0, |info| info.version);
     let uneven = rf
         .uneven_rooms()
-        .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
+        .filter(|_| MESH_ROOM_REVIT_VERSIONS.contains(&release))
         .unwrap_or_default();
     let mut rooms: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
@@ -1152,6 +1158,8 @@ fn attach_impl(
     let mut wall_layers: Vec<(usize, SolidShape)> = Vec::new();
     // RE-522: the walls that give way to a column, which are cut there once this is done.
     let wall_columns = rf.wall_columns().unwrap_or_default();
+    // RE-593: where each wall stands, to see which of a wall's ends stop at another one.
+    let wall_places = super::wall_columns::wall_places(model);
     // RE-584: every opening written in a wall, to see that its mesh has them already.
     let openings = OpeningCutter::new(model);
     // The height of the box of each wall drawn from its mesh, which its
@@ -1281,20 +1289,29 @@ fn attach_impl(
             // quantities would be that solid's alone: refused, as a
             // beam's and a column's are (#1947), unless all that failed is
             // a view-resolved instance (#2020).
-            if !wall_mesh_partial(&element.meshes, strict) {
+            if !wall_mesh_partial(&element.meshes) {
                 let primitives = &element.meshes.primitives;
                 let based = !no_base_join.contains(&element.identity.element_id);
                 if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
                     wall_quantities.push((*index, found, layers));
                 }
                 let layered = layers.is_some_and(|count| count > 1);
-                let under_plane = (layered && !openings.opens(*index))
+                // Such a wall has no corner to lose. It stands where its mesh does, or is that
+                // mesh, as a wall of a single layer is (RE-593).
+                let layers_end_together = layered && mesh_wall_ends::ends_flat(model, *index);
+                let as_one_layer = (one_layer || layers_end_together)
+                    .then(|| {
+                        let openings = (!from_mesh).then_some(&openings);
+                        mesh_wall_ends::read(model, *index, primitives, openings, through_left_out)
+                    })
+                    .flatten();
+                let under_plane = (layered && as_one_layer.is_none() && !openings.opens(*index))
                     .then(|| mesh_wall_tops::read(model, *index, primitives))
                     .flatten();
                 let read = if let Some(solid) = under_plane {
                     wall_tops.push((*index, solid));
                     None
-                } else if layered {
+                } else if layered && as_one_layer.is_none() {
                     let at_columns = id.is_some_and(|id| wall_columns.contains_key(&id));
                     let index = *index;
                     if at_columns {
@@ -1313,18 +1330,18 @@ fn attach_impl(
                             index,
                             primitives,
                             &openings,
+                            &wall_places,
                             through_left_out,
                         );
                         wall_layers.extend(solid.map(|solid| (index, solid)));
                         None
                     }
-                } else if one_layer {
-                    let plan = mesh_wall_arcs::read(model, *index, primitives);
-                    wall_arcs.extend(plan.map(|plan| (*index, plan)));
-                    let openings = (!from_mesh).then_some(&openings);
-                    mesh_wall_ends::read(model, *index, primitives, openings, through_left_out)
                 } else {
-                    None
+                    if one_layer {
+                        let plan = mesh_wall_arcs::read(model, *index, primitives);
+                        wall_arcs.extend(plan.map(|plan| (*index, plan)));
+                    }
+                    as_one_layer
                 };
                 match read {
                     Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),
@@ -1783,10 +1800,11 @@ fn attach_impl(
     add_beam_quantities(model, &mut beams);
     move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
-    // Which walls Revit's export gives which quantities is measured on these releases. On one
-    // held-out project of an earlier one it gives none of them to 151 walls (#1158).
     if MESH_WALL_REVIT_VERSIONS.contains(&release) {
         add_wall_quantities(model, &wall_quantities, &box_heights);
+    }
+    if LENGTH_NEEDS_MESH_REVIT_VERSIONS.contains(&release) {
+        keep_lengths_of_meshes(model, &wall_quantities);
     }
     leave_openings_to_mesh(model, &openings_in_mesh);
     mesh_wall_ends::stand(model, &wall_stands);
@@ -3128,6 +3146,46 @@ fn add_wall_quantities(
             if let Some(width) = width {
                 add("GrossVolume", PropertyValue::VolumeCubicFeet(width * gross));
             }
+        }
+    }
+}
+
+/// Take back the `Length` of each wall that isn't as long as the mesh saved for it, or that has no
+/// mesh in `found` (RE-593).
+fn keep_lengths_of_meshes(
+    model: &mut IfcModel,
+    found: &[(usize, WallMeshQuantities, Option<usize>)],
+) {
+    let plans: BTreeMap<usize, [f64; 2]> = found
+        .iter()
+        .map(|(index, mesh, _)| (*index, mesh.plan_feet))
+        .collect();
+    let near = |a: f64, b: f64| (a - b).abs() <= PLAN_AGREES_FEET;
+    for entity in &mut model.entities {
+        let IfcEntity::ElementPropertySet { element, set } = entity else {
+            continue;
+        };
+        if set.name != "Qto_WallBaseQuantities" {
+            continue;
+        }
+        let feet = |name: &str| {
+            set.properties
+                .iter()
+                .find_map(|property| match property.value {
+                    PropertyValue::PositiveLengthFeet(feet) if property.name == name => Some(feet),
+                    _ => None,
+                })
+        };
+        // A wall drawn from its record's box can have its thickness first.
+        let as_long = feet("Length")
+            .zip(feet("Width"))
+            .zip(plans.get(element))
+            .is_some_and(|((length, width), &[first, second])| {
+                near(first, length) && near(second, width)
+                    || near(second, length) && near(first, width)
+            });
+        if !as_long {
+            set.properties.retain(|property| property.name != "Length");
         }
     }
 }

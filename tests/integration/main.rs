@@ -163,6 +163,8 @@ mod old_add_in_data;
 mod old_save_revit_class;
 #[path = "../old_wall_types.rs"]
 mod old_wall_types;
+#[path = "../older_walls.rs"]
+mod older_walls;
 #[path = "../one_member_partitions.rs"]
 mod one_member_partitions;
 #[path = "../opening_cut_limits.rs"]

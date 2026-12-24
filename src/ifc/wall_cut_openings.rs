@@ -328,8 +328,8 @@ fn overlap(a: [f64; 2], b: [f64; 2]) -> f64 {
 
 /// A rectangular wall opening of the wall: its record's rectangle, whose
 /// corners lie in the wall's plane, across the wall's whole thickness.
-fn rect_cut(host: &Host, rectangle: &[f64; 6]) -> Result<Cut, &'static str> {
-    let (along, plane, up) = host.ranges(rectangle);
+fn rect_cut(host: &Host, corners: &[[f64; 3]; 2]) -> Result<Cut, &'static str> {
+    let [along, plane, up] = host.extents(corners);
     // The rectangle lies in the wall's plane, so its corners' spread across
     // the wall is nil; a wall whose axis was not read fails it.
     let in_the_wall = plane[0] >= host.band[0] - PLANE_TOLERANCE_FEET
@@ -768,7 +768,7 @@ pub(super) fn attach_wall_cut_openings(
         .collect();
     let parts = curtain_parts(entities, &embedded);
     let lines = native_wall_cuts::wall_location_lines(rf, &framed).unwrap_or_default();
-    let rectangles = native_wall_cuts::rect_opening_boxes(rf, &rects).unwrap_or_default();
+    let rectangles = native_wall_cuts::rect_opening_corners(rf, &rects).unwrap_or_default();
     let boxes = native_wall_cuts::instance_cut_boxes(rf, &placed).unwrap_or_default();
     let global_ids = crate::revit_global_ids::revit_global_ids(rf).unwrap_or_default();
     let global_id = |id: u64| {
@@ -843,10 +843,17 @@ pub(super) fn attach_wall_cut_openings(
         let mut past_ends = 0;
         let mut seen: BTreeSet<u64> = BTreeSet::new();
         for (position, step) in list.iter().enumerate() {
-            // In a wall turned off the axes only a curtain wall's own cut is
-            // written: the others are read as boxes along the axes, and Revit's
-            // opening for a mirrored one is another there (RE-554).
-            if !host.square && (step.kind != WallCutKind::Embed || step.mirrors.is_some()) {
+            // In a wall turned off the axes only a curtain wall's own cut and a
+            // rectangular opening, whose corners are in the wall's plane
+            // (RE-593), are written: the others are read as boxes along the
+            // axes, and Revit's opening for a mirrored one is another there
+            // (RE-554).
+            let along_any_wall = match step.kind {
+                WallCutKind::Embed => step.mirrors.is_none(),
+                WallCutKind::RectOpening => true,
+                WallCutKind::Cutout | WallCutKind::ShadowCutout => false,
+            };
+            if !host.square && !along_any_wall {
                 if named(*wall, step) {
                     not_framed(&mut left_out);
                 }
@@ -904,7 +911,7 @@ pub(super) fn attach_wall_cut_openings(
                     }
                 }
                 WallCutKind::RectOpening => match rectangles.get(&step.cutter) {
-                    Some(rectangle) => rect_cut(host, rectangle),
+                    Some(corners) => rect_cut(host, corners),
                     None => Err(reason::RECTANGLE_NOT_READ),
                 },
                 WallCutKind::ShadowCutout => {
