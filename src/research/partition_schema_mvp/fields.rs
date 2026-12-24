@@ -383,22 +383,22 @@ pub const FURNITURE_RELEASE_FIELD: &str = "m_furniture_release";
 /// of its own or its type's, with the releases each is measured on (RE-419,
 /// #1713, revit-ifc's `IFCExportInfoPair`, CLEANROOM.md source 5):
 /// - furniture: [`FURNITURE_DEFAULT_REVIT_VERSIONS`];
-/// - roofs: 2024 to 2026, written so by Revit's export on the BIM4LCA files,
-///   the R2025 models and the held-out pairs (#1713's table: 25 roofs);
+/// - roofs: the same releases, written so by Revit's export on the BIM4LCA files,
+///   the R2025 models and the held-out pairs (#1713's table: 25 roofs), 2022's
+///   among them (RE-591);
 /// - stairs and stair flights: 2024 only, the BIM4LCA timber files (6 stairs,
 ///   4 flights). On 2025 and 2026 Revit's export gives every stair and flight
 ///   of the measured files a derived type rvt-rs already writes, so no file of
 ///   those releases exercises the default, and it is not taken there (RE-353).
 ///   The 2027 export leaves the value off roofs, stairs and flights (RE-427),
-///   and a 2022 file's export parameters are not read, as for furniture;
+///   and before 2024 the derived types aren't read;
 /// - building element proxies: 2024 to 2027, `NOTDEFINED` on every proxy of
 ///   every pair, 2027's included (RE-427);
-/// - railings: 2024 to 2026, `NOTDEFINED` on every railing of the measured files
+/// - railings: the same releases as furniture, `NOTDEFINED` on every railing of the measured files
 ///   that has no value of its own or its type's: the 8 of the BIM4LCA office
 ///   files, the 10 of the R2025 models 13 to 17 and the 2 of each held-out pair
-///   of 2024, 2025 and 2026 (#1713's 18 unset). The 2027 export writes none on
-///   a railing (RE-427), and a 2022 pair's export parameters are not read, so
-///   neither release takes the default;
+///   of 2022 (RE-591), 2024, 2025 and 2026 (#1713's 18 unset). The 2027 export writes none on
+///   a railing (RE-427), so that release doesn't take the default;
 /// - ramps: 2024 only, `NOTDEFINED` on the one ramp of each BIM4LCA housing file
 ///   (6 in all) that has no value of its own or its type's, where the office's
 ///   ramps carry one. The 2 ramps of Autodesk's Snowdon Towers 2024 sample
@@ -412,11 +412,11 @@ pub const FURNITURE_RELEASE_FIELD: &str = "m_furniture_release";
 ///   holds one in both exports (RE-353).
 pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 8] = [
     ("IFCFURNITURE", FURNITURE_DEFAULT_REVIT_VERSIONS),
-    ("IFCROOF", &[2024, 2025, 2026]),
+    ("IFCROOF", FURNITURE_DEFAULT_REVIT_VERSIONS),
     ("IFCSTAIR", &[2024]),
     ("IFCSTAIRFLIGHT", &[2024]),
     ("IFCBUILDINGELEMENTPROXY", &[2024, 2025, 2026, 2027]),
-    ("IFCRAILING", &[2024, 2025, 2026]),
+    ("IFCRAILING", FURNITURE_DEFAULT_REVIT_VERSIONS),
     ("IFCRAMP", &[2024]),
     ("IFCGEOGRAPHICELEMENT", &[2024]),
 ];
@@ -424,12 +424,14 @@ pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 8] = [
 /// Releases whose furniture and casework take `NOTDEFINED` where they have no
 /// predefined type of their own or their type's (RE-419): 2024 (the BIM4LCA
 /// housing and office) and the held-out house and office pairs of 2024, 2025
-/// and 2026 are written it by Revit's export on every such element. The 2022
-/// pair is too, but a 32-bit release does not read the export parameters, so a
-/// 2022 file could not tell an element with an "IFC Predefined Type" from one
-/// without, and none is written there. The two 2027 pairs write none on any
-/// furniture, stair, slab or member.
-pub const FURNITURE_DEFAULT_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026];
+/// and 2026 are written it by Revit's export on every such element. So are the 2022
+/// pair's, and up to that release the parameters that set one are read by their names
+/// ([`NAMED_EXPORT_PARAMETER_REVIT_VERSIONS`], RE-591). Revit 2023 has built-in ones that aren't
+/// read, so a file of it can't tell an element with a type from one without. The two 2027 pairs
+/// write none on any furniture, stair, slab or member.
+pub const FURNITURE_DEFAULT_REVIT_VERSIONS: &[u32] = &[
+    2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2024, 2025, 2026,
+];
 
 /// Releases a door's or window's cut loop is measured on (RE-215): 2024
 /// (Core Interior) and 2025 (RE1 Architecture, the R2025 models). 2026 and
@@ -1077,6 +1079,11 @@ pub const TYPE_FUNCTION_FIELD: &str = "m_type_function";
 /// measured against BIMcollab's Revit 2015 export and modelo_bim's (RE-283).
 pub const NATIVE_NAMED_PARAMETER_REVIT_VERSIONS: &[u32] =
     &[2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023];
+
+/// Releases whose elements' class and predefined type are set by parameters of the user's own,
+/// read by their names (RE-591): Revit 2015 to 2022. Revit 2023 has built-in ones for it
+/// ([`crate::partition_ifc_export_overrides::IFC_EXPORT_ELEMENT_AS`]).
+pub const NAMED_EXPORT_PARAMETER_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2022;
 
 /// Releases whose walls' native type Function is measured (RE-185, RE-193;
 /// 2015 to 2023 against the same projects saved by a later release and

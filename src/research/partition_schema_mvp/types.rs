@@ -2,6 +2,36 @@
 
 use super::*;
 
+/// Give each element whose predefined type can default to `NOTDEFINED` the release that says
+/// whether it does, in [`FURNITURE_RELEASE_FIELD`] (RE-419), whether or not the file holds an
+/// export parameter.
+pub(super) fn attach_default_type_release<'a>(
+    revit_version: u32,
+    elements: impl IntoIterator<Item = &'a mut DecodedElement>,
+) {
+    for element in elements {
+        let defaults = matches!(element.class.as_str(), "Furniture" | "Casework")
+            || crate::ifc::category_map::lookup(&element.class).is_some_and(|mapping| {
+                NOTDEFINED_DEFAULTS
+                    .iter()
+                    .any(|(entity, _)| *entity == mapping.ifc_type)
+            });
+        if defaults {
+            element
+                .fields
+                .push((FURNITURE_RELEASE_FIELD.into(), release_field(revit_version)));
+        }
+    }
+}
+
+fn release_field(revit_version: u32) -> InstanceField {
+    InstanceField::Integer {
+        value: i64::from(revit_version),
+        signed: false,
+        size: 4,
+    }
+}
+
 /// Attach each element's IFC export overrides (RE-45): the element's own
 /// "Export to IFC As" and predefined type, else those its type sets
 /// ([`TYPE_ID_FIELD`], from RE-38 or #322). A type's `IfcCoveringType`
@@ -12,29 +42,10 @@ pub(super) fn attach_ifc_export_overrides(
     mut lists: [&mut Vec<DecodedElement>; 6],
 ) {
     use crate::partition_ifc_export_overrides as ieo;
-    // RE-419: a furniture or casework element's default predefined type depends
-    // on the release, so each carries it, whether or not the file holds an export
-    // parameter.
-    for elements in lists.iter_mut() {
-        for element in elements.iter_mut() {
-            let defaults = matches!(element.class.as_str(), "Furniture" | "Casework")
-                || crate::ifc::category_map::lookup(&element.class).is_some_and(|mapping| {
-                    NOTDEFINED_DEFAULTS
-                        .iter()
-                        .any(|(entity, _)| *entity == mapping.ifc_type)
-                });
-            if defaults {
-                element.fields.push((
-                    FURNITURE_RELEASE_FIELD.into(),
-                    InstanceField::Integer {
-                        value: i64::from(revit_version),
-                        signed: false,
-                        size: 4,
-                    },
-                ));
-            }
-        }
-    }
+    attach_default_type_release(
+        revit_version,
+        lists.iter_mut().flat_map(|elements| elements.iter_mut()),
+    );
     let declared: BTreeSet<u32> = match crate::elem_table::parse_records(rf) {
         Ok(records) => crate::elem_table::declared_ids(&records),
         Err(_) => return,
@@ -58,26 +69,37 @@ pub(super) fn attach_ifc_export_overrides(
                     _ => None,
                 })
                 .and_then(|id| parameters.get(&id));
-            if let Some(entity) = own.effective_export_as(of_type) {
-                element
-                    .fields
-                    .push((IFC_EXPORT_AS_FIELD.into(), InstanceField::String(entity)));
-                element.fields.push((
-                    IFC_EXPORT_RELEASE_FIELD.into(),
-                    InstanceField::Integer {
-                        value: i64::from(revit_version),
-                        signed: false,
-                        size: 4,
-                    },
-                ));
-            }
-            if let Some(predefined) = own.effective_predefined_type(of_type) {
-                element.fields.push((
-                    IFC_PREDEFINED_TYPE_FIELD.into(),
-                    InstanceField::String(predefined),
-                ));
-            }
+            push_export_override(
+                element,
+                revit_version,
+                own.effective_export_as(of_type),
+                own.effective_predefined_type(of_type),
+            );
         }
+    }
+}
+
+/// Give `element` the class and the predefined type that its export parameters set.
+pub(super) fn push_export_override(
+    element: &mut DecodedElement,
+    revit_version: u32,
+    entity: Option<String>,
+    predefined: Option<String>,
+) {
+    if let Some(entity) = entity {
+        element
+            .fields
+            .push((IFC_EXPORT_AS_FIELD.into(), InstanceField::String(entity)));
+        element.fields.push((
+            IFC_EXPORT_RELEASE_FIELD.into(),
+            release_field(revit_version),
+        ));
+    }
+    if let Some(predefined) = predefined {
+        element.fields.push((
+            IFC_PREDEFINED_TYPE_FIELD.into(),
+            InstanceField::String(predefined),
+        ));
     }
 }
 
