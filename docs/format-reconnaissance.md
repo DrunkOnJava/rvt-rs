@@ -2961,6 +2961,10 @@ seven linked IFCs are turned by 60.631748527 degrees about z) and Autodesk's
 2016 to 2027 `rst_basic` samples (one link each). The probe is
 `probes/examples/probe_2290_native_links.rs`.
 
+`rvt-ifc --link-dir DIR` puts the linked files in the host's IFC by these places
+(`src/ifc/link_merge.rs`), as Revit's own export does with linked files "In same
+project" (RE-607).
+
 ## Addendum — RE-569 a wall's quantities by the layers of its type (2026-12-23)
 
 Revit's export writes the full set of a wall's quantities (`GrossSideArea`, `NetSideArea`, `GrossVolume`, `NetVolume`, `Height`) or its `NetVolume` alone, and `GrossFootprintArea` on some walls of the first kind. In the Reference View exports of the eight BIM4LCA files every wall whose type has several layers has the full set but three, which meet at one roof edge, and none but two has a footprint area; every wall of one layer that has the full set has the footprint area too, however short. `NetSideArea` is the area of the largest vertical face of the wall's saved mesh, except where another of 10 square feet or more lies between the wall's two sides: there Revit's exporter can get more than one solid and adds up the largest face of each. Another kind of export writes no areas on some layered walls, so rvt-rs writes only what the two have in common: the footprint area of walls of one layer. [RE-569](../reports/element-framing/RE-569-wall-quantities-by-layers.md); probe `probe_re569_wall_solids`.

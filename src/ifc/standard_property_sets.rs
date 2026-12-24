@@ -114,6 +114,19 @@ fn supertype(ifc_type: &str) -> Option<&'static str> {
         .map(|index| table::SUPERTYPES[index].1)
 }
 
+/// Whether the IFC4 entity `ifc_type` (upper case) is `ancestor` or a subtype
+/// of it.
+pub(super) fn is_a(ifc_type: &str, ancestor: &str) -> bool {
+    let mut kind = Some(ifc_type);
+    while let Some(name) = kind {
+        if name == ancestor {
+            return true;
+        }
+        kind = supertype(name);
+    }
+    false
+}
+
 /// The kind of `property` in the standard set named `set`, `None` for a set
 /// or property not listed.
 pub fn property_kind(set: &str, property: &str) -> Option<StandardPropertyKind> {
