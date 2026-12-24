@@ -4050,8 +4050,8 @@ fn add_beam_roll(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &De
 }
 
 /// Add a floor's `Qto_SlabBaseQuantities.GrossArea` to `sets` (#1016,
-/// RE-249): the area of the profile its body extrudes, its outline less its
-/// holes, as Revit's export writes it. Only on a floor drawn as one extrusion,
+/// RE-249): the area of the outline of the profile its body extrudes, its holes
+/// counted in (RE-611). Only on a floor drawn as one extrusion,
 /// or along the plane of its shape-edited corners over the plan profile its
 /// extrusion still holds (#1384) (`single`): a sketch of separate loops is
 /// several elements sharing its `Tag`, and a stair landing's slab gets none
@@ -4103,10 +4103,9 @@ fn add_beam_roll(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &De
 /// A roof whose sketch has holes gets its outline's area for `GrossArea`, and
 /// that area times its depth for `GrossVolume`, with the holes left in
 /// (RE-413): Revit's export writes them as openings and takes them off neither,
-/// and takes them off its `NetVolume` alone. A floor's holes are taken off its
-/// `GrossArea` (RE-249). On the BIM4LCA housing as built Revit's `GrossArea`
-/// has the holes off on 8 floors (one or two holes of 0.31 to 4.26 m2) and
-/// leaves them in on its 2 roofs with holes.
+/// and takes them off its `NetVolume` alone. A floor's are counted in too (RE-611), as Revit's
+/// exporter does since 24.3 and IFC4 defines a gross area. Revit 24.0's took them off (RE-249),
+/// on 8 floors of the BIM4LCA housing as built, but not on its 2 roofs with holes.
 ///
 /// A floor whose sketch isn't read, as on files from before Revit 2024, is drawn as its record's
 /// box, and that says nothing of its area: an L-shaped one has half of it. So such a floor has
@@ -4147,14 +4146,10 @@ fn add_slab_gross_area(
     let Some(area) = profile_area(body) else {
         return;
     };
-    // RE-413: a roof's holes are left in its gross quantities. A profile with no
+    // RE-413, RE-611: the holes are counted in its gross quantities. A profile with no
     // holes has no outline of its own to take (its outline is `area`), so the
     // fallback changes nothing for it.
-    let gross = if roof {
-        profile_outline_area(body).unwrap_or(area)
-    } else {
-        area
-    };
+    let gross = profile_outline_area(body).unwrap_or(area);
     let depth = body.height_feet;
     let layers = crate::partition_schema_mvp::element_layers_from_fields(&decoded.fields)
         .filter(|layers| layers.stacked && !layers.layers.is_empty());
@@ -4533,7 +4528,10 @@ fn add_ceiling_quantities(
             })
     };
     if layered && from_sketch && uncut {
-        if let Some(area) = measured.and_then(profile_area) {
+        // RE-611: with its holes counted in, as a floor's.
+        let outline =
+            |piece: &Extrusion| profile_outline_area(piece).or_else(|| profile_area(piece));
+        if let Some(area) = measured.and_then(outline) {
             properties.push(Property {
                 name: "GrossArea".into(),
                 value: PropertyValue::AreaSquareFeet(area),

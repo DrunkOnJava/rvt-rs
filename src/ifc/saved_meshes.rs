@@ -3456,7 +3456,8 @@ fn coverings_without_area(
 /// ceilings of the eight BIM4LCA office and housing files, cut or uncut. On a
 /// ceiling in pieces it gives one piece's, and not always the largest
 /// ([`first_piece_face_area`]); a sloped ceiling, which has no horizontal
-/// face, gets none.
+/// face, gets none. The holes in the face are counted in, as in Revit's exports since 24.3
+/// (RE-611).
 fn one_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     const SAME_AREA: f64 = 1e-3;
     type Level = Vec<[[f64; 3]; 3]>;
@@ -3481,11 +3482,14 @@ fn one_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     if pieces(&upper.1) != 1 || pieces(&lower.1) != 1 {
         return None;
     }
-    ((upper.0 - lower.0).abs() <= SAME_AREA * upper.0.max(lower.0)).then_some(lower.0)
+    if (upper.0 - lower.0).abs() > SAME_AREA * upper.0.max(lower.0) {
+        return None;
+    }
+    Some(lower.0 + mesh_outlines::holes(&lower.1)?)
 }
 
 /// A horizontal triangle of a saved mesh: its height (0.001 ft), whether its
-/// outward normal points up, its corners and its area.
+/// outward normal points up, its corners, counterclockwise as seen from outside, and its area.
 struct Horizontal {
     height: i64,
     up: bool,
@@ -3508,6 +3512,7 @@ fn horizontal_triangles(primitive: &Primitive) -> Vec<Option<Horizontal>> {
             let [Some(a), Some(b), Some(c)] = corners else {
                 return None;
             };
+            let mut corners = [a, b, c];
             let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
             let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
             let mut normal = [
@@ -3527,12 +3532,13 @@ fn horizontal_triangles(primitive: &Primitive) -> Vec<Option<Horizontal>> {
                 });
                 if normal[0] * outward[0] + normal[1] * outward[1] + normal[2] * outward[2] < 0.0 {
                     normal = [-normal[0], -normal[1], -normal[2]];
+                    corners.swap(1, 2);
                 }
             }
             (normal[2].abs() / length >= HORIZONTAL).then(|| Horizontal {
                 height: (a[2] * 1000.0).round() as i64,
                 up: normal[2] > 0.0,
-                corners: [a, b, c],
+                corners,
                 area: length / 2.0,
             })
         })
@@ -3551,7 +3557,7 @@ fn horizontal_triangles(primitive: &Primitive) -> Vec<Option<Horizontal>> {
 /// first primitive must be one horizontal face, every triangle at
 /// one height facing one way, in more than one part. A horizontal face facing
 /// the other way must hold a part of the same area to 0.1%. Anything else
-/// gets none.
+/// gets none. The holes in the piece are counted in (RE-611).
 fn first_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     const SAME_AREA: f64 = 1e-3;
     let first = primitives.first()?;
@@ -3567,12 +3573,13 @@ fn first_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     if roots.iter().collect::<BTreeSet<_>>().len() < 2 {
         return None;
     }
-    let area: f64 = face
+    let piece: Vec<&Horizontal> = face
         .iter()
         .zip(&roots)
         .filter(|(_, root)| **root == roots[0])
-        .map(|(t, _)| t.area)
-        .sum();
+        .map(|(t, _)| t)
+        .collect();
+    let area: f64 = piece.iter().map(|t| t.area).sum();
     let mut opposite: BTreeMap<i64, Vec<Horizontal>> = BTreeMap::new();
     for primitive in &primitives[1..] {
         for triangle in horizontal_triangles(primitive).into_iter().flatten() {
@@ -3591,7 +3598,11 @@ fn first_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
             .values()
             .any(|part| (part - area).abs() <= SAME_AREA * part.max(area))
     });
-    matched.then_some(area)
+    if !matched {
+        return None;
+    }
+    let corners: Vec<[[f64; 3]; 3]> = piece.iter().map(|t| t.corners).collect();
+    Some(area + mesh_outlines::holes(&corners)?)
 }
 
 /// Whether `primitives` make one connected part (#1209). A family instance

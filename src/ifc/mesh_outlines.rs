@@ -46,8 +46,8 @@ struct Tolerance {
 pub(super) struct SavedShape {
     /// Cubic feet.
     volume: f64,
-    /// What Revit gives as its `GrossArea`, square feet, where its faces tell ([`gross_area`]).
-    gross_area: Option<f64>,
+    /// Its areas, where its faces tell ([`areas`]).
+    areas: Option<Areas>,
     /// How thick it is, feet, where it's level and its sides are upright.
     thickness: Option<f64>,
     /// Its extent along each of the element's axes, feet.
@@ -60,7 +60,13 @@ pub(super) struct SavedShape {
 impl SavedShape {
     /// Its `GrossArea`, where none of its faces is chords.
     fn exact_area(&self) -> Option<f64> {
-        self.gross_area.filter(|_| self.flat)
+        let areas = self.areas.as_ref().filter(|_| self.flat)?;
+        Some(areas.gross)
+    }
+
+    /// Its `GrossVolume`, that area through its thickness.
+    fn gross_volume(&self) -> Option<f64> {
+        Some(self.exact_area()? * self.thickness?)
     }
 
     /// Give the slab quantities `set` its volume, where they have none: the shape of a floor with
@@ -91,17 +97,19 @@ pub(super) fn saved_shape(entity: &IfcEntity, primitives: &[Primitive]) -> Optio
     let (vertices, triangles) = local_mesh(primitives, *origin, *rotation_radians);
     let volume = solids_volume(&vertices, &triangles)
         .or_else(|| bounded_open_mesh_volume(&vertices, &triangles))?;
-    let gross_area = gross_area(&vertices, &triangles);
+    let areas = areas(&vertices, &triangles);
     let extent = [0, 1, 2].map(|axis: usize| span(vertices.iter().map(|v| v[axis])));
     let [bottom, top] = extent[2];
     let level = vertices
         .iter()
         .all(|v| (v[2] - bottom).abs() <= LEVEL_FEET || (v[2] - top).abs() <= LEVEL_FEET);
     let thickness = top - bottom;
-    let upright = gross_area.is_some_and(|a| (a * thickness - volume).abs() <= UPRIGHT * volume);
+    let upright = areas
+        .as_ref()
+        .is_some_and(|areas| (areas.net * thickness - volume).abs() <= UPRIGHT * volume);
     Some(SavedShape {
         volume,
-        gross_area,
+        areas,
         thickness: (level && upright).then_some(thickness),
         extent,
         flat: all_faces_flat(primitives),
@@ -146,14 +154,23 @@ const LEVEL_FEET: f64 = 1e-4;
 /// have upright sides.
 const UPRIGHT: f64 = 1e-5;
 
-/// The `GrossArea`, square feet, that Revit gives a floor of these faces (RE-609 §3).
+/// What a floor's faces say of its area, square feet.
+struct Areas {
+    /// Revit's `GrossArea`: its outline's, with every hole counted in (RE-611).
+    gross: f64,
+    /// The area of its top along its slopes, without the holes.
+    net: f64,
+}
+
+/// The areas of a floor of these faces (RE-609 §3, RE-611).
 ///
 /// Where its top and its bottom are one plane each and parallel, Revit writes the floor as one
-/// extrusion, and this is the area of its profile: the top's as seen from above, sloping or not.
-/// Where the bottom is level and the top isn't, as on a deck with tapered insulation, there's no
-/// such extrusion, and it's the area of the top along its slopes. None for any other body, as no
-/// export here shows what Revit gives one with a leaning side, a step or a second solid under it.
-fn gross_area(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<f64> {
+/// extrusion, and its `GrossArea` is the outline of its profile: the top's as seen from above,
+/// sloping or not. Where the bottom is level and the top isn't, as on a deck with tapered
+/// insulation, there's no such extrusion, and it's the area of the top along its slopes. None for
+/// any other body, as no export here shows what Revit gives one with a leaning side, a step or a
+/// second solid under it.
+fn areas(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<Areas> {
     /// The faces of a top or a bottom.
     #[derive(Default)]
     struct Side {
@@ -161,15 +178,14 @@ fn gross_area(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<f64> 
         along: f64,
         /// Twice the area of the largest triangle, a corner of it and the way it looks.
         largest: Option<(f64, [f64; 3], [f64; 3])>,
-        corners: Vec<[f64; 3]>,
+        faces: Vec<[[f64; 3]; 3]>,
     }
     impl Side {
         fn is_one_plane(&self) -> bool {
             self.largest.is_some_and(|(_, on, looks)| {
                 let off = |corner: &[f64; 3]| dot(looks, sub(*corner, on)).abs();
-                self.corners
-                    .iter()
-                    .all(|corner| off(corner) <= ONE_PLANE_FEET)
+                let mut corners = self.faces.iter().flatten();
+                corners.all(|corner| off(corner) <= ONE_PLANE_FEET)
             })
         }
     }
@@ -190,7 +206,7 @@ fn gross_area(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<f64> 
         };
         side.from_above += normal[2] / 2.0;
         side.along += twice / 2.0;
-        side.corners.extend(corners);
+        side.faces.push(corners);
         if side.largest.is_none_or(|(most, ..)| twice > most) {
             side.largest = Some((twice, corners[0], looks));
         }
@@ -200,16 +216,70 @@ fn gross_area(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<f64> 
     if leaning > LEANING * top.from_above || !bottom.is_one_plane() {
         return None;
     }
-    let [low, high] = span(bottom.corners.iter().map(|corner| corner[2]));
+    let [low, high] = span(bottom.faces.iter().flatten().map(|corner| corner[2]));
     let apart = sub(up, down.map(|component| -component));
-    if top.is_one_plane() && dot(apart, apart).sqrt() <= PARALLEL {
-        Some(top.from_above)
+    let gross = if top.is_one_plane() && dot(apart, apart).sqrt() <= PARALLEL {
+        top.from_above + holes(&top.faces)?
     } else if high - low <= LEVEL_FEET {
-        Some(top.along)
+        top.along
     } else {
-        None
-    }
+        return None;
+    };
+    Some(Areas {
+        gross,
+        net: top.along,
+    })
 }
+
+/// The area, square feet, that the holes of a flat face take from its outline, as seen from
+/// above. `face` is its triangles, all wound the same way. None where the edges that only one of
+/// them has don't close into loops, or where two of those loops meet at a corner.
+pub(super) fn holes(face: &[[[f64; 3]; 3]]) -> Option<f64> {
+    type Corner = [i64; 2];
+    let key =
+        |p: [f64; 3]| -> Corner { [p[0], p[1]].map(|c| (c / SAME_CORNER_FEET).round() as i64) };
+    // Each open edge, with twice the area between it and the origin.
+    let mut open: BTreeMap<(Corner, Corner), f64> = BTreeMap::new();
+    for corners in face {
+        for i in 0..3 {
+            let (a, b) = (corners[i], corners[(i + 1) % 3]);
+            let (from, to) = (key(a), key(b));
+            let swept = a[0] * b[1] - a[1] * b[0];
+            if from != to
+                && open.remove(&(to, from)).is_none()
+                && open.insert((from, to), swept).is_some()
+            {
+                return None;
+            }
+        }
+    }
+    let mut next: BTreeMap<Corner, (Corner, f64)> = BTreeMap::new();
+    for ((from, to), swept) in open {
+        if next.insert(from, (to, swept)).is_some() {
+            return None;
+        }
+    }
+    let mut loops = Vec::new();
+    while let Some(start) = next.keys().next().copied() {
+        let (mut at, mut twice) = (start, 0.0);
+        loop {
+            let (to, swept) = next.remove(&at)?;
+            twice += swept;
+            at = to;
+            if at == start {
+                break;
+            }
+        }
+        loops.push(twice / 2.0);
+    }
+    // An outline goes one way round and a hole the other.
+    let whole: f64 = loops.iter().sum();
+    let taken = loops.iter().filter(|area| *area * whole < 0.0);
+    Some(taken.map(|area| area.abs()).sum())
+}
+
+/// Corners this close, feet, are one.
+const SAME_CORNER_FEET: f64 = 1e-6;
 
 /// How far, feet, the corners of one plane may lie off it.
 const ONE_PLANE_FEET: f64 = 0.01;
@@ -225,9 +295,9 @@ const LEANING: f64 = 1e-6;
 /// quantities of that shape where it has those of its outline. One whose body stayed the outline
 /// after all keeps them.
 ///
-/// Revit's `NetVolume` is the shape's volume, and [`gross_area`] says what its `GrossArea` is. A
-/// level one's `Depth` is its thickness and its `GrossVolume` the two multiplied. A sloping one
-/// has neither from its outline here.
+/// Revit's `NetVolume` is the shape's volume, and [`areas`] says what its `GrossArea` is. A level
+/// one's `Depth` is its thickness and its `GrossVolume` the two multiplied. A sloping one has
+/// neither from its outline here.
 pub(super) fn take_quantities(model: &mut IfcModel, found: &BTreeMap<usize, SavedShape>) {
     let mut found: BTreeMap<usize, &SavedShape> =
         found.iter().map(|(&index, shape)| (index, shape)).collect();
@@ -257,14 +327,13 @@ pub(super) fn take_quantities(model: &mut IfcModel, found: &BTreeMap<usize, Save
             continue;
         }
         set.properties.retain_mut(|property| {
-            let volume = shape
-                .flat
-                .then_some(PropertyValue::VolumeCubicFeet(shape.volume));
             let value = match property.name.as_str() {
                 "GrossArea" => shape.exact_area().map(PropertyValue::AreaSquareFeet),
-                "NetVolume" => volume,
+                "NetVolume" => shape
+                    .flat
+                    .then_some(PropertyValue::VolumeCubicFeet(shape.volume)),
                 "Depth" => shape.thickness.map(PropertyValue::PositiveLengthFeet),
-                "GrossVolume" => volume.filter(|_| shape.thickness.is_some()),
+                "GrossVolume" => shape.gross_volume().map(PropertyValue::VolumeCubicFeet),
                 "Perimeter" => None,
                 _ => return true,
             };
@@ -277,8 +346,8 @@ pub(super) fn take_quantities(model: &mut IfcModel, found: &BTreeMap<usize, Save
 }
 
 /// Give each floor of `found`, an index into the entities and its saved shape, that shape's
-/// area and volume. It has its volume as the `GrossVolume`, too, where it has a `Depth`: it's
-/// level and of one layer then. They're floors whose sketch isn't read, which have no area yet.
+/// area and volume, and its `GrossVolume` where it has a `Depth`: it's level and of one layer
+/// then. They're floors whose sketch isn't read, which have no area yet.
 pub(super) fn add_areas(model: &mut IfcModel, found: &[(usize, SavedShape)]) {
     let mut found: BTreeMap<usize, &SavedShape> = found
         .iter()
@@ -314,10 +383,10 @@ fn add_area(set: &mut PropertySet, shape: &SavedShape) {
         };
         set.properties.insert(0, gross);
         let depth = set.properties.iter().position(|p| p.name == "Depth");
-        if let Some(depth) = depth.filter(|_| shape.thickness.is_some()) {
+        if let Some((depth, volume)) = depth.zip(shape.gross_volume()) {
             let gross = Property {
                 name: "GrossVolume".into(),
-                value: PropertyValue::VolumeCubicFeet(shape.volume),
+                value: PropertyValue::VolumeCubicFeet(volume),
             };
             set.properties.insert(depth + 1, gross);
         }
