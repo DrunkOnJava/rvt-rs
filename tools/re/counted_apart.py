@@ -172,15 +172,15 @@ CATEGORIES = [
         "Revit values known to be wrong, left out (RE-235 §5, RE-269): Pset_MemberCommon.IsExternal on curtain members 10003",
         True),
     category(
-        "pset-swapped-with-opening", "psets", "Doors and windows with their opening's common set",
-        "Revit 2021's exporter gives some doors and windows `Pset_OpeningElementCommon` instead of `Pset_DoorCommon` or `Pset_WindowCommon`, most of them ones that also cut a second wall, "
-        "whose opening can then have the door's. Seen in all three projects that version exported (21.0.0 and 21.1.10 among its builds), and in no export by another. "
-        "The door's own set, which rvt-rs writes, is counted here, and so is the opening's on the door.",
+        "pset-swapped-with-opening", "psets", "Elements with an opening's common set",
+        "Revit 2021's exporter gives an element `Pset_OpeningElementCommon` instead of its own common set where an opening was written under its ElementId first, "
+        "as for a door that also cuts a second wall which comes before it. All four exports by that version have some, and Revit 2024's have none on 103 openings of the kind. "
+        "The element's own set, which rvt-rs writes, is counted here, and so is the opening's on it.",
         "RE-602, #2053",
-        ["doors and windows that Revit's export gives their opening's common set instead of their own (RE-602),"],
-        r"^doors and windows that Revit's export gives their opening's common set instead of their own \(RE-602\), "
+        ["elements that Revit 2021's export gives an opening's common set instead of their own (RE-602),"],
+        r"^elements that Revit 2021's export gives an opening's common set instead of their own \(RE-602\), "
         r"not scored: (?P<n1>\d+) Revit values, (?P<n2>\d+) rvt-rs values, on \d+ elements$",
-        "doors and windows that Revit's export gives their opening's common set instead of their own (RE-602), not scored: 17 Revit values, 34 rvt-rs values, on 17 elements",
+        "elements that Revit 2021's export gives an opening's common set instead of their own (RE-602), not scored: 17 Revit values, 34 rvt-rs values, on 17 elements",
         True),
     category(
         "pset-property-set-file", "psets", "Values the export's own property set file places",

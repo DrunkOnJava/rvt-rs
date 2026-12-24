@@ -319,21 +319,24 @@ EXPORT_FILE_OCCUPANCY = "Pset_SpaceOccupancyRequirements"
 GLAZED_ENTITIES = ("IfcDoor", "IfcWindow", "IfcDoorType", "IfcWindowType")
 
 
-# The common set of each class of element that fills an opening.
-OWN_COMMON_SET = {"IfcDoor": "Pset_DoorCommon", "IfcWindow": "Pset_WindowCommon"}
+def own_common_set(entity):
+    """The common property set of an element of class `entity`: `Pset_DoorCommon` for an `IfcDoor`."""
+    return f"Pset_{entity.removeprefix('Ifc').removesuffix('StandardCase')}Common"
 
 
-def swapped_with_opening(values, entities):
-    """The keys of the doors and windows that Revit's export gives the opening's common set instead of
-    their own (RE-602, #2053), as Revit 2021's exporter does to some of them."""
+def swapped_with_opening(f, values, entities):
+    """The keys of the elements that an export by Revit 2021 gives an opening's common set instead of
+    their own (RE-602, #2053). In an export by any other version they count as missing."""
+    if not any(app.Version == "2021" for app in f.by_type("IfcApplication")):
+        return set()
     held = collections.defaultdict(set)
     for key, pset, _ in values:
-        if entities.get(key) in OWN_COMMON_SET:
+        if key in entities and not key.startswith("opening:"):
             held[key].add(pset)
     return {
         key
         for key, psets in held.items()
-        if "Pset_OpeningElementCommon" in psets and OWN_COMMON_SET[entities[key]] not in psets
+        if "Pset_OpeningElementCommon" in psets and own_common_set(entities[key]) not in psets
     }
 
 
@@ -479,7 +482,15 @@ def properties(path):
 
     PIECES_DISAGREE[path] = {triple for triple, by_owner in pieces.items() if disagree(by_owner)}
     HOSTED_CACHE[path] = hosted_cache_values(f, out)
-    return out, objects, entities, ifc2x3, curtain_cache_values(f, out), export_file_values(f, out, entities)
+    return (
+        out,
+        objects,
+        entities,
+        ifc2x3,
+        curtain_cache_values(f, out),
+        export_file_values(f, out, entities),
+        swapped_with_opening(f, out, entities),
+    )
 
 
 def main(argv):
@@ -492,10 +503,9 @@ def main(argv):
     if len(args) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    (ours, our_objects, our_entities, _, _, _), (theirs, their_objects, their_entities, their_ifc2x3, their_cache, their_file) = (
-        properties(args[0]),
-        properties(args[1]),
-    )
+    ours, our_objects, our_entities, *_ = properties(args[0])
+    theirs, their_objects, their_entities, their_ifc2x3, their_cache, their_file, swapped = properties(args[1])
+    swapped = swapped & set(our_objects)
     disagree = set(PIECES_DISAGREE.get(args[1], ()))
     if their_ifc2x3:
         # A distribution element's IFC2X3 Reference is compared with the one
@@ -531,7 +541,6 @@ def main(argv):
     cache_defects = collections.Counter()
     unwritten_openings = collections.Counter()
     from_file = collections.Counter()
-    swapped = swapped_with_opening(theirs, their_entities)
     of_opening = 0
     for (key, pset, prop), value in sorted(theirs.items()):
         if key not in our_objects:
@@ -618,9 +627,9 @@ def main(argv):
         if theirs and their_ifc2x3 and (key, pset, prop) not in theirs and not ifc2x3_holds(pset, prop)
     )
     extra -= sum(beyond_ifc2x3.values())
-    # The common set of its own that rvt-rs writes on a door or window of `swapped`.
+    # The common set of its own that rvt-rs writes on an element of `swapped`.
     of_its_own = {
-        (key, pset, prop) for key, pset, prop in ours if key in swapped and pset == OWN_COMMON_SET[their_entities[key]]
+        (key, pset, prop) for key, pset, prop in ours if key in swapped and pset == own_common_set(their_entities[key])
     }
     extra -= sum(1 for k in of_its_own if (k[1], k[2]) not in beyond_ifc2x3)
     print(
@@ -660,7 +669,7 @@ def main(argv):
             print(f"  {pset}.{prop}: {n}")
     if swapped:
         print(
-            f"doors and windows that Revit's export gives their opening's common set instead of their own (RE-602),"
+            f"elements that Revit 2021's export gives an opening's common set instead of their own (RE-602),"
             f" not scored: {of_opening} Revit values, {len(of_its_own)} rvt-rs values, on {len(swapped)} elements"
         )
     if unwritten_openings:
