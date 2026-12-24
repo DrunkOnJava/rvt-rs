@@ -1660,8 +1660,9 @@ made on (local only) it's 138 of 142, where it was 125. No wall that had it lose
 **RE-593 (2026-12-24)** draws the walls of Revit 2015 to 2023 as those of newer files. A straight wall
 follows its line there, its layers end one by one at a corner, and roofs, floors and windows cut it as
 they cut the shape that Revit saved for it. Before, it was its record's box, or followed its line only
-where that box fitted. OLDERSTATUS
-No wall that was right is lost
+where that box fitted. Walls with Revit's body go from 1 to 148 of 247 on BIM-Speed's Vitoria
+from Revit 2018, whose exports are local only, and from 8 to 105 of 146 on Autodesk's
+`rac_advanced` from Revit 2023, which has 105 from Revit 2026 as well. No wall that was right is lost
 (`reports/element-framing/RE-593-older-walls-follow-their-line.md`).
 
 **RE-596 (2026-12-24)** gives the walls of Revit 2015 to 2022 their areas and volumes, from the shape

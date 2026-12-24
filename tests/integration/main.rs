@@ -7,6 +7,8 @@
 // per file that uses it, as when every file was its own binary.
 #![allow(clippy::duplicate_mod)]
 
+#[path = "../addin_references.rs"]
+mod addin_references;
 #[path = "../arc_wall_corpus.rs"]
 mod arc_wall_corpus;
 #[path = "../assemblies.rs"]
