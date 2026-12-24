@@ -43,7 +43,7 @@ Core Interior, Einhoven, the RE1 models and the R2025 models store none of them.
 
 ## 3. What rvt-rs does
 
-`revit_global_ids::stored_global_ids` reads them: the project's, site's and building's under their own parameters, each where the file holds one value; else, among the values stored under -1, the one triple related as Revit's export relates them, the project's being the value whose last bit flipped is another stored value (the building's) and whose bit before it flipped is a third (the site's). A storey takes the `IFC_GUID` value before which its Level's id stands twice, 58 bytes apart, within 512 bytes; a Level given two values gets none. `ifc::RevitGlobalIds` carries the project's, site's and building's (`project`, `site`, `building`), and the STEP writer writes them in place of its generated ones. A stored storey value is taken before RE-48's.
+`revit_global_ids::stored_global_ids` reads them: the project's, site's and building's under their own parameters, each where the file holds one value; else, among the values stored under -1, the one triple related as Revit's export relates them, the project's being the value whose last bit flipped is another stored value (the building's) and whose bit before it flipped is a third (the site's). A storey takes the `IFC_GUID` value before which its Level's id stands twice, 58 bytes apart, within 512 bytes; a Level given two values gets none. (Since RE-595 the stored one is only for Revit 2015 and 2016: later files' storeys get the ids that Revit makes on every export.) `ifc::RevitGlobalIds` carries the project's, site's and building's (`project`, `site`, `building`), and the STEP writer writes them in place of its generated ones. A stored storey value is taken before RE-48's.
 
 ## 4. Measured
 

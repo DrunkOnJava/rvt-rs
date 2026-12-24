@@ -2963,25 +2963,21 @@ fn revit_model_global_ids(
     // RE-459: the storeys of a file of 2017 to 2022 are the project's GUID with
     // the Level's ElementId XORed in, and of 2023 to 2027 each Level's own
     // episode's; before that, or after, none is written and the writer derives it.
+    // RE-595: Revit's exporter makes them so whatever id a Level stores, but with an
+    // environment variable set. So a stored one is for a release whose rule isn't known.
     let from_project = project_guid
         .filter(|_| crate::revit_global_ids::PROJECT_GUID_STOREY_RELEASES.contains(&revit_year));
     for (index, storey) in storeys.iter().enumerate() {
         let mut named = levels.iter().filter(|level| level.name == storey.name);
         if let (Some(level), None) = (named.next(), named.next()) {
-            let global_id = stored
-                .levels
-                .get(&level.element_id)
-                .cloned()
-                .or_else(|| {
-                    from_project.map(|guid| {
-                        crate::revit_global_ids::revit_ifc_global_id(guid, level.element_id)
-                    })
-                })
+            let global_id = from_project
+                .map(|guid| crate::revit_global_ids::revit_ifc_global_id(guid, level.element_id))
                 .or_else(|| {
                     ids.get(&level.element_id).cloned().filter(|_| {
                         crate::revit_global_ids::STOREY_EPISODE_RELEASES.contains(&revit_year)
                     })
-                });
+                })
+                .or_else(|| stored.levels.get(&level.element_id).cloned());
             if let Some(global_id) = global_id {
                 out.storeys.insert(index, global_id);
             }

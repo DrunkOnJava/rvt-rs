@@ -1291,7 +1291,9 @@ information's IfcGUID parameters on BIMcollab's Revit 2015 example, and as
 a triple related as revit-ifc's fake ElementIds -16, -15 and -14 relate
 them on the BIM4LCA office. All three are Revit's on those three files,
 where none were, and the 2015 example's five storeys take their stored
-values, Revit's. A file that stores none keeps generated ones: the GUID
+values, Revit's. Since RE-595 (2026-12-24, #1984) that's for Revit 2015 and 2016 alone: later files'
+storeys get the ids Revit makes on every export, whatever a Level stores
+(`reports/element-framing/RE-595-stored-storey-ids.md`). A file that stores none keeps generated ones: the GUID
 Revit derives them from is not found (RE-459 finds it: the project's own GUID in
 the header of `Global/History`)
 (`reports/element-framing/RE-220-stored-global-ids.md`).
