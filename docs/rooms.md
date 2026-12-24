@@ -75,7 +75,7 @@ The export also counts the spaces drawn as their record's box (rooms and family 
 
 | Release | Outline | Measured against Revit's export |
 |---|---|---|
-| 2008 to 2021 | read from the stored solid where the reader finds one | held-out models (below): two 2021 projects; Vitoria's Revit 2018 `ALD26 Before` (spent, below), whose frames sit in their records (RE-315, #1261) |
+| 2008 to 2021 | read from the stored solid where the reader finds one | held-out models (below): two 2021 projects; Vitoria's Revit 2018 `ALD26 Before` (spent, below), whose frames sit in their records (RE-315, #1261); both rooms of `corpus/original-rooms-2020`, one with six corners (Revit 2020) |
 | 2022 | stored solid | 8 held-out rooms |
 | 2023 | stored solid | 9 of 9 rooms of one project, local only (RE-102) |
 | 2024 | stored solid; Areas as spaces with a body where their boundary lines prove one | Core Interior, the BIM4LCA office, held-out models (below) |

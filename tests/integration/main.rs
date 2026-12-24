@@ -207,6 +207,8 @@ mod resource_limits_cli;
 mod revit_global_ids;
 #[path = "../revit_property_sets.rs"]
 mod revit_property_sets;
+#[path = "../rooms_by_their_solid.rs"]
+mod rooms_by_their_solid;
 #[path = "../rooms_floors_from_records_only.rs"]
 mod rooms_floors_from_records_only;
 #[path = "../rvt_dump_cli.rs"]
