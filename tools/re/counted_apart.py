@@ -82,6 +82,16 @@ CATEGORIES = [
         "quantities Revit's export writes twice with two values, counted apart (RE-596): Qto_WallBaseQuantities.NetSideArea 155",
         True),
     category(
+        "qto-without-holes", "qtos", "A floor's or ceiling's gross area, without the holes",
+        "Revit's exporters before 22.7, 23.4 and 24.2 take the holes in a floor's or ceiling's profile off its `GrossArea`, and so off its `GrossVolume`. "
+        "Later ones don't, as IFC4 defines a gross area, and rvt-rs follows those. A value is counted here only where Revit's is that of the profile in its own export "
+        "without the holes and rvt-rs's is that with them.",
+        "the maintainer, 2026-12-23 (today's value, where an early exporter had a fault since fixed); RE-611",
+        ["gross quantities Revit's export writes without the holes in the profile, counted apart (RE-611): "],
+        r"^gross quantities Revit's export writes without the holes in the profile, counted apart \(RE-611\): \S+ (?P<n>\d+)$",
+        "gross quantities Revit's export writes without the holes in the profile, counted apart (RE-611): Qto_SlabBaseQuantities.GrossArea 5",
+        True),
+    category(
         "qto-openings-unwritten", "qtos", "Quantities on openings rvt-rs does not write",
         "The openings a door or a wall cuts in a further host, and a curtain wall's or a cabinet's cut, which Revit's export writes and rvt-rs does not (RE-338 counts them by reason).",
         "#1165; RE-338",
@@ -278,7 +288,7 @@ KEPT_LINE = "counted apart: lines kept 1"
 NEW_IN_SCRUB = {
     "qto-setup-off", "qto-known-wrong", "qto-openings-unwritten", "qto-own-unit", "pset-sibling-openings",
     "pset-known-wrong", "pset-not-in-file", "pset-cache-defects", "pset-property-set-file", "pset-openings-unwritten", "pset-no-standard-sets",
-    "pset-swapped-with-opening", "qto-written-twice",
+    "pset-swapped-with-opening", "qto-written-twice", "qto-without-holes",
 }
 NO_SCORE = "-"
 

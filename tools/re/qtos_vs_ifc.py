@@ -22,7 +22,9 @@ are counted apart, not as values Revit does not write: `rvt-ifc
 is known to be wrong (RE-235 §5, `REVIT_DEFECTS`) is left out of rvt-rs's
 export and counted apart here, not as missing. A quantity its export writes
 twice with two values (RE-596) is compared with the second, and counted apart
-where that differs. So is a wall's missing
+where that differs. So is a floor's or ceiling's `GrossArea` or `GrossVolume` where Revit's
+export has it without the holes in its profile and rvt-rs's with them (RE-611), both by the
+profile in Revit's own export. So is a wall's missing
 `Length` where the two lengths Revit's export may write differ: the length of
 the wall's curve, which rvt-rs's export diagnostics list
 (`decoded.wall_curve_lengths_feet`, not in its IFC file), and that of the
@@ -56,6 +58,7 @@ Needs IfcOpenShell (the version tools/ci/requirements-ifc.txt pins).
 
 import collections
 import json
+import math
 import os
 import sys
 
@@ -256,6 +259,37 @@ def _outline_length(curve):
     return sum(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in zip(points, points[1:]))
 
 
+def _enclosed_area(curve):
+    """The area in a closed curve, in file units, for a polyline or an indexed poly curve of lines and
+    three-point arcs; None for another curve."""
+    if curve.is_a("IfcPolyline"):
+        runs = [("IfcLineIndex", [tuple(p.Coordinates[:2]) for p in curve.Points])]
+    elif curve.is_a("IfcIndexedPolyCurve"):
+        points = [tuple(p[:2]) for p in curve.Points.CoordList]
+        runs = [(s.is_a(), [points[i - 1] for i in s.wrappedValue]) for s in curve.Segments or ()]
+        runs = runs or [("IfcLineIndex", points)]
+    else:
+        return None
+    twice = 0.0
+    for kind, points in runs:
+        if kind == "IfcArcIndex":
+            start, on, end = points
+            points = [start, end]
+            turn = (on[0] - start[0]) * (end[1] - start[1]) - (end[0] - start[0]) * (on[1] - start[1])
+            if turn != 0.0:
+                sides = math.dist(start, on), math.dist(on, end), math.dist(end, start)
+                radius = math.prod(sides) / (2 * abs(turn))
+                # The angle at the point between says how far round the arc goes.
+                cosine = (sides[0] ** 2 + sides[1] ** 2 - sides[2] ** 2) / (2 * sides[0] * sides[1])
+                swept = 2 * math.pi - 2 * math.acos(max(-1.0, min(1.0, cosine)))
+                # What's between the arc and its chord.
+                twice += math.copysign(radius**2 * (swept - math.sin(swept)), turn)
+        twice += sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:]))
+    first, last = runs[0][1][0], runs[-1][1][-1]
+    twice += last[0] * first[1] - first[0] * last[1]
+    return abs(twice) / 2
+
+
 def _extrusions(item):
     if item.is_a("IfcExtrudedAreaSolid"):
         return [item]
@@ -294,6 +328,47 @@ def slab_profile_perimeters(path):
         if length:
             out[key] = length * scale
     return out
+
+
+# Exporters before 22.7, 23.4 and 24.2 take the holes in a floor's or ceiling's profile off its
+# GrossArea, and so off its GrossVolume. Later ones don't, as IFC4 defines a gross area (RE-611).
+GROSS_OF_PROFILE = {
+    ("Qto_SlabBaseQuantities", "GrossArea"),
+    ("Qto_SlabBaseQuantities", "GrossVolume"),
+    ("Qto_CoveringBaseQuantities", "GrossArea"),
+}
+
+
+def profiles_with_holes(path):
+    """Key -> (the area in the outline, the area in the holes) of each profile with holes that a slab's or
+    covering's body extrudes, square metres."""
+    f = open_ifc(path)
+    scale = scales(f)["LENGTHUNIT"] ** 2
+    out = collections.defaultdict(set)
+    for product in f.by_type("IfcSlab") + f.by_type("IfcCovering"):
+        key = key_of(product)
+        if not key or product.Representation is None:
+            continue
+        for rep in product.Representation.Representations:
+            if rep.RepresentationIdentifier != "Body":
+                continue
+            for solid in (e for item in rep.Items for e in _extrusions(item)):
+                if solid.SweptArea.is_a("IfcArbitraryProfileDefWithVoids"):
+                    areas = [_enclosed_area(c) for c in (solid.SweptArea.OuterCurve, *solid.SweptArea.InnerCurves)]
+                    if None not in areas:
+                        out[key].add((areas[0] * scale, sum(areas[1:]) * scale))
+    return out
+
+
+def without_holes(name, mine, value, profiles):
+    """Whether Revit's gross area or volume is that of one of these profiles without its holes and rvt-rs's
+    is that with them."""
+    for outline, holes in profiles:
+        if name == "GrossArea" and same(mine, (value[0], outline)) and same(value, (value[0], outline - holes)):
+            return True
+        if name == "GrossVolume" and same(mine, (value[0], value[1] * outline / (outline - holes))):
+            return True
+    return False
 
 
 def quantities(path, entities_of=None):
@@ -423,6 +498,8 @@ def main(argv):
     our_types, their_types = wall_types(args[0]), wall_types(args[1])
     their_doubles = written_twice(args[1])
     doubles = collections.Counter()
+    their_profiles = profiles_with_holes(args[1])
+    no_holes = collections.Counter()
     # A key that more than one object of Revit's export holds keeps one
     # object's quantities only. A wall it splits at its storeys keeps its
     # ElementId as each piece's Tag, and a piece's Height, areas and volumes are
@@ -491,6 +568,14 @@ def main(argv):
         if mine is not None and (key, qset, name) in their_doubles and not same(mine, value):
             doubles[(qset, name)] += 1
             continue
+        if (
+            mine is not None
+            and (qset, name) in GROSS_OF_PROFILE
+            and not same(mine, value)
+            and without_holes(name, mine, value, their_profiles.get(key, ()))
+        ):
+            no_holes[(qset, name)] += 1
+            continue
         row = rows[(qset, name)]
         row[0] += 1
         if mine is None:
@@ -545,6 +630,8 @@ def main(argv):
         print(f"Revit values known to be wrong, left out (RE-235 §5): {qset}.{name} {n}")
     for (qset, name), n in sorted(doubles.items()):
         print(f"quantities Revit's export writes twice with two values, counted apart (RE-596): {qset}.{name} {n}")
+    for (qset, name), n in sorted(no_holes.items()):
+        print(f"gross quantities Revit's export writes without the holes in the profile, counted apart (RE-611): {qset}.{name} {n}")
     if unwritten_openings:
         print(
             "Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host,"
