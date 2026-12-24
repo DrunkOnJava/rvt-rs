@@ -66,6 +66,13 @@ Bodies whose every item Revit's export styles. Before, none of them had a style.
 | `rac_basic` 2024 (local only) | 410 | 399 | 380 | 1 |
 | together | 24,681 | 24,433 | 24,109 | 20 |
 
+Those five are what the rules were worked out on. These two aren't, and no element of them was looked at for it:
+
+| | styled in Revit's export | the same styles | each on the same share | a style that Revit's hasn't |
+|---|---:|---:|---:|---:|
+| `rme_basic` 2024 (local only) | 2,756 | 2,739 | 2,632 | 4 |
+| `rst_basic` 2024 (local only) | 450 | 450 | 450 | 0 |
+
 No style that both files have differs in colour or transparency.
 
 STYLESMEASURE
