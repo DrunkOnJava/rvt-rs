@@ -13,6 +13,10 @@ internal feet, and says:
 - `split`: their boxes and volumes agree so, and their areas do once the faces that
   the pieces of a body share are left out: Revit writes each layer of a wall, floor
   or ceiling as a solid of its own, and rvt-rs one solid for them all;
+- `corner`: a wall that Revit's export draws in one piece, as a Coordination View does,
+  and whose layers end apart here, each at its own place at a corner. Its width, base and
+  top are Revit's, and its volume is off by no more than those ends make. Which ends are
+  right can't be told from such an export;
 - `close`: within 0.02 ft and 1%;
 - `wrong`: none of these;
 - `none`: rvt-rs writes no body for it.
@@ -50,14 +54,17 @@ import ifcopenshell
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ifc_common import ITEM_FAILURES, report_lost_items  # noqa: E402
+from ifc_common import ITEM_FAILURES, body_leaves, report_lost_items, site_frame  # noqa: E402
 from mesh_bodies_vs_ifc import meshes, volume  # noqa: E402
 
 RIGHT_FT, RIGHT_SHARE = 2e-3, 1e-3
 CLOSE_FT, CLOSE_SHARE = 2e-2, 1e-2
 # How near two planes are one: their unit normals, and their offsets in feet.
 SAME_PLANE = 1e-3
-VERDICTS = ("right", "split", "close", "wrong", "none", "extra")
+# How far a layer may end from where Revit's one piece does, at a corner: in thicknesses of
+# the wall, and at least how far, feet.
+CORNER_THICKNESSES, CORNER_FT = 2.0, 1.0
+VERDICTS = ("right", "split", "corner", "close", "wrong", "none", "extra")
 # How many bodies are meshed and held at once. All of the BIM4LCA housing's, held at
 # once, took up to 15 GB, and beside the other scorers more than a runner has (Measure
 # run 50959011358).
@@ -139,6 +146,74 @@ def read(our_path, their_path):
     return ours, revit, split
 
 
+def cornered(our_path, their_path, tags):
+    """Of the walls with these Tags, those that are a `corner`."""
+    walls = ifcopenshell.open(their_path).by_type("IfcWall") if tags else ()
+    tags = {wall.Tag for wall in walls if wall.Tag in tags and len(body_leaves(wall)) == 1}
+    if not tags:
+        return set()
+    theirs = {tag: triangles for tag, _, triangles in bodies(their_path, tags)}
+    model = ifcopenshell.open(our_path)
+    frame = site_frame(model)
+    settings = ifcopenshell.geom.settings()
+    settings.set("use-world-coords", True)
+    found = set()
+    for wall in model.by_type("IfcWall"):
+        if wall.Tag not in theirs or len(body_leaves(wall)) < 2:
+            continue
+        shape = ifcopenshell.geom.create_shape(settings, wall)
+        corners = frame(np.array(shape.geometry.verts).reshape(-1, 3))
+        triangles = corners[np.array(shape.geometry.faces).reshape(-1, 3)]
+        if is_corner(triangles, np.array(shape.geometry.item_ids), theirs[wall.Tag]):
+            found.add(wall.Tag)
+    return found
+
+
+def is_corner(ours, items, revit):
+    """Whether a wall's layers end apart, and that alone sets it apart from Revit's one
+    piece. `items` names the piece that each of its triangles is of."""
+    across = side_direction(revit)
+    axes = np.array([[-across[1], across[0], 0], [across[0], across[1], 0], [0, 0, 1]])
+
+    def span(triangles):
+        turned = triangles.reshape(-1, 3) @ axes.T
+        return turned.min(axis=0), turned.max(axis=0)
+
+    (low, high), (their_low, their_high) = span(ours), span(revit)
+    if max(np.abs(low - their_low)[1:].max(), np.abs(high - their_high)[1:].max()) > RIGHT_FT:
+        return False
+    # Each depth in the wall, which can be drawn in several pieces, with its two ends.
+    depths = {}
+    for item in np.unique(items):
+        first, last = span(ours[items == item])
+        key = round(first[1] / RIGHT_FT), round(last[1] / RIGHT_FT)
+        start, end = depths.get(key, (first[0], last[0]))
+        depths[key] = min(start, first[0]), max(end, last[0])
+    starts, ends = np.array(list(depths.values())).T
+    if max(np.ptp(starts), np.ptp(ends)) <= RIGHT_FT:
+        return False
+    off = np.column_stack([np.abs(starts - their_low[0]), np.abs(ends - their_high[0])])
+    if off.max() > max(CORNER_THICKNESSES * (high[1] - low[1]), CORNER_FT):
+        return False
+    thick = np.array([(last - first) * RIGHT_FT for first, last in depths])
+    made = float((thick * off.sum(axis=1)).sum() * (high[2] - low[2]))
+    sizes = [abs(float(volume(triangles))) for triangles in (ours, revit)]
+    return abs(sizes[0] - sizes[1]) <= made + RIGHT_SHARE * sizes[1]
+
+
+def side_direction(triangles):
+    """The plan direction across a wall: the way most of its upright faces look."""
+    normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    length = np.linalg.norm(normals, axis=1)
+    upright = np.abs(normals[:, 2]) <= SAME_PLANE * length
+    turn = np.round(np.arctan2(normals[upright, 1], normals[upright, 0]) / SAME_PLANE)
+    turns, which = np.unique(turn % round(math.pi / SAME_PLANE), return_inverse=True)
+    most = np.argmax(np.bincount(which.ravel(), weights=length[upright]))
+    kept = normals[upright][which.ravel() == most]
+    way = kept[np.argmax(np.linalg.norm(kept, axis=1))][:2]
+    return way / np.linalg.norm(way)
+
+
 def apart(a, b):
     """The difference of two sizes as a share of the larger."""
     return abs(a - b) / max(a, b) if max(a, b) > 1e-9 else 0.0
@@ -167,6 +242,14 @@ def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     ours, revit, split = read(sys.argv[1], sys.argv[2])
+    words = {tag: verdict(ours[tag][1], revit[tag][1], tag in split) for tag in revit if tag in ours}
+    unlike = {
+        tag
+        for tag, word in words.items()
+        if word in ("close", "wrong") and revit[tag][0].startswith("IfcWall")
+    }
+    for tag in cornered(sys.argv[1], sys.argv[2], unlike):
+        words[tag] = "corner"
     counts = collections.defaultdict(collections.Counter)
     held, off = collections.Counter(), collections.Counter()
     listed = []
@@ -178,7 +261,7 @@ def main():
             listed.append((kind, theirs[2], "none", tag, 0.0, (0.0, theirs[2]), (0.0, theirs[3])))
             continue
         mine = ours[tag][1]
-        word = verdict(mine, theirs, tag in split)
+        word = words[tag]
         counts[kind][word] += 1
         difference = abs(mine[2] - theirs[2])
         off[kind] += difference
