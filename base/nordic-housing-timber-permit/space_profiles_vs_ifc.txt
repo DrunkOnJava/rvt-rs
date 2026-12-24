@@ -1,0 +1,18 @@
+space profiles: matched by globalid
+space profiles: IfcSpace in rvt-rs 145, in Revit 145, with a body 125 and 145
+space profiles: in both 125, only in rvt-rs 0, only in Revit 20
+space profiles: only in Revit and in rvt-rs without a body 20, paired where the Revit top surface has no area 0
+space profiles: area within 0.1% 125, within 1% 125, off 0
+space profiles: outline within 0.01 ft 125, off 0
+space profiles: vertices within 0.01 ft 32, off 93
+space profiles: boundary within 0.01 ft 125, off 0
+space profiles: area within 0.1% and outline within 0.01 ft 125
+space profiles: lowest and highest vertex within 0.01 ft 125, off 0
+space profiles: body within 0.1% 125, within 1% 125, off 0
+space profiles: rvt-rs family instance saved mesh: 43, area within 0.1% 43, outline within 0.01 ft 43, both 43, boundary within 0.01 ft 43
+space profiles: rvt-rs room stored solid: 82, area within 0.1% 82, outline within 0.01 ft 82, both 82, boundary within 0.01 ft 82
+space profiles: rvt-rs family instance saved mesh height: 43, lowest and highest vertex within 0.01 ft 43
+space profiles: rvt-rs family instance saved mesh body: 43, within 0.1% 43
+space profiles: rvt-rs room stored solid height: 82, lowest and highest vertex within 0.01 ft 82
+space profiles: rvt-rs room stored solid body: 82, within 0.1% 82
+exit 0

@@ -1,0 +1,5 @@
+doors: Revit 0, rvt-rs 0; both 0
+door operations: the same 0, another 0, only Revit's 0, only rvt-rs's 0, neither 0
+door operations, Revit: {}
+door operations, rvt-rs: {}
+exit 0

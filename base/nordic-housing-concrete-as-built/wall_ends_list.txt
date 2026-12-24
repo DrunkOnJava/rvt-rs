@@ -1,0 +1,18 @@
+straight and angled walls in both: 369; both ends within 0.001 ft: 363
+BodySource | start (Revit's joins there) | end (Revit's joins there) | walls; short/long = rvt-rs's wall shorter/longer there
+    189  partition_element_record_join_trimmed | start ok [free] | end ok [free]
+    141  partition_wall_centreline_layer_joins | start ok [free] | end ok [free]
+     20  partition_wall_centreline | start ok [free] | end ok [free]
+     13  saved_graphics_mesh | start ok [free] | end ok [free]
+      3  partition_element_record_join_trimmed | start ok [free] | end long [free]
+      1  partition_wall_centreline_layer_joins | start ok [free] | end long [free]
+      1  partition_wall_centreline_layer_joins | start short [free] | end ok [free]
+      1  partition_wall_centreline_layer_joins | start ok [free] | end short [free]
+the 6 walls with an end off by more than 0.001 ft, largest first (tag, BodySource, type, start and end shortfall ft, Revit's joins at start, at end, walls meeting its path):
+  1566559 partition_element_record_join_trimmed 'VS-1' start -0.0000 end -0.8858 start[] end[] path 0
+  1550790 partition_element_record_join_trimmed 'VS-1' start -0.0000 end -0.8858 start[] end[] path 0
+  1445916 partition_element_record_join_trimmed 'VS-1' start -0.0000 end -0.8858 start[] end[] path 0
+  1567742 partition_wall_centreline_layer_joins 'US-2.390' start -0.0000 end -0.8366 start[] end[] path 0
+  2180142 partition_wall_centreline_layer_joins 'AK-1.otsa' start -0.0000 end +0.2592 start[] end[] path 0
+  1901846 partition_wall_centreline_layer_joins 'VS-4' start +0.0984 end +0.0000 start[] end[] path 0
+exit 0

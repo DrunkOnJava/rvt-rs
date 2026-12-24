@@ -1,0 +1,38 @@
+class                          Revit   right           split   close   wrong    none   extra      off
+IfcFurnishingElement              23      20   87.0%       0       1       2       0       0   26.79%
+IfcMember                         10      10  100.0%       0       0       0       0       0    0.00%
+IfcBuildingElementProxy            9       8   88.9%       0       1       0       0       0    0.00%
+IfcFlowTerminal                    7       3   42.9%       0       2       2       0       0    0.04%
+IfcWallStandardCase                7       0    0.0%       1       0       6       0       0    1.25%
+IfcCovering                        6       0    0.0%       6       0       0       0       0    0.00%
+IfcDoor                            5       5  100.0%       0       0       0       0       0    0.00%
+IfcPlate                           2       2  100.0%       0       0       0       0       0    0.00%
+IfcSlab                            2       0    0.0%       2       0       0       0       0    0.00%
+IfcCurtainWall                     1       1  100.0%       0       0       0       0       0    0.00%
+IfcRailing                         1       0    0.0%       0       0       1       0       0    1.81%
+total                             73      49   67.1%       9       4      11       0       0    6.15%
+close IfcBuildingElementProxy 360331 box 0.000 volume 0.071 0.070 area 1.878 1.875
+split IfcCovering 418843 box 0.000 volume 40.154 40.154 area 441.375 228.526
+split IfcCovering 418811 box 0.000 volume 10.530 10.530 area 119.653 63.833
+split IfcCovering 418827 box 0.000 volume 16.979 16.979 area 190.242 100.238
+split IfcCovering 418819 box 0.000 volume 12.511 12.511 area 141.325 75.008
+split IfcCovering 418835 box 0.000 volume 25.354 25.354 area 281.916 147.520
+split IfcCovering 418801 box 0.000 volume 35.873 35.873 area 397.743 207.584
+wrong IfcFlowTerminal 369643 box 0.001 volume 0.042 0.038 area 2.331 2.244
+close IfcFlowTerminal 359466 box 0.000 volume 1.360 1.356 area 42.985 42.905
+close IfcFlowTerminal 361394 box 0.000 volume 0.054 0.053 area 5.549 5.540
+wrong IfcFlowTerminal 374128 box 0.000 volume 0.048 0.048 area 5.131 5.122
+wrong IfcFurnishingElement 356987 box 0.069 volume 19.578 1.078 area 43.642 15.753
+wrong IfcFurnishingElement 356990 box 0.069 volume 19.578 1.078 area 43.642 15.753
+close IfcFurnishingElement 355849 box 0.000 volume 1.356 1.352 area 36.328 36.211
+wrong IfcRailing 462556 box 0.000 volume 1.984 1.948 area 116.466 116.181
+split IfcSlab 418772 box 0.000 volume 13.966 13.966 area 431.151 218.302
+split IfcSlab 418660 box 0.000 volume 14.151 14.151 area 866.574 435.239
+wrong IfcWallStandardCase 415911 box 0.000 volume 47.605 45.510 area 706.358 259.534
+wrong IfcWallStandardCase 418450 box 0.377 volume 29.133 28.733 area 428.910 149.548
+wrong IfcWallStandardCase 416297 box 0.000 volume 16.864 17.264 area 253.939 101.926
+wrong IfcWallStandardCase 415751 box 0.049 volume 28.639 28.453 area 416.193 148.186
+wrong IfcWallStandardCase 445898 box 0.049 volume 28.639 28.453 area 416.193 148.186
+wrong IfcWallStandardCase 415431 box 0.049 volume 95.535 95.479 area 1411.063 493.113
+split IfcWallStandardCase 462510 box 0.000 volume 22.510 22.510 area 332.726 121.613
+exit 0

@@ -1,0 +1,6 @@
+class                          Revit   right           split   close   wrong    none   extra      off
+IfcWall                            5       5  100.0%       0       0       0       0       0    0.00%
+IfcSlab                            1       0    0.0%       0       0       1       0       0   50.00%
+total                              6       5   83.3%       0       0       1       0       0   16.52%
+wrong IfcSlab 2901 box 0.000 volume 325.960 651.923 area 1359.163 2718.327
+exit 0
