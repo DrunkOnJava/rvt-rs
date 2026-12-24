@@ -20,8 +20,11 @@ Fixture law honoured here:
     side; agreement is decided later when rvt-rs decodes the same files
 """
 
+import atexit
 import json
 import os
+import shutil
+import tempfile
 import time
 
 import clr  # noqa: F401  (IronPython / pythonnet .NET bridge)
@@ -32,7 +35,7 @@ clr.AddReference("System.Core")
 
 from System import Guid, Int32, String  # noqa: E402
 from System.Collections.Generic import Dictionary, IDictionary, IList, List  # noqa: E402
-from System.IO import File  # noqa: E402
+from System.IO import File, FileAccess, FileMode, FileShare, FileStream  # noqa: E402
 from System.Security.Cryptography import SHA256  # noqa: E402
 
 from Autodesk.Revit.DB import (  # noqa: E402
@@ -40,6 +43,7 @@ from Autodesk.Revit.DB import (  # noqa: E402
     Curve,
     CurveLoop,
     DirectShape,
+    ElementTypeGroup,
     ElementId,
     ElementTransformUtils,
     CopyPasteOptions,
@@ -51,7 +55,9 @@ from Autodesk.Revit.DB import (  # noqa: E402
     SaveAsOptions,
     Transaction,
     Transform,
+    UnitSystem,
     Wall,
+    WallType,
     XYZ,
 )
 from Autodesk.Revit.DB.ExtensibleStorage import (  # noqa: E402
@@ -118,9 +124,13 @@ def eid_value(eid):
 
 
 def sha256_file(path):
+    # Revit keeps a freshly saved document open; read with shared access.
     with SHA256.Create() as hasher:
-        data = File.ReadAllBytes(path)
-        digest = hasher.ComputeHash(data)
+        stream = FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)
+        try:
+            digest = hasher.ComputeHash(stream)
+        finally:
+            stream.Dispose()
     return "".join("{:02x}".format(b) for b in digest)
 
 
@@ -139,11 +149,41 @@ def save_as(doc, path, compact=False):
     return sha256_file(path)
 
 
-def first_level(doc):
+def ensure_level(doc, reference=None):
+    """First Level of doc, creating one if the template-less project has none.
+
+    With a reference level, a freshly created level is given the reference's
+    elevation and, if Revit chose another name, its name: cross-document
+    copies (C3a/C4a) need the destination to be able to host the source wall.
+    """
     level = FilteredElementCollector(doc).OfClass(Level).FirstElement()
-    if level is None:
-        raise RuntimeError("seed document has no Level; start from the default project template")
+    if level is not None:
+        return level
+    t = Transaction(doc, "rvt-oracle: create level")
+    t.Start()
+    try:
+        level = Level.Create(doc, reference.Elevation if reference is not None else 0.0)
+        if reference is not None and level.Name != reference.Name:
+            level.Name = reference.Name
+        t.Commit()
+    except Exception:
+        t.RollBack()
+        raise
     return level
+
+
+def wall_type_for(doc):
+    """A usable WallType id: the document default, else any loaded WallType."""
+    try:
+        default = doc.GetDefaultElementTypeId(ElementTypeGroup.WallType)
+        if default is not None and eid_value(default) is not None:
+            return default
+    except Exception:
+        pass
+    wall_type = FilteredElementCollector(doc).OfClass(WallType).FirstElement()
+    if wall_type is None:
+        raise RuntimeError("seed document has no WallType; cannot create the wall W")
+    return wall_type.Id
 
 
 # --------------------------------------------------------------------------
@@ -257,11 +297,12 @@ def build_seed(doc):
 
     Returns {role: ElementId}.
     """
-    level = first_level(doc)
+    level = ensure_level(doc)
+    wall_type = wall_type_for(doc)
     t = Transaction(doc, "rvt-oracle: build ES-remap-00 seed")
     t.Start()
     try:
-        wall = Wall.Create(doc, Line.CreateBound(XYZ(0, 0, 0), XYZ(10, 0, 0)), level.Id, False)
+        wall = Wall.Create(doc, Line.CreateBound(XYZ(0, 0, 0), XYZ(10, 0, 0)), wall_type, level.Id, 10.0, 0.0, False, True)
         target = make_box(doc, (20.0, 0.0))
         control = make_box(doc, (20.0, 10.0))
         storage = DataStorage.Create(doc)
@@ -484,10 +525,15 @@ def diff_references(before_truth, after_truth, role_map):
 
 
 class Runner(object):
-    def __init__(self, uiapp, out_dir):
+    def __init__(self, uiapp, out_dir, work_dir=None):
         self.app = uiapp.Application
         self.uiapp = uiapp
         self.out_dir = out_dir
+        # Working copies live outside out_dir: the run directory holds only
+        # the seed, transition outputs, truths and the three report files.
+        self.work_dir = work_dir or tempfile.mkdtemp(prefix="rvt-oracle-work-")
+        if work_dir is None:
+            atexit.register(shutil.rmtree, self.work_dir, True)
         self.files = {}  # label -> {"path", "sha256"}
         self.observations = []
         self.log_lines = []
@@ -497,6 +543,7 @@ class Runner(object):
     # -- bookkeeping -------------------------------------------------------
 
     def log(self, message):
+        message = str(message).replace(self.out_dir, ".")
         line = "{} {}".format(time.strftime("%H:%M:%S"), message)
         self.log_lines.append(line)
         print(line)
@@ -505,7 +552,9 @@ class Runner(object):
         return os.path.join(self.out_dir, "{}{}".format(label, ext))
 
     def record_file(self, label, path):
-        self.files[label] = {"path": path, "sha256": sha256_file(path)}
+        # Run-relative name only: committed runs must not carry a local
+        # absolute workspace path.
+        self.files[label] = {"path": os.path.basename(path), "sha256": sha256_file(path)}
         return self.files[label]
 
     def document_key(self, label):
@@ -529,8 +578,8 @@ class Runner(object):
 
     def open_seed_copy(self, label):
         """Fresh working copy of the seed for one transition (one mutation each)."""
-        work = self.path("work-" + label)
-        File.Copy(self.files["seed"]["path"], work, True)
+        work = os.path.join(self.work_dir, "work-" + label + ".rvt")
+        File.Copy(self.path("seed-" + FIXTURE_ID), work, True)
         return self.app.OpenDocumentFile(work)
 
     # -- transitions ----------------------------------------------------------
@@ -559,7 +608,7 @@ class Runner(object):
             if transition_id == "N2":
                 # open the N1 result, not the seed, so this measures a second no-op save
                 doc.Close(False)
-                doc = self.app.OpenDocumentFile(self.files["N1"]["path"])
+                doc = self.app.OpenDocumentFile(self.path("N1"))
             if transition_id == "N3":
                 regenerate(doc)
             compact = transition_id == "N4"
@@ -598,9 +647,12 @@ class Runner(object):
                 created = copy_same_doc(doc, ids)
                 target_doc = doc
             else:
-                # C3a / C4a: destination is a fresh project from the default template.
+                # C3a / C4a: destination is a fresh project created without a template.
+                # Give it the source level so the copied wall has somewhere to live.
                 # The seed's schemas are already in process memory (§15.10 caveat).
-                dst = self.app.NewProjectDocument(self.app.DefaultProjectTemplate)
+                src_level = ensure_level(doc)
+                dst = self.app.NewProjectDocument(UnitSystem.Metric)
+                ensure_level(dst, src_level)
                 created = copy_cross_doc(doc, ids, dst)
                 target_doc = dst
             # Copies carry the S_Role entity with them; re-tag them so the truth
@@ -649,6 +701,9 @@ class Runner(object):
 
     def run_all(self, active_doc, only=None):
         roles, seed_truth = self.run_seed(active_doc)
+        # Revit holds the saved seed file; close the seed document before the
+        # transitions copy it.
+        active_doc.Close(False)
         for transition_id, kind, tier in TRANSITIONS:
             if only and transition_id not in only:
                 continue
