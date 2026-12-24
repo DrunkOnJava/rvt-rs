@@ -1915,6 +1915,12 @@ groups in it and the openings cut in its walls, on Revit 2015 to 2027. All 176 g
 projects have the GlobalId, name and type of Revit's own exports, and every element that both
 files have is in the same groups (`reports/element-framing/RE-599-model-groups.md`, #2495).
 
+**RE-600 (2026-12-24)** writes each Revit assembly as an `IfcElementAssembly` with its members
+under it, on the storey its lowest member stands on. On BIM-Speed's Vitoria from Revit 2018, the
+one project here with any (local export by Revit 2024), all three have Revit's GlobalId, name, type,
+storey and 21 parts. Every element of that file is on Revit's storey now, where 19 weren't
+(`reports/element-framing/RE-600-assemblies.md`, #1444).
+
 **RE-545 (2026-12-22)** splits a family's type on Revit 2015 to 2023 files as Revit's export
 does: one type object for each symbol that draws its instances, and one for each instance
 with a shape of its own. A Revit 2018 project has 353, as in Revit 2018's own export, where
