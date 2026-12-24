@@ -218,12 +218,13 @@ fn materials(model: &IfcModel) -> Vec<(usize, BTreeSet<Option<usize>>)> {
 /// the element is made of it. A face that names another, or none, has there the opaque one of
 /// the element's materials that covers most of it: white steel on the plain steel of the
 /// BIM4LCA office's doors, and a television's black on its screen. Where none of the element's
-/// materials is on a face, a single one is on all of them.
+/// materials is on a face, each face keeps what it names, and one that names none has the
+/// element's single one.
 ///
 /// With it the styles are Revit's on over 99 per cent of the bodies drawn from a saved mesh on
 /// five projects (RE-589). An element whose materials aren't known, or are the unnamed one alone,
-/// keeps what its faces name. That's right on all 384 bodies of the first kind. So does a roof: a membrane is on a face of it but has no
-/// thickness, and isn't among its materials for that.
+/// keeps what its faces name. That's right on all 384 bodies of the first kind. So does a roof:
+/// a membrane is on a face of it but has no thickness, and isn't among its materials for that.
 pub(super) fn settle(model: &mut IfcModel) {
     let own: HashMap<usize, BTreeSet<Option<usize>>> = materials(model).into_iter().collect();
     let colourless: BTreeSet<usize> = model
@@ -258,11 +259,9 @@ pub(super) fn settle(model: &mut IfcModel) {
         );
         let single = own.first().copied().filter(|_| own.len() == 1);
         for run in runs {
-            if !run
-                .material_index
-                .is_some_and(|material| own.contains(&material))
-            {
-                run.material_index = most.or(single);
+            let named = run.material_index;
+            if !named.is_some_and(|material| own.contains(&material)) {
+                run.material_index = most.or(named).or(single);
             }
         }
     }
