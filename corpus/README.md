@@ -48,7 +48,7 @@ The project starts without a template and its families are the contributor's own
 |---|---|---|---|
 | [`original-furniture-2020`](original-furniture-2020/README.md) | 2020 | six pieces of furniture whose class and predefined type the parameters `IfcExportAs` and `IfcExportType` set, on the element in one file and on the type in the other ([#1695](https://github.com/DrunkOnJava/rvt-rs/issues/1695)) | @WallanceLee |
 | [`original-walls-2019`](original-walls-2019/README.md) | 2019 | six walls sharing one plan: wall type Function alone in one file; Yes/No wall parameters with per-wall `HasValue` in the other ([#1982](https://github.com/DrunkOnJava/rvt-rs/issues/1982)) | @WallanceLee |
-| [`original-storeys-2019`](original-storeys-2019/README.md) | 2019 | original six-level/six-wall project: baseline RVT with no stored Level GUIDs plus a later save with six stored `IFC_GUID`s and one Level manually overridden to another valid GlobalId; an IFC4 export after each last save shows the baseline’s six derived ids and the override’s changed storey ([#1984](https://github.com/DrunkOnJava/rvt-rs/issues/1984)) | @WallanceLee |
+| [`original-storeys-2019`](original-storeys-2019/README.md) | 2019 | original six-level/six-wall project: baseline RVT with no stored Level GUIDs plus a later save with six stored `IFC_GUID`s and one Level manually overridden to another valid GlobalId; an IFC4 export after each last save shows the baseline’s six derived ids and the override’s changed storey, and a third, with default settings, has the override’s ids as well ([#1984](https://github.com/DrunkOnJava/rvt-rs/issues/1984)) | @WallanceLee |
 
 ## Tier one (always-on)
 
