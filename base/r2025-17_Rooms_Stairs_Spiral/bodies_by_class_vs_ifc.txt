@@ -1,0 +1,16 @@
+class                          Revit   right           split  corner   close   wrong    none   extra      off
+IfcBuildingElementProxy            9       9  100.0%       0       0       0       0       0       0    0.00%
+IfcWall                            5       5  100.0%       0       0       0       0       0       0    0.00%
+IfcWindow                          3       3  100.0%       0       0       0       0       0       0    0.00%
+IfcRailing                         2       0    0.0%       0       0       0       0       2       0  100.00%
+IfcDoor                            1       1  100.0%       0       0       0       0       0       0    0.02%
+IfcSlab                            1       0    0.0%       0       0       0       1       0       0   50.00%
+IfcStair                           1       0    0.0%       0       0       0       1       0       0 1061.11%
+IfcStairFlight                     1       0    0.0%       0       0       0       1       0       0 1103.75%
+total                             23      18   78.3%       0       0       0       3       2       0   76.85%
+none IfcRailing 13680 box 0.000 volume 0.000 1.563 area 0.000 41.305
+none IfcRailing 13684 box 0.000 volume 0.000 0.523 area 0.000 12.352
+wrong IfcSlab 2901 box 0.000 volume 334.640 669.281 area 1395.352 2790.705
+wrong IfcStair 13535 box 2.953 volume 683.692 58.883 area 483.084 278.475
+wrong IfcStairFlight 13665 box 0.571 volume 683.692 56.797 area 483.084 224.819
+exit 0

@@ -1,0 +1,310 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/wall_axes_vs_ifc.txt measure-head/core-interior/wall_axes_vs_ifc.txt
+--- measure-base/core-interior/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.288626956 +0000
++++ measure-head/core-interior/wall_axes_vs_ifc.txt	2026-12-24 11:38:25.831631590 +0000
+@@ -1 +1,2 @@
+-wall axes: of 360 walls in both files, Revit gives 360 an Axis and rvt-rs 0; only Revit 360, only rvt-rs 0
++wall axes: of 360 walls in both files, Revit gives 360 an Axis and rvt-rs 360; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 360
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/witness-magnetar-2024-core-interior-slim.json measure-head/core-interior/witness-magnetar-2024-core-interior-slim.json
+--- measure-base/core-interior/witness-magnetar-2024-core-interior-slim.json	2026-12-24 11:38:27.288626956 +0000
++++ measure-head/core-interior/witness-magnetar-2024-core-interior-slim.json	2026-12-24 11:38:25.831631590 +0000
+@@ -19 +19 @@
+-      "IFCCARTESIANPOINTLIST3D": 7,
++      "IFCCARTESIANPOINTLIST3D": 367,
+@@ -30,0 +31 @@
++      "IFCGEOMETRICREPRESENTATIONSUBCONTEXT": 1,
+@@ -33 +34 @@
+-      "IFCINDEXEDPOLYCURVE": 30,
++      "IFCINDEXEDPOLYCURVE": 390,
+@@ -68 +69 @@
+-      "IFCSHAPEREPRESENTATION": 1180,
++      "IFCSHAPEREPRESENTATION": 1540,
+@@ -718 +719 @@
+-  "observation_hash_sha256": "32105489f9c3843480abf57cf433f6155791d743cfb32e024caae3f10bc66efd",
++  "observation_hash_sha256": "d9710a4476ae41e37dd0bc822736615d22942bcc8662a254c7bbf8e71f86e093",
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/witness-magnetar-2024-core-interior.json measure-head/core-interior/witness-magnetar-2024-core-interior.json
+--- measure-base/core-interior/witness-magnetar-2024-core-interior.json	2026-12-24 11:38:27.288626956 +0000
++++ measure-head/core-interior/witness-magnetar-2024-core-interior.json	2026-12-24 11:38:25.831631590 +0000
+@@ -19 +19 @@
+-      "IFCCARTESIANPOINTLIST3D": 7,
++      "IFCCARTESIANPOINTLIST3D": 367,
+@@ -30,0 +31 @@
++      "IFCGEOMETRICREPRESENTATIONSUBCONTEXT": 1,
+@@ -33 +34 @@
+-      "IFCINDEXEDPOLYCURVE": 30,
++      "IFCINDEXEDPOLYCURVE": 390,
+@@ -68 +69 @@
+-      "IFCSHAPEREPRESENTATION": 1180,
++      "IFCSHAPEREPRESENTATION": 1540,
+@@ -718 +719 @@
+-  "observation_hash_sha256": "32105489f9c3843480abf57cf433f6155791d743cfb32e024caae3f10bc66efd",
++  "observation_hash_sha256": "d9710a4476ae41e37dd0bc822736615d22942bcc8662a254c7bbf8e71f86e093",
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/wall_axes_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/wall_axes_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.195627252 +0000
++++ measure-head/nordic-housing-concrete-as-built/wall_axes_vs_ifc.txt	2026-12-24 11:38:25.830631593 +0000
+@@ -1 +1,2 @@
+-wall axes: of 369 walls in both files, Revit gives 369 an Axis and rvt-rs 0; only Revit 369, only rvt-rs 0
++wall axes: of 369 walls in both files, Revit gives 369 an Axis and rvt-rs 368; only Revit 1, only rvt-rs 0
++wall axes: line, the same: 368
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/wall_axes_vs_ifc.txt measure-head/nordic-housing-concrete-permit/wall_axes_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.287626959 +0000
++++ measure-head/nordic-housing-concrete-permit/wall_axes_vs_ifc.txt	2026-12-24 11:38:25.890631403 +0000
+@@ -1 +1,2 @@
+-wall axes: of 345 walls in both files, Revit gives 345 an Axis and rvt-rs 0; only Revit 345, only rvt-rs 0
++wall axes: of 345 walls in both files, Revit gives 345 an Axis and rvt-rs 345; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 345
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/wall_axes_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/wall_axes_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.355626743 +0000
++++ measure-head/nordic-housing-terrain-concrete/wall_axes_vs_ifc.txt	2026-12-24 11:38:25.897631380 +0000
+@@ -1 +1,2 @@
+-wall axes: of 14 walls in both files, Revit gives 14 an Axis and rvt-rs 0; only Revit 14, only rvt-rs 0
++wall axes: of 14 walls in both files, Revit gives 14 an Axis and rvt-rs 14; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 14
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/wall_axes_vs_ifc.txt measure-head/nordic-housing-terrain-timber/wall_axes_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.373626685 +0000
++++ measure-head/nordic-housing-terrain-timber/wall_axes_vs_ifc.txt	2026-12-24 11:38:25.905631355 +0000
+@@ -1 +1,2 @@
+-wall axes: of 14 walls in both files, Revit gives 14 an Axis and rvt-rs 0; only Revit 14, only rvt-rs 0
++wall axes: of 14 walls in both files, Revit gives 14 an Axis and rvt-rs 14; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 14
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/wall_axes_vs_ifc.txt measure-head/nordic-housing-timber-as-built/wall_axes_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.280626981 +0000
++++ measure-head/nordic-housing-timber-as-built/wall_axes_vs_ifc.txt	2026-12-24 11:38:25.965631164 +0000
+@@ -1 +1,2 @@
+-wall axes: of 367 walls in both files, Revit gives 367 an Axis and rvt-rs 0; only Revit 367, only rvt-rs 0
++wall axes: of 367 walls in both files, Revit gives 367 an Axis and rvt-rs 363; only Revit 4, only rvt-rs 0
++wall axes: line, the same: 363
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/wall_axes_vs_ifc.txt measure-head/nordic-housing-timber-permit/wall_axes_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.264627032 +0000
++++ measure-head/nordic-housing-timber-permit/wall_axes_vs_ifc.txt	2026-12-24 11:38:25.841631558 +0000
+@@ -1 +1,2 @@
+-wall axes: of 355 walls in both files, Revit gives 355 an Axis and rvt-rs 0; only Revit 355, only rvt-rs 0
++wall axes: of 355 walls in both files, Revit gives 355 an Axis and rvt-rs 351; only Revit 4, only rvt-rs 0
++wall axes: line, the same: 351
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/wall_axes_vs_ifc.txt measure-head/nordic-office-as-built/wall_axes_vs_ifc.txt
+--- measure-base/nordic-office-as-built/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.680625709 +0000
++++ measure-head/nordic-office-as-built/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.265630210 +0000
+@@ -1 +1,2 @@
+-wall axes: of 607 walls in both files, Revit gives 607 an Axis and rvt-rs 0; only Revit 607, only rvt-rs 0
++wall axes: of 607 walls in both files, Revit gives 607 an Axis and rvt-rs 603; only Revit 4, only rvt-rs 0
++wall axes: line, the same: 603
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-permit/wall_axes_vs_ifc.txt measure-head/nordic-office-permit/wall_axes_vs_ifc.txt
+--- measure-base/nordic-office-permit/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.685625693 +0000
++++ measure-head/nordic-office-permit/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.270630194 +0000
+@@ -1 +1,2 @@
+-wall axes: of 589 walls in both files, Revit gives 589 an Axis and rvt-rs 0; only Revit 589, only rvt-rs 0
++wall axes: of 589 walls in both files, Revit gives 589 an Axis and rvt-rs 589; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 589
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/wall_axes_vs_ifc.txt measure-head/nordic-office-terrain-concrete/wall_axes_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.391626628 +0000
++++ measure-head/nordic-office-terrain-concrete/wall_axes_vs_ifc.txt	2026-12-24 11:38:25.931631272 +0000
+@@ -1 +1,4 @@
+-wall axes: of 2 walls in both files, Revit gives 2 an Axis and rvt-rs 0; only Revit 2, only rvt-rs 0
++wall axes: of 2 walls in both files, Revit gives 2 an Axis and rvt-rs 2; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 1
++wall axes: line, another line: 1
++  line, another line, furthest off: 1387731 by 0.0007 ft
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/wall_axes_vs_ifc.txt measure-head/nordic-office-terrain-timber/wall_axes_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.391626628 +0000
++++ measure-head/nordic-office-terrain-timber/wall_axes_vs_ifc.txt	2026-12-24 11:38:25.950631212 +0000
+@@ -1 +1,4 @@
+-wall axes: of 2 walls in both files, Revit gives 2 an Axis and rvt-rs 0; only Revit 2, only rvt-rs 0
++wall axes: of 2 walls in both files, Revit gives 2 an Axis and rvt-rs 2; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 1
++wall axes: line, another line: 1
++  line, another line, furthest off: 1387731 by 0.0007 ft
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-as-built/wall_axes_vs_ifc.txt measure-head/nordic-office-timber-as-built/wall_axes_vs_ifc.txt
+--- measure-base/nordic-office-timber-as-built/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.661625769 +0000
++++ measure-head/nordic-office-timber-as-built/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.281630159 +0000
+@@ -1 +1,4 @@
+-wall axes: of 611 walls in both files, Revit gives 611 an Axis and rvt-rs 0; only Revit 611, only rvt-rs 0
++wall axes: of 611 walls in both files, Revit gives 611 an Axis and rvt-rs 610; only Revit 1, only rvt-rs 0
++wall axes: line, the same: 609
++wall axes: line, on the same line, longer or shorter: 1
++  line, on the same line, longer or shorter, furthest off: 2002928 by 5.5676 ft
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-permit/wall_axes_vs_ifc.txt measure-head/nordic-office-timber-permit/wall_axes_vs_ifc.txt
+--- measure-base/nordic-office-timber-permit/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.668625747 +0000
++++ measure-head/nordic-office-timber-permit/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.248630264 +0000
+@@ -1 +1,4 @@
+-wall axes: of 586 walls in both files, Revit gives 586 an Axis and rvt-rs 0; only Revit 586, only rvt-rs 0
++wall axes: of 586 walls in both files, Revit gives 586 an Axis and rvt-rs 586; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 585
++wall axes: line, on the same line, longer or shorter: 1
++  line, on the same line, longer or shorter, furthest off: 2002928 by 5.5676 ft
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-01_Walls/wall_axes_vs_ifc.txt measure-head/r2025-01_Walls/wall_axes_vs_ifc.txt
+--- measure-base/r2025-01_Walls/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.393626622 +0000
++++ measure-head/r2025-01_Walls/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.005631037 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope/wall_axes_vs_ifc.txt measure-head/r2025-02_1Slope/wall_axes_vs_ifc.txt
+--- measure-base/r2025-02_1Slope/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.417626545 +0000
++++ measure-head/r2025-02_1Slope/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.176630493 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope_Rafter2PlumbCut/wall_axes_vs_ifc.txt measure-head/r2025-02_1Slope_Rafter2PlumbCut/wall_axes_vs_ifc.txt
+--- measure-base/r2025-02_1Slope_Rafter2PlumbCut/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.535626170 +0000
++++ measure-head/r2025-02_1Slope_Rafter2PlumbCut/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.176630493 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope_Rafter2SquareCut/wall_axes_vs_ifc.txt measure-head/r2025-02_1Slope_Rafter2SquareCut/wall_axes_vs_ifc.txt
+--- measure-base/r2025-02_1Slope_Rafter2SquareCut/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.536626167 +0000
++++ measure-head/r2025-02_1Slope_Rafter2SquareCut/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.177630490 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope_Rafter2SquareCut_Overhang/wall_axes_vs_ifc.txt measure-head/r2025-02_1Slope_Rafter2SquareCut_Overhang/wall_axes_vs_ifc.txt
+--- measure-base/r2025-02_1Slope_Rafter2SquareCut_Overhang/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.537626164 +0000
++++ measure-head/r2025-02_1Slope_Rafter2SquareCut_Overhang/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.177630490 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-03_2Slope_Rafter2SquareCut/wall_axes_vs_ifc.txt measure-head/r2025-03_2Slope_Rafter2SquareCut/wall_axes_vs_ifc.txt
+--- measure-base/r2025-03_2Slope_Rafter2SquareCut/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.537626164 +0000
++++ measure-head/r2025-03_2Slope_Rafter2SquareCut/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.178630486 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-04_Gable/wall_axes_vs_ifc.txt measure-head/r2025-04_Gable/wall_axes_vs_ifc.txt
+--- measure-base/r2025-04_Gable/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.538626161 +0000
++++ measure-head/r2025-04_Gable/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.178630486 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-04_Gable_Swapped_Slopes/wall_axes_vs_ifc.txt measure-head/r2025-04_Gable_Swapped_Slopes/wall_axes_vs_ifc.txt
+--- measure-base/r2025-04_Gable_Swapped_Slopes/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.597625973 +0000
++++ measure-head/r2025-04_Gable_Swapped_Slopes/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.212630378 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-05_1Slope_ArrowDefined/wall_axes_vs_ifc.txt measure-head/r2025-05_1Slope_ArrowDefined/wall_axes_vs_ifc.txt
+--- measure-base/r2025-05_1Slope_ArrowDefined/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.598625970 +0000
++++ measure-head/r2025-05_1Slope_ArrowDefined/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.213630375 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-06_1Slope_ArrowDefined_SetToSlope/wall_axes_vs_ifc.txt measure-head/r2025-06_1Slope_ArrowDefined_SetToSlope/wall_axes_vs_ifc.txt
+--- measure-base/r2025-06_1Slope_ArrowDefined_SetToSlope/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.598625970 +0000
++++ measure-head/r2025-06_1Slope_ArrowDefined_SetToSlope/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.213630375 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-07_1Slope_ArrowDefined_2Cut50mmFascia/wall_axes_vs_ifc.txt measure-head/r2025-07_1Slope_ArrowDefined_2Cut50mmFascia/wall_axes_vs_ifc.txt
+--- measure-base/r2025-07_1Slope_ArrowDefined_2Cut50mmFascia/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.599625966 +0000
++++ measure-head/r2025-07_1Slope_ArrowDefined_2Cut50mmFascia/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.213630375 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-08_LShapedHipRoof/wall_axes_vs_ifc.txt measure-head/r2025-08_LShapedHipRoof/wall_axes_vs_ifc.txt
+--- measure-base/r2025-08_LShapedHipRoof/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.600625963 +0000
++++ measure-head/r2025-08_LShapedHipRoof/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.213630375 +0000
+@@ -1 +1,2 @@
+-wall axes: of 7 walls in both files, Revit gives 7 an Axis and rvt-rs 0; only Revit 7, only rvt-rs 0
++wall axes: of 7 walls in both files, Revit gives 7 an Axis and rvt-rs 7; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 7
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-09_LShapedHipRoof_1Edge300Offset/wall_axes_vs_ifc.txt measure-head/r2025-09_LShapedHipRoof_1Edge300Offset/wall_axes_vs_ifc.txt
+--- measure-base/r2025-09_LShapedHipRoof_1Edge300Offset/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.601625960 +0000
++++ measure-head/r2025-09_LShapedHipRoof_1Edge300Offset/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.214630372 +0000
+@@ -1 +1,2 @@
+-wall axes: of 7 walls in both files, Revit gives 7 an Axis and rvt-rs 0; only Revit 7, only rvt-rs 0
++wall axes: of 7 walls in both files, Revit gives 7 an Axis and rvt-rs 7; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 7
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-10_LShapedHipRoof_1Edge300Offset_Hole/wall_axes_vs_ifc.txt measure-head/r2025-10_LShapedHipRoof_1Edge300Offset_Hole/wall_axes_vs_ifc.txt
+--- measure-base/r2025-10_LShapedHipRoof_1Edge300Offset_Hole/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.601625960 +0000
++++ measure-head/r2025-10_LShapedHipRoof_1Edge300Offset_Hole/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.214630372 +0000
+@@ -1 +1,2 @@
+-wall axes: of 7 walls in both files, Revit gives 7 an Axis and rvt-rs 0; only Revit 7, only rvt-rs 0
++wall axes: of 7 walls in both files, Revit gives 7 an Axis and rvt-rs 7; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 7
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-11_RoofByExtrusion/wall_axes_vs_ifc.txt measure-head/r2025-11_RoofByExtrusion/wall_axes_vs_ifc.txt
+--- measure-base/r2025-11_RoofByExtrusion/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.602625957 +0000
++++ measure-head/r2025-11_RoofByExtrusion/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.214630372 +0000
+@@ -1 +1,2 @@
+-wall axes: of 7 walls in both files, Revit gives 7 an Axis and rvt-rs 0; only Revit 7, only rvt-rs 0
++wall axes: of 7 walls in both files, Revit gives 7 an Axis and rvt-rs 7; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 7
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-12_Rooms_Door_Windows/wall_axes_vs_ifc.txt measure-head/r2025-12_Rooms_Door_Windows/wall_axes_vs_ifc.txt
+--- measure-base/r2025-12_Rooms_Door_Windows/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.603625954 +0000
++++ measure-head/r2025-12_Rooms_Door_Windows/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.214630372 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-13_Rooms_Stairs/wall_axes_vs_ifc.txt measure-head/r2025-13_Rooms_Stairs/wall_axes_vs_ifc.txt
+--- measure-base/r2025-13_Rooms_Stairs/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.603625954 +0000
++++ measure-head/r2025-13_Rooms_Stairs/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.214630372 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-14_Rooms_Stairs_endwithriserOFF/wall_axes_vs_ifc.txt measure-head/r2025-14_Rooms_Stairs_endwithriserOFF/wall_axes_vs_ifc.txt
+--- measure-base/r2025-14_Rooms_Stairs_endwithriserOFF/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.604625951 +0000
++++ measure-head/r2025-14_Rooms_Stairs_endwithriserOFF/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.215630369 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-15_Rooms_Stairs_NoRisers/wall_axes_vs_ifc.txt measure-head/r2025-15_Rooms_Stairs_NoRisers/wall_axes_vs_ifc.txt
+--- measure-base/r2025-15_Rooms_Stairs_NoRisers/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.605625947 +0000
++++ measure-head/r2025-15_Rooms_Stairs_NoRisers/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.215630369 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-16_Rooms_Stairs_Monolithic/wall_axes_vs_ifc.txt measure-head/r2025-16_Rooms_Stairs_Monolithic/wall_axes_vs_ifc.txt
+--- measure-base/r2025-16_Rooms_Stairs_Monolithic/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.605625947 +0000
++++ measure-head/r2025-16_Rooms_Stairs_Monolithic/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.215630369 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-17_Rooms_Stairs_Spiral/wall_axes_vs_ifc.txt measure-head/r2025-17_Rooms_Stairs_Spiral/wall_axes_vs_ifc.txt
+--- measure-base/r2025-17_Rooms_Stairs_Spiral/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.606625944 +0000
++++ measure-head/r2025-17_Rooms_Stairs_Spiral/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.215630369 +0000
+@@ -1 +1,2 @@
+-wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 0; only Revit 5, only rvt-rs 0
++wall axes: of 5 walls in both files, Revit gives 5 an Axis and rvt-rs 5; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 5
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-18_WallJoins/wall_axes_vs_ifc.txt measure-head/r2025-18_WallJoins/wall_axes_vs_ifc.txt
+--- measure-base/r2025-18_WallJoins/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.606625944 +0000
++++ measure-head/r2025-18_WallJoins/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.216630366 +0000
+@@ -1 +1,2 @@
+-wall axes: of 9 walls in both files, Revit gives 9 an Axis and rvt-rs 0; only Revit 9, only rvt-rs 0
++wall axes: of 9 walls in both files, Revit gives 9 an Axis and rvt-rs 9; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 9
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-20_T_U_Roof/wall_axes_vs_ifc.txt measure-head/r2025-20_T_U_Roof/wall_axes_vs_ifc.txt
+--- measure-base/r2025-20_T_U_Roof/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.607625941 +0000
++++ measure-head/r2025-20_T_U_Roof/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.216630366 +0000
+@@ -1 +1,2 @@
+-wall axes: of 16 walls in both files, Revit gives 16 an Axis and rvt-rs 0; only Revit 16, only rvt-rs 0
++wall axes: of 16 walls in both files, Revit gives 16 an Axis and rvt-rs 16; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 16
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/re1-architecture/wall_axes_vs_ifc.txt measure-head/re1-architecture/wall_axes_vs_ifc.txt
+--- measure-base/re1-architecture/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.608625938 +0000
++++ measure-head/re1-architecture/wall_axes_vs_ifc.txt	2026-12-24 11:38:26.216630366 +0000
+@@ -1 +1,2 @@
+-wall axes: of 7 walls in both files, Revit gives 7 an Axis and rvt-rs 0; only Revit 7, only rvt-rs 0
++wall axes: of 7 walls in both files, Revit gives 7 an Axis and rvt-rs 7; only Revit 0, only rvt-rs 0
++wall axes: line, the same: 7
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/wall_axes_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/wall_axes_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/wall_axes_vs_ifc.txt	2026-12-24 11:38:27.235627124 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/wall_axes_vs_ifc.txt	2026-12-24 11:38:25.860631498 +0000
+@@ -1 +1,2 @@
+-wall axes: of 247 walls in both files, Revit gives 247 an Axis and rvt-rs 0; only Revit 247, only rvt-rs 0
++wall axes: of 247 walls in both files, Revit gives 247 an Axis and rvt-rs 242; only Revit 5, only rvt-rs 0
++wall axes: line, the same: 242

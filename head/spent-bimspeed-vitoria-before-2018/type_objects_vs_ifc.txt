@@ -1,0 +1,13 @@
+Revit types 1284 elements; 1280 of them are in ours
+typed in ours: 1278 of 1280
+  entity agrees: 1278 of 1278
+  name agrees: 0 of 1278
+  tag agrees: 1211 of 1278
+  global_id agrees: 790 of 1278
+typed in ours but not in Revit's export: 37
+untyped in ours, by class: {'IfcFlowSegment': 2}
+disagreements: {('name', 'IfcWallStandardCase'): 235, ('name', 'IfcWall'): 12, ('name', 'IfcColumn'): 114, ('name', 'IfcSlab'): 9, ('global_id', 'IfcSlab'): 5, ('name', 'IfcDoor'): 68, ('name', 'IfcWindow'): 70, ('name', 'IfcCurtainWall'): 9, ('name', 'IfcPlate'): 67, ('name', 'IfcMember'): 206, ('global_id', 'IfcMember'): 203, ('global_id', 'IfcPlate'): 66, ('name', 'IfcBeam'): 1, ('name', 'IfcBuildingElementProxy'): 43, ('name', 'IfcFlowSegment'): 242, ('name', 'IfcFlowFitting'): 202, ('global_id', 'IfcFlowFitting'): 194, ('global_id', 'IfcBuildingElementProxy'): 20}
+left out, Revit writes a value: {('tag', 'IfcPlate'): 67}
+TypeName carried: 1278 of 1280; equal to Revit's type: 1278
+type objects in ours: 429
+exit 0

@@ -1,0 +1,5 @@
+wall axes: of 586 walls in both files, Revit gives 586 an Axis and rvt-rs 586; only Revit 0, only rvt-rs 0
+wall axes: line, the same: 585
+wall axes: line, on the same line, longer or shorter: 1
+  line, on the same line, longer or shorter, furthest off: 2002928 by 5.5676 ft
+exit 0

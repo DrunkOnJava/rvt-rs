@@ -1,0 +1,2 @@
+wall axes: of 14 walls in both files, Revit gives 14 an Axis and rvt-rs 0; only Revit 14, only rvt-rs 0
+exit 0

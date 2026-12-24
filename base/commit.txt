@@ -1,0 +1,1 @@
+dde177cd83abf38ea7b8aa1ea4f58fd7e4c192b7 docs(re): what a notched part without a saved shape would get (RE-604)
