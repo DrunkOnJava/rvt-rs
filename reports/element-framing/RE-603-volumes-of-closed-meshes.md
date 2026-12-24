@@ -1,0 +1,81 @@
+# RE-603: the volumes of solids that touch, and of floors, landings and stair flights
+
+**Date:** 2026-12-24
+**Issues:** #2213 (edges used twice the same way), #1208 and #1016 (the `NetVolume` of floors and landings); follows RE-387 (a body of flat faces has Revit's `NetVolume`) and RE-214 (a landing's underside)
+**Files:** the BIM4LCA office and housing, as built, in concrete and in timber (CC BY-SA 4.0); BIM-Speed's Vitoria `ALD26 Before` (Revit 2018, CC BY 4.0) and Autodesk's `rac_basic` of 2024, each with an export that Revit 2024 made in Autodesk's cloud (local only)
+**Reader:** `closed_mesh` (`src/ifc/mesh_volume.rs`), `add_mesh_volumes` (`src/ifc/saved_meshes.rs`), `add_landing_volumes` (`src/ifc/export_content/landing_soffit.rs`)
+**Status:** positive, written by default
+
+## 1. Edges that are used more than once
+
+RE-387 gives an element the volume of the mesh that Revit saved for it, if the mesh closes. It took a mesh as closed only if each edge was used once each way. On 19,824 of 134,952 bodies an edge is used twice the same way, so they got no volume (#2213).
+
+@WallanceLee found what those are. In 35 models each such edge is used as often one way as the other. And in Revit's own export of `rac_basic`, 75 of the 76 elements that have one are several solids. Solids that touch along an edge each use it both ways. What the triangles add up to is then the sum of their volumes, and Revit's `NetVolume` is that sum, too.
+
+So a mesh closes now if each edge is used as often one way as the other. One case has to stay out, which the comment on #2213 names as well: a solid that's drawn twice would count twice. If such a mesh has the same triangle twice, it gets no volume.
+
+24 elements gain a `NetVolume` by this on four of the files, and each is Revit's:
+
+| file | building element proxies | spaces |
+|---|---:|---:|
+| `rac_basic` | 12 | 0 |
+| office, concrete | 4 | 1 |
+| office, timber | 5 | 1 |
+| housing, timber | 0 | 1 |
+
+VOLCENSUS
+
+What else is read off a mesh, such as a mullion's surface or a beam's section, still needs one solid in one piece.
+
+## 2. Floors, landings and stair flights
+
+The volume was written on members, plates, columns, proxies and spaces alone. It's Revit's on slabs and stair flights, too, where they're drawn from a closed mesh of flat faces. Two kinds of landing aren't drawn from a mesh, and get the volume of the solid that rvt-rs builds:
+
+- one whose underside follows its flights (RE-214)
+- one that's a single tread (#824): the area of its outline, arcs included, times its thickness
+
+The new values, each equal to Revit's:
+
+| | housing, concrete | housing, timber | office, concrete | office, timber | `rac_basic` | Vitoria |
+|---|---:|---:|---:|---:|---:|---:|
+| floors and base slabs | 0 | 0 | 0 | 0 | 12 | 8 |
+| roofs that are written as slabs | 1 | 0 | 1 | 1 | 0 | 0 |
+| landings | 6 | 3 | 22 | 18 | 0 | 0 |
+| stair flights | 2 | 8 | 0 | 0 | 2 | 6 |
+
+## 3. Measured
+
+All quantities of each file, by `tools/re/qtos_vs_ifc.py`. Equal is within 1e-5 of the value:
+
+| file | Revit writes | equal before | equal now | different | written that Revit doesn't |
+|---|---:|---:|---:|---:|---:|
+| housing, concrete | 5,557 | 4,329 | 4,338 | 0 | 1 |
+| housing, timber | 6,180 | 4,773 | 4,785 | 0 | 2 |
+| office, concrete | 40,373 | 38,357 | 38,385 | 1 | 0 |
+| office, timber | 34,443 | 32,438 | 32,463 | 1 | 3 |
+| `rac_basic` | 1,515 | 830 | 856 | 6 | 4 |
+| Vitoria | 5,318 | 1,804 | 1,818 | 132 | 0 |
+
+The last two columns are as they were before, and nothing but these volumes changes in the six exports.
+
+VOLMEASURE
+
+## 4. What still has none
+
+24 slabs and 4 flights of these files have a `NetVolume` in Revit's export and none here:
+
+- **Curved faces:** 11 round piles of `rac_basic`, and a roof of the timber office with arcs in its outline. A mesh only comes near such a solid: the piles' is 0.2 % smaller.
+- **Meshes with gaps:** a second roof and two flights of the timber office, and a floor of Vitoria. Their volumes are within 1e-5 of Revit's, so the check that rvt-rs makes for ramp flights (#2186) could serve them.
+- **Floors drawn as their record's box:** seven on the housing files and two on `rac_basic`.
+- **The spiral flight** of both offices, which rvt-rs writes tread by tread, and a landing of `rac_basic`.
+
+One flight of `rac_basic`, 513309, had a wrong `NetVolume` before this, 0.7101 where Revit has 0.7397 m³. Its precast stair has a notch at the top, a strip of 0.1 by 0.1 m that rests on the floor above, and rvt-rs draws the flight without it.
+
+## Reproduce
+
+```bash
+cargo run --profile ci -p rvt-probes --example probe_export_ifc -- model.rvt model.ifc
+python3 tools/re/qtos_vs_ifc.py model.ifc revit.ifc
+cargo run --profile ci -p rvt-probes --example probe_2186_flight_crack_checks -- model.rvt
+VOLRUN
+```
