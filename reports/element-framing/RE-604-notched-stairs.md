@@ -30,7 +30,7 @@ So a run or landing of a precast stair whose type has that style, and a length f
 
 Both flights and the landing have Revit's volume now, within 1e-5 of it. The landing's `NetVolume` wasn't written before. The flight keeps its `Length` and the landing its `PitchAngle`, which are Revit's, too, though neither is drawn from what gives them any more. Nothing else in that export changes, and the run and the landing are as in the saves of 2015 to 2023.
 
-On the full Measure ([51560185953](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51560185953), commit `d7611c71d`) it changes four of the 127 exports: `rac_basic` as saved by Revit 2024 to 2027.
+On the full Measure ([51560185953](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51560185953), commit `d7611c71d`) it changes four of the 127 exports: `rac_basic` as saved by Revit 2024 to 2027. In that run the two parts had lost their `Length` and `PitchAngle`, which a later commit keeps. With it, on the project's 13 saves ([51588916089](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51588916089), commit `fb5c56a6f`), the same four change, and in the 2024 save it's these two bodies and one more set of quantities.
 
 ## Reproduce
 
