@@ -64,7 +64,7 @@ data is decoded and its bounding box where it is not. It writes that as IFC4,
 glTF, plan SVG and CSV, from the CLIs and the zero-upload browser viewer, as
 IFC4 and CSV from Python, and as IFC4 and glTF from a local, read-only MCP server (`rvt-rs-mcp`, [`docs/mcp.md`](mcp.md))
 that answers an agent's questions from the model the IFC export writes. On Revit 2023 projects it reads each element's ElementId, category
-and bounding box (RE-81), curtain walls with their parts under them on 2015 to 2023 (RE-366), those parts with their type and family, and the mullions and panels their material (RE-367, RE-377), walls at an angle along their lines (on 2015 to 2020 only where the record box closes on the line's rectangle) and joined by their join lists on 2015 to 2023 (RE-364), or cut back at their joins (RE-120), with their `Height` where nothing is joined to them or cuts them, though not their areas or volumes (RE-364 section 9), beams at their columns
+and bounding box (RE-81), curtain walls with their parts under them on 2015 to 2023 (RE-366), those parts with their type and family, and the mullions and panels their material (RE-367, RE-377), straight walls along their lines, joined by their join lists and cut as the meshes saved for them are, on 2015 to 2023 (RE-364, RE-593), any other cut back at its joins (RE-120), with their `Height` where nothing is joined to them or cuts them, though not their areas or volumes (RE-364 section 9), beams at their columns
 (RE-122) and elsewhere along their location lines on 2015 to 2023, read on Autodesk's samples only (RE-362: none of BIMcollab's 91 beams holds a line, #1514), steel beams as their type's I section on 2017 to 2023 (RE-365), door and
 window hosts (RE-85), pipes' types, cylinders and ports on 2015 to 2027 (RE-370), ducts' types, lines, sections and ports and ports' systems on 2015 to 2027 (RE-371), each element's Phase Created on 2015 to 2023 (RE-368), each element's Level parameters on 2015 to 2023 (RE-369), room outlines
 (RE-102) with their numbers and names (RE-117, which names every
@@ -1662,6 +1662,25 @@ made on (local only) it's 138 of 142, where it was 125. No wall that had it lose
 (`reports/element-framing/RE-584-one-layer-walls-with-openings.md` to
 `RE-588-layers-cut-as-the-mesh.md`).
 
+**RE-593 (2026-12-24)** draws the walls of Revit 2015 to 2023 as those of newer files. A straight wall
+follows its line there, its layers end one by one at a corner, and roofs, floors and windows cut it as
+they cut the shape that Revit saved for it. Before, it was its record's box, or followed its line only
+where that box fitted. Walls with Revit's body go from 1 to 148 of 247 on BIM-Speed's Vitoria
+from Revit 2018, whose exports are local only, and from 8 to 105 of 146 on Autodesk's
+`rac_advanced` from Revit 2023, which has 105 from Revit 2026 as well. No wall that was right by those exports
+is lost (`reports/element-framing/RE-593-older-walls-follow-their-line.md`).
+
+**RE-596 (2026-12-24)** gives the walls of Revit 2015 to 2022 their areas and volumes, from the shape
+saved for each, as on newer files. On two Revit 2019 projects made for tests all twelve net volumes
+and side areas are Revit 2024's, and on a Revit 2018 project 225 of 247 net volumes are, with none
+different. Revit 2019's own exporter writes the net values under the names for gross ones
+(`reports/element-framing/RE-596-older-walls-areas-and-volumes.md`).
+
+**RE-601 (2026-12-24)** gives a wall of one layer the `Length` that Revit's exports do, on files of
+every release. RE-252 had found that a wall's `Length` is one of two, and not what decides. It's the
+number of layers, and on one of several the kind of export too
+(`reports/element-framing/RE-601-wall-lengths-by-layers.md`).
+
 **RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
 join. Of the walls that stand at a height the first two make the mitre, through the point where their
 centrelines cross, and a later one stops flat against them. That's Revit's on all 80 mitred ends of
@@ -1891,6 +1910,17 @@ Revit 2023 and later: older files don't save the line, and their bars are left o
 counted (`reports/element-framing/RE-543-reinforcing-bars.md`). `rvt-ifc --no-reinforcement`
 leaves the bars out and says how many elements that is, for a check that needs none (#1829).
 
+**RE-599 (2026-12-24)** writes each model group as an `IfcGroup` that holds its elements, the
+groups in it and the openings cut in its walls, on Revit 2015 to 2027. All 176 groups of six
+projects have the GlobalId, name and type of Revit's own exports, and every element that both
+files have is in the same groups (`reports/element-framing/RE-599-model-groups.md`, #2495).
+
+**RE-600 (2026-12-24)** writes each Revit assembly as an `IfcElementAssembly` with its members
+under it, on the storey its lowest member stands on. On BIM-Speed's Vitoria from Revit 2018, the
+one project here with any (local export by Revit 2024), all three have Revit's GlobalId, name, type,
+storey and 21 parts. Every element of that file is on Revit's storey now, where 19 weren't
+(`reports/element-framing/RE-600-assemblies.md`, #1444).
+
 **RE-545 (2026-12-22)** splits a family's type on Revit 2015 to 2023 files as Revit's export
 does: one type object for each symbol that draws its instances, and one for each instance
 with a shape of its own. A Revit 2018 project has 353, as in Revit 2018's own export, where
@@ -1993,9 +2023,9 @@ held-out projects right bodies go from 885 to 1,953 of 4,017, and on `rac_advanc
 and the head of [51413828999](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51413828999), which
 holds the corner repair of #2259 as well).
 A mesh that leaves out only a part whose visibility depends on the view is whole there too, which it
-wasn't until RE-577. Two things a saved mesh gives are kept to Revit 2023 to 2027, where they're
-measured: a wall's quantities, and the body of a room, which on one of the seven projects is Revit's
-on 61 fewer rooms. An export grows, `rac_basic`'s from 2 to 23 MB and `rme_advanced`'s from 31 to
+wasn't until RE-577. One thing a saved mesh gives is kept to Revit 2023 to 2027, where it's
+measured: the body of a room, which on one of the seven projects is Revit's on 61 fewer rooms. A
+wall's quantities were too, until RE-596. An export grows, `rac_basic`'s from 2 to 23 MB and `rme_advanced`'s from 31 to
 99, and `--no-saved-meshes` keeps the boxes
 (`reports/element-framing/RE-577-view-components-on-older-saves.md`).
 

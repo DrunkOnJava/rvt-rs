@@ -678,8 +678,10 @@ fn is_host_panel(graph: &crate::native_parameters::ObjectGraph) -> bool {
 
 /// The fields of an `SWall` and an `ArcWall` graph that [`wall_facts`] reads
 /// (`wall_type_id`: `m_WallAttributesId`; `is_top_joined`: `m_baseOrTop`;
-/// `wall_load_bearing`: `m_isStructuralSignificant`, `m_wallStructuralUsage`),
-/// and `m_id`, which the check of a record against its identity reads.
+/// `wall_load_bearing`: `m_isStructuralSignificant`, `m_wallStructuralUsage`;
+/// `is_angled`: `m_pCrv` and the `GLine`'s `m_origin`, `m_dirVec` and
+/// `m_endParams`), and `m_id`, which the check of a record against its identity
+/// reads.
 /// [`WallReads::read`] builds no other field of those graphs (#1335), so a field
 /// either function comes to read must be added here.
 pub const WALL_READ_FIELDS: &[&str] = &[
@@ -688,6 +690,10 @@ pub const WALL_READ_FIELDS: &[&str] = &[
     "m_baseOrTop",
     "m_isStructuralSignificant",
     "m_wallStructuralUsage",
+    "m_pCrv",
+    "m_origin",
+    "m_dirVec",
+    "m_endParams",
 ];
 
 /// What [`WallReads::read`] takes from the graph of a wall's record.
@@ -702,6 +708,9 @@ pub struct WallFacts {
     /// Whether the wall is the host panel of another curtain wall's grid
     /// (`is_host_panel`, RE-462).
     pub host_panel: bool,
+    /// Whether its location line runs off the model's two plan axes
+    /// (`is_angled`, RE-593).
+    pub angled: bool,
 }
 
 /// [`WallFacts`] of a wall's graph: the only reader of the graph
@@ -713,7 +722,17 @@ pub fn wall_facts(graph: &crate::native_parameters::ObjectGraph) -> WallFacts {
         top_joined: is_top_joined(graph),
         load_bearing: wall_load_bearing(graph),
         host_panel: is_host_panel(graph),
+        angled: is_angled(graph),
     }
+}
+
+/// Whether the wall's location line runs off both plan axes of the model by more
+/// than a millionth of its length. False where the record gives no such line.
+fn is_angled(graph: &crate::native_parameters::ObjectGraph) -> bool {
+    record_line(graph).is_some_and(|([sx, sy], [ex, ey])| {
+        let (dx, dy) = ((ex - sx).abs(), (ey - sy).abs());
+        dx.min(dy) > 1e-6 * dx.hypot(dy)
+    })
 }
 
 /// Whether Revit's exporter calls the wall load bearing, which is `Wall.StructuralUsage`
@@ -772,6 +791,8 @@ pub struct WallReads {
     /// The walls read with their type ids whose record holds a
     /// `HostPanelInfo` (RE-462).
     host_panels: BTreeSet<u64>,
+    /// The walls read with their type ids that run at an angle (RE-593).
+    angled: BTreeSet<u64>,
     top_joined: BTreeMap<u64, bool>,
     top_joins_read: BTreeSet<u64>,
     functions: BTreeMap<u64, i64>,
@@ -844,6 +865,7 @@ impl WallReads {
         };
         let mut type_ids: BTreeMap<u64, u64> = BTreeMap::new();
         let mut host_panels: BTreeSet<u64> = BTreeSet::new();
+        let mut angled: BTreeSet<u64> = BTreeSet::new();
         let mut top_joined: BTreeMap<u64, bool> = BTreeMap::new();
         let mut bearing: BTreeMap<u64, bool> = BTreeMap::new();
         extract_graphs(rf, &options, |record| {
@@ -860,6 +882,9 @@ impl WallReads {
                     && matches!(record.class_name.as_deref(), Some("SWall" | "ArcWall"))
                 {
                     host_panels.insert(id);
+                }
+                if facts.angled {
+                    angled.insert(id);
                 }
             }
             if joins.contains(&id)
@@ -879,6 +904,7 @@ impl WallReads {
         self.type_ids.extend(type_ids);
         self.type_ids_read.extend(types);
         self.host_panels.extend(host_panels);
+        self.angled.extend(angled);
         self.top_joined.extend(top_joined);
         self.top_joins_read.extend(joins);
         self.bearing.extend(bearing);
@@ -926,6 +952,18 @@ impl WallReads {
     ) -> anyhow::Result<BTreeSet<u64>> {
         self.read(rf, walls, &BTreeSet::new())?;
         Ok(walls.intersection(&self.host_panels).copied().collect())
+    }
+
+    /// Each of `walls` whose location line runs at an angle to the model's plan
+    /// axes (`is_angled`, RE-593), reading only the walls not read already: the
+    /// same read [`Self::type_ids`] makes.
+    pub fn angled(
+        &mut self,
+        rf: &mut RevitFile,
+        walls: &BTreeSet<u64>,
+    ) -> anyhow::Result<BTreeSet<u64>> {
+        self.read(rf, walls, &BTreeSet::new())?;
+        Ok(walls.intersection(&self.angled).copied().collect())
     }
 
     /// [`wall_top_joins`], reading only the walls not read already.

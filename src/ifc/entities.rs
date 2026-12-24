@@ -398,7 +398,8 @@ pub enum IfcEntity {
     DoorOperations { operations: Vec<(usize, String)> },
     /// An `IfcGroup` of building elements (indices into `IfcModel::entities`) and the
     /// `IfcRelAssignsToGroup` that holds them: the bars of a set of reinforcement, or of an
-    /// area reinforcement (RE-543).
+    /// area reinforcement (RE-543), or what a model group holds (RE-599). Such a group can hold
+    /// openings, and other groups that come before it.
     Group {
         /// The ElementId of the Revit element it stands for, whose GlobalId it has.
         id: u32,

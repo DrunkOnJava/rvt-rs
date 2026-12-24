@@ -17,7 +17,7 @@ use super::IfcModel;
 use super::body_geometry::{Placement, Ring, between_surfaces_mesh, extrusion_rings};
 use super::entities::{BrepTriangle, IfcEntity, ProfileDef, Property, PropertyValue, SolidShape};
 use super::export_content::WALL_LAYER_JOIN_BODY_SOURCE;
-use super::mesh_wall_quantities::{Triangle, one_piece_volume, oriented};
+use super::mesh_wall_quantities::{Triangle, one_piece_volume, oriented, with_shared_corners};
 use super::saved_meshes::SAVED_MESH_BODY_SOURCE;
 use crate::native_saved_mesh::Primitive;
 use crate::vector_math::{cross, dot, sub};
@@ -111,6 +111,7 @@ pub(super) fn read(model: &IfcModel, index: usize, primitives: &[Primitive]) -> 
     for primitive in primitives {
         triangles.extend(oriented(primitive)?);
     }
+    let triangles = with_shared_corners(triangles);
     let corners = || triangles.iter().flat_map(|&(a, b, c)| [a, b, c]);
     let (low, high) = corners().fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), p| {
         (low.min(p[2]), high.max(p[2]))
