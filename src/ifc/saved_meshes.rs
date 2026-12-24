@@ -1159,6 +1159,9 @@ fn attach_impl(
     let mut wall_layers: Vec<(usize, SolidShape)> = Vec::new();
     // RE-522: the walls that give way to a column, which are cut there once this is done.
     let wall_columns = rf.wall_columns().unwrap_or_default();
+    // RE-606: each straight wall's location line, and how far along it its mesh goes.
+    let wall_lines = wall_axes::lines(model);
+    let mut wall_ends: BTreeMap<usize, [[f64; 2]; 2]> = BTreeMap::new();
     // RE-593: where each wall stands, to see which of a wall's ends stop at another one.
     let wall_places = super::wall_columns::wall_places(model);
     // RE-584: every opening written in a wall, to see that its mesh has them already.
@@ -1296,6 +1299,10 @@ fn attach_impl(
                 if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
                     wall_quantities.push((*index, found, layers));
                 }
+                let ends = wall_lines
+                    .get(index)
+                    .and_then(|line| wall_axes::saved_ends(*line, primitives));
+                wall_ends.extend(ends.map(|ends| (*index, ends)));
                 let layered = layers.is_some_and(|count| count > 1);
                 // Such a wall has no corner to lose. It stands where its mesh does, or is that
                 // mesh, as a wall of a single layer is (RE-593).
@@ -1811,13 +1818,7 @@ fn attach_impl(
     mesh_wall_ends::stand(model, &wall_stands);
     mesh_wall_tops::stand(model, wall_tops);
     mesh_wall_layers::stand(model, wall_layers);
-    // RE-606: after everything above, since it's the wall's last body that has to be as long.
-    let as_long: BTreeSet<usize> = wall_quantities
-        .iter()
-        .filter(|(index, quantities, _)| confirmed_plan(model, *index, quantities).is_some())
-        .map(|(index, ..)| *index)
-        .collect();
-    wall_axes::confirm(model, &as_long);
+    wall_axes::set_saved_ends(model, &wall_ends);
     mesh_wall_arcs::stand(model, wall_arcs);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);

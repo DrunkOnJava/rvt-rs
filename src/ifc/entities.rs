@@ -435,8 +435,8 @@ pub struct WallLine {
     pub cut_back_feet: Option<[[f64; 2]; 2]>,
     /// Whether the wall has several layers, some of which may go on past its line.
     pub layered: bool,
-    /// Whether its body is as long as the shape Revit saved for it.
-    pub body_confirmed: bool,
+    /// How far along the line the shape goes that Revit saved for the wall.
+    pub saved_feet: Option<[[f64; 2]; 2]>,
 }
 
 /// One line of an [`IfcEntity::Grid`], written as an `IfcGridAxis`.
