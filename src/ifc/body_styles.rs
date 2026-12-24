@@ -1,7 +1,7 @@
 //! What each item of an element's body looks like in the IFC file (RE-589).
 //!
 //! Revit's export gives every item of a body an `IfcStyledItem` with the surface style of its
-//! material: on five of its exports that's so on 24,394 of the 25,339 bodies whose element has
+//! material: on five of its exports that's so on 96 per cent of the bodies whose element has
 //! one. rvt-rs hung the styles on the materials alone (`IfcMaterialDefinitionRepresentation`),
 //! which IFC4 allows too. But that says nothing of a body's parts, and a viewer made with files
 //! of the other form may not look for it.
@@ -220,10 +220,9 @@ fn materials(model: &IfcModel) -> Vec<(usize, BTreeSet<Option<usize>>)> {
 /// BIM4LCA office's doors, and a television's black on its screen. Where none of the element's
 /// materials is on a face, a single one is on all of them.
 ///
-/// With it the styles are Revit's on 21,603 of the 21,654 bodies drawn from a saved mesh on five
-/// projects (RE-589). An element whose
-/// materials aren't known, or are the unnamed one alone, keeps what its faces name. That's right
-/// on all 384 bodies of the first kind. So does a roof: a membrane is on a face of it but has no
+/// With it the styles are Revit's on over 99 per cent of the bodies drawn from a saved mesh on
+/// five projects (RE-589). An element whose materials aren't known, or are the unnamed one alone,
+/// keeps what its faces name. That's right on all 384 bodies of the first kind. So does a roof: a membrane is on a face of it but has no
 /// thickness, and isn't among its materials for that.
 pub(super) fn settle(model: &mut IfcModel) {
     let own: HashMap<usize, BTreeSet<Option<usize>>> = materials(model).into_iter().collect();
