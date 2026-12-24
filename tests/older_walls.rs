@@ -9,7 +9,7 @@
 use rvt::RevitFile;
 use rvt::ifc::element_meshes::{ElementBody, ElementMesh, for_each_element_mesh};
 use rvt::ifc::{ExportOptions, run_export};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// A wall's lowest and highest corner, feet, and its volume, cubic feet.
@@ -114,7 +114,20 @@ fn measures(mesh: &ElementMesh<'_>) -> Measures {
                     + a[1] * (b[2] * c[0] - b[0] * c[2])
                     + a[2] * (b[0] * c[1] - b[1] * c[0])
             };
-            let volume = corners.chunks_exact(3).map(six).sum::<f64>().abs() / 6.0;
+            // A body of faces has each of them from both sides, first as it was made.
+            let mut seen = BTreeSet::new();
+            let volume = corners
+                .chunks_exact(3)
+                .filter(|triangle| {
+                    let mut face =
+                        [triangle[0], triangle[1], triangle[2]].map(|p| p.map(f64::to_bits));
+                    face.sort_unstable();
+                    seen.insert(face)
+                })
+                .map(six)
+                .sum::<f64>()
+                .abs()
+                / 6.0;
             (corners, volume)
         }
         // The unit cube.
