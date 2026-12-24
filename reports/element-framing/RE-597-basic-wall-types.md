@@ -1,7 +1,7 @@
 # RE-597: Revit's exporters don't agree on the kind of a basic wall's type
 
 **Date:** 2026-12-24
-**Issues:** #408 (what Revit's export has that rvt-rs's doesn't)
+**Issues:** #408 (held-out files, which showed it)
 **Files:** Revit's IFC4 exports of the BIM4LCA office and housing (CC BY-SA 4.0), Core Interior (MIT), puzzbobb's Revit 2025 models, `corpus/original-walls-2019` (Apache-2.0) and BIM-Speed's Vitoria (CC BY 4.0); local only, Autodesk's samples and Snowdon Towers; and, held out and read as counts only, the files of `research/holdout-models.tsv`
 **Status:** Negative. rvt-rs keeps writing `NOTDEFINED`
 
