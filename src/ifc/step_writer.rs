@@ -1269,17 +1269,30 @@ impl StepWriter<'_> {
 
     /// A wall's `Axis` representation, written as Revit's IFC4 export
     /// writes it: an `IfcIndexedPolyCurve` of an `IfcCartesianPointList3D`
-    /// in the `Axis` subcontext, `Curve3D`, between the two `ends`, which are in
-    /// the wall's own coordinates, feet ([`super::wall_axes`]).
-    fn emit_wall_axis(&mut self, ends: &[[f64; 3]; 2], axis_ctx: usize) -> usize {
-        let points = self.id();
-        let [a, b] = ends.map(|end| {
-            let [x, y, z] = end.map(|v| v * 0.3048);
-            format!("({x:.6},{y:.6},{z:.6})")
-        });
-        self.emit_entity(points, format!("IFCCARTESIANPOINTLIST3D(({a},{b}))"));
+    /// in the `Axis` subcontext, `Curve3D`, through `points`, which are in the
+    /// wall's own coordinates, feet: two for a line and three for an arc
+    /// ([`super::wall_axes`]).
+    fn emit_wall_axis(&mut self, points: &[[f64; 3]], axis_ctx: usize) -> usize {
+        let list = points
+            .iter()
+            .map(|point| {
+                let [x, y, z] = point.map(|v| v * 0.3048);
+                format!("({x:.6},{y:.6},{z:.6})")
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        let list_id = self.id();
+        self.emit_entity(list_id, format!("IFCCARTESIANPOINTLIST3D(({list}))"));
+        let segments = if points.len() == 3 {
+            "(IFCARCINDEX((1,2,3)))"
+        } else {
+            "$"
+        };
         let curve = self.id();
-        self.emit_entity(curve, format!("IFCINDEXEDPOLYCURVE(#{points},$,.F.)"));
+        self.emit_entity(
+            curve,
+            format!("IFCINDEXEDPOLYCURVE(#{list_id},{segments},.F.)"),
+        );
         let rep = self.id();
         self.emit_entity(
             rep,
@@ -2726,7 +2739,7 @@ impl StepWriter<'_> {
 
         // Revit's `Axis` subcontext, which a wall's `Axis` curve is in; written
         // only where a wall has one.
-        let wall_axes = super::wall_axes::local_ends(model);
+        let wall_axes = super::wall_axes::local_points(model);
         let axis_ctx = (!wall_axes.is_empty()).then(|| self.id());
         if let Some(axis_ctx) = axis_ctx {
             self.emit_entity(
@@ -3637,7 +3650,7 @@ impl StepWriter<'_> {
                 let axis = wall_axes
                     .get(&entity_idx)
                     .zip(axis_ctx)
-                    .map(|(ends, axis_ctx)| self.emit_wall_axis(ends, axis_ctx));
+                    .map(|(points, axis_ctx)| self.emit_wall_axis(points, axis_ctx));
                 let more_reps: String = [footprint, axis]
                     .into_iter()
                     .flatten()

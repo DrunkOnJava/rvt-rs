@@ -1159,8 +1159,8 @@ fn attach_impl(
     let mut wall_layers: Vec<(usize, SolidShape)> = Vec::new();
     // RE-522: the walls that give way to a column, which are cut there once this is done.
     let wall_columns = rf.wall_columns().unwrap_or_default();
-    // RE-606: each straight wall's location line, and how far along it its mesh goes.
-    let wall_lines = wall_axes::lines(model);
+    // RE-606: each wall's location line, and how far along it its mesh goes.
+    let wall_courses = wall_axes::courses(model);
     let mut wall_reaches: BTreeMap<usize, [f64; 2]> = BTreeMap::new();
     // RE-593: where each wall stands, to see which of a wall's ends stop at another one.
     let wall_places = super::wall_columns::wall_places(model);
@@ -1299,9 +1299,9 @@ fn attach_impl(
                 if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
                     wall_quantities.push((*index, found, layers));
                 }
-                let reach = wall_lines
+                let reach = wall_courses
                     .get(index)
-                    .and_then(|line| wall_axes::reach(*line, primitives));
+                    .and_then(|course| course.reach(primitives));
                 wall_reaches.extend(reach.map(|reach| (*index, reach)));
                 let layered = layers.is_some_and(|count| count > 1);
                 // Such a wall has no corner to lose. It stands where its mesh does, or is that

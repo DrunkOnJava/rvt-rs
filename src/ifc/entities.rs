@@ -422,7 +422,7 @@ pub enum IfcEntity {
     WallAxes { lines: Vec<WallLine> },
 }
 
-/// A straight wall's location line, in plan, and from where to where along it the wall goes.
+/// A wall's location line, in plan, and from where to where along it the wall goes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct WallLine {
@@ -430,6 +430,8 @@ pub struct WallLine {
     pub element: usize,
     /// The line's two ends as drawn, model feet.
     pub line_feet: [[f64; 2]; 2],
+    /// Its middle, where it's an arc.
+    pub middle_feet: Option<[f64; 2]>,
     /// From where to where along the line the shape goes that Revit saved for the wall, feet from
     /// its start. `None` where there's no such shape, or it isn't read whole.
     pub reach_feet: Option<[f64; 2]>,
