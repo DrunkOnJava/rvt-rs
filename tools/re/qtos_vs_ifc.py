@@ -20,7 +20,9 @@ had "Export base quantities" off (RE-242), and the quantities rvt-rs writes
 are counted apart, not as values Revit does not write: `rvt-ifc
 --no-base-quantities` leaves them out. A quantity Revit's export writes that
 is known to be wrong (RE-235 §5, `REVIT_DEFECTS`) is left out of rvt-rs's
-export and counted apart here, not as missing. So is a wall's missing
+export and counted apart here, not as missing. A quantity its export writes
+twice with two values (RE-596) is compared with the second, and counted apart
+where that differs. So is a wall's missing
 `Length` where the two lengths Revit's export may write differ: the length of
 the wall's curve, which rvt-rs's export diagnostics list
 (`decoded.wall_curve_lengths_feet`, not in its IFC file), and that of the
@@ -174,8 +176,33 @@ def confirmed_walls(path):
 
 
 def wall_types(path):
-    """Wall key -> its `ObjectType`, its type as the export names it."""
-    return {key_of(wall): wall.ObjectType for wall in open_ifc(path).by_type("IfcWall") if key_of(wall) and wall.ObjectType}
+    """Wall key -> the name of its type, from its `ObjectType`, `<family>:<type>`. Revit writes the
+    family's name in its own language, so it's left out."""
+    return {
+        key_of(wall): wall.ObjectType.partition(":")[2] or wall.ObjectType
+        for wall in open_ifc(path).by_type("IfcWall")
+        if key_of(wall) and wall.ObjectType
+    }
+
+
+def written_twice(path):
+    """The (object key, set, quantity) that a set of the export holds more than once, with values more
+    than 1e-5 apart, as Revit 2020's and 2021's own exporters write a wall's net side area and volume
+    (RE-596)."""
+    out = set()
+    for rel in open_ifc(path).by_type("IfcRelDefinesByProperties"):
+        definition = rel.RelatingPropertyDefinition
+        if not definition.is_a("IfcElementQuantity"):
+            continue
+        held = collections.defaultdict(list)
+        for q in definition.Quantities or ():
+            if q.is_a() in KINDS:
+                held[q.Name].append(getattr(q, KINDS[q.is_a()][0]) or 0.0)
+        names = [name for name, v in held.items() if max(v) - min(v) > 1e-5 * max(map(abs, v))]
+        if names:
+            keys = [key for key in map(property_key_of, rel.RelatedObjects) if key]
+            out.update((key, definition.Name, name) for key in keys for name in names)
+    return out
 
 
 def axis_lengths(path):
@@ -394,6 +421,8 @@ def main(argv):
     # In a file whose length unit is the foot, a perimeter in feet is right.
     feet_file = abs(their_length_scale - FOOT_METRES) <= 1e-9
     our_types, their_types = wall_types(args[0]), wall_types(args[1])
+    their_doubles = written_twice(args[1])
+    doubles = collections.Counter()
     # A key that more than one object of Revit's export holds keeps one
     # object's quantities only. A wall it splits at its storeys keeps its
     # ElementId as each piece's Tag, and a piece's Height, areas and volumes are
@@ -458,9 +487,12 @@ def main(argv):
                     continue
                 if (qset, name) == WALL_WIDTH:
                     unconfirmed_types += 1
+        mine = ours.get((key, qset, name))
+        if mine is not None and (key, qset, name) in their_doubles and not same(mine, value):
+            doubles[(qset, name)] += 1
+            continue
         row = rows[(qset, name)]
         row[0] += 1
-        mine = ours.get((key, qset, name))
         if mine is None:
             row[3] += 1
             missing_classes[(qset, name)][their_entities.get(key, "-")] += 1
@@ -511,6 +543,8 @@ def main(argv):
             print(f"  {qset}.{name}: {n}")
     for (qset, name), n in sorted(defects.items()):
         print(f"Revit values known to be wrong, left out (RE-235 §5): {qset}.{name} {n}")
+    for (qset, name), n in sorted(doubles.items()):
+        print(f"quantities Revit's export writes twice with two values, counted apart (RE-596): {qset}.{name} {n}")
     if unwritten_openings:
         print(
             "Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host,"
