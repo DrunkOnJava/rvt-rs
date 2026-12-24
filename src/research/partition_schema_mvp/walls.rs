@@ -1338,7 +1338,9 @@ pub(super) fn attach_wall_layers(
         // writes them no areas. Here they keep their record boxes, so the
         // areas and volumes would be the boxes', and on all 203 of their old
         // saves the box's volume differs from the later body's.
-        if !narrow && wall.id.is_some_and(|id| whole.contains(&u64::from(id))) {
+        if (!narrow || std::env::var_os("RVT_TRY_WHOLE").is_some())
+            && wall.id.is_some_and(|id| whole.contains(&u64::from(id)))
+        {
             wall.fields
                 .push((WALL_WHOLE_FIELD.into(), InstanceField::Bool(true)));
         }
@@ -1464,7 +1466,7 @@ pub(super) fn attach_wall_layers(
         let centred = centreline_bodies
             && measured
             && (vertical || taper.is_some())
-            && !(narrow && along_a_model_axis);
+            && !(narrow && along_a_model_axis && std::env::var_os("RVT_TRY_BOX").is_some());
         let float = |value: f64| InstanceField::Float { value, size: 8 };
         // The direction the exterior side is taken from: the line's, or the
         // arc's tangent at its middle (RE-75).
