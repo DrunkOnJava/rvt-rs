@@ -19,7 +19,18 @@ So a mesh closes for a volume if each edge is used as often one way as the other
 
 `probe_2186_flight_crack_checks` tells the cases apart now. In 54 files (33 of them are saves of Autodesk's samples) Revit saved 144,962 bodies:
 
-CENSUSTABLE
+| | bodies |
+|---|---:|
+| closed, no edge shared | 119,830 |
+| closed, some edge shared, a solid behind each face | 4,905 |
+| the same, but too large for that check | 56 |
+| open, with gaps too small to matter (#2186) | 2,938 |
+| open, with larger gaps | 4,594 |
+| the same triangle twice | 8,732 |
+| an edge shared, and gaps | 1,688 |
+| an edge used more often one way than the other | 2,219 |
+
+The second row is what has a volume now. No closed body that shares an edge has a face without a solid behind it here, so that check refuses nothing but the 56 that are too large for it. Copies and uneven edges are nearly all in seven saves of Autodesk's two samples for building services: 8,695 of the 8,732 bodies with a triangle twice, and 2,018 of the 2,219 uneven ones. In the 2024 save of `rme_basic` it's 1,281 and 262 of 5,543 bodies.
 
 24 elements gain a `NetVolume` by this on four of the files, and each is Revit's:
 
@@ -29,20 +40,6 @@ CENSUSTABLE
 | office, concrete | 4 | 1 |
 | office, timber | 5 | 1 |
 | housing, timber | 0 | 1 |
-
-`probe_2186_flight_crack_checks` tells the cases apart now. In 54 files (33 of them are saves of Autodesk's samples) Revit saved 144,962 bodies:
-
-| | bodies |
-|---|---:|
-| closed, no shared edge | 119,830 |
-| closed, some edge shared | 4,961 |
-| open, with gaps too small to matter (#2186) | 2,938 |
-| open, with larger gaps | 4,594 |
-| the same triangle twice | 8,737 |
-| an edge shared, and gaps | 1,683 |
-| an edge used more often one way than the other | 2,219 |
-
-The second row is what has a volume now. The last three have none, and two of them hardly occur in the 35 models: 8,695 of the bodies with a triangle twice, and 2,018 of the uneven ones, are in seven saves of Autodesk's two samples for building services. In the 2024 one of them it's 1,281 and 262 of 5,543 bodies. So both checks have work to do.
 
 What else is read off a mesh, such as a panel's width or a mullion's surface, is read as before, only where no edge is shared.
 
