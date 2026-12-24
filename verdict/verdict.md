@@ -1,0 +1,5 @@
+### Verdict
+
+- No base side: nothing to compare.
+- Validation (IfcOpenShell and the EXPRESS rules) at head: both read on 0 of 67 exports; 67 not validated (the families, which are not validated, a run without the `schema` step, or no export): core-interior, einhoven, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, nordic-housing-concrete-as-built, nordic-housing-concrete-permit, nordic-housing-terrain-concrete, nordic-housing-terrain-timber, nordic-housing-timber-as-built, nordic-housing-timber-permit, nordic-office-as-built, nordic-office-permit, nordic-office-terrain-concrete, nordic-office-terrain-timber, nordic-office-timber-as-built, nordic-office-timber-permit, r2025-00_Blank, r2025-01_Walls, r2025-02_1Slope, r2025-02_1Slope_Rafter2PlumbCut, r2025-02_1Slope_Rafter2SquareCut, r2025-02_1Slope_Rafter2SquareCut_Overhang, r2025-03_2Slope_Rafter2SquareCut, r2025-04_Gable, and 27 more
+
