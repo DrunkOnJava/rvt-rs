@@ -62,7 +62,20 @@ impl SavedShape {
     fn exact_area(&self) -> Option<f64> {
         self.gross_area.filter(|_| self.flat)
     }
+
+    /// Give the slab quantities `set` its volume, where they have none: the shape of a floor with
+    /// a slit in it isn't closed, so its body gave none.
+    fn add_volume(&self, set: &mut PropertySet) {
+        if self.flat && set.properties.iter().all(|p| p.name != "NetVolume") {
+            set.properties.push(Property {
+                name: "NetVolume".into(),
+                value: PropertyValue::VolumeCubicFeet(self.volume),
+            });
+        }
+    }
 }
+
+const SLAB_QUANTITIES: &str = "Qto_SlabBaseQuantities";
 
 /// The saved mesh `primitives` of the floor or ceiling `entity`, measured. None where the mesh
 /// isn't closed, or open by more than slits without an area.
@@ -239,7 +252,7 @@ pub(super) fn take_quantities(model: &mut IfcModel, found: &BTreeMap<usize, Save
         };
         if !matches!(
             set.name.as_str(),
-            "Qto_SlabBaseQuantities" | "Qto_CoveringBaseQuantities"
+            SLAB_QUANTITIES | "Qto_CoveringBaseQuantities"
         ) {
             continue;
         }
@@ -257,54 +270,59 @@ pub(super) fn take_quantities(model: &mut IfcModel, found: &BTreeMap<usize, Save
             };
             value.map(|value| property.value = value).is_some()
         });
+        if set.name == SLAB_QUANTITIES {
+            shape.add_volume(set);
+        }
     }
 }
 
 /// Give each floor of `found`, an index into the entities and its saved shape, that shape's
-/// area, and its volume as the `GrossVolume` where it has a `Depth`: the floor is level and of
-/// one layer then. They're floors whose sketch isn't read, which have neither yet.
+/// area and volume. It has its volume as the `GrossVolume`, too, where it has a `Depth`: it's
+/// level and of one layer then. They're floors whose sketch isn't read, which have no area yet.
 pub(super) fn add_areas(model: &mut IfcModel, found: &[(usize, SavedShape)]) {
-    const SET: &str = "Qto_SlabBaseQuantities";
-    let mut found: BTreeMap<usize, (f64, &SavedShape)> = found
+    let mut found: BTreeMap<usize, &SavedShape> = found
         .iter()
-        .filter_map(|(index, shape)| Some((*index, (shape.exact_area()?, shape))))
+        .filter(|(_, shape)| shape.flat)
+        .map(|(index, shape)| (*index, shape))
         .collect();
-    let area = |area: f64| Property {
-        name: "GrossArea".into(),
-        value: PropertyValue::AreaSquareFeet(area),
-    };
     for entity in &mut model.entities {
-        let IfcEntity::ElementPropertySet { element, set } = entity else {
-            continue;
-        };
-        if set.name != SET {
-            continue;
-        }
-        let Some((gross, shape)) = found.remove(element) else {
-            continue;
-        };
-        set.properties.insert(0, area(gross));
-        let depth = set.properties.iter().position(|p| p.name == "Depth");
-        if let Some(depth) = depth.filter(|_| shape.thickness.is_some()) {
-            set.properties.insert(
-                depth + 1,
-                Property {
-                    name: "GrossVolume".into(),
-                    value: PropertyValue::VolumeCubicFeet(shape.volume),
-                },
-            );
+        if let IfcEntity::ElementPropertySet { element, set } = entity {
+            if set.name == SLAB_QUANTITIES {
+                if let Some(shape) = found.remove(element) {
+                    add_area(set, shape);
+                }
+            }
         }
     }
-    let new = found
-        .into_iter()
-        .map(|(element, (gross, _))| IfcEntity::ElementPropertySet {
-            element,
-            set: PropertySet {
-                name: SET.into(),
-                properties: vec![area(gross)],
-            },
-        });
-    model.entities.extend(new);
+    for (element, shape) in found {
+        let mut set = PropertySet {
+            name: SLAB_QUANTITIES.into(),
+            properties: Vec::new(),
+        };
+        add_area(&mut set, shape);
+        model
+            .entities
+            .push(IfcEntity::ElementPropertySet { element, set });
+    }
+}
+
+fn add_area(set: &mut PropertySet, shape: &SavedShape) {
+    if let Some(area) = shape.exact_area() {
+        let gross = Property {
+            name: "GrossArea".into(),
+            value: PropertyValue::AreaSquareFeet(area),
+        };
+        set.properties.insert(0, gross);
+        let depth = set.properties.iter().position(|p| p.name == "Depth");
+        if let Some(depth) = depth.filter(|_| shape.thickness.is_some()) {
+            let gross = Property {
+                name: "GrossVolume".into(),
+                value: PropertyValue::VolumeCubicFeet(shape.volume),
+            };
+            set.properties.insert(depth + 1, gross);
+        }
+    }
+    shape.add_volume(set);
 }
 
 /// The least and the greatest of `values`.
