@@ -764,17 +764,23 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
     }
     // RE-597: Revit's exporter writes `STANDARD` on the type of a basic wall whose kind nothing
     // sets (revit-ifc's `WallExporter`, CLEANROOM.md source 5), and leaves its walls `NOTDEFINED`.
-    // A wall made on a face and an in-place family aren't basic walls to it. Neither has layers
-    // here, which is what tells them apart.
+    // To it a wall made by picking a face (`FaceWall`) isn't a wall, nor is an in-place family. A
+    // stacked or curtain wall is of another kind, and has no `IfcWallType` here.
     for group in &mut groups {
-        let layered = |index: &usize| {
-            element_id_of(*index)
-                .and_then(|id| model.element_layers.get(&id))
-                .is_some_and(|layers| !layers.stacked)
+        let basic = |index: &usize| match &model.entities[*index] {
+            IfcEntity::BuildingElement {
+                property_set: Some(set),
+                ..
+            } => set.properties.iter().any(|property| {
+                property.name == "RevitClass"
+                    && matches!(&property.value, PropertyValue::Text(class)
+                        if class == "SWall" || class == "ArcWall")
+            }),
+            _ => false,
         };
         if group.entity == "IFCWALLTYPE"
             && group.tail == ".NOTDEFINED."
-            && group.elements.iter().any(layered)
+            && group.elements.iter().any(basic)
         {
             group.tail = ".STANDARD.".into();
             group.predefined = "STANDARD".into();

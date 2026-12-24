@@ -26,7 +26,7 @@ Revit 2019's own exports of the first two projects have `NOTDEFINED`. They were 
 
 ## 2. What rvt-rs does
 
-A type whose walls rvt-rs knows the layers of is `STANDARD` where nothing sets another kind. A wall made on a face or as an in-place family has no layers there.
+The type of a wall that the file has as an `SWall` or `ArcWall` is `STANDARD` where nothing sets another kind. A stacked wall is an `SWall` too, but rvt-rs gives it no type object, since it doesn't read a family for it.
 
 TYPEMEASURE
 
