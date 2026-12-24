@@ -376,15 +376,7 @@ pub(super) fn attach_beam_axes(
         // in Revit's export whether or not a solid along it is drawn (291 of 291
         // beams with a line in the BIM4LCA office and housing), so a line that
         // lies inside the record box is kept for them apart from the body's.
-        let inside = bbox.is_some_and(|bbox| {
-            [start, end].iter().all(|p| {
-                (0..3).all(|axis| {
-                    p[axis] >= bbox[axis] - pba::END_TOLERANCE_FEET
-                        && p[axis] <= bbox[axis + 3] + pba::END_TOLERANCE_FEET
-                })
-            })
-        });
-        if inside {
+        if in_record_box(element, [start, end]) {
             for (names, point) in [(BEAM_LINE_START_FIELDS, start), (BEAM_LINE_END_FIELDS, end)] {
                 for (name, value) in names.iter().zip(point) {
                     element
@@ -414,6 +406,16 @@ pub(super) fn attach_beam_axes(
             }
         }
     }
+}
+
+/// Whether `points` lie in the record box of `element`, to the tolerance of a beam's ends.
+fn in_record_box(element: &DecodedElement, points: [[f64; 3]; 2]) -> bool {
+    let slack = crate::partition_beam_axes::END_TOLERANCE_FEET;
+    element_record_bbox(element).is_some_and(|bbox| {
+        points.iter().all(|p| {
+            (0..3).all(|axis| p[axis] >= bbox[axis] - slack && p[axis] <= bbox[axis + 3] + slack)
+        })
+    })
 }
 
 /// The start and end of a beam's location line, model feet.
@@ -450,13 +452,18 @@ fn driver_line(graph: &crate::native_parameters::ObjectGraph) -> Option<LineEnds
 }
 
 /// Give each structural-framing element that has no location line from [`attach_beam_axes`] the
-/// one in `named`, the lines their own records name, for its properties alone (RE-590). A beam
-/// that a column cuts has none from there, since its box isn't the record's any more. Nor has
-/// one with a very long record, whose line comes too far on for the scan.
+/// one in `named`, the lines their own records name, for its properties alone (RE-590). One with
+/// a very long record has none from there, since the line comes too far on for the scan. Its line
+/// has to lie in its record box, too. Nor has a beam that a column cuts: its box isn't the
+/// record's any more, so there's none to hold its line to.
 pub(super) fn attach_named_beam_lines(
+    revit_version: u32,
     products: &mut [DecodedElement],
     named: &BTreeMap<u64, Option<LineEnds>>,
 ) {
+    if !crate::partition_beam_axes::beam_axis_read_on(revit_version) {
+        return;
+    }
     for element in products
         .iter_mut()
         .filter(|element| element.class == "StructuralFraming")
@@ -468,6 +475,9 @@ pub(super) fn attach_named_beam_lines(
         let Some((start, end)) = id.and_then(|id| named.get(&id).copied().flatten()) else {
             continue;
         };
+        if !beam_column_cut(element) && !in_record_box(element, [start, end]) {
+            continue;
+        }
         for (names, point) in [(BEAM_LINE_START_FIELDS, start), (BEAM_LINE_END_FIELDS, end)] {
             for (name, value) in names.iter().zip(point) {
                 let value = InstanceField::Float { value, size: 8 };
@@ -553,7 +563,8 @@ pub(super) fn attach_beam_rotations(
         Ok(())
     });
     if read.is_err() {
-        return lines;
+        // Copies may be unread, so no line is known to agree.
+        return BTreeMap::new();
     }
     for element in products
         .iter_mut()

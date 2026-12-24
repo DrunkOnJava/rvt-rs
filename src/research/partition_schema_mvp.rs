@@ -296,7 +296,7 @@ pub fn recover_partition_schema_mvp(
         if crate::partition_beam_axes::beam_axis_read_on(revit_version) {
             let lines = attach_beam_rotations(rf, revit_version, &mut out.products);
             attach_beam_axes(rf, revit_version, &mut out.products);
-            attach_named_beam_lines(&mut out.products, &lines);
+            attach_named_beam_lines(revit_version, &mut out.products, &lines);
         }
         // --- A steel beam's I section from its type (RE-103, RE-365) ---
         attach_beam_sections(rf, revit_version, &mut out.products);
@@ -708,7 +708,7 @@ pub fn recover_partition_schema_mvp(
     rf.report_recovery_section(18, RECOVERY_SECTIONS);
     // --- Beams along their location lines (RE-49, RE-328) ---
     attach_beam_axes(rf, revit_version, &mut out.products);
-    attach_named_beam_lines(&mut out.products, &lines);
+    attach_named_beam_lines(revit_version, &mut out.products, &lines);
     rf.report_recovery_section(19, RECOVERY_SECTIONS);
     // --- Pipes as cylinders along their ends (RE-131) ---
     attach_pipe_axes(rf, revit_version, &mut out.products);
