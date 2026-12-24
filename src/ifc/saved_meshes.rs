@@ -1883,6 +1883,7 @@ fn attach_impl(
     mesh_wall_layers::stand(model, wall_layers);
     wall_axes::set_reaches(model, &wall_reaches);
     mesh_wall_arcs::stand(model, wall_arcs);
+    measure_along_axes(model, &wall_quantities);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
@@ -3113,8 +3114,8 @@ fn outline_rectangle(outline: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
 /// (RE-520), so that its quantities are those it would have as the box.
 ///
 /// A wall of one layer that has the areas has a `GrossFootprintArea` too, its plan's area, and
-/// one with a sloped top and a mitred end has none of them (RE-569). A layered wall's depends on
-/// the kind of export: Revit's Reference View writes none.
+/// one with a sloped top and a mitred end has none of them (RE-569). [`measure_along_axes`] gives a
+/// layered wall its own.
 ///
 /// A wall of one layer that has a `Height` or that footprint has a `Length` too: how long its plan
 /// is along its line (RE-601). Revit writes the length of the line cut back at the wall's joins, and
@@ -3243,6 +3244,68 @@ fn add_wall_quantities(
             add("GrossSideArea", PropertyValue::AreaSquareFeet(gross));
             if let Some(width) = width {
                 add("GrossVolume", PropertyValue::VolumeCubicFeet(width * gross));
+            }
+        }
+    }
+}
+
+/// Give each wall of `found` that has a `Height`, and whose saved shape is a block, the length of
+/// its `Axis` as its `Length` and the area of its plan as its `GrossFootprintArea` (RE-621).
+///
+/// That's what Revit's export writes wherever it draws a wall as one solid: its line cut back at
+/// its joins. Its Reference View draws a wall of several layers one layer at a time and then has
+/// the whole line's length there, which isn't how long the wall is. So a layered wall keeps no
+/// other `Length` than its `Axis`'s.
+fn measure_along_axes(model: &mut IfcModel, found: &[(usize, WallMeshQuantities, Option<usize>)]) {
+    let found: BTreeMap<usize, (&WallMeshQuantities, bool)> = found
+        .iter()
+        .map(|(index, mesh, layers)| (*index, (mesh, layers.is_some_and(|layers| layers > 1))))
+        .collect();
+    let axes = wall_axes::straight_lengths(model, |index| found.contains_key(&index));
+    for entity in &mut model.entities {
+        let IfcEntity::ElementPropertySet { element, set } = entity else {
+            continue;
+        };
+        if set.name != "Qto_WallBaseQuantities" {
+            continue;
+        }
+        let (Some(&length), Some(&(mesh, layered))) = (axes.get(element), found.get(element))
+        else {
+            continue;
+        };
+        let feet = |name: &str| {
+            set.properties
+                .iter()
+                .find_map(|property| match property.value {
+                    PropertyValue::PositiveLengthFeet(feet) if property.name == name => Some(feet),
+                    _ => None,
+                })
+        };
+        let strip = feet("Width")
+            .filter(|width| {
+                let apart = (length * width - mesh.plan_area).abs();
+                apart <= PLAN_AGREES_FEET * (length + width)
+            })
+            .map(|width| length * width);
+        let plan = strip
+            .or_else(|| mesh.block.then_some(mesh.plan_area))
+            .filter(|_| feet("Height").is_some());
+        let another = feet("Length").is_some_and(|held| (held - length).abs() > PLAN_AGREES_FEET);
+        if layered && another {
+            set.properties.retain(|property| property.name != "Length");
+        }
+        let Some(area) = plan else {
+            continue;
+        };
+        for (name, value) in [
+            ("Length", PropertyValue::PositiveLengthFeet(length)),
+            ("GrossFootprintArea", PropertyValue::AreaSquareFeet(area)),
+        ] {
+            if !has_property(set, name) {
+                set.properties.push(Property {
+                    name: name.into(),
+                    value,
+                });
             }
         }
     }

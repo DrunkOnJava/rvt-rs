@@ -219,6 +219,21 @@ pub(super) fn local_points(model: &IfcModel) -> HashMap<usize, Vec<[f64; 3]>> {
         .collect()
 }
 
+/// How long the `Axis` is of each wall that's `wanted`, feet, by the wall's index, where it's
+/// straight.
+pub(super) fn straight_lengths(
+    model: &IfcModel,
+    wanted: impl Fn(usize) -> bool,
+) -> HashMap<usize, f64> {
+    all(model)
+        .filter(|line| wanted(line.element))
+        .filter_map(|line| match points(model, line)?[..] {
+            [[ax, ay, _], [bx, by, _]] => Some((line.element, (bx - ax).hypot(by - ay))),
+            _ => None,
+        })
+        .collect()
+}
+
 fn points(model: &IfcModel, line: &WallLine) -> Option<Vec<[f64; 3]>> {
     let entity = model.entities.get(line.element)?;
     let IfcEntity::BuildingElement {
