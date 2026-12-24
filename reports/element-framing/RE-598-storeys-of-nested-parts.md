@@ -32,7 +32,7 @@ A column can have parts too. Revit's exporter asks it for its Base Level, and rv
 
 An element record lists a column's Base Level and its Top Level, and doesn't say which is which. rvt-rs took the higher one that's at or below the column's base (RE-59). The two columns start 8 m above their Base Level, so they got their Top Level.
 
-Their own record names the Base Level (`m_assocLevelId`). So does every column's and wall's. On the eighteen files the stored Level and the one by height are the same for 5,533 of 5,535 elements, and Revit's for 5,521 of those. The other twelve are columns in Vitoria's model groups, which Revit writes on another storey (#2495). For the two that differ, the stored one is Revit's, so what says that it's the better one is those two columns. A stair's record names none, and it keeps the Level its base gives.
+Their own record names the Base Level (`m_assocLevelId`). So does every column's and wall's. On the eighteen files the stored Level and the one by height are the same for 5,533 of 5,535 elements, and Revit's for 5,521 of those. The other twelve are columns in two of Vitoria's assemblies, which Revit writes on the storey of the assembly (#1444). For the two that differ, the stored one is Revit's, so what says that it's the better one is those two columns. A stair's record names none, and it keeps the Level its base gives.
 
 A column that names three or more Levels had one by its base only on Revit 2027 (RE-469). Now it has its own on every release.
 
