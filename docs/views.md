@@ -39,8 +39,8 @@ parameters that hold text or an integer (a Yes/No is an integer): the
 `ParamValueSetInt` whose parameter id is an element's (positive). Built-in
 parameters and values with units are not read. The sheet's own record isn't
 where the viewports come from: its `m_sheetViewportElemId` or
-`m_sheetViewportElemIds` names the sheet's internal viewport alone, on 31 of
-Autodesk's sample projects from 2015 to 2027.
+`m_sheetViewportElemIds` names the sheet's internal viewport alone, on 31
+saves of six of Autodesk's sample projects, from 2015 to 2027.
 
 A viewport is a `Viewport` record. Every view carries one internally; a
 viewport placed on a sheet also carries `m_ownerDBViewId` (the sheet's view)
@@ -67,9 +67,10 @@ region is off.
 
 **`center` isn't always `Viewport.GetBoxCenter()`.** That one is where the
 middle of the view's `Outline` lands, and the outline takes in the annotation
-that reaches past the crop region. Revit works the outline out from what's
-drawn. It isn't in the file. So the two are the same where annotation reaches
-past the crop region as far on one side as on the other, or not at all.
+that reaches past the crop region. Revit seems to work the outline out from
+what's drawn: none of its values that go past a crop region was found in the
+file. So the two are the same where annotation reaches past the crop region as
+far on one side as on the other, or not at all.
 
 ## Usage
 

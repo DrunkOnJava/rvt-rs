@@ -18,8 +18,8 @@
 //! Revit API is where the middle of the view's `Outline` lands, to rounding,
 //! turned viewports included.
 //!
-//! That outline isn't in the file: Revit works it out from what the view
-//! draws. [`Viewport::center`] is where the middle of the view's crop region
+//! That outline wasn't found in the file: Revit seems to work it out from
+//! what the view draws. [`Viewport::center`] is where the middle of the view's crop region
 //! lands. That's the box centre on six of those 14, and on the one viewport
 //! of a Revit 2024 model that #1117 began with. It isn't where annotation
 //! reaches past the crop region further on one side than on the other: on
@@ -243,8 +243,8 @@ pub struct Sheet {
     /// The viewports placed on the sheet: those that name it as their owner
     /// (`Viewport.m_ownerDBViewId`), in ascending order. The sheet's own
     /// `m_sheetViewportElemId` or `m_sheetViewportElemIds` isn't that list:
-    /// on 31 of Autodesk's sample projects from 2015 to 2027 it's the
-    /// sheet's internal viewport alone.
+    /// on 31 saves of six of Autodesk's sample projects, from 2015 to 2027,
+    /// it's the sheet's internal viewport alone.
     pub viewport_ids: Vec<u64>,
     /// `m_explicitlyPresentRevisionIds`: the revisions the sheet shows
     /// because they were set on it, in stored order (#2289).
