@@ -617,7 +617,7 @@ fn roll_of(rotation: f64, usage: Option<i64>) -> Option<f64> {
 /// [`USAGE_CLASS_REVIT_VERSIONS`] carries [`USAGE_CLASS_RELEASE_FIELD`].
 ///
 /// And every one whose rotation is read has the [`BEAM_ROLL_FIELD`] of [`roll_of`], a beam that
-/// a column cuts too. Returns the curve each record names, none where its copies disagree, for
+/// a column cuts too, but an arc only where the rotation is 0. Returns the curve each record names, none where its copies disagree, for
 /// [`attach_named_beam_lines`] and [`attach_beam_lengths`].
 pub(super) fn attach_beam_rotations(
     rf: &mut RevitFile,
@@ -703,7 +703,9 @@ pub(super) fn attach_beam_rotations(
         let Some(Some(value)) = rotations.get(&id).copied() else {
             continue;
         };
-        if let Some(value) = roll_of(value, usage) {
+        // Two arches of `rst_advanced` store a quarter turn, and Revit's export has 0 there.
+        let arc = matches!(curves.get(&id), Some(Some(curve)) if curve.line.is_none());
+        if let Some(value) = roll_of(value, usage).filter(|_| !arc || value == 0.0) {
             let roll = InstanceField::Float { value, size: 8 };
             element.fields.push((BEAM_ROLL_FIELD.into(), roll));
         }
