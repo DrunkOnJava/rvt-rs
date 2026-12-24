@@ -113,15 +113,14 @@ pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
 /// it, and the box around a thin sub-division up to 16,000 times.
 pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 
-/// The releases a wall takes its quantities from its saved mesh on (RE-388, RE-569) and a
-/// room its body (RE-529): those they are measured on. Of a held-out Revit 2021 project's
-/// rooms 59 more have Revit's body drawn from their outline than from their mesh, and so do
-/// the 2 drawn as their box (#1158).
-const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
+/// The releases a room takes its body from its saved mesh on (RE-529): those it's measured on.
+/// Of a held-out Revit 2021 project's rooms 59 more have Revit's body drawn from their outline
+/// than from their mesh, and so do the 2 drawn as their box (#1158).
+const MESH_ROOM_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
 
-/// The releases a wall takes its shape or its cuts from its saved mesh on (RE-520, RE-584 to
-/// RE-588, RE-593).
-const MESH_WALL_SHAPE_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2027;
+/// The releases a wall takes its shape or its cuts (RE-520, RE-584 to RE-588, RE-593) and its
+/// quantities (RE-388, RE-569, RE-596) from its saved mesh on.
+const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2027;
 
 /// The releases on which a wall that a floor runs into through its whole thickness
 /// and out of its end keeps the body it has (`mesh_wall_ends::cut_through_end`).
@@ -926,7 +925,7 @@ fn attach_impl(
         });
         let not_taken = if wholes.contains(&index) {
             Some("whole_drawn_by_its_parts")
-        } else if room && !MESH_WALL_REVIT_VERSIONS.contains(&release) {
+        } else if room && !MESH_ROOM_REVIT_VERSIONS.contains(&release) {
             Some("room_mesh_not_measured")
         } else if location_feet.is_none() {
             Some("no_location")
@@ -977,7 +976,7 @@ fn attach_impl(
     let release = rf.basic_file_info().map_or(0, |info| info.version);
     let uneven = rf
         .uneven_rooms()
-        .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
+        .filter(|_| MESH_ROOM_REVIT_VERSIONS.contains(&release))
         .unwrap_or_default();
     let mut rooms: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
@@ -1164,7 +1163,7 @@ fn attach_impl(
     let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
     let layer_counts = rf
         .wall_layer_counts()
-        .filter(|_| MESH_WALL_SHAPE_REVIT_VERSIONS.contains(&release))
+        .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
         .unwrap_or_default();
     // Before Revit 2024 a wall is drawn from its record's box, or from its line where it runs
     // at an angle, and its layers all end where it does unless their corner is known. So there's
@@ -1801,8 +1800,6 @@ fn attach_impl(
     add_beam_quantities(model, &mut beams);
     move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
-    // Which walls Revit's export gives which quantities is measured on these releases. On one
-    // held-out project of an earlier one it gives none of them to 151 walls (#1158).
     if MESH_WALL_REVIT_VERSIONS.contains(&release) {
         add_wall_quantities(model, &wall_quantities, &box_heights);
     }
