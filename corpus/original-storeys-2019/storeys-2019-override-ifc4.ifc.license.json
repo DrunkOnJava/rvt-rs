@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-storeys-2019",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-storeys-2019/storeys-2019-override-ifc4.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "6cf26b4eaa6857e85df936f7af5445e707982a90342d9e9fddddccdd8211bd25",
+  "bytes": 32572,
+  "revit_release": "2019",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Revit 2019 IFC4 export by WallanceLee for rvt-rs issue #1984 (RE-220), made from the reopened override RVT in a fresh Revit 2019 process with environment variable Assign2009GUIDToBuildingStoriesOnIFCExport=1, IFCVersion.IFC4 and default options, no FilterViewId, with the Level 1 engineering plan active. Exporter 19.0.0.405, build 20180216_1515(x64), Default UI. It has six IFCBUILDINGSTOREY (Level 1, EXP1984_A_Ground, EXP1984_B_Mezz, EXP1984_C_Terrace, EXP1984_D_Loft, EXP1984_E_Roof), six IFCWALL, one IFCWALLTYPE, and 466 STEP entities. The IFCBUILDINGSTOREY for EXP1984_B_Mezz carries the manually overridden GlobalId 2wfXM31ULHoxk1wyJDb8nL; the other five storey GlobalIds and the project/site/building GlobalIds equal the baseline export. Distributed text is the raw export with CRLF stored as LF, the STEP header Host and Database values replaced by [scrubbed for public distribution], and the IFCPERSON identifier replaced by the public author name WallanceLee; no other entity, attribute, or header value was changed. Raw export SHA-256 0afa28c99c68deb6fd0b0fa961672bbeee1ed5238c43ee2cf2bde81d20e2c498. See README.md for provenance, GlobalIds, entity counts, and limitations. Licensed under Apache-2.0."
+}
