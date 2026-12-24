@@ -1921,6 +1921,12 @@ one project here with any (local export by Revit 2024), all three have Revit's G
 storey and 21 parts. Every element of that file is on Revit's storey now, where 19 weren't
 (`reports/element-framing/RE-600-assemblies.md`, #1444).
 
+**RE-607 (2026-12-24)** puts a project's linked Revit files in its IFC on request, with
+`rvt-ifc --link-dir`, as Revit's export does with linked files "In same project": each link a site
+of its own, where the project places it. It's checked on a host that links one file twice, and on the
+same host with Core Interior as a link: 1,287 of its objects and types have the GlobalIds of Revit's
+export (`reports/element-framing/RE-607-linked-files-in-one-ifc.md`, #2290).
+
 **RE-545 (2026-12-22)** splits a family's type on Revit 2015 to 2023 files as Revit's export
 does: one type object for each symbol that draws its instances, and one for each instance
 with a shape of its own. A Revit 2018 project has 353, as in Revit 2018's own export, where

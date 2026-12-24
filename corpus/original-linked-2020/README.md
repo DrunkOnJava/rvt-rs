@@ -30,11 +30,13 @@ What the files show is in [RE-605](../../reports/element-framing/RE-605-linked-f
 | `host-with-links.ifc` | 22369 | `8b4cd765c1e494981df888fe079bb2f0936764b0d0dc26b0c371ccc3ba9b9aa4` |
 | `host-with-links.linked-A.ifc` | 25881 | `be8f17e2bb08ba7e2e8b03569bde8d06954c82d1d691d0ddfac6fdc09834168c` |
 | `host-with-links.linked-B.ifc` | 26055 | `0eaab2e53eebef256b151487ecf84e94680f011f60335b21b3fe7077c806529d` |
+| `host-and-links-in-one-file.revit-2024.ifc` | 34813 | `bf318abf3f57d4381dadb3e1b8ba221daa6e6567d54d4bf36c3b2440a5888111` |
+| `core-interior-as-a-link.revit-2024.global-ids.tsv` | 1033 | `885c6346ef923e94db44411e5d6174db78308871c3b426511ac3de466ec8e0e4` |
 | `builder/App.cs` | 19480 | `72787e98a99dc69d00c4bd54883578c66cad92845891821d8aca27565baa11ee` |
 | `builder/RvtLinkedFixture.csproj` | 856 | `0b0334b5a5f829978175bdf637dc09bf7e4a28d1a29b2e4ec5311cd2e3423ae3` |
 | `builder/RvtLinkedFixture.addin.template` | 439 | `523681010e67953b0ba1e57245b4d5b7f5c69490ba397e0f61f531c21fb6ef8d` |
 
-Every `.rvt` and `.ifc` has a sibling `.license.json`. The builder files are source text and are covered by [corpus/LICENSE](../LICENSE).
+Every `.rvt` and `.ifc` has a sibling `.license.json`. The builder files are source text, and with the table of GlobalIds they are covered by [corpus/LICENSE](../LICENSE).
 
 ### Raw export names
 
@@ -111,6 +113,16 @@ The host was saved before export (`HOST_SAVED_WITH_LINKS ... modified=False`), a
 2. It then set `opt.AddOption("ExportingLinks", "true")` and invoked the installed Autodesk UI exporter's public `BIM.IFC.Export.UI.IFCCommandOverrideApplication.ExportLinkedDocuments(doc, hostFile, guids, options)` entry point by reflection, passing the two link instance GUIDs. That product entry point wrote the two linked IFC files.
 
 This is a Revit API/installed product command-entry invocation, not a synthetic IFC writer and not a hand-clicked UI export. No linked geometry was manually merged or hand-edited. The only text changes made for distribution are the privacy scrubs and line-ending normalization documented below. Other exporter settings, other `LinkLocation` modes, `World` coordinate output, `IncludeSiteElevation`, Revit versions other than 2020, and rvt-rs parser output were not tested here. No claim is made that the exporter behaves this way under other settings. The intended next step is to check rvt-rs's staged link/IFC placement parsing against these oracle records; this corpus does not claim the parser currently matches them.
+
+## Both links in the host's file, by Revit 2024
+
+`host-and-links-in-one-file.revit-2024.ifc` is what the three files above aren't: one IFC with the host and both links, each in its place. Revit 2020 can't write that, later versions can. Revit 2024 (build and exporter 24.3.60.12) made it from `linked-host-2020.rvt` in Autodesk's cloud, through the Automation API, with a small add-in that loads `linked-wing-2020.rvt` for both links and passes the two options that Revit's export dialog passes for linked files "In same project": `ExportingLinks` (`ExportSameProject`) and `FederatedLinkInfo`, the id and `IFC_GUID` of each link. It's in the Reference View, with base quantities and internal coordinates.
+
+It has one `IfcProject` with three `IfcSite`s, three buildings, nine storeys and eight walls. The sites of A and B are at the placements of the table above. What it shows about GlobalIds is in [RE-607](../../reports/element-framing/RE-607-linked-files-in-one-ifc.md). The text is the raw export (35316 bytes, SHA-256 `f0b341aeceb2fde84b0e769a77fe180434362de9a62ba5c3aec7387b52631f9d`) with CRLF stored as LF. It holds no path or name of a person.
+
+### A real building as the link
+
+`core-interior-as-a-link.revit-2024.global-ids.tsv` is about a second merged export, made the same way. There the host links `2024_Core_Interior.rvt` of `magnetar-io/revit-test-datasets` (MIT) once, turned by 30 degrees about the origin and then moved by (100, 50, 10) ft. The link's `IFC_GUID` is `18byYY6wz76uYEvoHbMehX`. The export itself is 3.7 MB and isn't here. The table has what a check needs of it: a line for each class of Core Interior's objects and types, with how many of them the export has and the SHA-256 of their GlobalIds, sorted, each with a line feed. A class with an id among them that's made from a text isn't in it (RE-607).
 
 ## Public-distribution changes
 

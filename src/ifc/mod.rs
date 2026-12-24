@@ -101,6 +101,7 @@ pub mod from_decoded;
 pub mod gltf;
 mod grids;
 mod left_out;
+pub mod link_merge;
 mod mesh_beam_ends;
 mod mesh_volume;
 mod mesh_wall_arcs;

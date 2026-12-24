@@ -137,6 +137,8 @@ mod level_names;
 mod level_parameters;
 #[path = "../level_shared_elevation.rs"]
 mod level_shared_elevation;
+#[path = "../linked_ifc_merge.rs"]
+mod linked_ifc_merge;
 #[path = "../mep_connections.rs"]
 mod mep_connections;
 #[path = "../mep_elements.rs"]
