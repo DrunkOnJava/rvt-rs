@@ -12,11 +12,19 @@
 //! ## What is measured
 //!
 //! The viewport position rule is the one measured on #1117: `m_offset` is
-//! where the view's origin lands on the sheet, so a viewport's box centre is
-//! `m_offset + m_scale * crop centre`, where the crop box comes from the
-//! view's `Viewer.m_boundedSpace.m_boundOffset`. One viewport of a
-//! contributor's model was compared with `Viewport.GetBoxCenter()` from the
-//! Revit API and agreed to the five decimals printed there.
+//! where the view's origin lands on the sheet, and [`Viewport::on_sheet`]
+//! places any point of the view from there. On the 14 viewports of
+//! `research/1117-viewports` (Revit 2020), `Viewport.GetBoxCenter()` of the
+//! Revit API is where the middle of the view's `Outline` lands, to rounding,
+//! turned viewports included.
+//!
+//! That outline wasn't found in the file: Revit seems to work it out from
+//! what the view draws. [`Viewport::center`] is where the middle of the view's crop region
+//! lands. That's the box centre on six of those 14, and on the one viewport
+//! of a Revit 2024 model that #1117 began with. It isn't where annotation
+//! reaches past the crop region further on one side than on the other: on
+//! five of the 14 the box centre is 0.06 to 0.14 ft away for that. The other
+//! three have no crop region.
 //!
 //! The 3D camera is read from `Viewer`: `m_boundedSpace.m_orig` is the eye
 //! and `m_basis` the right, up and looking directions. [`Camera::from`]
@@ -26,12 +34,9 @@
 //! lies on the looking axis; Revit stores a target off the axis on some 3D
 //! views, where the eye and basis still describe the frame.
 //!
-//! A viewport turned on its sheet (`m_viewportOrientation` other than 0), a
-//! view whose crop region is off, and a viewport whose crop box is not read
-//! have no centre here: the turn and the uncropped extent are not measured.
-//! Views are read on Revit 2015 to 2027's record framing; only 2023 to 2025
-//! projects have measured element records, and the viewport comparison is
-//! one viewport of one Revit 2024 project.
+//! A view whose crop region is off and a viewport whose crop box is not read
+//! have no centre here. Views are read on Revit 2015 to 2027's record
+//! framing; only 2023 to 2025 projects have measured element records.
 
 use crate::RevitFile;
 use crate::native_document::{self, Options};
@@ -131,6 +136,8 @@ pub struct Viewer {
     pub crop_center: Option<[f64; 2]>,
     /// The active crop extent, when one is read.
     pub crop: Option<CropBox>,
+    /// The annotation crop, when it's on (`m_bAnnotationCropActive`).
+    pub annotation_crop: Option<AnnotationCrop>,
     /// `m_bReflected`: a ceiling plan looks up.
     pub reflected: Option<bool>,
     /// The 3D camera, when the viewer's fields describe one.
@@ -166,6 +173,16 @@ pub struct CropBox {
     /// still holds its stored value (#2289). A section's far clip off is
     /// `z_max` inactive.
     pub active: CropSides,
+}
+
+/// How far beyond the crop region annotation is drawn, side by side, in feet
+/// on the sheet (`AnnotationCropOffsets.m_leftRightTopBottomOffsets`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct AnnotationCrop {
+    pub left: f64,
+    pub right: f64,
+    pub top: f64,
+    pub bottom: f64,
 }
 
 /// Each side of a crop box: whether it bounds the view.
@@ -223,7 +240,11 @@ pub struct Sheet {
     pub issue_date: Option<String>,
     /// `m_bScheduled`: whether the sheet appears in a sheet list.
     pub scheduled: Option<bool>,
-    /// `m_sheetViewportElemId` and `m_sheetViewportElemIds`.
+    /// The viewports placed on the sheet: those that name it as their owner
+    /// (`Viewport.m_ownerDBViewId`), in ascending order. The sheet's own
+    /// `m_sheetViewportElemId` or `m_sheetViewportElemIds` isn't that list:
+    /// on 31 saves of six of Autodesk's sample projects, from 2015 to 2027,
+    /// it's the sheet's internal viewport alone.
     pub viewport_ids: Vec<u64>,
     /// `m_explicitlyPresentRevisionIds`: the revisions the sheet shows
     /// because they were set on it, in stored order (#2289).
@@ -260,13 +281,16 @@ pub struct Viewport {
     pub offset: Option<[f64; 3]>,
     /// `m_scale`, the drawing scale's reciprocal.
     pub scale: Option<f64>,
-    /// `m_viewportOrientation`.
+    /// `m_viewportOrientation`: 0 upright, 1 turned clockwise on the sheet
+    /// and 2 counterclockwise, as `Viewport.Rotation` in the Revit API.
     pub orientation: Option<i64>,
     /// `m_labelOrigin` and `m_labelLength`, as stored.
     pub label_origin: Option<[f64; 3]>,
     pub label_length: Option<f64>,
-    /// The box centre on the sheet: `m_offset + m_scale * crop centre`,
-    /// only where the viewport is not turned and its crop is active.
+    /// Where the middle of the view's crop region lands on the sheet, when
+    /// the crop region is on. `Viewport.GetBoxCenter()` in the Revit API can
+    /// be somewhere else, since annotation past the crop region counts there:
+    /// see the module's documentation.
     pub center: Option<[f64; 2]>,
     /// The view's crop extent, when read.
     pub crop: Option<CropBox>,
@@ -280,6 +304,23 @@ pub struct Viewport {
     /// extension line alone) or where the type is not read, which
     /// `title_visible` being `None` tells apart (#2289).
     pub title_family: Option<u64>,
+}
+
+impl Viewport {
+    /// Where a point of the view, in its crop box's coordinates, lands on the
+    /// sheet: `m_offset` plus the point at the view's scale, turned with the
+    /// viewport. `None` for an orientation other than the three known.
+    pub fn on_sheet(&self, [x, y]: [f64; 2]) -> Option<[f64; 2]> {
+        let (offset, scale) = (self.offset?, self.scale?);
+        let [x, y] = [scale * x, scale * y];
+        let [x, y] = match self.orientation? {
+            0 => [x, y],
+            1 => [y, -x],
+            2 => [-y, x],
+            _ => return None,
+        };
+        Some([offset[0] + x, offset[1] + y])
+    }
 }
 
 impl ViewCatalog {
@@ -338,6 +379,7 @@ pub fn read(file: &mut RevitFile) -> Result<ViewCatalog> {
     };
     let mut records: BTreeMap<u64, (String, Value)> = BTreeMap::new();
     let mut parameters: BTreeMap<u64, BTreeMap<u64, ParameterValue>> = BTreeMap::new();
+    let mut annotation_crops: BTreeMap<u64, AnnotationCrop> = BTreeMap::new();
     native_document::extract_graphs(file, &options, |record| {
         let Some(graph) = record.graph.as_ref() else {
             return Ok(());
@@ -351,6 +393,9 @@ pub fn read(file: &mut RevitFile) -> Result<ViewCatalog> {
                 if !values.is_empty() {
                     parameters.insert(record.identity.element_id, values);
                 }
+            }
+            if let Some(margins) = annotation_crop(graph) {
+                annotation_crops.insert(record.identity.element_id, margins);
             }
             records.insert(record.identity.element_id, (class, root.fields.to_json()));
         }
@@ -388,7 +433,7 @@ pub fn read(file: &mut RevitFile) -> Result<ViewCatalog> {
                 );
             }
             _ if is_view_class(class) => {
-                if let Some(view) = view(*id, class, fields, &viewers) {
+                if let Some(view) = view(*id, class, fields, &viewers, &annotation_crops) {
                     if let Some(number) = view.sheet_number.clone() {
                         let values = parameters.remove(id).unwrap_or_default();
                         sheets.push(sheet(*id, &number, fields, values));
@@ -414,22 +459,15 @@ pub fn read(file: &mut RevitFile) -> Result<ViewCatalog> {
             .and_then(|(_, view)| {
                 id_of(view, "m_viewerId")
                     .and_then(|viewer_id| viewers.get(&viewer_id))
-                    .map(|viewer_fields| viewer(viewer_fields, view, false))
+                    .map(|viewer_fields| viewer(viewer_fields, view, false, None))
             })
             .and_then(|viewer| viewer.crop);
-        let center = match (sheet_id, orientation, offset, scale, crop) {
-            (Some(_), Some(0), Some(offset), Some(scale), Some(crop)) => {
-                let center = crop.center();
-                Some([offset[0] + scale * center[0], offset[1] + scale * center[1]])
-            }
-            _ => None,
-        };
         let (title_visible, extension_line, title_family) = id_of(fields, "m_attrId")
             .and_then(|kind| viewport_types.get(&kind))
             .map_or((None, None, None), |(label, line, family)| {
                 (label.map(|label| label != 0), *line, *family)
             });
-        viewports.push(Viewport {
+        let mut viewport = Viewport {
             id: *id,
             sheet_id,
             view_id,
@@ -439,17 +477,28 @@ pub fn read(file: &mut RevitFile) -> Result<ViewCatalog> {
             orientation,
             label_origin: vector(fields.get("m_labelOrigin")),
             label_length: fields.get("m_labelLength").and_then(Value::as_f64),
-            center,
+            center: None,
             crop,
             title_visible,
             extension_line,
             title_family,
-        });
+        };
+        if viewport.sheet_id.is_some() {
+            viewport.center = crop.and_then(|crop| viewport.on_sheet(crop.center()));
+        }
+        viewports.push(viewport);
     }
 
     views.sort_by_key(|view| view.id);
     sheets.sort_by_key(|sheet| sheet.id);
     viewports.sort_by_key(|viewport| viewport.id);
+    for sheet in &mut sheets {
+        sheet.viewport_ids = viewports
+            .iter()
+            .filter(|viewport| viewport.sheet_id == Some(sheet.id))
+            .map(|viewport| viewport.id)
+            .collect();
+    }
     Ok(ViewCatalog {
         views,
         sheets,
@@ -457,11 +506,18 @@ pub fn read(file: &mut RevitFile) -> Result<ViewCatalog> {
     })
 }
 
-fn view(id: u64, class: &str, fields: &Value, viewers: &BTreeMap<u64, Value>) -> Option<View> {
-    let viewer_id = id_of(fields, "m_viewerId");
-    let viewer = viewer_id
-        .and_then(|viewer_id| viewers.get(&viewer_id))
-        .map(|viewer_fields| viewer(viewer_fields, fields, class == "DBView3d"));
+fn view(
+    id: u64,
+    class: &str,
+    fields: &Value,
+    viewers: &BTreeMap<u64, Value>,
+    annotation_crops: &BTreeMap<u64, AnnotationCrop>,
+) -> Option<View> {
+    let viewer = id_of(fields, "m_viewerId").and_then(|viewer_id| {
+        let margins = annotation_crops.get(&viewer_id).copied();
+        let viewer_fields = viewers.get(&viewer_id)?;
+        Some(viewer(viewer_fields, fields, class == "DBView3d", margins))
+    });
     let sheet_number = string(fields, "m_sheetNumber");
     let kind = match class {
         "DBViewPlan" => ViewKind::Plan,
@@ -506,21 +562,8 @@ fn sheet(
         approved_by: string(fields, "m_approvedBy"),
         issue_date: string(fields, "m_issueDate"),
         scheduled: fields.get("m_bScheduled").and_then(Value::as_bool),
-        viewport_ids: {
-            let mut ids = Vec::new();
-            if let Some(id) = id_of(fields, "m_sheetViewportElemId") {
-                ids.push(id);
-            }
-            if let Some(items) = fields
-                .get("m_sheetViewportElemIds")
-                .and_then(Value::as_array)
-            {
-                ids.extend(items.iter().filter_map(id_from_value));
-            }
-            ids.sort_unstable();
-            ids.dedup();
-            ids
-        },
+        // The viewports placed on it are filled in once they are read.
+        viewport_ids: Vec::new(),
         revision_ids: fields
             .get("m_explicitlyPresentRevisionIds")
             .and_then(Value::as_array)
@@ -569,7 +612,39 @@ fn sheet_parameters(
     out
 }
 
-fn viewer(fields: &Value, view: &Value, with_camera: bool) -> Viewer {
+/// The margins of a viewer graph's annotation crop.
+fn annotation_crop(
+    graph: &crate::research::native_parameters::ObjectGraph,
+) -> Option<AnnotationCrop> {
+    let offsets = graph
+        .objects
+        .iter()
+        .find(|object| object.class_name == "AnnotationCropOffsets")?
+        .fields
+        .to_json();
+    let margins = offsets
+        .get("m_leftRightTopBottomOffsets")?
+        .as_array()?
+        .iter()
+        .map(Value::as_f64)
+        .collect::<Option<Vec<_>>>()?;
+    let [left, right, top, bottom] = margins[..] else {
+        return None;
+    };
+    Some(AnnotationCrop {
+        left,
+        right,
+        top,
+        bottom,
+    })
+}
+
+fn viewer(
+    fields: &Value,
+    view: &Value,
+    with_camera: bool,
+    margins: Option<AnnotationCrop>,
+) -> Viewer {
     let bounded = fields.get("m_boundedSpace");
     let crop = bounded.and_then(|bounded| {
         let active = bounded.get("m_boundActive")?;
@@ -579,6 +654,12 @@ fn viewer(fields: &Value, view: &Value, with_camera: bool) -> Viewer {
     Viewer {
         crop_center: crop.map(|crop| crop.center()),
         crop,
+        annotation_crop: margins.filter(|_| {
+            fields
+                .get("m_bAnnotationCropActive")
+                .and_then(Value::as_bool)
+                == Some(true)
+        }),
         reflected: fields.get("m_bReflected").and_then(Value::as_bool),
         camera: Camera::from(fields, view).filter(|_| with_camera),
         frame: bounded.and_then(|bounded| {

@@ -1,6 +1,7 @@
 # RE-555: each part of a saved body draws in the material its face names, on Revit 2019 and 2020
 
 **Date:** 2026-12-23
+**Since then:** [RE-589](RE-589-styles-on-bodies.md) (2026-12-23) does this on every release, and in the IFC too.
 **Issues:** #2426.
 **Artefacts:** the two private projects of RE-546, not in the repository and not on Measure (paths omitted):
 a Revit 2019 architectural model (sha256 `acfb7880ea58c10a9ac49015763ec03e3a7f056e21d4c0e96f25bc985efcc1b9`)

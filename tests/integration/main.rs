@@ -277,6 +277,8 @@ mod typed_no_geometry_types;
 mod unfilled_openings;
 #[path = "../value_sources_offsets.rs"]
 mod value_sources_offsets;
+#[path = "../viewports_against_api.rs"]
+mod viewports_against_api;
 #[path = "../views.rs"]
 mod views;
 #[path = "../walker_to_ifc_integration.rs"]

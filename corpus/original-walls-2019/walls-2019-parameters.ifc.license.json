@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-walls-2019",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-walls-2019/walls-2019-parameters.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "cf868f09917ff90c9d7ed0599d8d112e7560b01ca6857b3d2c1271280c23c645",
+  "bytes": 49894,
+  "revit_release": "2019",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Revit 2019 IFC4 export of walls-2019-parameters.rvt made by WallanceLee for rvt-rs issue #1982 with IFCVersion.IFC4, ExportBaseQuantities=true, and ExportIFCCommonPropertySets=true. Exporter 19.0.0.405, build 20180216_1515(x64), Default UI. Distributed text is the raw export with CRLF stored as LF and the STEP header Host and Database values replaced by [scrubbed for public distribution]; no entity, property, quantity, geometry, or other header value was changed. Raw export SHA-256 f1d54f5792d0d8f7b04cc26944702f2f54b9798e780a95fc5e30d9066c5cbf77. See README.md for provenance, the parameter/PSET/base-quantity matrix, and limitations. Licensed under Apache-2.0."
+}

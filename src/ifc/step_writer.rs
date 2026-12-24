@@ -16,10 +16,13 @@
 //! Design principle: string-based emission, no external IFC library
 //! dependency, fully `#![deny(unsafe_code)]`-clean.
 
+use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
+use std::hash::{Hash, Hasher};
 
 use super::IfcModel;
+use super::body_styles::BodyStyle;
 use super::entities::{Extrusion, OpeningCut, PropertySet, SolidShape};
 
 /// Options controlling STEP serialization.
@@ -944,6 +947,9 @@ struct StepWriter<'a> {
     /// ISO 10303-21's REAL cannot express: [`write_step_to`] refuses the
     /// model rather than write a file no IFC reader opens.
     non_finite: Option<usize>,
+    /// The point lists written so far, by two hashes of their text: elements that have one mesh
+    /// in different materials share its points.
+    point_lists: HashMap<[u64; 2], usize>,
 }
 
 /// A writer [`write_step_to`] streams to, the bytes it took and its first
@@ -1113,6 +1119,7 @@ impl StepWriter<'_> {
             timestamp,
             space_materials: false,
             non_finite: None,
+            point_lists: HashMap::new(),
         }
     }
 
@@ -1719,15 +1726,58 @@ impl StepWriter<'_> {
         }
     }
 
-    /// The `Body` representation of `shape`.
+    /// The surface style `style` of the representation item `item`, as Revit's export gives every
+    /// item of a body one (RE-589).
+    fn emit_styled_item(&mut self, item: usize, style: Option<usize>) {
+        if let Some(style) = style {
+            let styled = self.id();
+            self.emit_entity(styled, format!("IFCSTYLEDITEM(#{item},(#{style}),$)"));
+        }
+    }
+
+    /// The `Body` representation of `shape` in `style`. `surface_styles` holds the
+    /// `IfcSurfaceStyle` of each of the model's materials.
     fn emit_solid_body(
         &mut self,
         shape: &SolidShape,
         solid_position: usize,
         z_axis: usize,
         geom_ctx: usize,
+        style: Option<&BodyStyle>,
+        surface_styles: &[Option<usize>],
     ) -> usize {
-        let (solid_ids, rep_type) = self.emit_solid_items(shape, solid_position, z_axis);
+        let surface_style = |material: Option<usize>| *surface_styles.get(material?)?;
+        let parts = match (shape, style) {
+            (
+                SolidShape::TriangulatedFaceSet {
+                    vertices_feet,
+                    triangles,
+                },
+                Some(style),
+            ) => style
+                .by_material(triangles.len())
+                .map(|parts| (vertices_feet, triangles, parts)),
+            _ => None,
+        };
+        let (solid_ids, rep_type) = if let Some((vertices_feet, triangles, parts)) = parts {
+            // One list of points for all the parts, and a face set for each material.
+            let points = self.emit_point_list(vertices_feet);
+            let mut sets = Vec::with_capacity(parts.len());
+            for (material, places) in parts {
+                let part = places.iter().filter_map(|&place| triangles.get(place));
+                let set = self.emit_faces(points, vertices_feet.len(), part, "$");
+                self.emit_styled_item(set, surface_style(material));
+                sets.push(set);
+            }
+            (sets, "Tessellation")
+        } else {
+            let (ids, kind) = self.emit_solid_items(shape, solid_position, z_axis);
+            let surface_style = surface_style(style.and_then(BodyStyle::whole));
+            for &id in &ids {
+                self.emit_styled_item(id, surface_style);
+            }
+            (ids, kind)
+        };
         let items = solid_ids
             .iter()
             .map(|id| format!("#{id}"))
@@ -1737,6 +1787,40 @@ impl StepWriter<'_> {
         self.emit_entity(
             body,
             format!("IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','{rep_type}',({items}))"),
+        );
+        body
+    }
+
+    /// The `Body` representation of a body in its layers, each solid of `solids` in the surface
+    /// style of its material.
+    fn emit_layered_body(
+        &mut self,
+        solids: &[(Option<usize>, SolidShape)],
+        solid_position: usize,
+        z_axis: usize,
+        geom_ctx: usize,
+        surface_styles: &[Option<usize>],
+    ) -> usize {
+        let kinds: std::collections::BTreeSet<&'static str> =
+            solids.iter().map(|(_, solid)| solid_kind(solid)).collect();
+        // Every one is a swept solid or a brep, which have a type in common.
+        let rep_type = shared_representation_type(&kinds).unwrap_or("SolidModel");
+        let mut items = Vec::with_capacity(solids.len());
+        for (material, solid) in solids {
+            let style = material.and_then(|material| *surface_styles.get(material)?);
+            let (ids, _) = self.emit_solid_items(solid, solid_position, z_axis);
+            for id in ids {
+                self.emit_styled_item(id, style);
+                items.push(format!("#{id}"));
+            }
+        }
+        let body = self.id();
+        self.emit_entity(
+            body,
+            format!(
+                "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','{rep_type}',({}))",
+                items.join(",")
+            ),
         );
         body
     }
@@ -1776,8 +1860,18 @@ impl StepWriter<'_> {
         triangles: &[super::entities::BrepTriangle],
         closed: &str,
     ) -> usize {
+        let points = self.emit_point_list(vertices_feet);
+        self.emit_faces(points, vertices_feet.len(), triangles.iter(), closed)
+    }
+
+    /// The corners of a mesh as an `IfcCartesianPointList3D`: the one that's written already,
+    /// where another mesh has the same.
+    fn emit_point_list(&mut self, vertices_feet: &[[f64; 3]]) -> usize {
+        let start = self.out.len();
         let list_id = self.id();
-        let _ = write!(self.out, "#{list_id}=IFCCARTESIANPOINTLIST3D((");
+        let _ = write!(self.out, "#{list_id}=");
+        let points = self.out.len();
+        self.out.push_str("IFCCARTESIANPOINTLIST3D((");
         for (i, [x, y, z]) in vertices_feet.iter().enumerate() {
             let (xm, ym, zm) = (x * 0.3048, y * 0.3048, z * 0.3048);
             if self.non_finite.is_none() && (!xm.is_finite() || !ym.is_finite() || !zm.is_finite())
@@ -1796,12 +1890,34 @@ impl StepWriter<'_> {
             self.out.push(')');
         }
         self.out.push_str("));\n");
+        let text = &self.out[points..];
+        let hashes = [0_u8, 1].map(|seed| {
+            let mut hasher = DefaultHasher::new();
+            (seed, text).hash(&mut hasher);
+            hasher.finish()
+        });
+        if let Some(&written) = self.point_lists.get(&hashes) {
+            self.out.truncate(start);
+            self.next_id = list_id;
+            return written;
+        }
+        self.point_lists.insert(hashes, list_id);
         if self.out.len() >= SPILL_BYTES {
             self.spill();
         }
+        list_id
+    }
+
+    /// `triangles` as an `IfcTriangulatedFaceSet` on the point list `list_id` of `count` points.
+    fn emit_faces<'t>(
+        &mut self,
+        list_id: usize,
+        count: usize,
+        triangles: impl Iterator<Item = &'t super::entities::BrepTriangle>,
+        closed: &str,
+    ) -> usize {
         // `CoordIndex` is 1-based; triangles pointing outside the
         // list are left out rather than written dangling.
-        let count = vertices_feet.len();
         let set_id = self.id();
         let _ = write!(
             self.out,
@@ -2920,7 +3036,8 @@ impl StepWriter<'_> {
         // is valid IFC4 — we don't want to emit empty rendering
         // records when there's nothing to render.
         let mut material_ids: Vec<usize> = Vec::with_capacity(model.materials.len());
-        for mat in &model.materials {
+        let mut surface_styles: Vec<Option<usize>> = vec![None; model.materials.len()];
+        for (index, mat) in model.materials.iter().enumerate() {
             let mat_id = self.id();
             let name_escaped = escape(&mat.name);
             self.emit_entity(mat_id, format!("IFCMATERIAL('{name_escaped}',$,$)"));
@@ -2948,6 +3065,7 @@ impl StepWriter<'_> {
                     style_id,
                     format!("IFCSURFACESTYLE('{name_escaped}',.BOTH.,(#{rendering_id}))"),
                 );
+                surface_styles[index] = Some(style_id);
                 let presentation_id = self.id();
                 self.emit_entity(
                     presentation_id,
@@ -3211,7 +3329,9 @@ impl StepWriter<'_> {
         // `representation_map_index`.
         let mut representation_map_ids: Vec<usize> =
             Vec::with_capacity(model.representation_maps.len());
-        for rmap in &model.representation_maps {
+        let body_styles = super::body_styles::of(model);
+        let map_styles = super::body_styles::of_maps(model, &body_styles);
+        for (map_index, rmap) in model.representation_maps.iter().enumerate() {
             // Mapping origin: per IFC4, usually identity (0,0,0)
             // with +X east / +Z up. Non-identity origins are rare —
             // they shift the shared shape relative to the mapped-item
@@ -3244,6 +3364,12 @@ impl StepWriter<'_> {
             // `[0,0,0]` on every map rvt-rs builds today, which makes
             // the two placements the same identity frame anyway.
             let (solid_ids, rep_type) = self.emit_solid_items(&rmap.shape, map_placement, z_axis);
+            let surface_style = map_styles
+                .get(&map_index)
+                .and_then(|&material| *surface_styles.get(material)?);
+            for &id in &solid_ids {
+                self.emit_styled_item(id, surface_style);
+            }
             let items = solid_ids
                 .iter()
                 .map(|id| format!("#{id}"))
@@ -3350,7 +3476,8 @@ impl StepWriter<'_> {
         // written as an element of its own.
         let (piece_bodies, folded_pieces) = fold_body_pieces(model);
         // A mesh that several elements have is written once, as a map of its own.
-        let repeated_meshes = super::repeated_meshes::find(&model.entities);
+        let repeated_meshes = super::repeated_meshes::find(&model.entities, &body_styles);
+        let layer_styles = super::body_styles::layers(model);
         let mut mesh_maps: HashMap<usize, usize> = HashMap::new();
         let mut unmoved: Option<usize> = None;
         let mut el_id_to_gid: HashMap<usize, &str> = HashMap::new();
@@ -3514,9 +3641,37 @@ impl StepWriter<'_> {
                         );
                         prod_shape_id
                     })
+                } else if let Some(solids) = layer_styles.get(&entity_idx).and_then(|layers| {
+                    let mut solids = layers.solids(extrusion.as_ref(), solid_shape.as_ref())?;
+                    for piece in piece_bodies.get(&entity_idx).into_iter().flatten() {
+                        solids.extend(layers.solids(Some(piece), None)?);
+                    }
+                    Some(solids)
+                }) {
+                    let rep_id = self.emit_layered_body(
+                        &solids,
+                        solid_position,
+                        z_axis,
+                        geom_ctx,
+                        &surface_styles,
+                    );
+                    let prod_shape_id = self.id();
+                    self.emit_entity(
+                        prod_shape_id,
+                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_ref}))"),
+                    );
+                    Some(prod_shape_id)
                 } else if let Some(shape) = solid_shape {
+                    let style = body_styles.get(&entity_idx);
                     let rep_id = match repeated_meshes.get(&entity_idx) {
-                        None => self.emit_solid_body(shape, solid_position, z_axis, geom_ctx),
+                        None => self.emit_solid_body(
+                            shape,
+                            solid_position,
+                            z_axis,
+                            geom_ctx,
+                            style,
+                            &surface_styles,
+                        ),
                         Some(first) => {
                             let map = match mesh_maps.get(first) {
                                 Some(map) => *map,
@@ -3526,6 +3681,8 @@ impl StepWriter<'_> {
                                         solid_position,
                                         z_axis,
                                         geom_ctx,
+                                        style,
+                                        &surface_styles,
                                     );
                                     let map = self.id();
                                     self.emit_entity(
@@ -3601,6 +3758,11 @@ impl StepWriter<'_> {
                     );
                     // #823: each further piece written in this element's
                     // body, a solid of its own in the same frame.
+                    let surface_style = body_styles
+                        .get(&entity_idx)
+                        .and_then(BodyStyle::whole)
+                        .and_then(|material| *surface_styles.get(material)?);
+                    self.emit_styled_item(solid_id, surface_style);
                     let mut items = vec![format!("#{solid_id}")];
                     for piece in piece_bodies.get(&entity_idx).into_iter().flatten() {
                         let origin = self.id();
@@ -3621,6 +3783,7 @@ impl StepWriter<'_> {
                                 piece.height_feet * 0.3048
                             ),
                         );
+                        self.emit_styled_item(piece_solid, surface_style);
                         items.push(format!("#{piece_solid}"));
                     }
                     // The representation groups the solid inside the

@@ -1624,6 +1624,14 @@ Levels' own records confirm the name, the elevation and the setting. Such a file
 before. On two files that Revit 2020 saved, all 12 elements are on the storey of Revit 2024's export
 (local only; `reports/element-framing/RE-592-storeys-at-one-elevation.md`).
 
+**RE-589 (2026-12-23)** puts each material's surface style on the body itself in the IFC, as an
+`IfcStyledItem` on every item, as Revit's export does. rvt-rs hung it on the material alone, which
+says nothing of a body's parts, such as a door's pane. A body drawn from its saved mesh is
+written in parts, one for each material its faces name, on every release, and a layered wall, floor
+or ceiling as a solid for each layer, as in Revit's Reference View exports. On five projects (three of them local only) 24,433 of 24,681
+bodies have exactly the styles of Revit's export, where none had, and on others that it wasn't worked
+out on 4,220 of 4,234. On held-out ones it's 1,904 of 2,880, where most of the rest has no style yet. The GLB draws those parts in their own materials, too (`reports/element-framing/RE-589-styles-on-bodies.md`).
+
 **RE-582 (2026-12-23)** works `IsExternal` out on Revit 2015 to 2023 as on 2024, where only walls, framing
 and columns had it, and gives walls and floors `LoadBearing` there. On seven saves of five projects
 16,512 of 16,516 values of the first and all 2,136 of the second are those of Revit's own exports. The
