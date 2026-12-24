@@ -1,0 +1,1 @@
+ae4029d4c361275e8abbdedc7dab03a075763b0e fix(ifc): faces keep the material they name where none is the element's own (RE-589)
