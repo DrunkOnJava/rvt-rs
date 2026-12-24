@@ -53,7 +53,7 @@ The one more is an element of Snowdon Towers that Revit's export doesn't have. T
 
 GROUPMEASURE
 
-RE-553 said that 21 columns and pipes of Vitoria are on another storey in Revit's export because they're in model groups. That was wrong: none of them is in one. They're the parts of three assemblies, which Revit writes as `IfcElementAssembly` (#1444).
+RE-553 said that 21 columns and pipes of Vitoria are on another storey in Revit's export because they're in model groups. None of them is in one. They're the 21 parts of three assemblies, which Revit writes as `IfcElementAssembly` (#1444), and 19 of them are on another storey: 12 of 14 columns, and 7 pipes and fittings.
 
 ## 5. What stays open
 

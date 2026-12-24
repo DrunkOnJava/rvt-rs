@@ -64,6 +64,6 @@ It costs no pass over the file: the read that finds an element's room (RE-551) r
 ## 5. What is left
 
 - 48 parts and railings of Snowdon Towers' multistory stairs, which Revit writes once per storey and rvt-rs once.
-- 21 columns and pipes of Vitoria in three assemblies (`AssemblyInstance`). Revit 2018's export puts an assembly on one storey with all its parts, and rvt-rs doesn't write assemblies (#1444). (Until 2026-12-24 this line said that they were in model groups. None is, RE-599.)
+- 19 of the 21 columns and pipes in Vitoria's three assemblies (`AssemblyInstance`). Revit 2018's export puts an assembly on one storey with all its parts, and rvt-rs doesn't write assemblies (#1444). (Until 2026-12-24 this line said 21, and that they were in model groups. None is, RE-599.)
 - 79 ceilings and 5 fittings that Revit has in a room (RE-551).
 - A project without building storeys, like `rst_basic`, has no `IfcBuilding` in Revit's exports. Its elements are in the `IfcSite` there, and in the `IfcBuilding` in rvt-rs's.
