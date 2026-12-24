@@ -1170,7 +1170,8 @@ fn attach_impl(
     // at an angle, and its layers all end where it does unless their corner is known. So there's
     // no corner to lose, and such a wall stands where its mesh does, or is that mesh, as one of
     // a single layer is (RE-593).
-    let drawn_from_box = crate::partition_element_records_2023::is_32bit_release(release);
+    let drawn_from_box = crate::partition_element_records_2023::is_32bit_release(release)
+        || std::env::var_os("RVT_FLAT_EVERYWHERE").is_some();
     // RE-554: the one-layer walls that hold curtain walls alone and lack the opening of
     // one of them, and those that only doors and windows of other walls cut (RE-572).
     // Their mesh has every cut, so where it becomes the wall's body the openings written
