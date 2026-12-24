@@ -970,6 +970,16 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
     ),
     (
         "LevelBindSource",
+        "native_work_plane_level",
+        Gap { reason: BINDING },
+    ),
+    (
+        "LevelBindSource",
+        "native_owner_level",
+        Gap { reason: BINDING },
+    ),
+    (
+        "LevelBindSource",
         "native_beam_system_base_level",
         Gap { reason: BINDING },
     ),
