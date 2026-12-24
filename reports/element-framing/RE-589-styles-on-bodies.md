@@ -5,7 +5,7 @@
 **Reference exports:** Revit's own of the eight BIM4LCA models, two buildings in four versions each (CC BY-SA 4.0). Local only: of Autodesk's Snowdon Towers Architectural 2024, `rac_advanced` 2026 and `rac_basic` 2024
 **Reader:** `src/ifc/body_styles.rs`
 **Scorer:** `tools/re/body_styles_vs_ifc.py`
-**Status:** STYLESSTATUS
+**Status:** Positive, and written by default. On projects the rules weren't worked out on, 4,220 of 4,234 bodies have exactly the styles of Revit's export. On held-out ones it's between 41 % and all of them
 
 ## 1. Where a viewer looks for a colour
 
@@ -32,7 +32,7 @@ Each face of a saved mesh names a render style, and that's the id of a material 
 Where they don't, the element's own set of materials decides, which rvt-rs reads separately (RE-525, RE-547):
 
 - a face that names a material the element isn't made of, or names none, takes the opaque one of the element's materials that covers most of it. The office's 66 double doors have faces of plain steel, and Revit's export has their white steel there. A television's screen has the black of its case;
-- where none of the element's materials is on any face, the faces keep what they name. Of 26,600 such bodies on eight projects that's so on 67, all glass panels of a curtain wall in Vitoria (Revit 2018), and Revit's export has what the faces name on each. Faces that name nothing have the element's single material;
+- where none of the element's materials is on any face, the faces keep what they name. Of 32,561 such bodies on eight projects that's so on 67, all glass panels of a curtain wall in Vitoria (Revit 2018), and Revit's export has what the faces name on each. Faces that name nothing have the element's single material;
 - an element whose materials aren't known keeps what its faces name.
 
 With all of this the names are Revit's on 21,603 of the 21,654 bodies that rvt-rs draws from a saved mesh on these five projects.
@@ -55,7 +55,30 @@ For a roof without a layer set rvt-rs departs from Revit's export. Of the 20 suc
 
 ## 6. Measured
 
-Bodies whose every item Revit's export styles. Before, none of them had a style. A share is the same within 1 % of the body's surface.
+Bodies whose every item Revit's export styles. Before, none of them had a style. A share is the same within 1 % of the body's surface. The rules weren't worked out on these projects, but for one: that a stair's copies have its colours came from four stairs of `rme_basic`:
+
+| | styled in Revit's export | the same styles | each on the same share | a style that Revit's hasn't |
+|---|---:|---:|---:|---:|
+| `rme_basic` 2024 (local only) | 2,752 | 2,739 | 2,632 | 0 |
+| Core Interior, Revit 2024 | 735 | 735 | 735 | 0 |
+| `rst_basic` 2024 (local only) | 450 | 450 | 450 | 0 |
+| puzzbobb's 24 small models, Revit 2025 | 238 | 238 | 238 | 0 |
+| RE1, Revit 2025 | 59 | 58 | 58 | 0 |
+
+These are held out, so only the counts are known. All but the Revit 2027 pair were exported in a Coordination View, where the scorer sets layered elements apart:
+
+| | styled in Revit's export | the same styles | each on the same share | a style that Revit's hasn't |
+|---|---:|---:|---:|---:|
+| BIM Whale's project, Revit 2021 | 1,428 | 1,097 | 979 | 6 |
+| Vitoria `ALD26 Project`, Revit 2018 | 586 | 239 | 235 | 10 |
+| Warmond, Revit 2021 (through another tool) | 216 | 205 | 205 | 10 |
+| a pair of Revit 2027 | 156 | 156 | 156 | 0 |
+| Gdynia, Revit 2021 | 95 | 87 | 87 | 8 |
+| a house of Revit 2026 | 60 | 40 | 40 | 0 |
+
+Most of what's missing there has no style in rvt-rs's export at all. So it is on Vitoria's other file, `ALD26 Before`, which may be looked at: 239 of 508 have the same styles and 260 have none.
+
+These five are what the rules were worked out on:
 
 | | styled in Revit's export | the same styles | each on the same share | a style that Revit's hasn't |
 |---|---:|---:|---:|---:|
@@ -66,16 +89,21 @@ Bodies whose every item Revit's export styles. Before, none of them had a style.
 | `rac_basic` 2024 (local only) | 410 | 399 | 380 | 1 |
 | together | 24,681 | 24,433 | 24,109 | 20 |
 
-Those five are what the rules were worked out on. These two aren't, and no element of them was looked at for it:
-
-| | styled in Revit's export | the same styles | each on the same share | a style that Revit's hasn't |
-|---|---:|---:|---:|---:|
-| `rme_basic` 2024 (local only) | 2,756 | 2,739 | 2,632 | 4 |
-| `rst_basic` 2024 (local only) | 450 | 450 | 450 | 0 |
-
 No style that both files have differs in colour or transparency.
 
-STYLESMEASURE
+**Everything else stays.** [Measure run 51470005593](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51470005593) holds it to v0.31.0 on every model: no quantity, property, type or storey moves, and the same-project gates pass. Nor does a body change its shape. The scorer that compares bodies with Revit's calls one right where box, volume and surface agree, and split where only the surface doesn't, as with the same wall in layers and in one piece. The two together are the same count on every model that has an export of Revit's, and so is the sum of what the volumes are off by. A few near misses move between close and wrong for the same reason. What moves is which of the two it is, and that depends on the view of Revit's export:
+
+| walls | view | right before | now |
+|---|---|---:|---:|
+| BIM4LCA office, as built | Reference | 294 of 607 | 520 |
+| BIM4LCA housing, as built | Reference | 208 of 369 | 317 |
+| `rac_advanced`, IFC2X3 exports for each of six saves | Coordination | 118 of 140 | 10 |
+| Vitoria, Revit 2018 | Coordination | 90 of 239 | 4 |
+| Warmond, Revit 2021 (held out) | Coordination | 130 of 265 | 13 |
+
+[Run 51483450553](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51483450553) measured the last two changes, the copies of a stair and faces that keep their own material. Three models moved, in their styles alone.
+
+**On older saves,** ten of 2015 to 2023 against Revit's later exports of the same projects (local only), 17,020 of 17,107 bodies have the same styles. The files get up to 2.2 % larger.
 
 ## 7. What's left
 
@@ -83,6 +111,7 @@ STYLESMEASURE
 - A layer that has no material of its own has none here. Revit's export gives it another layer's style, the same one for every element of a type: 32 bodies of six types, on the housing and the office. Which layer that is depends on its function (the structural one, it seems), which isn't carried this far yet.
 - A wall whose layers aren't placed has no style: 14 of Snowdon Towers' walls lean on one side, and others are drawn as their record's box.
 - Snowdon Towers has 18 walls inside curtain walls. Revit's export writes their layers, and here they have the two materials on their faces.
+- On saves from before 2024 a floor drawn from its saved mesh has the style of its top layer alone: 13 of the 21 of `rme_basic` 2023. Four stairs of that project and five of `rac_advanced` 2019 have about a quarter of their surface without a style.
 - Two chairs of `rac_basic` have materials without a colour in the file.
 - The other way round, Revit's export leaves some items without a style on 22 railings of the office, nine of Snowdon Towers and eight lamps of `rac_basic`. Here every item of those has one.
 

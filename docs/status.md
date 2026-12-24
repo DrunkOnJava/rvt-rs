@@ -1624,8 +1624,8 @@ none out are left, and so are openings that aren't boxes
 says nothing of a body's parts, such as a door's pane. A body drawn from its saved mesh is
 written in parts, one for each material its faces name, on every release, and a layered wall, floor
 or ceiling as a solid for each layer, as in Revit's Reference View exports. On five projects (three of them local only) 24,433 of 24,681
-bodies have exactly the styles of Revit's export, where none had, and on two that it wasn't worked
-out on (local only) 3,189 of 3,206. The GLB draws those parts in their own materials, too (`reports/element-framing/RE-589-styles-on-bodies.md`).
+bodies have exactly the styles of Revit's export, where none had, and on others that it wasn't worked
+out on 4,220 of 4,234. The GLB draws those parts in their own materials, too (`reports/element-framing/RE-589-styles-on-bodies.md`).
 
 **RE-582 (2026-12-23)** works `IsExternal` out on Revit 2015 to 2023 as on 2024, where only walls, framing
 and columns had it, and gives walls and floors `LoadBearing` there. On seven saves of five projects
