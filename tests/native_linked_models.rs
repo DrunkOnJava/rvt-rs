@@ -38,6 +38,8 @@ fn link(instance_id: u64, symbol_id: u64, name: &str, path: &str, origin: [f64; 
             basis: IDENTITY,
             origin,
         },
+        parent_id: None,
+        unloaded: false,
     }
 }
 

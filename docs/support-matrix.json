@@ -715,8 +715,8 @@
       "area": "ifc",
       "name": "A project's linked Revit files in its IFC, on request",
       "status": "experimental",
-      "evidence": "RE-607: src/ifc/link_merge.rs and tests/linked_ifc_merge.rs, against Revit 2024's exports of a host with its links in one file: corpus/original-linked-2020 (sites, buildings, storeys, walls and wall types) and Core Interior as a link (GlobalIds by class, under RVT_PROJECT_CORPUS_DIR)",
-      "notes": "rvt-ifc --link-dir DIR exports each .rvt that a RevitLinkInstance of the host names, looked for in DIR by name, and puts it in the host's IFC as a site of its own at the link's m_Trf, as Revit's export does with linked files \"In same project\". GlobalIds are hashed from the link's and the object's own. Links inside a linked file, links to other kinds of file and groups kept in files of their own aren't followed; a mirrored link stops the export; whether a link is unloaded isn't read. The diagnostics describe the host alone.",
+      "evidence": "RE-607: src/ifc/link_merge.rs and tests/linked_ifc_merge.rs, against Revit 2024's exports of a host with its links in one file: corpus/original-linked-2020 (sites, buildings, storeys, walls and wall types) and of a host with a link of each kind) and Core Interior as a link (GlobalIds by class, under RVT_PROJECT_CORPUS_DIR)",
+      "notes": "rvt-ifc --link-dir DIR exports each .rvt that a RevitLinkInstance of the host names, looked for in DIR by name, and puts it in the host's IFC as a site of its own at the link's m_Trf, as Revit's export does with linked files \"In same project\". GlobalIds are hashed from the link's and the object's own. A link inside a linked file is followed where it's attached there, by the host's own RvtLinkInstance for it. A link that TransmissionData says is unloaded and one that's mirrored are left out, as Revit's export dialog does, and stderr names them. Links to other kinds of file aren't followed. The diagnostics describe the host alone.",
       "user_impact": "rvt-ifc host.rvt -o out.ifc --link-dir DIR gives one IFC with the host and the files it links, each in its place. Off unless asked for."
     },
     {

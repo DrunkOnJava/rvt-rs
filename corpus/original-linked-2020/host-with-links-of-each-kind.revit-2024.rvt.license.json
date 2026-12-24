@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-linked-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-linked-2020/host-with-links-of-each-kind.revit-2024.rvt",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "94d3c2e4955b653c72507fed72f37f03a464cf0ef4733591d0cf96c47c43d2e8",
+  "bytes": 450560,
+  "revit_release": "2024",
+  "file_type": ".rvt",
+  "redistribution": "public",
+  "notes": "linked-host-2020.rvt with six links in place of its two. Revit 2024 (build and exporter 24.3.60.12) made it for issue #2530 in Autodesk's cloud (Automation API), with an add-in of this project. The links are copies of linked-wing-2020.rvt: one loaded, one unloaded, one mirrored, one that holds a link of its own, one that another is overlaid in, and an unloaded one that holds a link. The bytes are as Revit saved them. The only paths in it are the cloud job's own. See README.md and reports/element-framing/RE-607-linked-files-in-one-ifc.md. Licensed under Apache-2.0."
+}

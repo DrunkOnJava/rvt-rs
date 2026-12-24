@@ -1931,7 +1931,9 @@ storey and 21 parts. Every element of that file is on Revit's storey now, where 
 `rvt-ifc --link-dir`, as Revit's export does with linked files "In same project": each link a site
 of its own, where the project places it. It's checked on a host that links one file twice, and on the
 same host with Core Interior as a link: 1,287 of its objects and types have the GlobalIds of Revit's
-export (`reports/element-framing/RE-607-linked-files-in-one-ifc.md`, #2290).
+export. A third host has a link of each kind: a link that's attached to a linked file is written, too,
+and one that's overlaid, unloaded or mirrored isn't, as in Revit's export
+(`reports/element-framing/RE-607-linked-files-in-one-ifc.md`, #2290, #2530).
 
 **RE-545 (2026-12-22)** splits a family's type on Revit 2015 to 2023 files as Revit's export
 does: one type object for each symbol that draws its instances, and one for each instance

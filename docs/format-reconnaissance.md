@@ -2961,6 +2961,17 @@ seven linked IFCs are turned by 60.631748527 degrees about z) and Autodesk's
 2016 to 2027 `rst_basic` samples (one link each). The probe is
 `probes/examples/probe_2290_native_links.rs`.
 
+A link that's attached to a linked file has an `RvtLinkInstance` and an
+`RvtLinkSymbol` of its own in the host. The instance's `m_parentInstanceId` is
+the instance of the file that holds it and its `m_Trf` the place in the host;
+the symbol has `m_isAttachment` and `m_parentSymbolId`. A link that's overlaid
+in a linked file has neither. The state of each link is in `TransmissionData`,
+UTF-16 XML after its length: an `ExternalFileReference` for each type but those
+of links inside linked files, with its `ElementId`, a `LastSavedLoadState` and a
+`DesiredLoadState` (`Loaded`, `Unloaded`, `Not Found`). Revit 2024 opens a link in
+its saved state, and in the desired one where the root has `isTransmitted="true"`
+(RE-607 §5).
+
 `rvt-ifc --link-dir DIR` puts the linked files in the host's IFC by these places
 (`src/ifc/link_merge.rs`), as Revit's own export does with linked files "In same
 project" (RE-607).

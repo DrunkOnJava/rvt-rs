@@ -1,7 +1,7 @@
 # RE-607: linked files in one IFC, as Revit writes them
 
 **Date:** 2026-12-24
-**Issue:** #2290
+**Issues:** #2290, #2530
 **Files:** `corpus/original-linked-2020`, which @WallanceLee made with Revit 2020 (Apache-2.0): a host with two walls, and a wing with three that it links twice, turned and moved. For the GlobalIds also Core Interior (Revit 2024, MIT), BIM-Speed's Vitoria `ALD26 Before` (Revit 2018, CC BY 4.0) and, local only, Autodesk's `rme_basic` of 2024, each linked into that host. Revit's exports of those three are local, too
 **Writer:** `merge_step` and `export_linked_step` (`src/ifc/link_merge.rs`), which `rvt-ifc --link-dir` uses
 **Status:** positive
@@ -51,19 +51,42 @@ Two links can have GlobalIds that are the same but for the case of their letters
 
 Five other projects went through it in place of the wing, each linked twice: `rme_basic`, Vitoria, RE1's mechanical model, Einhoven and the BIM4LCA timber housing. Every GlobalId is in the merged file once, and IfcOpenShell finds nothing wrong with any of them, the schema's rules included but for `rme_basic`, which is 219 MB. The timber housing needs two units that the host lacks, for its thermal transmittances, and the project declares them.
 
-Four things are otherwise than in Revit's export:
+Three things are otherwise than in Revit's export:
 
 - **The storeys' GlobalIds** are those that Revit 2020's export gives this project, as in rvt-rs's export of the host by itself (RE-459). Revit 2024 gives the Levels of the same file others.
 - **The units.** rvt-rs declares only the units that a file's values need. A unit that only a link needs is added to the project's.
 - **The rooms** that Revit leaves out (section 2) are there.
-- **A link whose file isn't loaded** isn't in Revit's export. The `.rvt` says that a link is unloaded in a stream that isn't read yet, so rvt-rs writes every link whose file is in the folder.
 
 ## 4. What it leaves out
 
-- Links to other kinds of file, and the links inside a linked file.
-- Groups that are kept in files of their own. Only a link's own record (`RevitLinkInstance`) is followed, and what a group loaded from a file is in the host hasn't been looked at (#2290).
+- Links to other kinds of file.
+- Links that are unloaded or mirrored, as Revit does (section 5). stderr names them.
 - The linked files in `--diagnostics`, which describes the host alone. What their exports have to say goes to stderr.
-- A mirrored link. Revit's exporter mirrors each element of one by itself. rvt-rs says that it's mirrored and stops.
+
+Only links are followed. A group that's kept in a file of its own (Discussion #2249) is loaded into the project as a group, going by [Revit's help](https://help.autodesk.com/cloudhelp/2017/ENU/Revit-Model/files/GUID-AD57A0E7-8DC6-45FD-8571-8FF51E5BC3A2.htm). Its elements would be the project's own then, with no link to follow. No file here is known to have such a group.
+
+## 5. A link of each kind
+
+`host-with-links-of-each-kind.revit-2024.rvt` is the host with six other links, all to copies of the wing. Revit 2024 made it in Autodesk's cloud and exported it, with the links that its export dialog would pass on (#2530):
+
+| link | in Revit's export |
+|---|---|
+| loaded | a site |
+| unloaded | nothing |
+| mirrored | nothing |
+| attached to a linked file | a site, where the host sees it |
+| overlaid in a linked file | nothing |
+| attached to an unloaded file | nothing |
+
+**What the dialog passes on.** It collects every `RevitLinkInstance` of the project, which includes those of links inside linked files. It drops the ones that aren't loaded and those that are mirrored, scaled or skewed, and tells the user about the latter (revit-ifc, `IFCCommandOverrideApplication`, the same in 24.3.40 and 26.5.20). The add-in did the same.
+
+**Mirrored links.** Passed on all the same, in another export of the host, the mirrored link came out wrong. Its site is turned by 180 degrees instead, so a wall that mirroring leaves at y = 0.3 to 6 ft is at y = -6 to -0.3 ft. This report used to say that Revit's exporter mirrors each element of such a link by itself. That was read out of its source, and the file shows otherwise. rvt-rs leaves the link out and says so.
+
+**Links inside a linked file.** One that's attached there has an instance and a type of its own in the host. The instance's `m_parentInstanceId` names the instance of the file that holds it, and its `m_Trf` is its place in the host. So it's one more link of the host, and its objects' GlobalIds are hashed from that instance's. One that's overlaid has no record in the host.
+
+**Loaded or not.** The host's `TransmissionData` has two states for each link type but those inside a linked file, a `LastSavedLoadState` and a `DesiredLoadState`. @WallanceLee found both in a Revit 2020 project with an unloaded link (#2530). Which of them counts was put to Revit 2024, with two copies of the host in which every link's desired state was the opposite of its saved one. One copy was marked as transmitted (`isTransmitted`, `TransmissionData.IsTransmitted` in the API). Revit opened the ordinary copy with the links in their saved states, and the transmitted one with them in the desired states. A link inside a linked file was loaded when the one that holds it was, as [Autodesk's guide](https://help.autodesk.com/view/RVT/2024/ENU/?guid=Revit_API_Revit_API_Developers_Guide_Advanced_Topics_Linked_Files_Managing_External_Files_html) says. rvt-rs goes by the same. `Not Found` is the state of a link whose file was missing when the host was saved. rvt-rs writes such a link if its file is in the folder.
+
+rvt-rs's merged export of this host has Revit's five sites, five buildings, fifteen storeys, fourteen walls and five wall types, each in the same place (`tests/linked_ifc_merge.rs`).
 
 ## Reproduce
 
