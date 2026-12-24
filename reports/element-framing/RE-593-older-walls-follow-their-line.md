@@ -18,9 +18,11 @@ RE-364 had measured this against Revit 2018's own export of Vitoria, where the w
 
 **Its cuts.** The shape saved for it gives them, as on Revit 2023 and later (RE-584 to RE-588). On Revit 2015 to 2022 that's new. A wall's saved shape is taken as whole there on the same terms as on later releases: a nested detail filter or an instance resolved for a view leaves nothing of the wall out.
 
-**Its openings.** A door or window cuts its wall where its own symbol's outline is, even if its box is much larger, as a shutter makes it. Of several outlines that's the one which holds the others. One in a wall at an angle is turned with it, and so is a rectangular opening.
+**Its length.** RE-252 gives a wall a `Length` where its joins say that both of the values Revit may write are the same. On these releases the saved shape has to be that long, too. Without that, a full Measure had 20 of Vitoria's held-out walls with a `Length`, and one of them wasn't as long as Revit's `Axis`.
 
 These hold for walls of every release:
+
+**Openings.** A door or window cuts its wall where its own symbol's outline is, even if its box is much larger, as a shutter makes it. Of several outlines that's the one which holds the others. One in a wall at an angle is turned with it, and so is a rectangular opening.
 
 **Ends.** An end that has no corner, and that stops at no wall it meets squarely, is where the saved shape has it. A wall that stops squarely at another isn't, since its layers can go on into that one's: on the BIM4LCA office Revit's do on six such walls, by 13 to 26 mm. Where all the layers of a wall end together, the wall is read as one of a single layer is.
 
@@ -52,7 +54,7 @@ No wall that was right is lost in any of them. Some that weren't are further off
 
 It's about as good as on the newer save of the same project: `rac_advanced` has 105 right walls from Revit 2026 as well, `rac_basic` 37 from Revit 2024, and `rme_basic` all 133.
 
-The full Measure (run [51524969725](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51524969725)) has the files of Revit 2024 and later. The three rules for walls of every release, and nothing else here, reach them. On the BIM4LCA files they give Revit's body to walls that didn't have it, and take it from none:
+The full Measure (run [51524969725](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51524969725)) has the files of Revit 2024 and later. The rules for walls of every release, and nothing else here, reach them. On the BIM4LCA files they give Revit's body to walls that didn't have it, and take it from none:
 
 | BIM4LCA file, Revit 2024 | walls | right before | right now |
 |---|---:|---:|---:|
@@ -80,6 +82,8 @@ Eight more files weren't used for any rule here. They are held out: only their c
 | an office | 2022 | 9 | 0 | 8 | 0 | 9 | 1 |
 | all | | 1,332 | 518 | 665 | 485 | 803 | 178 |
 
+On these files the openings of doors and windows follow, too: on Vitoria's all 133 have the box of Revit's, where 57 had. 25 of its windows now cut an opening in a second wall (RE-572). Its IFC2X3 export has none of those. On the other Vitoria file there are two such openings, and both are in Revit 2024's export with the same box and volume.
+
 The second is another file of Vitoria's building. The volume of Frigento's walls was off by 321 % in all and is by 4 %, and that of most of Vitoria's by 317 % and is by 2.6 %.
 
 ## 4. What stays open
@@ -87,7 +91,6 @@ The second is another file of Vitoria's building. The volume of Frigento's walls
 - **99 of Vitoria's walls.** 52 have a box within 20 mm of Revit's, and 27 one more than 100 mm off, by a layer that ends elsewhere at a corner. In volume the worst is 0.3 m³ off.
 - **The 60° corner of #2504's projects.** The inner wall that ends there has one finish layer of 25 mm that Revit draws 300 mm longer, up to the outer face of the wall it meets.
 - **Two walls of several layers are Revit's shape in one colour.** They're drawn as their saved shape, which can't be divided into the layers: 1341937 of the BIM4LCA timber office, whose layers had their colours before and the wrong shape, and 428745 of `rac_basic`.
-- **One `Length` on Vitoria's held-out file.** 20 of its walls get a `Length` they didn't have, since both of its possible values can be read there now (RE-252). Revit's export has no quantities to compare. 19 are as long as Revit's `Axis` and one isn't.
 - **A wall that leans** on Revit 2015 to 2020. No file here has one.
 - **Areas and volumes** of these walls as quantities (RE-596).
 - **The walls inside a curtain wall, and those with an edited profile,** as before.

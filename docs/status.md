@@ -1662,8 +1662,8 @@ follows its line there, its layers end one by one at a corner, and roofs, floors
 they cut the shape that Revit saved for it. Before, it was its record's box, or followed its line only
 where that box fitted. Walls with Revit's body go from 1 to 148 of 247 on BIM-Speed's Vitoria
 from Revit 2018, whose exports are local only, and from 8 to 105 of 146 on Autodesk's
-`rac_advanced` from Revit 2023, which has 105 from Revit 2026 as well. No wall that was right is lost
-(`reports/element-framing/RE-593-older-walls-follow-their-line.md`).
+`rac_advanced` from Revit 2023, which has 105 from Revit 2026 as well. No wall that was right by those exports
+is lost (`reports/element-framing/RE-593-older-walls-follow-their-line.md`).
 
 **RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
 join. Of the walls that stand at a height the first two make the mitre, through the point where their
