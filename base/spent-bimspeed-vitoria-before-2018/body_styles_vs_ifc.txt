@@ -1,0 +1,21 @@
+view of Revit's export: CoordinationView_V2.0
+surface styles in both files, by name: 42
+with another colour or transparency in Revit's export: 0
+                              both   apart   revit  styled   names  shares   wrong   extra
+IfcFlowSegment                 244       0       2       0       0       0       0       0
+IfcWallStandardCase            235       0     170       0       0       0       0       0
+IfcMember                      206       0     206       0       0       0       0       0
+IfcFlowFitting                 202       0       0       0       0       0       0       0
+IfcColumn                      114       0     114       0       0       0       0       0
+IfcWindow                       70       0      18       0       0       0       0       0
+IfcDoor                         68       0       4       0       0       0       0       0
+IfcPlate                        67       0      67       0       0       0       0       0
+IfcBuildingElementProxy         43       0      13       0       0       0       0       0
+IfcSlab                         15       0       8       0       0       0       0       0
+IfcRailing                      14       0      14       0       0       0       0       0
+IfcWall                         12       0      12       0       0       0       0       0
+IfcStairFlight                   6       0       6       0       0       0       0       0
+IfcRoof                          2       0       2       0       0       0       0       0
+IfcBeam                          1       0       0       0       0       0       0       0
+total                         1299       0     636       0       0       0       0       0
+exit 0

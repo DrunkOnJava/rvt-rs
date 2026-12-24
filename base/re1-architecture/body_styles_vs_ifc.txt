@@ -1,0 +1,16 @@
+view of Revit's export: CoordinationView_V2.0
+surface styles in both files, by name: 19
+with another colour or transparency in Revit's export: 0
+                              both   apart   revit  styled   names  shares   wrong   extra
+IfcFurnishingElement            23       0      23       0       0       0       0       0
+IfcMember                       10       0      10       0       0       0       0       0
+IfcBuildingElementProxy          9       0       9       0       0       0       0       0
+IfcFlowTerminal                  7       0       7       0       0       0       0       0
+IfcWallStandardCase              7       0       7       0       0       0       0       0
+IfcCovering                      6       0       6       0       0       0       0       0
+IfcDoor                          5       0       5       0       0       0       0       0
+IfcPlate                         2       0       2       0       0       0       0       0
+IfcSlab                          2       0       2       0       0       0       0       0
+IfcRailing                       1       0       1       0       0       0       0       0
+total                           72       0      72       0       0       0       0       0
+exit 0

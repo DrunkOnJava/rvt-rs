@@ -1,0 +1,30 @@
+view of Revit's export: ReferenceView_V1.2
+surface styles in both files, by name: 76
+with another colour or transparency in Revit's export: 0
+                              both   apart   revit  styled   names  shares   wrong   extra
+IfcMember                     7876       0    7876    7876    7876    7876       0       0
+IfcWall                        611       0     611     596     595     500       1       0
+IfcColumn                      344       0     343     343     343     343       0       0
+IfcPlate                       269       0     269     269     269     269       0       0
+IfcDoor                        266       0     266     266     266     264       0       0
+IfcWindow                      265       0     265     265     265     265       0       0
+IfcSanitaryTerminal            141       0      58      48      48      48       0       0
+IfcFurniture                    98       0      47      47      47      47       0       0
+IfcCovering                     88       0      76      76      76      76       0       0
+IfcWasteTerminal                76       0       0       0       0       0       0       0
+IfcBeam                         71       0      71      71      71      71       0       0
+IfcSlab                         59       0      42      36      35      35       0       0
+IfcElectricAppliance            51       0       0       0       0       0       0       0
+IfcLightFixture                 44       0      44      44      44      44       0       0
+IfcShadingDevice                44       0      44      44      44      44       0       0
+IfcFireSuppressionTerminal      40       0       0       0       0       0       0       0
+IfcRailing                      40       0      13      13      13      13       0      22
+IfcStairFlight                  31       0       1       1       1       1       0       0
+IfcPipeSegment                  12       0       0       0       0       0       0       0
+IfcBuildingElementProxy         11       0       8       8       8       8       0       0
+IfcRamp                          4       0       4       4       4       4       0       0
+IfcStair                         2       0       0       0       0       0       0       0
+IfcAirTerminal                   1       0       0       0       0       0       0       0
+IfcRampFlight                    1       0       1       1       1       1       0       0
+total                        10445       0   10039   10008   10006    9909       1      22
+exit 0

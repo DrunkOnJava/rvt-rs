@@ -1,0 +1,29 @@
+class                          Revit   right           split   close   wrong    none   extra      off
+IfcFurnishingElement              23      20   87.0%       0       1       2       0       0   26.79%
+IfcMember                         10      10  100.0%       0       0       0       0       0    0.00%
+IfcBuildingElementProxy            9       8   88.9%       0       1       0       0       0    0.00%
+IfcFlowTerminal                    7       3   42.9%       0       2       2       0       0    0.04%
+IfcWallStandardCase                7       1   14.3%       0       0       6       0       0    1.25%
+IfcCovering                        6       6  100.0%       0       0       0       0       0    0.00%
+IfcDoor                            5       5  100.0%       0       0       0       0       0    0.00%
+IfcPlate                           2       2  100.0%       0       0       0       0       0    0.00%
+IfcSlab                            2       2  100.0%       0       0       0       0       0    0.00%
+IfcCurtainWall                     1       1  100.0%       0       0       0       0       0    0.00%
+IfcRailing                         1       0    0.0%       0       0       1       0       0    1.81%
+total                             73      58   79.5%       0       4      11       0       0    6.15%
+close IfcBuildingElementProxy 360331 box 0.000 volume 0.071 0.070 area 1.878 1.875
+wrong IfcFlowTerminal 369643 box 0.001 volume 0.042 0.038 area 2.331 2.244
+close IfcFlowTerminal 359466 box 0.000 volume 1.360 1.356 area 42.985 42.905
+close IfcFlowTerminal 361394 box 0.000 volume 0.054 0.053 area 5.549 5.540
+wrong IfcFlowTerminal 374128 box 0.000 volume 0.048 0.048 area 5.131 5.122
+wrong IfcFurnishingElement 356987 box 0.069 volume 19.578 1.078 area 43.642 15.753
+wrong IfcFurnishingElement 356990 box 0.069 volume 19.578 1.078 area 43.642 15.753
+close IfcFurnishingElement 355849 box 0.000 volume 1.356 1.352 area 36.328 36.211
+wrong IfcRailing 462556 box 0.000 volume 1.984 1.948 area 116.466 116.181
+wrong IfcWallStandardCase 415911 box 0.000 volume 47.605 45.510 area 259.898 259.534
+wrong IfcWallStandardCase 418450 box 0.377 volume 29.133 28.733 area 158.307 149.548
+wrong IfcWallStandardCase 416297 box 0.000 volume 16.864 17.264 area 101.856 101.926
+wrong IfcWallStandardCase 415751 box 0.049 volume 28.639 28.453 area 149.351 148.186
+wrong IfcWallStandardCase 445898 box 0.049 volume 28.639 28.453 area 149.351 148.186
+wrong IfcWallStandardCase 415431 box 0.049 volume 95.535 95.479 area 515.614 493.113
+exit 0

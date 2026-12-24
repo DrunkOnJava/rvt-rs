@@ -1,0 +1,5 @@
+550 elements, 7 not on a storey
+      7  IfcGeographicElement
+against Revit's export:
+    550  same storey as Revit's
+exit 0

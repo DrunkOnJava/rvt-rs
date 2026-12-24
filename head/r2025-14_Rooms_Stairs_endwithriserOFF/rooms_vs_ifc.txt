@@ -1,0 +1,4 @@
+25 elements in both files, 2 spaces
+      21  in none, as in Revit's
+       4  in Revit's space: IfcBuildingElementProxy 4
+exit 0
