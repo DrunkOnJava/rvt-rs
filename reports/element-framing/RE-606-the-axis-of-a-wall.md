@@ -35,7 +35,7 @@ One kind of shape doesn't say it: one that ends in a point between its two sides
 | Autodesk's `rac_advanced` of 2026 | 146 | 146 | 0 | 0 |
 | Autodesk's `rme_basic` of 2024 | 133 | 133 | 0 | 0 |
 | Autodesk's `rst_basic` of 2024 | 9 | 9 | 0 | 0 |
-| Snowdon Towers | 1,061 | 1,040 | 0 | 21 |
+| Snowdon Towers | 1,061 | 1,041 | 0 | 20 |
 | Vitoria, Revit 2018 | 247 | 242 | 0 | 5 |
 
 The four BIM4LCA files are two buildings. Of Snowdon's walls 21 are curved.
@@ -44,8 +44,8 @@ AXMEASURE
 
 ## 4. What still has none
 
-- **No saved shape:** 31 of the 36 walls without one here. rvt-rs finds none in the file for them.
-- **A shape that ends in a point:** the other five, four of them on Vitoria.
+- **No saved shape:** 31 of the 35 walls without one here. rvt-rs finds none in the file for them.
+- **A shape that ends in a point:** the other four, all on Vitoria.
 
 The one that differs is wall 2002928 of the timber office. Another wall crosses it, and Revit's export has only the short end of it, 0.42 ft long, with an `Axis` along that. rvt-rs draws both parts, and its `Axis` goes along both.
 
