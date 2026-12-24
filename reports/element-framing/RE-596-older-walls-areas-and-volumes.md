@@ -19,10 +19,10 @@ Revit's early exporters called these quantities by other names than today's. In 
 | exporter | net area and volume | gross area and volume |
 |---|---|---|
 | 19.0 (the one Revit 2019 came with) | written as `GrossSideArea`, `GrossVolume` | not written |
-| 19.2, 19.3, 20.0, 20.1 | `NetSideArea`, `NetVolume` | not written |
-| 19.4 and later, 20.2 and later, 21 to 24 | `NetSideArea`, `NetVolume` | `GrossSideArea`, `GrossVolume` |
+| 19.2, 19.3, 20.0, 20.1, and 21.0 (Revit 2021's own) | each twice, as `NetSideArea` and `NetVolume` | not written |
+| 19.4 and later, 20.2 and later, 21.1 to 24 | `NetSideArea`, `NetVolume` | `GrossSideArea`, `GrossVolume` |
 
-The first line is from the files, the others from the source. On the twelve walls, Revit 2019's `GrossSideArea` and `GrossVolume` are Revit 2024's `NetSideArea` and `NetVolume` on every one. The slanted wall with an opening shows it best:
+The first line is from the files, 21.0 too, and the rest from the source. The versions of the second line write two values under each name. For `NetSideArea` that's the length times the height, and then the area of the wall's whole surface. On the twelve walls, Revit 2019's `GrossSideArea` and `GrossVolume` are Revit 2024's `NetSideArea` and `NetVolume` on every one. The slanted wall with an opening shows it best:
 
 | wall 2465 | `GrossSideArea` | `NetSideArea` | `GrossVolume` | `NetVolume` |
 |---|---:|---:|---:|---:|
@@ -52,7 +52,7 @@ Three held-out files, read as counts only, have such quantities too (full Measur
 | an office | 2022 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 |
 | Warmond | 2021 | 180 of 181 | 0 of 181 | - | - | 157 of 181 |
 
-On Warmond 155 walls have a `NetSideArea` here, and every one differs from the export's. That export has no gross values, so it's from one of the versions 19.2 to 20.1. Those write the area of the wall's whole surface as its `NetSideArea` (`solid.SurfaceArea` in `CreateWallBaseQuantities`). Versions 19.4 and 20.2 on write the area of its largest side, as IFC4 defines it and as rvt-rs does.
+On Warmond 155 walls have a `NetSideArea` here, and every one differs from the export's. That export is by version 21.0, and each of its walls has two of them. The second is the area of the wall's whole surface, on 317 of 348 walls within half a percent. rvt-rs writes the area of its largest side, as IFC4 defines it and as versions 19.4, 20.2 and 21.1 do.
 
 One wall of `rac_basic`, 493879, has a `Height` here that Revit doesn't write. It has it on the project's 2024 save, too.
 
