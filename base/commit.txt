@@ -1,0 +1,1 @@
+e5c965893947d9095af799187be27126655031b0 docs(re): Revit 2027's own exports have the same joists and purlins (RE-507)
