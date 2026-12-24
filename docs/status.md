@@ -2005,6 +2005,12 @@ drawn from its mesh, too, where it was a solid bar: two rafters of `rac_advanced
 before and Revit's now, and twelve round tubes of `rst_advanced` 2019, 4.6 times before and within
 1% now (`reports/element-framing/RE-581-open-beam-meshes.md`).
 
+**RE-583 (2026-12-23)** draws a sloping steel beam as its type's I section or tube where its record
+box is too deep for it. A brace cut plumb at its ends stands taller than one cut square, so the depth
+worked out from the box was too great and it was a solid bar. On `rst_basic` 2024 (local only) 14 braces
+had 18 times Revit's volume and have 1.04 times it now. Their ends are still square, up to 0.49 ft
+past Revit's, which are cut plumb (`reports/element-framing/RE-583-sloping-steel-sections.md`).
+
 **RE-517 (2026-12-21)** ends a beam where the mesh Revit saved for it ends, on
 Revit 2023 to 2027 (#1839). Revit cuts a beam back where it joins a column or
 another beam, and rvt-rs drew it to the end of its location line. Where the
