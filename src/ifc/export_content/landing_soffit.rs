@@ -561,11 +561,12 @@ fn build_shell(
 
 use super::{
     JOINED_LANDING_BODY_SOURCE, LANDING_SLAB_BODY_SOURCE, LANDING_TREAD_BODY_SOURCE,
-    STAIR_RUN_BODY_SOURCE, profile_area,
+    STAIR_RUN_BODY_SOURCE, curve_area_length,
 };
 use crate::ifc::body_geometry::{Placement, body_mesh, element_body};
 use crate::ifc::entities::{
-    BrepTriangle, IfcEntity, Property, PropertySet, PropertyValue, SolidShape,
+    BrepTriangle, IfcEntity, IndexedCurve, ProfileDef, Property, PropertySet, PropertyValue,
+    SolidShape,
 };
 use crate::ifc::mesh_volume::closed_mesh_volume;
 
@@ -700,8 +701,7 @@ pub(super) fn add_landing_volumes(entities: &mut Vec<IfcEntity>) {
     for (index, entity) in entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
             ifc_type,
-            solid_shape,
-            extrusion,
+            solid_shape: Some(solid),
             ..
         } = entity
         else {
@@ -710,18 +710,26 @@ pub(super) fn add_landing_volumes(entities: &mut Vec<IfcEntity>) {
         if ifc_type != "IFCSLAB" {
             continue;
         }
-        let volume = match (source(entity), solid_shape, extrusion) {
+        let volume = match (source(entity), solid) {
             (
                 Some(JOINED_LANDING_BODY_SOURCE),
-                Some(SolidShape::FacetedBrep {
+                SolidShape::FacetedBrep {
                     vertices_feet,
                     triangles,
-                }),
-                _,
+                },
             ) => closed_mesh_volume(vertices_feet, triangles),
-            (Some(LANDING_TREAD_BODY_SOURCE), None, Some(body)) => {
-                profile_area(body).map(|area| area * body.height_feet)
-            }
+            (
+                Some(LANDING_TREAD_BODY_SOURCE),
+                SolidShape::PlacedExtrusion {
+                    profile: ProfileDef::IndexedPolyCurve { points, segments },
+                    depth_feet,
+                    ..
+                },
+            ) => curve_area_length(&IndexedCurve {
+                points: points.clone(),
+                segments: segments.clone(),
+            })
+            .map(|(area, _)| area.abs() * depth_feet),
             _ => None,
         };
         let volume = volume.filter(|volume| volume.is_finite() && *volume > 0.0);
