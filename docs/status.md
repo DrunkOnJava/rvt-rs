@@ -2267,6 +2267,14 @@ beam that has a line, whatever its body is drawn from; the 39 beams of this
 kind in the BIM4LCA files read Revit's four values (the report holds the
 counts).
 
+**RE-590 (2026-12-24)** gives a beam or brace its `Span`, `Slope` and length from the line its own
+record names (`FamInstCurveDriver.m_pCrv`), where the search in its data found none: 17 of the 67
+framing elements of a contributor's truss, and 333 beams of `rst_advanced` that columns cut. The
+length is the one its drawing symbol stores (`StructSetbackSymFamRef.m_Length`), up to 0.96 mm off
+the line's. And `Roll` is the rotation the record stores, not only where that's 0. On five projects
+(local only) `Span` is Revit's on all 1,788 framing elements, where it was on 1,341, and `Roll` on
+1,786, where it was on 1,262 (`reports/element-framing/RE-590-framing-lines-and-rolls.md`).
+
 **RE-281 (2026-10-30)** reads the project's phases and each element's saved
 parameters on Revit 2015 to 2022, experimentally, and the phase order on
 Revit 2023, which `native_element::decode_base` refused with every 2015 to
