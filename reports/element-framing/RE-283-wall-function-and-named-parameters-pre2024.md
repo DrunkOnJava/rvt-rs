@@ -64,3 +64,24 @@ gh workflow run measure.yml --ref main -f ref=9a133e1f59d93a6183b62906507171cb3e
   -f probe=probe_re283_wall_function_pairs -f probe_scorer=-
 gh run download <run id>   # measure-head/sample-*/probe-pair.txt; bimcollab-str-2015/counts.txt
 ```
+
+## 7. On a second project (2026-12-24, #1982)
+
+@WallanceLee made two projects in Revit 2019 for these two rules (`corpus/original-walls-2019`, #2504). Each has six walls. `tests/wall_parameters_2019.rs` holds rvt-rs's `IsExternal` and `LoadBearing` to Revit's on all twelve.
+
+**The first has no parameters on its walls,** so the type's Function decides. There's a wall for each of the six. `IsExternal` is Revit 2019's on all: false for Interior, true for Exterior, Foundation, Retaining, Soffit and Core-shaft. `LoadBearing` is too: true on the Foundation wall, whose structural usage is bearing.
+
+**The second has three Yes/No parameters on them,** and each wall has one set, or none:
+
+| Function | set | Revit 2019 `IsExternal`, `LoadBearing` | Revit 2024 (local only) | rvt-rs |
+|---|---|---|---|---|
+| Interior | `IsExternal` = Yes | true, false | true, false | true, false |
+| Interior | `LoadBearing` = Yes | false, true | false, true | false, true |
+| Exterior | `IsExternal` = No | false, false | false, false | false, false |
+| Exterior | none, though all are bound | true, false | true, false | true, false |
+| Interior | `Pset_WallCommon.IsExternal` = Yes | **false**, false | true, false | true, false |
+| Interior, bearing | `LoadBearing` = No | false, false | false, false | false, false |
+
+So a parameter that is bound but was never set counts as none, and one that's set goes before the Function.
+
+**The long name.** Revit 2019 passes over `Pset_WallCommon.IsExternal`, and Revit 2024 reads it. That's in the source of the exporter as well (revit-ifc, `ExporterInitializer_PsetDef.cs`): 19.3, 20.0, 21.3 and 22.1 to 22.7 look for a parameter with the property's own name alone, 21.4.3, 23.2.3 and 24.3.40 for the long one first. rvt-rs writes what the later releases do, for a file of any release: someone who gave a parameter that name meant this property. Revit 2024's exports are of the same two files, made in Autodesk's cloud.
