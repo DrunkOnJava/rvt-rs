@@ -57,19 +57,20 @@ The release Measure for 0.29.0 ([run 48219598438](https://github.com/DrunkOnJava
 
 Two exports made by the file's own release write these family instances as `IfcSlab`, as rvt-rs does, but with `FLOOR`:
 
-| Export | Exporter | Family instances | Written as |
+| Saved by | Export by | Family instances | Written as |
 | --- | --- | --- | --- |
-| `rac_basic`, saved by Revit 2018 (the forum attachment of RE-326 §5) | 17.4.0.0 | 11 pile caps, 11 steel pipe piles | `IfcSlab` `FLOOR` |
-| an isolated footing with three steps, saved by Revit 2020 (measured by @WallanceLee in #2281, who keeps the files) | Revit 2020.0's | 1 | `IfcSlab` `FLOOR`, and its type |
-| `rac_basic`, saved by Revit 2024 (made on Autodesk's cloud engine, local only) | 24.3.60.12 | the same 22 | `IfcSlab` `BASESLAB` |
+| Revit 2018, `rac_basic` (the forum attachment of RE-326 §5) | Revit 2018, exporter 17.4.0.0 | 11 pile caps, 11 steel pipe piles | `IfcSlab` `FLOOR` |
+| Revit 2020, an isolated footing with three steps (measured by @WallanceLee in #2281, who keeps the files) | Revit 2020.0 | 1 | `IfcSlab` `FLOOR`, and its type |
+| Revit 2024, `rac_basic` (local only) | Revit 24.3.60.12 | the same 22 | `IfcSlab` `BASESLAB` |
+| Revit 2019, `rst_advanced` (§3, local only) | Revit 24.3 and 26.5 | 294 | `IfcSlab` `BASESLAB` |
 
-The 22 pair by Tag and have the same GlobalIds in both. The project's one foundation slab, a floor, is `BASESLAB` in both.
+The 22 pair by Tag and have the same GlobalIds in both exports of `rac_basic`. The project's one foundation slab, a floor, is `BASESLAB` in both. An old save has `BASESLAB` in a new export (`rst_advanced`), so it's the exporter's age that decides, not the save's. Revit 2020 writes an isolated footing as Revit 2018 writes a pile or a pile cap.
 
-So the value goes by the age of the exporter and not by the kind of footing. Revit 2020 writes an isolated footing as Revit 2018 writes a pile cap or a pile. When it changed isn't known: no export read here by a Revit between those two and 24.3 has any.
+`FLOOR` stands in for a type that's missing. In the exporter's source (revit-ifc, CLEANROOM.md source 5, cited and not quoted) a family instance that is written as `IfcSlab` goes to `FloorExporter.ExportGenericSlab`, at `IFC_v19.2.0`, `IFC_v20.0.0` and `IFC_v24.3.40` alike. That takes the type which Revit's class table gives for the category, and `FLOOR` where there is none. The table isn't in the source. That it had no type for foundations in 2018 and 2020 and has `BASESLAB` now is what fits the exports. When it changed isn't known: no export read here by a Revit between 2020.0 and 24.3 has such an element.
 
-rvt-rs keeps `BASESLAB` on every release. Where Revit's exporters differ because a later one was changed, it writes what today's writes.
+So rvt-rs keeps `BASESLAB` on every release. Where an early exporter had a defect that a later one doesn't, it writes what today's writes (as for `IsExternal`, RE-573).
 
-The same goes for two smaller differences. Revit 2018 and 2020 write a `PitchAngle` for these slabs, 0 on the 22, and Revit 2020 a `Pset_SlabCommon` on the type. Revit 2024 writes neither.
+Two smaller differences are the exporter's age, too. Revit 2018 and 2020 write a `PitchAngle` for these slabs, 0 on the 22, and Revit 2020 a `Pset_SlabCommon` on the type. Revit 2024 writes neither.
 
 ## Reproduce
 
