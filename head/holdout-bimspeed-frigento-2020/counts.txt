@@ -1,0 +1,22 @@
+counted apart: lines kept 1
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+wall axes: of 71 walls in both files, Revit gives 71 an Axis and rvt-rs 60; only Revit 11, only rvt-rs 0
+wall axes: line, the same: 54
+wall axes: line, the same in plan, at another height: 1
+wall axes: line, within 0.001 ft: 5
+wall axes at another height: Revit's is at neither, lower than here: 1
+body sources: partition_element_record_bbox 3
+body sources: partition_wall_centreline 30
+body sources: partition_wall_centreline_layer_joins 30
+body sources: saved_graphics_mesh 104
