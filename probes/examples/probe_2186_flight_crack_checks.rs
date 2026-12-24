@@ -15,17 +15,17 @@
 //!     sharpest_bound_relative=<r> straightest_bound_relative=<r> floor_relative=<r>
 //!     volume_cuft=<v> reach_ft=<ft>
 //! and for every triangulated body, one total:
-//!   bodies triangulated=<n> closed=<n> closed_sharing=<n> closed_twice=<n> open_within=<n>
-//!     open_refused=<n> refused_why=<..> nearest_within=<ratio> nearest_refused=<ratio>
+//!   bodies triangulated=<n> closed=<n> closed_sharing=<n> open_within=<n> open_refused=<n>
+//!     refused_why=<..> nearest_within=<ratio> nearest_refused=<ratio>
 //! where `open_within` would get a volume from the rule and `open_refused` would not.
 //!
 //! A closed body may use an edge more than once, if it does so as often each way, as solids that
 //! touch along one do, and if each face has a solid behind it (RE-603, #2213). `closed_sharing`
-//! counts those among `closed`, and `closed_twice` those of them with a triangle that's there
-//! twice. The other bodies that use an edge more than once are refused as `uneven` (not as often
-//! each way), `sharing_and_open`, `inside_out` (a face with nothing behind it: a part wound
-//! inwards, or a sheet drawn from both sides) or `many_triangles` (more than the 5,000 that are
-//! looked behind). A line `inside_out <class> <n>` follows for each class that has any.
+//! counts those among `closed`. The other bodies that use an edge more than once are refused as
+//! `uneven` (not as often each way), `sharing_and_open`, `drawn_twice` (a triangle is there
+//! twice), `inside_out` (a face with nothing behind it: a part wound inwards, or a sheet drawn
+//! from both sides) or `many_triangles` (more than the 5,000 that are looked behind). A line
+//! `inside_out <class> <n>` follows for each class that has any.
 //!
 //! ```text
 //! cargo run --profile ci -p rvt-probes --example probe_2186_flight_crack_checks -- MODEL.rvt
@@ -293,6 +293,8 @@ fn verdict(w: &Welded) -> std::result::Result<Option<f64>, &'static str> {
     if w.open.is_empty() {
         return if w.repeated == 0 {
             Ok(None)
+        } else if w.drawn_twice {
+            Err("drawn_twice")
         } else if w.corners.len() > MAX_FACES_LOOKED_BEHIND {
             Err("many_triangles")
         } else if solid_behind_each_face(w) {
@@ -321,7 +323,7 @@ fn main() -> Result<()> {
     let mut rf = RevitFile::open(&path)?;
     let run = rvt::ifc::run_export(&mut rf, &rvt::ifc::ExportOptions::default())?;
     let (mut bodies, mut closed, mut within, mut refused_bound) = (0, 0, 0, 0);
-    let (mut sharing, mut twice) = (0, 0);
+    let mut sharing = 0;
     let mut inside_out: BTreeMap<&str, usize> = BTreeMap::new();
     let mut refused_why: BTreeMap<&str, usize> = BTreeMap::new();
     let (mut nearest_within, mut nearest_refused) = (0.0_f64, f64::INFINITY);
@@ -352,7 +354,6 @@ fn main() -> Result<()> {
             Ok(None) => {
                 closed += 1;
                 sharing += usize::from(w.repeated > 0);
-                twice += usize::from(w.repeated > 0 && w.drawn_twice);
             }
             Ok(Some(ratio)) if ratio <= CLOSING_RELATIVE => {
                 within += 1;
@@ -398,7 +399,7 @@ fn main() -> Result<()> {
         .map(|(k, v)| format!("{k}:{v}"))
         .collect();
     println!(
-        "bodies triangulated={bodies} closed={closed} closed_sharing={sharing} closed_twice={twice} open_within={within} open_refused={} refused_why=bound:{refused_bound},{} nearest_within={nearest_within:.3e} nearest_refused={nearest_refused:.3e}",
+        "bodies triangulated={bodies} closed={closed} closed_sharing={sharing} open_within={within} open_refused={} refused_why=bound:{refused_bound},{} nearest_within={nearest_within:.3e} nearest_refused={nearest_refused:.3e}",
         refused_bound + refused_why.values().sum::<usize>(),
         why.join(","),
     );

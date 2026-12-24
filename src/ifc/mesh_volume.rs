@@ -53,14 +53,18 @@ pub(super) fn closed_mesh_volume(vertices: &[[f64; 3]], triangles: &[BrepTriangl
 
 /// The volume, cubic feet, of the solids `triangles` make of `vertices`, which
 /// may touch: an edge that several of them have is used as often one way as the
-/// other. It's the sum of theirs, as Revit's `NetVolume` is, also where one is
-/// there twice (RE-603). None where a face has no solid behind it
+/// other. It's the sum of theirs, as Revit's `NetVolume` is (RE-603).
+///
+/// None where a triangle is there twice, as no file says whether Revit counts
+/// such a solid twice, or where a face has no solid behind it
 /// ([`solid_behind_each_face`]): it's wound inwards, so the sum takes its solid
 /// away, or it's a sheet that's drawn from both sides.
 pub(super) fn solids_volume(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<f64> {
     closed_mesh(vertices, triangles)
         .filter(|mesh| {
-            mesh.simple || solid_behind_each_face(vertices, triangles, mesh.signed_volume.signum())
+            let outward = mesh.signed_volume.signum();
+            mesh.simple
+                || !mesh.triangle_twice && solid_behind_each_face(vertices, triangles, outward)
         })
         .map(|mesh| mesh.signed_volume.abs())
 }
@@ -78,6 +82,8 @@ struct ClosedMesh {
     components: usize,
     /// Whether each edge is used once each way: no two solids touch along one.
     simple: bool,
+    /// Whether two triangles have the same corners and wind the same way.
+    triangle_twice: bool,
 }
 
 /// The root of `x` in the union-find forest `parent`, shortening the path to it.
@@ -177,6 +183,23 @@ fn closed_mesh(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<Clos
         triangles: counted,
         components,
         simple,
+        triangle_twice: !simple && has_triangle_twice(triangles, &ids),
+    })
+}
+
+/// Whether two of `triangles` have the same corners, by `ids`, and wind the same way.
+fn has_triangle_twice(triangles: &[BrepTriangle], ids: &[u32]) -> bool {
+    let mut seen: HashSet<[u32; 3]> = HashSet::new();
+    triangles.iter().any(|BrepTriangle(a, b, c)| {
+        let mut corners =
+            [a, b, c].map(|corner| ids.get(*corner as usize).copied().unwrap_or(u32::MAX));
+        let [a, b, c] = corners;
+        if a == b || b == c || c == a {
+            return false;
+        }
+        let first = (0..3).min_by_key(|&at| corners[at]).unwrap_or(0);
+        corners.rotate_left(first);
+        !seen.insert(corners)
     })
 }
 
@@ -1044,9 +1067,6 @@ mod tests {
         }
         let volume = closed_mesh_volume(&vertices, &triangles).unwrap();
         assert!((volume - 1.0).abs() < 1e-12, "{volume}");
-        triangles.extend(triangles.clone());
-        let volume = solids_volume(&vertices, &triangles).unwrap();
-        assert!((volume - 2.0).abs() < 1e-12, "{volume}");
     }
 
     #[test]
@@ -1088,12 +1108,11 @@ mod tests {
         triangles.push(triangles[0]);
         assert_eq!(closed_mesh_volume(&vertices, &triangles), None);
         assert_eq!(solids_volume(&vertices, &triangles), None);
-        // The whole cube twice is two solids in one place.
+        // The whole cube twice, so each edge is used as often one way as the other.
         let (vertices, mut triangles) = cube();
         triangles.extend(cube().1);
         assert_eq!(closed_mesh_volume(&vertices, &triangles), None);
-        let volume = solids_volume(&vertices, &triangles).unwrap();
-        assert!((volume - 2.0).abs() < 1e-12, "{volume}");
+        assert_eq!(solids_volume(&vertices, &triangles), None);
     }
 
     #[test]
