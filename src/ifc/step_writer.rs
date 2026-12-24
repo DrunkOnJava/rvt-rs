@@ -4280,6 +4280,22 @@ impl StepWriter<'_> {
             }
             _ => false,
         });
+        // The walls whose openings get quantities: those with a width of their own, and those that
+        // are written as another class, such as a lining, which has no wall's set (RE-608).
+        let lining = |host: &usize| match model.entities.get(*host) {
+            Some(super::entities::IfcEntity::BuildingElement {
+                ifc_type,
+                property_set,
+                ..
+            }) => {
+                ifc_type != "IFCWALL"
+                    && super::entities::drawn_as_wall(ifc_type, property_set.as_ref())
+            }
+            _ => false,
+        };
+        let measured_wall = |host: &usize| {
+            wall_widths.contains_key(host) || (base_quantities_written && lining(host))
+        };
 
         // RE-151 (#227): an opening nothing fills, a hole in a floor's sketch.
         // As in Revit's export it is placed in its host's frame, its outline
@@ -4614,7 +4630,7 @@ impl StepWriter<'_> {
                 .sum::<f64>()
                 .abs()
                 / 2.0;
-            if profile_area > 0.0 && wall_widths.contains_key(host) {
+            if profile_area > 0.0 && measured_wall(host) {
                 let quantities = PropertySet {
                     name: "Qto_OpeningElementBaseQuantities".into(),
                     properties: vec![super::entities::Property {
@@ -4851,7 +4867,7 @@ impl StepWriter<'_> {
             // on two of the four openings read on the BIM4LCA office.
             // RE-572: on one cut from a solid Revit writes the family's own width,
             // height, area and volume, and no depth. They aren't read.
-            if wall_widths.contains_key(host) && !model.opening_solids.contains_key(&index) {
+            if measured_wall(host) && !model.opening_solids.contains_key(&index) {
                 let extent = |axis: fn(&(f64, f64)) -> f64| {
                     let low = outline_feet.iter().map(axis).fold(f64::INFINITY, f64::min);
                     let high = outline_feet
