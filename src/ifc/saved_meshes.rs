@@ -1451,6 +1451,37 @@ fn attach_impl(
         {
             let whole = partial_refusal(&element.meshes, strict).is_none();
             let primitives = &element.meshes.primitives;
+            {
+                let (vertices, triangles) = local_mesh(primitives, [0.0; 3], None);
+                eprintln!(
+                    "floor {} whole {whole} {:?} parts {} triangles {} closed {:?} solids {:?} open {:?} another {}",
+                    element.identity.element_id,
+                    partial_refusal(&element.meshes, strict),
+                    primitives.len(),
+                    triangles.len(),
+                    closed_mesh_volume(&vertices, &triangles),
+                    solids_volume(&vertices, &triangles),
+                    super::mesh_volume::bounded_open_mesh_volume(&vertices, &triangles),
+                    mesh_outlines::is_another_body(&model.entities[*index], primitives)
+                );
+                if let Ok(folder) = std::env::var("RVT_FLOOR_MESHES") {
+                    use std::fmt::Write as _;
+                    let mut text = String::new();
+                    for [x, y, z] in &vertices {
+                        let _ = writeln!(text, "v {x} {y} {z}");
+                    }
+                    for super::entities::BrepTriangle(a, b, c) in &triangles {
+                        let _ = writeln!(text, "f {} {} {}", a + 1, b + 1, c + 1);
+                    }
+                    let _ = std::fs::write(
+                        format!(
+                            "{folder}/floor {} saved mesh.obj",
+                            element.identity.element_id
+                        ),
+                        text,
+                    );
+                }
+            }
             if whole && mesh_outlines::is_another_body(&model.entities[*index], primitives) {
                 report.candidates += 1;
                 mesh_body = Some([*index]);
