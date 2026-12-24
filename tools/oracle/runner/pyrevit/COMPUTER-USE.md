@@ -3,12 +3,12 @@
 The runner does the Revit-side work; a computer-use agent can do the rest of
 the grind so the maintainer only ratifies. This is the recipe. It assumes a
 Windows machine or VM — Revit does not run on macOS or Linux — with a Revit
-2023 or 2024 install (a trial license is enough for owned synthetic
+2019 to 2024 install (a trial license is enough for owned synthetic
 fixtures).
 
 ## Preconditions the agent must find or report missing
 
-1. Revit 2023 or 2024 installed and licensed (trial OK).
+1. Revit 2019 to 2024 installed and licensed (trial OK).
 2. Git and a checkout of `DrunkOnJava/rvt-rs` at a known commit.
 3. pyRevit installed for that Revit release (https://pyrevitlabs.io/).
 4. `tools/oracle/runner/pyrevit` added to pyRevit's extension search paths
@@ -22,7 +22,7 @@ improvise a different toolchain.
 ## The run
 
 1. Launch Revit. Dismiss the start screen.
-2. **New → Project → default project template** (Architectural is fine).
+2. **New → Project → Template file: None.**
    Do not add anything to the model — the runner builds the seed itself.
 3. Click **RvtOracle → ES Remap → Run ES-remap-00**. Expect a modal at the
    end with the observation count and the output directory. A transition
@@ -39,7 +39,7 @@ improvise a different toolchain.
    `research/es-remap/golden/<revit-version>-<yyyymmdd>-<rvt-rs short sha>/`.
 2. Write `SESSION.md` in that directory (see the golden README for the
    required contents); link the recording/transcript.
-3. `tools/check-local.sh` — `tests/es_remap_golden.rs` validates the run.
+3. `tools/check-local.sh` — `tests/addin_references.rs` reads the run.
 4. Open a PR titled `research(es-remap): oracle run <dir>` with the checklist
    from the PR template. Do not touch `docs/support-matrix.json` or any
    capability status in the same PR: a run is evidence, not a claim.
