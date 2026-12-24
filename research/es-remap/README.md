@@ -5,7 +5,7 @@ Governing doc: [`docs/research/unified-research-report.md`](../../docs/research/
 ## Honesty
 
 - **Discovery = owned synthetics.** Production Autodesk / magnetar corpora are **regression only**.
-- **Revit API oracle required** for Phase 2 file generation (N1–N4, R1/R2, C1/C2, C3a/C4a). The Cursor Cloud VM has **no Revit** — fixture bytes are not invented here.
+- **Revit API oracle required** for Phase 2 file generation (N1–N4, R1/R2, C1/C2, C3a/C4a). Two runs are in [`golden/`](golden/README.md), on Revit 2019 and 2020.
 - Presence of contracts / schemas / manifests does **not** mean ES remapping works.
 - ES reference edges stay **outside** [#152](https://github.com/DrunkOnJava/rvt-rs/issues/152) ElemTable ownership parent scoring.
 - Default IFC **omits** ES edges.
@@ -27,6 +27,6 @@ Rust contracts in `rvt::identity`, `rvt::evidence`, `rvt::es_refs`:
 - `EvidenceTier` + evidence / edge ledgers
 - `EsReferenceOccurrence`, path segments, `FixtureTransition` / no-op baselines
 
-## Phase 2 (blocked)
+## Phase 2
 
-See [`tools/oracle/README.md`](../../tools/oracle/README.md) for the external runner checklist.
+Every reference in the two runs is read as Revit's API reads it ([RE-594](../../reports/element-framing/RE-594-add-in-references.md)). A run on Revit 2021 or later is still missing. See [`tools/oracle/README.md`](../../tools/oracle/README.md) for the external runner checklist.
