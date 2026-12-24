@@ -130,7 +130,7 @@ pub const BEAM_SYSTEM_BASE_LEVEL_SOURCE: &str = "native_beam_system_base_level";
 /// drawn from (RE-537).
 pub const TRUSS_REFERENCE_LEVEL_SOURCE: &str = "native_truss_reference_level";
 
-/// The storey of an assembly, by the bottom of its lowest part ([`storey_at_base`], RE-600).
+/// The storey of an assembly, by the bottom of its lowest part (RE-600).
 pub const ASSEMBLY_BASE_LEVEL_SOURCE: &str = "native_assembly_base_level";
 
 /// How far above the bottom of an element that's on no Level its storey may be (RE-553).

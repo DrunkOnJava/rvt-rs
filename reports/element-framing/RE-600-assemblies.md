@@ -22,7 +22,7 @@ An `IfcElementAssembly` with no body, and its members under it through one `IfcR
 - **Name:** `<category> Assembly:<type>:<ElementId>`, such as `Structural Columns Assembly:Pilares estructurales 001:737286`. The first part is the family's name, which the file doesn't have. It's in the language of the Revit that exports, and rvt-rs writes the English one.
 - **Kind:** `NOTDEFINED`, both for the place it was put together and for the assembly.
 - **Type:** an `IfcElementAssemblyType` that's named after the type alone. A beam system and a truss have none (RE-537).
-- **Storey:** the one at or below the bottom of its lowest member, 0.33 ft of reach included. That's the rule of RE-553 for an element that's on no Level. Its members are in no storey themselves.
+- **Storey:** the highest one at or below the bottom of its lowest member, or the lowest storey of all. Its members are in no storey themselves.
 
 Revit 2018's own export has all three on the lowest storey instead. Two of them stand on the storey above it, and Revit 2024 puts them there. rvt-rs does as the later version does.
 
@@ -38,7 +38,7 @@ Against Revit 2024's export of Vitoria:
 
 The 19 were 12 columns that go up through the storeys, and 7 pipes and fittings.
 
-Autodesk's 33 sample projects at hand, Core Interior, RE1, Snowdon Towers and the BIM4LCA projects have no assembly.
+No other project here has an assembly. The reader finds none in 45 files: 33 saves of Autodesk's sample projects, Core Interior, Einhoven, RE1's four, Snowdon Towers' five and a contributor's steel truss. Revit's own exports of the eight BIM4LCA models have none either.
 
 Reading them costs no pass over the file. The one that reads beam systems reads assemblies, and now the model groups as well.
 
@@ -48,6 +48,7 @@ ASSEMBLYMEASURE
 
 - One project, two categories: structural columns and pipes. An assembly that's named by a category which is part of another, such as a slab edge, gets no family name here, since Revit may write it another way.
 - The members are columns, pipes and pipe fittings. The rule takes any element, as Autodesk's open-source exporter does (revit-ifc 24.3.40, `Exporter.cs` and `AssemblyInstanceCache.RegisterElements`). It leaves out what's already part of another element, like a flight of a stair.
+- The storey. All three stand on the two lowest of seven, two of them at a storey's height and one 0.1 ft below the lowest. The exporter's source looks for it in the same way (`LevelInfoCache.GetLevelIdOfObject`), but its search ends before the topmost storey, so an assembly up there may be placed another way. An element that's on no Level can be on a storey up to 0.33 ft above its bottom (RE-553). The source doesn't do that for an assembly, and no file here can say.
 - The opening that a member cuts and nothing fills isn't put under the assembly. No file here has one.
 
 ## Reproduce

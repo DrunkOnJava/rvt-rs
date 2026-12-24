@@ -16,6 +16,13 @@ fn assembly_family(category: i64) -> Option<String> {
         .map(|name| format!("{name} Assembly"))
 }
 
+/// The storey of an assembly whose lowest part has its bottom at `base_feet`: the highest of
+/// `storeys` at or below it, or the lowest of all. `None` where two share that elevation.
+fn assembly_storey(storeys: &BTreeMap<u32, f64>, base_feet: f64) -> Option<u32> {
+    let lowest = storeys.values().copied().min_by(f64::total_cmp)?;
+    crate::element_record_level_refs::level_at_or_below(storeys, base_feet.max(lowest))
+}
+
 /// Write each beam system, truss and assembly that holds one of the elements in `lists` as an
 /// element of its own with its parts under it, as Revit's IFC4 exports do (RE-537, RE-600, #1444).
 /// The first of `lists` takes them.
@@ -27,8 +34,8 @@ fn assembly_family(category: i64) -> Option<String> {
 /// another Level than their trusses are drawn from (#2414). In the file it is where its
 /// assembly is.
 ///
-/// An assembly is on the storey of its lowest part's bottom, as an element that's on no Level is
-/// (RE-553). Any element can be in one, but not one that's already part of another, such as a
+/// An assembly is on the storey of its lowest part's bottom ([`assembly_storey`]). Any element can
+/// be in one, but not one that's already part of another, such as a
 /// flight of a stair.
 pub(super) fn attach_assemblies(
     rf: &mut RevitFile,
@@ -114,7 +121,7 @@ pub(super) fn attach_assemblies(
                     .iter()
                     .filter_map(|&(list, index)| record_base_feet(&lists[list][index]))
                     .min_by(f64::total_cmp)
-                    .and_then(|base| refs::storey_at_base(&storeys, base))
+                    .and_then(|base| assembly_storey(&storeys, base))
                     .map(|level| (level, refs::ASSEMBLY_BASE_LEVEL_SOURCE)),
             ),
         };
