@@ -319,6 +319,25 @@ EXPORT_FILE_OCCUPANCY = "Pset_SpaceOccupancyRequirements"
 GLAZED_ENTITIES = ("IfcDoor", "IfcWindow", "IfcDoorType", "IfcWindowType")
 
 
+# The common set of each class of element that fills an opening.
+OWN_COMMON_SET = {"IfcDoor": "Pset_DoorCommon", "IfcWindow": "Pset_WindowCommon"}
+
+
+def swapped_with_opening(values, entities):
+    """The keys of the doors and windows that Revit's export gives the opening's common set instead of
+    their own (RE-602, #2053). Revit 2021's exporter does that to a door or window that also cuts a
+    second wall."""
+    held = collections.defaultdict(set)
+    for key, pset, _ in values:
+        if entities.get(key) in OWN_COMMON_SET:
+            held[key].add(pset)
+    return {
+        key
+        for key, psets in held.items()
+        if "Pset_OpeningElementCommon" in psets and OWN_COMMON_SET[entities[key]] not in psets
+    }
+
+
 def export_file_values(f, out, entities):
     """The (object key, set, property) triples of `out` that a project's own
     property set file placed (RE-239): none unless `f` is an IFC4 Reference
@@ -513,6 +532,8 @@ def main(argv):
     cache_defects = collections.Counter()
     unwritten_openings = collections.Counter()
     from_file = collections.Counter()
+    swapped = swapped_with_opening(theirs, their_entities)
+    of_opening = 0
     for (key, pset, prop), value in sorted(theirs.items()):
         if key not in our_objects:
             if key.startswith("opening:"):
@@ -544,6 +565,9 @@ def main(argv):
             continue
         if pset.startswith("own:"):
             in_own_set += 1
+            continue
+        if key in swapped and pset == "Pset_OpeningElementCommon":
+            of_opening += 1
             continue
         if (pset, prop) in REVIT_DEFECTS:
             defects[(pset, prop)] += 1
@@ -595,6 +619,11 @@ def main(argv):
         if theirs and their_ifc2x3 and (key, pset, prop) not in theirs and not ifc2x3_holds(pset, prop)
     )
     extra -= sum(beyond_ifc2x3.values())
+    # The common set of its own that rvt-rs writes on a door or window of `swapped`.
+    of_its_own = {
+        (key, pset, prop) for key, pset, prop in ours if key in swapped and pset == OWN_COMMON_SET[their_entities[key]]
+    }
+    extra -= sum(1 for k in of_its_own if (k[1], k[2]) not in beyond_ifc2x3)
     print(
         f"Revit values on objects rvt-rs writes: {totals[0]}; equal: {totals[1]}; "
         f"different: {totals[2]}; missing: {totals[3]}; rvt-rs values Revit does not write: {extra}"
@@ -630,6 +659,11 @@ def main(argv):
         )
         for (pset, prop), n in sorted(from_file.items()):
             print(f"  {pset}.{prop}: {n}")
+    if swapped:
+        print(
+            f"doors and windows that Revit's export gives their opening's common set instead of their own (RE-602),"
+            f" not scored: {of_opening} Revit values, {len(of_its_own)} rvt-rs values, on {len(swapped)} elements"
+        )
     if unwritten_openings:
         print(
             f"Revit values on openings rvt-rs does not write (a door or wall cut in a further host,"
@@ -657,7 +691,12 @@ def main(argv):
         print(f"IFC2X3 values no IFC4 set Revit's export writes holds, in rvt-rs's own set, not scored here: {in_own_set}")
     only = collections.defaultdict(lambda: [0, 0])
     for key, pset, prop in ours if theirs else ():
-        if (key, pset, prop) not in theirs and (pset, prop) not in beyond_ifc2x3 and key not in apart_objects:
+        if (
+            (key, pset, prop) not in theirs
+            and (pset, prop) not in beyond_ifc2x3
+            and key not in apart_objects
+            and (key, pset, prop) not in of_its_own
+        ):
             only[(pset, prop)][0 if key in their_objects else 1] += 1
     print("rvt-rs values Revit does not write, on objects Revit writes and on others:")
     for (pset, prop), (written, other) in sorted(only.items()):

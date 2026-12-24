@@ -172,6 +172,16 @@ CATEGORIES = [
         "Revit values known to be wrong, left out (RE-235 §5, RE-269): Pset_MemberCommon.IsExternal on curtain members 10003",
         True),
     category(
+        "pset-swapped-with-opening", "psets", "Doors and windows with their opening's common set",
+        "Revit 2021's exporter gives a door or window that also cuts a second wall `Pset_OpeningElementCommon` instead of `Pset_DoorCommon` or `Pset_WindowCommon`, "
+        "which can end up on that second opening. Exports by exporters 18.4 and 24.0 to 26.5 don't. The door's own set, which rvt-rs writes, is counted here, and so is the opening's on the door.",
+        "the maintainer, 2026-12-23 (a later exporter's value where an earlier one had a defect); RE-602, #2053",
+        ["doors and windows that Revit's export gives their opening's common set instead of their own (RE-602),"],
+        r"^doors and windows that Revit's export gives their opening's common set instead of their own \(RE-602\), "
+        r"not scored: (?P<n1>\d+) Revit values, (?P<n2>\d+) rvt-rs values, on \d+ elements$",
+        "doors and windows that Revit's export gives their opening's common set instead of their own (RE-602), not scored: 17 Revit values, 34 rvt-rs values, on 17 elements",
+        True),
+    category(
         "pset-property-set-file", "psets", "Values the export's own property set file places",
         "Where the export's user-defined property set file maps a value into a set (glazing on walls, occupancy on rooms, the `FI_` sets), the model does not store the file, so the value is out of scope.",
         "the maintainer, 2026-10-26; RE-239",
@@ -255,6 +265,7 @@ KEPT_LINE = "counted apart: lines kept 1"
 NEW_IN_SCRUB = {
     "qto-setup-off", "qto-known-wrong", "qto-openings-unwritten", "qto-own-unit", "pset-sibling-openings",
     "pset-known-wrong", "pset-not-in-file", "pset-cache-defects", "pset-property-set-file", "pset-openings-unwritten", "pset-no-standard-sets",
+    "pset-swapped-with-opening",
 }
 NO_SCORE = "-"
 
