@@ -2117,6 +2117,11 @@ and for usage 11, it keeps Revit 2024's, a disagreement reported in #2283.
 None of these cloud exports has been checked against desktop Revit
 (`reports/element-framing/RE-507-framing-usage-classes.md`).
 
+**RE-507 §9 (2026-12-24)** writes the chords of a truss (stored usage 11) as
+`IfcMember` `CHORD` on Revit 2025 to 2027 saves, as each of those releases'
+own export of `rst_advanced` does (local only). All 397 of its beams and members now have
+Revit's class, type and GlobalIds on each of the three saves.
+
 **RE-507 §8 (2026-12-24)** takes 2025 and 2027 saves with 2026's. Desktop
 Revit 25.4's IFC4 export of Snowdon Towers Structural's 2025 save (local
 only) writes its 602 framing instances of usage 4 as `IfcBeam` `JOIST` and its
