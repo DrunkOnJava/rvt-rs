@@ -1622,7 +1622,7 @@ none out are left, and so are openings that aren't boxes
 **RE-592 (2026-12-24)** takes both of two Levels at one elevation that are building stories, where the
 Levels' own records confirm the name, the elevation and the setting. Such a file had no storeys at all
 before. On two files that Revit 2020 saved, all 12 elements are on the storey of Revit 2024's export
-(`reports/element-framing/RE-592-storeys-at-one-elevation.md`).
+(local only; `reports/element-framing/RE-592-storeys-at-one-elevation.md`).
 
 **RE-582 (2026-12-23)** works `IsExternal` out on Revit 2015 to 2023 as on 2024, where only walls, framing
 and columns had it, and gives walls and floors `LoadBearing` there. On seven saves of five projects
