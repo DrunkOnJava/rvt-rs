@@ -28,7 +28,8 @@ None of these has a door or window with an opening's set:
 
 - the BIM4LCA projects' eight exports, by 24.0.5
 - Snowdon Towers', by 24.0.20
-- `rac_basic`'s and `rme_basic`'s, by 24.3.60, and `rac_advanced`'s, by 26.5.0 (local only)
+- `rac_basic`'s and `rme_basic`'s, by 24.3.60, and `rac_advanced`'s and `rme_advanced`'s, by 26.5.0 (local only)
+- RE1's, by 26.2.0
 - both of Vitoria's `ALD26 Before`, by 18.4.0 and, local only, 24.3.60. In the second, 25 doors and windows cut a second wall, and all have their own set
 
 So it's a defect that later versions don't have. For those, rvt-rs writes the later version's value (the maintainer, 2026-12-23), and it does here already.
