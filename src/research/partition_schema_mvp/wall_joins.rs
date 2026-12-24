@@ -306,6 +306,17 @@ pub(super) fn attach_wall_lengths(
                     size: 8,
                 },
             ));
+            let along = [
+                (curve.end[0] - curve.start[0]) / curve_length,
+                (curve.end[1] - curve.start[1]) / curve_length,
+            ];
+            let line = [start, end]
+                .iter()
+                .flat_map(|at| [0, 1].map(|k| curve.start[k] + along[k] * at))
+                .map(|value| InstanceField::Float { value, size: 8 })
+                .collect();
+            wall.fields
+                .push((WALL_CUTBACK_LINE_FIELD.into(), InstanceField::Vector(line)));
         }
         let length = (curve.end[0] - curve.start[0]).hypot(curve.end[1] - curve.start[1]);
         if ((end - start) - length).abs() <= SAME_LENGTH_FEET && length.is_finite() && length > 0.0

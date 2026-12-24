@@ -128,6 +128,7 @@ pub mod site_footprints;
 pub mod standard_property_sets;
 pub mod step_writer;
 mod storey_properties;
+mod wall_axes;
 pub mod wall_columns;
 mod wall_cut_openings;
 

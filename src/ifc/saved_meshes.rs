@@ -92,6 +92,7 @@ use super::mesh_wall_quantities::{
 };
 use super::mesh_wall_tops;
 use super::opening_voids::OpeningCutter;
+use super::wall_axes;
 use crate::native_saved_mesh::{GraphicsMeshes, Primitive, parts};
 use crate::native_wall_cuts::WallCutKind;
 use std::collections::{BTreeMap, BTreeSet};
@@ -1810,6 +1811,13 @@ fn attach_impl(
     mesh_wall_ends::stand(model, &wall_stands);
     mesh_wall_tops::stand(model, wall_tops);
     mesh_wall_layers::stand(model, wall_layers);
+    // RE-606: after everything above, since it's the wall's last body that has to be as long.
+    let as_long: BTreeSet<usize> = wall_quantities
+        .iter()
+        .filter(|(index, quantities, _)| confirmed_plan(model, *index, quantities).is_some())
+        .map(|(index, ..)| *index)
+        .collect();
+    wall_axes::confirm(model, &as_long);
     mesh_wall_arcs::stand(model, wall_arcs);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
