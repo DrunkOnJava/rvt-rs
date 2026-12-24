@@ -1,0 +1,1 @@
+190ad580aedd31709d928902c7d69212cae8d5fe feat(ifc): a Revit assembly is an IfcElementAssembly with its members (RE-600) (#1444) (#2525)
