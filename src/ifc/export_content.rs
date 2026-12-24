@@ -4140,7 +4140,7 @@ fn add_beam_roll(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &De
 
 /// Add a floor's `Qto_SlabBaseQuantities.GrossArea` to `sets` (#1016,
 /// RE-249): the area of the outline of the profile its body extrudes, its holes
-/// counted in (RE-611). Only on a floor drawn as one extrusion,
+/// counted in (RE-620). Only on a floor drawn as one extrusion,
 /// or along the plane of its shape-edited corners over the plan profile its
 /// extrusion still holds (#1384) (`single`): a sketch of separate loops is
 /// several elements sharing its `Tag`, and a stair landing's slab gets none
@@ -4192,7 +4192,7 @@ fn add_beam_roll(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &De
 /// A roof whose sketch has holes gets its outline's area for `GrossArea`, and
 /// that area times its depth for `GrossVolume`, with the holes left in
 /// (RE-413): Revit's export writes them as openings and takes them off neither,
-/// and takes them off its `NetVolume` alone. A floor's are counted in too (RE-611), as Revit's
+/// and takes them off its `NetVolume` alone. A floor's are counted in too (RE-620), as Revit's
 /// exporter does since 24.3 and IFC4 defines a gross area. Revit 24.0's took them off (RE-249),
 /// on 8 floors of the BIM4LCA housing as built, but not on its 2 roofs with holes.
 ///
@@ -4235,7 +4235,7 @@ fn add_slab_gross_area(
     let Some(area) = profile_area(body) else {
         return;
     };
-    // RE-413, RE-611: the holes are counted in its gross quantities. A profile with no
+    // RE-413, RE-620: the holes are counted in its gross quantities. A profile with no
     // holes has no outline of its own to take (its outline is `area`), so the
     // fallback changes nothing for it.
     let gross = profile_outline_area(body).unwrap_or(area);
@@ -4617,7 +4617,7 @@ fn add_ceiling_quantities(
             })
     };
     if layered && from_sketch && uncut {
-        // RE-611: with its holes counted in, as a floor's.
+        // RE-620: with its holes counted in, as a floor's.
         let outline =
             |piece: &Extrusion| profile_outline_area(piece).or_else(|| profile_area(piece));
         if let Some(area) = measured.and_then(outline) {

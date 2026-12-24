@@ -23,7 +23,7 @@ is known to be wrong (RE-235 §5, `REVIT_DEFECTS`) is left out of rvt-rs's
 export and counted apart here, not as missing. A quantity its export writes
 twice with two values (RE-596) is compared with the second, and counted apart
 where that differs. So is a floor's or ceiling's `GrossArea` or `GrossVolume` where Revit's
-export has it without the holes in its profile and rvt-rs's with them (RE-611), both by the
+export has it without the holes in its profile and rvt-rs's with them (RE-620), both by the
 profile in Revit's own export. So is a wall's missing
 `Length` where the two lengths Revit's export may write differ: the length of
 the wall's curve, which rvt-rs's export diagnostics list
@@ -331,7 +331,7 @@ def slab_profile_perimeters(path):
 
 
 # Exporters before 22.7, 23.4 and 24.2 take the holes in a floor's or ceiling's profile off its
-# GrossArea, and so off its GrossVolume. Later ones don't, as IFC4 defines a gross area (RE-611).
+# GrossArea, and so off its GrossVolume. Later ones don't, as IFC4 defines a gross area (RE-620).
 GROSS_OF_PROFILE = {
     ("Qto_SlabBaseQuantities", "GrossArea"),
     ("Qto_SlabBaseQuantities", "GrossVolume"),
@@ -631,7 +631,7 @@ def main(argv):
     for (qset, name), n in sorted(doubles.items()):
         print(f"quantities Revit's export writes twice with two values, counted apart (RE-596): {qset}.{name} {n}")
     for (qset, name), n in sorted(no_holes.items()):
-        print(f"gross quantities Revit's export writes without the holes in the profile, counted apart (RE-611): {qset}.{name} {n}")
+        print(f"gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): {qset}.{name} {n}")
     if unwritten_openings:
         print(
             "Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host,"

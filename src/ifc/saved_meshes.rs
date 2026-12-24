@@ -1465,8 +1465,10 @@ fn attach_impl(
                 .then(|| mesh_outlines::another_shape(&model.entities[*index], primitives))
                 .flatten();
             if let Some(shape) = shape {
-                report.candidates += 1;
-                mesh_body = Some([*index]);
+                if !mesh_outlines::redraw(&mut model.entities[*index], &shape) {
+                    report.candidates += 1;
+                    mesh_body = Some([*index]);
+                }
                 reshaped.insert(*index, shape);
             }
         }
@@ -3457,7 +3459,7 @@ fn coverings_without_area(
 /// ceiling in pieces it gives one piece's, and not always the largest
 /// ([`first_piece_face_area`]); a sloped ceiling, which has no horizontal
 /// face, gets none. The holes in the face are counted in, as in Revit's exports since 24.3
-/// (RE-611).
+/// (RE-620).
 fn one_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     const SAME_AREA: f64 = 1e-3;
     type Level = Vec<[[f64; 3]; 3]>;
@@ -3557,7 +3559,7 @@ fn horizontal_triangles(primitive: &Primitive) -> Vec<Option<Horizontal>> {
 /// first primitive must be one horizontal face, every triangle at
 /// one height facing one way, in more than one part. A horizontal face facing
 /// the other way must hold a part of the same area to 0.1%. Anything else
-/// gets none. The holes in the piece are counted in (RE-611).
+/// gets none. The holes in the piece are counted in (RE-620).
 fn first_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     const SAME_AREA: f64 = 1e-3;
     let first = primitives.first()?;

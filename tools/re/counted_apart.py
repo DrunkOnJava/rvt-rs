@@ -86,10 +86,10 @@ CATEGORIES = [
         "Revit's exporters before 22.7, 23.4 and 24.2 take the holes in a floor's or ceiling's profile off its `GrossArea`, and so off its `GrossVolume`. "
         "Later ones don't, as IFC4 defines a gross area, and rvt-rs follows those. A value is counted here only where Revit's is that of the profile in its own export "
         "without the holes and rvt-rs's is that with them.",
-        "the maintainer, 2026-12-23 (today's value, where an early exporter had a fault since fixed); RE-611",
-        ["gross quantities Revit's export writes without the holes in the profile, counted apart (RE-611): "],
-        r"^gross quantities Revit's export writes without the holes in the profile, counted apart \(RE-611\): \S+ (?P<n>\d+)$",
-        "gross quantities Revit's export writes without the holes in the profile, counted apart (RE-611): Qto_SlabBaseQuantities.GrossArea 5",
+        "the maintainer, 2026-12-23 (today's value, where an early exporter had a fault since fixed); RE-620",
+        ["gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): "],
+        r"^gross quantities Revit's export writes without the holes in the profile, counted apart \(RE-620\): \S+ (?P<n>\d+)$",
+        "gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_SlabBaseQuantities.GrossArea 5",
         True),
     category(
         "qto-openings-unwritten", "qtos", "Quantities on openings rvt-rs does not write",

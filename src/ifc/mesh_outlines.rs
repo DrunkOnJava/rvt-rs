@@ -6,6 +6,8 @@
 //! volume on one deck, and a structural floor can go on past its sketch. Revit saves a shape for
 //! each of them, for its 3D views, which has the slope, the edges and every cut. Where that
 //! shape is closed and isn't what the sketch gives, it's the body, and the quantities are its own.
+//! One that's a level slab with upright sides is drawn from its outline, with its layers, and any
+//! other as the mesh that Revit saved.
 //!
 //! A floor whose sketch isn't read, as on files from before Revit 2024, is drawn as that shape
 //! anyway, and has its area from it.
@@ -17,7 +19,7 @@ use super::entities::{
     PropertyValue,
 };
 use super::mesh_volume::{all_faces_flat, bounded_open_mesh_volume, solids_volume};
-use super::saved_meshes::local_mesh;
+use super::saved_meshes::{SAVED_MESH_BODY_SOURCE, local_mesh};
 use crate::native_saved_mesh::Primitive;
 use crate::vector_math::{cross, dot, sub};
 use std::collections::BTreeMap;
@@ -50,6 +52,8 @@ pub(super) struct SavedShape {
     areas: Option<Areas>,
     /// How thick it is, feet, where it's level and its sides are upright.
     thickness: Option<f64>,
+    /// The outline of such a one, where it's in one piece.
+    profile: Option<ProfileDef>,
     /// Its extent along each of the element's axes, feet.
     extent: [[f64; 2]; 3],
     /// Whether all its faces are. A curved one is chords in the mesh, so an area or a volume
@@ -107,10 +111,15 @@ pub(super) fn saved_shape(entity: &IfcEntity, primitives: &[Primitive]) -> Optio
     let upright = areas
         .as_ref()
         .is_some_and(|areas| (areas.net * thickness - volume).abs() <= UPRIGHT * volume);
+    let slab = level && upright;
     Some(SavedShape {
         volume,
+        thickness: slab.then_some(thickness),
+        profile: areas
+            .as_ref()
+            .filter(|_| slab)
+            .and_then(|areas| profile(&areas.loops)),
         areas,
-        thickness: (level && upright).then_some(thickness),
         extent,
         flat: all_faces_flat(primitives),
     })
@@ -156,13 +165,15 @@ const UPRIGHT: f64 = 1e-5;
 
 /// What a floor's faces say of its area, square feet.
 struct Areas {
-    /// Revit's `GrossArea`: its outline's, with every hole counted in (RE-611).
+    /// Revit's `GrossArea`: its outline's, with every hole counted in (RE-620).
     gross: f64,
     /// The area of its top along its slopes, without the holes.
     net: f64,
+    /// Where its top ends, as seen from above, where that's one plane.
+    loops: Vec<Ring>,
 }
 
-/// The areas of a floor of these faces (RE-609 §3, RE-611).
+/// The areas of a floor of these faces (RE-609 §3, RE-620).
 ///
 /// Where its top and its bottom are one plane each and parallel, Revit writes the floor as one
 /// extrusion, and its `GrossArea` is the outline of its profile: the top's as seen from above,
@@ -218,64 +229,184 @@ fn areas(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<Areas> {
     }
     let [low, high] = span(bottom.faces.iter().flatten().map(|corner| corner[2]));
     let apart = sub(up, down.map(|component| -component));
-    let gross = if top.is_one_plane() && dot(apart, apart).sqrt() <= PARALLEL {
-        top.from_above + holes(&top.faces)?
+    let (gross, loops) = if top.is_one_plane() && dot(apart, apart).sqrt() <= PARALLEL {
+        let ends = loops(&top.faces)?;
+        (top.from_above + area_of_holes(&ends), ends)
     } else if high - low <= LEVEL_FEET {
-        top.along
+        (top.along, Vec::new())
     } else {
         return None;
     };
     Some(Areas {
         gross,
         net: top.along,
+        loops,
     })
 }
 
 /// The area, square feet, that the holes of a flat face take from its outline, as seen from
-/// above. `face` is its triangles, all wound the same way. None where the edges that only one of
-/// them has don't close into loops, or where two of those loops meet at a corner.
+/// above. `face` is its triangles, all wound the same way. None where its [`loops`] aren't told.
 pub(super) fn holes(face: &[[[f64; 3]; 3]]) -> Option<f64> {
+    Some(area_of_holes(&loops(face)?))
+}
+
+fn area_of_holes(loops: &[Ring]) -> f64 {
+    let (_, holes) = outlines_and_holes(loops);
+    holes.iter().map(|hole| signed_area(hole).abs()).sum()
+}
+
+/// The outlines of a face among its `loops`, and its holes: these go the other way round.
+fn outlines_and_holes(loops: &[Ring]) -> (Vec<&Ring>, Vec<&Ring>) {
+    let whole: f64 = loops.iter().map(|ring| signed_area(ring)).sum();
+    loops
+        .iter()
+        .partition(|ring| signed_area(ring) * whole > 0.0)
+}
+
+/// The loops that a flat face ends at, as seen from above. `face` is its triangles, all wound the
+/// same way. None where the edges that only one of them has don't close into loops, or where two
+/// of those loops meet at a corner.
+fn loops(face: &[[[f64; 3]; 3]]) -> Option<Vec<Ring>> {
     type Corner = [i64; 2];
     let key =
         |p: [f64; 3]| -> Corner { [p[0], p[1]].map(|c| (c / SAME_CORNER_FEET).round() as i64) };
-    // Each open edge, with twice the area between it and the origin.
-    let mut open: BTreeMap<(Corner, Corner), f64> = BTreeMap::new();
+    // Each open edge, with the point it starts at.
+    let mut open: BTreeMap<(Corner, Corner), (f64, f64)> = BTreeMap::new();
     for corners in face {
         for i in 0..3 {
             let (a, b) = (corners[i], corners[(i + 1) % 3]);
             let (from, to) = (key(a), key(b));
-            let swept = a[0] * b[1] - a[1] * b[0];
             if from != to
                 && open.remove(&(to, from)).is_none()
-                && open.insert((from, to), swept).is_some()
+                && open.insert((from, to), (a[0], a[1])).is_some()
             {
                 return None;
             }
         }
     }
-    let mut next: BTreeMap<Corner, (Corner, f64)> = BTreeMap::new();
-    for ((from, to), swept) in open {
-        if next.insert(from, (to, swept)).is_some() {
+    let mut next: BTreeMap<Corner, (Corner, (f64, f64))> = BTreeMap::new();
+    for ((from, to), point) in open {
+        if next.insert(from, (to, point)).is_some() {
             return None;
         }
     }
     let mut loops = Vec::new();
     while let Some(start) = next.keys().next().copied() {
-        let (mut at, mut twice) = (start, 0.0);
+        let (mut at, mut ring) = (start, Ring::new());
         loop {
-            let (to, swept) = next.remove(&at)?;
-            twice += swept;
+            let (to, point) = next.remove(&at)?;
+            ring.push(point);
             at = to;
             if at == start {
                 break;
             }
         }
-        loops.push(twice / 2.0);
+        loops.push(ring);
     }
-    // An outline goes one way round and a hole the other.
-    let whole: f64 = loops.iter().sum();
-    let taken = loops.iter().filter(|area| *area * whole < 0.0);
-    Some(taken.map(|area| area.abs()).sum())
+    Some(loops)
+}
+
+/// The profile of a body whose top ends at these `loops`. None where it's in more than one piece.
+fn profile(loops: &[Ring]) -> Option<ProfileDef> {
+    let (outlines, holes) = outlines_and_holes(loops);
+    let [outline] = outlines.as_slice() else {
+        return None;
+    };
+    let points = corners(outline)?;
+    let voids: Vec<Ring> = holes
+        .iter()
+        .map(|hole| corners(hole))
+        .collect::<Option<_>>()?;
+    Some(if voids.is_empty() {
+        ProfileDef::ArbitraryClosed { points }
+    } else {
+        ProfileDef::ArbitraryWithVoids { points, voids }
+    })
+}
+
+/// The corners of `ring`, without the points that lie on a straight side: a mesh has one wherever
+/// the face beside it ends. None where fewer than three are left.
+fn corners(ring: &[(f64, f64)]) -> Option<Ring> {
+    let count = ring.len();
+    let corners: Ring = (0..count)
+        .filter(|&i| {
+            let (a, b, c) = (
+                ring[(i + count - 1) % count],
+                ring[i],
+                ring[(i + 1) % count],
+            );
+            let (along, to) = ((c.0 - a.0, c.1 - a.1), (b.0 - a.0, b.1 - a.1));
+            let length = along.0.hypot(along.1);
+            let off = (along.0 * to.1 - along.1 * to.0).abs();
+            length <= SAME_CORNER_FEET || off > STRAIGHT_FEET * length
+        })
+        .map(|i| ring[i])
+        .collect();
+    (corners.len() >= 3).then_some(corners)
+}
+
+/// How far, feet, a point may lie off the line between its neighbours and be no corner.
+const STRAIGHT_FEET: f64 = 1e-5;
+
+/// Draw the floor or ceiling `entity`, whose sketch gives another body, as its saved `shape`,
+/// where that's one level slab with upright sides. As a slab it keeps its layers, which a mesh
+/// can't. False where it's another shape, which only the mesh has.
+pub(super) fn redraw(entity: &mut IfcEntity, shape: &SavedShape) -> bool {
+    let IfcEntity::BuildingElement {
+        extrusion: Some(body),
+        property_set: Some(set),
+        ..
+    } = entity
+    else {
+        return false;
+    };
+    let (Some(profile), Some(thickness)) = (&shape.profile, shape.thickness) else {
+        return false;
+    };
+    let [x, y, [bottom, _]] = shape.extent;
+    if bottom.abs() > LEVEL_FEET {
+        return false;
+    }
+    let (corners, holes) = match profile {
+        ProfileDef::ArbitraryWithVoids { points, voids } => (points.len(), voids.len()),
+        ProfileDef::ArbitraryClosed { points } => (points.len(), 0),
+        _ => return false,
+    };
+    body.width_feet = x[1] - x[0];
+    body.depth_feet = y[1] - y[0];
+    body.height_feet = thickness;
+    body.profile_override = Some(profile.clone());
+    for property in &mut set.properties {
+        property.value = match property.name.as_str() {
+            PROFILE_SOURCE => PropertyValue::Text(SAVED_MESH_BODY_SOURCE.into()),
+            "ProfileVertexCount" => PropertyValue::Integer(corners as i64),
+            "ProfileVoidCount" => PropertyValue::Integer(holes as i64),
+            _ => continue,
+        };
+    }
+    true
+}
+
+const PROFILE_SOURCE: &str = "ProfileSource";
+
+/// Whether the body of `entity` is its saved shape, as a mesh or as [`redraw`] drew it.
+fn is_saved_shape(entity: &IfcEntity) -> bool {
+    let IfcEntity::BuildingElement {
+        solid_shape,
+        property_set,
+        ..
+    } = entity
+    else {
+        return false;
+    };
+    let redrawn = |property: &Property| {
+        property.name == PROFILE_SOURCE
+            && matches!(&property.value, PropertyValue::Text(source) if source == SAVED_MESH_BODY_SOURCE)
+    };
+    solid_shape.is_some()
+        || property_set
+            .as_ref()
+            .is_some_and(|set| set.properties.iter().any(redrawn))
 }
 
 /// Corners this close, feet, are one.
@@ -301,15 +432,7 @@ const LEANING: f64 = 1e-6;
 pub(super) fn take_quantities(model: &mut IfcModel, found: &BTreeMap<usize, SavedShape>) {
     let mut found: BTreeMap<usize, &SavedShape> =
         found.iter().map(|(&index, shape)| (index, shape)).collect();
-    found.retain(|&index, _| {
-        matches!(
-            model.entities.get(index),
-            Some(IfcEntity::BuildingElement {
-                solid_shape: Some(_),
-                ..
-            })
-        )
-    });
+    found.retain(|&index, _| model.entities.get(index).is_some_and(is_saved_shape));
     if found.is_empty() {
         return;
     }
