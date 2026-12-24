@@ -2,8 +2,9 @@
 
 **Date:** 2026-12-24
 **Issues:** #1695 (furniture of Revit 2022 and earlier has no `PredefinedType`); corrects RE-472 (which looked for parameters those releases don't have) and follows RE-45 and RE-419
+**Files:** `corpus/original-furniture-2020`, two projects that @WallanceLee made in Revit 2020 for this, with Revit's own IFC4 export of each (Apache-2.0, #2496)
 **Reader:** `src/research/partition_schema_mvp/parameters.rs` (`attach_named_export_parameters`)
-**Status:** NAMEDSTATUS
+**Status:** exported by default. `tests/export_parameters_before_2023.rs` holds every element and type of the two files to Revit's export
 
 ## 1. Which parameters
 
@@ -13,14 +14,14 @@ RE-472 searched 45 files of Revit 2015 to 2023 for the ids of the four built-in 
 
 ## 2. What they do
 
-@WallanceLee set them on a chair in Revit 2020, one case after another, and exported each with exporter 20.0.0.377 ([#1695](https://github.com/DrunkOnJava/rvt-rs/issues/1695#issuecomment-8015087038)):
+The two files hold the same six pieces of furniture. In one the parameters are on the elements, and in the other on their types, where only the fourth is set. Revit 2020's exporter 20.0.0.377 writes:
 
 | set | class | `PredefinedType` | its type's |
 |---|---|---|---|
 | nothing | `IfcFurniture` | `NOTDEFINED` | `NOTDEFINED` |
-| `IfcExportType` = `CHAIR` on the element | `IfcFurniture` | `CHAIR` | `CHAIR` |
-| and `IfcExportAs` = `IfcFurniture` | `IfcFurniture` | `CHAIR` | `CHAIR` |
-| `IfcFurniture` and `BED` on the type | `IfcFurniture` | `BED` | `BED` |
+| `IfcExportType` = `CHAIR` | `IfcFurniture` | `CHAIR` | `CHAIR` |
+| `IfcExportAs` = `IfcFurniture`, `IfcExportType` = `CHAIR` | `IfcFurniture` | `CHAIR` | `CHAIR` |
+| `IfcFurniture` and `BED`, on the type | `IfcFurniture` | `BED` | `BED` |
 | `IfcExportAs` = `IfcFurniture.SHELF` | `IfcFurniture` | `SHELF` | `SHELF` |
 | `IfcExportAs` = `IfcBuildingElementProxy` | that | none | `NOTDEFINED` |
 
@@ -45,9 +46,16 @@ Revit 2023 isn't included. Its built-in parameters aren't read yet, since no fil
 
 ## 4. Measured
 
-NAMEDTABLE
+Elements and type objects with Revit's class and `PredefinedType`, on the two files:
 
-None of 16 files of Revit 2015 to 2023 that were searched here defines one of the three names (Autodesk's old samples, Einhoven and BIM-Speed's Vitoria), so none can show a value.
+| the parameters are on | elements, before | now | types, before | now |
+|---|---:|---:|---:|---:|
+| the elements | 0 of 6 | 6 of 6 | 2 of 6 | 6 of 6 |
+| their types | 0 of 6 | 6 of 6 | 5 of 6 | 6 of 6 |
+
+NAMEDMEASURE
+
+None of 16 files of Revit 2015 to 2023 that were searched here defines one of the three names (Autodesk's old samples, Einhoven and BIM-Speed's Vitoria), so no other file shows a value.
 
 ## Reproduce
 
