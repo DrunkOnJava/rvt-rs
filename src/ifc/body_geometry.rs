@@ -1094,7 +1094,7 @@ pub fn clip_ring_to_band(ring: &[Point2], normal: [f64; 2], lo: f64, hi: f64) ->
 /// whose layers end on different lines, RE-71) leaves zero-width spikes
 /// along those edges, out to where the neighbouring layer ends; they draw
 /// nothing but carry vertices at the wrong length.
-fn without_spikes(mut ring: Ring) -> Ring {
+pub(super) fn without_spikes(mut ring: Ring) -> Ring {
     let mut index = 0;
     while ring.len() > 2 && index < ring.len() {
         let previous = ring[(index + ring.len() - 1) % ring.len()];

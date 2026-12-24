@@ -1,6 +1,7 @@
 # RE-500: A door's, window's or lamp's see-through saved parts are drawn in the material their render style names, so its glass is see-through and the rest is not
 
 **Date:** 2026-11-28
+**Since then:** [RE-589](RE-589-styles-on-bodies.md) (2026-12-23) draws every part in its face's material, opaque ones too, held to the materials the element is made of, on every release.
 **Issues:** #2112 (#2109).
 **Artefacts:** the BIM4LCA office and housing files (VTT, CC BY-SA 4.0; Revit 2024) and Core Interior (`magnetar-io/revit-test-datasets`, MIT; Revit 2024), each with Revit's own IFC4 export, on Measure; Autodesk's 2024 sample projects, which have no Revit export on Measure.
 **Status:** positive on windows and lamps on every file measured and on the BIM4LCA office's doors; not met on the BIM4LCA housing's doors, 9 of 17, where 7 are record boxes; GLB only, the IFC export unchanged. Revit 2024 only.

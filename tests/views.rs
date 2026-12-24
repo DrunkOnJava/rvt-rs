@@ -9,9 +9,8 @@
 //! reader's `probe_1117_views`) agree on every viewport's sheet and view on
 //! the six BIM4LCA office files. #1117's comment of 30 October said 19
 //! sheets; that was a miscount. Skips when the model is absent. What is
-//! checked is the catalog's own consistency and those counts; the box-centre
-//! rule itself was measured on one viewport against `Viewport.GetBoxCenter()`
-//! and is not re-measured here, so a count is not a comparison with Revit.
+//! checked is the catalog's own consistency and those counts, so a count is
+//! not a comparison with Revit. That's in `tests/viewports_against_api.rs`.
 
 use rvt::RevitFile;
 use rvt::research::views::{ViewCatalog, ViewKind};

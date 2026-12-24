@@ -2875,7 +2875,11 @@ box is the view's `Viewer.m_boundedSpace.m_boundOffset` with its
 viewport of another Revit 2024 model agreed with the API's
 `Viewport.GetBoxCenter()` to the five decimals it printed (#1117); seven of the
 22 placed viewports here have an active crop and a centre, the rest being
-uncropped, schedules or legends.
+uncropped, schedules or legends. *(24 December 2026: on 14 viewports of
+`research/1117-viewports` the API's box centre is where the middle of the
+view's outline lands, turned viewports included. That's the crop centre only
+where no annotation reaches past the crop region further on one side. See
+[`docs/views.md`](views.md).)*
 
 A 3D view's `Viewer.m_basis` is the view plane's `m_horzDir`, `m_vertDir` and
 reversed `m_viewDir` on all 12 3D views here whose `Viewer` is decoded, so the

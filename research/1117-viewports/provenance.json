@@ -1,0 +1,123 @@
+{
+  "schema": "rvt-rs-synthetic-viewport-fixture-provenance/1",
+  "issue": 1117,
+  "issue_url": "https://github.com/DrunkOnJava/rvt-rs/issues/1117",
+  "owner_approval": "https://github.com/DrunkOnJava/rvt-rs/issues/1117#issuecomment-8015860568",
+  "title": "Synthetic Revit viewport centre fixture, Revit 2020",
+  "author": "WallanceLee",
+  "copyright": "Copyright 2026 WallanceLee",
+  "license": "Apache-2.0",
+  "spdx_license_identifier": "Apache-2.0",
+  "license_file": "LICENSE",
+  "redistribution": "Public; original synthetic fixture; no Autodesk template, title block, family library file, sample project, or private content was used",
+  "generated_utc": "2026-12-24T02:07:05.6147545Z",
+  "generator": {
+    "name": "RvtViews1117",
+    "language": "C#",
+    "target_framework": "net48",
+    "source_directory": "generator",
+    "entry_class": "RvtViews1117.App",
+    "method": "Application.NewProjectDocument(UnitSystem.Imperial) followed by original API-created levels, system types, geometry, views, annotations, viewports and a title-block-less sheet",
+    "runtime_output_root_in_final_run": "%PUBLIC%\\Documents\\rvt-rs-1117-viewports",
+    "result": "DONE_SUCCESS"
+  },
+  "revit": {
+    "version_number": "2020",
+    "version_build": "20190327_2315(x64)",
+    "version_name": "Autodesk Revit 2020"
+  },
+  "api_truth": {
+    "schema": "rvt-rs-1117-viewports-api-truth/1",
+    "captured_utc": "2026-12-24T02:07:05.6147545Z",
+    "capture_moment": "while the new document was live, before SaveAs; see document.title_at_observation and path_at_observation",
+    "length_units": "decimal feet",
+    "sheet_id": 2705,
+    "sheet_number": "1117-S1",
+    "sheet_title_block_ids": [],
+    "viewport_count": 14,
+    "api_GetAllViewports": [
+      2710,
+      2711,
+      2712,
+      2713,
+      2714,
+      2715,
+      2716,
+      2717,
+      2718,
+      2719,
+      2720,
+      2721,
+      2722,
+      2723
+    ]
+  },
+  "rvt_views_observation": {
+    "main_commit": "f432727c4cda07efa844f3987cab64b2936fe426",
+    "command": [
+      "cargo",
+      "run",
+      "--release",
+      "--features",
+      "unstable-research",
+      "--bin",
+      "rvt-views",
+      "--",
+      "research/1117-viewports/model.rvt"
+    ],
+    "exit_code": 0,
+    "stdout_file": "views.json",
+    "sheets": 1,
+    "views": 19,
+    "total_viewports": 35,
+    "fixture_viewports_with_sheet_id_2705": 14,
+    "result": "A and B rows match direct API centres; C and D rows have center null; E rows have non-null but displaced centers. See README.md and api-truth.json."
+  },
+  "public_safety": {
+    "project_and_person_labels_are_invented": true,
+    "invented_project": "Synthetic Viewport Observation Study",
+    "committed_rvt_path_scan": {
+      "local_account_token_found": false,
+      "local_workspace_token_found": false,
+      "embedded_paths": "Only public scratch and save paths under %PUBLIC%\\Documents\\rvt-rs-1117-viewports; see README.md."
+    }
+  },
+  "files": {
+    "model.rvt": {
+      "bytes": 413696,
+      "sha256": "9aa3021285710954e4f822085753c10ad7df598572f93571cd9f46f38886d60a"
+    },
+    "views.json": {
+      "bytes": 51428,
+      "sha256": "56a6874de6bfc59bf075c031d731c06ce98dc533b1baadf3ef60cb18fadb4912"
+    },
+    "api-truth.json": {
+      "bytes": 22932,
+      "sha256": "5ba402493eb5c4ebb2461f4380afa1e686c24eb6242dc663582eed54762f9c1f"
+    },
+    "README.md": {
+      "bytes": 11272,
+      "sha256": "26d31cd14eeed2c4e5fbaaef1d12e2cb4badc47434025218e8b6790c3842f179"
+    },
+    "LICENSE": {
+      "bytes": 11284,
+      "sha256": "695b2081d14e924747438aa1ca7afb59a0f32a5d0948aa52240e37e0fcf4baf1"
+    },
+    "generator/App.cs": {
+      "bytes": 51656,
+      "sha256": "277639dbbc35fd387bbb9545c075c83cccf15fc19643f4e7b8b63bebc7cd3fcf"
+    },
+    "generator/Json.cs": {
+      "bytes": 4226,
+      "sha256": "f087039d806bc0a50232b6a8879c32cf02706c590ce89509f6287318603c0fd7"
+    },
+    "generator/RvtViews1117.csproj": {
+      "bytes": 1053,
+      "sha256": "4e3c53b67a0490a1597fb4e480005f50d737e791c06436deb78b2dd9c7526bd5"
+    },
+    "generator/RvtViews1117.addin.template": {
+      "bytes": 654,
+      "sha256": "5d177848e0a6c540f1ddcce1f47d29437348c815b29fb0d2c72dcb6c7e263570"
+    }
+  }
+}

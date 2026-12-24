@@ -1,0 +1,736 @@
+{
+  "schema": "rvt-rs-1117-viewports-api-truth/1",
+  "issue": 1117,
+  "issue_url": "https://github.com/DrunkOnJava/rvt-rs/issues/1117",
+  "generated_utc": "2026-12-24T02:07:05.6147545Z",
+  "generator": "RvtViews1117, original C# add-in; built in-memory model from NewProjectDocument(UnitSystem.Imperial), no template file",
+  "units": {
+    "Revit_API_length": "decimal feet (Revit internal model length)",
+    "View_Outline": "paper-space decimal feet",
+    "Viewport_GetBoxOutline": "sheet decimal feet",
+    "Viewport_GetBoxCenter": "sheet decimal feet",
+    "AnnotationCropOffsets": "paper-space decimal feet (multiply by view.Scale for model extents)",
+    "CropBox_Min_Max": "in the coordinate system of CropBox.Transform"
+  },
+  "field_notes": {
+    "GetBoxOutline": "direct Viewport.GetBoxOutline(): MinimumPoint and MaximumPoint",
+    "GetBoxCenter": "direct Viewport.GetBoxCenter() [x,y,z] in sheet feet",
+    "Rotation": "direct Viewport.Rotation enum name; RotationCode is its numeric value",
+    "Scale": "direct View.Scale denominator (1:Scale)",
+    "CropBoxActive": "direct View.CropBoxActive",
+    "CropBox": "direct View.CropBox: Min, Max, and Transform basis/origin",
+    "Outline": "direct View.Outline BoundingBoxUV: Min and Max as [U,V] in paper feet",
+    "ViewOrigin": "direct View.Origin in model feet, recorded for context and not a requested rvt-views field",
+    "ViewDirection_UpDirection_RightDirection": "direct View properties in model coordinates",
+    "AnnotationCropActive": "readback from built-in parameter VIEWER_ANNOTATION_CROP_ACTIVE; 1 means on",
+    "AnnotationCropOffsets": "readback from ViewCropRegionShapeManager; Left,Right,Top,Bottom in paper feet",
+    "ViewportTitleVisible": "readback of VIEWPORT_ATTR_SHOW_LABEL on the viewport type; set to false on this fixture so titles do not enlarge the measured viewport box"
+  },
+  "revit": {
+    "version_number": "2020",
+    "version_build": "20190327_2315(x64)",
+    "version_name": "Autodesk Revit 2020"
+  },
+  "document": {
+    "title_at_observation": "Project1",
+    "path_at_observation": "",
+    "project_name": "Synthetic Viewport Observation Study",
+    "project_number": "1117",
+    "author": "WallanceLee",
+    "building_name": "1117 Synthetic Massing",
+    "client_name": "Public synthetic fixture",
+    "organization_name": "Public rvt-rs research fixture",
+    "organization_description": "Generated from scratch for rvt-rs issue 1117; not a real project.",
+    "status": "Synthetic",
+    "issue_date": "2026-12-24",
+    "display_unit_system": "IMPERIAL",
+    "model_generation": "Application.NewProjectDocument(UnitSystem.Imperial) without loading a template file; levels, named wall/floor types, walls, floors, optional plinth, views, annotations, viewports and sheet created by this generator; no Autodesk title block, family load or linked document was used",
+    "geometry_summary": {
+      "levels": ["1117 L1 - Exhibit Floor (0 ft)","1117 L2 - Overlook Datum (12 ft)"],
+      "wall_count": 17,
+      "floor_count": 4,
+      "direct_shape_plinth_count": 1,
+      "masonry_wall_type_width_ft": 0.66666666666666663
+    }
+  },
+  "sheet": {
+    "id": 2705,
+    "sheet_number": "1117-S1",
+    "name": "1117 Viewport Observation Sheet",
+    "title_block_ids": [],
+    "title_block_none": true,
+    "viewport_count": 14,
+    "api_GetAllViewports": [2710,2711,2712,2713,2714,2715,2716,2717,2718,2719,2720,2721,2722,2723]
+  },
+  "cases": [
+    {
+      "id": "A",
+      "description": "plan crop on, crop region off-origin, two scales",
+      "viewport_ids": [2710,2711,2712]
+    },
+    {
+      "id": "B",
+      "description": "section and elevations, crop on",
+      "viewport_ids": [2713,2714,2715]
+    },
+    {
+      "id": "C",
+      "description": "plans, crop region off",
+      "viewport_ids": [2716,2717,2718]
+    },
+    {
+      "id": "D",
+      "description": "plans turned on the sheet, clockwise and counterclockwise",
+      "viewport_ids": [2719,2720]
+    },
+    {
+      "id": "E",
+      "description": "plans, annotation crop on with one wide side",
+      "viewport_ids": [2721,2722,2723]
+    }],
+  "viewports": [
+    {
+      "label": "A1 Plan crop 1-100",
+      "case_id": "A",
+      "id": 2710,
+      "sheet_id": 2705,
+      "view_id": 2563,
+      "GetBoxOutline": {
+        "MinimumPoint": [1.54,7.615,-0.02],
+        "MaximumPoint": [2.86,8.385,0.05]
+      },
+      "GetBoxCenter": [2.2,8,0.015],
+      "GetBoxCenter_xy_ft": [2.2,8],
+      "Rotation": "None",
+      "RotationCode": 0,
+      "ViewType": "ViewPlan",
+      "ViewName": "1117 A1 Plan crop 1-100",
+      "Scale": 100,
+      "CropBoxActive": true,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-30,-25,-1000],
+        "Max": [100,50,-0.1],
+        "Transform": {
+          "Origin": [0,0,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,1,0],
+          "BasisZ": [0,0,1]
+        }
+      },
+      "Outline": {
+        "Min": [-0.3,-0.25],
+        "Max": [1,0.5]
+      },
+      "ViewOrigin": [0,0,0],
+      "ViewDirection": [0,0,1],
+      "UpDirection": [0,1,0],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 0,
+      "AnnotationCropOffsets": {
+        "Left": 0.083333333333333329,
+        "Right": 0.083333333333333329,
+        "Top": 0.083333333333333329,
+        "Bottom": 0.083333333333333329
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "A2 Plan crop 1-50",
+      "case_id": "A",
+      "id": 2711,
+      "sheet_id": 2705,
+      "view_id": 2573,
+      "GetBoxOutline": {
+        "MinimumPoint": [3.7373424724326965,7.1400000000000006,-0.03],
+        "MaximumPoint": [7.0626575275673034,8.86,0.09]
+      },
+      "GetBoxCenter": [5.4,8,0.03],
+      "GetBoxCenter_xy_ft": [5.4,8],
+      "Rotation": "None",
+      "RotationCode": 0,
+      "ViewType": "ViewPlan",
+      "ViewName": "1117 A2 Plan crop 1-50",
+      "Scale": 50,
+      "CropBoxActive": true,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-40,-30,-1000],
+        "Max": [110,55,-0.1],
+        "Transform": {
+          "Origin": [0,0,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,1,0],
+          "BasisZ": [0,0,1]
+        }
+      },
+      "Outline": {
+        "Min": [-0.952657527567304,-0.6],
+        "Max": [2.3526575275673038,1.1]
+      },
+      "ViewOrigin": [0,0,0],
+      "ViewDirection": [0,0,1],
+      "UpDirection": [0,1,0],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 0,
+      "AnnotationCropOffsets": {
+        "Left": 0.083333333333333329,
+        "Right": 0.083333333333333329,
+        "Top": 0.083333333333333329,
+        "Bottom": 0.083333333333333329
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "A3 Plan crop 1-100",
+      "case_id": "A",
+      "id": 2712,
+      "sheet_id": 2705,
+      "view_id": 2583,
+      "GetBoxOutline": {
+        "MinimumPoint": [7.915,7.625,-0.02],
+        "MaximumPoint": [9.285,8.375,0.05]
+      },
+      "GetBoxCenter": [8.6,8,0.015],
+      "GetBoxCenter_xy_ft": [8.6,8],
+      "Rotation": "None",
+      "RotationCode": 0,
+      "ViewType": "ViewPlan",
+      "ViewName": "1117 A3 Plan crop 1-100",
+      "Scale": 100,
+      "CropBoxActive": true,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-30,-25,-1000],
+        "Max": [105,48,-0.1],
+        "Transform": {
+          "Origin": [0,0,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,1,0],
+          "BasisZ": [0,0,1]
+        }
+      },
+      "Outline": {
+        "Min": [-0.3,-0.25],
+        "Max": [1.05,0.48]
+      },
+      "ViewOrigin": [0,0,0],
+      "ViewDirection": [0,0,1],
+      "UpDirection": [0,1,0],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 0,
+      "AnnotationCropOffsets": {
+        "Left": 0.083333333333333329,
+        "Right": 0.083333333333333329,
+        "Top": 0.083333333333333329,
+        "Bottom": 0.083333333333333329
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "B1 Section 1-100",
+      "case_id": "B",
+      "id": 2713,
+      "sheet_id": 2705,
+      "view_id": 2594,
+      "GetBoxOutline": {
+        "MinimumPoint": [1.09,5.49,-0.41000000000000025],
+        "MaximumPoint": [3.31,6.91,0.01]
+      },
+      "GetBoxCenter": [2.2,6.2,-0.20000000000000012],
+      "GetBoxCenter_xy_ft": [2.2,6.2],
+      "Rotation": "None",
+      "RotationCode": 0,
+      "ViewType": "ViewSection",
+      "ViewName": "1117 B1 Section through Hall 1-100",
+      "Scale": 100,
+      "CropBoxActive": true,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-50,-40,-40.000000000000014],
+        "Max": [170,100,0],
+        "Transform": {
+          "Origin": [80.000000000000014,10,-12.000000000000002],
+          "BasisX": [-1,0,0],
+          "BasisY": [0,0,1.0000000000000002],
+          "BasisZ": [0,1.0000000000000002,0]
+        }
+      },
+      "Outline": {
+        "Min": [-0.49999999999999989,-0.40000000000000013],
+        "Max": [1.7000000000000002,1.0000000000000004]
+      },
+      "ViewOrigin": [80.000000000000014,10,-12.000000000000002],
+      "ViewDirection": [0,1,0],
+      "UpDirection": [0,0,1],
+      "RightDirection": [-1,0,0],
+      "AnnotationCropActive": 0,
+      "AnnotationCropOffsets": {
+        "Left": 0.083333333333333329,
+        "Right": 0.083333333333333329,
+        "Top": 0.083333333333333329,
+        "Bottom": 0.083333333333333329
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "B2 South-facing Elevation East Side 1-100",
+      "case_id": "B",
+      "id": 2714,
+      "sheet_id": 2705,
+      "view_id": 2604,
+      "GetBoxOutline": {
+        "MinimumPoint": [4.3400000000000007,5.64,-0.10999999999999997],
+        "MaximumPoint": [6.46,6.76,0.01]
+      },
+      "GetBoxCenter": [5.4,6.1999999999999993,-0.049999999999999989],
+      "GetBoxCenter_xy_ft": [5.4,6.1999999999999993],
+      "Rotation": "None",
+      "RotationCode": 0,
+      "ViewType": "ViewSection",
+      "ViewName": "1117 B2 South-facing Elevation East Side 1-100",
+      "Scale": 100,
+      "CropBoxActive": true,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-60,-40,-10],
+        "Max": [150,70,0],
+        "Transform": {
+          "Origin": [0,32,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,0,1],
+          "BasisZ": [0,-1,0]
+        }
+      },
+      "Outline": {
+        "Min": [-0.6,-0.4],
+        "Max": [1.5,0.70000000000000007]
+      },
+      "ViewOrigin": [0,32,0],
+      "ViewDirection": [0,-1,0],
+      "UpDirection": [0,0,1],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 0,
+      "AnnotationCropOffsets": {
+        "Left": 0.083333333333333329,
+        "Right": 0.083333333333333329,
+        "Top": 0.083333333333333329,
+        "Bottom": 0.083333333333333329
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "B3 South-facing Elevation North Side 1-100",
+      "case_id": "B",
+      "id": 2715,
+      "sheet_id": 2705,
+      "view_id": 2614,
+      "GetBoxOutline": {
+        "MinimumPoint": [7.5400000000000009,5.64,-0.10999999999999997],
+        "MaximumPoint": [9.66,6.76,0.01]
+      },
+      "GetBoxCenter": [8.6000000000000014,6.1999999999999993,-0.049999999999999989],
+      "GetBoxCenter_xy_ft": [8.6000000000000014,6.1999999999999993],
+      "Rotation": "None",
+      "RotationCode": 0,
+      "ViewType": "ViewSection",
+      "ViewName": "1117 B3 South-facing Elevation North Side 1-100",
+      "Scale": 100,
+      "CropBoxActive": true,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-60,-40,-10],
+        "Max": [150,70,0],
+        "Transform": {
+          "Origin": [0,32,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,0,1],
+          "BasisZ": [0,-1,0]
+        }
+      },
+      "Outline": {
+        "Min": [-0.6,-0.4],
+        "Max": [1.5,0.70000000000000007]
+      },
+      "ViewOrigin": [0,32,0],
+      "ViewDirection": [0,-1,0],
+      "UpDirection": [0,0,1],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 0,
+      "AnnotationCropOffsets": {
+        "Left": 0.083333333333333329,
+        "Right": 0.083333333333333329,
+        "Top": 0.083333333333333329,
+        "Bottom": 0.083333333333333329
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "C1 Plan crop OFF 1-100",
+      "case_id": "C",
+      "id": 2716,
+      "sheet_id": 2705,
+      "view_id": 2622,
+      "GetBoxOutline": {
+        "MinimumPoint": [1.6479166666666667,4.144166666666667,-0.02],
+        "MaximumPoint": [2.7520833333333332,4.6558333333333328,0.05]
+      },
+      "GetBoxCenter": [2.2,4.4,0.015],
+      "GetBoxCenter_xy_ft": [2.2,4.4],
+      "Rotation": "None",
+      "RotationCode": 0,
+      "ViewType": "ViewPlan",
+      "ViewName": "1117 C1 Plan crop OFF 1-100",
+      "Scale": 100,
+      "CropBoxActive": false,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-32,-16,-1000],
+        "Max": [74,42,-0.1],
+        "Transform": {
+          "Origin": [0,0,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,1,0],
+          "BasisZ": [0,0,1]
+        }
+      },
+      "Outline": {
+        "Min": [-0.20333333333333337,-0.13],
+        "Max": [0.88083333333333336,0.36166666666666664]
+      },
+      "ViewOrigin": [0,0,0],
+      "ViewDirection": [0,0,1],
+      "UpDirection": [0,1,0],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 0,
+      "AnnotationCropOffsets": {
+        "Left": 0.083333333333333329,
+        "Right": 0.083333333333333329,
+        "Top": 0.083333333333333329,
+        "Bottom": 0.083333333333333329
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "C2 Plan crop OFF 1-50",
+      "case_id": "C",
+      "id": 2717,
+      "sheet_id": 2705,
+      "view_id": 2632,
+      "GetBoxOutline": {
+        "MinimumPoint": [3.12067580576603,3.9191666666666674,-0.03],
+        "MaximumPoint": [7.6793241942339705,4.8808333333333334,0.09]
+      },
+      "GetBoxCenter": [5.4,4.4,0.03],
+      "GetBoxCenter_xy_ft": [5.4,4.4],
+      "Rotation": "None",
+      "RotationCode": 0,
+      "ViewType": "ViewPlan",
+      "ViewName": "1117 C2 Plan crop OFF 1-50",
+      "Scale": 50,
+      "CropBoxActive": false,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-30,-14,-1000],
+        "Max": [72,40,-0.1],
+        "Transform": {
+          "Origin": [0,0,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,1,0],
+          "BasisZ": [0,0,1]
+        }
+      },
+      "Outline": {
+        "Min": [-1.8693241942339702,-0.26],
+        "Max": [2.6693241942339707,0.68166666666666675]
+      },
+      "ViewOrigin": [0,0,0],
+      "ViewDirection": [0,0,1],
+      "UpDirection": [0,1,0],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 0,
+      "AnnotationCropOffsets": {
+        "Left": 0.083333333333333329,
+        "Right": 0.083333333333333329,
+        "Top": 0.083333333333333329,
+        "Bottom": 0.083333333333333329
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "C3 Plan crop OFF 1-75",
+      "case_id": "C",
+      "id": 2718,
+      "sheet_id": 2705,
+      "view_id": 2642,
+      "GetBoxOutline": {
+        "MinimumPoint": [7.054009139099362,4.0691666666666677,-0.023333333333333334],
+        "MaximumPoint": [10.145990860900636,4.7308333333333339,0.063333333333333339]
+      },
+      "GetBoxCenter": [8.5999999999999979,4.4,0.02],
+      "GetBoxCenter_xy_ft": [8.5999999999999979,4.4],
+      "Rotation": "None",
+      "RotationCode": 0,
+      "ViewType": "ViewPlan",
+      "ViewName": "1117 C3 Plan crop OFF 1-75",
+      "Scale": 75,
+      "CropBoxActive": false,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-34,-18,-1000],
+        "Max": [76,44,-0.1],
+        "Transform": {
+          "Origin": [0,0,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,1,0],
+          "BasisZ": [0,0,1]
+        }
+      },
+      "Outline": {
+        "Min": [-1.2693241942339704,-0.17333333333333334],
+        "Max": [1.802657527567304,0.46833333333333338]
+      },
+      "ViewOrigin": [0,0,0],
+      "ViewDirection": [0,0,1],
+      "UpDirection": [0,1,0],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 0,
+      "AnnotationCropOffsets": {
+        "Left": 0.083333333333333329,
+        "Right": 0.083333333333333329,
+        "Top": 0.083333333333333329,
+        "Bottom": 0.083333333333333329
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "D1 Plan turned Clockwise",
+      "case_id": "D",
+      "id": 2719,
+      "sheet_id": 2705,
+      "view_id": 2652,
+      "GetBoxOutline": {
+        "MinimumPoint": [1.9099999999999995,2.0095833333333335,-0.02],
+        "MaximumPoint": [2.4900000000000015,3.1904166666666671,0.05]
+      },
+      "GetBoxCenter": [2.2000000000000006,2.6000000000000005,0.015],
+      "GetBoxCenter_xy_ft": [2.2000000000000006,2.6000000000000005],
+      "Rotation": "Clockwise",
+      "RotationCode": 1,
+      "ViewType": "ViewPlan",
+      "ViewName": "1117 D1 Plan turned Clockwise",
+      "Scale": 100,
+      "CropBoxActive": true,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-28,-18,-1000],
+        "Max": [68,38,-0.1],
+        "Transform": {
+          "Origin": [0,0,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,1,0],
+          "BasisZ": [0,0,1]
+        }
+      },
+      "Outline": {
+        "Min": [-0.28,-0.18],
+        "Max": [0.88083333333333336,0.38]
+      },
+      "ViewOrigin": [0,0,0],
+      "ViewDirection": [0,0,1],
+      "UpDirection": [0,1,0],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 0,
+      "AnnotationCropOffsets": {
+        "Left": 0.083333333333333329,
+        "Right": 0.083333333333333329,
+        "Top": 0.083333333333333329,
+        "Bottom": 0.083333333333333329
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "D2 Plan turned Counterclockwise",
+      "case_id": "D",
+      "id": 2720,
+      "sheet_id": 2705,
+      "view_id": 2662,
+      "GetBoxOutline": {
+        "MinimumPoint": [5.1099999999999994,1.999583333333333,-0.02],
+        "MaximumPoint": [5.6900000000000022,3.2004166666666669,0.05]
+      },
+      "GetBoxCenter": [5.4,2.6,0.015],
+      "GetBoxCenter_xy_ft": [5.4,2.6],
+      "Rotation": "Counterclockwise",
+      "RotationCode": 2,
+      "ViewType": "ViewPlan",
+      "ViewName": "1117 D2 Plan turned Counterclockwise",
+      "Scale": 100,
+      "CropBoxActive": true,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-30,-16,-1000],
+        "Max": [70,40,-0.1],
+        "Transform": {
+          "Origin": [0,0,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,1,0],
+          "BasisZ": [0,0,1]
+        }
+      },
+      "Outline": {
+        "Min": [-0.3,-0.16],
+        "Max": [0.88083333333333336,0.4]
+      },
+      "ViewOrigin": [0,0,0],
+      "ViewDirection": [0,0,1],
+      "UpDirection": [0,1,0],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 0,
+      "AnnotationCropOffsets": {
+        "Left": 0.083333333333333329,
+        "Right": 0.083333333333333329,
+        "Top": 0.083333333333333329,
+        "Bottom": 0.083333333333333329
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "E1 Plan annotation crop LEFT wide",
+      "case_id": "E",
+      "id": 2721,
+      "sheet_id": 2705,
+      "view_id": 2672,
+      "GetBoxOutline": {
+        "MinimumPoint": [1.7716666666666669,0.59000000000000008,-0.02],
+        "MaximumPoint": [2.6283333333333334,1.01,0.05]
+      },
+      "GetBoxCenter": [2.2,0.8,0.015],
+      "GetBoxCenter_xy_ft": [2.2,0.8],
+      "Rotation": "None",
+      "RotationCode": 0,
+      "ViewType": "ViewPlan",
+      "ViewName": "1117 E1 Plan annotation crop LEFT wide",
+      "Scale": 100,
+      "CropBoxActive": true,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-20,-10,-1000],
+        "Max": [50,30,-0.1],
+        "Transform": {
+          "Origin": [0,0,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,1,0],
+          "BasisZ": [0,0,1]
+        }
+      },
+      "Outline": {
+        "Min": [-0.33666666666666667,-0.1],
+        "Max": [0.5,0.3]
+      },
+      "ViewOrigin": [0,0,0],
+      "ViewDirection": [0,0,1],
+      "UpDirection": [0,1,0],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 1,
+      "AnnotationCropOffsets": {
+        "Left": 0.25,
+        "Right": 0.04,
+        "Top": 0.04,
+        "Bottom": 0.04
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "E2 Plan annotation crop RIGHT wide",
+      "case_id": "E",
+      "id": 2722,
+      "sheet_id": 2705,
+      "view_id": 2682,
+      "GetBoxOutline": {
+        "MinimumPoint": [4.9296292650918643,0.59000000000000008,-0.02],
+        "MaximumPoint": [5.8703707349081364,1.01,0.05]
+      },
+      "GetBoxCenter": [5.4,0.8,0.015],
+      "GetBoxCenter_xy_ft": [5.4,0.8],
+      "Rotation": "None",
+      "RotationCode": 0,
+      "ViewType": "ViewPlan",
+      "ViewName": "1117 E2 Plan annotation crop RIGHT wide",
+      "Scale": 100,
+      "CropBoxActive": true,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-10,-10,-1000],
+        "Max": [55,30,-0.1],
+        "Transform": {
+          "Origin": [0,0,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,1,0],
+          "BasisZ": [0,0,1]
+        }
+      },
+      "Outline": {
+        "Min": [-0.1,-0.1],
+        "Max": [0.82074146981627294,0.3]
+      },
+      "ViewOrigin": [0,0,0],
+      "ViewDirection": [0,0,1],
+      "UpDirection": [0,1,0],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 1,
+      "AnnotationCropOffsets": {
+        "Left": 0.04,
+        "Right": 0.35,
+        "Top": 0.04,
+        "Bottom": 0.04
+      },
+      "ViewportTitleVisible": false
+    },
+    {
+      "label": "E3 Plan annotation crop TOP wide",
+      "case_id": "E",
+      "id": 2723,
+      "sheet_id": 2705,
+      "view_id": 2692,
+      "GetBoxOutline": {
+        "MinimumPoint": [8.2649999999999988,0.58166666666666667,-0.02],
+        "MaximumPoint": [8.9349999999999987,1.0183333333333333,0.05]
+      },
+      "GetBoxCenter": [8.5999999999999979,0.8,0.015],
+      "GetBoxCenter_xy_ft": [8.5999999999999979,0.8],
+      "Rotation": "None",
+      "RotationCode": 0,
+      "ViewType": "ViewPlan",
+      "ViewName": "1117 E3 Plan annotation crop TOP wide",
+      "Scale": 100,
+      "CropBoxActive": true,
+      "CropBoxVisible": true,
+      "CropBox": {
+        "Min": [-15,-5,-1000],
+        "Max": [50,25,-0.1],
+        "Transform": {
+          "Origin": [0,0,0],
+          "BasisX": [1,0,0],
+          "BasisY": [0,1,0],
+          "BasisZ": [0,0,1]
+        }
+      },
+      "Outline": {
+        "Min": [-0.15,-0.05],
+        "Max": [0.5,0.3666666666666667]
+      },
+      "ViewOrigin": [0,0,0],
+      "ViewDirection": [0,0,1],
+      "UpDirection": [0,1,0],
+      "RightDirection": [1,0,0],
+      "AnnotationCropActive": 1,
+      "AnnotationCropOffsets": {
+        "Left": 0.04,
+        "Right": 0.04,
+        "Top": 0.3,
+        "Bottom": 0.04
+      },
+      "ViewportTitleVisible": false
+    }]
+}

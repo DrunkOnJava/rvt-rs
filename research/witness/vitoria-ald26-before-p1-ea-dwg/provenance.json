@@ -1,0 +1,155 @@
+{
+  "schema": "rvt-rs.dwg-witness.provenance/1",
+  "title": "Vitoria ALD26 Before: P1 EA floor plan in AutoCAD 2018 DWG",
+  "issue": "https://github.com/DrunkOnJava/rvt-rs/issues/1197",
+  "approval": {
+    "comment": "https://github.com/DrunkOnJava/rvt-rs/issues/1197#issuecomment-8015859871",
+    "utc": "2026-12-24T01:20:00Z",
+    "scope": "Public CC BY 4.0 source; one P1 EA view exported to AutoCAD 2018 DWG in millimetres and project-internal coordinates, with the DWG under CC BY 4.0 and BIM-Speed plus DOI named."
+  },
+  "source": {
+    "dataset": "BIM-Speed Demonstration Projects - BIM and BEM models",
+    "year": 2022,
+    "creator_as_recorded": "Garcia, Ana Galegos",
+    "institution": "Technische Universität Berlin",
+    "repository": "DepositOnce",
+    "doi": "10.14279/depositonce-16441",
+    "doi_url": "https://doi.org/10.14279/depositonce-16441",
+    "license": {
+      "name": "Creative Commons Attribution 4.0 International",
+      "spdx": "CC-BY-4.0",
+      "url": "https://creativecommons.org/licenses/by/4.0/",
+      "legalcode": "https://creativecommons.org/licenses/by/4.0/legalcode"
+    },
+    "archive": {
+      "url": "https://api-depositonce.tu-berlin.de/server/api/core/bitstreams/7d063d7a-bf97-4fce-8507-3b134f857ed1/content",
+      "sha256": "38180210ba9eed3de4e1a844787b16619d8ed90ac454928b1f6a893c0ac2f8ba",
+      "bytes": 64238147,
+      "committed": false
+    },
+    "member": {
+      "path": "01 BIM Models/01 BIM Baseline/ALD26 Before.rvt",
+      "table_key": "vitoria",
+      "sha256": "d3e5b04631e67265927be98352021ed6290b33ae67d39b1b6727fd76f014ff6f",
+      "bytes": 23699456,
+      "committed": false,
+      "note": "Downloaded original, hashed before Revit opened or upgraded the disposable copy. Kept outside git; no corpus archive is committed."
+    }
+  },
+  "attribution_and_changes": {
+    "attribution": "Source model: BIM-Speed project, BIM-Speed Demonstration Projects - BIM and BEM models (2022), creator recorded as Garcia, Ana Galegos, Technische Universität Berlin, DepositOnce, DOI 10.14279/depositonce-16441, CC BY 4.0.",
+    "changes": "A byte-identical disposable copy was opened in Autodesk Revit 2019, upgraded and saved under a new name, and view P1 EA was exported to one AutoCAD 2018 DWG. No model edits or design changes were made. The DWG and Revit-generated preview are adaptations; no endorsement is implied.",
+    "artifact_license": "CC-BY-4.0"
+  },
+  "revit": {
+    "version_number": "2019",
+    "version_name": "Autodesk Revit 2019",
+    "version_build": "20180216_1515(x64)",
+    "subversion": "2019.0",
+    "executable_file_version": "19.0.0.405",
+    "executable_product_version": "20180216_1515(x64)"
+  },
+  "disposable_upgraded_rvt": {
+    "sha256": "b19145e432af9db93415322edc9e65ee2ccea9d475dc309bf7b6f588816a8a7e",
+    "bytes": 23203840,
+    "committed": false,
+    "note": "Revit SaveAs upgrade of the disposable copy; retained outside git as run provenance, not a witness artifact."
+  },
+  "view": {
+    "id": 521855,
+    "unique_id": "ace206aa-3b8e-469a-8d98-9c66475e7ba5-0007f67f",
+    "name": "P1 EA",
+    "type": "FloorPlan",
+    "is_template": false,
+    "can_be_printed": true,
+    "scale": 100,
+    "detail_level": "Fine",
+    "display_style": "Hidden Line",
+    "generating_level_id": 521854,
+    "generating_level_name": "P1"
+  },
+  "source_inventory": {
+    "all_levels": {
+      "walls": 256,
+      "rooms": 73,
+      "areas": 0
+    },
+    "level_P1": {
+      "walls": 63,
+      "rooms": 17,
+      "areas": 0
+    },
+    "note": "Revit API category counts in the opened copy. The source has no area elements, so the DWG can contain room boundaries but no area outlines."
+  },
+  "export": {
+    "api": "Document.Export(string exportDir, string exportName, IList<ElementId> viewIds, DWGExportOptions options)",
+    "view_ids": [
+      521855
+    ],
+    "export_name": "ALD26 Before - P1 EA",
+    "utc_begin": "2026-12-24T01:44:38.3558745Z",
+    "utc_end": "2026-12-24T01:44:42.8169477Z",
+    "returned_true": true,
+    "requested_settings": {
+      "FileVersion": "ACADVersion.R2018",
+      "TargetUnit": "ExportUnit.Millimeter",
+      "SharedCoords": false,
+      "ExportingAreas": true,
+      "MergedViews": false
+    },
+    "logged_readback_before_export": {
+      "FileVersion": "Default",
+      "TargetUnit": "Millimeter",
+      "ExportingAreas": true,
+      "SharedCoords": false,
+      "MergedViews": false,
+      "Colors": "IndexColors",
+      "LayerMapping": [],
+      "TextTreatment": "Exact",
+      "ACAPreference": "Object",
+      "ExportOfSolids": "Polymesh",
+      "LineScaling": "ViewScale",
+      "PropOverrides": "ByEntity",
+      "NonplotSuffix": [],
+      "MarkNonplotLayers": false,
+      "PreserveCoincidentLines": false,
+      "HideUnreferenceViewTags": true,
+      "HideReferencePlane": true,
+      "HideScopeBox": true,
+      "UseHatchBackgroundColor": false,
+      "HatchBackgroundColor": {
+        "red": 255,
+        "green": 255,
+        "blue": 255
+      },
+      "LinetypesFileName": [],
+      "HatchPatternsFileName": []
+    },
+    "logged_readback_after_export_matches_before_export": true,
+    "options_tables_overrides": {
+      "layers": 0,
+      "hatch_patterns": 0,
+      "linetypes": 0,
+      "fonts": 0
+    },
+    "file_version_evidence": "Revit 2019 logged FileVersion=Default in its options getters before and after export, despite assigning ACADVersion.R2018. The bytes are independently identified as AC1032 (2018) by dwg-rs and open as ACADVER 24.0 in AutoCAD 2021.",
+    "coordinates_evidence": "SharedCoords was false and read back false; geometry was exported in project internal coordinates. AutoCAD read extents from about -7444.96,-11668.4 to 12048.3,15610.7 mm.",
+    "geometry_evidence": "ExportingAreas was true and read back true. The source has zero Area elements; the DWG has 17 closed room-boundary LWPOLYLINEs and 17 room labels, but no area outlines. No LayerMapping or layer table was supplied; Revit's built-in default layers were used.",
+    "output_sidecar": "Document.Export emitted one DWG (the committed artifact) and one 22545-byte .pcp sidecar, which is not committed."
+  },
+  "artifact": {
+    "path": "artifact/ald26-before-p1-ea.dwg",
+    "exported_name": "ALD26 Before - P1 EA.dwg",
+    "sha256": "f2ccfdf5fe875ce62f18fdf5f3961080c3f1354c9416566f8f1f4f952704e9be",
+    "bytes": 173350,
+    "dwg_version": "AC1032 (AutoCAD 2018)"
+  },
+  "preview": {
+    "path": "preview/ald26-before-p1-ea.png",
+    "sha256": "ea2f448cc018c7bdfc18c6f65a355a8f6ffd23662ce0f55f721c7c4d812cd41e",
+    "bytes": 80868,
+    "pixels": "1600x2190",
+    "source": "Revit ImageExportOptions rendered from the same P1 EA view; a visual aid, not used to validate DWG entity content."
+  },
+  "validation_file": "validation/autocad-2021.json"
+}

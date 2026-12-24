@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-furniture-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-furniture-2020/furniture-2020-type.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "915d8f9d16eb5605c738d17e1bf772a9c609bed563fe0467be55d734fb957619",
+  "bytes": 38443,
+  "revit_release": "2020",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Original IFC4 export by Revit 2020 (build 20.0.0.377; exporter 20190327_2315(x64) - Exporter 20.0.0.377 - Default UI) of furniture-2020-type.rvt, made from scratch by WallanceLee for rvt-rs issue #1695. Line endings were normalized from the raw export's CRLF to LF for the repository text-file convention. Only the Host and Database values in the STEP header comments were replaced with [scrubbed for public distribution]; beyond that normalization and those two redacted header values, no entity, geometry, property, type, relationship, or other header data changed. Untouched raw export: 39064 bytes, SHA-256 69215046b2abec7e0c730d36d9b576f9dd7a6b2de2086aad798af3fdd1933cdf. See README.md for verified case matrix. Licensed under Apache-2.0."
+}
