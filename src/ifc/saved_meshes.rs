@@ -1334,9 +1334,21 @@ fn attach_impl(
                             &openings,
                             through_left_out,
                         );
+                        if std::env::var_os("RVT_TRY_WHY").is_some() {
+                            let why = match &solid {
+                                Some(_) => "cut",
+                                None => mesh_wall_layers::left_for(),
+                            };
+                            let differs =
+                                mesh_wall_layers::differs(model, index, primitives, &openings);
+                            eprintln!("wall {} {why} {differs:?}", id.unwrap_or_default());
+                        }
                         let short = solid.is_none()
-                            && std::env::var_os("RVT_TRY_REACH").is_some()
-                            && mesh_wall_layers::falls_short(model, index, primitives);
+                            && std::env::var_os("RVT_TRY_HOLDS").is_some()
+                            && !(through_left_out
+                                && mesh_wall_layers::left_for() == "a cut that's left out")
+                            && mesh_wall_layers::differs(model, index, primitives, &openings)
+                                == Some(true);
                         wall_layers.extend(solid.map(|solid| (index, solid)));
                         short.then_some(WallMesh::Other)
                     }

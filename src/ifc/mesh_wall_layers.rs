@@ -54,6 +54,23 @@ const LEAST_PAST_FEET: f64 = 1.0;
 const MOST_DEPTHS: usize = 64;
 const MOST_EDGES: usize = 2048;
 
+thread_local! {
+    static WHY: std::cell::Cell<&'static str> = const { std::cell::Cell::new("") };
+}
+
+fn why(reason: &'static str) {
+    WHY.with(|held| held.set(reason));
+}
+
+/// Why the last wall was left as it was drawn.
+pub(super) fn left_for() -> &'static str {
+    WHY.with(std::cell::Cell::get)
+}
+
+fn trial(name: &str) -> bool {
+    std::env::var_os(name).is_some()
+}
+
 /// A point of a section: along the wall and up.
 type Point = [f64; 2];
 
@@ -350,7 +367,12 @@ fn stretches(items: &[Item], depth: f64) -> Option<Vec<Stretch>> {
 /// from where the drawn layer starts and the last one to where it ends, if that's no more than
 /// `most_past` past the mesh. None where the mesh has wall at a height at which the drawn layer
 /// has none: then the drawn ends are no guide.
-fn slabs(rings: &[Vec<Point>], drawn: &[Stretch], most_past: f64) -> Option<Vec<Slab>> {
+fn slabs(
+    rings: &[Vec<Point>],
+    drawn: &[Stretch],
+    most_past: f64,
+    by_mesh: [bool; 2],
+) -> Option<Vec<Slab>> {
     let (edges, past) = edges(rings);
     let bare = |edge: &Edge| {
         let shared = |stretch: &Stretch| edge.high.min(stretch.high) - edge.low.max(stretch.low);
@@ -362,7 +384,13 @@ fn slabs(rings: &[Vec<Point>], drawn: &[Stretch], most_past: f64) -> Option<Vec<
     }
     let mut out = Vec::new();
     for stretch in drawn {
-        let [from, to] = stretch.ends;
+        let [mut from, mut to] = stretch.ends;
+        if by_mesh[0] {
+            from = f64::NEG_INFINITY;
+        }
+        if by_mesh[1] {
+            to = f64::INFINITY;
+        }
         let within = |up: f64| up > stretch.low && up < stretch.high;
         let mut cuts = vec![stretch.low, stretch.high];
         cuts.extend(
@@ -417,7 +445,7 @@ fn slabs(rings: &[Vec<Point>], drawn: &[Stretch], most_past: f64) -> Option<Vec<
                 let (at, edge) = pair[side];
                 let outward = if side == 0 { 1.0 } else { -1.0 };
                 let further = (at - own) * outward;
-                if !edge.upright || further < -SAME_FEET || further > most_past {
+                if by_mesh[side] || !edge.upright || further < -SAME_FEET || further > most_past {
                     continue;
                 }
                 run[side] = Line::upright(own);
@@ -760,6 +788,169 @@ pub(super) fn read(
     openings: &OpeningCutter,
     through_left_out: bool,
 ) -> Option<SolidShape> {
+    why("no box");
+    let wall = WallBox::of(model, index)?;
+    let IfcEntity::BuildingElement {
+        extrusion: Some(body),
+        solid_shape,
+        ..
+    } = model.entities.get(index)?
+    else {
+        return None;
+    };
+    why("drawn as no prisms");
+    let items: Vec<Item> = wall_prisms(body, solid_shape.as_ref())?
+        .into_iter()
+        .map(|prism| Item {
+            plan: prism.ring.iter().map(|p| wall.along_and_left(*p)).collect(),
+            low: prism.low,
+            high: prism.high,
+        })
+        .collect();
+    why("mesh faces both ways");
+    let mut triangles: Vec<Triangle> = Vec::new();
+    for primitive in primitives {
+        for (a, b, c) in oriented(primitive)? {
+            triangles.push((wall.local(a), wall.local(b), wall.local(c)));
+        }
+    }
+    let triangles = with_shared_corners(triangles);
+    let of_items = |axis: usize| -> Vec<f64> {
+        let points = items.iter().flat_map(|item| &item.plan);
+        levels(points.map(|p| p[axis]).collect(), SAME_FEET)
+    };
+    let of_mesh = |axis: usize| -> Vec<f64> {
+        let corners = triangles.iter().flat_map(|&(a, b, c)| [a, b, c]);
+        levels(corners.map(|p| p[axis]).collect(), SAME_FEET)
+    };
+    // The mesh may be narrower than the drawn wall, since a whole layer can be cut away. Where
+    // it reaches further, the drawn wall is no guide to its ends.
+    let reaches = |levels: &[f64]| Some([*levels.first()?, *levels.last()?]);
+    let [right, left] = reaches(&of_items(1))?;
+    let most_past = f64::max(PAST_THICKNESSES * (left - right), LEAST_PAST_FEET);
+    // An end where the drawn layers all stop at one place, square across the wall, says nothing
+    // the mesh doesn't: there's no corner known there.
+    let mut by_mesh = [false; 2];
+    if trial("RVT_TRY_SIDES") {
+        let depths = levels(of_items(1), SAME_FEET);
+        let mut ends: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
+        for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
+            for share in [0.25, 0.75] {
+                for stretch in stretches(&items, front + share * (back - front))? {
+                    ends[0].push(stretch.ends[0]);
+                    ends[1].push(stretch.ends[1]);
+                }
+            }
+        }
+        by_mesh = ends.map(|ends| levels(ends, SAME_FEET).len() == 1);
+    }
+    why("mesh goes further");
+    for axis in [0, 1] {
+        let ([low, high], [mesh_low, mesh_high]) =
+            (reaches(&of_items(axis))?, reaches(&of_mesh(axis))?);
+        let past = |side: usize| {
+            if axis == 0 && (trial("RVT_TRY_CLIP") || by_mesh[side]) {
+                most_past
+            } else {
+                SAME_FEET
+            }
+        };
+        if mesh_low < low - past(0) || mesh_high > high + past(1) {
+            return None;
+        }
+    }
+    let (drawn, saved) = (of_items(1), of_mesh(1));
+    let meet = layer_faces(model, index, &wall, [right, left]);
+    let depths = levels(
+        drawn.into_iter().chain(saved).chain(meet.clone()).collect(),
+        SAME_FEET,
+    );
+    if depths.len() > MOST_DEPTHS {
+        return None;
+    }
+    let mesh = Welded::of(&triangles);
+    let mut pieces: Vec<Piece> = Vec::new();
+    for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
+        let at = |share: f64| {
+            let depth = front + share * (back - front);
+            why("a section isn't closed");
+            let rings = mesh.section(depth)?;
+            why("two runs of a layer");
+            let drawn = stretches(&items, depth)?;
+            why("a layer isn't in the mesh");
+            // A layer no longer than the corners at its two ends can be missing for them alone.
+            let short = |stretch: &Stretch| stretch.ends[1] - stretch.ends[0] <= 2.0 * most_past;
+            if rings.is_empty() && drawn.iter().all(short) {
+                return None;
+            }
+            why("the mesh has wall where the layer has none");
+            let slabs = slabs(&rings, &drawn, most_past, by_mesh)?;
+            why("outlines meet");
+            outlines(&slabs)
+        };
+        let three = [at(0.25)?, at(0.5)?, at(0.75)?];
+        why("changes on the way");
+        let rings = between(three)?;
+        why("a hole without its outline");
+        // A piece goes on through the wall as far as its layer does.
+        let new_layer = meet.iter().any(|face| (face - front).abs() <= SAME_FEET);
+        for piece in Piece::all(rings, [front, back])? {
+            let mut before = pieces.iter_mut().filter(|_| !new_layer);
+            match before.find(|last| last.goes_on(&piece)) {
+                Some(last) => last.take(piece),
+                None => pieces.push(piece),
+            }
+        }
+    }
+    let volume: f64 = pieces.iter().map(Piece::volume).sum();
+    let whole = drawn_triangles(model, index, &wall)?;
+    let held = volume_of(&wall.less_openings(index, openings, &whole)?);
+    why("the same");
+    if same_volume(held, volume) || (volume >= held && by_mesh == [false; 2]) {
+        return None;
+    }
+    why("mesh isn't closed");
+    wall_volume(&triangles)?;
+    why("a cut that's left out");
+    if through_left_out && cut_left_out(&wall, &triangles) {
+        return None;
+    }
+    let plan = |along: f64, left: f64| wall.plan_point(along, left);
+    let meshes: Vec<Mesh> = pieces
+        .iter()
+        .map(|piece| piece.mesh(&plan))
+        .collect::<Option<_>>()?;
+    let made: Vec<Triangle> = meshes
+        .iter()
+        .map(|mesh| wall.triangles(mesh))
+        .collect::<Option<Vec<_>>>()?
+        .concat();
+    // The openings written in the wall are cut out of this body as well, so the mesh must have
+    // a hole for each of them already.
+    why("an opening isn't in the mesh");
+    let left = volume_of(&wall.less_openings(index, openings, &made)?);
+    if !same_volume(volume_of(&made), volume) || !same_volume(left, volume) {
+        return None;
+    }
+    let mut solids: Vec<SolidShape> = pieces
+        .iter()
+        .zip(meshes)
+        .map(|(piece, mesh)| piece.solid(&plan, mesh))
+        .collect();
+    match solids.len() {
+        0 | 1 => solids.pop(),
+        _ => Some(SolidShape::Compound(solids)),
+    }
+}
+
+/// Whether the wall of several layers at `index` holds more, or less, as it's drawn than its
+/// saved mesh `primitives` does, by more than the ends of its layers make: then it lacks a cut.
+pub(super) fn differs(
+    model: &IfcModel,
+    index: usize,
+    primitives: &[Primitive],
+    openings: &OpeningCutter,
+) -> Option<bool> {
     let wall = WallBox::of(model, index)?;
     let IfcEntity::BuildingElement {
         extrusion: Some(body),
@@ -784,135 +975,37 @@ pub(super) fn read(
         }
     }
     let triangles = with_shared_corners(triangles);
-    let of_items = |axis: usize| -> Vec<f64> {
-        let points = items.iter().flat_map(|item| &item.plan);
-        levels(points.map(|p| p[axis]).collect(), SAME_FEET)
-    };
-    let of_mesh = |axis: usize| -> Vec<f64> {
-        let corners = triangles.iter().flat_map(|&(a, b, c)| [a, b, c]);
-        levels(corners.map(|p| p[axis]).collect(), SAME_FEET)
-    };
-    // The mesh may be narrower than the drawn wall, since a whole layer can be cut away. Where
-    // it reaches further, the drawn wall is no guide to its ends.
-    let reaches = |levels: &[f64]| Some([*levels.first()?, *levels.last()?]);
-    for axis in [0, 1] {
-        let ([low, high], [mesh_low, mesh_high]) =
-            (reaches(&of_items(axis))?, reaches(&of_mesh(axis))?);
-        if mesh_low < low - SAME_FEET || mesh_high > high + SAME_FEET {
-            return None;
-        }
-    }
-    let (drawn, saved) = (of_items(1), of_mesh(1));
-    let [right, left] = reaches(&drawn)?;
-    let meet = layer_faces(model, index, &wall, [right, left]);
+    let saved = wall_volume(&triangles)?;
+    let whole = drawn_triangles(model, index, &wall)?;
+    let held = volume_of(&wall.less_openings(index, openings, &whole)?);
     let depths = levels(
-        drawn.into_iter().chain(saved).chain(meet.clone()).collect(),
+        items
+            .iter()
+            .flat_map(|item| item.plan.iter().map(|p| p[1]))
+            .chain(triangles.iter().flat_map(|&(a, b, c)| [a[1], b[1], c[1]]))
+            .collect(),
         SAME_FEET,
     );
     if depths.len() > MOST_DEPTHS {
         return None;
     }
     let mesh = Welded::of(&triangles);
-    let most_past = f64::max(PAST_THICKNESSES * (left - right), LEAST_PAST_FEET);
-    let mut pieces: Vec<Piece> = Vec::new();
+    let mut ends = 0.0;
     for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
-        let at = |share: f64| {
-            let depth = front + share * (back - front);
-            let (rings, drawn) = (mesh.section(depth)?, stretches(&items, depth)?);
-            // A layer no longer than the corners at its two ends can be missing for them alone.
-            let short = |stretch: &Stretch| stretch.ends[1] - stretch.ends[0] <= 2.0 * most_past;
-            if rings.is_empty() && drawn.iter().all(short) {
-                return None;
-            }
-            outlines(&slabs(&rings, &drawn, most_past)?)
+        let depth = (front + back) / 2.0;
+        let rings = mesh.section(depth)?;
+        let reach = levels(rings.iter().flatten().map(|p| p[0]).collect(), SNAP_FEET);
+        let (Some(low), Some(high)) = (reach.first(), reach.last()) else {
+            continue;
         };
-        let rings = between([at(0.25)?, at(0.5)?, at(0.75)?])?;
-        // A piece goes on through the wall as far as its layer does.
-        let new_layer = meet.iter().any(|face| (face - front).abs() <= SAME_FEET);
-        for piece in Piece::all(rings, [front, back])? {
-            let mut before = pieces.iter_mut().filter(|_| !new_layer);
-            match before.find(|last| last.goes_on(&piece)) {
-                Some(last) => last.take(piece),
-                None => pieces.push(piece),
-            }
+        for stretch in stretches(&items, depth)? {
+            let [from, to] = stretch.ends;
+            ends += (back - front)
+                * (stretch.high - stretch.low)
+                * ((from - low).abs() + (to - high).abs());
         }
     }
-    let volume: f64 = pieces.iter().map(Piece::volume).sum();
-    let whole = drawn_triangles(model, index, &wall)?;
-    let held = volume_of(&wall.less_openings(index, openings, &whole)?);
-    if volume >= held || same_volume(held, volume) || wall_volume(&triangles).is_none() {
-        return None;
-    }
-    if through_left_out && cut_left_out(&wall, &triangles) {
-        return None;
-    }
-    let plan = |along: f64, left: f64| wall.plan_point(along, left);
-    let meshes: Vec<Mesh> = pieces
-        .iter()
-        .map(|piece| piece.mesh(&plan))
-        .collect::<Option<_>>()?;
-    let made: Vec<Triangle> = meshes
-        .iter()
-        .map(|mesh| wall.triangles(mesh))
-        .collect::<Option<Vec<_>>>()?
-        .concat();
-    // The openings written in the wall are cut out of this body as well, so the mesh must have
-    // a hole for each of them already.
-    let left = volume_of(&wall.less_openings(index, openings, &made)?);
-    if !same_volume(volume_of(&made), volume) || !same_volume(left, volume) {
-        return None;
-    }
-    let mut solids: Vec<SolidShape> = pieces
-        .iter()
-        .zip(meshes)
-        .map(|(piece, mesh)| piece.solid(&plan, mesh))
-        .collect();
-    match solids.len() {
-        0 | 1 => solids.pop(),
-        _ => Some(SolidShape::Compound(solids)),
-    }
-}
-
-/// Whether the saved mesh `primitives` of the wall of several layers at `index` goes on past
-/// every layer that is drawn, at one of the wall's ends.
-pub(super) fn falls_short(model: &IfcModel, index: usize, primitives: &[Primitive]) -> bool {
-    let read = || {
-        let wall = WallBox::of(model, index)?;
-        let IfcEntity::BuildingElement {
-            extrusion: Some(body),
-            solid_shape,
-            ..
-        } = model.entities.get(index)?
-        else {
-            return None;
-        };
-        let mut triangles: Vec<Triangle> = Vec::new();
-        for primitive in primitives {
-            for (a, b, c) in oriented(primitive)? {
-                triangles.push((wall.local(a), wall.local(b), wall.local(c)));
-            }
-        }
-        let triangles = with_shared_corners(triangles);
-        wall_volume(&triangles)?;
-        let reach = |points: Vec<f64>| {
-            let points = levels(points, SAME_FEET);
-            Some([*points.first()?, *points.last()?])
-        };
-        let prisms = wall_prisms(body, solid_shape.as_ref())?;
-        let drawn = |axis: usize| {
-            let points = prisms.iter().flat_map(|prism| &prism.ring);
-            reach(points.map(|p| wall.along_and_left(*p)[axis]).collect())
-        };
-        let saved = |axis: usize| {
-            let corners = triangles.iter().flat_map(|&(a, b, c)| [a, b, c]);
-            reach(corners.map(|p| p[axis]).collect())
-        };
-        let ([low, high], [mesh_low, mesh_high]) = (drawn(0)?, saved(0)?);
-        let ([right, left], [mesh_right, mesh_left]) = (drawn(1)?, saved(1)?);
-        let within = mesh_right >= right - SAME_FEET && mesh_left <= left + SAME_FEET;
-        Some(within && (mesh_low < low - SAME_FEET || mesh_high > high + SAME_FEET))
-    };
-    read().unwrap_or(false)
+    Some((held - saved).abs() > ends && !same_volume(held, saved))
 }
 
 /// The solids of a wall's layers, where its body is one mesh: `corners` and `triangles`, in the
