@@ -102,6 +102,7 @@ pub mod gltf;
 mod grids;
 mod left_out;
 mod mesh_beam_ends;
+mod mesh_outlines;
 mod mesh_volume;
 mod mesh_wall_arcs;
 mod mesh_wall_ends;

@@ -80,6 +80,7 @@ use super::export_content::{
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
 #[cfg(feature = "unstable-research")]
 pub use super::mesh_beam_ends::{BeamMeshReading, beam_mesh_reading};
+use super::mesh_outlines;
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
@@ -532,7 +533,7 @@ fn note_refusal(model: &mut IfcModel, index: usize, reason: String) {
 
 /// The vertices and triangles of `primitives`, in the frame of an element at
 /// `origin` turned `rotation_radians`, feet.
-fn local_mesh<'a>(
+pub(super) fn local_mesh<'a>(
     primitives: impl IntoIterator<Item = &'a Primitive>,
     origin: [f64; 3],
     rotation_radians: Option<f64>,
@@ -1044,6 +1045,10 @@ fn attach_impl(
     // same. That body is Revit's own form for a plain section and stays so, as a
     // beam's does, unless the mesh shows another section (#1710).
     let mut column_rectangles: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    // RE-609: the floors and ceilings drawn from their sketch, which their saved mesh is held
+    // against. One that another element's opening is written in stays as it is.
+    let mut outlines: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    let opened = opened_hosts(&model.entities);
     for (index, entity) in model.entities.iter().enumerate() {
         if wholes.contains(&index) {
             continue;
@@ -1065,15 +1070,16 @@ fn attach_impl(
             property.name == "ProfileResolved"
                 && matches!(property.value, PropertyValue::Boolean(true))
         });
-        if !ifc_type.eq_ignore_ascii_case("IFCCOLUMN")
-            || !resolved
-            || !boxed
-            || !scope.includes(ifc_type)
-        {
+        if !resolved || !boxed || !scope.includes(ifc_type) {
             continue;
         }
+        let drawn = match ifc_type.to_ascii_uppercase().as_str() {
+            "IFCCOLUMN" => &mut column_rectangles,
+            "IFCSLAB" | "IFCCOVERING" if !opened.contains(&index) => &mut outlines,
+            _ => continue,
+        };
         if let Ok(id) = tag.parse::<u64>() {
-            column_rectangles.entry(id).or_default().push(index);
+            drawn.entry(id).or_default().push(index);
         }
     }
     // #1209: the ceilings with no `GrossArea`, which their saved mesh's face
@@ -1095,6 +1101,7 @@ fn attach_impl(
         && rooms.is_empty()
         && beam_lines.is_empty()
         && column_rectangles.is_empty()
+        && outlines.is_empty()
         && ceilings.is_empty()
         && instances.is_empty()
     {
@@ -1111,6 +1118,7 @@ fn attach_impl(
             .chain(rooms.keys())
             .chain(beam_lines.keys())
             .chain(column_rectangles.keys())
+            .chain(outlines.keys())
             .chain(ceilings.keys())
             .chain(instances.keys())
             .copied()
@@ -1423,6 +1431,17 @@ fn attach_impl(
                 } else {
                     columns.push((*index, found));
                 }
+            }
+        }
+        if let Some([index]) = outlines
+            .get(&element.identity.element_id)
+            .map(Vec::as_slice)
+        {
+            let whole = partial_refusal(&element.meshes, strict).is_none();
+            let primitives = &element.meshes.primitives;
+            if whole && mesh_outlines::is_another_body(&model.entities[*index], primitives) {
+                report.candidates += 1;
+                mesh_body = Some([*index]);
             }
         }
         if let Some(&index) = ceilings
