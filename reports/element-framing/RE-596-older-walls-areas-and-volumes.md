@@ -22,7 +22,7 @@ Revit's early exporters called these quantities by other names than today's. In 
 | 19.2, 19.3, 20.0, 20.1, and 21.0 (Revit 2021's own) | each twice, as `NetSideArea` and `NetVolume` | not written |
 | 19.4 and later, 20.2 and later, 21.1 to 24 | `NetSideArea`, `NetVolume` | `GrossSideArea`, `GrossVolume` |
 
-The first line is from the files, 21.0 too, and the rest from the source. The versions of the second line write two values under each name. For `NetSideArea` that's the length times the height, and then the area of the wall's whole surface. On the twelve walls, Revit 2019's `GrossSideArea` and `GrossVolume` are Revit 2024's `NetSideArea` and `NetVolume` on every one. The slanted wall with an opening shows it best:
+What 19.0, 20.0 and 21.0 do is from files, and the rest from the source. The versions of the second line write two values under each name. On the six walls of `corpus/original-rooms-2020`, by 20.0, both are the net one, but the first is in square or cubic millimetres and the file's units are metres. By 21.0 the second `NetSideArea` is the area of the wall's whole surface (section 3). On the twelve walls, Revit 2019's `GrossSideArea` and `GrossVolume` are Revit 2024's `NetSideArea` and `NetVolume` on every one. The slanted wall with an opening shows it best:
 
 | wall 2465 | `GrossSideArea` | `NetSideArea` | `GrossVolume` | `NetVolume` |
 |---|---:|---:|---:|---:|
@@ -44,7 +44,7 @@ Walls with the value equal to Revit 2024's within 0.1 %, of those where Revit ha
 
 None differs. What's missing is left out for the reasons it is on newer files: on `rac_basic` the 2018 save has exactly the values that rvt-rs writes for the 2024 save. Two walls of Vitoria that a roof cuts had a `Height` that wasn't Revit's (3.554 m for 1.716 m, and 3.100 m for 2.451 m). They have none now, since their saved shape is lower than their box.
 
-Three held-out files, read as counts only, have such quantities too (full Measure, run [51524969725](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51524969725)). Of these walls only Warmond's had any before, 91 a `Height`. Now:
+Three held-out files, read as counts only, have such quantities too (full Measure, run [51540740234](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51540740234)). Of these walls only Warmond's had any before, 91 a `Height`. Now:
 
 | held-out file | Revit | `NetVolume` | `NetSideArea` | `GrossSideArea` | `GrossVolume` | `Height` |
 |---|---|---:|---:|---:|---:|---:|

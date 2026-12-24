@@ -10,7 +10,7 @@
 //! export has the net ones, and calls them gross.
 //!
 //! RE-601: a wall of one layer has the `Length` that both exports give it. Theirs differ on the
-//! others.
+//! others. So have the six walls of `corpus/original-rooms-2020`, as Revit 2020 exports them (#1584).
 
 use rvt::RevitFile;
 use rvt::ifc::element_meshes::{ElementBody, ElementMesh, for_each_element_mesh};
@@ -251,11 +251,21 @@ const PARAMETERS_QUANTITIES: [(u32, Quantities); 6] = [
     ),
     (2472, ([10.0500, 2.5125], Some([10.0500, 2.5125]), None)),
 ];
+/// The walls of the project with two rooms. Nothing is cut in them, so the gross areas and volumes,
+/// which Revit 2020's export doesn't have, are the net ones.
+const ROOMS_QUANTITIES: [(u32, Quantities); 6] = [
+    (2472, ([42.6, 8.52], Some([42.6, 8.52]), Some(14.2))),
+    (2473, ([30.0, 6.0], Some([30.0, 6.0]), Some(10.0))),
+    (2474, ([42.0, 8.4], Some([42.0, 8.4]), Some(14.0))),
+    (2475, ([29.4, 5.88], Some([29.4, 5.88]), Some(9.8))),
+    (2476, ([18.0, 3.6], Some([18.0, 3.6]), Some(6.0))),
+    (2477, ([26.4, 5.28], Some([26.4, 5.28]), Some(8.8))),
+];
 const METRES_PER_FOOT: f64 = 0.3048;
 
 fn measured(file: &str, walls: &[(u32, Quantities)]) {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus/original-walls-2019");
-    let mut rf = RevitFile::open(folder.join(file)).expect("open");
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus");
+    let mut rf = RevitFile::open(corpus.join(file)).expect("open");
     let entities = run_export(&mut rf, &ExportOptions::default())
         .expect("export")
         .model
@@ -314,10 +324,24 @@ fn measured(file: &str, walls: &[(u32, Quantities)]) {
 
 #[test]
 fn walls_of_every_function_have_revits_areas_and_volumes() {
-    measured("walls-2019-function.rvt", &FUNCTION_QUANTITIES);
+    measured(
+        "original-walls-2019/walls-2019-function.rvt",
+        &FUNCTION_QUANTITIES,
+    );
 }
 
 #[test]
 fn walls_with_parameters_have_revits_areas_and_volumes() {
-    measured("walls-2019-parameters.rvt", &PARAMETERS_QUANTITIES);
+    measured(
+        "original-walls-2019/walls-2019-parameters.rvt",
+        &PARAMETERS_QUANTITIES,
+    );
+}
+
+#[test]
+fn walls_of_one_layer_have_the_length_revit_2020_gives_them() {
+    measured(
+        "original-rooms-2020/rooms-lshape-2020.rvt",
+        &ROOMS_QUANTITIES,
+    );
 }
