@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-rooms-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-rooms-2020/rooms-lshape-2020.rvt",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "5273fe08428e3ff6836768bae71ead06679181658c4521cfed03ee2b706635fd",
+  "bytes": 368640,
+  "revit_release": "2020",
+  "file_type": ".rvt",
+  "redistribution": "public",
+  "notes": "Original Revit 2020 room project saved by WallanceLee for rvt-rs issue #1983. Authored through the Revit API from Application.NewProjectDocument(UnitSystem.Metric) with no project-template argument: the new document's empty default level and stock basic wall type were used to place six API-created walls and two API-created rooms. Reopened in Revit 2020 (build 20190327_2315(x64)) to read the rooms and export IFC4. The distributed RVT is the saved file with two equal-length privacy-only substitutions: the save-path directory prefix twice in BasicFileInfo, and the local/central-directory prefix of the stored ProjectInformation member path, padded to preserve every length and leave the embedded XML unchanged. No model data changed. Raw saved SHA-256 1f89db3d57e978e6b94213d15d113c3fcde18995f7d704beb5e598ff13a8d73b. See README.md for the wall plan, room readback, IFC comparison, and limits. Licensed under Apache-2.0."
+}
