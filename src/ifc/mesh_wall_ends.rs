@@ -410,11 +410,6 @@ pub(super) fn read(
     }
 }
 
-/// Whether every layer of the wall at `index` is drawn to end where the wall does.
-pub(super) fn ends_flat(model: &IfcModel, index: usize) -> bool {
-    WallBox::of(model, index).is_some_and(|wall| wall.flat_ends)
-}
-
 /// Whether the saved mesh `primitives` of the wall of several layers at `index` is its body
 /// (RE-586): a cut takes something off the wall, and there's no corner to lose.
 ///
