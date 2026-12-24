@@ -64,7 +64,7 @@ data is decoded and its bounding box where it is not. It writes that as IFC4,
 glTF, plan SVG and CSV, from the CLIs and the zero-upload browser viewer, as
 IFC4 and CSV from Python, and as IFC4 and glTF from a local, read-only MCP server (`rvt-rs-mcp`, [`docs/mcp.md`](mcp.md))
 that answers an agent's questions from the model the IFC export writes. On Revit 2023 projects it reads each element's ElementId, category
-and bounding box (RE-81), curtain walls with their parts under them on 2015 to 2023 (RE-366), those parts with their type and family, and the mullions and panels their material (RE-367, RE-377), walls at an angle along their lines (on 2015 to 2020 only where the record box closes on the line's rectangle) and joined by their join lists on 2015 to 2023 (RE-364), or cut back at their joins (RE-120), with their `Height` where nothing is joined to them or cuts them, though not their areas or volumes (RE-364 section 9), beams at their columns
+and bounding box (RE-81), curtain walls with their parts under them on 2015 to 2023 (RE-366), those parts with their type and family, and the mullions and panels their material (RE-367, RE-377), straight walls along their lines, joined by their join lists and cut as the meshes saved for them are, on 2015 to 2023 (RE-364, RE-593), any other cut back at its joins (RE-120), with their `Height` where nothing is joined to them or cuts them, though not their areas or volumes (RE-364 section 9), beams at their columns
 (RE-122) and elsewhere along their location lines on 2015 to 2023, read on Autodesk's samples only (RE-362: none of BIMcollab's 91 beams holds a line, #1514), steel beams as their type's I section on 2017 to 2023 (RE-365), door and
 window hosts (RE-85), pipes' types, cylinders and ports on 2015 to 2027 (RE-370), ducts' types, lines, sections and ports and ports' systems on 2015 to 2027 (RE-371), each element's Phase Created on 2015 to 2023 (RE-368), each element's Level parameters on 2015 to 2023 (RE-369), room outlines
 (RE-102) with their numbers and names (RE-117, which names every
@@ -1656,6 +1656,13 @@ models' 1,183 different walls in every version they're in. On two projects that 
 made on (local only) it's 138 of 142, where it was 125. No wall that had it loses it
 (`reports/element-framing/RE-584-one-layer-walls-with-openings.md` to
 `RE-588-layers-cut-as-the-mesh.md`).
+
+**RE-593 (2026-12-24)** draws the walls of Revit 2015 to 2023 as those of newer files. A straight wall
+follows its line there, its layers end one by one at a corner, and roofs, floors and windows cut it as
+they cut the shape that Revit saved for it. Before, it was its record's box, or followed its line only
+where that box fitted. OLDERSTATUS
+No wall that was right is lost
+(`reports/element-framing/RE-593-older-walls-follow-their-line.md`).
 
 **RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
 join. Of the walls that stand at a height the first two make the mitre, through the point where their

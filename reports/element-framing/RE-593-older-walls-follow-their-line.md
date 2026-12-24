@@ -1,0 +1,55 @@
+# RE-593: a wall of Revit 2015 to 2023 follows its line, and ends and is cut as its saved shape is
+
+**Date:** 2026-12-24
+**Issues:** #1158 and #1535 (walls of older files), the walls at an angle of #1982; follows RE-364 (the lines and join lists of these releases) and RE-584 to RE-588 (a wall's cuts from the shape saved for it, on Revit 2023 to 2027)
+**Files:** `corpus/original-walls-2019`, two Revit 2019 projects by @WallanceLee (Apache-2.0, #2504); BIM-Speed's Vitoria `ALD26 Before` (Revit 2018, CC BY 4.0); Autodesk's `rac_basic`, `rac_advanced`, `rme_basic` and `rst_basic` as saved by Revit 2015 to 2023 (local only). Each against an export by Revit 2024 or 2026 in the IFC4 Reference View, made in Autodesk's cloud (local only): of the file itself for the first two, and for Autodesk's of the same project saved later
+**Readers:** `attach_wall_layers` (`src/research/partition_schema_mvp/walls.rs`), `mesh_wall_layers`, `mesh_wall_ends`, `native_symbol_cuts`, `native_wall_cuts`
+**Status:** exported by default. `tests/older_walls.rs` holds the twelve walls of the first two projects to Revit's boxes and volumes
+
+## 1. Why these walls were boxes
+
+On files of Revit 2015 to 2023 a wall along the model's axes was its record's box, cut back at its joins. One at an angle followed its line, but before Revit 2021 only where the box closed on that line (RE-364). So no layer of such a wall ended at a corner by itself, a wall at an angle could be a box many times too large, and a wall under a roof stood too high.
+
+RE-364 had measured this against Revit 2018's own export of Vitoria, where the walls end as their boxes do. But that export is a Coordination View. It writes a wall in one piece with flat ends, and leaves out how its layers meet. In the Reference View each layer is a solid of its own. Revit 2024's export of the same file has them, and they end where the rules for newer files say.
+
+## 2. What rvt-rs does now
+
+**Its line.** A straight wall follows its line on all of these releases, with the rules for joins, corners and layers that hold on Revit 2024 and later (RE-70 to RE-74, RE-86). Its flip is read from its own record. Revit 2015 to 2020 save nothing that marks a wall that leans, so there each is drawn upright.
+
+**Its cuts.** The shape saved for it gives them, as on Revit 2023 and later (RE-584 to RE-588). On Revit 2015 to 2022 that's new. A wall's saved shape is taken as whole there on the same terms as on later releases: a nested detail filter or an instance resolved for a view leaves nothing of the wall out.
+
+**Its ends.** Where the wall has no corner, and no other wall that it's known to stop at, the saved shape says where it ends. Where its layers all end together, it's read as a wall of one layer is. This holds for newer files too, and so does the next.
+
+**Edges that cross.** RE-588 read a wall between two depths only if its outline had the same corners all the way. Where a corner's slope runs across the edge of a window, it hasn't, and the wall kept its layers uncut. Now those depths are halved until each part has.
+
+**Corners that nearly meet.** Revit saves a mesh in single precision. In a wall at an angle, two faces can each round the corner they share its own way, and the surface isn't closed. Corners within 0.03 mm of each other are one now.
+
+**Its openings.** A door or window cuts its wall where its own symbol's outline is, even if its box is much larger, as a shutter makes it. Of several outlines that's the one which holds the others. One in a wall at an angle is turned with it, and so is a rectangular opening.
+
+## 3. Measured
+
+Walls with Revit's body: each corner of its box within 0.002 ft, and its volume and surface within 0.1 %. In brackets, those of them where only the faces that two solids share are counted differently.
+
+OLDERTABLE
+
+No wall that was right is lost in any of them. So a wall of an older file is now drawn about as well as the same wall in the newer one: of `rac_advanced`'s 146 walls, 106 are right in the 2026 file as well.
+
+NEWERTABLE
+
+The twelve walls of #2504 equal Revit 2024's in every layer, but for one: at the 60° corner a finish layer of 25 mm goes on to the outer face of the wall it meets, 300 mm further, in Revit's.
+
+HELDTABLE
+
+## 4. What stays open
+
+- Layers at some corners, as on newer files. On Vitoria 94 walls have an end that's off, most by less than 20 mm.
+- A wall that leans on Revit 2015 to 2020. No file here has one.
+- The areas and volumes of such walls as quantities. Revit's are known to follow the same body, but they aren't held to it yet (#1158).
+- The walls inside a curtain wall, and those with an edited profile, as before.
+
+## Reproduce
+
+```bash
+cargo test --profile ci --test integration older_walls
+RUNCMD
+```
