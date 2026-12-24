@@ -3460,6 +3460,10 @@ fn level_slab(
         .any(|property| {
             property.name == "BodySource"
                 && matches!(&property.value, PropertyValue::Text(text) if text == LANDING_SLAB_BODY_SOURCE)
+        })
+        || decoded.fields.iter().any(|(name, value)| {
+            name == crate::partition_schema_mvp::LEVEL_LANDING_FIELD
+                && matches!(value, InstanceField::Bool(true))
         });
     let layered = !has_solid_shape
         && extrusion.is_some_and(|body| {
@@ -4517,8 +4521,10 @@ fn add_ceiling_quantities(
 /// RE-247): its `Length`, the distance from its first riser line to its last
 /// ([`crate::partition_schema_mvp::STAIR_RUN_LENGTH_FIELD`]), and its
 /// `NetVolume`, its side views' areas times the run's width, the solids
-/// [`STAIR_RUN_BODY_SOURCE`] draws (one, or a riserless run's treads). None
-/// for a run not drawn from its sketch.
+/// [`STAIR_RUN_BODY_SOURCE`] draws (one, or a riserless run's treads). A run
+/// of a stair that ends in a notch has its length alone here, as its volume is
+/// that of the shape Revit saved for it (RE-604). None for another run that's
+/// not drawn from its sketch.
 fn add_stair_flight_quantities(
     sets: &mut Vec<PropertySet>,
     ifc_type: &str,
@@ -4527,11 +4533,8 @@ fn add_stair_flight_quantities(
     if ifc_type != "IFCSTAIRFLIGHT" || decoded.class != "StairsRun" {
         return;
     }
-    let Some(run) = crate::partition_schema_mvp::stair_run_body_from_fields(&decoded.fields)
-        .filter(|run| run.profile.len() >= 3)
-    else {
-        return;
-    };
+    let run = crate::partition_schema_mvp::stair_run_body_from_fields(&decoded.fields)
+        .filter(|run| run.profile.len() >= 3);
     let length = decoded.fields.iter().find_map(|(name, value)| match value {
         InstanceField::Float { value, .. }
             if name == crate::partition_schema_mvp::STAIR_RUN_LENGTH_FIELD =>
@@ -4540,19 +4543,21 @@ fn add_stair_flight_quantities(
         }
         _ => None,
     });
-    let area: f64 = std::iter::once(&run.profile)
-        .chain(&run.pieces)
-        .map(|ring| {
-            ring.iter()
-                .zip(ring.iter().cycle().skip(1))
-                .map(|(p, q)| p[0] * q[1] - q[0] * p[1])
-                .sum::<f64>()
-                .abs()
-                / 2.0
-        })
-        .sum();
-    let volume = area * run.width_feet;
-    if !(volume.is_finite() && volume > 0.0) {
+    let volume = run.map(|run| {
+        let area: f64 = std::iter::once(&run.profile)
+            .chain(&run.pieces)
+            .map(|ring| {
+                ring.iter()
+                    .zip(ring.iter().cycle().skip(1))
+                    .map(|(p, q)| p[0] * q[1] - q[0] * p[1])
+                    .sum::<f64>()
+                    .abs()
+                    / 2.0
+            })
+            .sum();
+        area * run.width_feet
+    });
+    if volume.is_some_and(|volume| !(volume.is_finite() && volume > 0.0)) {
         return;
     }
     let mut properties: Vec<Property> = length
@@ -4563,10 +4568,13 @@ fn add_stair_flight_quantities(
         })
         .into_iter()
         .collect();
-    properties.push(Property {
+    properties.extend(volume.map(|volume| Property {
         name: "NetVolume".into(),
         value: PropertyValue::VolumeCubicFeet(volume),
-    });
+    }));
+    if properties.is_empty() {
+        return;
+    }
     sets.push(PropertySet {
         name: "Qto_StairFlightBaseQuantities".into(),
         properties,

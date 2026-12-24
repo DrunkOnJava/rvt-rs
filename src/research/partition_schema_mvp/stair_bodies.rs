@@ -321,6 +321,70 @@ pub(super) fn push_stair_run_body(
     }
 }
 
+/// Take the body off each run and landing of a precast stair that ends in a notch (RE-604). Neither
+/// a run's sketch nor a landing's outline has the notch or the cut that receives it, and the shape
+/// that Revit saved for them has both, so they're drawn from that. The run keeps its length, and the
+/// landing that it's level.
+pub(super) fn leave_notched_stairs_to_their_meshes(
+    rf: &mut RevitFile,
+    products: &mut [DecodedElement],
+) {
+    use crate::element_record_plan_profiles as erpp;
+    const BODY: [&str; 9] = [
+        STAIR_RUN_PROFILE_FIELD,
+        STAIR_RUN_PIECES_FIELD,
+        LANDING_BODY_BOTTOM_FIELD,
+        LANDING_BODY_TOP_FIELD,
+        erpp::PLAN_PROFILE_OUTER_FIELD,
+        erpp::PLAN_PROFILE_INNER_FIELD,
+        erpp::PLAN_PROFILE_SOURCE_FIELD,
+        erpp::PLAN_PROFILE_SEGMENTS_FIELD,
+        erpp::PLAN_PROFILE_PIECES_FIELD,
+    ];
+    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
+    let family = localized_system_family("Precast Stair", locale.as_deref());
+    let precast = |element: &DecodedElement| {
+        element.class == "Stair"
+            && element.fields.iter().any(|(name, value)| {
+                name == FAMILY_NAME_FIELD
+                    && matches!(value, InstanceField::String(name) if name == family)
+            })
+    };
+    let stairs: BTreeSet<u64> = products
+        .iter()
+        .filter(|element| precast(element))
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let notched = crate::native_stairs::stairs_with_a_notch(rf, &stairs).unwrap_or_default();
+    if notched.is_empty() {
+        return;
+    }
+    for element in products
+        .iter_mut()
+        .filter(|element| matches!(element.class.as_str(), "StairsRun" | "StairsLanding"))
+    {
+        let of_notched = element.fields.iter().any(|(name, value)| {
+            name == AGGREGATE_WHOLE_FIELD
+                && matches!(value, InstanceField::ElementId { id, .. } if notched.contains(&u64::from(*id)))
+        });
+        if !of_notched {
+            continue;
+        }
+        let level = element
+            .fields
+            .iter()
+            .any(|(name, _)| name == LANDING_BODY_TOP_FIELD);
+        element
+            .fields
+            .retain(|(name, _)| !BODY.contains(&name.as_str()));
+        if level {
+            element
+                .fields
+                .push((LEVEL_LANDING_FIELD.into(), InstanceField::Bool(true)));
+        }
+    }
+}
+
 /// Give each stair run of Revit 2025, 2026 or 2027
 /// ([`crate::native_stairs::NATIVE_RUN_REVIT_VERSIONS`]) the treads and risers
 /// its native records describe (#357, RE-217; 2026 and 2027 RE-341, against the
