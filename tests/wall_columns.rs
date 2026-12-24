@@ -13,6 +13,7 @@ use rvt::RevitFile;
 use rvt::ifc::body_geometry::{Placement, body_mesh, element_body};
 use rvt::ifc::entities::{IfcEntity, PropertyValue};
 use rvt::ifc::{ExportOptions, run_export};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 /// (ElementId, lowest corner, highest corner, volume) of Revit's bodies.
@@ -107,9 +108,16 @@ fn nordic_office_concrete_walls_stop_at_the_columns_that_cut_them() {
                 revit_high[axis]
             );
         }
+        // A saved shape has each face from both sides, first as it was saved.
+        let mut seen = BTreeSet::new();
         let volume = mesh
             .triangles
             .iter()
+            .filter(|corners| {
+                let mut face = **corners;
+                face.sort_unstable();
+                seen.insert(face)
+            })
             .map(|corners| {
                 let [a, b, c] = corners.map(|i| {
                     let p = points[i as usize];
