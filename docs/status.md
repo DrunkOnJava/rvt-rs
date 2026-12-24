@@ -1619,6 +1619,11 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-592 (2026-12-24)** takes both of two Levels at one elevation that are building stories, where the
+Levels' own records confirm the name, the elevation and the setting. Such a file had no storeys at all
+before. On two files that Revit 2020 saved, all 12 elements are on the storey of Revit 2024's export
+(local only; `reports/element-framing/RE-592-storeys-at-one-elevation.md`).
+
 **RE-589 (2026-12-23)** puts each material's surface style on the body itself in the IFC, as an
 `IfcStyledItem` on every item, as Revit's export does. rvt-rs hung it on the material alone, which
 says nothing of a body's parts, such as a door's pane. A body drawn from its saved mesh is
