@@ -134,8 +134,12 @@ projects to DWG (R2018 and R2013). The plan, in order:
 
 1. **2D plan-view export first.** A plan view flattens to LINE, LWPOLYLINE,
    ARC, CIRCLE, TEXT, MTEXT, INSERT, HATCH and the LAYER/LTYPE/BLOCK tables —
-   the subset dwg-rs must parse reliably (measured real-file coverage today:
-   20.1% aggregate, 44.2% on R2018). Three independent readers witness it:
+   the subset dwg-rs must parse reliably. Its own CI decodes over 99.9% of the
+   entities of 205 public files (December 2026), but no Revit export is known
+   to be among them. The first one agreed on is the plan `P1 EA` of BIM-Speed's
+   Vitoria `ALD26 Before`
+   ([#1197](https://github.com/DrunkOnJava/rvt-rs/issues/1197)). Three
+   independent readers witness it:
    dwg-rs, ACadSharp (MIT, C#, separate process) and jDwgParser (GPL-3.0,
    Java, separate process). Agreement scope: wall location curves, floor
    boundary loops, level elevations, category → layer mapping, text.

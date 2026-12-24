@@ -51,6 +51,7 @@ from Autodesk.Revit.DB import (  # noqa: E402
     SaveAsOptions,
     Transaction,
     Transform,
+    UnitSystem,
     Wall,
     XYZ,
 )
@@ -140,10 +141,10 @@ def save_as(doc, path, compact=False):
 
 
 def first_level(doc):
+    """The document's first Level, or a new one at 0: a project started without a template may
+    have none. Call it inside a transaction."""
     level = FilteredElementCollector(doc).OfClass(Level).FirstElement()
-    if level is None:
-        raise RuntimeError("seed document has no Level; start from the default project template")
-    return level
+    return Level.Create(doc, 0.0) if level is None else level
 
 
 # --------------------------------------------------------------------------
@@ -257,10 +258,10 @@ def build_seed(doc):
 
     Returns {role: ElementId}.
     """
-    level = first_level(doc)
     t = Transaction(doc, "rvt-oracle: build ES-remap-00 seed")
     t.Start()
     try:
+        level = first_level(doc)
         wall = Wall.Create(doc, Line.CreateBound(XYZ(0, 0, 0), XYZ(10, 0, 0)), level.Id, False)
         target = make_box(doc, (20.0, 0.0))
         control = make_box(doc, (20.0, 10.0))
@@ -598,9 +599,10 @@ class Runner(object):
                 created = copy_same_doc(doc, ids)
                 target_doc = doc
             else:
-                # C3a / C4a: destination is a fresh project from the default template.
+                # C3a / C4a: destination is a fresh project without a template, since the
+                # default one holds Autodesk's own families and the file is published.
                 # The seed's schemas are already in process memory (§15.10 caveat).
-                dst = self.app.NewProjectDocument(self.app.DefaultProjectTemplate)
+                dst = self.app.NewProjectDocument(UnitSystem.Metric)
                 created = copy_cross_doc(doc, ids, dst)
                 target_doc = dst
             # Copies carry the S_Role entity with them; re-tag them so the truth

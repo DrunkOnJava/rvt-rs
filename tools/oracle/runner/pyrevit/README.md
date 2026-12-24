@@ -50,15 +50,22 @@ copies can be told apart from originals without touching the schema under test
 ## Running it
 
 1. Install [pyRevit](https://pyrevitlabs.io/) for the Revit release you are
-   targeting (2023 and 2024 are the versions the fixture law names).
+   targeting, 2019 or later. A run on 2019 or 2020 is worth most: up to
+   Revit 2020 a file describes an add-in's data in an older form
+   ([RE-527](../../../../reports/element-framing/RE-527-add-in-data-before-2021.md)).
 2. Add this folder's `RvtOracle.extension` to pyRevit's extension search paths
    (pyRevit Settings → Custom Extension Directories → add
    `tools/oracle/runner/pyrevit`), then reload pyRevit.
-3. Open a **new, empty project** from the default project template.
-4. Optional environment variables (set before starting Revit):
+3. Start a **new, empty project without a template**: New Project, Template
+   file, None. The default template holds Autodesk's own families, which
+   don't belong in a file that's published here. If the project has no wall
+   type, make one.
+4. Save under a folder and a Revit user name that may be public: a Revit file
+   can carry both.
+5. Optional environment variables (set before starting Revit):
    - `RVT_ORACLE_OUT` — output root (default `tools/oracle/out/`, git-ignored)
    - `RVT_ORACLE_ONLY` — comma-separated transition ids to run, e.g. `N1,R1,C1`
-5. Click **RvtOracle → ES Remap → Run ES-remap-00**.
+6. Click **RvtOracle → ES Remap → Run ES-remap-00**.
 
 Per-transition isolation: every transition copies `seed-ES-remap-00.rvt` to a
 `work-<id>.rvt`, opens that, mutates, and saves the result as `<id>.rvt`. The
@@ -78,11 +85,11 @@ seed is never mutated after it is saved.
 ## Known limits of this first cut
 
 - `C3a`/`C4a` create the destination project with
-  `Application.NewProjectDocument(DefaultProjectTemplate)`; the seed's schemas
+  `Application.NewProjectDocument(UnitSystem.Metric)`; the seed's schemas
   are already in process memory, so this measures destination-*file* schema
   introduction, not a schema-free process (§15.10 caveat).
 - Lifecycle rows `S1`, `D1`–`D4`, `U1`/`U2`, `G1`, `P1` and the map-key /
   map-value / nested repetitions (§15.14) are not implemented yet; the
   transition table is a list, so adding a family is a small change.
-- Revit 2023 vs 2024 `ElementId` width differences are normalised through
+- `ElementId` width differences before and from Revit 2024 are normalised through
   `eid_value()` (`Value` on 2024+, `IntegerValue` before).

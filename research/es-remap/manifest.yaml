@@ -20,7 +20,7 @@ fixtures:
   - id: S_All
     family: PhaseA
     status: planned
-    revit_year: 2024
+    revit_year: 2020  # or 2019; up to 2020 the add-in data has its older form (RE-527)
     notes:
       - Minimal owned project seed for oracle capture
       - Bytes not present in-repo until Revit-hosted generation
@@ -28,7 +28,7 @@ fixtures:
   - id: ES-remap-00
     family: ES-remap-00
     status: contract_only
-    revit_year: 2024
+    revit_year: 2020  # or 2019; up to 2020 the add-in data has its older form (RE-527)
     notes:
       - Manifest + schema contracts only
       - No ElementId remap claim

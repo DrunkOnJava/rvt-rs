@@ -2,8 +2,8 @@
 # pyright: reportMissingImports=false, reportAttributeAccessIssue=false, reportUndefinedVariable=false
 """pyRevit push button: generate the ES-remap-00 fixture family + observations.
 
-Run this in a NEW, EMPTY project document created from Revit's default
-project template (the seed needs one Level and nothing else). Output goes to
+Run this in a NEW, EMPTY project document made without a template (the seed
+needs a wall type; it makes its own Level where there is none). Output goes to
 tools/oracle/out/<revit-version>-<timestamp>/ next to this extension, or to
 the folder given in RVT_ORACLE_OUT.
 
@@ -24,7 +24,7 @@ uiapp = __revit__  # noqa: F821  (injected by pyRevit)
 doc = uiapp.ActiveUIDocument.Document
 
 if doc.IsFamilyDocument:
-    forms.alert("Open a new empty PROJECT (default template), not a family.", exitscript=True)
+    forms.alert("Open a new empty PROJECT (no template), not a family.", exitscript=True)
 
 out_root = os.environ.get("RVT_ORACLE_OUT")
 if not out_root:

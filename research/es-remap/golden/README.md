@@ -6,7 +6,7 @@ that is worth keeping goes here as one directory, committed as-is:
 
 ```text
 research/es-remap/golden/
-  2024-20260901-a1b2c3d/          # <revit-version>-<yyyymmdd>-<short git sha of rvt-rs at run time>
+  2020-20260901-a1b2c3d/          # <revit-version>-<yyyymmdd>-<short git sha of rvt-rs at run time>
     bundle.json                    # file hashes, seed roles, Revit version/build, transitions, fixture law
     observations.json              # one record per (owner, reference path, transition)
     truth-seed.json … truth-C4a.json
@@ -15,12 +15,11 @@ research/es-remap/golden/
     SESSION.md                     # who/what drove Revit and how (see below)
 ```
 
-`tests/es_remap_golden.rs` runs in normal CI and, for every run directory
-that has a `bundle.json`, checks that each referenced file is present with
-its recorded SHA-256, that every observation carries the schema's required
-fields with valid `kind` / `evidence_tier` / path-segment values, that
-transition ids are ones `manifest.yaml` names, and that the Revit build is
-recorded. It does **not** check that rvt-rs decodes anything: `oracle_agrees`
+No run is committed yet, and no test reads this folder. The maintainer checks
+the first one by hand: that each file `bundle.json` names is present with its
+recorded SHA-256, that every observation carries the schema's required fields,
+that the transition ids are ones `manifest.yaml` names, and that the Revit
+build is recorded. That says nothing of what rvt-rs decodes: `oracle_agrees`
 stays `null` until an ES decoder exists, and committing a run is not a
 capability claim (unified report §15.15: promotion needs API ↔ decoded
 agreement, save/reopen confirmation, several id magnitudes, fresh Revit
@@ -29,9 +28,8 @@ processes, negative controls, and normalized-record localization).
 ## What a run must include
 
 - **The files.** All of them — the seed and every transition output. They
-  are owned synthetics built from an empty default template (Lane A,
-  Apache-2.0); no Autodesk sample content is involved. Keep a run under
-  64 MiB; the test enforces that.
+  are owned synthetics built in an empty project without a template (Lane A,
+  Apache-2.0), so nothing of Autodesk's is in them. Keep a run under 64 MiB.
 - **`SESSION.md` (provenance).** Written by whoever drove Revit — a person or
   a computer-use agent. Minimum: Revit release + build (from `bundle.json`),
   the pyRevit version, the rvt-rs commit the runner came from, the machine
