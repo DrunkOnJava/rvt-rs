@@ -190,9 +190,16 @@ pub(super) fn recover_2023_records(
         .filter(|record| !is_non_straight_wall_class(schema_classes.as_deref(), record.class_tag))
         .collect();
     let trims = crate::element_record_wall_joins::join_trims(&wall_records);
+    // A wall at an angle isn't as thick as its box is narrow, so that trim says
+    // nothing of it. It keeps its whole box, which its line or its saved mesh
+    // replaces (RE-593).
+    let angled = wall_reads
+        .angled(rf, &wall_ids_of(&out.walls))
+        .unwrap_or_default();
     for wall in out.walls.iter_mut() {
         if let Some((record, trim)) = wall
             .id
+            .filter(|id| !angled.contains(&u64::from(*id)))
             .and_then(|id| Some((selected.get(&id)?, trims.get(&id)?)))
         {
             apply_wall_join_trim(wall, record, trim);
@@ -255,6 +262,15 @@ pub(super) fn recover_2023_records(
     }
 }
 
+/// The ElementId of each of `walls` that has one.
+fn wall_ids_of(walls: &[DecodedElement]) -> BTreeSet<u64> {
+    walls
+        .iter()
+        .filter_map(|wall| wall.id)
+        .map(u64::from)
+        .collect()
+}
+
 /// Give each wall the type its own native record names
 /// (`m_WallAttributesId`), with the name that type's record holds
 /// (`SymbolInfo.m_name`), in place of the one [`system_type_names_2023`] picks
@@ -269,11 +285,7 @@ fn attach_own_wall_types(
     walls: &mut [DecodedElement],
     wall_reads: &mut crate::native_walls::WallReads,
 ) {
-    let ids: BTreeSet<u64> = walls
-        .iter()
-        .filter_map(|wall| wall.id)
-        .map(u64::from)
-        .collect();
+    let ids = wall_ids_of(walls);
     let types = wall_reads.types(rf, &ids).unwrap_or_default();
     for wall in walls.iter_mut() {
         let Some((type_id, read)) = wall.id.and_then(|id| types.get(&u64::from(id))) else {

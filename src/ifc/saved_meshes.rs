@@ -113,11 +113,15 @@ pub const RAILING_NO_BODY_SOURCE: &str = "none_railing_record_box_withheld";
 /// it, and the box around a thin sub-division up to 16,000 times.
 pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 
-/// The releases a one-layer wall takes its shape from its saved mesh on (RE-520), every
-/// wall its quantities (RE-388, RE-569) and a room its body (RE-529): those they are
-/// measured on. Of a held-out Revit 2021 project's rooms 59 more have Revit's body drawn
-/// from their outline than from their mesh, and so do the 2 drawn as their box (#1158).
+/// The releases a wall takes its quantities from its saved mesh on (RE-388, RE-569) and a
+/// room its body (RE-529): those they are measured on. Of a held-out Revit 2021 project's
+/// rooms 59 more have Revit's body drawn from their outline than from their mesh, and so do
+/// the 2 drawn as their box (#1158).
 const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
+
+/// The releases a wall takes its shape or its cuts from its saved mesh on (RE-520, RE-584 to
+/// RE-588, RE-593).
+const MESH_WALL_SHAPE_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2027;
 
 /// The releases on which a wall that a floor runs into through its whole thickness
 /// and out of its end keeps the body it has (`mesh_wall_ends::cut_through_end`).
@@ -1159,7 +1163,7 @@ fn attach_impl(
     let mut box_heights: BTreeMap<usize, f64> = BTreeMap::new();
     let layer_counts = rf
         .wall_layer_counts()
-        .filter(|_| MESH_WALL_REVIT_VERSIONS.contains(&release))
+        .filter(|_| MESH_WALL_SHAPE_REVIT_VERSIONS.contains(&release))
         .unwrap_or_default();
     // RE-554: the one-layer walls that hold curtain walls alone and lack the opening of
     // one of them, and those that only doors and windows of other walls cut (RE-572).
