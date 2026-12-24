@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-linked-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-linked-2020/linked-wing-2020.rvt",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "9ac78007ddc1b28536dc4735b2c08a7725ce20eede0802d3742bdfcfe061de34",
+  "bytes": 364544,
+  "revit_release": "2020",
+  "file_type": ".rvt",
+  "redistribution": "public",
+  "notes": "Original Revit 2020 linked-wing project saved separately by WallanceLee for rvt-rs issue #2290. The builder created it with Application.NewProjectDocument(UnitSystem.Metric) and no template, added two levels and three walls, and saved it. The host linked-host-2020.rvt references this file through two placed RevitLinkInstance records. The distributed RVT is the raw save (SHA-256 9a9ffb6fb624971ed7aaa0f03e7612ba95486b5beb9c7da037837f511c98a31a) with equal-length privacy-only substitutions in BasicFileInfo and the stored ProjectInformation member path. All stream sizes, the embedded XML and all model data are unchanged; 10 of 12 streams are byte-identical. The final raw run is the only source. See README.md for provenance and limits. Licensed under Apache-2.0."
+}

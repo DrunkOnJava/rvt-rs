@@ -227,6 +227,12 @@ pub const FILLER_OPENING_FIELDS: [&str; 7] = [
     "m_filler_opening_height",
 ];
 
+/// Field, true where [`FILLER_OPENING_FIELDS`] hold the outline the element's own
+/// symbol cuts, placed by its own transform (RE-450). That's where Revit cuts it,
+/// so its record box has no say, as it has over one from its type's sizes and sill
+/// height (RE-593).
+pub const FILLER_OPENING_OWN_LOOP_FIELD: &str = "m_filler_opening_own_loop";
+
 /// How close a door's record box height must be to its type's Rough Height
 /// for the door to take its rough opening (RE-94), feet.
 pub const DOOR_ROUGH_HEIGHT_TOLERANCE_FEET: f64 = 1e-3;
@@ -1212,10 +1218,6 @@ pub const WALL_LOAD_BEARING_REVIT_VERSIONS: &[u32] = &[
 /// ([`crate::native_walls::native_walls_and_top_joins`], RE-266): its body
 /// is as tall as Revit's, and Revit's export writes that as its `Height`.
 pub const WALL_UNCUT_FIELD: &str = "m_wall_uncut";
-
-/// Field marking a wall whose angled body must be the rectangle its record box
-/// closes on, on the releases with no cross-section word (RE-364).
-pub const WALL_AXIS_BOX_MUST_CLOSE_FIELD: &str = "m_wall_axis_box_must_close";
 
 /// Field holding, as a vector of ElementIds, the elements a wall's top join
 /// (`JoinToRoofGStep` with `m_baseOrTop` 1) and its `CutPairGStep`s name

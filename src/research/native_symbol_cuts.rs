@@ -44,16 +44,42 @@ impl CutLoop {
     pub fn height_feet(&self) -> f64 {
         self.max[2] - self.min[2]
     }
+
+    /// Whether this one lies in the other's plane and within its box.
+    fn is_within(&self, other: &CutLoop) -> bool {
+        (0..3).all(|i| {
+            self.min[i] >= other.min[i] - JOIN_TOLERANCE_FEET
+                && self.max[i] <= other.max[i] + JOIN_TOLERANCE_FEET
+        })
+    }
 }
 
-/// The cut loop of a `FamilySymbol` graph: one loop, every curve a `GLine`,
-/// each line's start the previous line's end, closed, flat in the symbol's
-/// XZ plane and with some width and height. Anything else is `None`.
+/// The cut loop of a `FamilySymbol` graph: its one loop, or of several the one
+/// that holds all the others, as in a sliding window that cuts its wall twice
+/// (RE-593). `None` where there's none like that, or where one isn't read
+/// ([`one_loop`]).
 fn cut_loop(graph: &crate::native_parameters::ObjectGraph) -> Option<CutLoop> {
     let root = graph.objects.first()?;
-    let [loop_pointer] = root.fields.get("m_pCutLoops")?.as_array()? else {
-        return None;
-    };
+    let loops = root
+        .fields
+        .get("m_pCutLoops")?
+        .as_array()?
+        .iter()
+        .map(|loop_pointer| one_loop(graph, loop_pointer))
+        .collect::<Option<Vec<CutLoop>>>()?;
+    loops
+        .iter()
+        .find(|outer| loops.iter().all(|inner| inner.is_within(outer)))
+        .copied()
+}
+
+/// The loop that `loop_pointer` of a `FamilySymbol` graph names: every curve a
+/// `GLine`, each line's start the previous line's end, closed, flat in the
+/// symbol's XZ plane and with some width and height. Anything else is `None`.
+fn one_loop(
+    graph: &crate::native_parameters::ObjectGraph,
+    loop_pointer: &crate::graph_value::Fv,
+) -> Option<CutLoop> {
     let index = pointer(graph, 0, loop_pointer).ok()??;
     let curve_loop = graph.objects.get(index)?;
     if curve_loop.class_name != "CurveLoop"
@@ -123,7 +149,8 @@ pub fn instance_cut_loops(
 /// [`instance_cut_loops`], and the instances in `instances` whose symbol
 /// cuts no outline at all: its `m_pCutLoops` is an empty list (#810). An
 /// instance whose symbol's loop is read but not supported (an arc, several
-/// loops, a pointer that does not resolve) is in neither.
+/// loops of which none holds the others, a pointer that does not resolve) is in
+/// neither.
 pub fn instance_cut_loops_and_uncut(
     rf: &mut RevitFile,
     instances: &BTreeSet<u64>,

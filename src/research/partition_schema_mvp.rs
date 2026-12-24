@@ -454,8 +454,19 @@ pub fn recover_partition_schema_mvp(
         attach_old_stair_names(rf, &references, &mut out.products);
         // --- Stair parts' and railings' materials (RE-548) ---
         attach_stair_and_railing_materials(rf, revit_version, &mut out.products);
-        // --- Beam systems and trusses, with their beams under them (RE-537) ---
-        attach_assemblies(rf, revit_version, &mut out.products);
+        // --- Beam systems, trusses and assemblies, with their parts under them (RE-537, RE-600) ---
+        attach_assemblies(
+            rf,
+            revit_version,
+            &mut [
+                &mut out.products,
+                &mut out.walls,
+                &mut out.slabs,
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+            ],
+        );
         // --- Electrical equipment named by its panel name (RE-535) ---
         attach_electrical_equipment_names(rf, &mut out.products);
         // --- A Structural Foundations element's class, from its native
@@ -897,8 +908,19 @@ pub fn recover_partition_schema_mvp(
     rf.report_recovery_section(44, RECOVERY_SECTIONS);
     // --- Pipes, wall sweeps and ramps typed in their own record (RE-240) ---
     attach_native_type_names(rf, revit_version, &mut out.products);
-    // --- Beam systems and trusses, with their beams under them (RE-537) ---
-    attach_assemblies(rf, revit_version, &mut out.products);
+    // --- Beam systems, trusses and assemblies, with their parts under them (RE-537, RE-600) ---
+    attach_assemblies(
+        rf,
+        revit_version,
+        &mut [
+            &mut out.products,
+            &mut out.walls,
+            &mut out.slabs,
+            &mut out.columns,
+            &mut out.doors,
+            &mut out.windows,
+        ],
+    );
     // --- The roof of sloped glazing, or the one curtain wall of several, that owns a
     // panel or mullion (RE-571) ---
     attach_curtain_owners(

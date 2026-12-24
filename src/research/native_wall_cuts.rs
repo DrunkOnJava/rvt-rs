@@ -19,7 +19,7 @@
 //! and 2024. A rectangular opening's `RectOpeningData.m_aPoint` is saved
 //! from 2019; 2015 to 2018 save only two corners in the wall's face
 //! (`m_lowerLeftCorner`, `m_upperRightCorner`), along the wall's location
-//! line and up, which [`rect_opening_boxes`] places on that line.
+//! line and up, which [`rect_opening_corners`] places on that line.
 
 use crate::graph_value::Fv;
 use crate::native_json::{finite_triple, identifier_i64};
@@ -253,9 +253,9 @@ pub fn walls_with_no_base_join(
         .collect())
 }
 
-/// For each of `ids` (rectangular wall openings' ElementIds), the box of the
-/// two corners its `RectOpeningData.m_aPoint` saves, `[min_x, min_y, min_z,
-/// max_x, max_y, max_z]` in feet: the opening's rectangle in the plane of
+/// For each of `ids` (rectangular wall openings' ElementIds), the
+/// two corners its `RectOpeningData.m_aPoint` saves, feet, one across from the
+/// other: the opening's rectangle in the plane of
 /// its wall, along the wall and up (RE-321). It is Revit's opening along the
 /// wall and up on all 30 of the BIM4LCA office as built and 24 at building
 /// permit, where the element record's bounding box, which is padded to
@@ -268,10 +268,10 @@ pub fn walls_with_no_base_join(
 /// its `m_hostId`'s record names, where that is one level `GLine`; 2019 to
 /// 2027 save both, and the two agree on every local opening that does. An
 /// opening with neither, or whose host has no such line, is left out.
-pub fn rect_opening_boxes(
+pub fn rect_opening_corners(
     rf: &mut RevitFile,
     ids: &BTreeSet<u64>,
-) -> anyhow::Result<BTreeMap<u64, [f64; 6]>> {
+) -> anyhow::Result<BTreeMap<u64, [[f64; 3]; 2]>> {
     if ids.is_empty() {
         return Ok(BTreeMap::new());
     }
@@ -298,7 +298,7 @@ pub fn rect_opening_boxes(
         let corners = data.fields.get("m_aPoint").and_then(Fv::as_array);
         if let Some([a, b]) = corners {
             if let (Some(a), Some(b)) = (finite_triple(a), finite_triple(b)) {
-                out.insert(id, corner_box(a, b));
+                out.insert(id, [a, b]);
             }
             return Ok(());
         }
@@ -343,21 +343,9 @@ pub fn rect_opening_boxes(
                 origin[2] + v,
             ]
         };
-        out.insert(id, corner_box(at(low), at(high)));
+        out.insert(id, [at(low), at(high)]);
     }
     Ok(out)
-}
-
-/// The box of two corners, `[min_x, min_y, min_z, max_x, max_y, max_z]`.
-fn corner_box(a: [f64; 3], b: [f64; 3]) -> [f64; 6] {
-    [
-        a[0].min(b[0]),
-        a[1].min(b[1]),
-        a[2].min(b[2]),
-        a[0].max(b[0]),
-        a[1].max(b[1]),
-        a[2].max(b[2]),
-    ]
 }
 
 /// The steps of a wall's record that leave its elevation a rectangle: all that

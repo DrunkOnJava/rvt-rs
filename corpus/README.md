@@ -33,6 +33,7 @@ corpus/
   original-walls-2019/      # saved by Revit 2019, with Revit's own IFC4 exports
   original-storeys-2019/    # original Revit 2019 stored storey IFC_GUID baseline and hand-overridden-level pair
   original-rooms-2020/      # original Revit 2020 concave L-shaped room and rectangular control, with Revit's IFC4 export
+  original-linked-2020/     # original Revit 2020 host with two placed linked-wing instances, and native host/linked IFC4 exports
 ```
 
 Known-count manifests consumed by `tests/project_count_fixtures.rs` live under
@@ -51,6 +52,7 @@ The project starts without a template and its families are the contributor's own
 | [`original-walls-2019`](original-walls-2019/README.md) | 2019 | six walls sharing one plan: wall type Function alone in one file; Yes/No wall parameters with per-wall `HasValue` in the other ([#1982](https://github.com/DrunkOnJava/rvt-rs/issues/1982)) | @WallanceLee |
 | [`original-storeys-2019`](original-storeys-2019/README.md) | 2019 | original six-level/six-wall project: baseline RVT with no stored Level GUIDs plus a later save with six stored `IFC_GUID`s and one Level manually overridden to another valid GlobalId; an IFC4 export after each last save shows the baseline’s six derived ids and the override’s changed storey, and a third, with default settings, has the override’s ids as well ([#1984](https://github.com/DrunkOnJava/rvt-rs/issues/1984)) | @WallanceLee |
 | [`original-rooms-2020`](original-rooms-2020/README.md) | 2020 | original six-wall project with a six-vertex L-shaped room and a rectangular control; reopened-RVT room outlines from stored solids match both Revit IFC4 `IfcSpace` profiles (2/2), including on a Revit 2020 file ([#1983](https://github.com/DrunkOnJava/rvt-rs/issues/1983); the 2023-specific stored-solid header is not exercised) | @WallanceLee |
+| [`original-linked-2020`](original-linked-2020/README.md) | 2020 | original two-wall host RVT with two placed instances of a separate three-wall linked RVT, plus the installed Revit 2020 exporter's host IFC4 and two linked IFC4 files; neither linked file is where its link is in the host: the first is at the origin, and the second at -75° and (12925.2876917047, 13009.9855297864, 609.6) mm, its place times the inverse of the first's ([#2290](https://github.com/DrunkOnJava/rvt-rs/issues/2290)) | @WallanceLee |
 
 ## Tier one (always-on)
 

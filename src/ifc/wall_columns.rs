@@ -279,14 +279,14 @@ fn layers_joined(entity: &IfcEntity) -> bool {
 
 /// Where a wall stands in plan: its line's middle, the direction it runs and half its
 /// thickness.
-struct WallPlace {
+pub(super) struct WallPlace {
     at: Point2,
     along: Point2,
     half: f64,
 }
 
 /// Where each wall of the model stands, by ElementId.
-fn wall_places(model: &IfcModel) -> HashMap<u32, WallPlace> {
+pub(super) fn wall_places(model: &IfcModel) -> HashMap<u32, WallPlace> {
     model
         .entities
         .iter()
@@ -367,6 +367,26 @@ fn stops_at(entity: &IfcEntity, places: &HashMap<u32, WallPlace>) -> Vec<WallPla
             })
         })
         .collect()
+}
+
+/// Which of the wall's two ends stop at a wall that it meets squarely: the one at `ends[0]`
+/// along it, and the one at `ends[1]`. It runs along the first axis of its own frame, or else
+/// (`along_x` false) along the second.
+pub(super) fn stopped_ends(
+    entity: &IfcEntity,
+    places: &HashMap<u32, WallPlace>,
+    along_x: bool,
+    ends: [f64; 2],
+) -> [bool; 2] {
+    let along = |(x, y): Point2| if along_x { x } else { y };
+    let mut stopped = [false; 2];
+    for other in stops_at(entity, places) {
+        if along(other.along).abs() <= SQUARE_COSINE {
+            let at = along(other.at);
+            stopped[usize::from((at - ends[1]).abs() < (at - ends[0]).abs())] = true;
+        }
+    }
+    stopped
 }
 
 /// What lies past each of `boxes` that takes a whole end at which the wall stops at another:
@@ -617,8 +637,9 @@ pub(super) fn wall_prisms(body: &Extrusion, solid: Option<&SolidShape>) -> Optio
     let Some(solid) = solid else {
         return Some(vec![whole(body)?]);
     };
-    let SolidShape::Compound(items) = solid else {
-        return None;
+    let items = match solid {
+        SolidShape::Compound(items) => items.as_slice(),
+        one => std::slice::from_ref(one),
     };
     items
         .iter()

@@ -132,6 +132,8 @@ On 7 of them Revit's wall stops 0.275 to 0.279 ft (about 85 mm) short of the lin
 
 **Result.** By the second case of #1535's done-when, these walls set the limit. An angled wall of Revit 2015 to 2020 whose box does not close on its line's rectangle stays its box, as on `main`. Which rule gives its ends is not known. If it is a join trim, it needs the control joins these releases' records do not yet give (section 6, #1158). The decision holds either way. The wall quantities the first head wrote on 2015 to 2023 remain separate work under #1535.
 
+*Superseded on 2026-12-24 by [RE-593](RE-593-older-walls-follow-their-line.md).* The export that set this limit is a Coordination View, which draws every end flat. Revit 2024's Reference View export of the same file has each layer by itself, and the line with its joins gives those ends. The box that must close is gone, and so is the rule that a wall along a model axis keeps its box.
+
 ## 9. Addendum, 2026-11-09: a wall's `Height` on Revit 2015 to 2023, and why its areas stay out (#1535)
 
 The narrowing above left out a wall's `Height`, areas and volumes on 2015 to 2023 because a record there is read without its control joins, "so what reads as uncut is not known to be". The flags these quantities need do not come from the control joins. `Height` needs the record's `uncut` flag, and the side areas, footprint and volumes need `whole` as well and a body that is the record box cut back at its joins (RE-266, RE-270, RE-292). Both flags come from the `*Step` classes of the wall's native record, which `native_walls_and_top_joins_into` reads on these releases (section 3).

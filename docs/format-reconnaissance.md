@@ -2947,7 +2947,11 @@ itself has no transform field. On the Revit 2019 host of #2290 both links sit
 in TransmissionData: symbols 5925394 (SITE) and 5965529 (MEP) with instances
 5925395 and 5965530. The stored `m_Trf` values agree exactly with the
 add-in's `GetTransform()`; `GetTotalTransform()` was not recorded, so the
-reader makes no claim about an offset or rotation that API adds.
+reader makes no claim about an offset or rotation that API adds. On the
+Revit 2020 host in `corpus/original-linked-2020` two links are turned and
+moved as its author says. Revit's own export has neither where it is in the
+host: the first is at the origin, and the second at its place times the
+inverse of the first's (`reports/element-framing/RE-605-linked-files.md`).
 
 `rvt::research::native_linked_models::linked_models` returns each instance
 and type id, name, saved path and stored placement, and refuses a file with
