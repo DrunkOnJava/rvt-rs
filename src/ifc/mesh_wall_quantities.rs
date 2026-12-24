@@ -124,7 +124,8 @@ pub(super) struct WallSideAreas {
     /// The area of the largest vertical face, its holes taken out.
     pub net: f64,
     /// The same with its holes: where no vertical face has one it's the same area (RE-569), and
-    /// else the area inside the outer loop of the wall's two sides, where both agree.
+    /// else the area inside the outer loop of the wall's two sides, where both agree and the wall
+    /// has no recess (RE-620).
     pub gross: Option<f64>,
 }
 
@@ -440,17 +441,30 @@ fn holes(sides: &[Side]) -> bool {
         .all(|side| (side.gross - side.net).abs() <= SIDES_AGREE * side.net)
 }
 
+/// Whether a third vertical face stands parallel to the largest, as the back of a recess does.
+/// Revit's exporters up to 24.1 take the gross area of one face. Later ones add up those of all
+/// the faces that look the same way, so they count a recess twice (RE-620).
+fn recessed(sides: &[Side]) -> bool {
+    let parallel = |largest: &Side| {
+        let along = |side: &&Side| side.cosine(largest).abs() > 1.0 - SQUARE_COSINE;
+        sides.iter().filter(along).count()
+    };
+    sides.first().is_some_and(|largest| parallel(largest) > 2)
+}
+
 /// The areas of the wall whose vertical faces are `sides`: its largest face
 /// less its holes, and with them ([`WallSideAreas::gross`]).
 fn largest_side_areas(sides: &mut [Side]) -> Option<WallSideAreas> {
     sides.sort_by(|x, y| y.net.total_cmp(&x.net));
     let largest = sides.first()?;
-    let gross = if holes(sides) {
+    let gross = if !holes(sides) {
+        Some(largest.net)
+    } else if recessed(sides) {
+        None
+    } else {
         sides
             .get(1)
             .and_then(|second| agreeing_gross(largest, second))
-    } else {
-        Some(largest.net)
     };
     Some(WallSideAreas {
         net: largest.net,
