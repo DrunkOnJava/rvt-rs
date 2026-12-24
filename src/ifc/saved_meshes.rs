@@ -1803,7 +1803,7 @@ fn attach_impl(
     add_column_quantities(model, &mut columns);
     // Which walls Revit's export gives which quantities is measured on these releases. On one
     // held-out project of an earlier one it gives none of them to 151 walls (#1158).
-    if MESH_WALL_REVIT_VERSIONS.contains(&release) {
+    if MESH_WALL_SHAPE_REVIT_VERSIONS.contains(&release) {
         add_wall_quantities(model, &wall_quantities, &box_heights);
     }
     leave_openings_to_mesh(model, &openings_in_mesh);
