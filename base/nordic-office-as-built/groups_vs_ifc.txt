@@ -1,0 +1,2 @@
+model groups: Revit 10, rvt-rs 0; same GlobalId 0
+exit 0
