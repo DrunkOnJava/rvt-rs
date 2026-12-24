@@ -22,7 +22,7 @@ Revit's early exporters called these quantities by other names than today's. In 
 | 19.2, 19.3, 20.0, 20.1, and 21.0 (Revit 2021's own) | each twice, as `NetSideArea` and `NetVolume` | not written |
 | 19.4 and later, 20.2 and later, 21.1 to 24 | `NetSideArea`, `NetVolume` | `GrossSideArea`, `GrossVolume` |
 
-The first line is from the files, 21.0 too, and the rest from the source. The versions of the second line write two values under each name. For `NetSideArea` that's the length times the height, and then the area of the wall's whole surface. On the twelve walls, Revit 2019's `GrossSideArea` and `GrossVolume` are Revit 2024's `NetSideArea` and `NetVolume` on every one. The slanted wall with an opening shows it best:
+What 19.0, 20.0 and 21.0 do is from files, and the rest from the source. The versions of the second line write two values under each name. On the six walls of `corpus/original-rooms-2020`, by 20.0, both are the net one, but the first is in square or cubic millimetres and the file's units are metres. By 21.0 the second `NetSideArea` is the area of the wall's whole surface (section 3). On the twelve walls, Revit 2019's `GrossSideArea` and `GrossVolume` are Revit 2024's `NetSideArea` and `NetVolume` on every one. The slanted wall with an opening shows it best:
 
 | wall 2465 | `GrossSideArea` | `NetSideArea` | `GrossVolume` | `NetVolume` |
 |---|---:|---:|---:|---:|
