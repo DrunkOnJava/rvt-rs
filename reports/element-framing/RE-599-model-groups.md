@@ -64,4 +64,5 @@ RE-553 said that 21 columns and pipes of Vitoria are on another storey in Revit'
 
 ```bash
 cargo test --profile ci --test integration model_groups
+python3 tools/re/groups_vs_ifc.py rvt-rs.ifc revit.ifc
 ```
