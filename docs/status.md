@@ -1619,6 +1619,11 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-592 (2026-12-24)** takes both of two Levels at one elevation that are building stories, where the
+Levels' own records confirm the name, the elevation and the setting. Such a file had no storeys at all
+before. On two files that Revit 2020 saved, all 12 elements are on the storey of Revit 2024's export
+(`reports/element-framing/RE-592-storeys-at-one-elevation.md`).
+
 **RE-582 (2026-12-23)** works `IsExternal` out on Revit 2015 to 2023 as on 2024, where only walls, framing
 and columns had it, and gives walls and floors `LoadBearing` there. On seven saves of five projects
 16,512 of 16,516 values of the first and all 2,136 of the second are those of Revit's own exports. The

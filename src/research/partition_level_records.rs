@@ -142,8 +142,8 @@
 //!   not claimed, only that they precede the elevation at a fixed
 //!   distance on every accepted entry.
 //! - A level with no accepted block is *not* emitted with a guessed
-//!   elevation; the recovery is all-or-nothing per file at the
-//!   caller's gate (see [`recovered_levels_are_a_storey_set`]).
+//!   elevation; the recovery is all-or-nothing per file (see
+//!   [`scan_partition_levels`]).
 
 use crate::le_bytes;
 use crate::partition_element_records::find_subslice;
@@ -776,28 +776,8 @@ pub fn levels_from_records_and_blocks(
     out
 }
 
-/// Whether a recovered level list is usable as a storey set.
-///
-/// Fail closed: at least one level, one block per Level, and no two
-/// building-storey levels sharing an elevation. A partial recovery is not
-/// silently emitted as a smaller building. A single Level passes here;
-/// [`scan_partition_levels`] keeps it on Revit 2024 to 2027 only
-/// when the broader [`scan_partition_level_ids`] finds no other Level
-/// either, as on a one-storey project (R2025 `01_Walls`, whose Revit export
-/// has that one storey). On 2015 to 2023 it keeps a single Level only when
-/// the file's native `Level` records are that Level alone (RE-440): Revit
-/// 2023 `Revit_IFC5_Einhoven.rvt` holds one, `Level 1`, and the "walls at
-/// two or more base elevations" that once argued for a missed Level were
-/// its curtain wall's panels and grid lines, not walls.
-///
-/// A Level that is not a building storey may share a storey's elevation
-/// (#746: BIM4LCA `Housing_Timber_*` has the reference level
-/// `Bet 1-lattia` at `Level_01`'s 170.6037 ft), so only storeys are
-/// held to distinct elevations.
-pub fn recovered_levels_are_a_storey_set(
-    records: &[PartitionLevelRecord],
-    levels: &[PartitionLevel],
-) -> bool {
+/// Whether `levels` holds one entry for each Level of `records`, and any at all.
+fn every_level_is_recovered(records: &[PartitionLevelRecord], levels: &[PartitionLevel]) -> bool {
     // Distinct Levels: a Level can be written in more than one partition
     // (RE-107: modelo_bim holds Level 338608 twice).
     let level_records = records
@@ -806,13 +786,18 @@ pub fn recovered_levels_are_a_storey_set(
         .map(|record| record.element_id)
         .collect::<BTreeSet<u32>>()
         .len();
-    if levels.is_empty() || levels.len() != level_records {
-        return false;
-    }
+    !levels.is_empty() && levels.len() == level_records
+}
+
+/// Whether every building story of `levels` has an elevation of its own.
+///
+/// A Level that is not one may share a storey's elevation (#746: BIM4LCA
+/// `Housing_Timber_*` has the reference level `Bet 1-lattia` at `Level_01`'s
+/// 170.6037 ft), so only storeys are held to it.
+fn no_storeys_share_an_elevation(levels: &[PartitionLevel]) -> bool {
     let mut seen: BTreeSet<u64> = BTreeSet::new();
     levels
         .iter()
-        // A non-storey Level may sit at a storey's elevation (#746).
         .filter(|level| level.building_story != Some(false))
         .all(|level| seen.insert(level.elevation_feet.to_bits()))
 }
@@ -1113,9 +1098,19 @@ fn level_records(
 
 /// Scan every `Partitions/*` stream for Revit `Level` elements.
 ///
-/// Returns an empty vector for unsupported releases, and an empty
-/// vector when the recovery does not satisfy
-/// [`recovered_levels_are_a_storey_set`] (fail closed).
+/// Returns an empty vector for unsupported releases, and an empty vector where
+/// what is recovered is not usable as a storey set (fail closed): a Level
+/// without a block, or two building stories at one elevation that the file's
+/// native `Level` records do not confirm (RE-592). A partial recovery is not
+/// silently emitted as a smaller building.
+///
+/// A single Level is kept on Revit 2024 to 2027 only when the broader
+/// [`scan_partition_level_ids`] finds no other Level either, as on a one-storey
+/// project (R2025 `01_Walls`, whose Revit export has that one storey). On 2015
+/// to 2023 it is kept only when the file's native `Level` records are that Level
+/// alone (RE-440): Revit 2023 `Revit_IFC5_Einhoven.rvt` holds one, `Level 1`,
+/// and the "walls at two or more base elevations" that once argued for a missed
+/// Level were its curtain wall's panels and grid lines, not walls.
 pub fn scan_partition_levels(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -1198,7 +1193,13 @@ pub fn scan_partition_levels(
         .filter(|record| !owned.contains(&record.element_id))
         .collect();
     let levels = levels_from_records_and_blocks(&records, blocks);
-    if !recovered_levels_are_a_storey_set(&records, &levels) {
+    if !every_level_is_recovered(&records, &levels) {
+        return Ok(Vec::new());
+    }
+    // Two building stories at one elevation can be a block read in the wrong
+    // place, or what the project holds. Then each Level's own record says the
+    // same of it (RE-592).
+    if !no_storeys_share_an_elevation(&levels) && !native_levels_agree(rf, &levels) {
         return Ok(Vec::new());
     }
     // One Level is the storey set only when no other Level is in the file: a
@@ -1258,6 +1259,69 @@ fn native_level_ids(rf: &mut RevitFile) -> Option<BTreeSet<u64>> {
     })
     .ok()?;
     Some(ids)
+}
+
+/// How far the elevation of a Level's block may be from the plane of its native
+/// record, in feet: both are the same double in every file read.
+const NATIVE_LEVEL_ELEVATION_EPS_FEET: f64 = 1e-6;
+
+/// What [`native_levels_agree`] reads of a `Level` record, `m_id` for the check
+/// of the record against its identity.
+const NATIVE_LEVEL_FIELDS: &[&str] = &["m_id", "m_text", "m_isBuildingStory", "m_origin"];
+
+/// Whether the native record of each of `levels` holds the name, the elevation
+/// and the Building Story setting read for it (RE-592): `Level.m_text`, the height
+/// of the one plane it draws, and `m_isBuildingStory`. False where a record is not
+/// read.
+fn native_levels_agree(rf: &mut RevitFile, levels: &[PartitionLevel]) -> bool {
+    use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
+    let options = Options {
+        selected_ids: levels
+            .iter()
+            .map(|level| u64::from(level.element_id))
+            .collect(),
+        graph_fields: Some(|class| (class == "Level").then_some(NATIVE_LEVEL_FIELDS)),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    let mut agree: BTreeSet<u32> = BTreeSet::new();
+    let read = extract_graphs(rf, &options, |record| {
+        let id = record.identity.element_id;
+        let level = levels
+            .iter()
+            .find(|level| u64::from(level.element_id) == id);
+        let (Some(level), Some(graph)) = (level, record.graph.as_ref()) else {
+            return Ok(());
+        };
+        let Some(root) = graph.objects.first() else {
+            return Ok(());
+        };
+        let mut heights = graph
+            .objects
+            .iter()
+            .filter(|object| object.class_name == "Plane")
+            .map(|plane| plane.fields.pointer("/m_origin/2").and_then(|z| z.as_f64()))
+            .peekable();
+        let at_its_height = heights.peek().is_some()
+            && heights.all(|z| {
+                z.is_some_and(|z| {
+                    (z - level.elevation_feet).abs() <= NATIVE_LEVEL_ELEVATION_EPS_FEET
+                })
+            });
+        if record.class_name.as_deref() == Some("Level")
+            && root.fields.get("m_text").and_then(|text| text.as_str()) == Some(level.name.as_str())
+            && root
+                .fields
+                .get("m_isBuildingStory")
+                .and_then(|story| story.as_bool())
+                == Some(level.building_story != Some(false))
+            && at_its_height
+        {
+            agree.insert(level.element_id);
+        }
+        Ok(())
+    });
+    read.is_ok() && agree.len() == levels.len()
 }
 
 /// The reader name of the value source of a Level's name, elevation and
