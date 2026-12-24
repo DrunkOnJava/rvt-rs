@@ -3832,6 +3832,8 @@ pub(crate) fn framing_sets(ifc_type: &str, class: &str) -> Option<FramingSets> {
 /// ([`crate::partition_schema_mvp::beam_line_from_fields`]), whatever the body is
 /// drawn from: a box along the line that is longer than it
 /// ([`BEAM_BOX_BODY_SOURCE`]), or a saved mesh. A beam with no line gets none.
+/// Before either comes the length its record and its drawing symbol give
+/// ([`crate::partition_schema_mvp::BEAM_LENGTH_FIELD`], RE-590), an arc's too.
 /// Its areas and volumes are left out here: that box is not the beam's section.
 /// A framing member's goes in its own set ([`FramingSets`]).
 fn add_beam_length(
@@ -3856,7 +3858,15 @@ fn add_beam_length(
                     _ => None,
                 })
         });
-    let Some(length) = along_axis_length.or_else(|| {
+    let stored = decoded.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::Float { value, .. }
+            if name == crate::partition_schema_mvp::BEAM_LENGTH_FIELD =>
+        {
+            Some(*value)
+        }
+        _ => None,
+    });
+    let Some(length) = stored.or(along_axis_length).or_else(|| {
         crate::partition_schema_mvp::beam_line_from_fields(&decoded.fields).map(|(start, end)| {
             (0..3)
                 .map(|axis| (end[axis] - start[axis]).powi(2))
