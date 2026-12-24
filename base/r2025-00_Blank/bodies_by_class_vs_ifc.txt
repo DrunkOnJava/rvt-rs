@@ -1,0 +1,3 @@
+class                          Revit   right           split  corner   close   wrong    none   extra      off
+total                              0       0       -       0       0       0       0       0       0        -
+exit 0
