@@ -52,14 +52,42 @@ No wall that was right is lost in any of them. Some that weren't are further off
 
 It's about as good as on the newer save of the same project: `rac_advanced` has 105 right walls from Revit 2026 as well, `rac_basic` 37 from Revit 2024, and `rme_basic` all 133.
 
-NEWERTABLE
+The full Measure (run [51524969725](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51524969725)) has the files of Revit 2024 and later. The three rules for walls of every release, and nothing else here, reach them. On the BIM4LCA files they give Revit's body to walls that didn't have it, and take it from none:
 
-HELDTABLE
+| BIM4LCA file, Revit 2024 | walls | right before | right now |
+|---|---:|---:|---:|
+| housing, concrete, as built | 369 | 355 (18) | 356 (18) |
+| housing, timber, as built | 367 | 346 (44) | 347 (33) |
+| housing, timber, permit | 355 | 331 (35) | 331 (24) |
+| office, concrete, as built | 607 | 572 (40) | 576 (41) |
+| office, concrete, permit | 589 | 554 (29) | 555 (28) |
+| office, timber, as built | 611 | 569 (102) | 571 (102) |
+| office, timber, permit | 586 | 541 (87) | 543 (87) |
+
+These are two buildings, each in several versions, so many walls are there more than once.
+
+Eight more files weren't used for any rule here. They are held out: only their counts are read, never an element (`research/holdout-models.tsv`). A wall is wrong if it's neither right nor within 0.02 ft and 1 % of Revit's. The six from before Revit 2022 draw a wall in one piece, so they can't say where each of its layers ends at a corner. Walls whose layers end apart here, and that agree in everything else, are counted by themselves (#2512):
+
+| held-out file | Revit | walls | right before | right now | can't be judged now | wrong before | wrong now |
+|---|---|---:|---:|---:|---:|---:|---:|
+| BIMcollab's example | 2015 | 114 | 49 | 101 | 0 | 57 | 11 |
+| Vitoria, the works | 2018 | 362 | 123 | 36 | 254 | 239 | 71 |
+| Frigento | 2020 | 77 | 0 | 36 | 24 | 77 | 17 |
+| Gdynia | 2021 | 105 | 14 | 37 | 35 | 91 | 33 |
+| Warmond | 2021 | 265 | 190 | 71 | 166 | 75 | 28 |
+| BIM Whale's advanced project | 2021 | 390 | 142 | 366 | 6 | 245 | 17 |
+| a house | 2022 | 10 | 0 | 10 | 0 | 10 | 0 |
+| an office | 2022 | 9 | 0 | 8 | 0 | 9 | 1 |
+| all | | 1,332 | 518 | 665 | 485 | 803 | 178 |
+
+The second is another file of Vitoria's building. The volume of Frigento's walls was off by 321 % in all and is by 4 %, and that of most of Vitoria's by 317 % and is by 2.6 %.
 
 ## 4. What stays open
 
 - **99 of Vitoria's walls.** 52 have a box within 20 mm of Revit's, and 27 one more than 100 mm off, by a layer that ends elsewhere at a corner. In volume the worst is 0.3 m³ off.
 - **The 60° corner of #2504's projects.** The inner wall that ends there has one finish layer of 25 mm that Revit draws 300 mm longer, up to the outer face of the wall it meets.
+- **Two walls of several layers are Revit's shape in one colour.** They're drawn as their saved shape, which can't be divided into the layers: 1341937 of the BIM4LCA timber office, whose layers had their colours before and the wrong shape, and 428745 of `rac_basic`.
+- **One `Length` on Vitoria's held-out file.** 20 of its walls get a `Length` they didn't have, since both of its possible values can be read there now (RE-252). Revit's export has no quantities to compare. 19 are as long as Revit's `Axis` and one isn't.
 - **A wall that leans** on Revit 2015 to 2020. No file here has one.
 - **Areas and volumes** of these walls as quantities (RE-596).
 - **The walls inside a curtain wall, and those with an edited profile,** as before.
@@ -68,5 +96,7 @@ HELDTABLE
 
 ```bash
 cargo test --profile ci --test integration older_walls
-RUNCMD
+gh workflow run measure.yml --ref main -f ref=c2f167a83a5efd708bcdbd0df099f92e8cc33534 \
+  -f base=45bc6634091f3aaa2491b45d63011299b0ed752a -f nordic=true -f r2025=true -f samples=true \
+  -f holdout=true -f racadv=true -f bimcollab=true
 ```
