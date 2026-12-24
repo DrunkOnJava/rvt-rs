@@ -352,6 +352,15 @@ pub fn recover_partition_schema_mvp(
         }
         // --- Curtain mullions' and panels' materials, from their types (RE-166, RE-367) ---
         attach_curtain_materials(rf, revit_version, &mut out.products);
+        // --- The roof of sloped glazing, or the one curtain wall of several, that owns a
+        // panel or mullion (RE-571). Such a roof may have no record of its own, so it's here
+        // only from now on: the parameters after this are for it, too (RE-591) ---
+        attach_curtain_owners(
+            rf,
+            &out.walls,
+            &mut out.products,
+            [&mut out.doors, &mut out.windows],
+        );
         // --- A wall's type Function from its native type record (RE-185),
         // the parameters named for IsExternal or a standard property from the
         // saved parameters (RE-193, RE-194), and the IsExternal Revit's
@@ -381,14 +390,6 @@ pub fn recover_partition_schema_mvp(
                 .chain(out.slabs.iter_mut())
                 .chain(out.rooms.iter_mut())
                 .chain(out.products.iter_mut()),
-        );
-        // --- The roof of sloped glazing, or the one curtain wall of several, that owns a
-        // panel or mullion (RE-571) ---
-        attach_curtain_owners(
-            rf,
-            &out.walls,
-            &mut out.products,
-            [&mut out.doors, &mut out.windows],
         );
         // --- A curtain mullion's or panel's IsExternal: its curtain wall's (RE-193, RE-269) ---
         attach_curtain_member_is_external(&out.walls, &mut out.products);
