@@ -417,6 +417,12 @@ pub enum IfcEntity {
         /// ([`IfcEntity::WallCutOpening`]).
         reference: Option<String>,
     },
+    /// The types, by ElementId, of the basic walls whose kind nothing sets (RE-597). The
+    /// writer gives their `IfcWallType`s the `PredefinedType` `STANDARD`, as Revit's exporter
+    /// does. The walls themselves stay `NOTDEFINED`.
+    StandardWallTypes {
+        types: std::collections::BTreeSet<u32>,
+    },
 }
 
 /// One line of an [`IfcEntity::Grid`], written as an `IfcGridAxis`.

@@ -800,6 +800,8 @@ pub fn append_typed_production_elements(
     let mut duct_taps: BTreeMap<usize, Vec<DuctTap>> = BTreeMap::new();
     // RE-162: each MEP system's name and members, by its ElementId.
     let mut pending_systems: BTreeMap<u32, (Option<String>, Vec<usize>)> = Default::default();
+    // Whether no wall of a basic wall type has its kind set, by the type's ElementId (RE-597).
+    let mut wall_kinds_unset: BTreeMap<u32, bool> = BTreeMap::new();
     // Bodies of aggregate wholes, held back until their parts are known: a
     // whole that no part names keeps its own body.
     let mut held_bodies: BTreeMap<usize, Extrusion> = BTreeMap::new();
@@ -1069,33 +1071,38 @@ pub fn append_typed_production_elements(
         // RE-45: the element's own or its type's IFC predefined type, when
         // it is an enumerator of the entity it exports as; a family instance
         // written as a space through its value takes its own (#763).
-        let predefined_type = decoded
-            .fields
-            .iter()
-            .find_map(|(name, value)| match value {
-                InstanceField::String(text)
-                    if name == crate::partition_schema_mvp::IFC_PREDEFINED_TYPE_FIELD
-                        && !value_ignored =>
-                {
-                    category_map::predefined_type_for(effective.ifc_type, text)
-                        .or_else(|| {
-                            redirected
-                                .then(|| {
-                                    category_map::override_predefined_type_for(
-                                        effective.ifc_type,
-                                        text,
-                                    )
-                                })
-                                .flatten()
-                        })
-                        .or_else(|| {
-                            family_space
-                                .then(|| category_map::space_predefined_type_for(text))
-                                .flatten()
-                        })
-                }
-                _ => None,
-            })
+        let kind_set = decoded.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::String(text)
+                if name == crate::partition_schema_mvp::IFC_PREDEFINED_TYPE_FIELD
+                    && !value_ignored =>
+            {
+                category_map::predefined_type_for(effective.ifc_type, text)
+                    .or_else(|| {
+                        redirected
+                            .then(|| {
+                                category_map::override_predefined_type_for(effective.ifc_type, text)
+                            })
+                            .flatten()
+                    })
+                    .or_else(|| {
+                        family_space
+                            .then(|| category_map::space_predefined_type_for(text))
+                            .flatten()
+                    })
+            }
+            _ => None,
+        });
+        // RE-597: Revit's exporter writes `STANDARD` on the type of a basic wall whose kind
+        // nothing sets (revit-ifc's `WallExporter.AdjustDefaultExportTypeEnum`, CLEANROOM.md
+        // source 5). `NOTDEFINED` set by name is kept. To the exporter a wall made by picking a
+        // face (`FaceWall`) isn't a wall, nor is an in-place family.
+        if effective.ifc_type == "IFCWALL" && matches!(record_class, Some("SWall" | "ArcWall")) {
+            if let Some(type_id) = decoded.id.and_then(|id| out.element_type_ids.get(&id)) {
+                let all_unset = wall_kinds_unset.entry(*type_id).or_insert(true);
+                *all_unset &= kind_set.is_none();
+            }
+        }
+        let predefined_type = kind_set
             .or_else(|| {
                 // #323: a flight takes the shape its treads give.
                 (effective.ifc_type == "IFCSTAIRFLIGHT")
@@ -2467,6 +2474,13 @@ pub fn append_typed_production_elements(
                 system_type: None,
             });
         }
+    }
+    let types: std::collections::BTreeSet<u32> = wall_kinds_unset
+        .into_iter()
+        .filter_map(|(type_id, unset)| unset.then_some(type_id))
+        .collect();
+    if !types.is_empty() {
+        entities.push(entities::IfcEntity::StandardWallTypes { types });
     }
     for (id, (name, members)) in pending_systems {
         entities.push(entities::IfcEntity::System { id, name, members });
