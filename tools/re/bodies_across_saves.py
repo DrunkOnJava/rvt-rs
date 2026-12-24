@@ -205,6 +205,7 @@ MINIMUMS = {
         BEAMS_AND_LANDINGS: {"partition_beam_axis": 138, SAVED_MESH: 232},
         STAIR_RUNS: {"partition_stair_run_sketch": 1},
     },
+    "racbasicsampleproject": {},
     "rmeadvancedsampleproject": {PIPES: {"partition_pipe_axis": 454}},
     "rmebasicsampleproject": {PIPES: {"partition_pipe_axis": 457}},
 }
