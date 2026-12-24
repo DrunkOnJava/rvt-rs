@@ -1683,9 +1683,9 @@ number of layers, and on one of several the kind of export too
 
 **RE-606 (2026-12-24)** writes a wall's `Axis`, its location line, straight or curved, beside its
 body as Revit's exports do (#2367, by @MadsHolten). It goes as far as the shape that Revit saved for
-the wall, and a wall whose shape isn't read whole, or doesn't say, has none. On seven projects that
-it wasn't made on, 324 of 341 walls have the line of Revit's IFC4 export
-(`reports/element-framing/RE-606-the-axis-of-a-wall.md`).
+the wall, and a wall whose shape isn't read whole, or doesn't say, has none. On six projects that
+it wasn't made on, 139 of 156 walls have the line of Revit's IFC4 export, and the 17 others are on
+one of them (`reports/element-framing/RE-606-the-axis-of-a-wall.md`).
 
 **RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
 join. Of the walls that stand at a height the first two make the mitre, through the point where their

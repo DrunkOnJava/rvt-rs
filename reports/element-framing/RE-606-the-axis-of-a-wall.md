@@ -33,13 +33,15 @@ One kind of shape doesn't say it: one that ends in a point between its two sides
 | an office, saved by five releases | 2022, 2024 to 2027 | 9 | 9 | 0 | 0 | 0 |
 | `modelo_bim`, saved by Revit 2023 | 2026 | 4 | 4 | 0 | 0 | 0 |
 | `teste_export_2025` | 2025 | 3 | 3 | 0 | 0 | 0 |
-| BIM-Speed's Warmond | 2021 | 185 | 185 | 0 | 0 | 0 |
 | BIM-Speed's Frigento | 2020 | 71 | 54 | 5 | 1 | 11 |
 
-Three more have IFC2X3 exports, which are counted apart:
+Every wall that isn't the same is on Frigento. The other five projects have 85 of 85.
+
+Four more are counted apart. Three have an IFC2X3 export, and Warmond's went through another program after Revit wrote it:
 
 | project | exported by Revit | walls with an `Axis` in Revit's export | the same here | within 0.001 ft | another | none |
 |---|---|---:|---:|---:|---:|---:|
+| BIM-Speed's Warmond | 2021 | 185 | 185 | 0 | 0 | 0 |
 | BIM-Speed's Vitoria, the project | 2018 | 359 | 353 | 0 | 0 | 6 |
 | BIMwhale's advanced project | 2021 | 390 | 384 | 1 | 0 | 5 |
 | BIM-Speed's Gdynia | 2021 | 104 | 83 | 1 | 19 | 1 |
@@ -64,7 +66,9 @@ On 17 of Gdynia's walls Revit's `Axis` lies lower than here. It's at the foot of
 
 The four BIM4LCA files are two buildings. Of Snowdon's walls 21 are curved.
 
-Both buildings at building permit are like that, too: 1,870 of 1,875 walls the same, one another and four without. So are the 145 walls of the 24 Revit 2025 models and RE1's architecture, and the 146 of `rac_advanced` as saved by each release from 2015 to 2020, against Revit 2021's export of it.
+Both buildings at building permit are like that, too: 1,870 of 1,875 walls the same, one another and four without. In their four terrain files it's 30 of 32, and the other two are within 0.001 ft. All 138 walls of the 24 Revit 2025 models are the same.
+
+Two more comparisons are with IFC2X3 exports, and all of their walls are the same: the 7 of RE1's architecture, and the 146 of `rac_advanced` as saved by each release from 2015 to 2020, against Revit 2021's export of it.
 
 The counts are from Measure [51583836819](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51583836819), and for Snowdon and Autodesk's samples of 2024 and 2026 from local exports. The full Measure ([51570274735](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51570274735)) has nothing else that moves: 121 of 127 exports gain the `Axis` of their walls, and every other scorer says the same as before.
 
