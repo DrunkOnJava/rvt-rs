@@ -5,7 +5,7 @@
 **Reference exports:** Revit's own of the eight BIM4LCA models, two buildings in four versions each (CC BY-SA 4.0). Local only: of Autodesk's Snowdon Towers Architectural 2024, `rac_advanced` 2026 and `rac_basic` 2024
 **Reader:** `src/ifc/body_styles.rs`
 **Scorer:** `tools/re/body_styles_vs_ifc.py`
-**Status:** Positive, and written by default. On projects the rules weren't worked out on, 4,220 of 4,234 bodies have exactly the styles of Revit's export. On held-out ones it's between 41 % and all of them
+**Status:** Positive, and written by default. On projects the rules weren't worked out on, 4,220 of 4,234 bodies have exactly the styles of Revit's export. On the held-out ones it's HELDSAME of HELDALL
 
 ## 1. Where a viewer looks for a colour
 
@@ -55,7 +55,7 @@ For a roof without a layer set rvt-rs departs from Revit's export. Of the 20 suc
 
 ## 6. Measured
 
-Bodies whose every item Revit's export styles. Before, none of them had a style. A share is the same within 1 % of the body's surface. The rules weren't worked out on these projects, but for one: that a stair's copies have its colours came from four stairs of `rme_basic`:
+Bodies whose every item Revit's export styles. Before, none of them had a style. A share is the same within 1 % of the body's surface. The rules weren't worked out on these projects:
 
 | | styled in Revit's export | the same styles | each on the same share | a style that Revit's hasn't |
 |---|---:|---:|---:|---:|
@@ -65,18 +65,22 @@ Bodies whose every item Revit's export styles. Before, none of them had a style.
 | puzzbobb's 24 small models, Revit 2025 | 238 | 238 | 238 | 0 |
 | RE1, Revit 2025 | 59 | 58 | 58 | 0 |
 
-These are held out, so only the counts are known. All but the Revit 2027 pair were exported in a Coordination View, where the scorer sets layered elements apart:
+These are held out, so only the counts are known. The Revit 2027 pair was exported in the Reference View. The others were in a Coordination View or a Design Transfer View, where the scorer sets layered elements apart:
 
 | | styled in Revit's export | the same styles | each on the same share | a style that Revit's hasn't |
 |---|---:|---:|---:|---:|
 | BIM Whale's project, Revit 2021 | 1,428 | 1,097 | 979 | 6 |
 | Vitoria `ALD26 Project`, Revit 2018 | 586 | 239 | 235 | 10 |
+| BIMcollab's example, Revit 2015 (through another tool) | 237 | 0 | 0 | 237 |
 | Warmond, Revit 2021 (through another tool) | 216 | 205 | 205 | 10 |
 | a pair of Revit 2027 | 156 | 156 | 156 | 0 |
 | Gdynia, Revit 2021 | 95 | 87 | 87 | 8 |
 | a house of Revit 2026 | 60 | 40 | 40 | 0 |
+HELDROWS
+BIMcollab's file shares not one style name with rvt-rs's export, and why isn't known. Otherwise most of what's missing has no style in rvt-rs's export at all. So it is on Vitoria's other file, `ALD26 Before`, which may be looked at. There 239 of 508 have the same styles, and 260 have none:
 
-Most of what's missing there has no style in rvt-rs's export at all. So it is on Vitoria's other file, `ALD26 Before`, which may be looked at: 239 of 508 have the same styles and 260 have none.
+- 206 are mullions that have no material in either file and whose saved faces name none. Revit's export has all of them in a glass's style. Neither the mullion, its types, its curtain wall nor its category's graphics style names that one, so where it comes from isn't known.
+- 54 are walls whose layers aren't placed. In that view Revit's export has one style on each.
 
 These five are what the rules were worked out on:
 
