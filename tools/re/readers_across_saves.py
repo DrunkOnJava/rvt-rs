@@ -101,7 +101,8 @@ ADDED = [tuple(re.compile(part) for part in rule) for rule in ADDED]
 # ("Allow those 102"): `rst_basic`'s 102 framing instances of stored structural usage 5
 # are `IfcMember` `PURLIN` on its 2026 save, as Revit 2026's export of that save writes
 # them (RE-507 §7), where its 2024 save writes `IfcBeam`. RE-507 §8 writes them so on the
-# 2025 and 2027 saves too (on 2027 the type alone takes `PURLIN`), so against the 2024
+# 2025 and 2027 saves too (on 2027 the type alone takes `PURLIN`), as Revit 2025's and
+# 2027's own exports do (Griffin, 2026-12-24, "Accept these 102"). So against the 2024
 # save each of the three moves the same 102, and against the 2025 save none does. Each
 # element is still compared field by field, its member sets under their beam names; a
 # count must be exact. Only a decision of his adds an entry here.

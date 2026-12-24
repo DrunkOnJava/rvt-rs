@@ -676,7 +676,7 @@ impl BoundaryCurve {
             let moved = |u: f64| {
                 let (p, d) = self.curve.at(u);
                 let length = d.0.hypot(d.1);
-                (length > 0.0).then(|| (p.0 + offset * d.1 / length, p.1 - offset * d.0 / length))
+                (length > 0.0).then_some((p.0 + offset * d.1 / length, p.1 - offset * d.0 / length))
             };
             let edge = match self.curve {
                 Curve::Line { .. } => Edge::Line {

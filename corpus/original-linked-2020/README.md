@@ -32,6 +32,10 @@ What the files show is in [RE-605](../../reports/element-framing/RE-605-linked-f
 | `host-with-links.linked-B.ifc` | 26055 | `0eaab2e53eebef256b151487ecf84e94680f011f60335b21b3fe7077c806529d` |
 | `host-and-links-in-one-file.revit-2024.ifc` | 34813 | `bf318abf3f57d4381dadb3e1b8ba221daa6e6567d54d4bf36c3b2440a5888111` |
 | `core-interior-as-a-link.revit-2024.global-ids.tsv` | 1033 | `885c6346ef923e94db44411e5d6174db78308871c3b426511ac3de466ec8e0e4` |
+| `host-with-links-of-each-kind.revit-2024.rvt` | 450560 | `94d3c2e4955b653c72507fed72f37f03a464cf0ef4733591d0cf96c47c43d2e8` |
+| `wing-holding.revit-2024.rvt` | 446464 | `7ea3f997599bd3d57ee44d52816aae508033a63e09fb82110c53a47688d35f7c` |
+| `wing-overlaying.revit-2024.rvt` | 446464 | `30911eb910f3842b33afb4bc456d54a3a94263a73d4283f78973917e0c6ba2e6` |
+| `links-of-each-kind-in-one-file.revit-2024.ifc` | 58876 | `47130b603e2f3f11451a2a46ee3d229b0ad3bce9184d028f27d9f406efe9cd49` |
 | `builder/App.cs` | 19480 | `72787e98a99dc69d00c4bd54883578c66cad92845891821d8aca27565baa11ee` |
 | `builder/RvtLinkedFixture.csproj` | 856 | `0b0334b5a5f829978175bdf637dc09bf7e4a28d1a29b2e4ec5311cd2e3423ae3` |
 | `builder/RvtLinkedFixture.addin.template` | 439 | `523681010e67953b0ba1e57245b4d5b7f5c69490ba397e0f61f531c21fb6ef8d` |
@@ -124,9 +128,26 @@ It has one `IfcProject` with three `IfcSite`s, three buildings, nine storeys and
 
 `core-interior-as-a-link.revit-2024.global-ids.tsv` is about a second merged export, made the same way. There the host links `2024_Core_Interior.rvt` of `magnetar-io/revit-test-datasets` (MIT) once, turned by 30 degrees about the origin and then moved by (100, 50, 10) ft. The link's `IFC_GUID` is `18byYY6wz76uYEvoHbMehX`. The export itself is 3.7 MB and isn't here. The table has what a check needs of it: a line for each class of Core Interior's objects and types, with how many of them the export has and the SHA-256 of their GlobalIds, sorted, each with a line feed. A class with an id among them that's made from a text isn't in it (RE-607).
 
+### A link of each kind
+
+`host-with-links-of-each-kind.revit-2024.rvt` is `linked-host-2020.rvt` with six other links, all to copies of the wing. Revit 2024 (24.3.60.12) made it in Autodesk's cloud for [issue #2530](https://github.com/DrunkOnJava/rvt-rs/issues/2530). Its add-in deleted the two links that the host had, added these, saved the host and exported it:
+
+| The host's name for the link | Instance | What it is | In Revit's export |
+| --- | ---: | --- | --- |
+| `wing-loaded.rvt` | 2766 | loaded, at the origin | a site |
+| `wing-unloaded.rvt` | 2769 | unloaded, at (100, 0, 0) ft | nothing |
+| `wing-mirrored.rvt` | 2772 | mirrored at the plane x = 200 ft | nothing |
+| `wing-holding.rvt` | 2776 | at (300, 0, 0) ft, and holds `wing-held.rvt` attached | a site |
+| `wing-held.rvt` in it | 2778 | the link inside that link, at (300, 50, 0) ft | a site |
+| `wing-overlaying.rvt` | 2781 | at (400, 0, 0) ft, and has `wing-overlaid.rvt` overlaid | a site for itself alone |
+| `wing-holding-unloaded.rvt` | 2785 | unloaded, at (500, 0, 0) ft, and holds `wing-held.rvt` attached | nothing |
+| `wing-held.rvt` in it | 2787 | the link inside that link | nothing |
+
+`wing-holding.revit-2024.rvt` and `wing-overlaying.revit-2024.rvt` are the two files with a link of their own. The others are `linked-wing-2020.rvt` under another name. `links-of-each-kind-in-one-file.revit-2024.ifc` is Revit's export, with the links that its export dialog would pass on: those that are loaded and not mirrored.
+
 ## Public-distribution changes
 
-The raw run files contain local save/export paths and a workstation name. No raw run files are part of this PR. The staged files were produced by deterministic byte substitutions/normalization only; the raw copies remain outside the repository.
+The raw run files contain local save/export paths and a workstation name. No raw run files are part of this PR. The staged files were produced by deterministic byte substitutions/normalization only; the raw copies remain outside the repository. (The four files of issue #2530 are as Revit saved them in the cloud, but for the line endings of the `.ifc`.)
 
 ### RVT privacy-only substitutions
 

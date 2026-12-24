@@ -11,6 +11,9 @@
 # named `<run>-summaries` holds the held-out and `rac_advanced` models' summary counts and export
 # digests (#2148, Griffin 2026-11-27); one named `<run>-log` holds the lines of a run's log a pattern
 # found, for figures it printed only there (#2148).
+# A run kept since 24 December 2026 has its rows in a file of its own, research/kept-runs/<run>.tsv,
+# in the same three columns and without a heading. Two pull requests don't meet at the end of this
+# file then.
 run	commit	kept
 40156315852	ad5237bea8d24f9f764471b19b5ae6af4593b1c9	head 1027 files for 31 models; base 1027 files for 31 models
 40927543524	77ccec7682e9774912eefcc0aedbab3d0e8180db	head 1474 files for 101 models
@@ -130,5 +133,10 @@ run	commit	kept
 51545548906-summaries	3a009f563e7e428e1e008b67fbb82ec05a385575	head 49 files for 24 models; base 49 files for 24 models
 51553561325	8976e4c9d856515e647d6e030ce5ef61b45fa1bc	head 2938 files for 102 models; base 2936 files for 102 models; compare 1 file; verdict 1 file
 51553561325-summaries	ffa000e8867b656443a7ce6f1088dd877faba021	head 49 files for 24 models; base 49 files for 24 models
-51580029668	a7aeb278276afc60326e53c775882674197cc2dd	head 2938 files for 102 models; base 2936 files for 102 models; compare 1 file; verdict 1 file
-51580029668-summaries	188f6ba6fe79c6874dc96b009b6be75f5b2d3d8b	head 49 files for 24 models; base 49 files for 24 models
+51560185953	7b3b452c1324af41e53d7be43a4bc625bf6d77ee	head 2938 files for 102 models; base 2936 files for 102 models; compare 1 file; verdict 1 file
+51560185953-summaries	c73c34680e7d6026a360519c84055ed0a76c1531	head 49 files for 24 models; base 49 files for 24 models
+51588916089	c73dc5c84e2d01dd25cae5b4c8582fe2dc9e915a	head 97 files for 13 models; base 96 files for 13 models; compare 1 file; verdict 1 file
+51570274735	6223218e36037f5a54d9ca48639d4621a788e418	head 2980 files for 102 models; base 2978 files for 102 models; compare 1 file; verdict 1 file
+51570274735-summaries	a47795df14f0c5f654b980b31d521b8862003b3b	head 49 files for 24 models; base 49 files for 24 models
+51583836819	388ab4fa5a8358952c7359e47136de920e190022	head 214 files for 43 models; verdict 1 file
+51583836819-summaries	24eb24cdf0463d12d7b399d4722ac81964e8480a	head 49 files for 24 models

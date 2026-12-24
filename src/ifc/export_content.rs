@@ -818,6 +818,7 @@ pub fn append_typed_production_elements(
     // #1410: each wall's location curve and the walls its record joins at each
     // end, in its order, for the ends drawn to the walls they meet.
     let mut pending_ends: Vec<wall_tops::PendingEnds> = Vec::new();
+    let mut wall_lines: Vec<entities::WallLine> = Vec::new();
     // #1473: each profile-edited wall's entity index and the two ends of its
     // profile, for the cut-out carried on to the wall's end.
     let mut pending_profiles: Vec<wall_profile::Pending> = Vec::new();
@@ -1819,6 +1820,7 @@ pub fn append_typed_production_elements(
                     lists: joins.lists,
                 });
             }
+            wall_lines.extend(super::wall_axes::line(entity_index, &decoded.fields));
         }
         if policy.include_geometry && decoded.class == "Wall" {
             if let Some((low, high)) =
@@ -2218,6 +2220,11 @@ pub fn append_typed_production_elements(
     // height the two share. Last of the passes over the walls, which read each as
     // one extrusion.
     wall_corner_bands::stack_corner_bands(entities, &pending_bands);
+
+    // RE-606: the lines from which the writer gives each wall its `Axis`.
+    if !wall_lines.is_empty() {
+        entities.push(entities::IfcEntity::WallAxes { lines: wall_lines });
+    }
 
     // RE-291: the base quantities of the columns a clean pair joins, where
     // nothing they are paired with cuts them.
@@ -2688,8 +2695,10 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
             _ => {}
         }
     }
-    if ifc_type == "IFCDUCTSEGMENT" {
-        properties.extend(duct_elevation_properties(&decoded.fields));
+    match ifc_type {
+        "IFCDUCTSEGMENT" => properties.extend(duct_elevation_properties(&decoded.fields)),
+        "IFCPIPESEGMENT" => properties.extend(pipe_elevation_properties(&decoded.fields)),
+        _ => {}
     }
     Some(PropertySet {
         name: "Constraints".into(),
@@ -2758,6 +2767,93 @@ fn duct_elevation_properties(fields: &[(String, InstanceField)]) -> Vec<Property
         properties.push(Property {
             name: "Slope".into(),
             value: PropertyValue::Ratio((end[2] - start[2]).abs() / run),
+        });
+    }
+    properties
+}
+
+/// Under this rise, feet, Revit's export gives a pipe's `Slope` as 0, and under
+/// this run it leaves it out (RE-610): on Snowdon Towers Plumbing (2025) rises
+/// to 3.3e-6 ft are 0 and from 7.1e-4 ft are not, and runs to 3.6e-5 ft have
+/// no slope and from 1.0e-4 ft have one. One tolerance between the two, not
+/// Revit's own, which no export shows.
+const PIPE_SLOPE_TOLERANCE_FEET: f64 = 6e-5;
+
+/// A pipe's elevations and slope among Revit's `Constraints` (RE-610), from
+/// its own record's Start and End Middle Elevation above its reference level,
+/// its outer and inner diameters and its line, where its justification is
+/// centred: on Snowdon Towers Plumbing (2025) these are Revit's own on 3,051 of
+/// 3,051 pipes. They are a duct's (RE-371) with a pipe's names: a lower or
+/// upper end's Bottom and Top are its centreline less and plus half the outer
+/// diameter times the cosine of the slope, and its Invert and Obvert the same
+/// with the inner diameter. `Middle Elevation` is the end's where the record's
+/// `m_iEndReference` names it (2 of those pipes) and else the start's. `Slope` is
+/// the rise over the run, 0 or left out under [`PIPE_SLOPE_TOLERANCE_FEET`], an
+/// `IfcRatioMeasure` as a duct's.
+fn pipe_elevation_properties(fields: &[(String, InstanceField)]) -> Vec<Property> {
+    let Some(pipe) = crate::partition_schema_mvp::pipe_elevations_from_fields(fields) else {
+        return Vec::new();
+    };
+    let [start_offset, end_offset] = pipe.offsets;
+    let (run, rise) = (pipe.run_feet, pipe.rise_feet);
+    let length = run.hypot(rise);
+    if !(length.is_finite() && length > 0.0) {
+        return Vec::new();
+    }
+    let across = run / length;
+    let (lower, upper) = if rise >= 0.0 {
+        (start_offset, end_offset)
+    } else {
+        (end_offset, start_offset)
+    };
+    let length_property = |name: String, feet: f64| Property {
+        name,
+        value: PropertyValue::LengthFeet(feet),
+    };
+    let mut properties = vec![
+        length_property("Start Middle Elevation".into(), start_offset),
+        length_property("End Middle Elevation".into(), end_offset),
+        length_property(
+            "Middle Elevation".into(),
+            if pipe.middle_at_end {
+                end_offset
+            } else {
+                start_offset
+            },
+        ),
+    ];
+    for (word, centre) in [("Lower", lower), ("Upper", upper)] {
+        for (part, feet) in [
+            ("Centerline", centre),
+            ("Bottom", centre - pipe.outer_diameter_feet / 2.0 * across),
+            ("Top", centre + pipe.outer_diameter_feet / 2.0 * across),
+            ("Invert", centre - pipe.inner_diameter_feet / 2.0 * across),
+            ("Obvert", centre + pipe.inner_diameter_feet / 2.0 * across),
+        ] {
+            properties.push(length_property(
+                format!("{word} End {part} Elevation"),
+                feet,
+            ));
+        }
+    }
+    properties.extend([
+        Property {
+            name: "Horizontal Justification".into(),
+            value: PropertyValue::Identifier("Center".into()),
+        },
+        Property {
+            name: "Vertical Justification".into(),
+            value: PropertyValue::Identifier("Middle".into()),
+        },
+    ]);
+    if run >= PIPE_SLOPE_TOLERANCE_FEET {
+        properties.push(Property {
+            name: "Slope".into(),
+            value: PropertyValue::Ratio(if rise.abs() >= PIPE_SLOPE_TOLERANCE_FEET {
+                rise.abs() / run
+            } else {
+                0.0
+            }),
         });
     }
     properties
@@ -3460,6 +3556,10 @@ fn level_slab(
         .any(|property| {
             property.name == "BodySource"
                 && matches!(&property.value, PropertyValue::Text(text) if text == LANDING_SLAB_BODY_SOURCE)
+        })
+        || decoded.fields.iter().any(|(name, value)| {
+            name == crate::partition_schema_mvp::LEVEL_LANDING_FIELD
+                && matches!(value, InstanceField::Bool(true))
         });
     let layered = !has_solid_shape
         && extrusion.is_some_and(|body| {
@@ -4517,8 +4617,10 @@ fn add_ceiling_quantities(
 /// RE-247): its `Length`, the distance from its first riser line to its last
 /// ([`crate::partition_schema_mvp::STAIR_RUN_LENGTH_FIELD`]), and its
 /// `NetVolume`, its side views' areas times the run's width, the solids
-/// [`STAIR_RUN_BODY_SOURCE`] draws (one, or a riserless run's treads). None
-/// for a run not drawn from its sketch.
+/// [`STAIR_RUN_BODY_SOURCE`] draws (one, or a riserless run's treads). A run
+/// of a stair that ends in a notch has its length alone here, as its volume is
+/// that of the shape Revit saved for it (RE-604). None for another run that's
+/// not drawn from its sketch.
 fn add_stair_flight_quantities(
     sets: &mut Vec<PropertySet>,
     ifc_type: &str,
@@ -4527,11 +4629,8 @@ fn add_stair_flight_quantities(
     if ifc_type != "IFCSTAIRFLIGHT" || decoded.class != "StairsRun" {
         return;
     }
-    let Some(run) = crate::partition_schema_mvp::stair_run_body_from_fields(&decoded.fields)
-        .filter(|run| run.profile.len() >= 3)
-    else {
-        return;
-    };
+    let run = crate::partition_schema_mvp::stair_run_body_from_fields(&decoded.fields)
+        .filter(|run| run.profile.len() >= 3);
     let length = decoded.fields.iter().find_map(|(name, value)| match value {
         InstanceField::Float { value, .. }
             if name == crate::partition_schema_mvp::STAIR_RUN_LENGTH_FIELD =>
@@ -4540,19 +4639,21 @@ fn add_stair_flight_quantities(
         }
         _ => None,
     });
-    let area: f64 = std::iter::once(&run.profile)
-        .chain(&run.pieces)
-        .map(|ring| {
-            ring.iter()
-                .zip(ring.iter().cycle().skip(1))
-                .map(|(p, q)| p[0] * q[1] - q[0] * p[1])
-                .sum::<f64>()
-                .abs()
-                / 2.0
-        })
-        .sum();
-    let volume = area * run.width_feet;
-    if !(volume.is_finite() && volume > 0.0) {
+    let volume = run.map(|run| {
+        let area: f64 = std::iter::once(&run.profile)
+            .chain(&run.pieces)
+            .map(|ring| {
+                ring.iter()
+                    .zip(ring.iter().cycle().skip(1))
+                    .map(|(p, q)| p[0] * q[1] - q[0] * p[1])
+                    .sum::<f64>()
+                    .abs()
+                    / 2.0
+            })
+            .sum();
+        area * run.width_feet
+    });
+    if volume.is_some_and(|volume| !(volume.is_finite() && volume > 0.0)) {
         return;
     }
     let mut properties: Vec<Property> = length
@@ -4563,10 +4664,13 @@ fn add_stair_flight_quantities(
         })
         .into_iter()
         .collect();
-    properties.push(Property {
+    properties.extend(volume.map(|volume| Property {
         name: "NetVolume".into(),
         value: PropertyValue::VolumeCubicFeet(volume),
-    });
+    }));
+    if properties.is_empty() {
+        return;
+    }
     sets.push(PropertySet {
         name: "Qto_StairFlightBaseQuantities".into(),
         properties,
@@ -7560,7 +7664,7 @@ fn tapered_wall_solid(
     if area < 0.0 {
         points.reverse();
     }
-    (run > 0.0 && height > 0.0).then(|| entities::SolidShape::PlacedExtrusion {
+    (run > 0.0 && height > 0.0).then_some(entities::SolidShape::PlacedExtrusion {
         profile: entities::ProfileDef::ArbitraryClosed { points },
         origin_feet: [-run / 2.0, 0.0, 0.0],
         axis: [1.0, 0.0, 0.0],

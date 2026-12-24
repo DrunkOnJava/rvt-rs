@@ -159,6 +159,8 @@ mod native_partitions_walk;
 mod native_phases;
 #[path = "../nested_parts.rs"]
 mod nested_parts;
+#[path = "../notched_stairs.rs"]
+mod notched_stairs;
 #[path = "../old_add_in_data.rs"]
 mod old_add_in_data;
 #[path = "../old_save_revit_class.rs"]
@@ -181,6 +183,8 @@ mod partition_record_chain;
 mod partition_scanner;
 #[path = "../phase_filter.rs"]
 mod phase_filter;
+#[path = "../pipe_constraints.rs"]
+mod pipe_constraints;
 #[path = "../port_nesting.rs"]
 mod port_nesting;
 #[path = "../pre2011_native_records.rs"]
@@ -297,6 +301,8 @@ mod viewports_against_api;
 mod views;
 #[path = "../walker_to_ifc_integration.rs"]
 mod walker_to_ifc_integration;
+#[path = "../wall_axis.rs"]
+mod wall_axis;
 #[path = "../wall_columns.rs"]
 mod wall_columns;
 #[path = "../wall_ends.rs"]

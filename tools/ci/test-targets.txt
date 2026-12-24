@@ -149,6 +149,7 @@ real      native_linked_models             corpus=none,project,nordic,sample-pro
 real      native_partitions_walk           corpus=samples
 real      native_phases                    corpus=project,nordic needs:project=re1_family_,a_handle_exported_again_,a_handle_exported_at_one_phase_ needs:nordic=a_handle_exported_twice_keeps_
 real      nested_parts                     corpus=sample-projects
+real      notched_stairs                   corpus=sample-projects
 real      old_add_in_data                  corpus=sample-projects
 real      old_save_revit_class             corpus=sample-projects
 real      old_wall_types                   corpus=sample-projects
@@ -156,6 +157,7 @@ real      older_walls                      corpus=none
 real      opening_solids                   corpus=nordic
 real      partition_record_chain           corpus=project
 real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
+real      pipe_constraints                 corpus=sample-projects
 real      port_nesting                     corpus=project
 real      pre2015_native_records           corpus=none
 real      project_corpus_smoke             corpus=project
@@ -198,6 +200,7 @@ real      value_sources_offsets            corpus=project,nordic,r2025 needs:pro
 real      viewports_against_api            corpus=none
 real      views                            corpus=nordic
 real      walker_to_ifc_integration        corpus=samples,project needs:samples=every_family_release,export_diagnostics_sidecar,export_quality_modes needs:project=einhoven_,production_iter_elements_,diagnostic_ifc_export_,arcwall_2024_
+real      wall_axis                        corpus=project,nordic needs:project=core_interior_ needs:nordic=nordic_housing_
 real      wall_columns                     corpus=nordic
 real      wall_ends                        corpus=nordic
 real      wall_parameters_2019             corpus=none

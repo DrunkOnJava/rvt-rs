@@ -189,6 +189,9 @@ ROOMS_SHOWN = 20
 # head b18090e3, the 43 compared all equal to the 2024 save's). RE-581 draws two sloping
 # rafters of those 6 from their meshes, so it's 4 and 33 (Measure run 51424901653, head
 # cc894a59).
+# RE-604 draws rac_basic's two precast runs from their saved meshes, as their stairs end in a
+# notch that a run's sketch doesn't have, so no run of it comes from a sketch any more. The census
+# holds both to the 2025 save's (Measure run 51560185953, head d7611c71).
 MINIMUMS = {
     "racadvancedsampleproject": {
         BEAMS_AND_LANDINGS: {
@@ -202,7 +205,7 @@ MINIMUMS = {
         BEAMS_AND_LANDINGS: {"partition_beam_axis": 138, SAVED_MESH: 232},
         STAIR_RUNS: {"partition_stair_run_sketch": 1},
     },
-    "racbasicsampleproject": {STAIR_RUNS: {"partition_stair_run_sketch": 2}},
+    "racbasicsampleproject": {},
     "rmeadvancedsampleproject": {PIPES: {"partition_pipe_axis": 454}},
     "rmebasicsampleproject": {PIPES: {"partition_pipe_axis": 457}},
 }
