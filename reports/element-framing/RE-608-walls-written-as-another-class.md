@@ -14,7 +14,7 @@ rvt-rs read that class right, and then left these walls out of every rule about 
 
 ## 2. What Revit does
 
-Revit's exports treat them as walls in all but the class. Each of them has an `Axis` beside its body, as every wall does (RE-606), and doors and windows of the wall behind cut it: seven openings on the concrete housing as built.
+Revit's exports treat them as walls in all but the class. Each of them has an `Axis` beside its body, as every wall does (RE-606), and an opening that nothing fills cuts seven of them on the concrete housing as built (§5).
 
 ## 3. The rule
 

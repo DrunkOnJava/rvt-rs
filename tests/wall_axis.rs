@@ -14,8 +14,8 @@
 //! `ARK_NordicLCA_Housing_Concrete_BuildingPermit.rvt` (Revit 2024; CC BY-SA
 //! 4.0, <https://cris.vtt.fi/en/publications/bim-files-to-download/>), with
 //! the ends that Revit's IFC4 export gives them. Three linings of that file are
-//! walls that Revit writes as `IfcCovering`, with an `Axis` and a door's opening
-//! all the same, and quantities on the opening (RE-608). Runs against `RVT_NORDIC_LCA_DIR`, a folder holding
+//! walls that Revit writes as `IfcCovering`, with an `Axis` and an opening all the
+//! same, and quantities on the opening (RE-608). Runs against `RVT_NORDIC_LCA_DIR`, a folder holding
 //! that `.rvt`.
 //!
 //! Skips what is absent.
@@ -296,7 +296,7 @@ const HOUSING_LININGS: [(&str, Line, bool); 3] = [
         [[-56.3329, 66.7685, 180.2165], [-56.3329, 60.4365, 180.2165]],
         true,
     ),
-    // A door's opening is in it in Revit's file, too, but beside its body.
+    // Revit cuts an opening from it, too, and rvt-rs cuts the hole into its body.
     (
         "1566654",
         [[-51.6413, 60.4365, 200.5577], [-51.6413, 66.7685, 200.5577]],
