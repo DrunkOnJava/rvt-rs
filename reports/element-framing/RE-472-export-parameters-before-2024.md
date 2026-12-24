@@ -1,5 +1,7 @@
 # RE-472: no Revit 2015 to 2023 file of the corpus sets an IFC export parameter, so where those releases keep them is not decided
 
+> **Corrected by RE-591 (2026-12-24).** The four parameters this looks for were added in Revit 2023. In the files before that a user's own shared parameters do their work, `IfcExportAs` and `IfcExportType`, which are found by name. So the zeros below say nothing of those.
+
 **Date:** 2026-11-15
 **Issues:** #1695 (Revit 2022 and earlier: the export parameters are not read, so a furniture element carries no `PredefinedType` where Revit's export writes `NOTDEFINED`); follows RE-45 (the four export parameters), RE-111 (the element data header of a 32-bit release), RE-417 and RE-419 (`Export to IFC As` values, furniture `PredefinedType`) and RE-280 (the id shape before 2024).
 **Artefacts:** every model Measure fetches with `samples`, `holdout` and `bimcollab` (85 models; Autodesk's sample projects of Revit 2015 to 2027, the reference models, the held-out models as counts only, BIMcollab's example), never stored.
