@@ -788,6 +788,14 @@ fn pipe_read_fields(class: &str) -> Option<&'static [&'static str]> {
             "m_dirVec",
             "m_endParams",
             "m_dOuterDiameter",
+            "m_dInnerDiameter",
+            "m_assocLevelId",
+            "m_idLevelStart",
+            "m_dOffsetStart",
+            "m_dOffsetEnd",
+            "m_eHorOffset",
+            "m_eVertOffset",
+            "m_iEndReference",
             "m_nIndex",
             "m_arrRefs",
             "m_pConnector",
@@ -811,6 +819,20 @@ struct NativePipe {
     directions: BTreeMap<u32, i64>,
     /// Each connector's first join to another element (RE-371).
     joins: Vec<(u32, u32, u32)>,
+    /// Its reference level (RE-606).
+    level: Option<u32>,
+    /// What it gives of Revit's `Constraints` (RE-606), where its
+    /// justification is centred.
+    elevations: Option<RecordElevations>,
+}
+
+/// A pipe's record's Start and End Middle Elevation, its inner diameter and
+/// whether its Middle Elevation is its end's (RE-606).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct RecordElevations {
+    offsets: [f64; 2],
+    inner_diameter: f64,
+    middle_at_end: bool,
 }
 
 /// The one object of `class` in a record's graph, or `None` where it holds
@@ -908,12 +930,50 @@ fn native_pipe(graph: &crate::native_parameters::ObjectGraph, own: u64) -> Nativ
             .as_f64()
             .filter(|value| value.is_finite() && *value > 0.0)
     };
-    let type_id = only_object(graph, "RbsPipeCurve")
-        .and_then(|curve| curve.fields.get("m_idType"))
-        .and_then(identifier_i64)
-        .and_then(|id| u32::try_from(id).ok());
+    let root = only_object(graph, "RbsPipeCurve");
+    let field = |name: &str| root.and_then(|root| root.fields.get(name));
+    // An unset id is -1, which no `u32` holds.
+    let id = |name: &str| {
+        field(name)
+            .and_then(identifier_i64)
+            .and_then(|id| u32::try_from(id).ok())
+    };
+    let float = |name: &str| {
+        field(name)
+            .and_then(crate::graph_value::Fv::as_f64)
+            .filter(|value| value.is_finite())
+    };
+    let integer = |name: &str| field(name).and_then(crate::graph_value::Fv::as_i64);
+    // The offsets are the centreline's elevations where the pipe is justified
+    // by its centre across and up (both 0, Center and Middle), as a duct's
+    // (RE-371): every pipe of Snowdon Towers Plumbing (2025) is.
+    let centred = integer("m_eHorOffset") == Some(0) && integer("m_eVertOffset") == Some(0);
+    let middle_at_end = match integer("m_iEndReference") {
+        Some(0) => Some(false),
+        Some(1) => Some(true),
+        _ => None,
+    };
+    let elevations = match (
+        float("m_dOffsetStart"),
+        float("m_dOffsetEnd"),
+        positive("PipeDomainDesignPropertyManager", "m_dInnerDiameter"),
+        middle_at_end,
+    ) {
+        (Some(start), Some(end), Some(inner_diameter), Some(middle_at_end)) if centred => {
+            Some(RecordElevations {
+                offsets: [start, end],
+                inner_diameter,
+                middle_at_end,
+            })
+        }
+        _ => None,
+    };
     NativePipe {
-        type_id,
+        // Before Revit 2024 the reference level is `m_idLevelStart`, and
+        // `m_assocLevelId` names none, as a duct's (RE-371).
+        level: id("m_assocLevelId").or_else(|| id("m_idLevelStart")),
+        elevations,
+        type_id: id("m_idType"),
         // The centreline is the pipe's one line.
         ends: line_ends(graph),
         outer_diameter: positive("PipeDomainDesignPropertyManager", "m_dOuterDiameter"),
@@ -968,6 +1028,93 @@ fn pipe_directions(graph: &crate::native_parameters::ObjectGraph) -> BTreeMap<u3
         .collect()
 }
 
+/// Give a pipe what its own record holds of Revit's `Constraints` (RE-606):
+/// its reference level's name, unless it has one, and its
+/// [`PIPE_ELEVATION_FIELDS`] and [`PIPE_MIDDLE_AT_END_FIELD`], where its
+/// justification is centred, its level is named and its line and outer
+/// diameter are read.
+fn push_pipe_elevations(
+    element: &mut DecodedElement,
+    pipe: &NativePipe,
+    level_names: &BTreeMap<u32, String>,
+) {
+    use crate::partition_level_parameters as lp;
+    let (Some(elevations), Some(level), Some([start, end]), Some(outer)) = (
+        pipe.elevations,
+        pipe.level.and_then(|level| level_names.get(&level)),
+        pipe.ends,
+        pipe.outer_diameter,
+    ) else {
+        return;
+    };
+    if !element
+        .fields
+        .iter()
+        .any(|(name, _)| name == lp::LEVEL_PARAMETER_FIELD)
+    {
+        element.fields.push((
+            lp::LEVEL_PARAMETER_FIELD.into(),
+            InstanceField::String(level.clone()),
+        ));
+    }
+    let [start_offset, end_offset] = elevations.offsets;
+    let values = [
+        start_offset,
+        end_offset,
+        outer,
+        elevations.inner_diameter,
+        (end[0] - start[0]).hypot(end[1] - start[1]),
+        end[2] - start[2],
+    ];
+    for (name, value) in PIPE_ELEVATION_FIELDS.iter().zip(values) {
+        element
+            .fields
+            .push(((*name).into(), InstanceField::Float { value, size: 8 }));
+    }
+    element.fields.push((
+        PIPE_MIDDLE_AT_END_FIELD.into(),
+        InstanceField::Bool(elevations.middle_at_end),
+    ));
+}
+
+/// What a pipe's own record gave of Revit's `Constraints` (RE-606), from its
+/// [`PIPE_ELEVATION_FIELDS`] and [`PIPE_MIDDLE_AT_END_FIELD`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PipeElevations {
+    /// Its Start and End Middle Elevation, feet above its reference level.
+    pub offsets: [f64; 2],
+    pub outer_diameter_feet: f64,
+    pub inner_diameter_feet: f64,
+    /// The run of its line, feet, from its start to its end.
+    pub run_feet: f64,
+    /// The rise of its line, feet, from its start to its end.
+    pub rise_feet: f64,
+    /// Whether its Middle Elevation is its end's rather than its start's.
+    pub middle_at_end: bool,
+}
+
+/// The [`PipeElevations`] a pipe's own record gave it (`attach_native_pipes`).
+pub fn pipe_elevations_from_fields(fields: &[(String, InstanceField)]) -> Option<PipeElevations> {
+    let field = |wanted: &str| {
+        fields.iter().find_map(|(name, value)| match value {
+            InstanceField::Float { value, .. } if name == wanted => Some(*value),
+            _ => None,
+        })
+    };
+    let [start, end, outer, inner, run, rise] = PIPE_ELEVATION_FIELDS;
+    Some(PipeElevations {
+        offsets: [field(start)?, field(end)?],
+        outer_diameter_feet: field(outer)?,
+        inner_diameter_feet: field(inner)?,
+        run_feet: field(run)?,
+        rise_feet: field(rise)?,
+        middle_at_end: fields.iter().find_map(|(name, value)| match value {
+            InstanceField::Bool(at_end) if name == PIPE_MIDDLE_AT_END_FIELD => Some(*at_end),
+            _ => None,
+        })?,
+    })
+}
+
 /// The calculated direction of each of a pipe's connectors its record gave
 /// ([`PIPE_FLOW_DIRECTIONS_FIELD`], RE-370), by connector index.
 pub fn pipe_flow_directions_from_fields(fields: &[(String, InstanceField)]) -> BTreeMap<u32, i64> {
@@ -1014,7 +1161,10 @@ pub fn pipe_flow_directions_from_fields(fields: &[(String, InstanceField)]) -> B
 /// on 2025, the release RE-157 measured it on, and on 2026 and 2027 since
 /// RE-346. A pipe whose copies disagree, or whose
 /// record holds no line, more than one or no positive outer diameter, keeps
-/// its box.
+/// its box. Whatever draws it, where its justification is centred its
+/// reference level's name (`m_assocLevelId`, or before 2024 `m_idLevelStart`)
+/// and what its record gives of the rest of Revit's `Constraints` are given
+/// too (RE-606, [`PIPE_ELEVATION_FIELDS`]).
 pub(super) fn attach_native_pipes(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -1079,10 +1229,23 @@ pub(super) fn attach_native_pipes(
     if read.is_err() {
         return;
     }
+    let level_names: BTreeMap<u32, String> = if pipes
+        .values()
+        .any(|pipe| pipe.as_ref().is_some_and(|pipe| pipe.elevations.is_some()))
+    {
+        crate::partition_level_records::recover_partition_levels(rf, revit_version)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|level| (level.element_id, level.name))
+            .collect()
+    } else {
+        BTreeMap::new()
+    };
     for element in products.iter_mut().filter(|element| wanting(element)) {
         let Some(Some(pipe)) = element.id.and_then(|id| pipes.get(&u64::from(id))) else {
             continue;
         };
+        push_pipe_elevations(element, pipe, &level_names);
         if !has(element, TYPE_NAME_FIELD) {
             if let Some((type_id, Some(Some(name)))) = pipe
                 .type_id
