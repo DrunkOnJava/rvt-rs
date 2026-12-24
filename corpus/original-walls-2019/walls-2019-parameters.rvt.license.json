@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-walls-2019",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-walls-2019/walls-2019-parameters.rvt",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "1c84c751f59f8aea71fff17054f58dbb477a6367d52f99123ab956bcd00c29a5",
+  "bytes": 380928,
+  "revit_release": "2019",
+  "file_type": ".rvt",
+  "redistribution": "public",
+  "notes": "Original Revit 2019 wall project saved by WallanceLee for rvt-rs issue #1982. Authored through the Revit API from Application.NewProjectDocument(UnitSystem.Metric) with no project template argument: the document's empty Level 1 and stock Wall 1 system type were used only as the starting point for six API-duplicated wall types, three API materials, six API-created walls, two API NewOpening voids, and three Yes/No shared wall parameters (IsExternal, LoadBearing, and literal dotted Pset_WallCommon.IsExternal). Each wall has only the stored values listed in the matrix. Saved by Revit 2019 (build 20180216_1515(x64)) and distributed byte-for-byte as saved. See README.md for HasValue readback, IFC outcome, and limitations. Licensed under Apache-2.0."
+}
