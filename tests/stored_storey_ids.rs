@@ -43,10 +43,10 @@ fn exported(file: &str) -> BTreeMap<String, String> {
 fn a_storey_has_the_id_its_level_stores_or_the_one_revit_makes() {
     let made = in_ifc("storeys-2019-baseline-ifc4.ifc");
     let stored = in_ifc("storeys-2019-override-default-ifc4.ifc");
-    let set_by_hand: Vec<&String> = made
+    let set_by_hand: Vec<&str> = made
         .iter()
         .filter(|(name, id)| stored[*name] != **id)
-        .map(|(name, _)| name)
+        .map(|(name, _)| name.as_str())
         .collect();
     assert_eq!((made.len(), set_by_hand), (6, vec!["EXP1984_B_Mezz"]));
     assert_eq!(exported("storeys-2019-baseline.rvt"), made);
