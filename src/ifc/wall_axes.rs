@@ -134,13 +134,9 @@ impl Course {
         }
     }
 
-    /// What the `shape` that Revit saved for the wall says of its `Axis`. None where that isn't
-    /// clear:
-    ///
-    /// - More of the line is gap than wall. Of one such wall Revit's export has one part alone, and
-    ///   an `Axis` along that.
-    /// - An end of it is a point between its two sides, at a corner with a wall that stands at an
-    ///   angle. The `Axis` stops short of that point.
+    /// What the `shape` that Revit saved for the wall says of its `Axis`. None where an end of the
+    /// shape is a point between its two sides, at a corner with a wall that stands at an angle: the
+    /// `Axis` stops short of that point.
     pub(super) fn reach(&self, shape: &[Primitive]) -> Option<WallReach> {
         let corners: Vec<[f64; 3]> = shape
             .iter()
@@ -161,25 +157,7 @@ impl Course {
                     && sides[1] - right > SAME_CORNER_FEET
             })
         });
-        let mut spans: Vec<[f64; 2]> = shape
-            .iter()
-            .flat_map(|face| {
-                face.triangles.iter().filter_map(|triangle| {
-                    let corners = triangle
-                        .iter()
-                        .filter_map(|&corner| face.vertices.get(corner as usize));
-                    range(corners.map(|p| self.along([p[0], p[1]])))
-                })
-            })
-            .collect();
-        spans.sort_by(|a, b| a[0].total_cmp(&b[0]));
-        let (mut reached, mut gaps) = (along_feet[0], 0.0);
-        for [from, to] in spans {
-            gaps += (from - reached).max(0.0);
-            reached = reached.max(to);
-        }
-        let length = along_feet[1] - along_feet[0];
-        let clear = length > SAME_CORNER_FEET && !pointed && gaps <= length / 2.0;
+        let clear = along_feet[1] - along_feet[0] > SAME_CORNER_FEET && !pointed;
         clear.then_some(WallReach {
             along_feet,
             foot_feet,
