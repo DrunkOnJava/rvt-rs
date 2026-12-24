@@ -20,7 +20,7 @@
 //!
 //! `shapes` counts the `m_instId` fields of the cut steps of every `SWall`
 //! and `ArcWall` record by the key their Identifier holds. `step` and `rect`
-//! are what `native_wall_cuts::wall_cut_steps` and `rect_opening_boxes`
+//! are what `native_wall_cuts::wall_cut_steps` and `rect_opening_corners`
 //! read, so the probe shows the library's reading, not its own. Run it on the
 //! same project saved by two releases to compare them.
 //!
@@ -40,7 +40,7 @@ use anyhow::Result;
 use rvt::RevitFile;
 use rvt::research::graph_value::Fv;
 use rvt::research::native_document::{NATIVE_RELEASES, Options, extract_graphs};
-use rvt::research::native_wall_cuts::{WallCutKind, rect_opening_boxes, wall_cut_steps};
+use rvt::research::native_wall_cuts::{WallCutKind, rect_opening_corners, wall_cut_steps};
 
 const CUT_STEPS: [&str; 4] = [
     "WallEmbedWallGStep",
@@ -104,11 +104,16 @@ fn probe(path: &str) -> Result<()> {
             println!("step {wall} {kind} {} {flag}", step.cutter);
         }
     }
-    let boxes = rect_opening_boxes(&mut rf, &rects)?;
-    for (id, b) in &boxes {
+    let boxes = rect_opening_corners(&mut rf, &rects)?;
+    for (id, [a, b]) in &boxes {
         println!(
             "rect {id} {:.4} {:.4} {:.4} {:.4} {:.4} {:.4}",
-            b[0], b[1], b[2], b[3], b[4], b[5]
+            a[0].min(b[0]),
+            a[1].min(b[1]),
+            a[2].min(b[2]),
+            a[0].max(b[0]),
+            a[1].max(b[1]),
+            a[2].max(b[2])
         );
     }
     let (faces, agree, differ, face_only) = face_rectangles(&mut rf, &rects)?;

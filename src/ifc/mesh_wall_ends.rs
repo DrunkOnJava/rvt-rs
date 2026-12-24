@@ -6,10 +6,11 @@
 //! is the body Revit's export writes. For a wall of several layers it is not:
 //! the export cuts each layer at its own place at a corner (RE-71), where the
 //! mesh ends flat, so such a wall is made of its layers and takes only the cuts
-//! of its mesh ([`super::mesh_wall_layers`]), or the mesh itself where it has no
-//! corner to lose ([`shows_a_cut`]).
+//! of its mesh ([`super::mesh_wall_layers`]). Where all its layers are drawn to end
+//! together it has no corner to lose. Then it's read as a wall of one layer is, and
+//! divided into its layers afterwards (RE-593, [`ends_flat`], [`shows_a_cut`]).
 //!
-//! So where the mesh of a one-layer wall is one closed piece, between the two
+//! So where the mesh of such a wall is one closed piece, between the two
 //! faces of the wall's own box ([`read`]):
 //!
 //! - **A mesh with upright sides and straight ends** stands the wall where the
@@ -47,14 +48,18 @@ use super::export_content::{
     WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_BODY_SOURCE, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
     WALL_TAPERED_BODY_SOURCE,
 };
-use super::mesh_wall_quantities::{ClosedPiece, Triangle, closed_pieces, oriented};
+use super::mesh_wall_quantities::{
+    ClosedPiece, Triangle, closed_pieces, oriented, with_shared_corners,
+};
 use super::opening_voids::OpeningCutter;
 use super::saved_meshes::{
     BODY_ENDS_SOURCE_PROPERTY, BUILT_WALL_PROPERTIES, SAVED_MESH_BODY_SOURCE,
 };
+use super::wall_columns::{WallPlace, stopped_ends};
 use crate::element_record_wall_joins::WALL_BODY_JOIN_TRIMMED;
 use crate::native_saved_mesh::Primitive;
 use crate::vector_math::{cross, dot, sub};
+use std::collections::HashMap;
 
 /// How far apart, feet, two points may lie and be one: the bar the scorers hold
 /// a body to.
@@ -267,6 +272,17 @@ impl WallBox {
         }
     }
 
+    /// Which of the ends of `entity`, whose box this is, stop at a wall that it meets squarely:
+    /// the lower one along it and the higher.
+    pub(super) fn stopped_ends(
+        &self,
+        entity: &IfcEntity,
+        places: &HashMap<u32, WallPlace>,
+    ) -> [bool; 2] {
+        let ends = [-self.half_length, self.half_length];
+        stopped_ends(entity, places, self.along_x, ends)
+    }
+
     /// A plan point of the element's axes, along the wall and to its left.
     pub(super) fn along_and_left(&self, (x, y): Point2) -> [f64; 2] {
         if self.along_x { [x, y] } else { [y, 0.0 - x] }
@@ -326,7 +342,8 @@ pub(super) fn wall_volume(triangles: &[Triangle]) -> Option<f64> {
     (all_apart && one_way && volume.is_finite()).then_some(volume)
 }
 
-/// What the saved mesh `primitives` of the one-layer wall at `index` says of the
+/// What the saved mesh `primitives` of the wall at `index`, whose layers all end where
+/// it does, says of the
 /// body it is drawn as (see the module's documentation): none where the mesh cannot
 /// say, or is that body. `openings` cuts what is written in the walls, and is none
 /// where the wall's go once its mesh is its body. `through_left_out` says that Revit's
@@ -345,6 +362,7 @@ pub(super) fn read(
             triangles.push((wall.local(a), wall.local(b), wall.local(c)));
         }
     }
+    let triangles = with_shared_corners(triangles);
     let (right, left) = span(corners(&triangles).map(|p| p[1]));
     if !same(right, -wall.half_width) || !same(left, wall.half_width) {
         return None;
@@ -390,6 +408,11 @@ pub(super) fn read(
     }
 }
 
+/// Whether every layer of the wall at `index` is drawn to end where the wall does.
+pub(super) fn ends_flat(model: &IfcModel, index: usize) -> bool {
+    WallBox::of(model, index).is_some_and(|wall| wall.flat_ends)
+}
+
 /// Whether the saved mesh `primitives` of the wall of several layers at `index` is its body
 /// (RE-586): a cut takes something off the wall, and there's no corner to lose.
 ///
@@ -416,6 +439,7 @@ pub(super) fn shows_a_cut(
             triangles.push((wall.local(a), wall.local(b), wall.local(c)));
         }
     }
+    let triangles = with_shared_corners(triangles);
     let whole_faces = [-wall.half_width, wall.half_width].iter().all(|&side| {
         let (start, end) = span(
             corners(&triangles)

@@ -27,11 +27,16 @@
 //! them cannot matter.
 
 use crate::native_saved_mesh::Primitive;
-use crate::vector_math::{cross, dot, sub};
+use crate::vector_math::{cross, distance, dot, sub};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Points this close, feet, are one vertex.
 const WELD_FEET: f64 = 1e-6;
+
+/// How far apart, feet, two corners of a saved mesh may lie and be one: 0.03 mm. Revit saves
+/// them in single precision, and at an angle to the model's axes two faces can each round the
+/// corner they share its own way.
+const SHARED_CORNER_FEET: f64 = 1e-4;
 
 /// The cosine of the angle between the normals of two triangles of one face
 /// must be at least this for the face to be a plane.
@@ -282,6 +287,36 @@ pub(super) fn one_piece_volume(triangles: &[Triangle]) -> Option<f64> {
         _ => return None,
     };
     (volume.is_finite() && volume > 0.0).then_some(volume)
+}
+
+/// `triangles` as they are where their surface is closed, and else with each corner that
+/// lies within [`SHARED_CORNER_FEET`] of an earlier one moved onto it (RE-593).
+pub(super) fn with_shared_corners(triangles: Vec<Triangle>) -> Vec<Triangle> {
+    if closed_pieces(&triangles).is_some() {
+        return triangles;
+    }
+    let mut held: HashMap<[i64; 3], Vec<[f64; 3]>> = HashMap::new();
+    let mut shared = |p: [f64; 3]| {
+        let [x, y, z] = p.map(|x| (x / SHARED_CORNER_FEET).floor() as i64);
+        let near = (0..27).find_map(|i| {
+            // A corner of a hostile file can be in the last cell there is.
+            let beside = [(x, i % 3), (y, i / 3 % 3), (z, i / 9)]
+                .map(|(cell, step)| cell.saturating_add(step - 1));
+            let corners = held.get(&beside)?;
+            corners
+                .iter()
+                .find(|q| distance(**q, p) <= SHARED_CORNER_FEET)
+                .copied()
+        });
+        near.unwrap_or_else(|| {
+            held.entry([x, y, z]).or_default().push(p);
+            p
+        })
+    };
+    triangles
+        .into_iter()
+        .map(|(a, b, c)| (shared(a), shared(b), shared(c)))
+        .collect()
 }
 
 /// The closed pieces of the surface `triangles` make, wound one way with their corners

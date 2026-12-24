@@ -2366,7 +2366,9 @@ pub const WINDOW_TRIM_MAX_FEET: f64 = 0.5;
 /// ([`export_content::FILLER_OPENING_PROPERTIES`]), its width runs along
 /// one of its body's axes, and its record box holds the opening with at
 /// most [`WINDOW_TRIM_MAX_FEET`] to spare on each side and at top and
-/// bottom.
+/// bottom. An opening that's the outline its own symbol cuts
+/// ([`export_content::FILLER_OPENING_OWN_LOOP_PROPERTY`]) needs only its middle
+/// in the box, which a shutter or a sill can make much larger (RE-593).
 fn filler_type_cut(
     filler: &entities::IfcEntity,
     handoffs: &[entities::Property],
@@ -2400,8 +2402,15 @@ fn filler_type_cut(
     let along_y = (dot([ax, ay], local_y).abs() - 1.0).abs() <= 1e-6;
     // An opening edge on the box's own edge fits, whatever the round-off.
     let spare = -1e-6..=WINDOW_TRIM_MAX_FEET;
+    let own_loop = handoffs
+        .iter()
+        .any(|property| property.name == export_content::FILLER_OPENING_OWN_LOOP_PROPERTY);
     let fits = |lo: f64, hi: f64, box_lo: f64, box_hi: f64| {
-        spare.contains(&(lo - box_lo)) && spare.contains(&(box_hi - hi))
+        if own_loop {
+            (box_lo..=box_hi).contains(&((lo + hi) / 2.0))
+        } else {
+            spare.contains(&(lo - box_lo)) && spare.contains(&(box_hi - hi))
+        }
     };
     let z0 = base_z - location[2];
     if !fits(z0, z0 + height, 0.0, body.height_feet) {
@@ -5308,23 +5317,15 @@ pub(crate) fn build_export_diagnostics_and_decisions(
                  phase or in a non-primary design option are written."
             )
         };
-        // RE-364: a wall at an angle can follow its line from 2015, but nothing on
-        // 2015 to 2020 marks a slanted one, and a wall along a model axis keeps its box.
+        // RE-364, RE-593: nothing on 2015 to 2020 marks a wall that leans, so there each is
+        // drawn upright.
         let (walls, wall_gaps) =
             if crate::partition_compound_structure::WALL_JOIN_32BIT_REVIT_VERSIONS
                 .contains(&version)
             {
                 (
-                    if crate::partition_compound_structure::wall_orientation_has_word(version) {
-                        "a wall at an angle is drawn along its location line and joined by its \
-                         join lists where those are read, and any other wall keeps its record \
-                         box, cut back at its joins"
-                    } else {
-                        "a wall at an angle is drawn along its location line and joined by its \
-                         join lists where those are read and its record box closes on the \
-                         line's rectangle, and any other wall keeps its record box, cut back at \
-                         its joins"
-                    },
+                    "a straight wall is drawn along its location line, joined by its join lists \
+                     where those are read and cut as the shape saved for it is",
                     "A wall's joined-wall lists, end steps, profile openings and `Length`",
                 )
             } else {
