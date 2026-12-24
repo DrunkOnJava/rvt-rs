@@ -66,7 +66,7 @@ Who can fetch it is one of four words:
 | 255ribeiro `Projeto1`, `teste_export_2025`, `Exemplo_data` and `modelo_bim`, Revit 2023 and 2025 | Projeto1, teste_export_2025, Exemplo_data, modelo_bim | local only | no licence declared; the files are in the 255ribeiro/intro_ifc repository on GitHub, but no script or Measure flag fetches them |
 | flowbim's `AA-SingleDwellingHouse`, Revit 2026, with its IFC | AA-SingleDwellingHouse | local only | a public download from flowbim.ee with no licence stated, and no Measure flag fetches it |
 | Revit 2008 to 2014 project files | local closed-source files | local only | closed-source files, outside the 1.0 range; no download |
-| WallanceLee's Revit 2019 and 2020 architecture and linked MEP projects saved in `CHS` (Simplified Chinese) | CHS projects | not shared | the contributor's own files; the counts are theirs, against the names the Revit API gives their add-in (#2397, #2339) |
+| WallanceLee's Revit 2019 and 2020 architecture and linked MEP projects saved in `CHS` (Simplified Chinese) | CHS projects | not shared | the contributor's own files; the counts are theirs, against the names the Revit API gives their add-in (#2397, #2518) |
 | the field reports' client models of Revit 2022 to 2027 (#421, #1075) | client models, client model | not shared | their reporter's files; the counts are what the reporter sent back |
 
 ## Re-run the numbers
