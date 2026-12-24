@@ -9,7 +9,9 @@ An element's storey is the `IfcBuildingStorey` an
 whole (a curtain wall's panels and mullions, a stair's flights) takes its
 whole's storey. Elements are matched by `Tag`, the Revit ElementId.
 Containment in anything other than a storey (the building, a space) counts
-as no storey for rvt-rs and as that container for Revit.
+as no storey for rvt-rs and as that container for Revit. Storeys are matched by
+name, and one of rvt-rs's whose name Revit's file does not have by `GlobalId`:
+an export can name its storeys by another parameter than the Level's name.
 
 With only the rvt-rs file, it counts the elements left off a storey.
 
@@ -44,14 +46,28 @@ def tag(entity):
         return None
 
 
-def storeys(model, every=False):
+def renamed(ours, revit):
+    """The storeys of `ours` that `revit` has under another name: name -> its name there."""
+    theirs = {storey.GlobalId: storey.Name for storey in revit.by_type("IfcBuildingStorey")}
+    names = set(theirs.values())
+    return {
+        storey.Name: theirs[storey.GlobalId]
+        for storey in ours.by_type("IfcBuildingStorey")
+        if storey.Name not in names and storey.GlobalId in theirs
+    }
+
+
+def storeys(model, every=False, names=None):
     """Each element's storey name by Tag, or `<type>` for another container.
 
-    With `every`, the set of storeys of all the elements sharing each Tag."""
+    With `every`, the set of storeys of all the elements sharing each Tag. `names`
+    gives the storeys that go by another name (`renamed`)."""
+    names = names or {}
     by_id = {}
     for rel in model.by_type("IfcRelContainedInSpatialStructure"):
         where = rel.RelatingStructure
         name = where.Name if where.is_a("IfcBuildingStorey") else f"<{where.is_a()}>"
+        name = names.get(name, name)
         for element in rel.RelatedElements:
             by_id[element.id()] = name
     for _ in range(3):
@@ -109,6 +125,10 @@ def main():
     if len(args) == 1:
         return
     revit_model = ifcopenshell.open(args[1])
+    by_guid = renamed(ours, revit_model)
+    if by_guid:
+        print(f"{len(by_guid)} storeys matched by GlobalId, their names being others in Revit's export")
+        our_storeys = storeys(ours, names=by_guid)
     theirs = storeys(revit_model, every=any_copy)
     copies = storeys(revit_model, every=True)
     their_ranks = storey_ranks(revit_model)
