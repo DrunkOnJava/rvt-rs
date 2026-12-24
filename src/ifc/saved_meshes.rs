@@ -3038,7 +3038,7 @@ fn outline_rectangle(outline: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
 ///
 /// A wall of one layer that has a `Height` or that footprint has a `Length` too: how long its plan
 /// is along its line (RE-601). Revit writes the length of the line cut back at the wall's joins, and
-/// on all 498 such walls of three projects that's how long the body is. On others of one layer it
+/// on all 497 such walls of three projects that's how long the body is. On others of one layer it
 /// writes the whole line's.
 fn add_wall_quantities(
     model: &mut IfcModel,
