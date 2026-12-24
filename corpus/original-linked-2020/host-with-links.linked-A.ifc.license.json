@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-linked-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-linked-2020/host-with-links.linked-A.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "be8f17e2bb08ba7e2e8b03569bde8d06954c82d1d691d0ddfac6fdc09834168c",
+  "bytes": 25881,
+  "revit_release": "2020",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Revit 2020 IFC4 linked export for the first link instance (id 2488, IFC_GUID 2n$R59POT9mRY8KbtPq14Z) made by WallanceLee for rvt-rs issue #2290. The builder invoked the installed Autodesk IFC exporter UI command override ExportLinkedDocuments after setting ExportingLinks=true; raw output name host-with-links-linked-wing-2020-2n$R59POT9mRY8KbtPq14Z.ifc was renamed to this file only. Exporter 20.0.0.377 / build 20190327_2315(x64). It contains the wing three walls with identity building placement in the first-link frame. Distributed text is the raw export (SHA-256 ea5cd2c38b718512e2069cc5ffe53ec934b8010491c0132447cebd6bc8451e16) with CRLF stored as LF and only STEP header Host and Database values replaced by [scrubbed for public distribution]; all 347 entity records are unchanged. See README.md. Licensed under Apache-2.0."
+}

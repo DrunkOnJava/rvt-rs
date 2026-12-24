@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>RvtLinkedFixture</Name>
+    <Assembly>__ASSEMBLY__</Assembly>
+    <AddInId>cc34681a-5b82-4f87-bf70-3a0c5373df91</AddInId>
+    <FullClassName>RvtLinkedFixture.App</FullClassName>
+    <VendorId>YECH</VendorId>
+    <VendorDescription>Local original linked-model fixture preparation for rvt-rs issue 2290</VendorDescription>
+  </AddIn>
+</RevitAddIns>
