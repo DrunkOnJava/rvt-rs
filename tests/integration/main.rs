@@ -85,6 +85,8 @@ mod element_records_2025;
 mod elements_that_draw;
 #[path = "../export_decisions_counts.rs"]
 mod export_decisions_counts;
+#[path = "../export_parameters_before_2023.rs"]
+mod export_parameters_before_2023;
 #[path = "../family_2014_extrusions.rs"]
 mod family_2014_extrusions;
 #[path = "../family_blends.rs"]
