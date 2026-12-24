@@ -5,7 +5,8 @@ Revit writes a wall's location line as an `Axis` representation, and programs th
 again read it. Pairs the walls of the two files by GlobalId and compares the curves in Revit's
 internal frame: the ends, in either order, and for an arc its middle. A straight wall whose ends
 differ may still have the same line, only longer or shorter, which is counted by itself. So is a
-curve that's the same in plan and lies at another height.
+curve that's the same in plan and lies at another height. For those two it also counts how Revit's
+curve lies to its own body and to the wall's storey.
 
 Needs IfcOpenShell.
 
@@ -19,6 +20,8 @@ import math
 import sys
 
 import ifcopenshell
+import ifcopenshell.geom
+import ifcopenshell.util.element
 import ifcopenshell.util.placement
 import ifcopenshell.util.unit
 import numpy as np
@@ -123,6 +126,52 @@ def compare(ours, revit):
     return "another line", plan
 
 
+def bodies(path, guids):
+    """GlobalId -> (the corners of its body, the height of its storey), in Revit's internal feet."""
+    model = ifcopenshell.open(path)
+    scale = ifcopenshell.util.unit.calculate_unit_scale(model)
+    internal = site_frame(model)
+    settings = ifcopenshell.geom.settings()
+    settings.set("use-world-coords", True)
+    out = {}
+    for guid in guids:
+        wall = model.by_guid(guid)
+        try:
+            shape = ifcopenshell.geom.create_shape(settings, wall)
+        except RuntimeError:
+            continue
+        corners = np.asarray(internal(np.array(shape.geometry.verts).reshape(-1, 3)))
+        storey = ifcopenshell.util.element.get_container(wall)
+        level = math.nan
+        if storey and storey.ObjectPlacement:
+            place = ifcopenshell.util.placement.get_local_placement(storey.ObjectPlacement)
+            level = np.asarray(internal(np.array([place[:3, 3]]) * scale))[0][2]
+        out[guid] = (corners, level)
+    return out
+
+
+def where_revit_has_them(ours, revit, revit_path, elsewhere, other_ends):
+    """Count what Revit's own body and storey say of the curves that aren't the same."""
+    near = lambda a, b: abs(a - b) <= 10 * TOLERANCE_FEET
+    found = collections.Counter()
+    for guid, (corners, level) in bodies(revit_path, elsewhere + other_ends).items():
+        a, b = ours[guid][2], revit[guid][2]
+        if guid in elsewhere:
+            z = b[0][2]
+            at = [name for name, height in (("its body's foot", corners[:, 2].min()), ("its storey", level)) if near(z, height)]
+            found[f"another height: Revit's is at {' and '.join(at) or 'neither'}, {'higher' if z > a[0][2] else 'lower'} than here"] += 1
+            continue
+        along = (b[1] - b[0]) / np.linalg.norm(b[1] - b[0])
+        body = sorted((corners - b[0]) @ along)
+        for here, there, end, out in zip(sorted((a - b[0]) @ along), sorted((b - b[0]) @ along), (body[0], body[-1]), (-1, 1)):
+            if abs(here - there) > TOLERANCE_FEET:
+                at = "both" if near(there, end) and near(here, end) else "Revit's" if near(there, end) else "rvt-rs's" if near(here, end) else "neither"
+                way = "further out" if (there - here) * out > 0 else "further in"
+                found[f"another end: Revit's is {way}, and at the end of its body is {at}"] += 1
+    for what, count in sorted(found.items()):
+        print(f"wall axes at {what}: {count}")
+
+
 def main(ours_path, revit_path):
     ours, revit = axes(ours_path), axes(revit_path)
     both = [guid for guid in revit if guid in ours]
@@ -132,15 +181,20 @@ def main(ours_path, revit_path):
         f"wall axes: of {len(both)} walls in both files, Revit gives {len(have['Revit'])} an Axis and rvt-rs {len(have['rvt-rs'])};"
         f" only Revit {len(have['Revit'] - paired)}, only rvt-rs {len(have['rvt-rs'] - paired)}"
     )
-    counts, worst = collections.Counter(), {}
+    counts, worst, elsewhere, other_ends = collections.Counter(), {}, [], []
     for guid in sorted(paired):
         kind = revit[guid][1]
         what, off = compare(ours[guid], revit[guid])
         counts[kind, what] += 1
+        if what == "the same in plan, at another height":
+            elsewhere.append(guid)
+        elif what == "on the same line, longer or shorter":
+            other_ends.append(guid)
         if what != "the same" and off is not None:
             worst.setdefault((kind, what), []).append((off, ours[guid][0]))
     for (kind, what), count in sorted(counts.items(), key=lambda item: (item[0][0] != "line", item[0][1] != "the same", item[0])):
         print(f"wall axes: {kind}, {what}: {count}")
+    where_revit_has_them(ours, revit, revit_path, elsewhere, other_ends)
     for (kind, what), found in sorted(worst.items()):
         found.sort(key=lambda pair: (-pair[0], pair[1]))
         print(f"  {kind}, {what}, furthest off: " + ", ".join(f"{tag} by {off:.4f} ft" for off, tag in found[:5]))
