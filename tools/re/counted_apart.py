@@ -72,6 +72,16 @@ CATEGORIES = [
         "Revit values known to be wrong, left out (RE-235 §5): Qto_MemberBaseQuantities.CrossSectionArea 10003",
         True),
     category(
+        "qto-written-twice", "qtos", "Quantities the export writes twice with two values",
+        "Revit 2020's and 2021's own exporters write a wall's `NetSideArea` and `NetVolume` twice in one set. The second is the one compared. "
+        "By 21.0 the second `NetSideArea` is the area of the wall's whole surface, where rvt-rs writes that of one side, as the exporters before and after it do. "
+        "A value that differs from the second of two is counted here.",
+        "RE-596",
+        ["quantities Revit's export writes twice with two values, counted apart (RE-596): "],
+        r"^quantities Revit's export writes twice with two values, counted apart \(RE-596\): \S+ (?P<n>\d+)$",
+        "quantities Revit's export writes twice with two values, counted apart (RE-596): Qto_WallBaseQuantities.NetSideArea 155",
+        True),
+    category(
         "qto-openings-unwritten", "qtos", "Quantities on openings rvt-rs does not write",
         "The openings a door or a wall cuts in a further host, and a curtain wall's or a cabinet's cut, which Revit's export writes and rvt-rs does not (RE-338 counts them by reason).",
         "#1165; RE-338",
@@ -174,15 +184,15 @@ CATEGORIES = [
         "Revit values known to be wrong, left out (RE-235 §5, RE-269): Pset_MemberCommon.IsExternal on curtain members 10003",
         True),
     category(
-        "pset-swapped-with-opening", "psets", "Doors and windows with their opening's common set",
-        "Revit 2021's exporter gives some doors and windows `Pset_OpeningElementCommon` instead of `Pset_DoorCommon` or `Pset_WindowCommon`, most of them ones that also cut a second wall, "
-        "whose opening can then have the door's. Seen in all three projects that version exported (21.0.0 and 21.1.10 among its builds), and in no export by another. "
-        "The door's own set, which rvt-rs writes, is counted here, and so is the opening's on the door.",
+        "pset-swapped-with-opening", "psets", "Elements with an opening's common set",
+        "Revit 2021's exporter gives an element `Pset_OpeningElementCommon` instead of its own common set where an opening was written under its ElementId first, "
+        "as for a door that also cuts a second wall which comes before it. All four exports by that version have some, and Revit 2024's have none on 103 openings of the kind. "
+        "The element's own set, which rvt-rs writes, is counted here, and so is the opening's on it.",
         "RE-602, #2053",
-        ["doors and windows that Revit's export gives their opening's common set instead of their own (RE-602),"],
-        r"^doors and windows that Revit's export gives their opening's common set instead of their own \(RE-602\), "
+        ["elements that Revit 2021's export gives an opening's common set instead of their own (RE-602),"],
+        r"^elements that Revit 2021's export gives an opening's common set instead of their own \(RE-602\), "
         r"not scored: (?P<n1>\d+) Revit values, (?P<n2>\d+) rvt-rs values, on \d+ elements$",
-        "doors and windows that Revit's export gives their opening's common set instead of their own (RE-602), not scored: 17 Revit values, 34 rvt-rs values, on 17 elements",
+        "elements that Revit 2021's export gives an opening's common set instead of their own (RE-602), not scored: 17 Revit values, 34 rvt-rs values, on 17 elements",
         True),
     category(
         "pset-property-set-file", "psets", "Values the export's own property set file places",
@@ -268,7 +278,7 @@ KEPT_LINE = "counted apart: lines kept 1"
 NEW_IN_SCRUB = {
     "qto-setup-off", "qto-known-wrong", "qto-openings-unwritten", "qto-own-unit", "pset-sibling-openings",
     "pset-known-wrong", "pset-not-in-file", "pset-cache-defects", "pset-property-set-file", "pset-openings-unwritten", "pset-no-standard-sets",
-    "pset-swapped-with-opening",
+    "pset-swapped-with-opening", "qto-written-twice",
 }
 NO_SCORE = "-"
 

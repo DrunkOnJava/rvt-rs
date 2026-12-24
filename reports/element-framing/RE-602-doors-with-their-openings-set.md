@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-24
 **Issue:** #2053, which RE-477 left; the openings that a door cuts in a second wall are RE-572's
-**Files:** Three projects with Revit 2021's own export: BIM Whale's `AdvancedProject` (MIT, IFC2X3, exporter 21.1.10), and BIM-Speed's Warmond (IFC4, exporter 21.0.0) and Gdynia (CC BY 4.0). All three are held out, so this looked at counts alone
-**Status:** Answered. rvt-rs writes the right set, and the census counts these apart
+**Files:** the four exports by Revit 2021 here. BIM Whale's `AdvancedProject` (MIT, IFC2X3, exporter 21.1.10), and BIM-Speed's Warmond (IFC4, exporter 21.0.0) and Gdynia (CC BY 4.0) are held out, so this looked at counts alone. The fourth is `rac_advanced` from the three.js repository (IFC2X3, exporter 21.0.0). To compare with, Revit 2024's exports of seven files, two of them local only
+**Status:** Answered. The ElementIds of the walls decide. rvt-rs writes the right set, and the census counts these apart
 
 ## 1. The question
 
@@ -11,43 +11,46 @@ Revit's export of BIM Whale's project has no `Pset_DoorCommon.Reference` on 11 o
 
 @WallanceLee tried to make it happen, with a new project in Revit 2020 and Autodesk's `rac_basic` in Revit 2019 and 2020. Every door and window had its `Reference`. That led to a second look at the counts here: the 17 lack `IsExternal` as well, so it's not about that one property.
 
-## 2. What the counts say
+## 2. They have the wrong set, not none
 
-The 17 don't lack a set. They have `Pset_OpeningElementCommon`, which IFC defines for an opening, instead of their own. And 8 of the 38 unfilled openings have `Pset_DoorCommon` or `Pset_WindowCommon`.
+The 17 have `Pset_OpeningElementCommon`, which IFC defines for an opening, instead of their own. And 8 of the 38 unfilled openings have `Pset_DoorCommon` or `Pset_WindowCommon`.
 
-| doors and windows of BIM Whale's project | with their own common set | with the opening's instead |
-|---|---:|---:|
-| that cut one wall | 362 | 0 |
-| that cut a second one, too | 10 | 17 |
+## 3. What decides
 
-"A second one" means that an unfilled opening lies within 0.5 m of the door's own, covers at least 80 % of its size, and is cut in another wall.
+A door that cuts two walls has a second opening in the export, which nothing fills. `tools/re/second_opening_sets.py` finds it by the type that its `Reference` names and by its place, and compares the ElementId of its wall with the door's:
 
-So Revit 2021's exporter mixes up the sets of a door and of its second opening. It doesn't do that each time, and what decides isn't known.
+| BIM Whale's project | second openings | they have | their doors and windows have |
+|---|---:|---|---|
+| the wall's ElementId is below the door's | 19 | the opening's set, all 19 | the opening's set, all 17 |
+| it's above the door's | 8 | the door's or window's set, all 8 | their own set, all 7 |
 
-## 3. Which versions do it
+So a door and its second opening get one and the same set, that of whichever has the lower ElementId, wall or door. The other 365 doors and windows have no second opening, and have their own set.
 
-The full Measure scores 40 models with doors or windows. In three of them, some lack their own set, and those three are the projects that Revit 2021 exported:
+Autodesk's open-source exporter shows how that comes about (CLEANROOM.md source 5). It keeps one IFC class for each ElementId, the first that it registers (`ElementToHandleCache.Register`). A door's second opening is registered under the door's ElementId, too. When the property sets are written, `ExporterUtil.GetCurrPSetsToCreate` asks for the class kept for the ElementId, and not for the class of the object at hand. From version 21.4.3 on it checks first that the two are the same object.
 
-| project | exporter | doors and windows with the opening's set |
-|---|---|---:|
-| BIM Whale | 21.1.10 | 17 |
-| Warmond | 21.0.0 | 18 |
-| Gdynia | Revit 2021's | 1 |
+## 4. Which versions do it
 
-On Warmond 6 of the 18 cut a second wall. The other 12 are windows that fill no opening in the export, so there may be a second way into it.
+| exporter | files | wall below: doors and windows with the opening's set | wall above: openings with the door's set |
+|---|---|---:|---:|
+| 21.1.10 | BIM Whale | 17 of 17 | 8 of 8 |
+| 21.0.0 | Warmond | 6 of 6 | there are none |
+| 24.0 to 24.3 | BIM4LCA's office and housing, concrete and timber; `rac_basic`; Snowdon Towers and Vitoria `ALD26 Before` (both local only) | 0 of 83 | 0 of 70 |
 
-Revit 2024 exported Vitoria `ALD26 Before`, too (exporter 24.3.60, local only). 25 of its doors and windows cut a second wall there, and all have their own set. No export by a version from 2018 to 2020 or from 2022 on shows it.
+It isn't about doors alone. On BIM Whale two proxies have the opening's set, and on `rac_advanced` two curtain walls do (169402 and 169602). No door or window of that project has a second opening, and all 124 have their own set. Gdynia has one door or window with it.
 
-So it's a defect that later versions don't have. rvt-rs writes the later versions' value in such a case, and it does here already.
+On Warmond 12 more windows have the opening's set. They fill no opening in the export. An opening that was registered and then left out would do that, but the counts can't show it.
 
-## 4. What changed
+In the source, versions 19.3 to 19.5.1, 20.1 to 20.3.3 and 21.1 to 21.4.2 all ask for the class that way. No export by one before 21 is at hand, so for those it isn't shown on a file. The exports that @WallanceLee made are by 19.0 and 20.0.0, which are older.
 
-`tools/re/psets_vs_ifc.py` counts such a door or window apart: the opening's set on it in Revit's export, and its own in rvt-rs's. That's `pset-swapped-with-opening` in `docs/counted-apart.md`.
+## 5. What changed
+
+rvt-rs writes the element's own set, as the later versions do, and it did before. `tools/re/psets_vs_ifc.py` counts such an element apart now, in an export by Revit 2021: the opening's set on it there, and its own in rvt-rs's. That's `pset-swapped-with-opening` in `docs/counted-apart.md`. If another version did it, the values would count as missing, as before.
 
 SWAPMEASURE
 
 ## Reproduce
 
 ```bash
+python3 tools/re/second_opening_sets.py revit.ifc
 python3 tools/re/psets_vs_ifc.py rvt-rs.ifc revit.ifc
 ```
