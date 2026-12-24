@@ -314,6 +314,8 @@ pub struct RevitFile {
     wall_layer_counts: Option<Arc<BTreeMap<u32, usize>>>,
     /// The walls whose saved mesh has cuts that no opening is written for (RE-554).
     walls_with_cuts_left_out: Option<Arc<BTreeSet<u32>>>,
+    /// The model groups (RE-599).
+    model_groups: Option<Arc<BTreeMap<u64, crate::native_model_groups::ModelGroup>>>,
     uneven_rooms: Option<Arc<BTreeSet<u32>>>,
     /// Memoised `Formats/Latest` classes: a dozen partition readers each
     /// read and parsed the schema again for a few class tags.
@@ -628,6 +630,7 @@ impl RevitFile {
             opening_solids: None,
             wall_layer_counts: None,
             walls_with_cuts_left_out: None,
+            model_groups: None,
             uneven_rooms: None,
             schema_classes_memo: None,
             layout_release_memo: None,
@@ -1376,6 +1379,21 @@ impl RevitFile {
     /// or none where the partition's wall types were not read.
     pub(crate) fn wall_layer_counts(&self) -> Option<Arc<BTreeMap<u32, usize>>> {
         self.wall_layer_counts.clone()
+    }
+
+    /// Keep the model groups that a pass over the records has read (RE-599), and give them back.
+    pub(crate) fn remember_model_groups(
+        &mut self,
+        groups: BTreeMap<u64, crate::native_model_groups::ModelGroup>,
+    ) -> Arc<BTreeMap<u64, crate::native_model_groups::ModelGroup>> {
+        Arc::clone(self.model_groups.insert(Arc::new(groups)))
+    }
+
+    /// The model groups, where a pass has read them ([`Self::remember_model_groups`]).
+    pub(crate) fn model_groups(
+        &self,
+    ) -> Option<Arc<BTreeMap<u64, crate::native_model_groups::ModelGroup>>> {
+        self.model_groups.clone()
     }
 
     /// Keep the walls that hold curtain walls alone and lack the opening of one of

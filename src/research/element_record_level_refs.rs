@@ -130,6 +130,9 @@ pub const BEAM_SYSTEM_BASE_LEVEL_SOURCE: &str = "native_beam_system_base_level";
 /// drawn from (RE-537).
 pub const TRUSS_REFERENCE_LEVEL_SOURCE: &str = "native_truss_reference_level";
 
+/// The storey of an assembly, by the bottom of its lowest part ([`storey_at_base`], RE-600).
+pub const ASSEMBLY_BASE_LEVEL_SOURCE: &str = "native_assembly_base_level";
+
 /// How far above the bottom of an element that's on no Level its storey may be (RE-553).
 /// Revit's export of the BIM4LCA office has a ramp on the storey 0.1 m (0.3281 ft) above its
 /// bottom, and that of Snowdon Towers leaves an element 0.3333 ft below a storey on the one

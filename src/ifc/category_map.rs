@@ -210,6 +210,12 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCELEMENTASSEMBLY",
         predefined_type: Some("TRUSS"),
     },
+    // RE-600: an assembly of any elements, on the 3 of BIM-Speed's Vitoria in Revit 2024's export.
+    Mapping {
+        revit_class: "AssemblyInstance",
+        ifc_type: "IFCELEMENTASSEMBLY",
+        predefined_type: None,
+    },
     Mapping {
         revit_class: "StructuralTruss",
         ifc_type: "IFCMEMBER",
