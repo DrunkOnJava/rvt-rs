@@ -1165,10 +1165,11 @@ fn attach_impl(
         .wall_layer_counts()
         .filter(|_| MESH_WALL_SHAPE_REVIT_VERSIONS.contains(&release))
         .unwrap_or_default();
-    // Before Revit 2024 every layer of a wall is drawn to where the wall ends: which one goes
-    // on at a corner isn't read there. So there's no corner to lose, and such a wall stands
-    // where its mesh does, or is that mesh, as one of a single layer is (RE-593).
-    let layers_end_together = crate::partition_element_records_2023::is_32bit_release(release);
+    // Before Revit 2024 a wall is drawn from its record's box, or from its line where it runs
+    // at an angle, and its layers all end where it does unless their corner is known. So there's
+    // no corner to lose, and such a wall stands where its mesh does, or is that mesh, as one of
+    // a single layer is (RE-593).
+    let drawn_from_box = crate::partition_element_records_2023::is_32bit_release(release);
     // RE-554: the one-layer walls that hold curtain walls alone and lack the opening of
     // one of them, and those that only doors and windows of other walls cut (RE-572).
     // Their mesh has every cut, so where it becomes the wall's body the openings written
@@ -1296,7 +1297,9 @@ fn attach_impl(
                     wall_quantities.push((*index, found, layers));
                 }
                 let layered = layers.is_some_and(|count| count > 1);
-                let as_one_layer = (one_layer || (layered && layers_end_together))
+                let layers_end_together =
+                    layered && drawn_from_box && mesh_wall_ends::ends_flat(model, *index);
+                let as_one_layer = (one_layer || layers_end_together)
                     .then(|| {
                         let openings = (!from_mesh).then_some(&openings);
                         mesh_wall_ends::read(model, *index, primitives, openings, through_left_out)

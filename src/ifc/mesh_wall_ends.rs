@@ -7,9 +7,10 @@
 //! the export cuts each layer at its own place at a corner (RE-71), where the
 //! mesh ends flat, so such a wall is made of its layers and takes only the cuts
 //! of its mesh ([`super::mesh_wall_layers`]), or the mesh itself where it has no
-//! corner to lose ([`shows_a_cut`]). On Revit 2015 to 2023 nothing read says which
-//! layer goes on at a corner, so there every wall is read as one of a single layer
-//! is, and divided into its layers afterwards (RE-593).
+//! corner to lose ([`shows_a_cut`]). On Revit 2015 to 2023 the layers of most walls
+//! are drawn to end together, since which one goes on at a corner isn't known there.
+//! Such a wall is read as one of a single layer is, and divided into its layers
+//! afterwards (RE-593).
 //!
 //! So where the mesh of such a wall is one closed piece, between the two
 //! faces of the wall's own box ([`read`]):
@@ -49,7 +50,9 @@ use super::export_content::{
     WALL_END_SOURCE_PROPERTY, WALL_LAYER_JOIN_BODY_SOURCE, WALL_LAYER_JOIN_HEIGHT_SOURCE_PROPERTY,
     WALL_TAPERED_BODY_SOURCE,
 };
-use super::mesh_wall_quantities::{ClosedPiece, Triangle, closed_pieces, oriented};
+use super::mesh_wall_quantities::{
+    ClosedPiece, Triangle, closed_pieces, oriented, with_shared_corners,
+};
 use super::opening_voids::OpeningCutter;
 use super::saved_meshes::{
     BODY_ENDS_SOURCE_PROPERTY, BUILT_WALL_PROPERTIES, SAVED_MESH_BODY_SOURCE,
@@ -348,6 +351,7 @@ pub(super) fn read(
             triangles.push((wall.local(a), wall.local(b), wall.local(c)));
         }
     }
+    let triangles = with_shared_corners(triangles);
     let (right, left) = span(corners(&triangles).map(|p| p[1]));
     if !same(right, -wall.half_width) || !same(left, wall.half_width) {
         return None;
@@ -393,6 +397,11 @@ pub(super) fn read(
     }
 }
 
+/// Whether every layer of the wall at `index` is drawn to end where the wall does.
+pub(super) fn ends_flat(model: &IfcModel, index: usize) -> bool {
+    WallBox::of(model, index).is_some_and(|wall| wall.flat_ends)
+}
+
 /// Whether the saved mesh `primitives` of the wall of several layers at `index` is its body
 /// (RE-586): a cut takes something off the wall, and there's no corner to lose.
 ///
@@ -419,6 +428,7 @@ pub(super) fn shows_a_cut(
             triangles.push((wall.local(a), wall.local(b), wall.local(c)));
         }
     }
+    let triangles = with_shared_corners(triangles);
     let whole_faces = [-wall.half_width, wall.half_width].iter().all(|&side| {
         let (start, end) = span(
             corners(&triangles)

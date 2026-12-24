@@ -23,7 +23,7 @@ use super::entities::{BrepTriangle, IfcEntity, ProfileDef, Property, PropertyVal
 use super::mesh_wall_ends::{
     WallBox, cut_left_out, drawn_triangles, same_volume, volume_of, wall_volume,
 };
-use super::mesh_wall_quantities::{Triangle, oriented};
+use super::mesh_wall_quantities::{Triangle, oriented, with_shared_corners};
 use super::opening_voids::OpeningCutter;
 use super::saved_meshes::SAVED_MESH_BODY_SOURCE;
 use super::wall_columns::{WALL_CUT_SOURCE_PROPERTY, wall_prisms};
@@ -783,6 +783,7 @@ pub(super) fn read(
             triangles.push((wall.local(a), wall.local(b), wall.local(c)));
         }
     }
+    let triangles = with_shared_corners(triangles);
     let of_items = |axis: usize| -> Vec<f64> {
         let points = items.iter().flat_map(|item| &item.plan);
         levels(points.map(|p| p[axis]).collect(), SAME_FEET)
@@ -894,6 +895,7 @@ pub(super) fn layers_of_mesh(
         .iter()
         .map(|&BrepTriangle(a, b, c)| Some((local(a)?, local(b)?, local(c)?)))
         .collect::<Option<_>>()?;
+    let triangles = with_shared_corners(triangles);
     let of_mesh = levels(
         triangles
             .iter()
