@@ -432,9 +432,19 @@ pub struct WallLine {
     pub line_feet: [[f64; 2]; 2],
     /// Its middle, where it's an arc.
     pub middle_feet: Option<[f64; 2]>,
-    /// From where to where along the line the shape goes that Revit saved for the wall, feet from
-    /// its start. `None` where there's no such shape, or it isn't read whole.
-    pub reach_feet: Option<[f64; 2]>,
+    /// How far the wall goes, by the shape that Revit saved for it. `None` where there's no such
+    /// shape or it doesn't say.
+    pub reach: Option<WallReach>,
+}
+
+/// From where to where a wall goes along its [`WallLine`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct WallReach {
+    /// Feet from the line's start, below zero before it.
+    pub along_feet: [f64; 2],
+    /// The height of its lowest point, model feet.
+    pub foot_feet: f64,
 }
 
 /// One line of an [`IfcEntity::Grid`], written as an `IfcGridAxis`.

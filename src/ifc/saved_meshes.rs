@@ -60,6 +60,7 @@ use super::IfcModel;
 use super::body_geometry::{extrusion_rings, signed_area};
 use super::entities::{
     BrepTriangle, IfcEntity, ProfileDef, Property, PropertySet, PropertyValue, SolidShape,
+    WallReach,
 };
 use super::export_content::{
     BEAM_AXIS_BODY_SOURCE, BEAM_BOX_BODY_SOURCE, INSTANCE_ORIENTED_BODY_SOURCE,
@@ -1161,7 +1162,7 @@ fn attach_impl(
     let wall_columns = rf.wall_columns().unwrap_or_default();
     // RE-606: each wall's location line, and how far along it its mesh goes.
     let wall_courses = wall_axes::courses(model);
-    let mut wall_reaches: BTreeMap<usize, [f64; 2]> = BTreeMap::new();
+    let mut wall_reaches: BTreeMap<usize, WallReach> = BTreeMap::new();
     // RE-593: where each wall stands, to see which of a wall's ends stop at another one.
     let wall_places = super::wall_columns::wall_places(model);
     // RE-584: every opening written in a wall, to see that its mesh has them already.

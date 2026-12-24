@@ -3,22 +3,22 @@
 //!
 //! It's the wall's location line, straight or an arc, cut back or gone on with where the wall
 //! joins others. How far it goes, the shape that Revit saved for the wall says: that has no layers
-//! and ends flat at a corner, right where the line ends. In Revit's own exports that's so at both
-//! ends of every wall whose shape is read whole, also where the wall is written layer by layer and
-//! some of its layers go on past the line. The line lies as high as the foot of the body.
+//! and ends flat at a corner, right where the line ends. In Revit's own exports that's so also
+//! where the wall is written layer by layer and some of its layers go on past the line. The line
+//! lies as high as the shape's foot.
 //!
-//! A wall without such a shape has no `Axis`.
+//! A wall has no `Axis` where there's no such shape, or where [`Course::reach`] can't tell.
 
 use super::IfcModel;
 use super::body_geometry::{Placement, body_mesh, element_body};
-use super::entities::{IfcEntity, WallLine};
+use super::entities::{IfcEntity, WallLine, WallReach};
 use crate::native_saved_mesh::Primitive;
 use crate::partition_schema_mvp as mvp;
 use crate::walker::InstanceField;
 use std::collections::{BTreeMap, HashMap};
 
-/// How far apart, feet, a corner of the saved shape, which is in single precision, and one of the
-/// drawn body may lie and be one.
+/// How far apart, feet, two corners may lie and be one. Those of the saved shape are in single
+/// precision.
 const SAME_CORNER_FEET: f64 = 2e-4;
 
 /// The location line of the wall that's entity `element`, from its decoded fields.
@@ -37,7 +37,7 @@ pub(super) fn line(element: usize, fields: &[(String, InstanceField)]) -> Option
         element,
         line_feet,
         middle_feet,
-        reach_feet: None,
+        reach: None,
     })
 }
 
@@ -104,6 +104,18 @@ impl Course {
         }
     }
 
+    /// How far `p` lies to one side of the line.
+    fn across(&self, p: [f64; 2]) -> f64 {
+        match *self {
+            Course::Straight { start, along } => {
+                (p[1] - start[1]) * along[0] - (p[0] - start[0]) * along[1]
+            }
+            Course::Arc { centre, radius, .. } => {
+                (p[0] - centre[0]).hypot(p[1] - centre[1]) - radius.abs()
+            }
+        }
+    }
+
     fn at(&self, distance: f64) -> [f64; 2] {
         match *self {
             Course::Straight { start, along } => [0, 1].map(|k| start[k] + along[k] * distance),
@@ -122,17 +134,72 @@ impl Course {
         }
     }
 
-    /// From where to where along the line `shape` goes, feet from its start.
-    pub(super) fn reach(&self, shape: &[Primitive]) -> Option<[f64; 2]> {
-        let [low, high] = shape
+    /// What the `shape` that Revit saved for the wall says of its `Axis`. None where that isn't
+    /// clear:
+    ///
+    /// - The shape's parts leave a gap along the line. The `Axis` goes along one of them alone.
+    /// - An end of it is a point between its two sides, at a corner with a wall that stands at an
+    ///   angle. The `Axis` stops short of that point.
+    pub(super) fn reach(&self, shape: &[Primitive]) -> Option<WallReach> {
+        let corners: Vec<[f64; 3]> = shape
             .iter()
             .flat_map(|face| &face.vertices)
-            .map(|p| self.along([p[0], p[1]]))
-            .fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], at| {
-                [low.min(at), high.max(at)]
-            });
-        ((high - low).is_finite() && high - low > SAME_CORNER_FEET).then_some([low, high])
+            .map(|p| [self.along([p[0], p[1]]), self.across([p[0], p[1]]), p[2]])
+            .collect();
+        let along_feet = range(corners.iter().map(|corner| corner[0]))?;
+        let sides = range(corners.iter().map(|corner| corner[1]))?;
+        let [foot_feet, _] = range(corners.iter().map(|corner| corner[2]))?;
+        let pointed = along_feet.iter().any(|end| {
+            let last = corners
+                .iter()
+                .filter(|corner| (corner[0] - end).abs() <= SAME_CORNER_FEET)
+                .map(|corner| corner[1]);
+            range(last).is_some_and(|[left, right]| {
+                right - left <= SAME_CORNER_FEET
+                    && left - sides[0] > SAME_CORNER_FEET
+                    && sides[1] - right > SAME_CORNER_FEET
+            })
+        });
+        let mut spans: Vec<[f64; 2]> = shape
+            .iter()
+            .flat_map(|face| {
+                face.triangles.iter().filter_map(|triangle| {
+                    let corners = triangle
+                        .iter()
+                        .filter_map(|&corner| face.vertices.get(corner as usize));
+                    range(corners.map(|p| self.along([p[0], p[1]])))
+                })
+            })
+            .collect();
+        spans.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let mut covered = along_feet[0];
+        let has_gap = spans.iter().any(|[from, to]| {
+            let gap = from - covered > SAME_CORNER_FEET;
+            covered = covered.max(*to);
+            gap
+        });
+        let clear = along_feet[1] - along_feet[0] > SAME_CORNER_FEET && !pointed && !has_gap;
+        clear.then_some(WallReach {
+            along_feet,
+            foot_feet,
+        })
     }
+}
+
+/// The least and the greatest of `values`.
+fn range(values: impl Iterator<Item = f64>) -> Option<[f64; 2]> {
+    let [low, high] = values.fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], value| {
+        [low.min(value), high.max(value)]
+    });
+    (high - low).is_finite().then_some([low, high])
+}
+
+/// The one of `corners` that `at`, read in single precision, stands for, or `at` itself.
+fn exact(at: f64, corners: impl Iterator<Item = f64>) -> f64 {
+    corners
+        .min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs()))
+        .filter(|nearest| (nearest - at).abs() <= SAME_CORNER_FEET)
+        .unwrap_or(at)
 }
 
 fn all(model: &IfcModel) -> impl Iterator<Item = &WallLine> {
@@ -153,13 +220,13 @@ pub(super) fn courses(model: &IfcModel) -> HashMap<usize, Course> {
         .collect()
 }
 
-/// Give the walls' lines how far their saved shapes go along them ([`Course::reach`]), by the
-/// wall's index.
-pub(super) fn set_reaches(model: &mut IfcModel, reaches: &BTreeMap<usize, [f64; 2]>) {
+/// Give the walls' lines what their saved shapes say of them ([`Course::reach`]), by the wall's
+/// index.
+pub(super) fn set_reaches(model: &mut IfcModel, reaches: &BTreeMap<usize, WallReach>) {
     for entity in &mut model.entities {
         if let IfcEntity::WallAxes { lines } = entity {
             for line in lines {
-                line.reach_feet = reaches.get(&line.element).copied();
+                line.reach = reaches.get(&line.element).copied();
             }
         }
     }
@@ -187,7 +254,7 @@ fn points(model: &IfcModel, line: &WallLine) -> Option<Vec<[f64; 3]>> {
     if !ifc_type.eq_ignore_ascii_case("IFCWALL") {
         return None;
     }
-    let reach = line.reach_feet?;
+    let reach = line.reach?;
     let body = body_mesh(element_body(entity, &model.representation_maps)?)?;
     let placement = Placement::new(*location_feet, *rotation_radians);
     let local = |[x, y]: [f64; 2]| {
@@ -196,25 +263,14 @@ fn points(model: &IfcModel, line: &WallLine) -> Option<Vec<[f64; 3]>> {
     };
     let ends = line.line_feet.map(local);
     let course = Course::of(ends, line.middle_feet.map(local))?;
-    let corners: Vec<f64> = body
-        .vertices
-        .iter()
-        .map(|p| course.along([p[0], p[1]]))
-        .chain([0.0, course.along(ends[1])])
-        .collect();
-    let foot = body
-        .vertices
-        .iter()
-        .map(|p| p[2])
-        .fold(f64::INFINITY, f64::min);
-    let [from, to] = reach.map(|at| {
-        corners
-            .iter()
-            .copied()
-            .min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs()))
-            .filter(|corner| (corner - at).abs() <= SAME_CORNER_FEET)
-            .unwrap_or(at)
+    let [from, to] = reach.along_feet.map(|at| {
+        let drawn = body.vertices.iter().map(|p| course.along([p[0], p[1]]));
+        exact(at, drawn.chain([0.0, course.along(ends[1])]))
     });
+    let foot = exact(
+        reach.foot_feet - placement.origin[2],
+        body.vertices.iter().map(|p| p[2]),
+    );
     let middle = line.middle_feet.map(|_| (from + to) / 2.0);
     let points: Vec<[f64; 3]> = [Some(from), middle, Some(to)]
         .into_iter()
