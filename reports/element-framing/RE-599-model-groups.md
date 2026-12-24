@@ -51,14 +51,14 @@ On the six projects, against Revit's exports:
 
 The one more is an element of Snowdon Towers that Revit's export doesn't have. The 32 openings that are missing are the holes for sinks in Snowdon's counter tops, which rvt-rs doesn't write yet. Two others, on the office, are in walls where Revit's export has none.
 
-Two older exports weren't used for the rules:
+One project wasn't used for the rules. BIM Whale's `AdvancedProject` was exported by Revit 2021 and is held out, so only counts were read. All 153 of its groups are here with the same name, type, elements and groups. 152 have the same openings, and one lacks 7.
 
-- **`rac_advanced` by Revit 2021,** the IFC2X3 export in the three.js repository, has the 82 groups that rvt-rs reads from Autodesk's saves of 2019, 2023 and 2027: the same GlobalId, type, name and groups, and all 100 elements. 38 of the groups have one more element here, which that export doesn't have at all.
-- **BIM Whale's `AdvancedProject` by Revit 2021** is held out, so only counts were read. All 153 of its groups are here with the same name, type, elements and groups. 152 have the same openings, and one lacks 7.
+Two of the six projects have an older export as well, both in Spanish, so a group's name begins with `Grupo de modelo` there:
 
-Revit's own 2018 export of Vitoria has the same 19 groups as Revit 2024's.
+- **`rac_advanced` by Revit 2021,** the IFC2X3 export in the three.js repository, has the 82 groups that rvt-rs reads from Autodesk's saves of 2019, 2023 and 2027: the same GlobalId, type and groups, and all 100 elements. The rest of the name is the same, too. 38 of the groups have one more element here, which that export doesn't have at all.
+- **Vitoria by Revit 2018** has the same 19 groups as Revit 2024's, with the same elements. After `Grupo de modelo`, 18 of the names are the same. The other's group has members taken out, which that export says in Spanish.
 
-In the full Measure (run [51540740234](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51540740234)) ten of the BIM4LCA models have groups. All 53 are Revit's, with the same name, type and elements.
+In the full Measure (run [51540740234](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51540740234)) ten of the BIM4LCA models have groups. All 53 are Revit's, with the same name, type and elements. On each of the two timber offices, two groups hold one opening fewer here (86 against 88).
 
 RE-553 said that 21 columns and pipes of Vitoria are on another storey in Revit's export because they're in model groups. None of them is in one. They're the 21 parts of three assemblies, which Revit writes as `IfcElementAssembly` (#1444), and 19 of them are on another storey: 12 of 14 columns, and 7 pipes and fittings.
 
