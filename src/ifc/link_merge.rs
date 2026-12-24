@@ -1,91 +1,116 @@
-//! Opt-in merge of Revit-linked models into a host IFC export (#2290).
+//! A project's linked Revit files in its IFC, on request (#2290).
 //!
-//! A host project saved with Revit links is exported on its own by default.
-//! [`export_linked_step`] also exports each linked RVT and merges its STEP
-//! records into the host file, placing each link by the host instance's
-//! `m_Trf`. Every linked file keeps its own building, storeys and spatial
-//! containment. Each linked site is aggregated by the host project, and each
-//! linked building's placement is reparented under the host building by its
-//! link transform. The linked storeys and their containment are not rewritten.
+//! An export holds the project's own model alone unless asked otherwise.
+//! [`export_linked_step`] exports each linked file, too, and puts its records
+//! in the project's IFC as Revit's export does with linked files "In same
+//! project" (RE-607):
 //!
-//! GlobalIds already in the merged file are remapped by the deterministic
-//! rule the issue's owner gave:
-//! `hashed_global_id("<link instance GlobalId>:<element's own GlobalId>")`.
-//! Collisions with the host and with earlier link instances both take that
-//! rule. No Revit export of a merged single file is available here, so this
-//! is not a claim about the bytes Revit writes for such a file.
+//! - Each link is a site of its own in the one IfcProject, with its building
+//!   and storeys. The site is where the link's `m_Trf` puts it.
+//! - Each object of a link has a new GlobalId, made from the link's and its
+//!   own, so a file that's linked twice is there twice.
+//! - The links use the project's representation contexts, its owner history
+//!   and what that names. The project declares every unit they need.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use crate::reader::OpenLimits;
 use crate::research::native_linked_models::{LinkedModel, linked_models};
-use crate::research::revit_global_ids::{expand_ifc_guid, hashed_global_id, revit_global_ids};
+use crate::research::revit_global_ids::{
+    expand_ifc_guid, hashed_global_id, revit_global_ids, sub_element_global_id,
+};
 use crate::walker::WalkerLimits;
-use crate::{Error, Result};
+use crate::{ElementId, Error, Result};
 
-use super::IfcModel;
 use super::export_pipeline::{ExportOptions, run_export_with_limits};
+use super::standard_property_sets::is_a;
 use super::step_writer::{StepOptions, write_step_to, write_step_to_with_space_materials};
+use super::{INSTANCE_AS_TYPE, IfcModel};
 
 const STEP_TAIL: &str = "ENDSEC;\nEND-ISO-10303-21;\n";
 
-/// One linked model to merge: its placement in the host and its own STEP text.
+const FEET_TO_METRES: f64 = 0.3048;
+
+/// The records that say who made a file, and with what. IFC4 allows an
+/// IfcApplication once (its rules UR1 and UR2), and Revit's merged export has
+/// the others once, too.
+const MAKERS: [&str; 4] = [
+    "IFCPERSON",
+    "IFCORGANIZATION",
+    "IFCPERSONANDORGANIZATION",
+    "IFCAPPLICATION",
+];
+
+/// One linked model to merge: where the project puts it, and its own IFC.
 #[derive(Debug, Clone, Copy)]
 pub struct StepLink<'a> {
-    /// The host link instance's 22-character IFC GlobalId. It keys the
-    /// deterministic GlobalId remapping.
+    /// The GlobalId of the link's instance in the project.
     pub instance_global_id: &'a str,
-    /// The three rows of the host instance's `m_Trf.m_3x3`.
+    /// The three rows of the instance's `m_Trf.m_3x3`.
     pub basis: [[f64; 3]; 3],
-    /// The host instance's `m_Trf.m_or`, in feet.
+    /// The instance's `m_Trf.m_or`, in feet.
     pub origin_feet: [f64; 3],
     /// The linked model's own IFC export.
     pub step: &'a str,
 }
 
-/// A host STEP with all its linked models merged in.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MergedStep {
-    /// The merged ISO 10303-21 text.
-    pub step: String,
-    /// How many GlobalIds each link needed remapping, in [`StepLink`] order.
-    pub renamed_global_ids: Vec<usize>,
-}
-
-/// Limits used to read and export every linked file.
+/// Where the linked files are, and how they're read.
 #[derive(Debug, Clone, Copy)]
-pub struct LinkedLimits {
-    /// Limits for the linked files' exporter walker.
+#[non_exhaustive]
+pub struct LinkOptions<'a> {
+    /// The folder that holds the linked files.
+    pub folder: &'a Path,
+    /// Whether to go on without a linked file that isn't there.
+    pub leave_out_missing: bool,
+    /// Limits for the exporter's walker.
     pub walker: WalkerLimits,
-    /// Limits for opening the linked RVT files.
+    /// Limits for opening the files.
     pub open: OpenLimits,
+    /// Whether to write the files' notes without the names in them.
+    pub anonymize: bool,
 }
 
-/// One link instance written to the merged STEP.
+impl<'a> LinkOptions<'a> {
+    /// The linked files in `folder`. Each has to be there, and is read with the
+    /// default limits.
+    pub fn new(folder: &'a Path) -> Self {
+        Self {
+            folder,
+            leave_out_missing: false,
+            walker: WalkerLimits::default(),
+            open: OpenLimits::default(),
+            anonymize: false,
+        }
+    }
+}
+
+/// One link in the merged export.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LinkedFile {
-    /// The host `RvtLinkInstance` ElementId.
-    pub instance_id: u64,
-    /// The host link instance's GlobalId.
+    /// The link's instance in the project.
+    pub instance: ElementId,
+    /// The instance's GlobalId.
     pub instance_global_id: String,
-    /// The linked RVT read for this instance.
+    /// The linked file.
     pub path: PathBuf,
-    /// How many of its GlobalIds differed from every id already in the file.
-    pub renamed_global_ids: usize,
 }
 
-/// The merged export, its link instances, and anything its files left out.
+/// The merged export, its links, and anything that was left out.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct LinkedExport {
     /// The merged ISO 10303-21 text.
     pub step: String,
-    /// One record per link instance, in the order they were merged.
+    /// The links that are in it, by the ElementId of their instance.
     pub links: Vec<LinkedFile>,
-    /// Notes, work-budget warnings and unread streams from the linked files.
+    /// What the linked files' exports say of themselves, and the linked files
+    /// that aren't there.
     pub warnings: Vec<String>,
-    /// Linked files whose export was partial. The caller decides whether to
-    /// write it, as for the host.
+    /// Linked files that a limit kept from being read whole. The caller
+    /// decides whether to write the export, as for the project's own file.
     pub partial: Vec<PathBuf>,
 }
 
@@ -102,247 +127,440 @@ struct StepFile {
 }
 
 impl StepFile {
-    fn entity(&self, id: u32) -> Option<&Entity> {
-        self.entities.iter().find(|entity| entity.id == id)
+    fn entity(&self, id: u32, label: &str) -> Result<&Entity> {
+        self.entities
+            .iter()
+            .find(|entity| entity.id == id)
+            .ok_or_else(|| invalid(format!("{label}: entity #{id} is missing")))
+    }
+
+    fn arguments(&self, id: u32, label: &str) -> Result<Vec<String>> {
+        Ok(arguments(&self.entity(id, label)?.body)?.1)
+    }
+
+    /// The first entity id above every one there is.
+    fn next_free(&self) -> Result<u32> {
+        self.entities
+            .iter()
+            .map(|entity| entity.id)
+            .max()
+            .unwrap_or(0)
+            .checked_add(1)
+            .ok_or_else(|| invalid("entity ids overflow"))
     }
 }
 
-/// Merge linked STEP files into `host_step`.
+/// The records that a file's one IfcProject ties together.
+struct Project {
+    id: u32,
+    owner_history: Option<u32>,
+    site_placement: u32,
+    contexts: Vec<u32>,
+    units: Option<u32>,
+}
+
+impl Project {
+    fn of(file: &StepFile, label: &str) -> Result<Self> {
+        let id = unique_entity(&file.entities, "IFCPROJECT", label)?;
+        let site = unique_entity(&file.entities, "IFCSITE", label)?;
+        let args = file.arguments(id, label)?;
+        let given = |index: usize| args.get(index).filter(|arg| arg.trim() != "$");
+        Ok(Self {
+            id,
+            owner_history: given(1).map(|arg| reference(arg)).transpose()?,
+            site_placement: file
+                .arguments(site, label)?
+                .get(5)
+                .ok_or_else(|| invalid(format!("{label}: IFCSITE has no ObjectPlacement")))
+                .and_then(|arg| reference(arg))?,
+            contexts: match given(7) {
+                Some(list) => tuple_references(list, label)?,
+                None => Vec::new(),
+            },
+            units: given(8).map(|arg| reference(arg)).transpose()?,
+        })
+    }
+}
+
+/// Merge linked files into `host_step`.
 ///
 /// `host_step` and every link's `step` are IFC4 STEP text as written by
 /// [`super::write_step`]. With no links the host is returned byte for byte.
-/// The host project aggregates each linked site; each linked building is
-/// placed under the host building by its link's rigid rotation and origin.
 ///
 /// # Errors
 ///
 /// Returns [`Error::InvalidInput`] when a file is not one-project IFC text,
-/// a placement is not a finite proper rotation, an instance GlobalId is not
-/// an IFC GlobalId, or a remapped GlobalId already exists.
-pub fn merge_step(host_step: &str, links: &[StepLink<'_>]) -> Result<MergedStep> {
+/// a link is mirrored or its placement holds no finite rotation, an instance's
+/// GlobalId is not an IFC GlobalId, or two objects come out with one GlobalId.
+pub fn merge_step(host_step: &str, links: &[StepLink<'_>]) -> Result<String> {
     if links.is_empty() {
-        return Ok(MergedStep {
-            step: host_step.to_owned(),
-            renamed_global_ids: Vec::new(),
-        });
+        return Ok(host_step.to_owned());
     }
-    for (index, link) in links.iter().enumerate() {
-        if expand_ifc_guid(link.instance_global_id).is_none() {
-            return Err(invalid(format!(
-                "linked model {index}: instance GlobalId {:?} is not a 22-character IFC GlobalId",
-                link.instance_global_id
-            )));
-        }
+    let mut merged = parse_step(host_step, "host")?;
+    let project = Project::of(&merged, "host")?;
+    let site = Frame::of_placement(&merged, project.site_placement, "host")?;
+    let mut contexts = BTreeMap::new();
+    for (name, id) in contexts_of(&merged, &project, "host")? {
+        contexts.entry(name).or_insert(id);
     }
-
-    let host = parse_step(host_step, "host")?;
-    let host_project = unique_entity(&host.entities, "IFCPROJECT", "host")?;
-    let host_building = unique_entity(&host.entities, "IFCBUILDING", "host")?;
-    let _host_site = unique_entity(&host.entities, "IFCSITE", "host")?;
-    let host_relation = unique_root_relation(&host.entities, host_project, "host")?;
-    let host_building_placement = placement_of(&host, host_building, "host")?;
-
-    let mut next_free = host
+    let mut units = units_of(&merged, &project, "host")?;
+    let mut makers: HashMap<String, u32> = merged
         .entities
         .iter()
-        .map(|entity| entity.id)
-        .max()
-        .unwrap_or(0)
-        .checked_add(1)
-        .ok_or_else(|| invalid("host: entity ids overflow"))?;
-    let mut seen = HashSet::new();
-    let host_entity_ids = host_ids(&host);
-    for entity in &host.entities {
-        if let Some(guid) = global_id(&entity.body)? {
-            if !seen.insert(guid.clone()) {
-                return Err(invalid(format!(
-                    "host: duplicate GlobalId {guid} on entity #{}",
-                    entity.id
-                )));
-            }
+        .filter(|entity| MAKERS.contains(&kind_of(&entity.body)))
+        .map(|entity| (entity.body.clone(), entity.id))
+        .collect();
+    let mut global_ids = HashSet::new();
+    for entity in &merged.entities {
+        if let Some((_, id)) = global_id(&entity.body)? {
+            claim(&mut global_ids, id, "host")?;
         }
-        check_references(&entity.body, &host_entity_ids)?;
     }
-
-    let host_related_arg = host
-        .entity(host_relation)
-        .ok_or_else(|| invalid("host: root IFCRELAGGREGATES disappeared"))?
-        .body
-        .clone();
-    let (_, host_related_args) = arguments(&host_related_arg)?;
-    let related = host_related_args
-        .get(5)
-        .ok_or_else(|| invalid("host root IFCRELAGGREGATES has no RelatedObjects"))?;
-    let mut host_related = tuple_references(related, "host root IFCRELAGGREGATES")?;
-    let mut appended = Vec::new();
-    let mut renamed_global_ids = Vec::with_capacity(links.len());
+    let mut keys = HashSet::new();
 
     for (index, link) in links.iter().enumerate() {
         let label = format!("linked model {index}");
+        let key = link_key(link.instance_global_id, &mut keys, &label)?;
+        let placement = site.then(&Frame::of_link(link, &label)?);
         let linked = parse_step(link.step, &label)?;
-        let project = unique_entity(&linked.entities, "IFCPROJECT", &label)?;
-        let building = unique_entity(&linked.entities, "IFCBUILDING", &label)?;
-        let site = unique_entity(&linked.entities, "IFCSITE", &label)?;
-        let _site_relation = unique_root_relation(&linked.entities, project, &label)?;
-        let building_placement = placement_of(&linked, building, &label)?;
-        let axes = placement_axes(link, &label)?;
-
-        let max_linked = linked
-            .entities
-            .iter()
-            .map(|entity| entity.id)
-            .max()
-            .unwrap_or(0);
-        let offset = next_free;
-        let point = offset
-            .checked_add(max_linked)
-            .and_then(|id| id.checked_add(1))
-            .ok_or_else(|| invalid(format!("{label}: entity ids overflow")))?;
-        let z_dir = point
-            .checked_add(1)
-            .ok_or_else(|| invalid("entity ids overflow"))?;
-        let x_dir = point
-            .checked_add(2)
-            .ok_or_else(|| invalid("entity ids overflow"))?;
-        let axis = point
-            .checked_add(3)
-            .ok_or_else(|| invalid("entity ids overflow"))?;
-        next_free = point
-            .checked_add(4)
-            .ok_or_else(|| invalid("entity ids overflow"))?;
-
-        let new_id = |old: u32| -> Result<u32> {
-            if old == project {
-                Ok(host_project)
-            } else {
-                offset
-                    .checked_add(old)
-                    .ok_or_else(|| invalid(format!("{label}: entity ids overflow")))
-            }
+        let own = Project::of(&linked, &label)?;
+        let offset = merged.next_free()?;
+        let moved = |id: u32| {
+            offset
+                .checked_add(id)
+                .ok_or_else(|| invalid(format!("{label}: entity ids overflow")))
         };
-        let mut renamed = 0_usize;
+
+        // What the merged file has already, by its id in the linked one.
+        let mut there = HashMap::from([(own.id, project.id)]);
+        there.extend(own.owner_history.zip(project.owner_history));
         for entity in &linked.entities {
-            if entity.id == project {
+            if !MAKERS.contains(&kind_of(&entity.body)) {
                 continue;
             }
-            let (kind, args) = arguments(&entity.body)?;
-            if kind.eq_ignore_ascii_case("IFCRELAGGREGATES")
-                && args.get(4).and_then(|arg| reference(arg).ok()) == Some(project)
-            {
+            let body = rewrite_references(&entity.body, &|old| match there.get(&old) {
+                Some(same) => Ok(*same),
+                None => moved(old),
+            })?;
+            let own = moved(entity.id)?;
+            let id = *makers.entry(body).or_insert(own);
+            if id != own {
+                there.insert(entity.id, id);
+            }
+        }
+        let own_contexts = contexts_of(&linked, &own, &label)?;
+        for (name, id) in &own_contexts {
+            if let Some(same) = contexts.get(name) {
+                there.insert(*id, *same);
+            }
+        }
+        let new_id = |old: u32| match there.get(&old) {
+            Some(same) => Ok(*same),
+            None => moved(old),
+        };
+
+        let twice = hashed_twice(&linked)?;
+        let axis = moved(linked.next_free()?)?;
+        for entity in &linked.entities {
+            if there.contains_key(&entity.id) || own.units == Some(entity.id) {
                 continue;
             }
-            let id = new_id(entity.id)?;
             let mut body = rewrite_references(&entity.body, &new_id)?;
-            if entity.id == building_placement {
-                // The building's existing placement is also what its storeys
-                // and their contents point at. Change that placement in place
-                // so the whole building, and only that building, moves.
-                body = set_argument(&body, 0, &format!("#{host_building_placement}"))?;
-                body = set_argument(&body, 1, &format!("#{axis}"))?;
+            if entity.id == own.site_placement {
+                body = format!("IFCLOCALPLACEMENT($,#{axis})");
             }
-            if let Some(original) = global_id(&body)? {
-                if seen.contains(&original) {
-                    let key = format!("{}:{original}", link.instance_global_id);
-                    let candidate = hashed_global_id(&key);
-                    if seen.contains(&candidate) {
-                        return Err(invalid(format!(
-                            "{label}: remapped GlobalId {candidate} already exists"
-                        )));
-                    }
-                    body = set_argument(&body, 0, &format!("'{candidate}'"))?;
-                    seen.insert(candidate);
-                    renamed += 1;
-                } else {
-                    seen.insert(original);
-                }
+            if let Some((_, id)) = global_id(&body)? {
+                let id = linked_global_id(&key, &id, twice.contains(&entity.id));
+                body = set_argument(&body, 0, &format!("'{id}'"))?;
+                claim(&mut global_ids, id, &label)?;
             }
-            appended.push(Entity { id, body });
+            merged.entities.push(Entity {
+                id: moved(entity.id)?,
+                body,
+            });
         }
+        merged.entities.extend(placement.entities(axis)?);
 
-        // The building's placement relative to the host building is m_Trf.
-        let origin = link.origin_feet.map(|value| value * 0.3048);
-        appended.push(Entity {
-            id: point,
-            body: format!(
-                "IFCCARTESIANPOINT(({},{},{}))",
-                real(origin[0]),
-                real(origin[1]),
-                real(origin[2])
-            ),
-        });
-        appended.push(Entity {
-            id: z_dir,
-            body: format!(
-                "IFCDIRECTION(({},{},{}))",
-                real(axes.z[0]),
-                real(axes.z[1]),
-                real(axes.z[2])
-            ),
-        });
-        appended.push(Entity {
-            id: x_dir,
-            body: format!(
-                "IFCDIRECTION(({},{},{}))",
-                real(axes.x[0]),
-                real(axes.x[1]),
-                real(axes.x[2])
-            ),
-        });
-        appended.push(Entity {
-            id: axis,
-            body: format!("IFCAXIS2PLACEMENT3D(#{point},#{z_dir},#{x_dir})"),
-        });
-        host_related.push(new_id(site)?);
-        renamed_global_ids.push(renamed);
-    }
-
-    let relation_body = set_argument(
-        &host.entity(host_relation).expect("relation exists").body,
-        5,
-        &format!(
-            "({})",
-            host_related
-                .iter()
-                .map(|id| format!("#{id}"))
-                .collect::<Vec<_>>()
-                .join(",")
-        ),
-    )?;
-    let mut merged = host.entities;
-    for entity in &mut merged {
-        if entity.id == host_relation {
-            entity.body = relation_body.clone();
+        for (name, id) in own_contexts {
+            let id = new_id(id)?;
+            contexts.entry(name).or_insert(id);
+        }
+        for (kind, unit) in units_of(&linked, &own, &label)? {
+            if let Entry::Vacant(missing) = units.entry(kind) {
+                missing.insert(moved(unit)?);
+            }
         }
     }
 
+    if let Some(assignment) = project.units {
+        let list: Vec<String> = units.values().map(|unit| format!("#{unit}")).collect();
+        for entity in &mut merged.entities {
+            if entity.id == assignment {
+                entity.body = format!("IFCUNITASSIGNMENT(({}))", list.join(","));
+            }
+        }
+    }
+
+    let ids: HashSet<u32> = merged.entities.iter().map(|entity| entity.id).collect();
+    if ids.len() != merged.entities.len() {
+        return Err(invalid("merged export has duplicate entity ids"));
+    }
     let mut output = String::new();
-    output.push_str(host.prefix.trim_end());
+    output.push_str(merged.prefix.trim_end());
     output.push('\n');
-    for entity in &merged {
-        push_entity(&mut output, entity);
-    }
-    for entity in &appended {
+    for entity in &merged.entities {
+        check_references(&entity.body, &ids)?;
         push_entity(&mut output, entity);
     }
     output.push_str(STEP_TAIL);
-    merged.extend(appended);
-
-    let merged_ids: HashSet<u32> = merged.iter().map(|entity| entity.id).collect();
-    if merged_ids.len() != merged.len() {
-        return Err(invalid("merged export has duplicate entity ids"));
-    }
-    for entity in &merged {
-        check_references(&entity.body, &merged_ids)?;
-    }
-
-    Ok(MergedStep {
-        step: output,
-        renamed_global_ids,
-    })
+    Ok(output)
 }
 
-fn host_ids(host: &StepFile) -> HashSet<u32> {
-    host.entities.iter().map(|entity| entity.id).collect()
+/// Record a GlobalId of the merged file, which has each once.
+fn claim(global_ids: &mut HashSet<String>, id: String, label: &str) -> Result<()> {
+    match global_ids.replace(id) {
+        Some(twice) => Err(invalid(format!("{label}: GlobalId {twice} is there twice"))),
+        None => Ok(()),
+    }
+}
+
+/// What the GlobalIds of a link are made from: that of its instance. Revit's
+/// export dialog adds a hyphen to one that's the same as an earlier link's but
+/// for the case of its letters (revit-ifc, `IFCCommandOverrideApplication`),
+/// as two links made one after the other can be.
+fn link_key(instance: &str, keys: &mut HashSet<String>, label: &str) -> Result<String> {
+    if expand_ifc_guid(instance).is_none() {
+        return Err(invalid(format!(
+            "{label}: instance GlobalId {instance:?} is not a 22-character IFC GlobalId"
+        )));
+    }
+    let mut key = instance.to_owned();
+    while !keys.insert(key.to_ascii_lowercase()) {
+        key.push('-');
+    }
+    Ok(key)
+}
+
+/// The objects of a linked file whose GlobalId goes through the link's twice in
+/// Revit's merged export: its elements, rooms, groups and types. The type of a
+/// single instance goes once, as it has an id that's made from the instance's,
+/// and so does a wall with a curtain grid.
+fn hashed_twice(file: &StepFile) -> Result<HashSet<u32>> {
+    let mut with_parts = HashSet::new();
+    for entity in &file.entities {
+        if kind_of(&entity.body) == "IFCRELAGGREGATES" {
+            let (_, args) = arguments(&entity.body)?;
+            with_parts.extend(args.get(4).map(|whole| reference(whole)).transpose()?);
+        }
+    }
+    let mut twice = HashSet::new();
+    let mut elements = HashSet::new();
+    let mut types = Vec::new();
+    for entity in &file.entities {
+        let Some((kind, id)) = global_id(&entity.body)? else {
+            continue;
+        };
+        let has_grid = kind == "IFCCURTAINWALL" && with_parts.contains(&entity.id);
+        if is_a(&kind, "IFCTYPEOBJECT") {
+            types.push((entity.id, id));
+        } else if !has_grid
+            && ["IFCELEMENT", "IFCSPACE", "IFCGROUP"]
+                .iter()
+                .any(|ancestor| is_a(&kind, ancestor))
+        {
+            twice.insert(entity.id);
+            elements.insert(id);
+        }
+    }
+    for (entity, id) in types {
+        let instance = sub_element_global_id(&id, INSTANCE_AS_TYPE);
+        if instance.is_none_or(|instance| !elements.contains(&instance)) {
+            twice.insert(entity);
+        }
+    }
+    Ok(twice)
+}
+
+/// The GlobalId that an object of a linked file has in the merged one (RE-607).
+///
+/// Revit hashes the link's (`key`) and the object's own with a colon between
+/// them, and for most objects does that again with the result
+/// ([`hashed_twice`]). An id that Revit makes from a text, such as an
+/// opening's, a port's or a door type's, comes out otherwise here.
+fn linked_global_id(key: &str, own: &str, twice: bool) -> String {
+    let id = hashed_global_id(&format!("{key}:{own}"));
+    if twice {
+        hashed_global_id(&format!("{key}:{id}"))
+    } else {
+        id
+    }
+}
+
+/// The contexts of a file's project and their subcontexts, each with what
+/// tells it from the others: its identifier, type and target view.
+fn contexts_of(file: &StepFile, project: &Project, label: &str) -> Result<Vec<([String; 3], u32)>> {
+    let mut contexts = Vec::new();
+    for entity in &file.entities {
+        let sub = kind_of(&entity.body) == "IFCGEOMETRICREPRESENTATIONSUBCONTEXT";
+        if !sub && !project.contexts.contains(&entity.id) {
+            continue;
+        }
+        let args = file.arguments(entity.id, label)?;
+        let text = |index: usize| args.get(index).map_or("$", |arg| arg.trim()).to_owned();
+        let view = if sub { text(8) } else { "$".to_owned() };
+        contexts.push(([text(0), text(1), view], entity.id));
+    }
+    Ok(contexts)
+}
+
+/// The units that a file's project declares, by their type. rvt-rs writes one
+/// unit for each type, always the same, and declares those that a file's values
+/// need. So a linked file with flow or power can need one that the host lacks.
+fn units_of(file: &StepFile, project: &Project, label: &str) -> Result<BTreeMap<String, u32>> {
+    let Some(assignment) = project.units else {
+        return Ok(BTreeMap::new());
+    };
+    let args = file.arguments(assignment, label)?;
+    let list = args
+        .first()
+        .ok_or_else(|| invalid(format!("{label}: IFCUNITASSIGNMENT has no Units")))?;
+    let mut units = BTreeMap::new();
+    for unit in tuple_references(list, label)? {
+        let kind = file
+            .arguments(unit, label)?
+            .get(1)
+            .map(|kind| kind.trim().to_owned())
+            .ok_or_else(|| invalid(format!("{label}: unit #{unit} has no UnitType")))?;
+        units.insert(kind, unit);
+    }
+    Ok(units)
+}
+
+/// A place in the project, metres: an origin and the directions x and z.
+#[derive(Debug, Clone, Copy)]
+struct Frame {
+    origin: [f64; 3],
+    x: [f64; 3],
+    z: [f64; 3],
+}
+
+impl Frame {
+    /// Where an IfcLocalPlacement that's relative to nothing puts things.
+    fn of_placement(file: &StepFile, placement: u32, label: &str) -> Result<Self> {
+        let args = file.arguments(placement, label)?;
+        let (Some("$"), Some(axis)) = (args.first().map(|arg| arg.trim()), args.get(1)) else {
+            return Err(invalid(format!(
+                "{label}: IFCSITE placement #{placement} is relative to another"
+            )));
+        };
+        let args = file.arguments(reference(axis)?, label)?;
+        let triple = |index: usize, otherwise: Option<[f64; 3]>| -> Result<[f64; 3]> {
+            match (args.get(index).map(|arg| arg.trim()), otherwise) {
+                (None | Some("$"), Some(otherwise)) => Ok(otherwise),
+                (Some(arg), _) if arg != "$" => {
+                    let id = reference(arg)?;
+                    let of = file.arguments(id, label)?;
+                    of.first()
+                        .and_then(|list| numbers(list))
+                        .ok_or_else(|| invalid(format!("{label}: #{id} isn't three numbers")))
+                }
+                _ => Err(invalid(format!("{label}: IFCSITE has no Location"))),
+            }
+        };
+        Ok(Self {
+            origin: triple(0, None)?,
+            z: triple(1, Some([0.0, 0.0, 1.0]))?,
+            x: triple(2, Some([1.0, 0.0, 0.0]))?,
+        })
+    }
+
+    /// Where a link's `m_Trf` puts it. Its columns are the directions of the
+    /// linked model's axes in the project.
+    fn of_link(link: &StepLink<'_>, label: &str) -> Result<Self> {
+        let [x, y, z] = std::array::from_fn(|k| link.basis.map(|row| row[k]));
+        let numbers = [x, y, z, link.origin_feet];
+        if !numbers.iter().flatten().all(|value| value.is_finite()) {
+            return Err(invalid(format!(
+                "{label}: placement contains a non-finite number"
+            )));
+        }
+        let near = |value: f64, wanted: f64| (value - wanted).abs() <= 1e-6;
+        let unit = [x, y, z].iter().all(|axis| near(dot(*axis, *axis), 1.0));
+        let square = [(x, y), (x, z), (y, z)]
+            .iter()
+            .all(|(a, b)| near(dot(*a, *b), 0.0));
+        if !(unit && square) {
+            return Err(invalid(format!("{label}: placement is not a rotation")));
+        }
+        if !near(dot(x, cross(y, z)), 1.0) {
+            return Err(invalid(format!(
+                "{label}: the link is mirrored, which isn't supported"
+            )));
+        }
+        Ok(Self {
+            origin: link.origin_feet.map(|value| value * FEET_TO_METRES),
+            x,
+            z,
+        })
+    }
+
+    /// `inner`, which is given in this frame, in the project.
+    fn then(&self, inner: &Self) -> Self {
+        let y = cross(self.z, self.x);
+        let turned = |v: [f64; 3]| {
+            std::array::from_fn(|k| self.x[k] * v[0] + y[k] * v[1] + self.z[k] * v[2])
+        };
+        let moved = turned(inner.origin);
+        Self {
+            origin: std::array::from_fn(|k| self.origin[k] + moved[k]),
+            x: turned(inner.x),
+            z: turned(inner.z),
+        }
+    }
+
+    /// The IfcAxis2Placement3D with the entity id `axis`, and what it needs
+    /// with the three after it.
+    fn entities(&self, axis: u32) -> Result<[Entity; 4]> {
+        let last = axis
+            .checked_add(3)
+            .ok_or_else(|| invalid("entity ids overflow"))?;
+        let triple = |v: [f64; 3]| v.map(real).join(",");
+        Ok([
+            (
+                axis,
+                format!("IFCAXIS2PLACEMENT3D(#{},#{},#{last})", axis + 1, axis + 2),
+            ),
+            (
+                axis + 1,
+                format!("IFCCARTESIANPOINT(({}))", triple(self.origin)),
+            ),
+            (axis + 2, format!("IFCDIRECTION(({}))", triple(self.z))),
+            (last, format!("IFCDIRECTION(({}))", triple(self.x))),
+        ]
+        .map(|(id, body)| Entity { id, body }))
+    }
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// The three numbers of a STEP list.
+fn numbers(list: &str) -> Option<[f64; 3]> {
+    let inner = list.trim().strip_prefix('(')?.strip_suffix(')')?;
+    let values: Option<Vec<f64>> = inner
+        .split(',')
+        .map(|value| value.trim().parse().ok())
+        .collect();
+    values?.try_into().ok()
 }
 
 fn push_entity(output: &mut String, entity: &Entity) {
@@ -356,11 +574,7 @@ fn push_entity(output: &mut String, entity: &Entity) {
 fn unique_entity(entities: &[Entity], wanted: &str, label: &str) -> Result<u32> {
     let found: Vec<u32> = entities
         .iter()
-        .filter(|entity| {
-            arguments(&entity.body)
-                .map(|(kind, _)| kind.eq_ignore_ascii_case(wanted))
-                .unwrap_or(false)
-        })
+        .filter(|entity| kind_of(&entity.body) == wanted)
         .map(|entity| entity.id)
         .collect();
     match found.as_slice() {
@@ -373,271 +587,159 @@ fn unique_entity(entities: &[Entity], wanted: &str, label: &str) -> Result<u32> 
     }
 }
 
-fn unique_root_relation(entities: &[Entity], project: u32, label: &str) -> Result<u32> {
-    let found: Vec<u32> = entities
-        .iter()
-        .filter_map(|entity| {
-            let (kind, args) = arguments(&entity.body).ok()?;
-            if kind.eq_ignore_ascii_case("IFCRELAGGREGATES")
-                && args.get(4).and_then(|arg| reference(arg).ok()) == Some(project)
-            {
-                Some(entity.id)
-            } else {
-                None
-            }
-        })
-        .collect();
-    match found.as_slice() {
-        [only] => Ok(*only),
-        [] => Err(invalid(format!(
-            "{label}: no IFCRELAGGREGATES from its IFCPROJECT"
-        ))),
-        _ => Err(invalid(format!(
-            "{label}: {} root IFCRELAGGREGATES records; expected one",
-            found.len()
-        ))),
-    }
-}
-
-fn placement_of(file: &StepFile, building: u32, label: &str) -> Result<u32> {
-    let entity = file
-        .entity(building)
-        .ok_or_else(|| invalid(format!("{label}: building #{building} missing")))?;
-    let (_, args) = arguments(&entity.body)?;
-    let placement = args
-        .get(5)
-        .ok_or_else(|| invalid(format!("{label}: IFCBUILDING has no ObjectPlacement")))
-        .and_then(|arg| reference(arg))?;
-    let placement_entity = file.entity(placement).ok_or_else(|| {
-        invalid(format!(
-            "{label}: IFCBUILDING placement #{placement} missing"
-        ))
-    })?;
-    let (kind, _) = arguments(&placement_entity.body)?;
-    if !kind.eq_ignore_ascii_case("IFCLOCALPLACEMENT") {
-        return Err(invalid(format!(
-            "{label}: IFCBUILDING placement #{placement} is {kind}, not IFCLOCALPLACEMENT"
-        )));
-    }
-    Ok(placement)
-}
-
-struct PlacementAxes {
-    x: [f64; 3],
-    z: [f64; 3],
-}
-
-fn placement_axes(link: &StepLink<'_>, label: &str) -> Result<PlacementAxes> {
-    let b = link.basis;
-    if !b.iter().flatten().all(|value| value.is_finite())
-        || !link.origin_feet.iter().all(|value| value.is_finite())
-    {
-        return Err(invalid(format!(
-            "{label}: placement contains a non-finite number"
-        )));
-    }
-    let col = |k: usize| -> [f64; 3] { [b[0][k], b[1][k], b[2][k]] };
-    let x = col(0);
-    let y = col(1);
-    let z = col(2);
-    let dot = |a: [f64; 3], c: [f64; 3]| a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
-    let norm = |v: [f64; 3]| dot(v, v).sqrt();
-    for (name, value) in [("x", x), ("y", y), ("z", z)] {
-        if (norm(value) - 1.0).abs() > 1e-6 {
-            return Err(invalid(format!(
-                "{label}: placement's {name} column is not a unit vector"
-            )));
-        }
-    }
-    for (a_name, a, c_name, c) in [("x", x, "y", y), ("x", x, "z", z), ("y", y, "z", z)] {
-        if dot(a, c).abs() > 1e-6 {
-            return Err(invalid(format!(
-                "{label}: placement's {a_name} and {c_name} columns are not orthogonal"
-            )));
-        }
-    }
-    let determinant = dot(
-        x,
-        [
-            y[1] * z[2] - y[2] * z[1],
-            y[2] * z[0] - y[0] * z[2],
-            y[0] * z[1] - y[1] * z[0],
-        ],
-    );
-    if (determinant - 1.0).abs() > 1e-6 {
-        return Err(invalid(format!(
-            "{label}: placement is not a proper rotation (determinant {determinant})"
-        )));
-    }
-    Ok(PlacementAxes {
-        x: x.map(|value| value / norm(x)),
-        z: z.map(|value| value / norm(z)),
-    })
-}
-
-/// Export each linked RVT a host references and merge them into its IFC.
+/// Export the project's linked files and merge them into its IFC.
 ///
-/// The folder `link_dir` is searched for the file name Revit saved in each
-/// link (the last component of its Windows path). Links keep the order
-/// the host's linked-model reader returns, by
-/// instance ElementId. When the host has no
-/// links this returns its IFC unchanged. Linked files are opened and exported
-/// with the next limits and the same [`ExportOptions`] as the host, then
-/// serialised with `step_options`.
+/// Each file is looked for in `links.folder` under the name Revit saved for
+/// it, the last part of its path, before any of them is exported. They're
+/// exported with the same [`ExportOptions`] as the project. Without links this
+/// returns the project's IFC unchanged. A link to another kind of file is left
+/// out, and the warnings name it.
 ///
 /// # Errors
 ///
-/// Returns [`Error::InvalidInput`] when a link's file is missing, its
-/// export does not pass the selected quality mode, or merging fails as in
-/// [`merge_step`]. Errors from opening or exporting a linked RVT are
-/// returned as they are from [`run_export_with_limits`].
+/// Returns [`Error::InvalidInput`] when a linked file isn't there and
+/// `links.leave_out_missing` isn't set, when its export does not pass the
+/// quality mode, or when merging fails as in [`merge_step`]. Errors from
+/// opening or exporting a linked file are returned as they are.
 pub fn export_linked_step(
     host: &mut crate::RevitFile,
     host_model: &IfcModel,
     options: &ExportOptions,
-    limits: LinkedLimits,
     step_options: &StepOptions,
-    link_dir: &Path,
-    anonymize: bool,
+    links: &LinkOptions<'_>,
 ) -> Result<LinkedExport> {
-    let host_step = step_text(host_model, options, step_options)?;
-    let models: Vec<LinkedModel> = linked_models(host)
+    let mut export = LinkedExport {
+        step: step_text(host_model, options, step_options)?,
+        links: Vec::new(),
+        warnings: Vec::new(),
+        partial: Vec::new(),
+    };
+    let models = linked_models(host)
         .map_err(|error| invalid(format!("could not read the host's linked models: {error}")))?;
-    if models.is_empty() {
-        return Ok(LinkedExport {
-            step: host_step,
-            links: Vec::new(),
-            warnings: Vec::new(),
-            partial: Vec::new(),
-        });
+    let mut found: Vec<(&LinkedModel, PathBuf)> = Vec::new();
+    for model in &models {
+        // The path is another machine's, with that machine's separators. Only its last part counts.
+        let name = model.path.rsplit(['/', '\\', ':']).next();
+        let name = name.unwrap_or_default().trim();
+        let is_revit = Path::new(name)
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("rvt"));
+        if !is_revit {
+            export.warnings.push(format!(
+                "the link {:?} is to {name:?}, which is not a Revit file, so the IFC lacks it",
+                model.name
+            ));
+        } else if let Some(path) = find_file(links.folder, name) {
+            found.push((model, path));
+        } else {
+            let missing = format!(
+                "the linked file {name:?} is not in {}",
+                links.folder.display()
+            );
+            if !links.leave_out_missing {
+                return Err(invalid(format!(
+                    "{missing}; --allow-partial writes the IFC without it"
+                )));
+            }
+            export
+                .warnings
+                .push(format!("{missing}, so the IFC lacks it"));
+        }
     }
-    let host_guids = revit_global_ids(host)
+    if found.is_empty() {
+        return Ok(export);
+    }
+    let global_ids = revit_global_ids(host)
         .map_err(|error| invalid(format!("could not read the host's GlobalIds: {error}")))?;
 
-    let mut unique: Vec<CachedStep> = Vec::new();
-    let mut by_path: HashMap<PathBuf, usize> = HashMap::new();
-    let mut placements: Vec<PlacedInstance> = Vec::new();
-    let mut warnings = Vec::new();
-    let mut partial = Vec::new();
-
-    for model in &models {
-        let instance = u32::try_from(model.instance_id)
-            .ok()
-            .and_then(|id| host_guids.get(&id))
-            .cloned()
-            .ok_or_else(|| {
-                invalid(format!(
-                    "linked model instance {} has no GlobalId in the host",
-                    model.instance_id
-                ))
-            })?;
-        if expand_ifc_guid(&instance).is_none() {
-            return Err(invalid(format!(
-                "linked model instance {} has an invalid GlobalId {instance:?}",
+    let mut steps: BTreeMap<PathBuf, String> = BTreeMap::new();
+    for (model, path) in &found {
+        let missing = || {
+            invalid(format!(
+                "linked model instance {} has no GlobalId in the host",
                 model.instance_id
-            )));
-        }
-        let path = resolve_link(link_dir, &model.path, &model.name)?;
-        let index = if let Some(&index) = by_path.get(&path) {
-            index
-        } else {
-            let mut linked_file = crate::RevitFile::open_with_limits(&path, limits.open)?;
-            let run = run_export_with_limits(&mut linked_file, options, limits.walker)?;
-            let label = path.display();
-            for note in &run.notes {
-                if anonymize {
-                    warnings.push(format!("linked model {label}: {}", note.anonymized()));
-                } else {
-                    warnings.push(format!("linked model {label}: {note}"));
-                }
-            }
-            if let Some(stops) = run.diagnostics.work_budget_stops() {
-                warnings.push(format!(
-                    "linked model {label}: warning: {} reader(s) stopped at a work budget:",
-                    stops.len()
-                ));
-                warnings.extend(
-                    crate::cli::work_budget_report(stops)
-                        .into_iter()
-                        .map(|line| format!("linked model {label}: {line}")),
-                );
-            }
-            let is_partial = run.diagnostics.is_partial();
-            if is_partial {
-                if !run.unread.is_empty() {
-                    warnings.push(format!(
-                        "linked model {label}: {} stream(s) not read whole:",
-                        run.unread.len()
-                    ));
-                    warnings.extend(
-                        crate::cli::unread_stream_report(&run.unread)
-                            .into_iter()
-                            .map(|line| format!("linked model {label}: {line}")),
-                    );
-                }
-                partial.push(path.clone());
-            }
-            options
-                .mode
-                .validate(&run.diagnostics)
-                .map_err(|error| invalid(format!("linked model {label}: {error}")))?;
-            let step = step_text(&run.model, options, step_options)?;
-            let index = unique.len();
-            unique.push(CachedStep {
-                path: path.clone(),
-                step,
-            });
-            by_path.insert(path.clone(), index);
-            index
+            ))
         };
-        placements.push(PlacedInstance {
-            instance_global_id: instance,
-            instance_id: model.instance_id,
-            origin_feet: model.placement.origin,
-            basis: model.placement.basis,
-            step_index: index,
+        let instance = ElementId::from_raw(model.instance_id).ok_or_else(missing)?;
+        let instance_global_id = instance
+            .as_u32()
+            .and_then(|id| global_ids.get(&id))
+            .cloned()
+            .ok_or_else(missing)?;
+        if let Entry::Vacant(first) = steps.entry(path.clone()) {
+            first.insert(linked_step(
+                path,
+                options,
+                step_options,
+                links,
+                &mut export,
+            )?);
+        }
+        export.links.push(LinkedFile {
+            instance,
+            instance_global_id,
+            path: path.clone(),
         });
     }
-
-    let links: Vec<StepLink<'_>> = placements
+    let placed: Vec<StepLink<'_>> = found
         .iter()
-        .map(|placed| StepLink {
-            instance_global_id: &placed.instance_global_id,
-            basis: placed.basis,
-            origin_feet: placed.origin_feet,
-            step: &unique[placed.step_index].step,
+        .zip(&export.links)
+        .map(|((model, path), link)| StepLink {
+            instance_global_id: &link.instance_global_id,
+            basis: model.placement.basis,
+            origin_feet: model.placement.origin,
+            step: &steps[path],
         })
         .collect();
-    let merged = merge_step(&host_step, &links)?;
-    let links = placements
-        .iter()
-        .zip(merged.renamed_global_ids)
-        .map(|(placed, renamed_global_ids)| LinkedFile {
-            instance_id: placed.instance_id,
-            instance_global_id: placed.instance_global_id.clone(),
-            path: unique[placed.step_index].path.clone(),
-            renamed_global_ids,
-        })
-        .collect();
-    Ok(LinkedExport {
-        step: merged.step,
-        links,
-        warnings,
-        partial,
-    })
+    export.step = merge_step(&export.step, &placed)?;
+    Ok(export)
 }
 
-struct CachedStep {
-    path: PathBuf,
-    step: String,
-}
-
-struct PlacedInstance {
-    instance_global_id: String,
-    instance_id: u64,
-    origin_feet: [f64; 3],
-    basis: [[f64; 3]; 3],
-    step_index: usize,
+/// The IFC of one linked file by itself. What it says of itself goes to
+/// `export`.
+fn linked_step(
+    path: &Path,
+    options: &ExportOptions,
+    step_options: &StepOptions,
+    links: &LinkOptions<'_>,
+    export: &mut LinkedExport,
+) -> Result<String> {
+    let mut file = crate::RevitFile::open_with_limits(path, links.open)?;
+    let run = run_export_with_limits(&mut file, options, links.walker)?;
+    let label = format!("linked model {}", path.display());
+    for note in &run.notes {
+        export.warnings.push(if links.anonymize {
+            format!("{label}: {}", note.anonymized())
+        } else {
+            format!("{label}: {note}")
+        });
+    }
+    if let Some(stops) = run.diagnostics.work_budget_stops() {
+        export.warnings.push(format!(
+            "{label}: warning: {} reader(s) stopped at a work budget:",
+            stops.len()
+        ));
+        let lines = crate::cli::work_budget_report(stops);
+        export
+            .warnings
+            .extend(lines.into_iter().map(|line| format!("{label}: {line}")));
+    }
+    if run.diagnostics.is_partial() {
+        export.warnings.push(format!(
+            "{label}: {} stream(s) not read whole:",
+            run.unread.len()
+        ));
+        let lines = crate::cli::unread_stream_report(&run.unread);
+        export
+            .warnings
+            .extend(lines.into_iter().map(|line| format!("{label}: {line}")));
+        export.partial.push(path.to_owned());
+    }
+    options
+        .mode
+        .validate(&run.diagnostics)
+        .map_err(|error| invalid(format!("{label}: {error}")))?;
+    step_text(&run.model, options, step_options)
 }
 
 fn step_text(
@@ -655,39 +757,23 @@ fn step_text(
         .map_err(|error| invalid(format!("the STEP writer wrote invalid UTF-8: {error}")))
 }
 
-/// The linked file's name is all the host path contributes: a saved Revit
-/// path may be absolute on another machine or use Windows separators.
-fn resolve_link(link_dir: &Path, saved_path: &str, name: &str) -> Result<PathBuf> {
-    let basename = saved_path
-        .rsplit(['/', '\\'])
-        .next()
-        .unwrap_or(saved_path)
-        .trim();
-    if basename.is_empty() {
-        return Err(invalid(format!(
-            "linked model {name:?} has no file name in its saved path {saved_path:?}"
-        )));
-    }
-    let exact = link_dir.join(basename);
+/// The file of `folder` with this name, whatever the case of its letters.
+fn find_file(folder: &Path, name: &str) -> Option<PathBuf> {
+    let exact = folder.join(name);
     if exact.is_file() {
-        return Ok(exact);
+        return Some(exact);
     }
-    if let Ok(entries) = std::fs::read_dir(link_dir) {
-        for entry in entries.flatten() {
-            if entry
+    std::fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .filter(|entry| {
+            entry
                 .file_name()
                 .to_string_lossy()
-                .eq_ignore_ascii_case(basename)
-                && entry.path().is_file()
-            {
-                return Ok(entry.path());
-            }
-        }
-    }
-    Err(invalid(format!(
-        "linked model {name:?} ({saved_path:?}) was not found as {basename:?} in {}; pass --link-dir with the folder holding the linked RVT files",
-        link_dir.display()
-    )))
+                .eq_ignore_ascii_case(name)
+        })
+        .map(|entry| entry.path())
+        .find(|path| path.is_file())
 }
 
 fn invalid(message: impl Into<String>) -> Error {
@@ -937,86 +1023,24 @@ fn tuple_references(arg: &str, label: &str) -> Result<Vec<u32>> {
         .map_err(|error| invalid(format!("{label}: {}", error_message(&error))))
 }
 
-/// IFC entity types whose first attribute is a GlobalId (`IfcRoot` and its
-/// subtypes). A quoted first argument alone is not enough: a property name or
-/// a material name can be 22 alphabet characters too. Keep the roots the
-/// writer emits here; every `IfcRel*` and every `*TYPE` is a root as well.
-fn is_root_kind(kind: &str) -> bool {
-    if kind.starts_with("IFCREL") || kind.ends_with("TYPE") {
-        return true;
-    }
-    matches!(
-        kind,
-        "IFCPROJECT"
-            | "IFCPROPERTYSET"
-            | "IFCELEMENTQUANTITY"
-            | "IFCSITE"
-            | "IFCBUILDING"
-            | "IFCBUILDINGSTOREY"
-            | "IFCSPACE"
-            | "IFCZONE"
-            | "IFCGROUP"
-            | "IFCSYSTEM"
-            | "IFCGRID"
-            | "IFCAIRTERMINAL"
-            | "IFCBEAM"
-            | "IFCBUILDINGELEMENTPROXY"
-            | "IFCCOLUMN"
-            | "IFCCOVERING"
-            | "IFCCURTAINWALL"
-            | "IFCDISTRIBUTIONPORT"
-            | "IFCDOOR"
-            | "IFCELECTRICAPPLIANCE"
-            | "IFCELEMENTASSEMBLY"
-            | "IFCFIRESUPPRESSIONTERMINAL"
-            | "IFCFLOWCONTROLLER"
-            | "IFCFLOWSEGMENT"
-            | "IFCFLOWTERMINAL"
-            | "IFCFOOTING"
-            | "IFCFURNISHINGELEMENT"
-            | "IFCFURNITURE"
-            | "IFCGEOGRAPHICELEMENT"
-            | "IFCLIGHTFIXTURE"
-            | "IFCMEMBER"
-            | "IFCOPENINGELEMENT"
-            | "IFCPLATE"
-            | "IFCRAILING"
-            | "IFCRAMP"
-            | "IFCREINFORCINGBAR"
-            | "IFCROOF"
-            | "IFCSANITARYTERMINAL"
-            | "IFCSHADINGDEVICE"
-            | "IFCSLAB"
-            | "IFCSOLARDEVICE"
-            | "IFCSTAIR"
-            | "IFCSTAIRFLIGHT"
-            | "IFCTRANSPORTELEMENT"
-            | "IFCVALVE"
-            | "IFCWALL"
-            | "IFCWASTETERMINAL"
-            | "IFCWINDOW"
-    )
+/// The entity type of a STEP record body, upper case as rvt-rs writes it.
+fn kind_of(body: &str) -> &str {
+    body.split('(').next().unwrap_or_default().trim()
 }
 
-fn global_id(body: &str) -> Result<Option<String>> {
+/// The entity type and GlobalId of a record that has one, an IfcRoot. A quoted
+/// first argument alone doesn't tell: a property's name can look like one.
+fn global_id(body: &str) -> Result<Option<(String, String)>> {
+    if !is_a(kind_of(body), "IFCROOT") {
+        return Ok(None);
+    }
     let (kind, args) = arguments(body)?;
-    if !is_root_kind(&kind.to_ascii_uppercase()) {
-        return Ok(None);
-    }
-    let Some(first) = args.first() else {
-        return Ok(None);
-    };
-    let first = first.trim();
-    let Some(quoted) = first
-        .strip_prefix('\'')
-        .and_then(|value| value.strip_suffix('\''))
-    else {
-        return Ok(None);
-    };
-    if quoted.contains("''") {
-        return Ok(None);
-    }
-    Ok(expand_ifc_guid(quoted).map(|_| quoted.to_owned()))
+    let id = args
+        .first()
+        .and_then(|arg| arg.trim().strip_prefix('\'')?.strip_suffix('\''))
+        .filter(|id| expand_ifc_guid(id).is_some())
+        .ok_or_else(|| invalid(format!("{:?} has no GlobalId", short(body))))?;
+    Ok(Some((kind, id.to_owned())))
 }
 
 /// Rewrite every entity reference `#id` in a body, outside quoted strings.

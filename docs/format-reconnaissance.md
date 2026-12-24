@@ -2961,18 +2961,9 @@ seven linked IFCs are turned by 60.631748527 degrees about z) and Autodesk's
 2016 to 2027 `rst_basic` samples (one link each). The probe is
 `probes/examples/probe_2290_native_links.rs`.
 
-The opt-in exporter (`src/ifc/link_merge.rs`, `rvt-ifc --link-dir DIR`) merges
-those links. Each linked file is exported on its own and its project root is
-dropped: the host project aggregates each linked site, and each linked
-building's existing placement is reparented under the host building by its
-link instance's `m_Trf`, so its storeys, containment and geometry move with
-it. Every linked file keeps its own building and storeys. A root GlobalId
-already in the merged file is replaced by
-`hashed_global_id("<link instance GlobalId>:<its own GlobalId>")`; non-root
-entity arguments are not changed. No native export of one merged file exists
-here, so neither that rule nor the merged structure is a measured claim about
-what Revit writes. Storey assignment follows rvt-rs's separate exports, not
-Revit 2020's merging of levels at one elevation (RE-592).
+`rvt-ifc --link-dir DIR` puts the linked files in the host's IFC by these places
+(`src/ifc/link_merge.rs`), as Revit's own export does with linked files "In same
+project" (RE-607).
 
 ## Addendum — RE-569 a wall's quantities by the layers of its type (2026-12-23)
 
