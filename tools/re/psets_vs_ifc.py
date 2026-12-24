@@ -325,8 +325,7 @@ OWN_COMMON_SET = {"IfcDoor": "Pset_DoorCommon", "IfcWindow": "Pset_WindowCommon"
 
 def swapped_with_opening(values, entities):
     """The keys of the doors and windows that Revit's export gives the opening's common set instead of
-    their own (RE-602, #2053). Revit 2021's exporter does that to a door or window that also cuts a
-    second wall."""
+    their own (RE-602, #2053), as Revit 2021's exporter does to some of them."""
     held = collections.defaultdict(set)
     for key, pset, _ in values:
         if entities.get(key) in OWN_COMMON_SET:

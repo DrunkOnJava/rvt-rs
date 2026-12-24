@@ -2,37 +2,43 @@
 
 **Date:** 2026-12-24
 **Issue:** #2053, which RE-477 left; the openings that a door cuts in a second wall are RE-572's
-**File:** BIM Whale's `AdvancedProject` (MIT), Revit's IFC2X3 export of it by Revit 2021, exporter 21.1.10.26. It's a held-out model, so this looked at counts alone
+**Files:** Three projects with Revit 2021's own export: BIM Whale's `AdvancedProject` (MIT, IFC2X3, exporter 21.1.10), and BIM-Speed's Warmond (IFC4, exporter 21.0.0) and Gdynia (CC BY 4.0). All three are held out, so this looked at counts alone
 **Status:** Answered. rvt-rs writes the right set, and the census counts these apart
 
 ## 1. The question
 
-Revit's export of this project has no `Pset_DoorCommon.Reference` on 11 of its 126 doors, and no `Pset_WindowCommon.Reference` on 6 of its 263 windows. rvt-rs writes it on all of them. #2053 asked what tells those 17 apart.
+Revit's export of BIM Whale's project has no `Pset_DoorCommon.Reference` on 11 of its 126 doors, and no `Pset_WindowCommon.Reference` on 6 of its 263 windows. rvt-rs writes it on all of them. #2053 asked what tells those 17 apart.
 
 @WallanceLee tried to make it happen, with a new project in Revit 2020 and Autodesk's `rac_basic` in Revit 2019 and 2020. Every door and window had its `Reference`. That led to a second look at the counts here: the 17 lack `IsExternal` as well, so it's not about that one property.
 
 ## 2. What the counts say
 
-| doors and windows | with their own common set | with `Pset_OpeningElementCommon` instead |
+The 17 don't lack a set. They have `Pset_OpeningElementCommon`, which IFC defines for an opening, instead of their own. And 8 of the 38 unfilled openings have `Pset_DoorCommon` or `Pset_WindowCommon`.
+
+| doors and windows of BIM Whale's project | with their own common set | with the opening's instead |
 |---|---:|---:|
-| no unfilled opening beside them | 362 | 0 |
-| at least one | 10 | 17 |
+| that cut one wall | 362 | 0 |
+| that cut a second one, too | 10 | 17 |
 
-The 17 don't lack a set. They have the one that IFC defines for an opening. And 8 of the 38 unfilled openings have `Pset_DoorCommon` or `Pset_WindowCommon`, which they can't use.
+"A second one" means that an unfilled opening lies within 0.5 m of the door's own, covers at least 80 % of its size, and is cut in another wall.
 
-An unfilled opening beside a door is the one it cuts in a second wall (within 0.5 m of its own, and over at least 80 % of its size). So Revit 2021's exporter mixes up the two sets of a door that cuts two walls. It doesn't do so each time, and what decides that isn't known.
+So Revit 2021's exporter mixes up the sets of a door and of its second opening. It doesn't do that each time, and what decides isn't known.
 
-## 3. Other versions
+## 3. Which versions do it
 
-None of these has a door or window with an opening's set:
+The full Measure scores 40 models with doors or windows. In three of them, some lack their own set, and those three are the projects that Revit 2021 exported:
 
-- the BIM4LCA projects' eight exports, by 24.0.5
-- Snowdon Towers', by 24.0.20
-- `rac_basic`'s and `rme_basic`'s, by 24.3.60, and `rac_advanced`'s and `rme_advanced`'s, by 26.5.0 (local only)
-- RE1's, by 26.2.0
-- both of Vitoria's `ALD26 Before`, by 18.4.0 and, local only, 24.3.60. In the second, 25 doors and windows cut a second wall, and all have their own set
+| project | exporter | doors and windows with the opening's set |
+|---|---|---:|
+| BIM Whale | 21.1.10 | 17 |
+| Warmond | 21.0.0 | 18 |
+| Gdynia | Revit 2021's | 1 |
 
-So it's a defect that later versions don't have. For those, rvt-rs writes the later version's value (the maintainer, 2026-12-23), and it does here already.
+On Warmond 6 of the 18 cut a second wall. The other 12 are windows that fill no opening in the export, so there may be a second way into it.
+
+Revit 2024 exported Vitoria `ALD26 Before`, too (exporter 24.3.60, local only). 25 of its doors and windows cut a second wall there, and all have their own set. No export by a version from 2018 to 2020 or from 2022 on shows it.
+
+So it's a defect that later versions don't have. rvt-rs writes the later versions' value in such a case, and it does here already.
 
 ## 4. What changed
 

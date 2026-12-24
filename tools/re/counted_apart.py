@@ -173,9 +173,10 @@ CATEGORIES = [
         True),
     category(
         "pset-swapped-with-opening", "psets", "Doors and windows with their opening's common set",
-        "Revit 2021's exporter gives a door or window that also cuts a second wall `Pset_OpeningElementCommon` instead of `Pset_DoorCommon` or `Pset_WindowCommon`, "
-        "which can end up on that second opening. Exports by exporters 18.4 and 24.0 to 26.5 don't. The door's own set, which rvt-rs writes, is counted here, and so is the opening's on the door.",
-        "the maintainer, 2026-12-23 (a later exporter's value where an earlier one had a defect); RE-602, #2053",
+        "Revit 2021's exporter gives some doors and windows `Pset_OpeningElementCommon` instead of `Pset_DoorCommon` or `Pset_WindowCommon`, most of them ones that also cut a second wall, "
+        "whose opening can then have the door's. Seen in all three projects that version exported (21.0.0 and 21.1.10 among its builds), and in no export by another. "
+        "The door's own set, which rvt-rs writes, is counted here, and so is the opening's on the door.",
+        "RE-602, #2053",
         ["doors and windows that Revit's export gives their opening's common set instead of their own (RE-602),"],
         r"^doors and windows that Revit's export gives their opening's common set instead of their own \(RE-602\), "
         r"not scored: (?P<n1>\d+) Revit values, (?P<n2>\d+) rvt-rs values, on \d+ elements$",
