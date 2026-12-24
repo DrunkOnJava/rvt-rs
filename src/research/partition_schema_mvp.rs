@@ -945,6 +945,7 @@ pub fn recover_partition_schema_mvp(
     // --- Stairs and their parts named as Revit names them (RE-65) ---
     attach_stair_names(rf, revit_version, &mut out.products);
     attach_native_stair_names(rf, revit_version, &mut out.products);
+    leave_notched_stairs_to_their_meshes(rf, &mut out.products);
     rf.report_recovery_section(53, RECOVERY_SECTIONS);
     // --- Stair runs' shape, from their treads, and each stair's type from
     // its runs and landings, once every part names its stair (#323) ---
