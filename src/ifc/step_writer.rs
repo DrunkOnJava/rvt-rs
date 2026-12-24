@@ -1267,6 +1267,40 @@ impl StepWriter<'_> {
         );
     }
 
+    /// A wall's `Axis` representation, written as Revit's IFC4 export
+    /// writes it: an `IfcIndexedPolyCurve` of an `IfcCartesianPointList3D`
+    /// in the `Axis` subcontext, `Curve3D`, through `points`, which are in the
+    /// wall's own coordinates, feet: two for a line and three for an arc
+    /// ([`super::wall_axes`]).
+    fn emit_wall_axis(&mut self, points: &[[f64; 3]], axis_ctx: usize) -> usize {
+        let list = points
+            .iter()
+            .map(|point| {
+                let [x, y, z] = point.map(|v| v * 0.3048);
+                format!("({x:.6},{y:.6},{z:.6})")
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        let list_id = self.id();
+        self.emit_entity(list_id, format!("IFCCARTESIANPOINTLIST3D(({list}))"));
+        let segments = if points.len() == 3 {
+            "(IFCARCINDEX((1,2,3)))"
+        } else {
+            "$"
+        };
+        let curve = self.id();
+        self.emit_entity(
+            curve,
+            format!("IFCINDEXEDPOLYCURVE(#{list_id},{segments},.F.)"),
+        );
+        let rep = self.id();
+        self.emit_entity(
+            rep,
+            format!("IFCSHAPEREPRESENTATION(#{axis_ctx},'Axis','Curve3D',(#{curve}))"),
+        );
+        rep
+    }
+
     /// Emit one `IfcProfileDef` subclass from an [`Extrusion`],
     /// dispatching on [`Extrusion::profile_override`]. Returns the
     /// entity ID of the emitted profile so the caller can wire it
@@ -2703,6 +2737,19 @@ impl StepWriter<'_> {
             ),
         );
 
+        // Revit's `Axis` subcontext, which a wall's `Axis` curve is in; written
+        // only where a wall has one.
+        let wall_axes = super::wall_axes::local_points(model);
+        let axis_ctx = (!wall_axes.is_empty()).then(|| self.id());
+        if let Some(axis_ctx) = axis_ctx {
+            self.emit_entity(
+                axis_ctx,
+                format!(
+                    "IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Axis','Model',*,*,*,*,#{geom_ctx},$,.GRAPH_VIEW.,$)"
+                ),
+            );
+        }
+
         // Root project.
         let project_name = escape(model.project_name.as_deref().unwrap_or("Untitled"));
         let project_desc = escape(model.description.as_deref().unwrap_or("Exported by rvt-rs"));
@@ -3593,12 +3640,22 @@ impl StepWriter<'_> {
                 // representation where its saved graphics gave site model
                 // lines. The representation is separate from the body and
                 // shares the element's `IfcProductDefinitionShape`.
-                let footprint_ref = model
+                let footprint = model
                     .site_footprints
                     .get(&entity_idx)
-                    .and_then(|footprints| self.emit_site_footprint(geom_ctx, footprints))
+                    .and_then(|footprints| self.emit_site_footprint(geom_ctx, footprints));
+                // A wall also gets its `Axis`: consumers that lay walls
+                // out from their location lines (joins, outlines, room
+                // bounds) read it rather than guess it from the body.
+                let axis = wall_axes
+                    .get(&entity_idx)
+                    .zip(axis_ctx)
+                    .map(|(points, axis_ctx)| self.emit_wall_axis(points, axis_ctx));
+                let more_reps: String = [footprint, axis]
+                    .into_iter()
+                    .flatten()
                     .map(|id| format!(",#{id}"))
-                    .unwrap_or_default();
+                    .collect();
                 let shape_ref = if let Some(rm_idx) = representation_map_index {
                     representation_map_ids.get(*rm_idx).map(|rep_map_id| {
                         // Mapped item: the instance's own
@@ -3641,7 +3698,7 @@ impl StepWriter<'_> {
                         let prod_shape_id = self.id();
                         self.emit_entity(
                             prod_shape_id,
-                            format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_ref}))"),
+                            format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{more_reps}))"),
                         );
                         prod_shape_id
                     })
@@ -3665,7 +3722,7 @@ impl StepWriter<'_> {
                     let prod_shape_id = self.id();
                     self.emit_entity(
                         prod_shape_id,
-                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_ref}))"),
+                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{more_reps}))"),
                     );
                     Some(prod_shape_id)
                 } else if let Some(shape) = solid_shape {
@@ -3706,7 +3763,7 @@ impl StepWriter<'_> {
                     let prod_shape_id = self.id();
                     self.emit_entity(
                         prod_shape_id,
-                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_ref}))"),
+                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{more_reps}))"),
                     );
                     Some(prod_shape_id)
                 } else if let Some(ex) = extrusion {
@@ -3808,7 +3865,7 @@ impl StepWriter<'_> {
                     let prod_shape_id = self.id();
                     self.emit_entity(
                         prod_shape_id,
-                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{footprint_ref}))"),
+                        format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep_id}{more_reps}))"),
                     );
                     Some(prod_shape_id)
                 } else {

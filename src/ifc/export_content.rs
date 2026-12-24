@@ -818,6 +818,7 @@ pub fn append_typed_production_elements(
     // #1410: each wall's location curve and the walls its record joins at each
     // end, in its order, for the ends drawn to the walls they meet.
     let mut pending_ends: Vec<wall_tops::PendingEnds> = Vec::new();
+    let mut wall_lines: Vec<entities::WallLine> = Vec::new();
     // #1473: each profile-edited wall's entity index and the two ends of its
     // profile, for the cut-out carried on to the wall's end.
     let mut pending_profiles: Vec<wall_profile::Pending> = Vec::new();
@@ -1819,6 +1820,7 @@ pub fn append_typed_production_elements(
                     lists: joins.lists,
                 });
             }
+            wall_lines.extend(super::wall_axes::line(entity_index, &decoded.fields));
         }
         if policy.include_geometry && decoded.class == "Wall" {
             if let Some((low, high)) =
@@ -2218,6 +2220,11 @@ pub fn append_typed_production_elements(
     // height the two share. Last of the passes over the walls, which read each as
     // one extrusion.
     wall_corner_bands::stack_corner_bands(entities, &pending_bands);
+
+    // RE-606: the lines from which the writer gives each wall its `Axis`.
+    if !wall_lines.is_empty() {
+        entities.push(entities::IfcEntity::WallAxes { lines: wall_lines });
+    }
 
     // RE-291: the base quantities of the columns a clean pair joins, where
     // nothing they are paired with cuts them.
