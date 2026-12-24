@@ -1,7 +1,7 @@
 //! RE-554: a curtain wall embedded in a wall cuts an opening as long as in Revit's export. And
 //! a wall that stands over one, drawn from its saved mesh, keeps its underside in the GLB.
 //!
-//! The sizes and surfaces are those of Revit 2024's own export of the BIM4LCA office as built
+//! The sizes and volumes are those of Revit 2024's own export of the BIM4LCA office as built
 //! (concrete, CC BY-SA 4.0). Runs against `RVT_NORDIC_LCA_DIR`, a folder holding
 //! `ARK_NordicLCA_Office_Concrete_As-Built.rvt`. Skips when absent.
 
@@ -28,12 +28,12 @@ const OPENINGS: [(&str, f64, f64); 5] = [
     ("1417025", 7.1373, 9.5144),
 ];
 
-/// A wall that stands over a curtain wall embedded in it, and its surface, square feet.
+/// A wall that stands over a curtain wall embedded in it, and its volume, cubic feet.
 const OVER_A_CURTAIN_WALL: [(u32, f64); 4] = [
-    (2_098_938, 137.80),
-    (2_105_250, 183.51),
-    (2_293_116, 360.18),
-    (2_294_996, 359.52),
+    (2_098_938, 23.419),
+    (2_105_250, 32.084),
+    (2_293_116, 61.849),
+    (2_294_996, 61.085),
 ];
 
 /// The office's export, made once for the tests here. `None` where the file is absent.
@@ -59,24 +59,29 @@ fn office() -> Option<&'static IfcModel> {
     model.as_ref()
 }
 
-/// The area of the triangles, square feet.
-fn surface(positions: &[f32], indices: &[u32]) -> f64 {
+/// The volume the triangles close in, cubic feet. Without one of its faces a body's is off.
+fn volume(positions: &[f32], indices: &[u32]) -> f64 {
     let corner = |index: u32| {
         let at = index as usize * 3;
         [0, 1, 2].map(|axis| f64::from(positions[at + axis]))
     };
+    // Seen from a corner of the top, so that the underside counts.
+    let from = (0..positions.len() as u32 / 3)
+        .map(corner)
+        .max_by(|a, b| a[2].total_cmp(&b[2]))
+        .unwrap_or_default();
     indices
         .chunks_exact(3)
         .map(|triangle| {
-            let [a, b, c] = [triangle[0], triangle[1], triangle[2]].map(corner);
-            let less = |to: [f64; 3]| [to[0] - a[0], to[1] - a[1], to[2] - a[2]];
-            let (u, v) = (less(b), less(c));
+            let [a, b, c] = [triangle[0], triangle[1], triangle[2]]
+                .map(corner)
+                .map(|p| [p[0] - from[0], p[1] - from[1], p[2] - from[2]]);
             let across = [
-                u[1] * v[2] - u[2] * v[1],
-                u[2] * v[0] - u[0] * v[2],
-                u[0] * v[1] - u[1] * v[0],
+                b[1] * c[2] - b[2] * c[1],
+                b[2] * c[0] - b[0] * c[2],
+                b[0] * c[1] - b[1] * c[0],
             ];
-            across.iter().map(|x| x * x).sum::<f64>().sqrt() / 2.0
+            (a[0] * across[0] + a[1] * across[1] + a[2] * across[2]) / 6.0
         })
         .sum()
 }
@@ -98,14 +103,14 @@ fn nordic_office_walls_over_a_curtain_wall_are_drawn_with_their_underside() {
         let ElementBody::Mesh { positions, indices } = mesh.body else {
             panic!("wall {id} is drawn as a plain box");
         };
-        // Every face is drawn from both sides.
-        *drawn.entry(id).or_default() += surface(positions, indices) / 2.0;
+        // A wall of several layers is drawn as a body for each.
+        *drawn.entry(id).or_default() += volume(positions, indices).abs();
     });
     for (wall, expected) in OVER_A_CURTAIN_WALL {
         let found = drawn.get(&wall).copied().unwrap_or_default();
         assert!(
-            (found - expected).abs() < 0.05,
-            "wall {wall} is drawn with {found:.2} square feet, and Revit's body has {expected}"
+            (found - expected).abs() < 0.01,
+            "wall {wall} is drawn with {found:.3} cubic feet, and Revit's body has {expected}"
         );
     }
 }

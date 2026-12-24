@@ -42,7 +42,7 @@ only identifiers that exist in `src/`.
 | Project the rules rest on | Rules |
 |---|---:|
 | BIM4LCA office | 52 |
-| Snowdon Towers (local only) | 41 |
+| Snowdon Towers (local only) | 43 |
 | RE1 (IFC-ECS) | 12 |
 | Core Interior | 6 |
 | Autodesk rac_advanced sample | 5 |
@@ -240,6 +240,8 @@ runs, would test the largest share of the rules below.
 | [RE-547](../reports/element-framing/RE-547-materials-from-their-records.md) | `shown_name`, `MaterialRecord::saved_name` (a saved name with a colon) | a contributor's Revit 2019 project (not in Measure) | 2019 | yes | "the rule rests on its two names" |
 | [RE-541](../reports/element-framing/RE-541-hvac-zones.md) | `native_zones`, `attach_zones` | Autodesk rme samples (one building) | 2015 to 2026 | yes | "`rme_basic` and `rme_advanced` are one building with the same 53 zones" |
 | [RE-515](../reports/element-framing/RE-515-builtin-parameter-names.md) | `builtin_parameter_names`, `local_only`, `revit_property_sets_local_only_values` | Snowdon Towers (local only) | 2025 | yes, for 28 of its 46 names | "28 match on Snowdon alone." |
+| [RE-587](../reports/element-framing/RE-587-curved-walls-end-at-joints.md) | `mesh_wall_arcs` | Snowdon Towers (local only) | 2024 | yes | "Positive on one project: of its 24 curved walls 18 are Revit's, where 4 were, and none gets worse." |
+| [RE-588](../reports/element-framing/RE-588-layers-cut-as-the-mesh.md), a mesh narrower than the wall and what tells a cut layer from a short one | `mesh_wall_layers`, `slabs` | Snowdon Towers (local only) | 2024 | yes | "A mesh narrower than the wall, with a whole layer cut away, is on Snowdon Towers alone: 31 of its walls become Revit's by that. So is what tells a cut layer from a short one, which rests on two walls there." |
 
 
 ### Measured on another project, and wrong there: rules to fix or narrow
