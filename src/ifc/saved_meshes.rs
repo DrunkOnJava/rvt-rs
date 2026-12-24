@@ -3036,10 +3036,10 @@ fn outline_rectangle(outline: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
 /// one with a sloped top and a mitred end has none of them (RE-569). A layered wall's depends on
 /// the kind of export: Revit's Reference View writes none.
 ///
-/// A wall of one layer that has a `Height` has a `Length` too: how long its plan is along its line
-/// (RE-601). Revit writes the length of the line cut back at the wall's joins, and on all 498 such
-/// walls of three projects that's how long the body is. Without a `Height` it writes the whole
-/// line's.
+/// A wall of one layer that has a `Height` or that footprint has a `Length` too: how long its plan
+/// is along its line (RE-601). Revit writes the length of the line cut back at the wall's joins, and
+/// on all 498 such walls of three projects that's how long the body is. On others of one layer it
+/// writes the whole line's.
 fn add_wall_quantities(
     model: &mut IfcModel,
     found: &[(usize, WallMeshQuantities, Option<usize>)],
@@ -3118,8 +3118,11 @@ fn add_wall_quantities(
                 }
                 _ => None,
             });
+        let footprint = plan
+            .and_then(|plan| plan.rectangle_area)
+            .filter(|_| sides.is_some());
         let length = plan
-            .filter(|_| has_property(set, "Height"))
+            .filter(|_| footprint.is_some() || has_property(set, "Height"))
             .zip(width)
             .and_then(|(plan, width)| plan.length_feet(width));
         if let Some(length) = length {
@@ -3153,7 +3156,7 @@ fn add_wall_quantities(
             continue;
         };
         add("NetSideArea", PropertyValue::AreaSquareFeet(sides.net));
-        if let Some(area) = plan.and_then(|plan| plan.rectangle_area) {
+        if let Some(area) = footprint {
             add("GrossFootprintArea", PropertyValue::AreaSquareFeet(area));
         }
         if let Some(gross) = sides.gross {
