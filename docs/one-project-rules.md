@@ -62,7 +62,7 @@ only identifiers that exist in `src/`.
 | 255ribeiro Exemplo_data | 1 |
 | named in the report | 1 |
 | Autodesk rme_basic sample | 1 |
-| Vitoria spent Revit 2018 project | 1 |
+| Vitoria spent Revit 2018 project | 2 |
 | a contributor's concrete frame (counts only) | 1 |
 | a contributor's chair family (not in Measure) | 1 |
 | a contributor's Revit 2019 project (not in Measure) | 2 |
@@ -243,6 +243,7 @@ runs, would test the largest share of the rules below.
 | [RE-588](../reports/element-framing/RE-588-layers-cut-as-the-mesh.md), a mesh narrower than the wall and what tells a cut layer from a short one | `mesh_wall_layers`, `slabs` | Snowdon Towers (local only) | 2024 | yes | "A mesh narrower than the wall, with a whole layer cut away, is on Snowdon Towers alone: 31 of its walls become Revit's by that. So is what tells a cut layer from a short one, which rests on two walls there." |
 | [RE-598](../reports/element-framing/RE-598-storeys-of-nested-parts.md) | `follow_work_planes_and_owners` | a contributor's steel project (not in Measure) | 2024 | yes | "Positive on one project: 257 of its 7,428 elements were on another storey than Revit's, and none is now." |
 | [RE-592](../reports/element-framing/RE-592-storeys-at-one-elevation.md) | `native_levels_agree` | WallanceLee's two furniture projects (`corpus/original-furniture-2020`) | 2020 | yes | "Positive on one person's two small files: 12 of 12 elements are on the storey of Revit 2024's export, where none had one." |
+| [RE-600](../reports/element-framing/RE-600-assemblies.md) | `native_assemblies::assembly`, `ASSEMBLY_BASE_LEVEL_SOURCE`, `assembly_family` | Vitoria spent Revit 2018 project | 2018 | yes | "Positive on one project: Vitoria's three assemblies are as Revit 2024 writes them." |
 
 
 ### Measured on another project, and wrong there: rules to fix or narrow

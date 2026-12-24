@@ -227,8 +227,6 @@ Area and an MEP space not bounded by a linked model (RE-528) are written.
 - Semantic editing of a Revit file. `rvt-write` patches whole streams and
   preserves the rest byte for byte, refusing a patch over 64,896 stored bytes
   (was 65,248; RE-518)<!-- w10: a limit of the writer and its earlier value, not measurements -->; it does not change model data.
-- Revit assemblies (#1444). An assembly needs a reader of its own, its record and its
-  members' references, and none is written. Beam systems and trusses are read since RE-537.
 - Reinforcing bars of a file from before Revit 2023, which saves no line for them, and a
   set whose bars have several lengths. Both are counted in the diagnostics (RE-543).
 - Door/Window typing from the opening-index rows (RE-19; the rows name

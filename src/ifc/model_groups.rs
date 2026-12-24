@@ -50,7 +50,7 @@ pub(super) fn attach(rf: &mut RevitFile, entities: &mut Vec<IfcEntity>) {
     let mut waits_for: HashMap<u64, usize> = HashMap::new();
     let mut holders: HashMap<u64, Vec<u64>> = HashMap::new();
     let mut ready: BTreeSet<u64> = BTreeSet::new();
-    for (id, group) in &groups {
+    for (id, group) in groups.iter() {
         let inner = within(group);
         if inner.is_empty() {
             ready.insert(*id);
