@@ -6,13 +6,17 @@
 //! volume on one deck, and a structural floor can go on past its sketch. Revit saves a shape for
 //! each of them, for its 3D views, which has the slope, the edges and every cut. Where that
 //! shape is closed and isn't what the sketch gives, it's the body, and the quantities are its own.
+//!
+//! A floor whose sketch isn't read, as on files from before Revit 2024, is drawn as that shape
+//! anyway, and has its area from it.
 
 use super::IfcModel;
 use super::body_geometry::{Ring, extrusion_rings, signed_area};
 use super::entities::{
-    BrepTriangle, CurveSegment, IfcEntity, IndexedCurve, ProfileDef, PropertyValue,
+    BrepTriangle, CurveSegment, IfcEntity, IndexedCurve, ProfileDef, Property, PropertySet,
+    PropertyValue,
 };
-use super::mesh_volume::{bounded_open_mesh_volume, solids_volume};
+use super::mesh_volume::{all_faces_flat, bounded_open_mesh_volume, solids_volume};
 use super::saved_meshes::local_mesh;
 use crate::native_saved_mesh::Primitive;
 use std::collections::BTreeMap;
@@ -45,15 +49,48 @@ pub(super) struct SavedShape {
     plan_area: f64,
     /// How thick it is, feet, where it's level and its sides are upright.
     thickness: Option<f64>,
+    /// Its extent along each of the element's axes, feet.
+    extent: [[f64; 2]; 3],
+    /// Whether all its faces are. A curved one is chords in the mesh, so an area or a volume
+    /// that's measured on it isn't Revit's.
+    flat: bool,
 }
 
-/// The saved mesh `primitives` of the floor or ceiling `entity`, measured, where it's another
-/// body than the outline that the element is drawn as. None where the mesh isn't closed, or
-/// open by more than slits without an area, and so can't say.
-pub(super) fn another_shape(entity: &IfcEntity, primitives: &[Primitive]) -> Option<SavedShape> {
+/// The saved mesh `primitives` of the floor or ceiling `entity`, measured. None where the mesh
+/// isn't closed, or open by more than slits without an area.
+pub(super) fn saved_shape(entity: &IfcEntity, primitives: &[Primitive]) -> Option<SavedShape> {
     let IfcEntity::BuildingElement {
         location_feet: Some(origin),
         rotation_radians,
+        ..
+    } = entity
+    else {
+        return None;
+    };
+    let (vertices, triangles) = local_mesh(primitives, *origin, *rotation_radians);
+    let volume = solids_volume(&vertices, &triangles)
+        .or_else(|| bounded_open_mesh_volume(&vertices, &triangles))?;
+    let plan_area = area_from_above(&vertices, &triangles)?;
+    let extent = [0, 1, 2].map(|axis: usize| span(vertices.iter().map(|v| v[axis])));
+    let [bottom, top] = extent[2];
+    let level = vertices
+        .iter()
+        .all(|v| (v[2] - bottom).abs() <= LEVEL_FEET || (v[2] - top).abs() <= LEVEL_FEET);
+    let thickness = top - bottom;
+    let upright = (plan_area * thickness - volume).abs() <= UPRIGHT * volume;
+    Some(SavedShape {
+        volume,
+        plan_area,
+        thickness: (level && upright).then_some(thickness),
+        extent,
+        flat: all_faces_flat(primitives),
+    })
+}
+
+/// The shape of [`saved_shape`] where it's another body than the outline that `entity` is drawn
+/// as.
+pub(super) fn another_shape(entity: &IfcEntity, primitives: &[Primitive]) -> Option<SavedShape> {
+    let IfcEntity::BuildingElement {
         extrusion: Some(body),
         solid_shape: None,
         ..
@@ -62,9 +99,8 @@ pub(super) fn another_shape(entity: &IfcEntity, primitives: &[Primitive]) -> Opt
         return None;
     };
     let (outer, voids) = extrusion_rings(body)?;
-    let (vertices, triangles) = local_mesh(primitives, *origin, *rotation_radians);
-    let volume = solids_volume(&vertices, &triangles)
-        .or_else(|| bounded_open_mesh_volume(&vertices, &triangles))?;
+    let shape = saved_shape(entity, primitives)?;
+    let volume = shape.volume;
     let same = if body.profile_override.as_ref().is_some_and(has_arc) {
         SAME_WITH_ARCS
     } else {
@@ -72,27 +108,13 @@ pub(super) fn another_shape(entity: &IfcEntity, primitives: &[Primitive]) -> Opt
     };
     let area = |ring: &Ring| signed_area(ring).abs();
     let drawn = (area(&outer) - voids.iter().map(area).sum::<f64>()) * body.height_feet;
-    let along = |axis: usize| span(vertices.iter().map(|v| v[axis]));
-    let [x, y, z] = [along(0), along(1), along(2)];
+    let [x, y, z] = shape.extent;
     let other = !drawn.is_finite()
         || (volume - drawn).abs() > same.volume * drawn
         || apart(x, span(outer.iter().map(|p| p.0)), same.plan_feet)
         || apart(y, span(outer.iter().map(|p| p.1)), same.plan_feet)
         || apart(z, [0.0, body.height_feet], SAME.plan_feet);
-    if !other {
-        return None;
-    }
-    let plan_area = area_from_above(&vertices, &triangles)?;
-    let level = vertices
-        .iter()
-        .all(|v| (v[2] - z[0]).abs() <= LEVEL_FEET || (v[2] - z[1]).abs() <= LEVEL_FEET);
-    let thickness = z[1] - z[0];
-    let upright = (plan_area * thickness - volume).abs() <= UPRIGHT * volume;
-    Some(SavedShape {
-        volume,
-        plan_area,
-        thickness: (level && upright).then_some(thickness),
-    })
+    other.then_some(shape)
 }
 
 /// How far, feet, a corner of a level face may lie from its height: a mesh's corners are saved
@@ -151,19 +173,70 @@ pub(super) fn take_quantities(model: &mut IfcModel, found: &BTreeMap<usize, Save
             continue;
         }
         set.properties.retain_mut(|property| {
+            let volume = shape
+                .flat
+                .then_some(PropertyValue::VolumeCubicFeet(shape.volume));
             let value = match property.name.as_str() {
-                "GrossArea" => Some(PropertyValue::AreaSquareFeet(shape.plan_area)),
-                "NetVolume" => Some(PropertyValue::VolumeCubicFeet(shape.volume)),
+                "GrossArea" => shape
+                    .flat
+                    .then_some(PropertyValue::AreaSquareFeet(shape.plan_area)),
+                "NetVolume" => volume,
                 "Depth" => shape.thickness.map(PropertyValue::PositiveLengthFeet),
-                "GrossVolume" => shape
-                    .thickness
-                    .map(|_| PropertyValue::VolumeCubicFeet(shape.volume)),
+                "GrossVolume" => volume.filter(|_| shape.thickness.is_some()),
                 "Perimeter" => None,
                 _ => return true,
             };
             value.map(|value| property.value = value).is_some()
         });
     }
+}
+
+/// Give each floor of `found`, an index into the entities and its saved shape, that shape's
+/// area, and its volume as the `GrossVolume` where it has a `Depth`: the floor is level and of
+/// one layer then. They're floors whose sketch isn't read, which have neither yet.
+pub(super) fn add_areas(model: &mut IfcModel, found: &[(usize, SavedShape)]) {
+    const SET: &str = "Qto_SlabBaseQuantities";
+    let mut found: BTreeMap<usize, &SavedShape> = found
+        .iter()
+        .filter(|(_, shape)| shape.flat)
+        .map(|(index, shape)| (*index, shape))
+        .collect();
+    let area = |shape: &SavedShape| Property {
+        name: "GrossArea".into(),
+        value: PropertyValue::AreaSquareFeet(shape.plan_area),
+    };
+    for entity in &mut model.entities {
+        let IfcEntity::ElementPropertySet { element, set } = entity else {
+            continue;
+        };
+        if set.name != SET {
+            continue;
+        }
+        let Some(shape) = found.remove(element) else {
+            continue;
+        };
+        set.properties.insert(0, area(shape));
+        let depth = set.properties.iter().position(|p| p.name == "Depth");
+        if let Some(depth) = depth.filter(|_| shape.thickness.is_some()) {
+            set.properties.insert(
+                depth + 1,
+                Property {
+                    name: "GrossVolume".into(),
+                    value: PropertyValue::VolumeCubicFeet(shape.volume),
+                },
+            );
+        }
+    }
+    let new = found
+        .into_iter()
+        .map(|(element, shape)| IfcEntity::ElementPropertySet {
+            element,
+            set: PropertySet {
+                name: SET.into(),
+                properties: vec![area(shape)],
+            },
+        });
+    model.entities.extend(new);
 }
 
 /// The least and the greatest of `values`.

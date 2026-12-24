@@ -1661,6 +1661,7 @@ pub fn append_typed_production_elements(
             extrusion.as_ref(),
             (solid_shape.is_none() || shaped_floor) && piece_bodies.is_empty(),
             shaped_floor,
+            outline_is_read(property_set.as_ref()),
         );
         add_ceiling_quantities(
             &mut reference_sets,
@@ -3497,6 +3498,16 @@ fn shaped_floor_body(ifc_type: &str, property_set: Option<&PropertySet>) -> bool
         })
 }
 
+/// Whether an element's plan is one that was read, not its record's box.
+fn outline_is_read(property_set: Option<&PropertySet>) -> bool {
+    property_set.is_some_and(|set| {
+        set.properties.iter().any(|property| {
+            property.name == "ProfileResolved"
+                && matches!(property.value, PropertyValue::Boolean(true))
+        })
+    })
+}
+
 /// Add `PitchAngle` `angle` to the `Pset_SlabCommon` among `sets`, a new set
 /// where there is none.
 fn add_slab_pitch(sets: &mut Vec<PropertySet>, angle: f64) {
@@ -4096,6 +4107,11 @@ fn add_beam_roll(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &De
 /// `GrossArea` (RE-249). On the BIM4LCA housing as built Revit's `GrossArea`
 /// has the holes off on 8 floors (one or two holes of 0.31 to 4.26 m2) and
 /// leaves them in on its 2 roofs with holes.
+///
+/// A floor whose sketch isn't read, as on files from before Revit 2024, is drawn as its record's
+/// box, and that says nothing of its area: an L-shaped one has half of it. So such a floor has
+/// neither an area nor a volume from here (`outline_read`), and the shape that Revit saved for it
+/// gives them (RE-609, [`super::mesh_outlines::add_areas`]).
 fn add_slab_gross_area(
     sets: &mut Vec<PropertySet>,
     ifc_type: &str,
@@ -4103,6 +4119,7 @@ fn add_slab_gross_area(
     extrusion: Option<&Extrusion>,
     single: bool,
     shaped_floor: bool,
+    outline_read: bool,
 ) {
     const TOLERANCE_FEET: f64 = 1e-3;
     if ifc_type != "IFCSLAB" || !single {
@@ -4150,10 +4167,13 @@ fn add_slab_gross_area(
     if roof && !level {
         return;
     }
-    let mut properties = vec![Property {
-        name: "GrossArea".into(),
-        value: PropertyValue::AreaSquareFeet(gross),
-    }];
+    let mut properties = Vec::new();
+    if roof || outline_read {
+        properties.push(Property {
+            name: "GrossArea".into(),
+            value: PropertyValue::AreaSquareFeet(gross),
+        });
+    }
     // A roof's `Perimeter` is its profile's outline length in the file's unit,
     // not the floor's value in feet, and Revit writes it on every roof it
     // writes the area on (RE-235 §5).
@@ -4210,10 +4230,12 @@ fn add_slab_gross_area(
             name: "Depth".into(),
             value: PropertyValue::PositiveLengthFeet(quantity),
         });
-        properties.push(Property {
-            name: "GrossVolume".into(),
-            value: PropertyValue::VolumeCubicFeet(gross * quantity),
-        });
+        if roof || outline_read {
+            properties.push(Property {
+                name: "GrossVolume".into(),
+                value: PropertyValue::VolumeCubicFeet(gross * quantity),
+            });
+        }
     }
     let uncut = decoded.fields.iter().any(|(name, value)| {
         name == crate::partition_schema_mvp::SLAB_UNCUT_FIELD
@@ -4236,13 +4258,16 @@ fn add_slab_gross_area(
         if let Some(thickness) = float(crate::partition_schema_mvp::SLAB_TYPE_THICKNESS_FIELD)
             .filter(|thickness| thickness.is_finite() && *thickness > 0.0)
         {
-            if uncut {
+            if uncut && outline_read {
                 properties.push(Property {
                     name: "NetVolume".into(),
                     value: PropertyValue::VolumeCubicFeet(area * thickness),
                 });
             }
         }
+    }
+    if properties.is_empty() {
+        return;
     }
     sets.push(PropertySet {
         name: "Qto_SlabBaseQuantities".into(),
