@@ -1333,11 +1333,8 @@ pub(super) fn attach_wall_layers(
                 ));
             }
         }
-        // RE-364 section 9: the whole flag also reads as on the later save,
-        // but that save draws 25 of these walls from their centrelines and
-        // writes them no areas. Here they keep their record boxes, so the
-        // areas and volumes would be the boxes', and on all 203 of their old
-        // saves the box's volume differs from the later body's.
+        // RE-364 section 9: the whole flag also reads as on the later save. The areas
+        // and volumes it lets a wall have aren't held to Revit's there yet.
         if !narrow && wall.id.is_some_and(|id| whole.contains(&u64::from(id))) {
             wall.fields
                 .push((WALL_WHOLE_FIELD.into(), InstanceField::Bool(true)));
@@ -1451,20 +1448,7 @@ pub(super) fn attach_wall_layers(
         // RE-180, RE-181: Revit 2015 to 2020 write no cross-section word, so
         // nothing marks a slanted wall and each is drawn vertical.
         let vertical = word == 1 || !pcs::wall_orientation_has_word(revit_version);
-        // RE-364: on 2015 to 2023 a wall along a model axis keeps its record
-        // box cut back at its joins, whose ends Revit's own export of a 2018
-        // project confirms where the line's overrun them. The control joins
-        // that tell a butt end are read there since #1584 (RE-364 section 10),
-        // and this rule has not been measured with them.
-        let along_a_model_axis = line.is_some_and(|(start, end)| {
-            let (dx, dy) = (end[0] - start[0], end[1] - start[1]);
-            let length = dx.hypot(dy);
-            (dx / length).abs() <= 1e-6 || (dy / length).abs() <= 1e-6
-        });
-        let centred = centreline_bodies
-            && measured
-            && (vertical || taper.is_some())
-            && !(narrow && along_a_model_axis);
+        let centred = centreline_bodies && measured && (vertical || taper.is_some());
         let float = |value: f64| InstanceField::Float { value, size: 8 };
         // The direction the exterior side is taken from: the line's, or the
         // arc's tangent at its middle (RE-75).

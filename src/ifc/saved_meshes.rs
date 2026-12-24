@@ -278,16 +278,15 @@ fn without_rendered_content(
 }
 
 /// Whether a wall's saved mesh failed to decode in a way that can leave out part
-/// of the wall, so its quantities are not read from it (#1947): any diagnostic
+/// of the wall, so nothing is read from it (#1947): any diagnostic
 /// [`leaves_partial`] counts but a view-resolved instance, which on every
-/// measured wall leaves the wall's own solid whole (#2020). Bodies, beams and
-/// columns keep [`partial_refusal`]'s wider test.
-fn wall_mesh_partial(meshes: &GraphicsMeshes, strict: bool) -> bool {
+/// measured wall leaves the wall's own solid whole (#2020), on Revit 2015 to 2022
+/// too (RE-593). Bodies, beams and columns keep [`partial_refusal`]'s wider test.
+fn wall_mesh_partial(meshes: &GraphicsMeshes) -> bool {
     meshes.diagnostics.iter().any(|diagnostic| {
-        leaves_partial(diagnostic, strict)
-            && (strict
-                || !diagnostic
-                    .ends_with(crate::native_graphics_traversal::VIEW_RESOLVED_INSTANCE_DIAGNOSTIC))
+        leaves_partial(diagnostic, false)
+            && !diagnostic
+                .ends_with(crate::native_graphics_traversal::VIEW_RESOLVED_INSTANCE_DIAGNOSTIC)
     })
 }
 
@@ -1290,7 +1289,7 @@ fn attach_impl(
             // quantities would be that solid's alone: refused, as a
             // beam's and a column's are (#1947), unless all that failed is
             // a view-resolved instance (#2020).
-            if !wall_mesh_partial(&element.meshes, strict) {
+            if !wall_mesh_partial(&element.meshes) {
                 let primitives = &element.meshes.primitives;
                 let based = !no_base_join.contains(&element.identity.element_id);
                 if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
