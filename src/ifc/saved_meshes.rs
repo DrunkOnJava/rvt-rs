@@ -1050,7 +1050,8 @@ fn attach_impl(
     // outline doesn't. A hole of its own sketch is in the outline.
     let mut outlines: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     let mut reshaped: BTreeMap<usize, mesh_outlines::SavedShape> = BTreeMap::new();
-    // The floors whose sketch isn't read, which take their area from their saved mesh.
+    // The floors whose sketch isn't read, which take their area from their saved mesh. A
+    // foundation slab is a `Floor` of another category, and has no area either way.
     let mut unread_floors: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     let mut floor_shapes: Vec<(usize, mesh_outlines::SavedShape)> = Vec::new();
     let cut: BTreeSet<usize> = model
@@ -1089,18 +1090,19 @@ fn attach_impl(
         if !boxed || !scope.includes(ifc_type) {
             continue;
         }
+        let Ok(id) = tag.parse::<u64>() else {
+            continue;
+        };
         let uncut = !cut.contains(&index);
+        let category = u32::try_from(id).ok().and_then(|id| categories.get(&id));
+        let floor = category == Some(&Some(crate::partition_element_records::OST_FLOORS));
         let drawn = match ifc_type.to_ascii_uppercase().as_str() {
             "IFCCOLUMN" if resolved => &mut column_rectangles,
             "IFCSLAB" | "IFCCOVERING" if resolved && uncut => &mut outlines,
-            "IFCSLAB" if !resolved && uncut && has_text_property(set, "RevitClass", "Floor") => {
-                &mut unread_floors
-            }
+            "IFCSLAB" if !resolved && uncut && floor => &mut unread_floors,
             _ => continue,
         };
-        if let Ok(id) = tag.parse::<u64>() {
-            drawn.entry(id).or_default().push(index);
-        }
+        drawn.entry(id).or_default().push(index);
     }
     // #1209: the ceilings with no `GrossArea`, which their saved mesh's face
     // gives where it is one piece, and the family instances Revit writes as
