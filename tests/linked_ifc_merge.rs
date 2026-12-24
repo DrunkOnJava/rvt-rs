@@ -1,7 +1,8 @@
-//! Opt-in linked-model merge: CLI contract, the original Revit 2020 fixture,
-//! and the deterministic GlobalId rule (#2290).
+//! Linked files in the IFC of the project that links them (#2290): on request
+//! alone, where the project places them, and as Revit's own export of the same
+//! project has them (RE-607).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -9,7 +10,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rvt::ifc::compare::summarize_ifc_step;
 use rvt::ifc::link_merge::{StepLink, merge_step};
 use rvt::research::revit_global_ids::hashed_global_id;
+use sha2::{Digest, Sha256};
 
+const LINK_A: &str = "2n$R59POT9mRY8KbtPq14Z";
 const LINK_B: &str = "2n$R59POT9mRY8KbtPq14X";
 const TOL: f64 = 1e-6;
 
@@ -37,9 +40,20 @@ fn fixture_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/original-linked-2020")
 }
 
-fn run_ifc(input: &Path, output: &Path, link_dir: Option<&Path>) -> Output {
+/// The GlobalId that a linked site, building or storey has in the merged file.
+fn once(link: &str, own: &str) -> String {
+    hashed_global_id(&format!("{link}:{own}"))
+}
+
+/// The GlobalId that a linked element has in the merged file.
+fn twice(link: &str, own: &str) -> String {
+    once(link, &once(link, own))
+}
+
+fn run_ifc(input: &Path, output: &Path, link_dir: Option<&Path>, more: &[&str]) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_rvt-ifc"));
     command
+        .args(more)
         .arg(input)
         .arg("-o")
         .arg(output)
@@ -51,7 +65,7 @@ fn run_ifc(input: &Path, output: &Path, link_dir: Option<&Path>) -> Output {
 }
 
 fn export_text(input: &Path, output: &Path, link_dir: Option<&Path>) -> String {
-    let result = run_ifc(input, output, link_dir);
+    let result = run_ifc(input, output, link_dir, &[]);
     assert!(
         result.status.success(),
         "rvt-ifc failed for {}:\n{}",
@@ -469,6 +483,7 @@ fn is_ifc_root(kind: &str) -> bool {
                 | "IFCBUILDING"
                 | "IFCBUILDINGSTOREY"
                 | "IFCWALL"
+                | "IFCDUCTFITTING"
                 | "IFCPROPERTYSET"
                 | "IFCELEMENTQUANTITY"
         )
@@ -500,14 +515,14 @@ fn linked_merge_is_opt_in_and_requires_its_folder() {
     let temp = TempDir::new("rvt-2290-opt-in");
     let host = dir.join("linked-host-2020.rvt");
     let output = temp.0.join("host.ifc");
-    let result = run_ifc(&host, &output, None);
+    let result = run_ifc(&host, &output, None, &[]);
     assert!(
         result.status.success(),
         "default export failed:\n{}",
         String::from_utf8_lossy(&result.stderr)
     );
     let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(!stderr.to_ascii_lowercase().contains("merged"), "{stderr}");
+    assert!(!stderr.contains("linked-wing-2020"), "{stderr}");
     let text = std::fs::read_to_string(&output).expect("read host-only export");
     let counts = summarize_ifc_step(&text).entity_counts;
     assert_eq!(counts.get("IFCPROJECT"), Some(&1));
@@ -518,12 +533,20 @@ fn linked_merge_is_opt_in_and_requires_its_folder() {
 
     let missing = temp.0.join("no-such-link-folder");
     let failed_output = temp.0.join("missing.ifc");
-    let failed = run_ifc(&host, &failed_output, Some(&missing));
+    let failed = run_ifc(&host, &failed_output, Some(&missing), &[]);
     assert!(!failed.status.success(), "missing link folder was accepted");
     let stderr = String::from_utf8_lossy(&failed.stderr);
-    assert!(stderr.contains("linked model"), "{stderr}");
-    assert!(stderr.contains("pass --link-dir"), "{stderr}");
+    assert!(stderr.contains("linked-wing-2020.rvt"), "{stderr}");
+    assert!(stderr.contains("--allow-partial"), "{stderr}");
     assert!(!failed_output.exists(), "a failed merge wrote an IFC");
+
+    // With `--allow-partial` the project is written without them, and it says so.
+    let without = run_ifc(&host, &failed_output, Some(&missing), &["--allow-partial"]);
+    let stderr = String::from_utf8_lossy(&without.stderr);
+    assert!(without.status.success(), "{stderr}");
+    assert!(stderr.contains("linked-wing-2020.rvt"), "{stderr}");
+    let written = std::fs::read_to_string(&failed_output).expect("read the export without links");
+    assert_eq!(written, text);
 }
 
 #[test]
@@ -539,6 +562,7 @@ fn linked_models_keep_buildings_storeys_and_geometry_in_link_frames() {
 
     let counts = summarize_ifc_step(&merged).entity_counts;
     assert_eq!(counts.get("IFCPROJECT"), Some(&1));
+    assert_eq!(counts.get("IFCUNITASSIGNMENT"), Some(&1));
     assert_eq!(counts.get("IFCSITE"), Some(&3));
     assert_eq!(counts.get("IFCBUILDING"), Some(&3));
     assert_eq!(counts.get("IFCBUILDINGSTOREY"), Some(&9));
@@ -557,75 +581,195 @@ fn linked_models_keep_buildings_storeys_and_geometry_in_link_frames() {
     let wing_guid = ifc_string(&wing_step[&wing_building].args[0]);
     let host_frame = building_placement(&host_step, host_building);
     let wing_frame = building_placement(&wing_step, wing_building);
-
-    let wing_world = wall_origins(&wing_step, wing_building);
-    let wing_relative: Vec<[f64; 3]> = wing_world
-        .iter()
-        .map(|point| wing_frame.inverse().apply(*point))
+    let wing_relative: Vec<[f64; 3]> = wall_origins(&wing_step, wing_building)
+        .into_iter()
+        .map(|point| wing_frame.inverse().apply(point))
         .collect();
-    let wing_wall_guids = wall_guids(&wing_step, wing_building);
 
-    let merged_host = building_id(&merged_step, Some(&host_guid));
-    let merged_a = building_id(&merged_step, Some(&wing_guid));
-    let merged_b_guid = hashed_global_id(&format!("{LINK_B}:{wing_guid}"));
-    let merged_b = building_id(&merged_step, Some(&merged_b_guid));
-
-    assert_placement_close(
-        &building_placement(&merged_step, merged_host),
-        &host_frame,
-        "host building world placement",
-    );
     let link_a = rotation_z(30.0, [30.0, 5.0, 0.0]);
     let link_b = rotation_z(-45.0, [55.0, 15.0, 2.0]);
-    assert_placement_close(
-        &building_placement(&merged_step, merged_a),
-        &host_frame.compose(&link_a),
-        "first linked building world placement",
-    );
-    assert_placement_close(
-        &building_placement(&merged_step, merged_b),
-        &host_frame.compose(&link_b),
-        "second linked building world placement",
-    );
-
-    for (label, building, link) in [
-        ("host", merged_host, Placement::identity()),
-        ("first link", merged_a, link_a),
-        ("second link", merged_b, link_b),
+    let none = Placement::identity();
+    for (what, guid, link, origins) in [
+        (
+            "host",
+            host_guid,
+            none,
+            wall_origins(&host_step, host_building),
+        ),
+        (
+            "first link",
+            once(LINK_A, &wing_guid),
+            link_a,
+            wing_relative.clone(),
+        ),
+        (
+            "second link",
+            once(LINK_B, &wing_guid),
+            link_b,
+            wing_relative,
+        ),
     ] {
-        assert_eq!(
-            storeys_under(&merged_step, building).len(),
-            3,
-            "{label}: building storeys"
-        );
-        let wanted: Vec<[f64; 3]> = if label == "host" {
-            wall_origins(&host_step, host_building)
-        } else {
-            wing_relative
-                .iter()
-                .map(|point| host_frame.apply(link.apply(*point)))
-                .collect()
-        };
-        assert_point_multiset(
-            &wall_origins(&merged_step, building),
-            &wanted,
-            &format!("{label} wall origins"),
-        );
+        let building = building_id(&merged_step, Some(&guid));
+        let frame = host_frame.compose(&link);
+        assert_placement_close(&building_placement(&merged_step, building), &frame, what);
+        assert_eq!(storeys_under(&merged_step, building).len(), 3, "{what}");
+        let wanted: Vec<[f64; 3]> = origins.iter().map(|point| frame.apply(*point)).collect();
+        assert_point_multiset(&wall_origins(&merged_step, building), &wanted, what);
     }
+}
 
-    assert_eq!(
-        wall_guids(&merged_step, merged_a),
-        wing_wall_guids,
-        "the first instance keeps the wing's own wall GlobalIds"
+/// What a file has of an object: its class, what it's in, and for a site or a building where it is
+/// in the project, metres.
+type Held = (String, String, Option<Placement>);
+
+/// The sites, buildings, storeys, walls and wall types of a file by their GlobalId. A storey is
+/// known by its building and name instead: the project was saved by Revit 2020, whose own export
+/// gives it another GlobalId than Revit 2024's does, and rvt-rs writes that of Revit 2020.
+fn spatial_tree(step: &Step, metres: f64) -> BTreeMap<String, Held> {
+    let mut holders: HashMap<u32, u32> = HashMap::new();
+    for entity in step.values() {
+        let (holder, held) = match entity.kind.as_str() {
+            "IFCRELAGGREGATES" => (&entity.args[4], &entity.args[5]),
+            "IFCRELCONTAINEDINSPATIALSTRUCTURE" => (&entity.args[5], &entity.args[4]),
+            _ => continue,
+        };
+        for id in reference_list(held) {
+            let another = holders.insert(id, reference(holder));
+            assert_eq!(another, None, "#{id} is in two places");
+        }
+    }
+    let known_by = |id: u32| {
+        let entity = &step[&id];
+        if entity.kind == "IFCBUILDINGSTOREY" {
+            // Two encoded letters in a row are written as one run or as two.
+            let name = ifc_string(&entity.args[2]).replace(r"\X0\\X2\", "");
+            let building = &step[&holders[&id]];
+            return format!("{} {name}", ifc_string(&building.args[0]));
+        }
+        ifc_string(&entity.args[0])
+    };
+    let mut tree = BTreeMap::new();
+    for (id, entity) in step {
+        let place = match entity.kind.as_str() {
+            "IFCSITE" | "IFCBUILDING" => {
+                let mut place = world_placement(step, reference(&entity.args[5]));
+                place.t = scale(place.t, metres);
+                Some(place)
+            }
+            "IFCBUILDINGSTOREY" | "IFCWALL" | "IFCWALLTYPE" => None,
+            _ => continue,
+        };
+        let holder = holders
+            .get(id)
+            .map_or(String::new(), |holder| known_by(*holder));
+        tree.insert(known_by(*id), (entity.kind.clone(), holder, place));
+    }
+    tree
+}
+
+#[test]
+fn a_merged_export_has_the_sites_storeys_walls_and_global_ids_of_revits() {
+    let dir = fixture_dir();
+    let temp = TempDir::new("rvt-2290-revit");
+    let merged = export_text(
+        &dir.join("linked-host-2020.rvt"),
+        &temp.0.join("merged.ifc"),
+        Some(&dir),
     );
-    let mut wanted_b: Vec<String> = wing_wall_guids
-        .iter()
-        .map(|guid| hashed_global_id(&format!("{LINK_B}:{guid}")))
-        .collect();
-    wanted_b.sort();
-    let mut got_b = wall_guids(&merged_step, merged_b);
-    got_b.sort();
-    assert_eq!(got_b, wanted_b);
+    let revit = std::fs::read_to_string(dir.join("host-and-links-in-one-file.revit-2024.ifc"))
+        .expect("read Revit's export of the host with its links");
+    let ours = spatial_tree(&parse_step(&merged), 1.0);
+    let revit = spatial_tree(&parse_step(&revit), 0.001);
+    let names: Vec<&String> = ours.keys().collect();
+    assert_eq!(names, revit.keys().collect::<Vec<_>>());
+    // Three sites, buildings and wall types, nine storeys and eight walls.
+    assert_eq!(names.len(), 26);
+    for (name, (kind, holder, place)) in &revit {
+        let (our_kind, our_holder, our_place) = &ours[name];
+        assert_eq!((our_kind, our_holder), (kind, holder), "{name}");
+        match (our_place, place) {
+            (Some(ours), Some(place)) => assert_placement_close(ours, place, name),
+            (None, None) => {}
+            _ => panic!("{name}: only one has a place"),
+        }
+    }
+}
+
+/// The IFC that rvt-rs writes for `project` in the project corpus.
+fn project_export(project: &str, temp: &TempDir) -> Option<String> {
+    let Some(corpus) = std::env::var_os("RVT_PROJECT_CORPUS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_PROJECT_CORPUS_DIR is not set");
+        return None;
+    };
+    let path = corpus.join(project);
+    if !path.exists() {
+        eprintln!("skipping: {} is missing", path.display());
+        return None;
+    }
+    Some(export_text(&path, &temp.0.join("project.ifc"), None))
+}
+
+/// The GlobalIds of a file's objects and types by their class.
+fn ids_by_class(step: &Step) -> BTreeMap<String, Vec<String>> {
+    let mut ids: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for entity in step.values().filter(|entity| is_ifc_root(&entity.kind)) {
+        let of_class = ids.entry(entity.kind.clone()).or_default();
+        of_class.push(ifc_string(&entity.args[0]));
+    }
+    ids
+}
+
+/// Revit 2024 made one IFC of this fixture's host with Core Interior linked, turned by 30 degrees
+/// and moved. The table has a line for each class: how many GlobalIds of Core Interior's objects
+/// are in that file, and the SHA-256 of them, sorted, each with a line feed. Classes with an
+/// id among them that Revit makes from a text aren't in it (RE-607).
+#[test]
+fn core_interior_as_a_link_has_revits_global_ids() {
+    let dir = fixture_dir();
+    let temp = TempDir::new("rvt-2290-core-interior");
+    let Some(linked) = project_export("2024_Core_Interior.rvt", &temp) else {
+        return;
+    };
+    let host = export_text(
+        &dir.join("linked-host-2020.rvt"),
+        &temp.0.join("host.ifc"),
+        None,
+    );
+    let (sin, cos) = 30.0_f64.to_radians().sin_cos();
+    let merged = merge_step(
+        &host,
+        &[StepLink {
+            instance_global_id: "18byYY6wz76uYEvoHbMehX",
+            basis: [[cos, -sin, 0.0], [sin, cos, 0.0], [0.0, 0.0, 1.0]],
+            origin_feet: [100.0, 50.0, 10.0],
+            step: &linked,
+        }],
+    )
+    .expect("merge the host with Core Interior");
+    let hosts = ids_by_class(&parse_step(&host));
+    let merged = ids_by_class(&parse_step(&merged));
+
+    let table = dir.join("core-interior-as-a-link.revit-2024.global-ids.tsv");
+    let table = std::fs::read_to_string(table).expect("read the ids of Revit's export");
+    let mut compared = 0;
+    for line in table.lines() {
+        let [class, count, wanted] = line.split('\t').collect::<Vec<_>>()[..] else {
+            panic!("not three columns: {line}");
+        };
+        let kind = class.to_ascii_uppercase();
+        let mut ids = merged[&kind].clone();
+        ids.retain(|id| !hosts.get(&kind).is_some_and(|hosts| hosts.contains(id)));
+        ids.sort_unstable();
+        assert_eq!(ids.len().to_string(), count, "{class}");
+        let digest = Sha256::digest(ids.iter().map(|id| format!("{id}\n")).collect::<String>());
+        let digest: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+        assert_eq!(
+            digest, wanted,
+            "{class}: GlobalIds other than in Revit's export"
+        );
+        compared += ids.len();
+    }
+    assert_eq!(compared, 1282);
 }
 
 const IDENTITY_ROWS: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
@@ -636,13 +780,18 @@ fn guid(tag: &str) -> String {
     guid
 }
 
-fn mini_step(tag: &str) -> String {
+/// A project with a duct fitting on its one storey, whose power unit and `Axis`
+/// subcontext only a linked file has here. It's written a second later.
+fn mini_step(tag: &str, linked: bool) -> String {
     let g = |item: &str| format!("'{}'", guid(&format!("{tag}{item}")));
-    [
+    let mut lines = vec![
         "ISO-10303-21;".to_owned(),
         "DATA;".to_owned(),
-        format!(" #1=IFCPROJECT({},$,'{}',$, $,$,$,$,$);", g("project"), tag),
-        format!(" #2=IFCSITE({},$,$,$,$,$,$,$,$,$,$,$,$,$);", g("site")),
+        format!(
+            " #1=IFCPROJECT({},#54,'{tag}',$,$,$,$,(#30),#40);",
+            g("project")
+        ),
+        format!(" #2=IFCSITE({},$,$,$,$,#29,$,$,$,$,$,$,$,$);", g("site")),
         format!(
             " #3=IFCBUILDING({},$,$,$,$,#10,$,$,$,$,$,$);",
             g("building")
@@ -651,7 +800,7 @@ fn mini_step(tag: &str) -> String {
             " #4=IFCBUILDINGSTOREY({},$,$,$,$,#11,$,$,$,$);",
             g("storey")
         ),
-        format!(" #5=IFCWALL({},$,$,$,$,#12,$,$,$);", g("wall")),
+        format!(" #5=IFCDUCTFITTING({},$,$,$,$,#12,$,$,$);", g("fitting")),
         format!(" #6=IFCRELAGGREGATES({},$,$,$,#1,(#2));", g("rootRel")),
         format!(" #7=IFCRELAGGREGATES({},$,$,$,#2,(#3));", g("siteRel")),
         format!(" #8=IFCRELAGGREGATES({},$,$,$,#3,(#4));", g("bldRel")),
@@ -659,126 +808,156 @@ fn mini_step(tag: &str) -> String {
             " #9=IFCRELCONTAINEDINSPATIALSTRUCTURE({},$,$,$,(#5),#4);",
             g("contain")
         ),
-        " #10=IFCLOCALPLACEMENT($,#13);".to_owned(),
-        " #11=IFCLOCALPLACEMENT(#10,#14);".to_owned(),
-        " #12=IFCLOCALPLACEMENT(#11,#15);".to_owned(),
+        " #10=IFCLOCALPLACEMENT(#29,#13);".to_owned(),
+        " #11=IFCLOCALPLACEMENT(#10,#13);".to_owned(),
+        " #12=IFCLOCALPLACEMENT(#11,#13);".to_owned(),
         " #13=IFCAXIS2PLACEMENT3D(#16,#17,#18);".to_owned(),
-        " #14=IFCAXIS2PLACEMENT3D(#19,#20,#21);".to_owned(),
-        " #15=IFCAXIS2PLACEMENT3D(#22,#23,#24);".to_owned(),
         " #16=IFCCARTESIANPOINT((0.,0.,0.));".to_owned(),
         " #17=IFCDIRECTION((0.,0.,1.));".to_owned(),
         " #18=IFCDIRECTION((1.,0.,0.));".to_owned(),
-        " #19=IFCCARTESIANPOINT((0.,0.,0.));".to_owned(),
-        " #20=IFCDIRECTION((0.,0.,1.));".to_owned(),
-        " #21=IFCDIRECTION((1.,0.,0.));".to_owned(),
-        " #22=IFCCARTESIANPOINT((0.,0.,0.));".to_owned(),
-        " #23=IFCDIRECTION((0.,0.,1.));".to_owned(),
-        " #24=IFCDIRECTION((1.,0.,0.));".to_owned(),
         format!(" #25=IFCPROPERTYSET({},$,'Pset',$,(#26));", g("pset")),
-        " #26=IFCPROPERTYSINGLEVALUE('0abcdefghijklmnopqrstu',$,$,IFCTEXT('x'),$);".to_owned(),
-        "ENDSEC;".to_owned(),
-        "END-ISO-10303-21;".to_owned(),
-    ]
-    .join("\n")
-        + "\n"
+        " #26=IFCPROPERTYSINGLEVALUE('0abcdefghijklmnopqrstu',$,IFCTEXT('#1; (x)'),$);".to_owned(),
+        " #29=IFCLOCALPLACEMENT($,#13);".to_owned(),
+        " #30=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#13,$);".to_owned(),
+        " #41=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);".to_owned(),
+        " #50=IFCPERSON($,$,'maker',$,$,$,$,$);".to_owned(),
+        " #51=IFCORGANIZATION($,'maker',$,$,$);".to_owned(),
+        " #52=IFCPERSONANDORGANIZATION(#50,#51,$);".to_owned(),
+        " #53=IFCAPPLICATION(#51,'1','maker','maker');".to_owned(),
+        format!(
+            " #54=IFCOWNERHISTORY(#52,#53,$,.NOCHANGE.,$,$,$,{});",
+            1 + u32::from(linked)
+        ),
+    ];
+    if linked {
+        lines.extend([
+            " #31=IFCGEOMETRICREPRESENTATIONSUBCONTEXT('Axis','Model',*,*,*,*,#30,$,.GRAPH_VIEW.,$);"
+                .to_owned(),
+            " #40=IFCUNITASSIGNMENT((#41,#42));".to_owned(),
+            " #42=IFCSIUNIT(*,.POWERUNIT.,$,.WATT.);".to_owned(),
+        ]);
+    } else {
+        lines.push(" #40=IFCUNITASSIGNMENT((#41));".to_owned());
+    }
+    lines.extend(["ENDSEC;".to_owned(), "END-ISO-10303-21;".to_owned()]);
+    lines.join("\n") + "\n"
 }
 
 #[test]
-fn merge_step_remaps_colliding_roots_from_instance_guid_without_touching_property_names() {
-    let host = mini_step("host");
-    let wing = mini_step("wing");
-    let unchanged = merge_step(&host, &[]).expect("host with no links");
-    assert_eq!(unchanged.step, host);
-    assert!(unchanged.renamed_global_ids.is_empty());
-
-    let invalid = merge_step(
-        &host,
-        &[StepLink {
-            instance_global_id: "not-a-global-id",
-            basis: IDENTITY_ROWS,
-            origin_feet: [0.0; 3],
-            step: &wing,
-        }],
-    )
-    .expect_err("an invalid instance GlobalId must be rejected");
-    assert!(
-        invalid.to_string().contains("instance GlobalId"),
-        "unexpected error: {invalid}"
-    );
+fn a_file_linked_twice_shares_what_a_project_has_once() {
+    let host = mini_step("host", false);
+    let wing = mini_step("wing", true);
+    assert_eq!(merge_step(&host, &[]).expect("host with no links"), host);
 
     let instance_a = guid("instanceA");
     let instance_b = guid("instanceB");
-    let half_turn_rows = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+    let link = |instance_global_id, basis, origin_feet| StepLink {
+        instance_global_id,
+        basis,
+        origin_feet,
+        step: &wing,
+    };
+    let mirrored = [[1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]];
+    let stretched = [[2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    for (refused, why) in [
+        (
+            link("not-a-global-id", IDENTITY_ROWS, [0.0; 3]),
+            "instance GlobalId",
+        ),
+        (link(&instance_a, mirrored, [0.0; 3]), "mirrored"),
+        (link(&instance_a, stretched, [0.0; 3]), "not a rotation"),
+        (
+            link(&instance_a, IDENTITY_ROWS, [f64::NAN, 0.0, 0.0]),
+            "non-finite",
+        ),
+    ] {
+        let error = merge_step(&host, &[refused]).expect_err(why).to_string();
+        assert!(error.contains(why), "{why}: {error}");
+    }
+
+    let quarter_turn = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
     let merged = merge_step(
         &host,
         &[
-            StepLink {
-                instance_global_id: &instance_a,
-                basis: IDENTITY_ROWS,
-                origin_feet: [0.0; 3],
-                step: &wing,
-            },
-            StepLink {
-                instance_global_id: &instance_b,
-                basis: half_turn_rows,
-                origin_feet: [10.0, 0.0, 0.0],
-                step: &wing,
-            },
+            link(&instance_a, IDENTITY_ROWS, [0.0; 3]),
+            link(&instance_b, quarter_turn, [10.0, 0.0, 0.0]),
         ],
     )
     .expect("merge host with two links");
-    assert_eq!(merged.renamed_global_ids, vec![0, 8]);
-    assert_eq!(
-        merged.step.matches("'0abcdefghijklmnopqrstu'").count(),
-        3,
-        "the GlobalId-shaped property name must not be remapped"
-    );
-    for missing in ["project", "rootRel"] {
-        assert!(
-            !merged
-                .step
-                .contains(&format!("'{}'", guid(&format!("wing{missing}")))),
-            "the linked {missing} should have been dropped"
-        );
-    }
-    for suffix in [
-        "site", "building", "storey", "wall", "siteRel", "bldRel", "contain", "pset",
-    ] {
-        let original = guid(&format!("wing{suffix}"));
-        let wanted = hashed_global_id(&format!("{instance_b}:{original}"));
-        assert_eq!(
-            merged.step.matches(&format!("'{wanted}'")).count(),
-            1,
-            "second link {suffix} should have the documented hashed GlobalId"
-        );
-        assert_eq!(
-            merged.step.matches(&format!("'{original}'")).count(),
-            1,
-            "the first link {suffix} should keep its own GlobalId"
-        );
-    }
+    let step = parse_step(&merged);
 
-    let step = parse_step(&merged.step);
+    // Each object of the wing is there twice, with a GlobalId of its own each time. What only looks
+    // like a GlobalId or a reference stays as it is.
     assert_unique_root_global_ids(&step);
-    let host_building = building_id(&step, Some(&guid("hostbuilding")));
-    let a_building = building_id(&step, Some(&guid("wingbuilding")));
-    let b_guid = hashed_global_id(&format!("{instance_b}:{}", guid("wingbuilding")));
-    let b_building = building_id(&step, Some(&b_guid));
-    assert_eq!(entity_count(&step, "IFCBUILDING"), 3);
-    assert_eq!(storeys_under(&step, host_building).len(), 1);
-    assert_eq!(storeys_under(&step, a_building).len(), 1);
-    assert_eq!(storeys_under(&step, b_building).len(), 1);
-    assert_placement_close(
-        &building_placement(&step, host_building),
-        &Placement::identity(),
-        "synthetic host building placement",
+    let ids: HashSet<String> = step
+        .values()
+        .filter(|entity| is_ifc_root(&entity.kind))
+        .map(|entity| ifc_string(&entity.args[0]))
+        .collect();
+    let of_a_link = [
+        "site", "building", "storey", "rootRel", "siteRel", "bldRel", "contain", "pset",
+    ];
+    for link in [&instance_a, &instance_b] {
+        for item in of_a_link {
+            let own = guid(&format!("wing{item}"));
+            assert!(!ids.contains(&own), "{item}");
+            assert!(ids.contains(&once(link, &own)), "{item}");
+        }
+        assert!(ids.contains(&twice(link, &guid("wingfitting"))));
+    }
+    assert_eq!(ids.len(), 10 + 2 * (of_a_link.len() + 1));
+    let property = "IFCPROPERTYSINGLEVALUE('0abcdefghijklmnopqrstu',$,IFCTEXT('#1; (x)'),$)";
+    assert_eq!(merged.matches(property).count(), 3);
+
+    // One project, with one context of each kind and each unit once.
+    let project = *step
+        .iter()
+        .find(|(_, entity)| entity.kind == "IFCPROJECT")
+        .expect("a project")
+        .0;
+    assert_eq!(entity_count(&step, "IFCPROJECT"), 1);
+    assert_eq!(aggregated_children(&step, project).len(), 3);
+    assert_eq!(entity_count(&step, "IFCGEOMETRICREPRESENTATIONCONTEXT"), 1);
+    assert_eq!(
+        entity_count(&step, "IFCGEOMETRICREPRESENTATIONSUBCONTEXT"),
+        1
     );
-    assert_placement_close(
-        &building_placement(&step, a_building),
-        &Placement::identity(),
-        "first link placement follows its m_Trf",
-    );
-    let b = building_placement(&step, b_building);
-    let wanted_b = rotation_z(90.0, [10.0, 0.0, 0.0]);
-    assert_placement_close(&b, &wanted_b, "second link placement follows its m_Trf");
+    let axis = step
+        .values()
+        .find(|entity| entity.kind == "IFCGEOMETRICREPRESENTATIONSUBCONTEXT")
+        .expect("the wing's subcontext");
+    assert_eq!(axis.args[6], step[&project].args[7].replace(['(', ')'], ""));
+    for once in [
+        "IFCPERSON",
+        "IFCORGANIZATION",
+        "IFCPERSONANDORGANIZATION",
+        "IFCAPPLICATION",
+        "IFCOWNERHISTORY",
+        "IFCUNITASSIGNMENT",
+    ] {
+        assert_eq!(entity_count(&step, once), 1, "{once}");
+    }
+    let units = &step[&reference(&step[&project].args[8])];
+    let mut kinds: Vec<&str> = reference_list(&units.args[0])
+        .iter()
+        .map(|unit| step[unit].args[1].as_str())
+        .collect();
+    kinds.sort_unstable();
+    assert_eq!(kinds, [".LENGTHUNIT.", ".POWERUNIT."]);
+
+    for (guid, wanted) in [
+        (guid("hostbuilding"), Placement::identity()),
+        (
+            once(&instance_a, &guid("wingbuilding")),
+            Placement::identity(),
+        ),
+        (
+            once(&instance_b, &guid("wingbuilding")),
+            rotation_z(90.0, [10.0, 0.0, 0.0]),
+        ),
+    ] {
+        let building = building_id(&step, Some(&guid));
+        assert_eq!(storeys_under(&step, building).len(), 1);
+        assert_placement_close(&building_placement(&step, building), &wanted, &guid);
+    }
 }

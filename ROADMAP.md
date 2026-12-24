@@ -566,5 +566,4 @@ rvt-rs will not:
   geometry are corpus-proven.
 - Provide a Revit API-compatible surface.
 - Edit Revit model data at the field level before the ADR-002 gate opens.
-- Resolve cloud-worksharing, licensing, or external linked-model semantics in
-  the near-term product.
+- Resolve cloud-worksharing or licensing semantics in the near-term product.

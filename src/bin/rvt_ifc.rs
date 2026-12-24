@@ -14,7 +14,7 @@ use rvt::{
     RevitFile,
     ifc::{
         ExportDiagnostics, ExportKind, ExportOptions, ExportQualityMode, SavedMeshChoice,
-        link_merge::{LinkedLimits, export_linked_step},
+        link_merge::{LinkOptions, export_linked_step},
         run_export_with_limits,
         saved_meshes::SavedMeshLimits,
         step_writer::{StepOptions, write_step_to, write_step_to_with_space_materials},
@@ -270,14 +270,11 @@ struct Args {
     /// being read. The diagnostics list the streams that were not read.
     #[arg(long)]
     allow_partial: bool,
-    /// Also export the Revit-linked models and merge them into one IFC. DIR is
-    /// the folder holding the linked `.rvt` files, found by the file name each
-    /// link saved. Links keep their own buildings, storeys and geometry, placed
-    /// by each host link instance's `m_Trf`. GlobalIds that already exist in
-    /// the merged file are remapped deterministically from the link instance's
-    /// GlobalId and the element's own, as approved in issue #2290. Reports of
-    /// the merged file come only from our own linked exports: no Revit merged
-    /// single-file oracle exists yet. Off by default.
+    /// Put the project's linked Revit files in the IFC, too. DIR is the folder
+    /// that holds them, each under the name the project saved for it. Each link
+    /// is a site of its own, with its building and storeys, where the project
+    /// places it. Its objects get new GlobalIds, so a file can be linked more
+    /// than once. With `--allow-partial` a file that isn't in DIR is left out.
     #[arg(long, value_name = "DIR")]
     link_dir: Option<PathBuf>,
 }
@@ -387,18 +384,20 @@ fn run(args: Args) -> anyhow::Result<()> {
     }
 
     let linked = match &args.link_dir {
-        Some(dir) => Some(export_linked_step(
-            &mut rf,
-            &model,
-            &export_options(&args),
-            LinkedLimits {
-                walker: walker_limits_from_args(&args),
-                open: open_limits,
-            },
-            &StepOptions { timestamp },
-            dir,
-            args.anonymize,
-        )?),
+        Some(folder) => {
+            let mut links = LinkOptions::new(folder);
+            links.leave_out_missing = args.allow_partial;
+            links.walker = walker_limits_from_args(&args);
+            links.open = open_limits;
+            links.anonymize = args.anonymize;
+            Some(export_linked_step(
+                &mut rf,
+                &model,
+                &export_options(&args),
+                &StepOptions { timestamp },
+                &links,
+            )?)
+        }
         None => None,
     };
     if let Some(linked) = &linked {
@@ -407,7 +406,7 @@ fn run(args: Args) -> anyhow::Result<()> {
         }
         if !linked.partial.is_empty() {
             eprintln!(
-                "rvt-ifc: {} linked model file(s) exported partially; see the linked warnings above",
+                "rvt-ifc: {} linked file(s) not read whole, see above",
                 linked.partial.len()
             );
             if !args.allow_partial {
@@ -416,7 +415,7 @@ fn run(args: Args) -> anyhow::Result<()> {
                 }
                 return Err(PartialRead.into());
             }
-            eprintln!("rvt-ifc: writing the incomplete linked export (--allow-partial)");
+            eprintln!("rvt-ifc: writing the IFC without what was not read (--allow-partial)");
         }
     }
     let linked_count = linked.as_ref().map_or(0, |linked| linked.links.len());
@@ -475,7 +474,7 @@ fn run(args: Args) -> anyhow::Result<()> {
     eprintln!("rvt-ifc: wrote {written} bytes to {}", out_path.display());
     if let Some(dir) = &args.link_dir {
         eprintln!(
-            "rvt-ifc: merged {linked_count} linked model instance(s) from {}",
+            "rvt-ifc: {linked_count} link(s) in it, from {}",
             dir.display()
         );
     }

@@ -1,1 +1,4 @@
-- **`rvt-ifc --link-dir <DIR>` merges Revit-linked models into the host IFC on request (#2290).** Off by default. Each RVT named by a host link is exported with its own building, storeys and geometry, and placed by that link instance's `m_Trf`. GlobalIds that already exist get the deterministic id from the link instance's GlobalId, a colon and the element's own. No Revit merged single-file export has measured the ids or structure yet; storeys follow rvt-rs's files (RE-592).
+- **Linked Revit files in one IFC (RE-607) (#2290).** `rvt-ifc host.rvt -o out.ifc --link-dir DIR` puts the files that a
+  project links into its IFC, too, as Revit's own export does with linked files "In same project". Each link is a site of
+  its own with its building and storeys, where the project places it. Its elements, rooms and most
+  types have the GlobalIds that Revit's export gives them there. Off unless asked for. By @WallanceLee.
