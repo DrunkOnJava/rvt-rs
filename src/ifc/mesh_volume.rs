@@ -42,9 +42,11 @@ pub(super) fn all_faces_flat(primitives: &[Primitive]) -> bool {
 
 /// The volume, cubic feet, of the closed surface `triangles` make of
 /// `vertices`, or none where they make no closed surface: a vertex that is not
-/// finite or not there, no triangle left, an edge no other triangle shares or
-/// one that three do, two triangles that wind the same way along an edge, or
-/// no volume at all.
+/// finite or not there, no triangle left, an edge that isn't used as often one
+/// way as the other, a triangle that's there twice, or no volume at all.
+///
+/// Solids that touch along an edge use it more than once each way. Their volume
+/// is the sum of theirs, as Revit's `NetVolume` is (RE-603).
 pub(super) fn closed_mesh_volume(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<f64> {
     closed_mesh(vertices, triangles).map(|mesh| mesh.volume)
 }
@@ -59,6 +61,8 @@ struct ClosedMesh {
     vertices: usize,
     triangles: usize,
     components: usize,
+    /// Whether each edge is used once each way: no two solids touch along one.
+    simple: bool,
 }
 
 /// The root of `x` in the union-find forest `parent`, shortening the path to it.
@@ -135,8 +139,12 @@ fn closed_mesh(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<Clos
     }
     if edges
         .iter()
-        .any(|(&(from, to), &seen)| seen != 1 || edges.get(&(to, from)) != Some(&1))
+        .any(|(&(from, to), seen)| edges.get(&(to, from)) != Some(seen))
     {
+        return None;
+    }
+    let simple = edges.values().all(|&seen| seen == 1);
+    if !simple && has_triangle_twice(triangles, &ids) {
         return None;
     }
     let volume = sum.abs() / 6.0;
@@ -150,6 +158,24 @@ fn closed_mesh(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<Clos
         vertices: used.len(),
         triangles: counted,
         components,
+        simple,
+    })
+}
+
+/// Whether two of `triangles` have the same corners, by `ids`, and wind the same way: a solid
+/// that's drawn twice, whose volume would count twice.
+fn has_triangle_twice(triangles: &[BrepTriangle], ids: &[u32]) -> bool {
+    let mut seen: HashSet<[u32; 3]> = HashSet::new();
+    triangles.iter().any(|BrepTriangle(a, b, c)| {
+        let mut corners =
+            [a, b, c].map(|corner| ids.get(*corner as usize).copied().unwrap_or(u32::MAX));
+        let [a, b, c] = corners;
+        if a == b || b == c || c == a {
+            return false;
+        }
+        let first = (0..3).min_by_key(|&at| corners[at]).unwrap_or(0);
+        corners.rotate_left(first);
+        !seen.insert(corners)
     })
 }
 
@@ -657,7 +683,10 @@ fn longest_flat_prism(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Opti
     // One piece, and a solid with no hole through it has a sphere's Euler
     // characteristic, 2: vertices minus edges plus faces, and a closed triangle
     // mesh has one and a half edges to a face.
-    if closed.components != 1 || 2 * closed.vertices as i64 - closed.triangles as i64 != 4 {
+    if !closed.simple
+        || closed.components != 1
+        || 2 * closed.vertices as i64 - closed.triangles as i64 != 4
+    {
         return None;
     }
     let mut best: Option<([f64; 3], Prism)> = None;
@@ -931,9 +960,19 @@ mod tests {
 
     #[test]
     fn a_cube_has_its_volume() {
-        let (vertices, triangles) = cube();
+        let (mut vertices, mut triangles) = cube();
         let volume = closed_mesh_volume(&vertices, &triangles).unwrap();
         assert!((volume - 1.0).abs() < 1e-12, "{volume}");
+        // A second one that touches it along one edge.
+        let (more, extra) = cube();
+        vertices.extend(more.into_iter().map(|[x, y, z]| [x + 1.0, y + 1.0, z]));
+        triangles.extend(
+            extra
+                .into_iter()
+                .map(|BrepTriangle(a, b, c)| BrepTriangle(a + 8, b + 8, c + 8)),
+        );
+        let volume = closed_mesh_volume(&vertices, &triangles).unwrap();
+        assert!((volume - 2.0).abs() < 1e-12, "{volume}");
     }
 
     #[test]
@@ -983,6 +1022,10 @@ mod tests {
     fn a_repeated_triangle_leaves_no_volume() {
         let (vertices, mut triangles) = cube();
         triangles.push(triangles[0]);
+        assert_eq!(closed_mesh_volume(&vertices, &triangles), None);
+        // The whole cube twice, so each edge is used as often one way as the other.
+        let (vertices, mut triangles) = cube();
+        triangles.extend(cube().1);
         assert_eq!(closed_mesh_volume(&vertices, &triangles), None);
     }
 
