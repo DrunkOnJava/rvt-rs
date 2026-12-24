@@ -878,6 +878,10 @@ pub const LANDING_BODY_BOTTOM_FIELD: &str = "m_landing_body_bottom";
 /// Top, feet, of a stair landing's body (#824).
 pub const LANDING_BODY_TOP_FIELD: &str = "m_landing_body_top";
 
+/// Field saying that a stair landing is level, on one that isn't drawn from
+/// the two fields above, but from the shape Revit saved for it (RE-604).
+pub const LEVEL_LANDING_FIELD: &str = "m_level_landing";
+
 /// [`crate::element_record_plan_profiles::PLAN_PROFILE_SOURCE_FIELD`] of a
 /// landing outline read from the lines in its own element data (#824).
 pub const LANDING_OUTLINE_SOURCE: &str = "partition_landing_lines";

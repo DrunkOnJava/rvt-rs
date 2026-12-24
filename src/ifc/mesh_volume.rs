@@ -1041,9 +1041,12 @@ mod tests {
         let (mut vertices, mut triangles) = cube();
         let volume = closed_mesh_volume(&vertices, &triangles).unwrap();
         assert!((volume - 1.0).abs() < 1e-12, "{volume}");
-        // A second one that touches it along one edge: two solids, not one.
+        // A second one, twice as long, that touches it along one edge: two solids, not one.
         let (more, extra) = cube();
-        vertices.extend(more.into_iter().map(|[x, y, z]| [x + 1.0, y + 1.0, z]));
+        vertices.extend(
+            more.into_iter()
+                .map(|[x, y, z]| [2.0 * x + 1.0, y + 1.0, z]),
+        );
         triangles.extend(
             extra
                 .into_iter()
@@ -1051,8 +1054,8 @@ mod tests {
         );
         assert_eq!(closed_mesh_volume(&vertices, &triangles), None);
         let volume = solids_volume(&vertices, &triangles).unwrap();
-        assert!((volume - 2.0).abs() < 1e-12, "{volume}");
-        // The second one inside out.
+        assert!((volume - 3.0).abs() < 1e-12, "{volume}");
+        // The second one inside out: the sum isn't zero, so its faces have to tell.
         for triangle in &mut triangles[12..] {
             *triangle = BrepTriangle(triangle.0, triangle.2, triangle.1);
         }
