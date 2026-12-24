@@ -5,7 +5,7 @@
        disposable public-safe folder (see the fixture README). -->
   <AddIn Type="Application">
     <Name>RvtViews1117</Name>
-    <Assembly>C:\Users\Public\Documents\my-1117-copy\RvtViews1117.dll</Assembly>
+    <Assembly>ABSOLUTE\PATH\TO\RvtViews1117.dll</Assembly>
     <AddInId>1117a001-6f4e-4e44-9b4b-4b6c6c966117</AddInId>
     <FullClassName>RvtViews1117.App</FullClassName>
     <VendorId>WALL</VendorId>

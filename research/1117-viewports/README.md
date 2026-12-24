@@ -42,7 +42,8 @@ reader. The model was generated through the Revit API after the owner's
   titles are hidden (read back as `false`) so they do not enlarge the measured
   viewport box.
 - **Public-safe paths:** the final model was saved from, and Revit's scratch
-  metadata was pointed at, `C:\Users\Public\Documents\rvt-rs-1117-viewports`.
+  metadata was pointed at, `Documents\rvt-rs-1117-viewports` in Windows' public
+  user folder.
   The committed RVT bytes were scanned for the contributor's local account
   name and workspace path; neither occurs. Original text is English and uses
   invented coordinates and project names. No real project, customer, site or
@@ -150,9 +151,9 @@ current rvt-rs checkout.
 
 ```powershell
 dotnet build generator/RvtViews1117.csproj -c Release -p:RevitYear=2020
-mkdir C:\Users\Public\Documents\my-1117-copy
-copy generator\out\2020\RvtViews1117.dll C:\Users\Public\Documents\my-1117-copy\
-$env:RVT_VIEWS_1117_ROOT = 'C:\Users\Public\Documents\my-1117-copy'
+$env:RVT_VIEWS_1117_ROOT = "$env:PUBLIC\Documents\my-1117-copy"
+mkdir $env:RVT_VIEWS_1117_ROOT
+copy generator\out\2020\RvtViews1117.dll $env:RVT_VIEWS_1117_ROOT
 $env:TMP = "$env:RVT_VIEWS_1117_ROOT\tmp"
 $env:TEMP = $env:TMP
 & 'C:\Program Files\Autodesk\Revit 2020\Revit.exe' /language ENG

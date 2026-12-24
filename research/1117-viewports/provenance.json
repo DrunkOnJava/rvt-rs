@@ -18,7 +18,7 @@
     "source_directory": "generator",
     "entry_class": "RvtViews1117.App",
     "method": "Application.NewProjectDocument(UnitSystem.Imperial) followed by original API-created levels, system types, geometry, views, annotations, viewports and a title-block-less sheet",
-    "runtime_output_root_in_final_run": "C:\\Users\\Public\\Documents\\rvt-rs-1117-viewports",
+    "runtime_output_root_in_final_run": "%PUBLIC%\\Documents\\rvt-rs-1117-viewports",
     "result": "DONE_SUCCESS"
   },
   "revit": {
@@ -79,7 +79,7 @@
     "committed_rvt_path_scan": {
       "local_account_token_found": false,
       "local_workspace_token_found": false,
-      "embedded_paths": "Only public scratch and save paths under C:\\Users\\Public\\Documents\\rvt-rs-1117-viewports; see README.md."
+      "embedded_paths": "Only public scratch and save paths under %PUBLIC%\\Documents\\rvt-rs-1117-viewports; see README.md."
     }
   },
   "files": {
@@ -96,8 +96,8 @@
       "sha256": "5ba402493eb5c4ebb2461f4380afa1e686c24eb6242dc663582eed54762f9c1f"
     },
     "README.md": {
-      "bytes": 11288,
-      "sha256": "572a9f44df30c11e94d0953812ccfa8527947517de5ad6e44e93359c34e47554"
+      "bytes": 11272,
+      "sha256": "26d31cd14eeed2c4e5fbaaef1d12e2cb4badc47434025218e8b6790c3842f179"
     },
     "LICENSE": {
       "bytes": 11284,
@@ -116,8 +116,8 @@
       "sha256": "4e3c53b67a0490a1597fb4e480005f50d737e791c06436deb78b2dd9c7526bd5"
     },
     "generator/RvtViews1117.addin.template": {
-      "bytes": 676,
-      "sha256": "53d8c4df1e1e0e488d7f17707f8a63634d6dfffcb0245cda1020b86fd6e1ed0c"
+      "bytes": 654,
+      "sha256": "5d177848e0a6c540f1ddcce1f47d29437348c815b29fb0d2c72dcb6c7e263570"
     }
   }
 }
