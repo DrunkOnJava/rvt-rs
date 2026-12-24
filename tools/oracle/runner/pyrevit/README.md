@@ -54,15 +54,27 @@ copies can be told apart from originals without touching the schema under test
 2. Add this folder's `RvtOracle.extension` to pyRevit's extension search paths
    (pyRevit Settings → Custom Extension Directories → add
    `tools/oracle/runner/pyrevit`), then reload pyRevit.
-3. Open a **new, empty project** from the default project template.
+3. No project needs to be open, and no project template is used: the button
+   creates its own document with `Application.NewProjectDocument(UnitSystem.Metric)`
+   and closes it when the run is over.
 4. Optional environment variables (set before starting Revit):
    - `RVT_ORACLE_OUT` — output root (default `tools/oracle/out/`, git-ignored)
    - `RVT_ORACLE_ONLY` — comma-separated transition ids to run, e.g. `N1,R1,C1`
 5. Click **RvtOracle → ES Remap → Run ES-remap-00**.
 
 Per-transition isolation: every transition copies `seed-ES-remap-00.rvt` to a
-`work-<id>.rvt`, opens that, mutates, and saves the result as `<id>.rvt`. The
-seed is never mutated after it is saved.
+temporary working directory (`work-<id>.rvt`), opens that, mutates, and saves
+the result as `<id>.rvt`. The seed is never mutated after it is saved, and the
+run directory holds only the seed, transition outputs, truths and reports.
+
+The seed document starts with `Application.NewProjectDocument(UnitSystem)` —
+there is no project template. When that document has no `Level` a level is
+created with `Level.Create`; the wall `W` is created with a `WallType` from
+`Document.GetDefaultElementTypeId(ElementTypeGroup.WallType)` (falling back to
+the first loaded `WallType`). The `C3a`/`C4a` destination is likewise created
+with `NewProjectDocument(UnitSystem.Metric)` and given a level before the
+cross-document copy. The files in `bundle.json` and the observations carry
+run-relative file names, not absolute workspace paths.
 
 ## Feeding results back to rvt-rs
 
@@ -78,9 +90,9 @@ seed is never mutated after it is saved.
 ## Known limits of this first cut
 
 - `C3a`/`C4a` create the destination project with
-  `Application.NewProjectDocument(DefaultProjectTemplate)`; the seed's schemas
-  are already in process memory, so this measures destination-*file* schema
-  introduction, not a schema-free process (§15.10 caveat).
+  `Application.NewProjectDocument(UnitSystem.Metric)` (no template); the seed's
+  schemas are already in process memory, so this measures destination-*file*
+  schema introduction, not a schema-free process (§15.10 caveat).
 - Lifecycle rows `S1`, `D1`–`D4`, `U1`/`U2`, `G1`, `P1` and the map-key /
   map-value / nested repetitions (§15.14) are not implemented yet; the
   transition table is a list, so adding a family is a small change.

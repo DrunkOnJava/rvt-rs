@@ -1184,6 +1184,9 @@ fn run_export_steps(
         notes.push(ExportNote::BaseQuantities { left_out });
     }
 
+    // RE-589: every element's materials are known, so its body's parts can be held to them.
+    super::body_styles::settle(&mut model);
+
     // #1360: the model is final, so the bodies the saved graphics and the
     // family extrusions replaced name their own sources.
     if let Some(table) = diagnostics.decoded.element_provenance.as_mut() {

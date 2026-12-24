@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-walls-2019",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-walls-2019/walls-2019-function.rvt",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "5b63607016c4d8a748bbfbd0ae4d5b9a0af42419828b66d73ccd6981654bdfa5",
+  "bytes": 380928,
+  "revit_release": "2019",
+  "file_type": ".rvt",
+  "redistribution": "public",
+  "notes": "Original Revit 2019 wall project saved by WallanceLee for rvt-rs issue #1982. Authored through the Revit API from Application.NewProjectDocument(UnitSystem.Metric) with no project template argument: the document's empty Level 1 and stock Wall 1 system type were used only as the starting point for six API-duplicated wall types, three API materials, six API-created walls, and two API NewOpening voids. The function edition binds no wall parameters; IFC classification comes from Revit wall type Function and structural usage. Saved by Revit 2019 (build 20180216_1515(x64)) and distributed byte-for-byte as saved. See README.md for the case matrix and reopened-RVT readback. Licensed under Apache-2.0."
+}
