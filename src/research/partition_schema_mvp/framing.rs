@@ -376,15 +376,7 @@ pub(super) fn attach_beam_axes(
         // in Revit's export whether or not a solid along it is drawn (291 of 291
         // beams with a line in the BIM4LCA office and housing), so a line that
         // lies inside the record box is kept for them apart from the body's.
-        let inside = bbox.is_some_and(|bbox| {
-            [start, end].iter().all(|p| {
-                (0..3).all(|axis| {
-                    p[axis] >= bbox[axis] - pba::END_TOLERANCE_FEET
-                        && p[axis] <= bbox[axis + 3] + pba::END_TOLERANCE_FEET
-                })
-            })
-        });
-        if inside {
+        if in_record_box(element, [start, end]) {
             for (names, point) in [(BEAM_LINE_START_FIELDS, start), (BEAM_LINE_END_FIELDS, end)] {
                 for (name, value) in names.iter().zip(point) {
                     element
@@ -416,6 +408,199 @@ pub(super) fn attach_beam_axes(
     }
 }
 
+/// Whether `points` lie in the record box of `element`, to the tolerance of a beam's ends.
+fn in_record_box(element: &DecodedElement, points: [[f64; 3]; 2]) -> bool {
+    let slack = crate::partition_beam_axes::END_TOLERANCE_FEET;
+    element_record_bbox(element).is_some_and(|bbox| {
+        points.iter().all(|p| {
+            (0..3).all(|axis| p[axis] >= bbox[axis] - slack && p[axis] <= bbox[axis + 3] + slack)
+        })
+    })
+}
+
+/// The start and end of a beam's location line, model feet.
+type LineEnds = ([f64; 3], [f64; 3]);
+
+/// The curve a framing element's own record names (RE-590).
+#[derive(Clone, PartialEq)]
+pub(super) struct NamedCurve {
+    /// The ends of a line, none of an arc.
+    line: Option<LineEnds>,
+    length_feet: f64,
+    /// The symbol that the element is drawn with.
+    symbol: Option<u64>,
+}
+
+/// The curve that `m_pCrv` of a framing element's `FamInstCurveDriver` names, where that's one
+/// `GLine` or `GArc` (RE-590).
+fn named_curve(graph: &crate::native_parameters::ObjectGraph) -> Option<NamedCurve> {
+    let object = |class: &str| {
+        let mut objects = graph.objects.iter();
+        objects.find(|object| object.class_name == class)
+    };
+    let driver = object("FamInstCurveDriver")?;
+    let token = driver.fields.pointer("/m_pCrv/pointer_token")?.as_u64()?;
+    let mut named = graph
+        .objects
+        .iter()
+        .filter(|object| u64::from(object.token) == token);
+    let curve = named.next()?;
+    if named.next().is_some() {
+        return None;
+    }
+    let [from, to] = curve.fields.get("m_endParams")?.as_array()? else {
+        return None;
+    };
+    let (from, to) = (from.as_f64()?, to.as_f64()?);
+    let (line, length_feet) = match curve.class_name.as_str() {
+        "GLine" => {
+            let triple = |name: &str| {
+                let value = curve.fields.get(name)?;
+                crate::native_json::finite_triple(value)
+            };
+            let (origin, along) = (triple("m_origin")?, triple("m_dirVec")?);
+            let at = |by: f64| -> [f64; 3] {
+                std::array::from_fn(|axis| origin[axis] + by * along[axis])
+            };
+            let (start, end) = (at(from), at(to));
+            let run = (0..3).map(|axis| (end[axis] - start[axis]).powi(2));
+            (Some((start, end)), run.sum::<f64>().sqrt())
+        }
+        "GArc" => (None, curve.fields.get("m_radius")?.as_f64()? * (to - from)),
+        _ => return None,
+    };
+    let symbol = object("InstanceInfo")
+        .and_then(|info| info.fields.get("m_symbolId"))
+        .and_then(crate::native_json::identifier_u64);
+    (length_feet.is_finite() && length_feet > 0.0).then_some(NamedCurve {
+        line,
+        length_feet,
+        symbol,
+    })
+}
+
+/// Give each structural-framing element that has no location line from [`attach_beam_axes`] the
+/// one in `named`, the curves their own records name, for its properties alone (RE-590). One with
+/// a very long record has none from there, since the line comes too far on for the scan. Its line
+/// has to lie in its record box, too. Nor has a beam that a column cuts: its box isn't the
+/// record's any more, so there's none to hold its line to.
+pub(super) fn attach_named_beam_lines(
+    revit_version: u32,
+    products: &mut [DecodedElement],
+    named: &BTreeMap<u64, Option<NamedCurve>>,
+) {
+    if !crate::partition_beam_axes::beam_axis_read_on(revit_version) {
+        return;
+    }
+    for element in products
+        .iter_mut()
+        .filter(|element| element.class == "StructuralFraming")
+    {
+        if beam_line_from_fields(&element.fields).is_some() {
+            continue;
+        }
+        let curve = element
+            .id
+            .and_then(|id| named.get(&u64::from(id))?.as_ref());
+        let Some((start, end)) = curve.and_then(|curve| curve.line) else {
+            continue;
+        };
+        if !beam_column_cut(element) && !in_record_box(element, [start, end]) {
+            continue;
+        }
+        for (names, point) in [(BEAM_LINE_START_FIELDS, start), (BEAM_LINE_END_FIELDS, end)] {
+            for (name, value) in names.iter().zip(point) {
+                let value = InstanceField::Float { value, size: 8 };
+                element.fields.push(((*name).into(), value));
+            }
+        }
+    }
+}
+
+/// How far a symbol's length may be from the curve of an element that it draws, feet: a sixteenth
+/// of an inch. The furthest that Revit's exports have it as the element's length is 0.96 mm.
+const SYMBOL_LENGTH_TOLERANCE_FEET: f64 = 1.0 / 192.0;
+
+/// Give each structural-framing element with a location line, and each on an arc, the length that
+/// Revit's export writes for it, in [`BEAM_LENGTH_FIELD`] (RE-590).
+///
+/// Framing of nearly one length shares a symbol, which is drawn at a rounded one: the `m_Length` of
+/// its `StructSetbackSymFamRef`. That's what Revit has as each one's length, on all 1,808 such
+/// lines and arcs of five projects, where the curve itself is up to 0.96 mm longer or shorter on
+/// 114. An arc drawn beside its curve has a symbol of another length, and keeps the curve's.
+pub(super) fn attach_beam_lengths(
+    rf: &mut RevitFile,
+    products: &mut [DecodedElement],
+    named: &BTreeMap<u64, Option<NamedCurve>>,
+) {
+    let symbols: BTreeSet<u64> = named
+        .values()
+        .flatten()
+        .filter_map(|curve| curve.symbol)
+        .collect();
+    if symbols.is_empty() {
+        return;
+    }
+    let options = crate::native_document::Options {
+        selected_ids: symbols,
+        releases: crate::native_document::NATIVE_RELEASES,
+        ..Default::default()
+    };
+    let mut drawn: BTreeMap<u64, Option<f64>> = BTreeMap::new();
+    let read = crate::native_document::extract_graphs(rf, &options, |record| {
+        if let Some(graph) = record.graph.as_ref() {
+            let mut lengths = graph
+                .objects
+                .iter()
+                .filter(|object| object.class_name == "StructSetbackSymFamRef")
+                .filter_map(|object| object.fields.get("m_Length")?.as_f64());
+            let length = lengths.next();
+            let length = length.filter(|first| lengths.all(|other| other == *first));
+            crate::native_json::agree(&mut drawn, record.identity.element_id, length);
+        }
+        Ok(())
+    });
+    if read.is_err() {
+        return;
+    }
+    for element in products
+        .iter_mut()
+        .filter(|element| element.class == "StructuralFraming")
+    {
+        let curve = element
+            .id
+            .and_then(|id| named.get(&u64::from(id))?.as_ref());
+        let Some(curve) = curve else {
+            continue;
+        };
+        if curve.line.is_some() && beam_line_from_fields(&element.fields).is_none() {
+            continue;
+        }
+        let symbol = curve.symbol.and_then(|symbol| *drawn.get(&symbol)?);
+        let Some(symbol) = symbol else {
+            continue;
+        };
+        let near = (symbol - curve.length_feet).abs() <= SYMBOL_LENGTH_TOLERANCE_FEET;
+        let value = if near { symbol } else { curve.length_feet };
+        let length = InstanceField::Float { value, size: 8 };
+        element.fields.push((BEAM_LENGTH_FIELD.into(), length));
+    }
+}
+
+/// The Roll that Revit's export writes for a framing element whose record stores `rotation` and
+/// `usage` (RE-590): the rotation, but for a truss's web members a quarter turn more. One whose
+/// usage isn't read has it only where the rotation is 0.
+fn roll_of(rotation: f64, usage: Option<i64>) -> Option<f64> {
+    let web = i64::try_from(crate::ifc::category_map::BRACE_USAGE).ok();
+    let roll = match usage {
+        Some(_) if usage == web => rotation + std::f64::consts::FRAC_PI_2,
+        None if rotation != 0.0 => return None,
+        _ => rotation,
+    };
+    // A quarter turn back from a stored one leaves a rounding error.
+    Some(if roll.abs() < 1e-9 { 0.0 } else { roll })
+}
+
 /// Give each structural-framing element the Cross-Section Rotation its
 /// native record holds, in [`BEAM_ROTATION_FIELD`] (W7, RE-276): the
 /// `m_rotation`, radians, of its `FamInstCurveDriver`, which revit-ifc's
@@ -430,11 +615,16 @@ pub(super) fn attach_beam_axes(
 /// horizontal bracing on [`BRACE_TYPE_REVIT_VERSIONS`] also carries
 /// [`BRACE_TYPE_FIELD`], and a framing element with a usage on
 /// [`USAGE_CLASS_REVIT_VERSIONS`] carries [`USAGE_CLASS_RELEASE_FIELD`].
+///
+/// And every one whose rotation is read has the [`BEAM_ROLL_FIELD`] of [`roll_of`], a beam that
+/// a column cuts too. Returns the curve each record names, none where its copies disagree, for
+/// [`attach_named_beam_lines`] and [`attach_beam_lengths`].
 pub(super) fn attach_beam_rotations(
     rf: &mut RevitFile,
     revit_version: u32,
     products: &mut [DecodedElement],
-) {
+) -> BTreeMap<u64, Option<NamedCurve>> {
+    let mut curves: BTreeMap<u64, Option<NamedCurve>> = BTreeMap::new();
     let beams: BTreeSet<u64> = products
         .iter()
         .filter(|element| element.class == "StructuralFraming")
@@ -442,7 +632,7 @@ pub(super) fn attach_beam_rotations(
         .map(u64::from)
         .collect();
     if beams.is_empty() {
-        return;
+        return curves;
     }
     let options = crate::native_document::Options {
         selected_ids: beams,
@@ -469,10 +659,12 @@ pub(super) fn attach_beam_rotations(
             .and_then(crate::graph_value::Fv::as_u64);
         crate::native_json::agree(&mut rotations, record.identity.element_id, rotation);
         crate::native_json::agree(&mut usages, record.identity.element_id, usage);
+        crate::native_json::agree(&mut curves, record.identity.element_id, named_curve(graph));
         Ok(())
     });
     if read.is_err() {
-        return;
+        // Copies may be unread, so no curve is known to agree.
+        return BTreeMap::new();
     }
     for element in products
         .iter_mut()
@@ -508,17 +700,22 @@ pub(super) fn attach_beam_rotations(
                     .push((USAGE_CLASS_RELEASE_FIELD.into(), InstanceField::Bool(true)));
             }
         }
-        if beam_column_cut(element) {
-            continue;
-        }
         let Some(Some(value)) = rotations.get(&id).copied() else {
             continue;
         };
+        if let Some(value) = roll_of(value, usage) {
+            let roll = InstanceField::Float { value, size: 8 };
+            element.fields.push((BEAM_ROLL_FIELD.into(), roll));
+        }
+        if beam_column_cut(element) {
+            continue;
+        }
         element.fields.push((
             BEAM_ROTATION_FIELD.into(),
             InstanceField::Float { value, size: 8 },
         ));
     }
+    curves
 }
 
 /// Recover architectural column instances from partition element

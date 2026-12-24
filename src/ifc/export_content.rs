@@ -3838,6 +3838,8 @@ pub(crate) fn framing_sets(ifc_type: &str, class: &str) -> Option<FramingSets> {
 /// ([`crate::partition_schema_mvp::beam_line_from_fields`]), whatever the body is
 /// drawn from: a box along the line that is longer than it
 /// ([`BEAM_BOX_BODY_SOURCE`]), or a saved mesh. A beam with no line gets none.
+/// Before either comes the length its record and its drawing symbol give
+/// ([`crate::partition_schema_mvp::BEAM_LENGTH_FIELD`], RE-590), an arc's too.
 /// Its areas and volumes are left out here: that box is not the beam's section.
 /// A framing member's goes in its own set ([`FramingSets`]).
 fn add_beam_length(
@@ -3862,7 +3864,15 @@ fn add_beam_length(
                     _ => None,
                 })
         });
-    let Some(length) = along_axis_length.or_else(|| {
+    let stored = decoded.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::Float { value, .. }
+            if name == crate::partition_schema_mvp::BEAM_LENGTH_FIELD =>
+        {
+            Some(*value)
+        }
+        _ => None,
+    });
+    let Some(length) = stored.or(along_axis_length).or_else(|| {
         crate::partition_schema_mvp::beam_line_from_fields(&decoded.fields).map(|(start, end)| {
             (0..3)
                 .map(|axis| (end[axis] - start[axis]).powi(2))
@@ -3948,8 +3958,9 @@ fn add_beam_common(sets: &mut Vec<PropertySet>, framing: FramingSets, property: 
 /// of the 255 level ones (#1697, RE-428); before it only a level beam got it, 0.
 /// A vertical line gets none: `SlopeCalculator`'s location-line branch takes
 /// the line's angle against its projection on the plan, which a vertical line
-/// does not have, and where the 0 that the two IFC4 exports of `rst_advanced`
-/// 2019 write on its 10 vertical members comes from is not read (#2285).
+/// does not have. The 0 that Revit's exports write on 10 vertical members of `rst_advanced`
+/// 2019 and seven of a roof truss is the slope of the largest face on top of the member, the
+/// calculator's last resort (#2285, RE-590), which isn't read.
 fn add_beam_slope(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &DecodedElement) {
     if beam_extrusion_length(sets, framing).is_none() {
         return;
@@ -3983,33 +3994,34 @@ fn add_beam_slope(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &D
     );
 }
 
-/// Add an unrotated beam's `Pset_BeamCommon.Roll` 0 to `sets` (W7, RE-276):
-/// revit-ifc's `RollCalculator` (CLEANROOM.md source 5) takes the roll from
-/// the beam's Cross-Section Rotation parameter, in radians, whatever its
-/// value. rvt-rs reads that rotation from the beam's native record
-/// ([`crate::partition_schema_mvp::BEAM_ROTATION_FIELD`]) and writes the roll
-/// of a beam whose rotation is exactly 0, as it is on each of the 291 beams
-/// with a line in the BIM4LCA office and housing, as built and at permit, on
-/// beams written with the length of [`add_beam_length`] (#1697, RE-428). A
-/// rotated beam gets none: no measured beam is rotated, so its roll is not
-/// measured.
+/// Add a beam's `Pset_BeamCommon.Roll` to `sets` (W7, RE-276, RE-590): revit-ifc's
+/// `RollCalculator` (CLEANROOM.md source 5) takes the roll from the beam's Cross-Section
+/// Rotation parameter, in radians, whatever its value. It's
+/// [`crate::partition_schema_mvp::BEAM_ROLL_FIELD`], from the rotation the beam's native record
+/// stores. Revit's export writes that on every framing element of five projects whose rotation
+/// is read, up to 45 degrees either way. Written on beams that have the length of
+/// [`add_beam_length`] (#1697, RE-428).
 fn add_beam_roll(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &DecodedElement) {
     if beam_extrusion_length(sets, framing).is_none() {
         return;
     }
-    let unrotated = decoded.fields.iter().any(|(name, value)| {
-        name == crate::partition_schema_mvp::BEAM_ROTATION_FIELD
-            && matches!(value, InstanceField::Float { value, .. } if *value == 0.0)
+    let roll = decoded.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::Float { value, .. }
+            if name == crate::partition_schema_mvp::BEAM_ROLL_FIELD =>
+        {
+            Some(*value)
+        }
+        _ => None,
     });
-    if !unrotated {
+    let Some(roll) = roll else {
         return;
-    }
+    };
     add_beam_common(
         sets,
         framing,
         Property {
             name: "Roll".into(),
-            value: PropertyValue::AngleRadians(0.0),
+            value: PropertyValue::AngleRadians(roll),
         },
     );
 }
