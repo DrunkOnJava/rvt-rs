@@ -51,3 +51,9 @@ cargo run --profile ci --example probe_re101_room_solids -- Exemplo_data.rvt
 ./target/ci/rvt-ifc Exemplo_data.rvt -o exemplo.ifc
 python3 tools/re/plan_profiles_vs_ifc.py exemplo.ifc Exemplo_data.ifc --class IfcSpace --match centroid
 ```
+
+## 4. A second project (2026-12-24)
+
+@WallanceLee made a project in Revit 2020 for #1983, `corpus/original-rooms-2020`, with Revit's own IFC4 export. One of its two rooms has six corners, so its outline isn't its record's box. Both rooms take their outline from their stored solid, and both have Revit's corners to 0.000 ft, its area and its height. `tests/rooms_by_their_solid.rs` holds them to that.
+
+A file of Revit 2020 doesn't have the layout of section 1. Revit 2023's own layout still rests on `Exemplo_data`.

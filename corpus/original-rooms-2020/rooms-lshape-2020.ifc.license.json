@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-rooms-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-rooms-2020/rooms-lshape-2020.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "47cc9ac69f265ef7a4f169950c0f103197fc8df79eadadddb8510f5f939148d9",
+  "bytes": 54059,
+  "revit_release": "2020",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Revit 2020 IFC4 export of rooms-lshape-2020.rvt made by WallanceLee for rvt-rs issue #1983 with IFCVersion.IFC4, ExportBaseQuantities=true, and ExportIFCCommonPropertySets=true. Exporter 20.0.0.377, build 20190327_2315(x64), Default UI. Contains two IfcSpace products: a six-vertex L-shaped room from IFCPOLYLINE/IFCARBITRARYCLOSEDPROFILEDEF, and a rectangular control. Distributed text is the raw export with CRLF stored as LF and the STEP header Host and Database values replaced by [scrubbed for public distribution]; all 723 entity records and all other header values are unchanged. Raw export SHA-256 686b8debf5cca5423dd88df2d07d0f8ad25181e67b8d2c07f91fa8a6ae3154b2. See README.md for provenance, the two-space comparison, and limits. Licensed under Apache-2.0."
+}
