@@ -41,6 +41,8 @@ Different walls, each counted once, that become Revit's (volume within 0.1 %, bo
 | `rac_basic` 2024, 47 walls (local only) | 2 | 1 | 0 |
 | BIM4LCA housing and `rac_advanced` 2026, 552 walls | 0 | 0 | 0 |
 
+One wall of `rac_basic` pays for it. Wall 428745 was drawn as its six layers, each in its own style, with 6.8 % too much volume. Its mesh is 0.6 % off. But with six openings in the wall that mesh is written whole, in the one style that covers most of it (RE-589), where Revit's export has the six layers.
+
 RE-588 has the total of RE-584 to RE-588 together.
 
 ## Reproduce
