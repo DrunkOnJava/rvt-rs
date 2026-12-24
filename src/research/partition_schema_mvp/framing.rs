@@ -341,11 +341,14 @@ fn beam_column_cut(element: &DecodedElement) -> bool {
 /// the cut box's, a line is tested against them, and its body is the cut box's.
 /// A beam whose copies in several partitions disagree takes the line of its
 /// current partition's copy ([`crate::partition_beam_axes::scan_beam_lines`],
-/// #1719), for its properties only: its body stays the box.
+/// #1719), for its properties only: its body stays the box. So does a beam whose data gives
+/// no line where that's looked for, and which has it in `named`, from
+/// [`attach_beam_rotations`].
 pub(super) fn attach_beam_axes(
     rf: &mut RevitFile,
     revit_version: u32,
     products: &mut [DecodedElement],
+    named: &BTreeMap<u64, Option<LineEnds>>,
 ) {
     use crate::partition_beam_axes as pba;
     if !pba::beam_axis_read_on(revit_version) {
@@ -366,10 +369,14 @@ pub(super) fn attach_beam_axes(
         .iter_mut()
         .filter(|element| element.class == "StructuralFraming" && !beam_column_cut(element))
     {
-        let Some(line) = element.id.and_then(|id| lines.get(&id)) else {
+        let Some(id) = element.id else {
             continue;
         };
-        let (start, end) = (line.start(), line.end());
+        let scanned = lines.get(&id).map(|line| (line.start(), line.end()));
+        let Some((start, end)) = scanned.or_else(|| named.get(&u64::from(id)).copied().flatten())
+        else {
+            continue;
+        };
         let unrotated = beam_unrotated(&element.fields);
         let bbox = element_record_bbox(element);
         // #1697: the line gives the beam's `Length`, `Span`, `Slope` and `Roll`
@@ -396,7 +403,7 @@ pub(super) fn attach_beam_axes(
         // #1719: the line of a beam whose copies disagree is its newest state's,
         // which gives the properties above; no solid along it has been measured
         // against Revit's, so the body stays the record box (#1698).
-        if element.id.is_some_and(|id| from_current.contains(&id)) {
+        if scanned.is_none() || from_current.contains(&id) {
             continue;
         }
         let resolves = bbox.is_some_and(|bbox| {
@@ -416,6 +423,39 @@ pub(super) fn attach_beam_axes(
     }
 }
 
+/// The start and end of a beam's location line, model feet.
+type LineEnds = ([f64; 3], [f64; 3]);
+
+/// The line that `m_pCrv` of a framing element's `FamInstCurveDriver` names, where that's one
+/// `GLine` (RE-590).
+fn driver_line(graph: &crate::native_parameters::ObjectGraph) -> Option<LineEnds> {
+    let driver = graph
+        .objects
+        .iter()
+        .find(|object| object.class_name == "FamInstCurveDriver")?;
+    let token = driver.fields.pointer("/m_pCrv/pointer_token")?.as_u64()?;
+    let mut named = graph
+        .objects
+        .iter()
+        .filter(|object| u64::from(object.token) == token);
+    let line = named.next()?;
+    if named.next().is_some() || line.class_name != "GLine" {
+        return None;
+    }
+    let triple = |name: &str| {
+        let value = line.fields.get(name)?;
+        crate::native_json::finite_triple(value)
+    };
+    let (origin, along) = (triple("m_origin")?, triple("m_dirVec")?);
+    let [from, to] = line.fields.get("m_endParams")?.as_array()? else {
+        return None;
+    };
+    let at = |by: f64| -> [f64; 3] { std::array::from_fn(|axis| origin[axis] + by * along[axis]) };
+    let (start, end) = (at(from.as_f64()?), at(to.as_f64()?));
+    let finite = start.iter().chain(&end).all(|value| value.is_finite());
+    finite.then_some((start, end))
+}
+
 /// Give each structural-framing element the Cross-Section Rotation its
 /// native record holds, in [`BEAM_ROTATION_FIELD`] (W7, RE-276): the
 /// `m_rotation`, radians, of its `FamInstCurveDriver`, which revit-ifc's
@@ -430,11 +470,16 @@ pub(super) fn attach_beam_axes(
 /// horizontal bracing on [`BRACE_TYPE_REVIT_VERSIONS`] also carries
 /// [`BRACE_TYPE_FIELD`], and a framing element with a usage on
 /// [`USAGE_CLASS_REVIT_VERSIONS`] carries [`USAGE_CLASS_RELEASE_FIELD`].
+///
+/// Returns the location line each record names, none where its copies disagree. The data of an
+/// element with a very long record holds it too far on for the scan of
+/// [`attach_beam_axes`] (RE-590).
 pub(super) fn attach_beam_rotations(
     rf: &mut RevitFile,
     revit_version: u32,
     products: &mut [DecodedElement],
-) {
+) -> BTreeMap<u64, Option<LineEnds>> {
+    let mut lines: BTreeMap<u64, Option<LineEnds>> = BTreeMap::new();
     let beams: BTreeSet<u64> = products
         .iter()
         .filter(|element| element.class == "StructuralFraming")
@@ -442,7 +487,7 @@ pub(super) fn attach_beam_rotations(
         .map(u64::from)
         .collect();
     if beams.is_empty() {
-        return;
+        return lines;
     }
     let options = crate::native_document::Options {
         selected_ids: beams,
@@ -469,10 +514,11 @@ pub(super) fn attach_beam_rotations(
             .and_then(crate::graph_value::Fv::as_u64);
         crate::native_json::agree(&mut rotations, record.identity.element_id, rotation);
         crate::native_json::agree(&mut usages, record.identity.element_id, usage);
+        crate::native_json::agree(&mut lines, record.identity.element_id, driver_line(graph));
         Ok(())
     });
     if read.is_err() {
-        return;
+        return lines;
     }
     for element in products
         .iter_mut()
@@ -519,6 +565,7 @@ pub(super) fn attach_beam_rotations(
             InstanceField::Float { value, size: 8 },
         ));
     }
+    lines
 }
 
 /// Recover architectural column instances from partition element

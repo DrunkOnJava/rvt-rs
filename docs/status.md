@@ -1639,6 +1639,13 @@ window's trim, aren't, and stay so. Early exporters of Revit 2024 and 2025 have 
 all but the first of a type not external (RE-269), and there rvt-rs writes the later ones' value
 (`reports/element-framing/RE-573-hosted-elements-are-external.md`).
 
+**RE-590 (2026-12-24)** gives a beam or brace its `Span`, `Slope` and length from the line its own
+record names (`FamInstCurveDriver.m_pCrv`), where the search in its data found none: 17 of the 67
+framing elements of a contributor's truss, whose records are very long. And `Roll` is the rotation
+the record stores, not only where that's 0. A truss's web members store a quarter turn less than
+Revit's export writes. On five projects (local only) that's Revit's on all 1,480 framing elements
+that store one (`reports/element-framing/RE-590-framing-lines-and-rolls.md`).
+
 **RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
 join. Of the walls that stand at a height the first two make the mitre, through the point where their
 centrelines cross, and a later one stops flat against them. That's Revit's on all 80 mitred ends of

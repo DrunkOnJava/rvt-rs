@@ -3977,33 +3977,45 @@ fn add_beam_slope(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &D
     );
 }
 
-/// Add an unrotated beam's `Pset_BeamCommon.Roll` 0 to `sets` (W7, RE-276):
-/// revit-ifc's `RollCalculator` (CLEANROOM.md source 5) takes the roll from
-/// the beam's Cross-Section Rotation parameter, in radians, whatever its
-/// value. rvt-rs reads that rotation from the beam's native record
-/// ([`crate::partition_schema_mvp::BEAM_ROTATION_FIELD`]) and writes the roll
-/// of a beam whose rotation is exactly 0, as it is on each of the 291 beams
-/// with a line in the BIM4LCA office and housing, as built and at permit, on
-/// beams written with the length of [`add_beam_length`] (#1697, RE-428). A
-/// rotated beam gets none: no measured beam is rotated, so its roll is not
-/// measured.
+/// Add a beam's `Pset_BeamCommon.Roll` to `sets` (W7, RE-276, RE-590): revit-ifc's
+/// `RollCalculator` (CLEANROOM.md source 5) takes the roll from the beam's Cross-Section
+/// Rotation parameter, in radians, whatever its value. rvt-rs reads the rotation from the
+/// beam's native record ([`crate::partition_schema_mvp::BEAM_ROTATION_FIELD`]). That's what
+/// Revit's export writes on every framing element of five projects whose rotation is read, up to
+/// 45 degrees either way, but for a truss's web ([`super::category_map::BRACE_USAGE`]): its
+/// record turns the section from the plane of the truss, a quarter turn less than the
+/// parameter, on all 43 of two projects. One whose usage isn't read gets it only where the
+/// rotation is 0. Written on beams that have the length of [`add_beam_length`] (#1697, RE-428).
 fn add_beam_roll(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &DecodedElement) {
     if beam_extrusion_length(sets, framing).is_none() {
         return;
     }
-    let unrotated = decoded.fields.iter().any(|(name, value)| {
-        name == crate::partition_schema_mvp::BEAM_ROTATION_FIELD
-            && matches!(value, InstanceField::Float { value, .. } if *value == 0.0)
-    });
-    if !unrotated {
+    let field = |wanted: &str| {
+        let mut fields = decoded.fields.iter();
+        fields.find_map(|(name, value)| (name == wanted).then_some(value))
+    };
+    let Some(InstanceField::Float { value, .. }) =
+        field(crate::partition_schema_mvp::BEAM_ROTATION_FIELD)
+    else {
         return;
-    }
+    };
+    let usage = match field(crate::partition_schema_mvp::STRUCT_USAGE_FIELD) {
+        Some(InstanceField::Integer { value, .. }) => u64::try_from(*value).ok(),
+        _ => None,
+    };
+    let roll = match usage {
+        Some(super::category_map::BRACE_USAGE) => value + std::f64::consts::FRAC_PI_2,
+        Some(_) => *value,
+        None if *value == 0.0 => 0.0,
+        None => return,
+    };
     add_beam_common(
         sets,
         framing,
         Property {
             name: "Roll".into(),
-            value: PropertyValue::AngleRadians(0.0),
+            // A quarter turn back from a stored one leaves a rounding error.
+            value: PropertyValue::AngleRadians(if roll.abs() < 1e-9 { 0.0 } else { roll }),
         },
     );
 }
