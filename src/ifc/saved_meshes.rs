@@ -2286,7 +2286,8 @@ fn shorten_column_box_lengths(model: &mut IfcModel, found: &[(usize, f64)]) {
 /// panel and a column are the entities measured equal to Revit's on every element
 /// (RE-387), and a building element proxy since (256 values on 26 models with a
 /// Revit export, eight held-out pairs of 2024 to 2027 among them, none different:
-/// Measure run 43086493417); a body of another entity gets none. A proxy's saved
+/// Measure run 43086493417). A slab, a stair landing written as one among them, and a stair
+/// flight are since RE-603. A body of another entity gets none. A proxy's saved
 /// mesh is a tessellation wherever its solid has a curved face, which
 /// [`all_faces_flat`] refuses, so on the BIM4LCA office as built 8 of its 12
 /// proxies take Revit's `NetVolume` and the ones drawn from a profile with rounded
@@ -2339,6 +2340,8 @@ fn add_mesh_volumes(
             "IFCCOLUMN" => ("Qto_ColumnBaseQuantities", &["NetVolume"]),
             "IFCBUILDINGELEMENTPROXY" => ("Qto_BuildingElementProxyQuantities", &["NetVolume"]),
             "IFCSPACE" => ("Qto_SpaceBaseQuantities", &["NetVolume"]),
+            "IFCSLAB" => ("Qto_SlabBaseQuantities", &["NetVolume"]),
+            "IFCSTAIRFLIGHT" => ("Qto_StairFlightBaseQuantities", &["NetVolume"]),
             _ => continue,
         };
         let volume_property = |name: &str| Property {
