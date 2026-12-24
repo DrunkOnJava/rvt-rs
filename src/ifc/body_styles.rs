@@ -136,6 +136,11 @@ pub(super) fn of(model: &IfcModel) -> HashMap<usize, BodyStyle> {
         };
         found.extend(style.map(|style| (index, style)));
     }
+    for (copy, original) in super::multistory_stairs::originals(model) {
+        if let Some(style) = found.get(&original).cloned() {
+            found.entry(copy).or_insert(style);
+        }
+    }
     found
 }
 
