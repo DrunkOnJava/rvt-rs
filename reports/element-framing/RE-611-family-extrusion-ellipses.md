@@ -4,7 +4,7 @@
 **Issues:** #156 (the sketch-to-solid pipeline); Discussion #112 (STE1200's team). Follows RE-327, whose §5 left 137 extrusions of Autodesk's sample projects refused by name for a `GEllipse` in their sketch, and RE-311, which read the saved graphics' `GEllipse`.
 **Artefacts:** Autodesk's sample projects as `research/autodesk-sample-projects.tsv` pins them, the 29 of them held locally: `rac_basic_sample_project` of Revit 2019 to 2027, `rst_basic_sample_project` of 2019 to 2024 and 2027, `rac_advanced_sample_project` of 2019, 2021, 2026 and 2027, `rme_advanced_sample_project` and `rme_basic_sample_project` of 2019 and 2027, `rst_advanced_sample_project` of 2019 and 2027, and the sample families of 2016, 2026 and 2027. The other 29 samples of the pin list were not run (§5).
 **Probe:** `probes/examples/probe_re327_family_extrusions.rs` (a form line now says `ellipse true|false`, and the tallies count `built with an ellipse`, `no mesh, with an ellipse` and `ellipse MATCH|DIFFER, <mesh>`); reader: `src/research/native_form_geometry.rs`; export: `src/ifc/family_extrusions.rs`.
-**Status:** positive on the samples run. Every extrusion refused for a `GEllipse` on them is built: 10 on each `rac_basic` save of 2019 to 2027, and none on the other 20 files. 9 on each save have a complete saved mesh, and all 81 match it under RE-327's tests, with every mesh vertex on the rebuilt surface. The tenth, a void, has no mesh and is not measured. On those 20 files every tally of the probe is the same as `main`'s, and so is every tally on the 9 `rac_basic` saves except the 10 forms each one gains. The default export is unchanged on the 11 local samples of 2024 to 2027. `rvt-ifc --family-extrusions` draws one more instance from its extrusions on each `rac_basic` save of 2024 to 2027, and nothing else changes.
+**Status:** positive on the samples run. Every extrusion refused for a `GEllipse` on them is built: 10 on each `rac_basic` save of 2019 to 2027, and none on the other 20 files. 9 on each save have a complete saved mesh, and all 81 match it under RE-327's tests, with every mesh vertex on the rebuilt surface. The tenth, a void, has no mesh and is not measured. On those 20 files every tally of the probe is the same as `main`'s, and so is every tally on the 9 `rac_basic` saves except the 10 forms each one gains. The default export is unchanged on the 11 local samples of 2024 to 2027. `rvt-ifc --family-extrusions` draws one more instance from its extrusions on each `rac_basic` save of 2024 to 2027, and nothing else changes. *Added on 2026-12-24 (§8):* all 137 are built, all 123 with a complete mesh match it, and the instance is Revit's own body.
 
 ## 1. The record
 
@@ -57,8 +57,8 @@ No Revit export of these samples is on Measure, so this one body is checked only
 
 ## 5. Not done
 
-- The 29 samples of `research/autodesk-sample-projects.tsv` that are not held locally. RE-327 counted 137 `GEllipse` forms over all 58 samples, and 90 are accounted for here. The other 47 need the probe on Measure (`-f probe=probe_re327_family_extrusions -f samples=true -f sample_years="2015 2027"`).
-- Revit's own IFC export of an instance drawn this way. None of the 251 bodies RE-327 §9 scored has an ellipse, and the one body this change adds is on a sample with no Revit export.
+- *(Done in §8.)* The 29 samples of `research/autodesk-sample-projects.tsv` that are not held locally. RE-327 counted 137 `GEllipse` forms over all 58 samples, and 90 are accounted for here. The other 47 need the probe on Measure (`-f probe=probe_re327_family_extrusions -f samples=true -f sample_years="2015 2027"`).
+- *(Done in §8.)* Revit's own IFC export of an instance drawn this way. None of the 251 bodies RE-327 §9 scored has an ellipse, and the one body this change adds is on a sample with no Revit export.
 - Revolutions, sweeps and blends with an elliptical profile, and splines (`GNurbSpline`, `GHermiteSpline`) in an extrusion's sketch. These are still refused by name.
 - Equal `m_endParams` read as a whole ellipse (§1), which no form here has.
 
@@ -75,3 +75,20 @@ grep -c "'family_extrusions'" out.ifc   # 14 on 2024 to 2027; 13 on main
 ## 7. Credit
 
 The pipeline is STE1200's team's (Discussion #112); RE-327 reproduced its stages on Revit 2015 to 2027.
+
+## 8. On every sample, and against Revit's own export (2026-12-24)
+
+Measure ran the probe on the sample projects and families that it fetches, 67 files ([51638578098](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51638578098), commit `5ffbb8524`). It fetches Snowdon Towers too, but no probe runs on those five files there, so they were run locally.
+
+| file | built with an ellipse | with a complete mesh, matching it | with no mesh |
+|---|---:|---:|---:|
+| `rac_basic`, on each of its 13 saves from 2015 to 2027 | 10 | 9 of 9 | 1 |
+| Snowdon Towers Plumbing, 2024 (local only) | 6 | 6 of 6 | 0 |
+| Snowdon Towers Structural, 2024 (local only) | 1 | – | 1 |
+| all | 137 | 123 of 123 | 14 |
+
+These are the 137 that RE-327 counted. No form of any of these files is refused for a `GEllipse` now.
+
+**Revit's export.** Revit 24.3.60 exported `rac_basic` 2024 in Autodesk's cloud (local only). With `--family-extrusions`, rvt-rs draws 14 of its instances from their families' extrusions, and the fridge/freezer 684791 is one of them. All 14 are Revit's own bodies: the box is the same within 5e-5 ft, and the volume and the surface within 0.0005 %.
+
+`probe_export_ifc` takes `--family-extrusions` now, for a check like this one.
