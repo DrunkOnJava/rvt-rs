@@ -1,20 +1,25 @@
 //! A wall's `Axis`: the location line Revit's IFC4 export writes beside its
-//! `Body`, an `IfcIndexedPolyCurve` in the `Axis` subcontext, `Curve3D`.
+//! `Body`, an `IfcIndexedPolyCurve` in the `Axis` subcontext, `Curve3D`
+//! (RE-606).
 //!
 //! Revit's export of `2024_Core_Interior.rvt` gives every one of its 360
 //! walls an `Axis`. rvt-rs must give each of them one too, with the length
 //! Revit's has and the same line in the world: the two ends, with the
 //! placement chains of both files resolved, as a set (a wall's line may run
 //! either way). Walls are matched by `Tag`, the element id. All 360 match,
-//! the longest axis 145.5 ft: where the record's box is all rvt-rs has of a
-//! wall, its axis runs along the box's longer side, which is the location
-//! line for every wall of this model.
+//! the longest axis 145.5 ft. Runs against `RVT_PROJECT_CORPUS_DIR`:
+//! `2024_Core_Interior.rvt` with `../IFC Exports/2024_Core_Interior_slim.ifc`.
 //!
-//! Runs against `RVT_PROJECT_CORPUS_DIR`: `2024_Core_Interior.rvt` with
-//! `../IFC Exports/2024_Core_Interior_slim.ifc`. Skips what is absent.
+//! Those walls end where their box does. Four of the BIM4LCA housing don't:
+//! `ARK_NordicLCA_Housing_Concrete_BuildingPermit.rvt` (Revit 2024; CC BY-SA
+//! 4.0, <https://cris.vtt.fi/en/publications/bim-files-to-download/>), with
+//! the ends that Revit's IFC4 export gives them. Runs against
+//! `RVT_NORDIC_LCA_DIR`, a folder holding that `.rvt`.
+//!
+//! Skips what is absent.
 
 use rvt::RevitFile;
-use rvt::ifc::{RvtDocExporter, write_step};
+use rvt::ifc::{ExportOptions, run_export, write_step};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -251,6 +256,55 @@ fn same_ends(ours: &Line, theirs: &Line) -> bool {
         || (near(ours[0], theirs[1]) && near(ours[1], theirs[0]))
 }
 
+/// (ElementId, the ends of Revit's `Axis`), model feet.
+const HOUSING_AXES: [(&str, Line); 4] = [
+    // Several layers, some of which go up to 1.33 ft past the line at both ends.
+    (
+        "1346772",
+        [
+            [-114.9780, 84.8788, 170.6037],
+            [-114.9780, 68.8683, 170.6037],
+        ],
+    ),
+    (
+        "1347014",
+        [[-79.7417, 42.2278, 160.2034], [-88.2719, 42.2278, 160.2034]],
+    ),
+    // Several layers, all but one of which stop up to 1.33 ft short of it.
+    (
+        "1346580",
+        [[-78.8559, 46.7882, 170.6037], [-78.8559, 41.3420, 170.6037]],
+    ),
+    // One layer, and a base that Revit cuts 6.89 ft above the level it's drawn from.
+    (
+        "1695217",
+        [[-81.3004, 61.1583, 187.1063], [-86.7138, 61.1583, 187.1063]],
+    ),
+];
+
+#[test]
+fn nordic_housing_concrete_wall_axes_are_revits() {
+    let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_NORDIC_LCA_DIR is not set");
+        return;
+    };
+    let path = dir.join("ARK_NordicLCA_Housing_Concrete_BuildingPermit.rvt");
+    if !path.exists() {
+        eprintln!("skipping: model absent");
+        return;
+    }
+    let mut rf = RevitFile::open(&path).expect("open");
+    let run = run_export(&mut rf, &ExportOptions::default()).expect("export");
+    let ours = wall_axes(&write_step(&run.model));
+    for (id, revit) in HOUSING_AXES {
+        let line = ours.get(id).and_then(Option::as_ref);
+        assert!(
+            line.is_some_and(|line| same_ends(line, &revit)),
+            "wall {id}: {line:?}, Revit's {revit:?}"
+        );
+    }
+}
+
 #[test]
 fn core_interior_wall_axes_are_revits() {
     let Some(dir) = std::env::var_os("RVT_PROJECT_CORPUS_DIR").map(PathBuf::from) else {
@@ -265,10 +319,8 @@ fn core_interior_wall_axes_are_revits() {
     }
     let theirs = wall_axes(&std::fs::read_to_string(&reference).expect("reference IFC"));
     let mut rf = RevitFile::open(&rvt).expect("open");
-    let result = RvtDocExporter
-        .export_with_diagnostics(&mut rf)
-        .expect("export");
-    let ours = wall_axes(&write_step(&result.model));
+    let run = run_export(&mut rf, &ExportOptions::default()).expect("export");
+    let ours = wall_axes(&write_step(&run.model));
 
     let with_axis: Vec<(&String, &Line)> = theirs
         .iter()
