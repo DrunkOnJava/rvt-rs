@@ -80,7 +80,7 @@ These are held out, so only the counts are known. The Revit 2027 pair was export
 | `modelo_bim`, Revit 2023 | 37 | 36 | 36 | 1 |
 | `teste_export_2025`, Revit 2025 | 5 | 4 | 4 | 1 |
 
-That pair counts once here. Saved by Revit 2024 to 2026 it has the same styles on all 156 bodies too, and saved by Revit 2022 on 64 of 67.
+The Revit 2027 pair counts once here. Saved by Revit 2024 to 2026 it has the same styles on all 156 bodies too, and saved by Revit 2022 on 64 of 67.
 
 BIMcollab's file shares not one style name with rvt-rs's export, and why isn't known. Of the other 739 that aren't the same, 691 have no style in rvt-rs's export at all, and 48 have one that Revit's hasn't. On Vitoria's other file, `ALD26 Before`, which may be looked at, 239 of 508 have the same styles, and 260 have none:
 
