@@ -4,7 +4,7 @@
 **Issues:** #1046 and #1584 (a wall's `Length`); answers section 6 of RE-252, which left it open
 **Files:** the BIM4LCA office and housing, as built (Revit 2024, CC BY-SA 4.0), with Revit 24.0.5's exports; BIM-Speed's Vitoria `ALD26 Before` (Revit 2018, CC BY 4.0); `corpus/original-walls-2019`, two Revit 2019 projects by @WallanceLee (Apache-2.0), with Revit 2019's own exports. Local only: exports by Revit 2024 of the last two and of Autodesk's `rac_basic`
 **Reader:** `add_wall_quantities` and `confirmed_plan` (`src/ifc/saved_meshes.rs`)
-**Status:** positive for walls of one layer, exported by default. `tests/older_walls.rs` holds six of them. For walls of several layers the rule is known, and rvt-rs still writes their `Length` only where both are the same
+**Status:** positive for walls of one layer, exported by default. `tests/older_walls.rs` holds twelve of them. For walls of several layers the rule is known, and rvt-rs still writes their `Length` only where both are the same
 
 ## 1. The question
 
