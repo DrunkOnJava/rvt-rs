@@ -7600,7 +7600,7 @@ fn tapered_wall_solid(
     if area < 0.0 {
         points.reverse();
     }
-    (run > 0.0 && height > 0.0).then(|| entities::SolidShape::PlacedExtrusion {
+    (run > 0.0 && height > 0.0).then_some(entities::SolidShape::PlacedExtrusion {
         profile: entities::ProfileDef::ArbitraryClosed { points },
         origin_feet: [-run / 2.0, 0.0, 0.0],
         axis: [1.0, 0.0, 0.0],
