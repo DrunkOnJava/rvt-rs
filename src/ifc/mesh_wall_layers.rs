@@ -619,7 +619,8 @@ fn between(at: [Vec<Vec<Point>>; 3]) -> Option<Vec<Vec<Corner>>> {
 /// The solids of a wall between two depths, where `at` gives its outlines at one. Where two of
 /// their edges cross on the way, the outline has other corners behind that than before. So the
 /// depths are halved until each part has the same corners throughout, and what's thinner than
-/// [`THINNEST_FEET`] is left out. `parts` counts them, over the whole wall.
+/// [`THINNEST_FEET`] is left out. `parts` is how many may still be read: none where that isn't
+/// enough.
 fn pieces_between(
     depths: [f64; 2],
     at: &dyn Fn(f64) -> Option<Vec<Vec<Point>>>,
@@ -631,10 +632,7 @@ fn pieces_between(
         if back - front <= THINNEST_FEET {
             continue;
         }
-        *parts += 1;
-        if *parts > MOST_PARTS {
-            return None;
-        }
+        *parts = parts.checked_sub(1)?;
         let at = |share: f64| at(front + share * (back - front));
         match between([at(0.25)?, at(0.5)?, at(0.75)?]) {
             Some(rings) => out.extend(Piece::all(rings, [front, back])?),
@@ -889,7 +887,7 @@ pub(super) fn read(
     let corners = corners(&items, &levels(of_items(1), SAME_FEET))?;
     let known = [0, 1].map(|side: usize| corners[side] || stopped[side]);
     let mut pieces: Vec<Piece> = Vec::new();
-    let mut parts = 0;
+    let mut parts = MOST_PARTS;
     for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
         let at = |depth: f64| {
             let (rings, mut drawn) = (mesh.section(depth)?, stretches(&items, depth)?);
@@ -1018,7 +1016,6 @@ pub(super) fn layers_of_mesh(
     }
     let mesh = Welded::of(&triangles);
     let mut pieces: Vec<(usize, Piece)> = Vec::new();
-    let mut parts = 0;
     for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
         let layer = ends.iter().position(|end| (front + back) / 2.0 > *end)?;
         let at = |depth: f64| {
@@ -1029,7 +1026,8 @@ pub(super) fn layers_of_mesh(
             }
             Some(rings)
         };
-        for piece in pieces_between([front, back], &at, &mut parts)? {
+        // In one part: its shape is the wall's already, and halves would only cut its layers up.
+        for piece in pieces_between([front, back], &at, &mut 1)? {
             let mut before = pieces.iter_mut().filter(|(at, _)| *at == layer);
             match before.find(|(_, last)| last.goes_on(&piece)) {
                 Some((_, last)) => last.take(piece),

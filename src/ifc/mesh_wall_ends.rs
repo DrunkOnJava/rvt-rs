@@ -274,8 +274,8 @@ impl WallBox {
         }
     }
 
-    /// Which of the ends of `entity`, whose box this is, stop at another wall: the lower one
-    /// along it and the higher.
+    /// Which of the ends of `entity`, whose box this is, stop at a wall that it meets squarely:
+    /// the lower one along it and the higher.
     pub(super) fn stopped_ends(
         &self,
         entity: &IfcEntity,
