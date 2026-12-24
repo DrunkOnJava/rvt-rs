@@ -696,7 +696,6 @@ fn build_wall(entity: &IfcEntity) -> Option<Wall> {
 /// given.
 fn build_wall_of(entity: &IfcEntity, outline: Option<&[Point2]>) -> Option<Wall> {
     let IfcEntity::BuildingElement {
-        ifc_type,
         extrusion: Some(body),
         solid_shape: None,
         representation_map_index: None,
@@ -707,7 +706,7 @@ fn build_wall_of(entity: &IfcEntity, outline: Option<&[Point2]>) -> Option<Wall>
     else {
         return None;
     };
-    if !matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE")
+    if !entity.is_drawn_as_wall()
         || !(body.height_feet.is_finite() && body.height_feet > 0.0)
         || !location.iter().all(|v| v.is_finite())
     {
@@ -2133,7 +2132,6 @@ fn quarter_turns(rotation: Option<f64>) -> Option<i64> {
 /// plan's prism.
 fn axis_wall(index: usize, entity: &IfcEntity) -> Option<AxisWall> {
     let IfcEntity::BuildingElement {
-        ifc_type,
         extrusion: Some(body),
         solid_shape: None,
         representation_map_index: None,
@@ -2144,7 +2142,7 @@ fn axis_wall(index: usize, entity: &IfcEntity) -> Option<AxisWall> {
     else {
         return None;
     };
-    if !matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE")
+    if !entity.is_drawn_as_wall()
         || body.profile_override.is_some()
         || !location.iter().all(|v| v.is_finite())
     {
@@ -2323,7 +2321,6 @@ fn unread_walls(entities: &[IfcEntity], followed: &HashMap<u32, Followed>) -> Ve
         .filter(|(index, _)| !read.contains(index))
         .filter_map(|(index, entity)| {
             let IfcEntity::BuildingElement {
-                ifc_type,
                 type_guid,
                 location_feet,
                 rotation_radians,
@@ -2333,7 +2330,7 @@ fn unread_walls(entities: &[IfcEntity], followed: &HashMap<u32, Followed>) -> Ve
             else {
                 return None;
             };
-            if !matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE") {
+            if !entity.is_drawn_as_wall() {
                 return None;
             }
             // A representation map's shape is not given to this pass, so a

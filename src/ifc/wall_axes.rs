@@ -222,7 +222,6 @@ pub(super) fn local_points(model: &IfcModel) -> HashMap<usize, Vec<[f64; 3]>> {
 fn points(model: &IfcModel, line: &WallLine) -> Option<Vec<[f64; 3]>> {
     let entity = model.entities.get(line.element)?;
     let IfcEntity::BuildingElement {
-        ifc_type,
         location_feet,
         rotation_radians,
         ..
@@ -230,7 +229,7 @@ fn points(model: &IfcModel, line: &WallLine) -> Option<Vec<[f64; 3]>> {
     else {
         return None;
     };
-    if !ifc_type.eq_ignore_ascii_case("IFCWALL") {
+    if !entity.is_drawn_as_wall() {
         return None;
     }
     let reach = line.reach?;
