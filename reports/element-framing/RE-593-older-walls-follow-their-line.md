@@ -30,24 +30,39 @@ These hold for walls of every release:
 
 ## 3. Measured
 
-Walls with Revit's body: each corner of its box within 0.002 ft, and its volume and surface within 0.1 %. In brackets, those of them where only the faces that two solids share are counted differently.
+Walls with Revit's body, by `tools/re/bodies_by_class_vs_ifc.py`: their box within 0.002 ft on every side, and volume and surface within 0.1 %. In brackets, those of them where only faces that two of our solids share make the surface differ. The volume off is the sum of every wall's difference. The files are measured on this machine, since their exports are local only.
 
-OLDERTABLE
+| file | Revit | walls | right before | right now | volume off before, m³ | now |
+|---|---|---:|---:|---:|---:|---:|
+| Vitoria, before the works | 2018 | 247 | 1 | 148 (20) | 615.8 | 4.7 |
+| `rac_advanced` | 2023 | 146 | 8 | 105 (19) | 27.8 | 1.5 |
+| `rac_advanced` | 2019 | 146 | 7 | 99 (18) | 27.9 | 1.6 |
+| `rac_basic` | 2023 | 47 | 19 | 38 | 17.4 | 1.0 |
+| `rac_basic` | 2018 | 47 | 10 | 38 | 453.3 | 1.0 |
+| `rac_basic` | 2015 | 47 | 9 | 35 | 453.5 | 1.6 |
+| `rme_basic` | 2023 | 133 | 120 | 133 | 4.0 | 0.0 |
+| `rst_basic` | 2023 | 9 | 5 | 5 | 1.5 | 1.5 |
+| `rst_basic` | 2022 | 9 | 4 | 5 | 2.6 | 1.5 |
+| `rst_basic` | 2019 | 9 | 4 | 5 | 588.2 | 1.5 |
+| #2504's two projects | 2019 | 12 | 4 (2) | 10 | 116.5 | 0.1 |
 
-No wall that was right is lost in any of them. So a wall of an older file is now drawn about as well as the same wall in the newer one: of `rac_advanced`'s 146 walls, 106 are right in the 2026 file as well.
+These are four buildings and one plan made for this: Autodesk's saves of a project are one building, and `rst_basic` is the structure of `rac_basic`'s house, with five of its walls. The rules were worked out on these walls, so this isn't a test of them. The held-out models below are.
+
+No wall that was right is lost in any of them. Some that weren't are further off: 39 on Vitoria, 8 of them in volume, by up to 0.1 m³, and 16 and 20 on `rac_advanced`, by up to 0.03 m³.
+
+It's about as good as on the newer save of the same project: `rac_advanced` has 105 right walls from Revit 2026 as well, `rac_basic` 37 from Revit 2024, and `rme_basic` all 133.
 
 NEWERTABLE
-
-The twelve walls of #2504 equal Revit 2024's in every layer, but for one: at the 60° corner a finish layer of 25 mm goes on to the outer face of the wall it meets, 300 mm further, in Revit's.
 
 HELDTABLE
 
 ## 4. What stays open
 
-- Layers at some corners, as on newer files. On Vitoria 94 walls have an end that's off, most by less than 20 mm.
-- A wall that leans on Revit 2015 to 2020. No file here has one.
-- The areas and volumes of such walls as quantities. Revit's are known to follow the same body, but they aren't held to it yet (#1158).
-- The walls inside a curtain wall, and those with an edited profile, as before.
+- **99 of Vitoria's walls.** 52 have a box within 20 mm of Revit's, and 27 one more than 100 mm off, by a layer that ends elsewhere at a corner. In volume the worst is 0.3 m³ off.
+- **The 60° corner of #2504's projects.** The inner wall that ends there has one finish layer of 25 mm that Revit draws 300 mm longer, up to the outer face of the wall it meets.
+- **A wall that leans** on Revit 2015 to 2020. No file here has one.
+- **Areas and volumes** of these walls as quantities (RE-596).
+- **The walls inside a curtain wall, and those with an edited profile,** as before.
 
 ## Reproduce
 
