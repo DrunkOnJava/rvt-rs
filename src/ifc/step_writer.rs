@@ -762,6 +762,26 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
             group.userdefined_from_notdefined = true;
         }
     }
+    // RE-597: the type of a basic wall whose kind nothing sets.
+    let standard_walls: HashSet<u32> = model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::StandardWallTypes { types } => Some(types),
+            _ => None,
+        })
+        .flatten()
+        .copied()
+        .collect();
+    for group in &mut groups {
+        if group.entity == "IFCWALLTYPE"
+            && group.tail == ".NOTDEFINED."
+            && standard_walls.contains(&group.type_id)
+        {
+            group.tail = ".STANDARD.".into();
+            group.predefined = "STANDARD".into();
+        }
+    }
     let mut rooms: Vec<TypeObject> = Vec::new();
     for (entity_idx, entity) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
