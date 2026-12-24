@@ -281,7 +281,7 @@ Out of scope, and so not counted as limitations: Revit 2023 and earlier (2015 to
 and what [`ROADMAP.md`](../ROADMAP.md#out-of-scope) rules out. That covers
 Autodesk SDK internals, a Revit API-compatible surface, field-level writes
 before [ADR-002](decisions/ADR-002-semantic-write-api-gate.md)'s gate opens,
-and cloud worksharing, licensing and linked-model semantics. Also out of
+and cloud worksharing and licensing semantics. Also out of
 scope, decided on 2026-10-26: a property value that a project's export-time
 user-defined property set file maps into a set. The model stores the
 parameter and the export setting that names the file, but not the file, so

@@ -8,25 +8,59 @@
 //! cargo run --release -p rvt-probes --example probe_export_ifc -- model.rvt out.ifc
 //! ```
 //!
-//! With `--no-reinforcement` after them it leaves the reinforcing bars out, as `rvt-ifc` does
-//! (#1829), and says how long the export took either way.
+//! After them it takes two options of `rvt-ifc`: `--no-reinforcement`, which leaves the
+//! reinforcing bars out (#1829), and `--link-dir DIR`, which puts the linked files in
+//! (#2290). It says how long the export took either way.
 
 use rvt::RevitFile;
-use rvt::ifc::step_writer::write_step;
+use rvt::ifc::link_merge::{LinkOptions, export_linked_step};
+use rvt::ifc::step_writer::{StepOptions, write_step};
 use rvt::ifc::{ExportOptions, run_export};
+use std::path::Path;
 use std::time::Instant;
 
 fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let (Some(model), Some(out)) = (args.next(), args.next()) else {
-        anyhow::bail!("usage: probe_export_ifc MODEL.rvt OUT.ifc [--no-reinforcement]");
+        anyhow::bail!(
+            "usage: probe_export_ifc MODEL.rvt OUT.ifc [--no-reinforcement] [--link-dir DIR]"
+        );
     };
-    let no_reinforcement = args.next().is_some_and(|arg| arg == "--no-reinforcement");
+    let mut no_reinforcement = false;
+    let mut link_dir = None;
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--no-reinforcement" => no_reinforcement = true,
+            "--link-dir" => link_dir = args.next(),
+            _ => anyhow::bail!("{arg}: not an option"),
+        }
+    }
     let options = ExportOptions::default().with_no_reinforcement(no_reinforcement);
     let start = Instant::now();
     let mut rf = RevitFile::open(&model)?;
     let export = run_export(&mut rf, &options)?;
-    std::fs::write(&out, write_step(&export.model))?;
+    let step = match &link_dir {
+        None => write_step(&export.model),
+        Some(folder) => {
+            let merged = export_linked_step(
+                &mut rf,
+                &export.model,
+                &options,
+                &StepOptions::default(),
+                &LinkOptions::new(Path::new(folder)),
+            )?;
+            for link in &merged.links {
+                println!(
+                    "link {} {} {}",
+                    link.instance,
+                    link.instance_global_id,
+                    link.path.display()
+                );
+            }
+            merged.step
+        }
+    };
+    std::fs::write(&out, step)?;
     println!(
         "{out}: {} entities in {:.1} s",
         export.model.entities.len(),

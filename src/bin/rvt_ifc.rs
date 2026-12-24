@@ -14,6 +14,7 @@ use rvt::{
     RevitFile,
     ifc::{
         ExportDiagnostics, ExportKind, ExportOptions, ExportQualityMode, SavedMeshChoice,
+        link_merge::{LinkOptions, export_linked_step},
         run_export_with_limits,
         saved_meshes::SavedMeshLimits,
         step_writer::{StepOptions, write_step_to, write_step_to_with_space_materials},
@@ -269,6 +270,13 @@ struct Args {
     /// being read. The diagnostics list the streams that were not read.
     #[arg(long)]
     allow_partial: bool,
+    /// Put the project's linked Revit files in the IFC, too. DIR is the folder
+    /// that holds them, each under the name the project saved for it. Each link
+    /// is a site of its own, with its building and storeys, where the project
+    /// places it. Its objects get new GlobalIds, so a file can be linked more
+    /// than once. With `--allow-partial` a file that isn't in DIR is left out.
+    #[arg(long, value_name = "DIR")]
+    link_dir: Option<PathBuf>,
 }
 
 /// A resource limit kept part of the input from being read, and
@@ -314,14 +322,12 @@ fn run(args: Args) -> anyhow::Result<()> {
             args.input.display()
         );
     }
-    let mut rf = RevitFile::open_with_limits(
-        &args.input,
-        rvt::cli::open_limits(
-            args.max_stream_bytes,
-            args.max_inflate_bytes,
-            args.large_model,
-        ),
-    )?;
+    let open_limits = rvt::cli::open_limits(
+        args.max_stream_bytes,
+        args.max_inflate_bytes,
+        args.large_model,
+    );
+    let mut rf = RevitFile::open_with_limits(&args.input, open_limits)?;
     let quality_mode = ExportQualityMode::from(args.mode);
     let run = run_export_with_limits(
         &mut rf,
@@ -377,6 +383,44 @@ fn run(args: Args) -> anyhow::Result<()> {
         anyhow::bail!("{err}");
     }
 
+    let linked = match &args.link_dir {
+        Some(folder) => {
+            let mut links = LinkOptions::new(folder);
+            links.leave_out_missing = args.allow_partial;
+            links.walker = walker_limits_from_args(&args);
+            links.open = open_limits;
+            links.anonymize = args.anonymize;
+            Some(export_linked_step(
+                &mut rf,
+                &model,
+                &export_options(&args),
+                &StepOptions { timestamp },
+                &links,
+            )?)
+        }
+        None => None,
+    };
+    if let Some(linked) = &linked {
+        for warning in &linked.warnings {
+            eprintln!("rvt-ifc: {warning}");
+        }
+        if !linked.partial.is_empty() {
+            eprintln!(
+                "rvt-ifc: {} linked file(s) not read whole, see above",
+                linked.partial.len()
+            );
+            if !args.allow_partial {
+                if let Some(diagnostics_path) = &args.diagnostics {
+                    write_diagnostics_sidecar(diagnostics_path, &diagnostics, args.anonymize)?;
+                }
+                return Err(PartialRead.into());
+            }
+            eprintln!("rvt-ifc: writing the IFC without what was not read (--allow-partial)");
+        }
+    }
+    let linked_count = linked.as_ref().map_or(0, |linked| linked.links.len());
+    let linked_step = linked.map(|linked| linked.step);
+
     warn_about_export_quality(&diagnostics);
 
     let options = StepOptions { timestamp };
@@ -385,7 +429,12 @@ fn run(args: Args) -> anyhow::Result<()> {
     // are released (#1075).
     let mut observed_step = None;
     drop(rf);
-    let written = if args.observation.is_some() {
+    let written = if let Some(step) = linked_step {
+        write_whole(&out_path, step.as_bytes())?;
+        let written = step.len() as u64;
+        observed_step = Some(step);
+        written
+    } else if args.observation.is_some() {
         // Built through the streaming writer, which refuses a model holding a
         // non-finite number rather than write a file no IFC reader opens.
         let mut bytes = Vec::new();
@@ -423,6 +472,12 @@ fn run(args: Args) -> anyhow::Result<()> {
         }
     };
     eprintln!("rvt-ifc: wrote {written} bytes to {}", out_path.display());
+    if let Some(dir) = &args.link_dir {
+        eprintln!(
+            "rvt-ifc: {linked_count} link(s) in it, from {}",
+            dir.display()
+        );
+    }
     for line in export_summary(
         &diagnostics,
         args.diagnostics.is_some(),
