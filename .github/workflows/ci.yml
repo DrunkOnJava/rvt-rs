@@ -1268,7 +1268,8 @@ jobs:
       # Measure reports in the `rules:` section of each model's schema.txt,
       # on every export this job writes: the tier-1 projects, the synthetic
       # pair, Einhoven and Core Interior (also with their saved meshes and as
-      # the two witness steps write it) and the four RE1 projects. Any
+      # the two witness steps write it) and the four RE1 projects, and a host
+      # with its linked files in one IFC (RE-607). Any
       # finding, or a file that does not open, fails the job. It reads the
       # default output: `rvt-ifc --revit-set-placement` keeps the material
       # Revit associates with an `IfcSpace`, which breaks
@@ -1292,6 +1293,8 @@ jobs:
           for m in Electrical Mechanical Plumbing; do
             ./target/ci/rvt-ifc "${RVT_PROJECT_CORPUS_DIR}/RE1-$m.rvt" -o "/tmp/re1-$m.ifc"
           done
+          ./target/ci/rvt-ifc corpus/original-linked-2020/linked-host-2020.rvt \
+            -o /tmp/host-with-links.ifc --link-dir corpus/original-linked-2020
           python tools/ci/ifc_validate_summary.py --gate \
             /tmp/tier1-*.ifc \
             target/tmp/synthetic-fixtures/synthetic-project.ifc \
@@ -1300,6 +1303,7 @@ jobs:
             /tmp/core-interior.ifc \
             /tmp/re1-architecture.ifc \
             /tmp/re1-Electrical.ifc /tmp/re1-Mechanical.ifc /tmp/re1-Plumbing.ifc \
+            /tmp/host-with-links.ifc \
             /tmp/Revit_IFC5_Einhoven-saved.ifc /tmp/2024_Core_Interior-saved.ifc \
             /tmp/witness/core-interior.rvt-rs.ifc \
             /tmp/witness-slim/core-interior-slim.rvt-rs.ifc

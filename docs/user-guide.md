@@ -418,6 +418,25 @@ seconds) to fix it, for example to keep an exported IFC under version control:
 SOURCE_DATE_EPOCH=1700000000 rvt-ifc model.rvt -o model.ifc
 ```
 
+### Linked Revit files
+
+A project often links others: the structure, the building services, a wing that's
+there twice. `rvt-ifc` writes the project's own model alone unless you give it the
+folder with the linked files:
+
+```bash
+rvt-ifc host.rvt -o federated.ifc --link-dir ./linked-files
+```
+
+Each file is looked for under the name that the project saved for it. In the IFC each
+link is an `IfcSite` of its own under the one project, with its building and storeys,
+where the project places it, as in Revit's export with linked files "In same project".
+Its objects have other GlobalIds than in an export of the linked file by itself, since
+one file can be linked more than once. If a file isn't there, `rvt-ifc` names it and
+writes nothing; with `--allow-partial` it writes the IFC without it. Links inside a
+linked file aren't followed. `--diagnostics` describes the project alone; notes on the
+linked files go to stderr.
+
 ### Compare with Revit's own export
 
 rvt-rs writes IFC4 in metres, with the project at Revit's internal origin:

@@ -3,7 +3,7 @@
 **Date:** 2026-12-24
 **Issue:** #2290
 **Files:** `corpus/original-linked-2020`, which @WallanceLee made with Revit 2020 (Apache-2.0): a host with two walls, a wing with three that it links twice, and Revit 2020's own IFC4 exports of all of it
-**Reader:** `linked_models` (`src/research/native_linked_models.rs`, #2474), in `rvt::research`. No export follows a link yet
+**Reader:** `linked_models` (`src/research/native_linked_models.rs`, #2474), in `rvt::research`. `rvt-ifc --link-dir` follows the links (RE-607)
 **Status:** positive, on one host with links that are moved
 
 ## 1. What the file says
@@ -46,7 +46,7 @@ rvt-rs exports each project by itself, and all five walls have the GlobalId, nam
 ## 4. What one file for all of them needs
 
 - **The place** of each link, from `m_Trf`. Revit's own file for a link has another one, so its elements are to be taken relative to its `IfcBuilding`.
-- **GlobalIds.** One IFC file can have each only once, so what's in B needs others than what's in A. Newer versions of Revit can write links into the host's file, but no such export is here yet. Their published source makes some of the ids from the link's own and the element's (`GUIDUtil.GenerateIFCGuidFrom`).
+- **GlobalIds.** One IFC file can have each only once, so what's in B needs others than what's in A. Newer versions of Revit can write links into the host's file, with ids made from the link's own and the element's (`GUIDUtil.GenerateIFCGuidFrom`). RE-607 has such an export.
 
 ## Reproduce
 

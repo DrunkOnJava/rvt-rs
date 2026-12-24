@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-linked-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-linked-2020/host-and-links-in-one-file.revit-2024.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "bf318abf3f57d4381dadb3e1b8ba221daa6e6567d54d4bf36c3b2440a5888111",
+  "bytes": 34813,
+  "revit_release": "2024",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Revit 2024's IFC4 export of linked-host-2020.rvt with both of its links in one file, made for issue #2290 in Autodesk's cloud (Automation API, Revit and exporter 24.3.60.12). The linked files are written with the exporter's option ExportingLinks=ExportSameProject, which its dialog calls \"In same project\", in the Reference View with base quantities and internal coordinates. The text is the raw export (SHA-256 f0b341aeceb2fde84b0e769a77fe180434362de9a62ba5c3aec7387b52631f9d) with CRLF stored as LF. See README.md and reports/element-framing/RE-607-linked-files-in-one-ifc.md. Licensed under Apache-2.0."
+}
