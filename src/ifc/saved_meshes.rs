@@ -60,7 +60,7 @@ use super::IfcModel;
 use super::body_geometry::{extrusion_rings, signed_area};
 use super::entities::{
     BrepTriangle, IfcEntity, ProfileDef, Property, PropertySet, PropertyValue, SolidShape,
-    WallReach,
+    WallReach, drawn_as_wall,
 };
 use super::export_content::{
     BEAM_AXIS_BODY_SOURCE, BEAM_BOX_BODY_SOURCE, INSTANCE_ORIENTED_BODY_SOURCE,
@@ -968,9 +968,7 @@ fn attach_impl(
         else {
             continue;
         };
-        if !matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE")
-            || !scope.includes(ifc_type)
-        {
+        if !entity.is_drawn_as_wall() || !scope.includes(ifc_type) {
             continue;
         }
         if let Ok(id) = tag.parse::<u64>() {
@@ -1702,7 +1700,7 @@ fn attach_impl(
         // What describes a body that is no longer the outline block or the
         // box: where its outline came from and why its shape was not drawn. An
         // uneven room keeps it, as the room schedule reads its area from it.
-        let wall = matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE");
+        let wall = drawn_as_wall(ifc_type, Some(&*set));
         set.properties.retain(|property| {
             if wall && BUILT_WALL_PROPERTIES.contains(&property.name.as_str()) {
                 return false;
@@ -2846,14 +2844,12 @@ fn wall_frame_and_openings(model: &IfcModel) -> BTreeMap<usize, WallOpenings> {
     let mut out: BTreeMap<usize, WallOpenings> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
-            ifc_type,
-            rotation_radians,
-            ..
+            rotation_radians, ..
         } = entity
         else {
             continue;
         };
-        if matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE") {
+        if entity.is_drawn_as_wall() {
             out.insert(
                 index,
                 WallOpenings {
@@ -3802,18 +3798,18 @@ fn embed_hosts(
         let [index] = indices.as_slice() else {
             continue;
         };
+        let entity = &model.entities[*index];
         let IfcEntity::BuildingElement {
-            ifc_type,
             location_feet: Some(_),
             extrusion: Some(_),
             solid_shape,
             property_set,
             ..
-        } = &model.entities[*index]
+        } = entity
         else {
             continue;
         };
-        if ifc_type == "IFCWALL"
+        if entity.is_drawn_as_wall()
             && !taken.contains_key(id)
             && plain_or_stepped(solid_shape, property_set)
         {
