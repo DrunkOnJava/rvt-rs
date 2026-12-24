@@ -142,14 +142,16 @@ real      level_shared_elevation           corpus=nordic
 real      mep_connections                  corpus=project
 real      mep_elements                     corpus=sample-projects
 real      mep_systems                      corpus=project
+real      model_groups                     corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rac_basic_
 real      native_current_records           corpus=project
-real      native_linked_models             corpus=project,nordic,sample-projects needs:project=re1_linked_models_ needs:nordic=nordic_linked_models_ needs:sample-projects=autodesk_basic_samples_expose_the_stored_link_reference
+real      native_linked_models             corpus=none,project,nordic,sample-projects needs:project=re1_linked_models_ needs:nordic=nordic_linked_models_ needs:sample-projects=autodesk_basic_samples_expose_the_stored_link_reference
 real      native_partitions_walk           corpus=samples
 real      native_phases                    corpus=project,nordic needs:project=re1_family_,a_handle_exported_again_,a_handle_exported_at_one_phase_ needs:nordic=a_handle_exported_twice_keeps_
 real      nested_parts                     corpus=sample-projects
 real      old_add_in_data                  corpus=sample-projects
 real      old_save_revit_class             corpus=sample-projects
 real      old_wall_types                   corpus=sample-projects
+real      older_walls                      corpus=none
 real      opening_solids                   corpus=nordic
 real      partition_record_chain           corpus=project
 real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
@@ -165,6 +167,7 @@ real      reference_values                 corpus=project
 real      reinforcing_bars                 corpus=sample-projects
 real      revit_global_ids                 corpus=project
 real      revit_property_sets              corpus=project local=nordic_office_fire_exit_is_revits_in_identity_data
+real      rooms_by_their_solid             corpus=none
 real      rooms_floors_from_records_only   corpus=samples
 real      samples                          corpus=none,samples needs:samples=opens_every_release,basic_file_info_,partition_matches_,part_atom_,core_class_names_,preview_is_valid_,document_history_,schema_field_names_,read_adocument_lossy_
 real      saved_hermite_recovery           corpus=sample-projects skip=generated_hermite_graph_requires_perimeter_repair

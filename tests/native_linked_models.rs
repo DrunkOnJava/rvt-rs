@@ -5,10 +5,13 @@
 //! placement. These tests read the three public real-file families named in
 //! the issue: the four RE1 models, the BIM4LCA housing models with linked IFC,
 //! and Autodesk's rac_basic / rst_basic pairs. They skip a corpus whose
-//! environment variable is unset.
+//! environment variable is unset. The host in `corpus/original-linked-2020`
+//! is always read: its two links are turned and moved, by its author's notes
+//! (RE-605).
 
 use rvt::RevitFile;
 use rvt::research::native_linked_models::{LinkPlacement, LinkedModel, linked_models};
+use rvt::research::revit_global_ids::revit_global_ids;
 use std::path::{Path, PathBuf};
 
 const IDENTITY: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
@@ -354,5 +357,81 @@ fn autodesk_basic_samples_expose_the_stored_link_reference() {
     }
     if checked == 0 {
         eprintln!("skipping: no Autodesk basic sample projects are available");
+    }
+}
+
+/// The coordinates or direction of record `id` in a STEP file, one record to a line.
+fn numbers(step: &str, id: &str) -> [f64; 3] {
+    let start = format!("#{id}= ");
+    let line = step
+        .lines()
+        .find(|line| line.starts_with(&start))
+        .unwrap_or_else(|| panic!("no record {id}"));
+    let found: Vec<f64> = line
+        .split(['(', ')', ','])
+        .filter_map(|part| part.parse().ok())
+        .collect();
+    found
+        .try_into()
+        .unwrap_or_else(|found| panic!("record {id} has {found:?}"))
+}
+
+#[test]
+fn a_link_is_where_its_author_put_it_and_revit_exports_it_elsewhere() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus/original-linked-2020");
+    let host = folder.join("linked-host-2020.rvt");
+    let links = read(&host);
+    // The instance, its turn about z in degrees and its place in feet.
+    let authored = [
+        (2488, 30.0_f64, [30.0, 5.0, 0.0]),
+        (2490, -45.0, [55.0, 15.0, 2.0]),
+    ];
+    assert_eq!(links.len(), authored.len());
+    for (link, (instance, degrees, origin)) in links.iter().zip(authored) {
+        assert_eq!((link.instance_id, link.symbol_id), (instance, 2487));
+        assert_eq!(link.name, "linked-wing-2020.rvt");
+        assert!(link.path.ends_with("linked-wing-2020.rvt"), "{}", link.path);
+        assert_eq!(link.placement.origin, origin, "{instance}");
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let turned = [[cos, -sin, 0.0], [sin, cos, 0.0], [0.0, 0.0, 1.0]];
+        for (row, wanted) in link.placement.basis.iter().zip(turned) {
+            for (value, wanted) in row.iter().zip(wanted) {
+                assert!((value - wanted).abs() < 1e-12, "{instance}: {row:?}");
+            }
+        }
+    }
+
+    let ids = revit_global_ids(&mut RevitFile::open(&host).expect("open")).expect("GlobalIds");
+    assert_eq!(ids[&2488], "2n$R59POT9mRY8KbtPq14Z");
+    assert_eq!(ids[&2490], "2n$R59POT9mRY8KbtPq14X");
+
+    // Revit has B's building at B's place times the inverse of A's: the move that takes A to B in
+    // the host. B as seen from A would be the inverse of A's place times B's.
+    let (a, b) = (&links[0].placement, &links[1].placement);
+    let place: [f64; 3] = std::array::from_fn(|k| {
+        let back = |axis: usize| -> f64 { (0..3).map(|k| a.basis[k][axis] * a.origin[k]).sum() };
+        b.origin[k]
+            - (0..3)
+                .map(|axis| b.basis[k][axis] * back(axis))
+                .sum::<f64>()
+    });
+    let x_axis: [f64; 3] = std::array::from_fn(|k| {
+        (0..3)
+            .map(|axis| b.basis[k][axis] * a.basis[0][axis])
+            .sum::<f64>()
+    });
+    let step = std::fs::read_to_string(folder.join("host-with-links.linked-B.ifc")).expect("IFC");
+    assert!(step.contains("#33= IFCLOCALPLACEMENT(#592,#804);"));
+    assert!(step.contains("#804= IFCAXIS2PLACEMENT3D(#800,#20,#802);"));
+    let (point, direction) = (numbers(&step, "800"), numbers(&step, "802"));
+    for k in 0..3 {
+        assert!(
+            (place[k] - point[k] / 304.8).abs() < 1e-6,
+            "{place:?} {point:?}"
+        );
+        assert!(
+            (x_axis[k] - direction[k]).abs() < 1e-6,
+            "{x_axis:?} {direction:?}"
+        );
     }
 }

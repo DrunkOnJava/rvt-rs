@@ -6079,6 +6079,11 @@ pub const FILLER_OPENING_PROPERTIES: [&str; 7] = [
     "OpeningHeight",
 ];
 
+/// The name of the hand-off that says [`FILLER_OPENING_PROPERTIES`] hold the outline
+/// the element's own symbol cuts
+/// (`crate::partition_schema_mvp::FILLER_OPENING_OWN_LOOP_FIELD`, RE-593).
+pub const FILLER_OPENING_OWN_LOOP_PROPERTY: &str = "OpeningOwnLoop";
+
 /// The name of each hand-off holding a door's Width and Height from its type
 /// (RE-187, `crate::partition_schema_mvp::DOOR_TYPE_SIZE_FIELDS`), feet.
 pub const DOOR_TYPE_SIZE_PROPERTIES: [&str; 2] = ["TypeWidth", "TypeHeight"];
@@ -7456,11 +7461,6 @@ fn wall_centreline_body(
     {
         ([x, y], run_from_width)
     } else {
-        // RE-364: where nothing marks a slanted wall, a box that does not
-        // close on the line's rectangle may be one.
-        if axis.box_must_close {
-            return None;
-        }
         // A box far wider than the line's own rectangle holds a body that
         // is not that rectangle: a leaning or profiled wall.
         let limit = 2.0 * thickness.max(1.0);
@@ -8721,6 +8721,12 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
             handoffs.push(Property {
                 name: (*name).into(),
                 value,
+            });
+        }
+        if crate::partition_schema_mvp::filler_opening_is_own_loop(&decoded.fields) {
+            handoffs.push(Property {
+                name: FILLER_OPENING_OWN_LOOP_PROPERTY.into(),
+                value: PropertyValue::Boolean(true),
             });
         }
     }

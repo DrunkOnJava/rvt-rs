@@ -580,27 +580,35 @@ pub(super) fn attach_instance_axes(
         return;
     };
     for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
-        let Some((transform, [x, y])) = element
-            .id
-            .and_then(|id| transforms.get(&id))
-            .and_then(|transform| Some((transform, transform.plan_axis()?)))
-        else {
-            continue;
-        };
-        let turn = y.abs().atan2(x.abs());
-        if turn.min(std::f64::consts::FRAC_PI_2 - turn) < INSTANCE_TURN_MIN_RADIANS {
-            continue;
+        if let Some(transform) = element.id.and_then(|id| transforms.get(&id)) {
+            push_instance_turn(element, transform);
         }
-        let [ox, oy, _] = transform.origin;
-        for (name, value) in INSTANCE_X_AXIS_FIELDS
-            .iter()
-            .zip([x, y])
-            .chain(INSTANCE_ORIGIN_FIELDS.iter().zip([ox, oy]))
-        {
-            element
-                .fields
-                .push(((*name).into(), InstanceField::Float { value, size: 8 }));
-        }
+    }
+}
+
+/// Record on `element` the plan direction of its X axis and its origin, where
+/// `transform` has a vertical axis and turns it off the model's axes by at least
+/// [`INSTANCE_TURN_MIN_RADIANS`].
+fn push_instance_turn(
+    element: &mut DecodedElement,
+    transform: &crate::partition_instance_transforms::InstanceTransform,
+) {
+    let Some([x, y]) = transform.plan_axis() else {
+        return;
+    };
+    let turn = y.abs().atan2(x.abs());
+    if turn.min(std::f64::consts::FRAC_PI_2 - turn) < INSTANCE_TURN_MIN_RADIANS {
+        return;
+    }
+    let [ox, oy, _] = transform.origin;
+    for (name, value) in INSTANCE_X_AXIS_FIELDS
+        .iter()
+        .zip([x, y])
+        .chain(INSTANCE_ORIGIN_FIELDS.iter().zip([ox, oy]))
+    {
+        element
+            .fields
+            .push(((*name).into(), InstanceField::Float { value, size: 8 }));
     }
 }
 
@@ -1152,17 +1160,9 @@ pub(super) fn attach_cut_loop_sizes(
         let Some(id) = element.id.filter(|id| open.contains(id)) else {
             continue;
         };
-        let (Some(cut), Some(transform)) = (loops.get(&u64::from(id)), transforms.get(&id)) else {
-            continue;
-        };
-        push_filler_opening(
-            element,
-            transform,
-            (cut.min[0] + cut.max[0]) / 2.0,
-            cut.min[2],
-            cut.width_feet(),
-            cut.height_feet(),
-        );
+        if let (Some(cut), Some(transform)) = (loops.get(&u64::from(id)), transforms.get(&id)) {
+            push_loop_opening(element, transform, cut);
+        }
     }
 }
 
@@ -1175,6 +1175,10 @@ pub(super) fn attach_cut_loop_sizes(
 /// 2027 where no opening is read from the type. Without it the opening is
 /// the element's record box, its frame and trim included. A door that is an
 /// opening alone (RE-84) is written as that opening, and gets none.
+///
+/// One turned off the model's axes gets its turn from the same transform, as
+/// [`attach_instance_axes`] gives it on 2024 to 2027: a record box along the
+/// axes cuts a wall at an angle many times too wide (RE-593).
 pub(super) fn attach_cut_loop_openings_32(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -1204,6 +1208,9 @@ pub(super) fn attach_cut_loop_openings_32(
         let Some(id) = element.id.map(u64::from) else {
             continue;
         };
+        if let Some(transform) = cuts.transforms.get(&id) {
+            push_instance_turn(element, transform);
+        }
         let Some(cut) = cuts.loops.get(&id) else {
             continue;
         };
@@ -1219,16 +1226,30 @@ pub(super) fn attach_cut_loop_openings_32(
             continue;
         }
         if let Some(transform) = cuts.transforms.get(&id) {
-            push_filler_opening(
-                element,
-                transform,
-                (cut.min[0] + cut.max[0]) / 2.0,
-                cut.min[2],
-                cut.width_feet(),
-                cut.height_feet(),
-            );
+            push_loop_opening(element, transform, cut);
         }
     }
+}
+
+/// Record on an upright door or window the opening its symbol's own cut loop
+/// makes, placed by its transform ([`FILLER_OPENING_OWN_LOOP_FIELD`]).
+fn push_loop_opening(
+    element: &mut DecodedElement,
+    transform: &crate::partition_instance_transforms::InstanceTransform,
+    cut: &crate::native_symbol_cuts::CutLoop,
+) {
+    push_filler_opening(
+        element,
+        transform,
+        (cut.min[0] + cut.max[0]) / 2.0,
+        cut.min[2],
+        cut.width_feet(),
+        cut.height_feet(),
+    );
+    element.fields.push((
+        FILLER_OPENING_OWN_LOOP_FIELD.into(),
+        InstanceField::Bool(true),
+    ));
 }
 
 /// Record on an upright door or window the opening centred `along` its X
@@ -1279,6 +1300,13 @@ pub fn filler_opening_from_fields(fields: &[(String, InstanceField)]) -> Option<
         base_feet: base?,
         width_feet: width?,
         height_feet: height?,
+    })
+}
+
+/// Whether [`FILLER_OPENING_OWN_LOOP_FIELD`] is recorded.
+pub fn filler_opening_is_own_loop(fields: &[(String, InstanceField)]) -> bool {
+    fields.iter().any(|(name, value)| {
+        name == FILLER_OPENING_OWN_LOOP_FIELD && matches!(value, InstanceField::Bool(true))
     })
 }
 

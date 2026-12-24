@@ -143,6 +143,8 @@ mod mep_connections;
 mod mep_elements;
 #[path = "../mep_systems.rs"]
 mod mep_systems;
+#[path = "../model_groups.rs"]
+mod model_groups;
 #[path = "../names_from_id_lists.rs"]
 mod names_from_id_lists;
 #[path = "../native_current_records.rs"]
@@ -161,6 +163,8 @@ mod old_add_in_data;
 mod old_save_revit_class;
 #[path = "../old_wall_types.rs"]
 mod old_wall_types;
+#[path = "../older_walls.rs"]
+mod older_walls;
 #[path = "../one_member_partitions.rs"]
 mod one_member_partitions;
 #[path = "../opening_cut_limits.rs"]
@@ -207,6 +211,8 @@ mod resource_limits_cli;
 mod revit_global_ids;
 #[path = "../revit_property_sets.rs"]
 mod revit_property_sets;
+#[path = "../rooms_by_their_solid.rs"]
+mod rooms_by_their_solid;
 #[path = "../rooms_floors_from_records_only.rs"]
 mod rooms_floors_from_records_only;
 #[path = "../rvt_dump_cli.rs"]

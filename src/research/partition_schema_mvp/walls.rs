@@ -15,9 +15,6 @@ pub struct WallAxis {
     /// How far past its start and its end the body reaches at a butt join,
     /// where the join lists decide it (RE-70).
     pub join_reach_feet: [Option<f64>; 2],
-    /// Whether an angled wall's body must be the rectangle its box closes on
-    /// (RE-364): on Revit 2015 to 2020 nothing marks a slanted wall.
-    pub box_must_close: bool,
 }
 
 /// The centreline and thickness [`WALL_AXIS_START_FIELDS`],
@@ -37,9 +34,6 @@ pub fn wall_axis_from_fields(fields: &[(String, InstanceField)]) -> Option<WallA
         end: [ex?, ey?],
         thickness_feet: float(WALL_TYPE_THICKNESS_FIELD)?,
         join_reach_feet: WALL_JOIN_REACH_FIELDS.map(float),
-        box_must_close: fields.iter().any(|(name, value)| {
-            name == WALL_AXIS_BOX_MUST_CLOSE_FIELD && matches!(value, InstanceField::Bool(true))
-        }),
     })
 }
 
@@ -1339,11 +1333,8 @@ pub(super) fn attach_wall_layers(
                 ));
             }
         }
-        // RE-364 section 9: the whole flag also reads as on the later save,
-        // but that save draws 25 of these walls from their centrelines and
-        // writes them no areas. Here they keep their record boxes, so the
-        // areas and volumes would be the boxes', and on all 203 of their old
-        // saves the box's volume differs from the later body's.
+        // RE-364 section 9: the whole flag also reads as on the later save. The areas
+        // and volumes it lets a wall have aren't held to Revit's there yet.
         if !narrow && wall.id.is_some_and(|id| whole.contains(&u64::from(id))) {
             wall.fields
                 .push((WALL_WHOLE_FIELD.into(), InstanceField::Bool(true)));
@@ -1406,12 +1397,16 @@ pub(super) fn attach_wall_layers(
         // A wall's word and flip are its native record's. The scan of the partition data finds
         // them by the eight bytes before them, which can stand earlier in the wall's data too: on
         // ten walls of a housing project twelve zero bytes follow there, which read as a wall that
-        // leans (RE-566). So it's for a wall without such a record.
+        // leans (RE-566). So it's for a wall without such a record. Revit 2015 to 2020 write no
+        // word, and it reads 0 there: the record gives the flip alone (RE-593).
         let scanned = orientations
             .get(&id)
             .map(|orientation| (orientation.word, orientation.flip));
         let recorded = native.get(&u64::from(id)).and_then(|wall| {
-            let word = u32::try_from(wall.cross_section?).ok()?;
+            let word = match wall.cross_section {
+                None if !pcs::wall_orientation_has_word(revit_version) => 0,
+                word => u32::try_from(word?).ok()?,
+            };
             Some((word, wall.flipped?))
         });
         if recorded.is_some() && scanned.is_some() && recorded != scanned {
@@ -1453,20 +1448,7 @@ pub(super) fn attach_wall_layers(
         // RE-180, RE-181: Revit 2015 to 2020 write no cross-section word, so
         // nothing marks a slanted wall and each is drawn vertical.
         let vertical = word == 1 || !pcs::wall_orientation_has_word(revit_version);
-        // RE-364: on 2015 to 2023 a wall along a model axis keeps its record
-        // box cut back at its joins, whose ends Revit's own export of a 2018
-        // project confirms where the line's overrun them. The control joins
-        // that tell a butt end are read there since #1584 (RE-364 section 10),
-        // and this rule has not been measured with them.
-        let along_a_model_axis = line.is_some_and(|(start, end)| {
-            let (dx, dy) = (end[0] - start[0], end[1] - start[1]);
-            let length = dx.hypot(dy);
-            (dx / length).abs() <= 1e-6 || (dy / length).abs() <= 1e-6
-        });
-        let centred = centreline_bodies
-            && measured
-            && (vertical || taper.is_some())
-            && !(narrow && along_a_model_axis);
+        let centred = centreline_bodies && measured && (vertical || taper.is_some());
         let float = |value: f64| InstanceField::Float { value, size: 8 };
         // The direction the exterior side is taken from: the line's, or the
         // arc's tangent at its middle (RE-75).
@@ -1477,12 +1459,6 @@ pub(super) fn attach_wall_layers(
                 continue;
             }
             if centred {
-                if !pcs::wall_orientation_has_word(revit_version) {
-                    wall.fields.push((
-                        WALL_AXIS_BOX_MUST_CLOSE_FIELD.into(),
-                        InstanceField::Bool(true),
-                    ));
-                }
                 for (names, point) in [(WALL_AXIS_START_FIELDS, start), (WALL_AXIS_END_FIELDS, end)]
                 {
                     for (name, value) in names.iter().zip(point) {

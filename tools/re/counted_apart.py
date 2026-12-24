@@ -91,9 +91,11 @@ CATEGORIES = [
         True),
     category(
         "wall-two-lengths", "qtos", "A wall's Length, where Revit's export may write either of two",
-        "Revit's export writes a wall's `Length` as its curve's length or as that of its curve cut back at its joins, by how it draws the wall. "
-        "Where the two differ nothing in the model says which, so a missing `Length` there is counted apart.",
-        "the maintainer, 2026-10-26; RE-252",
+        "Revit's export writes a wall's `Length` as its curve's length or as that of its curve cut back at its joins. "
+        "A wall of one layer has the second wherever Revit gives it a `Height`, and rvt-rs writes it (RE-601). "
+        "On a wall of several layers the kind of export decides: Revit's Reference View writes the first, a Coordination View the second. "
+        "So where the two differ and rvt-rs writes no `Length`, the missing one is counted apart.",
+        "the maintainer, 2026-10-26; RE-252, RE-601",
         ["counted apart (RE-252): ", ("exact", " (none counted apart)")],
         r"^walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart \(RE-252\): (?P<n>\d+)$",
         "walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 463",

@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-linked-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-linked-2020/host-with-links.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "8b4cd765c1e494981df888fe079bb2f0936764b0d0dc26b0c371ccc3ba9b9aa4",
+  "bytes": 22369,
+  "revit_release": "2020",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Revit 2020 IFC4 export named host-with-links.ifc made by WallanceLee for rvt-rs issue #2290 with IFCVersion.IFC4, StoreIFCGUID=true and ExportLinkedFiles=true, using exporter 20.0.0.377 / build 20190327_2315(x64). This file contains the host two walls only, with world-identity building placement; the two linked IFCs are separate native outputs. Distributed text is the raw export (SHA-256 8058bb6ac718940a3656570c2aa8fe959b43b1a724b9992d1a677dbb886e2cfc) with CRLF stored as LF and only the STEP header Host and Database values replaced by [scrubbed for public distribution]; all 295 entity records are unchanged. See README.md for provenance, placement observations and limits. Licensed under Apache-2.0."
+}

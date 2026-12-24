@@ -5,11 +5,13 @@
 //! mesh has all of them, but it ends flat at a corner, where the layers end one by one. So
 //! the wall is made of both ([`read`]). At each depth in the wall and each height the mesh
 //! gives the runs of wall there are, and the drawn body says where the first of them starts
-//! and the last one ends.
+//! and the last one ends. At an end with no corner, where no other wall is known to be, that's
+//! the mesh's to say as well (RE-593).
 //!
 //! What comes out is a solid for each depth between two corners of either: an extrusion across
 //! the wall, or where a mitre or a roof that slopes across the wall changes the runs with
-//! depth, a body of faces. None goes on past the face where two layers meet, as Revit's export
+//! depth, a body of faces. Where two edges cross between two depths it's read in parts, up to
+//! the crossing and on from there. None goes on past the face where two layers meet, as Revit's export
 //! writes such a wall as an item for each layer.
 //!
 //! On the walls of five projects whose body is Revit's already the runs give that same body
@@ -23,10 +25,10 @@ use super::entities::{BrepTriangle, IfcEntity, ProfileDef, Property, PropertyVal
 use super::mesh_wall_ends::{
     WallBox, cut_left_out, drawn_triangles, same_volume, volume_of, wall_volume,
 };
-use super::mesh_wall_quantities::{Triangle, oriented};
+use super::mesh_wall_quantities::{Triangle, oriented, with_shared_corners};
 use super::opening_voids::OpeningCutter;
 use super::saved_meshes::SAVED_MESH_BODY_SOURCE;
-use super::wall_columns::{WALL_CUT_SOURCE_PROPERTY, wall_prisms};
+use super::wall_columns::{WALL_CUT_SOURCE_PROPERTY, WallPlace, wall_prisms};
 use crate::native_saved_mesh::Primitive;
 use std::collections::{BTreeMap, HashMap};
 
@@ -53,6 +55,11 @@ const LEAST_PAST_FEET: f64 = 1.0;
 /// The most of a wall measured are 14 and 176.
 const MOST_DEPTHS: usize = 64;
 const MOST_EDGES: usize = 2048;
+
+/// The thinnest part of a wall that is read by itself, feet, and the most parts a wall is read
+/// in. Where two edges cross between two depths it takes some 40 to come that near to it.
+const THINNEST_FEET: f64 = 1e-6;
+const MOST_PARTS: usize = 512;
 
 /// A point of a section: along the wall and up.
 type Point = [f64; 2];
@@ -346,10 +353,27 @@ fn stretches(items: &[Item], depth: f64) -> Option<Vec<Stretch>> {
     Some(out)
 }
 
+/// Whether the drawn wall `items` has a corner at its start and at its end, where its depths are
+/// `depths`: its layers stop there at more than one place, or on a slope.
+fn corners(items: &[Item], depths: &[f64]) -> Option<[bool; 2]> {
+    let mut ends: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
+    for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
+        for share in [0.25, 0.75] {
+            for stretch in stretches(items, front + share * (back - front))? {
+                for (ends, end) in ends.iter_mut().zip(stretch.ends) {
+                    ends.push(end);
+                }
+            }
+        }
+    }
+    Some(ends.map(|ends| levels(ends, SAME_FEET).len() > 1))
+}
+
 /// The runs of wall at one depth: those the mesh has there, `rings`, with the first of them
 /// from where the drawn layer starts and the last one to where it ends, if that's no more than
-/// `most_past` past the mesh. None where the mesh has wall at a height at which the drawn layer
-/// has none: then the drawn ends are no guide.
+/// `most_past` past the mesh. An infinite end of the drawn layer leaves the mesh's. None where
+/// the mesh has wall at a height at which the drawn layer has none: then the drawn ends are no
+/// guide.
 fn slabs(rings: &[Vec<Point>], drawn: &[Stretch], most_past: f64) -> Option<Vec<Slab>> {
     let (edges, past) = edges(rings);
     let bare = |edge: &Edge| {
@@ -592,6 +616,40 @@ fn between(at: [Vec<Vec<Point>>; 3]) -> Option<Vec<Vec<Corner>>> {
 }
 
 /// The points of `ring` at a share of the way from its front to its back.
+/// The solids of a wall between two depths, where `at` gives its outlines at one. Where two of
+/// their edges cross on the way, the outline has other corners behind that than before. So the
+/// depths are halved until each part has the same corners throughout, and what's thinner than
+/// [`THINNEST_FEET`] is left out. `parts` is how many may still be read: none where that isn't
+/// enough.
+fn pieces_between(
+    depths: [f64; 2],
+    at: &dyn Fn(f64) -> Option<Vec<Vec<Point>>>,
+    parts: &mut usize,
+) -> Option<Vec<Piece>> {
+    let mut out = Vec::new();
+    let mut left = vec![depths];
+    while let Some([front, back]) = left.pop() {
+        if back - front <= THINNEST_FEET {
+            continue;
+        }
+        *parts = parts.checked_sub(1)?;
+        let at = |share: f64| at(front + share * (back - front));
+        match between([at(0.25)?, at(0.5)?, at(0.75)?]) {
+            Some(rings) => out.extend(Piece::all(rings, [front, back])?),
+            None => {
+                let halfway = (front + back) / 2.0;
+                left.extend([[halfway, back], [front, halfway]]);
+            }
+        }
+    }
+    Some(out)
+}
+
+/// The line from `from` to `to`, carried on past that by `share` of its length.
+fn carried(from: Point, to: Point, share: f64) -> Point {
+    [0, 1].map(|axis| to[axis] + (to[axis] - from[axis]) * share)
+}
+
 fn points(ring: &[Corner], share: f64) -> Vec<Point2> {
     ring.iter()
         .map(|[front, back]| {
@@ -655,15 +713,18 @@ impl Piece {
     /// Whether `next`, a solid of the depths behind this one, goes on from it the same way.
     fn goes_on(&self, next: &Piece) -> bool {
         let [here, there] = [self, next].map(|piece| piece.depths[1] - piece.depths[0]);
+        let one =
+            |p: Point, q: Point| (0..2).all(|axis| (p[axis] - q[axis]).abs() <= STRAIGHT_FEET);
         let same = |a: &Vec<Corner>, b: &Vec<Corner>| {
             a.len() == b.len()
                 && a.iter().zip(b).all(|(p, q)| {
-                    (0..2).all(|axis| {
-                        let slope = (p[1][axis] - p[0][axis]) / here;
-                        let straight_on = p[1][axis] + slope * there;
-                        (p[1][axis] - q[0][axis]).abs() <= STRAIGHT_FEET
-                            && (straight_on - q[1][axis]).abs() <= STRAIGHT_FEET
-                    })
+                    // The longer of the two has the surer direction.
+                    let on = if here >= there {
+                        one(carried(p[0], p[1], there / here), q[1])
+                    } else {
+                        one(carried(q[1], q[0], here / there), p[0])
+                    };
+                    one(p[1], q[0]) && on
                 })
         };
         (self.depths[1] - next.depths[0]).abs() <= SAME_FEET
@@ -673,11 +734,15 @@ impl Piece {
 
     /// Take `next`, which goes on from this one, into it.
     fn take(&mut self, next: Piece) {
+        let [here, there] = [&*self, &next].map(|piece| piece.depths[1] - piece.depths[0]);
         self.depths[1] = next.depths[1];
         let mine = std::iter::once(&mut self.outer).chain(&mut self.holes);
         let others = std::iter::once(next.outer).chain(next.holes);
         for (ring, other) in mine.zip(others) {
             for (corner, further) in ring.iter_mut().zip(other) {
+                if there > here {
+                    corner[0] = carried(further[1], further[0], here / there);
+                }
                 corner[1] = further[1];
             }
         }
@@ -758,6 +823,7 @@ pub(super) fn read(
     index: usize,
     primitives: &[Primitive],
     openings: &OpeningCutter,
+    places: &HashMap<u32, WallPlace>,
     through_left_out: bool,
 ) -> Option<SolidShape> {
     let wall = WallBox::of(model, index)?;
@@ -783,6 +849,7 @@ pub(super) fn read(
             triangles.push((wall.local(a), wall.local(b), wall.local(c)));
         }
     }
+    let triangles = with_shared_corners(triangles);
     let of_items = |axis: usize| -> Vec<f64> {
         let points = items.iter().flat_map(|item| &item.plan);
         levels(points.map(|p| p[axis]).collect(), SAME_FEET)
@@ -791,18 +858,20 @@ pub(super) fn read(
         let corners = triangles.iter().flat_map(|&(a, b, c)| [a, b, c]);
         levels(corners.map(|p| p[axis]).collect(), SAME_FEET)
     };
-    // The mesh may be narrower than the drawn wall, since a whole layer can be cut away. Where
-    // it reaches further, the drawn wall is no guide to its ends.
+    // The mesh may be narrower than the drawn wall, since a whole layer can be cut away. It may
+    // go on past an end as well, where the drawn layers stop short at a corner. Where it does so
+    // by more than a corner makes, the drawn wall is no guide to its ends.
     let reaches = |levels: &[f64]| Some([*levels.first()?, *levels.last()?]);
-    for axis in [0, 1] {
+    let [right, left] = reaches(&of_items(1))?;
+    let most_past = f64::max(PAST_THICKNESSES * (left - right), LEAST_PAST_FEET);
+    for (axis, past) in [(0, most_past), (1, SAME_FEET)] {
         let ([low, high], [mesh_low, mesh_high]) =
             (reaches(&of_items(axis))?, reaches(&of_mesh(axis))?);
-        if mesh_low < low - SAME_FEET || mesh_high > high + SAME_FEET {
+        if mesh_low < low - past || mesh_high > high + past {
             return None;
         }
     }
     let (drawn, saved) = (of_items(1), of_mesh(1));
-    let [right, left] = reaches(&drawn)?;
     let meet = layer_faces(model, index, &wall, [right, left]);
     let depths = levels(
         drawn.into_iter().chain(saved).chain(meet.clone()).collect(),
@@ -812,24 +881,35 @@ pub(super) fn read(
         return None;
     }
     let mesh = Welded::of(&triangles);
-    let most_past = f64::max(PAST_THICKNESSES * (left - right), LEAST_PAST_FEET);
+    // Where the wall has no corner and no other wall that it's known to stop at, the mesh says
+    // where it ends. Where it stops at one, its layers can go on into that one's.
+    let stopped = wall.stopped_ends(model.entities.get(index)?, places);
+    let corners = corners(&items, &levels(of_items(1), SAME_FEET))?;
+    let known = [0, 1].map(|side: usize| corners[side] || stopped[side]);
     let mut pieces: Vec<Piece> = Vec::new();
+    let mut parts = MOST_PARTS;
     for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
-        let at = |share: f64| {
-            let depth = front + share * (back - front);
-            let (rings, drawn) = (mesh.section(depth)?, stretches(&items, depth)?);
+        let at = |depth: f64| {
+            let (rings, mut drawn) = (mesh.section(depth)?, stretches(&items, depth)?);
             // A layer no longer than the corners at its two ends can be missing for them alone.
             let short = |stretch: &Stretch| stretch.ends[1] - stretch.ends[0] <= 2.0 * most_past;
             if rings.is_empty() && drawn.iter().all(short) {
                 return None;
             }
+            for stretch in &mut drawn {
+                for (side, open) in [f64::NEG_INFINITY, f64::INFINITY].into_iter().enumerate() {
+                    if !known[side] {
+                        stretch.ends[side] = open;
+                    }
+                }
+            }
             outlines(&slabs(&rings, &drawn, most_past)?)
         };
-        let rings = between([at(0.25)?, at(0.5)?, at(0.75)?])?;
         // A piece goes on through the wall as far as its layer does.
         let new_layer = meet.iter().any(|face| (face - front).abs() <= SAME_FEET);
-        for piece in Piece::all(rings, [front, back])? {
-            let mut before = pieces.iter_mut().filter(|_| !new_layer);
+        for piece in pieces_between([front, back], &at, &mut parts)? {
+            let first = new_layer && piece.depths[0] == front;
+            let mut before = pieces.iter_mut().filter(|_| !first);
             match before.find(|last| last.goes_on(&piece)) {
                 Some(last) => last.take(piece),
                 None => pieces.push(piece),
@@ -839,9 +919,18 @@ pub(super) fn read(
     let volume: f64 = pieces.iter().map(Piece::volume).sum();
     let whole = drawn_triangles(model, index, &wall)?;
     let held = volume_of(&wall.less_openings(index, openings, &whole)?);
-    if volume >= held || same_volume(held, volume) || wall_volume(&triangles).is_none() {
+    let [start, end] = reaches(&of_items(0))?;
+    // An end that the mesh moves can leave the wall as much as it had.
+    let outer = pieces.iter().flat_map(|piece| &piece.outer).flatten();
+    let [low, high] = reaches(&levels(outer.map(|p| p[0]).collect(), SAME_FEET))?;
+    let ends_move = [(low, start), (high, end)]
+        .into_iter()
+        .zip(known)
+        .any(|((mesh, drawn), known)| !known && (mesh - drawn).abs() > SAME_FEET);
+    if (volume >= held || same_volume(held, volume)) && !ends_move {
         return None;
     }
+    wall_volume(&triangles)?;
     if through_left_out && cut_left_out(&wall, &triangles) {
         return None;
     }
@@ -894,6 +983,7 @@ pub(super) fn layers_of_mesh(
         .iter()
         .map(|&BrepTriangle(a, b, c)| Some((local(a)?, local(b)?, local(c)?)))
         .collect::<Option<_>>()?;
+    let triangles = with_shared_corners(triangles);
     let of_mesh = levels(
         triangles
             .iter()
@@ -928,15 +1018,16 @@ pub(super) fn layers_of_mesh(
     let mut pieces: Vec<(usize, Piece)> = Vec::new();
     for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
         let layer = ends.iter().position(|end| (front + back) / 2.0 > *end)?;
-        let at = |share: f64| {
-            let mut rings = mesh.section(front + share * (back - front))?;
+        let at = |depth: f64| {
+            let mut rings = mesh.section(depth)?;
             // They go round what they hold clockwise.
             for ring in &mut rings {
                 ring.reverse();
             }
             Some(rings)
         };
-        for piece in Piece::all(between([at(0.25)?, at(0.5)?, at(0.75)?])?, [front, back])? {
+        // In one part: its shape is the wall's already, and halves would only cut its layers up.
+        for piece in pieces_between([front, back], &at, &mut 1)? {
             let mut before = pieces.iter_mut().filter(|(at, _)| *at == layer);
             match before.find(|(_, last)| last.goes_on(&piece)) {
                 Some((_, last)) => last.take(piece),
