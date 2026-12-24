@@ -10,6 +10,12 @@
 //! it. `InstanceInfo.m_Trf` is the stored transform, not the API's
 //! `GetTotalTransform()`.
 //!
+//! On `corpus/original-linked-2020/linked-host-2020.rvt` it prints one type,
+//! 2487, and two instances: 2488, turned by 30 degrees about z and at
+//! (30, 5, 0) feet, and 2490, by -45 degrees and at (55, 15, 2) (RE-605). Each
+//! line of a record says `status=complete_bounded_graph`, and the last one
+//! `records=3 without_graph=0 unread_partitions=[]`.
+//!
 //! Usage:
 //!   cargo run --profile ci -p rvt-probes --example probe_2290_native_links -- FILE.rvt
 

@@ -4,7 +4,7 @@ Original fixture for [rvt-rs issue #2290](https://github.com/DrunkOnJava/rvt-rs/
 
 No Autodesk sample project, sample family, earlier stock-sample fixture, or third-party model was opened, copied, or reused. The builder imported no third-party geometry into either document. This is a corpus and oracle contribution only; it changes no rvt-rs implementation.
 
-The companion evidence note is [reports/2290-original-revit-2020-linked-files.md](../../reports/2290-original-revit-2020-linked-files.md).
+What the files show is in [RE-605](../../reports/element-framing/RE-605-linked-files.md).
 
 ## Provenance and license
 
@@ -75,7 +75,7 @@ All three exports report `FILE_SCHEMA(('IFC4'))`, view `CoordinationView_V2.0`, 
 | `host-with-links.linked-B.ifc` | 3 (tags 2474, 2475, 2476) | 2 | 350 |
 
 - **Host (`host-with-links.ifc`).** Only the host's two walls (`IFCWALL #190` and `#429`) are present. There are no wing walls and no linked-instance products. The host building is `IFCBUILDING #123` under project `#108`, with `IFCBUILDINGSTOREY` records `#136` at elevation 0 and `#146` at elevation 3048 mm. Building placement is identity: `#33=IFCLOCALPLACEMENT(#492,#32)` and `#32=IFCAXIS2PLACEMENT3D(#6,$,$)`; the site chain `#491/#492` and `#6` are identity as well. Despite `ExportLinkedFiles=true` in the first `doc.Export`, this file contains only the host.
-- **Linked A (`host-with-links.linked-A.ifc`, raw suffix `...Z`).** Three `IFCWALL` records (`#188` tag 2474, `#426` tag 2475, `#529` tag 2476) and two storeys (`#136` at elevation 0, `#146` at 1828.8 mm). This is the linked wing's own IFC4 export. Its building placement is explicitly identity: `#33=IFCLOCALPLACEMENT(#592,#32)` and `#32=IFCAXIS2PLACEMENT3D(#6,$,$)`; the site placement `#591/#592` is also identity. The first-link frame is therefore the coordinate frame of this file.
+- **Linked A (`host-with-links.linked-A.ifc`, raw suffix `...Z`).** Three `IFCWALL` records (`#188` tag 2474, `#426` tag 2475, `#529` tag 2476) and two storeys (`#136` at elevation 0, `#146` at 1828.8 mm). This is the linked wing's own IFC4 export. Its building placement is explicitly identity: `#33=IFCLOCALPLACEMENT(#592,#32)` and `#32=IFCAXIS2PLACEMENT3D(#6,$,$)`; the site placement `#591/#592` is also identity. So this file has the wing in its own coordinates, not where A is in the host.
 - **Linked B (`host-with-links.linked-B.ifc`, raw suffix `...X`).** Three `IFCWALL` and two storeys as in A. Its DATA section is A's records except that `#33` points to `#804` instead of `#32`, and three placement records are appended:
 
   ```text
@@ -91,15 +91,9 @@ All other STEP entity records in B are identical to A. The difference between th
 
 ### Why B is at -75 degrees and (42.4058, 42.6837, 2) ft
 
-The verified 2020 exporter code path is in the decompiled `Revit.IFC.Export.Exporter/Exporter.cs`, lines 1459-1466: for a linked document index `i >= 1` it computes
+**No linked IFC of this export is where its link is in the host.** The two files show it by themselves: A's building is at the origin, and B's is at `T_B * inverse(T_A)`. That's the turn and move that take A to B in the host, made from the origin instead. It isn't where B is as seen from A, which is `inverse(T_A) * T_B`, or (26.6506, -3.8397, 2) ft. The two are the same where neither link is turned.
 
-```text
-transform = GetLinkInstanceTransform(i).Multiply(GetLinkInstanceTransform(0).Inverse());
-```
-
-then calls `CreateAxis2Placement3D(...)` and `UpdateBuildingRelativePlacement(...)` to rewrite the exported building placement. Thus a linked IFC from this 2020 path is expressed **relative to the first link instance**, not relative to the host/world. For the first linked document, the relative transform is the first link in its own frame (identity here). Revit 2020's `CreateBuildingPlacement` uses the default Shared placement, and without `IncludeSiteElevation` only carries over the first instance's Z translation; T_A has z=0, so A's building placement is identity.
-
-Writing R(theta) for a rotation by theta about Z, T_A = (R(+30 degrees), (30, 5, 0) ft) and T_B = (R(-45 degrees), (55, 15, 2) ft). Their relative transform is
+Writing R(theta) for a rotation by theta about Z, T_A = (R(+30 degrees), (30, 5, 0) ft) and T_B = (R(-45 degrees), (55, 15, 2) ft). The turn and move that take A to B in the host are
 
 ```text
 T_B * inverse(T_A) = (R(-45) * R(-30), (55,15,2) - R(-75) * (30,5,0))
@@ -107,7 +101,7 @@ T_B * inverse(T_A) = (R(-45) * R(-30), (55,15,2) - R(-75) * (30,5,0))
                    = rotation -75 degrees, origin (12925.2876917047, 13009.9855297864, 609.6) mm.
 ```
 
-This agrees with the exact `#800`, `#802`, `#804` records in `host-with-links.linked-B.ifc` above. Their trigonometric values are the exporter's printed values; the small rounding in the foot expression is why the exporter's millimetre coordinates are quoted verbatim. The host IFC is world-identity by comparison. Do not read the three files as a single, already-merged IFC in host world coordinates: they are a host-only export plus two linked exports in the first-link frame.
+This agrees with the exact `#800`, `#802`, `#804` records in `host-with-links.linked-B.ifc` above. Their trigonometric values are the exporter's printed values; the small rounding in the foot expression is why the exporter's millimetre coordinates are quoted verbatim. The host IFC is world-identity by comparison. Do not read the three files as a single, already-merged IFC in host world coordinates: they are a host-only export plus two linked exports, neither of them where its link is.
 
 ### Export mechanism and limits
 
