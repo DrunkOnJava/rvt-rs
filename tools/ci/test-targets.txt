@@ -181,6 +181,7 @@ real      space_types                      corpus=project
 real      spatial_property_sets            corpus=project
 real      stairs_before_2024               corpus=sample-projects
 real      steel_sections                   corpus=sample-projects
+real      stored_storey_ids                corpus=none
 real      storeys_at_one_elevation         corpus=none
 real      storeys_without_a_level          corpus=sample-projects
 real      symbol_graphics                  corpus=nordic
@@ -194,6 +195,7 @@ real      views                            corpus=nordic
 real      walker_to_ifc_integration        corpus=samples,project needs:samples=every_family_release,export_diagnostics_sidecar,export_quality_modes needs:project=einhoven_,production_iter_elements_,diagnostic_ifc_export_,arcwall_2024_
 real      wall_columns                     corpus=nordic
 real      wall_ends                        corpus=nordic
+real      wall_parameters_2019             corpus=none
 real      wall_profile_openings            corpus=project
 
 cli       cli_ergonomics                   corpus=none,samples needs:samples=a_closed_stdout_pipe_is_a_quiet_exit

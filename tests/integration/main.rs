@@ -255,6 +255,8 @@ mod spatial_property_sets;
 mod stairs_before_2024;
 #[path = "../steel_sections.rs"]
 mod steel_sections;
+#[path = "../stored_storey_ids.rs"]
+mod stored_storey_ids;
 #[path = "../storeys_at_one_elevation.rs"]
 mod storeys_at_one_elevation;
 #[path = "../storeys_without_a_level.rs"]
@@ -289,6 +291,8 @@ mod walker_to_ifc_integration;
 mod wall_columns;
 #[path = "../wall_ends.rs"]
 mod wall_ends;
+#[path = "../wall_parameters_2019.rs"]
+mod wall_parameters_2019;
 #[path = "../wall_profile_openings.rs"]
 mod wall_profile_openings;
 
