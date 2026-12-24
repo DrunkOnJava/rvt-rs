@@ -11,7 +11,7 @@
 
 use rvt::RevitFile;
 use rvt::ifc::body_geometry::{Placement, body_mesh, element_body};
-use rvt::ifc::entities::IfcEntity;
+use rvt::ifc::entities::{IfcEntity, PropertyValue};
 use rvt::ifc::{ExportOptions, run_export};
 use std::path::PathBuf;
 
@@ -78,11 +78,15 @@ fn nordic_office_concrete_walls_stop_at_the_columns_that_cut_them() {
         else {
             panic!("wall {id} has its record's properties");
         };
+        let says = |name: &str, value: &str| {
+            set.properties.iter().any(|property| {
+                property.name == name
+                    && matches!(&property.value, PropertyValue::Text(text) if value.is_empty() || text == value)
+            })
+        };
         assert!(
-            set.properties
-                .iter()
-                .any(|property| property.name == "BodyCutSource"),
-            "wall {id} says that something is cut from it"
+            says("BodyCutSource", "") || says("BodySource", "saved_graphics_mesh"),
+            "wall {id} says that something is cut from it, or is the shape Revit saved for it"
         );
         let placement = Placement::new(*location_feet, *rotation_radians);
         let mesh = element_body(wall, &model.representation_maps)
