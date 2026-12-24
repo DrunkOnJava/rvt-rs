@@ -10,7 +10,7 @@
 
 On Revit 2023 and later a wall's `NetVolume`, `NetSideArea`, `GrossSideArea`, `GrossVolume` and footprint come from the shape saved for it. On older files they were left out, since on BIM Whale's Revit 2021 project (held out) rvt-rs gave them to 151 walls that have none in Revit's export.
 
-That export is an IFC2X3 Coordination View. What such a view leaves out says nothing about IFC4, and it's counted apart everywhere else (`docs/counted-apart.md`). None of the IFC4 exports here leaves them out.
+That export has no base quantity on any element that rvt-rs writes, not even a wall's width. So it says nothing about walls. Two other held-out projects do, a house and an office of Revit 2022, whose IFC4 exports have these quantities (section 3).
 
 ## 2. What Revit writes
 
