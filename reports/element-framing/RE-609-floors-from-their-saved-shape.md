@@ -12,7 +12,7 @@ rvt-rs draws a floor or a ceiling as the outline of its sketch, pushed through t
 
 - **A floor that slopes.** It filled its whole box, on one deck eight times its own volume.
 - **A floor whose edge isn't its sketch.** A structural deck can go on past it, to the outside of its beams.
-- **A floor whose sketch isn't read,** as on files from before Revit 2024. It was drawn as its saved shape already, but it had the area of its record's box, and its volume from that. On `rst_advanced` that was 3,585.9 m² on floors of 1,622 to 1,740 m². The 2024 save of a project had the same fault where its sketch isn't read, so comparing two saves of one project didn't show it.
+- **A floor whose sketch isn't read,** as on files from before Revit 2024. It was drawn as its saved shape already, but it had the area of its record's box, and its volume from that. On four of `rst_advanced`'s five floors that was 3,585.9 m² each, where Revit's export has 1,622 to 1,740 m². The 2024 save of a project had the same fault where its sketch isn't read, so comparing two saves of one project didn't show it.
 
 ## 2. The rule
 
@@ -53,7 +53,7 @@ Quantities on the floors that change:
 | | | `GrossVolume` | 0 / 0 / 4 / 0 | 1 / 1 / 0 / 2 |
 | | | `NetVolume` | 3 / – / 0 / 2 | 3 / – / 0 / 2 |
 
-"Without its holes" is the value of Revit 24.0's exporter, which leaves the holes of a floor's sketch out of its gross area. Between the 2019 and 2022 saves of four Autodesk samples and their 2024 saves, no floor's area differs any more, where 13 of 29 did.
+"Without its holes" is the value of Revit 24.0's exporter, which leaves the holes of a floor's sketch out of its gross area. Four Autodesk samples were compared as saved by Revit 2019 or 2022 and by 2024. Of the 34 floors with an area in both saves 13 differed. Now 31 have one in both, and none differs.
 
 ## 5. What's left
 
