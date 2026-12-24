@@ -44,7 +44,17 @@ Walls with the value equal to Revit 2024's within 0.1 %, of those where Revit ha
 
 None differs. What's missing is left out for the reasons it is on newer files: on `rac_basic` the 2018 save has exactly the values that rvt-rs writes for the 2024 save. Two walls of Vitoria that a roof cuts had a `Height` that wasn't Revit's (3.554 m for 1.716 m, and 3.100 m for 2.451 m). They have none now, since their saved shape is lower than their box.
 
-QTYMEASURE
+Three held-out files, read as counts only, have such quantities too (full Measure, run [51524969725](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51524969725)). Of these walls only Warmond's had any before, 91 a `Height`. Now:
+
+| held-out file | Revit | `NetVolume` | `NetSideArea` | `GrossSideArea` | `GrossVolume` | `Height` |
+|---|---|---:|---:|---:|---:|---:|
+| a house | 2022 | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
+| an office | 2022 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 |
+| Warmond | 2021 | 180 of 181 | 0 of 181 | - | - | 157 of 181 |
+
+On Warmond 155 walls have a `NetSideArea` here, and every one differs from the export's. That export has no gross values, so it's from one of the versions 19.2 to 20.1. Those write the area of the wall's whole surface as its `NetSideArea` (`solid.SurfaceArea` in `CreateWallBaseQuantities`). Versions 19.4 and 20.2 on write the area of its largest side, as IFC4 defines it and as rvt-rs does.
+
+One wall of `rac_basic`, 493879, has a `Height` here that Revit doesn't write. It has it on the project's 2024 save, too.
 
 ## 4. What stays open
 
@@ -56,5 +66,7 @@ QTYMEASURE
 
 ```bash
 cargo test --profile ci --test integration older_walls
-QTYRUN
+gh workflow run measure.yml --ref main -f ref=c2f167a83a5efd708bcdbd0df099f92e8cc33534 \
+  -f base=45bc6634091f3aaa2491b45d63011299b0ed752a -f nordic=true -f r2025=true -f samples=true \
+  -f holdout=true -f racadv=true -f bimcollab=true
 ```
