@@ -53,7 +53,7 @@ The comparison ran the current `main` (`a79664d0`) and this change on the 11 loc
 - **Default export:** identical on all 11.
 - **`--family-extrusions`:** identical on 7. On `rac_basic` of 2024, 2025, 2026 and 2027, one more body is drawn from its family's extrusions, 13 to 14: the Miele fridge/freezer, `Miele MasterCool KF 1911 Vi:Miele Fridge/Freezer KF 1911 Vi`, instance 684791, written as an `IfcBuildingElementProxy`. No body that was replaced on `main` is left out.
 
-No Revit export of these samples is on Measure, so this one body is checked only against its own saved mesh, not against Revit's IFC.
+No Revit export of these samples is on Measure, so this one body is checked only against its own saved mesh, not against Revit's IFC (it has been since, §8).
 
 ## 5. Not done
 
@@ -87,7 +87,7 @@ Measure ran the probe on 67 files, 54 sample projects and 13 families ([51638578
 | Snowdon Towers Structural, 2024 (local only) | 1 | – | 1 |
 | all | 137 | 123 of 123 | 14 |
 
-These are the 137 that RE-327 counted. No form of any of these files is refused for a `GEllipse` now.
+These are the 137 that RE-327 counted. No extrusion of any of these files is refused for a `GEllipse` now.
 
 **Revit's export.** Revit 24.3.60 exported `rac_basic` 2024 in Autodesk's cloud (local only). With `--family-extrusions`, rvt-rs draws 14 of its instances from their families' extrusions, and the fridge/freezer 684791 is one of them. All 14 are Revit's own bodies: the box is the same within 5e-5 ft, and the volume and the surface within 0.0005 %.
 
