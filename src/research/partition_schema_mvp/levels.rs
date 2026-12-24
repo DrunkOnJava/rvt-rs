@@ -815,13 +815,9 @@ pub(super) fn leveled_by_base(elements: &[&[DecodedElement]]) -> BTreeSet<u32> {
     elements
         .iter()
         .flat_map(|list| list.iter())
-        .filter(|element| is_column(element) || chosen_by_base(element))
+        .filter(|element| is_column_class(&element.class) || chosen_by_base(element))
         .filter_map(|element| element.id)
         .collect()
-}
-
-fn is_column(element: &DecodedElement) -> bool {
-    matches!(element.class.as_str(), "Column" | "StructuralColumn")
 }
 
 fn chosen_by_base(element: &DecodedElement) -> bool {
@@ -942,7 +938,7 @@ fn follow_work_planes_and_owners(
                 place.owner.is_none()
                     && (place.on_work_plane
                         || element.class == "StructuralFraming"
-                        || is_column(element))
+                        || is_column_class(&element.class))
             }) && !by_height(element)
         })
         .filter_map(|element| Some((element.id?, record_level(element)?)))
