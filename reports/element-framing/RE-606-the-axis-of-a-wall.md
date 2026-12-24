@@ -22,7 +22,31 @@ One kind of shape doesn't say it: one that ends in a point between its two sides
 
 ## 3. Measured
 
-`tools/re/wall_axes_vs_ifc.py` pairs the walls by GlobalId and compares the two ends in Revit's own coordinates, and the middle of an arc. The same is within 1e-4 ft:
+`tools/re/wall_axes_vs_ifc.py` pairs the walls by GlobalId and compares the two ends in Revit's own coordinates, and the middle of an arc. The same is within 1e-4 ft.
+
+**Projects that the rule wasn't made on** (counts only), each once:
+
+| project | exported by Revit | walls with an `Axis` in Revit's export | the same here | within 0.001 ft | another | none |
+|---|---|---:|---:|---:|---:|---:|
+| CIADD's house | 2026 | 59 | 59 | 0 | 0 | 0 |
+| a house, saved by five releases | 2022, 2024 to 2027 | 10 | 10 | 0 | 0 | 0 |
+| an office, saved by five releases | 2022, 2024 to 2027 | 9 | 9 | 0 | 0 | 0 |
+| `modelo_bim`, saved by Revit 2023 | 2026 | 4 | 4 | 0 | 0 | 0 |
+| `teste_export_2025` | 2025 | 3 | 3 | 0 | 0 | 0 |
+| BIM-Speed's Warmond | 2021 | 185 | 185 | 0 | 0 | 0 |
+| BIM-Speed's Frigento | 2020 | 71 | 54 | 5 | 1 | 11 |
+
+Three more have IFC2X3 exports, which are counted apart:
+
+| project | exported by Revit | walls with an `Axis` in Revit's export | the same here | within 0.001 ft | another | none |
+|---|---|---:|---:|---:|---:|---:|
+| BIM-Speed's Vitoria, the project | 2018 | 359 | 353 | 0 | 0 | 6 |
+| BIMwhale's advanced project | 2021 | 390 | 384 | 1 | 0 | 5 |
+| BIM-Speed's Gdynia | 2021 | 104 | 83 | 1 | 19 | 1 |
+
+On 17 of Gdynia's walls Revit's `Axis` lies lower than here. It's at the foot of the wall's body in that export, as the rule has it, but 19 of the project's walls start lower there than rvt-rs draws them. The other two are shorter in Revit's.
+
+**Files that it was worked out on:**
 
 | file | walls with an `Axis` in Revit's export | the same here | another | none |
 |---|---:|---:|---:|---:|
@@ -36,13 +60,17 @@ One kind of shape doesn't say it: one that ends in a point between its two sides
 | Autodesk's `rme_basic` of 2024 | 133 | 133 | 0 | 0 |
 | Autodesk's `rst_basic` of 2024 | 9 | 9 | 0 | 0 |
 | Snowdon Towers | 1,061 | 1,041 | 0 | 20 |
-| Vitoria, Revit 2018 | 247 | 242 | 0 | 5 |
+| Vitoria, before the works, Revit 2018 | 247 | 242 | 0 | 5 |
 
 The four BIM4LCA files are two buildings. Of Snowdon's walls 21 are curved.
 
-AXMEASURE
+Both buildings at building permit are like that, too: 1,870 of 1,875 walls the same, one another and four without. So are the 145 walls of the 24 Revit 2025 models and RE1's architecture, and the 146 of `rac_advanced` as saved by each release from 2015 to 2020, against Revit 2021's export of it.
+
+The counts are from Measure [51583836819](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51583836819), and for Snowdon and Autodesk's samples of 2024 and 2026 from local exports. The full Measure ([51570274735](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51570274735)) has nothing else that moves: 121 of 127 exports gain the `Axis` of their walls, and every other scorer says the same as before.
 
 ## 4. What still has none
+
+Of the files that the rule was worked out on:
 
 - **No saved shape:** 31 of the 35 walls without one here. rvt-rs finds none in the file for them.
 - **A shape that ends in a point:** the other four, all on Vitoria.
