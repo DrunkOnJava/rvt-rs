@@ -126,6 +126,45 @@ fn stairs_carried_by_parts(model: &IfcModel) -> (PartsOf, StairIndexes) {
     (parts_of, stairs)
 }
 
+/// The element that each one of a copied stair repeats, by index: the stair's and its parts',
+/// which both stairs have in one order (RE-589). A copy names no material, as in Revit's export,
+/// so what it's drawn in is its original's.
+pub(super) fn originals(model: &IfcModel) -> BTreeMap<usize, usize> {
+    let repeats = |index: usize| {
+        let IfcEntity::BuildingElement {
+            property_set: Some(set),
+            ..
+        } = model.entities.get(index)?
+        else {
+            return None;
+        };
+        set.properties
+            .iter()
+            .find_map(|property| match &property.value {
+                PropertyValue::Integer(id) if property.name == MULTISTORY_COPY_PROPERTY => {
+                    u64::try_from(*id).ok()
+                }
+                _ => None,
+            })
+    };
+    let (parts_of, stairs) = stairs_carried_by_parts(model);
+    let mut found = BTreeMap::new();
+    for (&copy, parts) in &parts_of {
+        let Some(&original) = repeats(copy).and_then(|id| stairs.get(&id)) else {
+            continue;
+        };
+        let Some(repeated) = parts_of.get(&original) else {
+            continue;
+        };
+        if original == copy || repeated.len() != parts.len() {
+            continue;
+        }
+        found.insert(copy, original);
+        found.extend(parts.iter().copied().zip(repeated.iter().copied()));
+    }
+    found
+}
+
 /// What the file says of its multistory stairs: the groups, and the Levels
 /// their sets span.
 #[derive(Debug)]

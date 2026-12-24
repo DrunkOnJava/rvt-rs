@@ -80,10 +80,10 @@ const HULL_MAX: usize = 64;
 /// An upright prism in a wall's own frame: its outline, and its lowest and
 /// highest point above the wall's base.
 #[derive(Clone)]
-struct Prism {
-    ring: Ring,
-    low: f64,
-    high: f64,
+pub(super) struct Prism {
+    pub ring: Ring,
+    pub low: f64,
+    pub high: f64,
 }
 
 /// A rectangle along the axes of a wall's frame: its lowest and highest X, then Y.
@@ -591,7 +591,7 @@ fn corners_round(points: Vec<Point2>) -> Ring {
 
 /// The wall's outline as prisms: one extrusion, or several standing on each other
 /// in the form a wall under a floor in part has (RE-320).
-fn wall_prisms(body: &Extrusion, solid: Option<&SolidShape>) -> Option<Vec<Prism>> {
+pub(super) fn wall_prisms(body: &Extrusion, solid: Option<&SolidShape>) -> Option<Vec<Prism>> {
     let prism = |ring: Ring, low: f64, height: f64| {
         (ring.len() >= 3 && low.is_finite() && (low + height).is_finite() && height > 0.0)
             .then_some(Prism {
