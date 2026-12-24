@@ -85,6 +85,7 @@ local     phase_filter
 local     pre2011_native_records
 local     tapered_walls_2025
 
+real      addin_references                 corpus=none
 real      arc_wall_corpus                  corpus=project
 real      assemblies                       corpus=sample-projects
 real      beam_ends                        corpus=nordic

@@ -19,18 +19,18 @@ law:
 fixtures:
   - id: S_All
     family: PhaseA
-    status: planned
-    revit_year: 2024
+    status: committed
+    revit_year: [2019, 2020]
     notes:
       - Minimal owned project seed for oracle capture
-      - Bytes not present in-repo until Revit-hosted generation
+      - Bytes in golden/, as seed-ES-remap-00.rvt of each run (#2498)
 
   - id: ES-remap-00
     family: ES-remap-00
-    status: contract_only
-    revit_year: 2024
+    status: committed
+    revit_year: [2019, 2020]
     notes:
-      - Manifest + schema contracts only
+      - Two runs in golden/ (#2498), read as Revit's API reads them (RE-594)
       - No ElementId remap claim
 
 # Transition sketches (one mutation each) — blocked on oracle
