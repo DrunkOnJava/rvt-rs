@@ -64,7 +64,7 @@ RE-553 said that 21 columns and pipes of Vitoria are on another storey in Revit'
 
 ## 5. What stays open
 
-- Those holes in counter tops, and assemblies.
+- Those holes in counter tops. Assemblies are RE-600's.
 - An area scheme. Revit's export of `rac_advanced` has one more `IfcGroup`, `Gross Building`, which holds its 25 Areas. rvt-rs doesn't write it.
 - `IfcGroup`s for detail groups: Revit writes none.
 
