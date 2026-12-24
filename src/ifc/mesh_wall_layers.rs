@@ -873,6 +873,48 @@ pub(super) fn read(
     }
 }
 
+/// Whether the saved mesh `primitives` of the wall of several layers at `index` goes on past
+/// every layer that is drawn, at one of the wall's ends.
+pub(super) fn falls_short(model: &IfcModel, index: usize, primitives: &[Primitive]) -> bool {
+    let read = || {
+        let wall = WallBox::of(model, index)?;
+        let IfcEntity::BuildingElement {
+            extrusion: Some(body),
+            solid_shape,
+            ..
+        } = model.entities.get(index)?
+        else {
+            return None;
+        };
+        let mut triangles: Vec<Triangle> = Vec::new();
+        for primitive in primitives {
+            for (a, b, c) in oriented(primitive)? {
+                triangles.push((wall.local(a), wall.local(b), wall.local(c)));
+            }
+        }
+        let triangles = with_shared_corners(triangles);
+        wall_volume(&triangles)?;
+        let reach = |points: Vec<f64>| {
+            let points = levels(points, SAME_FEET);
+            Some([*points.first()?, *points.last()?])
+        };
+        let prisms = wall_prisms(body, solid_shape.as_ref())?;
+        let drawn = |axis: usize| {
+            let points = prisms.iter().flat_map(|prism| &prism.ring);
+            reach(points.map(|p| wall.along_and_left(*p)[axis]).collect())
+        };
+        let saved = |axis: usize| {
+            let corners = triangles.iter().flat_map(|&(a, b, c)| [a, b, c]);
+            reach(corners.map(|p| p[axis]).collect())
+        };
+        let ([low, high], [mesh_low, mesh_high]) = (drawn(0)?, saved(0)?);
+        let ([right, left], [mesh_right, mesh_left]) = (drawn(1)?, saved(1)?);
+        let within = mesh_right >= right - SAME_FEET && mesh_left <= left + SAME_FEET;
+        Some(within && (mesh_low < low - SAME_FEET || mesh_high > high + SAME_FEET))
+    };
+    read().unwrap_or(false)
+}
+
 /// The solids of a wall's layers, where its body is one mesh: `corners` and `triangles`, in the
 /// wall's own axes. `exterior` is the plan direction to its exterior face there, and `widths`
 /// its layers', the exterior one first. Each solid has the place of its layer among them. None

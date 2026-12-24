@@ -292,7 +292,7 @@ pub(super) fn one_piece_volume(triangles: &[Triangle]) -> Option<f64> {
 /// `triangles` as they are where their surface is closed, and else with each corner that
 /// lies within [`SHARED_CORNER_FEET`] of an earlier one moved onto it (RE-593).
 pub(super) fn with_shared_corners(triangles: Vec<Triangle>) -> Vec<Triangle> {
-    if closed_pieces(&triangles).is_some() {
+    if std::env::var_os("RVT_TRY_APART").is_some() || closed_pieces(&triangles).is_some() {
         return triangles;
     }
     let mut held: HashMap<[i64; 3], Vec<[f64; 3]>> = HashMap::new();

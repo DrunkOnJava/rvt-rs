@@ -1291,6 +1291,7 @@ fn attach_impl(
             // quantities would be that solid's alone: refused, as a
             // beam's and a column's are (#1947), unless all that failed is
             // a view-resolved instance (#2020).
+            let strict = strict && std::env::var_os("RVT_TRY_STRICT").is_some();
             if !wall_mesh_partial(&element.meshes, strict) {
                 let primitives = &element.meshes.primitives;
                 let based = !no_base_join.contains(&element.identity.element_id);
@@ -1333,8 +1334,11 @@ fn attach_impl(
                             &openings,
                             through_left_out,
                         );
+                        let short = solid.is_none()
+                            && std::env::var_os("RVT_TRY_REACH").is_some()
+                            && mesh_wall_layers::falls_short(model, index, primitives);
                         wall_layers.extend(solid.map(|solid| (index, solid)));
-                        None
+                        short.then_some(WallMesh::Other)
                     }
                 } else {
                     if one_layer {
