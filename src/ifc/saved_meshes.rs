@@ -1334,6 +1334,13 @@ fn attach_impl(
                             &wall_places,
                             through_left_out,
                         );
+                        if solid.is_none() && std::env::var_os("RVT_WHY").is_some() {
+                            eprintln!(
+                                "wall {} {}",
+                                id.unwrap_or_default(),
+                                mesh_wall_layers::reason()
+                            );
+                        }
                         wall_layers.extend(solid.map(|solid| (index, solid)));
                         None
                     }

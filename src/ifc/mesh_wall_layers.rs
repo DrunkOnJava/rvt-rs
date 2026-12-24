@@ -61,6 +61,16 @@ const MOST_EDGES: usize = 2048;
 const THINNEST_FEET: f64 = 1e-6;
 const MOST_PARTS: usize = 512;
 
+thread_local! {
+    static WHY: std::cell::Cell<&'static str> = const { std::cell::Cell::new("") };
+}
+fn why(reason: &'static str) {
+    WHY.with(|at| at.set(reason));
+}
+pub(super) fn reason() -> &'static str {
+    WHY.with(std::cell::Cell::get)
+}
+
 /// A point of a section: along the wall and up.
 type Point = [f64; 2];
 
@@ -826,7 +836,9 @@ pub(super) fn read(
     places: &HashMap<u32, WallPlace>,
     through_left_out: bool,
 ) -> Option<SolidShape> {
+    why("no box");
     let wall = WallBox::of(model, index)?;
+    why("drawn as no prisms");
     let IfcEntity::BuildingElement {
         extrusion: Some(body),
         solid_shape,
@@ -843,6 +855,7 @@ pub(super) fn read(
             high: prism.high,
         })
         .collect();
+    why("mesh faces both ways");
     let mut triangles: Vec<Triangle> = Vec::new();
     for primitive in primitives {
         for (a, b, c) in oriented(primitive)? {
@@ -861,6 +874,7 @@ pub(super) fn read(
     // The mesh may be narrower than the drawn wall, since a whole layer can be cut away. It may
     // go on past an end as well, where the drawn layers stop short at a corner. Where it does so
     // by more than a corner makes, the drawn wall is no guide to its ends.
+    why("mesh goes further");
     let reaches = |levels: &[f64]| Some([*levels.first()?, *levels.last()?]);
     let [right, left] = reaches(&of_items(1))?;
     let most_past = f64::max(PAST_THICKNESSES * (left - right), LEAST_PAST_FEET);
@@ -881,6 +895,7 @@ pub(super) fn read(
         return None;
     }
     let mesh = Welded::of(&triangles);
+    why("no corners");
     // Where the wall has no corner and no other wall that it's known to stop at, the mesh says
     // where it ends. Where it stops at one, its layers can go on into that one's.
     let stopped = wall.stopped_ends(model.entities.get(index)?, places);
@@ -890,7 +905,11 @@ pub(super) fn read(
     let mut parts = MOST_PARTS;
     for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
         let at = |depth: f64| {
-            let (rings, mut drawn) = (mesh.section(depth)?, stretches(&items, depth)?);
+            why("a section isn't closed");
+            let rings = mesh.section(depth)?;
+            why("two runs of a layer");
+            let mut drawn = stretches(&items, depth)?;
+            why("a layer isn't in the mesh");
             // A layer no longer than the corners at its two ends can be missing for them alone.
             let short = |stretch: &Stretch| stretch.ends[1] - stretch.ends[0] <= 2.0 * most_past;
             if rings.is_empty() && drawn.iter().all(short) {
@@ -903,7 +922,12 @@ pub(super) fn read(
                     }
                 }
             }
-            outlines(&slabs(&rings, &drawn, most_past)?)
+            why("the mesh has wall where the layer has none");
+            let slabs = slabs(&rings, &drawn, most_past)?;
+            why("outlines meet");
+            let found = outlines(&slabs)?;
+            why("too many parts");
+            Some(found)
         };
         // A piece goes on through the wall as far as its layer does.
         let new_layer = meet.iter().any(|face| (face - front).abs() <= SAME_FEET);
@@ -916,6 +940,7 @@ pub(super) fn read(
             }
         }
     }
+    why("openings can't be cut");
     let volume: f64 = pieces.iter().map(Piece::volume).sum();
     let whole = drawn_triangles(model, index, &wall)?;
     let held = volume_of(&wall.less_openings(index, openings, &whole)?);
@@ -927,13 +952,17 @@ pub(super) fn read(
         .into_iter()
         .zip(known)
         .any(|((mesh, drawn), known)| !known && (mesh - drawn).abs() > SAME_FEET);
+    why("the same");
     if (volume >= held || same_volume(held, volume)) && !ends_move {
         return None;
     }
+    why("mesh isn't closed");
     wall_volume(&triangles)?;
+    why("a cut that's left out");
     if through_left_out && cut_left_out(&wall, &triangles) {
         return None;
     }
+    why("no surface");
     let plan = |along: f64, left: f64| wall.plan_point(along, left);
     let meshes: Vec<Mesh> = pieces
         .iter()
@@ -947,6 +976,18 @@ pub(super) fn read(
     // The openings written in the wall are cut out of this body as well, so the mesh must have
     // a hole for each of them already.
     let left = volume_of(&wall.less_openings(index, openings, &made)?);
+    if std::env::var_os("RVT_WHY").is_some() {
+        eprintln!(
+            "  made {:.4} by its pieces {volume:.4} less openings {left:.4} drawn {held:.4} in {} pieces",
+            volume_of(&made),
+            pieces.len()
+        );
+    }
+    why(if same_volume(volume_of(&made), volume) {
+        "an opening isn't in the mesh"
+    } else {
+        "faces don't make the volume"
+    });
     if !same_volume(volume_of(&made), volume) || !same_volume(left, volume) {
         return None;
     }
