@@ -1088,6 +1088,8 @@ fn property_readers(name: &str, value: &str) -> &'static [&'static str] {
             ec::WALL_TOP_COVER_BODY_HEIGHT_SOURCE
             | ec::WALL_TOP_STEPPED_BODY_HEIGHT_SOURCE
             | ec::WALL_TOP_SLOPED_BODY_HEIGHT_SOURCE => WALL_TOP_READERS,
+            // RE-585: the plane of a layered wall's top is its saved mesh's.
+            super::saved_meshes::SAVED_MESH_BODY_SOURCE => &["saved_graphics"],
             _ => &[],
         },
         ec::WALL_BASE_SOURCE_PROPERTY => match value {
@@ -1119,6 +1121,8 @@ fn property_readers(name: &str, value: &str) -> &'static [&'static str] {
         // RE-522: the columns a wall gives way to are named in its own record.
         super::wall_columns::WALL_CUT_SOURCE_PROPERTY => match value {
             super::wall_columns::WALL_CUT_AT_JOINED_COLUMNS => &["native_wall"],
+            // RE-588: the cuts of a wall of several layers are its saved mesh's.
+            super::saved_meshes::SAVED_MESH_BODY_SOURCE => &["saved_graphics"],
             _ => &[],
         },
         // RE-358: a wall's elevation profile carried on to its end is drawn

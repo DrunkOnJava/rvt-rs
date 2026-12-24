@@ -28,7 +28,7 @@
 
 use crate::native_saved_mesh::Primitive;
 use crate::vector_math::{cross, dot, sub};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Points this close, feet, are one vertex.
 const WELD_FEET: f64 = 1e-6;
@@ -264,11 +264,30 @@ fn outer_loop_area(triangles: &[Triangle], n: [f64; 2]) -> f64 {
     if outer == 0.0 { f64::NAN } else { outer }
 }
 
+/// A closed piece of a surface: the volume it holds, cubic feet, below 0 where it's wound
+/// inwards, and the two ends of its box.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct ClosedPiece {
+    pub volume: f64,
+    pub low: [f64; 3],
+    pub high: [f64; 3],
+}
+
 /// The volume, cubic feet, of the closed surface `triangles` make, wound one
-/// way with their corners welded and in one piece, or none: an edge no other
-/// triangle shares, one three share, two triangles that wind the same way
-/// along an edge, two or more pieces, or no volume at all.
+/// way with their corners welded and in one piece, or none: no [`closed_pieces`],
+/// two or more pieces, or no volume at all.
 pub(super) fn one_piece_volume(triangles: &[Triangle]) -> Option<f64> {
+    let volume = match closed_pieces(triangles)?.as_slice() {
+        [piece] => piece.volume.abs(),
+        _ => return None,
+    };
+    (volume.is_finite() && volume > 0.0).then_some(volume)
+}
+
+/// The closed pieces of the surface `triangles` make, wound one way with their corners
+/// welded, or none: an edge no other triangle shares, one three share, or two triangles
+/// that wind the same way along an edge.
+pub(super) fn closed_pieces(triangles: &[Triangle]) -> Option<Vec<ClosedPiece>> {
     let mut ids: HashMap<[i64; 3], usize> = HashMap::new();
     let mut centre = [0.0; 3];
     let mut count = 0.0;
@@ -298,20 +317,16 @@ pub(super) fn one_piece_volume(triangles: &[Triangle]) -> Option<f64> {
         }
         i
     }
+    let whole = |[ia, ib, ic]: [usize; 3]| ia != ib && ib != ic && ic != ia;
     let mut edges: HashMap<(usize, usize), u32> = HashMap::new();
-    let mut sum = 0.0;
-    for ((a, b, c), [ia, ib, ic]) in triangles.iter().zip(&corners) {
-        if ia == ib || ib == ic || ic == ia {
-            continue;
-        }
-        for edge in [(*ia, *ib), (*ib, *ic), (*ic, *ia)] {
+    for &[ia, ib, ic] in corners.iter().filter(|id| whole(**id)) {
+        for edge in [(ia, ib), (ib, ic), (ic, ia)] {
             *edges.entry(edge).or_insert(0) += 1;
             let (ra, rb) = (find(&mut parent, edge.0), find(&mut parent, edge.1));
             if ra != rb {
                 parent[ra] = rb;
             }
         }
-        sum += dot(sub(*a, centre), cross(sub(*b, centre), sub(*c, centre)));
     }
     if edges.is_empty()
         || edges
@@ -320,13 +335,31 @@ pub(super) fn one_piece_volume(triangles: &[Triangle]) -> Option<f64> {
     {
         return None;
     }
-    let used: HashSet<usize> = edges.keys().flat_map(|&(a, b)| [a, b]).collect();
-    let roots: HashSet<usize> = used.iter().map(|&i| find(&mut parent, i)).collect();
-    if roots.len() != 1 {
-        return None;
+    let mut pieces: BTreeMap<usize, ClosedPiece> = BTreeMap::new();
+    for ((a, b, c), id) in triangles.iter().zip(&corners) {
+        if !whole(*id) {
+            continue;
+        }
+        let piece = pieces
+            .entry(find(&mut parent, id[0]))
+            .or_insert(ClosedPiece {
+                volume: 0.0,
+                low: *a,
+                high: *a,
+            });
+        piece.volume += dot(sub(*a, centre), cross(sub(*b, centre), sub(*c, centre)));
+        for p in [a, b, c] {
+            for (axis, &x) in p.iter().enumerate() {
+                piece.low[axis] = piece.low[axis].min(x);
+                piece.high[axis] = piece.high[axis].max(x);
+            }
+        }
     }
-    let volume = sum.abs() / 6.0;
-    (volume.is_finite() && volume > 0.0).then_some(volume)
+    let mut pieces: Vec<ClosedPiece> = pieces.into_values().collect();
+    for piece in &mut pieces {
+        piece.volume /= 6.0;
+    }
+    Some(pieces)
 }
 
 /// The gross side area of the wall whose two largest vertical faces are

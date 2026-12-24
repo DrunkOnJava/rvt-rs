@@ -662,6 +662,14 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
         WALL_TOP,
     ),
     (
+        "BodyHeightSource",
+        "saved_graphics_mesh",
+        Sourced {
+            all: &["saved_graphics"],
+            any: &[],
+        },
+    ),
+    (
         "BodyBaseSource",
         "wall_base_cut_at_covering_floor",
         WALL_BASE,
@@ -718,6 +726,14 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
         "wall_end_at_floor",
         Sourced {
             all: &["native_wall"],
+            any: &[],
+        },
+    ),
+    (
+        "BodyCutSource",
+        "saved_graphics_mesh",
+        Sourced {
+            all: &["saved_graphics"],
             any: &[],
         },
     ),

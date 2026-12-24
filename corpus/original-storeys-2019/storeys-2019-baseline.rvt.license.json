@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-storeys-2019",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-storeys-2019/storeys-2019-baseline.rvt",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "6c82c468e7ab572bce1b95087cfc1f996f46868566231df208366254e698a781",
+  "bytes": 364544,
+  "revit_release": "2019",
+  "file_type": ".rvt",
+  "redistribution": "public",
+  "notes": "Original Revit 2019 six-level/six-wall project saved by WallanceLee for rvt-rs issue #1984 (RE-220) before any IFC export. Authored through the Revit API from Application.NewProjectDocument(UnitSystem.Metric) with no project template argument: the document's stock Level 1 (0 ft) and stock system wall types were the starting point; five more levels and six walls were created through the API. No Level has an IFC_GUID parameter and rvt-rs finds zero stored Level GlobalIds. Saved by Revit 2019 build 20180216_1515(x64), English (GB) UI. Distributed copy is a sanitized same-size save: local temporary path strings in BasicFileInfo and the embedded ProjectInformation ZIP member name were replaced by equal-length placeholders, and unused gap bytes were zeroed; other stream bytes are unchanged. It was not reopened in Revit after scrubbing (rvt-rs validation only). Raw save SHA-256 d9e2b6d653f5dfaebb6aef6b5066dca8517aca93ab52aec09b7e851cfb141e0d. See README.md for provenance, the exact scrub, hashes, and limitations. Licensed under Apache-2.0."
+}

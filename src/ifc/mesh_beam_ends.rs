@@ -54,6 +54,12 @@ const ALONG_COSINE: f64 = 1e-3;
 /// The braces of `rst_basic` whose open mesh is wrong cover 13% (RE-581).
 const WHOLE: f64 = 0.99;
 
+/// The most of the beam's section that the faces at one end of an open mesh may cover for
+/// it to be the drawn beam: more than the whole of it is another section. Of the 501 beams
+/// measured that are drawn along their line and whose mesh closes with the drawn section,
+/// none covers more than 1.002 of it (RE-583).
+const NO_MORE_THAN_WHOLE: f64 = 1.01;
+
 /// The run of a beam's body, feet: the centre of its section where it starts,
 /// in the model's frame, the direction it runs in, a unit vector, and its
 /// length. `None` for an element with a body of another form than those a beam
@@ -319,7 +325,10 @@ pub(super) fn read(entity: &IfcEntity, primitives: &[Primitive]) -> Option<BeamM
     // The closed piece is asked last: it is the test that costs the most.
     if !pair.closed() {
         let (ends, sides) = pair.covered();
-        if !pair.same_section || ends[0].min(ends[1]).min(sides) < WHOLE {
+        if !pair.same_section
+            || ends[0].min(ends[1]).min(sides) < WHOLE
+            || ends[0].max(ends[1]) > NO_MORE_THAN_WHOLE
+        {
             return None;
         }
     }
