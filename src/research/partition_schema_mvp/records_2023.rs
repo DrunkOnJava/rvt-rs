@@ -183,10 +183,17 @@ pub(super) fn recover_2023_records(
     // RE-29): a 2023 record box is the untrimmed wall too, and its
     // reference list names the walls it joins (RE-120) ---
     let schema_classes = rf.memoised_schema_classes().ok();
+    // A wall at an angle isn't as thick as its box is narrow. It keeps its whole
+    // box, which its line or its saved mesh replaces, and cuts no other wall back
+    // by half of it (RE-593).
+    let angled = wall_reads
+        .angled(rf, &wall_ids_of(&out.walls))
+        .unwrap_or_default();
     let wall_records: Vec<per::PartitionElementRecord> = out
         .walls
         .iter()
         .filter_map(|wall| wall.id.and_then(|id| selected.get(&id)).cloned())
+        .filter(|record| !angled.contains(&u64::from(record.element_id)))
         .filter(|record| !is_non_straight_wall_class(schema_classes.as_deref(), record.class_tag))
         .collect();
     let trims = crate::element_record_wall_joins::join_trims(&wall_records);
@@ -255,6 +262,15 @@ pub(super) fn recover_2023_records(
     }
 }
 
+/// The ElementId of each of `walls` that has one.
+fn wall_ids_of(walls: &[DecodedElement]) -> BTreeSet<u64> {
+    walls
+        .iter()
+        .filter_map(|wall| wall.id)
+        .map(u64::from)
+        .collect()
+}
+
 /// Give each wall the type its own native record names
 /// (`m_WallAttributesId`), with the name that type's record holds
 /// (`SymbolInfo.m_name`), in place of the one [`system_type_names_2023`] picks
@@ -269,11 +285,7 @@ fn attach_own_wall_types(
     walls: &mut [DecodedElement],
     wall_reads: &mut crate::native_walls::WallReads,
 ) {
-    let ids: BTreeSet<u64> = walls
-        .iter()
-        .filter_map(|wall| wall.id)
-        .map(u64::from)
-        .collect();
+    let ids = wall_ids_of(walls);
     let types = wall_reads.types(rf, &ids).unwrap_or_default();
     for wall in walls.iter_mut() {
         let Some((type_id, read)) = wall.id.and_then(|id| types.get(&u64::from(id))) else {
