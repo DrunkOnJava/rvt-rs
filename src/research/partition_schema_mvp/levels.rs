@@ -1,6 +1,7 @@
 //! Level parameters, base and top Level resolution, and Level elements.
 
 use super::*;
+use crate::native_instance_rooms::StoredPlace;
 use crate::partition_arc_walls::{self, PartitionArcWall};
 
 /// The `Level` ElementIds the #219 / RE-27 reference-list join tests
@@ -609,16 +610,10 @@ pub(super) fn resolve_framing_top_levels(
 /// that objects it names carry, and is no beam or brace.
 fn names_its_level(element: &DecodedElement) -> bool {
     use crate::element_record_level_refs as refs;
-    let source = element.fields.iter().find_map(|(name, value)| match value {
-        InstanceField::String(source) if name == refs::LEVEL_BIND_SOURCE_FIELD => {
-            Some(source.as_str())
-        }
-        _ => None,
-    });
     element.class != "StructuralFraming"
         && record_level(element).is_some()
         && !matches!(
-            source,
+            level_source(element),
             Some(
                 refs::BASE_ELEVATION_SOURCE
                     | refs::BASE_AT_LEVEL_SOURCE
@@ -813,40 +808,147 @@ pub(super) fn unplaced_elements(elements: &[&[DecodedElement]]) -> BTreeSet<u32>
         .collect()
 }
 
+/// The elements of `elements` that were given one of several Levels their element record lists,
+/// by the height of their base, and every column. Each may be on another one by its own record
+/// ([`place_on_storeys`]).
+pub(super) fn leveled_by_base(elements: &[&[DecodedElement]]) -> BTreeSet<u32> {
+    elements
+        .iter()
+        .flat_map(|list| list.iter())
+        .filter(|element| is_column_class(&element.class) || chosen_by_base(element))
+        .filter_map(|element| element.id)
+        .collect()
+}
+
+fn chosen_by_base(element: &DecodedElement) -> bool {
+    use crate::element_record_level_refs as refs;
+    matches!(
+        level_source(element),
+        Some(refs::BASE_CONSTRAINT_SOURCE | refs::COLUMN_BASE_LEVEL_SOURCE)
+    )
+}
+
+/// What gave `element` its Level.
+fn level_source(element: &DecodedElement) -> Option<&str> {
+    use crate::element_record_level_refs as refs;
+    element.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::String(source) if name == refs::LEVEL_BIND_SOURCE_FIELD => {
+            Some(source.as_str())
+        }
+        _ => None,
+    })
+}
+
 /// RE-553: put each of the [`unplaced_elements`] on the Level its own native record is on, or,
 /// where it's on none, on the storey its bottom gives
-/// ([`crate::element_record_level_refs::storey_at_base`]), as in Revit's exports. `own` holds
+/// ([`crate::element_record_level_refs::storey_at_base`]), as in Revit's exports. `stored` holds
 /// what those records say; an element whose record isn't read isn't in it and stays without.
+/// `levels` and `storeys` hold the elevations of every Level and of the building storeys.
+///
+/// An element given one of several Levels by its base ([`leveled_by_base`]) goes to the one its
+/// own record is on. A column that starts far above its Base Level has the wrong one by its base
+/// (RE-598). Then [`follow_work_planes_and_owners`].
 pub(super) fn place_on_storeys(
     rf: &mut RevitFile,
-    revit_version: u32,
-    own: &BTreeMap<u32, Option<u32>>,
+    [levels, storeys]: [&BTreeMap<u32, f64>; 2],
+    unplaced: &BTreeSet<u32>,
+    stored: &BTreeMap<u32, StoredPlace>,
     elements: &mut [&mut Vec<DecodedElement>],
 ) {
     use crate::element_record_level_refs as refs;
-    if own.is_empty() {
-        return;
-    }
-    let levels = crate::partition_level_records::recover_partition_levels(rf, revit_version)
-        .unwrap_or_default();
-    let storeys = storeys_of(&levels);
-    if storeys.is_empty() {
+    if stored.is_empty() || storeys.is_empty() {
         return;
     }
     for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
-        let (level, source) = match element.id.and_then(|id| own.get(&id)) {
-            None => continue,
-            Some(Some(level)) => (
-                Some(*level).filter(|id| levels.iter().any(|level| level.element_id == *id)),
-                refs::ASSOCIATED_LEVEL_SOURCE,
-            ),
-            Some(None) => (
-                record_base_feet(element).and_then(|base| refs::storey_at_base(&storeys, base)),
+        let Some((id, place)) = element.id.and_then(|id| Some((id, stored.get(&id)?))) else {
+            continue;
+        };
+        let own = place.level.filter(|level| levels.contains_key(level));
+        if !unplaced.contains(&id) {
+            let other = own.filter(|level| record_level(element) != Some(*level));
+            if let (Some(level), true) = (other, chosen_by_base(element)) {
+                rebind_record_level(element, level, refs::ASSOCIATED_LEVEL_SOURCE);
+            }
+            continue;
+        }
+        let (level, source) = if place.level.is_some() {
+            (own, refs::ASSOCIATED_LEVEL_SOURCE)
+        } else {
+            (
+                record_base_feet(element).and_then(|base| refs::storey_at_base(storeys, base)),
                 refs::BASE_ELEVATION_SOURCE,
-            ),
+            )
         };
         if let Some(level) = level {
             bind_record_level(element, level, source);
+        }
+    }
+    follow_work_planes_and_owners(rf, levels, stored, elements);
+}
+
+/// RE-598: a Level for the family instances that have only the storey their height gives, where
+/// Revit's export has another way to one (revit-ifc's `LevelUtil.GetBaseLevelIdForElement`,
+/// CLEANROOM.md source 5).
+///
+/// - One on a work plane is on its Schedule Level, or on the Level that plane lies on.
+/// - One nested directly in such an instance, or in a beam, a brace or a column, is on that
+///   one's Level, however far from it the part is.
+///
+/// A part of a part has neither: Revit asks only the instance it's directly in, and a nested one
+/// names no Level.
+fn follow_work_planes_and_owners(
+    rf: &mut RevitFile,
+    levels: &BTreeMap<u32, f64>,
+    stored: &BTreeMap<u32, StoredPlace>,
+    elements: &mut [&mut Vec<DecodedElement>],
+) {
+    use crate::element_record_level_refs as refs;
+    let by_height =
+        |element: &DecodedElement| level_source(element) == Some(refs::BASE_ELEVATION_SOURCE);
+    let place_of = |element: &DecodedElement| element.id.and_then(|id| stored.get(&id)).copied();
+    let on_plane = |element: &DecodedElement| {
+        place_of(element).filter(|place| place.on_work_plane && place.owner.is_none())
+    };
+    let planes: BTreeSet<u64> = elements
+        .iter()
+        .flat_map(|list| list.iter())
+        .filter(|element| by_height(element))
+        .filter_map(on_plane)
+        .filter(|place| place.schedule_level.is_none())
+        .filter_map(|place| place.host.map(u64::from))
+        .collect();
+    let datums = crate::native_instance_rooms::datums_of_planes(rf, &planes).unwrap_or_default();
+    for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
+        let Some(place) = on_plane(element).filter(|_| by_height(element)) else {
+            continue;
+        };
+        let level = place
+            .schedule_level
+            .or_else(|| datums.get(&place.host?).copied())
+            .filter(|level| levels.contains_key(level));
+        if let Some(level) = level {
+            rebind_record_level(element, level, refs::WORK_PLANE_LEVEL_SOURCE);
+        }
+    }
+    let owners: BTreeMap<u32, u32> = elements
+        .iter()
+        .flat_map(|list| list.iter())
+        .filter(|element| {
+            place_of(element).is_some_and(|place| {
+                place.owner.is_none()
+                    && (place.on_work_plane
+                        || element.class == "StructuralFraming"
+                        || is_column_class(&element.class))
+            }) && !by_height(element)
+        })
+        .filter_map(|element| Some((element.id?, record_level(element)?)))
+        .collect();
+    for element in elements.iter_mut().flat_map(|list| list.iter_mut()) {
+        let owner = place_of(element)
+            .filter(|_| by_height(element))
+            .and_then(|place| place.owner);
+        if let Some(level) = owner.and_then(|owner| owners.get(&owner)) {
+            rebind_record_level(element, *level, refs::OWNER_LEVEL_SOURCE);
         }
     }
 }
