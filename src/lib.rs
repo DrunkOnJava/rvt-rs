@@ -228,7 +228,7 @@ pub(crate) use research::{
     native_family_forms, native_family_types, native_form_geometry, native_glazed_roofs,
     native_graphics_traversal, native_grids, native_hosts, native_index, native_instance_materials,
     native_instance_rooms, native_instance_types, native_json, native_metadata,
-    native_mullion_hosts, native_multistory_stairs, native_nested_instances,
+    native_model_groups, native_mullion_hosts, native_multistory_stairs, native_nested_instances,
     native_parameter_definitions, native_parameters, native_parametric_mesh,
     native_parametric_surface, native_phases, native_project_units, native_railing_materials,
     native_rebar, native_rendered_content, native_saved_mesh, native_saved_scene, native_segments,

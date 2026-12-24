@@ -4231,7 +4231,10 @@ impl StepWriter<'_> {
         // writes it, its Pset_OpeningElementCommon.Reference is the host's, and
         // RE-382: so is its Pset_EnvironmentalImpactIndicators.Reference, as on
         // every other opening Revit's export holds.
-        for entity in &model.entities {
+        // The instance each opening that nothing fills is written as, by its index in
+        // `model.entities`, for the group its host is in (RE-599).
+        let mut unfilled_openings: HashMap<usize, usize> = HashMap::new();
+        for (index, entity) in model.entities.iter().enumerate() {
             let (host, tag, name, outline_feet, depth_feet, number) = match entity {
                 super::entities::IfcEntity::VoidOpening {
                     host,
@@ -4403,13 +4406,14 @@ impl StepWriter<'_> {
                     );
                 }
             }
+            unfilled_openings.insert(index, opening_id);
             void_fill_triples.push((*host, opening_id, None, opening_gid));
         }
 
         // B55: the opening a wall's edited elevation profile cuts. As in
         // Revit's export it is placed in the wall's frame, its outline in the
         // wall's vertical plane extruded through the wall's thickness.
-        for entity in &model.entities {
+        for (index, entity) in model.entities.iter().enumerate() {
             let super::entities::IfcEntity::WallProfileOpening {
                 host,
                 tag,
@@ -4581,6 +4585,7 @@ impl StepWriter<'_> {
                     ),
                 );
             }
+            unfilled_openings.insert(index, opening_id);
             void_fill_triples.push((*host, opening_id, None, opening_gid));
         }
 
@@ -4832,6 +4837,7 @@ impl StepWriter<'_> {
                     ),
                 );
             }
+            unfilled_openings.insert(index, opening_id);
             void_fill_triples.push((*host, opening_id, None, opening_gid));
         }
 
@@ -5342,7 +5348,8 @@ impl StepWriter<'_> {
             );
         }
 
-        // RE-543: the bars of each set of reinforcement and area reinforcement.
+        // RE-543: the bars of each set of reinforcement and area reinforcement. RE-599: what
+        // each model group holds, groups before it among them.
         for (index, entity) in model.entities.iter().enumerate() {
             let super::entities::IfcEntity::Group {
                 id,
@@ -5355,7 +5362,10 @@ impl StepWriter<'_> {
             };
             let refs: Vec<String> = members
                 .iter()
-                .filter_map(|member| entity_index_to_el_id.get(*member).and_then(|slot| *slot))
+                .filter_map(|member| {
+                    let element = entity_index_to_el_id.get(*member).and_then(|slot| *slot);
+                    element.or_else(|| unfilled_openings.get(member).copied())
+                })
                 .map(|el| format!("#{el}"))
                 .collect();
             if refs.is_empty() {
@@ -5369,6 +5379,7 @@ impl StepWriter<'_> {
                 .cloned()
                 .unwrap_or_else(|| gid(&["group", &id_text]));
             let group = self.id();
+            entity_index_to_el_id[index] = Some(group);
             self.emit_entity(
                 group,
                 format!(

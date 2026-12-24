@@ -108,6 +108,7 @@ mod mesh_wall_ends;
 mod mesh_wall_layers;
 mod mesh_wall_quantities;
 mod mesh_wall_tops;
+mod model_groups;
 mod multistory_stairs;
 mod nested_parts;
 mod opening_solids;
@@ -1919,6 +1920,8 @@ fn export_rvt_doc_reporting(
         }
         None => Default::default(),
     };
+    // RE-599: the model groups, once every element and opening they hold is there.
+    model_groups::attach(rf, &mut entities);
 
     if policy.include_geometry {
         // RE-539: the grid lines that cross each storey.
