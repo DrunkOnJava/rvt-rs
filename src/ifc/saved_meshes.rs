@@ -1296,13 +1296,19 @@ fn attach_impl(
                     wall_quantities.push((*index, found, layers));
                 }
                 let layered = layers.is_some_and(|count| count > 1);
-                let under_plane = (layered && !layers_end_together && !openings.opens(*index))
+                let as_one_layer = (one_layer || (layered && layers_end_together))
+                    .then(|| {
+                        let openings = (!from_mesh).then_some(&openings);
+                        mesh_wall_ends::read(model, *index, primitives, openings, through_left_out)
+                    })
+                    .flatten();
+                let under_plane = (layered && as_one_layer.is_none() && !openings.opens(*index))
                     .then(|| mesh_wall_tops::read(model, *index, primitives))
                     .flatten();
                 let read = if let Some(solid) = under_plane {
                     wall_tops.push((*index, solid));
                     None
-                } else if layered && !layers_end_together {
+                } else if layered && as_one_layer.is_none() {
                     let at_columns = id.is_some_and(|id| wall_columns.contains_key(&id));
                     let index = *index;
                     if at_columns {
@@ -1326,15 +1332,12 @@ fn attach_impl(
                         wall_layers.extend(solid.map(|solid| (index, solid)));
                         None
                     }
-                } else if one_layer || layered {
+                } else {
                     if one_layer {
                         let plan = mesh_wall_arcs::read(model, *index, primitives);
                         wall_arcs.extend(plan.map(|plan| (*index, plan)));
                     }
-                    let openings = (!from_mesh).then_some(&openings);
-                    mesh_wall_ends::read(model, *index, primitives, openings, through_left_out)
-                } else {
-                    None
+                    as_one_layer
                 };
                 match read {
                     Some(WallMesh::Stands(stands)) => wall_stands.push((*index, stands)),

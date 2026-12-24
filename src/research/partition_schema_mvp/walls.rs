@@ -1400,12 +1400,16 @@ pub(super) fn attach_wall_layers(
         // A wall's word and flip are its native record's. The scan of the partition data finds
         // them by the eight bytes before them, which can stand earlier in the wall's data too: on
         // ten walls of a housing project twelve zero bytes follow there, which read as a wall that
-        // leans (RE-566). So it's for a wall without such a record.
+        // leans (RE-566). So it's for a wall without such a record. Revit 2015 to 2020 write no
+        // word, and it reads 0 there: the record gives the flip alone (RE-593).
         let scanned = orientations
             .get(&id)
             .map(|orientation| (orientation.word, orientation.flip));
         let recorded = native.get(&u64::from(id)).and_then(|wall| {
-            let word = u32::try_from(wall.cross_section?).ok()?;
+            let word = match wall.cross_section {
+                None if !pcs::wall_orientation_has_word(revit_version) => 0,
+                word => u32::try_from(word?).ok()?,
+            };
             Some((word, wall.flipped?))
         });
         if recorded.is_some() && scanned.is_some() && recorded != scanned {
