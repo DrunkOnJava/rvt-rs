@@ -5,7 +5,7 @@
 **Reference exports:** Revit's own of the eight BIM4LCA models, two buildings in four versions each (CC BY-SA 4.0). Local only: of Autodesk's Snowdon Towers Architectural 2024, `rac_advanced` 2026 and `rac_basic` 2024
 **Reader:** `src/ifc/body_styles.rs`
 **Scorer:** `tools/re/body_styles_vs_ifc.py`
-**Status:** Positive, and written by default. On projects the rules weren't worked out on, 4,220 of 4,234 bodies have exactly the styles of Revit's export. On the held-out ones it's HELDSAME of HELDALL
+**Status:** Positive, and written by default. On projects the rules weren't worked out on, 4,220 of 4,234 bodies have exactly the styles of Revit's export. On the held-out ones it's 1,904 of 2,880
 
 ## 1. Where a viewer looks for a colour
 
@@ -76,8 +76,11 @@ These are held out, so only the counts are known. The Revit 2027 pair was export
 | a pair of Revit 2027 | 156 | 156 | 156 | 0 |
 | Gdynia, Revit 2021 | 95 | 87 | 87 | 8 |
 | a house of Revit 2026 | 60 | 40 | 40 | 0 |
-HELDROWS
-BIMcollab's file shares not one style name with rvt-rs's export, and why isn't known. Otherwise most of what's missing has no style in rvt-rs's export at all. So it is on Vitoria's other file, `ALD26 Before`, which may be looked at. There 239 of 508 have the same styles, and 260 have none:
+| Frigento, Revit 2020 | 60 | 40 | 40 | 12 |
+| `modelo_bim`, Revit 2023 | 37 | 36 | 36 | 1 |
+| `teste_export_2025`, Revit 2025 | 5 | 4 | 4 | 1 |
+
+BIMcollab's file shares not one style name with rvt-rs's export, and why isn't known. Of the other 739 that aren't the same, 691 have no style in rvt-rs's export at all, and 48 have one that Revit's hasn't. On Vitoria's other file, `ALD26 Before`, which may be looked at, 239 of 508 have the same styles, and 260 have none:
 
 - 206 are mullions that have no material in either file and whose saved faces name none. Revit's export has all of them in a glass's style. Neither the mullion, its types, its curtain wall nor its category's graphics style names that one, so where it comes from isn't known.
 - 54 are walls whose layers aren't placed. In that view Revit's export has one style on each.
@@ -105,7 +108,7 @@ No style that both files have differs in colour or transparency.
 | Vitoria, Revit 2018 | Coordination | 90 of 239 | 4 |
 | Warmond, Revit 2021 (held out) | Coordination | 130 of 265 | 13 |
 
-[Run 51483450553](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51483450553) measured the last two changes, the copies of a stair and faces that keep their own material. Three models moved, in their styles alone.
+[Run 51483450553](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51483450553) measured the last two changes, the copies of a stair and faces that keep their own material. Three models moved, in their styles alone. [Run 51495341425](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51495341425) scored that code again after two faults of the new scorer were put right: it took areas in a file in millimetres for a million times too large, and stopped at an `IfcAdvancedBrep`. No total changed, and Frigento and `modelo_bim`, where it had stopped, got theirs.
 
 **On older saves,** ten of 2015 to 2023 against Revit's later exports of the same projects (local only), 17,020 of 17,107 bodies have the same styles. The files get up to 2.2 % larger.
 
