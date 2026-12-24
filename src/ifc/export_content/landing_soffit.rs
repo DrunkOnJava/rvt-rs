@@ -568,7 +568,7 @@ use crate::ifc::entities::{
     BrepTriangle, IfcEntity, IndexedCurve, ProfileDef, Property, PropertySet, PropertyValue,
     SolidShape,
 };
-use crate::ifc::mesh_volume::closed_mesh_volume;
+use crate::ifc::mesh_volume::solids_volume;
 
 fn source(entity: &IfcEntity) -> Option<&str> {
     let IfcEntity::BuildingElement {
@@ -717,7 +717,7 @@ pub(super) fn add_landing_volumes(entities: &mut Vec<IfcEntity>) {
                     vertices_feet,
                     triangles,
                 },
-            ) => closed_mesh_volume(vertices_feet, triangles),
+            ) => solids_volume(vertices_feet, triangles),
             (
                 Some(LANDING_TREAD_BODY_SOURCE),
                 SolidShape::PlacedExtrusion {

@@ -10,7 +10,7 @@
 
 RE-387 gives an element the volume of the mesh that Revit saved for it, if the mesh closes. It took a mesh as closed only if each edge was used once each way. On 19,824 of 134,952 bodies an edge is used twice the same way, so they got no volume (#2213).
 
-@WallanceLee found what those are. In 35 models each such edge is used as often one way as the other. And in Revit's own export of `rac_basic`, 75 of the 76 elements that have one are several solids. Solids that touch along an edge each use it both ways. What the triangles add up to is then the sum of their volumes, and Revit's `NetVolume` is that sum, too.
+@WallanceLee found what those are. In the 35 models of that census each such edge is used as often one way as the other. And in Revit's own export of `rac_basic`, 75 of the 76 elements that have one are several solids. Solids that touch along an edge each use it both ways. What the triangles add up to is then the sum of their volumes, and Revit's `NetVolume` is that sum, too.
 
 So a mesh closes now if each edge is used as often one way as the other. One case has to stay out, which the comment on #2213 names as well: a solid that's drawn twice would count twice. If such a mesh has the same triangle twice, it gets no volume.
 
@@ -23,7 +23,19 @@ So a mesh closes now if each edge is used as often one way as the other. One cas
 | office, timber | 5 | 1 |
 | housing, timber | 0 | 1 |
 
-VOLCENSUS
+`probe_2186_flight_crack_checks` tells the cases apart now. In 54 files (33 of them are saves of Autodesk's samples) Revit saved 144,962 bodies:
+
+| | bodies |
+|---|---:|
+| closed, no shared edge | 119,830 |
+| closed, some edge shared | 4,961 |
+| open, with gaps too small to matter (#2186) | 2,938 |
+| open, with larger gaps | 4,594 |
+| the same triangle twice | 8,737 |
+| an edge shared, and gaps | 1,683 |
+| an edge used more often one way than the other | 2,219 |
+
+The second row is what has a volume now. The last three have none, and two of them hardly occur in the 35 models: 8,695 of the bodies with a triangle twice, and 2,018 of the uneven ones, are in seven saves of Autodesk's two samples for building services. In the 2024 one of them it's 1,281 and 262 of 5,543 bodies. So both checks have work to do.
 
 What else is read off a mesh, such as a mullion's surface or a beam's section, still needs one solid in one piece.
 
@@ -65,7 +77,7 @@ VOLMEASURE
 24 slabs and 4 flights of these files have a `NetVolume` in Revit's export and none here:
 
 - **Curved faces:** 11 round piles of `rac_basic`, and a roof of the timber office with arcs in its outline. A mesh only comes near such a solid: the piles' is 0.2 % smaller.
-- **Meshes with gaps:** a second roof and two flights of the timber office, and a floor of Vitoria. Their volumes are within 1e-5 of Revit's, so the check that rvt-rs makes for ramp flights (#2186) could serve them.
+- **Meshes with gaps or uneven edges:** a second roof and two flights of the timber office, and a floor of Vitoria. Their volumes are within 1e-5 of Revit's, so the check that rvt-rs makes for ramp flights (#2186) could serve them.
 - **Floors drawn as their record's box:** seven on the housing files and two on `rac_basic`.
 - **The spiral flight** of both offices, which rvt-rs writes tread by tread, and a landing of `rac_basic`.
 
