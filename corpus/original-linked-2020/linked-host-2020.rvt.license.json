@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-linked-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-linked-2020/linked-host-2020.rvt",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "1903621176fc4d329c920964bb1c4741a8506e18ed89d00ecaecf57a3dadd1ae",
+  "bytes": 360448,
+  "revit_release": "2020",
+  "file_type": ".rvt",
+  "redistribution": "public",
+  "notes": "Original Revit 2020 linked-model host project saved by WallanceLee for rvt-rs issue #2290. The builder created it with Application.NewProjectDocument(UnitSystem.Metric) and no template, added host levels and walls, saved and reopened it, then loaded linked-wing-2020.rvt twice as Revit link instances (ids 2488 and 2490) with authored rotations and translations. The distributed RVT is the raw save (SHA-256 a4cde68859a71c184b55795b25b70a5140f66d99557b300250d1b2477e5fc3cd) with equal-length privacy-only substitutions in BasicFileInfo, the stored ProjectInformation member path and TransmissionData. All stream sizes, the embedded XML and all model data are unchanged; 11 of 14 streams are byte-identical. The final raw run is the only source. See README.md for provenance, exact transforms and limits. Licensed under Apache-2.0."
+}
