@@ -49,9 +49,9 @@ only identifiers that exist in `src/`.
 | BIM-Speed Vitoria (held out) | 4 |
 | puzzbobb's Revit 2025 models | 5 |
 | 255ribeiro modelo_bim | 1 |
-| Autodesk rac_basic sample | 4 |
+| Autodesk rac_basic sample | 5 |
 | BIMcollab Revit 2015 example (local only) | 1 |
-| BIM4LCA housing | 4 |
+| BIM4LCA housing | 5 |
 | Einhoven | 2 |
 | flowbim.ee house (held out) | 2 |
 | synthetic fixtures | 2 |
@@ -244,6 +244,7 @@ runs, would test the largest share of the rules below.
 | [RE-598](../reports/element-framing/RE-598-storeys-of-nested-parts.md) | `follow_work_planes_and_owners` | a contributor's steel project (not in Measure) | 2024 | yes | "Positive on one project: 257 of its 7,428 elements were on another storey than Revit's, and none is now." |
 | [RE-592](../reports/element-framing/RE-592-storeys-at-one-elevation.md) | `native_levels_agree` | WallanceLee's two furniture projects (`corpus/original-furniture-2020`) | 2020 | yes | "Positive on one person's two small files: 12 of 12 elements are on the storey of Revit 2024's export, where none had one." |
 | [RE-600](../reports/element-framing/RE-600-assemblies.md) | `native_assemblies::assembly`, `ASSEMBLY_BASE_LEVEL_SOURCE`, `assembly_family` | Vitoria spent Revit 2018 project | 2018 | yes | "Positive on one project: Vitoria's three assemblies are as Revit 2024 writes them." |
+| [RE-604](../reports/element-framing/RE-604-notched-stairs.md) | `stairs_with_a_notch`, `leave_notched_stairs_to_their_meshes` | Autodesk rac_basic sample | 2015-2024 | yes | "**Status:** positive on one project" |
 
 
 ### Measured on another project, and wrong there: rules to fix or narrow

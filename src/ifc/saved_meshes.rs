@@ -83,7 +83,7 @@ pub use super::mesh_beam_ends::{BeamMeshReading, beam_mesh_reading};
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
-    partner_ends, partners_the_boxes_missed, prism_along,
+    partner_ends, partners_the_boxes_missed, prism_along, solids_volume,
 };
 use super::mesh_wall_arcs;
 use super::mesh_wall_ends::{self, WallMesh, WallPrism};
@@ -1580,9 +1580,13 @@ fn attach_impl(
                 split = Some(local_mesh(parts(primitives), *origin, *rotation_radians));
             }
         }
-        let volume = all_faces_flat(primitives)
+        let flat = all_faces_flat(primitives);
+        let volume = flat
             .then(|| closed_mesh_volume(&vertices, &triangles))
             .flatten();
+        // RE-603: solids that touch add up. What else is read off a mesh needs one that shares no edge.
+        let net_volume =
+            volume.or_else(|| flat.then(|| solids_volume(&vertices, &triangles)).flatten());
         let plate_width = volume
             .filter(|_| ifc_type.eq_ignore_ascii_case("IFCPLATE"))
             .and_then(|volume| box_plan_width(&vertices, &triangles, volume));
@@ -1661,7 +1665,7 @@ fn attach_impl(
             vertices_feet: vertices,
             triangles,
         });
-        if let Some(volume) = volume {
+        if let Some(volume) = net_volume {
             volumes.push((*index, volume));
         }
         if let Some(member) = member {
@@ -2314,7 +2318,8 @@ fn shorten_column_box_lengths(model: &mut IfcModel, found: &[(usize, f64)]) {
 /// panel and a column are the entities measured equal to Revit's on every element
 /// (RE-387), and a building element proxy since (256 values on 26 models with a
 /// Revit export, eight held-out pairs of 2024 to 2027 among them, none different:
-/// Measure run 43086493417); a body of another entity gets none. A proxy's saved
+/// Measure run 43086493417). A slab, a stair landing written as one among them, and a stair
+/// flight are since RE-603. A body of another entity gets none. A proxy's saved
 /// mesh is a tessellation wherever its solid has a curved face, which
 /// [`all_faces_flat`] refuses, so on the BIM4LCA office as built 8 of its 12
 /// proxies take Revit's `NetVolume` and the ones drawn from a profile with rounded
@@ -2367,6 +2372,8 @@ fn add_mesh_volumes(
             "IFCCOLUMN" => ("Qto_ColumnBaseQuantities", &["NetVolume"]),
             "IFCBUILDINGELEMENTPROXY" => ("Qto_BuildingElementProxyQuantities", &["NetVolume"]),
             "IFCSPACE" => ("Qto_SpaceBaseQuantities", &["NetVolume"]),
+            "IFCSLAB" => ("Qto_SlabBaseQuantities", &["NetVolume"]),
+            "IFCSTAIRFLIGHT" => ("Qto_StairFlightBaseQuantities", &["NetVolume"]),
             _ => continue,
         };
         let volume_property = |name: &str| Property {

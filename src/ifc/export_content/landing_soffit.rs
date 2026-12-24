@@ -559,9 +559,16 @@ fn build_shell(
     shell.finish(anchor)
 }
 
-use super::{JOINED_LANDING_BODY_SOURCE, LANDING_SLAB_BODY_SOURCE, STAIR_RUN_BODY_SOURCE};
+use super::{
+    JOINED_LANDING_BODY_SOURCE, LANDING_SLAB_BODY_SOURCE, LANDING_TREAD_BODY_SOURCE,
+    STAIR_RUN_BODY_SOURCE, curve_area_length,
+};
 use crate::ifc::body_geometry::{Placement, body_mesh, element_body};
-use crate::ifc::entities::{BrepTriangle, IfcEntity, PropertyValue, SolidShape};
+use crate::ifc::entities::{
+    BrepTriangle, IfcEntity, IndexedCurve, ProfileDef, Property, PropertySet, PropertyValue,
+    SolidShape,
+};
+use crate::ifc::mesh_volume::solids_volume;
 
 fn source(entity: &IfcEntity) -> Option<&str> {
     let IfcEntity::BuildingElement {
@@ -684,5 +691,60 @@ pub(super) fn rebuild_stair_landings(
             });
             tag.value = PropertyValue::Text(JOINED_LANDING_BODY_SOURCE.into());
         }
+    }
+}
+
+/// Give each landing that's drawn as Revit draws it the `NetVolume` of its solid (RE-603): one
+/// whose underside follows its flights, and one that's a single tread.
+pub(super) fn add_landing_volumes(entities: &mut Vec<IfcEntity>) {
+    let mut volumes: Vec<(usize, f64)> = Vec::new();
+    for (index, entity) in entities.iter().enumerate() {
+        let IfcEntity::BuildingElement {
+            ifc_type,
+            solid_shape: Some(solid),
+            ..
+        } = entity
+        else {
+            continue;
+        };
+        if ifc_type != "IFCSLAB" {
+            continue;
+        }
+        let volume = match (source(entity), solid) {
+            (
+                Some(JOINED_LANDING_BODY_SOURCE),
+                SolidShape::FacetedBrep {
+                    vertices_feet,
+                    triangles,
+                },
+            ) => solids_volume(vertices_feet, triangles),
+            (
+                Some(LANDING_TREAD_BODY_SOURCE),
+                SolidShape::PlacedExtrusion {
+                    profile: ProfileDef::IndexedPolyCurve { points, segments },
+                    depth_feet,
+                    ..
+                },
+            ) => curve_area_length(&IndexedCurve {
+                points: points.clone(),
+                segments: segments.clone(),
+            })
+            .map(|(area, _)| area.abs() * depth_feet),
+            _ => None,
+        };
+        let volume = volume.filter(|volume| volume.is_finite() && *volume > 0.0);
+        volumes.extend(volume.map(|volume| (index, volume)));
+    }
+    for (element, volume) in volumes {
+        entities.push(IfcEntity::ElementPropertySet {
+            element,
+            set: PropertySet {
+                name: "Qto_SlabBaseQuantities".into(),
+                properties: vec![Property {
+                    name: "NetVolume".into(),
+                    value: PropertyValue::VolumeCubicFeet(volume),
+                }],
+            },
+        });
     }
 }

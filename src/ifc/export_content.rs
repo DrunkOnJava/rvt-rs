@@ -2281,6 +2281,7 @@ pub fn append_typed_production_elements(
     // RE-214: the underside of a monolithic landing follows the soffits of the
     // flights that meet it.
     landing_soffit::rebuild_stair_landings(entities, &parts_by_whole);
+    landing_soffit::add_landing_volumes(entities);
     for (whole, parts) in parts_by_whole {
         entities.push(entities::IfcEntity::Aggregate { whole, parts });
     }
