@@ -1,0 +1,5 @@
+589 walls in the GLB
+    589  compared, axis-parallel
+faces (across), axis-parallel: 589 walls; within 0.001 ft: 589 0.01 ft: 589 0.1 ft: 589 1.0 ft: 589; max 0.000 ft
+ends (along), axis-parallel: 589 walls; within 0.001 ft: 571 0.01 ft: 571 0.1 ft: 571 1.0 ft: 578; max 1.329 ft
+exit 0

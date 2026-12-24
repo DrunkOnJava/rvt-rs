@@ -1,0 +1,7 @@
+openings in Revit's export: 455; in rvt-rs's: 455; both: 455
+  within 0.01 ft: 453
+  within 0.26 ft: 453
+  within 1.0 ft: 453
+  largest difference: 1.12 ft
+  over 0.26 ft: 2 IfcDoor in IfcWall (over 1 ft)
+exit 0
