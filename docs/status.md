@@ -1647,6 +1647,16 @@ window's trim, aren't, and stay so. Early exporters of Revit 2024 and 2025 have 
 all but the first of a type not external (RE-269), and there rvt-rs writes the later ones' value
 (`reports/element-framing/RE-573-hosted-elements-are-external.md`).
 
+**RE-584 to RE-588 (2026-12-23)** take the cuts in a wall from the shape Revit saved for it, layer by
+layer. rvt-rs makes a wall of several layers itself, since the saved shape doesn't have where each
+layer ends at a corner, but it didn't know of every roof, beam and wall that cuts into one. Now a
+wall is what its layers and the saved shape have in common at each depth. Walls with Revit's body go
+from 779 to 900 of 1,078 on Snowdon Towers (local only) and from 1,023 to 1,079 of the BIM4LCA
+models' 1,183 different walls in every version they're in. On two projects that no wall rule was
+made on (local only) it's 138 of 142, where it was 125. No wall that had it loses it
+(`reports/element-framing/RE-584-one-layer-walls-with-openings.md` to
+`RE-588-layers-cut-as-the-mesh.md`).
+
 **RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
 join. Of the walls that stand at a height the first two make the mitre, through the point where their
 centrelines cross, and a later one stops flat against them. That's Revit's on all 80 mitred ends of

@@ -58,7 +58,7 @@ With RE-584 to RE-587, walls that have Revit's body:
 | `rac_advanced` 2026 (local only) | 96 | 105 | 146 |
 | `rac_basic` 2024 (local only) | 23 | 35 | 47 |
 
-No wall that had Revit's body loses it, on any of the eleven files. The rules were found on these five projects. WALLSHELD
+No wall that had Revit's body loses it, on any of the eleven files. The rules were found on these five projects. On two that no wall rule was made on (local only), `rme_basic` 2024 goes from 120 to all 133 of its walls and `rst_basic` 2024 stays at 5 of 9. WALLSHELD
 
 A mesh narrower than the wall, with a whole layer cut away, is on Snowdon Towers alone: 31 of its walls become Revit's by that. So is what tells a cut layer from a short one, which rests on two walls there.
 
