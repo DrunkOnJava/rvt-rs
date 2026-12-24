@@ -1431,6 +1431,58 @@ pub fn native_stair_types(
     Ok(out)
 }
 
+/// Those of `stairs` whose type ends a run with a notch, a strip that rests on what the run leads
+/// to (RE-604): `StairsType.m_geomUnjoinedEndCutStyle` 1, with a length, `m_notchExtension`.
+pub fn stairs_with_a_notch(
+    rf: &mut RevitFile,
+    stairs: &BTreeSet<u64>,
+) -> anyhow::Result<BTreeSet<u64>> {
+    if stairs.is_empty() {
+        return Ok(BTreeSet::new());
+    }
+    let options = Options {
+        selected_ids: stairs.clone(),
+        selected_classes: BTreeSet::from(["StairsType".to_string()]),
+        releases: NATIVE_RELEASES,
+        ..Options::default()
+    };
+    let mut types: BTreeMap<u64, u64> = BTreeMap::new();
+    let mut notched: BTreeSet<u64> = BTreeSet::new();
+    extract_graphs(rf, &options, |record| {
+        let (Some(class), Some(graph)) = (record.class_name.as_deref(), record.graph.as_ref())
+        else {
+            return Ok(());
+        };
+        let Some(root) = graph.objects.first() else {
+            return Ok(());
+        };
+        let id = record.identity.element_id;
+        match class {
+            "StairsElement" => {
+                if let Some(type_id) = element_id(&root.fields, "m_typeId") {
+                    types.insert(id, type_id);
+                }
+            }
+            "StairsType" => {
+                let style = root.fields.get("m_geomUnjoinedEndCutStyle");
+                let length = number(&root.fields, "m_notchExtension");
+                if style.and_then(Fv::as_i64) == Some(1)
+                    && length.is_some_and(|length| length > NATIVE_RUN_TOLERANCE_FEET)
+                {
+                    notched.insert(id);
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    })?;
+    Ok(types
+        .into_iter()
+        .filter(|(stair, type_id)| stairs.contains(stair) && notched.contains(type_id))
+        .map(|(stair, _)| stair)
+        .collect())
+}
+
 fn element_id(v: &Fv, name: &str) -> Option<u64> {
     identifier_u64(v.get(name)?)
 }

@@ -82,7 +82,7 @@ pub use super::mesh_beam_ends::{BeamMeshReading, beam_mesh_reading};
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
-    partner_ends, partners_the_boxes_missed, prism_along,
+    partner_ends, partners_the_boxes_missed, prism_along, solids_volume,
 };
 use super::mesh_wall_arcs;
 use super::mesh_wall_ends::{self, WallMesh, WallPrism};
@@ -1571,9 +1571,13 @@ fn attach_impl(
                 split = Some(local_mesh(parts(primitives), *origin, *rotation_radians));
             }
         }
-        let volume = all_faces_flat(primitives)
+        let flat = all_faces_flat(primitives);
+        let volume = flat
             .then(|| closed_mesh_volume(&vertices, &triangles))
             .flatten();
+        // RE-603: solids that touch add up. What else is read off a mesh is read off one solid.
+        let net_volume =
+            volume.or_else(|| flat.then(|| solids_volume(&vertices, &triangles)).flatten());
         let plate_width = volume
             .filter(|_| ifc_type.eq_ignore_ascii_case("IFCPLATE"))
             .and_then(|volume| box_plan_width(&vertices, &triangles, volume));
@@ -1652,7 +1656,7 @@ fn attach_impl(
             vertices_feet: vertices,
             triangles,
         });
-        if let Some(volume) = volume {
+        if let Some(volume) = net_volume {
             volumes.push((*index, volume));
         }
         if let Some(member) = member {
