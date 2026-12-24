@@ -449,8 +449,9 @@ fn holes(sides: &[Side]) -> bool {
 }
 
 /// Whether a third vertical face stands parallel to the largest, as the back of a recess does.
-/// Revit's exporters up to 24.1 take the gross area of one face. Later ones add up those of all
-/// the faces that look the same way, so they count a recess twice (RE-620).
+/// Some of Revit's exporters, 24.0 to 24.2.0 among them, take the gross area of one face. Others,
+/// before and after them, add up those of all the faces that look the same way, so they count a
+/// recess twice (RE-620).
 fn recessed(sides: &[Side]) -> bool {
     let parallel = |largest: &Side| {
         let along = |side: &&Side| side.cosine(largest).abs() > 1.0 - SQUARE_COSINE;

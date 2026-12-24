@@ -11,6 +11,10 @@
 //!
 //! A floor whose sketch isn't read, as on files from before Revit 2024, is drawn as that shape
 //! anyway, and has its area from it.
+//!
+//! A shape can have gaps too wide to measure it, as that of a ramp which winds up. Where it isn't
+//! level it still says that the outline's area and volume aren't the floor's, and where its top
+//! slopes it's the body.
 
 use super::IfcModel;
 use super::body_geometry::{Ring, extrusion_rings, signed_area};
@@ -22,7 +26,7 @@ use super::mesh_volume::{all_faces_flat, bounded_open_mesh_volume, solids_volume
 use super::saved_meshes::{SAVED_MESH_BODY_SOURCE, local_mesh};
 use crate::native_saved_mesh::Primitive;
 use crate::vector_math::{cross, dot, sub};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How far apart, feet, a side of the saved shape and one of the drawn body may lie and be the
 /// same, and how much of its volume a body may differ by: the bars the scorers hold a body to.
@@ -125,19 +129,35 @@ pub(super) fn saved_shape(entity: &IfcEntity, primitives: &[Primitive]) -> Optio
     })
 }
 
-/// The shape of [`saved_shape`] where it's another body than the outline that `entity` is drawn
-/// as.
-pub(super) fn another_shape(entity: &IfcEntity, primitives: &[Primitive]) -> Option<SavedShape> {
+/// What the saved shape of a floor or a ceiling says of the outline that it's drawn as.
+pub(super) enum Compared {
+    /// That it's the same body, or nothing.
+    Same,
+    /// That it's another body, this one.
+    Another(SavedShape),
+    /// That it's another body, but gaps keep it from being measured. Whether most of its top
+    /// `slopes`.
+    Open { slopes: bool },
+}
+
+/// Hold the outline that the floor or ceiling `entity` is drawn as against its saved mesh
+/// `primitives`.
+pub(super) fn compare(entity: &IfcEntity, primitives: &[Primitive]) -> Compared {
     let IfcEntity::BuildingElement {
         extrusion: Some(body),
         solid_shape: None,
+        location_feet: Some(_),
         ..
     } = entity
     else {
-        return None;
+        return Compared::Same;
     };
-    let (outer, voids) = extrusion_rings(body)?;
-    let shape = saved_shape(entity, primitives)?;
+    let Some((outer, voids)) = extrusion_rings(body) else {
+        return Compared::Same;
+    };
+    let Some(shape) = saved_shape(entity, primitives) else {
+        return open_shape(primitives);
+    };
     let volume = shape.volume;
     let same = if body.profile_override.as_ref().is_some_and(has_arc) {
         SAME_WITH_ARCS
@@ -152,8 +172,48 @@ pub(super) fn another_shape(entity: &IfcEntity, primitives: &[Primitive]) -> Opt
         || apart(x, span(outer.iter().map(|p| p.0)), same.plan_feet)
         || apart(y, span(outer.iter().map(|p| p.1)), same.plan_feet)
         || apart(z, [0.0, body.height_feet], SAME.plan_feet);
-    other.then_some(shape)
+    if other {
+        Compared::Another(shape)
+    } else {
+        Compared::Same
+    }
 }
+
+/// What the saved mesh `primitives` says where it isn't closed: another body where it has corners
+/// at more than two heights.
+fn open_shape(primitives: &[Primitive]) -> Compared {
+    let heights = || {
+        primitives
+            .iter()
+            .flat_map(|face| &face.vertices)
+            .map(|v| v[2])
+    };
+    let [bottom, top] = span(heights());
+    if heights().all(|z| (z - bottom).abs() <= LEVEL_FEET || (z - top).abs() <= LEVEL_FEET) {
+        return Compared::Same;
+    }
+    let (mut whole, mut sloping) = (0.0, 0.0);
+    for face in primitives {
+        for triangle in &face.triangles {
+            let [Some(a), Some(b), Some(c)] = triangle.map(|v| face.vertices.get(v as usize))
+            else {
+                continue;
+            };
+            let normal = cross(sub(*b, *a), sub(*c, *a));
+            let up = normal[2] / dot(normal, normal).sqrt();
+            if up >= 0.5 {
+                whole += normal[2];
+                sloping += if up < LEVEL_FACE { normal[2] } else { 0.0 };
+            }
+        }
+    }
+    Compared::Open {
+        slopes: sloping > whole / 2.0,
+    }
+}
+
+/// How far up, of 1, a face looks that's level.
+const LEVEL_FACE: f64 = 1.0 - 1e-6;
 
 /// How far, feet, a corner of a level face may lie from its height: a mesh's corners are saved
 /// in single precision.
@@ -422,6 +482,15 @@ const PARALLEL: f64 = 1e-3;
 /// How much of the top's area the sides may have as seen from above and be upright.
 const LEANING: f64 = 1e-6;
 
+/// The quantities that a floor or a ceiling has from the outline it's drawn as.
+const OF_ITS_OUTLINE: [&str; 5] = [
+    "GrossArea",
+    "NetVolume",
+    "Depth",
+    "GrossVolume",
+    "Perimeter",
+];
+
 /// Give each floor and ceiling of `found`, an index into the entities and its saved shape, the
 /// quantities of that shape where it has those of its outline. One whose body stayed the outline
 /// after all keeps them.
@@ -429,18 +498,22 @@ const LEANING: f64 = 1e-6;
 /// Revit's `NetVolume` is the shape's volume, and [`areas`] says what its `GrossArea` is. A level
 /// one's `Depth` is its thickness and its `GrossVolume` the two multiplied. A sloping one has
 /// neither from its outline here.
-pub(super) fn take_quantities(model: &mut IfcModel, found: &BTreeMap<usize, SavedShape>) {
+///
+/// One of `open` has none of them: its shape isn't its outline's, and can't be measured
+/// ([`Compared::Open`]).
+pub(super) fn take_quantities(
+    model: &mut IfcModel,
+    found: &BTreeMap<usize, SavedShape>,
+    open: &BTreeSet<usize>,
+) {
     let mut found: BTreeMap<usize, &SavedShape> =
         found.iter().map(|(&index, shape)| (index, shape)).collect();
     found.retain(|&index, _| model.entities.get(index).is_some_and(is_saved_shape));
-    if found.is_empty() {
+    if found.is_empty() && open.is_empty() {
         return;
     }
     for entity in &mut model.entities {
         let IfcEntity::ElementPropertySet { element, set } = entity else {
-            continue;
-        };
-        let Some(shape) = found.get(element) else {
             continue;
         };
         if !matches!(
@@ -449,6 +522,13 @@ pub(super) fn take_quantities(model: &mut IfcModel, found: &BTreeMap<usize, Save
         ) {
             continue;
         }
+        if open.contains(element) {
+            set.properties
+                .retain(|property| !OF_ITS_OUTLINE.contains(&property.name.as_str()));
+        }
+        let Some(shape) = found.get(element) else {
+            continue;
+        };
         set.properties.retain_mut(|property| {
             let value = match property.name.as_str() {
                 "GrossArea" => shape.exact_area().map(PropertyValue::AreaSquareFeet),

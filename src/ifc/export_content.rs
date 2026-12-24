@@ -4187,9 +4187,10 @@ fn add_beam_roll(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &De
 /// A roof whose sketch has holes gets its outline's area for `GrossArea`, and
 /// that area times its depth for `GrossVolume`, with the holes left in
 /// (RE-413): Revit's export writes them as openings and takes them off neither,
-/// and takes them off its `NetVolume` alone. A floor's are counted in too (RE-620), as Revit's
-/// exporter does since 24.3 and IFC4 defines a gross area. Revit 24.0's took them off (RE-249),
-/// on 8 floors of the BIM4LCA housing as built, but not on its 2 roofs with holes.
+/// and takes them off its `NetVolume` alone. A floor's are counted in too (RE-620), as IFC4
+/// defines a gross area and as Revit's exporters do since 22.7, 23.4 and 24.2. Revit 24.0's took
+/// them off (RE-249), on 8 floors of the BIM4LCA housing as built, but not on its 2 roofs with
+/// holes.
 ///
 /// A floor whose sketch isn't read, as on files from before Revit 2024, is drawn as its record's
 /// box, and that says nothing of its area: an L-shaped one has half of it. So such a floor has
