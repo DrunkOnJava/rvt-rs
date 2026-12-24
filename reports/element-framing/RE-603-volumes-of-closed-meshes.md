@@ -3,7 +3,7 @@
 **Date:** 2026-12-24
 **Issues:** #2213 (edges used twice the same way), #1208 and #1016 (the `NetVolume` of floors and landings); follows RE-387 (a body of flat faces has Revit's `NetVolume`) and RE-214 (a landing's underside)
 **Files:** the BIM4LCA office and housing, as built, in concrete and in timber (CC BY-SA 4.0); BIM-Speed's Vitoria `ALD26 Before` (Revit 2018, CC BY 4.0) and Autodesk's `rac_basic` of 2024, each with an export that Revit 2024 made in Autodesk's cloud (local only)
-**Reader:** `closed_mesh` (`src/ifc/mesh_volume.rs`), `add_mesh_volumes` (`src/ifc/saved_meshes.rs`), `add_landing_volumes` (`src/ifc/export_content/landing_soffit.rs`)
+**Reader:** `solids_volume` (`src/ifc/mesh_volume.rs`), `add_mesh_volumes` (`src/ifc/saved_meshes.rs`), `add_landing_volumes` (`src/ifc/export_content/landing_soffit.rs`)
 **Status:** positive, written by default
 
 ## 1. Edges that are used more than once
@@ -12,7 +12,14 @@ RE-387 gives an element the volume of the mesh that Revit saved for it, if the m
 
 @WallanceLee found what those are. In the 35 models of that census each such edge is used as often one way as the other. And in Revit's own export of `rac_basic`, 75 of the 76 elements that have one are several solids. Solids that touch along an edge each use it both ways. What the triangles add up to is then the sum of their volumes, and Revit's `NetVolume` is that sum, too.
 
-So a mesh closes now if each edge is used as often one way as the other. One case has to stay out, which the comment on #2213 names as well: a solid that's drawn twice would count twice. If such a mesh has the same triangle twice, it gets no volume.
+So a mesh closes for a volume if each edge is used as often one way as the other. In two cases such a body still has none:
+
+- **The same triangle is there twice.** @WallanceLee names this risk: a solid that's drawn twice counts twice. Autodesk's published exporter adds up every solid it finds and doesn't look for copies (revit-ifc, `NetVolumeCalculator`), so that might even be right. But no file here has such a body with a volume from Revit to compare.
+- **A face has no solid behind it.** Then a part is wound inwards, and the sum takes it away, or a sheet is drawn from both sides. The check looks just behind the middle of each triangle and adds up the angles that all the triangles take up from there: once round or more is inside. It's quadratic, so a body of more than 5,000 triangles that shares an edge has no volume either.
+
+`probe_2186_flight_crack_checks` tells the cases apart now. In 54 files (33 of them are saves of Autodesk's samples) Revit saved 144,962 bodies:
+
+CENSUSTABLE
 
 24 elements gain a `NetVolume` by this on four of the files, and each is Revit's:
 
@@ -37,7 +44,7 @@ So a mesh closes now if each edge is used as often one way as the other. One cas
 
 The second row is what has a volume now. The last three have none, and two of them hardly occur in the 35 models: 8,695 of the bodies with a triangle twice, and 2,018 of the uneven ones, are in seven saves of Autodesk's two samples for building services. In the 2024 one of them it's 1,281 and 262 of 5,543 bodies. So both checks have work to do.
 
-What else is read off a mesh, such as a mullion's surface or a beam's section, still needs one solid in one piece.
+What else is read off a mesh, such as a panel's width or a mullion's surface, is read as before, only where no edge is shared.
 
 ## 2. Floors, landings and stair flights
 

@@ -1558,7 +1558,7 @@ fn attach_impl(
         let volume = flat
             .then(|| closed_mesh_volume(&vertices, &triangles))
             .flatten();
-        // RE-603: solids that touch add up. What else is read off a mesh is read off one solid.
+        // RE-603: solids that touch add up. What else is read off a mesh needs one that shares no edge.
         let net_volume =
             volume.or_else(|| flat.then(|| solids_volume(&vertices, &triangles)).flatten());
         let plate_width = volume
