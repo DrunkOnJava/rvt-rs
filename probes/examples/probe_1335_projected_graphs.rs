@@ -41,9 +41,13 @@
 //!     list, against the same decode with its own plans)
 //!   plan-cache limited compared <n> mismatches <n>
 //!     (the same through a cache that holds at most 48 of cost)
-//!   plan-cache size peak-entries <n> peak-cost <n> clears <n>
-//!     (the most the shared cache held after any decode, across the seven
-//!     decodes of each record; a pass shares a cache among at most three)
+//!   plan-cache threads compared <n> mismatches <n>
+//!     (every 16th record decoded on eight threads at once through one cache
+//!     that held nothing before, so that they make the same plans at the same
+//!     time, #1829)
+//!   plan-cache size entries <n> cost <n>
+//!     (what the shared cache held in the end; the passes over a file share
+//!     one)
 //!   mismatch <kind> <Class> (the first few)
 //!
 //! The exit status is 1 where anything above differs.
@@ -52,13 +56,14 @@
 //!   cargo run --profile ci -p rvt-probes --example probe_1335_projected_graphs -- FILE
 use anyhow::Result;
 use rvt::RevitFile;
+use rvt::research::native_class_plans::{Kept, PlanCache};
 use rvt::research::native_document::{self, Options};
 use rvt::research::native_es_catalog::{self, CATALOG_FIELDS};
 use rvt::research::native_parameter_definitions::{
     FAMILY_BINDING_FIELDS, Registry as Definitions, SYMBOL_BINDING_FIELDS,
 };
 use rvt::research::native_parameters::{
-    GraphLimits, GraphUsage, ObjectGraph, PlanCache, decode_graph_cached, decode_graph_projected,
+    GraphLimits, GraphUsage, ObjectGraph, decode_graph_cached, decode_graph_projected,
     decode_graph_with_catalog_usage,
 };
 use rvt::research::native_walls::{WALL_READ_FIELDS, wall_facts};
@@ -69,9 +74,12 @@ use std::time::{Duration, Instant};
 
 const BUDGET: Duration = Duration::from_secs(12 * 60);
 const SHOWN: usize = 12;
-/// The limit of the cache that is made to empty itself (a plan of a class with
-/// no field of its own costs 8).
+/// The limit of the cache that is made to keep next to nothing (a plan of a
+/// class with no field of its own costs 8).
 const LIMITED_COST: usize = 48;
+/// How many threads decode one record at once, and which records they do.
+const THREADS: usize = 8;
+const EVERY: usize = 16;
 
 /// The readers' lists, then two that stress the mechanism: the identity alone
 /// and no field at all.
@@ -292,16 +300,18 @@ fn main() -> Result<()> {
     // One cache for every decode of the file, under every list, as a pass
     // shares one: each decode is compared with the same decode that makes its
     // own plans.
-    let mut cache = PlanCache::default();
+    let cache = PlanCache::new(&registry);
+    let kept: Vec<Kept> = KEEPS.iter().map(|keep| cache.keeping(keep)).collect();
     let mut cached = 0usize;
     let mut cached_wrong = 0usize;
-    // And one that empties itself or keeps nothing, so that the bound is
-    // exercised on every file.
-    let mut limited = PlanCache::with_limit(LIMITED_COST);
+    // And one that keeps next to nothing, so that the bound is exercised on
+    // every file.
+    let limited = PlanCache::with_limit(&registry, LIMITED_COST);
+    let limited_kept: Vec<Kept> = KEEPS.iter().map(|keep| limited.keeping(keep)).collect();
     let mut limited_compared = 0usize;
     let mut limited_wrong = 0usize;
-    let mut peak_entries = 0usize;
-    let mut peak_cost = 0usize;
+    let mut threads_compared = 0usize;
+    let mut threads_wrong = 0usize;
     let result = native_document::extract_graphs(&mut rf, &options, |record| {
         if started.elapsed() > BUDGET {
             stopped = true;
@@ -321,21 +331,35 @@ fn main() -> Result<()> {
             }
         }
         let full_cached =
-            decode_graph_cached(body, &registry, &limits, catalog.as_ref(), None, &mut cache);
+            decode_graph_cached(body, &registry, &limits, catalog.as_ref(), None, &cache);
         cached += 1;
         cached_wrong += usize::from(!same_outcome(&full, &full_cached));
-        let full_limited = decode_graph_cached(
-            body,
-            &registry,
-            &limits,
-            catalog.as_ref(),
-            None,
-            &mut limited,
-        );
+        let full_limited =
+            decode_graph_cached(body, &registry, &limits, catalog.as_ref(), None, &limited);
         limited_compared += 1;
         limited_wrong += usize::from(!same_outcome(&full, &full_limited));
-        peak_entries = peak_entries.max(cache.entries());
-        peak_cost = peak_cost.max(cache.cost());
+        if records % EVERY == 0 {
+            let raced = PlanCache::new(&registry);
+            let decoded: Vec<_> = std::thread::scope(|scope| {
+                let threads: Vec<_> = (0..THREADS)
+                    .map(|_| {
+                        scope.spawn(|| {
+                            let catalog = catalog.as_ref();
+                            decode_graph_cached(body, &registry, &limits, catalog, None, &raced)
+                        })
+                    })
+                    .collect();
+                threads
+                    .into_iter()
+                    .map(|thread| thread.join().expect("a decode does not panic"))
+                    .collect()
+            });
+            threads_compared += decoded.len();
+            threads_wrong += decoded
+                .iter()
+                .filter(|decoded| !same_outcome(&full, decoded))
+                .count();
+        }
         for (index, keep) in KEEPS.iter().enumerate() {
             let projected =
                 decode_graph_projected(body, &registry, &limits, catalog.as_ref(), keep);
@@ -346,8 +370,8 @@ fn main() -> Result<()> {
                 &registry,
                 &limits,
                 catalog.as_ref(),
-                Some(keep),
-                &mut cache,
+                Some(&kept[index]),
+                &cache,
             );
             cached += 1;
             cached_wrong += usize::from(!same_outcome(&projected, &projected_cached));
@@ -356,13 +380,11 @@ fn main() -> Result<()> {
                 &registry,
                 &limits,
                 catalog.as_ref(),
-                Some(keep),
-                &mut limited,
+                Some(&limited_kept[index]),
+                &limited,
             );
             limited_compared += 1;
             limited_wrong += usize::from(!same_outcome(&projected, &projected_limited));
-            peak_entries = peak_entries.max(cache.entries());
-            peak_cost = peak_cost.max(cache.cost());
             let kind = match (&full, &projected) {
                 (Ok((graph, usage)), Ok((other, other_usage))) => {
                     if usage.values != other_usage.values || usage.objects != other_usage.objects {
@@ -449,9 +471,11 @@ fn main() -> Result<()> {
     println!("wall-facts compared {walls} same {same_walls}");
     println!("plan-cache compared {cached} mismatches {cached_wrong}");
     println!("plan-cache limited compared {limited_compared} mismatches {limited_wrong}");
+    println!("plan-cache threads compared {threads_compared} mismatches {threads_wrong}");
     println!(
-        "plan-cache size peak-entries {peak_entries} peak-cost {peak_cost} clears {}",
-        cache.clears()
+        "plan-cache size entries {} cost {}",
+        cache.entries(),
+        cache.cost()
     );
     let mut failures = Vec::new();
     if mismatches > 0 {
@@ -462,6 +486,9 @@ fn main() -> Result<()> {
     }
     if limited_wrong > 0 {
         failures.push("a decode through the limited cache differs from one with its own plans");
+    }
+    if threads_wrong > 0 {
+        failures.push("a decode beside others of the same record differs from one alone");
     }
     if !same || !same_refusals {
         failures.push("the binding context or its refusals differ");

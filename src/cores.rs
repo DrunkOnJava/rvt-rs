@@ -25,20 +25,23 @@ pub(crate) fn map<T: Sync, S, R: Send>(
         let mut state = state();
         return items.iter().map(|item| make(&mut state, item)).collect();
     }
+    // A thread takes a few at a time, so that the one with the long ones doesn't hold up the rest.
+    let few = (items.len() / (cores * 8)).max(1);
     let next = AtomicUsize::new(0);
     let work = || {
         let mut state = state();
-        let mut made = Vec::new();
+        let mut made: Vec<(usize, Vec<R>)> = Vec::new();
         loop {
-            let i = next.fetch_add(1, Ordering::Relaxed);
-            let Some(item) = items.get(i) else {
+            let from = next.fetch_add(few, Ordering::Relaxed);
+            let Some(rest) = items.get(from..).filter(|rest| !rest.is_empty()) else {
                 return made;
             };
-            made.push((i, make(&mut state, item)));
+            let these = rest.iter().take(few).map(|item| make(&mut state, item));
+            made.push((from, these.collect()));
         }
     };
-    let mut made: Vec<(usize, R)> = std::thread::scope(|scope| {
-        let others: Vec<_> = (1..cores).map(|_| scope.spawn(&work)).collect();
+    let mut made = std::thread::scope(|scope| {
+        let others: Vec<_> = (1..cores).map(|_| scope.spawn(work)).collect();
         let mut made = work();
         for other in others {
             made.extend(
@@ -49,6 +52,6 @@ pub(crate) fn map<T: Sync, S, R: Send>(
         }
         made
     });
-    made.sort_unstable_by_key(|(i, _)| *i);
-    made.into_iter().map(|(_, made)| made).collect()
+    made.sort_unstable_by_key(|(from, _)| *from);
+    made.into_iter().flat_map(|(_, made)| made).collect()
 }
