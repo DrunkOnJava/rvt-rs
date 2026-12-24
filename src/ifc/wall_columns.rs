@@ -617,8 +617,9 @@ pub(super) fn wall_prisms(body: &Extrusion, solid: Option<&SolidShape>) -> Optio
     let Some(solid) = solid else {
         return Some(vec![whole(body)?]);
     };
-    let SolidShape::Compound(items) = solid else {
-        return None;
+    let items = match solid {
+        SolidShape::Compound(items) => items.as_slice(),
+        one => std::slice::from_ref(one),
     };
     items
         .iter()

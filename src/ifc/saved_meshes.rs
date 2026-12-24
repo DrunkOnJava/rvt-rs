@@ -1165,6 +1165,10 @@ fn attach_impl(
         .wall_layer_counts()
         .filter(|_| MESH_WALL_SHAPE_REVIT_VERSIONS.contains(&release))
         .unwrap_or_default();
+    // Before Revit 2024 every layer of a wall is drawn to where the wall ends: which one goes
+    // on at a corner isn't read there. So there's no corner to lose, and such a wall stands
+    // where its mesh does, or is that mesh, as one of a single layer is (RE-593).
+    let layers_end_together = crate::partition_element_records_2023::is_32bit_release(release);
     // RE-554: the one-layer walls that hold curtain walls alone and lack the opening of
     // one of them, and those that only doors and windows of other walls cut (RE-572).
     // Their mesh has every cut, so where it becomes the wall's body the openings written
@@ -1292,13 +1296,13 @@ fn attach_impl(
                     wall_quantities.push((*index, found, layers));
                 }
                 let layered = layers.is_some_and(|count| count > 1);
-                let under_plane = (layered && !openings.opens(*index))
+                let under_plane = (layered && !layers_end_together && !openings.opens(*index))
                     .then(|| mesh_wall_tops::read(model, *index, primitives))
                     .flatten();
                 let read = if let Some(solid) = under_plane {
                     wall_tops.push((*index, solid));
                     None
-                } else if layered {
+                } else if layered && !layers_end_together {
                     let at_columns = id.is_some_and(|id| wall_columns.contains_key(&id));
                     let index = *index;
                     if at_columns {
@@ -1322,9 +1326,11 @@ fn attach_impl(
                         wall_layers.extend(solid.map(|solid| (index, solid)));
                         None
                     }
-                } else if one_layer {
-                    let plan = mesh_wall_arcs::read(model, *index, primitives);
-                    wall_arcs.extend(plan.map(|plan| (*index, plan)));
+                } else if one_layer || layered {
+                    if one_layer {
+                        let plan = mesh_wall_arcs::read(model, *index, primitives);
+                        wall_arcs.extend(plan.map(|plan| (*index, plan)));
+                    }
                     let openings = (!from_mesh).then_some(&openings);
                     mesh_wall_ends::read(model, *index, primitives, openings, through_left_out)
                 } else {

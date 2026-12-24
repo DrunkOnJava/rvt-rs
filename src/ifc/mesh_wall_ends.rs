@@ -7,9 +7,11 @@
 //! the export cuts each layer at its own place at a corner (RE-71), where the
 //! mesh ends flat, so such a wall is made of its layers and takes only the cuts
 //! of its mesh ([`super::mesh_wall_layers`]), or the mesh itself where it has no
-//! corner to lose ([`shows_a_cut`]).
+//! corner to lose ([`shows_a_cut`]). On Revit 2015 to 2023 nothing read says which
+//! layer goes on at a corner, so there every wall is read as one of a single layer
+//! is, and divided into its layers afterwards (RE-593).
 //!
-//! So where the mesh of a one-layer wall is one closed piece, between the two
+//! So where the mesh of such a wall is one closed piece, between the two
 //! faces of the wall's own box ([`read`]):
 //!
 //! - **A mesh with upright sides and straight ends** stands the wall where the
@@ -326,7 +328,8 @@ pub(super) fn wall_volume(triangles: &[Triangle]) -> Option<f64> {
     (all_apart && one_way && volume.is_finite()).then_some(volume)
 }
 
-/// What the saved mesh `primitives` of the one-layer wall at `index` says of the
+/// What the saved mesh `primitives` of the wall at `index`, whose layers all end where
+/// it does, says of the
 /// body it is drawn as (see the module's documentation): none where the mesh cannot
 /// say, or is that body. `openings` cuts what is written in the walls, and is none
 /// where the wall's go once its mesh is its body. `through_left_out` says that Revit's

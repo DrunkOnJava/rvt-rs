@@ -15,9 +15,6 @@ pub struct WallAxis {
     /// How far past its start and its end the body reaches at a butt join,
     /// where the join lists decide it (RE-70).
     pub join_reach_feet: [Option<f64>; 2],
-    /// Whether an angled wall's body must be the rectangle its box closes on
-    /// (RE-364): on Revit 2015 to 2020 nothing marks a slanted wall.
-    pub box_must_close: bool,
 }
 
 /// The centreline and thickness [`WALL_AXIS_START_FIELDS`],
@@ -37,9 +34,6 @@ pub fn wall_axis_from_fields(fields: &[(String, InstanceField)]) -> Option<WallA
         end: [ex?, ey?],
         thickness_feet: float(WALL_TYPE_THICKNESS_FIELD)?,
         join_reach_feet: WALL_JOIN_REACH_FIELDS.map(float),
-        box_must_close: fields.iter().any(|(name, value)| {
-            name == WALL_AXIS_BOX_MUST_CLOSE_FIELD && matches!(value, InstanceField::Bool(true))
-        }),
     })
 }
 
@@ -1477,12 +1471,6 @@ pub(super) fn attach_wall_layers(
                 continue;
             }
             if centred {
-                if !pcs::wall_orientation_has_word(revit_version) {
-                    wall.fields.push((
-                        WALL_AXIS_BOX_MUST_CLOSE_FIELD.into(),
-                        InstanceField::Bool(true),
-                    ));
-                }
                 for (names, point) in [(WALL_AXIS_START_FIELDS, start), (WALL_AXIS_END_FIELDS, end)]
                 {
                     for (name, value) in names.iter().zip(point) {

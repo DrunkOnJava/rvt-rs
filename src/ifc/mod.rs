@@ -2366,7 +2366,9 @@ pub const WINDOW_TRIM_MAX_FEET: f64 = 0.5;
 /// ([`export_content::FILLER_OPENING_PROPERTIES`]), its width runs along
 /// one of its body's axes, and its record box holds the opening with at
 /// most [`WINDOW_TRIM_MAX_FEET`] to spare on each side and at top and
-/// bottom.
+/// bottom. An opening that's the outline its own symbol cuts
+/// ([`export_content::FILLER_OPENING_OWN_LOOP_PROPERTY`]) needs only its middle
+/// in the box, which a shutter or a sill can make much larger (RE-593).
 fn filler_type_cut(
     filler: &entities::IfcEntity,
     handoffs: &[entities::Property],
@@ -2400,8 +2402,15 @@ fn filler_type_cut(
     let along_y = (dot([ax, ay], local_y).abs() - 1.0).abs() <= 1e-6;
     // An opening edge on the box's own edge fits, whatever the round-off.
     let spare = -1e-6..=WINDOW_TRIM_MAX_FEET;
+    let own_loop = handoffs
+        .iter()
+        .any(|property| property.name == export_content::FILLER_OPENING_OWN_LOOP_PROPERTY);
     let fits = |lo: f64, hi: f64, box_lo: f64, box_hi: f64| {
-        spare.contains(&(lo - box_lo)) && spare.contains(&(box_hi - hi))
+        if own_loop {
+            (box_lo..=box_hi).contains(&((lo + hi) / 2.0))
+        } else {
+            spare.contains(&(lo - box_lo)) && spare.contains(&(box_hi - hi))
+        }
     };
     let z0 = base_z - location[2];
     if !fits(z0, z0 + height, 0.0, body.height_feet) {
