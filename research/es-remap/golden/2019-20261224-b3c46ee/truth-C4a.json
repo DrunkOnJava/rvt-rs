@@ -1,0 +1,134 @@
+{
+  "document_title": "C4a",
+  "elements": [
+    {
+      "category": "Generic Models",
+      "element_id": 2448,
+      "references": [],
+      "role": "T'",
+      "unique_id": "801422f0-0930-4e59-b9f9-9b015053aa43-00000990"
+    },
+    {
+      "category": "Walls",
+      "element_id": 2447,
+      "references": [
+        {
+          "path": [
+            {
+              "kind": "field",
+              "name": "F_ref"
+            }
+          ],
+          "value": 2448
+        },
+        {
+          "path": [
+            {
+              "kind": "field",
+              "name": "F_list"
+            },
+            {
+              "index": 0,
+              "kind": "index"
+            }
+          ],
+          "value": 2448
+        },
+        {
+          "path": [
+            {
+              "kind": "field",
+              "name": "F_list"
+            },
+            {
+              "index": 1,
+              "kind": "index"
+            }
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            {
+              "kind": "field",
+              "name": "F_key_map"
+            },
+            {
+              "key": "marker:1001",
+              "kind": "map_key"
+            }
+          ],
+          "value": 2448
+        },
+        {
+          "path": [
+            {
+              "kind": "field",
+              "name": "F_value_map"
+            },
+            {
+              "key": "control",
+              "kind": "map_key"
+            }
+          ],
+          "value": null
+        },
+        {
+          "path": [
+            {
+              "kind": "field",
+              "name": "F_value_map"
+            },
+            {
+              "key": "target",
+              "kind": "map_key"
+            }
+          ],
+          "value": 2448
+        },
+        {
+          "path": [
+            {
+              "kind": "field",
+              "name": "F_child"
+            },
+            {
+              "kind": "field",
+              "name": "F_child_ref"
+            }
+          ],
+          "value": 2448
+        },
+        {
+          "note": "control",
+          "path": [
+            {
+              "kind": "field",
+              "name": "F_note"
+            }
+          ],
+          "value": null
+        }
+      ],
+      "role": "W'",
+      "unique_id": "801422f0-0930-4e59-b9f9-9b015053aa43-0000098f"
+    }
+  ],
+  "label": "C4a",
+  "revit_version": 2019,
+  "schema_version": 1,
+  "schemas": {
+    "S_All": {
+      "guid": "9c6a8b9e-5d4a-4a2e-9f0e-0e6d7a5b1c01",
+      "name": "RvtOracleSAll"
+    },
+    "S_Child": {
+      "guid": "9c6a8b9e-5d4a-4a2e-9f0e-0e6d7a5b1c02",
+      "name": "RvtOracleSChild"
+    },
+    "S_Role": {
+      "guid": "9c6a8b9e-5d4a-4a2e-9f0e-0e6d7a5b1c03",
+      "name": "RvtOracleSRole"
+    }
+  }
+}
