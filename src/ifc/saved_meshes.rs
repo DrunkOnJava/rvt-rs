@@ -80,7 +80,7 @@ use super::export_content::{
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
 #[cfg(feature = "unstable-research")]
 pub use super::mesh_beam_ends::{BeamMeshReading, beam_mesh_reading};
-use super::mesh_outlines;
+use super::mesh_outlines::{self, Compared};
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
@@ -1050,6 +1050,7 @@ fn attach_impl(
     // outline doesn't. A hole of its own sketch is in the outline.
     let mut outlines: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     let mut reshaped: BTreeMap<usize, mesh_outlines::SavedShape> = BTreeMap::new();
+    let mut open_floors: BTreeSet<usize> = BTreeSet::new();
     // The floors whose sketch isn't read, which take their area from their saved mesh. A
     // foundation slab is a `Floor` of another category, and has no area either way.
     let mut unread_floors: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
@@ -1461,15 +1462,22 @@ fn attach_impl(
         {
             let whole = partial_refusal(&element.meshes, strict).is_none();
             let primitives = &element.meshes.primitives;
-            let shape = whole
-                .then(|| mesh_outlines::another_shape(&model.entities[*index], primitives))
-                .flatten();
-            if let Some(shape) = shape {
-                if !mesh_outlines::redraw(&mut model.entities[*index], &shape) {
-                    report.candidates += 1;
-                    mesh_body = Some([*index]);
+            let entity = &mut model.entities[*index];
+            let as_mesh = match whole.then(|| mesh_outlines::compare(entity, primitives)) {
+                Some(Compared::Another(shape)) => {
+                    let redrawn = mesh_outlines::redraw(entity, &shape);
+                    reshaped.insert(*index, shape);
+                    !redrawn
                 }
-                reshaped.insert(*index, shape);
+                Some(Compared::Open { slopes }) => {
+                    open_floors.insert(*index);
+                    slopes
+                }
+                Some(Compared::Same) | None => false,
+            };
+            if as_mesh {
+                report.candidates += 1;
+                mesh_body = Some([*index]);
             }
         }
         if let Some([index]) = unread_floors
@@ -1864,7 +1872,7 @@ fn attach_impl(
     shorten_column_box_lengths(model, &column_heights);
     model.part_materials.extend(part_runs);
     let moved = add_mesh_volumes(model, &volumes, &members);
-    mesh_outlines::take_quantities(model, &reshaped);
+    mesh_outlines::take_quantities(model, &reshaped, &open_floors);
     mesh_outlines::add_areas(model, &floor_shapes);
     follow_mesh_span(model, &moved);
     add_mullion_surface_areas(model, &members);
@@ -3458,8 +3466,7 @@ fn coverings_without_area(
 /// ceilings of the eight BIM4LCA office and housing files, cut or uncut. On a
 /// ceiling in pieces it gives one piece's, and not always the largest
 /// ([`first_piece_face_area`]); a sloped ceiling, which has no horizontal
-/// face, gets none. The holes in the face are counted in, as in Revit's exports since 24.3
-/// (RE-620).
+/// face, gets none. The holes in the face are counted in (RE-620).
 fn one_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     const SAME_AREA: f64 = 1e-3;
     type Level = Vec<[[f64; 3]; 3]>;

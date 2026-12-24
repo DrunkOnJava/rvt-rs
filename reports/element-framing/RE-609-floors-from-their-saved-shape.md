@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-24
 **Issues:** #1194, #1208, #1158
-**Files:** the BIM4LCA housing and office (Revit 2024, exported by Revit 24.0.5; CC BY-SA 4.0); Autodesk's `rst_advanced` 2019 and Snowdon Towers structural (exported by Revit 2024 and 2025 in Autodesk's cloud, local only)
+**Files:** the BIM4LCA housing and office (Revit 2024, exported by Revit 24.0.5; CC BY-SA 4.0); Autodesk's `rst_advanced` 2019 and Snowdon Towers structural, and BIM-Speed's Vitoria `ALD26 Before` (exported by Revit 2024 and 2025 in Autodesk's cloud, local only)
 **Code:** `src/ifc/mesh_outlines.rs`, `src/ifc/saved_meshes.rs`, `add_slab_gross_area` in `src/ifc/export_content.rs`
 **Status:** positive
 
@@ -17,6 +17,8 @@ rvt-rs draws a floor or a ceiling as the outline of its sketch, pushed through t
 ## 2. The rule
 
 Revit saves a shape for each floor and ceiling, for its 3D views (RE-577). That shape is the body where it's closed, or open by no more than slits without an area, and isn't what the sketch gives: its volume differs by more than 0.1 %, or one of its sides by more than 0.001 ft. For an outline with an arc it's 3 % and 0.1 ft, as the saved shape has chords there.
+
+A shape can have gaps too wide to close it for sure. Where it has corners at more than two heights it's still not what the sketch gives. Then the floor has no area and no volume, and where most of its top slopes, the shape is its body, gaps and all.
 
 A floor or ceiling that another element cuts stays as it is. Its saved shape has the hole, and Revit writes that as an opening beside the whole body. A hole of its own sketch is in the outline.
 
@@ -34,7 +36,7 @@ A shape with a curved face has none of these areas and volumes, because the face
 
 A floor whose sketch isn't read takes its quantities from that shape too, and its `GrossVolume` where it has one layer. Where its shape can't say, or another element cuts it, it has none from here. It never has its box's any more.
 
-Both areas leave the holes of the sketch out, as Revit 24.0's exporter does. Revit has counted them in since 24.3. That's for a report of its own.
+The holes of the sketch are counted in both areas, as Revit's exporters do since 22.7, 23.4 and 24.2 (RE-620).
 
 ## 4. Against Revit's exports
 
@@ -44,20 +46,25 @@ BODIES
 
 Quantities on the floors that change:
 
-| floors of | exported by | quantity | before: right / without its holes / wrong / missing | now |
-|---|---|---|---|---|
-| Snowdon Towers structural 2024 (local only) | Revit 25.5.20.11 | `GrossArea` | 10 / 0 / 17 / 0 | 18 / 6 / 1 / 2 |
-| | | `GrossVolume` | 4 / 0 / 15 / 7 | 11 / 6 / 0 / 9 |
-| | | `NetVolume` | 5 / – / 18 / 4 | 25 / – / 0 / 2 |
-| `rst_advanced` 2019 (its export is local only) | Revit 24.3.60.12 | `GrossArea` | 0 / 0 / 5 / 0 | 2 / 1 / 0 / 2 |
-| | | `GrossVolume` | 0 / 0 / 4 / 0 | 1 / 1 / 0 / 2 |
-| | | `NetVolume` | 3 / – / 0 / 2 | 3 / – / 0 / 2 |
+| floors of | exported by | quantity | before: right / wrong / missing | now |
+|---|---|---|---:|---:|
+| Snowdon Towers structural 2024 (local only) | Revit 25.5.20 | `GrossArea` | 10 / 17 / 0 | SNOWGROSS |
+| | | `GrossVolume` | 4 / 15 / 7 | 17 / 0 / 9 |
+| | | `NetVolume` | 5 / 18 / 4 | 25 / 0 / 2 |
+| `rst_advanced` 2019 (its export is local only) | Revit 24.3.60 | `GrossArea` | 0 / 5 / 0 | 3 / 0 / 2 |
+| | | `GrossVolume` | 0 / 4 / 0 | 2 / 0 / 2 |
+| | | `NetVolume` | 3 / 0 / 2 | 3 / 0 / 2 |
+| Vitoria `ALD26 Before`, Revit 2018 (its export is local only) | Revit 24.3.60 | `GrossArea` | 2 / 7 / 0 | 8 / 0 / 1 |
+| | | `GrossVolume` | 1 / 1 / 7 | 2 / 0 / 7 |
+| | | `NetVolume` | 8 / 0 / 1 | 9 / 0 / 0 |
 
-"Without its holes" is the value of Revit 24.0's exporter, which leaves the holes of a floor's sketch out of its gross area. Four Autodesk samples were compared as saved by Revit 2019 or 2022 and by 2024. Of the 34 floors with an area in both saves 13 differed. Now 31 have one in both, and none differs.
+The holes in a floor count here as they do in those exports (RE-620).
+
+Four Autodesk samples were compared as saved by Revit 2019 or 2022 and by 2024. Of the 34 floors with an area in both saves 13 differed. Now 31 have one in both, and none differs.
 
 ## 5. What's left
 
-- One floor of Snowdon's structural model (935216, local only) is a ramp that winds up. Its saved shape has gaps too wide to close it for sure, so it's still its outline, and its area is the one from above.
+- One floor of Snowdon's structural model (935216, local only) is a ramp that winds up. Its saved shape has gaps too wide to close it for sure, so it has no area and no volume.
 - 64 of Snowdon's structural slabs are round footings. Revit writes them as circles, and so does rvt-rs. The scorer cuts the two into different chords.
 
 ## Reproduce
