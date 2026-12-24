@@ -5,9 +5,13 @@
 //! straight one, of one layer and of three, with an opening in two of them. The figures are
 //! those of Revit 2024's export of the files, which writes each layer of a wall by itself. That
 //! of Revit 2019 beside them writes each wall in one piece, so it doesn't have the corners.
+//!
+//! RE-596: such a wall has the areas and volumes that Revit 2024 gives it, too. Revit 2019's
+//! export has the net ones, and calls them gross.
 
 use rvt::RevitFile;
 use rvt::ifc::element_meshes::{ElementBody, ElementMesh, for_each_element_mesh};
+use rvt::ifc::entities::{IfcEntity, PropertyValue};
 use rvt::ifc::{ExportOptions, run_export};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -203,4 +207,91 @@ fn walls_of_every_function_have_revits_box_and_volume() {
 #[test]
 fn walls_with_parameters_have_revits_box_and_volume() {
     holds("walls-2019-parameters.rvt", &PARAMETERS);
+}
+
+/// Each wall's `NetSideArea` and `NetVolume`, and its `GrossSideArea` and `GrossVolume` where
+/// rvt-rs writes them, in square and cubic metres. The south wall's side has more to it than its
+/// one opening, since two walls stop against it, so it's left without the gross ones.
+type Quantities = ([f64; 2], Option<[f64; 2]>);
+const FUNCTION_QUANTITIES: [(u32, Quantities); 6] = [
+    (2461, ([35.1362, 6.9926], None)),
+    (2462, ([24.1500, 7.2450], Some([24.1500, 7.2450]))),
+    (2464, ([22.3864, 6.6380], Some([22.3864, 6.7159]))),
+    (2465, ([25.2868, 6.3217], Some([26.8468, 6.7117]))),
+    (2466, ([13.8120, 2.7278], Some([13.8120, 2.7624]))),
+    (2467, ([10.0500, 2.5125], Some([10.0500, 2.5125]))),
+];
+const PARAMETERS_QUANTITIES: [(u32, Quantities); 6] = [
+    (2467, ([34.2702, 6.8194], None)),
+    (2468, ([23.2500, 6.9750], Some([23.2500, 6.9750]))),
+    (2469, ([23.2864, 6.9080], Some([23.2864, 6.9859]))),
+    (2470, ([25.9796, 6.4949], Some([27.5396, 6.8849]))),
+    (2471, ([13.8120, 2.7278], Some([13.8120, 2.7624]))),
+    (2472, ([10.0500, 2.5125], Some([10.0500, 2.5125]))),
+];
+const METRES_PER_FOOT: f64 = 0.3048;
+
+fn measured(file: &str, walls: &[(u32, Quantities)]) {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus/original-walls-2019");
+    let mut rf = RevitFile::open(folder.join(file)).expect("open");
+    let entities = run_export(&mut rf, &ExportOptions::default())
+        .expect("export")
+        .model
+        .entities;
+    for (id, (net, gross)) in walls {
+        let is_wall = |entity: &IfcEntity| {
+            matches!(entity, IfcEntity::BuildingElement { type_guid: Some(tag), .. }
+                if *tag == id.to_string())
+        };
+        let wall = entities.iter().position(is_wall).expect("the wall");
+        let quantity = |name: &str| {
+            let set = entities.iter().find_map(|entity| match entity {
+                IfcEntity::ElementPropertySet { element, set }
+                    if *element == wall && set.name == "Qto_WallBaseQuantities" =>
+                {
+                    Some(set)
+                }
+                _ => None,
+            })?;
+            set.properties
+                .iter()
+                .find_map(|property| match property.value {
+                    PropertyValue::AreaSquareFeet(area) if property.name == name => {
+                        Some(area * METRES_PER_FOOT.powi(2))
+                    }
+                    PropertyValue::VolumeCubicFeet(volume) if property.name == name => {
+                        Some(volume * METRES_PER_FOOT.powi(3))
+                    }
+                    _ => None,
+                })
+        };
+        let names = [
+            ("NetSideArea", Some(net[0])),
+            ("NetVolume", Some(net[1])),
+            ("GrossSideArea", gross.map(|gross| gross[0])),
+            ("GrossVolume", gross.map(|gross| gross[1])),
+        ];
+        for (name, revit) in names {
+            let ours = quantity(name);
+            let same = match (ours, revit) {
+                (Some(ours), Some(revit)) => (ours - revit).abs() < 1e-3 * revit,
+                (None, None) => true,
+                _ => false,
+            };
+            assert!(
+                same,
+                "{file}, wall {id}: {name} {ours:?}, Revit's {revit:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn walls_of_every_function_have_revits_areas_and_volumes() {
+    measured("walls-2019-function.rvt", &FUNCTION_QUANTITIES);
+}
+
+#[test]
+fn walls_with_parameters_have_revits_areas_and_volumes() {
+    measured("walls-2019-parameters.rvt", &PARAMETERS_QUANTITIES);
 }

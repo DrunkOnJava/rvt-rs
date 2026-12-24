@@ -1670,6 +1670,12 @@ from Revit 2018, whose exports are local only, and from 8 to 105 of 146 on Autod
 `rac_advanced` from Revit 2023, which has 105 from Revit 2026 as well. No wall that was right by those exports
 is lost (`reports/element-framing/RE-593-older-walls-follow-their-line.md`).
 
+**RE-596 (2026-12-24)** gives the walls of Revit 2015 to 2022 their areas and volumes, from the shape
+saved for each, as on newer files. On two Revit 2019 projects made for tests all twelve net volumes
+and side areas are Revit 2024's, and on a Revit 2018 project 225 of 247 net volumes are, with none
+different. Revit 2019's own exporter writes the net values under the names for gross ones
+(`reports/element-framing/RE-596-older-walls-areas-and-volumes.md`).
+
 **RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
 join. Of the walls that stand at a height the first two make the mitre, through the point where their
 centrelines cross, and a later one stops flat against them. That's Revit's on all 80 mitred ends of
@@ -2006,9 +2012,9 @@ held-out projects right bodies go from 885 to 1,953 of 4,017, and on `rac_advanc
 and the head of [51413828999](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51413828999), which
 holds the corner repair of #2259 as well).
 A mesh that leaves out only a part whose visibility depends on the view is whole there too, which it
-wasn't until RE-577. Two things a saved mesh gives are kept to Revit 2023 to 2027, where they're
-measured: a wall's quantities, and the body of a room, which on one of the seven projects is Revit's
-on 61 fewer rooms. An export grows, `rac_basic`'s from 2 to 23 MB and `rme_advanced`'s from 31 to
+wasn't until RE-577. One thing a saved mesh gives is kept to Revit 2023 to 2027, where it's
+measured: the body of a room, which on one of the seven projects is Revit's on 61 fewer rooms. A
+wall's quantities were too, until RE-596. An export grows, `rac_basic`'s from 2 to 23 MB and `rme_advanced`'s from 31 to
 99, and `--no-saved-meshes` keeps the boxes
 (`reports/element-framing/RE-577-view-components-on-older-saves.md`).
 
