@@ -340,11 +340,13 @@ pub(super) fn leave_notched_stairs_to_their_meshes(
         erpp::PLAN_PROFILE_SEGMENTS_FIELD,
         erpp::PLAN_PROFILE_PIECES_FIELD,
     ];
+    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
+    let family = localized_system_family("Precast Stair", locale.as_deref());
     let precast = |element: &DecodedElement| {
         element.class == "Stair"
             && element.fields.iter().any(|(name, value)| {
                 name == FAMILY_NAME_FIELD
-                    && matches!(value, InstanceField::String(family) if family == "Precast Stair")
+                    && matches!(value, InstanceField::String(name) if name == family)
             })
     };
     let stairs: BTreeSet<u64> = products

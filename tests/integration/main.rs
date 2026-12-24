@@ -155,6 +155,8 @@ mod native_partitions_walk;
 mod native_phases;
 #[path = "../nested_parts.rs"]
 mod nested_parts;
+#[path = "../notched_stairs.rs"]
+mod notched_stairs;
 #[path = "../old_add_in_data.rs"]
 mod old_add_in_data;
 #[path = "../old_save_revit_class.rs"]

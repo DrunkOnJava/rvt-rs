@@ -2295,6 +2295,12 @@ beam that has a line, whatever its body is drawn from; the 39 beams of this
 kind in the BIM4LCA files read Revit's four values (the report holds the
 counts).
 
+**RE-604 (2026-12-24)** draws the run and the landing of a precast stair that ends in a notch from
+the shape Revit saved for them, on files of Revit 2024 and later, where its sketch and its outline
+have no notch. On Autodesk's `rac_basic` of 2024 both runs and the landing have the volume of Revit's
+export (local only), where one of the three had
+(`reports/element-framing/RE-604-notched-stairs.md`).
+
 **RE-590 (2026-12-24)** gives a beam or brace its `Span`, `Slope` and length from the line its own
 record names (`FamInstCurveDriver.m_pCrv`), where the search in its data found none: 17 of the 67
 framing elements of a contributor's truss, and 333 beams of `rst_advanced` that columns cut. The
