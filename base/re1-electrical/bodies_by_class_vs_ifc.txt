@@ -1,0 +1,24 @@
+class                          Revit   right           split  corner   close   wrong    none   extra      off
+IfcBuildingElementProxy           30      22   73.3%       0       0       6       2       0       0   11.91%
+IfcFlowTerminal                   14       4   28.6%       0       0      10       0       0       0    0.15%
+IfcDistributionControlElement       5       5  100.0%       0       0       0       0       0       0    0.00%
+total                             49      31   63.3%       0       0      16       2       0       0    5.79%
+wrong IfcBuildingElementProxy 925565 box 0.000 volume 0.420 0.016 area 4.352 9.871
+wrong IfcBuildingElementProxy 872430 box 0.000 volume 0.421 0.382 area 4.356 9.928
+close IfcBuildingElementProxy 806296 box 0.000 volume 0.016 0.016 area 0.522 0.520
+close IfcBuildingElementProxy 806264 box 0.000 volume 0.016 0.016 area 0.522 0.520
+close IfcBuildingElementProxy 806248 box 0.000 volume 0.016 0.016 area 0.522 0.520
+close IfcBuildingElementProxy 806286 box 0.000 volume 0.016 0.016 area 0.522 0.520
+close IfcBuildingElementProxy 799007 box 0.000 volume 0.016 0.016 area 0.522 0.520
+close IfcBuildingElementProxy 806274 box 0.000 volume 0.016 0.016 area 0.522 0.520
+close IfcFlowTerminal 443943 box 0.000 volume 0.130 0.130 area 1.437 1.434
+close IfcFlowTerminal 441149 box 0.000 volume 0.130 0.130 area 1.437 1.434
+close IfcFlowTerminal 441151 box 0.000 volume 0.130 0.130 area 1.437 1.434
+close IfcFlowTerminal 443942 box 0.000 volume 0.130 0.130 area 1.437 1.434
+close IfcFlowTerminal 441156 box 0.000 volume 0.130 0.130 area 1.437 1.434
+close IfcFlowTerminal 441154 box 0.000 volume 0.130 0.130 area 1.437 1.434
+close IfcFlowTerminal 441153 box 0.000 volume 0.130 0.130 area 1.437 1.434
+close IfcFlowTerminal 441152 box 0.000 volume 0.130 0.130 area 1.437 1.434
+close IfcFlowTerminal 441155 box 0.000 volume 0.130 0.130 area 1.437 1.434
+close IfcFlowTerminal 441150 box 0.000 volume 0.130 0.130 area 1.437 1.434
+exit 0

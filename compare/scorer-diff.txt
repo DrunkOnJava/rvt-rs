@@ -1,0 +1,88 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-rstbasicsampleproject/bodies_across_saves.txt measure-head/sample-2025-rstbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2025-rstbasicsampleproject/bodies_across_saves.txt	2026-12-24 12:51:36.094831789 +0000
++++ measure-head/sample-2025-rstbasicsampleproject/bodies_across_saves.txt	2026-12-24 12:51:33.954780085 +0000
+@@ -2 +2 @@
+-beams and landings: compared 370 against the 2024 save (IfcBeam 370); left as boxes here, drawn in the 2024 save, not scored: 0
++beams and landings: compared 370 against the 2024 save (IfcBeam 268, IfcMember 102); left as boxes here, drawn in the 2024 save, not scored: 0
+@@ -11,3 +11,3 @@
+-  0 products are IfcMember PURLIN here and IfcBeam in the 2024 save, where 102 are declared (readers_across_saves.CLASS_BY_RELEASE)
+-bodies across saves: FAIL (1 differences)
+-exit 1
++declared class changes: 102 IfcMember PURLIN here and IfcBeam in the 2024 save, as declared
++bodies across saves: PASS
++exit 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-rstbasicsampleproject/schema.txt measure-head/sample-2025-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2025-rstbasicsampleproject/schema.txt	2026-12-24 12:51:36.096831851 +0000
++++ measure-head/sample-2025-rstbasicsampleproject/schema.txt	2026-12-24 12:51:33.957780157 +0000
+@@ -3 +3 @@
+-  PredefinedType populated: IfcBeam=370, IfcColumn=30, IfcMember=2, IfcSlab=37, IfcWall=9
++  PredefinedType populated: IfcBeam=268, IfcColumn=30, IfcMember=104, IfcSlab=37, IfcWall=9
+@@ -10 +10 @@
+-sets 2477 on 887 objects and types
++sets 2376 on 888 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-rstbasicsampleproject/bodies_across_saves.txt measure-head/sample-2026-rstbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-rstbasicsampleproject/bodies_across_saves.txt	2026-12-24 12:51:36.167834066 +0000
++++ measure-head/sample-2026-rstbasicsampleproject/bodies_across_saves.txt	2026-12-24 12:51:34.001781203 +0000
+@@ -15 +15 @@
+-properties: compared 594 values (not counting Areas) the release lists add on 817 paired elements against the 2025 save (equal 492, differ 0, only here 102, only there 102; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
++properties: compared 594 values (not counting Areas) the release lists add on 817 paired elements against the 2025 save (equal 594, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
+@@ -23,15 +23 @@
+-properties added by the lists: IfcMember Pset_BeamCommon.IsExternal: equal 0, differ 0, only here 0, only there 102
+-properties not added by the lists, not scored: IfcMember Pset_BeamCommon.LoadBearing: equal 0, differ 0, only here 0, only there 102
+-properties not added by the lists, not scored: IfcMember Pset_BeamCommon.Reference: equal 0, differ 0, only here 0, only there 102
+-properties not added by the lists, not scored: IfcMember Pset_BeamCommon.Roll: equal 0, differ 0, only here 0, only there 102
+-properties not added by the lists, not scored: IfcMember Pset_BeamCommon.Slope: equal 0, differ 0, only here 0, only there 102
+-properties not added by the lists, not scored: IfcMember Pset_BeamCommon.Span: equal 0, differ 0, only here 0, only there 102
+-properties added by the lists: IfcMember Pset_MemberCommon.IsExternal: equal 2, differ 0, only here 102, only there 0
+-properties not added by the lists, not scored: IfcMember Pset_MemberCommon.LoadBearing: equal 0, differ 0, only here 102, only there 0
+-properties not added by the lists, not scored: IfcMember Pset_MemberCommon.Reference: equal 0, differ 0, only here 102, only there 0
+-properties not added by the lists, not scored: IfcMember Pset_MemberCommon.Roll: equal 0, differ 0, only here 102, only there 0
+-properties not added by the lists, not scored: IfcMember Pset_MemberCommon.Slope: equal 0, differ 0, only here 102, only there 0
+-properties not added by the lists, not scored: IfcMember Pset_MemberCommon.Span: equal 0, differ 0, only here 102, only there 0
+-properties not added by the lists, not scored: IfcMember Pset_ReinforcementBarPitchOfBeam.Reference: equal 0, differ 0, only here 0, only there 102
+-properties not added by the lists, not scored: IfcMember Qto_BeamBaseQuantities.Length: equal 0, differ 0, only here 0, only there 102
+-properties not added by the lists, not scored: IfcMember Qto_MemberBaseQuantities.Length: equal 0, differ 0, only here 102, only there 0
++properties added by the lists: IfcMember Pset_MemberCommon.IsExternal: equal 104, differ 0, only here 0, only there 0
+@@ -93,3 +79,2 @@
+-  properties: IfcMember Pset_MemberCommon.IsExternal: differ 0, only here 102 (IfcMember 1046298: False here, none in the 2025 save)
+-bodies across saves: FAIL (1 differences)
+-exit 1
++bodies across saves: PASS
++exit 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-rstbasicsampleproject/bodies_across_saves.txt measure-head/sample-2027-rstbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-rstbasicsampleproject/bodies_across_saves.txt	2026-12-24 12:51:36.169834128 +0000
++++ measure-head/sample-2027-rstbasicsampleproject/bodies_across_saves.txt	2026-12-24 12:51:34.013781489 +0000
+@@ -2 +2 @@
+-beams and landings: compared 370 against the 2024 save (IfcBeam 370); left as boxes here, drawn in the 2024 save, not scored: 0
++beams and landings: compared 370 against the 2024 save (IfcBeam 268, IfcMember 102); left as boxes here, drawn in the 2024 save, not scored: 0
+@@ -15,4 +15,4 @@
+-properties: compared 492 values (not counting Areas) the release lists add on 817 paired elements against the 2025 save (equal 492, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
+-properties added by the lists: IfcBeam Pset_BeamCommon.IsExternal: equal 370, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcBeam RvtElementRecordGeometry.LevelBindSource: equal 358, differ 12, only here 0, only there 0
+-properties not added by the lists, not scored: IfcBeam RvtElementRecordGeometry.SourceStream: equal 0, differ 370, only here 0, only there 0
++properties: compared 594 values (not counting Areas) the release lists add on 817 paired elements against the 2025 save (equal 594, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
++properties added by the lists: IfcBeam Pset_BeamCommon.IsExternal: equal 268, differ 0, only here 0, only there 0
++properties not added by the lists, not scored: IfcBeam RvtElementRecordGeometry.LevelBindSource: equal 256, differ 12, only here 0, only there 0
++properties not added by the lists, not scored: IfcBeam RvtElementRecordGeometry.SourceStream: equal 0, differ 268, only here 0, only there 0
+@@ -22,3 +22,3 @@
+-properties added by the lists: IfcMember .Name: equal 2, differ 0, only here 0, only there 0
+-properties added by the lists: IfcMember Pset_MemberCommon.IsExternal: equal 2, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcMember RvtElementRecordGeometry.SourceStream: equal 0, differ 2, only here 0, only there 0
++properties added by the lists: IfcMember .Name: equal 104, differ 0, only here 0, only there 0
++properties added by the lists: IfcMember Pset_MemberCommon.IsExternal: equal 104, differ 0, only here 0, only there 0
++properties not added by the lists, not scored: IfcMember RvtElementRecordGeometry.SourceStream: equal 0, differ 104, only here 0, only there 0
+@@ -78,3 +78,3 @@
+-  0 products are IfcMember None here and IfcBeam in the 2024 save, where 102 are declared (readers_across_saves.CLASS_BY_RELEASE)
+-bodies across saves: FAIL (1 differences)
+-exit 1
++declared class changes: 102 IfcMember None here and IfcBeam in the 2024 save, as declared
++bodies across saves: PASS
++exit 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-rstbasicsampleproject/schema.txt measure-head/sample-2027-rstbasicsampleproject/schema.txt
+--- measure-base/sample-2027-rstbasicsampleproject/schema.txt	2026-12-24 12:51:36.185834627 +0000
++++ measure-head/sample-2027-rstbasicsampleproject/schema.txt	2026-12-24 12:51:34.014781513 +0000
+@@ -10 +10 @@
+-sets 2477 on 887 objects and types
++sets 2376 on 888 objects and types

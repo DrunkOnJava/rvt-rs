@@ -1,0 +1,1 @@
+00564f931ce435b6e162e45a48bbd77f702aa3c1 fix(ifc): joists and purlins on Revit 2025 and 2027 saves are written as on 2026 saves (RE-507 §8)
