@@ -93,15 +93,23 @@ ADDED = [
 ]
 ADDED = [tuple(re.compile(part) for part in rule) for rule in ADDED]
 
-# Elements a later save writes in another class than its earlier saves, as that
-# release's own export writes them, by (project, year): {(class here, its
-# PredefinedType here, class there): how many}. Griffin, 2026-12-06 ("Allow those 102"): `rst_basic`'s 102
-# framing instances of stored structural usage 5 are `IfcMember` `PURLIN` on its
-# 2026 save, as Revit 2026's export of that save writes them (RE-507), where its
-# 2024 and 2025 saves write `IfcBeam`. Each is still compared field by field, its
-# member sets under their beam names; the count must be exact. Only a decision of
-# his adds an entry here.
-CLASS_BY_RELEASE = {("rstbasicsampleproject", 2026): {("IfcMember", "PURLIN", "IfcBeam"): 102}}
+# Elements a later save writes in another class than an earlier save of the same project,
+# as that release's own export writes them, by (project, year, the earlier save's year):
+# {(class here, its PredefinedType here, class there): how many}. Each gate reads the
+# entries of the earlier save it holds a save to: this script the 2025 save
+# (REFERENCE_YEAR), bodies_across_saves.py's beams the 2024 save. Griffin, 2026-12-06
+# ("Allow those 102"): `rst_basic`'s 102 framing instances of stored structural usage 5
+# are `IfcMember` `PURLIN` on its 2026 save, as Revit 2026's export of that save writes
+# them (RE-507 §7), where its 2024 save writes `IfcBeam`. RE-507 §8 writes them so on the
+# 2025 and 2027 saves too (on 2027 the type alone takes `PURLIN`), so against the 2024
+# save each of the three moves the same 102, and against the 2025 save none does. Each
+# element is still compared field by field, its member sets under their beam names; a
+# count must be exact. Only a decision of his adds an entry here.
+CLASS_BY_RELEASE = {
+    ("rstbasicsampleproject", 2025, 2024): {("IfcMember", "PURLIN", "IfcBeam"): 102},
+    ("rstbasicsampleproject", 2026, 2024): {("IfcMember", "PURLIN", "IfcBeam"): 102},
+    ("rstbasicsampleproject", 2027, 2024): {("IfcMember", None, "IfcBeam"): 102},
+}
 # The member sets compared under the beam sets' names for those elements.
 MEMBER_AS_BEAM_SETS = {"Pset_MemberCommon": "Pset_BeamCommon", "Qto_MemberBaseQuantities": "Qto_BeamBaseQuantities"}
 
@@ -397,7 +405,7 @@ def check_properties(candidate, reference, fail, year, project, own_year):
     tally = collections.defaultdict(lambda: [0, 0, 0, 0])
     first = {}
     paired = 0
-    declared = CLASS_BY_RELEASE.get((project, own_year), {})
+    declared = CLASS_BY_RELEASE.get((project, own_year, year), {})
     predefined = {getattr(e, "Tag", None): getattr(e, "PredefinedType", None) for e in candidate.by_type("IfcProduct")} if declared else {}
     moved = collections.Counter()
     for key, (cls, values) in here.items():

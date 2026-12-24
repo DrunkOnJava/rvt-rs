@@ -384,14 +384,23 @@ def placement_source(element):
     return None
 
 
+def purlin(member):
+    """Whether a member is a purlin, on the occurrence or, as a 2027 save writes it, on its type."""
+    if member.PredefinedType == "PURLIN":
+        return True
+    kind = ifcopenshell.util.element.get_type(member)
+    return kind is not None and kind.PredefinedType == "PURLIN"
+
+
 def group_of(element, source, resolved, named=False):
     if named:
         return NAMED_ELEMENTS
     if source in SOURCE_GROUP:
         return SOURCE_GROUP[source]
-    # A framing member a later save writes as a purlin (readers_across_saves.CLASS_BY_RELEASE)
-    # is held to the beam its earlier save drew from the same saved mesh.
-    if source == SAVED_MESH and (element.is_a() == "IfcBeam" or (element.is_a() == "IfcMember" and element.PredefinedType == "PURLIN")):
+    # A framing member a 2025 or later save writes as a purlin (RE-507) is held to the beam
+    # its earlier save drew from the same saved mesh. A 2027 save gives PURLIN to the
+    # member's type only.
+    if source == SAVED_MESH and (element.is_a() == "IfcBeam" or (element.is_a() == "IfcMember" and purlin(element))):
         return BEAMS_AND_LANDINGS
     if element.is_a() in OUTLINE_CLASSES and resolved:
         return SKETCH_OUTLINES
@@ -621,8 +630,14 @@ def main():
     not_compared = []
     from readers_across_saves import CLASS_BY_RELEASE
 
-    declared_classes = CLASS_BY_RELEASE.get((project, own_number), {})
+    # The class changes declared for this save, by the earlier save they are held to.
+    declared_classes = {
+        earlier_year: pairs
+        for (name, year, earlier_year), pairs in CLASS_BY_RELEASE.items()
+        if name == project and year == own_number
+    }
     moved_classes = collections.Counter()
+    held_years = set()
 
     def fail(text):
         failures.append(text)
@@ -679,6 +694,7 @@ def main():
             print(f"{group}: not compared, the {year} save's export is missing")
             continue
         earlier_model, reference = earlier[year]
+        held_years.add(year)
         scale_earlier = ifcopenshell.util.unit.calculate_unit_scale(earlier_model)
         compared = collections.Counter()
         how = collections.Counter()
@@ -698,8 +714,8 @@ def main():
             for left, right in zip(chosen[tag], selected):
                 for field, mine, theirs in differences(settings, (scale_candidate, scale_earlier), left, right, how):
                     change = (mine, getattr(left[0], "PredefinedType", None), theirs)
-                    if field == "class" and change in declared_classes:
-                        moved_classes[change] += 1
+                    if field == "class" and change in declared_classes.get(year, {}):
+                        moved_classes[(year, change)] += 1
                         continue
                     ok = False
                     detail = f"{mine} here, {theirs} in the {year} save" if theirs != "" else mine
@@ -821,11 +837,15 @@ def main():
         )
     elif READERS_YEAR not in earlier_paths:
         not_compared.append(f"cut openings, ports and properties (the {READERS_YEAR} save is not in this run)")
-    for pair, count in sorted(declared_classes.items()):
-        if moved_classes[pair] != count:
-            fail(f"{moved_classes[pair]} products are {pair[0]} {pair[1]} here and {pair[2]} in an earlier save, where {count} are declared (readers_across_saves.CLASS_BY_RELEASE)")
-        else:
-            print(f"declared class changes: {count} {pair[0]} {pair[1]} here and {pair[2]} in an earlier save, as declared")
+    for year, pairs in sorted(declared_classes.items()):
+        if year not in held_years:
+            continue
+        for pair, count in sorted(pairs.items(), key=str):
+            moved = moved_classes[(year, pair)]
+            if moved != count:
+                fail(f"{moved} products are {pair[0]} {pair[1]} here and {pair[2]} in the {year} save, where {count} are declared (readers_across_saves.CLASS_BY_RELEASE)")
+            else:
+                print(f"declared class changes: {count} {pair[0]} {pair[1]} here and {pair[2]} in the {year} save, as declared")
     if total == 0:
         fail("nothing was compared")
     report_and_exit(failures, not_compared)

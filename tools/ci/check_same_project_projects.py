@@ -23,11 +23,14 @@ these 4 as meshes"); #1612 drew the 2025 save's three from their meshes too and 
 #1706, and 243274 with RE-458, which drew it from its sketch's section on 2026 and 2027: the list is empty. It can only
 shrink: no project has a tag ORIGINAL_ROOF_TAGS does not hold, and none is added.
 
-CLASS_BY_RELEASE is the third: the elements a later save writes in another class than its earlier saves, as that
-release's own export writes them, each named by its class and PredefinedType here, its class there and an exact count.
-Griffin approved its one entry on 2026-12-06 ("Allow those 102"): rst_basic's 102 framing instances of stored usage 5,
-IfcMember PURLIN on its 2026 save where its 2024 and 2025 saves write IfcBeam (RE-507). Every other field of each is
-still compared. It can only shrink: no entry, change or count that ORIGINAL_CLASS_BY_RELEASE does not hold is added.
+CLASS_BY_RELEASE is the third: the elements a later save writes in another class than an earlier save of the same
+project, as that release's own export writes them, each named by its class and PredefinedType here, its class there and
+an exact count, and keyed by the earlier save it is held to. Griffin approved its first entry on 2026-12-06 ("Allow those
+102"): rst_basic's 102 framing instances of stored usage 5, IfcMember PURLIN on its 2026 save where its 2024 save writes
+IfcBeam (RE-507 §7). RE-507 §8 writes them so on the 2025 and 2027 saves too, which adds the same 102 for each of those
+saves against the 2024 save (on 2027 the occurrence has no PredefinedType, its type is PURLIN), and none against the
+2025 save. Every other field of each is still compared. It can only shrink: no entry, change or count that
+ORIGINAL_CLASS_BY_RELEASE does not hold is added.
 
 Run from the repository root; exits 1 and says which file differs.
 """
@@ -68,7 +71,11 @@ ORIGINAL_ROOF_TAGS = {
     "racadvancedsampleproject": frozenset({"201262", "165755", "167036", "167158"}),
     "racbasicsampleproject": frozenset({"243274"}),
 }
-ORIGINAL_CLASS_BY_RELEASE = {("rstbasicsampleproject", 2026): {("IfcMember", "PURLIN", "IfcBeam"): 102}}
+ORIGINAL_CLASS_BY_RELEASE = {
+    ("rstbasicsampleproject", 2025, 2024): {("IfcMember", "PURLIN", "IfcBeam"): 102},
+    ("rstbasicsampleproject", 2026, 2024): {("IfcMember", "PURLIN", "IfcBeam"): 102},
+    ("rstbasicsampleproject", 2027, 2024): {("IfcMember", None, "IfcBeam"): 102},
+}
 REFERENCE_YEAR = 2025
 FIRST_YEAR = 2024
 # The Areas gate's 2021 save against its 2022 save (#1434) is rac_advanced's alone.
