@@ -265,6 +265,7 @@ impl FormDocument {
             .map(|c| match c {
                 Curve::Line { .. } => Ok(c.start_point()),
                 Curve::Arc { .. } => Err("a blend section has an arc".to_string()),
+                Curve::Ellipse { .. } => Err("a blend section has an ellipse".to_string()),
             })
             .collect::<Result<Vec<V2>, String>>()?;
         if vertices.len() < 3 {

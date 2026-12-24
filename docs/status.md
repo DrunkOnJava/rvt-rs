@@ -2501,8 +2501,10 @@ criterion: volume within 1%, bounding box, vertices and surface samples
 within 0.01 ft): 6,093 with the sketch
 plane's normal as its matrix gives it, and 79, a down-facing plane that is
 not flipped and whose extrusion reads `m_alwaysRefPlaneNorm` false, with the
-normal reversed (a rule found on those 79). Ellipses (137 forms), two open
-sketches (26), sweeps, revolutions, blends and voids' cuts are not drawn. The 2014 family of Discussion #112 is in
+normal reversed (a rule found on those 79). Ellipses (137 forms) were
+refused; they are read now (RE-611: on the 29 local samples 90 are built and
+all 81 with a complete mesh match it). Two open sketches (26), sweeps,
+revolutions, blends and voids' cuts are not drawn. The 2014 family of Discussion #112 is in
 the releases read since RE-489, but its 85 of 86 is not measured: the one
 run that put the probe on it (47475546333) could not fetch the family. The 79 are
 reversed by default, a rule found on them and not held out; every instance in
