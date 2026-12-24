@@ -825,11 +825,6 @@ pub const WALL_CURVE_LENGTH_FIELD: &str = "m_wall_curve_length";
 /// [`WALL_LENGTH_FIELD`] it is given whether or not the curve is as long.
 pub const WALL_CUTBACK_LENGTH_FIELD: &str = "m_wall_cutback_length";
 
-/// Field holding, as a flat vector of floats `[x0, y0, x1, y1]`, the two ends in
-/// plan of the line [`WALL_CUTBACK_LENGTH_FIELD`] gives the length of, model feet
-/// (RE-606).
-pub const WALL_CUTBACK_LINE_FIELD: &str = "m_wall_cutback_line";
-
 /// How close a wall's native curve's ends must be to its centreline's to be
 /// taken as the same line, feet.
 pub(super) const NATIVE_WALL_LINE_TOLERANCE_FEET: f64 = 1e-4;

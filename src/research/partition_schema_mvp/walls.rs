@@ -108,11 +108,11 @@ pub struct WallEndJoins {
     pub lists: [Option<Vec<u32>>; 2],
 }
 
-/// The two ends in plan, model feet, that the field `wanted` holds as
-/// `[x0, y0, x1, y1]`.
-fn plan_line(fields: &[(String, InstanceField)], wanted: &str) -> Option<[[f64; 2]; 2]> {
+/// [`WallEndJoins`] of the wall whose fields these are; `None` where it has no
+/// location curve field.
+pub fn wall_end_joins_from_fields(fields: &[(String, InstanceField)]) -> Option<WallEndJoins> {
     let flat: Vec<f64> = fields.iter().find_map(|(name, value)| match value {
-        InstanceField::Vector(items) if name == wanted => items
+        InstanceField::Vector(items) if name == WALL_CURVE_FIELD => items
             .iter()
             .map(|item| match item {
                 InstanceField::Float { value, .. } => Some(*value),
@@ -124,18 +124,6 @@ fn plan_line(fields: &[(String, InstanceField)], wanted: &str) -> Option<[[f64; 
     let [x0, y0, x1, y1] = flat.as_slice() else {
         return None;
     };
-    Some([[*x0, *y0], [*x1, *y1]])
-}
-
-/// The ends of a wall's line cut back at its joins ([`WALL_CUTBACK_LINE_FIELD`]).
-pub fn wall_cut_back_line_from_fields(fields: &[(String, InstanceField)]) -> Option<[[f64; 2]; 2]> {
-    plan_line(fields, WALL_CUTBACK_LINE_FIELD)
-}
-
-/// [`WallEndJoins`] of the wall whose fields these are; `None` where it has no
-/// location curve field.
-pub fn wall_end_joins_from_fields(fields: &[(String, InstanceField)]) -> Option<WallEndJoins> {
-    let curve = plan_line(fields, WALL_CURVE_FIELD)?;
     let list = |slot: usize| -> Option<Vec<u32>> {
         let field: &str = WALL_END_JOINS_FIELDS.get(slot).copied()?;
         fields.iter().find_map(|(name, value)| match value {
@@ -150,7 +138,7 @@ pub fn wall_end_joins_from_fields(fields: &[(String, InstanceField)]) -> Option<
         })
     };
     Some(WallEndJoins {
-        curve,
+        curve: [[*x0, *y0], [*x1, *y1]],
         lists: [list(0), list(1)],
     })
 }

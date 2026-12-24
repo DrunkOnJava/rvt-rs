@@ -422,21 +422,17 @@ pub enum IfcEntity {
     WallAxes { lines: Vec<WallLine> },
 }
 
-/// A straight wall's location line and what's known of where Revit ends it, in plan, model feet.
+/// A straight wall's location line, in plan, and from where to where along it the wall goes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct WallLine {
     /// The wall, an index into `IfcModel::entities`.
     pub element: usize,
-    /// The line's two ends as drawn.
+    /// The line's two ends as drawn, model feet.
     pub line_feet: [[f64; 2]; 2],
-    /// Its two ends once it's cut back at the walls it joins, where the record and the joins
-    /// give the same ones (RE-252).
-    pub cut_back_feet: Option<[[f64; 2]; 2]>,
-    /// Whether the wall has several layers, some of which may go on past its line.
-    pub layered: bool,
-    /// How far along the line the shape goes that Revit saved for the wall.
-    pub saved_feet: Option<[[f64; 2]; 2]>,
+    /// From where to where along the line the shape goes that Revit saved for the wall, feet from
+    /// its start. `None` where there's no such shape, or it isn't read whole.
+    pub reach_feet: Option<[f64; 2]>,
 }
 
 /// One line of an [`IfcEntity::Grid`], written as an `IfcGridAxis`.

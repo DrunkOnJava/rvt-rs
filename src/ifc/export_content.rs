@@ -1820,11 +1820,7 @@ pub fn append_typed_production_elements(
                     lists: joins.lists,
                 });
             }
-            wall_lines.extend(super::wall_axes::line(
-                entity_index,
-                &decoded.fields,
-                layered_wall(&decoded),
-            ));
+            wall_lines.extend(super::wall_axes::line(entity_index, &decoded.fields));
         }
         if policy.include_geometry && decoded.class == "Wall" {
             if let Some((low, high)) =
