@@ -18,7 +18,7 @@ RE-364 had measured this against Revit 2018's own export of Vitoria, where the w
 
 **Its cuts.** The shape saved for it gives them, as on Revit 2023 and later (RE-584 to RE-588). On Revit 2015 to 2022 that's new. A wall's saved shape is taken as whole there on the same terms as on later releases: a nested detail filter or an instance resolved for a view leaves nothing of the wall out.
 
-**Its length.** RE-252 gives a wall a `Length` where its joins say that both of the values Revit may write are the same. On these releases the saved shape has to be that long, too. Without that, a full Measure had 20 of Vitoria's held-out walls with a `Length`, and one of them wasn't as long as Revit's `Axis`.
+**Its length.** RE-252 gives a wall a `Length` where its joins say that both of the values Revit may write are the same. On these releases the saved shape has to be that long, too. Without that, a full Measure had 20 of Vitoria's held-out walls with a `Length`, and one of them wasn't as long as Revit's `Axis`. The condition also leaves out one right `Length`, that of wall 537930 in the other Vitoria file.
 
 These hold for walls of every release:
 
@@ -54,7 +54,7 @@ No wall that was right is lost in any of them. Some that weren't are further off
 
 It's about as good as on the newer save of the same project: `rac_advanced` has 105 right walls from Revit 2026 as well, `rac_basic` 37 from Revit 2024, and `rme_basic` all 133.
 
-The full Measure (run [51524969725](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51524969725)) has the files of Revit 2024 and later. The rules for walls of every release, and nothing else here, reach them. On the BIM4LCA files they give Revit's body to walls that didn't have it, and take it from none:
+The full Measure (run [51540740234](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51540740234)) has the files of Revit 2024 and later. The rules for walls of every release, and nothing else here, reach them. On the BIM4LCA files they give Revit's body to walls that didn't have it, and take it from none:
 
 | BIM4LCA file, Revit 2024 | walls | right before | right now |
 |---|---:|---:|---:|
@@ -99,7 +99,7 @@ The second is another file of Vitoria's building. The volume of Frigento's walls
 
 ```bash
 cargo test --profile ci --test integration older_walls
-gh workflow run measure.yml --ref main -f ref=c2f167a83a5efd708bcdbd0df099f92e8cc33534 \
-  -f base=45bc6634091f3aaa2491b45d63011299b0ed752a -f nordic=true -f r2025=true -f samples=true \
+gh workflow run measure.yml --ref main -f ref=53ae45c088e385d7b0b4df8994bc6bad5e313e8a \
+  -f base=1979acdf0cf3e6a80e722a99c11031009afda00f -f nordic=true -f r2025=true -f samples=true \
   -f holdout=true -f racadv=true -f bimcollab=true
 ```
