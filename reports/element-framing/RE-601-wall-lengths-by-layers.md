@@ -16,20 +16,19 @@ Revit's export writes a wall's `Qto_WallBaseQuantities.Length` as the length of 
 
 Autodesk's open-source exporter (revit-ifc, `WallExporter`, CLEANROOM.md source 5) takes the length of the cut-back line when it tries to draw the wall as an extrusion, whether that works or not. If it doesn't try, `CreateWallBaseQuantities` takes the location line's. It doesn't try if it writes the wall layer by layer, as it does in the Reference View with a wall of two or more.
 
-Where it tries, it writes a `GrossFootprintArea` too, so an export says which walls those are:
+The wall's `GrossFootprintArea` is worked out a little later in the same attempt. In the files the two go together, so an export says which walls it was tried on:
 
 | Reference View exports by Revit 2024 | walls | with a `GrossFootprintArea`: `Length` is the cut-back line's | without: `Length` is the location line's |
 |---|---:|---:|---:|
 | BIM4LCA office | 607 | 279 of 279 | 328 of 328 |
 | BIM4LCA housing | 369 | 204 of 204 | 165 of 165 |
 | `rac_basic` | 47 | 15 of 15 | 32 of 32 |
-
-On Vitoria it's the cut-back line's on all 15 with a footprint. rvt-rs reads the location line of 33 others, and there it's that line's.
+| Vitoria | 247 | 15 of 15 | 232 of 232 |
 
 Which walls have a footprint follows from two things in the file:
 
-- **One layer:** those that have a `Height`, 497 of the 536 walls of one layer above. The other 39 have neither.
-- **Several layers:** none, but for eight walls, one of the office's and seven of Vitoria's. Each is cleaned and also cut with the same neighbour (`CleanPairGStep` and `CutPairGStep` with one id), as 173 more are that have no footprint.
+- **One layer:** those that have a `Height`, 505 of the 544 walls of one layer above. The other 39 have neither.
+- **Several layers:** none, but for eight of 726 walls, one of the office's and seven of Vitoria's. Each is cleaned and also cut with the same neighbour (`CleanPairGStep` and `CutPairGStep` with one id), as 173 more walls of these two projects are that have no footprint.
 
 In a Coordination View no wall is written layer by layer. Revit 2019's own exports of the two test projects are of that kind, and give all twelve walls the cut-back line's length. Revit 2024's of the same files do that for the six of one layer, and give the others their location line's:
 
@@ -38,11 +37,11 @@ In a Coordination View no wall is written layer by layer. Revit 2019's own expor
 | Revit 2019, Coordination View | 12.3521 m |
 | Revit 2024, Reference View | 12.0000 m |
 
-So on a wall of one layer every export agrees, and on the others the kind of export decides.
+So on a wall of one layer that has a `Height` every export agrees, and on the others the kind of export decides.
 
 ## 3. How long the cut-back line is
 
-RE-252 worked it out from the joins, and two readings of them had to agree. There's a simpler way. On all 497 walls of one layer with a `Height`, Revit's own body is exactly as long as the cut-back line, measured along the wall. At a mitre that's to its tip. The file has this body, since Revit saves the shape of each wall.
+RE-252 worked it out from the joins, and two readings of them had to agree. There's a simpler way. On the 497 walls of one layer with a `Height` that the office, the housing and `rac_basic` have, Revit's own body is exactly as long as the cut-back line, measured along the wall. At a mitre that's to its tip. The file has this body, since Revit saves the shape of each wall.
 
 The corners of a saved shape are in single precision, too coarse for a quantity. So rvt-rs takes the length of the plan it draws the wall from, and only where the saved shape is as long and as thick within 2e-4 ft.
 

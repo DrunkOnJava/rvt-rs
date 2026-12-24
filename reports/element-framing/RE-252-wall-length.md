@@ -68,7 +68,7 @@ The maintainer's choice counts a wall's `Length` apart where its two possible va
 
 ## 8. What decides (added 2026-12-24)
 
-The number of the wall's layers does, and on a wall of several the kind of export: RE-601. Section 6's "nothing in the model says which" doesn't hold. A wall of one layer has the cut-back curve's length in every export, and rvt-rs writes it now.
+The number of the wall's layers does, and on a wall of several the kind of export: RE-601. Section 6's "nothing in the model says which" doesn't hold. A wall of one layer has the cut-back curve's length wherever Revit gives it a `Height`, and rvt-rs writes that now.
 
 ## 9. Reproduce
 
