@@ -78,7 +78,7 @@ The pipeline is STE1200's team's (Discussion #112); RE-327 reproduced its stages
 
 ## 8. On every sample, and against Revit's own export (2026-12-24)
 
-Measure ran the probe on the sample projects and families that it fetches, 67 files ([51638578098](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51638578098), commit `5ffbb8524`). It fetches Snowdon Towers too, but no probe runs on those five files there, so they were run locally.
+Measure ran the probe on 67 files, 54 sample projects and 13 families ([51638578098](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51638578098), commit `5ffbb8524`). It fetches Snowdon Towers too, but no probe runs on those five files there, so they were run locally. So were the saves of `rst_advanced` from 2024 to 2027, which it doesn't fetch and which have no ellipse.
 
 | file | built with an ellipse | with a complete mesh, matching it | with no mesh |
 |---|---:|---:|---:|
