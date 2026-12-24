@@ -46,7 +46,7 @@ In the source, versions 19.3 to 19.5.1, 20.1 to 20.3.3 and 21.1 to 21.4.2 all as
 
 rvt-rs writes the element's own set, as the later versions do, and it did before. `tools/re/psets_vs_ifc.py` counts such an element apart now, in an export by Revit 2021: the opening's set on it there, and its own in rvt-rs's. That's `pset-swapped-with-opening` in `docs/counted-apart.md`. If another version did it, the values would count as missing, as before.
 
-SWAPMEASURE
+On the full Measure ([51553561325](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51553561325), commit `2df590e98`) that's 40 elements: 19 on BIM Whale's project, 18 on Warmond, two on `rac_advanced` and one on Gdynia. With them go 40 values of Revit's and 80 of rvt-rs's, the `Reference` of the one set and the `Reference` and `IsExternal` of the other. rvt-rs's exports don't change.
 
 ## Reproduce
 
