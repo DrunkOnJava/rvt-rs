@@ -64,7 +64,7 @@ impl Course {
         let (dx, dy) = (end[0] - start[0], end[1] - start[1]);
         let length = dx.hypot(dy);
         let Some(middle) = middle else {
-            return (length.is_finite() && length > SAME_CORNER_FEET).then(|| Course::Straight {
+            return (length.is_finite() && length > SAME_CORNER_FEET).then_some(Course::Straight {
                 start,
                 along: [dx / length, dy / length],
             });
