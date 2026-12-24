@@ -19,6 +19,7 @@ use super::entities::{
 use super::mesh_volume::{all_faces_flat, bounded_open_mesh_volume, solids_volume};
 use super::saved_meshes::local_mesh;
 use crate::native_saved_mesh::Primitive;
+use crate::vector_math::{cross, dot, sub};
 use std::collections::BTreeMap;
 
 /// How far apart, feet, a side of the saved shape and one of the drawn body may lie and be the
@@ -45,8 +46,8 @@ struct Tolerance {
 pub(super) struct SavedShape {
     /// Cubic feet.
     volume: f64,
-    /// The area of its top as seen from above, square feet.
-    plan_area: f64,
+    /// What Revit gives as its `GrossArea`, square feet, where its faces tell ([`gross_area`]).
+    gross_area: Option<f64>,
     /// How thick it is, feet, where it's level and its sides are upright.
     thickness: Option<f64>,
     /// Its extent along each of the element's axes, feet.
@@ -54,6 +55,13 @@ pub(super) struct SavedShape {
     /// Whether all its faces are. A curved one is chords in the mesh, so an area or a volume
     /// that's measured on it isn't Revit's.
     flat: bool,
+}
+
+impl SavedShape {
+    /// Its `GrossArea`, where none of its faces is chords.
+    fn exact_area(&self) -> Option<f64> {
+        self.gross_area.filter(|_| self.flat)
+    }
 }
 
 /// The saved mesh `primitives` of the floor or ceiling `entity`, measured. None where the mesh
@@ -70,17 +78,17 @@ pub(super) fn saved_shape(entity: &IfcEntity, primitives: &[Primitive]) -> Optio
     let (vertices, triangles) = local_mesh(primitives, *origin, *rotation_radians);
     let volume = solids_volume(&vertices, &triangles)
         .or_else(|| bounded_open_mesh_volume(&vertices, &triangles))?;
-    let plan_area = area_from_above(&vertices, &triangles)?;
+    let gross_area = gross_area(&vertices, &triangles);
     let extent = [0, 1, 2].map(|axis: usize| span(vertices.iter().map(|v| v[axis])));
     let [bottom, top] = extent[2];
     let level = vertices
         .iter()
         .all(|v| (v[2] - bottom).abs() <= LEVEL_FEET || (v[2] - top).abs() <= LEVEL_FEET);
     let thickness = top - bottom;
-    let upright = (plan_area * thickness - volume).abs() <= UPRIGHT * volume;
+    let upright = gross_area.is_some_and(|a| (a * thickness - volume).abs() <= UPRIGHT * volume);
     Some(SavedShape {
         volume,
-        plan_area,
+        gross_area,
         thickness: (level && upright).then_some(thickness),
         extent,
         flat: all_faces_flat(primitives),
@@ -125,25 +133,88 @@ const LEVEL_FEET: f64 = 1e-4;
 /// have upright sides.
 const UPRIGHT: f64 = 1e-5;
 
-/// The area, square feet, of those of `triangles` that look up, as seen from above.
-fn area_from_above(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<f64> {
-    let mut twice = 0.0;
-    for BrepTriangle(a, b, c) in triangles {
-        let at = |index: &u32| vertices.get(*index as usize);
-        let (a, b, c) = (at(a)?, at(b)?, at(c)?);
-        let up = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-        twice += up.max(0.0);
+/// The `GrossArea`, square feet, that Revit gives a floor of these faces (RE-609 §3).
+///
+/// Where its top and its bottom are one plane each and parallel, Revit writes the floor as one
+/// extrusion, and this is the area of its profile: the top's as seen from above, sloping or not.
+/// Where the bottom is level and the top isn't, as on a deck with tapered insulation, there's no
+/// such extrusion, and it's the area of the top along its slopes. None for any other body, as no
+/// export here shows what Revit gives one with a leaning side, a step or a second solid under it.
+fn gross_area(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<f64> {
+    /// The faces of a top or a bottom.
+    #[derive(Default)]
+    struct Side {
+        from_above: f64,
+        along: f64,
+        /// Twice the area of the largest triangle, a corner of it and the way it looks.
+        largest: Option<(f64, [f64; 3], [f64; 3])>,
+        corners: Vec<[f64; 3]>,
     }
-    Some(twice / 2.0)
+    impl Side {
+        fn is_one_plane(&self) -> bool {
+            self.largest.is_some_and(|(_, on, looks)| {
+                let off = |corner: &[f64; 3]| dot(looks, sub(*corner, on)).abs();
+                self.corners
+                    .iter()
+                    .all(|corner| off(corner) <= ONE_PLANE_FEET)
+            })
+        }
+    }
+    let (mut top, mut bottom, mut leaning) = (Side::default(), Side::default(), 0.0);
+    for BrepTriangle(a, b, c) in triangles {
+        let at = |index: &u32| vertices.get(*index as usize).copied();
+        let corners = [at(a)?, at(b)?, at(c)?];
+        let normal = cross(sub(corners[1], corners[0]), sub(corners[2], corners[0]));
+        let twice = dot(normal, normal).sqrt();
+        let looks = normal.map(|component| component / twice);
+        let side = match looks[2] {
+            z if z >= 0.5 => &mut top,
+            z if z <= -0.5 => &mut bottom,
+            _ => {
+                leaning += normal[2].abs() / 2.0;
+                continue;
+            }
+        };
+        side.from_above += normal[2] / 2.0;
+        side.along += twice / 2.0;
+        side.corners.extend(corners);
+        if side.largest.is_none_or(|(most, ..)| twice > most) {
+            side.largest = Some((twice, corners[0], looks));
+        }
+    }
+    let (_, _, up) = top.largest?;
+    let (_, _, down) = bottom.largest?;
+    if leaning > LEANING * top.from_above || !bottom.is_one_plane() {
+        return None;
+    }
+    let [low, high] = span(bottom.corners.iter().map(|corner| corner[2]));
+    let apart = sub(up, down.map(|component| -component));
+    if top.is_one_plane() && dot(apart, apart).sqrt() <= PARALLEL {
+        Some(top.from_above)
+    } else if high - low <= LEVEL_FEET {
+        Some(top.along)
+    } else {
+        None
+    }
 }
+
+/// How far, feet, the corners of one plane may lie off it.
+const ONE_PLANE_FEET: f64 = 0.01;
+
+/// How far apart the ways that two parallel planes look may be, as the length of the difference
+/// of two unit vectors.
+const PARALLEL: f64 = 1e-3;
+
+/// How much of the top's area the sides may have as seen from above and be upright.
+const LEANING: f64 = 1e-6;
 
 /// Give each floor and ceiling of `found`, an index into the entities and its saved shape, the
 /// quantities of that shape where it has those of its outline. One whose body stayed the outline
 /// after all keeps them.
 ///
-/// Revit's `NetVolume` is the shape's volume and its `GrossArea` the area of its top as seen from
-/// above, sloping or level. A level one's `Depth` is its thickness and its `GrossVolume` the two
-/// multiplied. A sloping one has neither from its outline here.
+/// Revit's `NetVolume` is the shape's volume, and [`gross_area`] says what its `GrossArea` is. A
+/// level one's `Depth` is its thickness and its `GrossVolume` the two multiplied. A sloping one
+/// has neither from its outline here.
 pub(super) fn take_quantities(model: &mut IfcModel, found: &BTreeMap<usize, SavedShape>) {
     let mut found: BTreeMap<usize, &SavedShape> =
         found.iter().map(|(&index, shape)| (index, shape)).collect();
@@ -177,9 +248,7 @@ pub(super) fn take_quantities(model: &mut IfcModel, found: &BTreeMap<usize, Save
                 .flat
                 .then_some(PropertyValue::VolumeCubicFeet(shape.volume));
             let value = match property.name.as_str() {
-                "GrossArea" => shape
-                    .flat
-                    .then_some(PropertyValue::AreaSquareFeet(shape.plan_area)),
+                "GrossArea" => shape.exact_area().map(PropertyValue::AreaSquareFeet),
                 "NetVolume" => volume,
                 "Depth" => shape.thickness.map(PropertyValue::PositiveLengthFeet),
                 "GrossVolume" => volume.filter(|_| shape.thickness.is_some()),
@@ -196,14 +265,13 @@ pub(super) fn take_quantities(model: &mut IfcModel, found: &BTreeMap<usize, Save
 /// one layer then. They're floors whose sketch isn't read, which have neither yet.
 pub(super) fn add_areas(model: &mut IfcModel, found: &[(usize, SavedShape)]) {
     const SET: &str = "Qto_SlabBaseQuantities";
-    let mut found: BTreeMap<usize, &SavedShape> = found
+    let mut found: BTreeMap<usize, (f64, &SavedShape)> = found
         .iter()
-        .filter(|(_, shape)| shape.flat)
-        .map(|(index, shape)| (*index, shape))
+        .filter_map(|(index, shape)| Some((*index, (shape.exact_area()?, shape))))
         .collect();
-    let area = |shape: &SavedShape| Property {
+    let area = |area: f64| Property {
         name: "GrossArea".into(),
-        value: PropertyValue::AreaSquareFeet(shape.plan_area),
+        value: PropertyValue::AreaSquareFeet(area),
     };
     for entity in &mut model.entities {
         let IfcEntity::ElementPropertySet { element, set } = entity else {
@@ -212,10 +280,10 @@ pub(super) fn add_areas(model: &mut IfcModel, found: &[(usize, SavedShape)]) {
         if set.name != SET {
             continue;
         }
-        let Some(shape) = found.remove(element) else {
+        let Some((gross, shape)) = found.remove(element) else {
             continue;
         };
-        set.properties.insert(0, area(shape));
+        set.properties.insert(0, area(gross));
         let depth = set.properties.iter().position(|p| p.name == "Depth");
         if let Some(depth) = depth.filter(|_| shape.thickness.is_some()) {
             set.properties.insert(
@@ -229,11 +297,11 @@ pub(super) fn add_areas(model: &mut IfcModel, found: &[(usize, SavedShape)]) {
     }
     let new = found
         .into_iter()
-        .map(|(element, shape)| IfcEntity::ElementPropertySet {
+        .map(|(element, (gross, _))| IfcEntity::ElementPropertySet {
             element,
             set: PropertySet {
                 name: SET.into(),
-                properties: vec![area(shape)],
+                properties: vec![area(gross)],
             },
         });
     model.entities.extend(new);
