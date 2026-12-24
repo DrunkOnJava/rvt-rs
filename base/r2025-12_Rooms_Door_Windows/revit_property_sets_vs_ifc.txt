@@ -1,0 +1,59 @@
+| level | set | equal | other set | differ | not written | Revit's, not written by rvt-rs |
+|---|---|---:|---:|---:|---:|---:|
+| instance | Constraints | 11 | 0 | 0 | 0 | 97 |
+| instance | Construction | 9 | 0 | 0 | 0 | 2 |
+| instance | Cross-Section Definition | 0 | 0 | 0 | 0 | 5 |
+| instance | Dimensions | 6 | 0 | 18 | 0 | 47 |
+| instance | Graphics | 6 | 0 | 0 | 0 | 3 |
+| instance | Identity Data | 3 | 0 | 0 | 0 | 1 |
+| instance | Materials and Finishes | 12 | 0 | 0 | 0 | 0 |
+| instance | Other | 101 | 0 | 0 | 0 | 11 |
+| instance | Phasing | 18 | 0 | 0 | 0 | 1 |
+| instance | Structural | 0 | 0 | 0 | 0 | 10 |
+| type | Analytical Properties | 0 | 0 | 0 | 0 | 20 |
+| type | Constraints | 3 | 0 | 6 | 0 | 0 |
+| type | Construction | 21 | 0 | 0 | 0 | 26 |
+| type | Dimensions | 39 | 0 | 8 | 0 | 0 |
+| type | Graphics | 3 | 0 | 0 | 0 | 6 |
+| type | Identity Data | 30 | 0 | 0 | 0 | 8 |
+| type | Materials and Finishes | 20 | 0 | 0 | 0 | 0 |
+| type | Other | 38 | 0 | 3 | 0 | 0 |
+
+written by rvt-rs: 355; equal 320, other set 0, differ 35, not written by Revit 0; Revit's not written by rvt-rs: 237
+differ where Revit's value is rvt-rs's divided by 304.8 squared: 35
+row	12540	instance	Dimensions	Width	0.5334	5.741469816272966e-06
+row	12540	instance	Dimensions	Height	0.8382	9.022309711286088e-06
+row	12541	instance	Dimensions	Opening Height	0.9144	9.84251968503937e-06
+row	12541	instance	Dimensions	Opening Width	0.6096	6.561679790026247e-06
+row	12541	type	Constraints	Default Elevation	1.2192	1.3123359580052494e-05
+row	12542	instance	Dimensions	Opening Height	0.9144	9.84251968503937e-06
+row	12542	instance	Dimensions	Opening Width	0.6096	6.561679790026247e-06
+row	12542	type	Constraints	Default Elevation	1.2192	1.3123359580052494e-05
+row	12562	instance	Dimensions	Width	0.5334	5.741469816272966e-06
+row	12562	instance	Dimensions	Height	0.8382	9.022309711286088e-06
+row	12563	instance	Dimensions	Opening Height	0.9144	9.84251968503937e-06
+row	12563	instance	Dimensions	Opening Width	0.6096	6.561679790026247e-06
+row	12563	type	Constraints	Default Elevation	1.2192	1.3123359580052494e-05
+row	12564	instance	Dimensions	Opening Height	0.9144	9.84251968503937e-06
+row	12564	instance	Dimensions	Opening Width	0.6096	6.561679790026247e-06
+row	12564	type	Constraints	Default Elevation	1.2192	1.3123359580052494e-05
+row	12575	instance	Dimensions	Width	0.5334	5.741469816272966e-06
+row	12575	instance	Dimensions	Height	0.8382	9.022309711286088e-06
+row	12576	instance	Dimensions	Opening Height	0.9144	9.84251968503937e-06
+row	12576	instance	Dimensions	Opening Width	0.6096	6.561679790026247e-06
+row	12576	type	Constraints	Default Elevation	1.2192	1.3123359580052494e-05
+row	12577	instance	Dimensions	Opening Height	0.9144	9.84251968503937e-06
+row	12577	instance	Dimensions	Opening Width	0.6096	6.561679790026247e-06
+row	12577	type	Constraints	Default Elevation	1.2192	1.3123359580052494e-05
+row	6644	type	Dimensions	Width	0.9144	9.84251968503937e-06
+row	6644	type	Dimensions	Height	2.1336	2.2965879265091865e-05
+row	12538	type	Other	Default Sill Height	0.9144	9.84251968503937e-06
+row	12538	type	Dimensions	Width	0.6096	6.561679790026247e-06
+row	12538	type	Dimensions	Height	0.9144	9.84251968503937e-06
+row	12560	type	Other	Default Sill Height	0.9144	9.84251968503937e-06
+row	12560	type	Dimensions	Width	0.6096	6.561679790026247e-06
+row	12560	type	Dimensions	Height	0.9144	9.84251968503937e-06
+row	12573	type	Other	Default Sill Height	0.9144	9.84251968503937e-06
+row	12573	type	Dimensions	Width	0.6096	6.561679790026247e-06
+row	12573	type	Dimensions	Height	0.9144	9.84251968503937e-06
+exit 0

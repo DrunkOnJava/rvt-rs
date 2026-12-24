@@ -1,0 +1,5 @@
+IfcMaterial: rvt-rs 54, Revit 6
+Revit's styled materials: 6; same colour and transparency: 6
+different: []
+unstyled or absent in rvt-rs: []
+exit 0

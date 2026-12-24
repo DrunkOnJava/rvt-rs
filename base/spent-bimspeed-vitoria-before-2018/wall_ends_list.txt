@@ -1,0 +1,246 @@
+straight and angled walls in both: 247; both ends within 0.001 ft: 59
+BodySource | start (Revit's joins there) | end (Revit's joins there) | walls; short/long = rvt-rs's wall shorter/longer there
+     29  partition_wall_centreline_layer_joins | start long [ATEND] | end long [ATPATH]
+     21  partition_wall_centreline_layer_joins | start long [ATPATH] | end ok [ATSTART]
+     17  partition_wall_centreline_layer_joins | start long [ATPATH] | end long [ATPATH]
+     15  partition_wall_centreline_layer_joins | start long [ATEND] | end ok [ATSTART]
+     13  partition_wall_centreline_layer_joins | start long [ATEND] | end long [ATSTART]
+     12  partition_wall_centreline_layer_joins | start ok [ATEND+ATSTART] | end ok [ATSTART]
+     12  saved_graphics_mesh | start ok [ATEND] | end ok [ATSTART]
+      9  partition_wall_centreline_layer_joins | start ok [ATEND] | end ok [ATSTART]
+      8  partition_wall_centreline_layer_joins | start ok [ATEND+ATSTART] | end long [ATPATH]
+      8  partition_wall_centreline_layer_joins | start ok [ATSTART+ATSTART] | end long [ATPATH]
+      8  partition_wall_centreline_layer_joins | start long [ATEND] | end ok [ATPATH]
+      7  partition_wall_centreline_layer_joins | start long [ATEND] | end ok [ATEND]
+      6  partition_wall_centreline_layer_joins | start ok [ATPATH] | end ok [ATSTART]
+      6  partition_wall_centreline_layer_joins | start ok [ATEND] | end long [ATPATH]
+      5  partition_wall_centreline_layer_joins | start long [ATSTART] | end ok [ATEND]
+      5  partition_wall_centreline_layer_joins | start ok [ATEND] | end short [ATSTART]
+      5  partition_wall_centreline_layer_joins | start long [ATPATH] | end short [ATSTART]
+      4  partition_wall_centreline_layer_joins | start ok [ATSTART] | end ok [ATSTART+ATSTART]
+      4  partition_wall_centreline_layer_joins | start long [ATSTART+ATSTART] | end long [ATSTART+ATSTART]
+      4  partition_wall_centreline_layer_joins | start long [ATEND+ATSTART] | end ok [ATSTART]
+      4  partition_wall_centreline_layer_joins | start long [ATEND] | end long [ATSTART+ATSTART]
+      4  partition_wall_centreline_layer_joins | start ok [ATPATH] | end short [ATSTART]
+      3  saved_graphics_mesh | start ok [ATPATH] | end ok [ATPATH]
+      3  partition_wall_centreline_layer_joins | start short [ATEND] | end ok [ATSTART]
+      3  saved_graphics_mesh | start long [ATPATH] | end ok [ATSTART]
+      2  partition_wall_centreline_layer_joins | start ok [ATEND] | end long [ATSTART]
+      2  partition_wall_centreline_layer_joins | start long [ATEND+ATSTART] | end ok [ATEND+ATSTART]
+      2  partition_wall_centreline_layer_joins | start long [ATEND] | end short [ATSTART]
+      1  saved_graphics_mesh | start ok [ATEND+ATEND] | end ok [ATSTART]
+      1  saved_graphics_mesh | start ok [ATEND] | end ok [ATEND]
+      1  saved_graphics_mesh | start ok [ATPATH] | end ok [ATSTART]
+      1  partition_wall_centreline_layer_joins | start long [ATEND] | end ok [ATSTART+ATSTART]
+      1  saved_graphics_mesh | start ok [ATPATH] | end ok [ATEND]
+      1  saved_graphics_mesh | start ok [free] | end ok [free]
+      1  partition_wall_centreline | start long [ATEND] | end ok [ATPATH]
+      1  partition_wall_centreline_layer_joins | start ok [ATPATH] | end long [ATSTART]
+      1  partition_wall_centreline_layer_joins | start ok [ATPATH] | end long [ATPATH]
+      1  saved_graphics_mesh | start long [ATPATH] | end ok [ATEND]
+      1  saved_graphics_mesh | start ok [ATEND] | end long [ATPATH]
+      1  partition_wall_centreline_layer_joins | start ok [ATPATH] | end ok [ATPATH]
+      1  partition_wall_centreline_layer_joins | start ok [ATPATH] | end long [ATEND]
+      1  partition_wall_centreline_layer_joins | start ok [ATSTART] | end long [ATSTART]
+      1  partition_wall_centreline_layer_joins | start ok [ATSTART] | end ok [ATEND]
+      1  partition_wall_centreline_layer_joins | start long [ATSTART] | end long [ATSTART]
+      1  partition_wall_centreline_layer_joins | start ok [ATSTART] | end ok [free]
+      1  partition_wall_centreline_layer_joins | start ok [ATEND] | end long [ATEND]
+      1  partition_wall_centreline_layer_joins | start long [ATSTART] | end ok [ATSTART]
+      1  partition_wall_centreline | start ok [free] | end ok [ATEND+ATSTART]
+      1  partition_wall_centreline_layer_joins | start ok [ATEND] | end short [ATEND+ATSTART]
+      1  partition_element_record_join_trimmed | start ok [ATEND+ATEND] | end ok [ATPATH]
+      1  partition_wall_centreline_layer_joins | start short [ATEND] | end short [ATSTART]
+      1  partition_element_record_join_trimmed | start ok [free] | end ok [free]
+      1  saved_graphics_mesh | start ok [ATEND] | end ok [ATPATH]
+      1  saved_graphics_mesh | start ok [free] | end ok [ATPATH]
+the 188 walls with an end off by more than 0.001 ft, largest first (tag, BodySource, type, start and end shortfall ft, Revit's joins at start, at end, walls meeting its path):
+  554959 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.9716 end +0.0000 start[('554952', 'ATSTART')] end[('554951', 'ATEND')] path 2
+  554853 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.9716 end +0.0000 start[('554846', 'ATSTART')] end[('554845', 'ATEND')] path 2
+  554747 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.9716 end +0.0000 start[('554740', 'ATSTART')] end[('554739', 'ATEND')] path 2
+  538456 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.9678 end +0.0000 start[('538449', 'ATSTART')] end[('538448', 'ATEND')] path 2
+  554748 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.9368 end -0.0000 start[('554742', 'ATEND')] end[('554749', 'ATSTART')] path 2
+  554960 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.9368 end -0.3959 start[('554954', 'ATEND')] end[('554961', 'ATSTART')] path 2
+  554854 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.9368 end -0.3959 start[('554848', 'ATEND')] end[('554855', 'ATSTART')] path 2
+  554969 partition_wall_centreline_layer_joins 'Muro básico:LKS_T2 23cm' start -0.7054 end -0.9022 start[('554968', 'ATEND')] end[('554966', 'ATSTART'), ('554972', 'ATSTART')] path 0
+  554863 partition_wall_centreline_layer_joins 'Muro básico:LKS_T2 23cm' start -0.7054 end -0.9022 start[('554862', 'ATEND')] end[('554860', 'ATSTART'), ('554866', 'ATSTART')] path 0
+  554757 partition_wall_centreline_layer_joins 'Muro básico:LKS_T2 23cm' start -0.7054 end -0.9022 start[('554756', 'ATEND')] end[('554754', 'ATSTART'), ('554760', 'ATSTART')] path 0
+  540054 partition_wall_centreline_layer_joins 'Muro básico:LKS_T2 23cm' start -0.7054 end -0.9022 start[('539996', 'ATEND')] end[('539826', 'ATSTART'), ('540709', 'ATSTART')] path 0
+  554967 partition_wall_centreline_layer_joins 'Muro básico:LKS_T2 23cm' start -0.9022 end -0.0000 start[('554952', 'ATEND'), ('554970', 'ATSTART')] end[('554968', 'ATSTART')] path 0
+  554861 partition_wall_centreline_layer_joins 'Muro básico:LKS_T2 23cm' start -0.9022 end -0.0000 start[('554846', 'ATEND'), ('554864', 'ATSTART')] end[('554862', 'ATSTART')] path 0
+  554755 partition_wall_centreline_layer_joins 'Muro básico:LKS_T2 23cm' start -0.9022 end -0.0000 start[('554740', 'ATEND'), ('554758', 'ATSTART')] end[('554756', 'ATSTART')] path 0
+  539924 partition_wall_centreline_layer_joins 'Muro básico:LKS_T2 23cm' start -0.9022 end -0.0000 start[('538449', 'ATEND'), ('540326', 'ATSTART')] end[('539996', 'ATSTART')] path 0
+  683338 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start +0.0000 end +0.8602 start[('530077', 'ATEND')] end[('653631', 'ATEND'), ('683339', 'ATSTART')] path 0
+  554953 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.8038 end +0.0000 start[('554966', 'ATEND')] end[('554954', 'ATSTART')] path 1
+  554847 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.8038 end +0.0000 start[('554860', 'ATEND')] end[('554848', 'ATSTART')] path 1
+  554741 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.8038 end +0.0000 start[('554754', 'ATEND')] end[('554742', 'ATSTART')] path 1
+  538450 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.8038 end +0.0000 start[('539826', 'ATEND')] end[('538451', 'ATSTART')] path 1
+  554958 saved_graphics_mesh 'Muro básico:LKS_T3 23cm' start -0.7546 end +0.0000 start[('554851', 'ATPATH')] end[('1144262', 'ATSTART')] path 2
+  554746 saved_graphics_mesh 'Muro básico:LKS_T3 23cm' start -0.7546 end +0.0000 start[('538454', 'ATPATH')] end[('1143477', 'ATSTART')] path 2
+  554851 saved_graphics_mesh 'Muro básico:LKS_T3 23cm' start -0.7546 end +0.0000 start[('1801807', 'ATPATH')] end[('554745', 'ATEND')] path 4
+  554978 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0000 end -0.7316 start[('554979', 'ATPATH')] end[('554961', 'ATEND')] path 3
+  538455 partition_wall_centreline_layer_joins 'Muro básico:LKS_T3 23cm' start -0.7054 end +0.0000 start[('538454', 'ATEND')] end[('1142592', 'ATSTART')] path 3
+  1142786 partition_wall_centreline_layer_joins 'Muro básico:LKS_T3 23cm' start +0.0000 end -0.7054 start[('541621', 'ATEND')] end[('538454', 'ATSTART')] path 2
+  554885 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.7054 end -0.0492 start[('554852', 'ATEND')] end[('554882', 'ATPATH')] path 1
+  554745 partition_wall_centreline_layer_joins 'Muro básico:LKS_T3 23cm' start -0.7054 end +0.0000 start[('1801807', 'ATEND')] end[('554851', 'ATEND')] path 2
+  531235 partition_wall_centreline_layer_joins 'Muro básico:LKS_T3 23cm' start -0.7054 end +0.0000 start[('530849', 'ATEND')] end[('531709', 'ATSTART'), ('683336', 'ATSTART')] path 1
+  554752 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.7054 end -0.7054 start[('554744', 'ATSTART'), ('554762', 'ATSTART')] end[('554743', 'ATSTART'), ('554763', 'ATSTART')] path 1
+  539397 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.7054 end -0.7054 start[('538453', 'ATSTART'), ('540979', 'ATSTART')] end[('538452', 'ATSTART'), ('541213', 'ATSTART')] path 1
+  554858 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.7054 end -0.7054 start[('554850', 'ATSTART'), ('554868', 'ATSTART')] end[('554849', 'ATSTART'), ('554869', 'ATSTART')] path 1
+  554964 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.7054 end -0.7054 start[('554956', 'ATSTART'), ('554974', 'ATSTART')] end[('554955', 'ATSTART'), ('554975', 'ATSTART')] path 1
+  541621 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0000 end -0.7054 start[('541798', 'ATPATH')] end[('1142786', 'ATSTART')] path 4
+  531709 partition_wall_centreline_layer_joins 'Muro básico:LKS_T3 23cm' start -0.7054 end -0.0000 start[('531235', 'ATEND'), ('683336', 'ATSTART')] end[('529332', 'ATSTART'), ('683336', 'ATEND')] path 0
+  539996 partition_wall_centreline_layer_joins 'Muro básico:LKS_T2 23cm' start -0.7054 end +0.0000 start[('539924', 'ATEND')] end[('540054', 'ATSTART')] path 1
+  554968 partition_wall_centreline_layer_joins 'Muro básico:LKS_T2 23cm' start -0.7054 end +0.0000 start[('554967', 'ATEND')] end[('554969', 'ATSTART')] path 1
+  554862 partition_wall_centreline_layer_joins 'Muro básico:LKS_T2 23cm' start -0.7054 end +0.0000 start[('554861', 'ATEND')] end[('554863', 'ATSTART')] path 1
+  554756 partition_wall_centreline_layer_joins 'Muro básico:LKS_T2 23cm' start -0.7054 end +0.0000 start[('554755', 'ATEND')] end[('554757', 'ATSTART')] path 1
+  538447 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start +0.5866 end -0.0000 start[('1142592', 'ATEND')] end[('538448', 'ATSTART')] path 1
+  554845 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.5608 end +0.0000 start[('554844', 'ATEND')] end[('554853', 'ATEND')] path 1
+  538448 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.5347 end -0.0000 start[('538447', 'ATEND')] end[('538456', 'ATEND')] path 1
+  554951 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.5347 end +0.0000 start[('554950', 'ATEND')] end[('554959', 'ATEND')] path 1
+  554739 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.5347 end +0.0000 start[('554738', 'ATEND')] end[('554747', 'ATEND')] path 1
+  574741 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.5347 end +0.0000 start[('574740', 'ATEND')] end[('574749', 'ATEND')] path 0
+  574751 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.5346 end -0.4921 start[('574750', 'ATEND')] end[('574753', 'ATSTART')] path 1
+  574754 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.4921 end +0.0000 start[('574746', 'ATSTART')] end[('574745', 'ATSTART')] path 0
+  574742 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.0000 end -0.4692 start[('574749', 'ATSTART')] end[('574743', 'ATSTART')] path 0
+  538734 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.4692 end -0.0000 start[('538451', 'ATEND')] end[('538871', 'ATSTART')] path 2
+  574753 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.0000 end -0.4692 start[('574751', 'ATEND')] end[('574746', 'ATEND')] path 0
+  530077 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.0000 end -0.4692 start[('529868', 'ATEND')] end[('683338', 'ATSTART')] path 0
+  574750 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.4692 end -0.0000 start[('574744', 'ATEND')] end[('574751', 'ATSTART')] path 0
+  574749 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.4692 end +0.0000 start[('574742', 'ATSTART')] end[('574741', 'ATEND')] path 0
+  574748 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.4429 end -0.2657 start[('574752', 'ATSTART')] end[('574740', 'ATSTART')] path 1
+  538871 partition_wall_centreline 'Muro básico:LKS_T4 23.8cm' start -0.4182 end -0.0000 start[('538734', 'ATEND')] end[('541621', 'ATPATH')] path 1
+  554961 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4 23.8cm' start -0.4173 end -0.0000 start[('554960', 'ATEND')] end[('554978', 'ATEND')] path 1
+  683336 partition_wall_centreline_layer_joins 'Muro básico:LKS_T3 23cm' start -0.3773 end +0.0000 start[('531235', 'ATEND'), ('531709', 'ATSTART')] end[('529332', 'ATSTART'), ('531709', 'ATEND')] path 0
+  554844 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.3033 end -0.0000 start[('1144110', 'ATEND')] end[('554845', 'ATSTART')] path 1
+  554950 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.3033 end -0.0000 start[('1144262', 'ATEND')] end[('554951', 'ATSTART')] path 1
+  554738 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.3033 end -0.0000 start[('1143477', 'ATEND')] end[('554739', 'ATSTART')] path 1
+  706347 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2790 end +0.0023 start[('706284', 'ATEND')] end[('706416', 'ATSTART')] path 0
+  706912 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2714 end -0.2790 start[('706847', 'ATEND')] end[('706947', 'ATSTART')] path 0
+  706031 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.2760 start[('705933', 'ATEND')] end[('706109', 'ATSTART')] path 0
+  706787 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2778 end -0.2789 start[('706704', 'ATEND')] end[('706542', 'ATSTART')] path 0
+  554977 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554976', 'ATEND')] end[('554978', 'ATPATH')] path 1
+  554871 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554870', 'ATEND')] end[('554872', 'ATPATH')] path 1
+  554765 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554764', 'ATEND')] end[('554766', 'ATPATH')] path 1
+  706632 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.2789 start[('706542', 'ATEND')] end[('706704', 'ATSTART')] path 0
+  543044 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('542964', 'ATEND')] end[('538452', 'ATPATH')] path 0
+  554883 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554882', 'ATEND')] end[('554849', 'ATPATH')] path 0
+  554777 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554776', 'ATEND')] end[('554743', 'ATPATH')] path 0
+  554989 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554988', 'ATEND')] end[('554955', 'ATPATH')] path 0
+  554973 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.1148 start[('554972', 'ATEND')] end[('554953', 'ATPATH')] path 0
+  554867 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.1148 start[('554866', 'ATEND')] end[('554847', 'ATPATH')] path 0
+  554761 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.1148 start[('554760', 'ATEND')] end[('554741', 'ATPATH')] path 0
+  540811 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('540709', 'ATEND')] end[('538450', 'ATPATH')] path 0
+  554987 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554986', 'ATEND')] end[('554959', 'ATPATH')] path 2
+  554881 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554880', 'ATEND')] end[('554853', 'ATPATH')] path 2
+  554775 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554774', 'ATEND')] end[('554747', 'ATPATH')] path 2
+  542806 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('542693', 'ATEND')] end[('538456', 'ATPATH')] path 2
+  541540 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('541355', 'ATEND')] end[('541621', 'ATPATH')] path 1
+  554996 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.2789 start[('554995', 'ATEND')] end[('554997', 'ATSTART')] path 0
+  554890 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.2789 start[('554889', 'ATEND')] end[('554891', 'ATSTART')] path 0
+  554784 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.2789 start[('554783', 'ATEND')] end[('554785', 'ATSTART')] path 0
+  544106 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.2789 start[('544038', 'ATEND')] end[('544159', 'ATSTART')] path 0
+  542549 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('542493', 'ATEND')] end[('542806', 'ATPATH')] path 0
+  554971 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554970', 'ATEND')] end[('554959', 'ATPATH')] path 0
+  554865 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554864', 'ATEND')] end[('554853', 'ATPATH')] path 0
+  554759 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554758', 'ATEND')] end[('554747', 'ATPATH')] path 0
+  540412 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('540326', 'ATEND')] end[('538456', 'ATPATH')] path 0
+  554985 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554984', 'ATEND')] end[('554987', 'ATPATH')] path 0
+  554879 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554878', 'ATEND')] end[('554881', 'ATPATH')] path 0
+  554773 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2789 end -0.0492 start[('554772', 'ATEND')] end[('554775', 'ATPATH')] path 0
+  706468 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2746 end -0.2779 start[('706416', 'ATEND')] end[('706284', 'ATSTART')] path 0
+  705842 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2777 end -0.2767 start[('706109', 'ATEND')] end[('705933', 'ATSTART')] path 0
+  706416 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.2765 end +0.0043 start[('706347', 'ATEND')] end[('706468', 'ATSTART')] path 0
+  554981 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.1654 end -0.0755 start[('554980', 'ATEND')] end[('554954', 'ATPATH')] path 0
+  554875 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.1654 end -0.0755 start[('554874', 'ATEND')] end[('554848', 'ATPATH')] path 0
+  554769 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.1654 end -0.0755 start[('554768', 'ATEND')] end[('554742', 'ATPATH')] path 0
+  542062 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.1654 end -0.0755 start[('541901', 'ATEND')] end[('538451', 'ATPATH')] path 0
+  554983 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.1653 end +0.0000 start[('554982', 'ATEND')] end[('554960', 'ATPATH')] path 0
+  554877 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.1653 end +0.0000 start[('554876', 'ATEND')] end[('554854', 'ATPATH')] path 0
+  554771 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.1653 end +0.0000 start[('554770', 'ATEND')] end[('554748', 'ATPATH')] path 0
+  543552 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.1653 end -0.0000 start[('543494', 'ATEND')] end[('538447', 'ATPATH')] path 0
+  554993 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.1653 end +0.0000 start[('554992', 'ATEND')] end[('554950', 'ATPATH')] path 0
+  554887 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.1653 end +0.0000 start[('554886', 'ATEND')] end[('554844', 'ATPATH')] path 0
+  554781 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.1653 end +0.0000 start[('554780', 'ATEND')] end[('554738', 'ATPATH')] path 0
+  542260 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.1653 end -0.0000 start[('542200', 'ATEND')] end[('538734', 'ATPATH')] path 0
+  1144110 saved_graphics_mesh 'Muro básico:LKS_T4 23.8cm' start -0.1640 end +0.0000 start[('554885', 'ATPATH')] end[('554844', 'ATSTART')] path 1
+  554855 saved_graphics_mesh 'Muro básico:LKS_T4 23.8cm' start -0.0000 end -0.1640 start[('554854', 'ATEND')] end[('554872', 'ATPATH')] path 1
+  554876 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end +0.0830 start[('554855', 'ATPATH')] end[('554877', 'ATSTART')] path 0
+  554770 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end +0.0830 start[('554749', 'ATPATH')] end[('554771', 'ATSTART')] path 0
+  542200 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0755 end +0.0830 start[('538871', 'ATPATH')] end[('542260', 'ATSTART')] path 0
+  554982 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0755 end +0.0830 start[('554961', 'ATPATH')] end[('554983', 'ATSTART')] path 0
+  554992 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end +0.0830 start[('554951', 'ATPATH')] end[('554993', 'ATSTART')] path 0
+  554886 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end +0.0830 start[('554845', 'ATPATH')] end[('554887', 'ATSTART')] path 0
+  554780 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end +0.0830 start[('554739', 'ATPATH')] end[('554781', 'ATSTART')] path 0
+  543494 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end +0.0830 start[('538448', 'ATPATH')] end[('543552', 'ATSTART')] path 0
+  554980 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0000 end +0.0830 start[('554979', 'ATEND')] end[('554981', 'ATSTART')] path 0
+  554874 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0000 end +0.0830 start[('554873', 'ATEND')] end[('554875', 'ATSTART')] path 0
+  554768 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0000 end +0.0830 start[('554767', 'ATEND')] end[('554769', 'ATSTART')] path 0
+  541901 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end +0.0830 start[('541798', 'ATEND')] end[('542062', 'ATSTART')] path 0
+  554984 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0755 end -0.0000 start[('1144262', 'ATPATH')] end[('554985', 'ATSTART')] path 1
+  542493 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0755 end -0.0000 start[('1142592', 'ATPATH')] end[('542549', 'ATSTART')] path 1
+  706947 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end -0.0755 start[('706912', 'ATEND')] end[('574745', 'ATPATH')] path 0
+  706847 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0755 end +0.0075 start[('574745', 'ATPATH')] end[('706912', 'ATSTART')] path 0
+  574740 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start +0.0712 end -0.0000 start[('574748', 'ATEND')] end[('574741', 'ATSTART')] path 0
+  554762 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end -0.0492 start[('554744', 'ATSTART'), ('554752', 'ATSTART')] end[('554760', 'ATPATH')] path 0
+  554974 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end -0.0492 start[('554956', 'ATSTART'), ('554964', 'ATSTART')] end[('554972', 'ATPATH')] path 0
+  554868 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end -0.0492 start[('554850', 'ATSTART'), ('554858', 'ATSTART')] end[('554866', 'ATPATH')] path 0
+  540979 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end -0.0492 start[('538453', 'ATSTART'), ('539397', 'ATSTART')] end[('540709', 'ATPATH')] path 0
+  677724 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0492 start[('530849', 'ATPATH')] end[('529868', 'ATPATH')] path 0
+  554994 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0492 start[('554977', 'ATPATH')] end[('1144441', 'ATPATH')] path 0
+  554888 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0492 start[('554871', 'ATPATH')] end[('1801807', 'ATPATH')] path 0
+  554782 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0492 start[('554765', 'ATPATH')] end[('1143785', 'ATPATH')] path 0
+  543681 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0492 start[('541540', 'ATPATH')] end[('1142786', 'ATPATH')] path 0
+  530600 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.0492 end -0.0492 start[('529725', 'ATPATH')] end[('531235', 'ATPATH')] path 0
+  530849 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.0492 end +0.0000 start[('529725', 'ATPATH')] end[('531235', 'ATSTART')] path 1
+  554889 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end +0.0000 start[('554872', 'ATPATH')] end[('554890', 'ATSTART')] path 0
+  554783 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end +0.0000 start[('554766', 'ATPATH')] end[('554784', 'ATSTART')] path 0
+  554995 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end +0.0000 start[('554978', 'ATPATH')] end[('554996', 'ATSTART')] path 0
+  554997 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end -0.0492 start[('554996', 'ATEND')] end[('554978', 'ATPATH')] path 0
+  554891 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end -0.0492 start[('554890', 'ATEND')] end[('554872', 'ATPATH')] path 0
+  554785 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end -0.0492 start[('554784', 'ATEND')] end[('554766', 'ATPATH')] path 0
+  554869 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0000 end -0.0492 start[('554849', 'ATSTART'), ('554858', 'ATEND')] end[('554864', 'ATPATH')] path 0
+  541213 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0000 end -0.0492 start[('538452', 'ATSTART'), ('539397', 'ATEND')] end[('540326', 'ATPATH')] path 0
+  554763 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0000 end -0.0492 start[('554743', 'ATSTART'), ('554752', 'ATEND')] end[('554758', 'ATPATH')] path 0
+  554975 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0000 end -0.0492 start[('554955', 'ATSTART'), ('554964', 'ATEND')] end[('554970', 'ATPATH')] path 0
+  554991 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0492 start[('554958', 'ATPATH')] end[('554988', 'ATPATH')] path 0
+  554779 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0492 start[('554746', 'ATPATH')] end[('554776', 'ATPATH')] path 0
+  543396 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0492 start[('538455', 'ATPATH')] end[('542964', 'ATPATH')] path 0
+  554990 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0492 start[('554958', 'ATPATH')] end[('554988', 'ATPATH')] path 0
+  554884 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0492 start[('554852', 'ATPATH')] end[('554882', 'ATPATH')] path 0
+  554778 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0492 start[('554746', 'ATPATH')] end[('554776', 'ATPATH')] path 0
+  543219 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0492 start[('538455', 'ATPATH')] end[('542964', 'ATPATH')] path 0
+  554965 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9B 10cm' start -0.0492 end -0.0492 start[('554964', 'ATPATH')] end[('554968', 'ATPATH')] path 0
+  554859 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9B 10cm' start -0.0492 end -0.0492 start[('554858', 'ATPATH')] end[('554862', 'ATPATH')] path 0
+  554753 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9B 10cm' start -0.0492 end -0.0492 start[('554752', 'ATPATH')] end[('554756', 'ATPATH')] path 0
+  539693 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9B 10cm' start -0.0492 end -0.0492 start[('539397', 'ATPATH')] end[('539996', 'ATPATH')] path 0
+  544159 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end -0.0492 start[('544106', 'ATEND')] end[('541621', 'ATPATH')] path 0
+  544038 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end +0.0000 start[('541621', 'ATPATH')] end[('544106', 'ATSTART')] path 0
+  554878 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('1144110', 'ATPATH')] end[('554879', 'ATSTART')] path 1
+  554772 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('1143477', 'ATPATH')] end[('554773', 'ATSTART')] path 1
+  554976 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('554956', 'ATPATH')] end[('554977', 'ATSTART')] path 0
+  554870 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('554850', 'ATPATH')] end[('554871', 'ATSTART')] path 0
+  554764 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('554744', 'ATPATH')] end[('554765', 'ATSTART')] path 0
+  541355 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('538453', 'ATPATH')] end[('541540', 'ATSTART')] path 0
+  554766 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0000 end -0.0492 start[('554767', 'ATPATH')] end[('1143785', 'ATPATH')] path 3
+  542693 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('542493', 'ATPATH')] end[('542806', 'ATSTART')] path 0
+  542964 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('542806', 'ATPATH')] end[('543044', 'ATSTART')] path 2
+  574745 partition_wall_centreline_layer_joins 'Muro básico:LKS_T4B 15.8cm' start -0.0000 end -0.0492 start[('574754', 'ATEND')] end[('554957', 'ATPATH')] path 2
+  554956 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.0000 end -0.0492 start[('554964', 'ATSTART'), ('554974', 'ATSTART')] end[('554851', 'ATPATH')] path 1
+  554955 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.0000 end -0.0492 start[('554964', 'ATEND'), ('554975', 'ATSTART')] end[('554851', 'ATPATH')] path 1
+  554849 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.0000 end -0.0492 start[('554858', 'ATEND'), ('554869', 'ATSTART')] end[('554745', 'ATPATH')] path 1
+  554744 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.0000 end -0.0492 start[('554752', 'ATSTART'), ('554762', 'ATSTART')] end[('538454', 'ATPATH')] path 1
+  554743 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.0000 end -0.0492 start[('554752', 'ATEND'), ('554763', 'ATSTART')] end[('538454', 'ATPATH')] path 1
+  538453 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.0000 end -0.0492 start[('539397', 'ATSTART'), ('540979', 'ATSTART')] end[('538454', 'ATPATH')] path 1
+  554850 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.0000 end -0.0492 start[('554858', 'ATSTART'), ('554868', 'ATSTART')] end[('554745', 'ATPATH')] path 1
+  538452 partition_wall_centreline_layer_joins 'Muro básico:LKS_T8 23cm' start -0.0000 end -0.0492 start[('539397', 'ATEND'), ('541213', 'ATSTART')] end[('538454', 'ATPATH')] path 1
+  554986 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('554984', 'ATPATH')] end[('554987', 'ATSTART')] path 0
+  554880 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('554878', 'ATPATH')] end[('554881', 'ATSTART')] path 0
+  554774 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('554772', 'ATPATH')] end[('554775', 'ATSTART')] path 0
+  554988 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('554987', 'ATPATH')] end[('554989', 'ATSTART')] path 2
+  554882 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('554881', 'ATPATH')] end[('554883', 'ATSTART')] path 2
+  554776 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start -0.0492 end -0.0000 start[('554775', 'ATPATH')] end[('554777', 'ATSTART')] path 2
+  706109 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0029 end +0.0012 start[('706031', 'ATEND')] end[('705842', 'ATSTART')] path 0
+  705933 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0022 end +0.0000 start[('705842', 'ATEND')] end[('706031', 'ATSTART')] path 0
+  706704 partition_wall_centreline_layer_joins 'Muro básico:LKS_T9 10cm' start +0.0000 end +0.0011 start[('706632', 'ATEND')] end[('706787', 'ATSTART')] path 0
+exit 0
