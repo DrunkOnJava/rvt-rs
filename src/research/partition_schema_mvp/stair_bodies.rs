@@ -323,7 +323,8 @@ pub(super) fn push_stair_run_body(
 
 /// Take the body off each run and landing of a precast stair that ends in a notch (RE-604). Neither
 /// a run's sketch nor a landing's outline has the notch or the cut that receives it, and the shape
-/// that Revit saved for them has both, so they're drawn from that.
+/// that Revit saved for them has both, so they're drawn from that. The run keeps its length, and the
+/// landing that it's level.
 pub(super) fn leave_notched_stairs_to_their_meshes(
     rf: &mut RevitFile,
     products: &mut [DecodedElement],
@@ -366,10 +367,20 @@ pub(super) fn leave_notched_stairs_to_their_meshes(
             name == AGGREGATE_WHOLE_FIELD
                 && matches!(value, InstanceField::ElementId { id, .. } if notched.contains(&u64::from(*id)))
         });
-        if of_notched {
+        if !of_notched {
+            continue;
+        }
+        let level = element
+            .fields
+            .iter()
+            .any(|(name, _)| name == LANDING_BODY_TOP_FIELD);
+        element
+            .fields
+            .retain(|(name, _)| !BODY.contains(&name.as_str()));
+        if level {
             element
                 .fields
-                .retain(|(name, _)| !BODY.contains(&name.as_str()));
+                .push((LEVEL_LANDING_FIELD.into(), InstanceField::Bool(true)));
         }
     }
 }
