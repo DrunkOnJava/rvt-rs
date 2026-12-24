@@ -57,9 +57,11 @@ use super::opening_voids::OpeningCutter;
 use super::saved_meshes::{
     BODY_ENDS_SOURCE_PROPERTY, BUILT_WALL_PROPERTIES, SAVED_MESH_BODY_SOURCE,
 };
+use super::wall_columns::{WallPlace, stopped_ends};
 use crate::element_record_wall_joins::WALL_BODY_JOIN_TRIMMED;
 use crate::native_saved_mesh::Primitive;
 use crate::vector_math::{cross, dot, sub};
+use std::collections::HashMap;
 
 /// How far apart, feet, two points may lie and be one: the bar the scorers hold
 /// a body to.
@@ -270,6 +272,17 @@ impl WallBox {
         } else {
             (0.0 - left, along)
         }
+    }
+
+    /// Which of the ends of `entity`, whose box this is, stop at another wall: the lower one
+    /// along it and the higher.
+    pub(super) fn stopped_ends(
+        &self,
+        entity: &IfcEntity,
+        places: &HashMap<u32, WallPlace>,
+    ) -> [bool; 2] {
+        let ends = [-self.half_length, self.half_length];
+        stopped_ends(entity, places, self.along_x, ends)
     }
 
     /// A plan point of the element's axes, along the wall and to its left.

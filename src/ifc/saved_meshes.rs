@@ -1155,6 +1155,8 @@ fn attach_impl(
     let mut wall_layers: Vec<(usize, SolidShape)> = Vec::new();
     // RE-522: the walls that give way to a column, which are cut there once this is done.
     let wall_columns = rf.wall_columns().unwrap_or_default();
+    // RE-593: where each wall stands, to see which of a wall's ends stop at another one.
+    let wall_places = super::wall_columns::wall_places(model);
     // RE-584: every opening written in a wall, to see that its mesh has them already.
     let openings = OpeningCutter::new(model);
     // The height of the box of each wall drawn from its mesh, which its
@@ -1329,6 +1331,7 @@ fn attach_impl(
                             index,
                             primitives,
                             &openings,
+                            &wall_places,
                             through_left_out,
                         );
                         wall_layers.extend(solid.map(|solid| (index, solid)));

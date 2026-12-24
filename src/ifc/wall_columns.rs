@@ -279,14 +279,14 @@ fn layers_joined(entity: &IfcEntity) -> bool {
 
 /// Where a wall stands in plan: its line's middle, the direction it runs and half its
 /// thickness.
-struct WallPlace {
+pub(super) struct WallPlace {
     at: Point2,
     along: Point2,
     half: f64,
 }
 
 /// Where each wall of the model stands, by ElementId.
-fn wall_places(model: &IfcModel) -> HashMap<u32, WallPlace> {
+pub(super) fn wall_places(model: &IfcModel) -> HashMap<u32, WallPlace> {
     model
         .entities
         .iter()
@@ -367,6 +367,31 @@ fn stops_at(entity: &IfcEntity, places: &HashMap<u32, WallPlace>) -> Vec<WallPla
             })
         })
         .collect()
+}
+
+/// Which of the wall's two ends stop at another wall: the one at `ends[0]` along it, and the
+/// one at `ends[1]`. It runs along the first axis of its own frame, or else (`along_x` false)
+/// along the second.
+pub(super) fn stopped_ends(
+    entity: &IfcEntity,
+    places: &HashMap<u32, WallPlace>,
+    along_x: bool,
+    ends: [f64; 2],
+) -> [bool; 2] {
+    let along_and_across = |(x, y): Point2| if along_x { (x, y) } else { (y, x) };
+    let mut stopped = [false; 2];
+    for other in stops_at(entity, places) {
+        let (at, off) = along_and_across(other.at);
+        let (runs_along, runs_across) = along_and_across(other.along);
+        // Where the other's line crosses this one's. Two that run alike have no such place.
+        if runs_across.abs() <= SQUARE_COSINE {
+            continue;
+        }
+        let crossing = at - off * runs_along / runs_across;
+        let end = usize::from((crossing - ends[1]).abs() < (crossing - ends[0]).abs());
+        stopped[end] = true;
+    }
+    stopped
 }
 
 /// What lies past each of `boxes` that takes a whole end at which the wall stops at another:

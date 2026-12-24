@@ -5,11 +5,13 @@
 //! mesh has all of them, but it ends flat at a corner, where the layers end one by one. So
 //! the wall is made of both ([`read`]). At each depth in the wall and each height the mesh
 //! gives the runs of wall there are, and the drawn body says where the first of them starts
-//! and the last one ends.
+//! and the last one ends. At an end with no corner, where no other wall is known to be, that's
+//! the mesh's to say as well (RE-593).
 //!
 //! What comes out is a solid for each depth between two corners of either: an extrusion across
 //! the wall, or where a mitre or a roof that slopes across the wall changes the runs with
-//! depth, a body of faces. None goes on past the face where two layers meet, as Revit's export
+//! depth, a body of faces. Where two edges cross between two depths it's read in parts, up to
+//! the crossing and on from there. None goes on past the face where two layers meet, as Revit's export
 //! writes such a wall as an item for each layer.
 //!
 //! On the walls of five projects whose body is Revit's already the runs give that same body
@@ -26,7 +28,7 @@ use super::mesh_wall_ends::{
 use super::mesh_wall_quantities::{Triangle, oriented, with_shared_corners};
 use super::opening_voids::OpeningCutter;
 use super::saved_meshes::SAVED_MESH_BODY_SOURCE;
-use super::wall_columns::{WALL_CUT_SOURCE_PROPERTY, wall_prisms};
+use super::wall_columns::{WALL_CUT_SOURCE_PROPERTY, WallPlace, wall_prisms};
 use crate::native_saved_mesh::Primitive;
 use std::collections::{BTreeMap, HashMap};
 
@@ -351,9 +353,9 @@ fn stretches(items: &[Item], depth: f64) -> Option<Vec<Stretch>> {
     Some(out)
 }
 
-/// Whether a corner is known at the start of the drawn wall `items` and at its end, whose
-/// depths are `depths`: its layers stop there at more than one place, or on a slope.
-fn known_corners(items: &[Item], depths: &[f64]) -> Option<[bool; 2]> {
+/// Whether the drawn wall `items` has a corner at its start and at its end, where its depths are
+/// `depths`: its layers stop there at more than one place, or on a slope.
+fn corners(items: &[Item], depths: &[f64]) -> Option<[bool; 2]> {
     let mut ends: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
     for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
         for share in [0.25, 0.75] {
@@ -823,6 +825,7 @@ pub(super) fn read(
     index: usize,
     primitives: &[Primitive],
     openings: &OpeningCutter,
+    places: &HashMap<u32, WallPlace>,
     through_left_out: bool,
 ) -> Option<SolidShape> {
     let wall = WallBox::of(model, index)?;
@@ -880,8 +883,11 @@ pub(super) fn read(
         return None;
     }
     let mesh = Welded::of(&triangles);
-    // Where no corner is known the mesh says where the wall ends.
-    let known = known_corners(&items, &levels(of_items(1), SAME_FEET))?;
+    // Where the wall has no corner and no other wall that it's known to stop at, the mesh says
+    // where it ends. Where it stops at one, its layers can go on into that one's.
+    let stopped = wall.stopped_ends(model.entities.get(index)?, places);
+    let corners = corners(&items, &levels(of_items(1), SAME_FEET))?;
+    let known = [0, 1].map(|side: usize| corners[side] || stopped[side]);
     let mut pieces: Vec<Piece> = Vec::new();
     let mut parts = 0;
     for (&front, &back) in depths.iter().zip(depths.iter().skip(1)) {
@@ -917,8 +923,8 @@ pub(super) fn read(
     let held = volume_of(&wall.less_openings(index, openings, &whole)?);
     let [start, end] = reaches(&of_items(0))?;
     // An end that the mesh moves can leave the wall as much as it had.
-    let corners = pieces.iter().flat_map(|piece| &piece.outer).flatten();
-    let [low, high] = reaches(&levels(corners.map(|p| p[0]).collect(), SAME_FEET))?;
+    let outer = pieces.iter().flat_map(|piece| &piece.outer).flatten();
+    let [low, high] = reaches(&levels(outer.map(|p| p[0]).collect(), SAME_FEET))?;
     let ends_move = [(low, start), (high, end)]
         .into_iter()
         .zip(known)
