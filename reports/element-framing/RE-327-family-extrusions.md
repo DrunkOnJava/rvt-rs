@@ -70,7 +70,7 @@ The 79 are the run 41797915963's "reversed MATCH, as read DIFFER 79": the probe 
 
 **Open loops (66 forms, now 26).** At a join tolerance of 1e-6 ft, sketches stay open; the four dumped showed gaps of 1.36e-5 (two forms), 1.53e-5 and 6.49e-5 ft. The reader now joins ends within 1e-4 ft and closes the gap with a line: that built 40 of the 66, none of which has a saved mesh, so the join is not measured against an oracle, and none of the 6,093 forms that matched changed. The 26 left (2 forms in each of the 13 releases) are a single open curve, with no other end to join.
 
-**Ellipses (137 forms).** `GEllipse` is not drawn; the form is refused by name.
+**Ellipses (137 forms).** `GEllipse` is not drawn; the form is refused by name. *Superseded by RE-611 (2026-11-25):* an ellipse is read with a semi-axis on each axis. On the 29 samples held locally, the 90 forms refused this way are built, and the 81 with a complete mesh all match it.
 
 **Partial meshes (29).** A saved mesh with a face that did not decode (RE-224) is not an oracle: 12 match and 17 differ, and neither goes in the count above.
 

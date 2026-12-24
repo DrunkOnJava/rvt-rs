@@ -1005,6 +1005,23 @@ pub(super) fn associates_material(ifc_type: &str) -> bool {
     !ifc_type.eq_ignore_ascii_case("IFCSPACE")
 }
 
+/// How far the points of an outline reach along each of its two axes.
+fn extents(outline: &[(f64, f64)]) -> (f64, f64) {
+    let span = |axis: fn(&(f64, f64)) -> f64| {
+        let low = outline.iter().map(axis).fold(f64::INFINITY, f64::min);
+        let high = outline.iter().map(axis).fold(f64::NEG_INFINITY, f64::max);
+        high - low
+    };
+    (span(|point| point.0), span(|point| point.1))
+}
+
+fn length(name: &str, feet: f64) -> super::entities::Property {
+    super::entities::Property {
+        name: name.into(),
+        value: super::entities::PropertyValue::PositiveLengthFeet(feet),
+    }
+}
+
 /// The token `emit_solid_shape` returns for `shape`, worked out before it is
 /// written, so that a compound whose items have no shared type is written
 /// with its items as union operands.
@@ -4621,22 +4638,26 @@ impl StepWriter<'_> {
                     );
                 }
             }
-            // Where the wall has base quantities, its `Area` is the profile's
-            // (Revit's export writes no other quantity on it, RE-381).
-            let profile_area = outline_feet
-                .iter()
-                .zip(outline_feet.iter().cycle().skip(1))
-                .map(|(a, b)| a.0 * b.1 - b.0 * a.1)
-                .sum::<f64>()
-                .abs()
-                / 2.0;
-            if profile_area > 0.0 && measured_wall(host) {
+            // Where the wall has base quantities, Revit gives the opening its `Height` and its
+            // `Width` along the wall if it's a rectangle, and the `Area` of its profile if it
+            // isn't, and no other quantity (RE-381, RE-608). What it gives a rectangle with a
+            // side of two lines, or one that leans, isn't known.
+            let profile_area = super::body_geometry::signed_area(outline_feet).abs();
+            let (width, height) = extents(outline_feet);
+            let upright = outline_feet.len() == 4
+                && (width * height - profile_area).abs() <= 1e-9 * profile_area;
+            let properties = match super::export_content::square_corner_count(outline_feet) {
+                Some(4) if upright => vec![length("Height", height), length("Width", width)],
+                Some(4) => Vec::new(),
+                _ => vec![super::entities::Property {
+                    name: "Area".into(),
+                    value: super::entities::PropertyValue::AreaSquareFeet(profile_area),
+                }],
+            };
+            if profile_area > 0.0 && !properties.is_empty() && measured_wall(host) {
                 let quantities = PropertySet {
                     name: "Qto_OpeningElementBaseQuantities".into(),
-                    properties: vec![super::entities::Property {
-                        name: "Area".into(),
-                        value: super::entities::PropertyValue::AreaSquareFeet(profile_area),
-                    }],
+                    properties,
                 };
                 self.emit_property_set(
                     owner_hist,
@@ -4868,23 +4889,12 @@ impl StepWriter<'_> {
             // RE-572: on one cut from a solid Revit writes the family's own width,
             // height, area and volume, and no depth. They aren't read.
             if measured_wall(host) && !model.opening_solids.contains_key(&index) {
-                let extent = |axis: fn(&(f64, f64)) -> f64| {
-                    let low = outline_feet.iter().map(axis).fold(f64::INFINITY, f64::min);
-                    let high = outline_feet
-                        .iter()
-                        .map(axis)
-                        .fold(f64::NEG_INFINITY, f64::max);
-                    high - low
-                };
-                let length = |name: &str, feet: f64| super::entities::Property {
-                    name: name.into(),
-                    value: super::entities::PropertyValue::PositiveLengthFeet(feet),
-                };
+                let (width, height) = extents(outline_feet);
                 let mut properties = Vec::new();
                 if *with_quantities {
-                    properties.push(length("Width", extent(|point| point.0)));
+                    properties.push(length("Width", width));
                 }
-                properties.push(length("Height", extent(|point| point.1)));
+                properties.push(length("Height", height));
                 properties.push(length("Depth", *thickness_feet));
                 let quantities = PropertySet {
                     name: "Qto_OpeningElementBaseQuantities".into(),

@@ -14,7 +14,7 @@ rvt-rs read that class right, and then left these walls out of every rule about 
 
 ## 2. What Revit does
 
-Revit's exports treat them as walls in all but the class. Each of them has an `Axis` beside its body, as every wall does (RE-606), and doors and windows of the wall behind cut it: seven openings on the concrete housing as built.
+Revit's exports treat them as walls in all but the class. Each of them has an `Axis` beside its body, as every wall does (RE-606), and an opening that nothing fills cuts seven of them on the concrete housing as built (§5).
 
 ## 3. The rule
 
@@ -40,6 +40,21 @@ All 28 linings of the concrete housing and all 21 of the concrete office have Re
 No wall written as `IfcWall` changes, on any of the eight models.
 
 `tests/wall_axis.rs` holds three of the linings of the concrete housing at building permit to Revit's `Axis` and openings.
+
+## 5. What an opening is given
+
+rvt-rs gave an opening its quantities only where its wall is an `IfcWall`, so those in the linings had none. Two kinds of opening cut the seven linings:
+
+| on the concrete housing | Revit gives it |
+|---|---|
+| a rectangular wall opening, 1 | `Depth`, `Height`, `Width` |
+| a hole in the wall's own edited profile, 6 | `Height`, `Width` |
+
+The second row corrects RE-381. That report had one such opening to go by, on the terrain files, and Revit gives it its `Area` alone. Its outline isn't a rectangle. Where it is one, Revit gives the opening its `Height` and its `Width` along the wall, and no `Area`: on these linings and on three walls of the timber office, as built. It's what RE-244 found on the openings of floors.
+
+So rvt-rs had given those three an `Area` that Revit doesn't write. Now each gets what Revit gives it. A rectangle that leans, or that has a side of two lines, gets nothing, since no export here shows one.
+
+rvt-rs writes four of the seven openings, and all their quantities are Revit's. It cuts the other three, those of 1496179, 1550900 and 1566654, into the body from the wall's saved shape, and writes no opening for them.
 
 ## Reproduce
 

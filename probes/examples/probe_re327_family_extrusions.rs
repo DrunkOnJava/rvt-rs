@@ -2,7 +2,7 @@
 //! their own sketch curve records the solids Revit saved for display?
 //!
 //! FACT under test: an `ExtrusionElem`'s solid is its sketch's curves
-//! (`CurveElem` records, each a `GLine` or `GArc` in the sketch plane's
+//! (`CurveElem` records, each a `GLine`, `GArc` or `GEllipse` in the sketch plane's
 //! coordinates), chained into closed loops and sorted into outlines and
 //! holes, swept along the sketch plane's normal between the extrusion's two
 //! `Double` parameters (-1001800 and -1001801). Discussion #112 (STE1200's
@@ -32,7 +32,7 @@
 //!   walked groups .. keyed .. unframed .. records ..
 //!   varsketch <records> refused <n> <diagnostic>
 //!   form <document> <id> void <b> curves <n> loops <n> holes <n> area <ft2> start .. end ..
-//!        stored <loops agree|disagree|none> mesh <triangles> ... default <metrics> best <name> <metrics> verdict ..
+//!        stored <loops agree|disagree|none> flipped <b> ellipse <b> mesh <triangles> ... default <metrics> best <name> <metrics> verdict ..
 //!   unbuilt <document> <id> <reason>
 //!   tally <key> <n>
 //!
@@ -45,9 +45,7 @@ use anyhow::Result;
 use rvt::RevitFile;
 use rvt::research::native_document::{self, Options};
 use rvt::research::native_family_forms::family_records_in;
-use rvt::research::native_form_geometry::{
-    self, Convention, Curve, Curve3, ExtrusionSolid, FormDocument,
-};
+use rvt::research::native_form_geometry::{self, Convention, Curve3, ExtrusionSolid, FormDocument};
 use rvt::research::native_parameters::{self, GraphLimits, ObjectGraph};
 use rvt::research::native_saved_mesh::{self, Primitive};
 
@@ -230,18 +228,7 @@ fn mesh_of(graph: &ObjectGraph) -> Option<Mesh> {
 }
 
 fn arc_length(solid: &ExtrusionSolid) -> f64 {
-    solid
-        .profile
-        .loops
-        .iter()
-        .flat_map(|l| l.curves.iter())
-        .map(|curve| match curve {
-            Curve::Arc {
-                radius, start, end, ..
-            } => radius * (end - start).abs(),
-            Curve::Line { .. } => 0.0,
-        })
-        .sum()
+    solid.profile.arc_length()
 }
 
 fn measure(solid: &ExtrusionSolid, mesh: &Mesh) -> Measured {
@@ -488,6 +475,21 @@ fn describe_curves(curves: &[Curve3]) -> String {
                 start,
                 end
             ),
+            Curve3::Ellipse {
+                center,
+                x_len,
+                y_len,
+                start,
+                end,
+                ..
+            } => format!(
+                "E{} a{:.4} b{:.4} [{:.6},{:.6}]",
+                point(*center),
+                x_len,
+                y_len,
+                start,
+                end
+            ),
         })
         .collect::<Vec<_>>()
         .join(" ")
@@ -612,12 +614,19 @@ fn judge(
             }
             continue;
         };
+        let ellipse = extrusion
+            .curves
+            .iter()
+            .any(|c| matches!(c, Curve3::Ellipse { .. }));
         if excluded {
             bump(tally, "excluded down-facing");
         } else {
             bump(tally, "built");
             if extrusion.cutting {
                 bump(tally, "built void");
+            }
+            if ellipse {
+                bump(tally, "built with an ellipse");
             }
         }
         let holes = first
@@ -634,7 +643,7 @@ fn judge(
         };
         bump(tally, format!("stored loops {stored}"));
         let head = format!(
-            "form {label} {id} void {} curves {} loops {} holes {holes} area {:.6} start {:.6} end {:.6} stored {stored} flipped {}",
+            "form {label} {id} void {} curves {} loops {} holes {holes} area {:.6} start {:.6} end {:.6} stored {stored} flipped {} ellipse {ellipse}",
             extrusion.cutting,
             extrusion.curve_ids.len(),
             first.1.profile.loops.len(),
@@ -658,6 +667,9 @@ fn judge(
                     "no mesh"
                 },
             );
+            if ellipse {
+                bump(tally, "no mesh, with an ellipse");
+            }
             continue;
         };
         bump(tally, "mesh");
@@ -740,6 +752,10 @@ fn judge(
         let default_ok =
             verdict_of("default").unwrap_or_else(|| verdict_of("columns").unwrap_or(false));
         let matched = verdict_of("default").unwrap_or(!matching.is_empty());
+        if ellipse {
+            let verdict = if matched { "MATCH" } else { "DIFFER" };
+            bump(tally, format!("ellipse {verdict}, {key}"));
+        }
         if !matched {
             bump(tally, format!("DIFFER, {key}"));
             if extrusion.cutting {
@@ -766,7 +782,7 @@ fn judge(
         if !default_ok && !matching.is_empty() {
             bump(tally, "matches under another convention only");
         }
-        if *lines < FORM_LINES || !matched {
+        if *lines < FORM_LINES || !matched || ellipse {
             println!(
                 "{head} mesh {} primitives {} complete {} volume {:.6} best {} {} matching {}",
                 mesh.triangles.len(),
