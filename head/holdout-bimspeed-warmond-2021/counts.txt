@@ -1,0 +1,25 @@
+counted apart: lines kept 1
+body styles: surface styles in both files, by name: 20
+body styles: with another colour or transparency in Revit's export: 0
+body styles: view of Revit's export: CoordinationView_V2.0, QuantityTakeOffAddOnView
+body styles: IfcWall 269 157 23 22 22 22 0 89
+body styles: IfcDoor 140 0 126 126 126 126 0 14
+body styles: IfcWindow 110 0 56 56 56 56 0 54
+body styles: IfcSlab 11 0 11 11 1 1 10 0
+body styles: IfcRoof 1 1 0 0 0 0 0 0
+body styles: total 531 158 216 215 205 205 10 157
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+body sources: partition_element_record_bbox 185
+body sources: partition_element_record_join_trimmed 269
+body sources: saved_graphics_mesh 262

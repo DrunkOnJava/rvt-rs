@@ -1,0 +1,25 @@
+counted apart: lines kept 1
+body styles: surface styles in both files, by name: 28
+body styles: with another colour or transparency in Revit's export: 0
+body styles: view of Revit's export: DesignTransferView_V1.0
+body styles: IfcWall 77 2 10 2 2 2 0 11
+body styles: IfcWindow 29 0 29 29 29 29 0 0
+body styles: IfcDoor 27 0 4 4 4 4 0 23
+body styles: IfcSlab 18 1 17 17 5 5 12 0
+body styles: total 151 3 60 52 40 40 12 34
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+body sources: partition_element_record_bbox 3
+body sources: partition_element_record_join_trimmed 73
+body sources: partition_wall_centreline_layer_joins 4
+body sources: saved_graphics_mesh 87

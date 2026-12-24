@@ -1,0 +1,1 @@
+a830bd3b89f2bf3e11ee5688a9b068e1b32a85a4 fix(tools): the styles scorer reads areas in one unit, and advanced breps (RE-589) (#2112)

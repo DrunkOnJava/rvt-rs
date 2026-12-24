@@ -1,0 +1,37 @@
+counted apart: lines kept 1
+body styles: surface styles in both files, by name: 47
+body styles: with another colour or transparency in Revit's export: 0
+body styles: view of Revit's export: CoordinationView_V2.0
+body styles: IfcMember 3281 0 3210 3205 3205 3205 0 71
+body styles: IfcPlate 1349 0 1349 1349 1349 1349 0 0
+body styles: IfcColumn 176 0 176 176 176 176 0 0
+body styles: IfcWallStandardCase 140 125 9 4 4 4 0 6
+body styles: IfcFurnishingElement 104 0 104 104 104 104 0 0
+body styles: IfcDoor 100 0 100 100 100 100 0 0
+body styles: IfcBuildingElementProxy 72 0 39 39 39 39 0 0
+body styles: IfcCovering 65 65 0 0 0 0 0 0
+body styles: IfcFlowTerminal 41 0 41 41 0 0 0 0
+body styles: IfcWindow 24 0 24 24 24 24 0 0
+body styles: IfcRailing 22 0 22 22 22 22 0 0
+body styles: IfcSlab 18 0 18 18 15 15 3 0
+body styles: IfcWall 6 0 6 3 0 0 3 0
+body styles: IfcRoof 1 1 0 0 0 0 0 0
+body styles: total 5399 191 5098 5085 5038 5038 6 77
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+body sources: native_area_plan_topology 25
+body sources: partition_beam_axis 4
+body sources: partition_element_record_bbox 127
+body sources: partition_element_record_column_cut 4
+body sources: partition_element_record_join_trimmed 178
+body sources: saved_graphics_mesh 5293

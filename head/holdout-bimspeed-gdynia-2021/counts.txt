@@ -1,0 +1,30 @@
+counted apart: lines kept 1
+body styles: surface styles in both files, by name: 16
+body styles: with another colour or transparency in Revit's export: 0
+body styles: view of Revit's export: CoordinationView_V2.0
+body styles: IfcWallStandardCase 78 33 17 17 17 17 0 28
+body styles: IfcWall 26 21 5 5 5 5 0 0
+body styles: IfcWindow 21 0 21 21 21 21 0 0
+body styles: IfcDoor 16 0 16 16 16 16 0 0
+body styles: IfcSlab 12 0 11 11 3 3 8 0
+body styles: IfcFooting 11 0 11 11 11 11 0 0
+body styles: IfcBeam 10 0 10 10 10 10 0 0
+body styles: IfcStairFlight 4 0 4 4 4 4 0 0
+body styles: total 178 54 95 95 87 87 8 28
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+body sources: partition_beam_axis 2
+body sources: partition_element_record_bbox 22
+body sources: partition_element_record_join_trimmed 104
+body sources: partition_wall_centreline 1
+body sources: saved_graphics_mesh 74
