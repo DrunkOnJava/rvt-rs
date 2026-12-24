@@ -38,20 +38,38 @@ At commit `e2c77165` against `main`:
 - **Unfiltered**, every scorer, Autodesk's samples of every year and the BIM4LCA and Revit 2025 files ([Measure run 47732092977](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47732092977)): 19 of 101 exports move, all saves before 2024. They are `rst_basic` 2016 to 2023 (32 more slabs with a PredefinedType each; the 4 wall foundations become `IfcFooting` `STRIP_FOOTING`), `rst_advanced` 2015 and 2019 (294 more slabs each), and `rac_basic` 2015 to 2023 (22 more slabs each). `rst_basic` 2015, which decodes no foundation, does not move. No scorer line moves but `schema.txt`'s counts, and the same-project gates pass on `e2c77165`.
 - **By Tag on `rst_advanced` 2019**, against Revit 24.3's and 26.5's exports (each upgrading the file on opening; local only): 294 of 294 paired. Entity, `BASESLAB`, `Name`, `Reference` and the type's entity, PredefinedType and GlobalId are equal against both; `ObjectType` equals 24.3's, and 26.5 writes none on any slab, as on 2024 saves. Both exports write `IsExternal` False on all 294, and rvt-rs wrote none at first: a value left out, not a different one (#2336; equal since #2340).
 - **Held out** ([run 47732102447](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47732102447)): 2 of 25 move.
-  - The project saved in Revit 2023, whose Revit export is Revit 2023's own: its 4 foundations go from `IfcFooting` (unpaired by class) to `IfcSlab` `BASESLAB`, equal by Tag, with `Pset_SlabCommon.Reference` and `Pset_ReinforcementBarPitchOfSlab.Reference` each 4 more equal. Revit values equal go from 139 to 147, "different" and "values Revit does not write" stay 0.
+  - The project saved in Revit 2023, which Revit 26.2 exported (corrected 2026-12-24; it said Revit 2023): its 4 foundations go from `IfcFooting` (unpaired by class) to `IfcSlab` `BASESLAB`, equal by Tag, with `Pset_SlabCommon.Reference` and `Pset_ReinforcementBarPitchOfSlab.Reference` each 4 more equal. Revit values equal go from 139 to 147, "different" and "values Revit does not write" stay 0.
   - The project saved in Revit 2021: `probe_2281_attach_check` at `70d06e03` ([run 47733959837](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47733959837), counts only) finds its 11 foundations all `ContFooting`. They stay `IfcFooting`, as Revit 2021's export writes 11 of its 12, and gain `STRIP_FOOTING`, which no held-out scorer reads; `revit-ifc`'s `FootingExporter` at `IFC_v21.4.3.0` writes `STRIP_FOOTING` for a wall foundation.
 
 What this leaves:
 
-- Only Revit 2023 has a contemporary export agreeing (one project, 4 instances). For 2015 to 2022 the evidence is the two upgraded exports of `rst_advanced`'s 2019 save and the exporter's source; no held-out save before 2023 moved its classes.
+- For 2015 to 2022 the evidence is the two upgraded exports of `rst_advanced`'s 2019 save and the exporter's source; no held-out save before 2023 moved its classes.
 - A wall foundation before 2024 had no type object and a generic name, since the steps that name types did not run on those saves; #2337 and #2338 name it (#2333).
-- `IsExternal` on these slabs was not written; since #2340 they take the calculated value (#2336), False on all 294 of `rst_advanced` 2019 as both exports write it and on the held-out 2023 project's 4 as Revit 2023's does (Measure runs 47760225416 and 47760234633).
+- `IsExternal` on these slabs was not written; since #2340 they take the calculated value (#2336), False on all 294 of `rst_advanced` 2019 as both exports write it and on the held-out 2023 project's 4 as Revit 26.2's export of it does (Measure runs 47760225416 and 47760234633).
 
 ## Addendum, 2026-12-09: a Revit 2015 export that disagrees
 
 The release Measure for 0.29.0 ([run 48219598438](https://github.com/DrunkOnJava/rvt-rs/actions/runs/48219598438), `main` at `f7eb8d99` against v0.28.0) holds BIMcollab's structural model saved in Revit 2015 (`bimcollab-str-2015`), which the runs above left out. Its export is Revit 2015's own IFC2X3 (`CoordinationView_V2.0`, written 2014-10-08) run through Solibri's optimizer, so it is counted apart (`docs/counted-apart.md`). It writes 16 foundation family instances, each named "Footing foundation", as `IfcFooting` `NOTDEFINED`. Since #2335 rvt-rs writes them as `IfcSlab`: the class-set line for `IfcFooting` goes from 16 of 16 the same to 16 other, and the 16 gain 48 values that export does not write (`IsExternal`, `Pset_SlabCommon.Reference` and `Pset_ReinforcementBarPitchOfSlab.Reference`, 16 each).
 
 #2335's rule moves a foundation only where its native record names `FamilyInstance`, so their records read as `rst_advanced`'s 294 do and do not tell the two files apart; that is inferred from the rule, and no probe has read these 16 records. An export Revit itself wrote of foundation family instances in a save before 2023 therefore disagrees with the rule, while the upgraded exports of `rst_advanced` 2019 and the held-out 2023 project agree with it. The only other Revit export Measure holds that writes any `IfcFooting`, the held-out project saved in Revit 2021, writes its 11 wall foundations and a twelfth footing that rvt-rs does not export, of a kind not known (its class-set line: 12 in Revit's, 11 the same, 1 absent); if that one is a family instance, it is a second such export. A family instance's class comes from Revit's category mapping (§3), which no file holds; if Revit 2015's sent these instances to `IfcFooting`, the class follows the exporter's year rather than anything in the save. Not yet established. 0.29.0's notes state the disagreement, and #2281 stays open for it.
+
+## Addendum, 2026-12-24: Revit 2018 and Revit 2020 wrote `FLOOR`
+
+Two exports made by the file's own release write these family instances as `IfcSlab`, as rvt-rs does, but with `FLOOR`:
+
+| Export | Exporter | Family instances | Written as |
+| --- | --- | --- | --- |
+| `rac_basic`, saved by Revit 2018 (the forum attachment of RE-326 §5) | 17.4.0.0 | 11 pile caps, 11 steel pipe piles | `IfcSlab` `FLOOR` |
+| an isolated footing with three steps, saved by Revit 2020 (measured by @WallanceLee in #2281, who keeps the files) | Revit 2020.0's | 1 | `IfcSlab` `FLOOR`, and its type |
+| `rac_basic`, saved by Revit 2024 (made on Autodesk's cloud engine, local only) | 24.3.60.12 | the same 22 | `IfcSlab` `BASESLAB` |
+
+The 22 pair by Tag and have the same GlobalIds in both. The project's one foundation slab, a floor, is `BASESLAB` in both.
+
+So the value goes by the age of the exporter and not by the kind of footing. Revit 2020 writes an isolated footing as Revit 2018 writes a pile cap or a pile. When it changed isn't known: no export read here by a Revit between those two and 24.3 has any.
+
+rvt-rs keeps `BASESLAB` on every release. Where Revit's exporters differ because a later one was changed, it writes what today's writes.
+
+The same goes for two smaller differences. Revit 2018 and 2020 write a `PitchAngle` for these slabs, 0 on the 22, and Revit 2020 a `Pset_SlabCommon` on the type. Revit 2024 writes neither.
 
 ## Reproduce
 
