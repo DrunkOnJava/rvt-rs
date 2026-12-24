@@ -2101,8 +2101,8 @@ only) writes its 602 framing instances of usage 4 as `IfcBeam` `JOIST` and its
 25 of usage 5 as `IfcMember` `PURLIN`, by Tag, as Revit 2026 does. Revit 2024
 cannot open a 2025 save either, so on 2025, 2026 and 2027 saves rvt-rs writes
 usage 4 and 5 so, and Snowdon's 942 framing elements have Revit's class,
-`PredefinedType` and type on all 942. No Revit 2027 export has been read for
-how it writes framing: 2027 saves are taken with 2025 and 2026.
+`PredefinedType` and type on all 942. Revit 2027's own exports of three of
+Autodesk's 2027 samples write their 247 joists and 102 purlins so, too.
 
 **RE-512 (2026-12-06)** writes a family instance of the Structural Foundations
 category as an `IfcSlab` with `BASESLAB`, as RE-457 writes a floor of it, and a
