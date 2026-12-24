@@ -432,6 +432,8 @@ pub(super) fn type_entity_for(
         "IFCREINFORCINGBAR" => format!("{pt},$,$,$,$,$,$"),
         // #763: a family instance written as a space; `LongName` follows.
         "IFCSPACE" => format!("{pt},$"),
+        // RE-600: an assembly has a type. Revit's exports give a beam system and a truss none (RE-537).
+        "IFCELEMENTASSEMBLY" if pt == ".NOTDEFINED." => pt,
         "IFCWALL"
         | "IFCSLAB"
         | "IFCBEAM"
@@ -679,11 +681,11 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
                     }
                 }
                 groups.push(TypeObject {
-                    // #763, RE-543: Revit names a family instance's `IfcSpaceType`
-                    // and a bar's type after its type alone.
+                    // #763, RE-543, RE-600: Revit names a family instance's `IfcSpaceType`,
+                    // a bar's type and an assembly's after its type alone.
                     name: if matches!(
                         entity_name.as_str(),
-                        "IFCSPACETYPE" | "IFCREINFORCINGBARTYPE"
+                        "IFCSPACETYPE" | "IFCREINFORCINGBARTYPE" | "IFCELEMENTASSEMBLYTYPE"
                     ) {
                         type_name
                     } else {

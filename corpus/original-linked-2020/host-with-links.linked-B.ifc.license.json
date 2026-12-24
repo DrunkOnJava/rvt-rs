@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-linked-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-linked-2020/host-with-links.linked-B.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "0eaab2e53eebef256b151487ecf84e94680f011f60335b21b3fe7077c806529d",
+  "bytes": 26055,
+  "revit_release": "2020",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Revit 2020 IFC4 linked export for the second link instance (id 2490, IFC_GUID 2n$R59POT9mRY8KbtPq14X) made by WallanceLee for rvt-rs issue #2290. The builder invoked the installed Autodesk IFC exporter UI command override ExportLinkedDocuments after setting ExportingLinks=true; raw output name host-with-links-linked-wing-2020-2n$R59POT9mRY8KbtPq14X.ifc was renamed to this file only. Exporter 20.0.0.377 / build 20190327_2315(x64). In this 2020 native output the building placement #800/#802/#804 is relative to the first link: origin (12925.2876917047,13009.9855297864,609.6) mm and reference direction rotated -75 degrees. Distributed text is the raw export (SHA-256 369ba7508706a12638f1ac055b66648413429d86971f1169677ba747526b613f) with CRLF stored as LF and only STEP header Host and Database values replaced by [scrubbed for public distribution]; all 350 entity records are unchanged. B differs from A only by its building placement records. See README.md. Licensed under Apache-2.0."
+}

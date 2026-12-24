@@ -1343,7 +1343,7 @@ pub fn append_typed_production_elements(
                     "Roof" if glazed_roof => {
                         property_set = Some(assembly_property_set(&decoded));
                     }
-                    "BeamSystem" | "Truss" => {
+                    "BeamSystem" | "Truss" | "AssemblyInstance" => {
                         property_set = Some(assembly_property_set(&decoded));
                     }
                     // #763: an Area's record holds no box, but it is named as a
