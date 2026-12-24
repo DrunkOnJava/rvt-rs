@@ -214,7 +214,7 @@ pub const MAPPINGS: &[Mapping] = &[
     Mapping {
         revit_class: "AssemblyInstance",
         ifc_type: "IFCELEMENTASSEMBLY",
-        predefined_type: None,
+        predefined_type: Some("NOTDEFINED"),
     },
     Mapping {
         revit_class: "StructuralTruss",
