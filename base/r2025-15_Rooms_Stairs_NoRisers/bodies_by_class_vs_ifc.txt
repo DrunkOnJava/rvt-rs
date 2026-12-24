@@ -1,0 +1,14 @@
+class                          Revit   right           split   close   wrong    none   extra      off
+IfcBuildingElementProxy            9       9  100.0%       0       0       0       0       0    0.00%
+IfcWall                            5       4   80.0%       1       0       0       0       0    0.00%
+IfcWindow                          3       3  100.0%       0       0       0       0       0    0.00%
+IfcMember                          2       2  100.0%       0       0       0       0       0    0.00%
+IfcRailing                         2       2  100.0%       0       0       0       0       0    0.00%
+IfcDoor                            1       1  100.0%       0       0       0       0       0    0.02%
+IfcSlab                            1       0    0.0%       0       0       1       0       0   50.00%
+IfcStair                           1       1  100.0%       0       0       0       0       0    0.00%
+IfcStairFlight                     1       1  100.0%       0       0       0       0       0    0.00%
+total                             25      23   92.0%       1       0       1       0       0   17.01%
+wrong IfcSlab 2901 box 0.000 volume 334.640 669.281 area 1395.352 2790.705
+split IfcWall 2892 box 0.000 volume 168.170 168.170 area 587.120 573.982
+exit 0

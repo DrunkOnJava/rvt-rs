@@ -1,0 +1,17 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/body_styles_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/body_styles_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/body_styles_vs_ifc.txt	2026-12-24 02:29:59.398199695 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/body_styles_vs_ifc.txt	2026-12-24 02:29:57.072177959 +0000
+@@ -12 +12 @@
+-IfcPlate                        67       0      67      67       0       0      67       0
++IfcPlate                        67       0      67      67      67      67       0       0
+@@ -20 +20 @@
+-total                         1299     151     508     248     172     168      76      65
++total                         1299     151     508     248     239     235       9      65
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/glb_see_through_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/glb_see_through_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/glb_see_through_vs_ifc.txt	2026-12-24 02:29:59.398199695 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/glb_see_through_vs_ifc.txt	2026-12-24 02:29:57.072177959 +0000
+@@ -12 +12 @@
+-glb see-through: other IFCPLATE: 67 nodes, 67 primitives; LKS VIDRIO MURO CORTINA 67
++glb see-through: other IFCPLATE: 67 nodes, 67 primitives; LKS-Cristal 67

@@ -1,0 +1,5 @@
+doors: Revit 132, rvt-rs 132; both 132
+door operations: the same 0, another 0, only Revit's 0, only rvt-rs's 0, neither 132
+door operations, Revit: {'NOTDEFINED': 132}
+door operations, rvt-rs: {'NOTDEFINED': 132}
+exit 0

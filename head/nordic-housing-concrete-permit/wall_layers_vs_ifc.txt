@@ -1,0 +1,15 @@
+345 walls drawn in layers in the GLB
+    211  of them one layer
+    345  drawn in layers in the GLB and present in the IFC
+    345  compared
+    134  compared, two or more layers
+    211  compared, one layer
+  layer centres within 0.001 ft: 345 of 345
+  layer centres within 0.01 ft: 345 of 345
+  layer centres within 0.05 ft: 345 of 345
+  layer centres within 0.25 ft: 345 of 345
+  median 1.68e-06 ft, max 0.0000 ft
+  worst [(np.float64(0.0), 2021092), (np.float64(0.0), 2021592), (np.float64(0.0), 2021593), (np.float64(0.0), 2021677), (np.float64(0.0), 2021678), (np.float64(0.0), 2154135)]
+compared layers' colours against Revit's surface styles:
+    645  same
+exit 0
