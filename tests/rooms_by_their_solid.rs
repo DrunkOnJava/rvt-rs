@@ -4,7 +4,7 @@
 //! Revit 2020. The corners below are those of Revit's own IFC4 export of it, in millimetres.
 
 use rvt::RevitFile;
-use rvt::ifc::entities::{IfcEntity, ProfileDef, PropertyValue};
+use rvt::ifc::entities::{IfcEntity, ProfileDef, PropertySet, PropertyValue};
 use rvt::ifc::{ExportOptions, run_export};
 use std::path::Path;
 
@@ -26,6 +26,16 @@ const RECTANGULAR: [(f64, f64); 4] = [
     (5100.0, 5900.0),
 ];
 
+/// The text of the property `name` in `set`.
+fn text<'a>(set: &'a PropertySet, name: &str) -> Option<&'a str> {
+    set.properties
+        .iter()
+        .find_map(|property| match &property.value {
+            PropertyValue::Text(value) if property.name == name => Some(value.as_str()),
+            _ => None,
+        })
+}
+
 #[test]
 fn rooms_have_the_corners_of_revits_export() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -42,20 +52,19 @@ fn rooms_have_the_corners_of_revits_export() {
             .find_map(|entity| match entity {
                 IfcEntity::BuildingElement {
                     ifc_type,
-                    name,
                     location_feet: Some(origin),
                     extrusion: Some(body),
                     property_set: Some(set),
                     ..
-                } if ifc_type == "IFCSPACE" && name == number => Some((origin, body, set)),
+                } if ifc_type == "IFCSPACE" && text(set, "RoomNumber") == Some(number) => {
+                    Some((origin, body, set))
+                }
                 _ => None,
             })
             .unwrap_or_else(|| panic!("no room {number} with a body"));
-        assert!(
-            set.properties.iter().any(|property| {
-                property.name == "SpaceOutlineSource"
-                    && matches!(&property.value, PropertyValue::Text(source) if source == "stored_solid")
-            }),
+        assert_eq!(
+            text(set, "SpaceOutlineSource"),
+            Some("stored_solid"),
             "room {number} takes its outline from elsewhere"
         );
         let Some(ProfileDef::ArbitraryClosed { points }) = &body.profile_override else {
