@@ -177,6 +177,7 @@ pub mod class_index;
 pub mod cli;
 pub mod compression;
 pub mod control;
+mod cores;
 pub mod corpus;
 pub mod elem_table;
 pub mod element_id;
