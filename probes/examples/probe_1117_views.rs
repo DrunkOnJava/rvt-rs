@@ -3,9 +3,9 @@
 //!
 //! QUESTION under test: can every view, sheet and placed viewport be listed,
 //! and does every placed viewport name a sheet and a view the same read
-//! holds? The box-centre rule itself is not re-measured here: it was compared
-//! with `Viewport.GetBoxCenter()` on one viewport (#1117), and this probe
-//! only reports the centres that rule gives on another model.
+//! holds? Where a view lands is held to the Revit API in
+//! `tests/viewports_against_api.rs`; this probe reports where the middle of
+//! each crop region lands on another model.
 //!
 //! Output:
 //!   views <n> sheets <n> viewports <n> placed <n> centres <n>

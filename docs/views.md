@@ -6,8 +6,7 @@ records, `rvt-views` prints the catalog as JSON, and
 viewports and 3D cameras. It is the reader behind #1117: before
 it, a view's name, a sheet's number and a viewport's position on its sheet
 could not be read through the API. It is a research module, behind the
-`unstable-research` feature, so it can still change between releases: the
-box-centre rule rests on one viewport (below).
+`unstable-research` feature, so it can still change between releases.
 
 ## What is read
 
@@ -28,16 +27,20 @@ elevations as well as 3D views, also carries that frame as stored
 looking directions. The crop box is in its coordinates. The crop box keeps
 each of its six sides' own `m_boundActive` flag (`CropBox::active`): a side
 that is not active does not bound the view, and a section whose far clip is
-off has `z_max` inactive.
+off has `z_max` inactive. Where the annotation crop is on, the view carries its
+four margins (`Viewer::annotation_crop`), in feet on the sheet.
 
 A sheet is a `DBViewDrafting` record with an `m_sheetNumber`: its number, name,
 date, drawn-by, checked-by, designed-by, approved-by and issue-date fields,
-whether it is scheduled, the viewport ids its record lists, the revisions
+whether it is scheduled, the ids of the viewports placed on it, the revisions
 set on it (`m_explicitlyPresentRevisionIds`), and its project and shared
 parameters that hold text or an integer (a Yes/No is an integer): the
 `m_paramSet` entries of its graph's `ParamValueSetAString` and
 `ParamValueSetInt` whose parameter id is an element's (positive). Built-in
-parameters and values with units are not read.
+parameters and values with units are not read. The sheet's own record isn't
+where the viewports come from: its `m_sheetViewportElemId` or
+`m_sheetViewportElemIds` names the sheet's internal viewport alone, on 31 of
+Autodesk's sample projects from 2015 to 2027.
 
 A viewport is a `Viewport` record. Every view carries one internally; a
 viewport placed on a sheet also carries `m_ownerDBViewId` (the sheet's view)
@@ -45,19 +48,28 @@ and `m_dbViewId` (the view it shows). The catalog reports its detail number,
 offset, scale, orientation, label origin and length, the view's crop box, the
 title settings of its `ViewportAttributes` type (whether the title shows,
 whether its extension line does, and the view title family `m_familyTagId`,
-none where the type has none), and its box centre where one is measured:
+none where the type has none), and where the middle of the crop region lands.
+
+`Viewport::on_sheet` gives where any point of the view lands on the sheet, in
+the crop box's coordinates:
 
 ```text
-centre = m_offset + m_scale * ((crop.x_min + crop.x_max) / 2,
-                               (crop.y_min + crop.y_max) / 2)
+sheet = m_offset + turn(m_scale * point)
+
+m_viewportOrientation   turn(x, y)
+0  upright              ( x,  y)
+1  clockwise            ( y, -x)
+2  counterclockwise     (-y,  x)
 ```
 
-`m_offset` is where the view's origin lands on the sheet. One viewport of a
-contributor's Revit 2024 model was compared with the Revit API's
-`Viewport.GetBoxCenter()` and agreed to the five decimals it printed (#1117).
-A viewport turned on its sheet (orientation other than 0), a view whose crop
-region is off and a viewport whose crop box is not read have no centre here:
-the turn and the uncropped extent are not measured.
+`center` is that of the crop region's middle. It's `null` where the crop
+region is off.
+
+**`center` isn't always `Viewport.GetBoxCenter()`.** That one is where the
+middle of the view's `Outline` lands, and the outline takes in the annotation
+that reaches past the crop region. Revit works the outline out from what's
+drawn. It isn't in the file. So the two are the same where annotation reaches
+past the crop region as far on one side as on the other, or not at all.
 
 ## Usage
 
@@ -91,10 +103,16 @@ cargo run --profile ci -p rvt-probes --example probe_1117_views -- project.rvt
 
 ## Evidence boundary
 
-- The box-centre rule is measured on **one** viewport of one Revit 2024
-  project, against the Revit API (#1117). It is not re-measured on the office
-  model's 21 viewports (on 18 sheets), because no Revit API dump of that model
-  is here.
+- Where a view lands is measured against the Revit API on the 14 viewports of
+  [`research/1117-viewports`](../research/1117-viewports/README.md), a project
+  that WallanceLee made with Revit 2020 for #1117: the API's box centre is where
+  the middle of its `Outline` lands on all 14, two turned ones among them.
+  `tests/viewports_against_api.rs` holds the reader to it, to the views' scales,
+  crop boxes and annotation crops, and to the sheet's list. `center` is the
+  API's box centre on six of the 14, is 0.06 to 0.14 ft from it on five with
+  annotation past the crop region, and is `null` on the three whose crop region
+  is off. On one viewport of a Revit 2024 project it agreed to the five decimals
+  compared.
 - The reader is measured on a local Revit 2024 project (`rmeadvancedsampleproject`):
   165 views (75 plans, 39 sections, 19 3D views, 14 schedules, 8 sheets,
   7 legends, 2 drafting views and 1 report), 8 sheets, 161 viewport records,
@@ -127,7 +145,7 @@ cargo run --profile ci -p rvt-probes --example probe_1117_views -- project.rvt
   partition records, so `read` returns their stream error rather than an empty
   catalog. A test uses the office model under `RVT_NORDIC_LCA_DIR` instead.
 - Not read: view graphics and visibility overrides (#1973), per-view filters,
-  the view title's printed position, a turned viewport's placement, the
+  the view title's printed position, how far a view's annotation reaches, the
   uncropped view's extent, sheet size, and anything that needs Revit to
   print. The browser viewer, Python bindings and MCP server do not expose the
   catalog yet.
