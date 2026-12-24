@@ -53,7 +53,7 @@ Elements and type objects with Revit's class and `PredefinedType`, on the two fi
 | the elements | 0 of 6 | 6 of 6 | 2 of 6 | 6 of 6 |
 | their types | 0 of 6 | 6 of 6 | 5 of 6 | 6 of 6 |
 
-NAMEDMEASURE
+In the full Measure the held-out house and office of Revit 2022 get theirs: 12 of 12 pieces of furniture and 2 of 2 railings have Revit's `NOTDEFINED`, where none had. Nothing else moves by this ([run 51494321288](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51494321288)).
 
 None of 16 files of Revit 2015 to 2023 that were searched here defines one of the three names (Autodesk's old samples, Einhoven and BIM-Speed's Vitoria), so no other file shows a value.
 
