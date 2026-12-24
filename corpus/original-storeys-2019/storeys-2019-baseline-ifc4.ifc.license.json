@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-storeys-2019",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-storeys-2019/storeys-2019-baseline-ifc4.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "a8337285c7cb2434d3f1b049af8e39a051143532b0b1b26e8ccbfe734edbec2f",
+  "bytes": 32572,
+  "revit_release": "2019",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Revit 2019 IFC4 export by WallanceLee for rvt-rs issue #1984 (RE-220), made after reopening the saved baseline with IFCVersion.IFC4 and default options (no StoreIFCGUID option), no FilterViewId, with the Level 1 engineering plan active. Exporter 19.0.0.405, build 20180216_1515(x64), Default UI. It has six IFCBUILDINGSTOREY (Level 1, EXP1984_A_Ground, EXP1984_B_Mezz, EXP1984_C_Terrace, EXP1984_D_Loft, EXP1984_E_Roof), six IFCWALL, one IFCWALLTYPE, and 466 STEP entities; the six storey GlobalIds are the exporter-derived values and are not stored in storeys-2019-baseline.rvt. Distributed text is the raw export with CRLF stored as LF, the STEP header Host and Database values replaced by [scrubbed for public distribution], and the IFCPERSON identifier replaced by the public author name WallanceLee; no other entity, attribute, or header value was changed. Raw export SHA-256 f99220e54a2772d8274b0520efc7039041f6885e0808fb44a3260bb1b9498bb9. See README.md for provenance, GlobalIds, entity counts, and limitations. Licensed under Apache-2.0."
+}

@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-storeys-2019",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-storeys-2019/storeys-2019-override.rvt",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "be088649d3dd29ec23d6f1811747b2279212824ec0d35a62f076424801bb4afb",
+  "bytes": 364544,
+  "revit_release": "2019",
+  "file_type": ".rvt",
+  "redistribution": "public",
+  "notes": "Original Revit 2019 six-level/six-wall project saved by WallanceLee for rvt-rs issue #1984 (RE-220), derived from the same baseline project. After reopening the baseline, an IFC4 export with AddOption(\"StoreIFCGUID\", \"true\") populated all six Level IFC_GUID built-in parameters (that intermediate IFC is not distributed); the IFC_GUID of EXP1984_B_Mezz (ElementId 2447) was then set through the Revit API to the different valid GlobalId 2wfXM31ULHoxk1wyJDb8nL using ExporterIFCUtils.AddValueString in a committed Transaction, and the document was saved. Parameter.Set and Parameter.SetValueString returned false on this read-only parameter. A fresh Revit 2019 process reopened this save and read back six stored IFC_GUID values with 2447 equal to the override; rvt-rs reports six stored Level GUIDs plus the stored project, site, and building GUIDs. Saved by Revit 2019 build 20180216_1515(x64), English (GB) UI, with the Level 1 engineering plan active. Distributed copy is a sanitized same-size save: local temporary path strings in BasicFileInfo and the embedded ProjectInformation ZIP member name were replaced by equal-length placeholders, and unused gap bytes were zeroed; other stream bytes are unchanged. It was not reopened in Revit after scrubbing (rvt-rs validation only). Raw save SHA-256 f5ea7e2fcfefd225b94ab64e174be29fb72dd07947118edd95b16038ff95409f. See README.md for provenance, the exact scrub, hashes, and limitations. Licensed under Apache-2.0."
+}

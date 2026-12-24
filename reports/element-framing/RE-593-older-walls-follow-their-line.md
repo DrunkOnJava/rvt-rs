@@ -18,13 +18,15 @@ RE-364 had measured this against Revit 2018's own export of Vitoria, where the w
 
 **Its cuts.** The shape saved for it gives them, as on Revit 2023 and later (RE-584 to RE-588). On Revit 2015 to 2022 that's new. A wall's saved shape is taken as whole there on the same terms as on later releases: a nested detail filter or an instance resolved for a view leaves nothing of the wall out.
 
-**Its ends.** Where the wall has no corner, and no other wall that it's known to stop at, the saved shape says where it ends. Where its layers all end together, it's read as a wall of one layer is. This holds for newer files too, and so does the next.
+**Its openings.** A door or window cuts its wall where its own symbol's outline is, even if its box is much larger, as a shutter makes it. Of several outlines that's the one which holds the others. One in a wall at an angle is turned with it, and so is a rectangular opening.
+
+These hold for walls of every release:
+
+**Ends.** An end that has no corner, and that stops at no wall it meets squarely, is where the saved shape has it. A wall that stops squarely at another isn't, since its layers can go on into that one's: on the BIM4LCA office Revit's do on six such walls, by 13 to 26 mm. Where all the layers of a wall end together, the wall is read as one of a single layer is.
 
 **Edges that cross.** RE-588 read a wall between two depths only if its outline had the same corners all the way. Where a corner's slope runs across the edge of a window, it hasn't, and the wall kept its layers uncut. Now those depths are halved until each part has.
 
-**Corners that nearly meet.** Revit saves a mesh in single precision. In a wall at an angle, two faces can each round the corner they share its own way, and the surface isn't closed. Corners within 0.03 mm of each other are one now.
-
-**Its openings.** A door or window cuts its wall where its own symbol's outline is, even if its box is much larger, as a shutter makes it. Of several outlines that's the one which holds the others. One in a wall at an angle is turned with it, and so is a rectangular opening.
+**Corners and holes that nearly fit.** Revit saves a mesh in single precision. In a wall at an angle, two faces can each round the corner they share its own way, and the surface isn't closed. Corners within 0.03 mm of each other are one now. A hole in the saved shape can also be that much wider than the opening written there. To see that the shape has the hole, rvt-rs cuts the opening out of it once more. That took the hole's side away and put none back, so the wall seemed changed and kept its layers uncut. On Vitoria it was 16 walls.
 
 ## 3. Measured
 

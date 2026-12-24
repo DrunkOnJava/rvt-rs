@@ -2028,6 +2028,12 @@ drawn from its mesh, too, where it was a solid bar: two rafters of `rac_advanced
 before and Revit's now, and twelve round tubes of `rst_advanced` 2019, 4.6 times before and within
 1% now (`reports/element-framing/RE-581-open-beam-meshes.md`).
 
+**RE-583 (2026-12-23)** draws a sloping steel beam as its type's I section or tube where its record
+box is too deep for it. A brace cut plumb at its ends stands taller than one cut square, so the depth
+worked out from the box was too great and it was a solid bar. On `rst_basic` 2024 (local only) 14 braces
+had 18 times Revit's volume and have 1.04 times it now. Their ends are still square, up to 0.49 ft
+past Revit's, which are cut plumb (`reports/element-framing/RE-583-sloping-steel-sections.md`).
+
 **RE-517 (2026-12-21)** ends a beam where the mesh Revit saved for it ends, on
 Revit 2023 to 2027 (#1839). Revit cuts a beam back where it joins a column or
 another beam, and rvt-rs drew it to the end of its location line. Where the
@@ -2290,6 +2296,14 @@ beam that has a line, whatever its body is drawn from; the 39 beams of this
 kind in the BIM4LCA files read Revit's four values (the report holds the
 counts).
 
+**RE-590 (2026-12-24)** gives a beam or brace its `Span`, `Slope` and length from the line its own
+record names (`FamInstCurveDriver.m_pCrv`), where the search in its data found none: 17 of the 67
+framing elements of a contributor's truss, and 333 beams of `rst_advanced` that columns cut. The
+length is the one its drawing symbol stores (`StructSetbackSymFamRef.m_Length`), up to 0.96 mm off
+the line's. And `Roll` is the rotation the record stores, not only where that's 0. On five projects
+(local only) `Span` is Revit's on all 1,788 framing elements, where it was on 1,341, and `Roll` on
+1,786, where it was on 1,262 (`reports/element-framing/RE-590-framing-lines-and-rolls.md`).
+
 **RE-281 (2026-10-30)** reads the project's phases and each element's saved
 parameters on Revit 2015 to 2022, experimentally, and the phase order on
 Revit 2023, which `native_element::decode_base` refused with every 2015 to
@@ -2509,6 +2523,14 @@ for byte main's, and the same-project gates pass (the three `rac_basic` saves
 among their 9 samples hold the category). No other model in Measure places a
 Furniture System
 (`reports/element-framing/RE-352-furniture-systems.md`).
+
+**RE-591 (2026-12-24)** takes an element's class and predefined type from the shared parameters
+`IfcExportAs` and `IfcExportType` (or `IfcType`) on Revit 2015 to 2022, by their names, on the element
+or its type, as Revit's exporter does (#1695). Furniture, railings and roofs without one get
+`NOTDEFINED`. All 12 elements and 12 types of two files that Revit 2020 saved are as in its own export
+(`corpus/original-furniture-2020`), and on held-out files of Revit 2020 to 2022 (counts only) 12 of 12
+pieces of furniture, 2 of 2 railings and 3 of 4 roofs. Revit 2023's built-in parameters aren't read yet
+(`reports/element-framing/RE-591-export-parameters-by-name.md`).
 
 ## Performance
 
