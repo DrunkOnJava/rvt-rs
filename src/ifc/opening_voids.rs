@@ -545,35 +545,52 @@ fn inside_mesh(
     }
     // A piece lying on a face of the body that faces it, to within
     // [`ON_PLANE_FEET`], is where that face was cut away with the opening: it
-    // is dropped. Any other piece faces into the void with the body's
+    // is dropped. One lying on a side of a hole the body already has takes the
+    // place of that side, which was cut away as well, wherever within that
+    // distance it stood. Any other piece faces into the void with the body's
     // material behind it, tested just behind its centre.
     let mut kept = Vec::new();
     for piece in pieces {
-        // Both tests read every triangle.
-        steps.take(mesh.triangles.len().saturating_mul(2))?;
+        // Each of the three tests reads every triangle.
+        steps.take(mesh.triangles.len().saturating_mul(3))?;
         let Some(normal) = unit(newell(&piece)) else {
             continue;
         };
         let centre = polygon_centre(&piece);
-        if !on_surface(mesh, centre, normal)
-            && winding_number(mesh, sub(centre, scale(normal, BEHIND_FEET))) > 0.5
-        {
+        let has = |facing: Facing| on_surface(mesh, centre, normal, facing);
+        let behind = || winding_number(mesh, sub(centre, scale(normal, BEHIND_FEET))) > 0.5;
+        if !has(Facing::Against) && (has(Facing::Along) || behind()) {
             kept.push(piece);
         }
     }
     Some(kept)
 }
 
+/// Which way a face of the body looks, beside a face of an opening.
+#[derive(Clone, Copy)]
+enum Facing {
+    /// The other way: it's the face of the body the opening ends at.
+    Against,
+    /// The same way: it's a side of a hole the body already has.
+    Along,
+}
+
+/// How far from 1 the cosine between a side of a hole and the opening's own face may be. The
+/// side of a layer 15 mm thick, with corners 0.03 mm off, leans by 0.004.
+const SIDE_COSINE: f64 = 1e-4;
+
 /// Whether `p`, on a plane facing `normal`, lies on a triangle of `mesh` in
-/// that plane facing the other way, to within [`ON_PLANE_FEET`]: on the face
-/// of the body the opening ends at. A triangle facing the same way is a side
-/// of a hole the body already has, which the reveal takes the place of.
-fn on_surface(mesh: &Mesh, p: [f64; 3], normal: [f64; 3]) -> bool {
+/// that plane that looks the way `facing` says, to within [`ON_PLANE_FEET`].
+fn on_surface(mesh: &Mesh, p: [f64; 3], normal: [f64; 3], facing: Facing) -> bool {
     triangles_of(mesh).any(|[a, b, c]| {
         let Some(n) = unit(cross(sub(b, a), sub(c, a))) else {
             return false;
         };
-        if dot(n, normal) > -1.0 + 1e-9 || dot(n, sub(p, a)).abs() > ON_PLANE_FEET {
+        let looks = match facing {
+            Facing::Against => dot(n, normal) <= -1.0 + 1e-9,
+            Facing::Along => dot(n, normal) >= 1.0 - SIDE_COSINE,
+        };
+        if !looks || dot(n, sub(p, a)).abs() > ON_PLANE_FEET {
             return false;
         }
         // Inside the triangle, edges included, to within the tolerance.

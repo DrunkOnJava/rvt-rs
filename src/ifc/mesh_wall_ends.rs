@@ -6,11 +6,9 @@
 //! is the body Revit's export writes. For a wall of several layers it is not:
 //! the export cuts each layer at its own place at a corner (RE-71), where the
 //! mesh ends flat, so such a wall is made of its layers and takes only the cuts
-//! of its mesh ([`super::mesh_wall_layers`]), or the mesh itself where it has no
-//! corner to lose ([`shows_a_cut`]). On Revit 2015 to 2023 the layers of most walls
-//! are drawn to end together, since which one goes on at a corner isn't known there.
-//! Such a wall is read as one of a single layer is, and divided into its layers
-//! afterwards (RE-593).
+//! of its mesh ([`super::mesh_wall_layers`]). Where all its layers are drawn to end
+//! together it has no corner to lose. Then it's read as a wall of one layer is, and
+//! divided into its layers afterwards (RE-593, [`ends_flat`], [`shows_a_cut`]).
 //!
 //! So where the mesh of such a wall is one closed piece, between the two
 //! faces of the wall's own box ([`read`]):
