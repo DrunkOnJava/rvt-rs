@@ -184,15 +184,15 @@ fn rooms_around(
 /// [`crate::native_instance_rooms`], RE-551). Where one is in a room and in a space it's the
 /// room, as in Revit's exports.
 ///
-/// The same read gives the Level each of `unplaced` is on by its own record, or that it's on
-/// none, for [`place_on_storeys`].
+/// The same read gives where each of these and of `others` is by its own record, for
+/// [`place_on_storeys`].
 pub(super) fn attach_instance_rooms(
     rf: &mut RevitFile,
     rooms: &[DecodedElement],
     products: &mut [DecodedElement],
-    unplaced: BTreeSet<u32>,
+    others: &BTreeSet<u32>,
     level_elevations: &BTreeMap<u32, f64>,
-) -> BTreeMap<u32, Option<u32>> {
+) -> BTreeMap<u32, crate::native_instance_rooms::StoredPlace> {
     let is_instance = |element: &DecodedElement| {
         element.fields.iter().any(|(name, value)| {
             name == REVIT_CLASS_FIELD
@@ -205,7 +205,7 @@ pub(super) fn attach_instance_rooms(
         .filter_map(|element| element.id.map(u64::from))
         .collect();
     let mut wanted = ids.clone();
-    wanted.extend(unplaced.iter().copied().map(u64::from));
+    wanted.extend(others.iter().copied().map(u64::from));
     let Ok(places) = crate::native_instance_rooms::stored_places(rf, &wanted) else {
         return BTreeMap::new();
     };
@@ -250,8 +250,8 @@ pub(super) fn attach_instance_rooms(
             ));
         }
     }
-    unplaced
+    places
         .into_iter()
-        .filter_map(|id| Some((id, places.get(&u64::from(id))?.level)))
+        .filter_map(|(id, place)| Some((u32::try_from(id).ok()?, place)))
         .collect()
 }
