@@ -1,0 +1,37 @@
+# RE-597: the type of a basic wall is `STANDARD`
+
+**Date:** 2026-12-24
+**Issues:** #408 (what Revit's export has that rvt-rs's doesn't)
+**Files:** the exports by Revit 2023 to 2026 that hold wall types: the BIM4LCA office and housing, eight files (CC BY-SA 4.0); `corpus/original-walls-2019`, two Revit 2019 projects by @WallanceLee (Apache-2.0); BIM-Speed's Vitoria `ALD26 Before` (CC BY 4.0); and, local only, Autodesk's `rac_basic`, `rac_advanced`, `rme_basic`, `rme_advanced`, `rst_basic`, `rst_advanced` and Snowdon Towers (architectural, structural, electrical)
+**Reader:** `type_objects` (`src/ifc/step_writer.rs`)
+**Status:** exported by default
+
+## 1. What Revit writes
+
+An `IfcWallType` has a `PredefinedType`. A user can set it by name, and rvt-rs writes such a value (RE-45). Where nobody did, rvt-rs wrote `NOTDEFINED`. Revit writes `STANDARD`, and leaves the walls themselves `NOTDEFINED`.
+
+That's `WallExporter` in Autodesk's open-source exporter (revit-ifc, CLEANROOM.md source 5): `STANDARD` where the wall's type is of the kind Basic and no kind is set. The rule is in every tagged version since 19.2, up to 27.4.
+
+| exports | wall types with no kind set | `STANDARD` | `NOTDEFINED` |
+|---|---:|---:|---:|
+| the BIM4LCA office and housing, eight files | 2 | 2 | 0 |
+| the two Revit 2019 projects, exported by Revit 2024 | 12 | 12 | 0 |
+| Vitoria, exported by Revit 2024 | 9 | 9 | 0 |
+| Autodesk's six samples, by Revit 2024 or 2026 | 31 | 31 | 0 |
+| Snowdon Towers, three files, by Revit 2023 or 2026 | 48 | 46 | 2 |
+
+The two that aren't, both on Snowdon Towers, are of 16 walls made by picking faces of a mass (`FaceWall` in the file, RE-76) and of one in-place family. Neither is a basic wall to the exporter.
+
+Revit 2019's own exports of the first two projects have `NOTDEFINED`. They were made by version 19.0, the one that release came with. rvt-rs does what the later ones do.
+
+## 2. What rvt-rs does
+
+A type whose walls rvt-rs knows the layers of is `STANDARD` where nothing sets another kind. A wall made on a face or as an in-place family has no layers there.
+
+TYPEMEASURE
+
+## Reproduce
+
+```bash
+cargo test --profile ci --test integration wall_parameters_2019
+```

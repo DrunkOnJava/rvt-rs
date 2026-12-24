@@ -87,3 +87,26 @@ fn a_parameter_named_for_the_property_goes_before_the_function() {
     *long_name = [Some(true), Some(false)];
     assert_eq!(ours, revit);
 }
+
+/// RE-597: the kind of a basic wall's type is `STANDARD` where nothing sets another, and the
+/// wall's own stays `NOTDEFINED`. Revit 2024's exports of both projects have it so on every wall.
+/// Revit 2019's beside them, from the first exporter of that release, still have `NOTDEFINED` on
+/// the types.
+#[test]
+fn a_basic_walls_type_is_standard() {
+    for project in ["walls-2019-function", "walls-2019-parameters"] {
+        let mut rf = RevitFile::open(folder().join(format!("{project}.rvt"))).expect("open");
+        let model = run_export(&mut rf, &ExportOptions::default())
+            .expect("export")
+            .model;
+        let step = write_step(&model);
+        let kinds = |entity: &str| -> Vec<&str> {
+            step.lines()
+                .filter_map(|line| line.split_once('=')?.1.strip_prefix(entity))
+                .filter_map(|args| args.rsplit(',').next())
+                .collect()
+        };
+        assert_eq!(kinds("IFCWALLTYPE("), [".STANDARD.);"; 6], "{project}");
+        assert_eq!(kinds("IFCWALL("), [".NOTDEFINED.);"; 6], "{project}");
+    }
+}
