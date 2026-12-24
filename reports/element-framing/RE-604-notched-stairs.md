@@ -22,7 +22,7 @@ The `NetVolume` of that flight was wrong with it. The other flight, 725046, was 
 
 The stair's type has the notch: `StairsType.m_geomUnjoinedEndCutStyle` is 1, and `m_notchExtension` and `m_notchThickness` are both 0.1 m. That's the strip in Revit's export.
 
-So a run or landing of a precast stair whose type has that style, and a length for it, isn't drawn from its sketch or outline any more. It gets the shape that Revit saved for it, which has the notch and the cut.
+So a run or landing of a precast stair whose type has that style, and a length for it, isn't drawn from its sketch or outline any more. It gets the shape that Revit saved for it, which has the notch and the cut. All of these have one. A part without a saved shape would be drawn as its record's box.
 
 54 files were searched. Most of them have such a type, but only two projects have stairs of it: `rac_basic` two, and the BIM4LCA housing four in concrete and one in timber. The housing's notch has a length of 0, so there's none to draw, and nothing changes there.
 
