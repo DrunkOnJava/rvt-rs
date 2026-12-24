@@ -1046,9 +1046,21 @@ fn attach_impl(
     // beam's does, unless the mesh shows another section (#1710).
     let mut column_rectangles: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     // RE-609: the floors and ceilings drawn from their sketch, which their saved mesh is held
-    // against. One that another element's opening is written in stays as it is.
+    // against. One that another element cuts stays as it is: its mesh has the hole and its
+    // outline doesn't. A hole of its own sketch is in the outline.
     let mut outlines: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
-    let opened = opened_hosts(&model.entities);
+    let cut: BTreeSet<usize> = model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::BuildingElement {
+                host_element_index: Some(host),
+                ..
+            }
+            | IfcEntity::HostedCutOpening { host, .. } => Some(*host),
+            _ => None,
+        })
+        .collect();
     for (index, entity) in model.entities.iter().enumerate() {
         if wholes.contains(&index) {
             continue;
@@ -1075,7 +1087,7 @@ fn attach_impl(
         }
         let drawn = match ifc_type.to_ascii_uppercase().as_str() {
             "IFCCOLUMN" => &mut column_rectangles,
-            "IFCSLAB" | "IFCCOVERING" if !opened.contains(&index) => &mut outlines,
+            "IFCSLAB" | "IFCCOVERING" if !cut.contains(&index) => &mut outlines,
             _ => continue,
         };
         if let Ok(id) = tag.parse::<u64>() {
