@@ -492,7 +492,7 @@ impl Frame {
         if !(unit && square) {
             return Err(invalid(format!("{label}: placement is not a rotation")));
         }
-        if !near(dot(x, cross(y, z)), 1.0) {
+        if is_mirrored(&link.basis) {
             return Err(invalid(format!(
                 "{label}: the link is mirrored, which isn't supported"
             )));
@@ -539,6 +539,11 @@ impl Frame {
         ]
         .map(|(id, body)| Entity { id, body }))
     }
+}
+
+/// Whether a link's `m_Trf.m_3x3` turns what's left-handed into right-handed.
+fn is_mirrored([a, b, c]: &[[f64; 3]; 3]) -> bool {
+    dot(*a, cross(*b, *c)) < 0.0
 }
 
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -592,8 +597,10 @@ fn unique_entity(entities: &[Entity], wanted: &str, label: &str) -> Result<u32> 
 /// Each file is looked for in `links.folder` under the name Revit saved for
 /// it, the last part of its path, before any of them is exported. They're
 /// exported with the same [`ExportOptions`] as the project. Without links this
-/// returns the project's IFC unchanged. A link to another kind of file is left
-/// out, and the warnings name it.
+/// returns the project's IFC unchanged. Left out, and named in the warnings, are
+/// a link to another kind of file, one that's unloaded in the project and one
+/// that's mirrored, as Revit's export dialog leaves out the last two (RE-607). A
+/// link inside a linked file is written, too, where it's attached to that file.
 ///
 /// # Errors
 ///
@@ -627,6 +634,19 @@ pub fn export_linked_step(
         if !is_revit {
             export.warnings.push(format!(
                 "the link {:?} is to {name:?}, which is not a Revit file, so the IFC lacks it",
+                model.name
+            ));
+        } else if model.unloaded {
+            // What an unloaded link holds goes without saying.
+            if model.parent_id.is_none() {
+                export.warnings.push(format!(
+                    "the link {:?} is unloaded in the project, so the IFC lacks it",
+                    model.name
+                ));
+            }
+        } else if is_mirrored(&model.placement.basis) {
+            export.warnings.push(format!(
+                "the link {:?} is mirrored, which Revit doesn't export either, so the IFC lacks it",
                 model.name
             ));
         } else if let Some(path) = find_file(links.folder, name) {

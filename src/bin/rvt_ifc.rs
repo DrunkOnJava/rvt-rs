@@ -275,6 +275,7 @@ struct Args {
     /// is a site of its own, with its building and storeys, where the project
     /// places it. Its objects get new GlobalIds, so a file can be linked more
     /// than once. With `--allow-partial` a file that isn't in DIR is left out.
+    /// Links that are unloaded or mirrored are left out in any case.
     #[arg(long, value_name = "DIR")]
     link_dir: Option<PathBuf>,
 }

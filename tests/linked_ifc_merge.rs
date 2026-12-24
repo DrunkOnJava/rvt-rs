@@ -671,12 +671,17 @@ fn a_merged_export_has_the_sites_storeys_walls_and_global_ids_of_revits() {
     );
     let revit = std::fs::read_to_string(dir.join("host-and-links-in-one-file.revit-2024.ifc"))
         .expect("read Revit's export of the host with its links");
-    let ours = spatial_tree(&parse_step(&merged), 1.0);
-    let revit = spatial_tree(&parse_step(&revit), 0.001);
+    // Three sites, buildings and wall types, nine storeys and eight walls.
+    assert_same_tree(&merged, &revit, 26);
+}
+
+/// Whether both files have the same `count` objects of [`spatial_tree`], in the same places.
+fn assert_same_tree(ours: &str, revit: &str, count: usize) {
+    let ours = spatial_tree(&parse_step(ours), 1.0);
+    let revit = spatial_tree(&parse_step(revit), 0.001);
     let names: Vec<&String> = ours.keys().collect();
     assert_eq!(names, revit.keys().collect::<Vec<_>>());
-    // Three sites, buildings and wall types, nine storeys and eight walls.
-    assert_eq!(names.len(), 26);
+    assert_eq!(names.len(), count);
     for (name, (kind, holder, place)) in &revit {
         let (our_kind, our_holder, our_place) = &ours[name];
         assert_eq!((our_kind, our_holder), (kind, holder), "{name}");
@@ -686,6 +691,43 @@ fn a_merged_export_has_the_sites_storeys_walls_and_global_ids_of_revits() {
             _ => panic!("{name}: only one has a place"),
         }
     }
+}
+
+/// Revit 2024 saved this host with a link that's loaded, one that's unloaded, one that's mirrored,
+/// one that holds another, one that another is overlaid in, and an unloaded one that holds another.
+#[test]
+fn a_link_of_each_kind_is_there_or_left_out_as_in_revits_export() {
+    let dir = fixture_dir();
+    let temp = TempDir::new("rvt-2530-kinds");
+    let links = temp.0.join("links");
+    std::fs::create_dir(&links).expect("create the folder of the links");
+    // By the names that the host has for them. Nobody looks for the other three.
+    for (file, name) in [
+        ("linked-wing-2020.rvt", "wing-loaded.rvt"),
+        ("linked-wing-2020.rvt", "wing-held.rvt"),
+        ("wing-holding.revit-2024.rvt", "wing-holding.rvt"),
+        ("wing-overlaying.revit-2024.rvt", "wing-overlaying.rvt"),
+    ] {
+        std::fs::copy(dir.join(file), links.join(name)).expect("copy a linked file");
+    }
+    let output = temp.0.join("merged.ifc");
+    let host = dir.join("host-with-links-of-each-kind.revit-2024.rvt");
+    let result = run_ifc(&host, &output, Some(&links), &[]);
+    let said = String::from_utf8_lossy(&result.stderr);
+    assert!(result.status.success(), "{said}");
+    for (name, why) in [
+        ("wing-unloaded.rvt", "is unloaded"),
+        ("wing-holding-unloaded.rvt", "is unloaded"),
+        ("wing-mirrored.rvt", "is mirrored"),
+    ] {
+        assert!(said.contains(&format!("{name:?} {why}")), "{name}: {said}");
+    }
+    assert!(said.contains("4 link(s) in it"), "{said}");
+    let merged = std::fs::read_to_string(&output).expect("read the exported IFC");
+    let revit = std::fs::read_to_string(dir.join("links-of-each-kind-in-one-file.revit-2024.ifc"))
+        .expect("read Revit's export of the host with its links");
+    // Five sites, buildings and wall types, fifteen storeys and fourteen walls.
+    assert_same_tree(&merged, &revit, 44);
 }
 
 /// The IFC that rvt-rs writes for `project` in the project corpus.

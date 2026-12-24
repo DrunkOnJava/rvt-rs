@@ -2696,8 +2696,10 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
             _ => {}
         }
     }
-    if ifc_type == "IFCDUCTSEGMENT" {
-        properties.extend(duct_elevation_properties(&decoded.fields));
+    match ifc_type {
+        "IFCDUCTSEGMENT" => properties.extend(duct_elevation_properties(&decoded.fields)),
+        "IFCPIPESEGMENT" => properties.extend(pipe_elevation_properties(&decoded.fields)),
+        _ => {}
     }
     Some(PropertySet {
         name: "Constraints".into(),
@@ -2766,6 +2768,93 @@ fn duct_elevation_properties(fields: &[(String, InstanceField)]) -> Vec<Property
         properties.push(Property {
             name: "Slope".into(),
             value: PropertyValue::Ratio((end[2] - start[2]).abs() / run),
+        });
+    }
+    properties
+}
+
+/// Under this rise, feet, Revit's export gives a pipe's `Slope` as 0, and under
+/// this run it leaves it out (RE-610): on Snowdon Towers Plumbing (2025) rises
+/// to 3.3e-6 ft are 0 and from 7.1e-4 ft are not, and runs to 3.6e-5 ft have
+/// no slope and from 1.0e-4 ft have one. One tolerance between the two, not
+/// Revit's own, which no export shows.
+const PIPE_SLOPE_TOLERANCE_FEET: f64 = 6e-5;
+
+/// A pipe's elevations and slope among Revit's `Constraints` (RE-610), from
+/// its own record's Start and End Middle Elevation above its reference level,
+/// its outer and inner diameters and its line, where its justification is
+/// centred: on Snowdon Towers Plumbing (2025) these are Revit's own on 3,051 of
+/// 3,051 pipes. They are a duct's (RE-371) with a pipe's names: a lower or
+/// upper end's Bottom and Top are its centreline less and plus half the outer
+/// diameter times the cosine of the slope, and its Invert and Obvert the same
+/// with the inner diameter. `Middle Elevation` is the end's where the record's
+/// `m_iEndReference` names it (2 of those pipes) and else the start's. `Slope` is
+/// the rise over the run, 0 or left out under [`PIPE_SLOPE_TOLERANCE_FEET`], an
+/// `IfcRatioMeasure` as a duct's.
+fn pipe_elevation_properties(fields: &[(String, InstanceField)]) -> Vec<Property> {
+    let Some(pipe) = crate::partition_schema_mvp::pipe_elevations_from_fields(fields) else {
+        return Vec::new();
+    };
+    let [start_offset, end_offset] = pipe.offsets;
+    let (run, rise) = (pipe.run_feet, pipe.rise_feet);
+    let length = run.hypot(rise);
+    if !(length.is_finite() && length > 0.0) {
+        return Vec::new();
+    }
+    let across = run / length;
+    let (lower, upper) = if rise >= 0.0 {
+        (start_offset, end_offset)
+    } else {
+        (end_offset, start_offset)
+    };
+    let length_property = |name: String, feet: f64| Property {
+        name,
+        value: PropertyValue::LengthFeet(feet),
+    };
+    let mut properties = vec![
+        length_property("Start Middle Elevation".into(), start_offset),
+        length_property("End Middle Elevation".into(), end_offset),
+        length_property(
+            "Middle Elevation".into(),
+            if pipe.middle_at_end {
+                end_offset
+            } else {
+                start_offset
+            },
+        ),
+    ];
+    for (word, centre) in [("Lower", lower), ("Upper", upper)] {
+        for (part, feet) in [
+            ("Centerline", centre),
+            ("Bottom", centre - pipe.outer_diameter_feet / 2.0 * across),
+            ("Top", centre + pipe.outer_diameter_feet / 2.0 * across),
+            ("Invert", centre - pipe.inner_diameter_feet / 2.0 * across),
+            ("Obvert", centre + pipe.inner_diameter_feet / 2.0 * across),
+        ] {
+            properties.push(length_property(
+                format!("{word} End {part} Elevation"),
+                feet,
+            ));
+        }
+    }
+    properties.extend([
+        Property {
+            name: "Horizontal Justification".into(),
+            value: PropertyValue::Identifier("Center".into()),
+        },
+        Property {
+            name: "Vertical Justification".into(),
+            value: PropertyValue::Identifier("Middle".into()),
+        },
+    ]);
+    if run >= PIPE_SLOPE_TOLERANCE_FEET {
+        properties.push(Property {
+            name: "Slope".into(),
+            value: PropertyValue::Ratio(if rise.abs() >= PIPE_SLOPE_TOLERANCE_FEET {
+                rise.abs() / run
+            } else {
+                0.0
+            }),
         });
     }
     properties

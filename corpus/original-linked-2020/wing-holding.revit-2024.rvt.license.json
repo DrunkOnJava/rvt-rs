@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-linked-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-linked-2020/wing-holding.revit-2024.rvt",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "7ea3f997599bd3d57ee44d52816aae508033a63e09fb82110c53a47688d35f7c",
+  "bytes": 446464,
+  "revit_release": "2024",
+  "file_type": ".rvt",
+  "redistribution": "public",
+  "notes": "linked-wing-2020.rvt with a link of its own to another copy of it, attached, 50 ft up the Y axis. Revit 2024 (build and exporter 24.3.60.12) made it for issue #2530 in Autodesk's cloud (Automation API), with an add-in of this project. The bytes are as Revit saved them. The only paths in it are the cloud job's own. See README.md. Licensed under Apache-2.0."
+}

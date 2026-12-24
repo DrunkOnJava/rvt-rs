@@ -8,13 +8,13 @@
 
 ## 1. What was wrong
 
-A wall's type can say with "Export to IFC As" which class it's written as. On both projects thin walls of one layer line others, and their type makes them `IfcCovering`: 28 on the concrete housing, 60 on the timber housing and 21 on each office, as built.
+A wall's type can say with "Export to IFC As" which class it's written as. On both projects thin walls of one layer line others, and their type makes them `IfcCovering`: 28 on the concrete housing, 60 on the timber housing and 21 on the concrete office, as built.
 
 rvt-rs read that class right, and then left these walls out of every rule about walls, as each asked for an `IfcWall`. So they had no `Axis`, no opening was cut from them, and their ends and tops kept what the first reading gave.
 
 ## 2. What Revit does
 
-Revit's exports treat them as walls in all but the class. Each of them has an `Axis` beside its body, as every wall does (RE-606), and a door's opening cuts it: OPENINGS on the concrete housing as built.
+Revit's exports treat them as walls in all but the class. Each of them has an `Axis` beside its body, as every wall does (RE-606), and doors and windows of the wall behind cut it: seven openings on the concrete housing as built.
 
 ## 3. The rule
 
@@ -26,11 +26,18 @@ A wall's quantities still go by the class it's written as. A covering has `Qto_C
 
 `tools/re/bodies_by_class_vs_ifc.py`, coverings of all kinds. "Right" is the same box, volume and area:
 
-COVERINGS
+| BIM4LCA housing | coverings | right before | now | wrong before | now |
+|---|---:|---:|---:|---:|---:|
+| concrete, as built | 88 | 72 | 76 | 4 | 0 |
+| concrete, permit | 71 | 55 | 59 | 4 | 0 |
+| timber, as built | 129 | 110 | 117 | 7 | 0 |
+| timber, permit | 71 | 52 | 59 | 7 | 0 |
 
-AXES
+The ones that were wrong are seven linings, and each has the cut now. The others here have the right volume to 0.1 % and corners elsewhere.
 
-Walls written as `IfcWall` are as they were: WALLS.
+All 28 linings of the concrete housing and all 21 of the concrete office have Revit's `Axis`, where none had one.
+
+No wall written as `IfcWall` changes, on any of the eight models.
 
 `tests/wall_axis.rs` holds three of the linings of the concrete housing at building permit to Revit's `Axis` and openings.
 

@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-linked-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-linked-2020/links-of-each-kind-in-one-file.revit-2024.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "47130b603e2f3f11451a2a46ee3d229b0ad3bce9184d028f27d9f406efe9cd49",
+  "bytes": 58876,
+  "revit_release": "2024",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Revit 2024's IFC4 export of host-with-links-of-each-kind.revit-2024.rvt with its links in one file, made for issue #2530 in Autodesk's cloud (Automation API, Revit and exporter 24.3.60.12). It has the links that the exporter's dialog would pass on with \"In same project\": loaded and not mirrored. It's in the Reference View with base quantities and internal coordinates. The text is the raw export (SHA-256 bd5a681baf09530de7e9fc25fcf075652a9308774335578f294678a489314e81) with CRLF stored as LF. See README.md and reports/element-framing/RE-607-linked-files-in-one-ifc.md. Licensed under Apache-2.0."
+}
