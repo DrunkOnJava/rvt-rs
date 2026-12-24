@@ -433,9 +433,13 @@ link is an `IfcSite` of its own under the one project, with its building and sto
 where the project places it, as in Revit's export with linked files "In same project".
 Its objects have other GlobalIds than in an export of the linked file by itself, since
 one file can be linked more than once. If a file isn't there, `rvt-ifc` names it and
-writes nothing; with `--allow-partial` it writes the IFC without it. Links inside a
-linked file aren't followed. `--diagnostics` describes the project alone; notes on the
-linked files go to stderr.
+writes nothing; with `--allow-partial` it writes the IFC without it.
+
+A linked file can link others itself. Revit shows those in the project where they're attached
+to that file, and not where they're overlaid. The IFC has the same ones, so their files need
+to be in the folder, too. A link that's unloaded in the project isn't in the IFC, and neither is
+one that's mirrored, which Revit's export dialog leaves out as well. `rvt-ifc` names both.
+`--diagnostics` describes the project alone; notes on the linked files go to stderr.
 
 ### Compare with Revit's own export
 

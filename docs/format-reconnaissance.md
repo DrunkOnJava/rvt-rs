@@ -2961,6 +2961,17 @@ seven linked IFCs are turned by 60.631748527 degrees about z) and Autodesk's
 2016 to 2027 `rst_basic` samples (one link each). The probe is
 `probes/examples/probe_2290_native_links.rs`.
 
+A link that's attached to a linked file has an `RvtLinkInstance` and an
+`RvtLinkSymbol` of its own in the host. The instance's `m_parentInstanceId` is
+the instance of the file that holds it and its `m_Trf` the place in the host;
+the symbol has `m_isAttachment` and `m_parentSymbolId`. A link that's overlaid
+in a linked file has neither. The state of each link is in `TransmissionData`,
+UTF-16 XML after its length: an `ExternalFileReference` for each type but those
+of links inside linked files, with its `ElementId`, a `LastSavedLoadState` and a
+`DesiredLoadState` (`Loaded`, `Unloaded`, `Not Found`). Revit 2024 opens a link in
+its saved state, and in the desired one where the root has `isTransmitted="true"`
+(RE-607 §5).
+
 `rvt-ifc --link-dir DIR` puts the linked files in the host's IFC by these places
 (`src/ifc/link_merge.rs`), as Revit's own export does with linked files "In same
 project" (RE-607).
@@ -2968,3 +2979,7 @@ project" (RE-607).
 ## Addendum — RE-569 a wall's quantities by the layers of its type (2026-12-23)
 
 Revit's export writes the full set of a wall's quantities (`GrossSideArea`, `NetSideArea`, `GrossVolume`, `NetVolume`, `Height`) or its `NetVolume` alone, and `GrossFootprintArea` on some walls of the first kind. In the Reference View exports of the eight BIM4LCA files every wall whose type has several layers has the full set but three, which meet at one roof edge, and none but two has a footprint area; every wall of one layer that has the full set has the footprint area too, however short. `NetSideArea` is the area of the largest vertical face of the wall's saved mesh, except where another of 10 square feet or more lies between the wall's two sides: there Revit's exporter can get more than one solid and adds up the largest face of each. Another kind of export writes no areas on some layered walls, so rvt-rs writes only what the two have in common: the footprint area of walls of one layer. [RE-569](../reports/element-framing/RE-569-wall-quantities-by-layers.md); probe `probe_re569_wall_solids`.
+
+## Addendum — RE-610 a pipe's `Constraints` from its own record (2026-12-24)
+
+A pipe's `RbsPipeCurve` record holds what a duct's does for Revit's `Constraints` (RE-371): its reference level (`m_assocLevelId`, before 2024 `m_idLevelStart`), the elevations of its centreline's ends above it (`m_dOffsetStart`, `m_dOffsetEnd`) and its justification (`m_eHorOffset`, `m_eVertOffset`), with its outer and inner diameters in its `PipeDomainDesignPropertyManager`. One more field, `m_iEndReference`, says which end's offset is the pipe's `Middle Elevation`: 0 the start's, 1 the end's. On Snowdon Towers Plumbing (2025) it is 1 on 4 of 3,051 pipes, and on the two of those that slope Revit's `Middle Elevation` is the end's. From these and the pipe's line, its Bottom and Top, Invert and Obvert Elevations are its centreline less and plus half the outer or inner diameter times the cosine of its slope. Revit's `Slope` is 0 where the rise is under a length between 3.3e-6 and 7.1e-4 ft, and left out where the run is under one between 3.6e-5 and 1.0e-4 ft. With these rules all 16 values and the `Slope` are Revit's on every pipe. See `reports/element-framing/RE-610-pipe-constraints.md`.

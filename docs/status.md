@@ -66,7 +66,7 @@ IFC4 and CSV from Python, and as IFC4 and glTF from a local, read-only MCP serve
 that answers an agent's questions from the model the IFC export writes. On Revit 2023 projects it reads each element's ElementId, category
 and bounding box (RE-81), curtain walls with their parts under them on 2015 to 2023 (RE-366), those parts with their type and family, and the mullions and panels their material (RE-367, RE-377), straight walls along their lines, joined by their join lists and cut as the meshes saved for them are, on 2015 to 2023 (RE-364, RE-593), any other cut back at its joins (RE-120), with their `Height` where nothing is joined to them or cuts them, though not their areas or volumes (RE-364 section 9), beams at their columns
 (RE-122) and elsewhere along their location lines on 2015 to 2023, read on Autodesk's samples only (RE-362: none of BIMcollab's 91 beams holds a line, #1514), steel beams as their type's I section on 2017 to 2023 (RE-365), door and
-window hosts (RE-85), pipes' types, cylinders and ports on 2015 to 2027 (RE-370), ducts' types, lines, sections and ports and ports' systems on 2015 to 2027 (RE-371), each element's Phase Created on 2015 to 2023 (RE-368), each element's Level parameters on 2015 to 2023 (RE-369), room outlines
+window hosts (RE-85), pipes' types, cylinders and ports on 2015 to 2027 (RE-370) and their `Constraints` elevations and slope (RE-610), ducts' types, lines, sections and ports and ports' systems on 2015 to 2027 (RE-371), each element's Phase Created on 2015 to 2023 (RE-368), each element's Level parameters on 2015 to 2023 (RE-369), room outlines
 (RE-102) with their numbers and names (RE-117, which names every
 release's rooms), Levels with the storey each element sits on (RE-107;
 beams by their Reference Level, RE-544), and
@@ -1676,6 +1676,14 @@ and side areas are Revit 2024's, and on a Revit 2018 project 225 of 247 net volu
 different. Revit 2019's own exporter writes the net values under the names for gross ones
 (`reports/element-framing/RE-596-older-walls-areas-and-volumes.md`).
 
+**RE-610 (2026-12-24)** gives each pipe the `Constraints` Revit's export writes with its property
+sets: its Start, End and Middle Elevation, each end's Centerline, Bottom, Top, Invert and Obvert
+Elevation, its justification and its `Slope`, from its own record, as RE-371 gives a duct's. On
+Snowdon Towers Plumbing (Revit 2025, local only) all 16 values are Revit's on 3,051 of 3,051 pipes
+and `Slope` on 1,963 of 1,963. On `rme_basic`, which the rule wasn't made on, they are those of
+Revit 2025's and 2027's exports on 491 of 491 pipes. Other releases are held to the same projects'
+other saves (`reports/element-framing/RE-610-pipe-constraints.md`).
+
 **RE-601 (2026-12-24)** gives a wall of one layer the `Length` that Revit's exports do, on files of
 every release. RE-252 had found that a wall's `Length` is one of two, and not what decides. It's the
 number of layers, and on one of several the kind of export too
@@ -1931,7 +1939,9 @@ storey and 21 parts. Every element of that file is on Revit's storey now, where 
 `rvt-ifc --link-dir`, as Revit's export does with linked files "In same project": each link a site
 of its own, where the project places it. It's checked on a host that links one file twice, and on the
 same host with Core Interior as a link: 1,287 of its objects and types have the GlobalIds of Revit's
-export (`reports/element-framing/RE-607-linked-files-in-one-ifc.md`, #2290).
+export. A third host has a link of each kind: a link that's attached to a linked file is written, too,
+and one that's overlaid, unloaded or mirrored isn't, as in Revit's export
+(`reports/element-framing/RE-607-linked-files-in-one-ifc.md`, #2290, #2530).
 
 **RE-545 (2026-12-22)** splits a family's type on Revit 2015 to 2023 files as Revit's export
 does: one type object for each symbol that draws its instances, and one for each instance
