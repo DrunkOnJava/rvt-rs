@@ -60,13 +60,25 @@ Equal is within 1e-5 of the value or a micrometre, as `tools/re/qtos_vs_ifc.py` 
 | BIM4LCA office, timber, as built | 611 | 81 | 132 |
 | BIM4LCA office, timber, permit | 586 | 83 | 130 |
 | #2504's two projects, Revit 2019 | 12 | 0 | 6 |
+| `corpus/original-rooms-2020`, Revit 2020 | 6 | 0 | 6 |
 | Autodesk's `rac_basic`, Revit 2024 | 47 | 2 | 12 |
 
-None is different, and none is written that Revit doesn't have. The first eight are two buildings, each in four versions.
+None is different, and none is written that Revit doesn't have. The first eight are two buildings, each in four versions. The project from Revit 2020 is the one that @WallanceLee's report was about. It came after the rule was made, and there all of a wall's quantities are Revit's: length, thickness, height, footprint, net area and net volume.
 
 245 more walls of these files and two others have a footprint in Revit's export and still no `Length` here. Their saved shape isn't as long as the plan that rvt-rs draws them from, or it isn't one closed body, or their `Height` isn't confirmed.
 
-LENMEASURE
+The full Measure has 49 models whose walls have a `Length` in Revit's export. None of rvt-rs's is different:
+
+| | models | `Length` equal to Revit's before | now |
+|---|---:|---:|---:|
+| BIM4LCA's office and housing | 8 | 426 | 1,287 |
+| BIM4LCA's terrain files | 4 | 4 | 30 |
+| puzzbobb's Revit 2025 models | 23 | 56 | 130 |
+| held-out models, by counts alone | 14 | 5 | 48 |
+
+The new ones of the held-out models are Warmond's 32 (Revit 2021), and 11 on three projects of Revit 2023, 2025 and 2026.
+
+Five more held-out or older exports are IFC2X3 and have no quantities. They do have each wall's `Axis`, which is as long as the `Length` on all 505 walls of section 2 that have one layer and a `Height`. There 321 of rvt-rs's 325 lengths are the `Axis`'s. Two more are off by less than 0.5 mm. On one the whole wall is half its thickness longer in Revit's export than in the shape saved in the file. The last one's reason isn't known: it's on Gdynia, whose file isn't at hand.
 
 ## 5. What stays open
 
@@ -77,5 +89,7 @@ LENMEASURE
 
 ```bash
 cargo test --profile ci --test integration older_walls
-LENRUN
+gh workflow run measure.yml --ref main -f ref=53ae45c088e385d7b0b4df8994bc6bad5e313e8a \
+  -f base=1979acdf0cf3e6a80e722a99c11031009afda00f -f nordic=true -f r2025=true \
+  -f samples=true -f holdout=true -f racadv=true -f bimcollab=true   # run 51540740234
 ```
