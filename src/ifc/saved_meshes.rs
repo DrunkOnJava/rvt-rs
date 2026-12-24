@@ -3109,21 +3109,6 @@ fn add_wall_quantities(
                 });
             }
         }
-        if let Some(plan) = plan.filter(|_| has_property(set, "Height")) {
-            set.properties
-                .retain(|property| match (property.name.as_str(), &property.value) {
-                    ("Length", PropertyValue::PositiveLengthFeet(held)) => {
-                        (held - plan.length_feet).abs() <= PLAN_AGREES_FEET
-                    }
-                    _ => true,
-                });
-            if !has_property(set, "Length") {
-                set.properties.push(Property {
-                    name: "Length".into(),
-                    value: PropertyValue::PositiveLengthFeet(plan.length_feet),
-                });
-            }
-        }
         let width = set
             .properties
             .iter()
@@ -3133,6 +3118,25 @@ fn add_wall_quantities(
                 }
                 _ => None,
             });
+        let length = plan
+            .filter(|_| has_property(set, "Height"))
+            .zip(width)
+            .and_then(|(plan, width)| plan.length_feet(width));
+        if let Some(length) = length {
+            set.properties
+                .retain(|property| match (property.name.as_str(), &property.value) {
+                    ("Length", PropertyValue::PositiveLengthFeet(held)) => {
+                        (held - length).abs() <= PLAN_AGREES_FEET
+                    }
+                    _ => true,
+                });
+            if !has_property(set, "Length") {
+                set.properties.push(Property {
+                    name: "Length".into(),
+                    value: PropertyValue::PositiveLengthFeet(length),
+                });
+            }
+        }
         let mut add = |name: &str, value: PropertyValue| {
             if !has_property(set, name) {
                 set.properties.push(Property {
@@ -3167,14 +3171,28 @@ fn add_wall_quantities(
 /// longer.
 const PLAN_AGREES_FEET: f64 = 2e-4;
 
-/// The plan that a wall is drawn from, along its own axes.
+/// The plan that a wall is drawn from, along the axes of its body.
 #[derive(Clone, Copy)]
 struct WallPlan {
-    /// How long it is along the wall, feet: to the tip of a mitred end.
-    length_feet: f64,
+    /// Its two sides, feet, a mitred end's to its tip.
+    sides: [f64; 2],
     /// Its area, square feet, where it's a rectangle. A mitred end is as long as a square one and
     /// has less.
     rectangle_area: Option<f64>,
+}
+
+impl WallPlan {
+    /// How long it is along the wall, feet, where its other side is `width`, the thickness of the
+    /// wall's type. A wall drawn from its record's box can have that one first.
+    fn length_feet(&self, width: f64) -> Option<f64> {
+        let [first, second] = self.sides;
+        let is_width = |side: f64| (side - width).abs() <= PLAN_AGREES_FEET;
+        if is_width(second) {
+            Some(first)
+        } else {
+            is_width(first).then_some(second)
+        }
+    }
 }
 
 /// The plan that the wall at `index` is drawn from, where `mesh` is as long and as thick. Its area
@@ -3210,7 +3228,7 @@ fn confirmed_plan(model: &IfcModel, index: usize, mesh: &WallMeshQuantities) -> 
         && (signed_area(&ring).abs() - area).abs() <= 1e-9 * area
         && (mesh.plan_area - area).abs() <= PLAN_AGREES_FEET * (sides[0] + sides[1]);
     Some(WallPlan {
-        length_feet: sides[0],
+        sides,
         rectangle_area: rectangle.then_some(area),
     })
 }

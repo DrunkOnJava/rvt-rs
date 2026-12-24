@@ -132,8 +132,9 @@ doors' and windows' `Width`,
 `Height` and `Area` where the symbol drawing each and its type agree on its size,
 walls' `Width` (on a held-out Revit 2025 model one wall's is counted apart: its export, made hours after the file's last save, gives it a type the saved file does not, RE-253, [#1048](https://github.com/DrunkOnJava/rvt-rs/issues/1048), the maintainer, 2026-10-27) and their door openings' `Depth` (RE-244),
 walls' `Length` where their curve cut back at their joins is as long as their curve,
-the two lengths Revit's export writes by how it draws a wall (RE-252;
-where the two differ, nothing in the model says which, and the census counts the wall's `Length` apart, 461 walls as built and 388 at permit, the maintainer, 2026-10-26),
+the two lengths Revit's export writes by how it draws a wall (RE-252),
+and on walls of one layer, which have the second in every export (RE-601;
+on a wall of several layers the kind of export decides, and where the two differ the census counts its `Length` apart, the maintainer, 2026-10-26; 461 walls of either sort as built and 388 at permit before RE-601),
 walls' `Height` where nothing joins to or cuts them (RE-266),
 and where they are joined to roofs or floors that lie clear of them and get the four quantities below (RE-293),
 walls' `GrossSideArea`,
