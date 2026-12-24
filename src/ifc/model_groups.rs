@@ -1,7 +1,6 @@
 //! Each model group as an `IfcGroup` that holds what's written of its members (RE-599).
 
 use super::entities::IfcEntity;
-use super::left_out::family_instance;
 use crate::RevitFile;
 use crate::native_model_groups::{ModelGroup, model_groups};
 use std::collections::{BTreeSet, HashMap};
@@ -9,8 +8,9 @@ use std::collections::{BTreeSet, HashMap};
 /// Add an [`IfcEntity::Group`] for each model group that holds an element of `entities`, or
 /// another such group, as Revit's exports do. They name it after its type and its ElementId.
 ///
-/// An opening that nothing fills goes with the element it's cut in, unless a family instance
-/// cuts it. So it is in Revit's exports, for all 128 such openings of two projects.
+/// An opening that nothing fills goes with the element it's cut in, whatever cuts it. A family
+/// instance that is only an opening, since its type draws nothing, is in no group, even if its
+/// group lists it. So it is in Revit's exports, for all 136 such openings of two projects.
 ///
 /// A file whose records don't read adds nothing.
 pub(super) fn attach(rf: &mut RevitFile, entities: &mut Vec<IfcEntity>) {
@@ -22,6 +22,7 @@ pub(super) fn attach(rf: &mut RevitFile, entities: &mut Vec<IfcEntity>) {
     let mut openings: HashMap<usize, Vec<usize>> = HashMap::new();
     for (index, entity) in entities.iter().enumerate() {
         match entity {
+            IfcEntity::BuildingElement { ifc_type, .. } if ifc_type == "IFCOPENINGELEMENT" => {}
             IfcEntity::BuildingElement {
                 type_guid: Some(tag),
                 ..
@@ -30,10 +31,6 @@ pub(super) fn attach(rf: &mut RevitFile, entities: &mut Vec<IfcEntity>) {
                     elements.entry(id).or_default().push(index);
                 }
             }
-            IfcEntity::WallCutOpening { reference_from, .. }
-                if entities
-                    .get(*reference_from)
-                    .is_some_and(|cutter| family_instance(cutter).is_some()) => {}
             IfcEntity::VoidOpening { host, .. }
             | IfcEntity::WallProfileOpening { host, .. }
             | IfcEntity::HostedCutOpening { host, .. }
