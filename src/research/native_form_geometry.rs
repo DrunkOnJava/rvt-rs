@@ -14,8 +14,9 @@
 //!
 //! - its `ExtrusionElemExtrusionHelper` names the sketch (`m_sketchId`);
 //! - the sketch's curves are the `CurveElem` records whose `SketchMembership`
-//!   names it, with a driven `GLine` or `GArc` (a line's origin,
+//!   names it, with a driven `GLine`, `GArc` or `GEllipse` (a line's origin,
 //!   direction and parameter range; an arc's centre, axes, radius and angle
+//!   range; an ellipse's centre, axes, two semi-axis lengths and parameter
 //!   range) in the sketch plane's own coordinates;
 //! - [`assemble_loops`] chains them, ends to ends, into closed loops, and
 //!   [`profile`] sorts the loops into outlines and holes by nesting;
@@ -307,6 +308,17 @@ pub enum Curve {
         start: f64,
         end: f64,
     },
+    /// Points `center + x_len cos t x_axis + y_len sin t y_axis`, `t` running
+    /// from `start` to `end`: a `GEllipse` (RE-327 §12).
+    Ellipse {
+        center: V2,
+        x_axis: V2,
+        y_axis: V2,
+        x_len: f64,
+        y_len: f64,
+        start: f64,
+        end: f64,
+    },
 }
 
 impl Curve {
@@ -315,6 +327,14 @@ impl Curve {
         [
             center[0] + radius * (cos * x_axis[0] + sin * y_axis[0]),
             center[1] + radius * (cos * x_axis[1] + sin * y_axis[1]),
+        ]
+    }
+
+    fn ellipse_point(center: V2, x_axis: V2, y_axis: V2, x_len: f64, y_len: f64, t: f64) -> V2 {
+        let (sin, cos) = t.sin_cos();
+        [
+            center[0] + x_len * cos * x_axis[0] + y_len * sin * y_axis[0],
+            center[1] + x_len * cos * x_axis[1] + y_len * sin * y_axis[1],
         ]
     }
 
@@ -339,6 +359,22 @@ impl Curve {
                 *radius,
                 start + s * (end - start),
             ),
+            Curve::Ellipse {
+                center,
+                x_axis,
+                y_axis,
+                x_len,
+                y_len,
+                start,
+                end,
+            } => Self::ellipse_point(
+                *center,
+                *x_axis,
+                *y_axis,
+                *x_len,
+                *y_len,
+                start + s * (end - start),
+            ),
         }
     }
 
@@ -355,7 +391,9 @@ impl Curve {
         let mut curve = self.clone();
         match &mut curve {
             Curve::Line { from, to } => std::mem::swap(from, to),
-            Curve::Arc { start, end, .. } => std::mem::swap(start, end),
+            Curve::Arc { start, end, .. } | Curve::Ellipse { start, end, .. } => {
+                std::mem::swap(start, end)
+            }
         }
         curve
     }
@@ -364,7 +402,9 @@ impl Curve {
     fn polyline_len(&self) -> usize {
         match self {
             Curve::Line { .. } => 1,
-            Curve::Arc { start, end, .. } => arc_steps(*start, *end),
+            Curve::Arc { start, end, .. } | Curve::Ellipse { start, end, .. } => {
+                arc_steps(*start, *end)
+            }
         }
     }
 
@@ -372,7 +412,7 @@ impl Curve {
     fn polyline(&self, out: &mut Vec<V2>) {
         match self {
             Curve::Line { from, .. } => out.push(*from),
-            Curve::Arc { start, end, .. } => {
+            Curve::Arc { start, end, .. } | Curve::Ellipse { start, end, .. } => {
                 let steps = arc_steps(*start, *end);
                 for k in 0..steps {
                     out.push(self.point_at(k as f64 / steps as f64));
@@ -398,6 +438,23 @@ impl Curve {
                 0.5 * (center[0] * (p1[1] - p0[1]) - center[1] * (p1[0] - p0[0])
                     + radius * radius * turn * (end - start))
             }
+            // As an arc's, with the product of the semi-axes for the radius
+            // squared: `(a cos t x + b sin t y) x (-a sin t x + b cos t y)` is
+            // `a b (x x y)` for every `t`.
+            Curve::Ellipse {
+                center,
+                x_axis,
+                y_axis,
+                x_len,
+                y_len,
+                start,
+                end,
+            } => {
+                let (p0, p1) = (self.start_point(), self.end_point());
+                let turn = x_axis[0] * y_axis[1] - x_axis[1] * y_axis[0];
+                0.5 * (center[0] * (p1[1] - p0[1]) - center[1] * (p1[0] - p0[0])
+                    + x_len * y_len * turn * (end - start))
+            }
         }
     }
 
@@ -420,18 +477,21 @@ impl Curve {
                 let base = d[0] * center[0] + d[1] * center[1];
                 let a = radius * (d[0] * x_axis[0] + d[1] * x_axis[1]);
                 let b = radius * (d[0] * y_axis[0] + d[1] * y_axis[1]);
-                let at = |t: f64| base + a * t.cos() + b * t.sin();
-                let (lo, hi) = (start.min(*end), start.max(*end));
-                let (mut low, mut high) = (at(lo).min(at(hi)), at(lo).max(at(hi)));
-                let peak = b.atan2(a);
-                let first = ((lo - peak) / PI).ceil() as i64;
-                let last = ((hi - peak) / PI).floor() as i64;
-                for k in first..=last.min(first.saturating_add(4)) {
-                    let value = at(peak + k as f64 * PI);
-                    low = low.min(value);
-                    high = high.max(value);
-                }
-                (low, high)
+                trig_range(base, a, b, *start, *end)
+            }
+            Curve::Ellipse {
+                center,
+                x_axis,
+                y_axis,
+                x_len,
+                y_len,
+                start,
+                end,
+            } => {
+                let base = d[0] * center[0] + d[1] * center[1];
+                let a = x_len * (d[0] * x_axis[0] + d[1] * x_axis[1]);
+                let b = y_len * (d[0] * y_axis[0] + d[1] * y_axis[1]);
+                trig_range(base, a, b, *start, *end)
             }
         }
     }
@@ -467,8 +527,110 @@ impl Curve {
                     dist2(p, self.start_point()).min(dist2(p, self.end_point()))
                 }
             }
+            Curve::Ellipse {
+                center,
+                x_axis,
+                y_axis,
+                x_len,
+                y_len,
+                start,
+                end,
+            } => {
+                let rel = [p[0] - center[0], p[1] - center[1]];
+                let u = rel[0] * x_axis[0] + rel[1] * x_axis[1];
+                let v = rel[0] * y_axis[0] + rel[1] * y_axis[1];
+                ellipse_distance(u, v, *x_len, *y_len, *start, *end)
+            }
         }
     }
+
+    /// The curve's length, feet: none for a line.
+    fn curved_length(&self) -> f64 {
+        match self {
+            Curve::Line { .. } => 0.0,
+            Curve::Arc {
+                radius, start, end, ..
+            } => radius * (end - start).abs(),
+            Curve::Ellipse {
+                x_len,
+                y_len,
+                start,
+                end,
+                ..
+            } => ellipse_length(*x_len, *y_len, *start, *end),
+        }
+    }
+}
+
+/// The least and greatest of `base + a cos t + b sin t` for `t` between
+/// `start` and `end`.
+fn trig_range(base: f64, a: f64, b: f64, start: f64, end: f64) -> (f64, f64) {
+    let at = |t: f64| base + a * t.cos() + b * t.sin();
+    let (lo, hi) = (start.min(end), start.max(end));
+    let (mut low, mut high) = (at(lo).min(at(hi)), at(lo).max(at(hi)));
+    let peak = b.atan2(a);
+    let first = ((lo - peak) / PI).ceil() as i64;
+    let last = ((hi - peak) / PI).floor() as i64;
+    for k in first..=last.min(first.saturating_add(4)) {
+        let value = at(peak + k as f64 * PI);
+        low = low.min(value);
+        high = high.max(value);
+    }
+    (low, high)
+}
+
+/// How many samples [`ellipse_distance`] starts from, and [`ellipse_length`]
+/// sums over, per turn of the parameter.
+const ELLIPSE_SAMPLES: f64 = 256.0;
+
+/// The distance from `(u, v)` (in the ellipse's own axes, centred) to the
+/// points `(a cos t, b sin t)` with `t` between `start` and `end`: the
+/// nearest of samples along it, refined by Newton's method on the squared
+/// distance's derivative and kept within the range.
+fn ellipse_distance(u: f64, v: f64, a: f64, b: f64, start: f64, end: f64) -> f64 {
+    let (lo, hi) = (start.min(end), start.max(end));
+    let at = |t: f64| (a * t.cos() - u).hypot(b * t.sin() - v);
+    let n = (((hi - lo) / TAU * ELLIPSE_SAMPLES).ceil() as usize).clamp(8, 4096);
+    let mut best = (lo, at(lo));
+    for k in 1..=n {
+        let t = lo + (hi - lo) * k as f64 / n as f64;
+        let d = at(t);
+        if d < best.1 {
+            best = (t, d);
+        }
+    }
+    let mut t = best.0;
+    for _ in 0..16 {
+        let (sin, cos) = t.sin_cos();
+        // g(t) = d/dt of half the squared distance.
+        let g = (b * b - a * a) * sin * cos - b * v * cos + a * u * sin;
+        let dg = (b * b - a * a) * (cos * cos - sin * sin) + b * v * sin + a * u * cos;
+        if dg.abs() < 1e-15 {
+            break;
+        }
+        let next = (t - g / dg).clamp(lo, hi);
+        if (next - t).abs() < 1e-14 {
+            t = next;
+            break;
+        }
+        t = next;
+    }
+    at(t).min(best.1)
+}
+
+/// The length of the points `(a cos t, b sin t)` with `t` between `start`
+/// and `end`, by Simpson's rule.
+fn ellipse_length(a: f64, b: f64, start: f64, end: f64) -> f64 {
+    let speed = |t: f64| (a * t.sin()).hypot(b * t.cos());
+    let n =
+        2 * (((end - start).abs() / TAU * ELLIPSE_SAMPLES / 2.0).ceil() as usize).clamp(4, 4096);
+    let h = (end - start).abs() / n as f64;
+    let lo = start.min(end);
+    let mut sum = speed(lo) + speed(lo + n as f64 * h);
+    for k in 1..n {
+        sum += speed(lo + k as f64 * h) * if k % 2 == 1 { 4.0 } else { 2.0 };
+    }
+    sum * h / 3.0
 }
 
 /// A curve of a sketch as the record stores it, in the family's coordinates
@@ -486,6 +648,16 @@ pub enum Curve3 {
         x_axis: V3,
         y_axis: V3,
         radius: f64,
+        start: f64,
+        end: f64,
+    },
+    /// Points `center + x_len cos t x_axis + y_len sin t y_axis`.
+    Ellipse {
+        center: V3,
+        x_axis: V3,
+        y_axis: V3,
+        x_len: f64,
+        y_len: f64,
         start: f64,
         end: f64,
     },
@@ -513,6 +685,22 @@ impl Curve3 {
                     center[0] + radius * (cos * x_axis[0] + sin * y_axis[0]),
                     center[1] + radius * (cos * x_axis[1] + sin * y_axis[1]),
                     center[2] + radius * (cos * x_axis[2] + sin * y_axis[2]),
+                ]
+            }
+            Curve3::Ellipse {
+                center,
+                x_axis,
+                y_axis,
+                x_len,
+                y_len,
+                start,
+                end,
+            } => {
+                let (sin, cos) = (start + s * (end - start)).sin_cos();
+                [
+                    center[0] + x_len * cos * x_axis[0] + y_len * sin * y_axis[0],
+                    center[1] + x_len * cos * x_axis[1] + y_len * sin * y_axis[1],
+                    center[2] + x_len * cos * x_axis[2] + y_len * sin * y_axis[2],
                 ]
             }
         }
@@ -561,12 +749,39 @@ impl Curve3 {
                     end: *end,
                 })
             }
+            Curve3::Ellipse {
+                center,
+                x_axis,
+                y_axis,
+                x_len,
+                y_len,
+                start,
+                end,
+            } => {
+                let (c, wc) = place(*center);
+                let ((u, wu), (v, wv)) = (direction(*x_axis), direction(*y_axis));
+                if wc.abs() > PLANE_TOLERANCE
+                    || wu.abs() > PLANE_TOLERANCE
+                    || wv.abs() > PLANE_TOLERANCE
+                {
+                    return Err("ellipse off the sketch plane".into());
+                }
+                Ok(Curve::Ellipse {
+                    center: c,
+                    x_axis: u,
+                    y_axis: v,
+                    x_len: *x_len,
+                    y_len: *y_len,
+                    start: *start,
+                    end: *end,
+                })
+            }
         }
     }
 }
 
-/// The curve an object of a sketch's graph is: a `GLine` or a `GArc`. Any
-/// other class (an ellipse, a spline) is refused by name.
+/// The curve an object of a sketch's graph is: a `GLine`, a `GArc` or a
+/// `GEllipse`. Any other class (a spline) is refused by name.
 fn read_curve(object: &GraphObject) -> Result<Curve3, String> {
     let fields = &object.fields;
     match object.class_name.as_str() {
@@ -619,6 +834,48 @@ fn read_curve(object: &GraphObject) -> Result<Curve3, String> {
                 x_axis,
                 y_axis,
                 radius,
+                start,
+                end,
+            })
+        }
+        // The fields the saved graphics' `GEllipse` has (RE-311), read as an
+        // arc's are, with two semi-axis lengths for its radius.
+        "GEllipse" => {
+            let center = triple(fields.get("m_center")).ok_or("ellipse centre")?;
+            let x_axis = triple(fields.get("m_xVec")).ok_or("ellipse x axis")?;
+            let y_axis = triple(fields.get("m_yVec")).ok_or("ellipse y axis")?;
+            let length = |name: &str| {
+                fields
+                    .get(name)
+                    .and_then(Fv::as_f64)
+                    .filter(|r| r.is_finite() && *r > 0.0)
+            };
+            let x_len = length("m_xLen").ok_or("ellipse x length")?;
+            let y_len = length("m_yLen").ok_or("ellipse y length")?;
+            let range = pair(fields.get("m_endParams")).ok_or("ellipse parameter range")?;
+            let (start, end) = if (range[1] - range[0]).abs() < 1e-9 {
+                (range[0], range[0] + TAU)
+            } else {
+                (range[0], range[1])
+            };
+            let reasonable = start.is_finite()
+                && end.is_finite()
+                && start.abs() <= MAX_ARC_ANGLE
+                && end.abs() <= MAX_ARC_ANGLE
+                && (end - start).abs() <= TAU + 1e-9;
+            if !reasonable {
+                return Err("ellipse parameter range".into());
+            }
+            let unit = |v: V3| (dot3(v, v) - 1.0).abs() < TOLERANCE;
+            if !unit(x_axis) || !unit(y_axis) || dot3(x_axis, y_axis).abs() > TOLERANCE {
+                return Err("ellipse axes not orthonormal".into());
+            }
+            Ok(Curve3::Ellipse {
+                center,
+                x_axis,
+                y_axis,
+                x_len,
+                y_len,
                 start,
                 end,
             })
@@ -856,17 +1113,12 @@ impl Profile {
             .collect()
     }
 
-    /// The total length of the profile's arcs, feet.
+    /// The total length of the profile's arcs and ellipses, feet.
     pub fn arc_length(&self) -> f64 {
         self.loops
             .iter()
             .flat_map(|l| l.curves.iter())
-            .map(|curve| match curve {
-                Curve::Arc {
-                    radius, start, end, ..
-                } => radius * (end - start).abs(),
-                Curve::Line { .. } => 0.0,
-            })
+            .map(Curve::curved_length)
             .sum()
     }
 
@@ -1355,6 +1607,21 @@ impl Curve3 {
                 } else {
                     dist3(p, self.point_at(0.0)).min(dist3(p, self.point_at(1.0)))
                 }
+            }
+            Curve3::Ellipse {
+                center,
+                x_axis,
+                y_axis,
+                x_len,
+                y_len,
+                start,
+                end,
+            } => {
+                let rel = [p[0] - center[0], p[1] - center[1], p[2] - center[2]];
+                let u = dot3(rel, *x_axis);
+                let v = dot3(rel, *y_axis);
+                let w = dot3(rel, cross3(*x_axis, *y_axis));
+                ellipse_distance(u, v, *x_len, *y_len, *start, *end).hypot(w)
             }
         }
     }

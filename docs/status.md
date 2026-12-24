@@ -2117,6 +2117,15 @@ and for usage 11, it keeps Revit 2024's, a disagreement reported in #2283.
 None of these cloud exports has been checked against desktop Revit
 (`reports/element-framing/RE-507-framing-usage-classes.md`).
 
+**RE-507 §8 (2026-12-24)** takes 2025 and 2027 saves with 2026's. Desktop
+Revit 25.4's IFC4 export of Snowdon Towers Structural's 2025 save (local
+only) writes its 602 framing instances of usage 4 as `IfcBeam` `JOIST` and its
+25 of usage 5 as `IfcMember` `PURLIN`, by Tag, as Revit 2026 does. Revit 2024
+cannot open a 2025 save either, so on 2025, 2026 and 2027 saves rvt-rs writes
+usage 4 and 5 so, and Snowdon's 942 framing elements have Revit's class,
+`PredefinedType` and type on all 942. Revit 2027's own exports of three of
+Autodesk's 2027 samples write their 247 joists and 102 purlins so, too.
+
 **RE-512 (2026-12-06)** writes a family instance of the Structural Foundations
 category as an `IfcSlab` with `BASESLAB`, as RE-457 writes a floor of it, and a
 wall foundation (`ContFooting`) as an `IfcFooting` with `STRIP_FOOTING`, on
@@ -2492,8 +2501,10 @@ criterion: volume within 1%, bounding box, vertices and surface samples
 within 0.01 ft): 6,093 with the sketch
 plane's normal as its matrix gives it, and 79, a down-facing plane that is
 not flipped and whose extrusion reads `m_alwaysRefPlaneNorm` false, with the
-normal reversed (a rule found on those 79). Ellipses (137 forms), two open
-sketches (26), sweeps, revolutions, blends and voids' cuts are not drawn. The 2014 family of Discussion #112 is in
+normal reversed (a rule found on those 79). Ellipses (137 forms) were
+refused; they are read now (RE-611: on the 29 local samples 90 are built and
+all 81 with a complete mesh match it). Two open sketches (26), sweeps,
+revolutions, blends and voids' cuts are not drawn. The 2014 family of Discussion #112 is in
 the releases read since RE-489, but its 85 of 86 is not measured: the one
 run that put the probe on it (47475546333) could not fetch the family. The 79 are
 reversed by default, a rule found on them and not held out; every instance in

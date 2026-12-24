@@ -158,6 +158,10 @@ impl FormDocument {
                 if object.class_name == "GArc" && flag(object, "m_bFilled")? {
                     return Err("filled arc unsupported".into());
                 }
+                // Measured on extrusions only (RE-327 §12).
+                if object.class_name == "GEllipse" {
+                    return Err("ellipse profile unsupported".into());
+                }
                 profile_curves.push(c.curve);
                 curve_ids.push(c.id);
             }
@@ -275,6 +279,7 @@ impl Revolution {
                 Curve::Arc { start, end, .. } => {
                     ((end - start).abs() / self.step()).ceil() as usize
                 }
+                Curve::Ellipse { .. } => return Err("ellipse profile unsupported".into()),
             };
             if n == 0 || n > MAX_PROFILE_POINTS.saturating_sub(points.len()) {
                 return Err("profile point budget".into());

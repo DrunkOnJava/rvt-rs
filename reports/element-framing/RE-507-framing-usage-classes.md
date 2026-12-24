@@ -16,7 +16,7 @@ Snowdon Towers' structural sample was also exported by Revit 2026 (26.5.0.14, up
 
 **Probe and scorer:** `probes/examples/probe_2283_framing_usage_by_tag.rs` (each framing element's Tag and stored `m_structUsage`), `tools/re/framing_usage_vs_ifc.py` (the join with an export by Tag); `probes/examples/probe_1841_framing_usage.rs` for counts only
 **Runs:** Measure [47593676698](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47593676698) (the probe on `rst_basic` 2024 and `rst_advanced` 2019), [47604623962](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47604623962) (the probe on `rst_basic` 2026), [47594418117](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47594418117) (the census, counts only), [47595230432](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47595230432) (the scorer on every model with a Revit export in Measure); for §6, [47613416439](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47613416439), [47614342671](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47614342671) and [47614348542](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47614348542)
-**Status:** measured. Usage 12 is written as `IfcMember` `BRACE` from #2283's change. On a Revit 2026 save, usage 4 is written as `IfcBeam` `JOIST` (§6) and usage 5 as `IfcMember` `PURLIN` (§7), from 2026-12-06. Usage 11, and usage 4 and 5 on other saves, are left as they are, because Revit 2024 and Revit 2026 disagree on them.
+**Status:** measured. Usage 12 is written as `IfcMember` `BRACE` from #2283's change. On a Revit 2026 save, usage 4 is written as `IfcBeam` `JOIST` (§6) and usage 5 as `IfcMember` `PURLIN` (§7), from 2026-12-06; on 2025 and 2027 saves too from 2026-12-24 (§8), after desktop Revit 25.4's export of a 2025 save wrote them so. Usage 11, and usage 4 and 5 on 2024 and earlier saves, are left as they are, because Revit 2024 and Revit 2026 disagree on them.
 
 ## 1. The reading
 
@@ -98,3 +98,50 @@ Measured on the change:
 - **What moves**, #2295's 2026 export of `rst_basic` (Measure [47613416439](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47613416439) on `3acdbbca`, exports kept) against this change's (Measure [47613473855](https://github.com/DrunkOnJava/rvt-rs/actions/runs/47613473855) on `10cbe363`, exports kept), by Tag: of 454 tagged products, exactly 102 differ, each from `IfcBeam` `BEAM` to `IfcMember` `PURLIN`. Their only set difference is `Pset_ReinforcementBarPitchOfBeam.Reference`; every other value carries over; their bodies are identical vertex for vertex. No other product differs in class, `PredefinedType`, `Name`, type, placement or sets.
 - **Against Revit 2026's export** of that save (a cloud export, not checked against desktop Revit), by Tag, on 47613473855's export: class and `PredefinedType` are equal on all 372 framing elements (70 `BEAM`, 198 `JOIST`, 102 `PURLIN`, 2 `STRINGER`), and the type's class and `PredefinedType` on all. Type GlobalIds are equal on 96 of the 102 purlins; the other 6 share one `88.9x5.0CHS` type, which Revit 2026 writes twice, as an `IfcBeamType` and as an `IfcMemberType` with a GlobalId of its own, and rvt-rs's member type takes a hashed GlobalId. In `Pset_MemberCommon`, `IsExternal`, `LoadBearing`, `Reference`, `Slope` and `Span` are equal on all 102. `Roll` is equal on 6 and missing on 96, since rvt-rs writes `Roll` only where the rotation reads 0. The 2026 route writes no base quantities, so those are unchecked.
 - **The same-project gate** holds a 2026 save to its 2024 and 2025 saves, where these 102 are `IfcBeam`. Griffin allowed exactly these on 2026-12-06: `CLASS_BY_RELEASE` in `tools/re/readers_across_saves.py` names `rst_basic`'s 2026 save, the change from `IfcBeam` to `IfcMember` `PURLIN`, and the count 102, and every other field of each is still compared. `tools/ci/check_same_project_projects.py` fails on any entry, change or count beyond it. Replayed on the kept exports: this change's 2026 export passes; #2295's (the purlins still `IfcBeam`) fails; a list declaring 101 fails; the 2027 save passes. The purlins' values stay scored: the gate's property check compares 562 values on the 2026 save, against 460 with the purlins as beams. Their `IsExternal` is compared under the beam set's name, equal on all 102, and the 102 names the lists compare on members are new. The only value no longer compared is `Pset_ReinforcementBarPitchOfBeam.Reference`, which no list scores and Revit leaves off members.
+
+## 8. Revit 2025 and 2027 saves: usage 4 and 5 as on 2026 (2026-12-24)
+
+§4 left the question open for Revit 2025: no Revit 2025 export of a sample with framing was here. One is now, made in desktop Revit, not on the cloud engines of the table above:
+
+| File | Exporter in its header | SHA-256 |
+| --- | --- | --- |
+| Snowdon Towers Sample Structural, 2025 edition | | `489d936482c2f9bc8a02787a1036ad6fce480724d924a3da82227c11f153dc6c` |
+| Its IFC4 export, desktop Revit 25.4.60.9 | IFC 25.4.50.6 | `f21f67fd94fa4253f20dbf8c4a8026c2e4c808ffe2e8ae114b04aa625e93fa1a` |
+| `rst_basic` 2025 (Autodesk's 2025 sample) | | `5089b2c661573cef8fd0741d044535497ae8f52bdb76973ceb47626483131acb` |
+| Its IFC4X3 export, desktop Revit 25.4.60.9 | IFC 25.4.50.6 | `0ca321d47f2f895268ba1da0694e34e480fa512688e5713c0603b47642070a27` |
+
+The Snowdon files are local only (#2232): the probe's ElementIds stay with them, and what is given here is counts.
+
+**What Revit 2025 writes.** `probe_2283_framing_usage_by_tag` on the 2025 save, scored by `framing_usage_vs_ifc.py` against that export: `framing written=942 read=942 without_usage=0`, every element paired by Tag, none of the export's beams or members left unprinted and no Tag shared.
+
+| usage | count | Revit 25.4 |
+| --- | ---: | --- |
+| 3 | 313 | `IfcBeam` `BEAM` |
+| 4 | 602 | `IfcBeam` `JOIST` |
+| 5 | 25 | `IfcMember` `PURLIN` |
+| 6 | 2 | `IfcBeam` `BEAM` |
+
+That is §6's and §7's reading of Revit 2026, on another release, another project and a desktop export. Revit 25.4's export of `rst_basic`'s own 2025 save writes the same 372 framing elements as Revit 2026's export of its 2026 save (§6, §7): 198 `IfcBeam` `JOIST`, 102 `IfcMember` `PURLIN`, 70 `IfcBeam` `BEAM` and 2 `IfcMember` `STRINGER`, and by Tag this change's export of that 2025 save has Revit's class, `PredefinedType` and type on all 372, against 72 on `main`'s. Occurrence GlobalIds are equal on all 372, and type GlobalIds on 366 on both: the other 6 are §7's purlins of the `88.9x5.0CHS` type Revit writes twice. The counts are those §1 gives for Snowdon's Revit 2026 export (315 `BEAM`, 602 `JOIST`, 25 `PURLIN`), now by Tag.
+
+**The change.** `fields::USAGE_CLASS_REVIT_VERSIONS` is 2025, 2026 and 2027. A 2025 save, like a 2026 one, can only be opened by its own release or a later one, so Revit 2024's `BEAM` is never its export. 2027 is taken with them: Revit 2025 and Revit 2026 agree, and so do Revit 2027's own exports, below. On a 2027 save only the type takes the `PredefinedType`, as for every member (§4).
+
+Measured on the change against `main` (`190ad580`), locally, by Tag, on every save here with framing (Snowdon Towers Structural 2024 and 2025, `rst_basic` 2024 and 2027, `rac_advanced` 2026 and 2027, `rst_advanced` 2027, `rac_basic` 2025):
+
+- **What moves:** Snowdon 2025's 602 usage-4 elements, `IfcBeam` `BEAM` to `JOIST` on the occurrence and its type, and its 25 usage-5 elements, `IfcBeam` `BEAM` to `IfcMember` `PURLIN`; `rst_basic` 2027's 198 to `JOIST` and 102 to `IfcMember`, the type `PURLIN`; 23 joists of `rac_advanced` 2027 and 26 of `rst_advanced` 2027 to `JOIST` types. No GlobalId changes. The members' only set difference is `Pset_ReinforcementBarPitchOfBeam.Reference`, left off as in §7. Every other export is identical but for its timestamp, and its `diagnostics.json` identical.
+- **Against Revit 25.4's export** of Snowdon's 2025 save, by Tag: class, `PredefinedType`, type class and type `PredefinedType` equal on all 942 framing elements (315 before), and occurrence and type GlobalIds on all 627 that move. In `Pset_MemberCommon`, `IsExternal`, `LoadBearing`, `Reference`, `Roll`, `Slope` and `Span` are equal on all 25 purlins (`Slope` in each file's own angle unit), and `Qto_MemberBaseQuantities.Length` on all 25; the six other quantities Revit writes there rvt-rs writes on none, as it wrote none of them while they were beams. `bodies_by_class_vs_ifc.py`: `IfcMember` 25 of 25 right, `IfcBeam` 913 of 917 right and 4 close (channels Revit writes as a face set), as before.
+- **The same-project gate.** The beams in `bodies_across_saves.py` are held to the 2024 save and the readers in `readers_across_saves.py` to the 2025 save, and both read `CLASS_BY_RELEASE`. With 2025, 2026 and 2027 alike, `rst_basic`'s 102 purlins move against the 2024 save on each of the three saves and against the 2025 save on none. So each entry now names the earlier save it is held to, `(project, year, earlier year)`, and each gate reads its own: `("rstbasicsampleproject", 2026, 2024)` is Griffin's entry of 2026-12-06, and `(…, 2025, 2024)` and `(…, 2027, 2024)` (the latter `IfcMember` with no `PredefinedType` on the occurrence) are added, the same 102. `bodies_across_saves.py` also finds a purlin by its type's `PredefinedType`, as a 2027 save writes it. Replayed locally with this change's exports: `rst_basic` 2025 against 2024 passes, the 102 as declared; `rst_basic` 2027 against 2024 and 2025 passes, the 102 as declared against 2024 and, against 2025, 594 values compared and equal, the 104 members' `Pset_MemberCommon.IsExternal` among them. `rst_basic` 2026 (`e7cf23a9627d3ee9…`, whose export this change leaves as it was) against 2024 and 2025 passes, the 102 as declared against 2024 and, against 2025, 594 values equal of 594. `main`'s exports fail with this list (0 moved where 102 are declared, or, on 2026, the members' sets against the 2025 save's beam sets), as they must, and `main`'s exports pass `main`'s gate as before; a list declaring 101 fails `check_same_project_projects.py`.
+
+**Revit 2027's own exports (added the same day).** Autodesk's cloud engines exported four saves to IFC4, each with the save's own release. The exports are local only:
+
+| Save | Exporter in the header | SHA-256 of the export | Beams and members |
+| --- | --- | --- | --- |
+| `rst_basic` 2025 (`5089b2c6…`) | 25.5.20.11 | `9696a2ed7b20d2b691d26db77516917bc8bfa2fc0ee6a67d11bf50f54e207b34` | 70 `BEAM`, 198 `JOIST`, 102 `PURLIN`, 2 `STRINGER` |
+| `rst_basic` 2027 (`01685786…`) | 27.2.0.39 | `db76daca4318478850f8ca2ab0399f14dab0feaca0508f7c7a8f7ea439807baa` | the same |
+| `rac_advanced` 2027 (`a88eb9f8…`) | 27.2.0.39 | `c5866b6416e92d83bdb1e62f822997600f7604abace462269626dd7724157204` | 14 `BEAM`, 23 `JOIST`, and mullions and stringers |
+| `rst_advanced` 2027 (`d8c66ce9…`) | 27.2.0.39 | `509b1e05618af8c0b7e1e106e6f4d315efb544bd01520b0565af355ee5873e24` | 345 `BEAM`, 26 `JOIST`, 22 `BRACE`, 4 `CHORD` |
+
+By Tag, this change's export has the class, the type's class and the type's `PredefinedType` of all 445 joists and 204 purlins in them. So 2027 has exports of its own to go by, from three projects. What differs is the 4 chords of usage 11 (§1), which rvt-rs writes as beams, and the `PredefinedType` of an occurrence: 27.2.0.39 still writes it, and the exports of RE-427, by 27.3.0, don't. rvt-rs goes by the later one.
+
+**The full Measure** ([51580029668](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51580029668), commit `00564f931` against `main`, with the samples, the BIM4LCA and Revit 2025 models and the held-out ones): four of 127 exports differ, the 2025 and 2027 saves of `rst_basic` and of `rac_advanced`. The same-project gates pass, with the two entries above.
+
+Not measured: Revit 2025 builds before 25.4 (the Revit 2025 models' exports came from 25.0.2, RE-266, and none of them holds framing).

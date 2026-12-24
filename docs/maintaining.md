@@ -475,7 +475,11 @@ accept is not caught, and the maintainers read a change to `src/` before it land
   release's own export does: `rst_basic`'s 102 framing members of stored usage 5,
   `IfcMember` `PURLIN` on its 2026 save where its 2024 and 2025 saves have `IfcBeam`
   (RE-507 §7). Each is still compared field by field, the count must be exact, and
-  the same CI step fails on any entry, change or count it does not hold. Any other body that differs from the 2025 save fails; a difference on a release
+  the same CI step fails on any entry, change or count it does not hold. Each entry
+  names the earlier save it is held to: RE-507 §8 writes the 102 so on the 2025 and
+  2027 saves too, so the 2025, 2026 and 2027 saves each move them against the 2024
+  save (the beams' reference in the bodies gate) and none against the 2025 save (the
+  readers gate's). Any other body that differs from the 2025 save fails; a difference on a release
   or sample not pinned is the maintainer's decision, not a new entry.
 - The output carries, for rac_advanced's ceiling 147534, floor 139803 and roof
   201262 and the other elements whose sketch holds an arc (`ARC_OWNERS`), the

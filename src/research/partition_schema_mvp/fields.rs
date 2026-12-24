@@ -956,12 +956,14 @@ pub const BRACE_TYPE_FIELD: &str = "m_brace_type";
 /// ([`STRUCT_USAGE_FIELD`]) gives its class (RE-507): Revit 2026's IFC4
 /// export of `rst_basic`'s own 2026 save writes each of its 198 framing
 /// instances with usage 4 as `IfcBeam` `JOIST` and each of its 102 with usage
-/// 5 as `IfcMember` `PURLIN`, by Tag, and on their types. Revit
-/// 2024 cannot open a 2026 save, so a 2026 exporter's is the only export such
-/// a save has; Revit 2024's exports of earlier saves write them `BEAM`. No
-/// export of a 2025 or 2027 save is held, so neither release is taken
-/// (RE-461).
-pub const USAGE_CLASS_REVIT_VERSIONS: &[u32] = &[2026];
+/// 5 as `IfcMember` `PURLIN`, by Tag, and on their types, and Revit 2025's
+/// (25.4) export of Snowdon Towers Structural's 2025 save writes its 602 with
+/// usage 4 and its 25 with usage 5 so too (RE-507 §8). Revit 2024 cannot open
+/// a 2025 or later save, so a 2025 or later exporter's is the only export such
+/// a save has; Revit 2024's exports of earlier saves write them `BEAM`. Revit
+/// 2027's exports of `rst_basic`, `rac_advanced` and `rst_advanced` of 2027
+/// write their 247 with usage 4 and 102 with usage 5 so too (RE-507 §8).
+pub const USAGE_CLASS_REVIT_VERSIONS: &[u32] = &[2025, 2026, 2027];
 
 /// Field marking a framing instance on one of [`USAGE_CLASS_REVIT_VERSIONS`].
 pub const USAGE_CLASS_RELEASE_FIELD: &str = "m_usage_class_release";
