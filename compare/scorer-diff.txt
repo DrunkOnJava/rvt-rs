@@ -1,0 +1,49 @@
+Only in measure-head: areas_across_saves.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-racbasicsampleproject/schema.txt measure-head/sample-2024-racbasicsampleproject/schema.txt
+--- measure-base/sample-2024-racbasicsampleproject/schema.txt	2026-12-24 13:06:04.863045666 +0000
++++ measure-head/sample-2024-racbasicsampleproject/schema.txt	2026-12-24 13:06:03.596051072 +0000
+@@ -4 +4 @@
+-  placement composition: 214 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 212 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2025-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2025-racbasicsampleproject/bodies_across_saves.txt	2026-12-24 13:06:04.860045679 +0000
++++ measure-head/sample-2025-racbasicsampleproject/bodies_across_saves.txt	2026-12-24 13:06:03.593051085 +0000
+@@ -4,2 +4,2 @@
+-beams and landings: compared 0 against the 2024 save (none); left as boxes here, drawn in the 2024 save, not scored: 1 (IfcSlab 1)
+-stair runs: not applicable, the 2025 save is the reference of the later saves and this is the 2025 save (2 drawn here)
++beams and landings: compared 0 against the 2024 save (none); left as boxes here, drawn in the 2024 save, not scored: 0
++stair runs: not applicable, the 2025 save is the reference of the later saves and this is the 2025 save (0 drawn here)
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racbasicsampleproject/schema.txt measure-head/sample-2025-racbasicsampleproject/schema.txt
+--- measure-base/sample-2025-racbasicsampleproject/schema.txt	2026-12-24 13:06:04.864045662 +0000
++++ measure-head/sample-2025-racbasicsampleproject/schema.txt	2026-12-24 13:06:03.596051072 +0000
+@@ -4 +4 @@
+-  placement composition: 183 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 181 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2026-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-racbasicsampleproject/bodies_across_saves.txt	2026-12-24 13:06:04.861045675 +0000
++++ measure-head/sample-2026-racbasicsampleproject/bodies_across_saves.txt	2026-12-24 13:06:03.594051080 +0000
+@@ -5,2 +5,2 @@
+-beams and landings: compared 0 against the 2024 save (none); left as boxes here, drawn in the 2024 save, not scored: 1 (IfcSlab 1)
+-stair runs: compared 2 against the 2025 save (IfcStairFlight 2); left as boxes here, drawn in the 2025 save, not scored: 0
++beams and landings: compared 0 against the 2024 save (none); left as boxes here, drawn in the 2024 save, not scored: 0
++stair runs: compared 0 against the 2025 save (none); left as boxes here, drawn in the 2025 save, not scored: 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racbasicsampleproject/schema.txt measure-head/sample-2026-racbasicsampleproject/schema.txt
+--- measure-base/sample-2026-racbasicsampleproject/schema.txt	2026-12-24 13:06:04.864045662 +0000
++++ measure-head/sample-2026-racbasicsampleproject/schema.txt	2026-12-24 13:06:03.596051072 +0000
+@@ -4 +4 @@
+-  placement composition: 183 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 181 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2027-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-racbasicsampleproject/bodies_across_saves.txt	2026-12-24 13:06:04.861045675 +0000
++++ measure-head/sample-2027-racbasicsampleproject/bodies_across_saves.txt	2026-12-24 13:06:03.595051076 +0000
+@@ -5,2 +5,2 @@
+-beams and landings: compared 0 against the 2024 save (none); left as boxes here, drawn in the 2024 save, not scored: 1 (IfcSlab 1)
+-stair runs: compared 2 against the 2025 save (IfcStairFlight 2); left as boxes here, drawn in the 2025 save, not scored: 0
++beams and landings: compared 0 against the 2024 save (none); left as boxes here, drawn in the 2024 save, not scored: 0
++stair runs: compared 0 against the 2025 save (none); left as boxes here, drawn in the 2025 save, not scored: 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racbasicsampleproject/schema.txt measure-head/sample-2027-racbasicsampleproject/schema.txt
+--- measure-base/sample-2027-racbasicsampleproject/schema.txt	2026-12-24 13:06:04.864045662 +0000
++++ measure-head/sample-2027-racbasicsampleproject/schema.txt	2026-12-24 13:06:03.596051072 +0000
+@@ -4 +4 @@
+-  placement composition: 183 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 181 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched

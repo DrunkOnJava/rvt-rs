@@ -1,0 +1,1 @@
+fb5c56a6f53f052875a3e71814a6697300457570 fix(measure): a project without a minimum is still one the check knows (RE-604)
