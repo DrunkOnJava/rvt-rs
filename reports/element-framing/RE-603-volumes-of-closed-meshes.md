@@ -12,10 +12,11 @@ RE-387 gives an element the volume of the mesh that Revit saved for it, if the m
 
 @WallanceLee found what those are. In the 35 models of that census each such edge is used as often one way as the other. And in Revit's own export of `rac_basic`, 75 of the 76 elements that have one are several solids. Solids that touch along an edge each use it both ways. What the triangles add up to is then the sum of their volumes, and Revit's `NetVolume` is that sum, too.
 
-So a mesh closes for a volume if each edge is used as often one way as the other. In two cases such a body still has none:
+So a mesh closes for a volume if each edge is used as often one way as the other. In three cases such a body still has none:
 
 - **The same triangle is there twice.** @WallanceLee names this risk: a solid that's drawn twice counts twice. Autodesk's published exporter adds up every solid it finds and doesn't look for copies (revit-ifc, `NetVolumeCalculator`), so that might even be right. But no file here has such a body with a volume from Revit to compare.
-- **A face has no solid behind it.** Then a part is wound inwards, and the sum takes it away, or a sheet is drawn from both sides. The check looks just behind the middle of each triangle and adds up the angles that all the triangles take up from there: once round or more is inside. It's quadratic, so a body of more than 5,000 triangles that shares an edge has no volume either.
+- **A face has no solid behind it.** Then a part is wound inwards, and the sum takes it away, or a sheet is drawn from both sides. The check looks just behind the middle of each triangle and adds up the angles that all the triangles take up from there: once round or more is inside.
+- **It has more than 5,000 triangles.** The work of that check grows with the square of their number, so it isn't done.
 
 `probe_2186_flight_crack_checks` tells the cases apart now. In 54 files (33 of them are saves of Autodesk's samples) Revit saved 144,962 bodies:
 
