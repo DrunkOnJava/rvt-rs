@@ -1659,10 +1659,11 @@ made on (local only) it's 138 of 142, where it was 125. No wall that had it lose
 
 **RE-590 (2026-12-24)** gives a beam or brace its `Span`, `Slope` and length from the line its own
 record names (`FamInstCurveDriver.m_pCrv`), where the search in its data found none: 17 of the 67
-framing elements of a contributor's truss, whose records are very long. And `Roll` is the rotation
-the record stores, not only where that's 0. A truss's web members store a quarter turn less than
-Revit's export writes. On five projects (local only) that's Revit's on all 1,480 framing elements
-that store one (`reports/element-framing/RE-590-framing-lines-and-rolls.md`).
+framing elements of a contributor's truss, and 333 beams of `rst_advanced` that columns cut. The
+length is the one its drawing symbol stores (`StructSetbackSymFamRef.m_Length`), up to 0.96 mm off
+the line's. And `Roll` is the rotation the record stores, not only where that's 0. On five projects
+(local only) `Span` is Revit's on all 1,788 framing elements, where it was on 1,341, and `Roll` on
+1,786, where it was on 1,262 (`reports/element-framing/RE-590-framing-lines-and-rolls.md`).
 
 **RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
 join. Of the walls that stand at a height the first two make the mitre, through the point where their
