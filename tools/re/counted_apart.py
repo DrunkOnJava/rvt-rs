@@ -103,12 +103,32 @@ CATEGORIES = [
         "wall-two-lengths", "qtos", "A wall's Length, where Revit's export may write either of two",
         "Revit's export writes a wall's `Length` as its curve's length or as that of its curve cut back at its joins. "
         "A wall of one layer has the second wherever Revit gives it a `Height`, and rvt-rs writes it (RE-601). "
-        "On a wall of several layers the kind of export decides: Revit's Reference View writes the first, a Coordination View the second. "
+        "On a wall of several layers the kind of export decides: Revit's Reference View writes the first, its Design Transfer View and a Coordination View the second. "
         "So where the two differ and rvt-rs writes no `Length`, the missing one is counted apart.",
-        "the maintainer, 2026-10-26; RE-252, RE-601",
+        "the maintainer, 2026-10-26; RE-252, RE-601, RE-621",
         ["counted apart (RE-252): ", ("exact", " (none counted apart)")],
         r"^walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart \(RE-252\): (?P<n>\d+)$",
         "walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 463",
+        True),
+    category(
+        "wall-whole-line", "qtos", "A layered wall's Length, where Revit's export has its whole line's",
+        "rvt-rs gives a wall of several layers the length of its `Axis`, as Revit does in its Design Transfer View. Revit's Reference View has that of the whole "
+        "location line instead, which goes on into the walls it joins. A wall is counted here only where its `Length` in Revit's export isn't that of its own `Axis` "
+        "in the same file, and rvt-rs's is.",
+        "the maintainer, 2026-12-24 (left to another session's sign-off); RE-621",
+        ["which rvt-rs's is, counted apart (RE-621): "],
+        r"^walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart \(RE-621\): (?P<n>\d+)$",
+        "walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 202",
+        True),
+    category(
+        "wall-layered-footprint", "qtos", "A layered wall's footprint, which a Reference View leaves out",
+        "Revit's Design Transfer View writes the `GrossFootprintArea` of a wall of several layers, and since 27.3 its Reference View does too. Earlier ones leave it out "
+        "there. rvt-rs writes it (today's value, where an early exporter had a fault since fixed). One is counted here where it's no more than the wall's `Axis` times its "
+        "`Width` in Revit's export; a mitred wall's is less.",
+        "the maintainer, 2026-12-23; RE-621",
+        ["which Revit's Reference View leaves out, counted apart (RE-621): "],
+        r"^footprints of walls of several layers, which Revit's Reference View leaves out, counted apart \(RE-621\): (?P<n>\d+); ",
+        "footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 223; the Axis times the Width there: 223; less, as of a mitred wall: 0; more, or neither there, scored: 0",
         True),
     category(
         "wall-width-other-type", "qtos", "A wall's Width, where the two exports name different types",
@@ -288,7 +308,7 @@ KEPT_LINE = "counted apart: lines kept 1"
 NEW_IN_SCRUB = {
     "qto-setup-off", "qto-known-wrong", "qto-openings-unwritten", "qto-own-unit", "pset-sibling-openings",
     "pset-known-wrong", "pset-not-in-file", "pset-cache-defects", "pset-property-set-file", "pset-openings-unwritten", "pset-no-standard-sets",
-    "pset-swapped-with-opening", "qto-written-twice", "qto-without-holes",
+    "pset-swapped-with-opening", "qto-written-twice", "qto-without-holes", "wall-whole-line", "wall-layered-footprint",
 }
 NO_SCORE = "-"
 

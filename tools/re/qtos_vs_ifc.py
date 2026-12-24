@@ -32,7 +32,11 @@ cut-back curve Revit's `Axis` draws (RE-252), on a model where Revit's
 `Length` is one of those two on every wall, so no curve was read wrong. The
 diagnostics are the `diagnostics.json` beside the rvt-rs IFC, as Measure
 writes them, or the file `--diagnostics` names; without one, no wall is
-counted apart.
+counted apart. A wall of several layers has the second of the two lengths in
+rvt-rs's export and the first in Revit's Reference View (RE-621). It's counted
+apart where its `Length` in Revit's export isn't that of its own `Axis` there
+and rvt-rs's is. So is the `GrossFootprintArea` that such a view leaves out of
+those walls, where it's no more than the `Axis` times the `Width` in it.
 
 A wall's `Length` rvt-rs writes where Revit's export writes none (#2069), as
 on a model whose Revit export carries no base quantities, is checked against
@@ -63,6 +67,7 @@ import os
 import sys
 
 import ifcopenshell
+import ifcopenshell.util.element
 import ifcopenshell.util.unit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -101,6 +106,7 @@ TWO_LENGTHS_TOLERANCE_M = 1e-4 * 0.3048
 # pair; a wall whose type rvt-rs picks wrong is not confirmed and stays
 # scored.
 WALL_WIDTH = ("Qto_WallBaseQuantities", "Width")
+WALL_FOOTPRINT = ("Qto_WallBaseQuantities", "GrossFootprintArea")
 # The quantities rvt-rs takes from a wall's saved body or its type's Width
 # (RE-388), and its plan's area (RE-569). On a wall the two exports give
 # different types and the record confirms rvt-rs's, they follow the saved state,
@@ -205,6 +211,18 @@ def written_twice(path):
         if names:
             keys = [key for key in map(property_key_of, rel.RelatedObjects) if key]
             out.update((key, definition.Name, name) for key in keys for name in names)
+    return out
+
+
+def layered_walls(path):
+    """The keys of the walls whose material is of two layers or more."""
+    f = open_ifc(path)
+    out = set()
+    for wall in f.by_type("IfcWall"):
+        material = ifcopenshell.util.element.get_material(wall, should_skip_usage=True)
+        parts = material and (getattr(material, "MaterialLayers", None) or getattr(material, "MaterialConstituents", None))
+        if parts and len(parts) > 1:
+            out.add(key_of(wall))
     return out
 
 
@@ -491,6 +509,8 @@ def main(argv):
             curve_checks["neither"] += 1
     trust_curves = curve_checks["neither"] == 0
     two_lengths = 0
+    layered = layered_walls(args[0]) | layered_walls(args[1])
+    whole_lines = 0
     their_slab_perimeters = slab_profile_perimeters(args[1])
     their_length_scale = ifcopenshell.util.unit.calculate_unit_scale(open_ifc(args[1]))
     # In a file whose length unit is the foot, a perimeter in feet is right.
@@ -576,6 +596,17 @@ def main(argv):
         ):
             no_holes[(qset, name)] += 1
             continue
+        axis = their_axes.get(key)
+        if (
+            (qset, name) == WALL_LENGTH
+            and key in layered
+            and mine is not None
+            and not same(mine, value)
+            and axis is not None
+            and abs(axis - mine[1]) <= TWO_LENGTHS_TOLERANCE_M
+        ):
+            whole_lines += 1
+            continue
         row = rows[(qset, name)]
         row[0] += 1
         if mine is None:
@@ -592,6 +623,26 @@ def main(argv):
         for key, qset, name in ours
         if key in their_objects and key not in repeated and (key, qset, name) not in theirs
     )
+    # The footprint of a wall of several layers, which a Reference View leaves
+    # out (RE-621): no more than the wall's length times its thickness there.
+    # A mitred wall's is less.
+    reference_view = "ReferenceView" in " ".join(open_ifc(args[1]).header.file_description.description)
+    footprints = collections.Counter()
+    unmatched = 0
+    for key, qset, name in ours if reference_view and their_base else ():
+        if (qset, name) != WALL_FOOTPRINT or key not in layered or key in repeated:
+            continue
+        if key not in their_objects or (key, qset, name) in theirs:
+            continue
+        axis, width = their_axes.get(key), theirs.get((key, *WALL_WIDTH))
+        strip = axis * width[1] if axis is not None and width is not None else None
+        mine = ours[(key, qset, name)][1]
+        if strip is None or mine > strip * (1 + 1e-4) + 1e-6:
+            unmatched += 1
+            continue
+        footprints["as much" if mine >= strip * (1 - 1e-4) - 1e-6 else "less"] += 1
+    extra[WALL_FOOTPRINT] -= sum(footprints.values())
+    extra += collections.Counter()
     # The same, on a repeated key: the one object held lacks it, which says
     # nothing about the others.
     extra_apart = sum(
@@ -642,6 +693,15 @@ def main(argv):
     print(
         "walls whose curve and its cut-back curve differ, either of which Revit's export may write "
         f"as their Length, counted apart (RE-252): {two_lengths}"
+    )
+    print(
+        "walls of several layers whose Length in Revit's export isn't that of their Axis there, which "
+        f"rvt-rs's is, counted apart (RE-621): {whole_lines}"
+    )
+    print(
+        "footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): "
+        f"{sum(footprints.values())}; the Axis times the Width there: {footprints['as much']}; less, as of a mitred "
+        f"wall: {footprints['less']}; more, or neither there, scored: {unmatched}"
     )
     print(
         f"walls whose Length is rvt-rs's curve's: {curve_checks['curve']}; Revit's Axis's: {curve_checks['axis']}; "
