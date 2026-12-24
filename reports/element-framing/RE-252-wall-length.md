@@ -66,7 +66,11 @@ A wall whose cut-back curve is not as long as its curve, or whose ends the readi
 
 The maintainer's choice counts a wall's `Length` apart where its two possible values differ, rather than as missing. Revit's export draws the cut-back curve as the wall's `Axis` but does not carry the curve's own length, so rvt-rs's export diagnostics list it (`decoded.wall_curve_lengths_feet`, by ElementId; the maintainer chose on 2026-10-27 to keep it out of the IFC file, which would carry a value only the census reads), and `tools/re/qtos_vs_ifc.py` counts apart a missing `Length` where that and the `Axis`'s length differ by more than 1e-4 ft. Half of that comparison is rvt-rs's reading, which Revit's export confirms only where it wrote the curve's length; so the census counts walls apart only on a model where Revit's `Length` is either rvt-rs's curve's or its own `Axis`'s on every wall, none neither. On the office as built it is the curve's on 407 walls and the `Axis`'s on 184, neither on 0, and 461 walls are counted apart, leaving 146 to score: 88 equal, 58 missing (whose two lengths agree but whose ends the readings do not). At permit: 329, 181 and 0; 388 apart; 81 equal, 120 missing (Measure 40445008095). On the 21 R2025 models with walls and an export, 71 of the 117 walls are counted apart and the other 46 are equal, none missing (Measure [40448077811](https://github.com/DrunkOnJava/rvt-rs/actions/runs/40448077811), unfiltered against `main`, where every other scorer's output is as on `main`). No export changes: every model's IFC is byte-identical to `main`'s, the curve lengths being in the diagnostics only.
 
-## 8. Reproduce
+## 8. What decides (added 2026-12-24)
+
+The number of the wall's layers does, and on a wall of several the kind of export: RE-601. Section 6's "nothing in the model says which" doesn't hold. A wall of one layer has the cut-back curve's length in every export, and rvt-rs writes it now.
+
+## 9. Reproduce
 
 ```bash
 gh workflow run measure.yml --ref main -f ref=f49308e8ca7ccf3dc6aa4f2822a23323f0c3b874 -f base=main -f nordic=true -f r2025=true
