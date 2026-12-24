@@ -4,7 +4,7 @@
 **Issues:** #2358 and #2357 (a contributor's roof truss), #1016 (base quantities); follows RE-428 (a beam's length, span and slope from its line), RE-276 (a beam's roll) and RE-561 (a long native record is read whole)
 **Reference exports:** Revit's own of `truss-f24.rvt` (a contributor's extract, Revit 2024), and of Autodesk's `rst_basic` 2024, `rst_advanced` 2019, Snowdon Towers Structural 2024 and `rac_advanced` 2026 (all local only)
 **Reader:** `src/research/partition_schema_mvp/framing.rs` (`named_curve`, `attach_beam_lengths`, `roll_of`), `src/ifc/export_content.rs` (`add_beam_length`, `add_beam_roll`)
-**Status:** FRAMINGSTATUS
+**Status:** exported by default. The five projects are local only, so no test in the repository holds these values
 
 ## 1. Beams without a span
 
@@ -53,7 +53,7 @@ Framing elements with Revit's value, of those that Revit's export writes in the 
 
 `Length` in the base quantities goes with `Span`, on the 834 of the three exports that have those. No value differs from Revit's any more, where 95 did, and none is written that Revit's export doesn't have.
 
-FRAMINGMEASURE
+The full Measure has none of these five with Revit's export beside it, and on the models it does have no `Span`, `Slope`, `Roll` or `Length` moves, but for `rac_advanced`'s saves of 2015 to 2020. There four more beams have their line. That export is an IFC2X3 one, which writes `Slope` and `Span` on no beam, so the values it doesn't have go from 357 to 365 ([run 51494321288](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51494321288)).
 
 ## 5. What's left
 
