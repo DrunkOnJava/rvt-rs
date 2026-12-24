@@ -32,7 +32,7 @@ Each face of a saved mesh names a render style, and that's the id of a material 
 Where they don't, the element's own set of materials decides, which rvt-rs reads separately (RE-525, RE-547):
 
 - a face that names a material the element isn't made of, or names none, takes the opaque one of the element's materials that covers most of it. The office's 66 double doors have faces of plain steel, and Revit's export has their white steel there. A television's screen has the black of its case;
-- where none of the element's materials is on any face, a single one is on all of them;
+- where none of the element's materials is on any face, the faces keep what they name. Of 26,600 such bodies on eight projects that's so on 67, all glass panels of a curtain wall in Vitoria (Revit 2018), and Revit's export has what the faces name on each. Faces that name nothing have the element's single material;
 - an element whose materials aren't known keeps what its faces name.
 
 With all of this the names are Revit's on 21,603 of the 21,654 bodies that rvt-rs draws from a saved mesh on these five projects.
@@ -65,6 +65,13 @@ Bodies whose every item Revit's export styles. Before, none of them had a style.
 | BIM4LCA housing, as built | 1,207 | 1,173 | 1,138 | 4 |
 | `rac_basic` 2024 (local only) | 410 | 399 | 380 | 1 |
 | together | 24,681 | 24,433 | 24,109 | 20 |
+
+Those five are what the rules were worked out on. These two aren't, and no element of them was looked at for it:
+
+| | styled in Revit's export | the same styles | each on the same share | a style that Revit's hasn't |
+|---|---:|---:|---:|---:|
+| `rme_basic` 2024 (local only) | 2,756 | 2,739 | 2,632 | 4 |
+| `rst_basic` 2024 (local only) | 450 | 450 | 450 | 0 |
 
 No style that both files have differs in colour or transparency.
 

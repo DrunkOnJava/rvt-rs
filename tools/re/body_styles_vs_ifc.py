@@ -16,16 +16,17 @@ the items it stands for, and the area under it. By class it counts:
     extra          elements every item of which rvt-rs styles and Revit's export doesn't
 
 A style on under 0.1 % of a body isn't counted. Face sets and breps are read from the file.
-Any other item is meshed on its own, with no opening cut out of it.
+Any other item is meshed on its own, with no opening cut out of it. Products of one `Tag` count
+as one body, since Revit's export gives the flights and stringers of an old stair the stair's.
 
 Revit writes a wall, floor or ceiling of several layers as an item for each only in IFC4's
 Reference View (revit-ifc's `ExporterUtil.CanExportParts`, CLEANROOM.md source 5). In any other
 view it's one solid in one style, which says nothing of the layers. So where the export is in
-another view, an element with several styles here and one item there is `apart`, and in none of
-the other columns.
+another view, an element of several layers that has several styles here and one item there is
+`apart`, and in none of the other columns.
 
-The first line says which view the export is in. The next say how many styles both files have by name, and on how many of those the
-colour or the transparency differs, by over 0.01.
+The first line says which view the export is in. The next say how many styles both files have by
+name, and on how many of those the colour or the transparency differs, by over 0.01.
 
 Needs IfcOpenShell (the version tools/ci/requirements-ifc.txt pins).
 
@@ -42,6 +43,7 @@ import sys
 
 import ifcopenshell
 import ifcopenshell.geom
+import ifcopenshell.util.element
 import numpy as np
 
 SAME_SHARE = 0.01
@@ -119,9 +121,16 @@ def view_of(model):
     return named.group(1).strip() if named else "none"
 
 
+def layers_of(element):
+    """How many layers the material of an element has, 0 where it isn't a set of layers."""
+    material = ifcopenshell.util.element.get_material(element, should_skip_usage=True)
+    layered = material is not None and material.is_a("IfcMaterialLayerSet")
+    return len(material.MaterialLayers) if layered else 0
+
+
 def bodies(path, only=None):
-    """Tag -> (class, area by style name, None for no style, number of items) of each element
-    with a body, each style's look by its name, and the file's view."""
+    """Tag -> (class, area by style name, None for no style, number of items, number of layers)
+    of each element with a body, each style's look by its name, and the file's view."""
     model = ifcopenshell.open(path)
     of_item, looks = surface_styles(model)
     areas = {}
@@ -141,10 +150,10 @@ def bodies(path, only=None):
         tag = element.Tag
         if element.is_a("IfcOpeningElement") or not tag or not element.Representation:
             continue
-        if tag in found or (only is not None and tag not in only):
+        if only is not None and tag not in only:
             continue
-        styles = collections.Counter()
-        count = 0
+        new = (element.is_a(), collections.Counter(), 0, 0)
+        entity, styles, count, layers = found.get(tag, new)
         for representation in element.Representation.Representations:
             if representation.RepresentationIdentifier == "Body":
                 for item in representation.Items:
@@ -152,7 +161,7 @@ def bodies(path, only=None):
                         styles[style] += area
                         count += 1
         if sum(styles.values()) > 0:
-            found[tag] = (element.is_a(), styles, count)
+            found[tag] = (entity, styles, count, max(layers, layers_of(element)))
     return found, looks, view_of(model)
 
 
@@ -168,10 +177,11 @@ def main(argv):
     wanted = argv[3] if len(argv) > 3 else None
     counts = collections.defaultdict(collections.Counter)
     for tag in sorted(ours, key=lambda tag: (len(tag), tag)):
-        entity, revit, items = theirs[tag]
+        entity, revit, items, layers = theirs[tag]
         own, count = ours[tag][1], counts[entity]
         count["both"] += 1
-        if not layered_view and items == 1 and len(own.keys() - {None}) > 1:
+        layered = max(layers, ours[tag][3]) > 1
+        if not layered_view and layered and items == 1 and len(own.keys() - {None}) > 1:
             count["apart"] += 1
             continue
         if None in revit:

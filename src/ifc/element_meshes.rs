@@ -558,6 +558,7 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
             Cut::Stopped => (mesh, true),
         }
     };
+    let repeats = super::multistory_stairs::originals(model);
     for (entity_index, ent) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
             ifc_type,
@@ -578,6 +579,8 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
             continue;
         }
         let ifc_type = ifc_type.as_str();
+        // The copy of a repeated stair names no material of its own.
+        let coloured_as = repeats.get(&entity_index).copied().unwrap_or(entity_index);
         let element_id = type_guid.as_deref().and_then(|tag| tag.parse::<u32>().ok());
         let placement = Placement::new(*location_feet, *rotation_radians);
         let body = element_body(ent, &model.representation_maps);
@@ -726,7 +729,7 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
                 // drawn part by part, each part in its own material's alpha.
                 // Its runs are of its triangles as read, so a body drawn in
                 // parts is not cut.
-                let (mesh, runs, stopped) = match model.part_materials.get(&entity_index) {
+                let (mesh, runs, stopped) = match model.part_materials.get(&coloured_as) {
                     Some(runs) => {
                         let mut mesh = mesh;
                         let runs = order_by_material(&mut mesh, runs);
@@ -760,7 +763,7 @@ pub(crate) fn visit_elements<'m>(model: &'m IfcModel, mut visit: impl FnMut(Elem
             ));
             continue;
         }
-        let material = materials.element_material(model, entity_index, ifc_type, *material_index);
+        let material = materials.element_material(model, coloured_as, ifc_type, *material_index);
         let parts = if runs.is_empty() {
             vec![DrawPart {
                 span: None,
