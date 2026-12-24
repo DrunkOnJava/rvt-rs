@@ -915,6 +915,10 @@ pub const STAIR_TYPE_FIELD: &str = "m_stair_type";
 /// of the `FamInstCurveDriver` in its native record (W7, RE-276).
 pub const BEAM_ROTATION_FIELD: &str = "m_beam_cross_section_rotation";
 
+/// Field holding a framing element's `Roll` as Revit's export writes it, radians: its
+/// Cross-Section Rotation parameter, from the rotation its record stores (RE-590).
+pub const BEAM_ROLL_FIELD: &str = "m_beam_roll";
+
 /// Field holding a framing instance's structural usage: the `m_structUsage` of
 /// its `FamilyInstance` in its native record (`InsertableInst`, a 4-byte
 /// integer, #1841). Which value is which usage is read from files, not from the

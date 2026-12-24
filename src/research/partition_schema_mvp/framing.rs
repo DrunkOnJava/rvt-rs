@@ -341,14 +341,11 @@ fn beam_column_cut(element: &DecodedElement) -> bool {
 /// the cut box's, a line is tested against them, and its body is the cut box's.
 /// A beam whose copies in several partitions disagree takes the line of its
 /// current partition's copy ([`crate::partition_beam_axes::scan_beam_lines`],
-/// #1719), for its properties only: its body stays the box. So does a beam whose data gives
-/// no line where that's looked for, and which has it in `named`, from
-/// [`attach_beam_rotations`].
+/// #1719), for its properties only: its body stays the box.
 pub(super) fn attach_beam_axes(
     rf: &mut RevitFile,
     revit_version: u32,
     products: &mut [DecodedElement],
-    named: &BTreeMap<u64, Option<LineEnds>>,
 ) {
     use crate::partition_beam_axes as pba;
     if !pba::beam_axis_read_on(revit_version) {
@@ -369,14 +366,10 @@ pub(super) fn attach_beam_axes(
         .iter_mut()
         .filter(|element| element.class == "StructuralFraming" && !beam_column_cut(element))
     {
-        let Some(id) = element.id else {
+        let Some(line) = element.id.and_then(|id| lines.get(&id)) else {
             continue;
         };
-        let scanned = lines.get(&id).map(|line| (line.start(), line.end()));
-        let Some((start, end)) = scanned.or_else(|| named.get(&u64::from(id)).copied().flatten())
-        else {
-            continue;
-        };
+        let (start, end) = (line.start(), line.end());
         let unrotated = beam_unrotated(&element.fields);
         let bbox = element_record_bbox(element);
         // #1697: the line gives the beam's `Length`, `Span`, `Slope` and `Roll`
@@ -403,7 +396,7 @@ pub(super) fn attach_beam_axes(
         // #1719: the line of a beam whose copies disagree is its newest state's,
         // which gives the properties above; no solid along it has been measured
         // against Revit's, so the body stays the record box (#1698).
-        if scanned.is_none() || from_current.contains(&id) {
+        if element.id.is_some_and(|id| from_current.contains(&id)) {
             continue;
         }
         let resolves = bbox.is_some_and(|bbox| {
@@ -456,6 +449,48 @@ fn driver_line(graph: &crate::native_parameters::ObjectGraph) -> Option<LineEnds
     finite.then_some((start, end))
 }
 
+/// Give each structural-framing element that has no location line from [`attach_beam_axes`] the
+/// one in `named`, the lines their own records name, for its properties alone (RE-590). A beam
+/// that a column cuts has none from there, since its box isn't the record's any more. Nor has
+/// one with a very long record, whose line comes too far on for the scan.
+pub(super) fn attach_named_beam_lines(
+    products: &mut [DecodedElement],
+    named: &BTreeMap<u64, Option<LineEnds>>,
+) {
+    for element in products
+        .iter_mut()
+        .filter(|element| element.class == "StructuralFraming")
+    {
+        if beam_line_from_fields(&element.fields).is_some() {
+            continue;
+        }
+        let id = element.id.map(u64::from);
+        let Some((start, end)) = id.and_then(|id| named.get(&id).copied().flatten()) else {
+            continue;
+        };
+        for (names, point) in [(BEAM_LINE_START_FIELDS, start), (BEAM_LINE_END_FIELDS, end)] {
+            for (name, value) in names.iter().zip(point) {
+                let value = InstanceField::Float { value, size: 8 };
+                element.fields.push(((*name).into(), value));
+            }
+        }
+    }
+}
+
+/// The Roll that Revit's export writes for a framing element whose record stores `rotation` and
+/// `usage` (RE-590): the rotation, but for a truss's web members a quarter turn more. One whose
+/// usage isn't read has it only where the rotation is 0.
+fn roll_of(rotation: f64, usage: Option<i64>) -> Option<f64> {
+    let web = i64::try_from(crate::ifc::category_map::BRACE_USAGE).ok();
+    let roll = match usage {
+        Some(_) if usage == web => rotation + std::f64::consts::FRAC_PI_2,
+        None if rotation != 0.0 => return None,
+        _ => rotation,
+    };
+    // A quarter turn back from a stored one leaves a rounding error.
+    Some(if roll.abs() < 1e-9 { 0.0 } else { roll })
+}
+
 /// Give each structural-framing element the Cross-Section Rotation its
 /// native record holds, in [`BEAM_ROTATION_FIELD`] (W7, RE-276): the
 /// `m_rotation`, radians, of its `FamInstCurveDriver`, which revit-ifc's
@@ -471,9 +506,9 @@ fn driver_line(graph: &crate::native_parameters::ObjectGraph) -> Option<LineEnds
 /// [`BRACE_TYPE_FIELD`], and a framing element with a usage on
 /// [`USAGE_CLASS_REVIT_VERSIONS`] carries [`USAGE_CLASS_RELEASE_FIELD`].
 ///
-/// Returns the location line each record names, none where its copies disagree. The data of an
-/// element with a very long record holds it too far on for the scan of
-/// [`attach_beam_axes`] (RE-590).
+/// And every one whose rotation is read has the [`BEAM_ROLL_FIELD`] of [`roll_of`], a beam that
+/// a column cuts too. Returns the location line each record names, none where its copies
+/// disagree, for [`attach_named_beam_lines`].
 pub(super) fn attach_beam_rotations(
     rf: &mut RevitFile,
     revit_version: u32,
@@ -554,12 +589,16 @@ pub(super) fn attach_beam_rotations(
                     .push((USAGE_CLASS_RELEASE_FIELD.into(), InstanceField::Bool(true)));
             }
         }
-        if beam_column_cut(element) {
-            continue;
-        }
         let Some(Some(value)) = rotations.get(&id).copied() else {
             continue;
         };
+        if let Some(value) = roll_of(value, usage) {
+            let roll = InstanceField::Float { value, size: 8 };
+            element.fields.push((BEAM_ROLL_FIELD.into(), roll));
+        }
+        if beam_column_cut(element) {
+            continue;
+        }
         element.fields.push((
             BEAM_ROTATION_FIELD.into(),
             InstanceField::Float { value, size: 8 },

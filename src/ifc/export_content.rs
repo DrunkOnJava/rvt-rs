@@ -3942,8 +3942,9 @@ fn add_beam_common(sets: &mut Vec<PropertySet>, framing: FramingSets, property: 
 /// of the 255 level ones (#1697, RE-428); before it only a level beam got it, 0.
 /// A vertical line gets none: `SlopeCalculator`'s location-line branch takes
 /// the line's angle against its projection on the plan, which a vertical line
-/// does not have, and where the 0 that the two IFC4 exports of `rst_advanced`
-/// 2019 write on its 10 vertical members comes from is not read (#2285).
+/// does not have. The 0 that Revit's exports write on 10 vertical members of `rst_advanced`
+/// 2019 and seven of a roof truss is the slope of the largest face on top of the member, the
+/// calculator's last resort (#2285, RE-590), which isn't read.
 fn add_beam_slope(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &DecodedElement) {
     if beam_extrusion_length(sets, framing).is_none() {
         return;
@@ -3979,43 +3980,32 @@ fn add_beam_slope(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &D
 
 /// Add a beam's `Pset_BeamCommon.Roll` to `sets` (W7, RE-276, RE-590): revit-ifc's
 /// `RollCalculator` (CLEANROOM.md source 5) takes the roll from the beam's Cross-Section
-/// Rotation parameter, in radians, whatever its value. rvt-rs reads the rotation from the
-/// beam's native record ([`crate::partition_schema_mvp::BEAM_ROTATION_FIELD`]). That's what
-/// Revit's export writes on every framing element of five projects whose rotation is read, up to
-/// 45 degrees either way, but for a truss's web ([`super::category_map::BRACE_USAGE`]): its
-/// record turns the section from the plane of the truss, a quarter turn less than the
-/// parameter, on all 43 of two projects. One whose usage isn't read gets it only where the
-/// rotation is 0. Written on beams that have the length of [`add_beam_length`] (#1697, RE-428).
+/// Rotation parameter, in radians, whatever its value. It's
+/// [`crate::partition_schema_mvp::BEAM_ROLL_FIELD`], from the rotation the beam's native record
+/// stores. Revit's export writes that on every framing element of five projects whose rotation
+/// is read, up to 45 degrees either way. Written on beams that have the length of
+/// [`add_beam_length`] (#1697, RE-428).
 fn add_beam_roll(sets: &mut Vec<PropertySet>, framing: FramingSets, decoded: &DecodedElement) {
     if beam_extrusion_length(sets, framing).is_none() {
         return;
     }
-    let field = |wanted: &str| {
-        let mut fields = decoded.fields.iter();
-        fields.find_map(|(name, value)| (name == wanted).then_some(value))
-    };
-    let Some(InstanceField::Float { value, .. }) =
-        field(crate::partition_schema_mvp::BEAM_ROTATION_FIELD)
-    else {
-        return;
-    };
-    let usage = match field(crate::partition_schema_mvp::STRUCT_USAGE_FIELD) {
-        Some(InstanceField::Integer { value, .. }) => u64::try_from(*value).ok(),
+    let roll = decoded.fields.iter().find_map(|(name, value)| match value {
+        InstanceField::Float { value, .. }
+            if name == crate::partition_schema_mvp::BEAM_ROLL_FIELD =>
+        {
+            Some(*value)
+        }
         _ => None,
-    };
-    let roll = match usage {
-        Some(super::category_map::BRACE_USAGE) => value + std::f64::consts::FRAC_PI_2,
-        Some(_) => *value,
-        None if *value == 0.0 => 0.0,
-        None => return,
+    });
+    let Some(roll) = roll else {
+        return;
     };
     add_beam_common(
         sets,
         framing,
         Property {
             name: "Roll".into(),
-            // A quarter turn back from a stored one leaves a rounding error.
-            value: PropertyValue::AngleRadians(if roll.abs() < 1e-9 { 0.0 } else { roll }),
+            value: PropertyValue::AngleRadians(roll),
         },
     );
 }
