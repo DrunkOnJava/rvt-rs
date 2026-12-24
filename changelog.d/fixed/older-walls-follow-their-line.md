@@ -4,5 +4,5 @@
   BIM-Speed's Vitoria from Revit 2018 148 of 247 walls have Revit's body, where 1 had, and on Autodesk's `rac_advanced`
   from Revit 2023 105 of 146, where 8 had. @WallanceLee's two Revit 2019 projects showed what was wrong, and test it.
 - **A wall is also cut where two edges cross inside a layer, and ends where its saved shape does if no other wall is
-  there (RE-593).** That's on files of every release. On the BIM4LCA
-  office 4 more of 607 walls have Revit's body, and no wall of any file loses it.
+  there (RE-593).** That's on files of every release. On the BIM4LCA office 4 more of 607 walls have Revit's body. No
+  wall loses it on any file whose export shows a wall's layers.

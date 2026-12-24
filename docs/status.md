@@ -1619,6 +1619,11 @@ where 624 were. No wall that had it loses it. Corners of three layered walls who
 none out are left, and so are openings that aren't boxes
 (`reports/element-framing/RE-556-wall-lines-and-corners.md`).
 
+**RE-592 (2026-12-24)** takes both of two Levels at one elevation that are building stories, where the
+Levels' own records confirm the name, the elevation and the setting. Such a file had no storeys at all
+before. On two files that Revit 2020 saved, all 12 elements are on the storey of Revit 2024's export
+(local only; `reports/element-framing/RE-592-storeys-at-one-elevation.md`).
+
 **RE-589 (2026-12-23)** puts each material's surface style on the body itself in the IFC, as an
 `IfcStyledItem` on every item, as Revit's export does. rvt-rs hung it on the material alone, which
 says nothing of a body's parts, such as a door's pane. A body drawn from its saved mesh is
@@ -1662,8 +1667,8 @@ follows its line there, its layers end one by one at a corner, and roofs, floors
 they cut the shape that Revit saved for it. Before, it was its record's box, or followed its line only
 where that box fitted. Walls with Revit's body go from 1 to 148 of 247 on BIM-Speed's Vitoria
 from Revit 2018, whose exports are local only, and from 8 to 105 of 146 on Autodesk's
-`rac_advanced` from Revit 2023, which has 105 from Revit 2026 as well. No wall that was right is lost
-(`reports/element-framing/RE-593-older-walls-follow-their-line.md`).
+`rac_advanced` from Revit 2023, which has 105 from Revit 2026 as well. No wall that was right by those exports
+is lost (`reports/element-framing/RE-593-older-walls-follow-their-line.md`).
 
 **RE-596 (2026-12-24)** gives the walls of Revit 2015 to 2022 their areas and volumes, from the shape
 saved for each, as on newer files. On two Revit 2019 projects made for tests all twelve net volumes

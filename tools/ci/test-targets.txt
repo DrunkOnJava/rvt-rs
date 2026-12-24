@@ -184,6 +184,7 @@ real      spatial_property_sets            corpus=project
 real      stairs_before_2024               corpus=sample-projects
 real      steel_sections                   corpus=sample-projects
 real      stored_storey_ids                corpus=none
+real      storeys_at_one_elevation         corpus=none
 real      storeys_without_a_level          corpus=sample-projects
 real      symbol_graphics                  corpus=nordic
 real      type_global_ids                  corpus=project

@@ -122,6 +122,10 @@ const MESH_ROOM_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
 /// quantities (RE-388, RE-569, RE-596) from its saved mesh on.
 const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2027;
 
+/// The releases on which a wall's `Length` has to be that of the shape saved for it, too (RE-593).
+/// The joins alone gave one of 20 walls of a held-out Revit 2018 project a wrong one.
+const LENGTH_NEEDS_MESH_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2023;
+
 /// The releases on which a wall that a floor runs into through its whole thickness
 /// and out of its end keeps the body it has (`mesh_wall_ends::cut_through_end`).
 /// Revit 2026's export leaves that cut out, where Revit 2024's writes it. 2025 is
@@ -1799,6 +1803,9 @@ fn attach_impl(
     if MESH_WALL_REVIT_VERSIONS.contains(&release) {
         add_wall_quantities(model, &wall_quantities, &box_heights);
     }
+    if LENGTH_NEEDS_MESH_REVIT_VERSIONS.contains(&release) {
+        keep_lengths_of_meshes(model, &wall_quantities);
+    }
     leave_openings_to_mesh(model, &openings_in_mesh);
     mesh_wall_ends::stand(model, &wall_stands);
     mesh_wall_tops::stand(model, wall_tops);
@@ -3139,6 +3146,46 @@ fn add_wall_quantities(
             if let Some(width) = width {
                 add("GrossVolume", PropertyValue::VolumeCubicFeet(width * gross));
             }
+        }
+    }
+}
+
+/// Take back the `Length` of each wall that isn't as long as the mesh saved for it, or that has no
+/// mesh in `found` (RE-593).
+fn keep_lengths_of_meshes(
+    model: &mut IfcModel,
+    found: &[(usize, WallMeshQuantities, Option<usize>)],
+) {
+    let plans: BTreeMap<usize, [f64; 2]> = found
+        .iter()
+        .map(|(index, mesh, _)| (*index, mesh.plan_feet))
+        .collect();
+    let near = |a: f64, b: f64| (a - b).abs() <= PLAN_AGREES_FEET;
+    for entity in &mut model.entities {
+        let IfcEntity::ElementPropertySet { element, set } = entity else {
+            continue;
+        };
+        if set.name != "Qto_WallBaseQuantities" {
+            continue;
+        }
+        let feet = |name: &str| {
+            set.properties
+                .iter()
+                .find_map(|property| match property.value {
+                    PropertyValue::PositiveLengthFeet(feet) if property.name == name => Some(feet),
+                    _ => None,
+                })
+        };
+        // A wall drawn from its record's box can have its thickness first.
+        let as_long = feet("Length")
+            .zip(feet("Width"))
+            .zip(plans.get(element))
+            .is_some_and(|((length, width), &[first, second])| {
+                near(first, length) && near(second, width)
+                    || near(second, length) && near(first, width)
+            });
+        if !as_long {
+            set.properties.retain(|property| property.name != "Length");
         }
     }
 }
