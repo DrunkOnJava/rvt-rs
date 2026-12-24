@@ -1224,8 +1224,7 @@ impl RevitFile {
             return Ok(Arc::clone(cached));
         }
         let inflated = self.inflated_partition(name)?;
-        let hits =
-            Arc::new(memchr::memmem::find_iter(inflated.bytes(), header).collect::<Vec<_>>());
+        let hits = Arc::new(crate::cores::places(inflated.bytes(), header));
         let added = hits.len().saturating_mul(size_of::<usize>());
         if self.header_hits_bytes.saturating_add(added) > HEADER_HITS_BUDGET_BYTES {
             self.header_hits.clear();

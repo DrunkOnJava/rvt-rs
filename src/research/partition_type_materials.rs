@@ -110,7 +110,8 @@ fn scan_partition_with(
     materials: &BTreeSet<u32>,
     layout: BlockLayout,
 ) -> BTreeMap<u32, Vec<u32>> {
-    let blocks: Vec<(usize, u32)> = memchr::memmem::find_iter(buf, layout.mark)
+    let blocks: Vec<(usize, u32)> = crate::cores::places(buf, layout.mark)
+        .into_iter()
         .filter(|&at| at >= layout.id_len && buf[at - 1] != 0xff)
         .filter_map(|at| {
             let id = id_at(buf, at - layout.id_len, layout.id_len)?;
@@ -351,7 +352,8 @@ pub fn unset_material_types(rf: &mut RevitFile, revit_version: u32) -> BTreeSet<
             continue;
         };
         let buf = inflated.bytes();
-        let blocks: Vec<(usize, u32)> = memchr::memmem::find_iter(buf, BLOCK_LAYOUT.mark)
+        let blocks: Vec<(usize, u32)> = crate::cores::places(buf, BLOCK_LAYOUT.mark)
+            .into_iter()
             .filter(|&at| at >= BLOCK_LAYOUT.id_len && buf[at - 1] != 0xff)
             .filter_map(|at| {
                 let id = id_at(buf, at - BLOCK_LAYOUT.id_len, BLOCK_LAYOUT.id_len)?;

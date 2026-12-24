@@ -53,7 +53,7 @@ pub fn find_phase_names(
     element_data_header: &[u8; 10],
 ) -> Vec<(u32, String)> {
     let mut out = Vec::new();
-    for fill in memchr::memmem::find_iter(buf, &FILL) {
+    for fill in crate::cores::places(buf, &FILL) {
         let (Some(id_at), Some(rest)) = (fill.checked_sub(8), buf.get(fill + 56..fill + 63)) else {
             continue;
         };

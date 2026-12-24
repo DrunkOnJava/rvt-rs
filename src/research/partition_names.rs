@@ -153,16 +153,12 @@ fn find_name_entries_with(
     declared_ids: &BTreeSet<u32>,
     declared_bits: Option<&crate::elem_table::IdBitSet>,
 ) -> Vec<NameEntry> {
-    let mut out = Vec::new();
-    for hit in memchr::memmem::find_iter(buf, &[0xff; 5]) {
-        let Some(at) = hit.checked_sub(3) else {
-            continue;
-        };
-        let Some(category) = le_bytes::u64_at(buf, at).map(|v| v as i64) else {
-            continue;
-        };
+    // The third byte of a category in the range is not `ff`, so the five after it start a run.
+    crate::cores::runs_each(buf, 0xff, 5, |hit| {
+        let at = hit.checked_sub(3)?;
+        let category = le_bytes::u64_at(buf, at)? as i64;
         if !(BUILTIN_CATEGORY_MIN..=BUILTIN_CATEGORY_MAX).contains(&category) {
-            continue;
+            return None;
         }
         for units in 1..=NAME_MAX_UNITS {
             let Some(start) = at.checked_sub(2 * units) else {
@@ -199,15 +195,14 @@ fn find_name_entries_with(
             if name.trim().is_empty() || name.chars().any(char::is_control) {
                 continue;
             }
-            out.push(NameEntry {
+            return Some(NameEntry {
                 element_id,
                 name,
                 builtin_category: category,
             });
-            break;
         }
-    }
-    out
+        None
+    })
 }
 
 /// Keep one entry per ElementId, dropping any id whose entries disagree.
