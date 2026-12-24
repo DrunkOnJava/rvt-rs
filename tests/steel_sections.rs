@@ -5,7 +5,8 @@
 //! type, 200UB25.4. Its type record holds a web fillet of 8.9 mm, and the
 //! section with it has the 3,230 mm2 that AS/NZS 3679.1 gives for the size.
 //! With square corners it has 3,162 mm2, 2% short, and so had every beam and
-//! column of the type before RE-519.
+//! column of the type before RE-519. Of its 25 beams 14 are sloping braces, which
+//! were solid bars before RE-583.
 //!
 //! Runs against `RVT_SAMPLE_PROJECTS_DIR`, a folder holding
 //! `2023-rstbasicsampleproject.rvt` (tools/fetch-autodesk-samples.sh). Skips
@@ -69,5 +70,5 @@ fn rst_basic_2023_rolled_beams_have_their_types_fillets() {
             "beam {tag}: a section of {area:.0} mm2"
         );
     }
-    assert_eq!(sections, 11, "the sample's beams of the rolled type");
+    assert_eq!(sections, 25, "the sample's beams of the rolled type");
 }

@@ -1636,7 +1636,13 @@ pub fn append_typed_production_elements(
                 property_set.as_ref(),
                 &decoded,
             );
-            add_tube_beam_quantities(&mut reference_sets, framing, solid_shape.as_ref());
+            let depth_of_type = property_set.as_ref().is_some_and(|set| {
+                let is_it = |property: &Property| property.name == SECTION_DEPTH_SOURCE_PROPERTY;
+                set.properties.iter().any(is_it)
+            });
+            if !depth_of_type {
+                add_tube_beam_quantities(&mut reference_sets, framing, solid_shape.as_ref());
+            }
             add_beam_span(&mut reference_sets, framing);
             add_beam_slope(&mut reference_sets, framing, &decoded);
             add_beam_roll(&mut reference_sets, framing, &decoded);
@@ -6464,6 +6470,15 @@ fn beam_i_solid(
     }
 }
 
+/// Property of a sloping beam drawn as its type's section where its record box is too deep
+/// for that section (RE-583), always [`TYPE_SECTION_DEPTH_SOURCE`]: its ends are drawn square,
+/// at the ends of its line, though they may be cut plumb. So it gets no quantity that rests on
+/// its length.
+pub const SECTION_DEPTH_SOURCE_PROPERTY: &str = "SectionDepthSource";
+
+/// See [`SECTION_DEPTH_SOURCE_PROPERTY`].
+pub const TYPE_SECTION_DEPTH_SOURCE: &str = "type_section";
+
 /// The `SectionShape` of a beam drawn as its type's rectangular tube (#1698).
 pub const TUBE_SECTION_SHAPE: &str = "RectangleHollow";
 
@@ -8109,15 +8124,24 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
             .map(|body| (body, section))
     });
     // #1698: a beam whose type is a rectangular tube, drawn as it where its
-    // body along its line is as wide and as deep as the tube's outside.
+    // body along its line is as wide and as deep as the tube's outside, or
+    // slopes (RE-583).
     let tube_beam = beam_closed.and_then(|beam| {
         let section = crate::partition_schema_mvp::hollow_section_from_fields(&decoded.fields)?;
         let near = |a: f64, b: f64| (a - b).abs() <= HOLLOW_SECTION_BOX_TOLERANCE_FEET;
-        (class == "StructuralFraming"
-            && i_beam.is_none()
-            && near(beam.width_feet, section.width_feet)
-            && near(beam.depth_feet, section.height_feet))
-        .then_some((beam, section))
+        if class != "StructuralFraming"
+            || i_beam.is_some()
+            || !near(beam.width_feet, section.width_feet)
+        {
+            return None;
+        }
+        let body = if near(beam.depth_feet, section.height_feet) {
+            Some(beam)
+        } else {
+            let (start, _) = beam_line?;
+            crate::partition_beam_axes::sloping_section(beam, section.height_feet, start)
+        };
+        body.map(|body| (body, section))
     });
     // RE-104: an upright structural column whose type is an I section,
     // turned to its X axis where that fills its record box.
@@ -8953,14 +8977,28 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
                 .sqrt(),
             _ => beam.length_feet,
         };
+        // RE-583: a sloping beam's type gives its depth where its box is too deep for it.
+        let of_type = i_beam
+            .map(|(body, _)| body)
+            .or(tube_beam.map(|(body, _)| body))
+            .filter(|body| !body.is_horizontal() && body.depth_feet < beam.depth_feet);
         for (name, value) in [
             ("AxisLength", axis_length),
             ("SectionWidth", beam.width_feet),
-            ("SectionDepth", beam.depth_feet),
+            (
+                "SectionDepth",
+                of_type.map_or(beam.depth_feet, |body| body.depth_feet),
+            ),
         ] {
             properties.push(Property {
                 name: name.into(),
                 value: PropertyValue::LengthFeet(value),
+            });
+        }
+        if of_type.is_some() {
+            properties.push(Property {
+                name: SECTION_DEPTH_SOURCE_PROPERTY.into(),
+                value: PropertyValue::Text(TYPE_SECTION_DEPTH_SOURCE.into()),
             });
         }
         if beam_longer.is_some() {
