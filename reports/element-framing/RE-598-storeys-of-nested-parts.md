@@ -38,7 +38,9 @@ A column that names three or more Levels had one by its base only on Revit 2027 
 
 ## 4. Other files
 
-The full Measure (run [51524969725](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51524969725)) compares the storey of every element on 42 more files with Revit's exports. None changes. None of them has such a part.
+The full Measure (run [51524969725](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51524969725)) compares the storey of every element on 42 more files with Revit's exports. None changes. None of them has such a part. The run had three other changes in it, of walls and of the kind of their types, and none of those reads a storey.
+
+With RE-592, which came to `main` in between, the steel project still has all 7,428 elements on Revit's storey, and RE-592's two files both of their storeys.
 
 ## Reproduce
 
