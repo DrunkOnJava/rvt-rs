@@ -1192,6 +1192,7 @@ fn attach_impl(
     // RE-606: each wall's location line, and how far along it its mesh goes.
     let wall_courses = wall_axes::courses(model);
     let mut wall_reaches: BTreeMap<usize, WallReach> = BTreeMap::new();
+    let mut wall_plans: BTreeMap<usize, wall_axes::Plan> = BTreeMap::new();
     // RE-593: where each wall stands, to see which of a wall's ends stop at another one.
     let wall_places = super::wall_columns::wall_places(model);
     // RE-584: every opening written in a wall, to see that its mesh has them already.
@@ -1329,10 +1330,11 @@ fn attach_impl(
                 if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
                     wall_quantities.push((*index, found, layers));
                 }
-                let reach = wall_courses
-                    .get(index)
-                    .and_then(|course| course.reach(primitives));
-                wall_reaches.extend(reach.map(|reach| (*index, reach)));
+                if let Some(course) = wall_courses.get(index) {
+                    let (reach, plan) = (course.reach(primitives), course.plan(primitives));
+                    wall_reaches.extend(reach.map(|reach| (*index, reach)));
+                    wall_plans.extend(plan.map(|plan| (*index, plan)));
+                }
                 let layered = layers.is_some_and(|count| count > 1);
                 // Such a wall has no corner to lose. It stands where its mesh does, or is that
                 // mesh, as a wall of a single layer is (RE-593).
@@ -1891,7 +1893,7 @@ fn attach_impl(
     mesh_wall_layers::stand(model, wall_layers);
     wall_axes::set_reaches(model, &wall_reaches);
     mesh_wall_arcs::stand(model, wall_arcs);
-    measure_along_axes(model, &wall_quantities);
+    measure_along_axes(model, &wall_quantities, &wall_plans);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
@@ -3257,14 +3259,21 @@ fn add_wall_quantities(
     }
 }
 
-/// Give each wall of `found` that has a `Height`, and whose saved shape is a block, the length of
-/// its `Axis` as its `Length` and the area of its plan as its `GrossFootprintArea` (RE-621).
+/// Give each wall of `found` that has a `Height` and side areas the length of its `Axis` as its
+/// `Length`, and the area of its plan as its `GrossFootprintArea` (RE-621): that length times its
+/// thickness, less what a mitre takes off its ends. One without side areas has them where its ends
+/// are square and its top or its base is that whole plan, and one with a sloped top and a mitred
+/// end has neither (RE-569).
 ///
 /// That's what Revit's export writes wherever it draws a wall as one solid: its line cut back at
 /// its joins. Its Reference View draws a wall of several layers one layer at a time and then has
 /// the whole line's length there, which isn't how long the wall is. So a layered wall keeps no
 /// other `Length` than its `Axis`'s.
-fn measure_along_axes(model: &mut IfcModel, found: &[(usize, WallMeshQuantities, Option<usize>)]) {
+fn measure_along_axes(
+    model: &mut IfcModel,
+    found: &[(usize, WallMeshQuantities, Option<usize>)],
+    plans: &BTreeMap<usize, wall_axes::Plan>,
+) {
     let found: BTreeMap<usize, (&WallMeshQuantities, bool)> = found
         .iter()
         .map(|(index, mesh, layers)| (*index, (mesh, layers.is_some_and(|layers| layers > 1))))
@@ -3289,20 +3298,20 @@ fn measure_along_axes(model: &mut IfcModel, found: &[(usize, WallMeshQuantities,
                     _ => None,
                 })
         };
-        let strip = feet("Width")
-            .filter(|width| {
-                let apart = (length * width - mesh.plan_area).abs();
-                apart <= PLAN_AGREES_FEET * (length + width)
-            })
-            .map(|width| length * width);
-        let plan = strip
-            .or_else(|| mesh.block.then_some(mesh.plan_area))
-            .filter(|_| feet("Height").is_some());
+        let width = feet("Height").and(feet("Width"));
+        let area = width.zip(plans.get(element)).and_then(|(width, plan)| {
+            let whole =
+                (mesh.plan_area - length * width).abs() <= PLAN_AGREES_FEET * (length + width);
+            let known = mesh.sides.is_some() || plan.mitres_feet == 0.0 && whole;
+            let as_thick = (plan.thickness_feet - width).abs() <= PLAN_AGREES_FEET;
+            (known && as_thick && !mesh.sloped_and_mitred)
+                .then_some((length - plan.mitres_feet) * width)
+        });
         let another = feet("Length").is_some_and(|held| (held - length).abs() > PLAN_AGREES_FEET);
         if layered && another {
             set.properties.retain(|property| property.name != "Length");
         }
-        let Some(area) = plan else {
+        let Some(area) = area else {
             continue;
         };
         for (name, value) in [

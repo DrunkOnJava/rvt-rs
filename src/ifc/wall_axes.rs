@@ -134,15 +134,37 @@ impl Course {
         }
     }
 
+    /// The corners of `shape`: how far along the line, how far to its side, and how high.
+    fn corners(&self, shape: &[Primitive]) -> Vec<[f64; 3]> {
+        shape
+            .iter()
+            .flat_map(|face| &face.vertices)
+            .map(|p| [self.along([p[0], p[1]]), self.across([p[0], p[1]]), p[2]])
+            .collect()
+    }
+
+    /// The plan of the wall that Revit saved `shape` for, along this line.
+    pub(super) fn plan(&self, shape: &[Primitive]) -> Option<Plan> {
+        let corners = self.corners(shape);
+        let sides = range(corners.iter().map(|corner| corner[1]))?;
+        let [right, left] = sides.map(|side| {
+            let on_it = |corner: &&[f64; 3]| (corner[1] - side).abs() <= SAME_CORNER_FEET;
+            range(corners.iter().filter(on_it).map(|corner| corner[0]))
+        });
+        let (right, left) = (right?, left?);
+        let behind = [0, 1].map(|end| (right[end] - left[end]).abs());
+        let mitres = behind.iter().filter(|&&behind| behind > SAME_CORNER_FEET);
+        Some(Plan {
+            thickness_feet: sides[1] - sides[0],
+            mitres_feet: mitres.sum::<f64>() / 2.0,
+        })
+    }
+
     /// What the `shape` that Revit saved for the wall says of its `Axis`. None where an end of the
     /// shape is a point between its two sides, at a corner with a wall that stands at an angle: the
     /// `Axis` stops short of that point.
     pub(super) fn reach(&self, shape: &[Primitive]) -> Option<WallReach> {
-        let corners: Vec<[f64; 3]> = shape
-            .iter()
-            .flat_map(|face| &face.vertices)
-            .map(|p| [self.along([p[0], p[1]]), self.across([p[0], p[1]]), p[2]])
-            .collect();
+        let corners = self.corners(shape);
         let along_feet = range(corners.iter().map(|corner| corner[0]))?;
         let sides = range(corners.iter().map(|corner| corner[1]))?;
         let [foot_feet, _] = range(corners.iter().map(|corner| corner[2]))?;
@@ -165,6 +187,14 @@ impl Course {
     }
 }
 
+/// The plan of a wall, as its saved shape has it.
+pub(super) struct Plan {
+    pub thickness_feet: f64,
+    /// How much shorter than the wall its two long sides are on average: a mitred end leaves one
+    /// of them behind the other. 0 where both ends are square.
+    pub mitres_feet: f64,
+}
+
 /// The least and the greatest of `values`.
 fn range(values: impl Iterator<Item = f64>) -> Option<[f64; 2]> {
     let [low, high] = values.fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], value| {
@@ -173,12 +203,11 @@ fn range(values: impl Iterator<Item = f64>) -> Option<[f64; 2]> {
     (high - low).is_finite().then_some([low, high])
 }
 
-/// The one of `corners` that `at`, read in single precision, stands for, or `at` itself.
-fn exact(at: f64, corners: impl Iterator<Item = f64>) -> f64 {
+/// The one of `corners` that `at`, read in single precision, stands for.
+fn exact(at: f64, corners: impl Iterator<Item = f64>) -> Option<f64> {
     corners
         .min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs()))
         .filter(|nearest| (nearest - at).abs() <= SAME_CORNER_FEET)
-        .unwrap_or(at)
 }
 
 fn all(model: &IfcModel) -> impl Iterator<Item = &WallLine> {
@@ -215,26 +244,30 @@ pub(super) fn set_reaches(model: &mut IfcModel, reaches: &BTreeMap<usize, WallRe
 /// two ends, and between them the middle of one that's an arc.
 pub(super) fn local_points(model: &IfcModel) -> HashMap<usize, Vec<[f64; 3]>> {
     all(model)
-        .filter_map(|line| Some((line.element, points(model, line)?)))
+        .filter_map(|line| Some((line.element, axis(model, line)?.points)))
         .collect()
 }
 
 /// How long the `Axis` is of each wall that's `wanted`, feet, by the wall's index, where it's
-/// straight.
+/// straight and both its ends are corners of the body rvt-rs draws. Those of the saved shape are in
+/// single precision, which is too coarse for the length of a short wall.
 pub(super) fn straight_lengths(
     model: &IfcModel,
     wanted: impl Fn(usize) -> bool,
 ) -> HashMap<usize, f64> {
     all(model)
-        .filter(|line| wanted(line.element))
-        .filter_map(|line| match points(model, line)?[..] {
-            [[ax, ay, _], [bx, by, _]] => Some((line.element, (bx - ax).hypot(by - ay))),
-            _ => None,
-        })
+        .filter(|line| wanted(line.element) && line.middle_feet.is_none())
+        .filter_map(|line| Some((line.element, axis(model, line)?.exact_feet?)))
         .collect()
 }
 
-fn points(model: &IfcModel, line: &WallLine) -> Option<Vec<[f64; 3]>> {
+struct Axis {
+    points: Vec<[f64; 3]>,
+    /// How far it goes along its line, where both its ends are exact.
+    exact_feet: Option<f64>,
+}
+
+fn axis(model: &IfcModel, line: &WallLine) -> Option<Axis> {
     let entity = model.entities.get(line.element)?;
     let IfcEntity::BuildingElement {
         location_feet,
@@ -256,14 +289,13 @@ fn points(model: &IfcModel, line: &WallLine) -> Option<Vec<[f64; 3]>> {
     };
     let ends = line.line_feet.map(local);
     let course = Course::of(ends, line.middle_feet.map(local))?;
-    let [from, to] = reach.along_feet.map(|at| {
+    let corners = reach.along_feet.map(|at| {
         let drawn = body.vertices.iter().map(|p| course.along([p[0], p[1]]));
         exact(at, drawn.chain([0.0, course.along(ends[1])]))
     });
-    let foot = exact(
-        reach.foot_feet - placement.origin[2],
-        body.vertices.iter().map(|p| p[2]),
-    );
+    let [from, to] = [0, 1].map(|end| corners[end].unwrap_or(reach.along_feet[end]));
+    let foot = reach.foot_feet - placement.origin[2];
+    let foot = exact(foot, body.vertices.iter().map(|p| p[2])).unwrap_or(foot);
     let middle = line.middle_feet.map(|_| (from + to) / 2.0);
     let points: Vec<[f64; 3]> = [Some(from), middle, Some(to)]
         .into_iter()
@@ -273,9 +305,10 @@ fn points(model: &IfcModel, line: &WallLine) -> Option<Vec<[f64; 3]>> {
             [x, y, foot]
         })
         .collect();
-    points
-        .iter()
-        .flatten()
-        .all(|v| v.is_finite())
-        .then_some(points)
+    let finite = points.iter().flatten().all(|v| v.is_finite());
+    let [first, last] = corners;
+    finite.then_some(Axis {
+        points,
+        exact_feet: first.zip(last).map(|(from, to)| to - from),
+    })
 }

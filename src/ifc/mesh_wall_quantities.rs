@@ -111,9 +111,6 @@ pub(super) struct WallMeshQuantities {
     pub plan_feet: [f64; 2],
     /// The area of its level faces at its top or at its base, whichever is more, square feet.
     pub plan_area: f64,
-    /// Whether it's a block: four upright faces, and level ones of the same area at its top and at
-    /// its base (RE-621).
-    pub block: bool,
     /// The vertical span of the mesh, from its lowest corner to its highest,
     /// feet. It is the `Height` Revit's export writes, to the single
     /// precision of the saved corners, which is too coarse to write (RE-388),
@@ -411,10 +408,6 @@ fn agreeing_gross(first: &Side, second: &Side) -> Option<f64> {
         .then_some(a.max(b))
 }
 
-/// How far apart, feet, two corners may lie and be one: they're saved in single precision, which
-/// is 6e-5 ft at 1,000 ft.
-const SAME_CORNER_FEET: f64 = 2e-4;
-
 /// How far a horizontal face may lie from a wall's top or base and be at it, feet.
 const SAME_PLANE_FEET: f64 = 1e-3;
 
@@ -565,17 +558,12 @@ pub(super) fn wall_mesh_quantities(
             .map(|(_, area)| area)
             .sum()
     };
-    let plan_feet = [along[1] - along[0], left[1] - left[0]];
-    let (base, top) = (end_area(low), end_area(high));
     Some(WallMeshQuantities {
         net_volume,
         sides: found,
         sloped_and_mitred: sloped && mitred(&sides),
-        plan_feet,
-        plan_area: base.max(top),
-        block: !sloped
-            && sides.len() == 4
-            && (base - top).abs() <= SAME_CORNER_FEET * (plan_feet[0] + plan_feet[1]),
+        plan_feet: [along[1] - along[0], left[1] - left[0]],
+        plan_area: end_area(low).max(end_area(high)),
         height_feet: high - low,
     })
 }
