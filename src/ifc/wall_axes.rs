@@ -137,7 +137,8 @@ impl Course {
     /// What the `shape` that Revit saved for the wall says of its `Axis`. None where that isn't
     /// clear:
     ///
-    /// - The shape's parts leave a gap along the line. The `Axis` goes along one of them alone.
+    /// - More of the line is gap than wall. Of one such wall Revit's export has one part alone, and
+    ///   an `Axis` along that.
     /// - An end of it is a point between its two sides, at a corner with a wall that stands at an
     ///   angle. The `Axis` stops short of that point.
     pub(super) fn reach(&self, shape: &[Primitive]) -> Option<WallReach> {
@@ -172,13 +173,13 @@ impl Course {
             })
             .collect();
         spans.sort_by(|a, b| a[0].total_cmp(&b[0]));
-        let mut covered = along_feet[0];
-        let has_gap = spans.iter().any(|[from, to]| {
-            let gap = from - covered > SAME_CORNER_FEET;
-            covered = covered.max(*to);
-            gap
-        });
-        let clear = along_feet[1] - along_feet[0] > SAME_CORNER_FEET && !pointed && !has_gap;
+        let (mut reached, mut gaps) = (along_feet[0], 0.0);
+        for [from, to] in spans {
+            gaps += (from - reached).max(0.0);
+            reached = reached.max(to);
+        }
+        let length = along_feet[1] - along_feet[0];
+        let clear = length > SAME_CORNER_FEET && !pointed && gaps <= length / 2.0;
         clear.then_some(WallReach {
             along_feet,
             foot_feet,

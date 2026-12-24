@@ -21,7 +21,7 @@ The file says it more simply. Revit saves a shape for each wall, for its 3D view
 There are two kinds of shape that don't say it, and their walls have no `Axis` here:
 
 - **One that ends in a point between its two sides,** at a corner with a wall that stands at an angle. Vitoria has one such corner, on four storeys, and Revit's line stops 0.09 ft short of the point.
-- **One whose parts leave a gap along the line.** Revit's line goes along one of them. That's one wall of the timber office, 2002928.
+- **One with more gap than wall along the line.** That's one wall of the timber office, 2002928, of which two stubs are left. Revit's export has one of them alone, and its line goes along that one.
 
 ## 3. Measured
 
