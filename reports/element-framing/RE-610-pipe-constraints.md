@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-24
 **Issue:** #96
-**Files:** Snowdon Towers Sample Plumbing, saved by Revit 2025, and Revit 25.4's own IFC4X3 export of it with Revit's property sets (local only, #2232); the same project's 2024 save; Autodesk's `rme_basic` and `rme_advanced` samples, 2019 and 2027 saves
+**Files:** Snowdon Towers Sample Plumbing, saved by Revit 2025, and Revit 25.4's own IFC4X3 export of it with Revit's property sets (local only, #2232); the same project's 2024 save; Autodesk's `rme_basic` and `rme_advanced` samples, 2019 and 2027 saves; and `rme_basic`'s 2024 save as Revit 2025 and 2027 export it with Revit's property sets (made in Autodesk's cloud, local only)
 **Reader:** `attach_native_pipes` (`src/research/partition_schema_mvp/mep.rs`), written by `pipe_elevation_properties` (`src/ifc/export_content.rs`)
-**Status:** positive: every value of Revit's set on every pipe of the one export that holds it
+**Status:** positive: every value of Revit's set on every pipe of both projects with an export that holds it
 
 ## 1. What Revit writes
 
@@ -57,9 +57,18 @@ The cut-off is on the run and not the angle. A pipe 5.7e-5 of its length across 
 
 Only the probe's output, printed to 1e-9 ft, misses one slope: that pipe's run is 1.0e-4 ft, short enough for the printed digits to move its slope by 8e-6 of itself. The export works from the record's own doubles and gives Revit's.
 
+**A project the rule wasn't made on.** Revit 2025 (25.5.20.11) and Revit 2027 (27.2.0.39) exported the 2024 save of Autodesk's `rme_basic` with Revit's property sets. Both write the same values, and rvt-rs has all of them:
+
+| value | `rme_basic` 2024, equal to both of Revit's exports |
+|---|---|
+| each of the 16 | 491 of 491 |
+| `Slope` | 365 of 365 (348 of them 0), and none on the 126 pipes where Revit writes none |
+
+Its 2023 and 2026 saves have the same values on all 491 pipes. `tests/pipe_constraints.rs` holds three pipes of the 2023 save, which CI has, to them.
+
 ## 5. Other saves
 
-No other Revit export here holds pipes' `Constraints`, so the other releases are held to the same project's other saves, as RE-370's pipes are:
+The other releases are held to the same project's other saves, as RE-370's pipes are:
 
 | project | pipes | each with the 16 | equal, where the pipe's line is the same in both saves |
 |---|---|---|---|
@@ -82,4 +91,6 @@ python3 tools/re/pipe_constraints_vs_ifc.py native.txt revit-with-revit-sets.ifc
 
 rvt-ifc "Snowdon Towers Sample Plumbing.rvt" -o rvt-rs.ifc --revit-property-sets
 python3 tools/re/pipe_constraints_vs_ifc.py rvt-rs.ifc revit-with-revit-sets.ifc
+
+RVT_SAMPLE_PROJECTS_DIR=<samples> cargo test --test integration pipe_constraints
 ```

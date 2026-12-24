@@ -157,6 +157,7 @@ real      older_walls                      corpus=none
 real      opening_solids                   corpus=nordic
 real      partition_record_chain           corpus=project
 real      partition_scanner                corpus=project skip=tier1_,fixture_path_helper_exists
+real      pipe_constraints                 corpus=sample-projects
 real      port_nesting                     corpus=project
 real      pre2015_native_records           corpus=none
 real      project_corpus_smoke             corpus=project

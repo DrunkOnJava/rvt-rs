@@ -1680,8 +1680,9 @@ different. Revit 2019's own exporter writes the net values under the names for g
 sets: its Start, End and Middle Elevation, each end's Centerline, Bottom, Top, Invert and Obvert
 Elevation, its justification and its `Slope`, from its own record, as RE-371 gives a duct's. On
 Snowdon Towers Plumbing (Revit 2025, local only) all 16 values are Revit's on 3,051 of 3,051 pipes
-and `Slope` on 1,963 of 1,963. Other releases are held to the same projects' other saves only
-(`reports/element-framing/RE-610-pipe-constraints.md`).
+and `Slope` on 1,963 of 1,963. On `rme_basic`, which the rule wasn't made on, they are those of
+Revit 2025's and 2027's exports on 491 of 491 pipes. Other releases are held to the same projects'
+other saves (`reports/element-framing/RE-610-pipe-constraints.md`).
 
 **RE-601 (2026-12-24)** gives a wall of one layer the `Length` that Revit's exports do, on files of
 every release. RE-252 had found that a wall's `Length` is one of two, and not what decides. It's the

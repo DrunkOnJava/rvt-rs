@@ -183,6 +183,8 @@ mod partition_record_chain;
 mod partition_scanner;
 #[path = "../phase_filter.rs"]
 mod phase_filter;
+#[path = "../pipe_constraints.rs"]
+mod pipe_constraints;
 #[path = "../port_nesting.rs"]
 mod port_nesting;
 #[path = "../pre2011_native_records.rs"]
