@@ -15,7 +15,7 @@
 //! 4.0, <https://cris.vtt.fi/en/publications/bim-files-to-download/>), with
 //! the ends that Revit's IFC4 export gives them. Three linings of that file are
 //! walls that Revit writes as `IfcCovering`, with an `Axis` and a door's opening
-//! all the same (RE-608). Runs against `RVT_NORDIC_LCA_DIR`, a folder holding
+//! all the same, and quantities on the opening (RE-608). Runs against `RVT_NORDIC_LCA_DIR`, a folder holding
 //! that `.rvt`.
 //!
 //! Skips what is absent.
@@ -320,6 +320,51 @@ fn opened(step: &str, class: &str) -> Vec<String> {
         .collect()
 }
 
+/// The quantities of the opening tagged `opening`, metres.
+fn opening_quantities(step: &str, opening: &str) -> BTreeMap<String, f64> {
+    let ents = entities(step);
+    let scale = feet_per_unit(step) * 0.3048;
+    let of_class = |id: &u64, class: &str| ents.get(id).filter(|(entity, _)| entity == class);
+    let mut out = BTreeMap::new();
+    for (entity, args) in ents.values() {
+        let parts = arguments(args);
+        let (true, [.., related, set]) = (entity == "IFCRELDEFINESBYPROPERTIES", &parts[..]) else {
+            continue;
+        };
+        let related = refs(related);
+        let mut openings = related
+            .iter()
+            .filter_map(|id| of_class(id, "IFCOPENINGELEMENT"));
+        let Some((_, set)) = refs(set)
+            .first()
+            .and_then(|id| of_class(id, "IFCELEMENTQUANTITY"))
+            .filter(|_| openings.any(|(_, args)| tag(args) == Some(opening)))
+        else {
+            continue;
+        };
+        for (_, quantity) in refs(set).iter().filter_map(|id| ents.get(id)) {
+            let parts = arguments(quantity);
+            if let (Some(name), Some(value)) = (parts.first(), parts.get(3)) {
+                let value = numbers(value).first().map(|value| value * scale);
+                out.extend(value.map(|value| (name.trim_matches('\'').to_string(), value)));
+            }
+        }
+    }
+    out
+}
+
+type Quantities = &'static [(&'static str, f64)];
+
+/// What Revit gives two of those linings' openings, metres. The first is a rectangle of the
+/// wall's own edited profile, the second a rectangular wall opening.
+const LINING_OPENINGS: [(&str, Quantities); 2] = [
+    ("1496195", &[("Height", 1.695), ("Width", 0.9)]),
+    (
+        "1704042",
+        &[("Depth", 0.07), ("Height", 2.1), ("Width", 1.0)],
+    ),
+];
+
 #[test]
 fn nordic_housing_concrete_wall_axes_are_revits() {
     let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
@@ -350,6 +395,15 @@ fn nordic_housing_concrete_wall_axes_are_revits() {
             "lining {id}: {line:?}, Revit's {revit:?}"
         );
         assert_eq!(opened.iter().any(|tag| tag == id), cut, "opening of {id}");
+    }
+    for (id, revit) in LINING_OPENINGS {
+        let ours = opening_quantities(&step, id);
+        let same = ours.len() == revit.len()
+            && revit.iter().all(|(name, metres)| {
+                ours.get(*name)
+                    .is_some_and(|held| (held - metres).abs() <= 1e-5)
+            });
+        assert!(same, "opening {id}: {ours:?}, Revit's {revit:?}");
     }
 }
 
