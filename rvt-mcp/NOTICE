@@ -87,8 +87,12 @@ Files in this repository that others made
 ==============================================================================
 
 `corpus/original-furniture-2020` holds two Revit 2020 projects and
-their IFC exports, made for this project by WallanceLee. Copyright
-2026 WallanceLee, licensed under the Apache License, Version 2.0.
+`corpus/original-walls-2019` two Revit 2019 ones, each with its IFC
+export, made for this project by WallanceLee. Copyright 2026
+WallanceLee, licensed under the Apache License, Version 2.0.
+So are the Revit 2019 and 2020 projects in `research/es-remap/golden`
+and the Revit 2020 project in `research/1117-viewports`, with the
+values that Revit's API gave for them.
 
 `research/witness/vitoria-ald26-before-p1-ea-dwg` holds a drawing
 and a picture of one floor plan, exported with Revit 2019 from the
