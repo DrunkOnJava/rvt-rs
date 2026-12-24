@@ -66,6 +66,7 @@ only identifiers that exist in `src/`.
 | a contributor's concrete frame (counts only) | 1 |
 | a contributor's chair family (not in Measure) | 1 |
 | a contributor's Revit 2019 project (not in Measure) | 2 |
+| a contributor's steel project (not in Measure) | 1 |
 | WallanceLee's two furniture projects (`corpus/original-furniture-2020`) | 1 |
 
 Snowdon Towers and the MIT models are local only: their Revit exports cannot
@@ -82,7 +83,7 @@ runs, would test the largest share of the rules below.
 
 | Report | Code | The one project | Release | The report says so | Its words |
 |---|---|---|---|---|---|
-| [RE-102](../reports/element-framing/RE-102-room-solids-2023.md) | - | 255ribeiro Exemplo_data | 2023 | no, it names this model only | "On `Exemplo_data` every room has one solid in its own partition, and all 9 close on their record box." |
+| [RE-102](../reports/element-framing/RE-102-room-solids-2023.md) | - | 255ribeiro Exemplo_data | 2023 | no, it names this model only | "On `Exemplo_data` every room has one solid in its own partition, and all 9 close on their record box."; "Revit 2023's own layout still rests on `Exemplo_data`." |
 | [RE-122](../reports/element-framing/RE-122-beam-column-cuts.md) | `element_record_beam_cuts`, `beam_column_trims` | 255ribeiro modelo_bim | 2023 | no, it names this model only | "**Result:** positive on Revit 2023, shipped: a beam's reference list names the column each of its ends lies in, and Revit's export stops the beam at that column's near face." … "Exemplo_data and Einhoven have no beams." |
 | [RE-259](../reports/element-framing/RE-259-revit-2011-2014-element-records.md) | `REVIT_32BIT_RELEASES`, `schema_tags`, `shading_ids_32` | Autodesk rac_advanced sample | - | yes | "Status:" "positive against the 2015 copy of the one 2013 sample project. **There is no Revit IFC export of a file written before 2015 here.**" |
 | [RE-333](../reports/element-framing/RE-333-area-plan-topology.md) | `Conflicted`, `same_place`, `area_plan_topology_unchecked` | Autodesk rac_advanced sample | - | no, it names this model only | "Of the 93 models whose diagnostics are public, it is the only one with a group-level refusal on main (`boundary_lines_not_readable`, `named_lines_not_in_scheme_and_level`)" |
@@ -240,6 +241,7 @@ runs, would test the largest share of the rules below.
 | [RE-515](../reports/element-framing/RE-515-builtin-parameter-names.md) | `builtin_parameter_names`, `local_only`, `revit_property_sets_local_only_values` | Snowdon Towers (local only) | 2025 | yes, for 28 of its 46 names | "28 match on Snowdon alone." |
 | [RE-587](../reports/element-framing/RE-587-curved-walls-end-at-joints.md) | `mesh_wall_arcs` | Snowdon Towers (local only) | 2024 | yes | "Positive on one project: of its 24 curved walls 18 are Revit's, where 4 were, and none gets worse." |
 | [RE-588](../reports/element-framing/RE-588-layers-cut-as-the-mesh.md), a mesh narrower than the wall and what tells a cut layer from a short one | `mesh_wall_layers`, `slabs` | Snowdon Towers (local only) | 2024 | yes | "A mesh narrower than the wall, with a whole layer cut away, is on Snowdon Towers alone: 31 of its walls become Revit's by that. So is what tells a cut layer from a short one, which rests on two walls there." |
+| [RE-598](../reports/element-framing/RE-598-storeys-of-nested-parts.md) | `follow_work_planes_and_owners` | a contributor's steel project (not in Measure) | 2024 | yes | "Positive on one project: 257 of its 7,428 elements were on another storey than Revit's, and none is now." |
 | [RE-592](../reports/element-framing/RE-592-storeys-at-one-elevation.md) | `native_levels_agree` | WallanceLee's two furniture projects (`corpus/original-furniture-2020`) | 2020 | yes | "Positive on one person's two small files: 12 of 12 elements are on the storey of Revit 2024's export, where none had one." |
 | [RE-600](../reports/element-framing/RE-600-assemblies.md) | `native_assemblies::assembly`, `ASSEMBLY_BASE_LEVEL_SOURCE`, `assembly_family` | Vitoria spent Revit 2018 project | 2018 | yes | "Positive on one project: Vitoria's three assemblies are as Revit 2024 writes them." |
 

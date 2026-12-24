@@ -42,7 +42,11 @@ fn model_groups(folder: &str, file: &str) -> Option<BTreeMap<String, (String, He
         let ids: Vec<&str> = line
             .split('#')
             .skip(1)
-            .map(|text| text.split(|c: char| !c.is_ascii_digit()).next().unwrap_or(""))
+            .map(|text| {
+                text.split(|c: char| !c.is_ascii_digit())
+                    .next()
+                    .unwrap_or("")
+            })
             .collect();
         let [_, members @ .., group] = ids.as_slice() else {
             continue;

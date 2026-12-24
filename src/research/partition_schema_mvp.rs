@@ -529,17 +529,19 @@ pub fn recover_partition_schema_mvp(
             &out.slabs,
             &out.products,
         ]);
-        let own = attach_instance_rooms(
+        let by_base = leveled_by_base(&[&out.walls, &out.columns, &out.slabs, &out.products]);
+        let stored = attach_instance_rooms(
             rf,
             &out.rooms,
             &mut out.products,
-            unplaced,
+            &unplaced.union(&by_base).copied().collect(),
             &level_elevations,
         );
         place_on_storeys(
             rf,
-            revit_version,
-            &own,
+            [&level_elevations, &storeys],
+            &unplaced,
+            &stored,
             &mut [
                 &mut out.walls,
                 &mut out.columns,
@@ -1421,17 +1423,19 @@ pub fn recover_partition_schema_mvp(
         &out.slabs,
         &out.products,
     ]);
-    let own = attach_instance_rooms(
+    let by_base = leveled_by_base(&[&out.walls, &out.columns, &out.slabs, &out.products]);
+    let stored = attach_instance_rooms(
         rf,
         &out.rooms,
         &mut out.products,
-        unplaced,
+        &unplaced.union(&by_base).copied().collect(),
         &level_elevations,
     );
     place_on_storeys(
         rf,
-        revit_version,
-        &own,
+        [&level_elevations, &storeys],
+        &unplaced,
+        &stored,
         &mut [
             &mut out.walls,
             &mut out.columns,

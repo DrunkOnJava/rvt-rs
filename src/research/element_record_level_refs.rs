@@ -119,8 +119,17 @@ pub const OWN_PLANE_LEVEL_SOURCE: &str = "native_own_plane_first_level";
 pub const COLUMN_BASE_LEVEL_SOURCE: &str = "partition_element_record_column_base_level";
 
 /// Value of [`LEVEL_BIND_SOURCE_FIELD`] for an element whose reference lists name no one
-/// Level, and whose own native record is on one (`m_assocLevelId`, RE-553).
+/// Level, and whose own native record is on one (`m_assocLevelId`, RE-553), or whose lists name
+/// several, where that one isn't the one its base gives (RE-598).
 pub const ASSOCIATED_LEVEL_SOURCE: &str = "native_associated_level";
+
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a family instance on a work plane: its Schedule
+/// Level, or the Level that plane lies on (RE-598).
+pub const WORK_PLANE_LEVEL_SOURCE: &str = "native_work_plane_level";
+
+/// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a part of a family instance given the Level of
+/// the one it's nested in (RE-598).
+pub const OWNER_LEVEL_SOURCE: &str = "native_owner_level";
 
 /// Value of [`LEVEL_BIND_SOURCE_FIELD`] for a beam system given the highest storey
 /// Level at or below the lowest end of its beams' lines (RE-537).

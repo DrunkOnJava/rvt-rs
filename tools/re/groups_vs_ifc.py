@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Score the model groups rvt-rs writes against Revit's own IFC export (RE-599).
 
-Pairs the model groups of the two files by GlobalId: each IfcGroup whose ObjectType starts with
-`Model Group`, which is how Revit's exports write one. Counts how many have the same name and
-ObjectType, and hold the same elements (by Tag), the same number of openings and the same other
-groups (by GlobalId). An element that only one of the files holds can't be in the other's group, so
-those are counted apart. Prints counts alone, so the same lines are kept of a held-out model.
+Pairs the model groups of the two files by GlobalId: each IfcGroup whose ObjectType is
+`<family>:<type>` with the family `Model Group`. Revit writes that in its own language. So its family
+is the one that the groups of rvt-rs have there, and it's left out of the names compared. Rebar
+groups are of another family. Counts how many have the same name and ObjectType, and hold the same
+elements (by Tag), the same number of openings and the same other groups (by GlobalId). An element
+that only one of the files holds can't be in the other's group, so those are counted apart. Prints
+counts alone, so the same lines are kept of a held-out model.
 
 Needs IfcOpenShell.
 
@@ -18,19 +20,28 @@ import sys
 
 import ifcopenshell
 
+FAMILY = "Model Group"
 
-def model_groups(path):
+
+def without_family(name):
+    return (name or "").partition(":")[2]
+
+
+def groups_with_a_type(path):
     model = ifcopenshell.open(path)
     out = {}
     for group in model.by_type("IfcGroup", include_subtypes=False):
-        if not (group.ObjectType or "").startswith("Model Group"):
+        # Revit also groups the Areas of an area scheme, with no ObjectType.
+        family, colon, _ = (group.ObjectType or "").partition(":")
+        if not colon:
             continue
         by = group.IsGroupedBy
         members = [o for rel in (by if isinstance(by, tuple) else (by,)) for o in rel.RelatedObjects]
         openings = [o for o in members if o.is_a("IfcOpeningElement")]
         out[group.GlobalId] = {
-            "name": group.Name,
-            "ObjectType": group.ObjectType,
+            "family": family,
+            "name": without_family(group.Name),
+            "ObjectType": without_family(group.ObjectType),
             "elements": {o.Tag for o in members if o.is_a("IfcElement") and o not in openings},
             "openings": len(openings),
             "groups": {o.GlobalId for o in members if o.is_a("IfcGroup")},
@@ -39,7 +50,10 @@ def model_groups(path):
 
 
 def main(ours_path, revit_path):
-    (ours, our_tags), (revit, revit_tags) = model_groups(ours_path), model_groups(revit_path)
+    (ours, our_tags), (revit, revit_tags) = groups_with_a_type(ours_path), groups_with_a_type(revit_path)
+    ours = {guid: group for guid, group in ours.items() if group["family"] == FAMILY}
+    families = {revit[guid]["family"] for guid in ours.keys() & revit.keys()} or {FAMILY}
+    revit = {guid: group for guid, group in revit.items() if group["family"] in families}
     both = ours.keys() & revit.keys()
     print(f"model groups: Revit {len(revit)}, rvt-rs {len(ours)}; same GlobalId {len(both)}")
     if not both:
