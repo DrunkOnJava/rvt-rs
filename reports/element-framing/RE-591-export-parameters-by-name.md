@@ -44,7 +44,7 @@ Proxies stay without one: Revit 2024 writes `NOTDEFINED` on them, but Revit 2020
 
 Revit 2023 isn't included. Its built-in parameters aren't read yet, since no file here sets one.
 
-A roof of sloped glazing can have no element record of its own (RE-571). rvt-rs added such a roof after the parameters were read, so it got no type, and no `IsExternal`. Now it's added before, as on Revit 2024 and later. GLAZEDMEASURE
+A roof of sloped glazing can have no element record of its own (RE-571). rvt-rs added such a roof after the parameters were read, so it got no type, and no `IsExternal`. Now it's added before, as on Revit 2024 and later. A held-out office from Revit 2022 has one, and both values are Revit's there. No other export moved (Measure run [51516281226](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51516281226)).
 
 ## 4. Measured
 
