@@ -36,6 +36,10 @@ Their own record names the Base Level (`m_assocLevelId`). So does every column's
 
 A column that names three or more Levels had one by its base only on Revit 2027 (RE-469). Now it has its own on every release.
 
+## 4. Other files
+
+The full Measure (run [51524969725](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51524969725)) compares the storey of every element on 42 more files with Revit's exports. None changes. None of them has such a part.
+
 ## Reproduce
 
 ```bash
