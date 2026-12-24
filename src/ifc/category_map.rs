@@ -681,13 +681,14 @@ pub static BRACE_MEMBER: Mapping = Mapping {
 };
 
 /// The structural usage a framing instance's record stores for the joists
-/// Revit 2026's IFC4 export writes as `IfcBeam` `JOIST` (RE-507): by Tag, the
-/// 198 framing instances of `rst_basic`'s own 2026 save with usage 4 are
-/// exactly that export's 198 `JOIST`, on occurrence and type. Revit 2024's
-/// exports of the 2024 save of `rst_basic` and of `rst_advanced`'s 2019 save
-/// write their usage-4 framing as `BEAM`, so the class follows the usage only
-/// on the releases of `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`, the
-/// ones a Revit 2024 export cannot exist for.
+/// Revit 2025's and 2026's IFC4 exports write as `IfcBeam` `JOIST` (RE-507): by
+/// Tag, the 198 framing instances of `rst_basic`'s own 2026 save with usage 4
+/// are exactly Revit 2026's export's 198 `JOIST`, and the 602 of Snowdon Towers
+/// Structural's 2025 save Revit 25.4's 602, on occurrence and type. Revit
+/// 2024's exports of the 2024 save of `rst_basic` and of `rst_advanced`'s 2019
+/// save write their usage-4 framing as `BEAM`, so the class follows the usage
+/// only on the releases of `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`,
+/// the ones a Revit 2024 export cannot exist for.
 pub const JOIST_USAGE: u64 = 4;
 
 /// A framing instance with [`JOIST_USAGE`] on a save of
@@ -700,11 +701,12 @@ pub static JOIST_BEAM: Mapping = Mapping {
 };
 
 /// The structural usage a framing instance's record stores for the purlins
-/// Revit 2026's IFC4 export writes as `IfcMember` `PURLIN` (RE-507): by Tag,
-/// the 102 framing instances of `rst_basic`'s own 2026 save with usage 5 are
-/// exactly that export's 102 `PURLIN` members, on occurrence and type. Revit
-/// 2024's export of `rst_basic`'s 2024 save writes them `IfcBeam` `BEAM`, so
-/// the class follows the usage only on the releases of
+/// Revit 2025's and 2026's IFC4 exports write as `IfcMember` `PURLIN` (RE-507):
+/// by Tag, the 102 framing instances of `rst_basic`'s own 2026 save with usage
+/// 5 are exactly Revit 2026's export's 102 `PURLIN` members, and the 25 of
+/// Snowdon Towers Structural's 2025 save Revit 25.4's 25, on occurrence and
+/// type. Revit 2024's export of `rst_basic`'s 2024 save writes them `IfcBeam`
+/// `BEAM`, so the class follows the usage only on the releases of
 /// `partition_schema_mvp::USAGE_CLASS_REVIT_VERSIONS`.
 pub const PURLIN_USAGE: u64 = 5;
 
