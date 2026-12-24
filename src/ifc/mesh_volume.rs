@@ -135,7 +135,7 @@ fn closed_mesh(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<Clos
     }
     if edges
         .iter()
-        .any(|(&(from, to), &seen)| seen != 1 || edges.get(&(to, from)) != Some(&1))
+        .any(|(&(from, to), &seen)| edges.get(&(to, from)) != Some(&seen))
     {
         return None;
     }
