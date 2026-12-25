@@ -2552,7 +2552,16 @@ not flipped and whose extrusion reads `m_alwaysRefPlaneNorm` false, with the
 normal reversed (a rule found on those 79). Ellipses (137 forms) were
 refused; they are read now (RE-611: on the 13 `rac_basic` saves all 130 are
 built and all 117 with a complete mesh match it, and so do the 7 and 6 of
-Snowdon Towers, local only). Two open sketches (26), sweeps,
+Snowdon Towers, local only). Sweeps are read since RE-626: a
+planar path of lines and arcs, sketched or a `Path3d`, with a sketched
+profile or a profile family's type, mitred at corners; on 26 local sample
+saves and the two 2014 Stertil families all 393 with a complete saved mesh
+match it (202 of them with a profile family; a corner at an arc is held to
+partial meshes only), and 36 others are refused by name. Swept blends are
+read since RE-627: a path of one line or one arc and two profiles of as many
+curves, paired at the turn whose curves start nearest; all 31 with a complete
+saved mesh match it, and the 21 whose profiles differ in curve count are
+refused. Two open sketches (26), sweeps,
 revolutions, blends and voids' cuts are not drawn. The 2014 family of Discussion #112 is in
 the releases read since RE-489, but its 85 of 86 is not measured: the one
 run that put the probe on it (47475546333) could not fetch the family. The 79 are
