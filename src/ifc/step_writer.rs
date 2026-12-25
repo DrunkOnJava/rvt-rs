@@ -608,12 +608,13 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
         else {
             continue;
         };
-        // RE-640: the type of a wall left `NOTDEFINED` is `STANDARD` in Revit's exports, but not
-        // the type of a wall by face or of a family's wall, and not in those by Revit 2027.
+        // RE-640: the type of a wall left `NOTDEFINED` is `STANDARD` in the exports of Revit 2022
+        // to 2026, but for the type of a wall by face or of a family's wall. The exporters before
+        // and after leave it.
         let mut predefined = predefined_type.as_deref().and_then(step_enum_token);
         if entity_name == "IFCWALLTYPE"
             && tail == ".NOTDEFINED."
-            && model.global_ids.revit_version.unwrap_or(0) < 2027
+            && matches!(model.global_ids.revit_version, Some(2022..=2026))
             && matches!(
                 property_text("RevitClass").as_deref(),
                 Some("SWall" | "ArcWall")
