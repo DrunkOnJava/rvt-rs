@@ -416,10 +416,9 @@ pub struct WallLine {
     /// `RECTANGLE_STEPS` it has cuts alone, and an edited profile of four sides, level and
     /// plumb (RE-613).
     pub own_outline_rectangle: bool,
-    /// The other walls in the join at its start and at its end, none where it isn't joined
-    /// there; `None` where the record's joins (`VWallDriver.m_controlJoinsSet`) aren't read or
-    /// two of them list that end.
-    pub joined: [Option<Vec<u64>>; 2],
+    /// The other walls in each join that sets where an end or an edge of the wall is
+    /// (`VWallDriver.m_controlJoinsSet`); `None` where that isn't read.
+    pub joins: Option<Vec<Vec<u64>>>,
 }
 
 /// For each of `walls`, the location line `VWallDriver.m_pCrv` of its record
@@ -489,18 +488,19 @@ pub fn wall_location_lines(
             .find(|object| object.class_name == "VWallDriver")
             .and_then(|driver| driver.fields.get("m_controlJoinsSet"))
             .and_then(Fv::as_array);
-        let joined = [0, 1].map(|end| {
-            let members = crate::native_walls::end_join(id, controls?, end)?;
-            let others = members.into_iter().map(|(wall, _)| wall);
-            Some(others.filter(|wall| *wall != id).collect())
-        });
+        let others = |control: &Fv| -> Vec<u64> {
+            let members = crate::native_walls::join_members(control);
+            let walls = members.into_iter().map(|(wall, _)| wall);
+            walls.filter(|wall| *wall != id).collect()
+        };
+        let joins = controls.map(|controls| controls.iter().map(others).collect());
         let line = WallLine {
             origin,
             direction,
             ends,
             rectangle,
             own_outline_rectangle,
-            joined,
+            joins,
         };
         out.insert(id, line);
         Ok(())
