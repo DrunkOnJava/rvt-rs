@@ -49,7 +49,7 @@ pub(crate) fn copy_without_type_object(ifc_type: &str, set: Option<&PropertySet>
 pub(crate) type RailingShifts = BTreeMap<u64, Arc<[f64]>>;
 
 /// By ElementId of a railing, which of its stair's copies have it, counted from 0, or None where
-/// its drawing doesn't say.
+/// its drawing isn't read or doesn't say.
 pub(crate) type RailingCopies = BTreeMap<u64, Option<BTreeSet<usize>>>;
 
 /// How far two elevations may differ for a Level to be a storey's, feet.
@@ -86,8 +86,8 @@ pub(crate) mod reason {
     pub(crate) const NOT_MOVABLE: &str = "stair_part_not_movable";
     /// The copies before it have added [`super::MOST_ENTITIES`].
     pub(crate) const BEYOND_LIMIT: &str = "copies_beyond_limit";
-    /// A railing that isn't drawn once for each storey: its one body has them all.
-    pub(crate) const RAILING_DRAWN_WHOLE: &str = "railing_drawn_whole";
+    /// A railing whose drawing doesn't say on which storeys it stands, or isn't read.
+    pub(crate) const RAILING_STOREYS_UNKNOWN: &str = "railing_storeys_unknown";
 }
 
 /// The parts of each aggregate of a model, by the index of its whole.
@@ -258,6 +258,9 @@ fn railing_id(model: &IfcModel, index: usize) -> Option<u64> {
 /// `GeometryUtil.GetOneLevelGeometryElement`, CLEANROOM.md source 5).
 pub(super) fn one_storey(meshes: &mut GraphicsMeshes, shifts: &[f64]) -> Option<BTreeSet<usize>> {
     const SAME_FT: f64 = 1e-3;
+    if meshes.placed.last().map_or(0, |&(_, end)| end) != meshes.primitives.len() {
+        return None;
+    }
     // A railing's drawing also has a body without faces, which is on no storey.
     let mut placed: Vec<(Placed, usize)> = Vec::with_capacity(meshes.placed.len());
     let mut before = 0;
@@ -316,7 +319,7 @@ pub(super) fn one_storey(meshes: &mut GraphicsMeshes, shifts: &[f64]) -> Option<
 
 /// Write the copies of the stairs `read` found into `model`, as it
 /// stands after the passes that give its stairs their bodies. `railings` says which
-/// copies have which railing, those that aren't in it standing on every storey.
+/// copies have which railing.
 pub(crate) fn attach(
     model: &mut IfcModel,
     read: &MultistoryRead,
@@ -356,29 +359,27 @@ pub(crate) fn attach(
                     shift_feet: elevation - base,
                     storey: storey.ok_or(reason::STOREY_NOT_FOUND)?,
                 };
-                let mut drawn_whole = 0;
+                let mut unknown = 0;
                 let mut standing = parts.to_vec();
                 standing.retain(|&part| {
-                    match railing_id(model, part).and_then(|id| railings.get(&id)) {
-                        None => true,
-                        Some(Some(copies)) => copies.contains(&(number - 2)),
-                        Some(None) => {
-                            drawn_whole += 1;
-                            false
-                        }
-                    }
+                    let Some(railing) = railing_id(model, part) else {
+                        return true;
+                    };
+                    let copies = railings.get(&railing).and_then(Option::as_ref);
+                    unknown += usize::from(copies.is_none());
+                    copies.is_some_and(|copies| copies.contains(&(number - 2)))
                 });
                 copy_stair(model, whole, &standing, &place, repeated.stair)
-                    .map(|added| (added, drawn_whole))
+                    .map(|added| (added, unknown))
                     .ok_or(reason::NOT_MOVABLE)
             };
             match copy() {
-                Ok((added, drawn_whole)) => {
+                Ok((added, unknown)) => {
                     report.copies += 1;
                     report.entities += added;
-                    if drawn_whole > 0 {
+                    if unknown > 0 {
                         let left_out = &mut report.left_out;
-                        *left_out.entry(reason::RAILING_DRAWN_WHOLE).or_default() += drawn_whole;
+                        *left_out.entry(reason::RAILING_STOREYS_UNKNOWN).or_default() += unknown;
                     }
                 }
                 Err(reason) => *report.left_out.entry(reason).or_default() += 1,
