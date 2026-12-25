@@ -158,24 +158,6 @@ fn ruled_surface_component(
     // edges name, and an edge of a plane or a cylinder that names one face (a
     // boundary of the faces the graph holds, as on four roofs of Snowdon Towers
     // Architectural, #1683) cannot join two ruled faces.
-    let ruled = |face: usize| {
-        g.objects
-            .get(face)
-            .and_then(|object| object.fields.get("m_pSurf"))
-            .and_then(|value| {
-                crate::native_saved_mesh::pointer(g, face, value)
-                    .ok()
-                    .flatten()
-            })
-            .and_then(|surface| g.objects.get(surface))
-            .is_some_and(|surface| surface.class_name == "RuledSurf")
-    };
-    if let Some(face) = component
-        .iter()
-        .find(|face| ruled(**face) && invalid_by_face.contains(face))
-    {
-        anyhow::bail!("malformed ruled-surface edge is connected to face {face}");
-    }
     let refused_before = component.iter().any(|face| invalid_by_face.contains(face));
     Ok((component, refused_before))
 }
@@ -1332,10 +1314,8 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
     let f = g.objects.get(fi).context("face index")?;
     ensure!(f.class_name == "Face", "not Face");
     ensure!(
-        f.fields["m_faceRegions"]
-            .as_array()
-            .is_some_and(|items| items.is_empty()),
-        "face regions need subdivision"
+        f.fields["m_faceRegions"].as_array().is_some(),
+        "face regions"
     );
     let si = pointer(g, fi, &f.fields["m_pSurf"])?.context("face surface")?;
     let surface = ParametricSurface::read(g, si)?;

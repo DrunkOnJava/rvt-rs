@@ -898,15 +898,22 @@ impl ParametricSurface {
             ..
         } = self
         {
-            let (_, tu, tv) = hermite_eval(grid_u, grid_v, nodes, u, v);
-            let n = cross(tu, tv);
-            ensure!(
-                n.iter().all(|value| value.is_finite()),
-                "nonfinite surface normal"
-            );
-            let l = len(n);
-            ensure!(l > 1e-12, "surface normal is singular");
-            return Ok(mul(n, if *orient { 1. / l } else { -1. / l }));
+            // Where a side of the surface is drawn together in a point, or two run into one
+            // another, it has no normal there. It has the one just inside.
+            for step in [0., 1e-6, 1e-4, 1e-2] {
+                let inside = |t: f64, k: usize| t + ((e[0][k] + e[1][k]) / 2. - t) * step;
+                let (_, tu, tv) = hermite_eval(grid_u, grid_v, nodes, inside(u, 0), inside(v, 1));
+                let n = cross(tu, tv);
+                ensure!(
+                    n.iter().all(|value| value.is_finite()),
+                    "nonfinite surface normal"
+                );
+                let l = len(n);
+                if l > 1e-12 {
+                    return Ok(mul(n, if *orient { 1. / l } else { -1. / l }));
+                }
+            }
+            anyhow::bail!("surface normal is singular");
         }
         let Self::RuledSurf {
             profile1,
