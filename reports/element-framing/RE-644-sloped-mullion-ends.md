@@ -44,6 +44,19 @@ On `rac_advanced` 2025 as a whole, 3,084 mullions' areas are equal and none diff
 
 Measure exported 128 models before and after. 123 of the exports are the same, byte for byte. The other five are the four saves of `rac_advanced` from 2024 to 2027 and Snowdon Towers Architectural. Compared line by line, each of the four has ten other `NetSurfaceArea`s, Snowdon has 291, and nothing else moves. Snowdon's can't be checked, since Revit's export of it has none.
 
-## 4. To check it
+## 4. On older files
+
+WallanceLee's reader (#2553) says which mullions stand on a plain wall with their own section. It was held to files of Revit 2019, 2020 and 2023, and it reads every save from 2015 on. The areas on each save of two projects, against an export by Revit 2024 of `rac_basic` 2024 and by Revit 2025 of `rac_advanced` 2025:
+
+| save | `rac_basic`: equal | different | `rac_advanced`: equal | different |
+|---|---:|---:|---:|---:|
+| 2015 | 122 | 4 | 3,072 | 12 |
+| 2016 to 2018, each | 126 | 0 | 3,074 | 10 |
+| 2019, 2020, each | 126 | 0 | 3,074 | 10 |
+| 2021, 2022, 2023, each | 126 | 0 | 3,084 | 0 |
+
+The mullions that differ had another shape when those files were saved. Four of `rac_basic` (977594, 977595, 977602, 977609) were 1.340 m long in 2015 and are 1.339 m since. Ten of `rac_advanced` (189042 to 189051) were 7.5 mm longer until 2020. Two (184095, 233232) are whole in the 2015 save and cut in the later ones.
+
+## 5. To check it
 
 `tools/re/mullion_ends_vs_boxes.py` reads the ends from the boxes of an export made with `--no-saved-meshes`, and shares no code with the Rust. It prints `PARTNER+SLOPED` for an end like these: Revit keeps 4 on `rac_advanced` 2025 and leaves out none. Mullions with a mitred end aren't in that table, as their boxes aren't Revit's solids.
