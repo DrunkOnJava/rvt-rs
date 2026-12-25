@@ -8,10 +8,11 @@
 //! cargo run --release -p rvt-probes --example probe_export_ifc -- model.rvt out.ifc
 //! ```
 //!
-//! After them it takes five options of `rvt-ifc`: `--no-reinforcement`, which leaves the
+//! After them it takes six options of `rvt-ifc`: `--no-reinforcement`, which leaves the
 //! reinforcing bars out (#1829), `--no-saved-meshes`, `--link-dir DIR`, which puts the linked
-//! files in (#2290), `--family-extrusions` (#156) and `--revit-property-sets` (#35). It says how long the export
-//! took either way.
+//! files in (#2290), `--family-extrusions` (#156), `--revit-property-sets` (#35) and
+//! `--diagnostics FILE`, here with the decision log in it. It says how long the export took
+//! either way.
 
 use rvt::RevitFile;
 use rvt::ifc::link_merge::{LinkOptions, export_linked_step};
@@ -24,7 +25,7 @@ fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let (Some(model), Some(out)) = (args.next(), args.next()) else {
         anyhow::bail!(
-            "usage: probe_export_ifc MODEL.rvt OUT.ifc [--no-reinforcement] [--no-saved-meshes] [--family-extrusions] [--revit-property-sets] [--link-dir DIR]"
+            "usage: probe_export_ifc MODEL.rvt OUT.ifc [--no-reinforcement] [--no-saved-meshes] [--family-extrusions] [--revit-property-sets] [--link-dir DIR] [--diagnostics FILE]"
         );
     };
     let mut no_reinforcement = false;
@@ -32,6 +33,7 @@ fn main() -> anyhow::Result<()> {
     let mut family_extrusions = false;
     let mut revit_property_sets = false;
     let mut link_dir = None;
+    let mut diagnostics = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--no-reinforcement" => no_reinforcement = true,
@@ -39,6 +41,7 @@ fn main() -> anyhow::Result<()> {
             "--family-extrusions" => family_extrusions = true,
             "--revit-property-sets" => revit_property_sets = true,
             "--link-dir" => link_dir = args.next(),
+            "--diagnostics" => diagnostics = args.next(),
             _ => anyhow::bail!("{arg}: not an option"),
         }
     }
@@ -46,7 +49,8 @@ fn main() -> anyhow::Result<()> {
         .with_no_reinforcement(no_reinforcement)
         .with_saved_meshes(saved_meshes)
         .with_family_extrusions(family_extrusions)
-        .with_revit_property_sets(revit_property_sets);
+        .with_revit_property_sets(revit_property_sets)
+        .with_export_decisions(diagnostics.is_some());
     let start = Instant::now();
     let mut rf = RevitFile::open(&model)?;
     let export = run_export(&mut rf, &options)?;
@@ -72,6 +76,9 @@ fn main() -> anyhow::Result<()> {
         }
     };
     std::fs::write(&out, step)?;
+    if let Some(path) = diagnostics {
+        std::fs::write(path, serde_json::to_string_pretty(&export.diagnostics)?)?;
+    }
     println!(
         "{out}: {} entities in {:.1} s",
         export.model.entities.len(),
