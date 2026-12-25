@@ -378,4 +378,28 @@ def row(name, count, held, off):
 
 
 if __name__ == "__main__":
+    import time
+
+    SPENT, CALLS, MOST = collections.Counter(), collections.Counter(), collections.Counter()
+
+    def timed(name):
+        inner = globals()[name]
+
+        def outer(*args, **kwargs):
+            start = time.perf_counter()
+            try:
+                return inner(*args, **kwargs)
+            finally:
+                took = time.perf_counter() - start
+                SPENT[name] += took
+                CALLS[name] += 1
+                MOST[name] = max(MOST[name], took)
+
+        globals()[name] = outer
+
+    for function in ("meshes", "cornered", "likeness", "surfaces_apart", "pieced", "outer_area", "measures", "read", "surfaces"):
+        if function in globals():
+            timed(function)
     main()
+    for function in SPENT:
+        print(f"time: {function} {SPENT[function]:.0f} s in {CALLS[function]} calls, {MOST[function]:.1f} s at most")
