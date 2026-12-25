@@ -338,7 +338,7 @@ fn main() -> Result<()> {
             decode_graph_cached(body, &registry, &limits, catalog.as_ref(), None, &limited);
         limited_compared += 1;
         limited_wrong += usize::from(!same_outcome(&full, &full_limited));
-        if records % EVERY == 0 {
+        if records.is_multiple_of(EVERY) {
             let raced = PlanCache::new(&registry);
             let decoded: Vec<_> = std::thread::scope(|scope| {
                 let threads: Vec<_> = (0..THREADS)
