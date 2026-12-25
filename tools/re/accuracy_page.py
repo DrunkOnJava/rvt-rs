@@ -102,6 +102,7 @@ END = """\
 ## Where the figures come from
 
 - [Reference models](reference-models.md) says where each building comes from and under which licence.
+  Vitoria after its renovation is held out, too. It isn't above, since we look into Vitoria before it.
 - `tools/re/bodies_by_class_vs_ifc.py`, `psets_vs_ifc.py` and `qtos_vs_ifc.py` make the comparisons,
   and `tools/re/accuracy_page.py` this page. [Status](status.md) says what rvt-rs reads of a file.
 - [Counted apart](counted-apart.md) lists the values on which Revit's own exporters disagree. They
