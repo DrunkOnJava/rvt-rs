@@ -570,20 +570,23 @@ pub struct DoorTypeSize {
 
 /// The size of each type in `types` whose Width and Height are read, and
 /// agree across every partition (RE-187). Empty for a release whose element
-/// records are not decoded.
+/// records are not decoded. The 32-bit layout is read on
+/// [`DOOR_TYPE_SIZE_32BIT_REVIT_VERSIONS`] (RE-612).
 pub fn type_door_sizes(
     rf: &mut RevitFile,
     revit_version: u32,
     types: &BTreeSet<u32>,
 ) -> BTreeMap<u32, DoorTypeSize> {
-    if !supports_revit_version(revit_version) || types.is_empty() {
+    let narrow = DOOR_TYPE_SIZE_32BIT_REVIT_VERSIONS.contains(&revit_version);
+    if !(narrow || supports_revit_version(revit_version)) || types.is_empty() {
         return BTreeMap::new();
     }
     let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
         return BTreeMap::new();
     };
     let parameters = BTreeSet::from([WINDOW_WIDTH_PARAMETER, WINDOW_HEIGHT_PARAMETER]);
-    type_lengths(rf, &declared, types, &parameters)
+    type_lengths_at(rf, &declared, types, &parameters, false, narrow)
+        .0
         .into_iter()
         .filter_map(|(owner, held)| {
             let size = DoorTypeSize {
@@ -594,6 +597,12 @@ pub fn type_door_sizes(
         })
         .collect()
 }
+
+/// Releases a door type's Width and Height are read on in the 32-bit layout,
+/// where their BuiltInParameters hold the values (RE-612): the Autodesk RAC
+/// samples' 2016 to 2023 saves. No 2015 file is held, so that release is not
+/// claimed.
+pub const DOOR_TYPE_SIZE_32BIT_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2016..=2023;
 
 /// A structural section type's Width, by BuiltInParameter (RE-103).
 pub const SECTION_WIDTH_PARAMETER: i64 = -1_005_502;
