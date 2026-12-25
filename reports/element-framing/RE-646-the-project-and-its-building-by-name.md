@@ -55,12 +55,13 @@ The held-out pairs are counted in Measure by the same lines, and nothing else of
 
 ## 5. What is left
 
+- **A linked building with a name.** In Revit's merged exports at hand the linked project has no building name. rvt-rs gives each linked building the name in its own file: with `rac_basic` as the linked file it's `Samuel Macalister sample house design`.
 - **The address.** Revit gives the building an `IfcPostalAddress`, made of the project's address and the place set for the project. rvt-rs writes nothing that says where a project is unless it's asked to (`--site`), and doesn't write this one yet.
 - **A project without a building storey** has no `IfcBuilding` in the exports of Revit 2024 and 2026. The exporter's newer source writes it again, and so does rvt-rs (RE-537 §5).
 
 ## 6. Reproduce
 
 ```bash
-gh workflow run measure.yml --repo DrunkOnJava/rvt-rs --ref main -f ref=7a85d5db88eb38032477d506bc75a3c1907d89a8 -f base=main -f scorers=names_vs_ifc
+gh workflow run measure.yml --repo DrunkOnJava/rvt-rs --ref main -f ref=905eae7e2373fdfc86037f9174d29eecf9c2d661 -f base=main -f scorers=names_vs_ifc
 python3 tools/re/names_vs_ifc.py <rvt-rs's export>.ifc <Revit's export>.ifc
 ```
