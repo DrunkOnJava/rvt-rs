@@ -2,7 +2,7 @@
 
 License-free synthetic `.rvt` fixtures used for corpus health (Lane Three)
 and as stable inputs for later lanes (partition scanner, typed decoders), and
-files that contributors made in Revit from nothing of Autodesk's.
+files that contributors and we made in Revit from nothing of Autodesk's.
 
 **Autodesk-owned samples are never committed here** (see [`SECURITY.md`](../SECURITY.md)).
 Real project corpora (for example `magnetar-io/revit-test-datasets`) stay
@@ -34,6 +34,7 @@ corpus/
   original-storeys-2019/    # original Revit 2019 stored storey IFC_GUID baseline and hand-overridden-level pair
   original-rooms-2020/      # original Revit 2020 concave L-shaped room and rectangular control, with Revit's IFC4 export
   original-linked-2020/     # original Revit 2020 host with two placed linked-wing instances, and native IFC4 exports, one with everything in one file
+  original-stairs-2024/     # two stairs that repeat on other storeys, made and exported by Revit 2024
 ```
 
 Known-count manifests consumed by `tests/project_count_fixtures.rs` live under
@@ -44,7 +45,7 @@ reference the relative `project_file` paths under `tier1/`.
 
 Each of these is a file that Revit saved and the IFC that the same Revit exported
 from it, so a test can hold rvt-rs to Revit's own output with nothing to download.
-The project starts without a template and its families are the contributor's own.
+The project starts without a template and its families are its author's own.
 
 | Folder | Revit | What it's for | By |
 |---|---|---|---|
@@ -53,6 +54,7 @@ The project starts without a template and its families are the contributor's own
 | [`original-storeys-2019`](original-storeys-2019/README.md) | 2019 | original six-level/six-wall project: baseline RVT with no stored Level GUIDs plus a later save with six stored `IFC_GUID`s and one Level manually overridden to another valid GlobalId; an IFC4 export after each last save shows the baseline’s six derived ids and the override’s changed storey, and a third, with default settings, has the override’s ids as well ([#1984](https://github.com/DrunkOnJava/rvt-rs/issues/1984)) | @WallanceLee |
 | [`original-rooms-2020`](original-rooms-2020/README.md) | 2020 | original six-wall project with a six-vertex L-shaped room and a rectangular control; reopened-RVT room outlines from stored solids match both Revit IFC4 `IfcSpace` profiles (2/2), including on a Revit 2020 file ([#1983](https://github.com/DrunkOnJava/rvt-rs/issues/1983); the 2023-specific stored-solid header is not exercised) | @WallanceLee |
 | [`original-linked-2020`](original-linked-2020/README.md) | 2020 | original two-wall host RVT with two placed instances of a separate three-wall linked RVT, plus the installed Revit 2020 exporter's host IFC4 and two linked IFC4 files; neither linked file is where its link is in the host: the first is at the origin, and the second at -75° and (12925.2876917047, 13009.9855297864, 609.6) mm, its place times the inverse of the first's. And Revit 2024's IFC4 export of the host with both links in one file, where each link is in its place ([#2290](https://github.com/DrunkOnJava/rvt-rs/issues/2290)) | @WallanceLee |
+| [`original-stairs-2024`](original-stairs-2024/README.md) | 2024 | two stairs that Revit repeats on other storeys, one of them below its own too, on Levels made out of order ([#1977](https://github.com/DrunkOnJava/rvt-rs/issues/1977)); Measure compares the copies with Revit's in every run | us |
 
 ## Tier one (always-on)
 

@@ -3,7 +3,7 @@
 **Date:** 2026-12-25
 **Issues:** #1977
 **Supersedes:** the rule of RE-463 §3, which inferred the copies from the spans that a group's stairs leave uncovered
-**Files and exports:** Autodesk's Snowdon Towers Architectural 2024 with Revit 24's export, and `rac_advanced` 2026 with Revit 26.5's (both local only); a project of our own with stairs that repeat, made and exported by Revit 2024, 2026 and 2027 (local only)
+**Files and exports:** Autodesk's Snowdon Towers Architectural 2024 with Revit 24's export, and `rac_advanced` 2026 with Revit 26.5's (both local only); a project of our own with stairs that repeat, made and exported by Revit 2024 (in the repository, [`corpus/original-stairs-2024`](../../corpus/original-stairs-2024/README.md)), 2026 and 2027 (local only)
 **Probe:** `probes/examples/probe_native_records.rs MODEL --class StairsElement`; **scorer:** `tools/re/multistory_copies_vs_ifc.py`
 **Status:** positive, on Revit 2024 to 2027, and on 2018 to 2023 as far as their records say the same
 
@@ -41,15 +41,17 @@ RE-463 §2 has it from Snowdon Towers, and the other two agree. A copy is the st
 | a flight, landing or stringer | `<GlobalId>Sub-element:IfcStairFlight: <n - 2>`, `IfcSlab` or `IfcMember` likewise |
 | a railing | `IfcRailing:<n - 1>:<GlobalId>` |
 
-IDCOUNTLINE
+All 243 copies in Revit's exports have it: 53 stairs and parts on Snowdon Towers, 64 on `rac_advanced` 2026 and 126 in the three projects of our own. They have Revit's name, storey, whole and type object too, and its kind, but on the project by Revit 2027, where rvt-rs leaves the kinds of all elements out (RE-427).
 
 ## 4. Railings
 
-Revit draws such a railing once for each storey it stands on, all in the one element: its drawing holds an instance of the railing's symbol for each, moved by the difference of the Levels. rvt-rs drew all of them in the railing, and since 0.24.0 (RE-463) in its copy too, so that on Snowdon Towers the 11 railings of the three stairs reached a storey too high. Revit's exporter takes the one at the stair's own Level (`GeometryUtil.GetOneLevelGeometryElement`), and so does rvt-rs now. The other instances say where the railing stands besides, and it's copied there and nowhere else.
+Revit draws such a railing once for each storey it stands on, all in the one element: its drawing holds an instance of the railing's symbol for each, moved by the difference of the Levels. rvt-rs drew all of them in the railing, and since 0.24.0 (RE-463) in its copy too, so that on Snowdon Towers the 11 railings of the three stairs reached a storey too high. Revit's exporter takes the one at the stair's own Level (`GeometryUtil.GetOneLevelGeometryElement`), and so does rvt-rs now. The other instances say where the railing stands besides, and it's copied there and nowhere else. A railing whose drawing isn't read, or isn't alike on each storey, stays in the stair's own storey and is left out of its copies, and the export's notes count it.
 
-Asked by an add-in, Revit 2026 draws all 13 railings of `rac_advanced`'s five stairs on both storeys. For five of them, all on walls, its API lists no Level at all (`Railing.GetMultistoryStairsPlacementLevels`), and its exporter makes as many copies as the API lists Levels, less one. So Revit's export lacks five handrails on `02 - Floor` that Revit shows there, and rvt-rs writes them. A railing that someone has set to some of its stair's storeys comes out wrong in another way: Revit's export has a railing set to `Level 1` and `At 40` on `Level 1` and `At 10`, the storey of the stair's first copy. rvt-rs has it `At 40`, where it's drawn.
+Asked by an add-in, Revit 2026 draws all 13 railings of `rac_advanced`'s five stairs on both storeys. For five of them, all on walls, its API lists no Level at all (`Railing.GetMultistoryStairsPlacementLevels`), and its exporter makes as many copies as the API lists Levels, less one. So Revit's export lacks five handrails on `02 - Floor` that Revit shows there. rvt-rs writes them, on purpose: those five are the only entities of a repeated stair, on all these files, that Revit's exports don't have. A railing that someone has set to some of its stair's storeys comes out wrong in another way: Revit's export has a railing set to `Level 1` and `At 40` on `Level 1` and `At 10`, the storey of the stair's first copy. rvt-rs has it `At 40`, where it's drawn.
 
 ## 5. Measured
+
+**Bodies.** Each copy's body is its original's, moved. So it's as near to Revit's as the original is: in the three projects of our own all 54 stringers and 54 railings are Revit's, and the 27 flights have Revit's box and volume, which its export writes in several solids. On the two buildings the 132 stringers and the 12 flights of Snowdon Towers are, too. What isn't is off alike on both storeys: the 43 railings within 5 mm, as rvt-rs draws their round pipes with more sides, and the 16 landings and `rac_advanced`'s 20 flights within 50 mm.
 
 MEASURE642
 

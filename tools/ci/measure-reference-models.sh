@@ -164,6 +164,15 @@ nordic-housing-timber-permit|ARK_NordicLCA_Housing_Timber_BuildingPermit.rvt|ARK
 nordic-housing-terrain-concrete|ARK_NordicLCA_Housing_Terrain-Concrete_BuildingPermit.rvt|ARK_NordicLCA_Housing_Terrain-Concrete_BuildingPermit_Revit.ifc
 nordic-housing-terrain-timber|ARK_NordicLCA_Housing_Terrain-Timber_BuildingPermit.rvt|ARK_NordicLCA_Housing_Terrain-Timber_BuildingPermit_Revit.ifc
 "
+# Small projects of our own that Revit made and exported, each with something no public model
+# has (corpus/README.md). They come with the scripts, so every run has them.
+OWN="$(dirname "$0")/../../corpus"
+if [ -z "${MEASURE_GATES_ONLY:-}" ]; then
+  mkdir -p "$MODELS/own"
+  cp "$OWN"/original-stairs-2024/stairs-that-repeat.{rvt,ifc} "$MODELS/own/"
+  MODELS_LIST="$MODELS_LIST
+own-stairs-2024|own/stairs-that-repeat.rvt|own/stairs-that-repeat.ifc"
+fi
 # puzzbobb's Revit 2025 models (research/r2025-models.tsv), in MODELS_DIR/r2025
 # only with `-f r2025=true`, each scored against Revit's export beside it.
 if [ -d "$MODELS/r2025" ]; then
@@ -226,7 +235,7 @@ room_names_vs_ifc type_objects_vs_ifc layer_sets_vs_ifc element_materials_vs_ifc
 material_colours_vs_ifc openings_vs_ifc opening_hosts_vs_ifc opening_boxes_vs_ifc
 door_bodies_vs_ifc door_window_sizes_vs_ifc door_axes_vs_ifc oriented_boxes_vs_ifc plan_profiles_vs_ifc
 pipe_bodies_vs_ifc duct_bodies_vs_ifc roof_bodies_vs_ifc stair_bodies_vs_ifc ports_vs_ifc psets_vs_ifc qtos_vs_ifc saved_meshes_vs_ifc tagged_spaces_vs_ifc port_places_vs_ifc predefined_types_vs_ifc box_bodies_vs_ifc column_bodies_vs_ifc mesh_bodies_vs_ifc bodies_by_class_vs_ifc wall_ends_list wall_heights_vs_ifc frames_vs_ifc space_profiles_vs_ifc space_overlaps_vs_ifc
-unfilled_openings_vs_ifc grids_vs_ifc systems_vs_ifc door_operations_vs_ifc body_styles_vs_ifc groups_vs_ifc assemblies_vs_ifc wall_axes_vs_ifc"
+unfilled_openings_vs_ifc grids_vs_ifc systems_vs_ifc door_operations_vs_ifc body_styles_vs_ifc groups_vs_ifc assemblies_vs_ifc wall_axes_vs_ifc multistory_copies_vs_ifc"
 GLB_SCORERS="wall_bodies_vs_ifc wall_ends_cv_vs_ifc wall_layers_vs_ifc slab_layers_vs_ifc glb_material_colours_vs_ifc glb_see_through_vs_ifc"
 
 read -ra MODEL_PATTERNS <<< "${MEASURE_MODELS:-}"
@@ -498,6 +507,8 @@ model_tasks() { # name rvt ref
         # meshes every body itself, a few at a time.
         mesh_bodies_vs_ifc | saved_meshes_vs_ifc | bodies_by_class_vs_ifc) meshes=1 ;;
         layer_sets_vs_ifc | wall_heights_vs_ifc | door_bodies_vs_ifc) echo "2 ifc:$s" ;;
+        # Where Revit's export has a stair that repeats: the second one's name ends in `:2`.
+        multistory_copies_vs_ifc) grep -qE "IFCSTAIR\('[^']*',#[0-9]+,'[^']*:2'" "$MODELS/$ref" && echo "1 ifc:$s" ;;
         *) echo "1 ifc:$s" ;;
       esac
     done
