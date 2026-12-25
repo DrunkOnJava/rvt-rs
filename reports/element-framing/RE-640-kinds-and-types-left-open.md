@@ -24,7 +24,9 @@ An IFC element has a `PredefinedType`, its kind, and so has its type object. Whe
   | 2022, 2024, 2025, 2026 | 4 of 4 `STANDARD` each | a house and an office, held out |
   | 2027 | 4 of 4 `NOTDEFINED` | the same house and office |
 
-  The first version of this rule wrote `STANDARD` on every release. The held-out counts showed that it was wrong, first on 2027 and then on 2020 and 2021. A 2023 file gets `STANDARD`, as its neighbours do: no export by Revit 2023 itself is at hand.
+  The first version of this rule wrote `STANDARD` on every release. The held-out counts showed that it was wrong, first on 2027 and then on 2020 and 2021. A 2023 file gets `STANDARD`, as its neighbours do: no export by Revit 2023 itself is at hand. rvt-rs goes by the release that saved the file, so the six basic wall types of `rst_advanced` 2019 are `NOTDEFINED`, though the export at hand, which Revit 24.3 made, has `STANDARD`.
+
+  IFC2X3 exports are counted apart. The two at hand by Revit 2018 and 2021 have `STANDARD` on all 14 of their wall types.
 - **System furniture** had no type object. It has an `IfcSystemFurnitureElementType` now.
 - **Slab edges** had none either. Their record, a `SweepHost`, names an `EdgeSlabAttr` in `m_typeId`, as a gutter's names a `GutterAttr` (RE-622).
 
@@ -42,13 +44,13 @@ Elements in both exports by Tag, and those whose class, kind, type class and typ
 | Snowdon Towers Electrical 2024 | 26.5 | 2,428 | 1,465 | 2,428 |
 | Snowdon Towers HVAC 2024 | 26.5 | 2,627 | 68 | 2,627 |
 | `rme_advanced` 2024 | 26.5 | 6,804 | 3,265 | 6,792 |
-| `rst_advanced` 2019 | 24.3 | 922 | 914 | 920 |
+| `rst_advanced` 2019 | 24.3 | 922 | 914 | 914 |
 | Snowdon Towers Structural 2024 | 26.5 | 1,311 | 626 | 684 |
 | Snowdon Towers Architectural 2024 | 24.0 | 6,031 | 4,335 | 5,871 |
 | BIM4LCA housing, concrete, as built | 24.0 | 1,433 | 1,385 | 1,385 |
 | BIM4LCA office, concrete, as built | 24.0 | 12,667 | 12,623 | 12,625 |
 | BIM4LCA office, timber, as built | 24.0 | 10,562 | 10,501 | 10,518 |
-| **all** | | **69,282** | **55,771** | **68,255** |
+| **all** | | **69,282** | **55,771** | **68,249** |
 
 The BIM4LCA models are public. The other exports are local only. A stair and its parts that repeat have one Tag on every storey, and so do a roof and its slab: they are paired as sets.
 
