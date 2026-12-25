@@ -113,11 +113,11 @@ On the combined branch, with the read-only local `sample-projects` corpus:
 - The first table's baseline is rvt-rs main's own 2024 output, which agrees with the Revit
   exports recorded in RE-255 and RE-296; it is not a new Revit oracle. The second table's is.
 - An Area has no `Height` on these releases: no export at hand measures it (RE-317).
-- The owner reports that held-out Measure models include two small projects saved and
-  exported by Revit 2022 with four rooms each that have a `Height`, and a Revit 2021
-  model with 179 rooms whose IFC went through another tool and is counted apart. Those
-  counts will be added here after Measure runs on the pull request; this report does
-  not claim them as measurements.
+- Measure ([run 51823956677](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51823956677), 2026-12-25)
+  held this to projects it wasn't made on. Two small ones, saved and exported by Revit 2022, have four rooms
+  each: all 8 have Revit's `Height` and `NetVolume`. A Revit 2021 model whose IFC went through another tool,
+  and is counted apart, has 179 rooms with a `Height`, all equal. That IFC has no `NetVolume` on any room, and
+  rvt-rs writes 170. The other held-out exports have no base quantities.
 
 ## 6. Reproduce
 
