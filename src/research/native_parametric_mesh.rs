@@ -180,6 +180,53 @@ fn ruled_surface_component(
     Ok((component, refused_before))
 }
 
+/// How many rows a ruled face needs between its profiles so that, cut into `steps` along them, no
+/// cell's two triangles leave it by more than `bar` feet.
+///
+/// Its lines from one profile to the other are straight, so a cell leaves them only by its twist:
+/// what its four corners lack of a parallelogram, out of their plane. The triangles are off by a
+/// quarter of that at most, in the cell's middle. Between two parallel profiles there's none.
+fn ruled_rows(
+    profile1: &crate::native_parametric_surface::Curve,
+    profile2: &crate::native_parametric_surface::Curve,
+    steps: usize,
+    bar: f64,
+) -> f64 {
+    let corners = |i: usize| {
+        [profile1, profile2].map(|curve| {
+            let [from, to] = curve.range();
+            curve.eval(from + (to - from) * i as f64 / steps as f64)
+        })
+    };
+    let less = |a: [f64; 3], b: [f64; 3]| -> [f64; 3] { std::array::from_fn(|k| a[k] - b[k]) };
+    let length = |p: [f64; 3]| p.iter().map(|x| x * x).sum::<f64>().sqrt();
+    let mut farthest = 0.0_f64;
+    let mut before = corners(0);
+    for i in 1..=steps {
+        let here = corners(i);
+        let along = less(here[0], before[0]);
+        let across = less(before[1], before[0]);
+        let twist = less(less(here[1], here[0]), across);
+        let normal = [
+            along[1] * across[2] - along[2] * across[1],
+            along[2] * across[0] - along[0] * across[2],
+            along[0] * across[1] - along[1] * across[0],
+        ];
+        // A cell with two corners in one place has no plane of its own.
+        let off = if length(normal) > 0. {
+            (0..3).map(|k| twist[k] * normal[k]).sum::<f64>().abs() / length(normal)
+        } else {
+            length(twist)
+        };
+        farthest = farthest.max(off);
+        before = here;
+    }
+    (farthest / (4. * bar)).ceil().max(1.)
+}
+
+/// The most steps a face's grid may have in one direction.
+const AXIS_STEPS: f64 = 10_000.;
+
 /// The most trim loops a face may hold.
 const MAX_TRIM_LOOPS: usize = 64;
 
@@ -1395,7 +1442,16 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
                     .into_iter()
                     .map(|v| (origin[0] + v * direction[0]).hypot(origin[1] + v * direction[1]))
                     .fold(0., f64::max);
-                (angular(radius), 1. / length(*direction))
+                // A line in one plane with the axis makes a cylinder, a cone or a disc, and lies
+                // in it whole. Any other makes a surface that curves along it, too.
+                let beside = origin[0] * direction[1] - origin[1] * direction[0];
+                let in_plane = beside.abs() <= 1e-9 * length(*direction);
+                let step = if in_plane {
+                    max[1] - min[1]
+                } else {
+                    1. / length(*direction)
+                };
+                (angular(radius), step)
             }
             // A step around the axis bows from its chord by the radius the
             // profile reaches over the face's own `v`: the grid takes the farthest.
@@ -1437,13 +1493,13 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
             // is drawn from it would hold a hole the graph does not show.
             let (component, narrowed) = ruled_surface_component(g, fi)?;
             if !narrowed {
-                // A component `main`'s guard accepted keeps the grid it always
-                // had, one normalized grid across its ruled patches, so that no
-                // export drawn before changes (#1683).
+                // A component `main`'s guard accepted keeps the steps along its
+                // profiles that it always had (#1683).
                 //
                 // A shared normalized grid across ruled patches preserves their
                 // common straight generator edges even when profile lengths differ.
                 let mut n = 1.0_f64;
+                let mut profiles = Vec::new();
                 for i in component.into_iter().filter(|i| {
                     g.objects
                         .get(*i)
@@ -1498,8 +1554,17 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
                     let (db, nb) = profile_steps(&profile2);
                     let mixed = length(std::array::from_fn(|k| da[k] - db[k]));
                     n = n.max((mixed / CHORD).sqrt().ceil()).max(na).max(nb);
+                    profiles.push([profile1, profile2]);
                 }
-                (1. / n, 1. / n)
+                // More steps than a face may have are refused below, so they aren't walked here.
+                let rows = if n <= AXIS_STEPS {
+                    let rows =
+                        |[one, other]: &[Curve; 2]| ruled_rows(one, other, n as usize, CHORD);
+                    profiles.iter().map(rows).fold(1., f64::max)
+                } else {
+                    n
+                };
+                (1. / n, 1. / rows)
             } else {
                 // Each face takes the grid its own surface needs. Its generators are
                 // straight, so a neighbour's finer grid along a shared generator
@@ -1586,7 +1651,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
     let axis = |k: usize, step: f64, extra: &[f64]| -> Result<Vec<f64>> {
         let count = ((max[k] - min[k]) / step).ceil().max(1.);
         ensure!(
-            count.is_finite() && count <= 10000.,
+            count.is_finite() && count <= AXIS_STEPS,
             "parametric axis budget exceeded"
         );
         let count = count as usize;
