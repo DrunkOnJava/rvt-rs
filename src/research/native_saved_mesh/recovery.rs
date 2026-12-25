@@ -59,15 +59,14 @@ pub(crate) fn planar_corner_enabled() -> bool {
     true
 }
 
-/// `RVT_RESEARCH_RENDERED_ASSETS=1`: the switch Measure sets to turn the
-/// rendered-content pass on in an export
-/// (`SavedMeshFidelity::rendered_content`), as it
-/// can set no field of `ExportOptions`. Read only with `unstable-research`.
-pub(crate) fn rendered_assets_requested() -> bool {
+/// Whether trees, shrubs and people are drawn from their display mesh (RE-628):
+/// always, but in a research build, where `RVT_RESEARCH_RENDERED_ASSETS=0` gives
+/// a measurement the bodies without it.
+pub(crate) fn rendered_assets_enabled() -> bool {
     #[cfg(feature = "unstable-research")]
-    return std::env::var_os("RVT_RESEARCH_RENDERED_ASSETS").is_some_and(|value| value == "1");
+    return std::env::var_os("RVT_RESEARCH_RENDERED_ASSETS").is_none_or(|value| value != "0");
     #[cfg(not(feature = "unstable-research"))]
-    false
+    true
 }
 
 #[cfg(not(feature = "unstable-research"))]
