@@ -1187,6 +1187,7 @@ fn attach_impl(
     let mut columns: Vec<(usize, ColumnQuantities)> = Vec::new();
     // RE-416: the volume of each column's mesh, whatever its faces.
     let mut column_volumes: Vec<(usize, f64)> = Vec::new();
+    let mut uneven_columns: Vec<usize> = Vec::new();
     // #1801: the height of each column's mesh, whatever its faces.
     let mut column_heights: Vec<(usize, f64)> = Vec::new();
     // RE-388: what the mesh of each wall gives of its quantities.
@@ -1703,6 +1704,9 @@ fn attach_impl(
                 high - low
             })
             .filter(|height| height.is_finite() && *height > 0.0);
+        let uneven_column = column_volume
+            .zip(column_height)
+            .is_some_and(|(volume, height)| section_varies(&vertices, &triangles, volume, height));
         // RE-418: the mullion's own axis, from its record, turned into the
         // element's frame as its mesh is.
         let framing = framing_quantity_set(
@@ -1780,6 +1784,9 @@ fn attach_impl(
         }
         if let Some(height) = column_height {
             column_heights.push((*index, height));
+        }
+        if uneven_column {
+            uneven_columns.push(*index);
         }
         if let Some(width) = plate_width {
             plate_widths.push((*index, width));
@@ -1904,6 +1911,7 @@ fn attach_impl(
     }
     drop_column_box_quantities(model, &column_volumes);
     shorten_column_box_lengths(model, &column_heights);
+    drop_uneven_column_lengths(model, &uneven_columns);
     model.part_materials.extend(part_runs);
     let moved = add_mesh_volumes(model, &volumes, &members);
     mesh_outlines::take_quantities(model, &reshaped, &open_floors);
@@ -2341,6 +2349,56 @@ fn drop_column_box_quantities(model: &mut IfcModel, found: &[(usize, f64)]) {
                     "CrossSectionArea" | "OuterSurfaceArea" | "GrossVolume" | "NetVolume"
                 )
             });
+        }
+    }
+}
+
+/// How far a column's volume may differ from its end face's area times its height, as a fraction of
+/// the volume, for its section to be the same all the way up (RE-645).
+const COLUMN_SECTION_TOLERANCE: f64 = 0.001;
+
+/// Whether an upright column's section isn't the same all the way up, as with a capital or a base.
+/// `volume` and `height` are its mesh's, in feet. A mesh without a level face at both ends says
+/// nothing.
+fn section_varies(
+    vertices: &[[f64; 3]],
+    triangles: &[BrepTriangle],
+    volume: f64,
+    height: f64,
+) -> bool {
+    let bottom = vertices.iter().map(|v| v[2]).fold(f64::INFINITY, f64::min);
+    let end_area = |at: f64| -> f64 {
+        triangles
+            .iter()
+            .filter_map(|triangle| {
+                let corner = |index: u32| vertices.get(index as usize);
+                let (a, b, c) = (
+                    corner(triangle.0)?,
+                    corner(triangle.1)?,
+                    corner(triangle.2)?,
+                );
+                let level = [a, b, c]
+                    .iter()
+                    .all(|p| (p[2] - at).abs() < COLUMN_LENGTH_TOLERANCE_FEET);
+                let twice = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+                level.then_some(0.5 * twice.abs())
+            })
+            .sum()
+    };
+    let ends = [end_area(bottom), end_area(bottom + height)];
+    let differs = |area: &f64| (area * height - volume).abs() > COLUMN_SECTION_TOLERANCE * volume;
+    ends.iter().all(|area| *area > 0.0) && ends.iter().any(differs)
+}
+
+/// Take the `Length` from the columns at `found` ([`section_varies`]). Revit's export takes it from
+/// the extrusion that it finds a column to be, and gives such a column none (RE-645).
+fn drop_uneven_column_lengths(model: &mut IfcModel, found: &[usize]) {
+    let found: BTreeSet<usize> = found.iter().copied().collect();
+    for entity in &mut model.entities {
+        if let IfcEntity::ElementPropertySet { element, set } = entity {
+            if set.name == "Qto_ColumnBaseQuantities" && found.contains(element) {
+                set.properties.retain(|property| property.name != "Length");
+            }
         }
     }
 }
