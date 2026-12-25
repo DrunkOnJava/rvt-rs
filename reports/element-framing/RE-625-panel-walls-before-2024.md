@@ -3,7 +3,7 @@
 **Date:** 2026-12-25
 **Issues:** #1158 (what older files still lack), #439; closes what RE-315 §5 and §9 left open
 **Files:** BIM-Speed's Vitoria `ALD26 Before.rvt` (Revit 2018, sha256 `d3e5b046…ff6f`, CC BY 4.0, `research/holdout-archive-models.tsv`), with its own IFC2X3 export and one by Revit 2024 (24.3.60) made in Autodesk's cloud (local only)
-**Status:** positive. All four such walls of the file are written. Their GlobalId, name, type and parent are those of the file's own export, and their class and body those of Revit 2024's.
+**Status:** positive. All four such walls of the file are written. Their GlobalId, name, type name and parent are those of the file's own export, and their class and body those of Revit 2024's.
 
 ## 1. What was missing
 
@@ -34,7 +34,7 @@ The walls' records are read in the pass that reads the file's other walls, so th
 
 ## 4. Measured
 
-Against the file's own export, by a Spanish Revit 2018, all four have Revit's GlobalId, name (`Muro básico:LKS_T4B 15.8cm:643779`), `ObjectType`, type and parent. That one is IFC2X3 and has them as `IfcWallStandardCase`.
+Against the file's own export, by a Spanish Revit 2018, all four have Revit's GlobalId, name (`Muro básico:LKS_T4B 15.8cm:643779`), `ObjectType`, type name and parent. That one is IFC2X3 and has them as `IfcWallStandardCase` with an `IfcWallType`, where rvt-rs writes an `IfcCurtainWallType`, as Revit does today.
 
 Revit 2024 makes an IFC4 one, in English. There they have the class, GlobalId, parent, `Reference` and `IsExternal` that rvt-rs writes, and this body:
 
