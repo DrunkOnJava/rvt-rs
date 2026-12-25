@@ -8,7 +8,8 @@ It reads the results of one full Measure run (`-f nordic=true -f r2025=true -f h
 - properties from `psets_vs_ifc.py` and quantities from `qtos_vs_ifc.py`.
 
 A held-out model has all of them in its `counts.txt`. A building that comes in several versions,
-or saved by several releases, is counted once: the lists below name the one.
+or saved by several releases, has one row: the save of Revit 2024, or else the newest, and of
+BIM4LCA's versions the concrete one as built. The range over all of them stands under the table.
 
 Usage:
 
@@ -49,6 +50,18 @@ SEEN = [
     ),
     (["bimcollab-str-2015"], "Structure", "2015", "BIMcollab"),
 ]
+# The other versions and saves of a building above.
+OTHERS = {
+    "Two-storey house": [f"holdout-rvt-holdout-{year}" for year in (2022, 2025, 2026, 2027)],
+    "One-storey office": [f"holdout-rvt-holdout-office-{year}" for year in (2022, 2025, 2026, 2027)],
+    "Office, concrete, as built": [
+        "nordic-office-permit", "nordic-office-timber-as-built", "nordic-office-timber-permit",
+    ],
+    "Housing, concrete, as built": [
+        "nordic-housing-concrete-permit", "nordic-housing-timber-as-built", "nordic-housing-timber-permit",
+    ],
+    "`rac_advanced`": [f"racadv-{year}" for year in range(2015, 2020)],
+}
 # The columns of the shape scorer, and those of the page.
 SHAPES = ("right", "split", "corner", "close", "wrong", "none")
 SHAPE_ROW = re.compile(r"^(?:bodies by class: )?(Ifc\w+|total) +(\d+) +(\d+) +\S+((?: +\d+){6}) ")
@@ -79,11 +92,13 @@ element itself, so no rule can be made to fit one."""
 SEEN_TEXT = """\
 ## Buildings the rules were worked out on
 
-These do better, as they should: we look into every element that's off."""
+These do better, as they should: what's off here is what we look into."""
 WORDS = """\
 **Same**: the element's box is within 0.6 mm of Revit's and its volume and surface within 0.1 %, or no
-point of its surface is over 1 mm from Revit's. **Corner**: a wall that's the same but for its ends,
-where rvt-rs ends each layer at its own place and this export of Revit's draws the wall in one piece.
+point of its surface is over 1 mm from Revit's. It's the same, too, where one of the two exports has a
+solid for each layer of a wall, floor or ceiling, and the other one solid of that shape. **Corner**: a
+wall that's the same but for its ends, where rvt-rs ends each layer at its own place and this export of
+Revit's draws the wall in one piece.
 **5 mm** and **5 cm**: no point of its surface is further than that from Revit's. **Further**: some
 point is. **Missing**: rvt-rs writes no shape for it.
 
@@ -91,6 +106,10 @@ An element counts once Revit's export gives it a shape. Openings aren't counted.
 
 Some of what's off is the age of Revit's export. Revit 2021 drew the light source of each lamp as a
 solid, for one, and Revit 2026 leaves it out. Where the two differ rvt-rs does as the newer one."""
+RANGES = """\
+Some of these come in several versions, or saved by several releases of Revit. The table counts one of
+them: the save of Revit 2024, or else the newest, and of BIM4LCA's the concrete building as built. How
+many elements are the same on the worst and the best of them:"""
 KINDS = """\
 ## By kind of element
 
@@ -100,7 +119,10 @@ VALUES_TEXT = """\
 
 What rvt-rs writes of the standard property and quantity sets in Revit's export (`Pset_WallCommon`,
 `Qto_WallBaseQuantities` and so on), for elements that both files have. rvt-rs leaves a value out when
-it can't tell what Revit would write, rather than guess."""
+it can't tell what Revit would write, rather than guess.
+
+BIMcollab's types were renamed, in another language, after its export was made. So each `Reference`
+differs there (RE-198)."""
 END = """\
 ## Where the figures come from
 
@@ -178,6 +200,16 @@ def shape_table(rows):
         yield f"| {name} | {source} | {release} | {whole:,} | {shares} |"
 
 
+def ranges(results, buildings):
+    """The lowest and the highest share of same elements over a building's versions and saves."""
+    for models, name, _, source in buildings:
+        if name in OTHERS:
+            totals = [building(results, [model])[0]["total"] for model in (*models, *OTHERS[name])]
+            shares = sorted(f"{100 * same(counts) / elements(counts):3.0f}" for counts in totals)
+            span = " to ".join(dict.fromkeys((shares[0].strip(), shares[-1].strip())))
+            yield f"- {name} ({source}), {len(shares)} of them: {span} %"
+
+
 def kind_table(unseen, seen):
     yield "| Kind | Elements | Same | Elements | Same |"
     yield "|---|---:|---:|---:|---:|"
@@ -208,7 +240,7 @@ def main():
     parser.add_argument("--commit", required=True)
     parser.add_argument("--date", required=True)
     args = parser.parse_args()
-    tables, kinds, held = [], [], []
+    tables, spread, kinds, held = [], [], [], []
     for buildings in (UNSEEN, SEEN):
         rows, classes = [], collections.defaultdict(collections.Counter)
         for models, name, release, source in buildings:
@@ -218,10 +250,11 @@ def main():
             for kind, counts in shapes.items():
                 classes[kind].update(counts)
         tables.append(list(shape_table(rows)))
+        spread.append([RANGES, "", *ranges(args.results, buildings)])
         kinds.append(classes)
     intro = INTRO.format(run=args.run, commit=args.commit[:9], date=args.date)
     parts = [
-        [intro], tables[0], [SEEN_TEXT], tables[1], [WORDS],
+        [intro], tables[0], spread[0], [SEEN_TEXT], tables[1], spread[1], [WORDS],
         [KINDS], kind_table(*kinds), [VALUES_TEXT], value_table(held), [END],
     ]
     print("\n\n".join("\n".join(part) for part in parts))
