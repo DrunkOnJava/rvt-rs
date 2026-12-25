@@ -429,6 +429,32 @@ pub const OST_ROOFS: i64 = -2_000_035;
 /// one (RE-40, #319).
 pub const OST_EDGE_SLAB: i64 = -2_001_392;
 
+// RE-641: categories that a family can have, each with the class Revit 2024's and 2026's
+// exports of a project with one family of each give it.
+
+/// Autodesk `BuiltInCategory.OST_MedicalEquipment`.
+pub const OST_MEDICAL_EQUIPMENT: i64 = -2_001_046;
+/// Autodesk `BuiltInCategory.OST_FireProtection`: extinguishers, hose cabinets.
+pub const OST_FIRE_PROTECTION: i64 = -2_001_049;
+/// Autodesk `BuiltInCategory.OST_AudioVisualDevices`.
+pub const OST_AUDIO_VISUAL_DEVICES: i64 = -2_001_055;
+/// Autodesk `BuiltInCategory.OST_Signage`.
+pub const OST_SIGNAGE: i64 = -2_001_058;
+/// Autodesk `BuiltInCategory.OST_TemporaryStructure`: scaffolds, formwork.
+pub const OST_TEMPORARY_STRUCTURE: i64 = -2_001_039;
+/// Autodesk `BuiltInCategory.OST_Roads`.
+pub const OST_ROADS: i64 = -2_001_220;
+/// Autodesk `BuiltInCategory.OST_StructuralStiffener`.
+pub const OST_STRUCTURAL_STIFFENER: i64 = -2_001_354;
+/// Autodesk `BuiltInCategory.OST_SecurityDevices`: cameras, card readers.
+pub const OST_SECURITY_DEVICES: i64 = -2_008_079;
+/// Autodesk `BuiltInCategory.OST_NurseCallDevices`.
+pub const OST_NURSE_CALL_DEVICES: i64 = -2_008_077;
+/// Autodesk `BuiltInCategory.OST_TelephoneDevices`.
+pub const OST_TELEPHONE_DEVICES: i64 = -2_008_075;
+/// Autodesk `BuiltInCategory.OST_MechanicalControlDevices`: thermostats, sensors.
+pub const OST_MECHANICAL_CONTROL_DEVICES: i64 = -2_008_232;
+
 /// Autodesk `BuiltInCategory.OST_Rebar`: reinforcing bars (RE-543).
 pub const OST_REBAR: i64 = -2_009_000;
 
@@ -493,7 +519,7 @@ pub const OST_REBAR: i64 = -2_009_000;
 ///
 /// #2392 adds pipe and duct insulation, each an `IfcCovering` of the host it
 /// insulates.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 57] = [
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 68] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -549,6 +575,17 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 57] = [
     (OST_ELECTRICAL_FIXTURES, "ElectricalFixture"),
     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
+    (OST_MEDICAL_EQUIPMENT, "MedicalEquipment"),
+    (OST_FIRE_PROTECTION, "FireProtection"),
+    (OST_AUDIO_VISUAL_DEVICES, "AudioVisualDevice"),
+    (OST_SIGNAGE, "Signage"),
+    (OST_TEMPORARY_STRUCTURE, "TemporaryStructure"),
+    (OST_ROADS, "Road"),
+    (OST_STRUCTURAL_STIFFENER, "StructuralStiffener"),
+    (OST_SECURITY_DEVICES, "SecurityDevice"),
+    (OST_NURSE_CALL_DEVICES, "NurseCallDevice"),
+    (OST_TELEPHONE_DEVICES, "TelephoneDevice"),
+    (OST_MECHANICAL_CONTROL_DEVICES, "MechanicalControlDevice"),
     (OST_MASS, "Mass"),
     (OST_REBAR, "Rebar"),
 ];
@@ -1539,7 +1576,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 65] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 76] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1603,6 +1640,17 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 65] = [
     (OST_ELECTRICAL_FIXTURES, "ElectricalFixture"),
     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
+    (OST_MEDICAL_EQUIPMENT, "MedicalEquipment"),
+    (OST_FIRE_PROTECTION, "FireProtection"),
+    (OST_AUDIO_VISUAL_DEVICES, "AudioVisualDevice"),
+    (OST_SIGNAGE, "Signage"),
+    (OST_TEMPORARY_STRUCTURE, "TemporaryStructure"),
+    (OST_ROADS, "Road"),
+    (OST_STRUCTURAL_STIFFENER, "StructuralStiffener"),
+    (OST_SECURITY_DEVICES, "SecurityDevice"),
+    (OST_NURSE_CALL_DEVICES, "NurseCallDevice"),
+    (OST_TELEPHONE_DEVICES, "TelephoneDevice"),
+    (OST_MECHANICAL_CONTROL_DEVICES, "MechanicalControlDevice"),
     (OST_MASS, "Mass"),
     (OST_REBAR, "Rebar"),
 ];

@@ -282,9 +282,7 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCFURNITURE",
         predefined_type: None,
     },
-    // RE-352: system furniture is `IfcSystemFurnitureElement`, with no
-    // `PredefinedType`, in Revit's own IFC4 export of Autodesk's 2018
-    // `rac_basic` sample, for all 3 the sweep selects there.
+    // RE-352: system furniture is `IfcSystemFurnitureElement` in Revit's exports.
     Mapping {
         revit_class: "FurnitureSystem",
         ifc_type: "IFCSYSTEMFURNITUREELEMENT",
@@ -454,6 +452,63 @@ pub const MAPPINGS: &[Mapping] = &[
     Mapping {
         revit_class: "PlumbingEquipment",
         ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    // RE-641: as Revit 2024's and 2026's IFC4 exports write one family of each of
+    // these categories.
+    Mapping {
+        revit_class: "MedicalEquipment",
+        ifc_type: "IFCMEDICALDEVICE",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "FireProtection",
+        ifc_type: "IFCFIRESUPPRESSIONTERMINAL",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "AudioVisualDevice",
+        ifc_type: "IFCAUDIOVISUALAPPLIANCE",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "Signage",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "TemporaryStructure",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "Road",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "StructuralStiffener",
+        ifc_type: "IFCPLATE",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "SecurityDevice",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "NurseCallDevice",
+        ifc_type: "IFCSWITCHINGDEVICE",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "TelephoneDevice",
+        ifc_type: "IFCELECTRICAPPLIANCE",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "MechanicalControlDevice",
+        ifc_type: "IFCCONTROLLER",
         predefined_type: None,
     },
     // #1989: Revit's IFC4 export writes a gutter whose own "Export to IFC As"
@@ -652,6 +707,16 @@ pub static HORIZONTAL_BRACING_BRACE: Mapping = Mapping {
     revit_class: "StructuralFraming",
     ifc_type: "IFCMEMBER",
     predefined_type: Some("BRACE"),
+};
+
+/// A family of the Structural Framing category that was placed as an ordinary object
+/// (`NOT_STRUCTURAL_FIELD` of `partition_schema_mvp`, RE-641): the category's own class in
+/// Autodesk's exporter, which makes a beam or a member only of what is placed as one
+/// (`ExporterUtil.OverrideExportTypeForStructuralFamilies`, CLEANROOM.md source 5).
+pub static FRAMING_PROXY: Mapping = Mapping {
+    revit_class: "StructuralFraming",
+    ifc_type: "IFCBUILDINGELEMENTPROXY",
+    predefined_type: Some("NOTDEFINED"),
 };
 
 /// The structural usage a framing instance's record stores for the braces

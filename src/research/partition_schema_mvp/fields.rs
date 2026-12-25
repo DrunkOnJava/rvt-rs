@@ -418,7 +418,7 @@ pub const FURNITURE_RELEASE_FIELD: &str = "m_furniture_release";
 ///   holds one in both exports (RE-353);
 /// - light fixtures, system furniture, appliances, transport elements and what a duct,
 ///   pipe or cable tray system is made of: [`EQUIPMENT_DEFAULT_RELEASES`] (RE-640).
-pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 19] = [
+pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 24] = [
     ("IFCFURNITURE", FURNITURE_DEFAULT_REVIT_VERSIONS),
     ("IFCROOF", FURNITURE_DEFAULT_REVIT_VERSIONS),
     ("IFCSTAIR", &[2024]),
@@ -438,6 +438,11 @@ pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 19] = [
     ("IFCPIPESEGMENT", EQUIPMENT_DEFAULT_RELEASES),
     ("IFCPIPEFITTING", EQUIPMENT_DEFAULT_RELEASES),
     ("IFCCABLECARRIERFITTING", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCMEDICALDEVICE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCAUDIOVISUALAPPLIANCE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCSWITCHINGDEVICE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCCONTROLLER", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCPLATE", EQUIPMENT_DEFAULT_RELEASES),
 ];
 
 /// Releases whose light fixtures, appliances, ducts, pipes and so on take `NOTDEFINED`
@@ -957,6 +962,10 @@ pub const BEAM_LENGTH_FIELD: &str = "m_beam_length";
 /// [`crate::ifc::category_map::BRACE_USAGE`] are the values observed to move a class.
 pub const STRUCT_USAGE_FIELD: &str = "m_struct_usage";
 
+/// Marks a framing instance that Revit placed as an ordinary object: its record's
+/// `m_structType` and `m_structUsage` are both 0 (RE-641).
+pub const NOT_STRUCTURAL_FIELD: &str = "m_not_structural";
+
 /// Releases on which a horizontal bracing's type object is written with the
 /// `PredefinedType` `BRACE` (#1841): Revit 2027, a reporter's structural model
 /// (counts only), whose `IfcMemberType` for the bracing carries `BRACE`. On
@@ -1323,7 +1332,7 @@ pub const DUCT_SHAPE_FIELD: &str = "m_duct_shape";
 
 /// The classes of the family instances whose connectors are read for joins:
 /// the MEP categories, whose families carry connectors.
-pub(super) const JOINED_CLASSES: [&str; 20] = [
+pub(super) const JOINED_CLASSES: [&str; 27] = [
     "DuctFitting",
     "PipeFitting",
     "DuctTerminal",
@@ -1344,6 +1353,13 @@ pub(super) const JOINED_CLASSES: [&str; 20] = [
     "ConduitFitting",
     "SpecialtyEquipment",
     "FoodServiceEquipment",
+    "MedicalEquipment",
+    "FireProtection",
+    "AudioVisualDevice",
+    "SecurityDevice",
+    "NurseCallDevice",
+    "TelephoneDevice",
+    "MechanicalControlDevice",
 ];
 
 /// Where a curtain grid's element data names its curtain wall, as a `u64`

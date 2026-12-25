@@ -462,6 +462,10 @@ pub(super) fn type_entity_for(
         | "IFCWASTETERMINAL"
         | "IFCFIRESUPPRESSIONTERMINAL"
         | "IFCSYSTEMFURNITUREELEMENT"
+        | "IFCMEDICALDEVICE"
+        | "IFCAUDIOVISUALAPPLIANCE"
+        | "IFCSWITCHINGDEVICE"
+        | "IFCCONTROLLER"
         | "IFCCABLECARRIERSEGMENT"
         | "IFCCABLECARRIERFITTING"
         | "IFCVALVE"
@@ -884,6 +888,10 @@ fn revit_ifc_type_entity_name(step_name: &str) -> Option<&'static str> {
         "IFCWASTETERMINALTYPE" => "IfcWasteTerminalType",
         "IFCFIRESUPPRESSIONTERMINALTYPE" => "IfcFireSuppressionTerminalType",
         "IFCSYSTEMFURNITUREELEMENTTYPE" => "IfcSystemFurnitureElementType",
+        "IFCMEDICALDEVICETYPE" => "IfcMedicalDeviceType",
+        "IFCAUDIOVISUALAPPLIANCETYPE" => "IfcAudioVisualApplianceType",
+        "IFCSWITCHINGDEVICETYPE" => "IfcSwitchingDeviceType",
+        "IFCCONTROLLERTYPE" => "IfcControllerType",
         "IFCCABLECARRIERSEGMENTTYPE" => "IfcCableCarrierSegmentType",
         "IFCCABLECARRIERFITTINGTYPE" => "IfcCableCarrierFittingType",
         "IFCVALVETYPE" => "IfcValveType",
