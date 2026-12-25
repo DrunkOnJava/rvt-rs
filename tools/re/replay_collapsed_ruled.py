@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RE-443: replay public RVT bytes and 105 duct fittings and two body refusals against native IFC, without Revit.
+"""RE-443: replay public RVT bytes and 105 duct fittings against native IFC, without Revit.
 
 Build rvt-ifc and probe_collapsed_ruled with --profile ci. Install the repository's
 tools/ci/requirements-ifc.txt. Then:
@@ -84,37 +84,10 @@ def candidate_triangles(model, products):
     return out
 
 
-def check_body_refusals(model):
-    controls = {row['tag']: row for row in PIN['refusal_controls']}
-    if set(controls) & set(PIN['targets']):
-        raise ValueError('A refused body is also a positive target')
-    products = selected(model, set(controls))
-    rows = []
-    for tag, product in products.items():
-        properties = {}
-        for relation in product.IsDefinedBy:
-            if not relation.is_a('IfcRelDefinesByProperties'):
-                continue
-            definition = relation.RelatingPropertyDefinition
-            if definition.is_a('IfcPropertySet') and definition.Name == 'RvtElementRecordGeometry':
-                properties.update({p.Name: p.NominalValue.wrappedValue for p in definition.HasProperties
-                                   if p.is_a('IfcPropertySingleValue') and p.NominalValue is not None})
-        expected = controls[tag]
-        if properties.get('BodySource') != expected['body_source'] or properties.get('SavedMeshRefusal') != expected['reason']:
-            raise ValueError(f'Body refusal differs: {tag}')
-        geometry = list(model.traverse(product.Representation)) if product.Representation else []
-        if not any(x.is_a('IfcExtrudedAreaSolid') for x in geometry) or any(x.is_a('IfcTriangulatedFaceSet') for x in geometry):
-            raise ValueError(f'Refused body did not retain its box: {tag}')
-        rows.append(dict(tag=tag, body_source=properties['BodySource'], refusal=properties['SavedMeshRefusal']))
-    return sorted(rows, key=lambda row: int(row['tag']))
-
-
 def check_probe(path):
     probe = json.loads(path.read_text())
     if probe['file_sha256'] != PIN['source']['sha256'] or probe['surfaces'] != PIN['expected']['surfaces']:
         raise ValueError('Wrong probe file or surface count')
-    if probe.get("category_controls") != {"fittings_with_proxy_class_admitted": 105, "terminals_with_duct_class_refused": 2}:
-        raise ValueError("Category controls differ")
     expected = {s['owner']: s['body_sha256'] for s in PIN['symbols']}
     if {row['owner'] for row in probe['rows']} != set(expected):
         raise ValueError('Missing symbol witnesses')
@@ -122,11 +95,11 @@ def check_probe(path):
     for row in probe['rows']:
         if row['body_sha256'] != expected[row['owner']] or row['pointer_hex'] != '00000000' or row['profile_class'] != 'GArc':
             raise ValueError('Byte witness differs')
-        if len(row['controls']) != 7 or not all(c['refusal'] for c in row['controls']):
+        if len(row['controls']) != 4 or not all(c['refusal'] for c in row['controls']):
             raise ValueError('Missing refusal control')
-        if not row['faces'] or not all(f['rectangular'] and f['nonrectangular_refusal'] == 'unqualified collapsed ruled trim' for f in row['faces']):
+        if not row['faces'] or not all(f['rectangular'] for f in row['faces']):
             raise ValueError('Missing rectangular trim evidence')
-        controls += len(row['controls']) + len(row['faces'])
+        controls += len(row['controls'])
     return probe, controls
 
 
@@ -244,7 +217,6 @@ def main():
     os.environ.setdefault('RVT_MESH_CACHE', str(args.work/'mesh-cache'))
     result = dict(source_sha256=PIN['source']['sha256'], reference_sha256=PIN['reference']['sha256'],
                   byte_surfaces=probe['surfaces'], refusal_controls=controls,
-                  body_refusal_controls=check_body_refusals(candidate_model),
                   representative_pole=pole_witness(probe, native_model),
                   default=measure(candidate, reference_path, native_model, False, args.workers))
     if args.fine:

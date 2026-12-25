@@ -1,5 +1,9 @@
 # RE-443: a zero ruled-profile pointer selects its saved point
 
+**Since RE-624 (2026-12-25)** the point's partner can be any curve, the trim any outline and the
+element of any category. The two terminals are drawn, and the refusal controls below are gone from
+the probe and the replay.
+
 2026-11-11; admission narrowed 2026-11-12. Positive, bounded to a point and
 an arc, a unit envelope, a rectangular trim and the source duct-fitting category. Public RVT bytes and Revit's own IFC confirm the rule.
 Native-reference measurements below are local runs against a reference that

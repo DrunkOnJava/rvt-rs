@@ -4442,10 +4442,6 @@ fn is_false(value: &bool) -> bool {
 }
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct GraphicsMeshes {
-    /// A successfully decoded face used a null ruled-profile pointer's point.
-    /// Body admission still requires the owning element's measured category.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub has_collapsed_ruled_profile: bool,
     pub primitives: Vec<Primitive>,
     pub diagnostics: Vec<String>,
     pub unbounded_faces: usize,
@@ -4652,17 +4648,6 @@ pub(crate) fn graphics_impl<'a>(
                     }
                     match mesh? {
                         Some((whole, regions)) => {
-                            let face = &g.objects[fi];
-                            if let Some(si) = index.resolve(fi, &face.fields["m_pSurf"])? {
-                                let surface = &g.objects[si];
-                                if surface.class_name == "RuledSurf"
-                                    && ["m_pProfileCurve1", "m_pProfileCurve2"].iter().any(|name| {
-                                        surface.fields[*name]["pointer_token"].as_u64() == Some(0)
-                                    })
-                                {
-                                    out.has_collapsed_ruled_profile = true;
-                                }
-                            }
                             let mut whole = primitive(whole);
                             whole.regions = regions.into_iter().map(primitive).collect();
                             decoded.push(whole);

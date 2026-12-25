@@ -149,10 +149,6 @@ pub const BODY_ENDS_SOURCE_PROPERTY: &str = "BodyEndsSource";
 /// (`ProfileRoof` for a footprint roof, RE-76) names for only some roofs.
 pub const REDIRECTED_ROOF_PROPERTY: &str = "RedirectedRoof";
 
-/// RE-443: only duct fittings meet the measured native-reference body bound.
-const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
-    "collapsed ruled profile outside the measured duct fittings";
-
 /// How far above its base a wall's saved mesh must start, and below its top,
 /// for [`attach_scoped_with_control`] to draw a wall that embeds a curtain
 /// wall from it, feet (#1385, RE-340). On the BIM4LCA office as built and at
@@ -884,7 +880,6 @@ fn attach_impl(
     let release = rf.layout_release()?;
     let strict = release < 2023;
     // Read the source record's category, never the possibly overridden IFC class.
-    // An attach without a production walk cannot qualify a collapsed body.
     let categories = rf.walked_builtin_categories();
 
     let mut by_id: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
@@ -1288,25 +1283,6 @@ fn attach_impl(
             rendered_retry
                 .borrow_mut()
                 .insert(element.identity.element_id);
-            return Ok(());
-        }
-        if element.meshes.has_collapsed_ruled_profile
-            && std::env::var_os("RVT_COLLAPSED_ONLY_DUCTS").is_some()
-            && category != Some(crate::partition_element_records::OST_DUCT_FITTING)
-        {
-            // Preserve an existing decoder refusal for a body already partial.
-            // Complete bodies outside the measured category keep their boxes;
-            // their meshes must not supply quantities or raised wall bodies either.
-            let reason = partial_refusal(&element.meshes, strict)
-                .unwrap_or_else(|| COLLAPSED_RULED_CATEGORY_REFUSAL.into());
-            if let Some(indices) = by_id.get(&element.identity.element_id) {
-                report.partial += indices.len();
-                refusals.extend(indices.iter().map(|index| (*index, reason.clone())));
-            }
-            if let Some(&index) = hosts.get(&element.identity.element_id) {
-                report.embed_partial += 1;
-                refusals.push((index, reason));
-            }
             return Ok(());
         }
         let mut mesh_body: Option<[usize; 1]> = None;

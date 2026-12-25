@@ -27,50 +27,13 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn nonrectangular_control(g: &ObjectGraph, fi: usize) -> Result<String> {
-    for (ei, edge) in g.objects.iter().enumerate() {
-        if edge.class_name != "Edge" {
-            continue;
-        }
-        for (side, value) in edge.fields["m_pFace"]
-            .as_array()
-            .context("edge faces")?
-            .iter()
-            .enumerate()
-        {
-            if pointer(g, ei, value)? != Some(fi) {
-                continue;
-            }
-            let mut changed = g.clone();
-            let mut fields = edge.fields.to_json();
-            let mut sample = fields["m_firstAndLastEdgePnts"][0].clone();
-            sample["uv"][side] = json!([0.37, 0.41]);
-            fields["m_interiorEdgePnts"] = json!([sample]);
-            changed.objects[ei].fields = Fv::from_value(&fields);
-            let error = face_grid(&changed, fi)
-                .err()
-                .context("accepted nonrectangular collapsed trim")?
-                .to_string();
-            ensure!(
-                error == "unqualified collapsed ruled trim",
-                "unexpected trim refusal: {error}"
-            );
-            return Ok(error);
-        }
-    }
-    anyhow::bail!("no face edge for trim control")
-}
-
-fn controls(g: &ObjectGraph, si: usize, side: usize, partner: usize) -> Result<Vec<Value>> {
+fn controls(g: &ObjectGraph, si: usize, side: usize) -> Result<Vec<Value>> {
     let mut out = Vec::new();
     for case in [
         "missing point",
         "invalid point",
         "unresolved pointer",
         "both null",
-        "clipped envelope",
-        "point-line",
-        "point-ellipse",
     ] {
         let mut changed = g.clone();
         let mut fields = changed.objects[si].fields.to_json();
@@ -85,23 +48,7 @@ fn controls(g: &ObjectGraph, si: usize, side: usize, partner: usize) -> Result<V
             "unresolved pointer" => {
                 fields[format!("m_pProfileCurve{side}")]["pointer_token"] = json!(4294967294_u64)
             }
-            "both null" => {
-                fields[format!("m_pProfileCurve{}", 3 - side)]["pointer_token"] = json!(0)
-            }
-            "clipped envelope" => fields["m_Envelope"]["m_corners"][1][1] = json!(0.9),
-            "point-line" => {
-                changed.objects[partner].class_name = "GLine".into();
-                changed.objects[partner].fields = Fv::from_value(
-                    &json!({"m_origin":[0,0,0],"m_dirVec":[1,0,0],"m_endParams":[0,1]}),
-                );
-            }
-            _ => {
-                changed.objects[partner].class_name = "GEllipse".into();
-                let mut f = changed.objects[partner].fields.to_json();
-                f["m_xLen"] = f["m_radius"].clone();
-                f["m_yLen"] = f["m_radius"].clone();
-                changed.objects[partner].fields = Fv::from_value(&f);
-            }
+            _ => fields[format!("m_pProfileCurve{}", 3 - side)]["pointer_token"] = json!(0),
         }
         changed.objects[si].fields = Fv::from_value(&fields);
         let error = ParametricSurface::read(&changed, si)
@@ -110,100 +57,6 @@ fn controls(g: &ObjectGraph, si: usize, side: usize, partner: usize) -> Result<V
         out.push(json!({"case":case,"refusal":error.to_string()}));
     }
     Ok(out)
-}
-
-// Use the real pinned records, but deliberately swap their export classes.
-// Admission must follow the source BuiltInCategory, not these IFC labels.
-fn category_controls(file: &mut RevitFile) -> Result<Value> {
-    use rvt::ifc::{
-        RvtDocExporter,
-        entities::{IfcEntity, PropertyValue},
-        saved_meshes,
-    };
-    let pin: Value = serde_json::from_str(include_str!("../../research/collapsed-ruled.json"))?;
-    let targets: BTreeSet<&str> = pin["targets"]
-        .as_array()
-        .context("targets")?
-        .iter()
-        .map(|v| v.as_str().context("target tag"))
-        .collect::<Result<_>>()?;
-    let refusals: BTreeSet<&str> = pin["refusal_controls"]
-        .as_array()
-        .context("refusals")?
-        .iter()
-        .map(|v| v["tag"].as_str().context("refused tag"))
-        .collect::<Result<_>>()?;
-    ensure!(
-        targets.len() == 105 && refusals.len() == 2 && targets.is_disjoint(&refusals),
-        "category control selection"
-    );
-    let mut model =
-        RvtDocExporter.export_with_limits(file, rvt::walker::WalkerLimits::default())?;
-    for entity in &mut model.entities {
-        if let IfcEntity::BuildingElement {
-            ifc_type,
-            type_guid: Some(tag),
-            ..
-        } = entity
-        {
-            if targets.contains(tag.as_str()) {
-                *ifc_type = "IFCBUILDINGELEMENTPROXY".into();
-            }
-            if refusals.contains(tag.as_str()) {
-                *ifc_type = "IFCDUCTFITTING".into();
-            }
-        }
-    }
-    saved_meshes::attach(file, &mut model)?;
-    let mut admitted = BTreeSet::new();
-    let mut refused = BTreeSet::new();
-    for entity in &model.entities {
-        let IfcEntity::BuildingElement {
-            type_guid: Some(tag),
-            property_set: Some(set),
-            ..
-        } = entity
-        else {
-            continue;
-        };
-        let text = |name: &str| {
-            set.properties.iter().find_map(|p| match &p.value {
-                PropertyValue::Text(value) if p.name == name => Some(value.as_str()),
-                _ => None,
-            })
-        };
-        if targets.contains(tag.as_str()) {
-            ensure!(
-                text("BodySource") == Some("saved_graphics_mesh"),
-                "overridden fitting refused: {tag}"
-            );
-            ensure!(admitted.insert(tag.as_str()), "duplicate fitting: {tag}");
-        }
-        if refusals.contains(tag.as_str()) {
-            ensure!(
-                text("BodySource") == Some("partition_element_record_bbox"),
-                "overridden terminal admitted: {tag}"
-            );
-            let expected = pin["refusal_controls"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|row| row["tag"] == *tag)
-                .unwrap();
-            ensure!(
-                text("SavedMeshRefusal") == expected["reason"].as_str(),
-                "terminal refusal: {tag}"
-            );
-            ensure!(refused.insert(tag.as_str()), "duplicate terminal: {tag}");
-        }
-    }
-    ensure!(
-        admitted == targets && refused == refusals,
-        "missing category controls"
-    );
-    Ok(
-        json!({"fittings_with_proxy_class_admitted":admitted.len(),"terminals_with_duct_class_refused":refused.len()}),
-    )
 }
 
 fn main() -> Result<()> {
@@ -280,11 +133,11 @@ fn main() -> Result<()> {
                 if obj.class_name == "Face" && pointer(g, fi, &obj.fields["m_pSurf"])? == Some(si) {
                     let mesh = face(g, fi)?.context("missing face mesh")?;
                     let grid = face_grid(g, fi)?;
-                    faces.push(json!({"face":fi,"vertices":mesh.vertices.len(),"triangles":mesh.triangles.len(),"u_knots":grid.u.len(),"v_knots":grid.v.len(),"bounds":grid.bounds,"rectangular":grid.rectangular,"nonrectangular_refusal":nonrectangular_control(g,fi)?}));
+                    faces.push(json!({"face":fi,"vertices":mesh.vertices.len(),"triangles":mesh.triangles.len(),"u_knots":grid.u.len(),"v_knots":grid.v.len(),"bounds":grid.bounds,"rectangular":grid.rectangular}));
                 }
             }
             ensure!(!faces.is_empty(), "no face for surface");
-            rows.push(json!({"owner":owner,"stream":record.source.stream,"group_record_offset":record.source.group_record_offset,"body_sha256":record.source.body_sha256,"surface":si,"surface_start":object.start,"null_side":side,"profile_class":g.objects[partner].class_name,"pointer_offset":pointer_offset,"pointer_hex":hex(pointer_bytes),"point_offset":point_offset,"point_hex":hex(point_bytes),"point_feet":point,"faces":faces,"controls":controls(g,si,side,partner)?}));
+            rows.push(json!({"owner":owner,"stream":record.source.stream,"group_record_offset":record.source.group_record_offset,"body_sha256":record.source.body_sha256,"surface":si,"surface_start":object.start,"null_side":side,"profile_class":g.objects[partner].class_name,"pointer_offset":pointer_offset,"pointer_hex":hex(pointer_bytes),"point_offset":point_offset,"point_hex":hex(point_bytes),"point_feet":point,"faces":faces,"controls":controls(g,si,side)?}));
         }
         Ok(())
     })?;
@@ -294,11 +147,10 @@ fn main() -> Result<()> {
         "expected 76 measured surfaces, got {}",
         rows.len()
     );
-    let categories = category_controls(&mut file)?;
     println!(
         "{}",
         serde_json::to_string(
-            &json!({"file_sha256":digest,"records":seen.len(),"surfaces":rows.len(),"rows":rows,"category_controls":categories})
+            &json!({"file_sha256":digest,"records":seen.len(),"surfaces":rows.len(),"rows":rows})
         )?
     );
     Ok(())
