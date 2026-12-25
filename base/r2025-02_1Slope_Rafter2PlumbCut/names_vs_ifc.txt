@@ -1,0 +1,4 @@
+      5  system family | IfcWall | Name equal | ObjectType equal
+      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+      1  system family | IfcRoof | Name equal | ObjectType equal
+exit 0

@@ -1,0 +1,3 @@
+wall axes: of 247 walls in both files, Revit gives 247 an Axis and rvt-rs 242; only Revit 5, only rvt-rs 0
+wall axes: line, the same: 242
+exit 0

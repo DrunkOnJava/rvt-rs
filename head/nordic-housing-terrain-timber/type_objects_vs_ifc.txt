@@ -1,0 +1,12 @@
+Revit types 547 elements; 547 of them are in ours
+typed in ours: 519 of 547
+  entity agrees: 515 of 519
+  name agrees: 0 of 519
+  tag agrees: 519 of 519
+  global_id agrees: 519 of 519
+typed in ours but not in Revit's export: 3
+untyped in ours, by class: {'IfcGeographicElement': 28}
+disagreements: {('name', 'IfcBuildingElementProxy'): 1, ('name', 'IfcGeographicElement'): 37, ('name', 'IfcSlab'): 3, ('name', 'IfcWall'): 14, ('name', 'IfcWasteTerminal'): 28, ('entity', 'IfcFlowTerminal'): 3, ('name', 'IfcFlowTerminal'): 3, ('name', 'IfcStair'): 1, ('name', 'IfcStairFlight'): 1, ('name', 'IfcColumn'): 5, ('name', 'IfcBeam'): 8, ('name', 'IfcMember'): 414, ('name', 'IfcCurtainWall'): 4, ('entity', 'IfcSlab'): 1}
+TypeName carried: 519 of 547; equal to Revit's type: 519
+type objects in ours: 86
+exit 0

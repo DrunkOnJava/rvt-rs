@@ -1,0 +1,288 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/bodies_by_class_vs_ifc.txt measure-head/nordic-office-terrain-concrete/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/bodies_by_class_vs_ifc.txt	2026-12-25 10:11:35.415244931 +0000
++++ measure-head/nordic-office-terrain-concrete/bodies_by_class_vs_ifc.txt	2026-12-25 10:11:32.891253506 +0000
+@@ -2 +2 @@
+-IfcGeographicElement             105      17   16.2%       0       0      83       1       4       0   76.29%
++IfcGeographicElement             105      17   16.2%       0       0      84       0       4       0   74.38%
+@@ -9 +9 @@
+-total                            132      37   28.0%       0       0      84       7       4       0   75.43%
++total                            132      37   28.0%       0       0      85       6       4       0   73.54%
+@@ -11 +10,0 @@
+-wrong IfcGeographicElement 1365521 box 0.000 volume 18696.070 462.294 area 4242.094 918.262
+@@ -14,0 +14 @@
++close IfcGeographicElement 1365521 box 0.000 volume 466.684 462.294 area 918.262 918.262
+@@ -105 +105 @@
+-surfaces apart: IfcGeographicElement 84: 1 mm 0, 5 mm 83, 50 mm 0, further 1
++surfaces apart: IfcGeographicElement 84: 1 mm 1, 5 mm 83, 50 mm 0, further 0
+@@ -108 +108 @@
+-surfaces apart: total 91: 1 mm 0, 5 mm 84, 50 mm 0, further 7
++surfaces apart: total 91: 1 mm 1, 5 mm 84, 50 mm 0, further 6
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/box_bodies_vs_ifc.txt measure-head/nordic-office-terrain-concrete/box_bodies_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/box_bodies_vs_ifc.txt	2026-12-25 10:11:35.415244931 +0000
++++ measure-head/nordic-office-terrain-concrete/box_bodies_vs_ifc.txt	2026-12-25 10:11:32.891253506 +0000
+@@ -1 +1 @@
+-record-box bodies: 7; fill = Revit's body volume / its bounding box
++record-box bodies: 6; fill = Revit's body volume / its bounding box
+@@ -5,4 +5,2 @@
+-IfcGeographicElement               1       0       0       0       1       0       0    0.008
+-         1  RPC Tree - Deciduous:Red Maple - 30'
+-total                              7       0       6       0       1       0       0
+-box bodies by class and reason (SavedMeshRefusal, #1645): 7 of 7 have one
++total                              6       0       6       0       0       0       0
++box bodies by class and reason (SavedMeshRefusal, #1645): 6 of 6 have one
+@@ -11,3 +8,0 @@
+-IfcGeographicElement               1
+-         1  no_saved_mesh
+-left a record box: IfcGeographicElement 1: no_saved_mesh
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/mesh_bodies_vs_ifc.txt measure-head/nordic-office-terrain-concrete/mesh_bodies_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/mesh_bodies_vs_ifc.txt	2026-12-25 10:11:35.415244931 +0000
++++ measure-head/nordic-office-terrain-concrete/mesh_bodies_vs_ifc.txt	2026-12-25 10:11:32.891253506 +0000
+@@ -1 +1 @@
+-saved_graphics_mesh bodies scored: 121; in Revit's export 121
++saved_graphics_mesh bodies scored: 122; in Revit's export 122
+@@ -3 +3 @@
+-IfcGeographicElement            100     100        2      100        9          17  0.9979
++IfcGeographicElement            101     101        2      101       10          18  0.9979
+@@ -7,0 +8 @@
++        1       1        0        1        1           1  RPC Tree - Deciduous:Red Maple - 30'
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/saved_meshes_vs_ifc.txt measure-head/nordic-office-terrain-concrete/saved_meshes_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/saved_meshes_vs_ifc.txt	2026-12-25 10:11:35.416244927 +0000
++++ measure-head/nordic-office-terrain-concrete/saved_meshes_vs_ifc.txt	2026-12-25 10:11:32.891253506 +0000
+@@ -4 +4 @@
+-IfcGeographicElement           100       100       0       0      0       0
++IfcGeographicElement           101       101       0       0      0       0
+@@ -11 +11 @@
+-total                          121       121       0       0      0       0
++total                          122       122       0       0      0       0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/schema.txt measure-head/nordic-office-terrain-concrete/schema.txt
+--- measure-base/nordic-office-terrain-concrete/schema.txt	2026-12-25 10:11:35.416244927 +0000
++++ measure-head/nordic-office-terrain-concrete/schema.txt	2026-12-25 10:11:32.891253506 +0000
+@@ -4 +4 @@
+-  placement composition: 14 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 13 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/bodies_by_class_vs_ifc.txt measure-head/nordic-office-terrain-timber/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/bodies_by_class_vs_ifc.txt	2026-12-25 10:11:35.416244927 +0000
++++ measure-head/nordic-office-terrain-timber/bodies_by_class_vs_ifc.txt	2026-12-25 10:11:32.891253506 +0000
+@@ -2 +2 @@
+-IfcGeographicElement             105      17   16.2%       0       0      83       1       4       0   76.64%
++IfcGeographicElement             105      17   16.2%       0       0      84       0       4       0   74.73%
+@@ -9 +9 @@
+-total                            132      37   28.0%       0       0      84       7       4       0   75.78%
++total                            132      37   28.0%       0       0      85       6       4       0   73.89%
+@@ -11 +10,0 @@
+-wrong IfcGeographicElement 1365521 box 0.000 volume 18696.070 462.294 area 4242.094 918.262
+@@ -14,0 +14 @@
++close IfcGeographicElement 1365521 box 0.000 volume 466.684 462.294 area 918.262 918.262
+@@ -105 +105 @@
+-surfaces apart: IfcGeographicElement 84: 1 mm 0, 5 mm 83, 50 mm 0, further 1
++surfaces apart: IfcGeographicElement 84: 1 mm 1, 5 mm 83, 50 mm 0, further 0
+@@ -108 +108 @@
+-surfaces apart: total 91: 1 mm 0, 5 mm 84, 50 mm 0, further 7
++surfaces apart: total 91: 1 mm 1, 5 mm 84, 50 mm 0, further 6
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/box_bodies_vs_ifc.txt measure-head/nordic-office-terrain-timber/box_bodies_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/box_bodies_vs_ifc.txt	2026-12-25 10:11:35.416244927 +0000
++++ measure-head/nordic-office-terrain-timber/box_bodies_vs_ifc.txt	2026-12-25 10:11:32.891253506 +0000
+@@ -1 +1 @@
+-record-box bodies: 7; fill = Revit's body volume / its bounding box
++record-box bodies: 6; fill = Revit's body volume / its bounding box
+@@ -5,4 +5,2 @@
+-IfcGeographicElement               1       0       0       0       1       0       0    0.008
+-         1  RPC Tree - Deciduous:Red Maple - 30'
+-total                              7       0       6       0       1       0       0
+-box bodies by class and reason (SavedMeshRefusal, #1645): 7 of 7 have one
++total                              6       0       6       0       0       0       0
++box bodies by class and reason (SavedMeshRefusal, #1645): 6 of 6 have one
+@@ -11,3 +8,0 @@
+-IfcGeographicElement               1
+-         1  no_saved_mesh
+-left a record box: IfcGeographicElement 1: no_saved_mesh
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/mesh_bodies_vs_ifc.txt measure-head/nordic-office-terrain-timber/mesh_bodies_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/mesh_bodies_vs_ifc.txt	2026-12-25 10:11:35.416244927 +0000
++++ measure-head/nordic-office-terrain-timber/mesh_bodies_vs_ifc.txt	2026-12-25 10:11:32.892253503 +0000
+@@ -1 +1 @@
+-saved_graphics_mesh bodies scored: 121; in Revit's export 121
++saved_graphics_mesh bodies scored: 122; in Revit's export 122
+@@ -3 +3 @@
+-IfcGeographicElement            100     100        2      100        9          17  0.9979
++IfcGeographicElement            101     101        2      101       10          18  0.9979
+@@ -7,0 +8 @@
++        1       1        0        1        1           1  RPC Tree - Deciduous:Red Maple - 30'
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/saved_meshes_vs_ifc.txt measure-head/nordic-office-terrain-timber/saved_meshes_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/saved_meshes_vs_ifc.txt	2026-12-25 10:11:35.417244924 +0000
++++ measure-head/nordic-office-terrain-timber/saved_meshes_vs_ifc.txt	2026-12-25 10:11:32.892253503 +0000
+@@ -4 +4 @@
+-IfcGeographicElement           100       100       0       0      0       0
++IfcGeographicElement           101       101       0       0      0       0
+@@ -11 +11 @@
+-total                          121       121       0       0      0       0
++total                          122       122       0       0      0       0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/schema.txt measure-head/nordic-office-terrain-timber/schema.txt
+--- measure-base/nordic-office-terrain-timber/schema.txt	2026-12-25 10:11:35.417244924 +0000
++++ measure-head/nordic-office-terrain-timber/schema.txt	2026-12-25 10:11:32.892253503 +0000
+@@ -4 +4 @@
+-  placement composition: 15 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 14 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rac_advanced_sample_project/schema.txt measure-head/sample-2015-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2015-rac_advanced_sample_project/schema.txt	2026-12-25 10:11:34.818246959 +0000
++++ measure-head/sample-2015-rac_advanced_sample_project/schema.txt	2026-12-25 10:11:33.306252096 +0000
+@@ -4 +4 @@
+-  placement composition: 871 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 838 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2015-rac_basic_sample_project/schema.txt measure-head/sample-2015-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2015-rac_basic_sample_project/schema.txt	2026-12-25 10:11:34.818246959 +0000
++++ measure-head/sample-2015-rac_basic_sample_project/schema.txt	2026-12-25 10:11:33.306252096 +0000
+@@ -4 +4 @@
+-  placement composition: 211 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 190 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rac_advanced_sample_project/schema.txt measure-head/sample-2016-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2016-rac_advanced_sample_project/schema.txt	2026-12-25 10:11:34.819246956 +0000
++++ measure-head/sample-2016-rac_advanced_sample_project/schema.txt	2026-12-25 10:11:33.307252093 +0000
+@@ -4 +4 @@
+-  placement composition: 871 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 838 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rac_basic_sample_project/schema.txt measure-head/sample-2016-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2016-rac_basic_sample_project/schema.txt	2026-12-25 10:11:34.819246956 +0000
++++ measure-head/sample-2016-rac_basic_sample_project/schema.txt	2026-12-25 10:11:33.307252093 +0000
+@@ -4 +4 @@
+-  placement composition: 206 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rac_advanced_sample_project/schema.txt measure-head/sample-2017-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2017-rac_advanced_sample_project/schema.txt	2026-12-25 10:11:34.820246952 +0000
++++ measure-head/sample-2017-rac_advanced_sample_project/schema.txt	2026-12-25 10:11:33.308252089 +0000
+@@ -4 +4 @@
+-  placement composition: 871 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 838 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rac_basic_sample_project/schema.txt measure-head/sample-2017-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2017-rac_basic_sample_project/schema.txt	2026-12-25 10:11:34.825246935 +0000
++++ measure-head/sample-2017-rac_basic_sample_project/schema.txt	2026-12-25 10:11:33.308252089 +0000
+@@ -4 +4 @@
+-  placement composition: 206 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rac_advanced_sample_project/schema.txt measure-head/sample-2018-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2018-rac_advanced_sample_project/schema.txt	2026-12-25 10:11:34.821246949 +0000
++++ measure-head/sample-2018-rac_advanced_sample_project/schema.txt	2026-12-25 10:11:33.308252089 +0000
+@@ -4 +4 @@
+-  placement composition: 871 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 838 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rac_basic_sample_project/schema.txt measure-head/sample-2018-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2018-rac_basic_sample_project/schema.txt	2026-12-25 10:11:34.821246949 +0000
++++ measure-head/sample-2018-rac_basic_sample_project/schema.txt	2026-12-25 10:11:33.308252089 +0000
+@@ -4 +4 @@
+-  placement composition: 206 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rac_advanced_sample_project/schema.txt measure-head/sample-2019-rac_advanced_sample_project/schema.txt
+--- measure-base/sample-2019-rac_advanced_sample_project/schema.txt	2026-12-25 10:11:34.822246946 +0000
++++ measure-head/sample-2019-rac_advanced_sample_project/schema.txt	2026-12-25 10:11:33.309252086 +0000
+@@ -4 +4 @@
+-  placement composition: 871 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 838 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rac_basic_sample_project/schema.txt measure-head/sample-2019-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2019-rac_basic_sample_project/schema.txt	2026-12-25 10:11:34.822246946 +0000
++++ measure-head/sample-2019-rac_basic_sample_project/schema.txt	2026-12-25 10:11:33.309252086 +0000
+@@ -4 +4 @@
+-  placement composition: 206 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-racadvancedsampleproject/schema.txt measure-head/sample-2020-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2020-racadvancedsampleproject/schema.txt	2026-12-25 10:11:34.823246942 +0000
++++ measure-head/sample-2020-racadvancedsampleproject/schema.txt	2026-12-25 10:11:33.310252083 +0000
+@@ -4 +4 @@
+-  placement composition: 871 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 838 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-racbasicsampleproject/schema.txt measure-head/sample-2020-racbasicsampleproject/schema.txt
+--- measure-base/sample-2020-racbasicsampleproject/schema.txt	2026-12-25 10:11:34.824246939 +0000
++++ measure-head/sample-2020-racbasicsampleproject/schema.txt	2026-12-25 10:11:33.310252083 +0000
+@@ -4 +4 @@
+-  placement composition: 206 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racadvancedsampleproject/schema.txt measure-head/sample-2021-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2021-racadvancedsampleproject/schema.txt	2026-12-25 10:11:34.824246939 +0000
++++ measure-head/sample-2021-racadvancedsampleproject/schema.txt	2026-12-25 10:11:33.311252079 +0000
+@@ -4 +4 @@
+-  placement composition: 871 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 838 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racbasicsampleproject/schema.txt measure-head/sample-2021-racbasicsampleproject/schema.txt
+--- measure-base/sample-2021-racbasicsampleproject/schema.txt	2026-12-25 10:11:34.824246939 +0000
++++ measure-head/sample-2021-racbasicsampleproject/schema.txt	2026-12-25 10:11:33.311252079 +0000
+@@ -4 +4 @@
+-  placement composition: 206 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racadvancedsampleproject/schema.txt measure-head/sample-2022-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2022-racadvancedsampleproject/schema.txt	2026-12-25 10:11:34.825246935 +0000
++++ measure-head/sample-2022-racadvancedsampleproject/schema.txt	2026-12-25 10:11:33.311252079 +0000
+@@ -4 +4 @@
+-  placement composition: 871 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 838 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racbasicsampleproject/schema.txt measure-head/sample-2022-racbasicsampleproject/schema.txt
+--- measure-base/sample-2022-racbasicsampleproject/schema.txt	2026-12-25 10:11:34.825246935 +0000
++++ measure-head/sample-2022-racbasicsampleproject/schema.txt	2026-12-25 10:11:33.311252079 +0000
+@@ -4 +4 @@
+-  placement composition: 206 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-racadvancedsampleproject/schema.txt measure-head/sample-2023-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2023-racadvancedsampleproject/schema.txt	2026-12-25 10:11:34.826246932 +0000
++++ measure-head/sample-2023-racadvancedsampleproject/schema.txt	2026-12-25 10:11:33.312252076 +0000
+@@ -4 +4 @@
+-  placement composition: 871 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 838 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-racbasicsampleproject/schema.txt measure-head/sample-2023-racbasicsampleproject/schema.txt
+--- measure-base/sample-2023-racbasicsampleproject/schema.txt	2026-12-25 10:11:34.826246932 +0000
++++ measure-head/sample-2023-racbasicsampleproject/schema.txt	2026-12-25 10:11:33.312252076 +0000
+@@ -4 +4 @@
+-  placement composition: 197 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 176 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-racadvancedsampleproject/schema.txt measure-head/sample-2024-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2024-racadvancedsampleproject/schema.txt	2026-12-25 10:11:34.702247353 +0000
++++ measure-head/sample-2024-racadvancedsampleproject/schema.txt	2026-12-25 10:11:33.434251661 +0000
+@@ -4 +4 @@
+-  placement composition: 1032 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 999 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-racbasicsampleproject/schema.txt measure-head/sample-2024-racbasicsampleproject/schema.txt
+--- measure-base/sample-2024-racbasicsampleproject/schema.txt	2026-12-25 10:11:34.702247353 +0000
++++ measure-head/sample-2024-racbasicsampleproject/schema.txt	2026-12-25 10:11:33.434251661 +0000
+@@ -4 +4 @@
+-  placement composition: 212 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 191 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-snowdon_towers_sample_architectural/schema.txt measure-head/sample-2024-snowdon_towers_sample_architectural/schema.txt
+--- measure-base/sample-2024-snowdon_towers_sample_architectural/schema.txt	2026-12-25 10:11:34.768247129 +0000
++++ measure-head/sample-2024-snowdon_towers_sample_architectural/schema.txt	2026-12-25 10:11:33.435251658 +0000
+@@ -4 +4 @@
+-  placement composition: 4559 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 4432 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racadvancedsampleproject/schema.txt measure-head/sample-2025-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2025-racadvancedsampleproject/schema.txt	2026-12-25 10:11:34.770247122 +0000
++++ measure-head/sample-2025-racadvancedsampleproject/schema.txt	2026-12-25 10:11:33.436251655 +0000
+@@ -4 +4 @@
+-  placement composition: 1032 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 999 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racbasicsampleproject/schema.txt measure-head/sample-2025-racbasicsampleproject/schema.txt
+--- measure-base/sample-2025-racbasicsampleproject/schema.txt	2026-12-25 10:11:34.770247122 +0000
++++ measure-head/sample-2025-racbasicsampleproject/schema.txt	2026-12-25 10:11:33.420251709 +0000
+@@ -4 +4 @@
+-  placement composition: 181 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 160 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racadvancedsampleproject/schema.txt measure-head/sample-2026-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2026-racadvancedsampleproject/schema.txt	2026-12-25 10:11:34.771247119 +0000
++++ measure-head/sample-2026-racadvancedsampleproject/schema.txt	2026-12-25 10:11:33.451251604 +0000
+@@ -4 +4 @@
+-  placement composition: 1032 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 999 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racbasicsampleproject/schema.txt measure-head/sample-2026-racbasicsampleproject/schema.txt
+--- measure-base/sample-2026-racbasicsampleproject/schema.txt	2026-12-25 10:11:34.720247292 +0000
++++ measure-head/sample-2026-racbasicsampleproject/schema.txt	2026-12-25 10:11:33.452251600 +0000
+@@ -4 +4 @@
+-  placement composition: 181 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 160 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racadvancedsampleproject/schema.txt measure-head/sample-2027-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2027-racadvancedsampleproject/schema.txt	2026-12-25 10:11:34.816246966 +0000
++++ measure-head/sample-2027-racadvancedsampleproject/schema.txt	2026-12-25 10:11:33.453251597 +0000
+@@ -4 +4 @@
+-  placement composition: 1032 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 999 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racbasicsampleproject/schema.txt measure-head/sample-2027-racbasicsampleproject/schema.txt
+--- measure-base/sample-2027-racbasicsampleproject/schema.txt	2026-12-25 10:11:34.816246966 +0000
++++ measure-head/sample-2027-racbasicsampleproject/schema.txt	2026-12-25 10:11:33.453251597 +0000
+@@ -4 +4 @@
+-  placement composition: 181 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 160 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched

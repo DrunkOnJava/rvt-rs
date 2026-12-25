@@ -1,0 +1,8 @@
+openings in Revit's export: 131; in rvt-rs's: 131; both: 131
+  IfcDoor within 0.001 ft: 66
+  IfcWindow within 0.001 ft: 65
+unfilled openings in Revit's export: 53; in rvt-rs's: 40; both: 39
+  IfcCovering within 0.001 ft: 4
+  IfcSlab within 0.001 ft: 11
+  IfcWall within 0.001 ft: 24
+exit 0

@@ -1,0 +1,5 @@
+model groups: Revit 9, rvt-rs 9; same GlobalId 9
+model groups the same by: name 9, ObjectType 9, elements 9, openings 9, groups 9
+model group elements: Revit 1775, only Revit's 0, of these in rvt-rs's file 0; only rvt-rs's 0, of these in Revit's file 0
+model group openings: Revit 97, rvt-rs 97
+exit 0

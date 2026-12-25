@@ -1,0 +1,166 @@
+saved_graphics_mesh bodies scored: 943; in Revit's export 943
+class                             n  vol 1% vol .01%  0.01 ft 0.001 ft ref on ours  median volume ratio
+IfcMember                       206     206      206      206      206         206  1.0000
+      140     140      140      140      140         140  Montante rectangular:Montante rectangular - 5x5 cm
+       66      66       66       66       66          66  Montante rectangular:Montante rectangular - 2x2 cm
+IfcFlowFitting                  202      21        0      154       10         173  1.1011
+       94       0        0       64        0          94  M_Codo - Genérico:Estándar 2
+       74      14        0       56        0          47  M_Codo de tubo - Aluminio:Estándar
+       22       0        0       22        0          22  M_Transición - Genérica:Estándar 2
+       12       7        0       12       10          10  M_Te - Genérica:Estándar 2
+IfcColumn                       114     114      114      114      114         114  1.0000
+       55      55       55       55       55          55  Hormigón-Rectangular-Pilar:EH 30x30
+       30      30       30       30       30          30  Hormigón-Rectangular-Pilar:EH 20x50
+       12      12       12       12       12          12  Hormigón-Rectangular-Pilar:EH 25x50
+        7       7        7        7        7           7  Hormigón-Rectangular-Pilar:EH 25x40
+        6       6        6        6        6           6  Hormigón-Rectangular-Pilar:EH 40x40
+        4       4        4        4        4           4  Hormigón-Rectangular-Pilar:EH 30x40
+IfcFlowSegment                  104     104        2      104      104         104  1.0012
+      102     102        0      102      102         102  Tubo con uniones:Tubo
+        2       2        2        2        2           2  Canalón:Canalón
+IfcWindow                        70      62       62       70       10          70  1.0000
+        4       4        4        4        0           4  OB 2H:T13 117 X 144
+        4       4        4        4        0           4  OB 2H:T14 115 X 146
+        4       4        4        4        0           4  OB 2H:T13 115 X 146
+        3       0        0        3        0           3  OB 3H:T13 150 X 176
+        3       3        3        3        3           3  OB 1H:T16 57 X 87
+        3       3        3        3        0           3  OB 2H:T16 115 X 146
+IfcDoor                          68      68       68       68        4          68  1.0000
+       64      64       64       64        0          64  LKS_PUE_Puerta 1 Hoja:72 x 210 cm
+        2       2        2        2        2           2  Puerta elevada articulada:385 x 278
+        1       1        1        1        1           1  Puerta 1 decorativa simple:117 x 212mm
+        1       1        1        1        1           1  Puerta 1 decorativa simple:90 x 285mm
+IfcPlate                         67      67       67       67       67          67  1.0000
+       67      67       67       67       67          67  Panel de sistema:Acristalado
+IfcBuildingElementProxy          43      35       35       43       43          43  1.0000
+       13      13       13       13       13          13  Rejilla de ventilacion:Rejilla de ventilacion
+        8       8        8        8        8           8  Tendedero lineal:Tipo 1
+        8       0        0        8        8           8  M_Calentador de agua - Sin depósito:2.3 L
+        7       7        7        7        7           7  LKS_EME_Contador gas:Contador gas
+        6       6        6        6        6           6  LKS_IE_Caja:Caja
+        1       1        1        1        1           1  Toldo:Toldo
+IfcWallStandardCase              25      18       14       15       14          15  1.0000
+        8       8        8        8        8           8  Muro básico:LKS_GEN-15 cm
+        6       3        0        1        0           1  Muro básico:LKS_T3 23cm
+        6       2        1        1        1           1  Muro básico:LKS_T4 23.8cm
+        2       2        2        2        2           2  Muro básico:LKS_T8 23cm
+        1       1        1        1        1           1  Muro básico:LKS_T4B 15.8cm
+        1       1        1        1        1           1  Muro básico:LKS_T1 29cm
+IfcSlab                          15      15       15       15       15          15  1.0000
+        4       4        4        4        4           4  Suelo:LKS_T10 33cm
+        4       4        4        4        4           4  Cubierta básica:LKS-Cubierta Generica 4
+        2       2        2        2        2           2  Suelo:LKS_GEN_300
+        2       2        2        2        2           2  Cubierta básica:LKS-Cubierta Generica 30
+        2       2        2        2        2           2  Suelo:LKS_T7 34.2cm
+        1       1        1        1        1           1  Suelo:LKS_T6 32.7cm
+IfcRailing                       14       0        0       14        0           0  1.0923
+        8       0        0        8        0           0  Barandilla:500
+        6       0        0        6        0           0  Barandilla:1100 mm
+IfcStairFlight                    6       6        6        6        6           6  1.0000
+        6       6        6        6        6           6  Tramo monolítico:LKS_GEN_Tramo in-situ
+IfcCurtainWall                    4       0        0        0        0           0  0.5348
+        4       0        0        0        0           0  Muro cortina:LKS-INCRUSTADO
+IfcWall                           2       2        2        2        2           2  1.0000
+        1       1        1        1        1           1  Muro básico:LKS_T8 23cm
+        1       1        1        1        1           1  Muro básico:LKS_T3 23cm
+IfcRoof                           2       2        2        2        2           2  1.0000
+        2       2        2        2        2           2  Cubierta básica:LKS_CUB_T5 20cm
+IfcBeam                           1       1        1        1        1           1  1.0000
+        1       1        1        1        1           1  Hormigón-Viga rectangular:22 x 62 mm
+  643672 IfcCurtainWall 'Muro cortina:LKS-INCRUSTADO': volume ratio 0.6637, Revit's vertices to rvt-rs's surface 0.4232 ft, rvt-rs's to Revit's 2.461 ft
+  1823391 IfcCurtainWall 'Muro cortina:LKS-INCRUSTADO': volume ratio 8.1777, Revit's vertices to rvt-rs's surface 0.4232 ft, rvt-rs's to Revit's 2.461 ft
+  647578 IfcCurtainWall 'Muro cortina:LKS-INCRUSTADO': volume ratio 0.4060, Revit's vertices to rvt-rs's surface 0.4232 ft, rvt-rs's to Revit's 1.673 ft
+  554958 IfcWallStandardCase 'Muro básico:LKS_T3 23cm': volume ratio 1.0065, Revit's vertices to rvt-rs's surface 0.002636 ft, rvt-rs's to Revit's 0.7546 ft
+  554746 IfcWallStandardCase 'Muro básico:LKS_T3 23cm': volume ratio 1.0066, Revit's vertices to rvt-rs's surface 0.002636 ft, rvt-rs's to Revit's 0.7546 ft
+  554851 IfcWallStandardCase 'Muro básico:LKS_T3 23cm': volume ratio 1.0439, Revit's vertices to rvt-rs's surface 1.206e-06 ft, rvt-rs's to Revit's 0.7546 ft
+  652557 IfcWallStandardCase 'Muro básico:LKS_T3 23cm': volume ratio 0.9388, Revit's vertices to rvt-rs's surface 0.7546 ft, rvt-rs's to Revit's 0.3445 ft
+  647383 IfcCurtainWall 'Muro cortina:LKS-INCRUSTADO': volume ratio 0.2532, Revit's vertices to rvt-rs's surface 0.4232 ft, rvt-rs's to Revit's 2.455e-06 ft
+  1144110 IfcWallStandardCase 'Muro básico:LKS_T4 23.8cm': volume ratio 0.9816, Revit's vertices to rvt-rs's surface 0.002728 ft, rvt-rs's to Revit's 0.3904 ft
+  1144262 IfcWallStandardCase 'Muro básico:LKS_T4 23.8cm': volume ratio 0.9801, Revit's vertices to rvt-rs's surface 0.002728 ft, rvt-rs's to Revit's 0.3904 ft
+  1143477 IfcWallStandardCase 'Muro básico:LKS_T4 23.8cm': volume ratio 0.9800, Revit's vertices to rvt-rs's surface 0.002728 ft, rvt-rs's to Revit's 0.2953 ft
+  1142592 IfcWallStandardCase 'Muro básico:LKS_T4 23.8cm': volume ratio 0.9789, Revit's vertices to rvt-rs's surface 0.002728 ft, rvt-rs's to Revit's 0.2953 ft
+  554855 IfcWallStandardCase 'Muro básico:LKS_T4 23.8cm': volume ratio 0.9915, Revit's vertices to rvt-rs's surface 0.002726 ft, rvt-rs's to Revit's 0.2953 ft
+  1143785 IfcWallStandardCase 'Muro básico:LKS_T3 23cm': volume ratio 0.9672, Revit's vertices to rvt-rs's surface 0.002634 ft, rvt-rs's to Revit's 0.2953 ft
+  736458 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1409, Revit's vertices to rvt-rs's surface 0.0007708 ft, rvt-rs's to Revit's 0.03063 ft
+  volume 731895 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.3170, farthest vertex 0.009896 ft
+    rvt-rs shells 1, signed volumes (cubic ft): 0.0004
+    Revit shells 1, signed volumes (cubic ft): 0.0003
+  volume 731372 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.3170, farthest vertex 0.009896 ft
+    rvt-rs shells 1, signed volumes (cubic ft): 0.0004
+    Revit shells 1, signed volumes (cubic ft): 0.0003
+  volume 741210 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.3176, farthest vertex 0.009922 ft
+    rvt-rs shells 1, signed volumes (cubic ft): 0.0004
+    Revit shells 1, signed volumes (cubic ft): 0.0003
+  volume 739819 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.3183, farthest vertex 0.009948 ft
+    rvt-rs shells 1, signed volumes (cubic ft): 0.0004
+    Revit shells 1, signed volumes (cubic ft): 0.0003
+  volume 643672 IfcCurtainWall 'Muro cortina:LKS-INCRUSTADO': volume ratio 0.6637, farthest vertex 2.461 ft
+    rvt-rs shells 1, signed volumes (cubic ft): 1.5415
+    Revit shells 1, signed volumes (cubic ft): 2.3227
+  volume 647578 IfcCurtainWall 'Muro cortina:LKS-INCRUSTADO': volume ratio 0.4060, farthest vertex 1.673 ft
+    rvt-rs shells 1, signed volumes (cubic ft): 1.5311
+    Revit shells 1, signed volumes (cubic ft): 3.7714
+  volume 647383 IfcCurtainWall 'Muro cortina:LKS-INCRUSTADO': volume ratio 0.2532, farthest vertex 0.4232 ft
+    rvt-rs shells 1, signed volumes (cubic ft): 0.7628
+    Revit shells 1, signed volumes (cubic ft): 3.0130
+  volume 1823391 IfcCurtainWall 'Muro cortina:LKS-INCRUSTADO': volume ratio 8.1777, farthest vertex 2.461 ft
+    rvt-rs shells 1, signed volumes (cubic ft): 0.9839
+    Revit shells 1, signed volumes (cubic ft): 0.1203
+  volume 608142 IfcWindow 'OB 3H:T16 150 X 175': volume ratio 12.0320, farthest vertex 0.009736 ft
+    rvt-rs shells 12, signed volumes (cubic ft): 3.2289 2.3361 -1.8868 0.3790 0.2533 0.2533 0.0284 0.0284
+    Revit shells 12, signed volumes (cubic ft): -6.1267 3.2289 2.3361 0.3790 0.2533 0.2533 0.0284 0.0284
+  volume 610022 IfcWindow 'OB 3H:T14 150 X 175': volume ratio 12.0320, farthest vertex 0.009736 ft
+    rvt-rs shells 12, signed volumes (cubic ft): 3.2289 2.3361 -1.8868 0.3790 0.2533 0.2533 0.0284 0.0284
+    Revit shells 12, signed volumes (cubic ft): -6.1267 3.2289 2.3361 0.3790 0.2533 0.2533 0.0284 0.0284
+  volume 610034 IfcWindow 'OB 3H:T13 150 X 176': volume ratio 12.5321, farthest vertex 0.009736 ft
+    rvt-rs shells 12, signed volumes (cubic ft): 3.2412 2.3361 -1.8868 0.3815 0.2551 0.2551 0.0284 0.0284
+    Revit shells 12, signed volumes (cubic ft): -6.1587 3.2412 2.3361 0.3815 0.2551 0.2551 0.0284 0.0284
+  volume 610023 IfcWindow 'OB 3H:T16 150 X 176': volume ratio 12.5321, farthest vertex 0.009736 ft
+    rvt-rs shells 12, signed volumes (cubic ft): 3.2412 2.3361 -1.8868 0.3815 0.2551 0.2551 0.0284 0.0284
+    Revit shells 12, signed volumes (cubic ft): -6.1587 3.2412 2.3361 0.3815 0.2551 0.2551 0.0284 0.0284
+  volume 610030 IfcWindow 'OB 3H:T14 150 X 176': volume ratio 12.5321, farthest vertex 0.009736 ft
+    rvt-rs shells 12, signed volumes (cubic ft): 3.2412 2.3361 -1.8868 0.3815 0.2551 0.2551 0.0284 0.0284
+    Revit shells 12, signed volumes (cubic ft): -6.1587 3.2412 2.3361 0.3815 0.2551 0.2551 0.0284 0.0284
+  volume 610031 IfcWindow 'OB 3H:T13 150 X 176': volume ratio 12.5321, farthest vertex 0.009736 ft
+    rvt-rs shells 12, signed volumes (cubic ft): 3.2412 2.3361 -1.8868 0.3815 0.2551 0.2551 0.0284 0.0284
+    Revit shells 12, signed volumes (cubic ft): -6.1587 3.2412 2.3361 0.3815 0.2551 0.2551 0.0284 0.0284
+  volume 608471 IfcWindow 'OB 3H:T13 150 X 176': volume ratio 12.5321, farthest vertex 0.009736 ft
+    rvt-rs shells 12, signed volumes (cubic ft): 3.2412 2.3361 -1.8868 0.3815 0.2551 0.2551 0.0284 0.0284
+    Revit shells 12, signed volumes (cubic ft): -6.1587 3.2412 2.3361 0.3815 0.2551 0.2551 0.0284 0.0284
+shell readings: 222 volume outliers read shell by shell: 40 explained by inscribed end faces, 8 explained by faces Revit's export holds twice, 174 another reason, 0 unread
+  reading 554851 IfcWallStandardCase 'Muro básico:LKS_T3 23cm': volume ratio 1.0439, other: no partner: rvt-rs 1, Revit 1
+  reading 567822 IfcRailing 'Barandilla:1100 mm': volume ratio 1.0227, explained: equal 38, explained 1 (volume ratio 1.2053..1.2053, end-face area ratio 1.2057..1.2057)
+  reading 570896 IfcRailing 'Barandilla:1100 mm': volume ratio 1.0229, explained: equal 44, explained 1 (volume ratio 1.2054..1.2054, end-face area ratio 1.2057..1.2057)
+  reading 570900 IfcRailing 'Barandilla:1100 mm': volume ratio 1.0220, explained: equal 72, explained 1 (volume ratio 1.2042..1.2042, end-face area ratio 1.2057..1.2057)
+  reading 572208 IfcRailing 'Barandilla:1100 mm': volume ratio 1.0227, explained: equal 38, explained 1 (volume ratio 1.2053..1.2053, end-face area ratio 1.2057..1.2057)
+  reading 572347 IfcRailing 'Barandilla:1100 mm': volume ratio 1.0227, explained: equal 38, explained 1 (volume ratio 1.2053..1.2053, end-face area ratio 1.2057..1.2057)
+  reading 608142 IfcWindow 'OB 3H:T16 150 X 175': volume ratio 12.0320, other: equal 9, other 3 (volume ratio 1.0308..16994711618710784.0000, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
+  reading 608471 IfcWindow 'OB 3H:T13 150 X 176': volume ratio 12.5321, other: equal 9, other 3 (volume ratio 1.0308..48120938986439.2188, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
+  reading 610022 IfcWindow 'OB 3H:T14 150 X 175': volume ratio 12.0320, other: equal 9, other 3 (volume ratio 1.0308..272642432385731.4062, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
+  reading 610023 IfcWindow 'OB 3H:T16 150 X 176': volume ratio 12.5321, other: equal 9, other 3 (volume ratio 1.0308..109879600983042.0156, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
+  reading 610030 IfcWindow 'OB 3H:T14 150 X 176': volume ratio 12.5321, other: equal 9, other 3 (volume ratio 1.0308..27754020063218.4805, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
+  reading 610031 IfcWindow 'OB 3H:T13 150 X 176': volume ratio 12.5321, other: equal 9, other 3 (volume ratio 1.0308..22960655193034.1641, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
+  reading 610034 IfcWindow 'OB 3H:T13 150 X 176': volume ratio 12.5321, other: equal 9, other 3 (volume ratio 1.0308..27754020063218.4805, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
+  reading 610035 IfcWindow 'OB 3H:T 150 X 176': volume ratio 0.8838, other: equal 7, other 3 (volume ratio 1.0308..5237273986161.7773, end-face area ratio 1.0033..1.0033: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
+  reading 643672 IfcCurtainWall 'Muro cortina:LKS-INCRUSTADO': volume ratio 0.6637, other: no partner: rvt-rs 1, Revit 1
+  reading 647383 IfcCurtainWall 'Muro cortina:LKS-INCRUSTADO': volume ratio 0.2532, other: no partner: rvt-rs 1, Revit 1
+  reading 647578 IfcCurtainWall 'Muro cortina:LKS-INCRUSTADO': volume ratio 0.4060, other: no partner: rvt-rs 1, Revit 1
+  reading 652557 IfcWallStandardCase 'Muro básico:LKS_T3 23cm': volume ratio 0.9388, other: other 1 (volume ratio 0.9388..0.9388: no round end face in rvt-rs's shell)
+  reading 726078 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1525, other: other 1 (volume ratio 1.1525..1.1525, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+  reading 726230 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1514, other: other 1 (volume ratio 1.1514..1.1514, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+  reading 726244 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1736, other: other 1 (volume ratio 1.1736..1.1736, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+  reading 726400 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1597, other: other 1 (volume ratio 1.1597..1.1597, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+  reading 726408 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1597, other: other 1 (volume ratio 1.1597..1.1597, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+  reading 726425 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+  reading 726440 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+  reading 726448 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+  reading 726762 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+  reading 726770 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+  reading 726784 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+  reading 726794 IfcFlowFitting 'M_Codo - Genérico:Estándar 2': volume ratio 1.1724, other: other 1 (volume ratio 1.1724..1.1724, end-face area ratio 1.0623..1.0623: the volume ratio is not the end faces' area ratio)
+  reading 1824534 IfcBuildingElementProxy 'M_Calentador de agua - Sin depósito:2.3 L': volume ratio 0.9118, doubled: doubled 1 (volume ratio 1.0000..1.0000, 90 triangles of Revit's repeat another)
+  reading 1825754 IfcBuildingElementProxy 'M_Calentador de agua - Sin depósito:2.3 L': volume ratio 0.9118, doubled: doubled 1 (volume ratio 1.0000..1.0000, 90 triangles of Revit's repeat another)
+  reading 1825785 IfcBuildingElementProxy 'M_Calentador de agua - Sin depósito:2.3 L': volume ratio 0.9118, doubled: doubled 1 (volume ratio 1.0000..1.0000, 90 triangles of Revit's repeat another)
+  reading 1825816 IfcBuildingElementProxy 'M_Calentador de agua - Sin depósito:2.3 L': volume ratio 0.9118, doubled: doubled 1 (volume ratio 1.0000..1.0000, 90 triangles of Revit's repeat another)
+  reading 1827384 IfcBuildingElementProxy 'M_Calentador de agua - Sin depósito:2.3 L': volume ratio 0.9122, doubled: doubled 1 (volume ratio 1.0000..1.0000, 92 triangles of Revit's repeat another)
+exit 0
