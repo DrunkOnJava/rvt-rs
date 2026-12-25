@@ -1,16 +1,16 @@
 # RE-622: what Revit calls its built-in families, in each of its languages
 
 **Date:** 2026-12-25
-**Issues:** #1829 (HWT-25's 102 names); follows RE-123 (the first names in Brazilian Portuguese), RE-457 (foundation slabs), RE-599 (model groups) and RE-600 (assemblies)
-**Artefacts:** Autodesk's `rst_basic` samples of 2022, 2025 and 2027; the BIM4LCA office terrain (Revit 2024, CC BY-SA 4.0); Vitoria, a house saved by a Spanish Revit 2019
-**Reference exports:** Vitoria's own IFC2X3 export (Revit 2019, in Spanish) and one of `rst_basic` 2025 by Revit 2025 in Spanish, both local only; the exports of the BIM4LCA models, of Snowdon Towers Structural and of `rac_basic`
+**Issues:** #2339, #1829 (HWT-25's 102 names); follows RE-123 (the first names in Brazilian Portuguese), RE-457 (foundation slabs), RE-599 (model groups) and RE-600 (assemblies)
+**Artefacts:** Autodesk's `rst_basic` samples of 2022, 2025, 2026 and 2027 and Snowdon Towers Architectural of 2024 (local only); the BIM4LCA office terrain (Revit 2024, CC BY-SA 4.0); Vitoria, a building saved by a Spanish Revit 2018 (local only); the rooms, furniture and links of `corpus/original-*`, saved by a Chinese Revit 2020
+**Reference exports:** Vitoria's own IFC2X3 export (Revit 2018, in Spanish) and one of `rst_basic` 2025 by Revit 2025 in Spanish, both local only; the exports beside the files in `corpus/`; those of the BIM4LCA models, and of Snowdon Towers Structural and `rac_basic` (both local only)
 **Status:** positive for all twelve languages besides English
 
 ## 1. The question
 
 Revit names an element after its family and type, `Basic Wall:Interior:12345`. A loaded family's name is in the file. A built-in family's isn't: Revit gives it in the language it runs in, and the file says which that was when it was last saved (RE-123). rvt-rs knew three such names in Brazilian Portuguese and 17 in Chinese, from projects people reported on, and wrote English ones for everything else.
 
-HWT-25 found the gap on a Spanish project (#1829): 88 wall foundations and 14 foundation slabs whose names aren't Revit's.
+HWT-25 found the gap on a Spanish project (#1829): 88 wall foundations and 14 foundation slabs whose names aren't Revit's. A held-out project had it too (#2339).
 
 ## 2. Asking Revit
 
@@ -18,13 +18,16 @@ Autodesk's Design Automation runs Revit in a language of choice (`/l ESP` on its
 
 | Revit | model | languages |
 |---|---|---|
-| 2025 (25.5.20) | `rst_basic` 2025, the BIM4LCA office terrain, Vitoria | 13 |
-| 2024 (24.3.60) | `rst_basic` 2022 | 13 |
-| 2027 (27.x) | `rst_basic` 2027 | 13 |
+| 2024 (24.3.60) | `rst_basic` 2022, Snowdon Towers Architectural 2024 | 13 |
+| 2025 (25.5.20) | `rst_basic` 2025, the BIM4LCA office terrain | 13 |
+| 2026 (26.5.0) | `rst_basic` 2026 | 13 |
+| 2027 (27.2.0) | `rst_basic` 2027 | 13 |
 
-YEARSRESULT
+The families that all four releases list, 36 of them, give 1,728 names in the twelve languages, and the 55 categories 2,640. Eleven changed from one release to another, such as `Cristalera inclinada`, sloped glazing in Spanish, to `Acristalamiento inclinado` from 2027. The table has both, each for its releases. Before 2024 a name is taken to be that of 2024.
 
-All 20 names that were known from people's projects, which Revit 2014 to 2025 saved, are among them, word for word.
+All 20 names that were known from people's own projects are among them, word for word.
+
+An export has these names in the language of the Revit that makes it. rvt-rs has only the file, and takes that of the Revit that last saved it.
 
 ## 3. More than families
 
@@ -50,9 +53,26 @@ These words are in the file's language too:
 
 Revit's exports give each storey its Level's type, `Level:8mm Head`, which rvt-rs reads for `Pset_BuildingStoreyCommon.Reference` (RE-275) and didn't write there. It does now, up to Revit 2025. Revit writes none from 2026 on, as for elements (#1472).
 
+The first exporter of Revit 2019 (19.0.0.405), whose exports are beside the walls and storeys in `corpus/`, writes none either. In February 2019 Autodesk's open-source exporter began to give every object without one its family and type (revit-ifc `bd8b9066`, `IFCInstanceExporter.SetObject`), and each later export here up to 26.2 has it, that of 18.4 included. So rvt-rs writes it on a 2019 file too, as it does a wall's.
+
 ## 6. Measured
 
-RESULTS
+The names of elements that are in both files, by ElementId, before and now:
+
+| | equal before | equal now | different now |
+|---|---:|---:|---:|
+| Vitoria (Spanish, Revit 2018) | 771 | 1,317 | 0 |
+| BIM4LCA house, concrete, as built | 1,428 | 1,431 | 3 |
+| `rac_basic` 2024 | 452 | 453 | 0 |
+| Snowdon Towers Structural 2024 | 1,293 | 1,297 | 149 |
+
+The 3 are later copies of a multistory element, to whose name Revit adds `:2`. The 149 are rebar sets that Revit's 26.5 exporter writes as one element each, where rvt-rs writes each bar.
+
+Vitoria's model groups, its element types and its seven storeys have Revit's names and types too, all but the type of its gutters, which rvt-rs names as it names other types.
+
+In the Spanish export of `rst_basic` 2025, a file saved in English, 384 elements that rvt-rs writes have a built-in family. Put through the table, all 384 names are the export's.
+
+`tests/names_in_the_files_language.rs` holds the walls and the storey of a Chinese project to Revit's names.
 
 ## 7. Left as they were
 
