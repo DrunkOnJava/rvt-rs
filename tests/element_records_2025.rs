@@ -48,7 +48,8 @@ fn tags(step: &str, ifc_types: &[&str]) -> BTreeSet<u64> {
         let args = args.trim_end().trim_end_matches(';');
         let args = args.strip_suffix(')').unwrap_or(args);
         // Tag is the 8th attribute; the preceding seven never contain a
-        // quoted comma on these files, so a quote-aware split suffices.
+        // quoted comma on these files, so a quote-aware split suffices. It's
+        // quoted, unlike the 8th number of a mesh's corners.
         let mut fields = Vec::new();
         let mut current = String::new();
         let mut quoted = false;
@@ -63,10 +64,11 @@ fn tags(step: &str, ifc_types: &[&str]) -> BTreeSet<u64> {
             }
         }
         fields.push(current);
-        if let Some(tag) = fields.get(7) {
-            if let Ok(id) = tag.trim_matches('\'').parse() {
-                out.insert(id);
-            }
+        let tag = fields
+            .get(7)
+            .and_then(|tag| tag.strip_prefix('\'')?.strip_suffix('\''));
+        if let Some(Ok(id)) = tag.map(str::parse) {
+            out.insert(id);
         }
     }
     out
