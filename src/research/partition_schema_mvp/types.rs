@@ -660,7 +660,7 @@ pub(super) fn name_ground_surfaces(
     revit_version: u32,
     products: &mut Vec<DecodedElement>,
 ) {
-    use crate::native_ground::{GroundSurface, ground_surfaces};
+    use crate::native_ground::{GroundKind, ground_surfaces};
     let is_ground = |element: &DecodedElement| element.class == "TopographySurface";
     let candidates: BTreeSet<u64> = products
         .iter()
@@ -672,9 +672,15 @@ pub(super) fn name_ground_surfaces(
     }
     let surfaces = ground_surfaces(rf, &candidates).unwrap_or_default();
     let names = Names::of(rf);
+    let of_category = crate::partition_materials::native_category_material(
+        rf,
+        crate::partition_element_records::OST_TOPOGRAPHY,
+    )
+    .unwrap_or(None);
+    let materials = crate::partition_materials::material_records(rf);
     let site = surfaces
         .iter()
-        .find(|(_, surface)| **surface == GroundSurface::Ground)
+        .find(|(_, surface)| surface.kind == GroundKind::Ground)
         .map(|(id, _)| *id);
     let mut unread = Vec::new();
     products.retain_mut(|element| {
@@ -686,14 +692,21 @@ pub(super) fn name_ground_surfaces(
             unread.push(left_out_element(element));
             return false;
         };
-        let what = match surface {
-            GroundSurface::SubRegion => names.name("Subregion"),
-            GroundSurface::Ground | GroundSurface::UnderPad => names.name("Surface"),
+        let what = match surface.kind {
+            GroundKind::SubRegion => names.name("Subregion"),
+            GroundKind::Ground | GroundKind::UnderPad => names.name("Surface"),
         };
         element.fields.push((
             ELEMENT_NAME_FIELD.into(),
             InstanceField::String(format!("{what}:{id}")),
         ));
+        let material = match surface.material {
+            Some(own) => u32::try_from(own).ok(),
+            None => of_category,
+        };
+        if let Some(material) = material.and_then(|id| materials.get(&id)) {
+            super::materials::set_type_materials(element, vec![material.name.clone()]);
+        }
         let names_site = Some(id) == site;
         if names_site || (site.is_some() && revit_version < ONE_GROUND_IN_SITE_SINCE) {
             element

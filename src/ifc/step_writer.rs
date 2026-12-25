@@ -4256,7 +4256,8 @@ impl StepWriter<'_> {
                     };
                 if !profile_set_applied && !layer_set_applied {
                     if let Some(m_idx) = material_index {
-                        if *m_idx < material_ids.len() {
+                        let only_colours = super::site_ground::is_surface(property_set.as_ref());
+                        if *m_idx < material_ids.len() && !only_colours {
                             element_material_pairs.push((el_id, *m_idx));
                         }
                     } else if let Some(&set) = constituent_set_of

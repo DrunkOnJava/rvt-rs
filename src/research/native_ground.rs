@@ -8,12 +8,17 @@
 use crate::RevitFile;
 use crate::graph_value::Fv;
 use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
-use crate::native_json::element_id;
+use crate::native_json::{identifier_i64, identifier_u64};
+use crate::native_parameters::ObjectGraph;
 use std::collections::{BTreeMap, BTreeSet};
+
+/// The built-in parameter that holds a surface's material, a `MaterialElem`'s ElementId, or -1
+/// where it takes its category's (`MATERIAL_ID_PARAM`).
+const MATERIAL_PARAMETER: i64 = -1_002_107;
 
 /// What a surface of the ground is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GroundSurface {
+pub enum GroundKind {
     /// The ground itself.
     Ground,
     /// A sub-region of the ground (`m_isSiteArea`).
@@ -23,9 +28,33 @@ pub enum GroundSurface {
     UnderPad,
 }
 
+/// A surface of the ground, as its record says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct GroundSurface {
+    pub kind: GroundKind,
+    /// Its own material. Without one it takes its category's.
+    pub material: Option<u64>,
+}
+
 /// What's read of a record. `m_id` is what it's checked by.
-fn fields(_: &str) -> Option<&'static [&'static str]> {
-    Some(&["m_id", "m_isSiteArea", "m_constrainingSurfaceId"])
+fn fields(class: &str) -> Option<&'static [&'static str]> {
+    match class {
+        "ParamValueSetElementId" => None,
+        _ => Some(&["m_id", "m_isSiteArea", "m_constrainingSurfaceId"]),
+    }
+}
+
+/// The material that `graph`, a surface's own, holds in its parameters.
+fn own_material(graph: &ObjectGraph) -> Option<u64> {
+    graph
+        .objects
+        .iter()
+        .filter(|object| object.class_name == "ParamValueSetElementId")
+        .filter_map(|object| object.fields.get("m_paramSet")?.as_array())
+        .flatten()
+        .find(|entry| entry.get("m_paramId").and_then(identifier_i64) == Some(MATERIAL_PARAMETER))
+        .and_then(|entry| identifier_u64(entry.get("m_value")?))
 }
 
 /// What each of `candidates` is that is a surface of the ground, by ElementId. One whose record
@@ -45,22 +74,27 @@ pub fn ground_surfaces(
         ..Options::default()
     };
     extract_graphs(rf, &options, |record| {
-        let objects = record.graph.iter().flat_map(|graph| &graph.objects);
-        let root = objects
+        let Some(graph) = record.graph.as_ref() else {
+            return Ok(());
+        };
+        let root = graph
+            .objects
+            .iter()
             .filter(|object| object.class_name == "SiteSurface")
             .find_map(|object| {
                 let sub_region = object.fields.get("m_isSiteArea").and_then(Fv::as_bool)?;
                 Some((sub_region, object.fields.get("m_constrainingSurfaceId")?))
             });
         if let Some((sub_region, set_in)) = root {
-            let surface = if sub_region {
-                GroundSurface::SubRegion
-            } else if element_id(set_in).is_some() {
-                GroundSurface::UnderPad
+            let kind = if sub_region {
+                GroundKind::SubRegion
+            } else if identifier_u64(set_in).is_some() {
+                GroundKind::UnderPad
             } else {
-                GroundSurface::Ground
+                GroundKind::Ground
             };
-            surfaces.insert(record.identity.element_id, surface);
+            let material = own_material(graph);
+            surfaces.insert(record.identity.element_id, GroundSurface { kind, material });
         }
         Ok(())
     })?;

@@ -4,8 +4,9 @@
 Revit writes the ground of a project from before toposolids as the body of its `IfcSite` and names the site
 after it. From Revit 2026 on it writes any further surface as an `IfcGeographicElement`. This reads both
 exports and says of the site and of each such element that has a Tag: whether the name, the predefined type,
-the storey, the GlobalId and the type object's name, Tag and GlobalId are Revit's, and how far the points of
-one body are from the nearest of the other, in millimetres. The bodies are compared in the project's internal
+the storey, the GlobalId and the type object's name, Tag and GlobalId are Revit's, and how far the corners of
+each body are from the other's surface, in millimetres, with the area of both. Revit joins facets that lie in
+one plane, so the corners themselves needn't be the same. The bodies are compared in the project's internal
 frame. Counts and distances only.
 
     python3 tools/re/ground_vs_ifc.py <rvt-rs's export>.ifc <Revit's export>.ifc
@@ -23,12 +24,13 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ifc_common import site_frame  # noqa: E402
+from surface_distance import distances  # noqa: E402
 
 FEET_TO_MM = 304.8
 
 
-def corners(product, settings, frame):
-    """The points of a product's body, internal feet, or None."""
+def body(product, settings, frame):
+    """The triangles of a product's body, internal feet, or None."""
     if not product.Representation:
         return None
     try:
@@ -36,17 +38,20 @@ def corners(product, settings, frame):
     except RuntimeError:
         return None
     points = np.array(shape.geometry.verts).reshape(-1, 3)
-    return frame(points) if len(points) else None
+    faces = np.array(shape.geometry.faces).reshape(-1, 3)
+    return frame(points)[faces] if len(faces) else None
 
 
-def farthest(points, others):
-    """How far the point of `points` that is farthest from any of `others` is from it, in millimetres."""
-    worst = 0.0
-    for start in range(0, len(points), 512):
-        part = points[start : start + 512]
-        nearest = np.sqrt(((part[:, None, :] - others[None, :, :]) ** 2).sum(-1)).min(1)
-        worst = max(worst, float(nearest.max()))
-    return worst * FEET_TO_MM
+def farthest(one, other):
+    """How far the corner of `one` that is farthest from the surface of `other` is from it, millimetres."""
+    corners = np.unique(one.reshape(-1, 3).round(9), axis=0)
+    return float(distances(corners, other).max()) * FEET_TO_MM
+
+
+def area(triangles):
+    """The area of a surface, square feet."""
+    across = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    return float(np.linalg.norm(across, axis=1).sum()) / 2
 
 
 def storey_of(element):
@@ -97,11 +102,11 @@ def read(path):
     found = {}
     site = the_site(model)
     if site:
-        found["the site"] = (facts(site), corners(site, settings, frame))
+        found["the site"] = (facts(site), body(site, settings, frame))
     # IFC2X3 has no such class: Revit puts the whole ground in the site there.
     for element in [] if model.schema == "IFC2X3" else model.by_type("IfcGeographicElement"):
         if element.Tag and (element.Name or "").endswith(":" + element.Tag) and element.Name.count(":") == 1:
-            found[element.Tag] = (facts(element), corners(element, settings, frame))
+            found[element.Tag] = (facts(element), body(element, settings, frame))
     return found, bool(model.by_type("IfcPropertySet"))
 
 
@@ -112,23 +117,23 @@ def main():
         print("ground: Revit's export has none")
         return
     print(f"ground: surfaces that are elements: Revit {len(revit) - 1}, rvt-rs {len(ours) - 1}, both {len(revit.keys() & ours.keys()) - 1}")
-    for key, (theirs, points) in sorted(revit.items(), key=lambda item: (item[0] != "the site", item[0])):
+    for key, (theirs, surface) in sorted(revit.items(), key=lambda item: (item[0] != "the site", item[0])):
         if key not in ours:
             print(f"  {key}: not in rvt-rs's export")
             continue
-        mine, our_points = ours[key]
+        mine, our_surface = ours[key]
         if not has_sets:  # an export without property sets says nothing of `Reference`
             theirs = {what: value for what, value in theirs.items() if what != "Reference"}
         differ = [f"{what} {mine[what]!r}, Revit's {theirs[what]!r}" for what in theirs if mine.get(what) != theirs[what]]
         said = "all as in Revit's" if not differ else "; ".join(differ)
-        if points is None or our_points is None:
-            body = "no body in either" if points is our_points else ("only Revit's has a body" if our_points is None else "only rvt-rs's has a body")
+        if surface is None or our_surface is None:
+            shape = "no body in either" if surface is our_surface else ("only Revit's has a body" if our_surface is None else "only rvt-rs's has a body")
         else:
-            body = (
-                f"points {len(our_points)}, Revit's {len(points)}; Revit's are within {farthest(points, our_points):.3f} mm of ours, "
-                f"ours within {farthest(our_points, points):.3f} mm of Revit's"
+            shape = (
+                f"Revit's corners are within {farthest(surface, our_surface):.3f} mm of our surface, ours within "
+                f"{farthest(our_surface, surface):.3f} mm of Revit's; area {area(our_surface):.3f} ft2, Revit's {area(surface):.3f}"
             )
-        print(f"  {key}: {len(theirs) - len(differ)} of {len(theirs)} facts equal ({said}); {body}")
+        print(f"  {key}: {len(theirs) - len(differ)} of {len(theirs)} facts equal ({said}); {shape}")
 
 
 if __name__ == "__main__":

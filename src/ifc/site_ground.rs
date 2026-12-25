@@ -5,7 +5,7 @@
 //! same, so that the viewer and the GLB draw them. The STEP writer makes them the site's.
 
 use super::IfcModel;
-use super::entities::{IfcEntity, SolidShape};
+use super::entities::{IfcEntity, PropertySet, PropertyValue, SolidShape};
 
 fn ground(model: &IfcModel) -> Option<(&[usize], Option<usize>)> {
     model.entities.iter().find_map(|entity| match entity {
@@ -28,6 +28,17 @@ pub(super) fn site_name(model: &IfcModel) -> Option<&str> {
         IfcEntity::BuildingElement { name, .. } => Some(name),
         _ => None,
     }
+}
+
+/// Whether an element is a surface of a ground from before toposolids, by the property set of its
+/// record. Its material colours it, and Revit's export associates none with it.
+pub(super) fn is_surface(record: Option<&PropertySet>) -> bool {
+    record.is_some_and(|set| {
+        set.properties.iter().any(|property| {
+            property.name == "RevitClass"
+                && matches!(&property.value, PropertyValue::Text(class) if class == "SiteSurface")
+        })
+    })
 }
 
 /// What a surface of the ground is, which its name says before its id: the `Reference` of the

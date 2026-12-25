@@ -152,9 +152,10 @@ pub fn normals_follow_winding(
                     >= limit
         })
 }
-/// Whether none of `normals`, one for each of `points` (`m_normalsFlag` 0), points against the
-/// winding of a facet that has the point (RE-643). They are for shading, so they lean from facet
-/// to facet, and one that isn't a number makes this false.
+/// Whether no facet is turned over, by `normals`, one for each of `points` (`m_normalsFlag` 0):
+/// one is where the normal of each of its corners points against its winding (RE-643). A normal
+/// is the mean of the facets around its point, so where two steep sides meet it can lean more
+/// than a right angle from one of them.
 fn point_normals_follow_winding(
     points: &[[f64; 3]],
     facets: &[[u32; 3]],
@@ -167,7 +168,7 @@ fn point_normals_follow_winding(
             let winding = cross(sub(b, a), sub(c, a));
             facet
                 .iter()
-                .all(|at| dot(winding, normals[*at as usize]) >= 0.0)
+                .any(|at| dot(winding, normals[*at as usize]) >= 0.0)
         })
 }
 fn close(a: [f64; 2], b: [f64; 2]) -> bool {
@@ -4584,8 +4585,8 @@ pub(crate) fn graphics_impl<'a>(
                 // adds an array of its own, `m_edgeVisFlagsArr`, which isn't read (RE-342). A
                 // mesh that binds one normal to each facet (2) is read only where every one of
                 // them follows the winding (RE-629), and one with a normal for each point (0),
-                // which is how a ground from before toposolids is saved, only where none points
-                // against it (RE-643). FacetedTopology9 is met, and read, only in the graphics
+                // which is how a ground from before toposolids is saved, only where they turn no
+                // facet over (RE-643). FacetedTopology9 is met, and read, only in the graphics
                 // of a file of Revit 2015 to 2022.
                 let topology_class = topology.class_name.as_str();
                 ensure!(
