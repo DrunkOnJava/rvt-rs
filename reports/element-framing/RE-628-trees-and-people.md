@@ -39,7 +39,11 @@ Revit 2018's export has only ten of the 21, and wrote them 304.8 times too small
 
 ## 4. Measured
 
-MEASURETEXT
+[Measure run 51761672468](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51761672468) at `bc2e181f6` against `8bba02aea`, with every model and sample:
+
+- 36 of 127 exports change, all of them files with such elements: the 13 saves of `rac_advanced` (33 elements each, six of the saves twice in the run), the 13 of `rac_basic` (21 each), Snowdon Towers Architectural (127), BIM4LCA's two terrain files (one tree each) and one held-out building. In each, that many boxes become meshes.
+- The held-out building is BIM Whale's advanced project, of which only counts leave the runner. 121 of its 358 proxies have Revit's size, volume and area there, where 35 did. The rest of its proxies are as they were.
+- No count of any scorer gets worse.
 
 ## Reproduce
 
