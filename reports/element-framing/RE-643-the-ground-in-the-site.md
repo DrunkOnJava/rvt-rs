@@ -58,9 +58,9 @@ The distance is measured both ways. Revit joins facets that lie in one plane int
 
 **What is said of them.** For the site that's its name, `LongName`, GlobalId and `Reference`, and for an element its class, predefined type, name, GlobalId, `Reference`, storey and type object. All of it is Revit's on the nine pairs. (Core Interior's export has no property sets, and so no `Reference`.)
 
-**Colour.** A surface takes the material of its own `MATERIAL_ID_PARAM`, and where it has none, the one of its category's style. That gives the three of `rac_basic` `Grass`, and on `rac_advanced` the sub-region `Site - Tarmacadam` and the others `Site - Grass`, as in Revit's exports. Revit 2027's leaves the ground under the pad without a colour, and Revit 2025's and 2026's don't. rvt-rs gives it one on all three. No material is associated with a surface, in Revit's exports or here.
+**Colour.** A surface takes the material of its own `MATERIAL_ID_PARAM`, and where it has none, the one of its category's style. That gives the three of `rac_basic` `Grass`, and on `rac_advanced` the sub-region `Site - Tarmacadam` and the others `Site - Grass`, as in Revit's exports (all of them local only). Revit 2027's leaves the ground under the pad without a colour, and Revit 2025's and 2026's don't. rvt-rs gives it one on all three. No material is associated with a surface, in Revit's exports or here.
 
-**Two older exports** show that this is no rule of 2024 alone, and what has changed since. Revit 2017's of `rac_basic` has the same three surfaces in the body of a site of the same name. Its coordinates are 304.8 times too small, so the whole ground is 0.5 ft², and its site has the GlobalId of the surface itself. In the exports by Revit 2024 and later it's the one of the project's site, which rvt-rs writes on every file. Revit 2021's of `rac_advanced` is in IFC2X3, where the ground and the one under the pad are an `IfcBuildingElementProxy` each. They have the facets and the areas that rvt-rs reads from the 2021 save: 12,313 facets with 470,959 ft², and 50 with 19,542 ft².
+**Two older exports** show that this is no rule of 2024 alone, and what has changed since. Revit 2017's of `rac_basic` has the same three surfaces in the body of a site of the same name. Its coordinates are 304.8 times too small, so the whole ground is 0.5 ft², and its site has the GlobalId of the surface itself. In the exports by Revit 2024 and later it's the one of the project's site, which rvt-rs writes on every file. Revit 2021's of `rac_advanced` is in IFC2X3 and was made from a save of 2020 or before. In it the ground, the sub-region and the ground under the pad are an `IfcBuildingElementProxy` each. They have the facets and the areas that rvt-rs reads from the 2021 save: 12,313 facets with 470,959 ft², 249 with 39,575 ft² and 50 with 19,542 ft². In the model's own coordinates no corner of either is further than 0.001 mm from the other's surface.
 
 ## 5. Where else it shows
 
@@ -71,6 +71,6 @@ The distance is measured both ways. Revit joins facets that lie in one plane int
 ## 6. Reproduce
 
 ```bash
-gh workflow run measure.yml --repo DrunkOnJava/rvt-rs --ref main -f ref=SHA643 -f base=main -f models="own-grounds-* core-interior" -f scorers=ground_vs_ifc
+gh workflow run measure.yml --repo DrunkOnJava/rvt-rs --ref main -f ref=2e787cd78b30fea037e2dccd029a87445a022e2a -f base=main -f models="own-grounds-* core-interior" -f scorers=ground_vs_ifc
 python3 tools/re/ground_vs_ifc.py <rvt-rs's export>.ifc <Revit's export>.ifc
 ```
