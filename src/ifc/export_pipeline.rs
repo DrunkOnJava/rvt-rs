@@ -512,6 +512,13 @@ pub enum ExportNote {
     /// that offset, which this export does not, so the building lands that far
     /// from where that export places it (#2218). The note carries no value.
     SiteOffsetNotWritten,
+    /// Without the saved graphics, what a device is nested in could not be read either: every
+    /// device is written.
+    #[non_exhaustive]
+    NestedDevicesSkipped {
+        /// The reason.
+        error: String,
+    },
 }
 
 impl ExportNote {
@@ -543,6 +550,7 @@ impl ExportNote {
             | Self::FamilyExtrusionsSkipped { error }
             | Self::RevitPropertySetsSkipped { error }
             | Self::NestedPartsSkipped { error }
+            | Self::NestedDevicesSkipped { error }
             | Self::RevitSetPlacementSkipped { error }
             | Self::MultistoryStairsSkipped { error }
             | Self::EmbedHostBodiesSkipped { error } => Some(error),
@@ -601,6 +609,10 @@ impl fmt::Display for ExportNote {
             Self::NestedPartsSkipped { error } => {
                 write!(f, "nested family instances not related: {error}")
             }
+            Self::NestedDevicesSkipped { error } => write!(
+                f,
+                "devices nested in another not told apart, all are written: {error}"
+            ),
             Self::RevitSetPlacement {
                 elements,
                 properties,
@@ -967,8 +979,11 @@ fn run_export_steps(
     if !graphics_read && options.kind != ExportKind::Placeholder {
         let nested = match super::left_out::nested_devices(rf, &model) {
             Ok(nested) => nested,
-            Err(_) => {
+            Err(error) => {
                 control.check()?;
+                notes.push(ExportNote::NestedDevicesSkipped {
+                    error: format!("{error:#}"),
+                });
                 BTreeSet::new()
             }
         };
