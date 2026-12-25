@@ -13,8 +13,8 @@
 #[cfg(feature = "unstable-research")]
 use super::saved_meshes::SavedMeshFidelity;
 use super::saved_meshes::{
-    SavedMeshLimits, SavedMeshScope, attach_for_export, default_scope, note_not_offered,
-    withhold_railing_boxes, withhold_toposolid_boxes,
+    AttachSwitches, SavedMeshLimits, SavedMeshScope, attach_for_export, default_scope,
+    note_not_offered, withhold_railing_boxes, withhold_toposolid_boxes,
 };
 use super::{
     DiagnosticRvtDocExporter, ExportDiagnostics, ExportQualityMode, IfcModel, PlaceholderExporter,
@@ -24,7 +24,7 @@ use crate::control::WalkerControl;
 use crate::reader::UnreadStream;
 use crate::walker::WalkerLimits;
 use crate::{Result, RevitFile};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 /// Which exporter builds the model.
@@ -866,6 +866,11 @@ fn run_export_steps(
     } else {
         Ok(None)
     };
+    let railings = match &multistory {
+        Ok(Some(read)) => read.railings(&model),
+        _ => BTreeMap::new(),
+    };
+    let mut railing_copies = super::multistory_stairs::RailingCopies::new();
 
     // RE-565: a wall's layers don't go on past a floor that covers its whole end. Before the
     // saved graphics, whose pass writes a wall's quantities by the height it's drawn with.
@@ -898,11 +903,15 @@ fn run_export_steps(
             &mut model,
             scope,
             options.saved_mesh_limits,
-            rendered_content,
-            options.site_lines,
+            AttachSwitches {
+                rendered_content,
+                site_lines: options.site_lines,
+                railings: &railings,
+            },
             control,
         ) {
             Ok(report) => {
+                railing_copies.extend(report.railing_copies);
                 draw_nothing.extend(&report.draw_nothing);
                 recount_exported(&mut diagnostics, &model);
                 if report.candidates > 0 {
@@ -1152,7 +1161,7 @@ fn run_export_steps(
     // quantities are left out, which reaches the copies too.
     match multistory {
         Ok(Some(read)) => {
-            let report = super::multistory_stairs::attach(&mut model, &read);
+            let report = super::multistory_stairs::attach(&mut model, &read, &railing_copies);
             if report.copies > 0 {
                 recount_exported(&mut diagnostics, &model);
             }

@@ -12,15 +12,20 @@
 //!   stringers keep theirs;
 //! - its flights' `PredefinedType` is `NOTDEFINED`;
 //! - each `GlobalId` is a hash of the original's and the copy's number ([`copy_global_id`]).
+//!
+//! A railing needn't stand on every storey of its stair, and its own drawing has it once for each
+//! one it stands on, all in one element ([`one_storey`]).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use anyhow::Result;
 
 use super::IfcModel;
 use super::entities::{IfcEntity, Property, PropertySet, PropertyValue};
 use crate::RevitFile;
+use crate::native_graphics_traversal::Placed;
 use crate::native_multistory_stairs::RepeatedStair;
+use crate::native_saved_mesh::GraphicsMeshes;
 
 /// Property of a copy's record set: the ElementId of the stair it repeats.
 pub(crate) const MULTISTORY_COPY_PROPERTY: &str = "MultistoryCopyOf";
@@ -37,6 +42,10 @@ pub(crate) fn copy_without_type_object(ifc_type: &str, set: Option<&PropertySet>
                 .any(|property| property.name == MULTISTORY_COPY_PROPERTY)
         })
 }
+
+/// By ElementId of a railing, which of its stair's copies have it, counted from 0, or None where
+/// its drawing doesn't say.
+pub(crate) type RailingCopies = BTreeMap<u64, Option<BTreeSet<usize>>>;
 
 /// How far two elevations may differ for a Level to be a storey's, feet.
 const ELEVATION_TOLERANCE_FEET: f64 = 1e-6;
@@ -72,6 +81,8 @@ pub(crate) mod reason {
     pub(crate) const NOT_MOVABLE: &str = "stair_part_not_movable";
     /// The copies before it have added [`super::MOST_ENTITIES`].
     pub(crate) const BEYOND_LIMIT: &str = "copies_beyond_limit";
+    /// A railing that isn't drawn once for each storey: its one body has them all.
+    pub(crate) const RAILING_DRAWN_WHOLE: &str = "railing_drawn_whole";
 }
 
 /// The parts of each aggregate of a model, by the index of its whole.
@@ -111,8 +122,8 @@ fn stairs_carried_by_parts(model: &IfcModel) -> (PartsOf, StairIndexes) {
 }
 
 /// The element that each one of a copied stair repeats, by index: the stair's and its parts',
-/// which both stairs have in one order (RE-589). A copy names no material, as in Revit's export,
-/// so what it's drawn in is its original's.
+/// which both stairs have in one order (RE-589), a railing that isn't on every storey left out.
+/// A copy names no material, as in Revit's export, so what it's drawn in is its original's.
 pub(super) fn originals(model: &IfcModel) -> BTreeMap<usize, usize> {
     let repeats = |index: usize| {
         let IfcEntity::BuildingElement {
@@ -140,11 +151,17 @@ pub(super) fn originals(model: &IfcModel) -> BTreeMap<usize, usize> {
         let Some(repeated) = parts_of.get(&original) else {
             continue;
         };
-        if original == copy || repeated.len() != parts.len() {
+        if original == copy {
             continue;
         }
+        let railing = |index| railing_id(model, index);
+        let mut left = repeated.iter().copied();
+        let pairs: Option<Vec<(usize, usize)>> = parts
+            .iter()
+            .map(|&part| Some((part, left.find(|&one| railing(one) == railing(part))?)))
+            .collect();
         found.insert(copy, original);
-        found.extend(parts.iter().copied().zip(repeated.iter().copied()));
+        found.extend(pairs.into_iter().flatten());
     }
     found
 }
@@ -193,24 +210,143 @@ pub(crate) fn read(rf: &mut RevitFile, model: &IfcModel) -> Result<Option<Multis
     Ok(Some(MultistoryRead { stairs, levels }))
 }
 
+impl MultistoryRead {
+    /// The railings of the stairs that repeat, by ElementId, and how much higher each copy of
+    /// the stair stands, feet.
+    pub(crate) fn railings(&self, model: &IfcModel) -> BTreeMap<u64, Vec<f64>> {
+        let (parts_of, stairs) = stairs_carried_by_parts(model);
+        let mut railings = BTreeMap::new();
+        for repeated in &self.stairs {
+            let at = |id| self.levels.get(id).map_or(f64::NAN, |level| level.0);
+            let base = at(&repeated.base_level);
+            let shifts: Vec<f64> = repeated.copies_on.iter().map(|id| at(id) - base).collect();
+            let parts = stairs
+                .get(&repeated.stair)
+                .and_then(|whole| parts_of.get(whole));
+            for &part in parts.into_iter().flatten() {
+                if let Some(id) = railing_id(model, part) {
+                    railings.insert(id, shifts.clone());
+                }
+            }
+        }
+        railings
+    }
+}
+
+/// The ElementId of the railing at `index`, None for another element.
+fn railing_id(model: &IfcModel, index: usize) -> Option<u64> {
+    match model.entities.get(index)? {
+        IfcEntity::BuildingElement {
+            ifc_type,
+            type_guid: Some(tag),
+            ..
+        } if ifc_type == "IFCRAILING" => tag.parse().ok(),
+        _ => None,
+    }
+}
+
+/// Leave in a railing's `meshes` what is drawn for its own storey, and give those of `shifts`
+/// at which it is drawn too. None, and nothing left out, where it isn't drawn alike on each.
+///
+/// Revit draws the railing of a stair that repeats once for each storey it stands on, each time
+/// as an instance of the same symbols, moved up or down. Its exporter takes one of them (revit-ifc
+/// `GeometryUtil.GetOneLevelGeometryElement`, CLEANROOM.md source 5).
+pub(super) fn one_storey(meshes: &mut GraphicsMeshes, shifts: &[f64]) -> Option<BTreeSet<usize>> {
+    const SAME_FT: f64 = 1e-3;
+    let mut placed: Vec<Placed> = Vec::with_capacity(meshes.placed.len());
+    for (one, _) in &meshes.placed {
+        placed.push((*one).filter(|one| one.symbol.is_some())?);
+    }
+    let cell = |one: &Placed, up: f64| {
+        [one.origin[0], one.origin[1], one.origin[2] + up].map(|x| (x / SAME_FT).round() as i64)
+    };
+    let held: HashSet<(Option<u64>, [i64; 3])> = placed
+        .iter()
+        .map(|one| (one.symbol, cell(one, 0.0)))
+        .collect();
+    let there = |one: &Placed, up: f64| {
+        let at = cell(one, up);
+        // Two places a hair apart can round to two cells side by side.
+        up.is_finite()
+            && (0..27).any(|n: i64| {
+                let by = [n % 3 - 1, n / 3 % 3 - 1, n / 9 - 1];
+                held.contains(&(
+                    one.symbol,
+                    std::array::from_fn(|k| at[k].saturating_add(by[k])),
+                ))
+            })
+    };
+    let own = placed.iter().find(|one| one.origin[2].abs() <= SAME_FT)?;
+    let copies: BTreeSet<usize> = (0..shifts.len())
+        .filter(|&copy| there(own, shifts[copy]))
+        .collect();
+    let kept: Vec<bool> = placed
+        .iter()
+        .map(|one| copies.iter().all(|&copy| there(one, shifts[copy])))
+        .collect();
+    let kept_count = kept.iter().filter(|kept| **kept).count();
+    if kept_count * (1 + copies.len()) != placed.len() {
+        return None;
+    }
+    let mut all = std::mem::take(&mut meshes.primitives).into_iter();
+    let mut start = 0;
+    for ((_, end), kept) in std::mem::take(&mut meshes.placed).into_iter().zip(kept) {
+        let run: Vec<_> = all.by_ref().take(end - start).collect();
+        if kept {
+            meshes.primitives.extend(run);
+        }
+        start = end;
+    }
+    Some(copies)
+}
+
 /// Write the copies of the stairs `read` found into `model`, as it
-/// stands after the passes that give its stairs their bodies.
-pub(crate) fn attach(model: &mut IfcModel, read: &MultistoryRead) -> MultistoryReport {
+/// stands after the passes that give its stairs their bodies. `railings` says which
+/// copies have which railing, those that aren't in it standing on every storey.
+pub(crate) fn attach(
+    model: &mut IfcModel,
+    read: &MultistoryRead,
+    railings: &RailingCopies,
+) -> MultistoryReport {
     let mut report = MultistoryReport {
         stairs: read.stairs.len(),
         ..MultistoryReport::default()
     };
     let (parts_of, stairs) = stairs_carried_by_parts(model);
     for repeated in &read.stairs {
+        let whole = stairs.get(&repeated.stair).copied();
+        let parts = whole
+            .and_then(|whole| parts_of.get(&whole))
+            .map_or(&[][..], Vec::as_slice);
+        // The box of a stair that stands below its own storey too starts there.
+        if let Some(&(_, Some(storey))) = read.levels.get(&repeated.base_level) {
+            for &index in whole.iter().chain(parts) {
+                if let Some(IfcEntity::BuildingElement { storey_index, .. }) =
+                    model.entities.get_mut(index)
+                {
+                    *storey_index = Some(storey);
+                }
+            }
+        }
         // Revit numbers the copies in the order of their Levels' ElementIds.
         for (number, level) in (2..).zip(&repeated.copies_on) {
+            let mut standing = parts.to_vec();
+            standing.retain(|&part| {
+                match railing_id(model, part).and_then(|id| railings.get(&id)) {
+                    None => true,
+                    Some(Some(copies)) => copies.contains(&(number - 2)),
+                    Some(None) => {
+                        let left_out = &mut report.left_out;
+                        *left_out.entry(reason::RAILING_DRAWN_WHOLE).or_default() += 1;
+                        false
+                    }
+                }
+            });
             let mut copy = || {
                 if report.entities >= MOST_ENTITIES {
                     return Err(reason::BEYOND_LIMIT);
                 }
-                let &whole = stairs
-                    .get(&repeated.stair)
-                    .ok_or(reason::STAIR_NOT_EXPORTED)?;
+                let whole = whole.ok_or(reason::STAIR_NOT_EXPORTED)?;
                 let at = |id| read.levels.get(id).ok_or(reason::LEVEL_NOT_READ);
                 let (&(base, _), &(elevation, storey)) = (at(&repeated.base_level)?, at(level)?);
                 let place = Place {
@@ -218,8 +354,8 @@ pub(crate) fn attach(model: &mut IfcModel, read: &MultistoryRead) -> MultistoryR
                     shift_feet: elevation - base,
                     storey: storey.ok_or(reason::STOREY_NOT_FOUND)?,
                 };
-                let parts = parts_of.get(&whole).map_or(&[][..], Vec::as_slice);
-                copy_stair(model, whole, parts, &place, repeated.stair).ok_or(reason::NOT_MOVABLE)
+                copy_stair(model, whole, &standing, &place, repeated.stair)
+                    .ok_or(reason::NOT_MOVABLE)
             };
             match copy() {
                 Ok(added) => {
