@@ -457,6 +457,9 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     for f in "$dir"box_bodies_vs_ifc.txt; do
       [ -f "$f" ] || continue
       grep -E "^(record-box bodies: [0-9]+; fill = Revit's body volume / its bounding box|Ifc[A-Za-z0-9]+ +[0-9]+( +[0-9]+){6} +([0-9]+\.[0-9]+|nan|-)|total +[0-9]+( +[0-9]+){6})$" "$f" | sed 's/^/box bodies: /' || true
+      # Why each stayed a box: an IFC class, a count and the words of rvt-rs's own
+      # `SavedMeshRefusal`, never a type or a Tag.
+      grep -E "^left a (record|turned) box: Ifc[A-Za-z0-9]+ [0-9]+: [A-Za-z0-9_ ;:,()'-]+$" "$f" | sed 's/^/box bodies: /' || true
     done
     for f in "$dir"saved_meshes_vs_ifc.txt; do
       [ -f "$f" ] || continue
