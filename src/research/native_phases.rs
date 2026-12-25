@@ -53,7 +53,7 @@
 //! 14 rooms in the second of its three phases, and its last holds none: the
 //! rooms fall back to Working Drawings by default (#1359), are left out when
 //! the last phase is named, and `--phase "Working Drawings"` writes the 14
-//! rooms a public Revit 2018 export of it holds, with no other entity changed
+//! rooms a public Revit 2017 export of it holds, with no other entity changed
 //! (Measure runs 41784415396 and 41784419457, ref `4532731d`).
 // Tracker: B46.
 

@@ -651,6 +651,10 @@ pub(super) fn name_sub_divisions(rf: &mut RevitFile, products: &mut [DecodedElem
 /// as elements of their own. Revit 2017 to 2025 write them all in the site's body.
 const ONE_GROUND_IN_SITE_SINCE: u32 = 2026;
 
+/// The first release whose exporter gives the ground under a building pad no colour where that has
+/// no material of its own (RE-643). Until then it has its category's, as every other surface has.
+const NO_COLOUR_UNDER_PADS_SINCE: u32 = 2027;
+
 /// Name each surface of the ground as Revit's export does, `Surface:<ElementId>` or
 /// `Subregion:<ElementId>`, and mark those the export writes in the `IfcSite` (RE-643). The site
 /// is named by the ground with the lowest ElementId. One whose own record doesn't say what it is
@@ -702,6 +706,11 @@ pub(super) fn name_ground_surfaces(
         ));
         let material = match surface.material {
             Some(own) => u32::try_from(own).ok(),
+            None if surface.kind == GroundKind::UnderPad
+                && revit_version >= NO_COLOUR_UNDER_PADS_SINCE =>
+            {
+                None
+            }
             None => of_category,
         };
         if let Some(material) = material.and_then(|id| materials.get(&id)) {
