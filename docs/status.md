@@ -1872,7 +1872,8 @@ from Revit 2023 on (`reports/element-framing/RE-557-elements-that-draw-nothing.m
 **RE-628 (2026-12-25)** draws a tree, a shrub or a person of Revit's library of
 rendered content from the mesh that Revit saves beside its picture, which its
 exports have, too. It was its record's box. shifatrHtH and sebgoubier found and
-read that mesh (#2260, #2320). STATUSNUMBERS
+read that mesh (#2260, #2320). Three projects have 181 such elements: 173 have the
+surface of Revit's own export within 1 mm, and all but one tree within 3 cm
 (`reports/element-framing/RE-628-trees-and-people.md`).
 
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that

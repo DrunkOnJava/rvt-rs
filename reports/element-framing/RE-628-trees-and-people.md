@@ -4,7 +4,7 @@
 **Issues:** #1191 (bodies from saved meshes), #355 (rendered content), #2260 and #2320 (the reader, by shifatrHtH and sebgoubier)
 **Follows:** RE-300 (a lamp's light source is left out of its body), RE-342 (saved graphics before Revit 2023), RE-557 (elements that draw nothing)
 **Files:** Autodesk's `rac_advanced` and `rac_basic` samples (pinned in `research/autodesk-sample-projects.tsv`) and Snowdon Towers Architectural 2024, with Revit's own exports of them: one of `rac_advanced` by Revit 2021 and one of `rac_basic` by Revit 2018, both public, and others by Revit 2024 and 2026 (local only)
-**Status:** STATUSLINE
+**Status:** positive. Three projects have 181 such elements, and 173 of them now have the surface of Revit's own export within 1 mm. Five more are within 5 mm, two within 3 cm, and one tree is 23 cm off at one place.
 
 ## 1. What was missing
 
@@ -21,10 +21,15 @@ How far the farthest point of either surface is from the other's, for every elem
 | `rac_advanced` 2023 | 2021 | 33 | 33 | | | |
 | `rac_advanced` 2026 | 2026 | 33 | 32 | | 1 | |
 | `rac_basic` 2024 | 2024 | 21 | 17 | 3 | | 1 |
-| Snowdon Towers Architectural 2024 | 2024 | SNOWROW |
-OLDERROWS
+| Snowdon Towers Architectural 2024 | 2024 | 127 | 123 | 2 | 2 | |
+| `rac_advanced` 2019 | 2021 | 33 | 33 | | | |
+| `rac_basic` 2018 | 2018 | 10 | 10 | | | |
 
-The 33 against Revit 2021 are the same triangle for triangle. Later exporters join neighbouring triangles into polygons, of up to 491 corners and not in one plane, and each program that reads them cuts them into triangles in its own way. That's what is off on the rest: face by face, the corners of a hawthorn, two people and two oaks are Revit's within 0.003 mm, and on the three of them that are off a single polygon is cut differently.
+The 33 against Revit 2021 are the same triangle for triangle, on both saves. Later exporters join neighbouring triangles into polygons, of up to 491 corners and not in one plane, and each program that reads them cuts them into triangles in its own way. That's what is off on the rest: face by face, the corners of a hawthorn, two people and two oaks are Revit's within 0.003 mm, and on the three of them that are off a single polygon is cut differently.
+
+Revit 2018's export has only ten of the 21, and wrote them 304.8 times too small, a foot as a millimetre. Made that much larger and turned with the site, all ten have the same triangles and the same corners within 0.001 mm.
+
+`rac_basic`'s saves of 2015 and 2022 have a mesh for all 21, too. No export of those is at hand.
 
 ## 3. The rule
 
