@@ -653,6 +653,7 @@ const ONE_GROUND_IN_SITE_SINCE: u32 = 2026;
 
 /// The first release whose exporter gives the ground under a building pad no colour where that has
 /// no material of its own (RE-643). Until then it has its category's, as every other surface has.
+/// One surface shows it, that of `rac_advanced`: our own projects' grounds have no colour at all.
 const NO_COLOUR_UNDER_PADS_SINCE: u32 = 2027;
 
 /// Name each surface of the ground as Revit's export does, `Surface:<ElementId>` or
