@@ -5041,9 +5041,9 @@ pub(crate) fn build_export_diagnostics_and_decisions(
     // #309: placed instances with no 3D body are left out by design, as
     // Revit's own export leaves them out. They are not missing, so they
     // do not count toward `unexported_element_records`.
-    let volumeless = layout
+    let not_written = layout
         .and_then(|version| {
-            crate::partition_element_records::scan_volumeless_instances(rf, version).ok()
+            crate::partition_element_records::scan_instances_not_written(rf, version).ok()
         })
         .unwrap_or_default();
     record_left_out(
@@ -5051,7 +5051,17 @@ pub(crate) fn build_export_diagnostics_and_decisions(
         &mut decisions,
         "element_record_without_volume",
         None,
-        volumeless,
+        not_written.volumeless,
+        ClassesBy::Class,
+    );
+    // #2547: elements of kinds that aren't read. A file from before Revit 2024 notes its own as
+    // its records are read.
+    record_left_out(
+        &mut skipped,
+        &mut decisions,
+        crate::partition_element_records::CATEGORY_NOT_READ_REASON,
+        None,
+        not_written.unread,
         ClassesBy::Class,
     );
     // RE-345: a shaft opening is cut from the floors, ceilings and roofs it

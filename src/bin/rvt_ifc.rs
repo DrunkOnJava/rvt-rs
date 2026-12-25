@@ -1182,6 +1182,22 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
             item.count
         ));
     }
+    // #2547: what isn't read, by Revit's name of its category.
+    let unread = diagnostics
+        .skipped
+        .iter()
+        .find(|item| item.reason == "element_record_category_not_read");
+    if let Some(item) = unread {
+        let kinds: Vec<String> = item
+            .classes
+            .iter()
+            .map(|(name, count)| format!("{count} {name}"))
+            .collect();
+        lines.push(format!(
+            "  not written, as rvt-rs doesn't read them yet: {}",
+            kinds.join(", ")
+        ));
+    }
     // #1829: left out by --no-reinforcement, so nobody takes it for a loss.
     let bars = diagnostics
         .skipped
