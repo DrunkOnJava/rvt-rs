@@ -295,7 +295,7 @@ pub(super) fn one_storey(meshes: &mut GraphicsMeshes, shifts: &[f64]) -> Option<
     let copies: BTreeSet<usize> = (0..shifts.len())
         .filter(|&copy| there(own, shifts[copy]))
         .collect();
-    if placed.len() % (1 + copies.len()) != 0 {
+    if !placed.len().is_multiple_of(1 + copies.len()) {
         return None;
     }
     let kept: Vec<bool> = placed

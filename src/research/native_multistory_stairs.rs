@@ -12,7 +12,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::RevitFile;
-use crate::graph_value::Fv;
 use crate::native_document::{Options, extract_graphs};
 use crate::native_json::{agree, element_id};
 use crate::native_parameters::ObjectGraph;
