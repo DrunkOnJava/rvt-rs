@@ -21,7 +21,7 @@ workspace = true
 
 [features]
 # mimalloc as the allocator of the extension's own memory, as for the CLIs (`rvt`'s
-# feature of the same name). The published musl wheels turn it on; a build from the
+# feature of the same name). The published Linux and Windows wheels turn it on; a build from the
 # sdist needs no C compiler.
 fast-alloc = ["dep:mimalloc"]
 
