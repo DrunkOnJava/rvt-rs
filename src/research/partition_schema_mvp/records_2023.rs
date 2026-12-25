@@ -14,8 +14,7 @@ pub(super) struct OldRecords {
 /// Revit 2023 elements from their partition element records (RE-81): each
 /// placed instance of a [`crate::partition_element_records::RECOVERED_CATEGORIES`]
 /// category, with its box as its body, into the bucket its category
-/// feeds. Components nested in doors and windows are left out
-/// ([`nested_in_openings`]). Doors and windows bind to their host wall by
+/// feeds. Doors and windows bind to their host wall by
 /// the 2024 rule (RE-85) on 2023's reference lists, and every element to
 /// the one Level its list names (RE-107). On 2016 to 2023 an element in a
 /// non-primary design option, or not in the export phase, is left out
@@ -57,9 +56,7 @@ pub(super) fn recover_2023_records(
             }
         });
     }
-    // Only a family instance can be nested; a host wall and the doors it
-    // hosts name each other too (RE-76's class tag, at the same place on
-    // 2023).
+    // RE-76's class tag, at the same place on 2023.
     let family_instance = rf.memoised_schema_classes().ok().and_then(|classes| {
         classes
             .classes
@@ -67,10 +64,6 @@ pub(super) fn recover_2023_records(
             .find(|class| class.name == "FamilyInstance")
             .map(|class| class.tag)
     });
-    let nested = match family_instance {
-        Some(tag) => nested_in_openings(&selected, tag),
-        None => BTreeSet::new(),
-    };
     // Each record names its Level in its reference list, as on 2024
     // (RE-107).
     let level_ids = level_element_ids(rf, revit_version).unwrap_or_default();
@@ -85,7 +78,6 @@ pub(super) fn recover_2023_records(
                 && per::RECOVERED_CATEGORIES
                     .iter()
                     .any(|(category, _)| *category == record.builtin_category)
-                && !nested.contains(&record.element_id)
                 && !names.contains_key(&record.element_id)
         })
         .map(|record| u64::from(record.element_id))
@@ -93,10 +85,6 @@ pub(super) fn recover_2023_records(
     let native_types =
         crate::native_instance_types::instance_types(rf, &untyped).unwrap_or_default();
     for record in selected.values() {
-        if nested.contains(&record.element_id) {
-            stages.counts_mut(&record.stream).nested_in_door_or_window += 1;
-            continue;
-        }
         let Some((_, class)) = per::RECOVERED_CATEGORIES
             .iter()
             .find(|(category, _)| *category == record.builtin_category)
@@ -235,7 +223,7 @@ pub(super) fn recover_2023_records(
             matches!(
                 record.builtin_category,
                 per::OST_COLUMNS | per::OST_STRUCTURAL_COLUMNS
-            ) && !nested.contains(&record.element_id)
+            )
         })
         .cloned()
         .collect();
@@ -610,7 +598,7 @@ pub(super) fn type_and_family_names_2023(
 ///
 /// Counts what became of each frame in `stages` (#1389): a record that is not a
 /// placed instance, a placed instance with or without volume, a frame another
-/// replaces, a nested component and the frame kept.
+/// replaces and the frame kept.
 pub(super) fn select_newest_instance_records(
     records: Vec<crate::partition_element_records::PartitionElementRecord>,
     stages: &mut crate::partition_element_records_2023::RecordStages,
@@ -647,11 +635,6 @@ pub(super) fn select_newest_instance_records(
             }
         } else {
             stages.counts_mut(&record.stream).superseded += 1;
-        }
-    }
-    for id in nested_component_ids(&by_id) {
-        if let Some(record) = by_id.remove(&id) {
-            stages.counts_mut(&record.stream).nested_components += 1;
         }
     }
     for record in by_id.values() {
