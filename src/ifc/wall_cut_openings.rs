@@ -26,7 +26,8 @@
 //! - a wall in a wall (`WallEmbedWallGStep` naming an `IfcWall`): the same
 //!   opening as a curtain wall's, along the embedded wall's location line and
 //!   up its record box, as Revit 2020's and 2024's exports write it (#1158,
-//!   RE-613). One whose own outline isn't a rectangle is left out.
+//!   RE-613). One whose own outline isn't a rectangle, or that turns a corner
+//!   with a third wall, is left out.
 //!
 //! Every step that is not written is counted with its reason.
 
@@ -78,6 +79,7 @@ pub(super) mod reason {
     pub const EMBED_WALL_BOX_NOT_READ: &str = "embedded_wall_box_not_read";
     pub const EMBED_WALL_LINE_NOT_READ: &str = "embedded_wall_line_not_read";
     pub const EMBED_WALL_OUTLINE: &str = "embedded_wall_outline_not_a_rectangle";
+    pub const EMBED_WALL_JOINED: &str = "embedded_wall_joined_to_another_wall";
     pub const CABINET_SOLID_NOT_READ: &str = "cabinet_cut_solid_not_read";
     pub const CABINET_NOT_IN_WALL: &str = "cabinet_not_reaching_wall";
     pub const DOOR_FLAG_NOT_READ: &str = "door_cut_flag_not_read";
@@ -841,10 +843,12 @@ pub(super) fn attach_wall_cut_openings(
     // in (#1158, RE-613): Revit 2020's export cuts it as it cuts a curtain
     // wall's opening, across the host's band and half a foot beyond each face,
     // along the embedded wall's location line and up its own record box. The
-    // embedded wall's own cutouts do not shorten it (849032 has six), so its
+    // embedded wall's own cutouts do not shorten it (849032 has four), so its
     // outline is judged without them. Revit cuts one of another outline along
-    // that outline, which isn't written.
-    let wall_in_wall_cut = |id: u64, cutter: usize, host: &Host| {
+    // that outline, which isn't written. Nor is one with an end in a join that
+    // the host isn't in: such a corner moves the end off the line, to either
+    // side.
+    let wall_in_wall_cut = |id: u64, cutter: usize, wall: u64, host: &Host| {
         let line = lines.get(&id);
         let ends = line.and_then(|line| line.ends);
         match (record_heights(&entities[cutter]), ends) {
@@ -852,6 +856,15 @@ pub(super) fn attach_wall_cut_openings(
             (_, None) => Err(reason::EMBED_WALL_LINE_NOT_READ),
             _ if !line.is_some_and(|line| line.own_outline_rectangle) => {
                 Err(reason::EMBED_WALL_OUTLINE)
+            }
+            _ if !line.is_some_and(|line| {
+                line.joined.iter().all(|end| {
+                    end.as_ref()
+                        .is_some_and(|others| others.is_empty() || others.contains(&wall))
+                })
+            }) =>
+            {
+                Err(reason::EMBED_WALL_JOINED)
             }
             (Some(heights), Some(ends)) => {
                 let at = ends.map(|end| host.at(end)[0]);
@@ -916,7 +929,7 @@ pub(super) fn attach_wall_cut_openings(
                 WallCutKind::Embed => match curtains.get(&step.cutter) {
                     Some(curtain) => curtain_wall_cut(step.cutter, *curtain, host),
                     None => match wall_cutters.get(&step.cutter) {
-                        Some(cutter) => wall_in_wall_cut(step.cutter, *cutter, host),
+                        Some(cutter) => wall_in_wall_cut(step.cutter, *cutter, *wall, host),
                         None => continue,
                     },
                 },

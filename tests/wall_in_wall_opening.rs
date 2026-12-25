@@ -4,7 +4,7 @@
 //! Measured against Revit 2020's own IFC2X3 export of Autodesk's rac_basic_sample_project
 //! (IFC2x3, millimetres): the wall `Wall - Timber Clad:849032` embedded in `198749` produces
 //! one opening, 0.507 m thick, 3.9 m high and 15.202 m along the host. Before this fix an
-//! earlier gate asked for a `rectangle` outline, which 849032 does not have (it carries six
+//! earlier gate asked for a `rectangle` outline, which 849032 does not have (it carries four
 //! cutouts of its own), so the opening was left out. The old export had 7 unfilled wall cut
 //! openings and 26 filled openings; the fixed one has 8 and 26. Six profile openings that
 //! Revit's export also has remain outside this slice.
