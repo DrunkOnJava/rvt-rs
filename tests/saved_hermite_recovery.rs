@@ -134,8 +134,7 @@ fn generated_hermite_graph_requires_perimeter_repair() {
                 ])
                 .env(CASE, case)
                 .env_remove(RECOVERY)
-                .env_remove("RVT_2085_HERMITE_PERIMETER")
-                .env_remove("RVT_2085_NARROW_TRIM_STRIP");
+                .env_remove("RVT_2085_HERMITE_PERIMETER");
             if case != "off" {
                 child.env(RECOVERY, "1");
             }
