@@ -46,6 +46,8 @@ pub struct WallType {
     pub name: Option<String>,
     /// Whether the record is a `NewCurtainWallType` (RE-440).
     pub curtain: bool,
+    /// Whether the record is a `BasicWallType` (RE-625).
+    pub basic: bool,
 }
 
 /// What the record of each of `types` says of it. Nothing is read for no
@@ -79,6 +81,7 @@ pub(crate) fn wall_types(
             function: type_function(graph),
             name,
             curtain: record.class_name.as_deref() == Some("NewCurtainWallType"),
+            basic: record.class_name.as_deref() == Some("BasicWallType"),
         };
         found.insert(record.identity.element_id, read);
         Ok(())

@@ -492,6 +492,10 @@ pub fn recover_partition_schema_mvp(
         attach_insulation_hosts(rf, &mut out.products);
         // --- Reinforcing bars, those whose centre line is read (RE-543) ---
         attach_bar_sets(rf, &mut out.products);
+        // --- Curtain panels that are walls export as curtain walls, in their layers' materials
+        // (RE-72, RE-548, RE-625) ---
+        name_panel_walls(&mut out.products);
+        attach_panel_wall_materials(rf, revit_version, &mut out.products);
         // --- The symbol that draws each family instance, by which Revit's
         // export splits its type (RE-545) ---
         attach_original_symbols_before_2024(
@@ -1019,15 +1023,7 @@ pub fn recover_partition_schema_mvp(
     rf.report_recovery_section(59, RECOVERY_SECTIONS);
     // --- Curtain panels that are walls export as curtain walls (RE-72) ---
     // Last, so every step above still sees them as panels.
-    for product in &mut out.products {
-        if product.class == "CurtainWallPanel"
-            && product.fields.iter().any(|(name, value)| {
-                name == CURTAIN_PANEL_WALL_FIELD && matches!(value, InstanceField::Bool(true))
-            })
-        {
-            product.class = CURTAIN_PANEL_WALL_CLASS.into();
-        }
-    }
+    name_panel_walls(&mut out.products);
 
     rf.report_recovery_section(60, RECOVERY_SECTIONS);
     // --- Column bottoms from the geometry node (RE-173) ---
