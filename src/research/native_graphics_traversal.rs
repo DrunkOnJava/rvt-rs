@@ -178,7 +178,7 @@ pub fn select_graphics_including_filtered_at_detail<'a>(
 /// reads, in a filter the `GImposter` rule (RE-300) sets aside, the display mesh
 /// of a typed render-library asset ([`Walker::rendered_asset_mesh`]): the
 /// rendered content (trees, shrubs, people) Revit draws at Fine. Off on every
-/// route but the rendered-content pass and
+/// route but the rendered-content pass (RE-628) and
 /// [`select_rendered_assets_with_resolver_at_detail`].
 pub(crate) fn select_graphics_impl<'a>(
     graph: &'a ObjectGraph,
@@ -189,7 +189,6 @@ pub(crate) fn select_graphics_impl<'a>(
     rendered_assets: bool,
     pre2023: bool,
 ) -> GraphicsSelection {
-    let rendered_assets = !pre2023 && rendered_assets;
     select_graphics_profile(
         graph,
         resolver,

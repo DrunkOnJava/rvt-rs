@@ -1,13 +1,13 @@
 //! Rendered content (planting and entourage: trees, shrubs, people) in an
-//! export, with and without `SavedMeshFidelity::viewer()`.
+//! export, with and without the pass that reads it (RE-628).
 //!
 //! For every element whose `Other.Category` is Planting or Entourage, prints
 //! what the export draws for it: its record's box or a saved mesh, and the
 //! triangle count. Each family is then summed. Run it once as is (the default
-//! export) and once with `--viewer`; `RVT_RESEARCH_RENDERED_ASSETS=1` without
-//! `--viewer` must give the `--viewer` figures.
+//! export) and once with `--without`, which `RVT_RESEARCH_RENDERED_ASSETS=0`
+//! must equal.
 //!
-//! Usage: cargo run --profile ci -p rvt-probes --example probe_rendered_content_viewer -- MODEL.rvt [--viewer]
+//! Usage: cargo run --profile ci -p rvt-probes --example probe_rendered_content_viewer -- MODEL.rvt [--without]
 
 use anyhow::{Context, Result};
 use rvt::RevitFile;
@@ -19,13 +19,10 @@ use std::collections::BTreeMap;
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let path = args.first().context("usage: MODEL.rvt [--viewer]")?;
-    let viewer = args.iter().any(|a| a == "--viewer");
-    let fidelity = if viewer {
-        SavedMeshFidelity::viewer()
-    } else {
-        SavedMeshFidelity::default()
-    };
+    let path = args.first().context("usage: MODEL.rvt [--without]")?;
+    let without = args.iter().any(|a| a == "--without");
+    let mut fidelity = SavedMeshFidelity::viewer();
+    fidelity.rendered_content = !without;
     let mut rf = RevitFile::open(path)?;
     let options = ExportOptions::default().with_saved_mesh_fidelity(fidelity);
     let run = run_export_with_limits_and_control(
@@ -85,7 +82,7 @@ fn main() -> Result<()> {
     }
     println!(
         "TOTAL ({}) elements {n} boxes {boxes} triangles {triangles}",
-        if viewer { "viewer" } else { "default" }
+        if without { "without" } else { "default" }
     );
     Ok(())
 }

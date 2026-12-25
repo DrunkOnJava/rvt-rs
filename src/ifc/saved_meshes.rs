@@ -558,15 +558,12 @@ pub(super) fn local_mesh<'a>(
     (vertices, triangles)
 }
 
-/// What the Saved mesh pass reads beyond what the export measured against
-/// Revit's own. The default is the export as it is, byte for byte; a switch
-/// is off until a front end asks for it, so a consumer that wants more opts
-/// in without changing the others' output. Available with
-/// `unstable-research` on [`crate::ifc::ExportOptions`] and
-/// [`attach_scoped_with_limits_recovery_fidelity_and_control`], until it has
-/// been measured with its switch on.
+/// What the Saved mesh pass reads beside the elements' ordinary graphics. The
+/// default is what the export does. Available with `unstable-research` on
+/// [`crate::ifc::ExportOptions`] and
+/// [`attach_scoped_with_limits_recovery_fidelity_and_control`].
 #[cfg(feature = "unstable-research")]
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SavedMeshFidelity {
     /// Read again, at detail 3 with the rendered-asset reading on
@@ -575,8 +572,18 @@ pub struct SavedMeshFidelity {
     /// nothing and decoded whole: a tree's, a shrub's or a person's display
     /// mesh sits beside its `GImposter` in a filter RE-300 sets aside as a
     /// light source's. A body the ordinary pass draws is never read again.
-    /// `RVT_RESEARCH_RENDERED_ASSETS=1` sets it on an export.
+    /// On by default since RE-628, which held it to Revit's exports;
+    /// `RVT_RESEARCH_RENDERED_ASSETS=0` turns it off.
     pub rendered_content: bool,
+}
+
+#[cfg(feature = "unstable-research")]
+impl Default for SavedMeshFidelity {
+    fn default() -> Self {
+        Self {
+            rendered_content: true,
+        }
+    }
 }
 
 #[cfg(feature = "unstable-research")]
@@ -850,12 +857,21 @@ pub fn attach_scoped_with_limits_recovery_fidelity_and_control(
     )
 }
 
-/// The two opt-in passes a Saved-meshes attach can carry: the rendered-asset
-/// reading (RE-300) and the site model lines (#2424).
-#[derive(Clone, Copy, Default)]
+/// The two passes a Saved-meshes attach can carry beside the ordinary one: the
+/// rendered-asset reading (RE-628) and the site model lines (#2424).
+#[derive(Clone, Copy)]
 struct AttachSwitches {
     rendered_content: bool,
     site_lines: bool,
+}
+
+impl Default for AttachSwitches {
+    fn default() -> Self {
+        Self {
+            rendered_content: true,
+            site_lines: false,
+        }
+    }
 }
 
 fn attach_impl(
@@ -871,10 +887,8 @@ fn attach_impl(
         rendered_content,
         site_lines,
     } = switches;
-    // `RVT_RESEARCH_RENDERED_ASSETS=1` turns the rendered-content pass on in
-    // any attach, as Measure can set no option.
     let rendered_content =
-        rendered_content || crate::native_saved_mesh::recovery::rendered_assets_requested();
+        rendered_content && crate::native_saved_mesh::recovery::rendered_assets_enabled();
     let mut report = SavedMeshReport::default();
     // #1158: `SavedMeshScope::All` (`rvt-ifc --saved-meshes`) names every
     // release. The native reader is measured on 2015 to 2027 (RE-342); on a
@@ -1231,10 +1245,10 @@ fn attach_impl(
     let mut part_runs: Vec<(usize, Vec<super::PartRun>)> = Vec::new();
     // The Planting and Entourage candidates (rendered content: trees, shrubs,
     // people) whose detail-3 graphics draw nothing and decoded whole, read
-    // again with the rendered-asset reading on when `rendered_content` asks
-    // for them. On Snowdon Towers Architectural 2026 all 127 have no detail-3
-    // primitive: their display mesh sits beside a `GImposter` (RE-300). A
-    // partial one keeps its own refusal (a graph budget's, say).
+    // again with the rendered-asset reading on (RE-628): their display mesh
+    // sits beside a `GImposter`, which the ordinary reading skips as a light
+    // source's (RE-300). A partial one keeps its own refusal (a graph
+    // budget's, say).
     let rendered_retry = std::cell::RefCell::new(BTreeSet::<u64>::new());
     // RE-557: the elements whose saved graphics came back with no surface, by ElementId.
     let mut empties: BTreeMap<u64, usize> = BTreeMap::new();
