@@ -91,8 +91,9 @@ rvt-ifc --help
 
 With `--features fast-alloc` the CLIs use mimalloc, as the archives and wheels of a release
 after 0.31.0 do. It needs a C compiler. It makes the export of a large model a fifth to a
-third faster on Alpine or another musl Linux, a sixth to a quarter on Windows, a tenth to a
-fifth on glibc and a fifteenth on macOS. On Linux and Windows it takes more memory.
+third faster on Alpine or another musl Linux, a sixth to a quarter on Windows and a tenth to
+a fifth on glibc, and takes more memory there. On macOS a large model takes about as long as
+without it, and less memory.
 
 The library API is documented at <https://docs.rs/rvt>; `cargo add rvt` adds
 it to a project.
