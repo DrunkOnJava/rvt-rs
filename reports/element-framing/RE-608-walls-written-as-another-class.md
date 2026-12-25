@@ -54,7 +54,7 @@ The second row corrects RE-381. That report had one such opening to go by, on th
 
 So rvt-rs had given those three an `Area` that Revit doesn't write. Now each gets what Revit gives it. A rectangle that leans, or that has a side of two lines, gets nothing, since no export here shows one.
 
-`Height` isn't always the upright side: it's the length of the profile's first line. On nine such openings of the housing, the timber office and `rac_basic` (local only) that line is upright on eight and `Height` is the upright side there. On the ninth, 3623493 of the timber office, the line is level, and Revit gives an opening 4.2 m long and 0.3 m tall a `Height` of 4.2. rvt-rs writes neither quantity on such a one, as on a door's opening, which Revit turns the same way (RE-235).
+`Height` isn't always the upright side. rvt-rs reads eight such openings that Revit gives both: three of the concrete house, three of the timber office and two of `rac_basic` (local only). On seven the profile's first line is upright and `Height` is the upright side. On the eighth, 3623493 of the timber office, that line is level, and Revit gives an opening 4.2 m long and 0.3 m tall a `Height` of 4.2. So on these eight `Height` is as long as the first line. It isn't the whole rule: of 59 rectangular holes in floors and ceilings that aren't square it's the first line on 45 and the second on 14. rvt-rs writes neither quantity where the first line is level, as on a door's opening, which Revit turns the same way (RE-235).
 
 rvt-rs writes four of the seven openings, and all their quantities are Revit's. It cuts the other three, those of 1496179, 1550900 and 1566654, into the body from the wall's saved shape, and writes no opening for them.
 
