@@ -465,16 +465,10 @@ impl ParametricSurface {
                 };
                 let profile1 = profile("m_pProfileCurve1", "m_Point1")?;
                 let profile2 = profile("m_pProfileCurve2", "m_Point2")?;
-                if matches!(profile1, Curve::Point(_)) || matches!(profile2, Curve::Point(_)) {
-                    ensure!(
-                        matches!(
-                            (&profile1, &profile2),
-                            (Curve::Point(_), Curve::Arc { .. })
-                                | (Curve::Arc { .. }, Curve::Point(_))
-                        ) && envelope == [[0., 0.], [1., 1.]],
-                        "unqualified collapsed ruled profiles"
-                    );
-                }
+                ensure!(
+                    !matches!((&profile1, &profile2), (Curve::Point(_), Curve::Point(_))),
+                    "unqualified collapsed ruled profiles"
+                );
                 Ok(Self::RuledSurf {
                     envelope,
                     orient: s.fields["m_orientFlag"]

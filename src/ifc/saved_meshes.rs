@@ -1261,6 +1261,7 @@ fn attach_impl(
             return Ok(());
         }
         if element.meshes.has_collapsed_ruled_profile
+            && std::env::var_os("RVT_COLLAPSED_ONLY_DUCTS").is_some()
             && category != Some(crate::partition_element_records::OST_DUCT_FITTING)
         {
             // Preserve an existing decoder refusal for a body already partial.

@@ -1461,10 +1461,6 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
             ..
         }
     );
-    ensure!(
-        !collapsed || rectangular,
-        "unqualified collapsed ruled trim"
-    );
     let polygons = if rectangular {
         Vec::new()
     } else {
