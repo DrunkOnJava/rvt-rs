@@ -41,6 +41,10 @@ prints, class by class, how many went from one verdict to another, and of those 
 are not right after it how many came nearer in volume and box, went further off, or
 did both.
 
+The last lines say how far off the bodies are that are neither `right`, `split` nor `none`:
+class by class, how many have a surface that is nowhere further than 1 mm, 5 mm or 5 cm from
+Revit's, and how many a further one (`surface_distance.py`).
+
 Usage:
     python3 tools/re/bodies_by_class_vs_ifc.py rvt-rs.ifc revit.ifc
 """
@@ -56,6 +60,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ifc_common import ITEM_FAILURES, body_leaves, report_lost_items, site_frame  # noqa: E402
 from mesh_bodies_vs_ifc import meshes, volume  # noqa: E402
+from surface_distance import surfaces_apart  # noqa: E402
 
 RIGHT_FT, RIGHT_SHARE = 2e-3, 1e-3
 CLOSE_FT, CLOSE_SHARE = 2e-2, 1e-2
@@ -69,6 +74,9 @@ VERDICTS = ("right", "split", "corner", "close", "wrong", "none", "extra")
 # once, took up to 15 GB, and beside the other scorers more than a runner has (Measure
 # run 50959011358).
 BATCH = 64
+MM_PER_FT = 304.8
+# The distances that the surfaces of two bodies are sorted by, millimetres.
+APART_MM = (1, 5, 50)
 
 
 def bodies(path, tags=None):
@@ -214,6 +222,31 @@ def side_direction(triangles):
     return way / np.linalg.norm(way)
 
 
+def surfaces(our_path, their_path, tags):
+    """How far apart the two bodies of each of these Tags are at most, millimetres."""
+    ours, revit = ifcopenshell.open(our_path), ifcopenshell.open(their_path)
+    tags = sorted(tags)
+    batches = math.ceil(len(tags) / BATCH)
+    found = {}
+    for first in range(batches):
+        batch = set(tags[first::batches])
+        mine, theirs = (
+            meshes(path, tags=batch, model=model, parts_read=[])
+            for path, model in ((our_path, ours), (their_path, revit))
+        )
+        for tag in batch & mine.keys() & theirs.keys():
+            bodies_ = mine[tag][2], theirs[tag][2]
+            found[tag] = surfaces_apart(*bodies_, [pieced(body) for body in bodies_]) * MM_PER_FT
+    return found
+
+
+def pieced(triangles):
+    """Whether some of a body's faces lie between two of its pieces."""
+    area = measures(triangles)[3]
+    centre = triangles.reshape(-1, 3).mean(axis=0)
+    return apart(outer_area(triangles - centre), area) > RIGHT_SHARE
+
+
 def apart(a, b):
     """The difference of two sizes as a share of the larger."""
     return abs(a - b) / max(a, b) if max(a, b) > 1e-9 else 0.0
@@ -282,6 +315,16 @@ def main():
             f"{word} {kind} {tag} box {box:.3f} volume {volumes[0]:.3f} {volumes[1]:.3f}"
             f" area {areas[0]:.3f} {areas[1]:.3f}"
         )
+    off = {tag for tag, word in words.items() if word in ("corner", "close", "wrong")}
+    heads = [*(f"{bound} mm" for bound in APART_MM), "further"]
+    sorted_ = collections.defaultdict(collections.Counter)
+    for tag, far in surfaces(sys.argv[1], sys.argv[2], off).items():
+        head = next((head for head, bound in zip(heads, APART_MM) if far <= bound), heads[-1])
+        sorted_[revit[tag][0]][head] += 1
+    sorted_["total"] = sum(sorted_.values(), collections.Counter())
+    for kind in sorted(sorted_, key=lambda k: (k == "total", -sum(sorted_[k].values()), k)):
+        counts_ = ", ".join(f"{head} {sorted_[kind][head]}" for head in heads)
+        print(f"surfaces apart: {kind} {sum(sorted_[kind].values())}: {counts_}")
 
 
 def read_list(path):
