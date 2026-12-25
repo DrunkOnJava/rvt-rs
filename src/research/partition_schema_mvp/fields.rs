@@ -1414,7 +1414,7 @@ pub const ROOM_FLOOR_FINISH_FIELD: &str = "m_room_floor_finish";
 /// (#1158): every room holds its `RoomElem.m_height` and two `Face` objects,
 /// as the 2024 save does.
 pub const ROOM_HEIGHT_REVIT_VERSIONS: &[u32] = &[
-    2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
+    2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
 ];
 
 /// Field holding a room's height, feet (RE-255).
@@ -1431,7 +1431,7 @@ pub const ROOM_PRISM_FIELD: &str = "m_room_prism";
 /// 2027 (RE-346), Autodesk's samples saved by 2025, and the RAC basic sample's
 /// 2016–2023 saves (#1158).
 pub const ROOM_PRISM_REVIT_VERSIONS: &[u32] = &[
-    2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
+    2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
 ];
 
 /// Field carrying a recovered room number.

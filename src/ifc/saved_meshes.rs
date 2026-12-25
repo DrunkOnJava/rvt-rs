@@ -125,7 +125,7 @@ const MESH_ROOM_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
 /// `Qto_SpaceBaseQuantities.NetVolume` from their saved mesh while keeping the
 /// outline body (RE-529): on Autodesk's `rac_basic_sample_project` saves of
 /// 2016 to 2022 every room's value equals the 2024 export's (#1158).
-const ROOM_MESH_VOLUME_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2016..=2022;
+const ROOM_MESH_VOLUME_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2022;
 
 /// The releases a wall takes its shape or its cuts (RE-520, RE-584 to RE-588, RE-593) and its
 /// quantities (RE-388, RE-569, RE-596) from its saved mesh on.
