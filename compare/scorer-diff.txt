@@ -1,0 +1,151 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/einhoven/mcp_answers_vs_ifc.txt measure-head/einhoven/mcp_answers_vs_ifc.txt
+--- measure-base/einhoven/mcp_answers_vs_ifc.txt	2026-12-25 13:37:51.192650192 +0000
++++ measure-head/einhoven/mcp_answers_vs_ifc.txt	2026-12-25 13:37:48.974630994 +0000
+@@ -39 +39 @@
+-mcp answers: get_element property and quantity sets compared: 80
++mcp answers: get_element property and quantity sets compared: 81
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2016-rac_basic_sample_project/schema.txt measure-head/sample-2016-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2016-rac_basic_sample_project/schema.txt	2026-12-25 13:37:51.156649880 +0000
++++ measure-head/sample-2016-rac_basic_sample_project/schema.txt	2026-12-25 13:37:48.929630604 +0000
+@@ -4 +4 @@
+-  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 186 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 1015 on 485 objects and types
++sets 1017 on 486 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2017-rac_basic_sample_project/schema.txt measure-head/sample-2017-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2017-rac_basic_sample_project/schema.txt	2026-12-25 13:37:51.157649889 +0000
++++ measure-head/sample-2017-rac_basic_sample_project/schema.txt	2026-12-25 13:37:48.932630630 +0000
+@@ -4 +4 @@
+-  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 186 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 1015 on 485 objects and types
++sets 1017 on 486 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2018-rac_basic_sample_project/schema.txt measure-head/sample-2018-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2018-rac_basic_sample_project/schema.txt	2026-12-25 13:37:51.226650486 +0000
++++ measure-head/sample-2018-rac_basic_sample_project/schema.txt	2026-12-25 13:37:48.992631150 +0000
+@@ -4 +4 @@
+-  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 186 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 1015 on 485 objects and types
++sets 1017 on 486 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2019-rac_basic_sample_project/schema.txt measure-head/sample-2019-rac_basic_sample_project/schema.txt
+--- measure-base/sample-2019-rac_basic_sample_project/schema.txt	2026-12-25 13:37:51.234650555 +0000
++++ measure-head/sample-2019-rac_basic_sample_project/schema.txt	2026-12-25 13:37:48.992631150 +0000
+@@ -4 +4 @@
+-  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 186 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 1015 on 485 objects and types
++sets 1017 on 486 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2020-racbasicsampleproject/schema.txt measure-head/sample-2020-racbasicsampleproject/schema.txt
+--- measure-base/sample-2020-racbasicsampleproject/schema.txt	2026-12-25 13:37:51.307651187 +0000
++++ measure-head/sample-2020-racbasicsampleproject/schema.txt	2026-12-25 13:37:48.998631201 +0000
+@@ -4 +4 @@
+-  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 186 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 1015 on 485 objects and types
++sets 1017 on 486 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racbasicsampleproject/schema.txt measure-head/sample-2021-racbasicsampleproject/schema.txt
+--- measure-base/sample-2021-racbasicsampleproject/schema.txt	2026-12-25 13:37:51.308651196 +0000
++++ measure-head/sample-2021-racbasicsampleproject/schema.txt	2026-12-25 13:37:49.068631807 +0000
+@@ -4 +4 @@
+-  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 186 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 1015 on 485 objects and types
++sets 1017 on 486 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racbasicsampleproject/schema.txt measure-head/sample-2022-racbasicsampleproject/schema.txt
+--- measure-base/sample-2022-racbasicsampleproject/schema.txt	2026-12-25 13:37:51.309651204 +0000
++++ measure-head/sample-2022-racbasicsampleproject/schema.txt	2026-12-25 13:37:49.073631851 +0000
+@@ -4 +4 @@
+-  placement composition: 185 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 186 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 1015 on 485 objects and types
++sets 1017 on 486 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-racbasicsampleproject/schema.txt measure-head/sample-2023-racbasicsampleproject/schema.txt
+--- measure-base/sample-2023-racbasicsampleproject/schema.txt	2026-12-25 13:37:51.377651793 +0000
++++ measure-head/sample-2023-racbasicsampleproject/schema.txt	2026-12-25 13:37:49.073631851 +0000
+@@ -4 +4 @@
+-  placement composition: 176 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 177 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 1015 on 485 objects and types
++sets 1017 on 486 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-racbasicsampleproject/schema.txt measure-head/sample-2024-racbasicsampleproject/schema.txt
+--- measure-base/sample-2024-racbasicsampleproject/schema.txt	2026-12-25 13:37:51.077649196 +0000
++++ measure-head/sample-2024-racbasicsampleproject/schema.txt	2026-12-25 13:37:48.880630180 +0000
+@@ -4 +4 @@
+-  placement composition: 191 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 192 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 1051 on 515 objects and types
++sets 1053 on 516 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racbasicsampleproject/schema.txt measure-head/sample-2025-racbasicsampleproject/schema.txt
+--- measure-base/sample-2025-racbasicsampleproject/schema.txt	2026-12-25 13:37:51.163649941 +0000
++++ measure-head/sample-2025-racbasicsampleproject/schema.txt	2026-12-25 13:37:49.032631496 +0000
+@@ -4 +4 @@
+-  placement composition: 160 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 161 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 1043 on 511 objects and types
++sets 1045 on 512 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2026-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 13:37:51.236650573 +0000
++++ measure-head/sample-2026-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 13:37:49.034631513 +0000
+@@ -17 +17 @@
+-cut openings: compared 30 against the 2025 save, and 0 openings beside them; their hosts 12: equal with the openings 12, differ by the openings alone 0, differ without them too 0, of which the openings cut another volume than the 2025 save's 0; cut in the 2025 save and not here: 0
++cut openings: compared 31 against the 2025 save, and 0 openings beside them; their hosts 12: equal with the openings 12, differ by the openings alone 0, differ without them too 0, of which the openings cut another volume than the 2025 save's 0; cut in the 2025 save and not here: 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racbasicsampleproject/schema.txt measure-head/sample-2026-racbasicsampleproject/schema.txt
+--- measure-base/sample-2026-racbasicsampleproject/schema.txt	2026-12-25 13:37:51.239650599 +0000
++++ measure-head/sample-2026-racbasicsampleproject/schema.txt	2026-12-25 13:37:49.034631513 +0000
+@@ -4 +4 @@
+-  placement composition: 160 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 161 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 1043 on 511 objects and types
++sets 1045 on 512 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2027-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 13:37:51.308651196 +0000
++++ measure-head/sample-2027-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 13:37:49.108632154 +0000
+@@ -17 +17 @@
+-cut openings: compared 30 against the 2025 save, and 0 openings beside them; their hosts 12: equal with the openings 12, differ by the openings alone 0, differ without them too 0, of which the openings cut another volume than the 2025 save's 0; cut in the 2025 save and not here: 0
++cut openings: compared 31 against the 2025 save, and 0 openings beside them; their hosts 12: equal with the openings 12, differ by the openings alone 0, differ without them too 0, of which the openings cut another volume than the 2025 save's 0; cut in the 2025 save and not here: 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racbasicsampleproject/schema.txt measure-head/sample-2027-racbasicsampleproject/schema.txt
+--- measure-base/sample-2027-racbasicsampleproject/schema.txt	2026-12-25 13:37:51.309651204 +0000
++++ measure-head/sample-2027-racbasicsampleproject/schema.txt	2026-12-25 13:37:49.109707723 +0000
+@@ -4 +4 @@
+-  placement composition: 160 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 161 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 1043 on 511 objects and types
++sets 1045 on 512 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt	2026-12-25 13:37:51.094649344 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt	2026-12-25 13:37:48.929630604 +0000
+@@ -56 +56 @@
+-mcp answers: get_element property and quantity sets compared: 761
++mcp answers: get_element property and quantity sets compared: 771
+@@ -102,2 +102,2 @@
+-mcp answers: values: quantity values Revit export does not write: 95
+-mcp answers: values: quantity values in the answers: 95
++mcp answers: values: quantity values Revit export does not write: 115
++mcp answers: values: quantity values in the answers: 115
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt	2026-12-25 13:37:51.095649352 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt	2026-12-25 13:37:48.929630604 +0000
+@@ -2 +2 @@
+-Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 2748, which rvt-ifc --no-base-quantities leaves out
++Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 3024, which rvt-ifc --no-base-quantities leaves out
+@@ -10,0 +11,2 @@
++  Qto_DoorBaseQuantities.Height: 68
++  Qto_DoorBaseQuantities.Width: 68
+@@ -29,0 +32,2 @@
++  Qto_WindowBaseQuantities.Height: 70
++  Qto_WindowBaseQuantities.Width: 70

@@ -1,0 +1,5 @@
+wall axes: of 2 walls in both files, Revit gives 2 an Axis and rvt-rs 2; only Revit 0, only rvt-rs 0
+wall axes: line, the same: 1
+wall axes: line, within 0.001 ft: 1
+  line, within 0.001 ft, furthest off: 1387731 by 0.0007 ft
+exit 0

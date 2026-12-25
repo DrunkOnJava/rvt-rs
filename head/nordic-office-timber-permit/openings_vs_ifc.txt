@@ -1,0 +1,6 @@
+openings in Revit's export: 455; in rvt-rs's: 455; both: 455
+  within 0.01 ft: 455
+  within 0.26 ft: 455
+  within 1.0 ft: 455
+  largest difference: 0.00 ft
+exit 0
