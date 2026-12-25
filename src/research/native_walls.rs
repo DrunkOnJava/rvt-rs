@@ -391,7 +391,7 @@ fn end_controls(wall: u64, controls: &[Fv], end: u32) -> Vec<&Fv> {
 }
 
 /// The join listing `wall`'s `end`, as (member, end it joins by) pairs.
-fn end_join(wall: u64, controls: &[Fv], end: u32) -> Option<Vec<(u64, u32)>> {
+pub(crate) fn end_join(wall: u64, controls: &[Fv], end: u32) -> Option<Vec<(u64, u32)>> {
     match end_controls(wall, controls, end).as_slice() {
         [] => Some(Vec::new()),
         [control] => Some(join_members(control)),

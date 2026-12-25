@@ -204,6 +204,7 @@ real      walker_to_ifc_integration        corpus=samples,project needs:samples=
 real      wall_axis                        corpus=project,nordic needs:project=core_interior_ needs:nordic=nordic_housing_
 real      wall_columns                     corpus=nordic
 real      wall_ends                        corpus=nordic
+real      wall_in_wall_opening            corpus=sample-projects
 real      wall_parameters_2019             corpus=none
 real      wall_profile_openings            corpus=project
 

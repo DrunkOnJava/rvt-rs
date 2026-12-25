@@ -362,8 +362,44 @@ const RECTANGLE_STEPS: [&str; 8] = [
     "WallRefPlanesGStep",
 ];
 
+/// The steps that leave a wall's own outline as it is: what is cut out of it for its doors,
+/// windows, openings and the walls in it, and faces split for paint.
+const CUT_STEPS: [&str; 5] = [
+    "FaceSplittingGStep",
+    "WallCutoutGStep",
+    "WallEmbedWallGStep",
+    "WallRectOpeningGStep",
+    "WallShadowCutoutGStep",
+];
+
+/// Whether the outline an edited wall is extruded from (`VWallExtrusionHelper`) is one of two
+/// level and two plumb lines.
+fn sketched_rectangle(graph: &crate::native_parameters::ObjectGraph) -> bool {
+    use crate::native_form_geometry::{Curve3, stored_curves};
+    let helper = graph
+        .objects
+        .iter()
+        .position(|object| object.class_name == "VWallExtrusionHelper");
+    let Some(Ok(curves)) = helper.map(|helper| stored_curves(graph, helper)) else {
+        return false;
+    };
+    let [mut level, mut plumb] = [0, 0];
+    for curve in &curves {
+        let Curve3::Line { from, to } = curve else {
+            return false;
+        };
+        let [x, y, z]: [f64; 3] = std::array::from_fn(|axis| to[axis] - from[axis]);
+        if z.abs() <= 1e-9 {
+            level += 1;
+        } else if x.hypot(y) <= 1e-9 {
+            plumb += 1;
+        }
+    }
+    curves.len() == 4 && level == 2 && plumb == 2
+}
+
 /// A wall's location line, a level `GLine`, in feet.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WallLine {
     /// `m_origin`.
     pub origin: [f64; 3],
@@ -376,6 +412,14 @@ pub struct WallLine {
     /// is cut out of it and its profile isn't an edited one, which has an
     /// `ExtrusionGStep` in place of `BaseWallGStep`.
     pub rectangle: bool,
+    /// Whether the wall's own outline is a rectangle, whatever is cut out of it: besides
+    /// `RECTANGLE_STEPS` it has cuts alone, and an edited profile of four sides, level and
+    /// plumb (RE-613).
+    pub own_outline_rectangle: bool,
+    /// The other walls in the join at its start and at its end, none where it isn't joined
+    /// there; `None` where the record's joins (`VWallDriver.m_controlJoinsSet`) aren't read or
+    /// two of them list that end.
+    pub joined: [Option<Vec<u64>>; 2],
 }
 
 /// For each of `walls`, the location line `VWallDriver.m_pCrv` of its record
@@ -431,13 +475,34 @@ pub fn wall_location_lines(
             let name = object.class_name.as_str();
             !name.ends_with("GStep") || RECTANGLE_STEPS.contains(&name)
         });
+        let own_outline_rectangle = graph.objects.iter().all(|object| {
+            let name = object.class_name.as_str();
+            !name.ends_with("GStep")
+                || RECTANGLE_STEPS.contains(&name)
+                || CUT_STEPS.contains(&name)
+                || (name == "ExtrusionGStep" && sketched_rectangle(graph))
+        });
+        let id = record.identity.element_id;
+        let controls = graph
+            .objects
+            .iter()
+            .find(|object| object.class_name == "VWallDriver")
+            .and_then(|driver| driver.fields.get("m_controlJoinsSet"))
+            .and_then(Fv::as_array);
+        let joined = [0, 1].map(|end| {
+            let members = crate::native_walls::end_join(id, controls?, end)?;
+            let others = members.into_iter().map(|(wall, _)| wall);
+            Some(others.filter(|wall| *wall != id).collect())
+        });
         let line = WallLine {
             origin,
             direction,
             ends,
             rectangle,
+            own_outline_rectangle,
+            joined,
         };
-        out.insert(record.identity.element_id, line);
+        out.insert(id, line);
         Ok(())
     })?;
     Ok(out)
