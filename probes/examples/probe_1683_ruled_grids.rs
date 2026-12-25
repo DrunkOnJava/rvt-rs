@@ -47,9 +47,7 @@ fn range_steps(curve: &Curve) -> f64 {
         Curve::Ellipse { x_len, y_len, .. } => {
             ((r[1] - r[0]).abs() / angular(x_len.max(*y_len))).ceil()
         }
-        Curve::Hermite { .. } | Curve::Nurbs { .. } => {
-            curve.spline_steps(r[0], r[1], CHORD) as f64
-        }
+        Curve::Hermite { .. } | Curve::Nurbs { .. } => curve.spline_steps(r[0], r[1], CHORD) as f64,
     }
 }
 
