@@ -5842,8 +5842,7 @@ pub fn recount_exported(diagnostics: &mut ExportDiagnostics, model: &IfcModel) {
     diagnostics.exported = exported_model_diagnostics(model);
     diagnostics.decoded.parameter_value_count = pset_property_value_count(model);
     if let Some(coverage) = &mut diagnostics.source_coverage {
-        // Whether there is a share to give rests on the elements read, which stay as they are.
-        // Only a model that has lost its last element has none of it with a body any more.
+        // The third share, of the elements read, doesn't change after the model is built.
         let exported = &diagnostics.exported;
         if coverage.exported_element_fraction.is_some() {
             coverage.exported_element_fraction = share(
@@ -6092,7 +6091,7 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
         total_entities: model
             .entities
             .iter()
-            .filter(|entity| !matches!(entity, IfcEntity::LeftOut { .. }))
+            .filter(|entity| !matches!(entity, entities::IfcEntity::LeftOut { .. }))
             .count(),
         building_elements,
         building_elements_with_geometry,
