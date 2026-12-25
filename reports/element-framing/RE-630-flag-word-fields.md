@@ -1,4 +1,4 @@
-# RE-643: bits of the element record's flag word against the element's own fields
+# RE-630: bits of the element record's flag word against the element's own fields
 
 **Date:** 2026-12-25
 **Issue:** #223 (the flag word at `+0x46`). Follows RE-128 (bit 7 on type records), RE-261 (bits 7 and 12 against Revit's exports) and puzzbobb's table on #223 (2026-10-26).
@@ -8,7 +8,7 @@
 - Core Interior (Revit 2024).
 
 None is committed.
-**Probe:** `probes/examples/probe_re643_flag_word_fields.rs`
+**Probe:** `probes/examples/probe_re630_flag_word_fields.rs`
 **Result:** positive. Six readings hold on every record of these files: bits 0, 5, 14, 20 and 21, and bit 7 on a `WallSweep`. Two RE-261 readings are refined:
 - bit 7 is a symbol with a geometry table, not any type record;
 - bit 12 on a room is "placed and not in a group type".
@@ -135,7 +135,7 @@ This is puzzbobb's "not rewritten since an older release", with 2027 the release
 ```bash
 tools/fetch-autodesk-samples.sh samples 2024 2027
 for f in samples/*.rvt; do
-  cargo run --profile ci -p rvt-probes --example probe_re643_flag_word_fields -- "$f"
+  cargo run --profile ci -p rvt-probes --example probe_re630_flag_word_fields -- "$f"
 done
 ```
 

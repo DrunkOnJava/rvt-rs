@@ -1,4 +1,4 @@
-//! #223, RE-643: bits of the element record's flag word against the
+//! #223, RE-630: bits of the element record's flag word against the
 //! element's own decoded fields, on every project record of a Revit 2024 to
 //! 2027 file.
 //!
@@ -42,7 +42,7 @@
 //! It prints counts, ElementIds and words only, no coordinate.
 //!
 //! Usage:
-//!   cargo run --profile ci -p rvt-probes --example probe_re643_flag_word_fields -- MODEL.rvt
+//!   cargo run --profile ci -p rvt-probes --example probe_re630_flag_word_fields -- MODEL.rvt
 
 use std::collections::{BTreeMap, BTreeSet};
 
