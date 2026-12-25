@@ -2667,7 +2667,7 @@ Revit's exports. No project at hand but that one holds most of these
 
 **RE-640 (2026-12-25)** writes `NOTDEFINED` as the kind of light fixtures, ducts, pipes, their
 fittings, air terminals, appliances and the like where the project leaves it open, on files of Revit
-2024 to 2026, and `STANDARD` on the type of a basic wall, on files of every release up to 2026. System
+2024 to 2026, and `STANDARD` on the type of a basic wall, on files of Revit 2022 to 2026. System
 furniture and slab edges have their types (`reports/element-framing/RE-640-kinds-and-types-left-open.md`).
 
 **RE-629 (2026-12-25)** reads a saved mesh that holds one normal for each facet on every element, not
