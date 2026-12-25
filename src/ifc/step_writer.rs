@@ -4640,10 +4640,10 @@ impl StepWriter<'_> {
             }
             // Where the wall has base quantities, Revit gives the opening a `Height` and a
             // `Width` if it's a rectangle, and the `Area` of its profile if it isn't, and no
-            // other quantity (RE-381, RE-608). `Height` is the length of the profile's first
-            // line. Where that one is level the two are the wrong way round, and neither is
-            // written. What Revit gives a rectangle with a side of two lines, or one that leans,
-            // isn't known.
+            // other quantity (RE-381, RE-608). On the eight such openings read so far `Height`
+            // is as long as the profile's first line. Where that one is level the two are the
+            // wrong way round, and neither is written. What Revit gives a rectangle with a side
+            // of two lines, or one that leans, isn't known.
             let profile_area = super::body_geometry::signed_area(outline_feet).abs();
             let (width, height) = extents(outline_feet);
             let upright = outline_feet.len() == 4
