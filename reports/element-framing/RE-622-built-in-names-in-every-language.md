@@ -83,6 +83,8 @@ In the Spanish export of `rst_basic` 2025, a file saved in English, 384 elements
 
 The storeys' `ObjectType` is Revit's on every model but BIMcollab's (§5), where five have one that the export lacks.
 
+On one held-out project, Gdynia (Revit 2021), 139 elements and storeys still differ. Its file was last saved by an English Revit, and its export was made by a Polish one: each of the 139 has the same family there, by the Polish name in Revit's list. `names_vs_ifc.py` counts such pairs of languages.
+
 `tests/names_in_the_files_language.rs` holds the walls and the storey of a Chinese project to Revit's names.
 
 ## 7. Left as they were

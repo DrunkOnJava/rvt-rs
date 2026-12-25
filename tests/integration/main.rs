@@ -55,6 +55,8 @@ mod door_operations;
 mod door_overall_sizes;
 #[path = "../door_type_global_ids.rs"]
 mod door_type_global_ids;
+#[path = "../door_window_base_quantities.rs"]
+mod door_window_base_quantities;
 #[path = "../duct_and_pipe_ports.rs"]
 mod duct_and_pipe_ports;
 #[path = "../duct_fields.rs"]
@@ -309,6 +311,8 @@ mod wall_axis;
 mod wall_columns;
 #[path = "../wall_ends.rs"]
 mod wall_ends;
+#[path = "../wall_in_wall_opening.rs"]
+mod wall_in_wall_opening;
 #[path = "../wall_parameters_2019.rs"]
 mod wall_parameters_2019;
 #[path = "../wall_profile_openings.rs"]

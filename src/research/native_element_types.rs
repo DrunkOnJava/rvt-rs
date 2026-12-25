@@ -28,7 +28,7 @@
 //! flexible duct's.
 //!
 //! A gutter's record is a `SweepHost`, as a fascia's and a slab edge's are, and names a
-//! `GutterAttr` in `m_typeId` (RE-622).
+//! `GutterAttr` in `m_typeId` (RE-622), and a slab edge's an `EdgeSlabAttr` (RE-640).
 
 use crate::native_duct_shapes::DuctShape;
 use crate::native_json::{agree, element_id};
@@ -37,7 +37,7 @@ use std::collections::BTreeMap;
 
 /// For each decoded class read here: the element's record class, the member
 /// naming its type, and the type's record class.
-const KINDS: [(&str, &str, &str, &str); 13] = [
+const KINDS: [(&str, &str, &str, &str); 14] = [
     ("Pipe", "RbsPipeCurve", "m_idType", "RbsPipeType"),
     ("Conduit", "RbsConduitCurve", "m_idType", "RbsConduitType"),
     ("CableTray", "CableTray", "m_idType", "RbsCableTrayType"),
@@ -75,6 +75,7 @@ const KINDS: [(&str, &str, &str, &str); 13] = [
         "ContFootingType",
     ),
     ("Gutter", "SweepHost", "m_typeId", "GutterAttr"),
+    ("SlabEdge", "SweepHost", "m_typeId", "EdgeSlabAttr"),
 ];
 
 /// The type an element's own record names.
@@ -108,6 +109,7 @@ fn family_of_type(
         ("StairsRailingAttr", _) => Some("Railing"),
         ("BuildingPadType", _) => Some("Pad"),
         ("GutterAttr", _) => Some("Gutter"),
+        ("EdgeSlabAttr", _) => Some("Slab Edge"),
         ("StairsAttributes", _) => Some("Stair"),
         ("Text3dAttrSymbol", _) => Some("Model Text"),
         ("AbsFlexDuctType", _) => {

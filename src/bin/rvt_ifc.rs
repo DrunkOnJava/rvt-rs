@@ -1148,7 +1148,10 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                     "family instances in the terrain's category"
                 }
                 "element_record_space_bounded_by_link" => "MEP spaces a linked model bounds",
-                "grid_line_not_straight" => "curved or sloping grid lines",
+                "grid_line_not_straight" => "sloping grid lines",
+                "grid_arc_without_line_through_centre" => {
+                    "curved grid lines whose centre no straight one runs through"
+                }
                 "grid_line_beyond_limit" => "grid lines, more than any building has",
                 "room_not_in_export_phase" => "rooms in a phase other than the export phase",
                 "element_record_family_type_draws_nothing" => {
@@ -1177,6 +1180,22 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
         lines.push(format!(
             "  not written, though Revit's own export may have them: {} steel connections",
             item.count
+        ));
+    }
+    // #2547: what isn't read, by Revit's name of its category.
+    let unread = diagnostics
+        .skipped
+        .iter()
+        .find(|item| item.reason == "element_record_category_not_read");
+    if let Some(item) = unread {
+        let kinds: Vec<String> = item
+            .classes
+            .iter()
+            .map(|(name, count)| format!("{count} {name}"))
+            .collect();
+        lines.push(format!(
+            "  not written, as rvt-rs doesn't read them yet: {}",
+            kinds.join(", ")
         ));
     }
     // #1829: left out by --no-reinforcement, so nobody takes it for a loss.
@@ -1226,22 +1245,29 @@ fn ifc_type_display(upper: &str) -> String {
     const NAMES: &[&str] = &[
         "IfcAirTerminal",
         "IfcAlarm",
+        "IfcAudioVisualAppliance",
         "IfcBeam",
+        "IfcBuildingElementPart",
         "IfcBuildingElementProxy",
         "IfcCableCarrierFitting",
         "IfcCableCarrierSegment",
         "IfcColumn",
+        "IfcController",
         "IfcCovering",
         "IfcCurtainWall",
         "IfcDoor",
         "IfcDuctFitting",
         "IfcDuctSegment",
         "IfcElectricAppliance",
+        "IfcFireSuppressionTerminal",
         "IfcFlowController",
+        "IfcFlowSegment",
         "IfcFlowTerminal",
         "IfcFooting",
         "IfcFurniture",
+        "IfcGeographicElement",
         "IfcLightFixture",
+        "IfcMedicalDevice",
         "IfcMember",
         "IfcPipeFitting",
         "IfcPipeSegment",
@@ -1256,6 +1282,7 @@ fn ifc_type_display(upper: &str) -> String {
         "IfcSpace",
         "IfcStair",
         "IfcStairFlight",
+        "IfcSwitchingDevice",
         "IfcSystemFurnitureElement",
         "IfcTransportElement",
         "IfcValve",

@@ -5,6 +5,7 @@
 **Artefacts:** Autodesk's Snowdon Towers 2024 architectural sample (local only) with Revit's own IFC4 export of it (`bldrs-ai/test-models`, no licence, never committed); Autodesk's `rac_advanced` samples of 2023 and 2024.
 **Probe:** `probes/examples/probe_1977_multistory_stairs.rs`; **scorer:** `tools/re/multistory_copies_vs_ifc.py`
 **Runs:** Measure probe runs 43551707746 (`b9df5839`), 43552665332 (`c97b02cb`) and 43553309916 (`5b7eaee9`); for the change (#1995), Measure runs 43568153235 (Snowdon Towers and the other 2024 samples, exports kept), 43568156861 (timed) and 43568180058 (unfiltered, scored) at `48cbcd04`, and 43565624655 (main's export of Snowdon Towers architectural, kept); the comparison with Revit's export is local, since the Snowdon export is.
+**Superseded (2026-12-25) by RE-642:** the stair's own record names the Levels, on every release from 2018 on, and the copies' GlobalIds are a hash of the originals'. What this report says of the span rule and of the ids is history; its section 2, what a copy is, holds.
 **Status:** positive for what Revit writes, measured on the one file that has a Revit export of a multistory stair; rvt-rs writes the copies from #1995 on Revit 2024, sections 5 and 6.
 
 ## 1. The question

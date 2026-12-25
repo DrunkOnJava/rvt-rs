@@ -319,6 +319,8 @@ pub struct RevitFile {
     walls_with_cuts_left_out: Option<Arc<BTreeSet<u32>>>,
     /// The model groups (RE-599).
     model_groups: Option<Arc<BTreeMap<u64, crate::native_model_groups::ModelGroup>>>,
+    /// The stairs that repeat ([`Self::remember_repeated_stairs`]).
+    repeated_stairs: Option<Vec<crate::native_multistory_stairs::RepeatedStair>>,
     uneven_rooms: Option<Arc<BTreeSet<u32>>>,
     /// Memoised `Formats/Latest` classes: a dozen partition readers each
     /// read and parsed the schema again for a few class tags.
@@ -392,6 +394,10 @@ pub struct RevitFile {
     /// check.
     host_panel_instances: BTreeMap<String, Vec<crate::partition_element_records::LeftOutElement>>,
     host_panel_error: Option<(usize, String)>,
+    /// Curtain mullions whose host and type could not be checked because the
+    /// native reader refused the file or failed (#1158); they are still
+    /// written, without the plain-host classification.
+    mullion_host_error: Option<(usize, String)>,
     /// Elements a rule of the recovery left out, by the reason the export
     /// diagnostics count them under.
     left_out: BTreeMap<&'static str, Vec<crate::partition_element_records::LeftOutElement>>,
@@ -635,6 +641,7 @@ impl RevitFile {
             wall_layer_counts: None,
             walls_with_cuts_left_out: None,
             model_groups: None,
+            repeated_stairs: None,
             uneven_rooms: None,
             schema_classes_memo: None,
             layout_release_memo: None,
@@ -659,6 +666,7 @@ impl RevitFile {
             invisible_type_error: None,
             host_panel_instances: BTreeMap::new(),
             host_panel_error: None,
+            mullion_host_error: None,
             left_out: BTreeMap::new(),
             reinforcement_off: false,
             value_sources: None,
@@ -816,6 +824,14 @@ impl RevitFile {
         self.host_panel_error = Some((checked, error));
     }
 
+    pub(crate) fn mullion_host_error(&self) -> Option<&(usize, String)> {
+        self.mullion_host_error.as_ref()
+    }
+
+    pub(crate) fn note_mullion_host_error(&mut self, checked: usize, error: String) {
+        self.mullion_host_error = Some((checked, error));
+    }
+
     /// The elements a rule of the recovery left out, by reason.
     pub(crate) fn left_out(
         &self,
@@ -860,6 +876,7 @@ impl RevitFile {
         self.invisible_type_error = None;
         self.host_panel_instances.clear();
         self.host_panel_error = None;
+        self.mullion_host_error = None;
         self.left_out.clear();
         self.unread_type_doors_windows.clear();
         self.disagreeing_type_texts.clear();
@@ -1408,6 +1425,21 @@ impl RevitFile {
         &self,
     ) -> Option<Arc<BTreeMap<u64, crate::native_model_groups::ModelGroup>>> {
         self.model_groups.clone()
+    }
+
+    /// Keep the stairs that repeat, which a pass over the records has read (RE-642).
+    pub(crate) fn remember_repeated_stairs(
+        &mut self,
+        stairs: Vec<crate::native_multistory_stairs::RepeatedStair>,
+    ) {
+        self.repeated_stairs = Some(stairs);
+    }
+
+    /// The stairs that repeat, where a pass has read them ([`Self::remember_repeated_stairs`]).
+    pub(crate) fn repeated_stairs(
+        &self,
+    ) -> Option<&[crate::native_multistory_stairs::RepeatedStair]> {
+        self.repeated_stairs.as_deref()
     }
 
     /// Keep the walls that hold curtain walls alone and lack the opening of one of

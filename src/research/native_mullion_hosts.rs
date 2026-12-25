@@ -17,7 +17,7 @@
 //! [`mullion_hosts`] returns with the plain ones (`NetSurfaceArea` groups
 //! them by it, RE-268).
 
-use crate::native_json::{agree, element_id_i64};
+use crate::native_json::{agree, identifier_i64, identifier_u64};
 use crate::{RevitFile, native_document};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,8 +32,7 @@ fn linked(graph: &crate::native_parameters::ObjectGraph, field: &str) -> Option<
     graph
         .objects
         .iter()
-        .find_map(|object| object.fields.get(field).and_then(element_id_i64))
-        .and_then(|id| u64::try_from(id).ok())
+        .find_map(|object| object.fields.get(field).and_then(identifier_u64))
 }
 
 /// The curtain wall each mullion's native record names, and the mullions
@@ -66,6 +65,9 @@ pub fn mullion_hosts(rf: &mut RevitFile, mullions: &BTreeSet<u64>) -> anyhow::Re
             .map(String::from)
             .into_iter()
             .collect(),
+        // Up to Revit 2023 an ElementId's value is saved as a 4-byte `m_id`, and
+        // since as `m_id64`. `identifier_u64` reads either (#1158).
+        releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };
     let mut links: BTreeMap<u64, Option<(u64, u64)>> = BTreeMap::new();
@@ -89,7 +91,7 @@ pub fn mullion_hosts(rf: &mut RevitFile, mullions: &BTreeSet<u64>) -> anyhow::Re
                     .objects
                     .iter()
                     .find(|object| object.class_name == "SysMullionFamSym")
-                    .and_then(|object| object.fields.get("m_profileId").and_then(element_id_i64))
+                    .and_then(|object| object.fields.get("m_profileId").and_then(identifier_i64))
                     .map(|profile| profile < 0);
                 let boxed = graph
                     .objects

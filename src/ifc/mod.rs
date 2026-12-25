@@ -1122,6 +1122,8 @@ pub struct ExportedModelDiagnostics {
     /// opening, a fire hose cabinet, a door in a second wall or a curtain
     /// wall and write no opening for it, by why (RE-321, RE-338):
     /// `curtain_wall_line_not_read`, `curtain_wall_outline_not_a_rectangle`, `curtain_wall_in_a_wall_drawn_from_its_mesh`,
+    /// `embedded_wall_box_not_read`, `embedded_wall_line_not_read`,
+    /// `embedded_wall_outline_not_a_rectangle`, `embedded_wall_joined_to_another_wall`,
     /// `door_second_wall_parallel_to_door_wall` and the others of
     /// `docs/export-diagnostics.md`. Empty when every step is written or the
     /// export has no geometry.
@@ -5039,9 +5041,9 @@ pub(crate) fn build_export_diagnostics_and_decisions(
     // #309: placed instances with no 3D body are left out by design, as
     // Revit's own export leaves them out. They are not missing, so they
     // do not count toward `unexported_element_records`.
-    let volumeless = layout
+    let not_written = layout
         .and_then(|version| {
-            crate::partition_element_records::scan_volumeless_instances(rf, version).ok()
+            crate::partition_element_records::scan_instances_not_written(rf, version).ok()
         })
         .unwrap_or_default();
     record_left_out(
@@ -5049,7 +5051,17 @@ pub(crate) fn build_export_diagnostics_and_decisions(
         &mut decisions,
         "element_record_without_volume",
         None,
-        volumeless,
+        not_written.volumeless,
+        ClassesBy::Class,
+    );
+    // #2547: elements of kinds that aren't read. A file from before Revit 2024 notes its own as
+    // its records are read.
+    record_left_out(
+        &mut skipped,
+        &mut decisions,
+        crate::partition_element_records::CATEGORY_NOT_READ_REASON,
+        None,
+        not_written.unread,
         ClassesBy::Class,
     );
     // RE-345: a shaft opening is cut from the floors, ceilings and roofs it
@@ -5269,6 +5281,12 @@ pub(crate) fn build_export_diagnostics_and_decisions(
             "{checked} curtain panel(s) could not be checked for being the host panel of another \
              curtain wall ({error}); they are written, though Revit's export leaves a host panel \
              out (#1975)."
+        ));
+    }
+    if let Some((checked, error)) = rf.mullion_host_error() {
+        warnings.push(format!(
+            "{checked} curtain mullion(s) could not be checked against their host and type \
+             ({error}); they are written without the plain-host classification (#1158)."
         ));
     }
     for (reason, elements) in rf.left_out() {

@@ -40,6 +40,8 @@ A value rvt-rs leaves out on purpose (a type object's `IsExternal`, a value Revi
 
 ## In the other comparisons
 
+`tools/re/multistory_copies_vs_ifc.py` compares the stairs that Revit repeats on other storeys (RE-642). Revit's exporter leaves a railing out of a copy where its API lists no Level for it, though Revit draws it there. rvt-rs writes it, and the scorer counts it as one that rvt-rs has beyond Revit's: five on `rac_advanced` 2026 (local only).
+
 `tools/re/body_styles_vs_ifc.py` compares the surface styles on each element's body (RE-589). Revit's exporter writes a wall, floor or ceiling of several layers as an item for each layer only in IFC4's Reference View. In any other view such an element is one solid in one style, which says nothing of its layers. So where Revit's export is in another view, an element of several layers that is one item there and has several styles here is in the column `apart`, and in none of the others.
 
 ## Counts in a Measure run

@@ -25,6 +25,8 @@ Needs IfcOpenShell (the version tools/ci/requirements-ifc.txt pins).
 """
 
 import collections
+import pathlib
+import re
 import sys
 
 import ifcopenshell
@@ -62,10 +64,44 @@ def spacing_free(text):
     return "".join(ch for ch in text.casefold() if ch.isalnum())
 
 
-def object_type_pattern(ours, theirs):
+BUILT_IN_NAMES = pathlib.Path(__file__).resolve().parents[2] / "src/built_in_names.rs"
+
+
+def built_in_families(source):
+    """What each built-in family is called, from the table in `src/built_in_names.rs`:
+    each name with the languages it's a name in, and the English name it stands for there."""
+    languages = re.findall(r'"([A-Z]{3})"', source.split("const LANGUAGES", 1)[1].split("];", 1)[0])
+    called = collections.defaultdict(set)
+    rows = re.findall(r'^    \("([^"]+)", \[(.*)\]\),$', source.split("const NAMES", 1)[1], re.M)
+    for english, names in rows:
+        called[english].add((english, "ENU"))
+        for language, name in zip(languages, re.findall(r'"([^"]*)"', names)):
+            called[name].add((english, language))
+    changed = source.split("const CHANGED", 1)[1].split("];", 1)[0]
+    for english, language, name in re.findall(r'\("([^"]+)", "([A-Z]{3})", [^"]+"([^"]+)"\)', changed):
+        called[name].add((english, language))
+    return called
+
+
+def languages_of(ours, theirs, called):
+    """The languages in which two exports name one built-in family, or None where the two
+    names aren't one family's."""
+    pairs = {
+        (mine[1], other[1])
+        for mine in called.get(ours, ())
+        for other in called.get(theirs, ())
+        if mine[0] == other[0]
+    }
+    if not pairs:
+        return None
+    return tuple("/".join(sorted({pair[k] for pair in pairs})) for k in (0, 1))
+
+
+def object_type_pattern(ours, theirs, called=None):
     """How two differing ObjectType values relate, in fixed words (#1472).
 
     The words say nothing of the values, so a held-out model's census can leave the runner.
+    Two names of one built-in family say in which languages they are (RE-622).
     """
     if not ours:
         return "rvt-rs writes none"
@@ -89,6 +125,9 @@ def object_type_pattern(ours, theirs):
         if ours_family == theirs_family:
             return "same family, other type"
         if ours_type == theirs_type:
+            languages = languages_of(ours_family, theirs_family, called or {})
+            if languages:
+                return f"same built-in family, in {languages[0]} here and {languages[1]} there"
             return "other family, same type"
     return "other"
 
@@ -110,6 +149,7 @@ def main():
     any_copy = "--any-copy" in sys.argv[1:]
     if len(args) != 2:
         raise SystemExit(__doc__)
+    called = built_in_families(BUILT_IN_NAMES.read_text(encoding="utf-8"))
     theirs = {}
     copies = collections.defaultdict(list)
     # Both files stay bound while their instances are in use: IfcOpenShell
@@ -146,7 +186,9 @@ def main():
         counts[(kind, element.is_a(), name, object_type)] += 1
         if object_type == "ObjectType differs":
             pattern = object_type_pattern(
-                getattr(element, "ObjectType", None), getattr(revit, "ObjectType", None)
+                getattr(element, "ObjectType", None),
+                getattr(revit, "ObjectType", None),
+                called,
             )
             patterns[(kind, element.is_a(), "ObjectType pattern: " + pattern)] += 1
         if verbose and kind == "system family" and name == "Name differs":
@@ -161,7 +203,7 @@ def main():
         )
         counts[key] += 1
         if not same_type:
-            pattern = object_type_pattern(storey.ObjectType, revit.ObjectType)
+            pattern = object_type_pattern(storey.ObjectType, revit.ObjectType, called)
             patterns[("storey", storey.is_a(), "ObjectType pattern: " + pattern)] += 1
     for key, count in sorted(counts.items(), key=lambda kv: -kv[1]):
         print(f"  {count:>5}  {' | '.join(key)}")

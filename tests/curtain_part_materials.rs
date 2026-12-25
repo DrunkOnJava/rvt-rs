@@ -14,6 +14,9 @@
 
 use rvt::RevitFile;
 use rvt::ifc::{RvtDocExporter, write_step};
+use rvt::research::native_mullion_hosts::mullion_hosts;
+use rvt::research::partition_schema_mvp::recover_partition_schema_mvp;
+use rvt::walker::{InstanceField, WalkerLimits};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -172,4 +175,111 @@ fn re1_curtain_mullions_and_panels_take_revits_materials() {
         theirs.len(),
         wrong.iter().take(5).collect::<Vec<_>>()
     );
+}
+
+// ---------------------------------------------------------------------------
+// #1158: plain-host mullions on the Revit 2019 to 2023 samples. These tests
+// use RVT_SAMPLE_PROJECTS_DIR and skip when the samples are absent.
+// ---------------------------------------------------------------------------
+
+const ARCHITECTURAL_MULLIONS: usize = 144;
+const LINKED_HOSTS: usize = 9;
+const LINKED_TYPES: usize = 1;
+
+fn sample(file: &str) -> Option<PathBuf> {
+    let Some(dir) = std::env::var_os("RVT_SAMPLE_PROJECTS_DIR").map(PathBuf::from) else {
+        eprintln!("skipping: RVT_SAMPLE_PROJECTS_DIR is unset");
+        return None;
+    };
+    let path = dir.join(file);
+    if !path.is_file() {
+        eprintln!("skipping: no {file} in RVT_SAMPLE_PROJECTS_DIR");
+        return None;
+    }
+    Some(path)
+}
+
+fn check_measured_sample(file: &str, release: u32) {
+    let Some(path) = sample(file) else {
+        return;
+    };
+    let mut rf = RevitFile::open(&path).expect("open measured sample");
+    assert_eq!(rf.layout_release().expect("layout release"), release);
+
+    // The recovery attaches the fields the IFC export reads for NetVolume and
+    // NetSurfaceArea. Check them on the decoded products themselves, not only
+    // on the reader's own report.
+    let mvp = recover_partition_schema_mvp(&mut rf, release, WalkerLimits::default())
+        .expect("recover partition schema");
+    let mullions: BTreeSet<u64> = mvp
+        .products
+        .iter()
+        .filter(|element| element.class == "CurtainWallMullion")
+        .filter_map(|element| Some(u64::from(element.id?)))
+        .collect();
+    assert_eq!(mullions.len(), ARCHITECTURAL_MULLIONS, "{file}: mullions");
+    let with_plain: Vec<u32> = mvp
+        .products
+        .iter()
+        .filter(|element| element.class == "CurtainWallMullion")
+        .filter(|element| {
+            element.fields.iter().any(|(name, value)| {
+                name == "m_mullion_plain_host" && matches!(value, InstanceField::Bool(true))
+            })
+        })
+        .filter_map(|element| element.id)
+        .collect();
+    assert_eq!(
+        with_plain.len(),
+        ARCHITECTURAL_MULLIONS,
+        "{file}: mullions marked as standing on a plain host"
+    );
+
+    let found = mullion_hosts(&mut rf, &mullions).expect("measured release is admitted");
+    assert_eq!(
+        found.host.len(),
+        ARCHITECTURAL_MULLIONS,
+        "{file}: host links"
+    );
+    assert_eq!(
+        found.kind.len(),
+        ARCHITECTURAL_MULLIONS,
+        "{file}: type links"
+    );
+    assert_eq!(found.plain, mullions, "{file}: plain mullions");
+    assert_eq!(
+        found.host.values().copied().collect::<BTreeSet<_>>().len(),
+        LINKED_HOSTS,
+        "{file}: distinct hosts the mullions link to"
+    );
+    assert_eq!(
+        found.kind.values().copied().collect::<BTreeSet<_>>().len(),
+        LINKED_TYPES,
+        "{file}: distinct types the mullions link to"
+    );
+}
+
+#[test]
+fn revit_2019_mullion_hosts_are_measured() {
+    check_measured_sample("2019-rac_basic_sample_project.rvt", 2019);
+}
+
+#[test]
+fn revit_2020_mullion_hosts_are_measured() {
+    check_measured_sample("2020-racbasicsampleproject.rvt", 2020);
+}
+
+#[test]
+fn revit_2021_mullion_hosts_are_measured() {
+    check_measured_sample("2021-racbasicsampleproject.rvt", 2021);
+}
+
+#[test]
+fn revit_2022_mullion_hosts_are_measured() {
+    check_measured_sample("2022-racbasicsampleproject.rvt", 2022);
+}
+
+#[test]
+fn revit_2023_mullion_hosts_are_measured() {
+    check_measured_sample("2023-racbasicsampleproject.rvt", 2023);
 }

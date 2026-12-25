@@ -83,8 +83,8 @@ pub use super::mesh_beam_ends::{BeamMeshReading, beam_mesh_reading};
 use super::mesh_outlines::{self, Compared};
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
-    beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
-    partner_ends, partners_the_boxes_missed, prism_along, solids_volume,
+    beam_quantities, box_plan_width, closed_mesh_volume, closes, column_quantities,
+    mullion_surface_area, partner_ends, partners_the_boxes_missed, prism_along, solids_volume,
 };
 use super::mesh_wall_arcs;
 use super::mesh_wall_ends::{self, WallMesh, WallPrism};
@@ -149,6 +149,9 @@ pub const BODY_ENDS_SOURCE_PROPERTY: &str = "BodyEndsSource";
 /// (`ProfileRoof` for a footprint roof, RE-76) names for only some roofs.
 pub const REDIRECTED_ROOF_PROPERTY: &str = "RedirectedRoof";
 
+/// Why a body with a face that a B-spline draws keeps its box where its mesh isn't closed (RE-311).
+const OPEN_SPLINE_MESH_REFUSAL: &str = "a mesh with a B-spline profile doesn't close";
+
 /// How far above its base a wall's saved mesh must start, and below its top,
 /// for [`attach_scoped_with_control`] to draw a wall that embeds a curtain
 /// wall from it, feet (#1385, RE-340). On the BIM4LCA office as built and at
@@ -196,6 +199,10 @@ pub struct SavedMeshReport {
     /// no surface and hold no rendered content (RE-557).
     #[serde(skip)]
     pub(crate) draw_nothing: BTreeSet<usize>,
+    /// Which copies of a stair that repeats have each of its railings, as their drawings say
+    /// (RE-642).
+    #[serde(skip)]
+    pub(crate) railing_copies: super::multistory_stairs::RailingCopies,
 }
 
 /// Whether some face or branch of `meshes` did not decode (RE-224): on the
@@ -780,22 +787,10 @@ pub(crate) fn attach_for_export(
     model: &mut IfcModel,
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
-    rendered_content: bool,
-    site_lines: bool,
+    switches: AttachSwitches<'_>,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
-    attach_impl(
-        rf,
-        model,
-        scope,
-        limits,
-        None,
-        AttachSwitches {
-            rendered_content,
-            site_lines,
-        },
-        control,
-    )
+    attach_impl(rf, model, scope, limits, None, switches, control)
 }
 
 /// Attach Saved meshes with an explicit experimental recovery policy.
@@ -847,25 +842,29 @@ pub fn attach_scoped_with_limits_recovery_fidelity_and_control(
         Some(recovery),
         AttachSwitches {
             rendered_content: fidelity.rendered_content,
-            site_lines: false,
+            ..AttachSwitches::default()
         },
         control,
     )
 }
 
 /// The two passes a Saved-meshes attach can carry beside the ordinary one: the
-/// rendered-asset reading (RE-628) and the site model lines (#2424).
+/// rendered-asset reading (RE-628) and the site model lines (#2424). And the railings to read
+/// one storey of, with how much higher each copy of their stair stands (RE-642).
 #[derive(Clone, Copy)]
-struct AttachSwitches {
-    rendered_content: bool,
-    site_lines: bool,
+pub(crate) struct AttachSwitches<'a> {
+    pub(crate) rendered_content: bool,
+    pub(crate) site_lines: bool,
+    pub(crate) railings: &'a super::multistory_stairs::RailingShifts,
 }
 
-impl Default for AttachSwitches {
+impl Default for AttachSwitches<'_> {
     fn default() -> Self {
+        static NONE: super::multistory_stairs::RailingShifts = BTreeMap::new();
         Self {
             rendered_content: true,
             site_lines: false,
+            railings: &NONE,
         }
     }
 }
@@ -876,12 +875,13 @@ fn attach_impl(
     scope: SavedMeshScope,
     limits: SavedMeshLimits,
     recovery: Option<SavedMeshRecovery>,
-    switches: AttachSwitches,
+    switches: AttachSwitches<'_>,
     control: &crate::control::WalkerControl,
 ) -> anyhow::Result<SavedMeshReport> {
     let AttachSwitches {
         rendered_content,
         site_lines,
+        railings,
     } = switches;
     let rendered_content =
         rendered_content && crate::native_saved_mesh::recovery::rendered_assets_enabled();
@@ -1183,6 +1183,7 @@ fn attach_impl(
     let mut columns: Vec<(usize, ColumnQuantities)> = Vec::new();
     // RE-416: the volume of each column's mesh, whatever its faces.
     let mut column_volumes: Vec<(usize, f64)> = Vec::new();
+    let mut uneven_columns: Vec<usize> = Vec::new();
     // #1801: the height of each column's mesh, whatever its faces.
     let mut column_heights: Vec<(usize, f64)> = Vec::new();
     // RE-388: what the mesh of each wall gives of its quantities.
@@ -1268,9 +1269,18 @@ fn attach_impl(
     // One element's placement, shared by the ordinary pass and the
     // rendered-content pass (`rendered`), so an element the second draws is
     // drawn exactly as any other.
-    let mut place = |element: crate::native_saved_scene::SavedElement,
+    let mut place = |mut element: crate::native_saved_scene::SavedElement,
                      rendered: bool|
      -> anyhow::Result<()> {
+        if let Some(shifts) = railings.get(&element.identity.element_id) {
+            let whole = partial_refusal(&element.meshes, strict).is_none();
+            if whole && !element.meshes.primitives.is_empty() {
+                let copies = super::multistory_stairs::one_storey(&mut element.meshes, shifts);
+                report
+                    .railing_copies
+                    .insert(element.identity.element_id, copies);
+            }
+        }
         if by_id.contains_key(&element.identity.element_id)
             || rooms.contains_key(&element.identity.element_id)
         {
@@ -1298,6 +1308,24 @@ fn attach_impl(
                 .borrow_mut()
                 .insert(element.identity.element_id);
             return Ok(());
+        }
+        if element.meshes.has_spline_profile {
+            let (vertices, triangles) = local_mesh(&element.meshes.primitives, [0.0; 3], None);
+            if !closes(&vertices, &triangles) {
+                // The body keeps its box, and its mesh must not supply quantities or a raised
+                // wall body either. A refusal of the decoder's own goes before this one.
+                let reason = partial_refusal(&element.meshes, strict)
+                    .unwrap_or_else(|| OPEN_SPLINE_MESH_REFUSAL.into());
+                if let Some(indices) = by_id.get(&element.identity.element_id) {
+                    report.partial += indices.len();
+                    refusals.extend(indices.iter().map(|index| (*index, reason.clone())));
+                }
+                if let Some(&index) = hosts.get(&element.identity.element_id) {
+                    report.embed_partial += 1;
+                    refusals.push((index, reason));
+                }
+                return Ok(());
+            }
         }
         let mut mesh_body: Option<[usize; 1]> = None;
         if let Some([index]) = walls.get(&element.identity.element_id).map(Vec::as_slice) {
@@ -1665,6 +1693,9 @@ fn attach_impl(
                 high - low
             })
             .filter(|height| height.is_finite() && *height > 0.0);
+        let uneven_column = column_volume
+            .zip(column_height)
+            .is_some_and(|(volume, height)| section_varies(&vertices, &triangles, volume, height));
         // RE-418: the mullion's own axis, from its record, turned into the
         // element's frame as its mesh is.
         let framing = framing_quantity_set(
@@ -1742,6 +1773,9 @@ fn attach_impl(
         }
         if let Some(height) = column_height {
             column_heights.push((*index, height));
+        }
+        if uneven_column {
+            uneven_columns.push(*index);
         }
         if let Some(width) = plate_width {
             plate_widths.push((*index, width));
@@ -1866,6 +1900,7 @@ fn attach_impl(
     }
     drop_column_box_quantities(model, &column_volumes);
     shorten_column_box_lengths(model, &column_heights);
+    drop_uneven_column_lengths(model, &uneven_columns);
     model.part_materials.extend(part_runs);
     let moved = add_mesh_volumes(model, &volumes, &members);
     mesh_outlines::take_quantities(model, &reshaped, &open_floors);
@@ -2303,6 +2338,56 @@ fn drop_column_box_quantities(model: &mut IfcModel, found: &[(usize, f64)]) {
                     "CrossSectionArea" | "OuterSurfaceArea" | "GrossVolume" | "NetVolume"
                 )
             });
+        }
+    }
+}
+
+/// How far a column's volume may differ from its end face's area times its height, as a fraction of
+/// the volume, for its section to be the same all the way up (RE-645).
+const COLUMN_EVEN_TOLERANCE: f64 = 0.001;
+
+/// Whether an upright column's section isn't the same all the way up, as with a capital or a base.
+/// `volume` and `height` are its mesh's, in feet. A mesh without a level face at both ends says
+/// nothing.
+fn section_varies(
+    vertices: &[[f64; 3]],
+    triangles: &[BrepTriangle],
+    volume: f64,
+    height: f64,
+) -> bool {
+    let bottom = vertices.iter().map(|v| v[2]).fold(f64::INFINITY, f64::min);
+    let end_area = |at: f64| -> f64 {
+        triangles
+            .iter()
+            .filter_map(|triangle| {
+                let corner = |index: u32| vertices.get(index as usize);
+                let (a, b, c) = (
+                    corner(triangle.0)?,
+                    corner(triangle.1)?,
+                    corner(triangle.2)?,
+                );
+                let level = [a, b, c]
+                    .iter()
+                    .all(|p| (p[2] - at).abs() < COLUMN_LENGTH_TOLERANCE_FEET);
+                let twice = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+                level.then_some(0.5 * twice.abs())
+            })
+            .sum()
+    };
+    let ends = [end_area(bottom), end_area(bottom + height)];
+    let differs = |area: &f64| (area * height - volume).abs() > COLUMN_EVEN_TOLERANCE * volume;
+    ends.iter().all(|area| *area > 0.0) && ends.iter().any(differs)
+}
+
+/// Take the `Length` from the columns at `found` ([`section_varies`]). Revit's export takes it from
+/// the extrusion that it finds a column to be, and gives such a column none (RE-645).
+fn drop_uneven_column_lengths(model: &mut IfcModel, found: &[usize]) {
+    let found: BTreeSet<usize> = found.iter().copied().collect();
+    for entity in &mut model.entities {
+        if let IfcEntity::ElementPropertySet { element, set } = entity {
+            if set.name == "Qto_ColumnBaseQuantities" && found.contains(element) {
+                set.properties.retain(|property| property.name != "Length");
+            }
         }
     }
 }

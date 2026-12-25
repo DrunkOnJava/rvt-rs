@@ -22,10 +22,11 @@ mullion, outward along its axis, the other mullions of the same curtain wall
                on the same side (it lies over this one)
   PAR_IN       a mullion running the same way whose box holds `p`
   OBLIQUE      a mullion neither along nor across it whose box holds `p`
+  SLOPED       the mullion itself is neither level nor upright (RE-644)
 
-An end with a PARTNER is not counted (hidden) unless a mullion lies at it that
-is OBLIQUE or PERP_IN, which keeps it, and a PERP_CENTER with the PARTNER leaves
-it hidden; an end with no PARTNER is hidden by a PERP_CENTER only, and
+An end with a PARTNER is not counted (hidden) unless the mullion is SLOPED or
+one lies at it that is OBLIQUE or PERP_IN, each of which keeps it, and a
+PERP_CENTER with the PARTNER leaves it hidden; an end with no PARTNER is hidden by a PERP_CENTER only, and
 PERP_FACE (the end butts against a side face), PAR_SAME, PAR_IN, OBLIQUE and no
 neighbour at all leave it counted (RE-438 section 3 holds the table this
 prints, and the counts of the meshes it comes from). A mullion is left out, its
@@ -181,8 +182,14 @@ def same_section(m, o):
     return True
 
 
+def slopes(box):
+    """Whether a mullion is neither level nor upright (RE-644)."""
+    x, y, z = box["u"][0]
+    return abs(z) > ACROSS and float(np.hypot(x, y)) > ACROSS
+
+
 def labels(m, p, out, others):
-    found = set()
+    found = {"SLOPED"} if slopes(m) else set()
     for o in others:
         if o is m or o["axis"] is None:
             continue
@@ -263,9 +270,10 @@ def unread(found):
 
 def hidden(found):
     """Whether the end is hidden (RE-438): its partner hides it unless an oblique mullion or one across holding `p`
-    inside its box lies at it; with no partner, a mullion across centred on `p` hides it."""
+    inside its box lies at it, or the mullion slopes (RE-644); with no partner, a mullion across centred on `p` hides
+    it."""
     if "PARTNER" in found:
-        return not ("PERP_IN" in found or "OBLIQUE" in found)
+        return not found & {"PERP_IN", "OBLIQUE", "SLOPED"}
     return "PERP_CENTER" in found
 
 

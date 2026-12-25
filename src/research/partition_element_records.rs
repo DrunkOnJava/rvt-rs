@@ -429,6 +429,54 @@ pub const OST_ROOFS: i64 = -2_000_035;
 /// one (RE-40, #319).
 pub const OST_EDGE_SLAB: i64 = -2_001_392;
 
+// RE-641: categories that a family can have, each with the class that Revit 2024's, 2025's,
+// 2026's and 2027's exports of a project with one family of each give it.
+
+/// Autodesk `BuiltInCategory.OST_MedicalEquipment`.
+pub const OST_MEDICAL_EQUIPMENT: i64 = -2_001_046;
+/// Autodesk `BuiltInCategory.OST_FireProtection`: extinguishers, hose cabinets.
+pub const OST_FIRE_PROTECTION: i64 = -2_001_049;
+/// Autodesk `BuiltInCategory.OST_AudioVisualDevices`.
+pub const OST_AUDIO_VISUAL_DEVICES: i64 = -2_001_055;
+/// Autodesk `BuiltInCategory.OST_Signage`.
+pub const OST_SIGNAGE: i64 = -2_001_058;
+/// Autodesk `BuiltInCategory.OST_TemporaryStructure`: scaffolds, formwork.
+pub const OST_TEMPORARY_STRUCTURE: i64 = -2_001_039;
+/// Autodesk `BuiltInCategory.OST_Roads`.
+pub const OST_ROADS: i64 = -2_001_220;
+/// Autodesk `BuiltInCategory.OST_StructuralStiffener`.
+pub const OST_STRUCTURAL_STIFFENER: i64 = -2_001_354;
+/// Autodesk `BuiltInCategory.OST_SecurityDevices`: cameras, card readers.
+pub const OST_SECURITY_DEVICES: i64 = -2_008_079;
+/// Autodesk `BuiltInCategory.OST_NurseCallDevices`.
+pub const OST_NURSE_CALL_DEVICES: i64 = -2_008_077;
+/// Autodesk `BuiltInCategory.OST_TelephoneDevices`.
+pub const OST_TELEPHONE_DEVICES: i64 = -2_008_075;
+/// Autodesk `BuiltInCategory.OST_MechanicalControlDevices`: thermostats, sensors.
+pub const OST_MECHANICAL_CONTROL_DEVICES: i64 = -2_008_232;
+/// Autodesk `BuiltInCategory.OST_BridgeAbutments`.
+pub const OST_BRIDGE_ABUTMENTS: i64 = -2_006_130;
+/// Autodesk `BuiltInCategory.OST_BridgePiers`.
+pub const OST_BRIDGE_PIERS: i64 = -2_006_131;
+/// Autodesk `BuiltInCategory.OST_BridgeCables`.
+pub const OST_BRIDGE_CABLES: i64 = -2_006_133;
+/// Autodesk `BuiltInCategory.OST_BridgeDecks`.
+pub const OST_BRIDGE_DECKS: i64 = -2_006_135;
+/// Autodesk `BuiltInCategory.OST_BridgeBearings`.
+pub const OST_BRIDGE_BEARINGS: i64 = -2_006_138;
+/// Autodesk `BuiltInCategory.OST_BridgeFraming`.
+pub const OST_BRIDGE_FRAMING: i64 = -2_006_241;
+/// Autodesk `BuiltInCategory.OST_VibrationManagement`: dampers, isolators.
+pub const OST_VIBRATION_MANAGEMENT: i64 = -2_006_261;
+/// Autodesk `BuiltInCategory.OST_ExpansionJoints`.
+pub const OST_EXPANSION_JOINTS: i64 = -2_006_271;
+/// Autodesk `BuiltInCategory.OST_StructuralTendons`.
+pub const OST_STRUCTURAL_TENDONS: i64 = -2_006_274;
+/// Autodesk `BuiltInCategory.OST_FabricationDuctworkStiffeners`.
+pub const OST_FABRICATION_DUCTWORK_STIFFENERS: i64 = -2_008_228;
+/// Autodesk `BuiltInCategory.OST_MEPAncillaryFraming`.
+pub const OST_MEP_ANCILLARY_FRAMING: i64 = -2_008_231;
+
 /// Autodesk `BuiltInCategory.OST_Rebar`: reinforcing bars (RE-543).
 pub const OST_REBAR: i64 = -2_009_000;
 
@@ -493,7 +541,7 @@ pub const OST_REBAR: i64 = -2_009_000;
 ///
 /// #2392 adds pipe and duct insulation, each an `IfcCovering` of the host it
 /// insulates.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 57] = [
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 79] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -549,6 +597,31 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 57] = [
     (OST_ELECTRICAL_FIXTURES, "ElectricalFixture"),
     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
+    (OST_MEDICAL_EQUIPMENT, "MedicalEquipment"),
+    (OST_FIRE_PROTECTION, "FireProtection"),
+    (OST_AUDIO_VISUAL_DEVICES, "AudioVisualDevice"),
+    (OST_SIGNAGE, "Signage"),
+    (OST_TEMPORARY_STRUCTURE, "TemporaryStructure"),
+    (OST_ROADS, "Road"),
+    (OST_STRUCTURAL_STIFFENER, "StructuralStiffener"),
+    (OST_SECURITY_DEVICES, "SecurityDevice"),
+    (OST_NURSE_CALL_DEVICES, "NurseCallDevice"),
+    (OST_TELEPHONE_DEVICES, "TelephoneDevice"),
+    (OST_MECHANICAL_CONTROL_DEVICES, "MechanicalControlDevice"),
+    (OST_BRIDGE_ABUTMENTS, "BridgeAbutment"),
+    (OST_BRIDGE_PIERS, "BridgePier"),
+    (OST_BRIDGE_CABLES, "BridgeCable"),
+    (OST_BRIDGE_DECKS, "BridgeDeck"),
+    (OST_BRIDGE_BEARINGS, "BridgeBearing"),
+    (OST_BRIDGE_FRAMING, "BridgeFraming"),
+    (OST_VIBRATION_MANAGEMENT, "VibrationManagement"),
+    (OST_EXPANSION_JOINTS, "ExpansionJoint"),
+    (OST_STRUCTURAL_TENDONS, "StructuralTendon"),
+    (
+        OST_FABRICATION_DUCTWORK_STIFFENERS,
+        "FabricationDuctworkStiffener",
+    ),
+    (OST_MEP_ANCILLARY_FRAMING, "MEPAncillaryFraming"),
     (OST_MASS, "Mass"),
     (OST_REBAR, "Rebar"),
 ];
@@ -1539,7 +1612,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 65] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 87] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1603,6 +1676,31 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 65] = [
     (OST_ELECTRICAL_FIXTURES, "ElectricalFixture"),
     (OST_ELECTRICAL_EQUIPMENT, "ElectricalEquipment"),
     (OST_MECHANICAL_EQUIPMENT, "MechanicalEquipment"),
+    (OST_MEDICAL_EQUIPMENT, "MedicalEquipment"),
+    (OST_FIRE_PROTECTION, "FireProtection"),
+    (OST_AUDIO_VISUAL_DEVICES, "AudioVisualDevice"),
+    (OST_SIGNAGE, "Signage"),
+    (OST_TEMPORARY_STRUCTURE, "TemporaryStructure"),
+    (OST_ROADS, "Road"),
+    (OST_STRUCTURAL_STIFFENER, "StructuralStiffener"),
+    (OST_SECURITY_DEVICES, "SecurityDevice"),
+    (OST_NURSE_CALL_DEVICES, "NurseCallDevice"),
+    (OST_TELEPHONE_DEVICES, "TelephoneDevice"),
+    (OST_MECHANICAL_CONTROL_DEVICES, "MechanicalControlDevice"),
+    (OST_BRIDGE_ABUTMENTS, "BridgeAbutment"),
+    (OST_BRIDGE_PIERS, "BridgePier"),
+    (OST_BRIDGE_CABLES, "BridgeCable"),
+    (OST_BRIDGE_DECKS, "BridgeDeck"),
+    (OST_BRIDGE_BEARINGS, "BridgeBearing"),
+    (OST_BRIDGE_FRAMING, "BridgeFraming"),
+    (OST_VIBRATION_MANAGEMENT, "VibrationManagement"),
+    (OST_EXPANSION_JOINTS, "ExpansionJoint"),
+    (OST_STRUCTURAL_TENDONS, "StructuralTendon"),
+    (
+        OST_FABRICATION_DUCTWORK_STIFFENERS,
+        "FabricationDuctworkStiffener",
+    ),
+    (OST_MEP_ANCILLARY_FRAMING, "MEPAncillaryFraming"),
     (OST_MASS, "Mass"),
     (OST_REBAR, "Rebar"),
 ];
@@ -1775,23 +1873,66 @@ pub fn scan_unattributed_frames(
     Ok(frames)
 }
 
-/// Placed instances of the [`RECOVERED_CATEGORIES`] whose bounding box has
-/// no volume ([`PartitionElementRecord::has_volume`]), one per ElementId, in
-/// ElementId order, each with its class and the frame it was read from. The
-/// export leaves them out, as Revit's does (#309); the diagnostics count them
-/// by class so they can say so.
-pub fn scan_volumeless_instances(
+/// The kinds of element with a body in a building that aren't read, by Revit's id and name of
+/// their category. Revit's export writes them, or may (#2547). Parts aren't here, as its default
+/// export leaves them out.
+pub const UNREAD_CATEGORIES: [(i64, &str); 14] = [
+    (-2_000_340, "Curtain Systems"),
+    (-2_001_340, "Topography"),
+    (-2_001_390, "Fascias"),
+    (-2_001_393, "Roof Soffits"),
+    (-2_008_050, "Flex Pipes"),
+    (-2_008_124, "Duct Linings"),
+    (-2_008_160, "Duct Placeholders"),
+    (-2_008_161, "Pipe Placeholders"),
+    (-2_008_193, "MEP Fabrication Ductwork"),
+    (-2_008_203, "MEP Fabrication Hangers"),
+    (-2_008_208, "MEP Fabrication Pipework"),
+    (-2_008_212, "MEP Fabrication Containment"),
+    (-2_009_016, "Structural Fabric Reinforcement"),
+    (-2_009_060, "Structural Rebar Couplers"),
+];
+
+/// The skipped-item reason for elements of the [`UNREAD_CATEGORIES`], counted by their names.
+pub const CATEGORY_NOT_READ_REASON: &str = "element_record_category_not_read";
+
+/// The name of `category` among the [`UNREAD_CATEGORIES`].
+pub fn unread_category(category: i64) -> Option<&'static str> {
+    UNREAD_CATEGORIES
+        .iter()
+        .find(|(candidate, _)| *candidate == category)
+        .map(|(_, name)| *name)
+}
+
+/// The placed instances that the export has no element for.
+#[derive(Debug, Default)]
+pub struct InstancesNotWritten {
+    /// Those of the [`RECOVERED_CATEGORIES`] whose bounding box has no volume
+    /// ([`PartitionElementRecord::has_volume`]). Revit's export leaves them out, too (#309).
+    pub volumeless: Vec<LeftOutElement>,
+    /// Those of the [`UNREAD_CATEGORIES`] that have a volume.
+    pub unread: Vec<LeftOutElement>,
+}
+
+/// The [`InstancesNotWritten`] of a file, one per ElementId, in ElementId order, each with its
+/// class or category and the frame it was read from. The diagnostics count them so they can say
+/// so.
+pub fn scan_instances_not_written(
     rf: &mut RevitFile,
     revit_version: u32,
-) -> Result<Vec<LeftOutElement>> {
-    let mut left_out = Vec::new();
+) -> Result<InstancesNotWritten> {
+    let mut left_out = InstancesNotWritten::default();
     if !supports_revit_version(revit_version) {
         return Ok(left_out);
     }
     let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
         return Ok(left_out);
     };
-    let categories: Vec<i64> = RECOVERED_CATEGORIES.iter().map(|(c, _)| *c).collect();
+    let categories: Vec<i64> = RECOVERED_CATEGORIES
+        .iter()
+        .chain(&UNREAD_CATEGORIES)
+        .map(|(c, _)| *c)
+        .collect();
     let records = scan_category_records_multi(rf, revit_version, &categories, &declared)?;
     // An element in a non-primary design option, or not in the export phase,
     // is left out for that reason instead, and counted by
@@ -1801,24 +1942,31 @@ pub fn scan_volumeless_instances(
     let phases = rf.memoised_phase_filter();
     // An element framed more than once counts once, and only when no frame
     // of it has volume.
-    let mut with_volume: BTreeSet<u32> = BTreeSet::new();
+    let mut with_volume: BTreeMap<u32, &PartitionElementRecord> = BTreeMap::new();
     let mut without: BTreeMap<u32, &PartitionElementRecord> = BTreeMap::new();
     for record in records
         .iter()
         .filter(|r| r.is_exported_instance() && !options.excludes(r) && !phases.excludes(r))
     {
         if record.has_volume() {
-            with_volume.insert(record.element_id);
+            with_volume.insert(record.element_id, record);
         } else {
             without.insert(record.element_id, record);
         }
     }
     for (id, record) in without {
-        if with_volume.contains(&id) {
+        if with_volume.contains_key(&id) {
             continue;
         }
         if let Some(class) = recovered_class(record.builtin_category) {
-            left_out.push(LeftOutElement::from_record(record, class));
+            let element = LeftOutElement::from_record(record, class);
+            left_out.volumeless.push(element);
+        }
+    }
+    for record in with_volume.into_values() {
+        if let Some(name) = unread_category(record.builtin_category) {
+            let element = LeftOutElement::from_record(record, name);
+            left_out.unread.push(element);
         }
     }
     Ok(left_out)

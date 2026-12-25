@@ -5,9 +5,9 @@ Revit's export writes a multistory stair once per storey under one `Tag`: the st
 stringers, landings and railings again, the copies of the stair, flights, stringers and landings named
 with a `:N` suffix. This reads both exports, finds the stairs Revit writes more than once, and counts
 for each class of their parts how many entities Revit writes beyond rvt-rs's of the same Tag and class,
-and, where rvt-rs writes the copy too, how it sits against Revit's: the name, the storey, the whole
-it is aggregated under and the shift from the original, which does not depend on the frame the two files
-are placed in (a copy is a vertical translation of one storey). Counts only.
+and, where rvt-rs writes the copy too, how it sits against Revit's: the name, the storey, the GlobalId,
+the whole it is aggregated under and the shift from the original, which does not depend on the frame the
+two files are placed in (a copy is a vertical translation of one storey). Counts only.
 
     python3 tools/re/multistory_copies_vs_ifc.py <rvt-rs's export>.ifc <Revit's export>.ifc
 
@@ -105,6 +105,7 @@ def main(rvt_path, revit_path):
                 copy_revit, copy_rvt = ordered_revit[-1], ordered_rvt[-1]
                 row["copy name equal"] += int((copy_revit.Name or "") == (copy_rvt.Name or ""))
                 row["copy storey equal"] += int(storey_of(copy_revit) == storey_of(copy_rvt))
+                row["GlobalIds equal"] += int({e.GlobalId for e in revit_entities} == {e.GlobalId for e in rvt_entities})
                 row["copy predefined type equal"] += int(getattr(copy_revit, "PredefinedType", None) == getattr(copy_rvt, "PredefinedType", None))
                 row["copy has a type object like Revit's"] += int(
                     (ifcopenshell.util.element.get_type(copy_revit) is None) == (ifcopenshell.util.element.get_type(copy_rvt) is None)

@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-door-window-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-door-window-2020/native-authoring.json",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "919966dd7f7358d641e8894201e6aa03962d273f2a0333803bfb056ec264614a",
+  "bytes": 3783,
+  "revit_release": "2020",
+  "file_type": ".json",
+  "redistribution": "public",
+  "notes": "Authoring provenance, clean-room geometry description, family/instance ids, and native IFC4 hash record for the original Revit 2020 door/window fixture authored by WallanceLee for rvt-rs issue #1158. Metadata only; not a Revit-saved model. Licensed under Apache-2.0."
+}
