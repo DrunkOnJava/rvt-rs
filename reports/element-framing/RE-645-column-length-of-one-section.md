@@ -20,7 +20,7 @@ A column that's drawn from its saved mesh keeps its `Length` only if its section
 |---|---:|---:|---:|---:|
 | `rac_basic` 2024 | 3 | 2 | 3 | 2 |
 | `rst_basic` 2024 | 30 | 30 | 30 | 30 |
-| `rac_advanced` 2025 | 176 | 176 | 176 | COLUMNSRA |
+| `rac_advanced` 2025 | 176 | 176 | 176 | 176 |
 
 MEASURETEXT645
 
