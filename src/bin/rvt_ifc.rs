@@ -1163,6 +1163,10 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                 "grid_arc_without_line_through_centre" => {
                     "curved grid lines whose centre no straight one runs through"
                 }
+                "grid_line_alone_in_its_direction" => {
+                    "grid lines with none of another direction to make a grid with"
+                }
+                "grid_line_crosses_no_storey" => "grid lines that no storey's elevation crosses",
                 "grid_line_beyond_limit" => "grid lines, more than any building has",
                 "room_not_in_export_phase" => "rooms in a phase other than the export phase",
                 "element_record_family_type_draws_nothing" => {
