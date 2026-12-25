@@ -155,6 +155,12 @@ const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
 /// Why a body with a face that a B-spline draws keeps its box where its mesh isn't closed (RE-311).
 const OPEN_SPLINE_MESH_REFUSAL: &str = "a mesh with a B-spline profile doesn't close";
 
+/// bim-ootb patch 0005: a railing whose mesh needed the recovery keeps its stop. Measured on
+/// two public samples against Revit's own export: of six such railings three
+/// are over the bar of their own thickness and two have 5 % more surface.
+const HERMITE_RAILING_REFUSAL: &str =
+    "saved-mesh recovery on a railing";
+
 /// How far above its base a wall's saved mesh must start, and below its top,
 /// for [`attach_scoped_with_control`] to draw a wall that embeds a curtain
 /// wall from it, feet (#1385, RE-340). On the BIM4LCA office as built and at
@@ -1328,6 +1334,22 @@ fn attach_impl(
             // Complete bodies that are refused here keep their boxes;
             // their meshes must not supply quantities or raised wall bodies either.
             let reason = partial_refusal(&element.meshes, strict).unwrap_or_else(|| refusal.into());
+            if let Some(indices) = by_id.get(&element.identity.element_id) {
+                report.partial += indices.len();
+                refusals.extend(indices.iter().map(|index| (*index, reason.clone())));
+            }
+            if let Some(&index) = hosts.get(&element.identity.element_id) {
+                report.embed_partial += 1;
+                refusals.push((index, reason));
+            }
+            return Ok(());
+        }
+        if element.meshes.needed_recovery
+            && category == Some(crate::partition_element_records::OST_STAIRS_RAILING)
+        {
+            // bim-ootb patch 0005: as the collapsed ruled profile above, by category.
+            let reason = partial_refusal(&element.meshes, strict)
+                .unwrap_or_else(|| HERMITE_RAILING_REFUSAL.into());
             if let Some(indices) = by_id.get(&element.identity.element_id) {
                 report.partial += indices.len();
                 refusals.extend(indices.iter().map(|index| (*index, reason.clone())));

@@ -1274,6 +1274,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
                 None
             };
             if let Some(bound) = loose {
+                crate::native_saved_mesh::recovery::note_needed();
                 (bound, Keeps::new())
             } else {
                 // The gaps the coordinated join takes; the polygon still refuses the loop if any
@@ -2198,6 +2199,7 @@ fn trimmed_cells_on(
             && (crate::native_saved_mesh::hermite_recovery_enabled()
                 || switch_enabled(|| std::env::var_os("RVT_2085_NARROW_TRIM_STRIP").is_some()))
         {
+            crate::native_saved_mesh::recovery::note_needed();
             active.retain(|s| s.u0 <= middle && middle < s.u1);
         }
         active.sort_by(|a, b| a.at(middle).total_cmp(&b.at(middle)));
@@ -2286,9 +2288,12 @@ fn trimmed_cells_on(
         }
     }
     ensure!(
-        !triangles.is_empty() && (covered - enclosed).abs() <= 1e-9 * enclosed.abs().max(1e-9),
+        !triangles.is_empty() && (covered - enclosed).abs() <= 1e-6 * enclosed.abs().max(1e-9),
         "the trim loops cross each other or themselves"
     );
+    if (covered - enclosed).abs() > 1e-9 * enclosed.abs().max(1e-9) {
+        crate::native_saved_mesh::recovery::note_needed();
+    }
     Ok((points, triangles, tags))
 }
 

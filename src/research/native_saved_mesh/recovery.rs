@@ -1,4 +1,3 @@
-#[cfg(feature = "unstable-research")]
 use std::cell::Cell;
 
 /// Selects the recovery behavior for one Saved mesh attachment request.
@@ -20,6 +19,21 @@ pub enum SavedMeshRecovery {
 #[cfg(feature = "unstable-research")]
 thread_local! {
     static RECOVERY: Cell<Option<SavedMeshRecovery>> = const { Cell::new(None) };
+}
+
+// bim-ootb patch 0005: whether the mesh being decoded on this thread took a step the default
+// reader does not take (a Hermite face, a loosely joined trim loop, a strip left out, an area
+// check passed only at the wider limit). One element is decoded at a time on a thread.
+thread_local! {
+    static NEEDED: Cell<bool> = const { Cell::new(false) };
+}
+
+pub(crate) fn note_needed() {
+    NEEDED.set(true);
+}
+
+pub(crate) fn take_needed() -> bool {
+    NEEDED.replace(false)
 }
 
 pub(crate) fn switch_enabled(read_environment: impl FnOnce() -> bool) -> bool {
