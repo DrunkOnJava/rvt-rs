@@ -21,8 +21,8 @@ PAIRS = 2_000_000
 # How many triangles are passed over at once, how many points are looked at in one step, and how
 # many of the furthest are looked at for the inside of the body.
 BLOCK, POINTS, SOME = 32, 256, 16
-# How many corners of a body say which one it is, among those with as many triangles.
-CORNERS = 16
+# From how many times its own reach away a block of triangles is seen as one face.
+FAR = 4
 
 
 def crossed(triangles):
@@ -126,18 +126,41 @@ def distances(points, triangles):
     return np.sqrt(found)
 
 
-def within(points, triangles):
-    """Whether each point is inside the pieces of a body, by the angle they're seen under."""
-    turns = np.zeros(len(points))
-    size = max(1, PAIRS // 4 // max(1, len(triangles)))
-    for start in range(0, len(points), size):
-        a, b, c = (triangles[None] - points[start : start + size, None, None]).transpose(2, 0, 1, 3)
-        la, lb, lc = (np.linalg.norm(x, axis=2) for x in (a, b, c))
-        above = np.einsum("ptk,ptk->pt", a, np.cross(b, c))
+def faces_of(triangles):
+    """The triangles in blocks, and each block as one face: where it lies, how far it reaches
+    from there and its area with its direction."""
+    triangles, _, _ = in_blocks(triangles)
+    starts = np.arange(0, len(triangles), BLOCK)
+    across = crossed(triangles) / 2
+    size = np.linalg.norm(across, axis=1) + 1e-30
+    middle = np.add.reduceat(triangles.mean(axis=1) * size[:, None], starts)
+    middle /= np.add.reduceat(size, starts)[:, None]
+    off = np.linalg.norm(triangles - np.repeat(middle, BLOCK, axis=0)[: len(triangles), None], axis=2)
+    return triangles, middle, np.maximum.reduceat(off.max(axis=1), starts), np.add.reduceat(across, starts)
+
+
+def within(points, faces):
+    """Whether each point is inside the pieces of a body, by the angle they're seen under: of
+    a block of triangles far away, as one face, and of each triangle of the others."""
+    triangles, middle, reach, across = faces
+    off = middle - points[:, None]
+    away = np.linalg.norm(off, axis=2)
+    far = away > FAR * reach
+    seen = np.einsum("pbk,bk->pb", off, across) / np.where(far, away, 1.0) ** 3
+    turns = np.where(far, seen, 0.0).sum(axis=1) / (4 * np.pi)
+    point, block = np.nonzero(~far)
+    triangle = (block[:, None] * BLOCK + np.arange(BLOCK)).ravel()
+    point = np.repeat(point, BLOCK)[triangle < len(triangles)]
+    triangle = triangle[triangle < len(triangles)]
+    for start in range(0, len(point), PAIRS):
+        which = point[start : start + PAIRS]
+        a, b, c = (triangles[triangle[start : start + PAIRS]] - points[which, None]).transpose(1, 0, 2)
+        la, lb, lc = (np.linalg.norm(x, axis=1) for x in (a, b, c))
+        above = np.einsum("ij,ij->i", a, np.cross(b, c))
         below = la * lb * lc + sum(
-            np.einsum("ptk,ptk->pt", x, y) * z for x, y, z in ((a, b, lc), (b, c, la), (c, a, lb))
+            np.einsum("ij,ij->i", x, y) * z for x, y, z in ((a, b, lc), (b, c, la), (c, a, lb))
         )
-        turns[start : start + size] = np.arctan2(above, below).sum(axis=1) / (2 * np.pi)
+        turns += np.bincount(which, np.arctan2(above, below), len(points)) / (2 * np.pi)
     return np.abs(turns) > 0.5
 
 
@@ -152,9 +175,10 @@ def farthest(one, other, pieces):
     if not pieces:
         return float(far[order[0]])
     # From the furthest on, until one isn't on such a face.
+    faces = faces_of(one)
     for start in range(0, len(order), SOME):
         some = order[start : start + SOME]
-        beside = [within(points[some] + way * BESIDE_FT * unit[some], one) for way in (1, -1)]
+        beside = [within(points[some] + way * BESIDE_FT * unit[some], faces) for way in (1, -1)]
         outside = some[~(beside[0] & beside[1])]
         if len(outside):
             return float(far[outside[0]])
@@ -163,13 +187,16 @@ def farthest(one, other, pieces):
 
 def likeness(one, other):
     """Lengths that two pairs of bodies have in common where the one pair is the other, moved, turned
-    or mirrored: from each to each of the same few corners of the two, and the bodies' sizes."""
-    corners = np.concatenate(
-        [body.reshape(-1, 3)[np.linspace(0, 3 * len(body) - 1, CORNERS).astype(int)] for body in (one, other)]
-    )
-    between = np.linalg.norm(corners[:, None] - corners, axis=2)[np.triu_indices(len(corners), 1)]
-    sizes = [np.sqrt(np.linalg.norm(crossed(body), axis=1).sum()) for body in (one, other)]
-    return np.concatenate([between, sizes])
+    or mirrored, however their faces are cut into triangles: from the middle of each of the two
+    surfaces to each corner of both, in order, and the bodies' sizes. As many as there are corners."""
+    corners, middles, sizes = [], [], []
+    for body in (one, other):
+        size = np.linalg.norm(crossed(body), axis=1)
+        corners.append(np.unique(np.round(body.reshape(-1, 3), 4), axis=0))
+        middles.append((body.mean(axis=1) * size[:, None]).sum(axis=0) / max(size.sum(), 1e-30))
+        sizes.append(np.sqrt(size.sum()))
+    away = [np.sort(np.linalg.norm(ends - middle, axis=1)) for middle in middles for ends in corners]
+    return np.concatenate([*away, sizes])
 
 
 def surfaces_apart(one, other, pieces=(True, True)):

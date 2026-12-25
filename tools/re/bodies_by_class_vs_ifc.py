@@ -241,7 +241,8 @@ def surfaces(our_path, their_path, tags):
         for tag in batch & mine.keys() & theirs.keys():
             bodies_ = mine[tag][2], theirs[tag][2]
             # Most of a building's windows are one window in many places: each is measured once.
-            alike, seen = likeness(*bodies_), known.setdefault(tuple(map(len, bodies_)), [])
+            alike = likeness(*bodies_)
+            seen = known.setdefault(len(alike), [])
             far = next((far for other, far in seen if np.abs(alike - other).max() < ALIKE_FT), None)
             if far is None:
                 far = surfaces_apart(*bodies_, [pieced(body) for body in bodies_]) * MM_PER_FT
