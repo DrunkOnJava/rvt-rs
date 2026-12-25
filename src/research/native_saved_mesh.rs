@@ -1,5 +1,6 @@
 //! Tessellation of bounded saved planar and cylindrical BRep faces. No application or vendor runtime.
 use crate::graph_value::Fv;
+use crate::native_graphics_traversal::Placed;
 use crate::native_parameters::ObjectGraph;
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -4334,6 +4335,10 @@ pub struct GraphicsMeshes {
     pub excluded_rendered_assets: usize,
     #[serde(default)]
     pub profile_observations: Vec<String>,
+    /// What placed the primitives, in their order: the first instance on the way to a carrier,
+    /// and how many primitives there are up to that carrier's last (RE-642).
+    #[serde(skip)]
+    pub placed: Vec<(Option<Placed>, usize)>,
 }
 fn is_zero(count: &usize) -> bool {
     *count == 0
@@ -4703,6 +4708,7 @@ pub(crate) fn graphics_impl<'a>(
                         .or_default() |= repaired;
                 }
                 out.primitives.extend(decoded);
+                out.placed.push((selected.placed, out.primitives.len()));
             }
             Err(e) => out.diagnostics.push(format!("object {oi}: {e:#}")),
         }
