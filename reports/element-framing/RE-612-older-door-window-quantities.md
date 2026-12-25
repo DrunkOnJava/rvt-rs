@@ -101,10 +101,11 @@ worse.
 
 ## Verification
 
-- `tests/door_window_base_quantities.rs` is an opt-in integration
-  test. It skips unless `RVT_DOOR_WINDOW_2020_FIXTURE` names a file
-  with the SHA-256 above, then checks all 17 sets and their exact
-  widths, heights and areas.
+- `tests/door_window_base_quantities.rs` holds rvt-rs's export of
+  [`corpus/original-door-window-2020`](../../corpus/original-door-window-2020/README.md)
+  to Revit 2020's own export beside it: two doors and two windows of
+  four different sizes, which WallanceLee made for this. All twelve
+  widths, heights and areas are equal. CI runs it.
 - Full integration suite at the development snapshot: 469 passed,
   0 failed. On the B-based publication branch the targeted test
   passed (1 passed, 0 failed; 460 filtered) and `cargo build --bin

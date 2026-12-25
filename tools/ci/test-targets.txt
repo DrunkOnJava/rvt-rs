@@ -81,7 +81,6 @@ hardening stream_layout
 hardening tagless_segments
 
 local     category_type_phase
-local     door_window_base_quantities
 local     phase_filter
 local     pre2011_native_records
 local     tapered_walls_2025
@@ -105,6 +104,7 @@ real      design_options                   corpus=project
 real      door_operations                  corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rme_basic_
 real      door_overall_sizes               corpus=project
 real      door_type_global_ids             corpus=project
+real      door_window_base_quantities      corpus=none
 real      duct_and_pipe_ports              corpus=project
 real      duct_fields                      corpus=project
 real      duct_names                       corpus=project
