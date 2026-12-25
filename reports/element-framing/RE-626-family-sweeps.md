@@ -103,7 +103,7 @@ The paths of several curves include mitred corners, arcs and closed paths: on `r
 
 On 24 sweeps, counted once per project, the profile's plane crosses the path in two places: 16 of `rac_basic`, 4 of `rac_advanced`, and 2 each of `rme_advanced` and `rme_basic`. On 23 of them the profile stands at the first of the two along the path. On the other, void 1066016 of `rac_basic`, it stands at the second, 3.8 ft away, on the other leg of a U. It has no saved mesh, so none of the matches above shows it.
 
-The file says which of the two it is. On 37 saves of the six projects from Revit 2015 to 2027, every sweep names a `ProfileRefPlane`, with a sketched profile too, and its `m_attachmentPoint` is on one of the crossings to within 0.000001 ft. 19 of the 24 have a partial mesh, and its vertices lie on the solid that stands there.
+The file says which of the two it is. On 37 saves of the six projects from Revit 2015 to 2027, each of the 2,411 sweeps that get that far names a `ProfileRefPlane`, with a sketched profile too, and its `m_attachmentPoint` is on one of the crossings to within 0.000001 ft. 19 of the 24 have a partial mesh, and its vertices lie on the solid that stands there.
 
 ### Corners at an arc
 
@@ -135,6 +135,7 @@ An ellipse in the path would be refused by name; none of these files has one. An
 ## 7. Not done
 
 - Corners at an arc are measured on partial meshes only.
+- An arc in the path that turns by more than half a circle, a full circle among them. It's built, and ARCFINDING.
 - Flipped profiles, segmented paths and a profile one arc short of a circle.
 - Paths that aren't planar.
 - A non-zero profile angle or offset (none here). These are refused by name.

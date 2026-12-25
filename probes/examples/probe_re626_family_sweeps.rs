@@ -303,6 +303,17 @@ fn judge(label: &str, run: &Run, tally: &mut BTreeMap<String, usize>, lines: &mu
             }
         };
         bump(tally, format!("built: {verdict}, {state} mesh"));
+        let half_turn = std::f64::consts::PI + 1e-9;
+        if sweep
+            .path
+            .iter()
+            .any(|c| matches!(c, Curve3::Arc { start, end, .. } if (end - start).abs() > half_turn))
+        {
+            bump(
+                tally,
+                format!("built with an arc over half a turn: {verdict}"),
+            );
+        }
         bump(
             tally,
             format!(

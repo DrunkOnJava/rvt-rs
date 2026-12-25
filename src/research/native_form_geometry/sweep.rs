@@ -611,6 +611,14 @@ impl Piece {
                     rho * (past - (hi - lo)).min(TAU - past)
                 };
                 let direction = self.direction();
+                // An arc cut across the path ends where its span does. Its end planes run on
+                // through the other side of the circle, so they'd cut off part of one that
+                // turns by more than half a circle.
+                let excess = if self.reach == [0.0, 0.0] {
+                    0.0
+                } else {
+                    excess
+                };
                 Some((-direction * (rho - radius), excess.max(outside)))
             }
             Curve::Ellipse { .. } => None,
