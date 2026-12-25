@@ -585,8 +585,18 @@ impl ParametricSurface {
             | Self::HermiteSurf { orient, .. } => *orient,
         }
     }
+    #[track_caller]
     pub fn evaluate(&self, u: f64, v: f64) -> Result<Point> {
         let e = self.bounds();
+        let past = [e[0][0] - u, u - e[1][0], e[0][1] - v, v - e[1][1]]
+            .into_iter()
+            .fold(0., f64::max);
+        if past > 1e-9 {
+            eprintln!(
+                "past the range by {past:.3e} at {} u={u:.17} v={v:.17} range={e:?}",
+                std::panic::Location::caller()
+            );
+        }
         ensure!(
             u >= e[0][0] - 1e-9
                 && u <= e[1][0] + 1e-9
