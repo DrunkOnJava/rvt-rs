@@ -343,7 +343,7 @@ pub fn recover_partition_schema_mvp(
                 type_materials.remove(&type_id);
             }
         }
-        hold_type_materials_to_records(rf, revit_version, &mut type_materials);
+        let native_lists = hold_type_materials_to_records(rf, revit_version, &mut type_materials);
         for elements in [
             &mut out.columns,
             &mut out.doors,
@@ -351,6 +351,7 @@ pub fn recover_partition_schema_mvp(
             &mut out.products,
         ] {
             attach_type_materials(&type_materials, elements);
+            attach_native_type_materials(&native_lists, elements);
         }
         // --- Curtain mullions' and panels' materials, from their types (RE-166, RE-367) ---
         attach_curtain_materials(rf, revit_version, &mut out.products);
@@ -1105,6 +1106,7 @@ pub fn recover_partition_schema_mvp(
         partly_unset,
         unread: unread_types,
         unset: refined_unset,
+        native_backed,
     } = refine_type_materials(rf, revit_version, &mut type_materials, &out);
     // #1247: these doors and windows are written as such, though nothing read
     // tells whether their type draws geometry; the diagnostics count them.
@@ -1124,6 +1126,10 @@ pub fn recover_partition_schema_mvp(
         rf.note_unread_type_doors_windows(ids);
     }
     if !type_materials.is_empty() {
+        let native_lists: BTreeMap<u32, Vec<String>> = native_backed
+            .iter()
+            .filter_map(|id| type_materials.get(id).map(|names| (*id, names.clone())))
+            .collect();
         for elements in [
             &mut out.walls,
             &mut out.columns,
@@ -1133,6 +1139,7 @@ pub fn recover_partition_schema_mvp(
             &mut out.products,
         ] {
             attach_type_materials(&type_materials, elements);
+            attach_native_type_materials(&native_lists, elements);
         }
     }
     if !partly_unset.is_empty() {

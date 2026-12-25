@@ -3,19 +3,17 @@
 use super::*;
 use crate::partition_name_candidates::{NameBucket, classify_name};
 
-/// Give each element the materials its type's geometry uses (RE-82).
+/// Give each element the materials its scanned type map holds (RE-82).
+///
+/// A type read from the element's own native record has no scanned map that
+/// is the type's (RE-477); its materials come only from
+/// [`attach_native_type_materials`].
 pub(super) fn attach_type_materials(
     materials: &BTreeMap<u32, Vec<String>>,
     elements: &mut [DecodedElement],
 ) {
     for element in elements.iter_mut() {
-        // A type read from the element's own native record has no scanned map
-        // that is the type's (RE-477).
-        if element
-            .fields
-            .iter()
-            .any(|(name, _)| name == TYPE_FROM_NATIVE_RECORD_FIELD)
-        {
+        if is_from_native_record(element) {
             continue;
         }
         let type_id = element.fields.iter().find_map(|(name, value)| match value {
@@ -25,18 +23,55 @@ pub(super) fn attach_type_materials(
         let Some(names) = type_id.and_then(|id| materials.get(&id)) else {
             continue;
         };
-        if names.is_empty() {
-            element.fields.push((
-                TYPE_WITHOUT_GEOMETRY_FIELD.into(),
-                InstanceField::Bool(true),
-            ));
+        attach_material_names(element, names);
+    }
+}
+
+/// Give the elements whose type was read from their own native record
+/// (RE-477) the materials that type's own record map names (RE-525).
+///
+/// `native_lists` holds only maps that were read and fully resolved for the
+/// type itself: a native-record element whose map was not read, or named a
+/// material this file does not hold, gets no material rather than a scanned
+/// map of another type.
+pub(super) fn attach_native_type_materials(
+    native_lists: &BTreeMap<u32, Vec<String>>,
+    elements: &mut [DecodedElement],
+) {
+    for element in elements.iter_mut() {
+        if !is_from_native_record(element) {
+            continue;
         }
-        for name in names {
-            element.fields.push((
-                TYPE_MATERIAL_FIELD.into(),
-                InstanceField::String(name.clone()),
-            ));
-        }
+        let type_id = element.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => Some(*id),
+            _ => None,
+        });
+        let Some(names) = type_id.and_then(|id| native_lists.get(&id)) else {
+            continue;
+        };
+        attach_material_names(element, names);
+    }
+}
+
+fn is_from_native_record(element: &DecodedElement) -> bool {
+    element
+        .fields
+        .iter()
+        .any(|(name, _)| name == TYPE_FROM_NATIVE_RECORD_FIELD)
+}
+
+fn attach_material_names(element: &mut DecodedElement, names: &[String]) {
+    if names.is_empty() {
+        element.fields.push((
+            TYPE_WITHOUT_GEOMETRY_FIELD.into(),
+            InstanceField::Bool(true),
+        ));
+    }
+    for name in names {
+        element.fields.push((
+            TYPE_MATERIAL_FIELD.into(),
+            InstanceField::String(name.clone()),
+        ));
     }
 }
 
@@ -184,6 +219,7 @@ pub(super) fn refine_type_materials(
                     type_id,
                     vec![crate::partition_type_materials::UNNAMED_MATERIAL.to_string()],
                 );
+                refined.native_backed.insert(type_id);
             }
             continue;
         }
@@ -199,6 +235,7 @@ pub(super) fn refine_type_materials(
         if found.unset || same != resolved.iter().collect::<BTreeSet<_>>() {
             *scanned = resolved;
         }
+        refined.native_backed.insert(type_id);
     }
     refined
 }
@@ -214,6 +251,11 @@ pub(super) struct RefinedTypes {
     /// The types that map all the geometry their family shows to no material, for
     /// which the scan had read one (RE-525).
     pub unset: BTreeSet<u32>,
+    /// The types whose material list now comes from the map in their own read
+    /// record, every material named or the whole shown geometry unset
+    /// (RE-525, RE-477). Only these may give their material to an element
+    /// whose type was read from its native record.
+    pub native_backed: BTreeSet<u32>,
 }
 
 /// On Revit 2015 to 2023, hold what the scan read of each type's materials to the map
@@ -221,16 +263,20 @@ pub(super) struct RefinedTypes {
 /// the type's: the type takes the map's materials where the map gives every geometry
 /// one and each has a name, and none otherwise. A type whose record or map is not read
 /// keeps the scan's.
+///
+/// Returns the fully resolved maps of the types whose geometry is all named,
+/// for the elements whose type came from their own native record (RE-477).
 pub(super) fn hold_type_materials_to_records(
     rf: &mut RevitFile,
     revit_version: u32,
     type_materials: &mut BTreeMap<u32, Vec<String>>,
-) {
+) -> BTreeMap<u32, Vec<String>> {
+    let mut native_lists = BTreeMap::new();
     if type_materials.is_empty() {
-        return;
+        return native_lists;
     }
     let Ok(declared) = crate::elem_table::cached_declared_ids(rf) else {
-        return;
+        return native_lists;
     };
     let (materials, names) =
         crate::partition_materials::scan_materials_32(rf, revit_version, &declared);
@@ -238,10 +284,11 @@ pub(super) fn hold_type_materials_to_records(
     let Ok((found, mapped, _)) =
         crate::native_type_materials::geometry_maps(rf, &types, &materials)
     else {
-        return;
+        return native_lists;
     };
     type_materials.retain(|type_id, list| {
-        let type_id = u64::from(*type_id);
+        let key = *type_id;
+        let type_id = u64::from(key);
         if !mapped.contains_key(&type_id) {
             return true;
         }
@@ -253,13 +300,18 @@ pub(super) fn hold_type_materials_to_records(
             .iter()
             .map(|id| names.get(id).cloned())
             .collect();
+        let all_named = named.is_some();
         let named = named.unwrap_or_default();
+        if all_named && !own.unset && !named.is_empty() {
+            native_lists.insert(key, named.clone());
+        }
         if list.iter().all(|name| named.contains(name)) {
             return true;
         }
         *list = named;
         !own.unset && !list.is_empty()
     });
+    native_lists
 }
 
 /// Give each instance of a type in `partly_unset`, which maps some geometry
