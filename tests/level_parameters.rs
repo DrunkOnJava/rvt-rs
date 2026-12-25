@@ -12,8 +12,8 @@
 //! `.ifc` export. Skips when it is not set or the files are absent.
 
 use crate::is_external::{entities, list, split_args};
-use rvt::ifc::{write_step, RvtDocExporter};
 use rvt::RevitFile;
+use rvt::ifc::{RvtDocExporter, write_step};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
