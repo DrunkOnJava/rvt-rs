@@ -1,0 +1,13 @@
+IfcMemberType PredefinedType: rvt-rs {'STRINGER': 1}, Revit {'STRINGER': 1}
+IfcRailingType PredefinedType: rvt-rs {'NOTDEFINED': 1}, Revit {'NOTDEFINED': 1}
+IfcStairFlightType PredefinedType: rvt-rs {'STRAIGHT': 1}, Revit {'STRAIGHT': 1}
+IfcStairType PredefinedType: rvt-rs {'STRAIGHT_RUN_STAIR': 1}, Revit {'STRAIGHT_RUN_STAIR': 1}
+IfcStair: 3 in both; same 3, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'STRAIGHT_RUN_STAIR': 3}
+IfcStairFlight: 3 in both; same 1, differs 2, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 2, 'STRAIGHT': 1}
+  2756: rvt-rs STRAIGHT, Revit NOTDEFINED
+  2773: rvt-rs STRAIGHT, Revit NOTDEFINED
+IfcMember: 6 in both; same 6, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'STRINGER': 6}
+other classes (every IfcElement class with a PredefinedType not read above):
+IfcRailing: 6 in both; same 6, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 6}
+  not paired by Tag: in Revit's only {}, in rvt-rs's only {}
+exit 0

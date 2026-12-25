@@ -1,0 +1,520 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/aggregates_vs_ifc.txt measure-head/own-stairs-2024/aggregates_vs_ifc.txt
+--- measure-base/own-stairs-2024/aggregates_vs_ifc.txt	2026-12-25 12:47:10.149228981 +0000
++++ measure-head/own-stairs-2024/aggregates_vs_ifc.txt	2026-12-25 12:47:08.311216941 +0000
+@@ -1,3 +1,3 @@
+-      6  IfcMember: same whole
+-      6  IfcRailing: same whole
+-      3  IfcStairFlight: same whole
++     20  IfcMember: same whole
++     20  IfcRailing: same whole
++     10  IfcStairFlight: same whole
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/bodies_by_class_vs_ifc.txt measure-head/own-stairs-2024/bodies_by_class_vs_ifc.txt
+--- measure-base/own-stairs-2024/bodies_by_class_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/bodies_by_class_vs_ifc.txt	2026-12-25 12:47:08.391217465 +0000
+@@ -2 +2 @@
+-IfcMember                          6       2   33.3%       0       0       0       4       0       0   66.26%
++IfcMember                          6       6  100.0%       0       0       0       0       0       0    0.00%
+@@ -4,9 +4,5 @@
+-IfcStair                           3       0    0.0%       1       0       0       2       0       0   60.87%
+-IfcStairFlight                     3       0    0.0%       1       0       0       2       0       0   66.31%
+-total                             18       8   44.4%       2       0       0       8       0       0   60.87%
+-wrong IfcMember 2758 box 40.000 volume 3.681 18.407 area 50.959 254.794
+-wrong IfcMember 2759 box 40.000 volume 3.681 18.407 area 50.959 254.794
+-wrong IfcMember 2776 box 20.000 volume 3.681 14.726 area 50.959 203.835
+-wrong IfcMember 2775 box 20.000 volume 3.681 14.726 area 50.959 203.835
+-wrong IfcStair 2755 box 0.000 volume 23.604 88.933 area 415.019 1592.696
+-wrong IfcStair 2772 box 3.244 volume 22.150 71.146 area 385.732 1274.156
++IfcStair                           3       0    0.0%       3       0       0       0       0       0    0.00%
++IfcStairFlight                     3       0    0.0%       3       0       0       0       0       0    0.00%
++total                             18      12   66.7%       6       0       0       0       0       0    0.00%
++split IfcStair 2755 box 0.000 volume 88.933 88.933 area 1489.362 1592.696
++split IfcStair 2772 box 0.000 volume 71.146 71.146 area 1191.489 1274.156
+@@ -14,2 +10,2 @@
+-wrong IfcStairFlight 2756 box 40.000 volume 8.969 44.846 area 166.668 936.673
+-wrong IfcStairFlight 2773 box 20.000 volume 8.969 35.877 area 166.668 749.339
++split IfcStairFlight 2773 box 0.000 volume 35.877 35.877 area 666.672 749.339
++split IfcStairFlight 2756 box 0.000 volume 44.846 44.846 area 833.340 936.673
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/class_sets_vs_ifc.txt measure-head/own-stairs-2024/class_sets_vs_ifc.txt
+--- measure-base/own-stairs-2024/class_sets_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/class_sets_vs_ifc.txt	2026-12-25 12:47:08.391217465 +0000
+@@ -2 +2 @@
+-rvt-rs's export: 18 paired elements and spaces, 0 untagged and 0 repeated Tags left out
++rvt-rs's export: 18 paired elements and spaces, 0 untagged and 42 repeated Tags left out
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/element_materials_vs_ifc.txt measure-head/own-stairs-2024/element_materials_vs_ifc.txt
+--- measure-base/own-stairs-2024/element_materials_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/element_materials_vs_ifc.txt	2026-12-25 12:47:08.391217465 +0000
+@@ -6 +6 @@
+-elements sharing an earlier element's Tag, not compared, rvt-rs by entity: {}
++elements sharing an earlier element's Tag, not compared, rvt-rs by entity: {'IfcMember': 14, 'IfcRailing': 14, 'IfcStair': 7, 'IfcStairFlight': 7}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/glb_see_through_vs_ifc.txt measure-head/own-stairs-2024/glb_see_through_vs_ifc.txt
+--- measure-base/own-stairs-2024/glb_see_through_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/glb_see_through_vs_ifc.txt	2026-12-25 12:47:08.391217465 +0000
+@@ -2,3 +2,3 @@
+-glb see-through: other IFCMEMBER: 6 nodes, 6 primitives; Category IFCMEMBER 6
+-glb see-through: other IFCRAILING: 6 nodes, 6 primitives; Category IFCRAILING 6
+-glb see-through: other IFCSTAIRFLIGHT: 3 nodes, 3 primitives; Category IFCSTAIRFLIGHT 3
++glb see-through: other IFCMEMBER: 20 nodes, 20 primitives; Category IFCMEMBER 20
++glb see-through: other IFCRAILING: 20 nodes, 20 primitives; Category IFCRAILING 20
++glb see-through: other IFCSTAIRFLIGHT: 10 nodes, 10 primitives; Category IFCSTAIRFLIGHT 10
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/mcp_answers_vs_ifc.txt measure-head/own-stairs-2024/mcp_answers_vs_ifc.txt
+--- measure-base/own-stairs-2024/mcp_answers_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/mcp_answers_vs_ifc.txt	2026-12-25 12:47:08.391217465 +0000
+@@ -2,2 +2,2 @@
+-  list_elements: 18 rows
+-  get_element: 16 elements
++  list_elements: 60 rows
++  get_element: 20 elements
+@@ -9,5 +9,5 @@
+-mcp answers: IfcMember: 6 rows
+-mcp answers: IfcRailing: 6 rows
+-mcp answers: IfcStair: 3 rows
+-mcp answers: IfcStairFlight: 3 rows
+-mcp answers: rows listed: 18
++mcp answers: IfcMember: 20 rows
++mcp answers: IfcRailing: 20 rows
++mcp answers: IfcStair: 10 rows
++mcp answers: IfcStairFlight: 10 rows
++mcp answers: rows listed: 60
+@@ -15,7 +15,7 @@
+-mcp answers: consistency element membership: 18 compared, 0 differ
+-mcp answers: consistency element entities: 18 compared, 0 differ
+-mcp answers: consistency element names: 18 compared, 0 differ
+-mcp answers: consistency element long names: 18 compared, 0 differ
+-mcp answers: consistency element ids: 18 compared, 0 differ
+-mcp answers: consistency element predefined types: 18 compared, 0 differ
+-mcp answers: consistency element storeys: 18 compared, 0 differ
++mcp answers: consistency element membership: 60 compared, 0 differ
++mcp answers: consistency element entities: 60 compared, 0 differ
++mcp answers: consistency element names: 60 compared, 0 differ
++mcp answers: consistency element long names: 60 compared, 0 differ
++mcp answers: consistency element ids: 60 compared, 0 differ
++mcp answers: consistency element predefined types: 60 compared, 0 differ
++mcp answers: consistency element storeys: 60 compared, 0 differ
+@@ -23 +23 @@
+-mcp answers: IFC elements and spaces: 18
++mcp answers: IFC elements and spaces: 60
+@@ -35,2 +35,2 @@
+-mcp answers: consistency details: 16 compared, 0 differ
+-mcp answers: consistency type objects: 16 compared, 0 differ
++mcp answers: consistency details: 4 compared, 0 differ
++mcp answers: consistency type objects: 4 compared, 0 differ
+@@ -38,2 +38,2 @@
+-mcp answers: consistency type object sets: 16 compared, 0 differ
+-mcp answers: get_element property and quantity sets compared: 129
++mcp answers: consistency type object sets: 4 compared, 0 differ
++mcp answers: get_element property and quantity sets compared: 33
+@@ -47 +47 @@
+-mcp answers: classes: the answers, rows left out for a repeated Tag: 0
++mcp answers: classes: the answers, rows left out for a repeated Tag: 42
+@@ -53,3 +53,3 @@
+-mcp answers: storeys: rows the answers and Revit export share: 18
+-mcp answers: storeys: rows on a different storey from Revit: 12
+-mcp answers: storeys: rows on the same storey as in Revit: 6
++mcp answers: storeys: rows the answers and Revit export share: 60
++mcp answers: storeys: rows on a different storey from Revit: 42
++mcp answers: storeys: rows on the same storey as in Revit: 18
+@@ -64,6 +64,6 @@
+-mcp answers: values: sampled rows the answers and Revit export share: 16
+-mcp answers: values: property values equal to Revit: 79
+-mcp answers: values: property values in the answers: 79
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 79
+-mcp answers: values: quantity values equal to Revit: 16
+-mcp answers: values: quantity values in the answers: 16
++mcp answers: values: sampled rows the answers and Revit export share: 4
++mcp answers: values: property values equal to Revit: 23
++mcp answers: values: property values in the answers: 23
++mcp answers: values: property or quantity values Revit writes that the answers lack: 21
++mcp answers: values: quantity values equal to Revit: 4
++mcp answers: values: quantity values in the answers: 4
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/mesh_bodies_vs_ifc.txt measure-head/own-stairs-2024/mesh_bodies_vs_ifc.txt
+--- measure-base/own-stairs-2024/mesh_bodies_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/mesh_bodies_vs_ifc.txt	2026-12-25 12:47:08.391217465 +0000
+@@ -3,2 +3,2 @@
+-IfcMember                         6       2        2        2        2           2  0.2500
+-        6       2        2        2        2           2  Stringer:Stringer - 50 mm Width
++IfcMember                         6       6        6        6        6           6  1.0000
++        6       6        6        6        6           6  Stringer:Stringer - 50 mm Width
+@@ -7,4 +7,4 @@
+-  2759 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 0.2000, Revit's vertices to rvt-rs's surface 40 ft, rvt-rs's to Revit's 1.304e-06 ft
+-  2758 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 0.2000, Revit's vertices to rvt-rs's surface 40 ft, rvt-rs's to Revit's 1.304e-06 ft
+-  2776 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 0.2500, Revit's vertices to rvt-rs's surface 20 ft, rvt-rs's to Revit's 1.304e-06 ft
+-  2775 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 0.2500, Revit's vertices to rvt-rs's surface 20 ft, rvt-rs's to Revit's 1.304e-06 ft
++  2759 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.07e-06 ft, rvt-rs's to Revit's 1.304e-06 ft
++  2758 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.07e-06 ft, rvt-rs's to Revit's 1.304e-06 ft
++  2776 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.07e-06 ft, rvt-rs's to Revit's 1.304e-06 ft
++  2775 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.07e-06 ft, rvt-rs's to Revit's 1.304e-06 ft
+@@ -19,17 +18,0 @@
+-  volume 2775 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 0.2500, farthest vertex 20 ft
+-    rvt-rs shells 1, signed volumes (cubic ft): 3.6815
+-    Revit shells 4, signed volumes (cubic ft): 3.6815 3.6815 3.6815 3.6815
+-  volume 2776 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 0.2500, farthest vertex 20 ft
+-    rvt-rs shells 1, signed volumes (cubic ft): 3.6815
+-    Revit shells 4, signed volumes (cubic ft): 3.6815 3.6815 3.6815 3.6815
+-  volume 2758 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 0.2000, farthest vertex 40 ft
+-    rvt-rs shells 1, signed volumes (cubic ft): 3.6815
+-    Revit shells 5, signed volumes (cubic ft): 3.6815 3.6815 3.6815 3.6815 3.6815
+-  volume 2759 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 0.2000, farthest vertex 40 ft
+-    rvt-rs shells 1, signed volumes (cubic ft): 3.6815
+-    Revit shells 5, signed volumes (cubic ft): 3.6815 3.6815 3.6815 3.6815 3.6815
+-shell readings: 4 volume outliers read shell by shell: 0 explained by inscribed end faces, 0 explained by faces Revit's export holds twice, 4 another reason, 0 unread
+-  reading 2758 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 0.2000, other: equal 1, no partner: rvt-rs 0, Revit 4
+-  reading 2759 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 0.2000, other: equal 1, no partner: rvt-rs 0, Revit 4
+-  reading 2775 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 0.2500, other: equal 1, no partner: rvt-rs 0, Revit 3
+-  reading 2776 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 0.2500, other: equal 1, no partner: rvt-rs 0, Revit 3
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/multistory_copies_vs_ifc.txt measure-head/own-stairs-2024/multistory_copies_vs_ifc.txt
+--- measure-base/own-stairs-2024/multistory_copies_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/multistory_copies_vs_ifc.txt	2026-12-25 12:47:08.391217465 +0000
+@@ -1,4 +1,4 @@
+-multistory stairs: Revit writes 2 stairs more than once, rvt-rs 0 of them
+-  IfcStair: entities in Revit 9, entities in rvt-rs 2, Revit beyond rvt-rs 7, rvt-rs beyond Revit 0
+-  IfcStairFlight: entities in Revit 9, entities in rvt-rs 2, Revit beyond rvt-rs 7, rvt-rs beyond Revit 0
+-  IfcMember: entities in Revit 18, entities in rvt-rs 4, Revit beyond rvt-rs 14, rvt-rs beyond Revit 0
++multistory stairs: Revit writes 2 stairs more than once, rvt-rs 2 of them
++  IfcStair: entities in Revit 9, entities in rvt-rs 9, Revit beyond rvt-rs 0, rvt-rs beyond Revit 0, Tags with the copy in both 2, copy name equal 2, copy storey equal 2, GlobalIds equal 2, copy predefined type equal 2, copy has a type object like Revit's 2, copy whole equal 0
++  IfcStairFlight: entities in Revit 9, entities in rvt-rs 9, Revit beyond rvt-rs 0, rvt-rs beyond Revit 0, Tags with the copy in both 2, copy name equal 2, copy storey equal 2, GlobalIds equal 2, copy predefined type equal 2, copy has a type object like Revit's 2, copy whole equal 2, shift measured 2, shift within 1 mm 2
++  IfcMember: entities in Revit 18, entities in rvt-rs 18, Revit beyond rvt-rs 0, rvt-rs beyond Revit 0, Tags with the copy in both 4, copy name equal 4, copy storey equal 4, GlobalIds equal 4, copy predefined type equal 4, copy has a type object like Revit's 4, copy whole equal 4, shift measured 4, shift within 1 mm 4
+@@ -6,2 +6,2 @@
+-  IfcRailing: entities in Revit 18, entities in rvt-rs 4, Revit beyond rvt-rs 14, rvt-rs beyond Revit 0
+-entities Revit writes beyond rvt-rs's on these stairs: 42
++  IfcRailing: entities in Revit 18, entities in rvt-rs 18, Revit beyond rvt-rs 0, rvt-rs beyond Revit 0, Tags with the copy in both 4, copy name equal 4, copy storey equal 4, GlobalIds equal 4, copy predefined type equal 4, copy has a type object like Revit's 4, copy whole equal 4, shift measured 4, shift within 1 mm 4
++entities Revit writes beyond rvt-rs's on these stairs: 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/names_vs_ifc.txt measure-head/own-stairs-2024/names_vs_ifc.txt
+--- measure-base/own-stairs-2024/names_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/names_vs_ifc.txt	2026-12-25 12:47:08.391217465 +0000
+@@ -0,0 +1,4 @@
++     20  system family | IfcRailing | Name equal | ObjectType equal
++     14  system family | IfcMember | Name differs | ObjectType equal
++      7  system family | IfcStair | Name differs | ObjectType equal
++      7  system family | IfcStairFlight | Name differs | ObjectType equal
+@@ -2,7 +6,3 @@
+-      6  system family | IfcRailing | Name equal | ObjectType equal
+-      4  system family | IfcMember | Name differs | ObjectType equal
+-      2  system family | IfcMember | Name equal | ObjectType equal
+-      2  system family | IfcStair | Name differs | ObjectType equal
+-      2  system family | IfcStairFlight | Name differs | ObjectType equal
+-      1  system family | IfcStair | Name equal | ObjectType equal
+-      1  system family | IfcStairFlight | Name equal | ObjectType equal
++      6  system family | IfcMember | Name equal | ObjectType equal
++      3  system family | IfcStair | Name equal | ObjectType equal
++      3  system family | IfcStairFlight | Name equal | ObjectType equal
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/predefined_types_vs_ifc.txt measure-head/own-stairs-2024/predefined_types_vs_ifc.txt
+--- measure-base/own-stairs-2024/predefined_types_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/predefined_types_vs_ifc.txt	2026-12-25 12:47:08.392217471 +0000
+@@ -6,3 +6 @@
+-IfcStairFlight: 3 in both; same 1, differs 2, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 2, 'STRAIGHT': 1}
+-  2756: rvt-rs STRAIGHT, Revit NOTDEFINED
+-  2773: rvt-rs STRAIGHT, Revit NOTDEFINED
++IfcStairFlight: 3 in both; same 3, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 2, 'STRAIGHT': 1}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/rooms_vs_ifc.txt measure-head/own-stairs-2024/rooms_vs_ifc.txt
+--- measure-base/own-stairs-2024/rooms_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/rooms_vs_ifc.txt	2026-12-25 12:47:08.392217471 +0000
+@@ -1,2 +1,2 @@
+-18 elements in both files, 0 spaces
+-      18  in none, as in Revit's
++60 elements in both files, 0 spaces
++      60  in none, as in Revit's
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/saved_meshes_vs_ifc.txt measure-head/own-stairs-2024/saved_meshes_vs_ifc.txt
+--- measure-base/own-stairs-2024/saved_meshes_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/saved_meshes_vs_ifc.txt	2026-12-25 12:47:08.392217471 +0000
+@@ -5,2 +5,2 @@
+-IfcMember                        6         2       0       0      4       0
+-total                           12         8       0       0      4       0
++IfcMember                        6         6       0       0      0       0
++total                           12        12       0       0      0       0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/schema.txt measure-head/own-stairs-2024/schema.txt
+--- measure-base/own-stairs-2024/schema.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/schema.txt	2026-12-25 12:47:08.392217471 +0000
+@@ -3,2 +3,2 @@
+-  PredefinedType populated: IfcMember=6
+-  placement composition: 3 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  PredefinedType populated: IfcMember=20
++  placement composition: 10 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 40 on 28 objects and types
++sets 110 on 70 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/stair_bodies_vs_ifc.txt measure-head/own-stairs-2024/stair_bodies_vs_ifc.txt
+--- measure-base/own-stairs-2024/stair_bodies_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/stair_bodies_vs_ifc.txt	2026-12-25 12:47:08.392217471 +0000
+@@ -3,5 +3,5 @@
+-  every vertex of Revit's body within 0.001 ft of rvt-rs's surface: 1 of 3
+-    2756: differs, Revit 200 vertices, farthest 30 ft, from rvt-rs's surface at most 30 ft, volume rvt-rs 8.969219 ft3, Revit 8.969219 ft3, z rvt-rs 0.0000 to 9.8360, Revit 30.0000 to 39.8360
+-      farthest Revit vertex (14.6982, -1.6404, 39.836), nearest rvt-rs vertex (14.6982, -1.6404, 9.836) of 168
+-    2773: differs, Revit 200 vertices, farthest 10 ft, from rvt-rs's surface at most 10 ft, volume rvt-rs 8.969219 ft3, Revit 8.969219 ft3, z rvt-rs 20.0000 to 29.8360, Revit 30.0000 to 39.8360
+-      farthest Revit vertex (14.6982, 18.3596, 39.836), nearest rvt-rs vertex (14.6982, 18.3596, 29.836) of 168
++  every vertex of Revit's body within 0.001 ft of rvt-rs's surface: 3 of 3
++    2756: differs, Revit 200 vertices, farthest 0.0328 ft, from rvt-rs's surface at most 1.83e-06 ft, volume rvt-rs 8.969219 ft3, Revit 8.969219 ft3, z rvt-rs 30.0000 to 39.8360, Revit 30.0000 to 39.8360
++      farthest Revit vertex (6.4304, -1.6404, 33.9536), nearest rvt-rs vertex (6.4633, -1.6404, 33.9536) of 168
++    2773: differs, Revit 200 vertices, farthest 0.0328 ft, from rvt-rs's surface at most 1.83e-06 ft, volume rvt-rs 8.969219 ft3, Revit 8.969219 ft3, z rvt-rs 30.0000 to 39.8360, Revit 30.0000 to 39.8360
++      farthest Revit vertex (6.4304, 18.3596, 33.9536), nearest rvt-rs vertex (6.4633, 18.3596, 33.9536) of 168
+@@ -12,5 +12,5 @@
+-  every vertex of Revit's body within 0.001 ft of rvt-rs's surface: 1 of 3
+-    2755: differs, Revit 234 vertices, farthest 7.56 ft, from rvt-rs's surface at most 3.46 ft, volume rvt-rs 23.604348 ft3, Revit 17.786623 ft3, z rvt-rs 0.0000 to 52.9528, Revit 30.0000 to 42.9528
+-      farthest Revit vertex (7.3491, -1.6404, 35.2941), nearest rvt-rs vertex (0.0, -1.6404, 33.541) of 266
+-    2772: differs, Revit 234 vertices, farthest 7.56 ft, from rvt-rs's surface at most 3.46 ft, volume rvt-rs 22.149915 ft3, Revit 17.786623 ft3, z rvt-rs 13.2441 to 52.9528, Revit 30.0000 to 42.9528
+-      farthest Revit vertex (7.3491, 18.3596, 35.2941), nearest rvt-rs vertex (0.0, 18.3596, 33.541) of 250
++  every vertex of Revit's body within 0.001 ft of rvt-rs's surface: 3 of 3
++    2755: differs, Revit 234 vertices, farthest 0.0328 ft, from rvt-rs's surface at most 1.6e-06 ft, volume rvt-rs 17.786615 ft3, Revit 17.786623 ft3, z rvt-rs 30.0000 to 42.9528, Revit 30.0000 to 42.9528
++      farthest Revit vertex (6.4304, -1.6404, 33.9536), nearest rvt-rs vertex (6.4633, -1.6404, 33.9536) of 202
++    2772: differs, Revit 234 vertices, farthest 0.0328 ft, from rvt-rs's surface at most 1.6e-06 ft, volume rvt-rs 17.786615 ft3, Revit 17.786623 ft3, z rvt-rs 30.0000 to 42.9528, Revit 30.0000 to 42.9528
++      farthest Revit vertex (6.4304, 18.3596, 33.9536), nearest rvt-rs vertex (6.4633, 18.3596, 33.9536) of 202
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/own-stairs-2024/storeys_vs_ifc.txt measure-head/own-stairs-2024/storeys_vs_ifc.txt
+--- measure-base/own-stairs-2024/storeys_vs_ifc.txt	2026-12-25 12:47:10.252229656 +0000
++++ measure-head/own-stairs-2024/storeys_vs_ifc.txt	2026-12-25 12:47:08.392217471 +0000
+@@ -1 +1 @@
+-18 elements, 0 not on a storey
++60 elements, 0 not on a storey
+@@ -3,2 +3 @@
+-     12  the storey of another of Revit's elements with its Tag
+-      6  same storey as Revit's
++     60  same storey as Revit's
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racadvancedsampleproject/element_stage_counts.txt measure-head/sample-2021-racadvancedsampleproject/element_stage_counts.txt
+--- measure-base/sample-2021-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 12:47:10.240229577 +0000
++++ measure-head/sample-2021-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 12:47:08.497218159 +0000
+@@ -28 +28 @@
+-  exported.building_elements: 5683
++  exported.building_elements: 5752
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2021-racadvancedsampleproject/schema.txt measure-head/sample-2021-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2021-racadvancedsampleproject/schema.txt	2026-12-25 12:47:10.240229577 +0000
++++ measure-head/sample-2021-racadvancedsampleproject/schema.txt	2026-12-25 12:47:08.498218166 +0000
+@@ -3 +3 @@
+-  PredefinedType populated: IfcBeam=38, IfcColumn=176, IfcCovering=65, IfcDoor=100, IfcMember=3312, IfcSlab=22, IfcWall=146, IfcWindow=24
++  PredefinedType populated: IfcBeam=38, IfcColumn=176, IfcCovering=65, IfcDoor=100, IfcMember=3348, IfcSlab=27, IfcWall=146, IfcWindow=24
+@@ -10 +10 @@
+-sets 11702 on 5796 objects and types
++sets 11809 on 5865 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racadvancedsampleproject/element_stage_counts.txt measure-head/sample-2022-racadvancedsampleproject/element_stage_counts.txt
+--- measure-base/sample-2022-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 12:47:10.241229584 +0000
++++ measure-head/sample-2022-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 12:47:08.498218166 +0000
+@@ -28 +28 @@
+-  exported.building_elements: 5683
++  exported.building_elements: 5752
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2022-racadvancedsampleproject/schema.txt measure-head/sample-2022-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2022-racadvancedsampleproject/schema.txt	2026-12-25 12:47:10.241229584 +0000
++++ measure-head/sample-2022-racadvancedsampleproject/schema.txt	2026-12-25 12:47:08.498218166 +0000
+@@ -3 +3 @@
+-  PredefinedType populated: IfcBeam=38, IfcColumn=176, IfcCovering=65, IfcDoor=100, IfcMember=3312, IfcSlab=22, IfcWall=146, IfcWindow=24
++  PredefinedType populated: IfcBeam=38, IfcColumn=176, IfcCovering=65, IfcDoor=100, IfcMember=3348, IfcSlab=27, IfcWall=146, IfcWindow=24
+@@ -10 +10 @@
+-sets 11702 on 5796 objects and types
++sets 11809 on 5865 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-racadvancedsampleproject/element_stage_counts.txt measure-head/sample-2023-racadvancedsampleproject/element_stage_counts.txt
+--- measure-base/sample-2023-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 12:47:10.242229591 +0000
++++ measure-head/sample-2023-racadvancedsampleproject/element_stage_counts.txt	2026-12-25 12:47:08.499218172 +0000
+@@ -28 +28 @@
+-  exported.building_elements: 5683
++  exported.building_elements: 5752
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2023-racadvancedsampleproject/schema.txt measure-head/sample-2023-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2023-racadvancedsampleproject/schema.txt	2026-12-25 12:47:10.242229591 +0000
++++ measure-head/sample-2023-racadvancedsampleproject/schema.txt	2026-12-25 12:47:08.499218172 +0000
+@@ -3 +3 @@
+-  PredefinedType populated: IfcBeam=38, IfcColumn=176, IfcCovering=65, IfcDoor=100, IfcMember=3312, IfcSlab=22, IfcWall=146, IfcWindow=24
++  PredefinedType populated: IfcBeam=38, IfcColumn=176, IfcCovering=65, IfcDoor=100, IfcMember=3348, IfcSlab=27, IfcWall=146, IfcWindow=24
+@@ -10 +10 @@
+-sets 11702 on 5796 objects and types
++sets 11809 on 5865 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-racadvancedsampleproject/schema.txt measure-head/sample-2024-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2024-racadvancedsampleproject/schema.txt	2026-12-25 12:47:10.107228706 +0000
++++ measure-head/sample-2024-racadvancedsampleproject/schema.txt	2026-12-25 12:47:07.629212473 +0000
+@@ -3,2 +3,2 @@
+-  PredefinedType populated: IfcBeam=38, IfcColumn=176, IfcCovering=65, IfcDoor=100, IfcMember=3312, IfcSlab=22, IfcWall=146, IfcWindow=24
+-  placement composition: 999 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  PredefinedType populated: IfcBeam=38, IfcColumn=176, IfcCovering=65, IfcDoor=100, IfcMember=3348, IfcSlab=27, IfcWall=146, IfcWindow=24
++  placement composition: 1014 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 11709 on 5803 objects and types
++sets 11816 on 5872 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2025-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2025-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 12:47:10.134228883 +0000
++++ measure-head/sample-2025-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 12:47:07.742213213 +0000
+@@ -14 +14 @@
+-beams and landings: compared 43 against the 2024 save (IfcBeam 38, IfcSlab 5); left as boxes here, drawn in the 2024 save, not scored: 0
++beams and landings: compared 48 against the 2024 save (IfcBeam 38, IfcSlab 10); left as boxes here, drawn in the 2024 save, not scored: 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racadvancedsampleproject/schema.txt measure-head/sample-2025-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2025-racadvancedsampleproject/schema.txt	2026-12-25 12:47:10.245229610 +0000
++++ measure-head/sample-2025-racadvancedsampleproject/schema.txt	2026-12-25 12:47:08.117215670 +0000
+@@ -3,2 +3,2 @@
+-  PredefinedType populated: IfcBeam=38, IfcColumn=176, IfcCovering=65, IfcDoor=100, IfcMember=3312, IfcSlab=22, IfcWall=146, IfcWindow=24
+-  placement composition: 999 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  PredefinedType populated: IfcBeam=38, IfcColumn=176, IfcCovering=65, IfcDoor=100, IfcMember=3348, IfcSlab=27, IfcWall=146, IfcWindow=24
++  placement composition: 1014 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 11709 on 5803 objects and types
++sets 11816 on 5872 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2026-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 12:47:10.136228896 +0000
++++ measure-head/sample-2026-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 12:47:07.748213253 +0000
+@@ -20,2 +20,2 @@
+-beams and landings: compared 43 against the 2024 save (IfcBeam 38, IfcSlab 5); left as boxes here, drawn in the 2024 save, not scored: 0
+-stair runs: compared 10 against the 2025 save (IfcStairFlight 10); left as boxes here, drawn in the 2025 save, not scored: 0
++beams and landings: compared 48 against the 2024 save (IfcBeam 38, IfcSlab 10); left as boxes here, drawn in the 2024 save, not scored: 0
++stair runs: compared 20 against the 2025 save (IfcStairFlight 20); left as boxes here, drawn in the 2025 save, not scored: 0
+@@ -34 +34 @@
+-properties: compared 9588 values (not counting Areas) the release lists add on 5683 paired elements against the 2025 save (equal 9588, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 107; Tags shared by more than one product, not paired: 0 here, 0 there)
++properties: compared 9174 values (not counting Areas) the release lists add on 5614 paired elements against the 2025 save (equal 9174, differ 0, only here 0, only there 0; doors' and windows' Areas, counted apart, equal: 107; Tags shared by more than one product, not paired: 69 here, 69 there)
+@@ -52,3 +52,3 @@
+-properties added by the lists: IfcMember .Name: equal 3312, differ 0, only here 0, only there 0
+-properties added by the lists: IfcMember Pset_MemberCommon.IsExternal: equal 3312, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcMember RvtElementRecordGeometry.SourceStream: equal 0, differ 3312, only here 0, only there 0
++properties added by the lists: IfcMember .Name: equal 3276, differ 0, only here 0, only there 0
++properties added by the lists: IfcMember Pset_MemberCommon.IsExternal: equal 3276, differ 0, only here 0, only there 0
++properties not added by the lists, not scored: IfcMember RvtElementRecordGeometry.SourceStream: equal 0, differ 3276, only here 0, only there 0
+@@ -57,4 +57,3 @@
+-properties added by the lists: IfcRailing Pset_RailingCommon.Height: equal 22, differ 0, only here 0, only there 0
+-properties added by the lists: IfcRailing Pset_RailingCommon.IsExternal: equal 22, differ 0, only here 0, only there 0
+-properties added by the lists: IfcRailing Qto_RailingBaseQuantities.Length: equal 6, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcRailing RvtElementRecordGeometry.SourceStream: equal 0, differ 22, only here 0, only there 0
++properties added by the lists: IfcRailing Pset_RailingCommon.Height: equal 9, differ 0, only here 0, only there 0
++properties added by the lists: IfcRailing Pset_RailingCommon.IsExternal: equal 9, differ 0, only here 0, only there 0
++properties not added by the lists, not scored: IfcRailing RvtElementRecordGeometry.SourceStream: equal 0, differ 9, only here 0, only there 0
+@@ -68,2 +67,2 @@
+-properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 22, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcSlab RvtElementRecordGeometry.SourceStream: equal 0, differ 22, only here 0, only there 0
++properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 17, differ 0, only here 0, only there 0
++properties not added by the lists, not scored: IfcSlab RvtElementRecordGeometry.SourceStream: equal 0, differ 17, only here 0, only there 0
+@@ -74,43 +72,0 @@
+-properties added by the lists: IfcStair .Name: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Identity Data.Type Name: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Other.Category: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Other.Family: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Other.Family Name: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Other.Family and Type: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Other.Type: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Other.Type Id: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_EnvironmentalImpactIndicators.Reference: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.IsExternal: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.NosingLength: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.NumberOfRiser: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.NumberOfTreads: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.Reference: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.RiserHeight: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.TreadLength: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.TreadLengthAtInnerSide: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.TreadLengthAtOffset: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair RvtElementRecordGeometry.FamilyName: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair RvtElementRecordGeometry.FamilyNameSource: equal 5, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcStair RvtElementRecordGeometry.SourceStream: equal 0, differ 5, only here 0, only there 0
+-properties added by the lists: IfcStair RvtElementRecordGeometry.TypeName: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight .Name: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Identity Data.Type Name: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Other.Category: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Other.Family: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Other.Family Name: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Other.Family and Type: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Other.Type: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Other.Type Id: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_EnvironmentalImpactIndicators.Reference: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.NosingLength: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.NumberOfRiser: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.NumberOfTreads: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.Reference: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.RiserHeight: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.TreadLength: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.TreadLengthAtInnerSide: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.TreadLengthAtOffset: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight RvtElementRecordGeometry.FamilyName: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight RvtElementRecordGeometry.FamilyNameSource: equal 10, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcStairFlight RvtElementRecordGeometry.SourceStream: equal 0, differ 10, only here 0, only there 0
+-properties added by the lists: IfcStairFlight RvtElementRecordGeometry.TypeName: equal 10, differ 0, only here 0, only there 0
+@@ -124 +80 @@
+-census: 5524 bodies paired by Tag with the 2025 save's: same 5524, differ 0 (pinned walls as pinned, source, volume and box, 0 of 0; roofs drawn otherwise as pinned 0 of 0 expected), not in the 2025 save 0; did not mesh here 0, there 0
++census: 5460 bodies paired by Tag with the 2025 save's: same 5460, differ 0 (pinned walls as pinned, source, volume and box, 0 of 0; roofs drawn otherwise as pinned 0 of 0 expected), not in the 2025 save 0; did not mesh here 64, there 64
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racadvancedsampleproject/schema.txt measure-head/sample-2026-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2026-racadvancedsampleproject/schema.txt	2026-12-25 12:47:10.246229617 +0000
++++ measure-head/sample-2026-racadvancedsampleproject/schema.txt	2026-12-25 12:47:08.118215677 +0000
+@@ -3,2 +3,2 @@
+-  PredefinedType populated: IfcBeam=38, IfcColumn=176, IfcCovering=65, IfcDoor=100, IfcMember=3312, IfcSlab=22, IfcWall=146, IfcWindow=24
+-  placement composition: 999 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  PredefinedType populated: IfcBeam=38, IfcColumn=176, IfcCovering=65, IfcDoor=100, IfcMember=3348, IfcSlab=27, IfcWall=146, IfcWindow=24
++  placement composition: 1014 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 11709 on 5803 objects and types
++sets 11816 on 5872 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2027-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 12:47:10.139228916 +0000
++++ measure-head/sample-2027-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 12:47:07.750213266 +0000
+@@ -20,2 +20,2 @@
+-beams and landings: compared 43 against the 2024 save (IfcBeam 38, IfcSlab 5); left as boxes here, drawn in the 2024 save, not scored: 0
+-stair runs: compared 10 against the 2025 save (IfcStairFlight 10); left as boxes here, drawn in the 2025 save, not scored: 0
++beams and landings: compared 48 against the 2024 save (IfcBeam 38, IfcSlab 10); left as boxes here, drawn in the 2024 save, not scored: 0
++stair runs: compared 20 against the 2025 save (IfcStairFlight 20); left as boxes here, drawn in the 2025 save, not scored: 0
+@@ -34 +34 @@
+-properties: compared 9588 values (not counting Areas) the release lists add on 5683 paired elements against the 2025 save (equal 9588, differ 0, only here 0, only there 107; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 0 here, 0 there)
++properties: compared 9174 values (not counting Areas) the release lists add on 5614 paired elements against the 2025 save (equal 9174, differ 0, only here 0, only there 107; doors' and windows' Areas, counted apart, equal: 0; Tags shared by more than one product, not paired: 69 here, 69 there)
+@@ -52,3 +52,3 @@
+-properties added by the lists: IfcMember .Name: equal 3312, differ 0, only here 0, only there 0
+-properties added by the lists: IfcMember Pset_MemberCommon.IsExternal: equal 3312, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcMember RvtElementRecordGeometry.SourceStream: equal 0, differ 3312, only here 0, only there 0
++properties added by the lists: IfcMember .Name: equal 3276, differ 0, only here 0, only there 0
++properties added by the lists: IfcMember Pset_MemberCommon.IsExternal: equal 3276, differ 0, only here 0, only there 0
++properties not added by the lists, not scored: IfcMember RvtElementRecordGeometry.SourceStream: equal 0, differ 3276, only here 0, only there 0
+@@ -57,4 +57,3 @@
+-properties added by the lists: IfcRailing Pset_RailingCommon.Height: equal 22, differ 0, only here 0, only there 0
+-properties added by the lists: IfcRailing Pset_RailingCommon.IsExternal: equal 22, differ 0, only here 0, only there 0
+-properties added by the lists: IfcRailing Qto_RailingBaseQuantities.Length: equal 6, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcRailing RvtElementRecordGeometry.SourceStream: equal 0, differ 22, only here 0, only there 0
++properties added by the lists: IfcRailing Pset_RailingCommon.Height: equal 9, differ 0, only here 0, only there 0
++properties added by the lists: IfcRailing Pset_RailingCommon.IsExternal: equal 9, differ 0, only here 0, only there 0
++properties not added by the lists, not scored: IfcRailing RvtElementRecordGeometry.SourceStream: equal 0, differ 9, only here 0, only there 0
+@@ -68,2 +67,2 @@
+-properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 22, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcSlab RvtElementRecordGeometry.SourceStream: equal 0, differ 22, only here 0, only there 0
++properties added by the lists: IfcSlab Pset_SlabCommon.IsExternal: equal 17, differ 0, only here 0, only there 0
++properties not added by the lists, not scored: IfcSlab RvtElementRecordGeometry.SourceStream: equal 0, differ 17, only here 0, only there 0
+@@ -74,43 +72,0 @@
+-properties added by the lists: IfcStair .Name: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Identity Data.Type Name: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Other.Category: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Other.Family: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Other.Family Name: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Other.Family and Type: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Other.Type: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Other.Type Id: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_EnvironmentalImpactIndicators.Reference: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.IsExternal: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.NosingLength: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.NumberOfRiser: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.NumberOfTreads: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.Reference: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.RiserHeight: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.TreadLength: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.TreadLengthAtInnerSide: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair Pset_StairCommon.TreadLengthAtOffset: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair RvtElementRecordGeometry.FamilyName: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStair RvtElementRecordGeometry.FamilyNameSource: equal 5, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcStair RvtElementRecordGeometry.SourceStream: equal 0, differ 5, only here 0, only there 0
+-properties added by the lists: IfcStair RvtElementRecordGeometry.TypeName: equal 5, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight .Name: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Identity Data.Type Name: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Other.Category: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Other.Family: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Other.Family Name: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Other.Family and Type: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Other.Type: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Other.Type Id: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_EnvironmentalImpactIndicators.Reference: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.NosingLength: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.NumberOfRiser: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.NumberOfTreads: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.Reference: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.RiserHeight: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.TreadLength: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.TreadLengthAtInnerSide: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight Pset_StairFlightCommon.TreadLengthAtOffset: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight RvtElementRecordGeometry.FamilyName: equal 10, differ 0, only here 0, only there 0
+-properties added by the lists: IfcStairFlight RvtElementRecordGeometry.FamilyNameSource: equal 10, differ 0, only here 0, only there 0
+-properties not added by the lists, not scored: IfcStairFlight RvtElementRecordGeometry.SourceStream: equal 0, differ 10, only here 0, only there 0
+-properties added by the lists: IfcStairFlight RvtElementRecordGeometry.TypeName: equal 10, differ 0, only here 0, only there 0
+@@ -124 +80 @@
+-census: 5524 bodies paired by Tag with the 2025 save's: same 5524, differ 0 (pinned walls as pinned, source, volume and box, 0 of 0; roofs drawn otherwise as pinned 0 of 0 expected), not in the 2025 save 0; did not mesh here 0, there 0
++census: 5460 bodies paired by Tag with the 2025 save's: same 5460, differ 0 (pinned walls as pinned, source, volume and box, 0 of 0; roofs drawn otherwise as pinned 0 of 0 expected), not in the 2025 save 0; did not mesh here 64, there 64
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racadvancedsampleproject/schema.txt measure-head/sample-2027-racadvancedsampleproject/schema.txt
+--- measure-base/sample-2027-racadvancedsampleproject/schema.txt	2026-12-25 12:47:10.247229623 +0000
++++ measure-head/sample-2027-racadvancedsampleproject/schema.txt	2026-12-25 12:47:08.120215690 +0000
+@@ -4 +4 @@
+-  placement composition: 999 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1014 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 11709 on 5803 objects and types
++sets 11816 on 5872 objects and types

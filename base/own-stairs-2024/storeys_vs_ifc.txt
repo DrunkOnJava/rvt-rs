@@ -1,0 +1,5 @@
+18 elements, 0 not on a storey
+against Revit's export:
+     12  the storey of another of Revit's elements with its Tag
+      6  same storey as Revit's
+exit 0

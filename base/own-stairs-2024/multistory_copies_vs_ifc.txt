@@ -1,0 +1,8 @@
+multistory stairs: Revit writes 2 stairs more than once, rvt-rs 0 of them
+  IfcStair: entities in Revit 9, entities in rvt-rs 2, Revit beyond rvt-rs 7, rvt-rs beyond Revit 0
+  IfcStairFlight: entities in Revit 9, entities in rvt-rs 2, Revit beyond rvt-rs 7, rvt-rs beyond Revit 0
+  IfcMember: entities in Revit 18, entities in rvt-rs 4, Revit beyond rvt-rs 14, rvt-rs beyond Revit 0
+  IfcSlab: 
+  IfcRailing: entities in Revit 18, entities in rvt-rs 4, Revit beyond rvt-rs 14, rvt-rs beyond Revit 0
+entities Revit writes beyond rvt-rs's on these stairs: 42
+exit 0

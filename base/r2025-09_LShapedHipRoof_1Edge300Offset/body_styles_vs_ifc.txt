@@ -1,0 +1,8 @@
+view of Revit's export: ReferenceView_V1.2
+surface styles in both files, by name: 2
+with another colour or transparency in Revit's export: 0
+                              both   apart   revit  styled   names  shares   wrong   extra
+IfcWall                          7       0       7       7       7       7       0       0
+IfcSlab                          1       0       1       1       1       1       0       0
+total                            8       0       8       8       8       8       0       0
+exit 0

@@ -1,0 +1,5 @@
+class                          Revit   right           split  corner   close   wrong    none   extra      off
+IfcWall                           16      16  100.0%       0       0       0       0       0       0    0.00%
+IfcRoof                            2       2  100.0%       0       0       0       0       0       0    0.00%
+total                             18      18  100.0%       0       0       0       0       0       0    0.00%
+exit 0

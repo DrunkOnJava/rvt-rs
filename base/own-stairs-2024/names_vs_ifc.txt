@@ -1,0 +1,9 @@
+      7  storey | IfcBuildingStorey | Name equal | ObjectType equal
+      6  system family | IfcRailing | Name equal | ObjectType equal
+      4  system family | IfcMember | Name differs | ObjectType equal
+      2  system family | IfcMember | Name equal | ObjectType equal
+      2  system family | IfcStair | Name differs | ObjectType equal
+      2  system family | IfcStairFlight | Name differs | ObjectType equal
+      1  system family | IfcStair | Name equal | ObjectType equal
+      1  system family | IfcStairFlight | Name equal | ObjectType equal
+exit 0
