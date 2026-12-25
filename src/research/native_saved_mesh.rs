@@ -4327,20 +4327,16 @@ pub struct GraphicsMeshes {
     /// Body admission still requires the owning element's measured category.
     #[serde(default, skip_serializing_if = "is_false")]
     pub has_collapsed_ruled_profile: bool,
-<<<<<<< ours
     /// A face read is drawn by a `GNurbSpline` (RE-311). A body with one is drawn
     /// only where its mesh closes.
     #[serde(default, skip_serializing_if = "is_false")]
     pub has_spline_profile: bool,
-||||||| base
-=======
     /// bim-ootb patch 0005: decoding this mesh took a step the default reader
     /// does not take (a Hermite face, a loosely joined trim loop, a strip left
     /// out, an area check passed only at the wider limit). Body admission still
     /// looks at the owning element: its category and the box it would replace.
     #[serde(default, skip_serializing_if = "is_false")]
     pub needed_recovery: bool,
->>>>>>> theirs
     pub primitives: Vec<Primitive>,
     pub diagnostics: Vec<String>,
     pub unbounded_faces: usize,

@@ -158,8 +158,7 @@ const OPEN_SPLINE_MESH_REFUSAL: &str = "a mesh with a B-spline profile doesn't c
 /// bim-ootb patch 0005: a railing whose mesh needed the recovery keeps its stop. Measured on
 /// two public samples against Revit's own export: of six such railings three
 /// are over the bar of their own thickness and two have 5 % more surface.
-const HERMITE_RAILING_REFUSAL: &str =
-    "saved-mesh recovery on a railing";
+const HERMITE_RAILING_REFUSAL: &str = "saved-mesh recovery on a railing";
 
 /// How far above its base a wall's saved mesh must start, and below its top,
 /// for [`attach_scoped_with_control`] to draw a wall that embeds a curtain
