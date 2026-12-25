@@ -271,6 +271,17 @@ pub(super) fn courses(model: &IfcModel) -> HashMap<usize, Course> {
         .collect()
 }
 
+/// How long the whole location line of each wall is, feet, by the wall's index: the `Length` that
+/// Revit shows for the wall.
+pub(super) fn line_lengths(model: &IfcModel) -> BTreeMap<usize, f64> {
+    all(model)
+        .filter_map(|line| {
+            let course = Course::of(line.line_feet, line.middle_feet)?;
+            Some((line.element, course.along(line.line_feet[1])))
+        })
+        .collect()
+}
+
 /// Give the walls' lines what their saved shapes say of them ([`Course::reach`]), by the wall's
 /// index.
 pub(super) fn set_reaches(model: &mut IfcModel, reaches: &BTreeMap<usize, WallReach>) {
