@@ -1370,6 +1370,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
                 None
             };
             if let Some(bound) = loose {
+                crate::native_saved_mesh::recovery::note_needed();
                 (bound, Keeps::new())
             } else {
                 // The gaps the coordinated join takes; the polygon still refuses the loop if any
@@ -2379,9 +2380,12 @@ fn trimmed_cells_on(
         }
     }
     ensure!(
-        !triangles.is_empty() && (covered - enclosed).abs() <= 1e-9 * enclosed.abs().max(1e-9),
+        !triangles.is_empty() && (covered - enclosed).abs() <= 1e-6 * enclosed.abs().max(1e-9),
         "the trim loops cross each other or themselves"
     );
+    if (covered - enclosed).abs() > 1e-9 * enclosed.abs().max(1e-9) {
+        crate::native_saved_mesh::recovery::note_needed();
+    }
     Ok((points, triangles, tags))
 }
 

@@ -1007,7 +1007,7 @@ pub(crate) fn shared_plane_anchor_enabled() -> bool {
 pub(crate) fn hermite_recovery_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     recovery::switch_enabled(|| {
-        *ON.get_or_init(|| std::env::var_os("RVT_2085_HERMITE_RECOVERY").is_some())
+        *ON.get_or_init(|| std::env::var_os("RVT_NO_HERMITE_RECOVERY").is_none())
     })
 }
 
@@ -4457,6 +4457,12 @@ pub struct GraphicsMeshes {
     /// only where its mesh closes.
     #[serde(default, skip_serializing_if = "is_false")]
     pub has_spline_profile: bool,
+    /// bim-ootb patch 0005: decoding this mesh took a step the default reader
+    /// does not take (a Hermite face, a loosely joined trim loop, a strip left
+    /// out, an area check passed only at the wider limit). Body admission still
+    /// looks at the owning element: its category and the box it would replace.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub needed_recovery: bool,
     pub primitives: Vec<Primitive>,
     pub diagnostics: Vec<String>,
     pub unbounded_faces: usize,
@@ -4593,6 +4599,7 @@ pub(crate) fn graphics_impl<'a>(
     // for each unbounded face cost faces × objects (#1833).
     let mut empty_trims = BTreeMap::new();
     let recover_hermite = hermite_recovery_enabled();
+    recovery::take_needed(); // bim-ootb patch 0005: this element starts clean
     let recover_planar_corner = recovery::planar_corner_enabled();
     // Evidence from one resolved owner cannot qualify another owner's Hermite faces.
     let mut hermite_perimeters = BTreeMap::<Option<u64>, bool>::new();
@@ -4837,10 +4844,18 @@ pub(crate) fn graphics_impl<'a>(
             Err(e) => out.diagnostics.push(format!("object {oi}: {e:#}")),
         }
     }
-    if hermite_perimeters.values().any(|repaired| !repaired) {
+    // bim-ootb patch 0005: the scope stop is kept where the shape it would let through is a
+    // runaway (one unrepaired Hermite shape meshed to tens of millions of triangles), or on demand.
+    const HERMITE_UNREPAIRED_TRIANGLES_MAX: usize = 1_000_000;
+    let triangles: usize = out.primitives.iter().map(|p| p.triangles.len()).sum();
+    if hermite_perimeters.values().any(|repaired| !repaired)
+        && (triangles > HERMITE_UNREPAIRED_TRIANGLES_MAX
+            || std::env::var_os("RVT_HERMITE_SCOPE_GUARD").is_some())
+    {
         out.diagnostics
             .push("Hermite surface outside the coordinated repair scope".into());
     }
+    out.needed_recovery = recovery::take_needed() || !hermite_perimeters.is_empty();
     out
 }
 fn transform(p: &mut Primitive, m: [[f64; 4]; 4]) -> Result<()> {
