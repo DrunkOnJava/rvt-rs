@@ -445,13 +445,23 @@ fn bisect_crossing_edge(
         );
         let mut next = x - value / slope;
         ensure!(next.is_finite(), "edge refinement left the parameters");
-        // Close to a point that a curved face runs out to, the slope is so small that a step can
-        // leave the face. It's halved until it doesn't.
-        for _ in 0..60 {
-            if evaluate(along(next)).is_ok() {
+        if evaluate(along(next)).is_err() {
+            // The step leaves the curved face, so it goes as far as the face's border.
+            let mut inside = x;
+            for _ in 0..60 {
+                let halfway = inside.midpoint(next);
+                if evaluate(along(halfway)).is_ok() {
+                    inside = halfway;
+                } else {
+                    next = halfway;
+                }
+            }
+            if (inside - x).abs() <= 1e-12 * (1. + x.abs()) {
+                // The face ends before the plane does, and the edge is at its border there.
+                reached = value.abs() < SAME_VERTEX_FEET;
                 break;
             }
-            next = x.midpoint(next);
+            next = inside;
         }
         x = next;
     }
