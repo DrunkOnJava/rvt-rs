@@ -10,10 +10,7 @@
 //! Revit's export also has remain outside this slice.
 //!
 //! Runs against `RVT_SAMPLE_PROJECTS_DIR`, a folder holding the 2020 basic sample. Skips when
-//! absent. The hosted `sample-projects` corpus holds the 2019 and 2023 samples, not this 2020
-//! one, so the test is declared `local=` in `tools/ci/test-targets.txt`: CI does not run it
-//! (rather than report a vacuous green skip); run it locally with `--include-local` or by
-//! naming it directly.
+//! absent.
 
 use rvt::RevitFile;
 use rvt::ifc::entities::IfcEntity;
