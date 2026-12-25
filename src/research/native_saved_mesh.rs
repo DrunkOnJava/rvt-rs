@@ -1133,13 +1133,19 @@ fn refined_plane_edge(
             .sum::<f64>();
         (p, residual)
     };
-    let project = |uv: [f64; 2]| -> Result<[f64; 2]> {
+    let project_within = |uv: [f64; 2], feet: f64| -> Result<[f64; 2]> {
         let (p, residual) = project_model(evaluate(uv)?);
         ensure!(
-            residual <= 1e-14,
+            residual <= feet * feet,
             "shared curved edge leaves adjacent plane"
         );
         Ok(p)
+    };
+    let project = |uv: [f64; 2]| project_within(uv, 1e-7);
+    // The two faces hold the edge apart by no more than what is one vertex to Revit.
+    let settle = |uv: [f64; 2]| project_within(uv, SAME_VERTEX_FEET);
+    let own_point = |uv: [f64; 2]| -> [f64; 3] {
+        std::array::from_fn(|k| origin[k] + uv[0] * x[k] + uv[1] * y[k])
     };
     ensure!(
         samples.len() == original.len(),
@@ -1187,17 +1193,22 @@ fn refined_plane_edge(
     let project_end = |uv: [f64; 2], end: Option<usize>| -> Result<[f64; 2]> {
         match end.and_then(|e| anchors[e]) {
             Some(point) => Ok(point),
-            None => project(uv),
+            None => settle(uv),
         }
     };
     for (i, (uv, expected)) in samples.iter().zip(&original).enumerate() {
         if (i == 0 && anchors[0].is_some()) || (i == last && anchors[1].is_some()) {
             continue;
         }
-        ensure!(
-            close(project(*uv)?, *expected),
-            "shared edge surface samples disagree"
-        );
+        if project(*uv).is_ok_and(|p| close(p, *expected)) {
+            continue;
+        }
+        let (q, own) = (evaluate(*uv)?, own_point(*expected));
+        let apart = (0..3).map(|k| (q[k] - own[k]).powi(2)).sum::<f64>().sqrt();
+        if apart >= SAME_VERTEX_FEET {
+            project(*uv)?;
+            bail!("shared edge surface samples disagree");
+        }
     }
     if let Some(mesh) = chord_mesh {
         let saved = original
@@ -1224,7 +1235,7 @@ fn refined_plane_edge(
             plan.len() <= limit.saturating_add(1),
             PLANAR_BUDGET_EXCEEDED
         );
-        return plan.into_iter().map(project).collect();
+        return plan.into_iter().map(settle).collect();
     }
     let Some(axis) = axis else {
         // Along an edge that crosses both parameters of a face that draws it straight
@@ -1956,6 +1967,34 @@ const RING_TOUCHING: f64 = 1e-5;
 /// `Application.VertexTolerance` in its API. The loops it saves part by less than that, up to
 /// 99% of it, and by no more (RE-623).
 pub(crate) const SAME_VERTEX_FEET: f64 = 0.000_523_383_279_5;
+/// Whether the step from `b` to `c` runs back along the one from `a` to `b`.
+fn runs_back(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> bool {
+    (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) < 0.
+}
+/// Join `next` to the outline `ring` at two ends that are one vertex to Revit
+/// ([`SAME_VERTEX_FEET`]). Revit saves no edge shorter than that and leaves the outline open
+/// there, so both ends stay, where the faces across their edges end too. Where an edge runs
+/// past the vertex the outline would run back, and that edge's end goes.
+pub(crate) fn meet_at_vertex(ring: &mut Vec<[f64; 2]>, mut next: Vec<[f64; 2]>) {
+    if let [.., before, last] = ring[..] {
+        if runs_back(before, last, next[0]) {
+            ring.pop();
+        } else if next.len() > 1 && runs_back(last, next[0], next[1]) {
+            next.remove(0);
+        }
+    }
+    ring.extend(next);
+}
+/// [`meet_at_vertex`] for the outline's last end and its first.
+pub(crate) fn close_at_vertex(ring: &mut Vec<[f64; 2]>) {
+    if let [first, second, .., before, last] = ring[..] {
+        if runs_back(before, last, first) {
+            ring.pop();
+        } else if runs_back(last, first, second) {
+            ring.remove(0);
+        }
+    }
+}
 /// Where a ring joins ends that part: how a gap's step along the surface is measured, and
 /// `under` what step, in feet, two ends are one point.
 #[derive(Clone, Copy)]
@@ -2000,6 +2039,14 @@ fn joined_within(
                     valid = false;
                     break;
                 }
+                if near >= RING_TOUCHING && keep.is_none() {
+                    let mut next = s.clone();
+                    if tail_step <= head_step {
+                        next.reverse();
+                    }
+                    meet_at_vertex(&mut out, next);
+                    continue;
+                }
                 // Keeping Q drops the ring's own last point instead of the next edge's end.
                 let skip = if near >= RING_TOUCHING && keep == Some(Keep::Next) {
                     out.pop();
@@ -2035,9 +2082,10 @@ fn joined_within(
                 Some(Keep::Next) if (RING_TOUCHING..COORDINATED_LIMIT).contains(&d) => {
                     out.pop();
                 }
-                _ if d < under => {
+                _ if d < RING_TOUCHING => {
                     out.pop();
                 }
+                _ if d < under => close_at_vertex(&mut out),
                 _ => continue,
             }
             return Some(out);

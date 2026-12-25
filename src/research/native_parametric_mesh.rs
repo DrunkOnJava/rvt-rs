@@ -2,8 +2,8 @@
 
 use crate::native_parameters::ObjectGraph;
 use crate::native_parametric_surface::ParametricSurface;
-use crate::native_saved_mesh::FaceMesh;
 use crate::native_saved_mesh::recovery::switch_enabled;
+use crate::native_saved_mesh::{FaceMesh, SAME_VERTEX_FEET, close_at_vertex, meet_at_vertex};
 use crate::vector_math::distance;
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeMap;
@@ -598,6 +598,23 @@ fn trim_is_rectangle(
     let mut use_polygon = false;
     for (side, intervals) in sides.iter_mut().enumerate() {
         let axis = if side % 2 == 0 { 0 } else { 1 };
+        let corner = if matches!(side, 0 | 3) { min } else { max };
+        // Whether two places along this side are one vertex to Revit, in a loop that joins so.
+        let one_vertex = |a: f64, b: f64| -> Result<bool> {
+            let at = |t: f64| {
+                let mut p = corner;
+                p[axis] = t;
+                surface.evaluate(p[0], p[1])
+            };
+            Ok(bound >= SAME_VERTEX_FEET && distance(at(a)?, at(b)?) < SAME_VERTEX_FEET)
+        };
+        // Revit saves no edge as short as that.
+        if intervals.is_empty()
+            && one_vertex(min[axis], max[axis])?
+            && one_vertex(min[axis], min[axis].midpoint(max[axis]))?
+        {
+            continue;
+        }
         if intervals.is_empty() {
             // A revolution's pole, or the explicitly saved point at one
             // end of a ruled patch, collapses a horizontal UV side.
@@ -626,16 +643,7 @@ fn trim_is_rectangle(
             if !try_joined_polygon || a >= b {
                 return Ok(false);
             }
-            let corner = if matches!(side, 0 | 3) { min } else { max };
             Ok(surface.hermite_iso_trim_length_within(axis, corner[1 - axis], a, b, 1e-6))
-        };
-        // Along a side the loop's joined ends part by a point that is one vertex to Revit.
-        let one_vertex = |a: f64, b: f64| -> Result<bool> {
-            let mut ends = [if matches!(side, 0 | 3) { min } else { max }; 2];
-            (ends[0][axis], ends[1][axis]) = (a, b);
-            let [a, b] = ends;
-            Ok(bound > LOOP_JOIN_BOUNDS[LOOP_JOIN_BOUNDS.len() - 1]
-                && distance(surface.evaluate(a[0], a[1])?, surface.evaluate(b[0], b[1])?) < bound)
         };
         let mut end = min[axis];
         for p in intervals {
@@ -685,6 +693,9 @@ fn loop_polygon(
     keeps: &Keeps,
     relaxed: bool,
 ) -> Result<Vec<[f64; 2]>> {
+    if bound >= SAME_VERTEX_FEET {
+        return loop_polygon_at_vertices(surface, segments);
+    }
     if bound > STRICT_JOIN {
         return loop_polygon_within(surface, segments, bound, keeps);
     }
@@ -777,6 +788,62 @@ fn loop_polygon(
                 distinct_points(surface, &ring, true)? >= 3,
                 "a trim loop needs three points"
             );
+            return Ok(ring);
+        }
+    }
+    anyhow::bail!("a trim loop does not close in the surface's parameters")
+}
+
+/// [`loop_polygon`] where the loop's edges end at vertices of Revit's, up to
+/// [`SAME_VERTEX_FEET`] apart. Both ends stay ([`meet_at_vertex`]), and the polygon runs between
+/// them where that run is at the vertex, too, which it isn't across a seam.
+fn loop_polygon_at_vertices(
+    surface: &ParametricSurface,
+    segments: &[Vec<[f64; 2]>],
+) -> Result<Vec<[f64; 2]>> {
+    let at = |p: [f64; 2]| surface.evaluate(p[0], p[1]);
+    let same =
+        |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).abs() <= 1e-7 && (a[1] - b[1]).abs() <= 1e-7;
+    let at_one_vertex = |p: [f64; 2], q: [f64; 2]| -> Result<bool> {
+        let from = at(p)?;
+        for t in [0.25, 0.5, 0.75, 1.] {
+            let between = std::array::from_fn(|k| p[k] + t * (q[k] - p[k]));
+            if distance(from, at(between)?) >= SAME_VERTEX_FEET {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    };
+    for reverse in [false, true] {
+        let mut ring = segments[0].clone();
+        if reverse {
+            ring.reverse();
+        }
+        let mut joined = true;
+        for seg in &segments[1..] {
+            let last = *ring.last().context("empty trim edge")?;
+            let p = at(last)?;
+            let mut next = seg.clone();
+            if distance(p, at(seg[seg.len() - 1])?) < distance(p, at(seg[0])?) {
+                next.reverse();
+            }
+            if same(last, next[0]) {
+                ring.extend(next.into_iter().skip(1));
+            } else if at_one_vertex(last, next[0])? {
+                meet_at_vertex(&mut ring, next);
+            } else {
+                joined = false;
+                break;
+            }
+        }
+        let (first, last) = (ring[0], ring[ring.len() - 1]);
+        if joined && at_one_vertex(last, first)? {
+            if same(last, first) {
+                ring.pop();
+            } else {
+                close_at_vertex(&mut ring);
+            }
+            ensure!(ring.len() >= 3, "a trim loop needs three points");
             return Ok(ring);
         }
     }
@@ -1307,14 +1374,13 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
                     .into_iter()
                     .map(|(at, keep_q, _)| (at, keep_q))
                     .collect();
-                let same_vertex = crate::native_saved_mesh::SAME_VERTEX_FEET;
                 if keep.is_empty() {
                     // Ends that are one vertex to Revit.
                     ensure!(
-                        joins_whole(&surface, &segments, same_vertex)?,
+                        joins_whole(&surface, &segments, SAME_VERTEX_FEET)?,
                         "disconnected parametric trim in model coordinates"
                     );
-                    (same_vertex, keep)
+                    (SAME_VERTEX_FEET, keep)
                 } else {
                     // `loop_join_bound`'s guard, kept: an edge shorter than the bound could join
                     // at either end, so the loop stays refused.
