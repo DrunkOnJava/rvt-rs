@@ -4402,14 +4402,11 @@ pub fn graphics_with_resolver_at_detail<'a>(
     graphics_impl(g, resolver, detail_level, false, false, false, false)
 }
 /// [`graphics_with_resolver_at_detail`] for the graphics of a file of Revit
-/// 2015 to 2022, the releases no export reads saved graphics of: a
-/// `FacetedTopology9` under normal binding 2 is read there where its stored
-/// normals follow the winding ([`normals_follow_winding`], RE-342), a set
-/// `m_bHasScale` on an `InstanceInfo` of the older schema with a rotation
-/// matrix is walked through, and so is an `InstanceInfo` with no `m_GRepId`
-/// (exactly `m_Trf`, `m_symbolId` and `m_cda`), which is the default
-/// representation there (`native_graphics_traversal`). Every other reader of
-/// this module refuses all three, and so does this one on any other release's
+/// 2015 to 2022: a set `m_bHasScale` on an `InstanceInfo` of the older schema
+/// with a rotation matrix is walked through, and so is an `InstanceInfo` with
+/// no `m_GRepId` (exactly `m_Trf`, `m_symbolId` and `m_cda`), which is the
+/// default representation there (`native_graphics_traversal`, RE-342). Every
+/// other reader of this module refuses both, and so does this one on any other release's
 /// graphics, which the caller decides by the file's release. A research
 /// route: `include_hidden` and `include_filtered` are as in
 /// [`graphics_including_hidden`] and [`graphics_including_filtered`].
@@ -4595,20 +4592,14 @@ pub(crate) fn graphics_impl<'a>(
                     .resolve(oi, &obj.fields["m_pFacetedTopology"])?
                     .context("faceted topology")?;
                 let topology = &g.objects[ti];
-                // FacetedTopology8 derives from FacetedTopology0, and FacetedTopology9 from
-                // FacetedTopology1, which declares what FacetedTopology0 does. Each of the two
-                // adds an array of its own, `m_edgeVisFlagsArr`, which isn't read (RE-342). A
-                // mesh that binds one normal to each facet (2) is read only where every one of
-                // them follows the winding (RE-629), and one with a normal for each point (0),
-                // which is how a ground from before toposolids is saved, only where they turn no
-                // facet over (RE-643). FacetedTopology9 is met, and read, only in the graphics
-                // of a file of Revit 2015 to 2022.
+                // The schema has some fifty numbered classes of topology. All that were met hold
+                // the points, the facets and the normals under the same names, and what some add
+                // (which edges to draw, texture coordinates) isn't read (RE-342, RE-629). A mesh
+                // that binds one normal to each facet (2) is read whatever its class, but only
+                // where every one of them follows the winding: a mesh misread can't pass that.
+                // One with a normal for each point (0), which is how a ground from before
+                // toposolids is saved, is read where they turn no facet over (RE-643).
                 let topology_class = topology.class_name.as_str();
-                ensure!(
-                    matches!(topology_class, "FacetedTopology0" | "FacetedTopology8")
-                        || (pre2023 && topology_class == "FacetedTopology9"),
-                    "unsupported faceted topology"
-                );
                 let f = &topology.fields;
                 let vertices = f["m_pointsArr"]
                     .as_array()
@@ -4622,12 +4613,12 @@ pub(crate) fn graphics_impl<'a>(
                     .iter()
                     .map(point::<3>)
                     .collect::<Result<Vec<_>>>()?;
-                let one_a_facet = f["m_normalsFlag"].as_u64() == Some(2);
+                let binding = f["m_normalsFlag"].as_u64();
+                let one_a_facet = binding == Some(2);
                 ensure!(
-                    one_a_facet
-                        || (topology_class == "FacetedTopology0"
-                            && f["m_normalsFlag"].as_u64() == Some(0)),
-                    "unsupported normal binding"
+                    one_a_facet || (topology_class == "FacetedTopology0" && binding == Some(0)),
+                    "unsupported normal binding {} of {topology_class}",
+                    binding.map_or_else(|| "unread".to_string(), |flag| flag.to_string())
                 );
                 let triangles = f["m_facetsArr"]
                     .as_array()
@@ -4649,7 +4640,7 @@ pub(crate) fn graphics_impl<'a>(
                 if one_a_facet {
                     ensure!(
                         normals_follow_winding(&vertices, &triangles, &normals),
-                        "stored normals do not follow the winding"
+                        "stored normals of {topology_class} do not follow the winding"
                     );
                 } else if one_a_point {
                     ensure!(
