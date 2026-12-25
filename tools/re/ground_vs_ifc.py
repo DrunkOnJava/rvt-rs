@@ -60,6 +60,16 @@ def type_of(element):
     return (kind.is_a(), kind.Name, kind.Tag, kind.GlobalId) if kind else None
 
 
+def the_site(model):
+    """The site of the project. Revit writes some families as an IfcSite of their own in a storey (RE-524)."""
+    for project in model.by_type("IfcProject"):
+        for relation in project.IsDecomposedBy:
+            for whole in relation.RelatedObjects:
+                if whole.is_a("IfcSite"):
+                    return whole
+    return None
+
+
 def facts(product):
     """What is said of a surface, by name."""
     site = product.is_a("IfcSite")
@@ -85,17 +95,18 @@ def read(path):
     settings.set("use-world-coords", True)
     frame = site_frame(model)
     found = {}
-    for site in model.by_type("IfcSite"):
+    site = the_site(model)
+    if site:
         found["the site"] = (facts(site), corners(site, settings, frame))
     # IFC2X3 has no such class: Revit puts the whole ground in the site there.
     for element in [] if model.schema == "IFC2X3" else model.by_type("IfcGeographicElement"):
         if element.Tag and (element.Name or "").endswith(":" + element.Tag) and element.Name.count(":") == 1:
             found[element.Tag] = (facts(element), corners(element, settings, frame))
-    return found
+    return found, bool(model.by_type("IfcPropertySet"))
 
 
 def main():
-    ours, revit = read(sys.argv[1]), read(sys.argv[2])
+    (ours, _), (revit, has_sets) = read(sys.argv[1]), read(sys.argv[2])
     site = revit.get("the site")
     if len(revit) < 2 and (site is None or site[1] is None):
         print("ground: Revit's export has none")
@@ -106,6 +117,8 @@ def main():
             print(f"  {key}: not in rvt-rs's export")
             continue
         mine, our_points = ours[key]
+        if not has_sets:  # an export without property sets says nothing of `Reference`
+            theirs = {what: value for what, value in theirs.items() if what != "Reference"}
         differ = [f"{what} {mine[what]!r}, Revit's {theirs[what]!r}" for what in theirs if mine.get(what) != theirs[what]]
         said = "all as in Revit's" if not differ else "; ".join(differ)
         if points is None or our_points is None:

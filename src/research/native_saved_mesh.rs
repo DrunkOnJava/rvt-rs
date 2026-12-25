@@ -152,6 +152,24 @@ pub fn normals_follow_winding(
                     >= limit
         })
 }
+/// Whether none of `normals`, one for each of `points` (`m_normalsFlag` 0), points against the
+/// winding of a facet that has the point (RE-643). They are for shading, so they lean from facet
+/// to facet, and one that isn't a number makes this false.
+fn point_normals_follow_winding(
+    points: &[[f64; 3]],
+    facets: &[[u32; 3]],
+    normals: &[[f64; 3]],
+) -> bool {
+    use crate::vector_math::{cross, dot, sub};
+    points.len() == normals.len()
+        && facets.iter().all(|facet| {
+            let [a, b, c] = facet.map(|at| points[at as usize]);
+            let winding = cross(sub(b, a), sub(c, a));
+            facet
+                .iter()
+                .all(|at| dot(winding, normals[*at as usize]) >= 0.0)
+        })
+}
 fn close(a: [f64; 2], b: [f64; 2]) -> bool {
     (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-7
 }
@@ -4565,8 +4583,10 @@ pub(crate) fn graphics_impl<'a>(
                 // FacetedTopology1, which declares what FacetedTopology0 does. Each of the two
                 // adds an array of its own, `m_edgeVisFlagsArr`, which isn't read (RE-342). A
                 // mesh that binds one normal to each facet (2) is read only where every one of
-                // them follows the winding (RE-629). FacetedTopology9 is met, and read, only in
-                // the graphics of a file of Revit 2015 to 2022.
+                // them follows the winding (RE-629), and one with a normal for each point (0),
+                // which is how a ground from before toposolids is saved, only where none points
+                // against it (RE-643). FacetedTopology9 is met, and read, only in the graphics
+                // of a file of Revit 2015 to 2022.
                 let topology_class = topology.class_name.as_str();
                 ensure!(
                     matches!(topology_class, "FacetedTopology0" | "FacetedTopology8")
@@ -4608,9 +4628,16 @@ pub(crate) fn graphics_impl<'a>(
                         Ok(t)
                     })
                     .collect::<Result<Vec<_>>>()?;
+                let one_a_point =
+                    !one_a_facet && !normals.is_empty() && normals.len() == vertices.len();
                 if one_a_facet {
                     ensure!(
                         normals_follow_winding(&vertices, &triangles, &normals),
+                        "stored normals do not follow the winding"
+                    );
+                } else if one_a_point {
+                    ensure!(
+                        point_normals_follow_winding(&vertices, &triangles, &normals),
                         "stored normals do not follow the winding"
                     );
                 } else {
@@ -4645,35 +4672,37 @@ pub(crate) fn graphics_impl<'a>(
                     });
                     return transform(&mut decoded[0], selected.world_transform);
                 }
-                let facet_normals = !normals.is_empty();
-
-                let mut expanded_vertices = Vec::new();
-                let mut expanded_normals = Vec::new();
-                let mut expanded_triangles = Vec::new();
-                for (i, t) in triangles.iter().enumerate() {
-                    let base = expanded_vertices.len() as u32;
-                    let normal = if facet_normals {
-                        normals[i]
-                    } else {
-                        let a = vertices[t[0] as usize];
-                        let b = vertices[t[1] as usize];
-                        let c = vertices[t[2] as usize];
-                        let u: [f64; 3] = std::array::from_fn(|k| b[k] - a[k]);
-                        let v: [f64; 3] = std::array::from_fn(|k| c[k] - a[k]);
-                        [
-                            u[1] * v[2] - u[2] * v[1],
-                            u[2] * v[0] - u[0] * v[2],
-                            u[0] * v[1] - u[1] * v[0],
-                        ]
-                    };
-                    for idx in t {
-                        expanded_vertices.push(vertices[*idx as usize]);
-                        expanded_normals.push(normal);
+                let (vertices, normals, triangles) = if one_a_point {
+                    (vertices, normals, triangles)
+                } else {
+                    let facet_normals = !normals.is_empty();
+                    let mut expanded_vertices = Vec::new();
+                    let mut expanded_normals = Vec::new();
+                    let mut expanded_triangles = Vec::new();
+                    for (i, t) in triangles.iter().enumerate() {
+                        let base = expanded_vertices.len() as u32;
+                        let normal = if facet_normals {
+                            normals[i]
+                        } else {
+                            let a = vertices[t[0] as usize];
+                            let b = vertices[t[1] as usize];
+                            let c = vertices[t[2] as usize];
+                            let u: [f64; 3] = std::array::from_fn(|k| b[k] - a[k]);
+                            let v: [f64; 3] = std::array::from_fn(|k| c[k] - a[k]);
+                            [
+                                u[1] * v[2] - u[2] * v[1],
+                                u[2] * v[0] - u[0] * v[2],
+                                u[0] * v[1] - u[1] * v[0],
+                            ]
+                        };
+                        for idx in t {
+                            expanded_vertices.push(vertices[*idx as usize]);
+                            expanded_normals.push(normal);
+                        }
+                        expanded_triangles.push([base, base + 1, base + 2]);
                     }
-                    expanded_triangles.push([base, base + 1, base + 2]);
-                }
-                let (vertices, normals, triangles) =
-                    (expanded_vertices, expanded_normals, expanded_triangles);
+                    (expanded_vertices, expanded_normals, expanded_triangles)
+                };
                 decoded.push(Primitive {
                     source_owner_id: selected.source_owner_id,
                     object_index: oi,
