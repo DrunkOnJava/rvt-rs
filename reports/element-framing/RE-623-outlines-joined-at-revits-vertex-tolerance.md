@@ -63,7 +63,7 @@ MEASURETEXT
 
 ## 5. What stays refused
 
-- Gaps wider than the tolerance. The office has 22 of them, 0.0006 to 0.0016 ft, on 11 shapes. They're shorter than `ShortCurveTolerance`, so an edge between the two ends would be too short for Revit to save. Nothing shows that it's straight.
+- Gaps wider than the tolerance. The BIM4LCA office has 22 of them, on flat faces of seven shapes, 0.23 to 0.47 mm wide. They're shorter than `ShortCurveTolerance`, so an edge between the two ends would be too short for Revit to save. Nothing in the file shows that it's straight.
 - Faces with a spline surface (`HermiteSurf`), which exports don't read yet (RE-460).
 
 ## Reproduce
