@@ -1,0 +1,1 @@
+7e883a9c9f4f7f5340e10ad88e7c2b03b0629096 try: Area on doors and windows of every release, for the held-out exports to judge (#2555)
