@@ -37,13 +37,14 @@ pub struct GroundSurface {
     pub material: Option<u64>,
 }
 
-/// What's read of a record. `m_id` is what it's checked by.
-fn fields(class: &str) -> Option<&'static [&'static str]> {
-    match class {
-        "ParamValueSetElementId" => None,
-        _ => Some(&["m_id", "m_isSiteArea", "m_constrainingSurfaceId"]),
-    }
-}
+/// What's read of a record, in any of its objects: `m_paramSet` is its parameters'. `m_id` is what
+/// it's checked by.
+const FIELDS: &[&str] = &[
+    "m_id",
+    "m_isSiteArea",
+    "m_constrainingSurfaceId",
+    "m_paramSet",
+];
 
 /// The material that `graph`, a surface's own, holds in its parameters.
 fn own_material(graph: &ObjectGraph) -> Option<u64> {
@@ -69,7 +70,7 @@ pub fn ground_surfaces(
     }
     let options = Options {
         selected_ids: candidates.clone(),
-        graph_fields: Some(fields),
+        graph_fields: Some(|_| Some(FIELDS)),
         releases: NATIVE_RELEASES,
         ..Options::default()
     };
