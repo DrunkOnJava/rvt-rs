@@ -70,3 +70,16 @@ The existing mappings for electrical fixtures (`IfcLightFixture`), electrical eq
 - Other MEP device categories (communication, security, nurse call, sprinklers, conduits, cable trays, accessories): no reference model holds them.
 - Bodies are the record's bounding box. With `--saved-meshes` (RE-78) they can be drawn from their saved graphics on 2024 files.
 - The nested rule is measured on one model. A nested component with a 3D body that Revit's export does write would be lost; none occurs in these files.
+
+## Since 2026-12-25: a device is left out only if it draws nothing
+
+That last case has come up, and so has one where nothing is nested at all.
+
+- red1oon compared a building in seven models with Revit's export (#2547). On its electrical model 20 of 293 electrical fixtures were missing, all of one type, and Revit writes them with a body.
+- puzzbobb looked for the reason and found a panel that this rule drops from a Revit 2025 model of theirs. It and its neighbour name each other because the one is lined up with the other. The panel's own record says that it's nested in nothing (`m_superInstanceId` is −1).
+
+Meanwhile RE-557 found what Revit's exporter goes by: it writes a family instance that is no door or window only if it has a body. The 21 nested symbols of RE1 Electrical are drawn with lines alone, nine each, so that rule leaves them out by itself, and the export still has exactly Revit's 49 elements. So the export doesn't ask any more what a device is nested in.
+
+Without the saved graphics (`--no-saved-meshes`) nobody can tell what a device draws. There a device that is nested in another of its category stays out, as before, and is counted (`element_nested_graphics_not_read`). That goes by Revit's own field now, `m_superInstanceId`, and by the outer one's `m_subInstTable`, which lists it. puzzbobb checked the field against the old rule on RE1 Electrical: it picks the same 21. On their model it keeps the panel.
+
+RE-81 has the same for what's nested in doors and windows.

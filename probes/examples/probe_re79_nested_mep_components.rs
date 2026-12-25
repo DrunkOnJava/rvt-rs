@@ -41,7 +41,14 @@ fn main() -> anyhow::Result<()> {
     let mut rf = rvt::RevitFile::open(rvt)?;
     let version = rf.basic_file_info()?.version;
     let declared = rvt::elem_table::declared_ids(&rvt::elem_table::parse_records(&mut rf)?);
-    let categories = rvt::research::partition_element_records::NESTED_COMPONENT_CATEGORIES;
+    let categories = {
+        use rvt::research::partition_element_records as per;
+        [
+            per::OST_LIGHTING_DEVICES,
+            per::OST_ELECTRICAL_FIXTURES,
+            per::OST_ELECTRICAL_EQUIPMENT,
+        ]
+    };
     let records = rvt::research::partition_element_records::scan_category_records_multi(
         &mut rf,
         version,

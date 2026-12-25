@@ -512,8 +512,14 @@ pub enum ExportNote {
     /// that offset, which this export does not, so the building lands that far
     /// from where that export places it (#2218). The note carries no value.
     SiteOffsetNotWritten,
-    /// The project's information could not be read. The project is named by its file, and the
-    /// building isn't named.
+    /// Without the saved graphics, what a device is nested in could not be read either: every
+    /// device is written.
+    #[non_exhaustive]
+    NestedDevicesSkipped {
+        /// The reason.
+        error: String,
+    },
+    /// The project's information could not be read. The project is named by its file.
     #[non_exhaustive]
     ProjectNamesSkipped {
         /// The reason.
@@ -550,6 +556,7 @@ impl ExportNote {
             | Self::FamilyExtrusionsSkipped { error }
             | Self::RevitPropertySetsSkipped { error }
             | Self::NestedPartsSkipped { error }
+            | Self::NestedDevicesSkipped { error }
             | Self::ProjectNamesSkipped { error }
             | Self::RevitSetPlacementSkipped { error }
             | Self::MultistoryStairsSkipped { error }
@@ -609,6 +616,10 @@ impl fmt::Display for ExportNote {
             Self::NestedPartsSkipped { error } => {
                 write!(f, "nested family instances not related: {error}")
             }
+            Self::NestedDevicesSkipped { error } => write!(
+                f,
+                "devices nested in another not told apart, all are written: {error}"
+            ),
             Self::ProjectNamesSkipped { error } => {
                 write!(f, "the project is named by its file: {error}")
             }
@@ -904,6 +915,7 @@ fn run_export_steps(
     };
     // The elements that draw nothing, by index, where the saved graphics are read.
     let mut draw_nothing: BTreeSet<usize> = BTreeSet::new();
+    let mut graphics_read = false;
     if let Some(scope) = scope {
         #[cfg(feature = "unstable-research")]
         let rendered_content = options.saved_mesh_fidelity.rendered_content;
@@ -924,6 +936,7 @@ fn run_export_steps(
             Ok(report) => {
                 railing_copies.extend(report.railing_copies);
                 draw_nothing.extend(&report.draw_nothing);
+                graphics_read = scope == SavedMeshScope::All;
                 recount_exported(&mut diagnostics, &model);
                 if report.candidates > 0 {
                     notes.push(ExportNote::SavedMeshes {
@@ -967,6 +980,33 @@ fn run_export_steps(
             "release_not_read"
         };
         if note_not_offered(&mut model, why) > 0 {
+            recount_exported(&mut diagnostics, &model);
+        }
+    }
+
+    // Without the saved graphics nobody can tell whether a device nested in another draws
+    // anything. Most don't (RE-79).
+    if !graphics_read && options.kind != ExportKind::Placeholder {
+        let nested = match super::left_out::nested_devices(rf, &model) {
+            Ok(nested) => nested,
+            Err(error) => {
+                control.check()?;
+                notes.push(ExportNote::NestedDevicesSkipped {
+                    error: format!("{error:#}"),
+                });
+                BTreeSet::new()
+            }
+        };
+        let left_out = super::left_out::leave_out(&mut model, &nested);
+        if !left_out.is_empty() {
+            super::record_left_out(
+                &mut diagnostics.skipped,
+                &mut decisions,
+                super::left_out::NESTED_REASON,
+                None,
+                left_out,
+                super::ClassesBy::Class,
+            );
             recount_exported(&mut diagnostics, &model);
         }
     }

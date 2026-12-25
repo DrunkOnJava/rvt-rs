@@ -1144,6 +1144,9 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
             let what = match item.reason.as_str() {
                 "element_record_without_volume" => "without a 3D body",
                 "element_draws_nothing" => "that draw nothing of their own",
+                "element_nested_graphics_not_read" => {
+                    "devices nested in others, whose saved shapes were not read"
+                }
                 "element_record_in_non_primary_design_option" => "in non-primary design options",
                 "element_record_empty_curtain_panel" => "empty curtain panels",
                 "element_record_curtain_host_panel" => {
@@ -1163,6 +1166,10 @@ fn export_summary(diagnostics: &ExportDiagnostics, has_sidecar: bool, family: bo
                 "grid_arc_without_line_through_centre" => {
                     "curved grid lines whose centre no straight one runs through"
                 }
+                "grid_line_alone_in_its_direction" => {
+                    "grid lines with none of another direction to make a grid with"
+                }
+                "grid_line_crosses_no_storey" => "grid lines that no storey's elevation crosses",
                 "grid_line_beyond_limit" => "grid lines, more than any building has",
                 "room_not_in_export_phase" => "rooms in a phase other than the export phase",
                 "element_record_family_type_draws_nothing" => {
