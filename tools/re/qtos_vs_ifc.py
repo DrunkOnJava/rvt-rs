@@ -389,6 +389,37 @@ def without_holes(name, mine, value, profiles):
     return False
 
 
+class Disagreements:
+    """The quantities that Revit's exporters write in two ways, where Revit's export has the one and
+    rvt-rs's the other. Each is counted apart (docs/counted-apart.md)."""
+
+    TWICE, NO_HOLES, WHOLE_LINE = "twice", "without the holes", "the whole line's"
+
+    def __init__(self, our_path, their_path):
+        self.doubles = written_twice(their_path)
+        self.profiles = profiles_with_holes(their_path)
+        self.layered = layered_walls(our_path) | layered_walls(their_path)
+        self.axes = axis_lengths(their_path)
+
+    def of(self, key, qset, name, mine, value):
+        """Which of the three it is, or None."""
+        if same(mine, value):
+            return None
+        if (key, qset, name) in self.doubles:
+            return self.TWICE
+        if (qset, name) in GROSS_OF_PROFILE and without_holes(name, mine, value, self.profiles.get(key, ())):
+            return self.NO_HOLES
+        axis = self.axes.get(key)
+        if (
+            (qset, name) == WALL_LENGTH
+            and key in self.layered
+            and axis is not None
+            and abs(axis - mine[1]) <= TWO_LENGTHS_TOLERANCE_M
+        ):
+            return self.WHOLE_LINE
+        return None
+
+
 def quantities(path, entities_of=None):
     """(object key, set, quantity) -> (entity, SI value), the keys of every
     object, each object's entity by key, and how many quantities carry
@@ -490,7 +521,8 @@ def main(argv):
     beside = os.path.join(os.path.dirname(os.path.abspath(args[0])), "diagnostics.json")
     our_curves = curve_lengths(diagnostics or beside)
     confirmed = confirmed_walls(diagnostics or beside)
-    their_axes = axis_lengths(args[1])
+    exporters = Disagreements(*args[:2])
+    their_axes, layered = exporters.axes, exporters.layered
     # rvt-rs's curve lengths are trusted to count walls apart only where
     # Revit's export never contradicts them: on every wall, Revit's Length
     # is either that curve's length or its own Axis's (RE-252). A wall
@@ -509,17 +541,12 @@ def main(argv):
             curve_checks["neither"] += 1
     trust_curves = curve_checks["neither"] == 0
     two_lengths = 0
-    layered = layered_walls(args[0]) | layered_walls(args[1])
-    whole_lines = 0
     their_slab_perimeters = slab_profile_perimeters(args[1])
     their_length_scale = ifcopenshell.util.unit.calculate_unit_scale(open_ifc(args[1]))
     # In a file whose length unit is the foot, a perimeter in feet is right.
     feet_file = abs(their_length_scale - FOOT_METRES) <= 1e-9
     our_types, their_types = wall_types(args[0]), wall_types(args[1])
-    their_doubles = written_twice(args[1])
-    doubles = collections.Counter()
-    their_profiles = profiles_with_holes(args[1])
-    no_holes = collections.Counter()
+    two_ways = {way: collections.Counter() for way in (exporters.TWICE, exporters.NO_HOLES, exporters.WHOLE_LINE)}
     # A key that more than one object of Revit's export holds keeps one
     # object's quantities only. A wall it splits at its storeys keeps its
     # ElementId as each piece's Tag, and a piece's Height, areas and volumes are
@@ -585,27 +612,8 @@ def main(argv):
                 if (qset, name) == WALL_WIDTH:
                     unconfirmed_types += 1
         mine = ours.get((key, qset, name))
-        if mine is not None and (key, qset, name) in their_doubles and not same(mine, value):
-            doubles[(qset, name)] += 1
-            continue
-        if (
-            mine is not None
-            and (qset, name) in GROSS_OF_PROFILE
-            and not same(mine, value)
-            and without_holes(name, mine, value, their_profiles.get(key, ()))
-        ):
-            no_holes[(qset, name)] += 1
-            continue
-        axis = their_axes.get(key)
-        if (
-            (qset, name) == WALL_LENGTH
-            and key in layered
-            and mine is not None
-            and not same(mine, value)
-            and axis is not None
-            and abs(axis - mine[1]) <= TWO_LENGTHS_TOLERANCE_M
-        ):
-            whole_lines += 1
+        if mine is not None and (way := exporters.of(key, qset, name, mine, value)):
+            two_ways[way][(qset, name)] += 1
             continue
         row = rows[(qset, name)]
         row[0] += 1
@@ -679,9 +687,9 @@ def main(argv):
             print(f"  {qset}.{name}: {n}")
     for (qset, name), n in sorted(defects.items()):
         print(f"Revit values known to be wrong, left out (RE-235 §5): {qset}.{name} {n}")
-    for (qset, name), n in sorted(doubles.items()):
+    for (qset, name), n in sorted(two_ways[exporters.TWICE].items()):
         print(f"quantities Revit's export writes twice with two values, counted apart (RE-596): {qset}.{name} {n}")
-    for (qset, name), n in sorted(no_holes.items()):
+    for (qset, name), n in sorted(two_ways[exporters.NO_HOLES].items()):
         print(f"gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): {qset}.{name} {n}")
     if unwritten_openings:
         print(
@@ -696,7 +704,7 @@ def main(argv):
     )
     print(
         "walls of several layers whose Length in Revit's export isn't that of their Axis there, which "
-        f"rvt-rs's is, counted apart (RE-621): {whole_lines}"
+        f"rvt-rs's is, counted apart (RE-621): {two_ways[exporters.WHOLE_LINE].total()}"
     )
     print(
         "footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): "

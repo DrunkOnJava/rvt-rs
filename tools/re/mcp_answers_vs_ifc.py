@@ -1153,12 +1153,15 @@ VALUE_LINES = {
     for what in ("property", "quantity")
     for kind in ("in the answers", "Revit export does not write", "equal to Revit", "different from Revit")
 }
+VALUE_LINES[("quantity", "written in two ways by Revit")] = W(
+    "values: quantity values that Revit exporters write in two ways, counted apart: {}"
+)
 VALUE_LINES[("property or quantity", "Revit writes that the answers lack")] = W(
     "values: property or quantity values Revit writes that the answers lack: {}"
 )
 
 
-def oracle_values(report, answers, revit_file, revit):
+def oracle_values(report, answers, revit_file, revit, exporters):
     products = revit_sets_by_tag(revit)
     metres = ifcopenshell.util.unit.calculate_unit_scale(revit_file)
     radians = ifcopenshell.util.unit.calculate_unit_scale(revit_file, "PLANEANGLEUNIT")
@@ -1198,7 +1201,11 @@ def oracle_values(report, answers, revit_file, revit):
                         else psets.same(("v", prop["value"]), ("v", held[1]))
                     )
                 else:
-                    same = kind.upper() == held[0] and qtos.same((kind, prop["value"]), (kind, held[1]))
+                    mine, value = (kind, prop["value"]), (kind, held[1])
+                    same = kind.upper() == held[0] and qtos.same(mine, value)
+                    if exporters.of(qtos.key_of(product), item["name"], prop["name"], mine, value):
+                        counts[(what, "written in two ways by Revit")] += 1
+                        continue
                 counts[(what, "equal to Revit" if same else "different from Revit")] += 1
         for (set_name, name), held in theirs.items():
             if (set_name, name) in seen:
@@ -1282,7 +1289,7 @@ def main(argv):
                 revit = oracle_classes(report, answers, revit_file, written)
                 oracle_storeys(report, answers, revit_file)
                 oracle_rooms(report, answers, args.revit)
-                oracle_values(report, answers, revit_file, revit)
+                oracle_values(report, answers, revit_file, revit, qtos.Disagreements(args.ours, args.revit))
             except Exception as error:
                 report.line(W("oracle: NOT MEASURED, the export of Revit could not be read or scored"))
                 print(f"  error: {str(error)[:300]}")
