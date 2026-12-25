@@ -893,6 +893,7 @@ fn run_export_steps(
     };
     // The elements that draw nothing, by index, where the saved graphics are read.
     let mut draw_nothing: BTreeSet<usize> = BTreeSet::new();
+    let mut graphics_read = false;
     if let Some(scope) = scope {
         #[cfg(feature = "unstable-research")]
         let rendered_content = options.saved_mesh_fidelity.rendered_content;
@@ -913,6 +914,7 @@ fn run_export_steps(
             Ok(report) => {
                 railing_copies.extend(report.railing_copies);
                 draw_nothing.extend(&report.draw_nothing);
+                graphics_read = scope == SavedMeshScope::All;
                 recount_exported(&mut diagnostics, &model);
                 if report.candidates > 0 {
                     notes.push(ExportNote::SavedMeshes {
@@ -956,6 +958,24 @@ fn run_export_steps(
             "release_not_read"
         };
         if note_not_offered(&mut model, why) > 0 {
+            recount_exported(&mut diagnostics, &model);
+        }
+    }
+
+    // Without the saved graphics nobody can tell whether what's nested in a device, a door or a
+    // window draws anything. Most of it doesn't (RE-79, RE-81).
+    if !graphics_read && options.kind != ExportKind::Placeholder {
+        let nested = super::left_out::instances_among(&model, rf.nested_elements());
+        let left_out = super::left_out::leave_out(&mut model, &nested);
+        if !left_out.is_empty() {
+            super::record_left_out(
+                &mut diagnostics.skipped,
+                &mut decisions,
+                super::left_out::NESTED_REASON,
+                None,
+                left_out,
+                super::ClassesBy::Class,
+            );
             recount_exported(&mut diagnostics, &model);
         }
     }

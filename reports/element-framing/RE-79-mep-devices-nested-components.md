@@ -70,3 +70,11 @@ The existing mappings for electrical fixtures (`IfcLightFixture`), electrical eq
 - Other MEP device categories (communication, security, nurse call, sprinklers, conduits, cable trays, accessories): no reference model holds them.
 - Bodies are the record's bounding box. With `--saved-meshes` (RE-78) they can be drawn from their saved graphics on 2024 files.
 - The nested rule is measured on one model. A nested component with a 3D body that Revit's export does write would be lost; none occurs in these files.
+
+## Since 2026-12-25: a nested device with a body stays
+
+That last case has come up. red1oon compared a building in seven models with Revit's export (#2547), and on its electrical model 20 of 293 electrical fixtures were missing, all of one type. Revit writes them with a body. Each is nested in another fixture, so this rule left them out.
+
+Meanwhile RE-557 found what Revit's exporter goes by: it writes a family instance that is no door or window only if it has a body. The 21 nested symbols of RE1 Electrical are drawn with lines alone, nine each, so that rule leaves them out by itself, and the export still has exactly Revit's 49 elements. So nesting doesn't matter any more where the saved graphics are read, which is the default. Without them (`--no-saved-meshes`, or on a file from before Revit 2015) nobody can tell, and the nested ones stay out as before (`element_nested_graphics_not_read`).
+
+RE-81 §8 has the same for what's nested in doors and windows.

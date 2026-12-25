@@ -64,6 +64,10 @@ pub(super) fn recover_2023_records(
             .find(|class| class.name == "FamilyInstance")
             .map(|class| class.tag)
     });
+    rf.note_nested_elements(nested_in_devices(&selected));
+    if let Some(tag) = family_instance {
+        rf.note_nested_elements(nested_in_openings(&selected, tag));
+    }
     // Each record names its Level in its reference list, as on 2024
     // (RE-107).
     let level_ids = level_element_ids(rf, revit_version).unwrap_or_default();

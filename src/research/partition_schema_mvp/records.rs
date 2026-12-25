@@ -46,7 +46,13 @@ pub fn product_instances_from_partition_records(
     let mut out = Vec::new();
     for (category, class) in PRODUCT_RECORD_CATEGORIES {
         if let Some(records) = by_category.remove(&category) {
-            out.extend(instances_from_records(records, class, level_ids));
+            let selected = select_instance_records(records);
+            rf.note_nested_elements(nested_in_devices(&selected));
+            out.extend(
+                selected
+                    .values()
+                    .map(|record| element_record_decoded(record, class, level_ids)),
+            );
         }
     }
     Ok(out)
@@ -468,6 +474,69 @@ pub(super) fn without_non_primary_options(
     let phases = rf.memoised_phase_filter();
     records.retain(|record| !options.excludes(record) && !phases.excludes(record));
     records
+}
+
+/// The ElementIds in `selected` of the instances nested in a door or window (RE-81): a family
+/// instance (class tag `family_instance`) whose reference list names a placed door or window
+/// that names it back. The class matters: a host wall and the doors it hosts name each other
+/// too. An export that doesn't read the saved graphics leaves these out
+/// ([`crate::RevitFile::nested_elements`]).
+pub(super) fn nested_in_openings(
+    selected: &BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
+    family_instance: u16,
+) -> BTreeSet<u32> {
+    use crate::partition_element_records::{OST_DOORS, OST_WINDOWS};
+    let is_opening = |category: i64| category == OST_DOORS || category == OST_WINDOWS;
+    selected
+        .values()
+        .filter(|child| child.class_tag == family_instance && !is_opening(child.builtin_category))
+        .filter(|child| {
+            named_back(selected, child).any(|parent| is_opening(parent.builtin_category))
+        })
+        .map(|child| child.element_id)
+        .collect()
+}
+
+/// The ElementIds in `selected` of the instances nested in a device of their own category
+/// (RE-79): the symbol of a switch, say, which is an element of its own. The nested one, made
+/// after its parent, has the larger ElementId. In other categories joined and connected
+/// elements name each other too. An export that doesn't read the saved graphics leaves these
+/// out ([`crate::RevitFile::nested_elements`]).
+pub(super) fn nested_in_devices(
+    selected: &BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
+) -> BTreeSet<u32> {
+    use crate::partition_element_records::{
+        OST_ELECTRICAL_EQUIPMENT, OST_ELECTRICAL_FIXTURES, OST_LIGHTING_DEVICES,
+    };
+    selected
+        .values()
+        .filter(|child| {
+            matches!(
+                child.builtin_category,
+                OST_LIGHTING_DEVICES | OST_ELECTRICAL_FIXTURES | OST_ELECTRICAL_EQUIPMENT
+            )
+        })
+        .filter(|child| {
+            named_back(selected, child).any(|parent| {
+                parent.element_id < child.element_id
+                    && parent.builtin_category == child.builtin_category
+            })
+        })
+        .map(|child| child.element_id)
+        .collect()
+}
+
+/// The elements of `selected` that `record`'s reference list names and that name it back.
+fn named_back<'a>(
+    selected: &'a BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
+    record: &'a crate::partition_element_records::PartitionElementRecord,
+) -> impl Iterator<Item = &'a crate::partition_element_records::PartitionElementRecord> {
+    let id = u64::from(record.element_id);
+    record
+        .references
+        .iter()
+        .filter_map(|&named| selected.get(&u32::try_from(named).ok()?))
+        .filter(move |named| named.references.contains(&id))
 }
 
 /// Instance selection proper: one record per exported ElementId.
