@@ -24,6 +24,7 @@
    5 src/research/partition_compound_structure.rs
    3 src/research/partition_room_parameters.rs
   11 src/research/partition_schema_mvp/mullion_ends.rs
+   3 src/research/partition_schema_mvp/materials.rs
    4 src/research/partition_schema_mvp/records.rs
    8 src/research/partition_schema_mvp/walls.rs
    2 src/research/views.rs
