@@ -87,7 +87,10 @@ where rvt-rs ends each layer at its own place and this export of Revit's draws t
 **5 mm** and **5 cm**: no point of its surface is further than that from Revit's. **Further**: some
 point is. **Missing**: rvt-rs writes no shape for it.
 
-An element counts once Revit's export gives it a shape. Openings aren't counted."""
+An element counts once Revit's export gives it a shape. Openings aren't counted.
+
+Some of what's off is the age of Revit's export. Revit 2021 drew the light source of each lamp as a
+solid, for one, and Revit 2026 leaves it out. Where the two differ rvt-rs does as the newer one."""
 KINDS = """\
 ## By kind of element
 
