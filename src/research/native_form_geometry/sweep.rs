@@ -52,6 +52,9 @@ pub struct Sweep {
     /// Its stored `Visible` (`IS_VISIBLE_PARAM`), where it holds one: 0
     /// hides the form.
     pub visible: Option<i64>,
+    /// Where the profile's plane is attached to the path: the
+    /// `m_attachmentPoint` of its `ProfileRefPlane`, where it names one.
+    pub attachment: Option<V3>,
 }
 
 pub(super) fn positive_id(value: Option<&Fv>) -> Option<u64> {
@@ -424,6 +427,12 @@ impl FormDocument {
         let visible = stored_visible(graph);
         let (path_id, path_3d, path) = self.path_of(root)?;
         let (profile_id, profile_family, profile) = self.profile_of(data)?;
+        let attachment = positive_id(data.get("m_profileRefPlaneId"))
+            .and_then(|plane| {
+                self.record_of(plane, "ProfileRefPlane", "profile plane")
+                    .ok()
+            })
+            .and_then(|graph| triple(graph.objects[0].fields.get("m_attachmentPoint")));
         Ok(Sweep {
             id,
             cutting,
@@ -434,6 +443,7 @@ impl FormDocument {
             path,
             profile,
             visible,
+            attachment,
         })
     }
 }
@@ -506,7 +516,9 @@ fn chain(curves: &[Curve]) -> Result<(Vec<Curve>, bool), String> {
     if used.iter().any(|u| !u) {
         return Err("path is not one chain".into());
     }
-    let closed = run.len() > 1 && near(run[run.len() - 1].end_point(), run[0].start_point());
+    let ends_meet = near(run[run.len() - 1].end_point(), run[0].start_point());
+    // One curve closes on itself only as a full circle.
+    let closed = ends_meet && (run.len() > 1 || matches!(run[0], Curve::Arc { .. }));
     Ok((run, closed))
 }
 
@@ -760,7 +772,9 @@ impl Sweep {
             })
             .collect();
 
-        // Where the profile's plane crosses the path.
+        // Where the profile's plane crosses the path. On one shaped like a U it
+        // does more than once, and the profile stands where its plane is
+        // attached.
         let profile_normal = plane_normal(&self.profile).ok_or("profile has no plane")?;
         if dot3(profile_normal, normal).abs() > 1e-6 {
             return Err("profile not across the path".into());
@@ -776,7 +790,7 @@ impl Sweep {
         };
         let rel = sub3(anchor, origin);
         let q = [dot3(rel, frame.axes[0]), dot3(rel, frame.axes[1])];
-        let mut at = None;
+        let mut crossings: Vec<(V2, V2)> = Vec::new();
         for piece in &pieces {
             match &piece.curve {
                 Curve::Line { from, to } => {
@@ -787,8 +801,7 @@ impl Sweep {
                     let s = dot2(sub2(q, *from), t);
                     let length = dot2(sub2(*to, *from), t);
                     if s >= -PIECE_SLACK && s <= length + PIECE_SLACK {
-                        at = Some(([from[0] + s * t[0], from[1] + s * t[1]], t));
-                        break;
+                        crossings.push(([from[0] + s * t[0], from[1] + s * t[1]], t));
                     }
                 }
                 Curve::Arc { center, radius, .. } => {
@@ -806,18 +819,30 @@ impl Sweep {
                             } else {
                                 [-t[0], -t[1]]
                             };
-                            at = Some((p, t));
-                            break;
+                            crossings.push((p, t));
                         }
-                    }
-                    if at.is_some() {
-                        break;
                     }
                 }
                 Curve::Ellipse { .. } => {}
             }
         }
-        let (p0, t0) = at.ok_or("profile plane meets no path curve")?;
+        let first = *crossings
+            .first()
+            .ok_or("profile plane meets no path curve")?;
+        let near = |a: V2, b: V2| dist2(a, b) <= JOIN_TOLERANCE;
+        let (p0, t0) = if crossings.iter().all(|(p, _)| near(*p, first.0)) {
+            first
+        } else {
+            let attached = self
+                .attachment
+                .ok_or("profile plane meets the path more than once")?;
+            let rel = sub3(attached, origin);
+            let w = [dot3(rel, frame.axes[0]), dot3(rel, frame.axes[1])];
+            *crossings
+                .iter()
+                .find(|(p, _)| near(*p, w))
+                .ok_or("profile plane is attached to none of its crossings")?
+        };
         let to3 = |v: V2| add3(scale3(frame.axes[0], v[0]), scale3(frame.axes[1], v[1]));
         let across_path = to3(perp(t0));
         let profile_frame = Frame {
