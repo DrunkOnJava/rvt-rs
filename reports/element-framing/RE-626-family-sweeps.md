@@ -1,11 +1,11 @@
-# RE-612: a family's sweeps from their own records
+# RE-626: a family's sweeps from their own records
 
 **Date:** 2026-12-24
 **Issue:** #156 (sketch to solid)
 **Follows:** RE-327 (extrusions), RE-391 and RE-392 (revolutions), RE-490 (blends), RE-611 (ellipses)
 **Files:** Autodesk's sample projects saved by Revit 2019 to 2027 (26 saves held locally: `rac_basic`, `rac_advanced`, `rme_basic`, `rme_advanced`, `rst_basic`, `rst_advanced`), the 2016 to 2027 `rac_basic` sample families, and the two Revit 2014 Stertil families of `public-families.tsv` (STE1200's, #152). None is committed.
 **Reader:** `FormDocument::sweep` and `Sweep::solid` (`src/research/native_form_geometry/sweep.rs`)
-**Probe:** `probes/examples/probe_re612_family_sweeps.rs`
+**Probe:** `probes/examples/probe_re626_family_sweeps.rs`
 **Status:** positive: every sweep rebuilt that has a complete saved mesh matches it, with a sketched profile or a profile family; corners at an arc are held to partial meshes only
 
 ## 1. The question
@@ -139,7 +139,7 @@ An ellipse in the path would be refused by name; none of these files has one. An
 ## 8. Reproduce
 
 ```bash
-cargo run --profile ci -p rvt-probes --example probe_re612_family_sweeps -- rac_basic_sample_project.rvt
+cargo run --profile ci -p rvt-probes --example probe_re626_family_sweeps -- rac_basic_sample_project.rvt
 ```
 
 The probe prints one line per sweep and tallies by verdict, by refusal, by path kind and by profile kind. It prints differences and counts only, no coordinate.

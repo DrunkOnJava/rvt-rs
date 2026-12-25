@@ -4,7 +4,7 @@
 //! `m_pathSketchId`, or a `Path3d` element, `m_path3dId`) and holds two
 //! entries in `m_profileData`, one profile at each end of the path: a sketch
 //! stored where it stands, or a profile family's type placed on its
-//! `ProfileRefPlane` (RE-612). Its `VtxConnections` (`m_vtxPairSet`) pairs
+//! `ProfileRefPlane` (RE-626). Its `VtxConnections` (`m_vtxPairSet`) pairs
 //! the two profiles' vertices where the user set them.
 //!
 //! [`SweptBlend::solid`] reads a path of one line or one arc and two
@@ -15,7 +15,7 @@
 //! the path as a sweep's profile is. Which curve corresponds to which is
 //! [`SweptBlendSolid::rotation`], the turn of the second profile's loop
 //! against the first's: [`SweptBlend::solid`] takes the turn whose
-//! corresponding curves start nearest each other (RE-613). The vertex
+//! corresponding curves start nearest each other (RE-627). The vertex
 //! pairs a `VtxConnections` holds are not read; none of the swept blends
 //! measured holds one.
 use super::sweep::{across, add3, dot2, scale3, stored_visible, sub2, unit3};
@@ -355,11 +355,17 @@ impl SweptBlend {
     /// profiles' curves do not correspond one to one, line to line and arc
     /// to arc, at that turn.
     pub fn solid_turned(&self, rotation: usize) -> Result<SweptBlendSolid, String> {
-        let (run, [first, second]) = self.ends()?;
-        if first.len() != second.len() {
-            return Err("profiles of different curve counts".into());
-        }
+        let (run, sections) = self.paired_ends()?;
+        Self::turned(run, &sections, rotation)
+    }
+
+    fn turned(
+        run: Run,
+        [first, second]: &[Vec<Curve>; 2],
+        rotation: usize,
+    ) -> Result<SweptBlendSolid, String> {
         let n = first.len();
+        let first = first.clone();
         let second: Vec<Curve> = (0..n).map(|i| second[(i + rotation) % n].clone()).collect();
         for (a, b) in first.iter().zip(&second) {
             if std::mem::discriminant(a) != std::mem::discriminant(b) {
@@ -393,10 +399,10 @@ impl SweptBlend {
     /// partner's in the first, among the turns that pair line with line and
     /// arc with arc.
     pub fn solid(&self) -> Result<SweptBlendSolid, String> {
-        let count = self.curve_count()?;
+        let (run, sections) = self.paired_ends()?;
         let mut best: Option<(f64, SweptBlendSolid)> = None;
-        for k in 0..count {
-            let Ok(solid) = self.solid_turned(k) else {
+        for k in 0..sections[0].len() {
+            let Ok(solid) = Self::turned(run.clone(), &sections, k) else {
                 continue;
             };
             let spread: f64 = solid.sections[0]
@@ -415,11 +421,20 @@ impl SweptBlend {
     /// How many curves each profile's loop has: the turns
     /// [`Self::solid_turned`] can try.
     pub fn curve_count(&self) -> Result<usize, String> {
-        let (_, [first, second]) = self.ends()?;
+        Ok(self.paired_ends()?.1[0].len())
+    }
+
+    /// [`Self::ends`], where the two loops have as many curves. Errs, too, where they have
+    /// more than [`MAX_COMPARED_CURVES`], since [`Self::solid`] tries every turn.
+    fn paired_ends(&self) -> Result<(Run, [Vec<Curve>; 2]), String> {
+        let (run, [first, second]) = self.ends()?;
         if first.len() != second.len() {
             return Err("profiles of different curve counts".into());
         }
-        Ok(first.len())
+        if first.len() > MAX_COMPARED_CURVES {
+            return Err("too many profile curves".into());
+        }
+        Ok((run, [first, second]))
     }
 }
 

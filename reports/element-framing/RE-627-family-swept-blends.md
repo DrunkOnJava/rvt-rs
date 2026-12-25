@@ -1,29 +1,29 @@
-# RE-613: a family's swept blends from their own records
+# RE-627: a family's swept blends from their own records
 
 **Date:** 2026-12-24
 **Issue:** #156 (sketch to solid)
-**Follows:** RE-612 (sweeps, and how a sweep's profile and path are read), RE-490 (blends)
+**Follows:** RE-626 (sweeps, and how a sweep's profile and path are read), RE-490 (blends)
 **Files:** Autodesk's sample projects saved by Revit 2019 to 2027 (26 saves held locally: `rac_basic`, `rac_advanced`, `rme_basic`, `rme_advanced`, `rst_basic`, `rst_advanced`), the 2016 to 2027 `rac_basic` sample families, and the two Revit 2014 Stertil families of `public-families.tsv` (STE1200's, #152). None is committed.
 **Reader:** `FormDocument::swept_blend` and `SweptBlend::solid` (`src/research/native_form_geometry/swept_blend.rs`)
-**Probe:** `probes/examples/probe_re613_family_swept_blends.rs`
+**Probe:** `probes/examples/probe_re627_family_swept_blends.rs`
 **Status:** positive: every swept blend rebuilt that has a complete saved mesh matches it, at the one turn of its profiles the reader picks
 
 ## 1. The question
 
-RE-612 reads a family's sweeps. A swept blend is a sweep whose profile changes along the path, from one sketch or profile family at the path's start to another at its end. Does it rebuild from its records, and does the result match the mesh Revit saved for it?
+RE-626 reads a family's sweeps. A swept blend is a sweep whose profile changes along the path, from one sketch or profile family at the path's start to another at its end. Does it rebuild from its records, and does the result match the mesh Revit saved for it?
 
 ## 2. The records
 
 A `SweptBlendElem` record holds:
 
-- `m_pathSketchId` or `m_path3dId`, the path, read as a sweep's is (RE-612).
+- `m_pathSketchId` or `m_path3dId`, the path, read as a sweep's is (RE-626).
 - `m_profileData`, a list of two entries, each a sweep's profile data: `m_profileSketchId` or `m_profileFamSymId`, `m_angle`, `m_xOffset`, `m_yOffset`, `m_flippedX` and `m_profileRefPlaneId`. Each profile is read as a sweep's is: a sketch stored where it stands, or a profile family's type's `m_arrProfileLoops` placed on its `ProfileRefPlane`.
 - `m_pVtxConnections`, a `VtxConnections` whose `m_vtxPairSet` would pair the two profiles' vertices. On every swept blend of these files it is empty.
 - `m_cutting`, and a `ParamValueSetInt` with `Visible` (-1006205).
 
 Field names come from the class schema each file carries.
 
-**A profile family's offset.** On two swept blends of the `rme_advanced` saves a profile family's `m_yOffset` is not 0 (0.41 ft at one end, 0.21 or 0.25 ft at the other). With the profile moved by it along its plane's y axis, both match their complete saved mesh exactly. With the profile moved the other way, both miss it by 0.82 ft. RE-612's sweeps have no non-zero offset, and no file here has a non-zero `m_xOffset` or `m_angle`, so those are still refused.
+**A profile family's offset.** On two swept blends of the `rme_advanced` saves a profile family's `m_yOffset` is not 0 (0.41 ft at one end, 0.21 or 0.25 ft at the other). With the profile moved by it along its plane's y axis, both match their complete saved mesh exactly. With the profile moved the other way, both miss it by 0.82 ft. RE-626's sweeps have no non-zero offset, and no file here has a non-zero `m_xOffset` or `m_angle`, so those are still refused.
 
 ## 3. The rule
 
@@ -38,7 +38,7 @@ The volume is exact for the section's outline: the outline's points move straigh
 
 ## 4. Measured against the saved mesh
 
-The oracle is each swept blend's own channel-103 `GElement`, meshed by `native_saved_mesh`, held as RE-612 holds a sweep:
+The oracle is each swept blend's own channel-103 `GElement`, meshed by `native_saved_mesh`, held as RE-626 holds a sweep:
 - **volume:** within 0.01% of the mesh's, plus the chord allowance;
 - **bounding box:** within 0.01 ft;
 - **mesh vertices:** every one within 0.01 ft of the rebuilt surface;
@@ -87,7 +87,7 @@ Also refused by name, though none of these files has one: a path of more than on
 ## 6. What changes
 
 - `native_form_geometry`: `FormDocument` keeps `SweptBlendElem` records. `FormDocument::swept_blend_ids`, `FormDocument::swept_blend`, `SweptBlend::solid` and `solid_turned`, `SweptBlendSolid` (volume, bounding box, distance to its surface, surface samples) and `swept_blend_mesh_agreement`.
-- The sweep reader shares its profile and path readers with it, and reads a profile family's `m_yOffset`. No sweep's result changes: RE-612's probe gives the same output, line for line, on every file above.
+- The sweep reader shares its profile and path readers with it, and reads a profile family's `m_yOffset`. No sweep's result changes: RE-626's probe gives the same output, line for line, on every file above.
 - Nothing reads a swept blend in an export. `rvt-ifc`'s output is byte-identical to `main`'s, with and without `--family-extrusions`, on 2025 `rac_basic`, 2027 `rac_advanced`, 2027 `rme_advanced` and Core Interior (`SOURCE_DATE_EPOCH=0`).
 
 ## 7. Not done
@@ -102,7 +102,7 @@ Also refused by name, though none of these files has one: a path of more than on
 ## 8. Reproduce
 
 ```bash
-cargo run --profile ci -p rvt-probes --example probe_re613_family_swept_blends -- "Stertil_Dock_Products_Closed Pit SP-XP-PP.rfa"
+cargo run --profile ci -p rvt-probes --example probe_re627_family_swept_blends -- "Stertil_Dock_Products_Closed Pit SP-XP-PP.rfa"
 ```
 
 The probe prints one line per swept blend and tallies by verdict, by refusal, by path and by which turns match. It prints differences and counts only, no coordinate.

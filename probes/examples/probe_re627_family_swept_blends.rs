@@ -1,10 +1,10 @@
-//! RE-613 (#156): of the swept blends real files hold, how many does
+//! RE-627 (#156): of the swept blends real files hold, how many does
 //! `FormDocument::swept_blend` read, why does it refuse the others, and do
 //! the ones it builds match the mesh Revit saved for them?
 //!
 //! FACT under test: a `SweptBlendElem` whose path is one line or one arc and
 //! whose two profiles (sketches stored where they stand, or profile families'
-//! types placed on their `ProfileRefPlane`, as RE-612 reads a sweep's) stand
+//! types placed on their `ProfileRefPlane`, as RE-626 reads a sweep's) stand
 //! across the path at its two ends, each one loop of the same curves, is the
 //! first profile moved point by point to the second along the path
 //! (`SweptBlend::solid`). Which curve of the second profile corresponds to
@@ -29,7 +29,7 @@
 //!   tally <key> <n>
 //!
 //! Usage:
-//!   cargo run --profile ci -p rvt-probes --example probe_re613_family_swept_blends -- FILE.rfa|FILE.rvt
+//!   cargo run --profile ci -p rvt-probes --example probe_re627_family_swept_blends -- FILE.rfa|FILE.rvt
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -395,7 +395,7 @@ fn judge(label: &str, run: &Run, tally: &mut BTreeMap<String, usize>, lines: &mu
 fn main() -> Result<()> {
     let path = std::env::args()
         .nth(1)
-        .ok_or_else(|| anyhow::anyhow!("usage: probe_re613_family_swept_blends FILE"))?;
+        .ok_or_else(|| anyhow::anyhow!("usage: probe_re627_family_swept_blends FILE"))?;
     let mut rf = RevitFile::open(&path)?;
     let release = rf.layout_release()?;
     // The name only: a path names the machine's folders, which kept evidence must not.

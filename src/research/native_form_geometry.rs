@@ -36,9 +36,9 @@
 //! [`FormDocument::sweep`] reads a sweep's path (a sketch or a `Path3d`) and
 //! profile (a sketch, or a profile family's type placed on its profile
 //! plane), and [`Sweep::solid`] carries the profile along a planar path of
-//! lines and arcs (RE-612). [`FormDocument::swept_blend`] reads a swept
+//! lines and arcs (RE-626). [`FormDocument::swept_blend`] reads a swept
 //! blend's path and its two profiles, and [`SweptBlend::solid`] moves the
-//! one into the other along a path of one line or one arc (RE-613).
+//! one into the other along a path of one line or one arc (RE-627).
 
 mod blend;
 mod revolution;

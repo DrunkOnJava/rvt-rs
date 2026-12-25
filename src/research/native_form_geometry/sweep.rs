@@ -18,7 +18,7 @@
 //! curves meet at an angle the solid is mitred on the plane that halves it,
 //! an arc's solid running on about its centre to that plane. An ellipse in
 //! the path, a non-zero angle, offset (but a profile family's y offset,
-//! RE-613) or flip, a segmented path and a path that is not planar are
+//! RE-627) or flip, a segmented path and a path that is not planar are
 //! refused.
 use super::*;
 
@@ -319,7 +319,7 @@ impl FormDocument {
         };
         let family = positive_id(data.get("m_profileFamSymId")).is_some();
         // A profile family's `m_yOffset` moves it along its plane's y axis
-        // (RE-613); an angle, an x offset and a sketch's offsets are not
+        // (RE-627); an angle, an x offset and a sketch's offsets are not
         // measured.
         for name in ["m_angle", "m_xOffset", "m_yOffset"] {
             if value(name)? != 0.0 && !(family && name == "m_yOffset") {
@@ -393,7 +393,7 @@ impl FormDocument {
             .ok_or("no m_cutting")?;
         let data = root.fields.get("m_profileData").ok_or("no m_profileData")?;
         // The refusals in the order they were measured: the profile's
-        // angle, offsets (a profile family's y offset is read, RE-613) and
+        // angle, offsets (a profile family's y offset is read, RE-627) and
         // flip, then a segmented path.
         let value = |name: &str| {
             data.get(name)

@@ -1,4 +1,4 @@
-//! RE-612 (#156): of the sweeps real files hold, how many does `FormDocument::sweep`
+//! RE-626 (#156): of the sweeps real files hold, how many does `FormDocument::sweep`
 //! read, why does it refuse the others, and do the ones it builds match the
 //! mesh Revit saved for them?
 //!
@@ -29,7 +29,7 @@
 //!   tally <key> <n>
 //!
 //! Usage:
-//!   cargo run --profile ci -p rvt-probes --example probe_re612_family_sweeps -- FILE.rfa|FILE.rvt
+//!   cargo run --profile ci -p rvt-probes --example probe_re626_family_sweeps -- FILE.rfa|FILE.rvt
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -349,7 +349,7 @@ fn judge(label: &str, run: &Run, tally: &mut BTreeMap<String, usize>, lines: &mu
 fn main() -> Result<()> {
     let path = std::env::args()
         .nth(1)
-        .ok_or_else(|| anyhow::anyhow!("usage: probe_re612_family_sweeps FILE"))?;
+        .ok_or_else(|| anyhow::anyhow!("usage: probe_re626_family_sweeps FILE"))?;
     let mut rf = RevitFile::open(&path)?;
     let release = rf.layout_release()?;
     // The name only: a path names the machine's folders, which kept evidence must not.
