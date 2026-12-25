@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-door-window-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-door-window-2020/re612-window-1000x1000.rfa",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "8af511f6ad01601f09fe01b757ddafee168134db29c8e6437e06eb9fe9c4a956",
+  "bytes": 385024,
+  "revit_release": "2020",
+  "file_type": ".rfa",
+  "redistribution": "public",
+  "notes": "Original Revit 2020 window family authored by WallanceLee for rvt-rs issue #1158. Created in a new family document from installed blank Metric Window.rft, used only as an empty container; the sole model geometry is one programmatic rectangular extrusion of 1000 x 1000 x 15.24 mm (0.05 ft). Saved by Revit 2020 build 20.0.0.377 (VersionBuild 20190327_2315(x64)) and distributed as saved. Licensed under Apache-2.0."
+}

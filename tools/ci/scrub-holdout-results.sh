@@ -368,7 +368,7 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     done
     for f in "$dir"grids_vs_ifc.txt; do
       [ -f "$f" ] || continue
-      grep -E "^grids: Revit [0-9]+, rvt-rs [0-9]+; same storey and axes [0-9]+, same GlobalId [0-9]+$|^grid axes: Revit [0-9]+, rvt-rs [0-9]+; same line [0-9]+, another line [0-9]+, only Revit's [0-9]+, only rvt-rs's [0-9]+; curved, not compared: Revit [0-9]+, rvt-rs [0-9]+$" "$f" || true
+      grep -E "^grids: Revit [0-9]+, rvt-rs [0-9]+; same storey and axes [0-9]+, same GlobalId [0-9]+$|^grid axes: Revit [0-9]+, rvt-rs [0-9]+; same line [0-9]+, another line [0-9]+, only Revit's [0-9]+, only rvt-rs's [0-9]+; arcs among them: Revit [0-9]+, rvt-rs [0-9]+; another curve, not compared: Revit [0-9]+, rvt-rs [0-9]+$" "$f" || true
     done
     for f in "$dir"systems_vs_ifc.txt; do
       [ -f "$f" ] || continue

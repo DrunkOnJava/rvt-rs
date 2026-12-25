@@ -55,6 +55,8 @@ mod door_operations;
 mod door_overall_sizes;
 #[path = "../door_type_global_ids.rs"]
 mod door_type_global_ids;
+#[path = "../door_window_base_quantities.rs"]
+mod door_window_base_quantities;
 #[path = "../duct_and_pipe_ports.rs"]
 mod duct_and_pipe_ports;
 #[path = "../duct_fields.rs"]

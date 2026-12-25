@@ -71,7 +71,7 @@ def predefined(model):
 
 def predefined_other(model):
     """Every IfcElement of a class not in CLASSES whose entity declares a PredefinedType, by Tag."""
-    schema = ifcopenshell.ifcopenshell_wrapper.schema_by_name(model.schema)
+    schema = ifcopenshell.ifcopenshell_wrapper.schema_by_name(model.schema_identifier)
     has = {}
     out = {}
     for element in model.by_type("IfcElement"):
@@ -85,7 +85,7 @@ def predefined_other(model):
 
 def type_values(model):
     """Per IfcElementType class that declares a PredefinedType, how many objects hold each value."""
-    schema = ifcopenshell.ifcopenshell_wrapper.schema_by_name(model.schema)
+    schema = ifcopenshell.ifcopenshell_wrapper.schema_by_name(model.schema_identifier)
     has = {}
     out = collections.defaultdict(collections.Counter)
     for entity in model.by_type("IfcElementType"):
@@ -98,7 +98,7 @@ def type_values(model):
 def product_values(model):
     """Per class of product that is no IfcElement and declares a PredefinedType (an IfcSpace, an
     IfcDistributionPort ...), how many hold each value."""
-    schema = ifcopenshell.ifcopenshell_wrapper.schema_by_name(model.schema)
+    schema = ifcopenshell.ifcopenshell_wrapper.schema_by_name(model.schema_identifier)
     has = {}
     out = collections.defaultdict(collections.Counter)
     for product in model.by_type("IfcProduct"):

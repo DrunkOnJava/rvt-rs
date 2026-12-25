@@ -352,6 +352,15 @@ pub const DRAWN_SIZE_FIELDS: [&str; 2] = ["m_drawn_symbol_width", "m_drawn_symbo
 /// Width and Height and no Area.
 pub const DOOR_WINDOW_AREA_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026];
 
+/// Releases whose own Revit export measured `Area` = Width times Height on a
+/// door or window whose drawn symbol's extents equal its type's (RE-612).
+/// Revit 2020's export of `original-door-window.rvt` measured eleven doors
+/// at 800 x 2100 mm and six windows at 1010 x 1010 mm. It covers no drawn
+/// symbol different from its type, and no other release: Revit 2022's
+/// exports of two held-out projects write another `Area` on all 29 of
+/// theirs.
+pub const DOOR_WINDOW_EQUAL_SIZE_AREA_REVIT_VERSIONS: &[u32] = &[2020];
+
 /// Field marking a door or window whose `Area` is left out
 /// ([`DOOR_WINDOW_AREA_REVIT_VERSIONS`]).
 pub const DRAWN_AREA_LEFT_OUT_FIELD: &str = "m_drawn_area_left_out";
@@ -415,8 +424,10 @@ pub const FURNITURE_RELEASE_FIELD: &str = "m_furniture_release";
 /// - geographic elements: 2024 only, `NOTDEFINED` on the 3 elements of each
 ///   BIM4LCA terrain file (6 in all) that have no value, where the other 20 of
 ///   each file carry `USERDEFINED`. No other measured file and no held-out pair
-///   holds one in both exports (RE-353).
-pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 8] = [
+///   holds one in both exports (RE-353);
+/// - light fixtures, system furniture, appliances, transport elements and what a duct,
+///   pipe or cable tray system is made of: [`EQUIPMENT_DEFAULT_RELEASES`] (RE-640).
+pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 27] = [
     ("IFCFURNITURE", FURNITURE_DEFAULT_REVIT_VERSIONS),
     ("IFCROOF", FURNITURE_DEFAULT_REVIT_VERSIONS),
     ("IFCSTAIR", &[2024]),
@@ -425,7 +436,32 @@ pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 8] = [
     ("IFCRAILING", FURNITURE_DEFAULT_REVIT_VERSIONS),
     ("IFCRAMP", &[2024]),
     ("IFCGEOGRAPHICELEMENT", &[2024]),
+    ("IFCLIGHTFIXTURE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCSYSTEMFURNITUREELEMENT", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCELECTRICAPPLIANCE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCTRANSPORTELEMENT", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCFIRESUPPRESSIONTERMINAL", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCAIRTERMINAL", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCDUCTSEGMENT", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCDUCTFITTING", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCPIPESEGMENT", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCPIPEFITTING", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCCABLECARRIERFITTING", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCMEDICALDEVICE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCAUDIOVISUALAPPLIANCE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCSWITCHINGDEVICE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCCONTROLLER", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCPLATE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCVALVE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCALARM", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCBUILDINGELEMENTPART", EQUIPMENT_DEFAULT_RELEASES),
 ];
+
+/// Releases whose light fixtures, appliances, ducts, pipes and so on take `NOTDEFINED`
+/// where they have no predefined type of their own or their type's (RE-640): Revit's IFC4
+/// exports of eight files of 2024 and 2026, by its versions 24.0 to 26.5, write it on every
+/// one of them. The exporters of 2017 and 2019 wrote none, so an older file's have none.
+pub const EQUIPMENT_DEFAULT_RELEASES: &[u32] = &[2024, 2025, 2026];
 
 /// Releases whose furniture and casework take `NOTDEFINED` where they have no
 /// predefined type of their own or their type's (RE-419): 2024 (the BIM4LCA
@@ -938,6 +974,15 @@ pub const BEAM_LENGTH_FIELD: &str = "m_beam_length";
 /// [`crate::ifc::category_map::BRACE_USAGE`] are the values observed to move a class.
 pub const STRUCT_USAGE_FIELD: &str = "m_struct_usage";
 
+/// Marks a framing instance that Revit placed as an ordinary object: its record's
+/// `m_structType` and `m_structUsage` are both 0 (RE-641), on [`NOT_STRUCTURAL_REVIT_VERSIONS`].
+pub const NOT_STRUCTURAL_FIELD: &str = "m_not_structural";
+
+/// Releases on which a framing instance is held to be no beam: those whose exports show it.
+/// Revit 2015 wrote the 91 of a held-out project as `IfcBeam`, and no export says what a
+/// later release makes of one in a file from before 2024.
+pub const NOT_STRUCTURAL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2024..=2027;
+
 /// Releases on which a horizontal bracing's type object is written with the
 /// `PredefinedType` `BRACE` (#1841): Revit 2027, a reporter's structural model
 /// (counts only), whose `IfcMemberType` for the bracing carries `BRACE`. On
@@ -1304,7 +1349,7 @@ pub const DUCT_SHAPE_FIELD: &str = "m_duct_shape";
 
 /// The classes of the family instances whose connectors are read for joins:
 /// the MEP categories, whose families carry connectors.
-pub(super) const JOINED_CLASSES: [&str; 20] = [
+pub(super) const JOINED_CLASSES: [&str; 27] = [
     "DuctFitting",
     "PipeFitting",
     "DuctTerminal",
@@ -1325,6 +1370,13 @@ pub(super) const JOINED_CLASSES: [&str; 20] = [
     "ConduitFitting",
     "SpecialtyEquipment",
     "FoodServiceEquipment",
+    "MedicalEquipment",
+    "FireProtection",
+    "AudioVisualDevice",
+    "SecurityDevice",
+    "NurseCallDevice",
+    "TelephoneDevice",
+    "MechanicalControlDevice",
 ];
 
 /// Where a curtain grid's element data names its curtain wall, as a `u64`
