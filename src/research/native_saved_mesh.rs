@@ -432,7 +432,13 @@ fn bisect_crossing_edge(
             break;
         }
         let step = 1e-6 * (1. + x.abs());
-        let slope = (height(x + step)? - height(x - step)?) / (2. * step);
+        // A curved face ends at its range, and at its border the slope is that of the inner side.
+        let slope = match (height(x + step), height(x - step)) {
+            (Ok(ahead), Ok(behind)) => (ahead - behind) / (2. * step),
+            (Ok(ahead), Err(_)) => (ahead - value) / step,
+            (Err(_), Ok(behind)) => (value - behind) / step,
+            (Err(error), Err(_)) => return Err(error),
+        };
         ensure!(
             slope.is_finite() && slope.abs() > 1e-9,
             "edge refinement found no slope"
