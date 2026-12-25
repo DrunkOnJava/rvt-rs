@@ -5,7 +5,7 @@
 **Issues:** #1144, #96 (pipe fittings); follows RE-78, RE-224, RE-265, RE-302, RE-304 and RE-305
 **Artefacts:** RE1 Plumbing, Mechanical, Architecture and Electrical (Revit 2025, MIT, `magnetar-io/revit-test-datasets` and `Drshelden/IFC-ECS`) with Revit's own IFC exports, as Measure fetches them
 **Runs:** Measure [41585460305](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41585460305) (the figures this report starts from, `main` at e65c9232), [41640991781](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41640991781) (`probes/examples/probe_re311_fitting_faces.rs` at 5acfcaed), [41642258924](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41642258924) (cone faces, 8c1637a3), [41643460069](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41643460069) (cone faces and spline profiles, 64b2cff0), [41644455294](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41644455294) and [41644460456](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41644460456) (both at 64b2cff0, unfiltered), and [41651021342](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41651021342) and [41651025810](https://github.com/DrunkOnJava/rvt-rs/actions/runs/41651025810) (both at 8c1637a3, unfiltered: this change)
-**Result:** three parts. (1) Negative for a defect in the mesher: the fittings drawn from saved meshes are the right bodies, meshed finer than Revit's export, whose volume is 16 to 26% short of the true surface on the elbows; the "wrong" volumes of the closet bends were the scorer's. (2) Positive: a `ConeSurf` face is meshed, which draws 8 more pipe transitions on RE1 Plumbing. (3) Negative, left off `main`: spline profile curves are read, and no body Revit's export holds gains a mesh from it; the two panels #1144 names keep their box for trims RE-302 and RE-305 measured as not readable.
+**Result:** three parts. (1) Negative for a defect in the mesher: the fittings drawn from saved meshes are the right bodies, meshed finer than Revit's export, whose volume is 16 to 26% short of the true surface on the elbows; the "wrong" volumes of the closet bends were the scorer's. (2) Positive: a `ConeSurf` face is meshed, which draws 8 more pipe transitions on RE1 Plumbing. (3) Negative, and left off `main` until 2026-12-25 (§3.1): spline profile curves are read, and no body Revit's export holds gains a mesh from it; the two panels #1144 names keep their box for trims RE-302 and RE-305 measured as not readable.
 
 ## 1. Pipe fittings: Revit's export is the coarse one
 
@@ -63,6 +63,27 @@ The shower head still keeps its box: its cone faces decode, and a `SurfRev` of t
 Measure 41643460069, RE1 Electrical's faces by outcome, before → after (the counts are the probe's, over every graph of the file): `RuledSurf` ok 0 → 608 of 702 (the 702 failed for a spline profile; 94 now fail for other reasons), `SurfRev` ok 8 → 268 of 284, `Plane` ok 2,853 → 3,143 (the planes sharing an edge with a spline-profile face, each checked against the plane's stored coordinates at the edge's samples by `refined_plane_edge`). No element gains a mesh: the BAS panel (926984 and 872430, 857 faces decoded) keeps 83 faces that fail and the fire alarm panel (930176 and 925565, 799 decoded) 44, for `nonrectangular parametric trim` (18 each), `multiple parametric trim loops unsupported` (12 each), `disconnected parametric trim in model coordinates` (14 each) and, on the BAS panel alone, `malformed ruled-surface edge is connected to face N` (39): the trims RE-302 and RE-305 measured as not readable. What decoded is 48,418 triangles for the BAS panel (#1144 measured 221,630 for its grid against 29,610 in Revit's export) and 4,954 for the fire alarm panel.
 
 Across the unfiltered Measure 41644455294 (the office, Core Interior, Einhoven, RE1 and the 24 Revit 2025 models, all scorers) no body scored against Revit's export changed. The only bodies that gained a mesh beyond the cones are on Autodesk's 2024 samples, which have no Revit export, so none of them is scored: Snowdon Towers architectural 2,337 → 2,340 and rac advanced 4,971 → 4,972 (4 bodies, the difference between Measure 41644455294 at 64b2cff0 and 41651021342 at 8c1637a3). A reader that draws nothing Revit's export can be set against is a reader nothing measures, and RE-302 and RE-305 left off `main` readers of this kind; this one is left off too, to be taken with the trims that keep the panels as boxes.
+
+### 3.1 Read by default since 2026-12-25
+
+What was missing was a body to hold the reader to. There are two now (#2547).
+
+**A project of our own.** We had Revit 2024, 2025, 2026 and 2027 each make a family that's extruded along a spline of degree 3 with the weights 1, 3, 1, 0.5 and 1, place it, and export the project (local only). Its side is a `RuledSurf` between two `GNurbSpline` curves. In all four:
+
+| | |
+|---|---|
+| Revit's corners from rvt-rs's surface, at most | 0.001 mm |
+| rvt-rs's corners from Revit's surface, at most | 0.77 mm: Revit's export has 304 triangles, ours 57,204 |
+| volume, ft³ | 16.6075 by rvt-rs, 16.6047 by Revit |
+| edges of the mesh that don't meet another | none |
+
+Before, it was its record's box.
+
+**A building we can't see.** red1oon put the reader of draft #2101 into a build of their own and compared it with Revit's export of a building in seven models. On its signage model 51 more elements are drawn from their saved shape and matched, 61 of 121, where it was 10. Of the 61, 59 have Revit's volume, too. Five more have such a curve and a mesh that doesn't close, and red1oon keeps those as boxes.
+
+So does rvt-rs now. A body with a face that a `GNurbSpline` draws takes its mesh only where that closes, each edge used as often one way as the other. Else it keeps its box, with the reason `a mesh with a B-spline profile doesn't close`. The derivative is exact, by the last step of de Boor's algorithm, where the draft took a difference quotient. A closed spline is still refused, as no file has shown one.
+
+On the files that Measure fetches, no body is drawn that wasn't before. The BIM4LCA housing's six wall-hung toilets and RE1 Electrical's two panels get past the curve, and each stops at a later check of its trims.
 
 ## 4. Elsewhere
 

@@ -83,8 +83,8 @@ pub use super::mesh_beam_ends::{BeamMeshReading, beam_mesh_reading};
 use super::mesh_outlines::{self, Compared};
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
-    beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
-    partner_ends, partners_the_boxes_missed, prism_along, solids_volume,
+    beam_quantities, box_plan_width, closed_mesh_volume, closes, column_quantities,
+    mullion_surface_area, partner_ends, partners_the_boxes_missed, prism_along, solids_volume,
 };
 use super::mesh_wall_arcs;
 use super::mesh_wall_ends::{self, WallMesh, WallPrism};
@@ -152,6 +152,8 @@ pub const REDIRECTED_ROOF_PROPERTY: &str = "RedirectedRoof";
 /// RE-443: only duct fittings meet the measured native-reference body bound.
 const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
     "collapsed ruled profile outside the measured duct fittings";
+/// Why a body with a face that a B-spline draws keeps its box where its mesh isn't closed (RE-311).
+const OPEN_SPLINE_MESH_REFUSAL: &str = "a mesh with a B-spline profile doesn't close";
 
 /// How far above its base a wall's saved mesh must start, and below its top,
 /// for [`attach_scoped_with_control`] to draw a wall that embeds a curtain
@@ -1310,14 +1312,21 @@ fn attach_impl(
                 .insert(element.identity.element_id);
             return Ok(());
         }
-        if element.meshes.has_collapsed_ruled_profile
+        let refusal = if element.meshes.has_collapsed_ruled_profile
             && category != Some(crate::partition_element_records::OST_DUCT_FITTING)
         {
+            Some(COLLAPSED_RULED_CATEGORY_REFUSAL)
+        } else if element.meshes.has_spline_profile {
+            let (vertices, triangles) = local_mesh(&element.meshes.primitives, [0.0; 3], None);
+            (!closes(&vertices, &triangles)).then_some(OPEN_SPLINE_MESH_REFUSAL)
+        } else {
+            None
+        };
+        if let Some(refusal) = refusal {
             // Preserve an existing decoder refusal for a body already partial.
-            // Complete bodies outside the measured category keep their boxes;
+            // Complete bodies that are refused here keep their boxes;
             // their meshes must not supply quantities or raised wall bodies either.
-            let reason = partial_refusal(&element.meshes, strict)
-                .unwrap_or_else(|| COLLAPSED_RULED_CATEGORY_REFUSAL.into());
+            let reason = partial_refusal(&element.meshes, strict).unwrap_or_else(|| refusal.into());
             if let Some(indices) = by_id.get(&element.identity.element_id) {
                 report.partial += indices.len();
                 refusals.extend(indices.iter().map(|index| (*index, reason.clone())));
