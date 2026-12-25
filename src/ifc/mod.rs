@@ -5861,7 +5861,7 @@ pub fn recount_exported(diagnostics: &mut ExportDiagnostics, model: &IfcModel) {
 
 /// `part` as a share of `whole`, where there is any.
 fn share(part: usize, whole: usize) -> Option<f32> {
-    (whole > 0).then(|| part as f32 / whole as f32)
+    (whole > 0).then_some(part as f32 / whole as f32)
 }
 
 /// Leave every base quantity out of `model`: each [`entities::PropertySet`]
