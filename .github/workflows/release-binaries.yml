@@ -129,13 +129,11 @@ jobs:
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install --yes --no-install-recommends musl-tools
       # The root crate's CLIs and the MCP server (rvt-mcp/, `rvt-rs-mcp`), which
       # is a crate of its own: a plain `--bins` builds the root package only.
-      # `fast-alloc` is for Linux, whose archives are musl builds: it saves a fifth to a
-      # third of the time there. On macOS it saves a twentieth and takes more memory, and
-      # on Windows it isn't measured.
+      # What `fast-alloc` saves on each system is in src/allocator.rs.
       - name: Build release binaries
         run: >-
           cargo auditable build --release --locked --bins -p rvt -p rvt-rs-mcp
-          ${{ contains(matrix.target, 'linux') && '--features rvt/fast-alloc,rvt-rs-mcp/fast-alloc' || '' }}
+          --features rvt/fast-alloc,rvt-rs-mcp/fast-alloc
           --target ${{ matrix.target }}
       # The dependency list cargo-auditable embeds lives in a `.dep-v0`
       # section, and [profile.release] strips the binaries. Fail the build if

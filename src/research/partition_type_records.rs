@@ -107,6 +107,7 @@ use crate::le_bytes;
 use crate::{Result, RevitFile};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use std::sync::OnceLock;
 
 /// Releases where this record shape is corpus-proven: 2024 on Core
 /// Interior and the Snowdon Towers samples, 2025 on the RE1 projects,
@@ -371,48 +372,39 @@ pub fn find_type_records_with_marker(
 ) -> Vec<PartitionTypeRecord> {
     use crate::partition_element_records as per;
 
-    let needle = (builtin_category as u64).to_le_bytes();
-    let finder = memchr::memmem::Finder::new(&needle);
-    let mut out = Vec::new();
     if buf.len() < RECORD_MIN_LEN {
-        return out;
+        return Vec::new();
     }
-    let mut chain: Option<Vec<per::PartitionRecordSpan>> = None;
-    let mut cursor = 0usize;
-    while cursor + needle.len() <= buf.len() {
-        let Some(found) = finder.find(&buf[cursor..]) else {
-            break;
-        };
-        let hit = cursor + found;
-        cursor = hit + 1;
-        if hit < per::CATEGORY_OFFSET {
-            continue;
-        }
-        let offset = hit - per::CATEGORY_OFFSET;
-        if let Some(record) = decode_at_with_marker(stream, buf, offset, declared_ids, bbox_marker)
-        {
-            out.push(record);
-            continue;
-        }
-        // RE-35: a second-prologue type record takes the id of the
-        // partition record it sits in.
-        let chain = chain.get_or_insert_with(|| per::partition_record_chain(buf, bbox_marker));
-        let Some(span) = per::enclosing_record(chain, offset) else {
-            continue;
-        };
-        let Ok(element_id) = u32::try_from(span.element_id) else {
-            continue;
-        };
-        if !declared_ids.contains(&element_id) {
-            continue;
-        }
-        if let Some(record) =
-            decode_second_prologue_at(stream, buf, offset, element_id, bbox_marker)
-        {
-            out.push(record);
-        }
+    let needle = (builtin_category as u64).to_le_bytes();
+    let chain = OnceLock::new();
+    crate::cores::find_each(buf, &needle, |hit| {
+        let offset = hit.checked_sub(per::CATEGORY_OFFSET)?;
+        type_record_at(stream, buf, offset, declared_ids, bbox_marker, &chain)
+    })
+}
+
+/// The type record at `offset` of `buf`, whose category is there. `chain` is the partition's
+/// records, read for the first that needs them.
+fn type_record_at(
+    stream: &str,
+    buf: &[u8],
+    offset: usize,
+    declared_ids: &BTreeSet<u32>,
+    bbox_marker: &[u8; 8],
+    chain: &OnceLock<Vec<crate::partition_element_records::PartitionRecordSpan>>,
+) -> Option<PartitionTypeRecord> {
+    use crate::partition_element_records as per;
+    if let Some(record) = decode_at_with_marker(stream, buf, offset, declared_ids, bbox_marker) {
+        return Some(record);
     }
-    out
+    // RE-35: a second-prologue type record takes the id of the partition
+    // record it sits in.
+    let chain = chain.get_or_init(|| per::partition_record_chain(buf, bbox_marker));
+    let element_id = u32::try_from(per::enclosing_record(chain, offset)?.element_id).ok()?;
+    if !declared_ids.contains(&element_id) {
+        return None;
+    }
+    decode_second_prologue_at(stream, buf, offset, element_id, bbox_marker)
 }
 
 /// Multi-category [`find_type_records_with_marker`]: groups `builtin_categories`
@@ -442,46 +434,21 @@ pub fn find_categories_type_records_with_marker(
             .or_default()
             .push((index, [bytes[0], bytes[1]]));
     }
-    let mut chain: Option<Vec<per::PartitionRecordSpan>> = None;
+    let chain = OnceLock::new();
     for (suffix, members) in &groups {
-        let finder = memchr::memmem::Finder::new(suffix);
-        let mut cursor = 2usize;
-        while cursor + suffix.len() <= buf.len() {
-            let Some(found) = finder.find(&buf[cursor..]) else {
-                break;
-            };
-            let hit = cursor + found - 2;
-            cursor += found + 1;
-            let low = [buf[hit], buf[hit + 1]];
+        let found = crate::cores::find_each(buf, suffix, |hit| {
+            let at = hit.checked_sub(2)?;
+            let low = [buf[at], buf[at + 1]];
+            if !members.iter().any(|(_, bytes)| *bytes == low) {
+                return None;
+            }
+            let offset = at.checked_sub(per::CATEGORY_OFFSET)?;
+            let record = type_record_at(stream, buf, offset, declared_ids, bbox_marker, &chain)?;
+            Some((low, record))
+        });
+        for (low, record) in found {
             for &(index, _) in members.iter().filter(|(_, bytes)| *bytes == low) {
-                if hit < per::CATEGORY_OFFSET {
-                    continue;
-                }
-                let offset = hit - per::CATEGORY_OFFSET;
-                if let Some(record) =
-                    decode_at_with_marker(stream, buf, offset, declared_ids, bbox_marker)
-                {
-                    out[index].push(record);
-                    continue;
-                }
-                // RE-35: a second-prologue type record takes the id of the
-                // partition record it sits in.
-                let chain =
-                    chain.get_or_insert_with(|| per::partition_record_chain(buf, bbox_marker));
-                let Some(span) = per::enclosing_record(chain, offset) else {
-                    continue;
-                };
-                let Ok(element_id) = u32::try_from(span.element_id) else {
-                    continue;
-                };
-                if !declared_ids.contains(&element_id) {
-                    continue;
-                }
-                if let Some(record) =
-                    decode_second_prologue_at(stream, buf, offset, element_id, bbox_marker)
-                {
-                    out[index].push(record);
-                }
+                out[index].push(record.clone());
             }
         }
     }

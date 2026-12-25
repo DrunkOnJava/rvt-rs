@@ -178,6 +178,7 @@ pub mod class_index;
 pub mod cli;
 pub mod compression;
 pub mod control;
+mod cores;
 pub mod corpus;
 pub mod elem_table;
 pub mod element_id;
@@ -223,7 +224,7 @@ pub(crate) use research::{
     builtin_parameter_names, element_record_beam_cuts, element_record_column_cuts,
     element_record_level_refs, element_record_plan_profiles, element_record_storeys,
     element_record_wall_joins, es_refs, evidence, graph_value, identity, native_area_regions,
-    native_assemblies, native_column_joins, native_connectors, native_document,
+    native_assemblies, native_class_plans, native_column_joins, native_connectors, native_document,
     native_door_operations, native_duct_shapes, native_element, native_element_parameters,
     native_element_types, native_empty_faces, native_es_catalog, native_extensible_storage,
     native_family_forms, native_family_types, native_form_geometry, native_glazed_roofs,

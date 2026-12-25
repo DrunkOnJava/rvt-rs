@@ -438,28 +438,10 @@ pub fn find_level_records_with(
 ) -> Vec<PartitionLevelRecord> {
     use crate::partition_element_records as per;
     let needle = (OST_LEVELS as u64).to_le_bytes();
-    let mut out = Vec::new();
-    let mut cursor = 0usize;
-    while cursor + needle.len() <= buf.len() {
-        let Some(found) = find_subslice(&buf[cursor..], &needle) else {
-            break;
-        };
-        let hit = cursor + found;
-        if hit >= per::CATEGORY_OFFSET {
-            if let Some(record) = decode_record_at_with(
-                stream,
-                buf,
-                hit - per::CATEGORY_OFFSET,
-                declared_ids,
-                marker,
-                chain,
-            ) {
-                out.push(record);
-            }
-        }
-        cursor = hit + 1;
-    }
-    out
+    crate::cores::find_each(buf, &needle, |hit| {
+        let at = hit.checked_sub(per::CATEGORY_OFFSET)?;
+        decode_record_at_with(stream, buf, at, declared_ids, marker, chain)
+    })
 }
 
 /// A name/elevation block found in one inflated stream, before any
@@ -671,29 +653,10 @@ fn find_name_blocks_sized(
     run_len: usize,
 ) -> Vec<NameElevationBlock> {
     // Each run of `0xff` at least `run_len` long, decoded at the run's
-    // first byte. The search jumps to the next such run rather than
-    // stepping every byte; walking back from the hit finds where the run
-    // starts, never before the previous run's end.
-    let mut out = Vec::new();
-    let run = vec![0xffu8; run_len];
-    let finder = memchr::memmem::Finder::new(&run);
-    let mut index = 0usize;
-    while let Some(found) = finder.find(&buf[index..]) {
-        let mut run_start = index + found;
-        while run_start > index && buf[run_start - 1] == 0xff {
-            run_start -= 1;
-        }
-        index = run_start;
-        while index < buf.len() && buf[index] == 0xff {
-            index += 1;
-        }
-        if let Some(block) =
-            decode_name_block(buf, run_start, declared_ids, marker, id_len, run_len)
-        {
-            out.push(block);
-        }
-    }
-    out
+    // first byte.
+    crate::cores::runs_each(buf, 0xff, run_len, |start| {
+        decode_name_block(buf, start, declared_ids, marker, id_len, run_len)
+    })
 }
 
 /// The Levels of `level_ids` whose name block names an owner: the
@@ -916,7 +879,7 @@ fn find_level_records_32(
     let mut spans: Option<Vec<crate::partition_element_records_2023::RecordSpan>> = None;
     let mut block_ids: Option<BTreeSet<u32>> = None;
     let mut out = Vec::new();
-    for category in memchr::memmem::find_iter(buf, &needle) {
+    for category in crate::cores::places(buf, &needle) {
         let Some(id_at) = category.checked_sub(ID_BEFORE_CATEGORY_2023) else {
             continue;
         };
@@ -1343,19 +1306,14 @@ pub fn scan_level_objects(
             continue;
         };
         let buf = inflated.bytes();
-        for at in memchr::memmem::find_iter(buf, &[1u8, 0, 0, 0]) {
-            let (Some(id), Some(level)) = (
-                le_bytes::u64_at(buf, at + 4),
-                le_bytes::u64_at(buf, at + 12),
-            ) else {
-                continue;
-            };
-            let (Ok(id), Ok(level)) = (u32::try_from(id), u32::try_from(level)) else {
-                continue;
-            };
-            if !declared.contains(&id) || level_ids.contains(&id) || !level_ids.contains(&level) {
-                continue;
-            }
+        let named = crate::cores::find_each(buf, &[1u8, 0, 0, 0], |at| {
+            let id = u32::try_from(le_bytes::u64_at(buf, at + 4)?).ok()?;
+            let level = u32::try_from(le_bytes::u64_at(buf, at + 12)?).ok()?;
+            let wanted =
+                level_ids.contains(&level) && !level_ids.contains(&id) && declared.contains(&id);
+            wanted.then_some((id, level))
+        });
+        for (id, level) in named {
             let held = found.entry(id).or_insert(Some(level));
             if *held != Some(level) {
                 *held = None;

@@ -60,7 +60,6 @@
 //! member, which the instance rule already excludes.
 
 use crate::le_bytes;
-use crate::partition_element_records::find_subslice;
 use crate::{Result, RevitFile};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -169,19 +168,7 @@ pub fn find_overrides(
         .encode_utf16()
         .flat_map(u16::to_le_bytes)
         .collect();
-    let mut out = Vec::new();
-    let mut cursor = 0usize;
-    while cursor + needle.len() <= buf.len() {
-        let Some(found) = find_subslice(&buf[cursor..], &needle) else {
-            break;
-        };
-        let hit = cursor + found;
-        if let Some(entry) = decode_at(stream, buf, hit, declared) {
-            out.push(entry);
-        }
-        cursor = hit + 1;
-    }
-    out
+    crate::cores::find_each(buf, &needle, |hit| decode_at(stream, buf, hit, declared))
 }
 
 /// Collapse accepted entries to one value per ElementId.
@@ -459,7 +446,7 @@ fn collect_export_parameters(
 ) -> PartitionParameters {
     let mut found: BTreeMap<(u32, i64), Option<String>> = BTreeMap::new();
     for &key in keys {
-        for hit in memchr::memmem::find_iter(buf, &key.to_le_bytes()) {
+        for hit in crate::cores::places(buf, &key.to_le_bytes()) {
             let Some(value) = export_parameter_value(buf, hit + 8, key)
                 .or_else(|| family_parameter_value(buf, hit, key))
             else {

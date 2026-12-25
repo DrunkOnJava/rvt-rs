@@ -63,6 +63,7 @@
 //! - [`native_appearance_assets`]: What a material is rendered in: its appearance asset's properties and textures (RE-570, #2469)
 //! - [`native_area_regions`]: An Area's region from Revit's own plan topology, with area-rule offsets and arcs (#1261, RE-333)
 //! - [`native_assemblies`]: Structural beam systems and trusses, and the beams each holds (RE-537, #1444)
+//! - [`native_class_plans`]: How each class's objects are decoded, worked out once for every decode of a file (#1237, #1335, #1829)
 //! - [`native_column_joins`]: The wall a column is first joined to, and the side of it the column stands on (RE-202, #355)
 //! - [`native_connectors`]: A family symbol's connectors, from its own native record and its family's (#528)
 //! - [`native_document`]: Streaming current-record extraction with structural schemas and native IDs
@@ -139,6 +140,7 @@ pub mod identity;
 pub mod native_appearance_assets;
 pub mod native_area_regions;
 pub mod native_assemblies;
+pub mod native_class_plans;
 pub mod native_column_joins;
 pub mod native_connectors;
 pub mod native_document;

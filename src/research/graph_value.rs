@@ -33,15 +33,18 @@ use std::collections::hash_map::DefaultHasher;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::ops::Index;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use serde::de::{Deserialize, Deserializer};
 use serde::ser::{Serialize, SerializeMap, SerializeSeq, Serializer};
 use serde_json::{Map, Number, Value};
 
 /// The names of an object's fields in the order `serde_json` iterates them,
-/// shared by every object that has exactly these.
-pub type Names = Arc<[Box<str>]>;
+/// shared by every object that has exactly these. A list is never let go of: the
+/// table of the process holds every one it was asked for. So an object names it by
+/// reference, and threads that build objects of one class at the same time have no
+/// count of its users to agree on (#1829).
+pub type Names = &'static [Box<str>];
 
 /// A graph value: the content of a `serde_json::Value`, laid out to cost little.
 #[allow(
@@ -115,7 +118,7 @@ impl Obj {
 
     /// The names of the fields, in order.
     pub fn names(&self) -> &[Box<str>] {
-        &self.names
+        self.names
     }
 
     /// The values of the fields, in the order of [`Self::names`].
@@ -235,10 +238,11 @@ impl NameTable {
         if let Some(found) = bucket.iter().find(|names| {
             names.len() == keys.len() && names.iter().map(|name| &**name).eq(keys.iter().copied())
         }) {
-            return Arc::clone(found);
+            return found;
         }
-        let names: Names = keys.iter().map(|key| Box::<str>::from(*key)).collect();
-        bucket.push(Arc::clone(&names));
+        let names: Box<[Box<str>]> = keys.iter().map(|key| Box::<str>::from(*key)).collect();
+        let names: Names = Box::leak(names);
+        bucket.push(names);
         names
     }
 }
@@ -822,8 +826,8 @@ mod tests {
         else {
             panic!("objects");
         };
-        assert!(Arc::ptr_eq(&first.names, &second.names));
-        assert!(!Arc::ptr_eq(&first.names, &other.names));
+        assert!(std::ptr::eq(first.names, second.names));
+        assert!(!std::ptr::eq(first.names, other.names));
         assert_eq!(table.len(), 2);
     }
 
@@ -980,6 +984,6 @@ mod tests {
         let (Fv::Object(first), Fv::Object(second)) = (&first, &second) else {
             panic!("not objects");
         };
-        assert!(Arc::ptr_eq(&first.names, &second.names));
+        assert!(std::ptr::eq(first.names, second.names));
     }
 }
