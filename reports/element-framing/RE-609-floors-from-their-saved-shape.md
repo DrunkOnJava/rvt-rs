@@ -1,6 +1,6 @@
 # RE-609: a floor or ceiling is its saved shape where its sketch isn't it
 
-**Date:** 2026-12-24
+**Date:** 2026-12-25
 **Issues:** #1194, #1208, #1158
 **Files:** the BIM4LCA housing and office (Revit 2024, exported by Revit 24.0.5; CC BY-SA 4.0); Autodesk's `rst_advanced` 2019 and Snowdon Towers structural, and BIM-Speed's Vitoria `ALD26 Before` (exported by Revit 2024 and 2025 in Autodesk's cloud, local only)
 **Code:** `src/ifc/mesh_outlines.rs`, `src/ifc/saved_meshes.rs`, `add_slab_gross_area` in `src/ifc/export_content.rs`
@@ -42,15 +42,19 @@ The holes of the sketch are counted in both areas, as Revit's exporters do since
 
 Bodies, by `tools/re/bodies_by_class_vs_ifc.py`. "Right" is the same box, volume and area:
 
-BODIES
+| slabs of | exported by | slabs | right, before → now | close | wrong |
+|---|---|---:|---:|---:|---:|
+| Snowdon Towers structural 2024 (local only) | Revit 25.5.20 | 108 | 26 → 43 | 4 → 1 | 78 → 64 |
+
+The 64 are the round footings (§5). On `rst_advanced` 2019 and Vitoria no body changes, since their floors were drawn as their saved shapes already.
 
 Quantities on the floors that change:
 
 | floors of | exported by | quantity | before: right / wrong / missing | now |
 |---|---|---|---:|---:|
-| Snowdon Towers structural 2024 (local only) | Revit 25.5.20 | `GrossArea` | 10 / 17 / 0 | SNOWGROSS |
+| Snowdon Towers structural 2024 (local only) | Revit 25.5.20 | `GrossArea` | 10 / 17 / 0 | 24 / 0 / 3 |
 | | | `GrossVolume` | 4 / 15 / 7 | 17 / 0 / 9 |
-| | | `NetVolume` | 5 / 18 / 4 | 25 / 0 / 2 |
+| | | `NetVolume` | 5 / 18 / 4 | 24 / 0 / 3 |
 | `rst_advanced` 2019 (its export is local only) | Revit 24.3.60 | `GrossArea` | 0 / 5 / 0 | 3 / 0 / 2 |
 | | | `GrossVolume` | 0 / 4 / 0 | 2 / 0 / 2 |
 | | | `NetVolume` | 3 / 0 / 2 | 3 / 0 / 2 |
@@ -64,7 +68,7 @@ Four Autodesk samples were compared as saved by Revit 2019 or 2022 and by 2024. 
 
 ## 5. What's left
 
-- One floor of Snowdon's structural model (935216, local only) is a ramp that winds up. Its saved shape has gaps too wide to close it for sure, so it has no area and no volume.
+- One floor of Snowdon's structural model (935216, local only) is a ramp that winds up. Its saved shape has gaps too wide to close it for sure, so it has no area and no volume. It's drawn as that shape, whose box is Revit's and whose volume is 0.2 % more.
 - 64 of Snowdon's structural slabs are round footings. Revit writes them as circles, and so does rvt-rs. The scorer cuts the two into different chords.
 
 ## Reproduce
