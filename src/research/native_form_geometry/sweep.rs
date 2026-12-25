@@ -52,6 +52,9 @@ pub struct Sweep {
     /// Its stored `Visible` (`IS_VISIBLE_PARAM`), where it holds one: 0
     /// hides the form.
     pub visible: Option<i64>,
+    /// Where its profile's plane is attached to the path: the
+    /// `m_attachmentPoint` of its `ProfileRefPlane`, where it names one.
+    pub attachment: Option<V3>,
 }
 
 pub(super) fn positive_id(value: Option<&Fv>) -> Option<u64> {
@@ -424,7 +427,14 @@ impl FormDocument {
         let visible = stored_visible(graph);
         let (path_id, path_3d, path) = self.path_of(root)?;
         let (profile_id, profile_family, profile) = self.profile_of(data)?;
+        let attachment = positive_id(data.get("m_profileRefPlaneId"))
+            .and_then(|plane| {
+                self.record_of(plane, "ProfileRefPlane", "profile plane")
+                    .ok()
+            })
+            .and_then(|graph| triple(graph.objects[0].fields.get("m_attachmentPoint")));
         Ok(Sweep {
+            attachment,
             id,
             cutting,
             path_id,
@@ -776,7 +786,7 @@ impl Sweep {
         };
         let rel = sub3(anchor, origin);
         let q = [dot3(rel, frame.axes[0]), dot3(rel, frame.axes[1])];
-        let mut at = None;
+        let mut crossings: Vec<(V2, V2)> = Vec::new();
         for piece in &pieces {
             match &piece.curve {
                 Curve::Line { from, to } => {
@@ -787,8 +797,7 @@ impl Sweep {
                     let s = dot2(sub2(q, *from), t);
                     let length = dot2(sub2(*to, *from), t);
                     if s >= -PIECE_SLACK && s <= length + PIECE_SLACK {
-                        at = Some(([from[0] + s * t[0], from[1] + s * t[1]], t));
-                        break;
+                        crossings.push(([from[0] + s * t[0], from[1] + s * t[1]], t));
                     }
                 }
                 Curve::Arc { center, radius, .. } => {
@@ -806,19 +815,38 @@ impl Sweep {
                             } else {
                                 [-t[0], -t[1]]
                             };
-                            at = Some((p, t));
-                            break;
+                            crossings.push((p, t));
                         }
-                    }
-                    if at.is_some() {
-                        break;
                     }
                 }
                 Curve::Ellipse { .. } => {}
             }
         }
-        let (p0, t0) = at.ok_or("profile plane meets no path curve")?;
+        let (p0, t0) = *crossings
+            .first()
+            .ok_or("profile plane meets no path curve")?;
         let to3 = |v: V2| add3(scale3(frame.axes[0], v[0]), scale3(frame.axes[1], v[1]));
+        let places: Vec<f64> = crossings
+            .iter()
+            .map(|(p, _)| {
+                self.attachment
+                    .map_or(f64::NAN, |a| norm3(sub3(add3(origin, to3(*p)), a)))
+            })
+            .collect();
+        let apart = crossings
+            .iter()
+            .filter(|(p, _)| dist2(*p, p0) > 1e-6)
+            .count();
+        println!(
+            "crossing sweep {} void {} others {apart} attachment {} path {} full_circle {} first {:.6} nearest {:.6}",
+            self.id,
+            self.cutting,
+            self.attachment.is_some(),
+            self.path.len(),
+            matches!(self.path.as_slice(), [Curve3::Arc { start, end, .. }] if (end - start).abs() > TAU - 1e-6),
+            places.first().copied().unwrap_or(f64::NAN),
+            places.iter().copied().fold(f64::INFINITY, f64::min)
+        );
         let across_path = to3(perp(t0));
         let profile_frame = Frame {
             origin: add3(origin, to3(p0)),
