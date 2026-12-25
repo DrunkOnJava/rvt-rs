@@ -3,8 +3,8 @@
 **Date:** 2026-12-25
 **Issues:** #1191 (bodies from saved meshes), #2085 (trims that don't join)
 **Follows:** RE-410 (room solids close at 0.000523 ft), RE-497 and RE-498 (joins up to 0.003 mm), RE-579 (corners up to 0.03 mm)
-**Files:** Autodesk's sample projects from 2015 to 2027; the BIM4LCA housing and office; Revit's own exports of them
-**Probe:** `probes/examples/probe_2085_trim_breaks.rs` (`piece`, `break` and `outline` lines)
+**Files:** 37 of Autodesk's sample projects from 2015 to 2027; the BIM4LCA housing and office; Revit's own exports of them
+**Probe:** `probes/examples/probe_2085_trim_breaks.rs` (`widths` lines for §2, `piece` lines for §5)
 **Status:** STATUSLINE
 
 ## 1. The question
@@ -25,11 +25,18 @@ Revit has a tolerance for that, `Application.VertexTolerance`. Its API documenta
 
 RE-410 had found the same number from the other side: 0.000523 ft is where 3,748 of 3,759 room solids of Snowdon Towers close.
 
-The gaps in the outlines that files hold end there, too. Each counted once per outline and place:
+The gaps that files hold end there, too. These are all outlines of all saved faces whose edges leave a gap wider than the 0.003 mm that joined before, whether or not the face was drawn. Each save of one project has the same:
 
-GAPTABLE
+| project | saves | outlines with a gap | the widest | over the tolerance |
+|---|---|---:|---:|---:|
+| `rac_advanced` | 2019, 2023 to 2027 | 1,208 | 0.013 mm | 0 |
+| `rac_basic` | 2015, 2018, 2022 to 2024 | 35 | 0.157 mm | 0 |
+| `rme_basic`, `rme_advanced` | 2023 to 2027 | 2 | 0.059 mm | 0 |
+| `rst_basic`, `rst_advanced` | 2015 to 2027 | 0 | | |
+| BIM4LCA housing, concrete, as built | 2024 | 310 | 0.141 mm | 0 |
+| BIM4LCA office, concrete, as built | 2024 | 123 | 0.158 mm | 17 |
 
-GAPTEXT
+So 1,661 of 1,678 are within the tolerance, up to 99 % of it. The 17 others, all on the office, begin at 0.225 mm. Nothing lies between.
 
 ## 3. The rule
 
