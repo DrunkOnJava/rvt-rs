@@ -2016,9 +2016,9 @@ Revit's. Revit 2024 and later (`reports/element-framing/RE-540-stored-global-ids
 **RE-539 (2026-12-22)** gives each storey the grid lines that cross it, as an `IfcGrid`
 with Revit's sets of axes and Revit's GlobalId; rvt-rs wrote none. In every IFC4 export at
 hand that holds grids all of them match: Core Interior, six BIM4LCA models, and samples of
-Autodesk's (local exports). Curved grid lines are left out and counted, and Revit 2025's
-GlobalIds aren't known
-(`reports/element-framing/RE-539-grids.md`).
+Autodesk's (local exports). Since 2026-12-25 curved lines are written too, with the
+straight ones through their centre, and the grids of Revit 2025 files have Revit's
+GlobalIds (`reports/element-framing/RE-539-grids.md`).
 
 **RE-537 (2026-12-22)** writes each structural beam system and truss as an
 `IfcElementAssembly` holding its beams, from the list in its own record (#1444). On four
@@ -2651,6 +2651,23 @@ for byte main's, and the same-project gates pass (the three `rac_basic` saves
 among their 9 samples hold the category). No other model in Measure places a
 Furniture System
 (`reports/element-framing/RE-352-furniture-systems.md`).
+
+**RE-641 (2026-12-25)** writes a family of any category but a mass, with the class Revit gives it
+(#2547). 22 categories were left out, among them medical equipment, security and nurse call devices,
+signage and the parts of bridges. A project with one family of each of the 61 that take one was made
+and exported by Revit 2024, 2025, 2026 and 2027 (local only), and all four agree on every class and
+kind. A framing family that wasn't placed as a beam or a brace is an `IfcBuildingElementProxy`, as in
+Revit's exports. No project at hand but that one holds most of these
+(`reports/element-framing/RE-641-families-of-every-category.md`).
+
+**RE-640 (2026-12-25)** writes `NOTDEFINED` as the kind of light fixtures, ducts, pipes, their
+fittings, air terminals, appliances and the like where the project leaves it open, on files of Revit
+2024 to 2026, and `STANDARD` on the type of a basic wall, on files of Revit 2022 to 2026. System
+furniture and slab edges have their types (`reports/element-framing/RE-640-kinds-and-types-left-open.md`).
+
+**RE-629 (2026-12-25)** reads a saved mesh that holds one normal for each facet on every element, not
+only on trees and people. Two toilets of the BIM4LCA office were boxes, 346 mm off, and are within
+7 mm now (`reports/element-framing/RE-629-meshes-with-one-normal-a-facet.md`).
 
 **RE-591 (2026-12-24)** takes an element's class and predefined type from the shared parameters
 `IfcExportAs` and `IfcExportType` (or `IfcType`) on Revit 2015 to 2022, by their names, on the element

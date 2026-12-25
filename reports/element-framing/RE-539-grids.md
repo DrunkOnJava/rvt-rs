@@ -6,7 +6,7 @@
 **Reference exports:** IFC4 exports that Autodesk's cloud Revit made of those files, kept local: Revit 2024's of `rst_advanced` and Plumbing, Revit 2026's of `rst_advanced` and the other three
 **Probe:** `probes/examples/probe_native_records.rs --class Grid`
 **Scorer:** `tools/re/grids_vs_ifc.py`, in every Measure run from now on
-**Status:** positive. Every grid line is Revit's, on Revit's storeys, in every IFC4 export at hand
+**Status:** positive. Every grid line is Revit's, on Revit's storeys, in every IFC4 export at hand; since 2026-12-25 curved ones too, on Revit 2024 to 2027 (§6)
 
 ## 1. What was missing
 
@@ -64,8 +64,32 @@ No property value moves against Revit's in that run, the IFC4 schema check finds
 
 ## 5. What is left
 
-- **Curved grid lines.** `rst_advanced` has one, and Revit's export leaves it out, because no straight line runs through its centre. Where some do, revit-ifc makes a round grid of them. No export at hand shows one, so a curved line is left out and counted (`grid_line_not_straight`).
-- **Revit 2025.** No export by it at hand holds a grid, so which way it runs a line isn't known. A 2025 file's grids are written as 2024's, with GlobalIds of rvt-rs's own.
+- **Curved grid lines.** Done on 2026-12-25 (§6). `rst_advanced` has one, and Revit's export leaves it out, because no straight line runs through its centre.
+- **Revit 2025.** Done on 2026-12-25 (§6).
 - **Revit 2015 to 2023.** No export by one of them at hand holds a grid. A file of theirs is written as Revit 2024 would.
 - **A file without storeys** has no grid, as in Revit's exports (`rst_basic`).
-- **A line that runs against its set** is written as it is drawn, with `SameSense` false. Revit 2026 turns such a line round and still writes false. The line is the same.
+- **A line that runs against its set** is written as it is drawn, with `SameSense` false. Revit 2026 turns such a line round and still writes false, and since 2026-12-25 so does rvt-rs for its files.
+
+## 6. 2026-12-25: arcs, Revit 2025, and two Levels at one elevation
+
+#2547 has a project with two Levels at one elevation, whose grid lines rvt-rs gave to the wrong one. No export at hand had such a pair, or a curved grid line that Revit writes. So Revit was asked: an add-in of ours, run in Autodesk's cloud, made a project with both and exported it with Revit's own exporter, once each with Revit 24.3.60.12, 25.5.20.11, 26.5.0.14 and 27.2.0.39. The later three exported an earlier version of the project that Revit 2024 had made, too. The add-in also wrote down each line as Revit's API gives it. (All local.)
+
+- **Two Levels at one elevation.** On all four the grids are on the Level with the higher ElementId, the one made later. The exporter puts a Level before those it already has at that elevation (revit-ifc, `LevelInfoCache`). rvt-rs took the first, and takes the last now.
+- **An arc** stands in an upright `CylSurf`: a centre, a radius, two level axes from which its angle is counted, and the corners of its extent, an angle and a height each. In the API's words it runs the way that angle grows, drawn either way round, whichever of the four releases opens the file.
+- **Arcs of one centre are a grid with the straight lines through that centre**, the arcs its U axes and the lines its V axes. Such a line is in no other grid of the storey. An arc without one is in no grid, and is counted (`grid_arc_without_line_through_centre`).
+- **Height doesn't count.** The arc of one centre was drawn at 12 ft, with a line at 12 ft and another at 0 through it. Both are in its grid: the API has every grid line at height 0.
+- **The GlobalId** hashes the centre in the place of the directions.
+- **Revit 2025 runs a straight line as Revit 2024 does.** So a 2025 file's grids have Revit's GlobalIds now.
+- **`SameSense`.** From Revit 2026 on, a line that runs against its set is written turned round. From Revit 2027 on, an arc drawn clockwise is, too. Both have `SameSense` false.
+- **A line of several segments** (`GridChain`) is a `Grid` for each, all with its name, and each goes where a line of its own would.
+
+rvt-rs's export of each project held to that release's own:
+
+| made and exported by | grids | the same storey, sets and order of axes | Revit's GlobalId | axes | the same points in the same order, and `SameSense` |
+|---|---:|---:|---:|---:|---:|
+| Revit 2024 | 12 | 12 | 12 | 48 | 48 |
+| Revit 2025 | 12 | 12 | 12 | 48 | 48 |
+| Revit 2026 | 12 | 12 | 12 | 48 | 48 |
+| Revit 2027 | 12 | 12 | 12 | 48 | 48 |
+
+15 of each 48 axes are arcs. `tools/re/grids_vs_ifc.py` compares arcs now, by their ends and middle.
