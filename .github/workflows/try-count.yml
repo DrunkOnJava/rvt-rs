@@ -1,0 +1,64 @@
+name: Try instruction counts
+
+# Throwaway: counts an export's instructions and allocations by function, which come out the same on every run. Never merged.
+on:
+  push:
+    branches: ["try/count-**"]
+
+permissions:
+  contents: read
+
+jobs:
+  count:
+    name: Count
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust stable
+        uses: $/.github/actions/setup-rust
+      - name: Install valgrind
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install --yes --no-install-recommends valgrind
+      - name: Fetch the models
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p models
+          curl -fsSL --retry 5 -o models/rst_advanced-2024.rvt https://revit.downloads.autodesk.com/download/2024RVT_RTM/Docs/InProd/rstadvancedsampleproject.rvt
+          bash tools/fetch-autodesk-samples.sh models 2027 2027 rstbasicsampleproject.rvt
+          rm -f models/*.ifc
+          ls -la models
+      - name: Build with its symbols
+        run: cargo build --profile ci --locked --bin rvt-ifc
+      - name: Count
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          x=target/ci/rvt-ifc
+          basic=$(find models -name "*rstbasic*" -name "*.rvt" -print -quit); [ -n "$basic" ]
+          count() {
+            valgrind --tool=callgrind --callgrind-out-file="out/$1.callgrind" "$x" "$2" -o "/tmp/$1.ifc" --no-saved-meshes ${3:-} > "out/$1-callgrind-log.txt" 2>&1
+            callgrind_annotate --inclusive=yes --threshold=100 "out/$1.callgrind" > "out/$1-inclusive.txt"
+            callgrind_annotate --inclusive=no --threshold=99 "out/$1.callgrind" > "out/$1-own.txt"
+          }
+          blocks() {
+            valgrind --tool=dhat --dhat-out-file="out/$1.dhat" "$x" "$2" -o "/tmp/$1-dhat.ifc" --no-saved-meshes ${3:-} > "out/$1-dhat-log.txt" 2>&1
+          }
+          count rstbasic-with-bars "$basic" & a=$!
+          count rstbasic-without-bars "$basic" --no-reinforcement & b=$!
+          count rstadvanced "models/rst_advanced-2024.rvt" & c=$!
+          wait $a; wait $b; wait $c
+          blocks rstbasic-with-bars "$basic" & a=$!
+          blocks rstbasic-without-bars "$basic" --no-reinforcement & b=$!
+          wait $a; wait $b
+          grep -h "Total:\|I   refs" out/*-log.txt || true
+          gzip out/*.dhat
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: instruction-counts
+          path: out
