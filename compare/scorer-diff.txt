@@ -1,0 +1,1493 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/qtos_vs_ifc.txt measure-head/core-interior/qtos_vs_ifc.txt
+--- measure-base/core-interior/qtos_vs_ifc.txt	2026-12-25 07:26:32.260520706 +0000
++++ measure-head/core-interior/qtos_vs_ifc.txt	2026-12-25 07:26:30.475526573 +0000
+@@ -2 +2 @@
+-Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 4393, which rvt-ifc --no-base-quantities leaves out
++Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 4396, which rvt-ifc --no-base-quantities leaves out
+@@ -19 +19 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 343
++  Qto_WallBaseQuantities.GrossFootprintArea: 345
+@@ -23 +23 @@
+-  Qto_WallBaseQuantities.Length: 344
++  Qto_WallBaseQuantities.Length: 345
+@@ -31 +31 @@
+-walls rvt-rs gives a Length and Revit's export does not, against the length of Revit's Axis (within 1e-4 ft): equal 344; differ 0; no Axis 0
++walls rvt-rs gives a Length and Revit's export does not, against the length of Revit's Axis (within 1e-4 ft): equal 345; differ 0; no Axis 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/witness-magnetar-2024-core-interior-slim.json measure-head/core-interior/witness-magnetar-2024-core-interior-slim.json
+--- measure-base/core-interior/witness-magnetar-2024-core-interior-slim.json	2026-12-25 07:26:32.322520502 +0000
++++ measure-head/core-interior/witness-magnetar-2024-core-interior-slim.json	2026-12-25 07:26:30.512526452 +0000
+@@ -55,2 +55,2 @@
+-      "IFCQUANTITYAREA": 1457,
+-      "IFCQUANTITYLENGTH": 1752,
++      "IFCQUANTITYAREA": 1459,
++      "IFCQUANTITYLENGTH": 1753,
+@@ -719 +719 @@
+-  "observation_hash_sha256": "d9710a4476ae41e37dd0bc822736615d22942bcc8662a254c7bbf8e71f86e093",
++  "observation_hash_sha256": "d0597928f146ee565006bddae67c575186719a945747e9c14376f5409db3a317",
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/witness-magnetar-2024-core-interior.json measure-head/core-interior/witness-magnetar-2024-core-interior.json
+--- measure-base/core-interior/witness-magnetar-2024-core-interior.json	2026-12-25 07:26:32.322520502 +0000
++++ measure-head/core-interior/witness-magnetar-2024-core-interior.json	2026-12-25 07:26:30.512526452 +0000
+@@ -55,2 +55,2 @@
+-      "IFCQUANTITYAREA": 1457,
+-      "IFCQUANTITYLENGTH": 1752,
++      "IFCQUANTITYAREA": 1459,
++      "IFCQUANTITYLENGTH": 1753,
+@@ -719 +719 @@
+-  "observation_hash_sha256": "d9710a4476ae41e37dd0bc822736615d22942bcc8662a254c7bbf8e71f86e093",
++  "observation_hash_sha256": "d0597928f146ee565006bddae67c575186719a945747e9c14376f5409db3a317",
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/bodies_by_class_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:32.116929595 +0000
++++ measure-head/nordic-housing-concrete-as-built/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:30.308527122 +0000
+@@ -6 +6 @@
+-IfcCovering                       88      72   81.8%       1       0      11       4       0       0    0.85%
++IfcCovering                       88      76   86.4%       1       0      11       0       0       0    0.01%
+@@ -27 +27 @@
+-total                           1430    1280   89.5%      25       0      44      81       0       4    3.26%
++total                           1430    1284   89.8%      25       0      44      77       0       4    3.24%
+@@ -41,4 +40,0 @@
+-wrong IfcCovering 1703807 box 0.000 volume 20.286 15.094 area 537.775 405.314
+-wrong IfcCovering 1566654 box 0.000 volume 10.973 9.589 area 291.872 257.966
+-wrong IfcCovering 1550900 box 0.000 volume 10.973 9.589 area 291.872 257.966
+-wrong IfcCovering 1496179 box 0.000 volume 10.973 9.589 area 291.872 257.966
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/mcp_answers_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.288520614 +0000
++++ measure-head/nordic-housing-concrete-as-built/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.473526580 +0000
+@@ -44,2 +44,2 @@
+-mcp answers: IFC openings the writer cuts for doors and windows, in no row: 169
+-mcp answers: IFC elements and spaces: 1752
++mcp answers: IFC openings the writer cuts for doors and windows, in no row: 170
++mcp answers: IFC elements and spaces: 1753
+@@ -111,3 +111,5 @@
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 196
+-mcp answers: values: quantity values equal to Revit: 166
+-mcp answers: values: quantity values in the answers: 166
++mcp answers: values: property or quantity values Revit writes that the answers lack: 192
++mcp answers: values: quantity values Revit export does not write: 4
++mcp answers: values: quantity values different from Revit: 7
++mcp answers: values: quantity values equal to Revit: 163
++mcp answers: values: quantity values in the answers: 174
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/opening_boxes_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/opening_boxes_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/opening_boxes_vs_ifc.txt	2026-12-25 07:26:32.273520663 +0000
++++ measure-head/nordic-housing-concrete-as-built/opening_boxes_vs_ifc.txt	2026-12-25 07:26:30.474526577 +0000
+@@ -4,2 +4,2 @@
+-unfilled openings in Revit's export: 54; in rvt-rs's: 39; both: 38
+-  IfcCovering within 0.001 ft: 3
++unfilled openings in Revit's export: 54; in rvt-rs's: 40; both: 39
++  IfcCovering within 0.001 ft: 4
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/opening_hosts_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/opening_hosts_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/opening_hosts_vs_ifc.txt	2026-12-25 07:26:32.273520663 +0000
++++ measure-head/nordic-housing-concrete-as-built/opening_hosts_vs_ifc.txt	2026-12-25 07:26:30.474526577 +0000
+@@ -3,2 +3,2 @@
+-openings with no filler: 39
+-openings with no filler voiding Revit's wall: 38
++openings with no filler: 40
++openings with no filler voiding Revit's wall: 39
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt	2026-12-25 07:26:32.273520663 +0000
++++ measure-head/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt	2026-12-25 07:26:30.474526577 +0000
+@@ -43 +43 @@
+-IfcOpeningElement: 162 in both; same 162, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 162}
++IfcOpeningElement: 163 in both; same 163, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 163}
+@@ -53 +53 @@
+-  not paired by Tag: in Revit's only {'IfcOpeningElement': 6}, in rvt-rs's only {'IfcGeographicElement': 4, 'IfcOpeningElement': 1}
++  not paired by Tag: in Revit's only {'IfcOpeningElement': 5}, in rvt-rs's only {'IfcGeographicElement': 4, 'IfcOpeningElement': 1}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/psets_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/psets_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/psets_vs_ifc.txt	2026-12-25 07:26:32.273520663 +0000
++++ measure-head/nordic-housing-concrete-as-built/psets_vs_ifc.txt	2026-12-25 07:26:30.474526577 +0000
+@@ -1 +1 @@
+-Revit values on objects rvt-rs writes: 7321; equal: 6593; different: 1; missing: 727; rvt-rs values Revit does not write: 9
++Revit values on objects rvt-rs writes: 7323; equal: 6595; different: 1; missing: 727; rvt-rs values Revit does not write: 9
+@@ -40 +40 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 1468, equal 1463, different 0, missing 5
++  Pset_EnvironmentalImpactIndicators.Reference: 1469, equal 1464, different 0, missing 5
+@@ -48 +48 @@
+-  Pset_OpeningElementCommon.Reference: 38, equal 38, different 0, missing 0
++  Pset_OpeningElementCommon.Reference: 39, equal 39, different 0, missing 0
+@@ -126 +126 @@
+-Revit values on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut), not scored: 51
++Revit values on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut), not scored: 49
+@@ -128 +128 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 17
++  Pset_EnvironmentalImpactIndicators.Reference: 16
+@@ -130 +130 @@
+-  Pset_OpeningElementCommon.Reference: 17
++  Pset_OpeningElementCommon.Reference: 16
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/qtos_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/qtos_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/qtos_vs_ifc.txt	2026-12-25 07:26:32.273520663 +0000
++++ measure-head/nordic-housing-concrete-as-built/qtos_vs_ifc.txt	2026-12-25 07:26:30.474526577 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 5396; equal: 4491; different: 0; missing: 905; rvt-rs quantities Revit does not write: 1
++Revit quantities on objects rvt-rs writes: 5403; equal: 4530; different: 0; missing: 873; rvt-rs quantities Revit does not write: 0
+@@ -6 +6,3 @@
+-Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut, #1165), not scored: 48
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_CoveringBaseQuantities.GrossArea 3
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_SlabBaseQuantities.GrossArea 5
++Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut, #1165), not scored: 45
+@@ -8,2 +10,2 @@
+-  Qto_OpeningElementBaseQuantities.Depth: 12
+-  Qto_OpeningElementBaseQuantities.Height: 15
++  Qto_OpeningElementBaseQuantities.Depth: 11
++  Qto_OpeningElementBaseQuantities.Height: 14
+@@ -11,4 +13,4 @@
+-  Qto_OpeningElementBaseQuantities.Width: 15
+-walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 161
+-walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 0
+-footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 0; the Axis times the Width there: 0; less, as of a mitred wall: 0; more, or neither there, scored: 0
++  Qto_OpeningElementBaseQuantities.Width: 14
++walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 73
++walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 76
++footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 91; the Axis times the Width there: 86; less, as of a mitred wall: 5; more, or neither there, scored: 0
+@@ -34 +36 @@
+-  Qto_CoveringBaseQuantities.GrossArea: 51, equal 49, different 0, missing 2
++  Qto_CoveringBaseQuantities.GrossArea: 48, equal 46, different 0, missing 2
+@@ -49,2 +51,2 @@
+-  Qto_OpeningElementBaseQuantities.Depth: 79, equal 79, different 0, missing 0
+-  Qto_OpeningElementBaseQuantities.Height: 38, equal 21, different 0, missing 17
++  Qto_OpeningElementBaseQuantities.Depth: 80, equal 80, different 0, missing 0
++  Qto_OpeningElementBaseQuantities.Height: 39, equal 25, different 0, missing 14
+@@ -52 +54 @@
+-  Qto_OpeningElementBaseQuantities.Width: 38, equal 18, different 0, missing 20
++  Qto_OpeningElementBaseQuantities.Width: 39, equal 22, different 0, missing 17
+@@ -58 +60 @@
+-  Qto_SlabBaseQuantities.GrossArea: 42, equal 33, different 0, missing 9
++  Qto_SlabBaseQuantities.GrossArea: 37, equal 28, different 0, missing 9
+@@ -70 +72 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 204, equal 171, different 0, missing 33
++  Qto_WallBaseQuantities.GrossFootprintArea: 204, equal 185, different 0, missing 19
+@@ -74 +76 @@
+-  Qto_WallBaseQuantities.Length: 208, equal 180, different 0, missing 28
++  Qto_WallBaseQuantities.Length: 220, equal 204, different 0, missing 16
+@@ -102,2 +103,0 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 33; on IfcWall x33
+-  Qto_WallBaseQuantities.Length: 28; on IfcWall x28
+@@ -106 +105,0 @@
+-  Qto_OpeningElementBaseQuantities.Width: 20; on IfcOpeningElement x20
+@@ -107,0 +107 @@
++  Qto_WallBaseQuantities.GrossFootprintArea: 19; on IfcWall x19
+@@ -110 +110,3 @@
+-  Qto_OpeningElementBaseQuantities.Height: 17; on IfcOpeningElement x17
++  Qto_OpeningElementBaseQuantities.Width: 17; on IfcOpeningElement x17
++  Qto_WallBaseQuantities.Length: 16; on IfcWall x16
++  Qto_OpeningElementBaseQuantities.Height: 14; on IfcOpeningElement x14
+@@ -134,2 +135,0 @@
+-  Qto_WallBaseQuantities.Height: 1
+-    tag:1391852 IfcWall: Revit's Qto_WallBaseQuantities: Length, NetVolume, Width
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/schema.txt measure-head/nordic-housing-concrete-as-built/schema.txt
+--- measure-base/nordic-housing-concrete-as-built/schema.txt	2026-12-25 07:26:32.273520663 +0000
++++ measure-head/nordic-housing-concrete-as-built/schema.txt	2026-12-25 07:26:30.474526577 +0000
+@@ -4 +4 @@
+-  placement composition: 1267 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1268 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 3648 on 1671 objects and types
++sets 3650 on 1672 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/unfilled_openings_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/unfilled_openings_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/unfilled_openings_vs_ifc.txt	2026-12-25 07:26:32.331520473 +0000
++++ measure-head/nordic-housing-concrete-as-built/unfilled_openings_vs_ifc.txt	2026-12-25 07:26:30.474526577 +0000
+@@ -1 +1 @@
+-unfilled openings in Revit's export: 55; in rvt-rs's: 39; both: 38
++unfilled openings in Revit's export: 55; in rvt-rs's: 40; both: 39
+@@ -34,9 +34,12 @@
+-  written: 3
+-  box compared: 3
+-  box within 0.01 ft: 3
+-  volume compared: 3
+-  volume within 0.01 %: 3
+-  Name equal: 3
+-  PredefinedType equal: 3
+-  Pset_OpeningElementCommon.Reference equal: 3
+-  Pset_EnvironmentalImpactIndicators.Reference equal: 3
++  written: 4
++  box compared: 4
++  box within 0.01 ft: 4
++  volume compared: 4
++  volume within 0.01 %: 4
++  Name equal: 4
++  PredefinedType equal: 4
++  Pset_OpeningElementCommon.Reference equal: 4
++  Pset_EnvironmentalImpactIndicators.Reference equal: 4
++  GlobalId equal: 1
++  Depth in Revit's: 1
++  Depth equal: 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/bodies_by_class_vs_ifc.txt measure-head/nordic-housing-concrete-permit/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:32.132701534 +0000
++++ measure-head/nordic-housing-concrete-permit/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:30.308527122 +0000
+@@ -8 +8 @@
+-IfcCovering                       71      55   77.5%       0       0      12       4       0       0    0.93%
++IfcCovering                       71      59   83.1%       0       0      12       0       0       0    0.02%
+@@ -27 +27 @@
+-total                           1386    1250   90.2%      14       0      44      78       0       4    3.29%
++total                           1386    1254   90.5%      14       0      44      74       0       4    3.27%
+@@ -41,4 +40,0 @@
+-wrong IfcCovering 1703807 box 0.000 volume 21.208 16.016 area 561.964 429.503
+-wrong IfcCovering 1566654 box 0.000 volume 10.973 9.589 area 291.872 257.966
+-wrong IfcCovering 1550900 box 0.000 volume 10.973 9.589 area 291.872 257.966
+-wrong IfcCovering 1496179 box 0.000 volume 10.973 9.589 area 291.872 257.966
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/mcp_answers_vs_ifc.txt measure-head/nordic-housing-concrete-permit/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.302520568 +0000
++++ measure-head/nordic-housing-concrete-permit/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.475526573 +0000
+@@ -44,2 +44,2 @@
+-mcp answers: IFC openings the writer cuts for doors and windows, in no row: 170
+-mcp answers: IFC elements and spaces: 1705
++mcp answers: IFC openings the writer cuts for doors and windows, in no row: 171
++mcp answers: IFC elements and spaces: 1706
+@@ -111,3 +111,5 @@
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 195
+-mcp answers: values: quantity values equal to Revit: 166
+-mcp answers: values: quantity values in the answers: 166
++mcp answers: values: property or quantity values Revit writes that the answers lack: 191
++mcp answers: values: quantity values Revit export does not write: 4
++mcp answers: values: quantity values different from Revit: 7
++mcp answers: values: quantity values equal to Revit: 163
++mcp answers: values: quantity values in the answers: 174
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/opening_boxes_vs_ifc.txt measure-head/nordic-housing-concrete-permit/opening_boxes_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/opening_boxes_vs_ifc.txt	2026-12-25 07:26:32.302520568 +0000
++++ measure-head/nordic-housing-concrete-permit/opening_boxes_vs_ifc.txt	2026-12-25 07:26:30.517526435 +0000
+@@ -4,2 +4,2 @@
+-unfilled openings in Revit's export: 53; in rvt-rs's: 39; both: 38
+-  IfcCovering within 0.001 ft: 3
++unfilled openings in Revit's export: 53; in rvt-rs's: 40; both: 39
++  IfcCovering within 0.001 ft: 4
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/opening_hosts_vs_ifc.txt measure-head/nordic-housing-concrete-permit/opening_hosts_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/opening_hosts_vs_ifc.txt	2026-12-25 07:26:32.302520568 +0000
++++ measure-head/nordic-housing-concrete-permit/opening_hosts_vs_ifc.txt	2026-12-25 07:26:30.517526435 +0000
+@@ -3,2 +3,2 @@
+-openings with no filler: 39
+-openings with no filler voiding Revit's wall: 38
++openings with no filler: 40
++openings with no filler voiding Revit's wall: 39
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt measure-head/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt	2026-12-25 07:26:32.302520568 +0000
++++ measure-head/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt	2026-12-25 07:26:30.517526435 +0000
+@@ -43 +43 @@
+-IfcOpeningElement: 163 in both; same 163, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 163}
++IfcOpeningElement: 164 in both; same 164, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 164}
+@@ -53 +53 @@
+-  not paired by Tag: in Revit's only {'IfcOpeningElement': 5}, in rvt-rs's only {'IfcGeographicElement': 4, 'IfcOpeningElement': 1}
++  not paired by Tag: in Revit's only {'IfcOpeningElement': 4}, in rvt-rs's only {'IfcGeographicElement': 4, 'IfcOpeningElement': 1}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/psets_vs_ifc.txt measure-head/nordic-housing-concrete-permit/psets_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/psets_vs_ifc.txt	2026-12-25 07:26:32.302520568 +0000
++++ measure-head/nordic-housing-concrete-permit/psets_vs_ifc.txt	2026-12-25 07:26:30.517526435 +0000
+@@ -1 +1 @@
+-Revit values on objects rvt-rs writes: 7103; equal: 6383; different: 1; missing: 719; rvt-rs values Revit does not write: 10
++Revit values on objects rvt-rs writes: 7105; equal: 6385; different: 1; missing: 719; rvt-rs values Revit does not write: 10
+@@ -39 +39 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 1424, equal 1419, different 0, missing 5
++  Pset_EnvironmentalImpactIndicators.Reference: 1425, equal 1420, different 0, missing 5
+@@ -47 +47 @@
+-  Pset_OpeningElementCommon.Reference: 38, equal 38, different 0, missing 0
++  Pset_OpeningElementCommon.Reference: 39, equal 39, different 0, missing 0
+@@ -125 +125 @@
+-Revit values on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut), not scored: 49
++Revit values on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut), not scored: 47
+@@ -127 +127 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 16
++  Pset_EnvironmentalImpactIndicators.Reference: 15
+@@ -129 +129 @@
+-  Pset_OpeningElementCommon.Reference: 16
++  Pset_OpeningElementCommon.Reference: 15
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/qtos_vs_ifc.txt measure-head/nordic-housing-concrete-permit/qtos_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/qtos_vs_ifc.txt	2026-12-25 07:26:32.302520568 +0000
++++ measure-head/nordic-housing-concrete-permit/qtos_vs_ifc.txt	2026-12-25 07:26:30.517526435 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 5214; equal: 4426; different: 0; missing: 788; rvt-rs quantities Revit does not write: 0
++Revit quantities on objects rvt-rs writes: 5218; equal: 4450; different: 0; missing: 768; rvt-rs quantities Revit does not write: 0
+@@ -6 +6,3 @@
+-Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut, #1165), not scored: 46
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_CoveringBaseQuantities.GrossArea 3
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_SlabBaseQuantities.GrossArea 5
++Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut, #1165), not scored: 43
+@@ -8,2 +10,2 @@
+-  Qto_OpeningElementBaseQuantities.Depth: 11
+-  Qto_OpeningElementBaseQuantities.Height: 15
++  Qto_OpeningElementBaseQuantities.Depth: 10
++  Qto_OpeningElementBaseQuantities.Height: 14
+@@ -11,4 +13,4 @@
+-  Qto_OpeningElementBaseQuantities.Width: 15
+-walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 140
+-walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 0
+-footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 0; the Axis times the Width there: 0; less, as of a mitred wall: 0; more, or neither there, scored: 0
++  Qto_OpeningElementBaseQuantities.Width: 14
++walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 56
++walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 75
++footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 78; the Axis times the Width there: 78; less, as of a mitred wall: 0; more, or neither there, scored: 0
+@@ -34 +36 @@
+-  Qto_CoveringBaseQuantities.GrossArea: 46, equal 43, different 0, missing 3
++  Qto_CoveringBaseQuantities.GrossArea: 43, equal 40, different 0, missing 3
+@@ -49,2 +51,2 @@
+-  Qto_OpeningElementBaseQuantities.Depth: 79, equal 79, different 0, missing 0
+-  Qto_OpeningElementBaseQuantities.Height: 38, equal 21, different 0, missing 17
++  Qto_OpeningElementBaseQuantities.Depth: 80, equal 80, different 0, missing 0
++  Qto_OpeningElementBaseQuantities.Height: 39, equal 25, different 0, missing 14
+@@ -52 +54 @@
+-  Qto_OpeningElementBaseQuantities.Width: 38, equal 18, different 0, missing 20
++  Qto_OpeningElementBaseQuantities.Width: 39, equal 22, different 0, missing 17
+@@ -58 +60 @@
+-  Qto_SlabBaseQuantities.GrossArea: 38, equal 32, different 0, missing 6
++  Qto_SlabBaseQuantities.GrossArea: 33, equal 27, different 0, missing 6
+@@ -70 +72 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 202, equal 177, different 0, missing 25
++  Qto_WallBaseQuantities.GrossFootprintArea: 202, equal 188, different 0, missing 14
+@@ -74 +76 @@
+-  Qto_WallBaseQuantities.Length: 205, equal 186, different 0, missing 19
++  Qto_WallBaseQuantities.Length: 214, equal 198, different 0, missing 16
+@@ -103 +104,0 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 25; on IfcWall x25
+@@ -105,3 +106,2 @@
+-  Qto_OpeningElementBaseQuantities.Width: 20; on IfcOpeningElement x20
+-  Qto_WallBaseQuantities.Length: 19; on IfcWall x19
+-  Qto_OpeningElementBaseQuantities.Height: 17; on IfcOpeningElement x17
++  Qto_OpeningElementBaseQuantities.Width: 17; on IfcOpeningElement x17
++  Qto_WallBaseQuantities.Length: 16; on IfcWall x16
+@@ -110,0 +111 @@
++  Qto_OpeningElementBaseQuantities.Height: 14; on IfcOpeningElement x14
+@@ -111,0 +113 @@
++  Qto_WallBaseQuantities.GrossFootprintArea: 14; on IfcWall x14
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/schema.txt measure-head/nordic-housing-concrete-permit/schema.txt
+--- measure-base/nordic-housing-concrete-permit/schema.txt	2026-12-25 07:26:32.302520568 +0000
++++ measure-head/nordic-housing-concrete-permit/schema.txt	2026-12-25 07:26:30.517526435 +0000
+@@ -4 +4 @@
+-  placement composition: 1176 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1177 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 3525 on 1626 objects and types
++sets 3527 on 1627 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/unfilled_openings_vs_ifc.txt measure-head/nordic-housing-concrete-permit/unfilled_openings_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/unfilled_openings_vs_ifc.txt	2026-12-25 07:26:32.342520436 +0000
++++ measure-head/nordic-housing-concrete-permit/unfilled_openings_vs_ifc.txt	2026-12-25 07:26:30.518526432 +0000
+@@ -1 +1 @@
+-unfilled openings in Revit's export: 54; in rvt-rs's: 39; both: 38
++unfilled openings in Revit's export: 54; in rvt-rs's: 40; both: 39
+@@ -34,9 +34,12 @@
+-  written: 3
+-  box compared: 3
+-  box within 0.01 ft: 3
+-  volume compared: 3
+-  volume within 0.01 %: 3
+-  Name equal: 3
+-  PredefinedType equal: 3
+-  Pset_OpeningElementCommon.Reference equal: 3
+-  Pset_EnvironmentalImpactIndicators.Reference equal: 3
++  written: 4
++  box compared: 4
++  box within 0.01 ft: 4
++  volume compared: 4
++  volume within 0.01 %: 4
++  Name equal: 4
++  PredefinedType equal: 4
++  Pset_OpeningElementCommon.Reference equal: 4
++  Pset_EnvironmentalImpactIndicators.Reference equal: 4
++  GlobalId equal: 1
++  Depth in Revit's: 1
++  Depth equal: 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/bodies_by_class_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:32.336520456 +0000
++++ measure-head/nordic-housing-terrain-concrete/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:30.532526386 +0000
+@@ -11 +11 @@
+-IfcSlab                            2       1   50.0%       0       0       0       1       0       0   16.49%
++IfcSlab                            2       1   50.0%       0       0       0       1       0       0   49.47%
+@@ -16 +16 @@
+-total                            549     470   85.6%       0       0      45      22      12       0   93.04%
++total                            549     470   85.6%       0       0      45      22      12       0   93.42%
+@@ -68 +68 @@
+-wrong IfcSlab 1354434 box 0.000 volume 3764.543 4517.452 area 4906.190 9729.036
++wrong IfcSlab 1354434 box 0.000 volume 2258.726 4517.452 area 4780.559 9729.036
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/mcp_answers_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.337520453 +0000
++++ measure-head/nordic-housing-terrain-concrete/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.573526251 +0000
+@@ -92 +91,0 @@
+-mcp answers: values: quantity values Revit export does not write: 1
+@@ -94 +93 @@
+-mcp answers: values: quantity values in the answers: 128
++mcp answers: values: quantity values in the answers: 127
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/mesh_bodies_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/mesh_bodies_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/mesh_bodies_vs_ifc.txt	2026-12-25 07:26:32.337520453 +0000
++++ measure-head/nordic-housing-terrain-concrete/mesh_bodies_vs_ifc.txt	2026-12-25 07:26:30.573526251 +0000
+@@ -2 +2 @@
+-saved_graphics_mesh bodies scored: 386; in Revit's export 386
++saved_graphics_mesh bodies scored: 387; in Revit's export 387
+@@ -24,0 +25,3 @@
++IfcSlab                           2       1        1        2        2           2  0.7500
++        1       0        0        1        1           1  Floor:AP-1.pysäköintialue
++        1       1        1        1        1           1  Floor:AP-3.jätepiste
+@@ -31,2 +33,0 @@
+-IfcSlab                           1       1        1        1        1           1  1.0000
+-        1       1        1        1        1           1  Floor:AP-3.jätepiste
+@@ -73,0 +75,3 @@
++  volume 1354434 IfcSlab 'Floor:AP-1.pysäköintialue': volume ratio 0.5000, farthest vertex 1.071e-06 ft
++    rvt-rs shells 1, signed volumes (cubic ft): 2258.7261
++    Revit shells 1, signed volumes (cubic ft): 4517.4522
+@@ -83 +87,2 @@
+-shell readings: 11 volume outliers read shell by shell: 0 explained by inscribed end faces, 0 explained by faces Revit's export holds twice, 11 another reason, 0 unread
++shell readings: 12 volume outliers read shell by shell: 0 explained by inscribed end faces, 1 explained by faces Revit's export holds twice, 11 another reason, 0 unread
++  reading 1354434 IfcSlab 'Floor:AP-1.pysäköintialue': volume ratio 0.5000, doubled: doubled 1 (volume ratio 1.0000..1.0000, 40 triangles of Revit's repeat another)
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/plan_profiles_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/plan_profiles_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/plan_profiles_vs_ifc.txt	2026-12-25 07:26:32.371520341 +0000
++++ measure-head/nordic-housing-terrain-concrete/plan_profiles_vs_ifc.txt	2026-12-25 07:26:30.573526251 +0000
+@@ -4,2 +4 @@
+-  IfcSlab vertices off: 1
+-  IfcSlab vertices within 0.01 ft: 1
++  IfcSlab vertices within 0.01 ft: 2
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/qtos_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/qtos_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/qtos_vs_ifc.txt	2026-12-25 07:26:32.371520341 +0000
++++ measure-head/nordic-housing-terrain-concrete/qtos_vs_ifc.txt	2026-12-25 07:26:30.573526251 +0000
+@@ -55 +55 @@
+-  on a repeated key, Qto_SlabBaseQuantities.GrossArea: 1; against the object held: equal 0, different 1, missing 0
++  on a repeated key, Qto_SlabBaseQuantities.GrossArea: 1; against the object held: equal 0, different 0, missing 1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/saved_meshes_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/saved_meshes_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/saved_meshes_vs_ifc.txt	2026-12-25 07:26:32.372520338 +0000
++++ measure-head/nordic-housing-terrain-concrete/saved_meshes_vs_ifc.txt	2026-12-25 07:26:30.573526251 +0000
+@@ -7,0 +8 @@
++IfcSlab                          2         2       0       0      0       0
+@@ -10 +10,0 @@
+-IfcSlab                          1         1       0       0      0       0
+@@ -12 +12 @@
+-total                          500       491       0       0      9       0
++total                          501       492       0       0      9       0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/schema.txt measure-head/nordic-housing-terrain-concrete/schema.txt
+--- measure-base/nordic-housing-terrain-concrete/schema.txt	2026-12-25 07:26:32.372520338 +0000
++++ measure-head/nordic-housing-terrain-concrete/schema.txt	2026-12-25 07:26:30.573526251 +0000
+@@ -4 +4 @@
+-  placement composition: 37 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 36 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/wall_heights_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/wall_heights_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/wall_heights_vs_ifc.txt	2026-12-25 07:26:32.372520338 +0000
++++ measure-head/nordic-housing-terrain-concrete/wall_heights_vs_ifc.txt	2026-12-25 07:26:30.574526248 +0000
+@@ -1 +1 @@
+-cutter tag:1354434 IfcSlab SweptSolid 168.9633 170.6037 -107.4371 -53.6313 90.8499 133.5008
++cutter tag:1354434 IfcSlab Tessellation 168.9633 170.6037 -107.4371 -53.6313 90.8499 133.5008
+@@ -7 +7 @@
+-surfaces rvt-rs: 2 bodies, 24 triangles
++surfaces rvt-rs: 2 bodies, 43 triangles
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/bodies_by_class_vs_ifc.txt measure-head/nordic-housing-terrain-timber/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:32.380520312 +0000
++++ measure-head/nordic-housing-terrain-timber/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:30.580526228 +0000
+@@ -10 +10 @@
+-IfcSlab                            3       1   33.3%       0       0       0       2       0       0   16.53%
++IfcSlab                            3       1   33.3%       0       0       0       2       0       0   49.47%
+@@ -16 +16 @@
+-total                            550     469   85.3%       0       0      45      23      13       0   93.18%
++total                            550     469   85.3%       0       0      45      23      13       0   93.56%
+@@ -69 +69 @@
+-wrong IfcSlab 1354434 box 0.000 volume 3785.496 4542.595 area 4933.296 9938.084
++wrong IfcSlab 1354434 box 0.000 volume 2271.297 4542.595 area 4807.032 9938.084
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/mcp_answers_vs_ifc.txt measure-head/nordic-housing-terrain-timber/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.416520193 +0000
++++ measure-head/nordic-housing-terrain-timber/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.580526228 +0000
+@@ -94 +93,0 @@
+-mcp answers: values: quantity values Revit export does not write: 1
+@@ -96 +95 @@
+-mcp answers: values: quantity values in the answers: 128
++mcp answers: values: quantity values in the answers: 127
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/mesh_bodies_vs_ifc.txt measure-head/nordic-housing-terrain-timber/mesh_bodies_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/mesh_bodies_vs_ifc.txt	2026-12-25 07:26:32.417520190 +0000
++++ measure-head/nordic-housing-terrain-timber/mesh_bodies_vs_ifc.txt	2026-12-25 07:26:30.580526228 +0000
+@@ -2 +2 @@
+-saved_graphics_mesh bodies scored: 386; in Revit's export 386
++saved_graphics_mesh bodies scored: 387; in Revit's export 387
+@@ -20,0 +21,4 @@
++IfcSlab                           3       1        1        3        3           3  0.5000
++        1       0        0        1        1           1  Floor:AP-1.pysäköintialue
++        1       1        1        1        1           1  Floor:AP-3.jätepiste
++        1       0        0        1        1           1  Basic Roof:VK-1.pelti
+@@ -27,3 +30,0 @@
+-IfcSlab                           2       1        1        2        2           2  0.7500
+-        1       1        1        1        1           1  Floor:AP-3.jätepiste
+-        1       0        0        1        1           1  Basic Roof:VK-1.pelti
+@@ -77,0 +79,3 @@
++  volume 1354434 IfcSlab 'Floor:AP-1.pysäköintialue': volume ratio 0.5000, farthest vertex 2.078e-06 ft
++    rvt-rs shells 1, signed volumes (cubic ft): 2271.2974
++    Revit shells 1, signed volumes (cubic ft): 4542.5948
+@@ -87 +91,2 @@
+-shell readings: 12 volume outliers read shell by shell: 0 explained by inscribed end faces, 1 explained by faces Revit's export holds twice, 11 another reason, 0 unread
++shell readings: 13 volume outliers read shell by shell: 0 explained by inscribed end faces, 2 explained by faces Revit's export holds twice, 11 another reason, 0 unread
++  reading 1354434 IfcSlab 'Floor:AP-1.pysäköintialue': volume ratio 0.5000, doubled: doubled 1 (volume ratio 1.0000..1.0000, 64 triangles of Revit's repeat another)
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/plan_profiles_vs_ifc.txt measure-head/nordic-housing-terrain-timber/plan_profiles_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/plan_profiles_vs_ifc.txt	2026-12-25 07:26:32.417520190 +0000
++++ measure-head/nordic-housing-terrain-timber/plan_profiles_vs_ifc.txt	2026-12-25 07:26:30.613526120 +0000
+@@ -4,2 +4 @@
+-  IfcSlab vertices off: 1
+-  IfcSlab vertices within 0.01 ft: 1
++  IfcSlab vertices within 0.01 ft: 2
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/qtos_vs_ifc.txt measure-head/nordic-housing-terrain-timber/qtos_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/qtos_vs_ifc.txt	2026-12-25 07:26:32.417520190 +0000
++++ measure-head/nordic-housing-terrain-timber/qtos_vs_ifc.txt	2026-12-25 07:26:30.613526120 +0000
+@@ -4,3 +4,3 @@
+-walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 2
+-walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 0
+-footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 0; the Axis times the Width there: 0; less, as of a mitred wall: 0; more, or neither there, scored: 0
++walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 0
++walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 2
++footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 2; the Axis times the Width there: 2; less, as of a mitred wall: 0; more, or neither there, scored: 0
+@@ -56 +56 @@
+-  on a repeated key, Qto_SlabBaseQuantities.GrossArea: 2; against the object held: equal 0, different 1, missing 1
++  on a repeated key, Qto_SlabBaseQuantities.GrossArea: 2; against the object held: equal 0, different 0, missing 2
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/saved_meshes_vs_ifc.txt measure-head/nordic-housing-terrain-timber/saved_meshes_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/saved_meshes_vs_ifc.txt	2026-12-25 07:26:32.417520190 +0000
++++ measure-head/nordic-housing-terrain-timber/saved_meshes_vs_ifc.txt	2026-12-25 07:26:30.613526120 +0000
+@@ -7,0 +8 @@
++IfcSlab                          2         2       0       0      0       0
+@@ -10 +10,0 @@
+-IfcSlab                          1         1       0       0      0       0
+@@ -13 +13 @@
+-total                          500       491       0       0      9       0
++total                          501       492       0       0      9       0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/schema.txt measure-head/nordic-housing-terrain-timber/schema.txt
+--- measure-base/nordic-housing-terrain-timber/schema.txt	2026-12-25 07:26:32.417520190 +0000
++++ measure-head/nordic-housing-terrain-timber/schema.txt	2026-12-25 07:26:30.613526120 +0000
+@@ -4 +4 @@
+-  placement composition: 35 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 34 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/wall_heights_vs_ifc.txt measure-head/nordic-housing-terrain-timber/wall_heights_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/wall_heights_vs_ifc.txt	2026-12-25 07:26:32.417520190 +0000
++++ measure-head/nordic-housing-terrain-timber/wall_heights_vs_ifc.txt	2026-12-25 07:26:30.614526116 +0000
+@@ -1 +1 @@
+-cutter tag:1354434 IfcSlab SweptSolid 168.9633 170.6037 -107.4371 -53.6313 90.3742 133.5008
++cutter tag:1354434 IfcSlab Tessellation 168.9633 170.6037 -107.4371 -53.6313 90.3742 133.5008
+@@ -8 +8 @@
+-surfaces rvt-rs: 3 bodies, 52 triangles
++surfaces rvt-rs: 3 bodies, 76 triangles
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/bodies_by_class_vs_ifc.txt measure-head/nordic-housing-timber-as-built/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:32.147521078 +0000
++++ measure-head/nordic-housing-timber-as-built/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:30.328527056 +0000
+@@ -5 +5 @@
+-IfcCovering                      129     110   85.3%       1       0      11       7       0       0    1.97%
++IfcCovering                      129     117   90.7%       1       0      11       0       0       0    0.01%
+@@ -27 +27 @@
+-total                           1648    1475   89.5%      40       0      47      86       0       4    2.92%
++total                           1648    1482   89.9%      40       0      47      79       0       4    2.88%
+@@ -36,7 +35,0 @@
+-wrong IfcCovering 1703807 box 0.000 volume 20.715 15.524 area 549.119 416.658
+-wrong IfcCovering 2297361 box 0.000 volume 10.869 6.419 area 289.270 176.034
+-wrong IfcCovering 2297874 box 0.000 volume 11.007 6.558 area 292.772 179.537
+-wrong IfcCovering 2297951 box 0.000 volume 11.007 6.558 area 292.772 179.537
+-wrong IfcCovering 1566654 box 0.000 volume 11.007 9.623 area 292.772 258.866
+-wrong IfcCovering 1496179 box 0.000 volume 11.007 9.623 area 292.772 258.866
+-wrong IfcCovering 1550900 box 0.000 volume 11.007 9.623 area 292.772 258.866
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/mcp_answers_vs_ifc.txt measure-head/nordic-housing-timber-as-built/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.288520614 +0000
++++ measure-head/nordic-housing-timber-as-built/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.497526501 +0000
+@@ -44,2 +44,2 @@
+-mcp answers: IFC openings the writer cuts for doors and windows, in no row: 163
+-mcp answers: IFC elements and spaces: 1963
++mcp answers: IFC openings the writer cuts for doors and windows, in no row: 167
++mcp answers: IFC elements and spaces: 1967
+@@ -111,3 +111,5 @@
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 206
+-mcp answers: values: quantity values equal to Revit: 163
+-mcp answers: values: quantity values in the answers: 163
++mcp answers: values: property or quantity values Revit writes that the answers lack: 202
++mcp answers: values: quantity values Revit export does not write: 4
++mcp answers: values: quantity values different from Revit: 5
++mcp answers: values: quantity values equal to Revit: 162
++mcp answers: values: quantity values in the answers: 171
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/opening_boxes_vs_ifc.txt measure-head/nordic-housing-timber-as-built/opening_boxes_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/opening_boxes_vs_ifc.txt	2026-12-25 07:26:32.289520611 +0000
++++ measure-head/nordic-housing-timber-as-built/opening_boxes_vs_ifc.txt	2026-12-25 07:26:30.497526501 +0000
+@@ -4 +4,2 @@
+-unfilled openings in Revit's export: 45; in rvt-rs's: 30; both: 29
++unfilled openings in Revit's export: 45; in rvt-rs's: 34; both: 33
++  IfcCovering within 0.001 ft: 4
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/opening_hosts_vs_ifc.txt measure-head/nordic-housing-timber-as-built/opening_hosts_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/opening_hosts_vs_ifc.txt	2026-12-25 07:26:32.289520611 +0000
++++ measure-head/nordic-housing-timber-as-built/opening_hosts_vs_ifc.txt	2026-12-25 07:26:30.497526501 +0000
+@@ -3,2 +3,2 @@
+-openings with no filler: 31
+-openings with no filler voiding Revit's wall: 30
++openings with no filler: 35
++openings with no filler voiding Revit's wall: 34
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt measure-head/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt	2026-12-25 07:26:32.289520611 +0000
++++ measure-head/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt	2026-12-25 07:26:30.557526304 +0000
+@@ -42 +42 @@
+-IfcOpeningElement: 150 in both; same 150, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 150}
++IfcOpeningElement: 154 in both; same 154, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 154}
+@@ -52 +52 @@
+-  not paired by Tag: in Revit's only {'IfcOpeningElement': 8}, in rvt-rs's only {'IfcGeographicElement': 4, 'IfcOpeningElement': 1}
++  not paired by Tag: in Revit's only {'IfcOpeningElement': 4}, in rvt-rs's only {'IfcGeographicElement': 4, 'IfcOpeningElement': 1}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/psets_vs_ifc.txt measure-head/nordic-housing-timber-as-built/psets_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/psets_vs_ifc.txt	2026-12-25 07:26:32.289520611 +0000
++++ measure-head/nordic-housing-timber-as-built/psets_vs_ifc.txt	2026-12-25 07:26:30.557526304 +0000
+@@ -1 +1 @@
+-Revit values on objects rvt-rs writes: 8248; equal: 7477; different: 1; missing: 770; rvt-rs values Revit does not write: 10
++Revit values on objects rvt-rs writes: 8256; equal: 7485; different: 1; missing: 770; rvt-rs values Revit does not write: 10
+@@ -39 +39 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 1678, equal 1667, different 0, missing 11
++  Pset_EnvironmentalImpactIndicators.Reference: 1682, equal 1671, different 0, missing 11
+@@ -48 +48 @@
+-  Pset_OpeningElementCommon.Reference: 30, equal 30, different 0, missing 0
++  Pset_OpeningElementCommon.Reference: 34, equal 34, different 0, missing 0
+@@ -128 +128 @@
+-Revit values on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut), not scored: 51
++Revit values on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut), not scored: 43
+@@ -130 +130 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 18
++  Pset_EnvironmentalImpactIndicators.Reference: 14
+@@ -132 +132 @@
+-  Pset_OpeningElementCommon.Reference: 18
++  Pset_OpeningElementCommon.Reference: 14
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/qtos_vs_ifc.txt measure-head/nordic-housing-timber-as-built/qtos_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/qtos_vs_ifc.txt	2026-12-25 07:26:32.289520611 +0000
++++ measure-head/nordic-housing-timber-as-built/qtos_vs_ifc.txt	2026-12-25 07:26:30.557526304 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 5942; equal: 4877; different: 0; missing: 1065; rvt-rs quantities Revit does not write: 2
++Revit quantities on objects rvt-rs writes: 5954; equal: 4909; different: 0; missing: 1045; rvt-rs quantities Revit does not write: 0
+@@ -6 +6,3 @@
+-Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut, #1165), not scored: 51
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_CoveringBaseQuantities.GrossArea 3
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_SlabBaseQuantities.GrossArea 5
++Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut, #1165), not scored: 39
+@@ -8,2 +10,2 @@
+-  Qto_OpeningElementBaseQuantities.Depth: 14
+-  Qto_OpeningElementBaseQuantities.Height: 17
++  Qto_OpeningElementBaseQuantities.Depth: 10
++  Qto_OpeningElementBaseQuantities.Height: 13
+@@ -11,4 +13,4 @@
+-  Qto_OpeningElementBaseQuantities.Width: 17
+-walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 238
+-walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 0
+-footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 0; the Axis times the Width there: 0; less, as of a mitred wall: 0; more, or neither there, scored: 0
++  Qto_OpeningElementBaseQuantities.Width: 13
++walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 117
++walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 113
++footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 125; the Axis times the Width there: 115; less, as of a mitred wall: 10; more, or neither there, scored: 0
+@@ -34 +36 @@
+-  Qto_CoveringBaseQuantities.GrossArea: 60, equal 58, different 0, missing 2
++  Qto_CoveringBaseQuantities.GrossArea: 57, equal 55, different 0, missing 2
+@@ -49,2 +51,2 @@
+-  Qto_OpeningElementBaseQuantities.Depth: 75, equal 75, different 0, missing 0
+-  Qto_OpeningElementBaseQuantities.Height: 30, equal 15, different 0, missing 15
++  Qto_OpeningElementBaseQuantities.Depth: 79, equal 79, different 0, missing 0
++  Qto_OpeningElementBaseQuantities.Height: 34, equal 19, different 0, missing 15
+@@ -52 +54 @@
+-  Qto_OpeningElementBaseQuantities.Width: 30, equal 7, different 0, missing 23
++  Qto_OpeningElementBaseQuantities.Width: 34, equal 11, different 0, missing 23
+@@ -58 +60 @@
+-  Qto_SlabBaseQuantities.GrossArea: 37, equal 34, different 0, missing 3
++  Qto_SlabBaseQuantities.GrossArea: 32, equal 29, different 0, missing 3
+@@ -70 +72 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 119, equal 105, different 0, missing 14
++  Qto_WallBaseQuantities.GrossFootprintArea: 119, equal 113, different 0, missing 6
+@@ -74 +76 @@
+-  Qto_WallBaseQuantities.Length: 129, equal 105, different 0, missing 24
++  Qto_WallBaseQuantities.Length: 137, equal 125, different 0, missing 12
+@@ -104 +105,0 @@
+-  Qto_WallBaseQuantities.Length: 24; on IfcWall x24
+@@ -111 +112 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 14; on IfcWall x14
++  Qto_WallBaseQuantities.Length: 12; on IfcWall x12
+@@ -121,0 +123 @@
++  Qto_WallBaseQuantities.GrossFootprintArea: 6; on IfcWall x6
+@@ -134,3 +135,0 @@
+-  Qto_WallBaseQuantities.Height: 2
+-    tag:1427007 IfcWall: Revit's Qto_WallBaseQuantities: Length, NetVolume, Width
+-    tag:1427008 IfcWall: Revit's Qto_WallBaseQuantities: Length, NetVolume, Width
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/schema.txt measure-head/nordic-housing-timber-as-built/schema.txt
+--- measure-base/nordic-housing-timber-as-built/schema.txt	2026-12-25 07:26:32.289520611 +0000
++++ measure-head/nordic-housing-timber-as-built/schema.txt	2026-12-25 07:26:30.557526304 +0000
+@@ -4 +4 @@
+-  placement composition: 1954 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1958 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 4136 on 1901 objects and types
++sets 4144 on 1905 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/unfilled_openings_vs_ifc.txt measure-head/nordic-housing-timber-as-built/unfilled_openings_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/unfilled_openings_vs_ifc.txt	2026-12-25 07:26:32.289520611 +0000
++++ measure-head/nordic-housing-timber-as-built/unfilled_openings_vs_ifc.txt	2026-12-25 07:26:30.558526300 +0000
+@@ -1 +1 @@
+-unfilled openings in Revit's export: 48; in rvt-rs's: 31; both: 30
++unfilled openings in Revit's export: 48; in rvt-rs's: 35; both: 34
+@@ -33,0 +34,12 @@
++  written: 4
++  box compared: 4
++  box within 0.01 ft: 4
++  volume compared: 4
++  volume within 0.01 %: 4
++  GlobalId equal: 4
++  Name equal: 4
++  PredefinedType equal: 4
++  Pset_OpeningElementCommon.Reference equal: 4
++  Pset_EnvironmentalImpactIndicators.Reference equal: 4
++  Depth in Revit's: 4
++  Depth equal: 4
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/bodies_by_class_vs_ifc.txt measure-head/nordic-housing-timber-permit/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:32.161521031 +0000
++++ measure-head/nordic-housing-timber-permit/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:30.331527047 +0000
+@@ -8 +8 @@
+-IfcCovering                       71      52   73.2%       0       0      12       7       0       0    2.21%
++IfcCovering                       71      59   83.1%       0       0      12       0       0       0    0.02%
+@@ -27 +27 @@
+-total                           1579    1411   89.4%      30       0      48      90       0       4    2.95%
++total                           1579    1418   89.8%      30       0      48      83       0       4    2.91%
+@@ -36,7 +35,0 @@
+-wrong IfcCovering 1703807 box 0.000 volume 21.657 16.466 area 573.818 441.357
+-wrong IfcCovering 2297361 box 0.000 volume 10.869 6.419 area 289.270 176.034
+-wrong IfcCovering 2297874 box 0.000 volume 11.007 6.558 area 292.772 179.537
+-wrong IfcCovering 2297951 box 0.000 volume 11.007 6.558 area 292.772 179.537
+-wrong IfcCovering 1566654 box 0.000 volume 11.007 9.623 area 292.772 258.866
+-wrong IfcCovering 1496179 box 0.000 volume 11.007 9.623 area 292.772 258.866
+-wrong IfcCovering 1550900 box 0.000 volume 11.007 9.623 area 292.772 258.866
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/mcp_answers_vs_ifc.txt measure-head/nordic-housing-timber-permit/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.319520512 +0000
++++ measure-head/nordic-housing-timber-permit/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.500526491 +0000
+@@ -44,2 +44,2 @@
+-mcp answers: IFC openings the writer cuts for doors and windows, in no row: 164
+-mcp answers: IFC elements and spaces: 1893
++mcp answers: IFC openings the writer cuts for doors and windows, in no row: 168
++mcp answers: IFC elements and spaces: 1897
+@@ -111,3 +111,5 @@
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 208
+-mcp answers: values: quantity values equal to Revit: 163
+-mcp answers: values: quantity values in the answers: 163
++mcp answers: values: property or quantity values Revit writes that the answers lack: 204
++mcp answers: values: quantity values Revit export does not write: 4
++mcp answers: values: quantity values different from Revit: 7
++mcp answers: values: quantity values equal to Revit: 160
++mcp answers: values: quantity values in the answers: 171
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/opening_boxes_vs_ifc.txt measure-head/nordic-housing-timber-permit/opening_boxes_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/opening_boxes_vs_ifc.txt	2026-12-25 07:26:32.319520512 +0000
++++ measure-head/nordic-housing-timber-permit/opening_boxes_vs_ifc.txt	2026-12-25 07:26:30.500526491 +0000
+@@ -4 +4,2 @@
+-unfilled openings in Revit's export: 45; in rvt-rs's: 30; both: 29
++unfilled openings in Revit's export: 45; in rvt-rs's: 34; both: 33
++  IfcCovering within 0.001 ft: 4
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/opening_hosts_vs_ifc.txt measure-head/nordic-housing-timber-permit/opening_hosts_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/opening_hosts_vs_ifc.txt	2026-12-25 07:26:32.319520512 +0000
++++ measure-head/nordic-housing-timber-permit/opening_hosts_vs_ifc.txt	2026-12-25 07:26:30.500526491 +0000
+@@ -3,2 +3,2 @@
+-openings with no filler: 31
+-openings with no filler voiding Revit's wall: 30
++openings with no filler: 35
++openings with no filler voiding Revit's wall: 34
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/predefined_types_vs_ifc.txt measure-head/nordic-housing-timber-permit/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/predefined_types_vs_ifc.txt	2026-12-25 07:26:32.319520512 +0000
++++ measure-head/nordic-housing-timber-permit/predefined_types_vs_ifc.txt	2026-12-25 07:26:30.500526491 +0000
+@@ -42 +42 @@
+-IfcOpeningElement: 151 in both; same 151, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 151}
++IfcOpeningElement: 155 in both; same 155, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 155}
+@@ -52 +52 @@
+-  not paired by Tag: in Revit's only {'IfcOpeningElement': 8}, in rvt-rs's only {'IfcGeographicElement': 4, 'IfcOpeningElement': 1}
++  not paired by Tag: in Revit's only {'IfcOpeningElement': 4}, in rvt-rs's only {'IfcGeographicElement': 4, 'IfcOpeningElement': 1}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/psets_vs_ifc.txt measure-head/nordic-housing-timber-permit/psets_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/psets_vs_ifc.txt	2026-12-25 07:26:32.327520486 +0000
++++ measure-head/nordic-housing-timber-permit/psets_vs_ifc.txt	2026-12-25 07:26:30.500526491 +0000
+@@ -1 +1 @@
+-Revit values on objects rvt-rs writes: 7970; equal: 7214; different: 1; missing: 755; rvt-rs values Revit does not write: 10
++Revit values on objects rvt-rs writes: 7978; equal: 7222; different: 1; missing: 755; rvt-rs values Revit does not write: 10
+@@ -38 +38 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 1609, equal 1598, different 0, missing 11
++  Pset_EnvironmentalImpactIndicators.Reference: 1613, equal 1602, different 0, missing 11
+@@ -47 +47 @@
+-  Pset_OpeningElementCommon.Reference: 30, equal 30, different 0, missing 0
++  Pset_OpeningElementCommon.Reference: 34, equal 34, different 0, missing 0
+@@ -127 +127 @@
+-Revit values on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut), not scored: 51
++Revit values on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut), not scored: 43
+@@ -129 +129 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 18
++  Pset_EnvironmentalImpactIndicators.Reference: 14
+@@ -131 +131 @@
+-  Pset_OpeningElementCommon.Reference: 18
++  Pset_OpeningElementCommon.Reference: 14
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/qtos_vs_ifc.txt measure-head/nordic-housing-timber-permit/qtos_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/qtos_vs_ifc.txt	2026-12-25 07:26:32.319520512 +0000
++++ measure-head/nordic-housing-timber-permit/qtos_vs_ifc.txt	2026-12-25 07:26:30.535526376 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 5773; equal: 4781; different: 0; missing: 992; rvt-rs quantities Revit does not write: 2
++Revit quantities on objects rvt-rs writes: 5786; equal: 4812; different: 0; missing: 974; rvt-rs quantities Revit does not write: 0
+@@ -6 +6,3 @@
+-Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut, #1165), not scored: 51
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_CoveringBaseQuantities.GrossArea 3
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_SlabBaseQuantities.GrossArea 5
++Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut, #1165), not scored: 39
+@@ -8,2 +10,2 @@
+-  Qto_OpeningElementBaseQuantities.Depth: 14
+-  Qto_OpeningElementBaseQuantities.Height: 17
++  Qto_OpeningElementBaseQuantities.Depth: 10
++  Qto_OpeningElementBaseQuantities.Height: 13
+@@ -11,4 +13,4 @@
+-  Qto_OpeningElementBaseQuantities.Width: 17
+-walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 240
+-walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 0
+-footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 0; the Axis times the Width there: 0; less, as of a mitred wall: 0; more, or neither there, scored: 0
++  Qto_OpeningElementBaseQuantities.Width: 13
++walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 113
++walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 118
++footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 127; the Axis times the Width there: 120; less, as of a mitred wall: 7; more, or neither there, scored: 0
+@@ -34 +36 @@
+-  Qto_CoveringBaseQuantities.GrossArea: 46, equal 43, different 0, missing 3
++  Qto_CoveringBaseQuantities.GrossArea: 43, equal 40, different 0, missing 3
+@@ -49,2 +51,2 @@
+-  Qto_OpeningElementBaseQuantities.Depth: 75, equal 75, different 0, missing 0
+-  Qto_OpeningElementBaseQuantities.Height: 30, equal 15, different 0, missing 15
++  Qto_OpeningElementBaseQuantities.Depth: 79, equal 79, different 0, missing 0
++  Qto_OpeningElementBaseQuantities.Height: 34, equal 19, different 0, missing 15
+@@ -52 +54 @@
+-  Qto_OpeningElementBaseQuantities.Width: 30, equal 7, different 0, missing 23
++  Qto_OpeningElementBaseQuantities.Width: 34, equal 11, different 0, missing 23
+@@ -58 +60 @@
+-  Qto_SlabBaseQuantities.GrossArea: 37, equal 34, different 0, missing 3
++  Qto_SlabBaseQuantities.GrossArea: 32, equal 29, different 0, missing 3
+@@ -70 +72 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 112, equal 97, different 0, missing 15
++  Qto_WallBaseQuantities.GrossFootprintArea: 112, equal 106, different 0, missing 6
+@@ -74 +76 @@
+-  Qto_WallBaseQuantities.Length: 115, equal 97, different 0, missing 18
++  Qto_WallBaseQuantities.Length: 124, equal 115, different 0, missing 9
+@@ -108 +109,0 @@
+-  Qto_WallBaseQuantities.Length: 18; on IfcWall x18
+@@ -110 +110,0 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 15; on IfcWall x15
+@@ -111,0 +112 @@
++  Qto_WallBaseQuantities.Length: 9; on IfcWall x9
+@@ -122,0 +124 @@
++  Qto_WallBaseQuantities.GrossFootprintArea: 6; on IfcWall x6
+@@ -134,3 +135,0 @@
+-  Qto_WallBaseQuantities.Height: 2
+-    tag:1427007 IfcWall: Revit's Qto_WallBaseQuantities: Length, NetVolume, Width
+-    tag:1427008 IfcWall: Revit's Qto_WallBaseQuantities: Length, NetVolume, Width
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/schema.txt measure-head/nordic-housing-timber-permit/schema.txt
+--- measure-base/nordic-housing-timber-permit/schema.txt	2026-12-25 07:26:32.319520512 +0000
++++ measure-head/nordic-housing-timber-permit/schema.txt	2026-12-25 07:26:30.536526373 +0000
+@@ -4 +4 @@
+-  placement composition: 1771 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 1775 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+@@ -10 +10 @@
+-sets 3983 on 1829 objects and types
++sets 3991 on 1833 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/unfilled_openings_vs_ifc.txt measure-head/nordic-housing-timber-permit/unfilled_openings_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/unfilled_openings_vs_ifc.txt	2026-12-25 07:26:32.319520512 +0000
++++ measure-head/nordic-housing-timber-permit/unfilled_openings_vs_ifc.txt	2026-12-25 07:26:30.536526373 +0000
+@@ -1 +1 @@
+-unfilled openings in Revit's export: 48; in rvt-rs's: 31; both: 30
++unfilled openings in Revit's export: 48; in rvt-rs's: 35; both: 34
+@@ -33,0 +34,12 @@
++  written: 4
++  box compared: 4
++  box within 0.01 ft: 4
++  volume compared: 4
++  volume within 0.01 %: 4
++  GlobalId equal: 4
++  Name equal: 4
++  PredefinedType equal: 4
++  Pset_OpeningElementCommon.Reference equal: 4
++  Pset_EnvironmentalImpactIndicators.Reference equal: 4
++  Depth in Revit's: 4
++  Depth equal: 4
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/bodies_by_class_vs_ifc.txt measure-head/nordic-office-as-built/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-office-as-built/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:32.161521031 +0000
++++ measure-head/nordic-office-as-built/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:30.345527001 +0000
+@@ -10 +10 @@
+-IfcCovering                      111      88   79.3%      17       0       1       5       0       0    0.02%
++IfcCovering                      111      94   84.7%      17       0       0       0       0       0    0.00%
+@@ -27 +27 @@
+-total                          12666   12297   97.1%      58       2     183     125       1       0    0.35%
++total                          12666   12303   97.1%      58       2     182     120       1       0    0.35%
+@@ -29,6 +28,0 @@
+-wrong IfcCovering 3477649 box 0.000 volume 95.930 95.310 area 2352.920 2321.343
+-wrong IfcCovering 3478908 box 0.000 volume 32.158 31.804 area 789.485 775.696
+-wrong IfcCovering 3482647 box 0.000 volume 74.315 74.049 area 1823.005 1803.166
+-wrong IfcCovering 3482892 box 0.000 volume 68.919 68.673 area 1696.422 1676.957
+-wrong IfcCovering 2095292 box 0.000 volume 16.381 16.198 area 390.806 386.812
+-close IfcCovering 2095332 box 0.000 volume 17.176 17.057 area 409.655 406.883
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/mcp_answers_vs_ifc.txt measure-head/nordic-office-as-built/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-office-as-built/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.503519907 +0000
++++ measure-head/nordic-office-as-built/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.986524894 +0000
+@@ -112 +112,2 @@
+-mcp answers: values: quantity values equal to Revit: 179
++mcp answers: values: quantity values different from Revit: 1
++mcp answers: values: quantity values equal to Revit: 178
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/qtos_vs_ifc.txt measure-head/nordic-office-as-built/qtos_vs_ifc.txt
+--- measure-base/nordic-office-as-built/qtos_vs_ifc.txt	2026-12-25 07:26:32.502519911 +0000
++++ measure-head/nordic-office-as-built/qtos_vs_ifc.txt	2026-12-25 07:26:30.986524894 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 40044; equal: 38536; different: 1; missing: 1507; rvt-rs quantities Revit does not write: 0
++Revit quantities on objects rvt-rs writes: 40046; equal: 38536; different: 1; missing: 1509; rvt-rs quantities Revit does not write: 0
+@@ -5,0 +6,2 @@
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_CoveringBaseQuantities.GrossArea 4
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_SlabBaseQuantities.GrossArea 5
+@@ -12,3 +14,3 @@
+-walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 329
+-walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 0
+-footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 0; the Axis times the Width there: 0; less, as of a mitred wall: 0; more, or neither there, scored: 0
++walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 116
++walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 202
++footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 223; the Axis times the Width there: 223; less, as of a mitred wall: 0; more, or neither there, scored: 0
+@@ -35 +37 @@
+-  Qto_CoveringBaseQuantities.GrossArea: 90, equal 90, different 0, missing 0
++  Qto_CoveringBaseQuantities.GrossArea: 86, equal 86, different 0, missing 0
+@@ -57 +59 @@
+-  Qto_SlabBaseQuantities.GrossArea: 42, equal 41, different 0, missing 1
++  Qto_SlabBaseQuantities.GrossArea: 37, equal 36, different 0, missing 1
+@@ -69,3 +71,3 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 279, equal 233, different 0, missing 46
+-  Qto_WallBaseQuantities.GrossSideArea: 579, equal 479, different 0, missing 100
+-  Qto_WallBaseQuantities.GrossVolume: 579, equal 479, different 0, missing 100
++  Qto_WallBaseQuantities.GrossFootprintArea: 279, equal 249, different 0, missing 30
++  Qto_WallBaseQuantities.GrossSideArea: 579, equal 461, different 0, missing 118
++  Qto_WallBaseQuantities.GrossVolume: 579, equal 461, different 0, missing 118
+@@ -73 +75 @@
+-  Qto_WallBaseQuantities.Length: 278, equal 244, different 0, missing 34
++  Qto_WallBaseQuantities.Length: 289, equal 273, different 0, missing 16
+@@ -87,0 +90,2 @@
++  Qto_WallBaseQuantities.GrossSideArea: 118; on IfcWall x118
++  Qto_WallBaseQuantities.GrossVolume: 118; on IfcWall x118
+@@ -91,2 +94,0 @@
+-  Qto_WallBaseQuantities.GrossSideArea: 100; on IfcWall x100
+-  Qto_WallBaseQuantities.GrossVolume: 100; on IfcWall x100
+@@ -100 +101,0 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 46; on IfcWall x46
+@@ -103 +103,0 @@
+-  Qto_WallBaseQuantities.Length: 34; on IfcWall x34
+@@ -105,0 +106 @@
++  Qto_WallBaseQuantities.GrossFootprintArea: 30; on IfcWall x30
+@@ -107,0 +109 @@
++  Qto_WallBaseQuantities.Length: 16; on IfcWall x16
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/schema.txt measure-head/nordic-office-as-built/schema.txt
+--- measure-base/nordic-office-as-built/schema.txt	2026-12-25 07:26:32.502519911 +0000
++++ measure-head/nordic-office-as-built/schema.txt	2026-12-25 07:26:30.986524894 +0000
+@@ -4 +4 @@
+-  placement composition: 2754 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 2760 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-permit/bodies_by_class_vs_ifc.txt measure-head/nordic-office-permit/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-office-permit/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:32.178520976 +0000
++++ measure-head/nordic-office-permit/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:30.351526981 +0000
+@@ -12 +12 @@
+-IfcCovering                       75      66   88.0%       0       0       6       3       0       0    0.02%
++IfcCovering                       75      75  100.0%       0       0       0       0       0       0    0.00%
+@@ -27 +27 @@
+-total                          12711   12368   97.3%      28       0     187     127       1       0    0.60%
++total                          12711   12377   97.4%      28       0     181     124       1       0    0.60%
+@@ -29,9 +28,0 @@
+-wrong IfcCovering 2095292 box 0.000 volume 16.272 16.088 area 388.225 383.920
+-close IfcCovering 2103197 box 0.000 volume 17.286 17.148 area 412.267 409.038
+-close IfcCovering 2105104 box 0.000 volume 17.286 17.148 area 412.267 409.038
+-close IfcCovering 2095332 box 0.000 volume 17.286 17.148 area 412.267 409.038
+-wrong IfcCovering 2103211 box 0.000 volume 11.515 11.385 area 275.581 272.545
+-wrong IfcCovering 2105118 box 0.000 volume 11.515 11.385 area 275.581 272.545
+-close IfcCovering 2103239 box 0.000 volume 18.399 18.321 area 438.481 436.660
+-close IfcCovering 2105146 box 0.000 volume 18.399 18.321 area 438.481 436.660
+-close IfcCovering 2103246 box 0.000 volume 18.290 18.217 area 435.908 434.196
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-permit/mcp_answers_vs_ifc.txt measure-head/nordic-office-permit/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-office-permit/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.788518971 +0000
++++ measure-head/nordic-office-permit/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.731525732 +0000
+@@ -112 +112,2 @@
+-mcp answers: values: quantity values equal to Revit: 181
++mcp answers: values: quantity values different from Revit: 1
++mcp answers: values: quantity values equal to Revit: 180
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-permit/qtos_vs_ifc.txt measure-head/nordic-office-permit/qtos_vs_ifc.txt
+--- measure-base/nordic-office-permit/qtos_vs_ifc.txt	2026-12-25 07:26:32.770519030 +0000
++++ measure-head/nordic-office-permit/qtos_vs_ifc.txt	2026-12-25 07:26:30.701525830 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 40249; equal: 38874; different: 1; missing: 1374; rvt-rs quantities Revit does not write: 0
++Revit quantities on objects rvt-rs writes: 40302; equal: 38962; different: 1; missing: 1339; rvt-rs quantities Revit does not write: 0
+@@ -5,0 +6,2 @@
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_CoveringBaseQuantities.GrossArea 2
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_SlabBaseQuantities.GrossArea 5
+@@ -12,3 +14,3 @@
+-walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 340
+-walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 0
+-footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 0; the Axis times the Width there: 0; less, as of a mitred wall: 0; more, or neither there, scored: 0
++walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 82
++walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 198
++footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 221; the Axis times the Width there: 221; less, as of a mitred wall: 0; more, or neither there, scored: 0
+@@ -35 +37 @@
+-  Qto_CoveringBaseQuantities.GrossArea: 75, equal 75, different 0, missing 0
++  Qto_CoveringBaseQuantities.GrossArea: 73, equal 73, different 0, missing 0
+@@ -57 +59 @@
+-  Qto_SlabBaseQuantities.GrossArea: 42, equal 41, different 0, missing 1
++  Qto_SlabBaseQuantities.GrossArea: 37, equal 36, different 0, missing 1
+@@ -69,3 +71,3 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 276, equal 202, different 0, missing 74
+-  Qto_WallBaseQuantities.GrossSideArea: 565, equal 495, different 0, missing 70
+-  Qto_WallBaseQuantities.GrossVolume: 565, equal 495, different 0, missing 70
++  Qto_WallBaseQuantities.GrossFootprintArea: 276, equal 264, different 0, missing 12
++  Qto_WallBaseQuantities.GrossSideArea: 565, equal 472, different 0, missing 93
++  Qto_WallBaseQuantities.GrossVolume: 565, equal 472, different 0, missing 93
+@@ -73 +75 @@
+-  Qto_WallBaseQuantities.Length: 249, equal 213, different 0, missing 36
++  Qto_WallBaseQuantities.Length: 309, equal 292, different 0, missing 17
+@@ -88,0 +91,2 @@
++  Qto_WallBaseQuantities.GrossSideArea: 93; on IfcWall x93
++  Qto_WallBaseQuantities.GrossVolume: 93; on IfcWall x93
+@@ -94,3 +97,0 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 74; on IfcWall x74
+-  Qto_WallBaseQuantities.GrossSideArea: 70; on IfcWall x70
+-  Qto_WallBaseQuantities.GrossVolume: 70; on IfcWall x70
+@@ -102 +102,0 @@
+-  Qto_WallBaseQuantities.Length: 36; on IfcWall x36
+@@ -107,0 +108 @@
++  Qto_WallBaseQuantities.Length: 17; on IfcWall x17
+@@ -108,0 +110 @@
++  Qto_WallBaseQuantities.GrossFootprintArea: 12; on IfcWall x12
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-as-built/bodies_by_class_vs_ifc.txt measure-head/nordic-office-timber-as-built/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-office-timber-as-built/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:32.208520877 +0000
++++ measure-head/nordic-office-timber-as-built/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:30.350526984 +0000
+@@ -11 +11 @@
+-IfcCovering                       88      84   95.5%       0       0       4       0       0       0    0.01%
++IfcCovering                       88      88  100.0%       0       0       0       0       0       0    0.00%
+@@ -27 +27 @@
+-total                          10560   10145   96.1%     102       1     182     129       1       0    1.15%
++total                          10560   10149   96.1%     102       1     178     129       1       0    1.15%
+@@ -29,4 +28,0 @@
+-close IfcCovering 2103239 box 0.000 volume 17.806 17.666 area 424.470 421.193
+-close IfcCovering 2103246 box 0.000 volume 17.806 17.666 area 424.470 421.193
+-close IfcCovering 2103211 box 0.000 volume 11.367 11.267 area 272.088 269.744
+-close IfcCovering 2103197 box 0.000 volume 17.171 17.071 area 409.523 407.178
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-as-built/mcp_answers_vs_ifc.txt measure-head/nordic-office-timber-as-built/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-office-timber-as-built/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.488519957 +0000
++++ measure-head/nordic-office-timber-as-built/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.692525860 +0000
+@@ -114 +114,2 @@
+-mcp answers: values: quantity values equal to Revit: 177
++mcp answers: values: quantity values different from Revit: 1
++mcp answers: values: quantity values equal to Revit: 176
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-as-built/qtos_vs_ifc.txt measure-head/nordic-office-timber-as-built/qtos_vs_ifc.txt
+--- measure-base/nordic-office-timber-as-built/qtos_vs_ifc.txt	2026-12-25 07:26:32.489519953 +0000
++++ measure-head/nordic-office-timber-as-built/qtos_vs_ifc.txt	2026-12-25 07:26:30.693525857 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 34006; equal: 32514; different: 1; missing: 1491; rvt-rs quantities Revit does not write: 3
++Revit quantities on objects rvt-rs writes: 34007; equal: 32505; different: 1; missing: 1501; rvt-rs quantities Revit does not write: 0
+@@ -5,0 +6,2 @@
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_CoveringBaseQuantities.GrossArea 4
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_SlabBaseQuantities.GrossArea 5
+@@ -12,3 +14,3 @@
+-walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 437
+-walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 0
+-footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 0; the Axis times the Width there: 0; less, as of a mitred wall: 0; more, or neither there, scored: 0
++walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 117
++walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 310
++footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 399; the Axis times the Width there: 399; less, as of a mitred wall: 0; more, or neither there, scored: 0
+@@ -35 +37 @@
+-  Qto_CoveringBaseQuantities.GrossArea: 88, equal 88, different 0, missing 0
++  Qto_CoveringBaseQuantities.GrossArea: 84, equal 84, different 0, missing 0
+@@ -47,2 +49,2 @@
+-  Qto_OpeningElementBaseQuantities.Height: 199, equal 174, different 0, missing 25
+-  Qto_OpeningElementBaseQuantities.Width: 199, equal 149, different 0, missing 50
++  Qto_OpeningElementBaseQuantities.Height: 199, equal 176, different 0, missing 23
++  Qto_OpeningElementBaseQuantities.Width: 199, equal 151, different 0, missing 48
+@@ -57 +59 @@
+-  Qto_SlabBaseQuantities.GrossArea: 41, equal 39, different 0, missing 2
++  Qto_SlabBaseQuantities.GrossArea: 36, equal 34, different 0, missing 2
+@@ -69,3 +71,3 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 80, equal 62, different 0, missing 18
+-  Qto_WallBaseQuantities.GrossSideArea: 594, equal 478, different 0, missing 116
+-  Qto_WallBaseQuantities.GrossVolume: 594, equal 478, different 0, missing 116
++  Qto_WallBaseQuantities.GrossFootprintArea: 80, equal 72, different 0, missing 8
++  Qto_WallBaseQuantities.GrossSideArea: 594, equal 456, different 0, missing 138
++  Qto_WallBaseQuantities.GrossVolume: 594, equal 456, different 0, missing 138
+@@ -73 +75 @@
+-  Qto_WallBaseQuantities.Length: 174, equal 132, different 0, missing 42
++  Qto_WallBaseQuantities.Length: 184, equal 162, different 0, missing 22
+@@ -94,0 +97,2 @@
++  Qto_WallBaseQuantities.GrossSideArea: 138; on IfcWall x138
++  Qto_WallBaseQuantities.GrossVolume: 138; on IfcWall x138
+@@ -97,2 +100,0 @@
+-  Qto_WallBaseQuantities.GrossSideArea: 116; on IfcWall x116
+-  Qto_WallBaseQuantities.GrossVolume: 116; on IfcWall x116
+@@ -104 +106 @@
+-  Qto_OpeningElementBaseQuantities.Width: 50; on IfcOpeningElement x50
++  Qto_OpeningElementBaseQuantities.Width: 48; on IfcOpeningElement x48
+@@ -106 +107,0 @@
+-  Qto_WallBaseQuantities.Length: 42; on IfcWall x42
+@@ -112 +113,2 @@
+-  Qto_OpeningElementBaseQuantities.Height: 25; on IfcOpeningElement x25
++  Qto_OpeningElementBaseQuantities.Height: 23; on IfcOpeningElement x23
++  Qto_WallBaseQuantities.Length: 22; on IfcWall x22
+@@ -114 +115,0 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 18; on IfcWall x18
+@@ -118,0 +120 @@
++  Qto_WallBaseQuantities.GrossFootprintArea: 8; on IfcWall x8
+@@ -133,4 +134,0 @@
+-  Qto_OpeningElementBaseQuantities.Area: 3
+-    opening:3389860:void:1493966 IfcOpeningElement: Revit's Qto_OpeningElementBaseQuantities: Height, Width
+-    opening:3623348:void:1429569 IfcOpeningElement: Revit's Qto_OpeningElementBaseQuantities: Height, Width
+-    opening:3623493:void:3598178 IfcOpeningElement: Revit's Qto_OpeningElementBaseQuantities: Height, Width
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-permit/bodies_by_class_vs_ifc.txt measure-head/nordic-office-timber-permit/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-office-timber-permit/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:32.161521031 +0000
++++ measure-head/nordic-office-timber-permit/bodies_by_class_vs_ifc.txt	2026-12-25 07:26:30.334527037 +0000
+@@ -12 +12 @@
+-IfcCovering                       74      70   94.6%       0       0       4       0       0       0    0.02%
++IfcCovering                       74      74  100.0%       0       0       0       0       0       0    0.01%
+@@ -27 +27 @@
+-total                          10511   10108   96.2%      87       1     182     132       1       0    1.88%
++total                          10511   10112   96.2%      87       1     178     132       1       0    1.88%
+@@ -29,4 +28,0 @@
+-close IfcCovering 2103239 box 0.000 volume 17.806 17.666 area 424.470 421.193
+-close IfcCovering 2103246 box 0.000 volume 17.806 17.666 area 424.470 421.193
+-close IfcCovering 2103211 box 0.000 volume 11.367 11.267 area 272.088 269.744
+-close IfcCovering 2103197 box 0.000 volume 17.171 17.071 area 409.523 407.178
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-permit/mcp_answers_vs_ifc.txt measure-head/nordic-office-timber-permit/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-office-timber-permit/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.482519976 +0000
++++ measure-head/nordic-office-timber-permit/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.629526067 +0000
+@@ -114 +114,2 @@
+-mcp answers: values: quantity values equal to Revit: 173
++mcp answers: values: quantity values different from Revit: 1
++mcp answers: values: quantity values equal to Revit: 172
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-permit/qtos_vs_ifc.txt measure-head/nordic-office-timber-permit/qtos_vs_ifc.txt
+--- measure-base/nordic-office-timber-permit/qtos_vs_ifc.txt	2026-12-25 07:26:32.482519976 +0000
++++ measure-head/nordic-office-timber-permit/qtos_vs_ifc.txt	2026-12-25 07:26:30.629526067 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 33767; equal: 32387; different: 1; missing: 1379; rvt-rs quantities Revit does not write: 3
++Revit quantities on objects rvt-rs writes: 33769; equal: 32377; different: 1; missing: 1391; rvt-rs quantities Revit does not write: 0
+@@ -5,0 +6,2 @@
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_CoveringBaseQuantities.GrossArea 3
++gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): Qto_SlabBaseQuantities.GrossArea 5
+@@ -12,3 +14,3 @@
+-walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 417
+-walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 0
+-footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 0; the Axis times the Width there: 0; less, as of a mitred wall: 0; more, or neither there, scored: 0
++walls whose curve and its cut-back curve differ, either of which Revit's export may write as their Length, counted apart (RE-252): 96
++walls of several layers whose Length in Revit's export isn't that of their Axis there, which rvt-rs's is, counted apart (RE-621): 311
++footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): 400; the Axis times the Width there: 400; less, as of a mitred wall: 0; more, or neither there, scored: 0
+@@ -35 +37 @@
+-  Qto_CoveringBaseQuantities.GrossArea: 74, equal 74, different 0, missing 0
++  Qto_CoveringBaseQuantities.GrossArea: 71, equal 71, different 0, missing 0
+@@ -47,2 +49,2 @@
+-  Qto_OpeningElementBaseQuantities.Height: 192, equal 167, different 0, missing 25
+-  Qto_OpeningElementBaseQuantities.Width: 192, equal 142, different 0, missing 50
++  Qto_OpeningElementBaseQuantities.Height: 192, equal 169, different 0, missing 23
++  Qto_OpeningElementBaseQuantities.Width: 192, equal 144, different 0, missing 48
+@@ -57 +59 @@
+-  Qto_SlabBaseQuantities.GrossArea: 41, equal 39, different 0, missing 2
++  Qto_SlabBaseQuantities.GrossArea: 36, equal 34, different 0, missing 2
+@@ -69,3 +71,3 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 75, equal 58, different 0, missing 17
+-  Qto_WallBaseQuantities.GrossSideArea: 570, equal 477, different 0, missing 93
+-  Qto_WallBaseQuantities.GrossVolume: 570, equal 477, different 0, missing 93
++  Qto_WallBaseQuantities.GrossFootprintArea: 75, equal 68, different 0, missing 7
++  Qto_WallBaseQuantities.GrossSideArea: 570, equal 455, different 0, missing 115
++  Qto_WallBaseQuantities.GrossVolume: 570, equal 455, different 0, missing 115
+@@ -73 +75 @@
+-  Qto_WallBaseQuantities.Length: 169, equal 130, different 0, missing 39
++  Qto_WallBaseQuantities.Length: 179, equal 158, different 0, missing 21
+@@ -95,0 +98,2 @@
++  Qto_WallBaseQuantities.GrossSideArea: 115; on IfcWall x115
++  Qto_WallBaseQuantities.GrossVolume: 115; on IfcWall x115
+@@ -97,2 +100,0 @@
+-  Qto_WallBaseQuantities.GrossSideArea: 93; on IfcWall x93
+-  Qto_WallBaseQuantities.GrossVolume: 93; on IfcWall x93
+@@ -104 +106 @@
+-  Qto_OpeningElementBaseQuantities.Width: 50; on IfcOpeningElement x50
++  Qto_OpeningElementBaseQuantities.Width: 48; on IfcOpeningElement x48
+@@ -107 +108,0 @@
+-  Qto_WallBaseQuantities.Length: 39; on IfcWall x39
+@@ -111 +112 @@
+-  Qto_OpeningElementBaseQuantities.Height: 25; on IfcOpeningElement x25
++  Qto_OpeningElementBaseQuantities.Height: 23; on IfcOpeningElement x23
+@@ -112,0 +114 @@
++  Qto_WallBaseQuantities.Length: 21; on IfcWall x21
+@@ -114 +115,0 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 17; on IfcWall x17
+@@ -118,0 +120 @@
++  Qto_WallBaseQuantities.GrossFootprintArea: 7; on IfcWall x7
+@@ -133,4 +134,0 @@
+-  Qto_OpeningElementBaseQuantities.Area: 3
+-    opening:3389860:void:1493966 IfcOpeningElement: Revit's Qto_OpeningElementBaseQuantities: Height, Width
+-    opening:3623348:void:1429569 IfcOpeningElement: Revit's Qto_OpeningElementBaseQuantities: Height, Width
+-    opening:3623493:void:3598178 IfcOpeningElement: Revit's Qto_OpeningElementBaseQuantities: Height, Width
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-01_Walls/revit_property_sets_vs_ifc.txt measure-head/r2025-01_Walls/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-01_Walls/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.549519756 +0000
++++ measure-head/r2025-01_Walls/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.692525860 +0000
+@@ -5 +5 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 15 |
++| instance | Dimensions | 5 | 0 | 0 | 0 | 10 |
+@@ -15 +15 @@
+-written by rvt-rs: 55; equal 55, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 110
++written by rvt-rs: 60; equal 60, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 105
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope_Rafter2PlumbCut/mcp_answers_vs_ifc.txt measure-head/r2025-02_1Slope_Rafter2PlumbCut/mcp_answers_vs_ifc.txt
+--- measure-base/r2025-02_1Slope_Rafter2PlumbCut/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.550519753 +0000
++++ measure-head/r2025-02_1Slope_Rafter2PlumbCut/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.784525557 +0000
+@@ -62,3 +62,3 @@
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 2
+-mcp answers: values: quantity values equal to Revit: 40
+-mcp answers: values: quantity values in the answers: 40
++mcp answers: values: property or quantity values Revit writes that the answers lack: 3
++mcp answers: values: quantity values equal to Revit: 39
++mcp answers: values: quantity values in the answers: 39
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope_Rafter2PlumbCut/qtos_vs_ifc.txt measure-head/r2025-02_1Slope_Rafter2PlumbCut/qtos_vs_ifc.txt
+--- measure-base/r2025-02_1Slope_Rafter2PlumbCut/qtos_vs_ifc.txt	2026-12-25 07:26:32.550519753 +0000
++++ measure-head/r2025-02_1Slope_Rafter2PlumbCut/qtos_vs_ifc.txt	2026-12-25 07:26:30.784525557 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 42; equal: 40; different: 0; missing: 2; rvt-rs quantities Revit does not write: 0
++Revit quantities on objects rvt-rs writes: 42; equal: 39; different: 0; missing: 3; rvt-rs quantities Revit does not write: 0
+@@ -15 +15 @@
+-  Qto_WallBaseQuantities.Height: 5, equal 5, different 0, missing 0
++  Qto_WallBaseQuantities.Height: 5, equal 4, different 0, missing 1
+@@ -21,0 +22 @@
++  Qto_WallBaseQuantities.Height: 1; on IfcWall x1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope_Rafter2PlumbCut/revit_property_sets_vs_ifc.txt measure-head/r2025-02_1Slope_Rafter2PlumbCut/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-02_1Slope_Rafter2PlumbCut/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.550519753 +0000
++++ measure-head/r2025-02_1Slope_Rafter2PlumbCut/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.784525557 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 19 |
++| instance | Dimensions | 5 | 0 | 0 | 0 | 14 |
+@@ -16 +16 @@
+-written by rvt-rs: 66; equal 66, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 126
++written by rvt-rs: 71; equal 71, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 121
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope_Rafter2SquareCut/mcp_answers_vs_ifc.txt measure-head/r2025-02_1Slope_Rafter2SquareCut/mcp_answers_vs_ifc.txt
+--- measure-base/r2025-02_1Slope_Rafter2SquareCut/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.550519753 +0000
++++ measure-head/r2025-02_1Slope_Rafter2SquareCut/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.785525554 +0000
+@@ -62,3 +62,3 @@
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 2
+-mcp answers: values: quantity values equal to Revit: 40
+-mcp answers: values: quantity values in the answers: 40
++mcp answers: values: property or quantity values Revit writes that the answers lack: 3
++mcp answers: values: quantity values equal to Revit: 39
++mcp answers: values: quantity values in the answers: 39
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope_Rafter2SquareCut/qtos_vs_ifc.txt measure-head/r2025-02_1Slope_Rafter2SquareCut/qtos_vs_ifc.txt
+--- measure-base/r2025-02_1Slope_Rafter2SquareCut/qtos_vs_ifc.txt	2026-12-25 07:26:32.550519753 +0000
++++ measure-head/r2025-02_1Slope_Rafter2SquareCut/qtos_vs_ifc.txt	2026-12-25 07:26:30.785525554 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 42; equal: 40; different: 0; missing: 2; rvt-rs quantities Revit does not write: 0
++Revit quantities on objects rvt-rs writes: 42; equal: 39; different: 0; missing: 3; rvt-rs quantities Revit does not write: 0
+@@ -15 +15 @@
+-  Qto_WallBaseQuantities.Height: 5, equal 5, different 0, missing 0
++  Qto_WallBaseQuantities.Height: 5, equal 4, different 0, missing 1
+@@ -21,0 +22 @@
++  Qto_WallBaseQuantities.Height: 1; on IfcWall x1
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-03_2Slope_Rafter2SquareCut/revit_property_sets_vs_ifc.txt measure-head/r2025-03_2Slope_Rafter2SquareCut/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-03_2Slope_Rafter2SquareCut/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.589519625 +0000
++++ measure-head/r2025-03_2Slope_Rafter2SquareCut/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.787525548 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 19 |
++| instance | Dimensions | 5 | 0 | 0 | 0 | 14 |
+@@ -16 +16 @@
+-written by rvt-rs: 66; equal 66, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 126
++written by rvt-rs: 71; equal 71, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 121
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-04_Gable/revit_property_sets_vs_ifc.txt measure-head/r2025-04_Gable/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-04_Gable/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.590519621 +0000
++++ measure-head/r2025-04_Gable/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.787525548 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 19 |
++| instance | Dimensions | 5 | 0 | 0 | 0 | 14 |
+@@ -16 +16 @@
+-written by rvt-rs: 66; equal 66, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 126
++written by rvt-rs: 71; equal 71, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 121
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-04_Gable_Swapped_Slopes/revit_property_sets_vs_ifc.txt measure-head/r2025-04_Gable_Swapped_Slopes/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-04_Gable_Swapped_Slopes/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.590519621 +0000
++++ measure-head/r2025-04_Gable_Swapped_Slopes/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.788525544 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 18 |
++| instance | Dimensions | 5 | 0 | 0 | 0 | 13 |
+@@ -16 +16 @@
+-written by rvt-rs: 66; equal 66, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 125
++written by rvt-rs: 71; equal 71, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 120
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-05_1Slope_ArrowDefined/revit_property_sets_vs_ifc.txt measure-head/r2025-05_1Slope_ArrowDefined/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-05_1Slope_ArrowDefined/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.591519618 +0000
++++ measure-head/r2025-05_1Slope_ArrowDefined/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.789525541 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 18 |
++| instance | Dimensions | 5 | 0 | 0 | 0 | 13 |
+@@ -16 +16 @@
+-written by rvt-rs: 66; equal 66, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 125
++written by rvt-rs: 71; equal 71, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 120
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-06_1Slope_ArrowDefined_SetToSlope/revit_property_sets_vs_ifc.txt measure-head/r2025-06_1Slope_ArrowDefined_SetToSlope/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-06_1Slope_ArrowDefined_SetToSlope/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.626519503 +0000
++++ measure-head/r2025-06_1Slope_ArrowDefined_SetToSlope/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.908525150 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 19 |
++| instance | Dimensions | 5 | 0 | 0 | 0 | 14 |
+@@ -16 +16 @@
+-written by rvt-rs: 66; equal 66, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 126
++written by rvt-rs: 71; equal 71, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 121
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-07_1Slope_ArrowDefined_2Cut50mmFascia/revit_property_sets_vs_ifc.txt measure-head/r2025-07_1Slope_ArrowDefined_2Cut50mmFascia/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-07_1Slope_ArrowDefined_2Cut50mmFascia/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.672519352 +0000
++++ measure-head/r2025-07_1Slope_ArrowDefined_2Cut50mmFascia/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.909525147 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 19 |
++| instance | Dimensions | 5 | 0 | 0 | 0 | 14 |
+@@ -16 +16 @@
+-written by rvt-rs: 66; equal 66, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 126
++written by rvt-rs: 71; equal 71, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 121
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-08_LShapedHipRoof/revit_property_sets_vs_ifc.txt measure-head/r2025-08_LShapedHipRoof/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-08_LShapedHipRoof/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.673519349 +0000
++++ measure-head/r2025-08_LShapedHipRoof/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.909525147 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 25 |
++| instance | Dimensions | 7 | 0 | 0 | 0 | 18 |
+@@ -16 +16 @@
+-written by rvt-rs: 88; equal 88, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 169
++written by rvt-rs: 95; equal 95, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 162
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-09_LShapedHipRoof_1Edge300Offset/revit_property_sets_vs_ifc.txt measure-head/r2025-09_LShapedHipRoof_1Edge300Offset/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-09_LShapedHipRoof_1Edge300Offset/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.674519345 +0000
++++ measure-head/r2025-09_LShapedHipRoof_1Edge300Offset/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.910525143 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 25 |
++| instance | Dimensions | 7 | 0 | 0 | 0 | 18 |
+@@ -16 +16 @@
+-written by rvt-rs: 88; equal 88, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 169
++written by rvt-rs: 95; equal 95, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 162
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-10_LShapedHipRoof_1Edge300Offset_Hole/revit_property_sets_vs_ifc.txt measure-head/r2025-10_LShapedHipRoof_1Edge300Offset_Hole/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-10_LShapedHipRoof_1Edge300Offset_Hole/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.674519345 +0000
++++ measure-head/r2025-10_LShapedHipRoof_1Edge300Offset_Hole/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.910525143 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 25 |
++| instance | Dimensions | 7 | 0 | 0 | 0 | 18 |
+@@ -16 +16 @@
+-written by rvt-rs: 88; equal 88, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 169
++written by rvt-rs: 95; equal 95, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 162
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-11_RoofByExtrusion/revit_property_sets_vs_ifc.txt measure-head/r2025-11_RoofByExtrusion/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-11_RoofByExtrusion/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.675519342 +0000
++++ measure-head/r2025-11_RoofByExtrusion/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.911525140 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 24 |
++| instance | Dimensions | 7 | 0 | 0 | 0 | 17 |
+@@ -16 +16 @@
+-written by rvt-rs: 86; equal 86, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 171
++written by rvt-rs: 93; equal 93, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 164
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-12_Rooms_Door_Windows/revit_property_sets_vs_ifc.txt measure-head/r2025-12_Rooms_Door_Windows/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-12_Rooms_Door_Windows/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.676519339 +0000
++++ measure-head/r2025-12_Rooms_Door_Windows/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.912525137 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 6 | 0 | 18 | 0 | 47 |
++| instance | Dimensions | 11 | 0 | 18 | 0 | 42 |
+@@ -22 +22 @@
+-written by rvt-rs: 355; equal 320, other set 0, differ 35, not written by Revit 0; Revit's not written by rvt-rs: 237
++written by rvt-rs: 360; equal 325, other set 0, differ 35, not written by Revit 0; Revit's not written by rvt-rs: 232
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-13_Rooms_Stairs/revit_property_sets_vs_ifc.txt measure-head/r2025-13_Rooms_Stairs/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-13_Rooms_Stairs/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.677519335 +0000
++++ measure-head/r2025-13_Rooms_Stairs/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.957524989 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 6 | 0 | 18 | 0 | 59 |
++| instance | Dimensions | 11 | 0 | 18 | 0 | 54 |
+@@ -32 +32 @@
+-written by rvt-rs: 405; equal 364, other set 0, differ 35, not written by Revit 6; Revit's not written by rvt-rs: 335
++written by rvt-rs: 410; equal 369, other set 0, differ 35, not written by Revit 6; Revit's not written by rvt-rs: 330
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-14_Rooms_Stairs_endwithriserOFF/revit_property_sets_vs_ifc.txt measure-head/r2025-14_Rooms_Stairs_endwithriserOFF/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-14_Rooms_Stairs_endwithriserOFF/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.749519099 +0000
++++ measure-head/r2025-14_Rooms_Stairs_endwithriserOFF/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.957524989 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 6 | 0 | 18 | 0 | 59 |
++| instance | Dimensions | 11 | 0 | 18 | 0 | 54 |
+@@ -32 +32 @@
+-written by rvt-rs: 405; equal 364, other set 0, differ 35, not written by Revit 6; Revit's not written by rvt-rs: 335
++written by rvt-rs: 410; equal 369, other set 0, differ 35, not written by Revit 6; Revit's not written by rvt-rs: 330
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-15_Rooms_Stairs_NoRisers/revit_property_sets_vs_ifc.txt measure-head/r2025-15_Rooms_Stairs_NoRisers/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-15_Rooms_Stairs_NoRisers/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.750519095 +0000
++++ measure-head/r2025-15_Rooms_Stairs_NoRisers/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.958524986 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 6 | 0 | 18 | 0 | 59 |
++| instance | Dimensions | 11 | 0 | 18 | 0 | 54 |
+@@ -32 +32 @@
+-written by rvt-rs: 405; equal 364, other set 0, differ 35, not written by Revit 6; Revit's not written by rvt-rs: 335
++written by rvt-rs: 410; equal 369, other set 0, differ 35, not written by Revit 6; Revit's not written by rvt-rs: 330
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-16_Rooms_Stairs_Monolithic/revit_property_sets_vs_ifc.txt measure-head/r2025-16_Rooms_Stairs_Monolithic/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-16_Rooms_Stairs_Monolithic/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.750519095 +0000
++++ measure-head/r2025-16_Rooms_Stairs_Monolithic/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.959524982 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 6 | 0 | 18 | 0 | 59 |
++| instance | Dimensions | 11 | 0 | 18 | 0 | 54 |
+@@ -29 +29 @@
+-written by rvt-rs: 389; equal 354, other set 0, differ 35, not written by Revit 0; Revit's not written by rvt-rs: 313
++written by rvt-rs: 394; equal 359, other set 0, differ 35, not written by Revit 0; Revit's not written by rvt-rs: 308
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-17_Rooms_Stairs_Spiral/revit_property_sets_vs_ifc.txt measure-head/r2025-17_Rooms_Stairs_Spiral/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-17_Rooms_Stairs_Spiral/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.750519095 +0000
++++ measure-head/r2025-17_Rooms_Stairs_Spiral/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.960524979 +0000
+@@ -6 +6 @@
+-| instance | Dimensions | 6 | 0 | 18 | 0 | 59 |
++| instance | Dimensions | 11 | 0 | 18 | 0 | 54 |
+@@ -29 +29 @@
+-written by rvt-rs: 389; equal 354, other set 0, differ 35, not written by Revit 0; Revit's not written by rvt-rs: 314
++written by rvt-rs: 394; equal 359, other set 0, differ 35, not written by Revit 0; Revit's not written by rvt-rs: 309
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-18_WallJoins/qtos_vs_ifc.txt measure-head/r2025-18_WallJoins/qtos_vs_ifc.txt
+--- measure-base/r2025-18_WallJoins/qtos_vs_ifc.txt	2026-12-25 07:26:32.750519095 +0000
++++ measure-head/r2025-18_WallJoins/qtos_vs_ifc.txt	2026-12-25 07:26:30.960524979 +0000
+@@ -1 +1 @@
+-Revit quantities on objects rvt-rs writes: 72; equal: 70; different: 0; missing: 2; rvt-rs quantities Revit does not write: 0
++Revit quantities on objects rvt-rs writes: 72; equal: 72; different: 0; missing: 0; rvt-rs quantities Revit does not write: 0
+@@ -10 +10 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 9, equal 7, different 0, missing 2
++  Qto_WallBaseQuantities.GrossFootprintArea: 9, equal 9, different 0, missing 0
+@@ -20 +19,0 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 2; on IfcWall x2
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-18_WallJoins/revit_property_sets_vs_ifc.txt measure-head/r2025-18_WallJoins/revit_property_sets_vs_ifc.txt
+--- measure-base/r2025-18_WallJoins/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:32.750519095 +0000
++++ measure-head/r2025-18_WallJoins/revit_property_sets_vs_ifc.txt	2026-12-25 07:26:30.960524979 +0000
+@@ -5 +5 @@
+-| instance | Dimensions | 0 | 0 | 0 | 0 | 27 |
++| instance | Dimensions | 9 | 0 | 0 | 0 | 18 |
+@@ -15 +15 @@
+-written by rvt-rs: 99; equal 99, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 198
++written by rvt-rs: 108; equal 108, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 189
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/re1-architecture/mcp_answers_vs_ifc.txt measure-head/re1-architecture/mcp_answers_vs_ifc.txt
+--- measure-base/re1-architecture/mcp_answers_vs_ifc.txt	2026-12-25 07:26:32.751519092 +0000
++++ measure-head/re1-architecture/mcp_answers_vs_ifc.txt	2026-12-25 07:26:30.962524973 +0000
+@@ -86,2 +86,2 @@
+-mcp answers: values: quantity values Revit export does not write: 69
+-mcp answers: values: quantity values in the answers: 69
++mcp answers: values: quantity values Revit export does not write: 77
++mcp answers: values: quantity values in the answers: 77
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/re1-architecture/qtos_vs_ifc.txt measure-head/re1-architecture/qtos_vs_ifc.txt
+--- measure-base/re1-architecture/qtos_vs_ifc.txt	2026-12-25 07:26:32.751519092 +0000
++++ measure-head/re1-architecture/qtos_vs_ifc.txt	2026-12-25 07:26:30.962524973 +0000
+@@ -2 +2 @@
+-Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 128, which rvt-ifc --no-base-quantities leaves out
++Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 139, which rvt-ifc --no-base-quantities leaves out
+@@ -18,0 +19 @@
++  Qto_WallBaseQuantities.GrossFootprintArea: 6
+@@ -22 +23 @@
+-  Qto_WallBaseQuantities.Length: 1
++  Qto_WallBaseQuantities.Length: 6
+@@ -30 +31 @@
+-walls rvt-rs gives a Length and Revit's export does not, against the length of Revit's Axis (within 1e-4 ft): equal 1; differ 0; no Axis 0
++walls rvt-rs gives a Length and Revit's export does not, against the length of Revit's Axis (within 1e-4 ft): equal 6; differ 0; no Axis 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-snowdon_towers_sample_architectural/schema.txt measure-head/sample-2024-snowdon_towers_sample_architectural/schema.txt
+--- measure-base/sample-2024-snowdon_towers_sample_architectural/schema.txt	2026-12-25 07:26:32.244520759 +0000
++++ measure-head/sample-2024-snowdon_towers_sample_architectural/schema.txt	2026-12-25 07:26:30.429526724 +0000
+@@ -4 +4 @@
+-  placement composition: 4614 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 4559 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2024-snowdon_towers_sample_structural/schema.txt measure-head/sample-2024-snowdon_towers_sample_structural/schema.txt
+--- measure-base/sample-2024-snowdon_towers_sample_structural/schema.txt	2026-12-25 07:26:32.302520568 +0000
++++ measure-head/sample-2024-snowdon_towers_sample_structural/schema.txt	2026-12-25 07:26:30.441526685 +0000
+@@ -4 +4 @@
+-  placement composition: 473 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 467 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2025-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2025-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 07:26:32.316520522 +0000
++++ measure-head/sample-2025-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 07:26:30.450526656 +0000
+@@ -4,2 +4,2 @@
+-named 139803, 2025 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=441.111228 m3, 340 vertices
+-named 139803, 2024 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=441.111228 m3, 340 vertices
++named 139803, 2025 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=412.278473 m3, 440 vertices
++named 139803, 2024 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=412.278473 m3, 440 vertices
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2026-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 07:26:32.318520515 +0000
++++ measure-head/sample-2026-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 07:26:30.506526471 +0000
+@@ -5,3 +5,3 @@
+-named 139803, 2026 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=441.111228 m3, 340 vertices
+-named 139803, 2024 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=441.111228 m3, 340 vertices
+-named 139803, 2025 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=441.111228 m3, 340 vertices
++named 139803, 2026 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=412.278473 m3, 440 vertices
++named 139803, 2024 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=412.278473 m3, 440 vertices
++named 139803, 2025 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=412.278473 m3, 440 vertices
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racadvancedsampleproject/bodies_across_saves.txt measure-head/sample-2027-racadvancedsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 07:26:32.349520413 +0000
++++ measure-head/sample-2027-racadvancedsampleproject/bodies_across_saves.txt	2026-12-25 07:26:30.508526465 +0000
+@@ -5,3 +5,3 @@
+-named 139803, 2027 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=441.111228 m3, 340 vertices
+-named 139803, 2024 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=441.111228 m3, 340 vertices
+-named 139803, 2025 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=441.111228 m3, 340 vertices
++named 139803, 2027 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=412.278473 m3, 440 vertices
++named 139803, 2024 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=412.278473 m3, 440 vertices
++named 139803, 2025 save: IfcSlab BodySource=partition_element_record_bbox ProfileResolved=True volume=412.278473 m3, 440 vertices
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt	2026-12-25 07:26:32.226520818 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt	2026-12-25 07:26:30.443526678 +0000
+@@ -2 +2 @@
+-Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 2456, which rvt-ifc --no-base-quantities leaves out
++Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 2742, which rvt-ifc --no-base-quantities leaves out
+@@ -20 +20 @@
+-  Qto_SlabBaseQuantities.NetVolume: 8
++  Qto_SlabBaseQuantities.NetVolume: 9
+@@ -22 +22 @@
+-  Qto_WallBaseQuantities.GrossFootprintArea: 8
++  Qto_WallBaseQuantities.GrossFootprintArea: 151
+@@ -26 +26 @@
+-  Qto_WallBaseQuantities.Length: 9
++  Qto_WallBaseQuantities.Length: 151
+@@ -34 +34 @@
+-walls rvt-rs gives a Length and Revit's export does not, against the length of Revit's Axis (within 1e-4 ft): equal 9; differ 0; no Axis 0
++walls rvt-rs gives a Length and Revit's export does not, against the length of Revit's Axis (within 1e-4 ft): equal 151; differ 0; no Axis 0

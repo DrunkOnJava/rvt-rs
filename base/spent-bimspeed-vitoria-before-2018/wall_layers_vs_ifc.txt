@@ -1,0 +1,18 @@
+240 walls drawn in layers in the GLB
+      8  of them one layer
+    240  drawn in layers in the GLB and present in the IFC
+     12  IFC wall has no material
+    170  no layer with a unique material
+     56  compared
+     48  compared, two or more layers
+      2  layer count differs
+      8  compared, one layer
+  layer centres within 0.001 ft: 8 of 56
+  layer centres within 0.01 ft: 8 of 56
+  layer centres within 0.05 ft: 8 of 56
+  layer centres within 0.25 ft: 8 of 56
+  median 3.53e-01 ft, max 0.4265 ft
+  worst [(np.float64(0.4265), 554740), (np.float64(0.4265), 554754), (np.float64(0.4265), 554846), (np.float64(0.4265), 554860), (np.float64(0.4265), 554952), (np.float64(0.4265), 554966)]
+compared layers' colours against Revit's surface styles:
+     56  same
+exit 0

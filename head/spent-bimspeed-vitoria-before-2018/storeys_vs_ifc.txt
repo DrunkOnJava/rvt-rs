@@ -1,0 +1,11 @@
+1317 elements, 33 not on a storey
+     25  IfcPipeFitting
+      8  IfcBuildingElementProxy
+against Revit's export:
+   1301  same storey as Revit's
+     16  a different storey from Revit's
+  different, by type: IfcColumn 14, IfcElementAssembly 2
+  different, by type, LevelBindSource and storeys from Revit's:
+       14  IfcColumn | partition_element_record_base_constraint | +1
+        2  IfcElementAssembly | native_assembly_base_level | +1
+exit 0

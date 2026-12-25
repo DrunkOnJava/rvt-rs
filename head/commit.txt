@@ -1,0 +1,1 @@
+f8c47216df8e3feb3accb22063da589e155308a3 fix(ifc): the head of a door isn't a notch where the wall beside the door is gone (RE-621)
