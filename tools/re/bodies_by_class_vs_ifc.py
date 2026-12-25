@@ -55,7 +55,6 @@ import collections
 import math
 import os
 import sys
-import tempfile
 
 import ifcopenshell
 import numpy as np
@@ -133,23 +132,27 @@ def verdict(ours, revit, split):
     return "close" if box_off(ours, revit) <= CLOSE_FT and share <= CLOSE_SHARE else "wrong"
 
 
-class OnDisk:
-    """The triangles of each body, in a folder that goes with it."""
+class Kept:
+    """The triangles of each body, as files in `folder`, or held where there is none."""
 
-    def __init__(self):
-        self.folder = tempfile.TemporaryDirectory()
-        self.number = {}
-
-    def path(self, tag):
-        return os.path.join(self.folder.name, f"{self.number[tag]}.npy")
+    def __init__(self, folder):
+        self.folder, self.of, self.files = folder, {}, 0
+        if folder:
+            os.makedirs(folder, exist_ok=True)
 
     def keep(self, tag, triangles):
-        self.number[tag] = len(self.number)
-        np.save(self.path(tag), triangles)
+        if self.folder:
+            path = os.path.join(self.folder, f"body {self.files}.npy")
+            self.files += 1
+            np.save(path, triangles)
+            triangles = path
+        self.of[tag] = triangles
 
     def take(self, tag):
-        triangles = np.load(self.path(tag))
-        os.remove(self.path(tag))
+        triangles = self.of.pop(tag)
+        if self.folder:
+            path, triangles = triangles, np.load(triangles)
+            os.remove(path)
         return triangles
 
 
@@ -159,10 +162,9 @@ def read(our_path, their_path):
     takes half a minute for some of Revit's bodies, so each is meshed once, and all there is
     to say of a pair is said while it's here."""
     # Each call to `meshes` would read the whole of the cache the scorers beside this
-    # one share, and hold it.
-    os.environ.pop("RVT_MESH_CACHE", None)
+    # one share, and hold it. The folder it's in goes when they're done.
+    kept = Kept(os.environ.pop("RVT_MESH_CACHE", None))
     ours, revit, words, far, known = {}, {}, {}, {}, {}
-    kept = OnDisk()
     for tag, kind, triangles in bodies(our_path):
         ours[tag] = (kind, measures(triangles))
         kept.keep(tag, triangles)
