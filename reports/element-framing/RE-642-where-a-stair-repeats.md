@@ -32,6 +32,7 @@ RE-463 §2 has it from Snowdon Towers, and the other two agree. A copy is the st
 - **The name.** `:2` after that of the stair and of each part but a railing. A second copy has `:3`, and so on, in the order of the Levels' ElementIds, not of their heights.
 - **The type.** A stringer's copy has its original's type object. The copies of the stair, its flights and landings have none, and neither have railings, which Revit writes without one inside a stair of either kind.
 - **The kind** of a flight's copy is `NOTDEFINED`.
+- **The storey of the original** is that of its base Level (`m_baseLevelId`), also where it stands below that too.
 - **The GlobalId.** RE-463 tried 10,068 keys and found none that gives it. It's the MD5 hash of the original's GlobalId and a key, as in revit-ifc (`StairsExporter.ExportMultistoryStair`, `RailingExporter.CopyRailingHandle` and `GUIDUtil`; CLEANROOM.md source 5, only the keys' wording is used), where *n* is 2 for the first copy:
 
 | element | what is hashed |
@@ -42,11 +43,17 @@ RE-463 §2 has it from Snowdon Towers, and the other two agree. A copy is the st
 
 IDCOUNTLINE
 
-## 4. Measured
+## 4. Railings
+
+Revit draws such a railing once for each storey it stands on, all in the one element: its drawing holds an instance of the railing's symbol for each, moved by the difference of the Levels. rvt-rs drew all of them in the railing, and since 0.24.0 (RE-463) in its copy too, so that on Snowdon Towers the 11 railings of the three stairs reached a storey too high. Revit's exporter takes the one at the stair's own Level (`GeometryUtil.GetOneLevelGeometryElement`), and so does rvt-rs now. The other instances say where the railing stands besides, and it's copied there and nowhere else.
+
+Asked by an add-in, Revit 2026 draws all 13 railings of `rac_advanced`'s five stairs on both storeys. For five of them, all on walls, its API lists no Level at all (`Railing.GetMultistoryStairsPlacementLevels`), and its exporter makes as many copies as the API lists Levels, less one. So Revit's export lacks five handrails on `02 - Floor` that Revit shows there, and rvt-rs writes them. A railing that someone has set to some of its stair's storeys comes out wrong in another way: Revit's export has a railing set to `Level 1` and `At 40` on `Level 1` and `At 10`, the storey of the stair's first copy. rvt-rs has it `At 40`, where it's drawn.
+
+## 5. Measured
 
 MEASURE642
 
-## 5. What's left
+## 6. What's left
 
 - **Sketched stairs**, the older kind, repeat by a height. Their record (`Stairs`) names the last Level in `m_multistoryTopId`, as on `rac_advanced` up to its 2022 save. rvt-rs doesn't write their copies yet.
 - **Files from before Revit 2018** have no cell. A stair of theirs names the last Level in `m_multistoryUpToLevelId`. None at hand has one, so no copies are written there.
