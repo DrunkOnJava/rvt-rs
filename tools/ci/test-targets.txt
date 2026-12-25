@@ -104,6 +104,7 @@ real      design_options                   corpus=project
 real      door_operations                  corpus=nordic,sample-projects needs:nordic=nordic_ needs:sample-projects=rme_basic_
 real      door_overall_sizes               corpus=project
 real      door_type_global_ids             corpus=project
+real      door_window_base_quantities      corpus=none
 real      duct_and_pipe_ports              corpus=project
 real      duct_fields                      corpus=project
 real      duct_names                       corpus=project
@@ -204,6 +205,7 @@ real      walker_to_ifc_integration        corpus=samples,project needs:samples=
 real      wall_axis                        corpus=project,nordic needs:project=core_interior_ needs:nordic=nordic_housing_
 real      wall_columns                     corpus=nordic
 real      wall_ends                        corpus=nordic
+real      wall_in_wall_opening            corpus=sample-projects
 real      wall_parameters_2019             corpus=none
 real      wall_profile_openings            corpus=project
 

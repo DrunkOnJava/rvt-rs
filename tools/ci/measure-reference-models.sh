@@ -170,8 +170,10 @@ OWN="$(dirname "$0")/../../corpus"
 if [ -z "${MEASURE_GATES_ONLY:-}" ]; then
   mkdir -p "$MODELS/own"
   cp "$OWN"/original-stairs-2024/stairs-that-repeat.{rvt,ifc} "$MODELS/own/"
+  cp "$OWN"/original-door-window-2020/re612-door-window.{rvt,ifc} "$MODELS/own/"
   MODELS_LIST="$MODELS_LIST
-own-stairs-2024|own/stairs-that-repeat.rvt|own/stairs-that-repeat.ifc"
+own-stairs-2024|own/stairs-that-repeat.rvt|own/stairs-that-repeat.ifc
+own-door-window-2020|own/re612-door-window.rvt|own/re612-door-window.ifc"
 fi
 # puzzbobb's Revit 2025 models (research/r2025-models.tsv), in MODELS_DIR/r2025
 # only with `-f r2025=true`, each scored against Revit's export beside it.

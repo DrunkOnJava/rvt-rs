@@ -35,6 +35,7 @@ corpus/
   original-rooms-2020/      # original Revit 2020 concave L-shaped room and rectangular control, with Revit's IFC4 export
   original-linked-2020/     # original Revit 2020 host with two placed linked-wing instances, and native IFC4 exports, one with everything in one file
   original-stairs-2024/     # two stairs that repeat on other storeys, made and exported by Revit 2024
+  original-door-window-2020/  # two doors and two windows of a size of their own each, made and exported by Revit 2020
 ```
 
 Known-count manifests consumed by `tests/project_count_fixtures.rs` live under
@@ -55,6 +56,7 @@ The project starts without a template and its families are its author's own.
 | [`original-rooms-2020`](original-rooms-2020/README.md) | 2020 | original six-wall project with a six-vertex L-shaped room and a rectangular control; reopened-RVT room outlines from stored solids match both Revit IFC4 `IfcSpace` profiles (2/2), including on a Revit 2020 file ([#1983](https://github.com/DrunkOnJava/rvt-rs/issues/1983); the 2023-specific stored-solid header is not exercised) | @WallanceLee |
 | [`original-linked-2020`](original-linked-2020/README.md) | 2020 | original two-wall host RVT with two placed instances of a separate three-wall linked RVT, plus the installed Revit 2020 exporter's host IFC4 and two linked IFC4 files; neither linked file is where its link is in the host: the first is at the origin, and the second at -75° and (12925.2876917047, 13009.9855297864, 609.6) mm, its place times the inverse of the first's. And Revit 2024's IFC4 export of the host with both links in one file, where each link is in its place ([#2290](https://github.com/DrunkOnJava/rvt-rs/issues/2290)) | @WallanceLee |
 | [`original-stairs-2024`](original-stairs-2024/README.md) | 2024 | two stairs that Revit repeats on other storeys, one of them below its own too, on Levels made out of order ([#1977](https://github.com/DrunkOnJava/rvt-rs/issues/1977)); Measure compares the copies with Revit's in every run | us |
+| [`original-door-window-2020`](original-door-window-2020/README.md) | 2020 | two doors and two windows, each of a size of its own, with their families: a test holds their widths, heights and areas to Revit's export (RE-612, [#1158](https://github.com/DrunkOnJava/rvt-rs/issues/1158)) | @WallanceLee |
 
 ## Tier one (always-on)
 
