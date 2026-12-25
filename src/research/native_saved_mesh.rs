@@ -4852,7 +4852,9 @@ pub(crate) fn graphics_impl<'a>(
             Err(e) => out.diagnostics.push(format!("object {oi}: {e:#}")),
         }
     }
-    if hermite_perimeters.values().any(|repaired| !repaired) {
+    if hermite_perimeters.values().any(|repaired| !repaired)
+        && std::env::var_os("RVT_TRIAL_ANY_HERMITE").is_none()
+    {
         out.diagnostics
             .push("Hermite surface outside the coordinated repair scope".into());
     }
