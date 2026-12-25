@@ -193,8 +193,12 @@ pub(super) fn attach_mullion_plain_hosts(rf: &mut RevitFile, products: &mut [Dec
         })
         .collect();
     rf.remember_mullion_axes(axes);
-    let Ok(found) = crate::native_mullion_hosts::mullion_hosts(rf, &mullions) else {
-        return;
+    let found = match crate::native_mullion_hosts::mullion_hosts(rf, &mullions) {
+        Ok(found) => found,
+        Err(error) => {
+            rf.note_mullion_host_error(mullions.len(), error.to_string());
+            return;
+        }
     };
     let mut groups: BTreeMap<u64, Vec<MullionBox>> = BTreeMap::new();
     for element in products.iter() {
