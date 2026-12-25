@@ -1,0 +1,6 @@
+elements of IfcSlab,IfcShadingDevice in both: 9
+  IfcSlab area within 0.1%: 9
+  IfcSlab outline within 0.01 ft: 9
+  IfcSlab vertices off: 7
+  IfcSlab vertices within 0.01 ft: 2
+exit 0

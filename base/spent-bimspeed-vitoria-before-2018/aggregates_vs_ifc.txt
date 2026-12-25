@@ -1,0 +1,9 @@
+      9  IfcCurtainWall: neither aggregates
+     68  IfcDoor: neither aggregates
+    206  IfcMember: same whole
+     67  IfcPlate: same whole
+      8  IfcRailing: neither aggregates
+      6  IfcRailing: same whole
+      6  IfcStairFlight: same whole
+     70  IfcWindow: neither aggregates
+exit 0

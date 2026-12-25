@@ -1,0 +1,3 @@
+grids: Revit 8, rvt-rs 8; same storey and axes 8, same GlobalId 8
+grid axes: Revit 64, rvt-rs 64; same line 64, another line 0, only Revit's 0, only rvt-rs's 0; curved, not compared: Revit 0, rvt-rs 0
+exit 0

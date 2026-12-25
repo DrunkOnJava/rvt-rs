@@ -1,0 +1,16 @@
+glb see-through: 4 elements drawn with both an opaque and a see-through part
+glb see-through: other IFCBUILDINGELEMENTPROXY: 12 nodes, 12 primitives; Clad - White 6, Wood - Stained 6
+glb see-through: other IFCRAILING: 2 nodes, 2 primitives; Category IFCRAILING 2
+glb see-through: other IFCROOF: 1 nodes, 1 primitives; Default Roof 1
+glb see-through: other IFCSPACE: 2 nodes, 2 primitives; Category IFCSPACE 2
+glb see-through: other IFCSTAIRFLIGHT: 1 nodes, 1 primitives; Category IFCSTAIRFLIGHT 1
+glb see-through: other IFCWALL: 5 nodes, 5 primitives; Layer 7f7f7f 5
+glb see-through: door row 1: 1 of 1 within 10 per cent of Revit's see-through area
+glb see-through: window row 1: 3 of 3 within 10 per cent of Revit's see-through area
+glb see-through: door: of 1 split elements, 0 draw their opaque parts in rvt-rs's category colour as main draws the element, 0 in that colour at full alpha as the category draws translucent
+glb see-through: door row 7: 1 of 1 split elements carry one identity, the element's, on every node
+glb see-through: window: of 3 split elements, 0 draw their opaque parts in rvt-rs's category colour as main draws the element, 0 in that colour at full alpha as the category draws translucent
+glb see-through: window row 7: 3 of 3 split elements carry one identity, the element's, on every node
+glb see-through: door row 6: 1 of 1 see-through part materials of split elements are style names Revit's export gives the element
+glb see-through: window row 6: 3 of 3 see-through part materials of split elements are style names Revit's export gives the element
+exit 0

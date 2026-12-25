@@ -1,0 +1,1 @@
+6a9072e3010535782915109f9bcfafa58feb4293 feat(ifc): layered walls have a length and a footprint, floors take the shape Revit saved with their holes counted, and walls written as coverings are drawn as walls (RE-608) (RE-609) (RE-620) (RE-621) (#2544)
