@@ -55,5 +55,5 @@ MEASURE642
 
 ## 6. What's left
 
-- **Sketched stairs**, the older kind, repeat by a height. Their record (`Stairs`) names the last Level in `m_multistoryTopId`, as on `rac_advanced` up to its 2022 save. rvt-rs doesn't write their copies yet.
+- **Sketched stairs**, the older kind, stay one `IfcStair` whose body has all its storeys, as on `rac_advanced` up to its 2022 save. Revit's export splits them into flights, landings and stringers, storey by storey. Their record (`Stairs`) names the last Level in `m_multistoryTopId`, and their drawing holds an instance for each storey, as a railing's does. Revit 2021 gave the copies' parts GlobalIds of no pattern.
 - **Files from before Revit 2018** have no cell. A stair of theirs names the last Level in `m_multistoryUpToLevelId`. None at hand has one, so no copies are written there.

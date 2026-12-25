@@ -1504,7 +1504,7 @@ on, on files from Revit 2018 on. The stair's own record lists the Levels, where
 and GlobalId of Revit's, also of a stair with four copies, or with one below its
 own storey. Its railings are drawn one storey at a time, on each storey that
 their own drawing has them; since 0.24.0 each copy had the railing of all the
-storeys. Sketched stairs, the older kind, are still written once
+storeys. A sketched stair, the older kind, is one stair with all its storeys
 (`reports/element-framing/RE-642-where-a-stair-repeats.md`).
 
 **RE-461 (2026-11-13)** holds four of the eight rules whose release range was
