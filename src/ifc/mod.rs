@@ -5268,6 +5268,12 @@ pub(crate) fn build_export_diagnostics_and_decisions(
              out (#1975)."
         ));
     }
+    if let Some((checked, error)) = rf.mullion_host_error() {
+        warnings.push(format!(
+            "{checked} curtain mullion(s) could not be checked against their host and type \
+             ({error}); they are written without the plain-host classification (#1158)."
+        ));
+    }
     for (reason, elements) in rf.left_out() {
         record_left_out(
             &mut skipped,

@@ -551,6 +551,9 @@ pub fn recover_partition_schema_mvp(
                 &mut out.products,
             ],
         );
+        // --- Curtain mullions drawn as an extrusion of their section, as on
+        // 2024's records (RE-243, #1158) ---
+        attach_mullion_plain_hosts(rf, &mut out.products);
         return Ok(out);
     }
 
