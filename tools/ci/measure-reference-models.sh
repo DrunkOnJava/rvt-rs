@@ -513,7 +513,7 @@ model_tasks() { # name rvt ref
         mesh_bodies_vs_ifc | saved_meshes_vs_ifc | bodies_by_class_vs_ifc) meshes=1 ;;
         layer_sets_vs_ifc | wall_heights_vs_ifc | door_bodies_vs_ifc) echo "2 ifc:$s" ;;
         # Where the site is named after the ground, or a surface of it is an element.
-        ground_vs_ifc) grep -qE "IFC(SITE|GEOGRAPHICELEMENT)\('[^']*',#[0-9]+,'[^':]*:[0-9]+'" "$MODELS/$ref" && echo "1 ifc:$s" ;;
+        ground_vs_ifc) grep -qE "IFC(SITE|GEOGRAPHICELEMENT|BUILDINGELEMENTPROXY)\('[^']*',#[0-9]+,'[^':]*:[0-9]+'" "$MODELS/$ref" && echo "1 ifc:$s" ;;
         # Where Revit's export has a stair that repeats: the second one's name ends in `:2`.
         multistory_copies_vs_ifc) grep -qE "IFCSTAIR\('[^']*',#[0-9]+,'[^']*:2'" "$MODELS/$ref" && echo "1 ifc:$s" ;;
         *) echo "1 ifc:$s" ;;

@@ -2,12 +2,15 @@
 """The ground, against Revit's export (RE-643).
 
 Revit writes the ground of a project from before toposolids as the body of its `IfcSite` and names the site
-after it. From Revit 2026 on it writes any further surface as an `IfcGeographicElement`. This reads both
-exports and says of the site and of each such element that has a Tag: whether the name, the predefined type,
+after it. From Revit 2026 on it writes any further surface as an `IfcGeographicElement`, and in IFC2X3 every
+surface is an `IfcBuildingElementProxy`. This reads both exports and says of the site and of each such element that has a Tag: whether the name, the predefined type,
 the storey, the GlobalId and the type object's name, Tag and GlobalId are Revit's, and how far the corners of
 each body are from the other's surface, in millimetres, with the area of both. Revit joins facets that lie in
 one plane, so the corners themselves needn't be the same. The bodies are compared in the project's internal
 frame. Counts and distances only.
+
+The last line takes all the surfaces of a ground together, however each export divides them, and says in fixed
+words how close the two are, so that a held-out model's can be kept.
 
     python3 tools/re/ground_vs_ifc.py <rvt-rs's export>.ifc <Revit's export>.ifc
 
@@ -24,6 +27,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ifc_common import site_frame  # noqa: E402
+from names_vs_ifc import BUILT_IN_NAMES, built_in_families  # noqa: E402
 from surface_distance import distances  # noqa: E402
 
 FEET_TO_MM = 304.8
@@ -87,11 +91,40 @@ def facts(product):
     }
     if not site:
         out |= {
-            "PredefinedType": product.PredefinedType,
+            "PredefinedType": getattr(product, "PredefinedType", None),
             "storey": storey_of(product),
             "type object": type_of(product),
         }
     return out
+
+
+def ground_words():
+    """What Revit calls a surface of the ground and a sub-region of it, in every language."""
+    called = built_in_families(BUILT_IN_NAMES.read_text(encoding="utf-8"))
+    return {name for name, means in called.items() if {english for english, _ in means} & {"Surface", "Subregion"}}
+
+
+def in_words(value, bounds, last):
+    return next((word for bound, word in bounds if value <= bound), last)
+
+
+def together(ours, revit):
+    """How close the two grounds are, each taken whole."""
+    words = ground_words()
+    whole = []
+    for found in (ours, revit):
+        parts = [surface for key, (said, surface) in found.items() if surface is not None and (key == "the site" or said["Name"].split(":")[0] in words)]
+        whole.append(np.concatenate(parts) if parts else None)
+    if whole[1] is None:
+        return "ground in all: Revit's export has none"
+    if whole[0] is None:
+        return "ground in all: only Revit's"
+    apart = max(farthest(whole[0], whole[1]), farthest(whole[1], whole[0]))
+    sizes = [area(surface) for surface in whole]
+    off = abs(sizes[0] - sizes[1]) / sizes[1]
+    near = in_words(apart, [(0.01, "within 0.01 mm"), (1, "within 1 mm"), (50, "within 5 cm")], "further than 5 cm")
+    same = in_words(off, [(1e-6, "within a millionth"), (1e-4, "within 0.01%"), (1e-2, "within 1%")], "off by more than 1%")
+    return f"ground in all: every corner {near} of the other's surface, the area {same}"
 
 
 def read(path):
@@ -103,9 +136,11 @@ def read(path):
     site = the_site(model)
     if site:
         found["the site"] = (facts(site), body(site, settings, frame))
-    # IFC2X3 has no such class: Revit puts the whole ground in the site there.
-    for element in [] if model.schema == "IFC2X3" else model.by_type("IfcGeographicElement"):
-        if element.Tag and (element.Name or "").endswith(":" + element.Tag) and element.Name.count(":") == 1:
+    old = model.schema == "IFC2X3"
+    words = ground_words()
+    for element in model.by_type("IfcBuildingElementProxy" if old else "IfcGeographicElement"):
+        named = (element.Name or "").split(":")
+        if len(named) == 2 and named[1] == element.Tag and (not old or named[0] in words):
             found[element.Tag] = (facts(element), body(element, settings, frame))
     return found, bool(model.by_type("IfcPropertySet"))
 
@@ -134,6 +169,7 @@ def main():
                 f"{farthest(our_surface, surface):.3f} mm of Revit's; area {area(our_surface):.3f} ft2, Revit's {area(surface):.3f}"
             )
         print(f"  {key}: {len(theirs) - len(differ)} of {len(theirs)} facts equal ({said}); {shape}")
+    print(together(ours, revit))
 
 
 if __name__ == "__main__":

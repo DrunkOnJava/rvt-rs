@@ -400,6 +400,10 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
       # codes of languages (RE-622).
       grep -E "^ +[0-9]+  (system family|family instance|[a-z ]+) \\| Ifc[A-Za-z]+ \\| ObjectType pattern: (rvt-rs writes none|Revit writes none|case only|spacing or punctuation only|Revit's is the type part of rvt-rs's|rvt-rs's is the type part of Revit's|Revit's extends rvt-rs's|rvt-rs's extends Revit's|same family, other type|other family, same type|same built-in family, in [A-Z/]{3,51} here and [A-Z/]{3,51} there|other)$" "$f" | sed 's/^/names: /' || true
     done
+    for f in "$dir"ground_vs_ifc.txt; do
+      [ -f "$f" ] || continue
+      grep -E "^ground in all: (Revit's export has none|only Revit's|every corner (within (0\.01 mm|1 mm|5 cm)|further than 5 cm) of the other's surface, the area (within (a millionth|0\.01%|1%)|off by more than 1%))$" "$f" || true
+    done
     for f in "$dir"layer_sets_vs_ifc.txt; do
       [ -f "$f" ] || continue
       # Counts beside fixed words. The layer-count lines are named one by one:
