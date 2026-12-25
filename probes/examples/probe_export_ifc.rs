@@ -8,15 +8,16 @@
 //! cargo run --release -p rvt-probes --example probe_export_ifc -- model.rvt out.ifc
 //! ```
 //!
-//! After them it takes five options of `rvt-ifc`: `--no-reinforcement`, which leaves the
-//! reinforcing bars out (#1829), `--link-dir DIR`, which puts the linked files in (#2290),
-//! `--family-extrusions` (#156), `--revit-property-sets` (#35) and `--diagnostics FILE`, here
-//! with the decision log in it. It says how long the export took either way.
+//! After them it takes six options of `rvt-ifc`: `--no-reinforcement`, which leaves the
+//! reinforcing bars out (#1829), `--no-saved-meshes`, `--link-dir DIR`, which puts the linked
+//! files in (#2290), `--family-extrusions` (#156), `--revit-property-sets` (#35) and
+//! `--diagnostics FILE`, here with the decision log in it. It says how long the export took
+//! either way.
 
 use rvt::RevitFile;
 use rvt::ifc::link_merge::{LinkOptions, export_linked_step};
 use rvt::ifc::step_writer::{StepOptions, write_step};
-use rvt::ifc::{ExportOptions, run_export};
+use rvt::ifc::{ExportOptions, SavedMeshChoice, run_export};
 use std::path::Path;
 use std::time::Instant;
 
@@ -24,10 +25,11 @@ fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let (Some(model), Some(out)) = (args.next(), args.next()) else {
         anyhow::bail!(
-            "usage: probe_export_ifc MODEL.rvt OUT.ifc [--no-reinforcement] [--family-extrusions] [--revit-property-sets] [--link-dir DIR] [--diagnostics FILE]"
+            "usage: probe_export_ifc MODEL.rvt OUT.ifc [--no-reinforcement] [--no-saved-meshes] [--family-extrusions] [--revit-property-sets] [--link-dir DIR] [--diagnostics FILE]"
         );
     };
     let mut no_reinforcement = false;
+    let mut saved_meshes = SavedMeshChoice::Default;
     let mut family_extrusions = false;
     let mut revit_property_sets = false;
     let mut link_dir = None;
@@ -35,6 +37,7 @@ fn main() -> anyhow::Result<()> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--no-reinforcement" => no_reinforcement = true,
+            "--no-saved-meshes" => saved_meshes = SavedMeshChoice::Off,
             "--family-extrusions" => family_extrusions = true,
             "--revit-property-sets" => revit_property_sets = true,
             "--link-dir" => link_dir = args.next(),
@@ -44,6 +47,7 @@ fn main() -> anyhow::Result<()> {
     }
     let options = ExportOptions::default()
         .with_no_reinforcement(no_reinforcement)
+        .with_saved_meshes(saved_meshes)
         .with_family_extrusions(family_extrusions)
         .with_revit_property_sets(revit_property_sets)
         .with_export_decisions(diagnostics.is_some());

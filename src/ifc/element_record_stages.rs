@@ -33,8 +33,8 @@
 //!    `without_volume` frames have no 3D body, and Revit's export leaves them out
 //!    (#309).
 //! 6. Of the frames with volume, one is kept for each ElementId, the newest
-//!    (`selected`); the others are `superseded` by it, or are `nested_components`
-//!    that the export leaves out (#96).
+//!    (`selected`); the others are `superseded` by it. `nested_components` is 0
+//!    since a nested device goes on to the export (RE-79).
 //! 7. Of the selected frames, `handed_to_export` become elements; the others are
 //!    `in_non_primary_design_option`, `not_in_export_phase`,
 //!    `nested_in_door_or_window`, `category_not_exported` (no class of the
@@ -143,10 +143,11 @@ pub struct StageCounts {
     /// replaces.
     #[serde(default)]
     pub superseded: usize,
-    /// Frames with volume that are nested MEP components, left out of the export.
+    /// 0 since 0.32.0: a nested device goes on to the export, which leaves it out if it
+    /// draws nothing (RE-79, RE-557).
     #[serde(default)]
     pub nested_components: usize,
-    /// The newest frame of each ElementId, without the nested components.
+    /// The newest frame of each ElementId.
     #[serde(default)]
     pub selected: usize,
     /// Selected frames in a design option other than the primary one.
@@ -155,7 +156,7 @@ pub struct StageCounts {
     /// Selected frames of an element that does not exist in the export phase.
     #[serde(default)]
     pub not_in_export_phase: usize,
-    /// Selected frames of a component nested in a door or window.
+    /// 0 since 0.32.0, as [`Self::nested_components`] is (RE-81).
     #[serde(default)]
     pub nested_in_door_or_window: usize,
     /// Selected frames whose category no class of the export has.
