@@ -151,6 +151,71 @@ pub(super) const MANUFACTURER_CAPTION: &str = "Manufacturer";
 /// [`MANUFACTURER_CAPTION`] names (RE-646).
 pub(super) const MANUFACTURER_PARAMETER_ID: i64 = -1010108;
 
+/// Give each door and window of `groups` that has no Fire Rating from the type
+/// table the value of its type's saved built-in Fire Rating parameter
+/// (-1001206), as its type's family parameter slot holds it on the releases in
+/// [`SAVED_TYPE_FIRE_RATING_REVIT_VERSIONS`] (#1158). The read asks for the
+/// built-in table's `Fire Rating` row (whose slot field is `m_str`) and for
+/// the value to be inherited from the element's type, so an instance record
+/// without the slot takes its family symbol's. Only the type-level built-in
+/// string is taken; an instance-level value of another caption is the 2024+
+/// read's job ([`attach_saved_fire_ratings`]). On a locally authored Revit 2020
+/// save this gives both doors of a type holding `WP17-SYMBOL-EI90` in their
+/// type's `-1001206` slot the value Revit 2020's own IFC export writes as
+/// `Pset_DoorCommon.FireRating`.
+pub(super) fn attach_saved_builtin_fire_ratings(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    groups: [&mut Vec<DecodedElement>; 2],
+) {
+    if !SAVED_TYPE_FIRE_RATING_REVIT_VERSIONS.contains(&revit_version) {
+        return;
+    }
+    let field = format!("{TYPE_PARAMETER_FIELD_PREFIX}{FIRE_RATING_CAPTION}");
+    let ids: BTreeSet<u64> = groups
+        .iter()
+        .flat_map(|elements| elements.iter())
+        .filter(|element| !element.fields.iter().any(|(name, _)| *name == field))
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    if ids.is_empty() {
+        return;
+    }
+    let is_fire_rating: fn(&str) -> bool = |caption| caption == FIRE_RATING_CAPTION;
+    let Ok(saved) = crate::native_element_parameters::read_builtin_property_values(
+        rf,
+        &ids,
+        is_fire_rating,
+        is_fire_rating,
+    ) else {
+        return;
+    };
+    for element in groups.into_iter().flat_map(|elements| elements.iter_mut()) {
+        let Some(id) = element.id.map(u64::from).filter(|id| ids.contains(id)) else {
+            continue;
+        };
+        let rating = saved.elements.get(&id).and_then(|parameters| {
+            parameters
+                .iter()
+                .filter(|parameter| {
+                    parameter.parameter_id == FIRE_RATING_PARAMETER_ID
+                        && parameter.storage_type == "String"
+                        && parameter.level == crate::native_element_parameters::ParameterLevel::Type
+                })
+                .find_map(|parameter| parameter.value.as_str().filter(|text| !text.is_empty()))
+        });
+        if let Some(rating) = rating {
+            element
+                .fields
+                .push((field.clone(), InstanceField::String(rating.to_string())));
+        }
+    }
+}
+
+/// `BuiltInParameter.FIRE_RATING` (`DOOR_FIRE_RATING`), the id of the saved
+/// type parameter [`FIRE_RATING_CAPTION`] names (#1158).
+pub(super) const FIRE_RATING_PARAMETER_ID: i64 = -1001206;
+
 /// The `IsExternal` Revit's exporter calculates for `element` (RE-193),
 /// following revit-ifc's `CategoryUtil.IsElementExternal` (CLEANROOM.md
 /// source 5): a parameter named [`IS_EXTERNAL_PARAMETER_NAME`] on the

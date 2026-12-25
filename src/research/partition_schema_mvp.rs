@@ -577,6 +577,11 @@ pub fn recover_partition_schema_mvp(
                 attach_type_text_parameters(&type_parameters, elements);
             }
         }
+        // --- A door's or window's Fire Rating from its type's saved built-in
+        // parameter slot (-1001206, #1158), on the releases whose type values
+        // sit in family parameter slots, as the 2024+ saved parameter read
+        // gives it ---
+        attach_saved_builtin_fire_ratings(rf, revit_version, [&mut out.doors, &mut out.windows]);
         return Ok(out);
     }
 
