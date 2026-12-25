@@ -4558,7 +4558,7 @@ pub(crate) fn graphics_impl<'a>(
                     .resolve(oi, &obj.fields["m_pFacetedTopology"])?
                     .context("faceted topology")?;
                 let topology = &g.objects[ti];
-                // The schema has some sixty numbered classes of topology. All that were met hold
+                // The schema has some fifty numbered classes of topology. All that were met hold
                 // the points, the facets and the normals under the same names, and what some add
                 // (which edges to draw, texture coordinates) isn't read (RE-342, RE-629). A mesh
                 // that binds one normal to each facet (2) is read whatever its class, but only

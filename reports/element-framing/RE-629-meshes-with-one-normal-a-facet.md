@@ -38,7 +38,7 @@ No export of Revit's at hand has a sign of this kind, so whether those of #2547 
 
 ## 4. Any class
 
-red1oon ran the change on the signs of #2547, and all 24 still stopped at `unsupported faceted topology`. So their class is neither of the two. The schema of a Revit 2025 file has 54 numbered ones. Beside the points, the facets and the normals they hold what some meshes need: which edges to draw, and texture coordinates in one of two forms. The files at hand have only 0 and 8.
+red1oon ran the change on the signs of #2547, and all 24 still stopped at `unsupported faceted topology`. So their class is neither 0 nor 8. The schema of a Revit 2025 file has 54 numbered ones. Beside the points, the facets and the normals they hold what some meshes need: which edges to draw, and texture coordinates in one of two forms. In the files at hand from Revit 2023 on only 0 and 8 are met, and in those from before also 9.
 
 A class's name says nothing about whether its mesh is read right, but its normals do. So the name isn't asked any more. A mesh with one normal a facet is read whatever its class, on the condition of §2: every facet's corners are there, and every one of its normals follows the winding. A layout that rvt-rs got wrong can't pass that on a whole mesh. `FacetedTopology9`, which was read only in files from before Revit 2023, falls under it on every release.
 
