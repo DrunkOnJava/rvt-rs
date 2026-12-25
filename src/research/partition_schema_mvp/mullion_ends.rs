@@ -33,7 +33,9 @@
 //! otherwise, an oblique mullion at it changing nothing (RE-438: on the
 //! BIM4LCA concrete office as built Revit counts all 50 ends that have only an
 //! oblique neighbour, all 76 that have a partner and one, and all 52 that have
-//! a partner and a mullion across inside). A mullion whose axis is not known,
+//! a partner and a mullion across inside). An end of a mullion that slopes is kept
+//! though it has a partner (RE-644: along a gable Revit counts every such end).
+//! A mullion whose axis is not known,
 //! or one of whose ends has no partner and a mullion across that holds `p`
 //! inside its box (Revit counts 14 such ends and hides 5 that read alike), or
 //! an oblique mullion where one across holds `p`, is left out. So is a mullion
@@ -72,6 +74,11 @@ const PARALLEL: f64 = 0.999;
 const COLLINEAR: f64 = 0.99999;
 /// Two axes whose cosine is below this run across each other.
 const ACROSS: f64 = 0.01;
+
+/// Whether an axis is neither level nor upright (RE-644).
+fn slopes(axis: [f64; 3]) -> bool {
+    axis[2].abs() > ACROSS && axis[0].hypot(axis[1]) > ACROSS
+}
 /// A curtain wall with more mullions than this is left unread: the ends of each
 /// are compared with every other mullion of the wall.
 const MAX_GROUP: usize = 4096;
@@ -118,6 +125,8 @@ struct Neighbours {
     oblique: bool,
     /// A mullion lies over the end whose box is not its solid (RE-403).
     unreliable: bool,
+    /// The mullion itself slopes ([`slopes`]).
+    sloped: bool,
 }
 
 impl Neighbours {
@@ -139,11 +148,11 @@ impl Neighbours {
     /// lies at `p` that is not the partner's, an oblique one or one across that
     /// holds `p` inside its box (RE-438: Revit counts all 128 such ends of the
     /// BIM4LCA concrete office as built, and hides the 4 of the timber office at
-    /// permit where the mullion across is centred on `p`); with no partner, a
-    /// mullion across centred on `p` hides it.
+    /// permit where the mullion across is centred on `p`) or the mullion slopes
+    /// (RE-644); with no partner, a mullion across centred on `p` hides it.
     fn hidden(&self) -> bool {
         if self.partner {
-            !(self.inside || self.oblique)
+            !(self.inside || self.oblique || self.sloped)
         } else {
             self.centre
         }
@@ -250,7 +259,10 @@ fn neighbours(
     group: &[MullionBox],
 ) -> Neighbours {
     let axis = m.axes[along];
-    let mut found = Neighbours::default();
+    let mut found = Neighbours {
+        sloped: slopes(axis),
+        ..Neighbours::default()
+    };
     for o in group {
         let Some(o_along) = o.along.filter(|a| *a < 3) else {
             continue;

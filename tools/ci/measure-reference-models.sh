@@ -171,8 +171,10 @@ if [ -z "${MEASURE_GATES_ONLY:-}" ]; then
   mkdir -p "$MODELS/own"
   cp "$OWN"/original-stairs-2024/stairs-that-repeat.{rvt,ifc} "$MODELS/own/"
   cp "$OWN"/original-grounds-2024-2026/two-grounds-202[46].{rvt,ifc} "$MODELS/own/"
+  cp "$OWN"/original-door-window-2020/re612-door-window.{rvt,ifc} "$MODELS/own/"
   MODELS_LIST="$MODELS_LIST
 own-stairs-2024|own/stairs-that-repeat.rvt|own/stairs-that-repeat.ifc
+own-door-window-2020|own/re612-door-window.rvt|own/re612-door-window.ifc
 own-grounds-2024|own/two-grounds-2024.rvt|own/two-grounds-2024.ifc
 own-grounds-2026|own/two-grounds-2026.rvt|own/two-grounds-2026.ifc"
 fi

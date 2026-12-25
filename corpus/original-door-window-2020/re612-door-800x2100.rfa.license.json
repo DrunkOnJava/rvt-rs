@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-door-window-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-door-window-2020/re612-door-800x2100.rfa",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "1436bde4a06718b2bdc2f2d37b57f608791ffdb555fce400b7a97cf732cc741b",
+  "bytes": 401408,
+  "revit_release": "2020",
+  "file_type": ".rfa",
+  "redistribution": "public",
+  "notes": "Original Revit 2020 door family authored by WallanceLee for rvt-rs issue #1158. Created in a new family document from installed blank Metric Door.rft, used only as an empty container; the sole model geometry is one programmatic rectangular extrusion of 800 x 2100 x 15.24 mm (0.05 ft). Saved by Revit 2020 build 20.0.0.377 (VersionBuild 20190327_2315(x64)) and distributed as saved. Licensed under Apache-2.0."
+}
