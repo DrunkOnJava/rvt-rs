@@ -1,0 +1,1 @@
+987d85d89d207d94bd8a95ab4e369f69afef3e92 trial: ci/older-basic-samples
