@@ -309,6 +309,8 @@ mod wall_axis;
 mod wall_columns;
 #[path = "../wall_ends.rs"]
 mod wall_ends;
+#[path = "../wall_in_wall_opening.rs"]
+mod wall_in_wall_opening;
 #[path = "../wall_parameters_2019.rs"]
 mod wall_parameters_2019;
 #[path = "../wall_profile_openings.rs"]
