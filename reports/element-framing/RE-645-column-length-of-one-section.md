@@ -22,7 +22,7 @@ A column that's drawn from its saved mesh keeps its `Length` only if its section
 | `rst_basic` 2024 | 30 | 30 | 30 | 30 |
 | `rac_advanced` 2025 | 176 | 176 | 176 | 176 |
 
-**On every model of Measure** no other column changes its `Length` than 414482, on the saves of `rac_basic` from 2024 to 2027, and eight columns of Snowdon Towers Architectural (local only). Those are of the family `Corinthian Column Schematic (with Pedestal)`, whose shaft stands on a wider block. None of the Revit exports of that project at hand has quantities on its columns, so whether Revit gives them a `Length` can't be said. They aren't one extrusion.
+**On every model of Measure** no other column changes its `Length` than 414482, on the saves of `rac_basic` from 2024 to 2027, and eight columns of Snowdon Towers Architectural (local only). All five pairs of exports were compared element by element, and nothing else moves in them. The check across saves compares 2 columns' `Length` on `rac_basic` 2025 to 2027 where it compared 3, and all are equal. Those are of the family `Corinthian Column Schematic (with Pedestal)`, whose shaft stands on a wider block. None of the Revit exports of that project at hand has quantities on its columns, so whether Revit gives them a `Length` can't be said. They aren't one extrusion.
 
 ## 3. Hollow sections on older files
 
