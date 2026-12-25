@@ -1,0 +1,95 @@
+name: Try speed
+
+# Throwaway: times rvt-ifc against its releases on hosted runners. Never merged.
+on:
+  push:
+    branches: ["try/speed-**"]
+
+permissions:
+  contents: read
+
+jobs:
+  time:
+    name: Time / ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            os: windows-2025-vs2026
+            asset: x86_64-pc-windows-msvc
+            exe: .exe
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-24.04
+            asset: x86_64-unknown-linux-musl
+            exe: ""
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust stable
+        uses: $/.github/actions/setup-rust
+      - name: Fetch the releases and the models
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ matrix.asset }}
+        run: |
+          set -euo pipefail
+          mkdir -p bins models
+          for v in 0.25.0 0.31.0; do
+            mkdir -p "bins/$v"
+            gh release download "v$v" --repo DrunkOnJava/rvt-rs -D "bins/$v" -p "rvt-rs-v$v-$ASSET.*"
+            for a in "bins/$v"/*; do
+              case "$a" in
+                *.zip) 7z x -y -o"bins/$v" "$a" > /dev/null || unzip -q "$a" -d "bins/$v" ;;
+                *.tar.gz) tar xzf "$a" -C "bins/$v" ;;
+              esac
+            done
+          done
+          ls -R bins | grep "rvt-ifc" || true
+          curl -fsSL --retry 5 -o models/rst_advanced-2024.rvt https://revit.downloads.autodesk.com/download/2024RVT_RTM/Docs/InProd/rstadvancedsampleproject.rvt
+          bash tools/fetch-autodesk-samples.sh models 2027 2027 rstbasicsampleproject.rvt
+          python3 tools/ci/fetch-bim4lca.py research/bim4lca-measure.tsv models ARK_NordicLCA_Office_Concrete_As-Built.rvt
+          rm -f models/*.ifc
+          ls -la models
+      - name: Build as a release does
+        shell: bash
+        env:
+          EXE: ${{ matrix.exe }}
+        run: |
+          set -euo pipefail
+          mkdir -p bins/this bins/fast
+          cargo build --release --locked --bin rvt-ifc
+          cp "target/release/rvt-ifc$EXE" bins/this/
+          cargo build --release --locked --bin rvt-ifc --features fast-alloc
+          cp "target/release/rvt-ifc$EXE" bins/fast/
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build the wheel as a release does
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet maturin==1.9.6
+          for kind in plain fast; do
+            args=(); if [ "$kind" = fast ]; then args=(--features fast-alloc); fi
+            python -m maturin build --release --out "dist/$kind" --manifest-path rvt-py/Cargo.toml "${args[@]}"
+            python -m pip install --quiet --no-deps --target "wheels/$kind" dist/$kind/*.whl
+          done
+      - name: Time them
+        shell: bash
+        env:
+          EXE: ${{ matrix.exe }}
+        run: |
+          set -euo pipefail
+          old=$(find bins/0.25.0 -name "rvt-ifc$EXE" | head -n 1)
+          new=$(find bins/0.31.0 -name "rvt-ifc$EXE" | head -n 1)
+          python tools/try_speed.py 3 "0.25.0=$old" "0.31.0=$new" "this=bins/this/rvt-ifc$EXE" "with mimalloc=bins/fast/rvt-ifc$EXE" "wheel=python:wheels/plain" "wheel with mimalloc=python:wheels/fast" -- models/*.rvt | tee timing.md
+          cat timing.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: timing-${{ matrix.target }}
+          path: timing.md
