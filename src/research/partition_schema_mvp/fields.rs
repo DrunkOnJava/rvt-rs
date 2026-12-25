@@ -485,6 +485,13 @@ pub const FIRE_RATING_CAPTION: &str = "Fire Rating";
 /// counts only.
 pub const SAVED_FIRE_RATING_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2024..=2027;
 
+/// Releases whose family types take their Manufacturer from the type's saved
+/// built-in parameter slot (#1158, RE-646): Revit 2015 to 2023, where the
+/// type-table scan (RE-354) does not reach and a type's -1010108 value sits
+/// in its family parameter slot. Held to the releases whose elements' saved
+/// parameters are read (as [`NATIVE_NAMED_PARAMETER_REVIT_VERSIONS`]).
+pub const SAVED_TYPE_MANUFACTURER_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2023;
+
 /// Give each element the text parameters of its type ([`TYPE_ID_FIELD`],
 /// RE-38 and #322), as Revit shows a type's parameters on its instances.
 /// Field carrying, once per material, the name of a material an element's

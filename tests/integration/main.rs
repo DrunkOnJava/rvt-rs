@@ -161,6 +161,8 @@ mod nested_parts;
 mod old_add_in_data;
 #[path = "../old_save_revit_class.rs"]
 mod old_save_revit_class;
+#[path = "../old_type_manufacturer.rs"]
+mod old_type_manufacturer;
 #[path = "../old_wall_types.rs"]
 mod old_wall_types;
 #[path = "../older_walls.rs"]

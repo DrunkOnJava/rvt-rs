@@ -551,6 +551,32 @@ pub fn recover_partition_schema_mvp(
                 &mut out.products,
             ],
         );
+        // --- A family type's Manufacturer from its built-in parameter slot
+        // (RE-207 §7, RE-646), as 2024's type-table scan gives it (RE-354) ---
+        let type_parameters = saved_type_manufacturers(
+            rf,
+            revit_version,
+            [
+                &mut out.walls,
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.slabs,
+                &mut out.products,
+            ],
+        );
+        if !type_parameters.is_empty() {
+            for elements in [
+                &mut out.walls,
+                &mut out.columns,
+                &mut out.doors,
+                &mut out.windows,
+                &mut out.slabs,
+                &mut out.products,
+            ] {
+                attach_type_text_parameters(&type_parameters, elements);
+            }
+        }
         return Ok(out);
     }
 

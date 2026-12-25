@@ -29,6 +29,12 @@
 //! on its own (`probe_re515_builtin_parameter_values --slots`), and a row
 //! whose slot field was matched names it, so the slot can be read.
 //!
+//! `Manufacturer` (-1010108) is matched outside that script: local 2019 and
+//! 2022 saves hold the -1010108 family parameter slot on the types that
+//! Revit's 2024 export of the same sample names `Manufacturer` in
+//! `Pset_ManufacturerTypeInformation`, with the text in the slot's string
+//! field and the other three fields empty (RE-646).
+//!
 //! Each row also gives the set Revit writes the parameter in (its group's
 //! label), the kind of value that matched, which says how its value is
 //! read (a length, area or volume in feet, an angle in radians, a Yes/No),
@@ -424,6 +430,15 @@ const NAMES: &[Row] = &[
     (
         -1010105,
         "Type Comments",
+        "Identity Data",
+        Kind::Text,
+        Some("m_str"),
+        true,
+        &[],
+    ),
+    (
+        -1010108,
+        "Manufacturer",
         "Identity Data",
         Kind::Text,
         Some("m_str"),

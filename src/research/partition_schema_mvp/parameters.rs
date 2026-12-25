@@ -77,6 +77,80 @@ pub(super) fn attach_saved_fire_ratings(
     }
 }
 
+/// The text saved in a type's built-in Manufacturer parameter (-1010108),
+/// by type ElementId, for the types the elements of `groups` name, on the
+/// releases in [`SAVED_TYPE_MANUFACTURER_REVIT_VERSIONS`]. Revit's 2024 and
+/// later saves keep it in the type's value block, which
+/// [`attach_type_text_parameters`] reads from the type-table scan (RE-354);
+/// earlier saves keep it in the type's family parameter slot, where no
+/// definition captions it (RE-207 §7, RE-646). The slot's string field holds
+/// the text on the 2019 and 2022 rac_basic saves, and each value is the
+/// Manufacturer Revit's 2024 export of the same sample writes for that type.
+pub(super) fn saved_type_manufacturers(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    groups: [&mut Vec<DecodedElement>; 6],
+) -> BTreeMap<u32, BTreeMap<&'static str, String>> {
+    let mut manufacturers = BTreeMap::new();
+    if !SAVED_TYPE_MANUFACTURER_REVIT_VERSIONS.contains(&revit_version) {
+        return manufacturers;
+    }
+    let type_ids: BTreeSet<u64> = groups
+        .iter()
+        .flat_map(|elements| elements.iter())
+        .filter_map(|element| {
+            element.fields.iter().find_map(|(name, value)| match value {
+                InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => {
+                    Some(u64::from(*id))
+                }
+                _ => None,
+            })
+        })
+        .collect();
+    if type_ids.is_empty() {
+        return manufacturers;
+    }
+    let is_manufacturer: fn(&str) -> bool = |name| name == MANUFACTURER_CAPTION;
+    let Ok(saved) = crate::native_element_parameters::read_builtin_property_values(
+        rf,
+        &type_ids,
+        is_manufacturer,
+        is_manufacturer,
+    ) else {
+        return manufacturers;
+    };
+    for type_id in type_ids {
+        let Some(value) = saved.elements.get(&type_id).and_then(|parameters| {
+            parameters
+                .iter()
+                .filter(|parameter| {
+                    parameter.parameter_id == MANUFACTURER_PARAMETER_ID
+                        && parameter.storage_type == "String"
+                        && parameter.level == crate::native_element_parameters::ParameterLevel::Type
+                })
+                .find_map(|parameter| parameter.value.as_str().filter(|text| !text.is_empty()))
+        }) else {
+            continue;
+        };
+        let Ok(type_id) = u32::try_from(type_id) else {
+            continue;
+        };
+        manufacturers
+            .entry(type_id)
+            .or_default()
+            .insert(MANUFACTURER_CAPTION, value.to_string());
+    }
+    manufacturers
+}
+
+/// The caption Revit shows for the built-in Manufacturer parameter, in which
+/// a type's value is written to `Pset_ManufacturerTypeInformation`.
+pub(super) const MANUFACTURER_CAPTION: &str = "Manufacturer";
+
+/// `BuiltInParameter.MANUFACTURER`, the id of the saved type parameter
+/// [`MANUFACTURER_CAPTION`] names (RE-646).
+pub(super) const MANUFACTURER_PARAMETER_ID: i64 = -1010108;
+
 /// The `IsExternal` Revit's exporter calculates for `element` (RE-193),
 /// following revit-ifc's `CategoryUtil.IsElementExternal` (CLEANROOM.md
 /// source 5): a parameter named [`IS_EXTERNAL_PARAMETER_NAME`] on the

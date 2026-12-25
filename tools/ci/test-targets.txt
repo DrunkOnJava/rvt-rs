@@ -150,6 +150,7 @@ real      native_phases                    corpus=project,nordic needs:project=r
 real      nested_parts                     corpus=sample-projects
 real      old_add_in_data                  corpus=sample-projects
 real      old_save_revit_class             corpus=sample-projects
+real      old_type_manufacturer            corpus=sample-projects
 real      old_wall_types                   corpus=sample-projects
 real      older_walls                      corpus=none
 real      opening_solids                   corpus=nordic

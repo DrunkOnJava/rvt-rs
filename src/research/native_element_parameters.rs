@@ -205,6 +205,48 @@ pub fn read_property_values(
     read_selected(file, ids, Some(accepts), Types::None, true)
 }
 
+/// The saved values of the built-in parameters [`crate::builtin_parameter_names`]
+/// names with a family slot field, for `ids` (elements or types), where
+/// `accepts` names the parameter in that table and `inherits` accepts it as
+/// a type's value. Unlike [`read_property_values`], the file need not itself
+/// define the parameter: on a Revit 2015 to 2023 save a type's built-in text
+/// sits in its family parameter slot and has no definition (RE-207 §7,
+/// RE-646). A read includes the types `ids` name, as `inherits` asks, and
+/// the types' own records are read for a type id. An element may list
+/// parameters of other captions too.
+pub fn read_builtin_property_values(
+    file: &mut RevitFile,
+    ids: &BTreeSet<u64>,
+    accepts: fn(&str) -> bool,
+    inherits: fn(&str) -> bool,
+) -> Result<ElementParameters> {
+    if !PARAMETER_RELEASES.contains(&file.layout_release()?) || ids.is_empty() {
+        return Ok(ElementParameters::default());
+    }
+    let mut named = false;
+    let mut inherited = false;
+    for name in crate::builtin_parameter_names::all() {
+        if name.slot_field.is_some() && accepts(name.name) {
+            named = true;
+            inherited |= inherits(name.name);
+        }
+    }
+    if !named {
+        return Ok(ElementParameters::default());
+    }
+    read_selected(
+        file,
+        ids,
+        None,
+        if inherited {
+            Types::Values
+        } else {
+            Types::None
+        },
+        false,
+    )
+}
+
 /// [`read_defined`] reading the records of `ids` alone: no type, family or
 /// material record is selected, so an element gets no type value and an
 /// ElementId value no target name. For elements with no type, such as Levels.
