@@ -936,9 +936,9 @@ curtain parts Revit aggregates have Revit's whole and all 60 curtain walls
 match Revit's (`reports/element-framing/RE-72-curtain-grids.md`).
 **RE-625 (2026-12-25)** does the same on files from before Revit 2024. There a
 wall in a panel's place was left out, and the curtain wall around it was drawn
-wrong. On BIM-Speed's Vitoria from Revit 2018 all four have the shape, GlobalId,
-name, type and parent of Revit 2024's own export (local only). It's the one
-building here with such walls
+wrong. On BIM-Speed's Vitoria from Revit 2018 all four have the GlobalId, name,
+type and parent of the file's own export, and the class and shape of the one that
+Revit 2024 makes of it (local only). It's the one building here with such walls
 (`reports/element-framing/RE-625-panel-walls-before-2024.md`).
 **RE-73 (2026-09-24)** draws T joints: a wall that ends part way along
 another stops against it layer by layer, each layer passing the other

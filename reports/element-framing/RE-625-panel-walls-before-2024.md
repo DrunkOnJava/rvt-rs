@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-25
 **Issues:** #1158 (what older files still lack), #439; closes what RE-315 §5 and §9 left open
-**Files:** BIM-Speed's Vitoria `ALD26 Before.rvt` (Revit 2018, sha256 `d3e5b046…fb`, CC BY 4.0, `research/holdout-archive-models.tsv`), with its own IFC2X3 export and one by Revit 2024 (24.3.60) made in Autodesk's cloud (local only)
-**Status:** positive. All four such walls of the file are written, and their class, GlobalId, name, type, parent and body are those of Revit 2024's export.
+**Files:** BIM-Speed's Vitoria `ALD26 Before.rvt` (Revit 2018, sha256 `d3e5b046…ff6f`, CC BY 4.0, `research/holdout-archive-models.tsv`), with its own IFC2X3 export and one by Revit 2024 (24.3.60) made in Autodesk's cloud (local only)
+**Status:** positive. All four such walls of the file are written. Their GlobalId, name, type and parent are those of the file's own export, and their class and body those of Revit 2024's.
 
 ## 1. What was missing
 
@@ -30,11 +30,13 @@ Of the other files here from Revit 2015 to 2023, `rac_advanced` 2019 and 2023, `
 
 A frame of the panel category that opens with a count is an element where the record around it is a wall's with a `HostPanelInfo` and its type is a `BasicWallType`. It's exported as from Revit 2024 on (RE-64, RE-72): an `IfcCurtainWall` under the curtain wall whose panel it fills, with its type's name and its layers' materials, drawn from its saved shape.
 
-The walls' records are read in the pass that reads all others, so an export takes no longer.
+The walls' records are read in the pass that reads the file's other walls, so there's no pass more.
 
 ## 4. Measured
 
-Against Revit 2024's export of the file:
+Against the file's own export, by a Spanish Revit 2018, all four have Revit's GlobalId, name (`Muro básico:LKS_T4B 15.8cm:643779`), `ObjectType`, type and parent. That one is IFC2X3 and has them as `IfcWallStandardCase`.
+
+Revit 2024 makes an IFC4 one, in English. There they have the class, GlobalId, parent, `Reference` and `IsExternal` that rvt-rs writes, and this body:
 
 | Wall | Volume, ft³: rvt-rs / Revit | Area, ft² | In |
 |---|---|---|---|
@@ -43,9 +45,7 @@ Against Revit 2024's export of the file:
 | 647580 | 3.7701 / 3.7701 | 22.013 / 22.013 | 647578 |
 | 1823393 | 0.1203 / 0.1203 | 3.607 / 3.607 | 1823391 |
 
-Class, GlobalId, `ObjectType`, `Reference` and `IsExternal` are Revit's on all four, and so are the names, in the file's Spanish.
-
-What else changes in the file is Revit's, too:
+What else changes in the file is as in Revit 2024's export, too:
 
 - The four curtain walls have no body of their own any more.
 - Walls 554748 and 554960 have the opening that the curtain wall in them cuts. With it 554748 has its `Height`, `GrossSideArea`, `NetSideArea` and `GrossVolume` (3.0, 19.170, 15.793 and 3.0289 in metres).
@@ -54,7 +54,7 @@ What else changes in the file is Revit's, too:
 ## 5. What's left
 
 - The openings that those three windows cut in the panel walls. Revit writes one for each.
-- The panel walls' `Qto_CurtainWallQuantities` and `ThermalTransmittance`, and their layers as solids of their own.
+- The panel walls' `Axis`, `Qto_CurtainWallQuantities` and `ThermalTransmittance`.
 
 ## Reproduce
 
