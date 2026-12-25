@@ -4,7 +4,7 @@
 **Issues:** #1158 (room quantities missing from older exports); approved for publication by the owner in [#1158, comment 8071328441](https://github.com/DrunkOnJava/rvt-rs/issues/1158#issuecomment-8071328441) as RE-615
 **Artefacts:** Autodesk's `rac_basic_sample_project` saved by every Revit release 2016 to 2027 (14 rooms on every save), read through the local `sample-projects` corpus; exports of upstream main `78c4d219` and of this change; for §3's second table, `rac_advanced_sample_project` saved by 2015 to 2023 and BIM-Speed's Vitoria "before" (Revit 2018, CC BY 4.0), with exports by Revit 2017, 2018 and 2021
 **Runs:** local exports on 2026-12-26 and the focused tests `tests/room_height_before_2024.rs` and `tests/room_net_volume_before_2024.rs` with `RVT_REQUIRE_CORPUS=1`
-**Result:** positive: on every measured stock RAC save from 2016 to 2023, all 14 rooms gain the quantity they lack in main, each equal room-for-room to main's 2024 export; the 2024 to 2027 exports are unchanged. On three projects saved by Revit 2015 to 2023 the volume is that of Revit's own room body, to 0.003 %, on all 178 rooms.
+**Result:** positive: on every measured stock RAC save from 2016 to 2023, all 14 rooms gain the quantity they lack in main, each equal room-for-room to main's 2024 export; the 2024 to 2027 exports are unchanged. Where an export by Revit has the rooms, the volume is that of Revit's own room body, to 0.003 %: on the 91 of `rac_advanced` (saves of 2015 to 2020), the 73 of a Revit 2018 project and the 14 of `rac_basic` (2016 to 2023). In the 2015 save of `rac_basic` it is on 11; the other three had another edge then.
 
 ## 1. The gap
 
@@ -25,16 +25,16 @@ measured on Revit 2024 and later, and both were gated to those releases; the old
 
 ## 2. What changes
 
-**Height.** `ROOM_HEIGHT_REVIT_VERSIONS` becomes `2016..=2027`.
+**Height.** `ROOM_HEIGHT_REVIT_VERSIONS` becomes `2015..=2027`.
 `attach_room_heights` passes the native reader's `NATIVE_RELEASES` (`2015..=2027`)
 instead of the default `2023..=2027`, and the old 32-bit path now calls it after
 `attach_room_outlines` as the newer path already did. The extraction of `m_height`
 and the two-face condition are unchanged.
 
-**NetVolume.** `ROOM_PRISM_REVIT_VERSIONS` is widened to 2016 to 2027, so the prism
+**NetVolume.** `ROOM_PRISM_REVIT_VERSIONS` is widened to 2015 to 2027, so the prism
 rooms of the older saves get RE-296's outline area times height. For uneven (non-prism)
-rooms on 2016 to 2022, `saved_meshes.rs` reads only the closed saved mesh's volume into
-`NetVolume` (`ROOM_MESH_VOLUME_REVIT_VERSIONS = 2016..=2022`); the room keeps the body,
+rooms on 2015 to 2022, `saved_meshes.rs` reads only the closed saved mesh's volume into
+`NetVolume` (`ROOM_MESH_VOLUME_REVIT_VERSIONS = 2015..=2022`); the room keeps the body,
 outline and materials its stored solid already gave it (RE-529). On 2023 this mesh
 volume was already read; the five newly filled rooms are the prism rooms.
 
@@ -82,14 +82,15 @@ room has its body, whose volume and height can be measured. Rooms are paired by 
 |---|---|---:|---|---|
 | `rac_advanced`, each of 2015 to 2020 | Revit 2021, of the project as it was up to 2020 (`research/rac-advanced-export.tsv`) | 91 | 91, at most 0.003 % off | 91 |
 | Vitoria "before", 2018 | Revit 2018 | 73 | 73, within 0.001 % | 73 |
-| `rac_basic`, 2016 to 2018 and 2023 | Revit 2017 (RE-326 §5) | 14 | 14, at most 0.001 % off | 1 |
+| `rac_basic`, each of 2016 to 2023 | Revit 2017 (RE-326 §5) | 14 | 14, at most 0.001 % off | 1 |
 | `rac_basic`, 2015 | the same | 14 | 11 | 1 |
 
-- **The other 13 of `rac_basic`** are under a ceiling that's lower than the room's height, which is what
-  `Height` is (RE-255).
-- **Three rooms of `rac_basic` 2015** are 0.1 to 0.6 % larger than in Revit 2017's export. The project was
-  edited between the 2015 and the 2016 save: five walls, four mullions and four washbasins have other
-  bodies, and 581 elements became 576.
+- **The other 13 of `rac_basic`** are under a ceiling: the body is 0.59 to 1.97 m lower than the room's
+  height, which is what `Height` is (RE-255).
+- **Three rooms of `rac_basic` 2015**, 101, 105 and 201, are 0.63, 0.20 and 0.10 % larger than in Revit
+  2017's export. The project was edited after that save. One edge of each room has moved, by 39 mm on 101
+  and 15 mm on the other two, on the line of wall 418079, which is 280 mm thick in the 2015 save and 202 mm
+  in the 2016 one. All their other corners are the same.
 - **`rac_advanced` was edited** before its 2021 save. Its saves of 2021 to 2023 have the 2024 save's values on
   all 91 rooms.
 
