@@ -3,9 +3,9 @@
 **Date:** 2026-12-25
 **Issues:** #35 (values as in Revit's export), #1158 (what files from before Revit 2024 still lack)
 **Follows:** RE-277 §2 (the building's `Reference`), RE-622 (built-in names in every language), RE-643 (the ground in the `IfcSite`)
-**Files:** PAIRFILES
+**Files:** 27 pairs of a file and Revit's own export of it. Public: Core Interior, RE1 Architecture, the eight BIM4LCA models, BIM-Speed's Vitoria "before" (Revit 2018), our own two of `corpus/original-grounds-2024-2026`, `rac_basic` by Revit 2017 (RE-326 §5) and `rac_advanced` by Revit 2021. Local only: the exports of Autodesk's samples by Revit 2024 and 2026, of Snowdon Towers' four files, of Vitoria by Revit 2024, and a contributor's truss
 **Scorer:** `tools/re/names_vs_ifc.py`, its lines `top of the tree`
-**Status:** STATUSNAMES
+**Status:** Positive. The five texts of the project, and the four each of the site and the building, are Revit's on 25 of the 27. On the other two the site differs, for reasons that §4 gives
 
 ## 1. The question
 
@@ -35,7 +35,14 @@ A family has no such element. It keeps the name of its file.
 
 ## 4. Held to Revit's exports
 
-RESULTNAMES
+`Name`, `Description`, `ObjectType` and `LongName` of all three, and the project's `Phase`, are the same as in Revit's export on 25 of 27 pairs. The exports are by Revit 2017, 2018, 2021, 2024, 2025 and 2026. Where Revit's export has no building (`rst_basic`, §5), there is none to compare.
+
+Two sites differ:
+
+- **`rac_basic` by Revit 2017** has an empty `ObjectType` on the site, where every later export at hand has none.
+- **`rac_advanced` by Revit 2021** is IFC2X3. There the ground's surfaces are `IfcBuildingElementProxy`s and no part of the site, so the site keeps the name `Default`. In IFC4, which rvt-rs writes, the ground names it (RE-643).
+
+The held-out pairs are counted in Measure by the same lines, and nothing else of them is read.
 
 ## 5. What is left
 
@@ -45,6 +52,6 @@ RESULTNAMES
 ## 6. Reproduce
 
 ```bash
-gh workflow run measure.yml --repo DrunkOnJava/rvt-rs --ref main -f ref=SHANAMES -f base=main -f scorers=names_vs_ifc
+gh workflow run measure.yml --repo DrunkOnJava/rvt-rs --ref main -f ref=7a85d5db88eb38032477d506bc75a3c1907d89a8 -f base=main -f scorers=names_vs_ifc
 python3 tools/re/names_vs_ifc.py <rvt-rs's export>.ifc <Revit's export>.ifc
 ```
