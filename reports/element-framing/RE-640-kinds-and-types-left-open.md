@@ -4,7 +4,7 @@
 **Issues:** #2547 (the project whose report started the comparison), #1840 (type objects)
 **Follows:** RE-419 (furniture and roofs left open), RE-427 (Revit 2027), RE-622 (a gutter's type)
 **Files and exports:** the BIM4LCA models with Revit's own exports (CC BY-SA 4.0); Autodesk's samples and Snowdon Towers with exports by Revit 2024 to 2027 (local only); a truss project with Revit 2024's export (local only)
-**Status:** positive. On KINDMODELS
+**Status:** positive. On fourteen models 68,255 of 69,282 elements have the class, kind, type class and type's kind of Revit's export, where 55,771 had
 
 ## 1. The question
 
@@ -21,12 +21,30 @@ An IFC element has a `PredefinedType`, its kind, and so has its type object. Whe
 
 Elements in both exports by Tag, and those whose class, kind, type class and type's kind are all Revit's, before and now:
 
-KINDTABLE
+| model | exported by Revit | in both | before | now |
+|---|---|---:|---:|---:|
+| a truss project (2024) | 24.3 | 7,428 | 7,428 | 7,428 |
+| `rac_basic` 2024 | 24.3 | 453 | 393 | 453 |
+| `rst_basic` 2024 | 24.3 | 4,150 | 4,141 | 4,150 |
+| `rme_basic` 2024 | 24.3 | 6,832 | 3,263 | 6,820 |
+| `rac_advanced` 2026 | 26.5 | 5,634 | 5,364 | 5,554 |
+| Snowdon Towers Electrical 2024 | 26.5 | 2,428 | 1,465 | 2,428 |
+| Snowdon Towers HVAC 2024 | 26.5 | 2,627 | 68 | 2,627 |
+| `rme_advanced` 2024 | 26.5 | 6,804 | 3,265 | 6,792 |
+| `rst_advanced` 2019 | 24.3 | 922 | 914 | 920 |
+| Snowdon Towers Structural 2024 | 26.5 | 1,311 | 626 | 684 |
+| Snowdon Towers Architectural 2024 | 24.0 | 6,031 | 4,335 | 5,871 |
+| BIM4LCA housing, concrete, as built | 24.0 | 1,433 | 1,385 | 1,385 |
+| BIM4LCA office, concrete, as built | 24.0 | 12,667 | 12,623 | 12,625 |
+| BIM4LCA office, timber, as built | 24.0 | 10,562 | 10,501 | 10,518 |
+| **all** | | **69,282** | **55,771** | **68,255** |
+
+The BIM4LCA models are public. The other exports are local only. A stair and its parts that repeat have one Tag on every storey, and so do a roof and its slab: they are paired as sets.
 
 ## 4. What's left
 
 - **Joists and purlins.** Snowdon Towers Structural was exported by Revit 2026, which tells joists and purlins from beams (RE-507). Revit 2024, which saved the file, doesn't.
-- **Railings and ramps.** Revit 24.3 and later give a railing a type object and 24.0, which exported the BIM4LCA models, doesn't. rvt-rs does as the later one.
-- **The upper copies of a multistorey stair.** On `rac_advanced` five stairs repeat on the next storey, with their flights, landings, stringers and railings, and rvt-rs writes each once (ISSUEMULTI).
+- **Railings, ramps and some roofs.** Revit 24.3 and later give them a type object, and 24.0, which exported the BIM4LCA models and Snowdon Towers Architectural, doesn't. rvt-rs does as the later one.
+- **The upper copies of a multistorey stair.** On `rac_advanced` five stairs repeat on the next storey, with their flights, landings, stringers and railings, and rvt-rs writes each once (#1977).
 - **Three glazed roofs** of `rac_advanced` are `IfcRoof` typed by `IfcCurtainWallType` in Revit's export. IFC4 doesn't allow that pair, and rvt-rs types them by `IfcRoofType`.
 - **Eight wall sweeps** that belong to a wall's type, on `rac_advanced`, have a type of their own in Revit's export and none in rvt-rs's.

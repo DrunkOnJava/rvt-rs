@@ -35,7 +35,7 @@ Revit 24.3.60.12, 25.5.20.11, 26.5.0.14 and 27.2.0.39 each made such a project a
 | Piers | `IfcColumn` | `COLUMN` |
 | Security Devices, Signage, Temporary Structures, Roads, Bridge Cables, Bearings, Bridge Framing, Vibration Management, Expansion Joints, Structural Tendons, MEP Fabrication Ductwork Stiffeners | `IfcBuildingElementProxy` | `NOTDEFINED` |
 
-Each has the type that goes with its class. rvt-rs's exports of the projects that Revit 2024, 2025 and 2026 made have the same class, type class and predefined types on 59 of the 61. On the one by Revit 2027 the elements have no predefined type of their own, only their types do: the later exporters of that release write it so (RE-427).
+Each has the type that goes with its class. One other project at hand has a family of one of them: `rst_advanced` 2019 has two structural stiffeners, and they are `IfcPlate` in Revit 2024's export of it (local only). rvt-rs's exports of the projects that Revit 2024, 2025 and 2026 made have the same class, type class and predefined types on 59 of the 61. On the one by Revit 2027 the elements have no predefined type of their own, only their types do: the later exporters of that release write it so (RE-427).
 
 Pipe Accessories (`IfcValve`) and Fire Alarm Devices (`IfcAlarm`) were written without a predefined type, and have `NOTDEFINED` now.
 
