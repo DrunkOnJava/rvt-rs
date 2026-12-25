@@ -1,0 +1,1 @@
+8116d4051837f7c25fda3c3df22db8d66c4519e3 ci: Autodesk's architectural sample of 2019 to 2022 is fetched for the tests (#1158) (#2557)
