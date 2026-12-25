@@ -398,17 +398,16 @@ pub enum ExportNote {
         /// The reason.
         error: String,
     },
-    /// The copies of the multistory stairs a file keeps (#1977, RE-463).
+    /// The copies of the stairs that repeat on other storeys (#1977, RE-642).
     #[non_exhaustive]
     MultistoryStairs {
-        /// Multistory groups in the file.
+        /// Stairs that repeat.
         groups: usize,
-        /// Copies written, each of a stair with its parts on a Level above.
+        /// Copies written, each of a stair with its parts on another Level.
         copies: usize,
         /// Entities the copies added.
         entities: usize,
-        /// Spans and stairs left uncopied, for want of a rule that reaches
-        /// them.
+        /// Copies not written.
         left_out: usize,
     },
     /// The multistory stairs could not be read; no copy was written.
@@ -621,7 +620,7 @@ impl fmt::Display for ExportNote {
                 left_out,
             } => write!(
                 f,
-                "{copies} multistory stair copies written in {groups} groups ({entities} entities; their GlobalIds are derived from their originals', not Revit's; {left_out} spans or stairs left uncopied)"
+                "{groups} stairs repeat on other storeys: {copies} copies written ({entities} entities), {left_out} not written"
             ),
             Self::MultistoryStairsSkipped { error } => {
                 write!(f, "multistory stairs written once: {error}")
@@ -858,7 +857,7 @@ fn run_export_steps(
         }
     }
 
-    // #1977: the groups of the multistory stairs are read here, while the
+    // #1977: the stairs that repeat are read here, while the
     // handle still holds the partitions' inflated copies, which the
     // saved-graphics pass below lets go: a read after it inflates the whole
     // file again for these records alone.
@@ -1148,7 +1147,7 @@ fn run_export_steps(
     }
 
     // #1977: Revit's export writes a multistory stair once per storey. The
-    // groups were read above; the copies are written after the passes above, so
+    // stairs were read above; the copies are written after the passes above, so
     // that a copy is its original as they left it, and before the base
     // quantities are left out, which reaches the copies too.
     match multistory {
@@ -1157,16 +1156,12 @@ fn run_export_steps(
             if report.copies > 0 {
                 recount_exported(&mut diagnostics, &model);
             }
-            // A file whose groups need no copy and leave nothing out has
-            // nothing to say, and its diagnostics stay as they were.
-            if report.copies > 0 || !report.left_out.is_empty() {
-                notes.push(ExportNote::MultistoryStairs {
-                    groups: report.groups,
-                    copies: report.copies,
-                    entities: report.entities,
-                    left_out: report.left_out.values().sum(),
-                });
-            }
+            notes.push(ExportNote::MultistoryStairs {
+                groups: report.stairs,
+                copies: report.copies,
+                entities: report.entities,
+                left_out: report.left_out.values().sum(),
+            });
         }
         Ok(None) => {}
         Err(error) => {
