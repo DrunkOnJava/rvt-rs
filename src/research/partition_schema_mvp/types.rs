@@ -646,10 +646,10 @@ pub(super) fn name_sub_divisions(rf: &mut RevitFile, products: &mut [DecodedElem
     }
 }
 
-/// The first release whose exporter writes a sub-region of the ground, and the ground under a
-/// building pad, as an element of its own (RE-643). Revit 2017 to 2025 add them to the body of the
-/// `IfcSite`, which holds the ground itself in every release.
-const GROUND_PARTS_AS_ELEMENTS_SINCE: u32 = 2026;
+/// The first release whose exporter leaves only the ground that names the site in the body of the
+/// `IfcSite` (RE-643). It writes a further ground, a sub-region and the ground under a building pad
+/// as elements of their own. Revit 2017 to 2025 write them all in the site's body.
+const ONE_GROUND_IN_SITE_SINCE: u32 = 2026;
 
 /// Name each surface of the ground as Revit's export does, `Surface:<ElementId>` or
 /// `Subregion:<ElementId>`, and mark those the export writes in the `IfcSite` (RE-643). The site
@@ -671,40 +671,39 @@ pub(super) fn name_ground_surfaces(
         return;
     }
     let surfaces = ground_surfaces(rf, &candidates).unwrap_or_default();
+    let names = Names::of(rf);
     let site = surfaces
         .iter()
         .find(|(_, surface)| **surface == GroundSurface::Ground)
         .map(|(id, _)| *id);
-    let mut unread = 0;
+    let mut unread = Vec::new();
     products.retain_mut(|element| {
         if !is_ground(element) {
             return true;
         }
         let id = element.id.map(u64::from);
         let Some((id, surface)) = id.and_then(|id| Some((id, *surfaces.get(&id)?))) else {
-            unread += 1;
+            unread.push(left_out_element(element));
             return false;
         };
         let what = match surface {
-            GroundSurface::SubRegion => "Subregion",
-            GroundSurface::Ground | GroundSurface::UnderPad => "Surface",
+            GroundSurface::SubRegion => names.name("Subregion"),
+            GroundSurface::Ground | GroundSurface::UnderPad => names.name("Surface"),
         };
         element.fields.push((
             ELEMENT_NAME_FIELD.into(),
             InstanceField::String(format!("{what}:{id}")),
         ));
-        let in_site =
-            surface == GroundSurface::Ground || revit_version < GROUND_PARTS_AS_ELEMENTS_SINCE;
-        if in_site {
-            element.fields.push((
-                SITE_SURFACE_FIELD.into(),
-                InstanceField::Bool(Some(id) == site),
-            ));
+        let names_site = Some(id) == site;
+        if names_site || (site.is_some() && revit_version < ONE_GROUND_IN_SITE_SINCE) {
+            element
+                .fields
+                .push((SITE_SURFACE_FIELD.into(), InstanceField::Bool(names_site)));
         }
         true
     });
-    if unread > 0 {
-        rf.note_skipped("ground_surface_record_unread", unread);
+    if !unread.is_empty() {
+        rf.note_left_out("ground_surface_not_read", unread);
     }
 }
 

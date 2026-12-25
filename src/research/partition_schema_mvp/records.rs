@@ -102,20 +102,26 @@ pub(super) fn without_steel_connections(rf: &mut RevitFile, products: &mut Vec<D
                     && matches!(value, InstanceField::String(class) if class == "FamilyInstance")
             });
         if !kept {
-            let framed =
-                element.provenance.record_kind.as_deref() == Some("partition_element_record");
-            left_out.push(crate::partition_element_records::LeftOutElement {
-                element_id: element.id,
-                class: element.class.clone(),
-                stream: element.provenance.source_stream.clone().filter(|_| framed),
-                offset: element.provenance.source_offset.filter(|_| framed),
-                detail: None,
-            });
+            left_out.push(left_out_element(element));
         }
         kept
     });
     if !left_out.is_empty() {
         rf.note_left_out("element_record_steel_connection", left_out);
+    }
+}
+
+/// `element`, which is left out, as the export diagnostics count it.
+pub(super) fn left_out_element(
+    element: &DecodedElement,
+) -> crate::partition_element_records::LeftOutElement {
+    let framed = element.provenance.record_kind.as_deref() == Some("partition_element_record");
+    crate::partition_element_records::LeftOutElement {
+        element_id: element.id,
+        class: element.class.clone(),
+        stream: element.provenance.source_stream.clone().filter(|_| framed),
+        offset: element.provenance.source_offset.filter(|_| framed),
+        detail: None,
     }
 }
 
