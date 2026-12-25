@@ -1,0 +1,39 @@
+counted apart: lines kept 1
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+predefined types: IfcSlab: 16 in both; same 16, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'FLOOR': 16}
+predefined types: IfcDoor: 27 in both; same 27, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'DOOR': 27}
+predefined types: IfcRoof: 2 in both; same 2, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 2}
+predefined types: IfcWall: 77 in both; same 77, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 77}
+predefined types: IfcWindow: 29 in both; same 29, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'WINDOW': 29}
+predefined types: IfcColumnType PredefinedType: rvt-rs {'COLUMN': 3}, Revit {}
+predefined types: IfcDoorType PredefinedType: rvt-rs {'DOOR': 18}, Revit {'DOOR': 18}
+predefined types: IfcRailingType PredefinedType: rvt-rs {'NOTDEFINED': 1}, Revit {}
+predefined types: IfcRoofType PredefinedType: rvt-rs {'NOTDEFINED': 1}, Revit {}
+predefined types: IfcSlabType PredefinedType: rvt-rs {'FLOOR': 6}, Revit {'FLOOR': 16}
+predefined types: IfcStairFlightType PredefinedType: rvt-rs {'NOTDEFINED': 1}, Revit {}
+predefined types: IfcStairType PredefinedType: rvt-rs {'NOTDEFINED': 2}, Revit {}
+predefined types: IfcWallType PredefinedType: rvt-rs {'STANDARD': 19}, Revit {'NOTDEFINED': 19}
+predefined types: IfcWindowType PredefinedType: rvt-rs {'WINDOW': 23}, Revit {'WINDOW': 23}
+predefined types: not paired by Tag: in Revit's only {'IfcOpeningElement': 2}, in rvt-rs's only {'IfcColumn': 3, 'IfcOpeningElement': 56, 'IfcRailing': 7}
+global ids: elements: {"not in Revit's export": 16, "GlobalId = Revit's": 145, 'differs': 6}
+global ids: storeys: 4 of 4 equal Revit's
+global ids: storeys whose GlobalId is one of Revit's: 4 of 4
+global ids: IfcProject: 1 of 1 equal Revit's
+global ids: IfcSite: 1 of 1 equal Revit's
+global ids: IfcBuilding: 1 of 1 equal Revit's
+global ids: spaces: 0 of 0 equal one of Revit's
+body sources: partition_element_record_bbox 3
+body sources: partition_wall_centreline 30
+body sources: partition_wall_centreline_layer_joins 30
+body sources: saved_graphics_mesh 104

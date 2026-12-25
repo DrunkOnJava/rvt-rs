@@ -1,0 +1,1 @@
+b81b9473f8f171ed9ba1c54f967faf2559c57b3b fix(ifc): the type of a basic wall is STANDARD on files of Revit 2022 to 2026 only (RE-640) (#2547)

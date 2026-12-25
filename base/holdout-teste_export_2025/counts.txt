@@ -1,0 +1,33 @@
+counted apart: lines kept 1
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+predefined types: IfcSlab: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'FLOOR': 1}
+predefined types: IfcCovering: 3 in both; same 3, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'CLADDING': 3}
+predefined types: IfcOpeningElement: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 1}
+predefined types: IfcWall: 3 in both; same 3, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 3}
+predefined types: IfcWindow: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'WINDOW': 1}
+predefined types: IfcCoveringType PredefinedType: rvt-rs {'CLADDING': 1}, Revit {'CLADDING': 1}
+predefined types: IfcSlabType PredefinedType: rvt-rs {'FLOOR': 1}, Revit {'FLOOR': 1}
+predefined types: IfcWallType PredefinedType: rvt-rs {'STANDARD': 1}, Revit {'STANDARD': 2}
+predefined types: IfcWindowType PredefinedType: rvt-rs {'WINDOW': 1}, Revit {'WINDOW': 1}
+predefined types: not paired by Tag: in Revit's only {}, in rvt-rs's only {}
+global ids: elements: {"GlobalId = Revit's": 8}
+global ids: storeys: 2 of 2 equal Revit's
+global ids: storeys whose GlobalId is one of Revit's: 2 of 2
+global ids: IfcProject: 1 of 1 equal Revit's
+global ids: IfcSite: 1 of 1 equal Revit's
+global ids: IfcBuilding: 1 of 1 equal Revit's
+global ids: spaces: 0 of 0 equal one of Revit's
+body sources: partition_element_record_bbox 1
+body sources: partition_wall_centreline 5
+body sources: saved_graphics_mesh 2

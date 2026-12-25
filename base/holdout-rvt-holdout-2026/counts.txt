@@ -1,0 +1,49 @@
+counted apart: lines kept 1
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+predefined types: IfcStair: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'STRAIGHT_RUN_STAIR': 1}
+predefined types: IfcStairFlight: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'STRAIGHT': 1}
+predefined types: IfcSlab: 2 in both; same 2, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'FLOOR': 2}
+predefined types: IfcMember: 2 in both; same 2, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'STRINGER': 2}
+predefined types: IfcFurniture: 4 in both; same 4, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 4}
+predefined types: IfcBuildingElementProxy: 48 in both; same 48, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 48}
+predefined types: IfcDoor: 3 in both; same 3, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'DOOR': 3}
+predefined types: IfcOpeningElement: 15 in both; same 15, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 15}
+predefined types: IfcRailing: 2 in both; same 2, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 2}
+predefined types: IfcRoof: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 1}
+predefined types: IfcWall: 10 in both; same 10, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 10}
+predefined types: IfcWindow: 12 in both; same 12, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'WINDOW': 12}
+predefined types: IfcBuildingElementProxyType PredefinedType: rvt-rs {'NOTDEFINED': 3}, Revit {'NOTDEFINED': 3}
+predefined types: IfcDoorType PredefinedType: rvt-rs {'DOOR': 2}, Revit {'DOOR': 2}
+predefined types: IfcFurnitureType PredefinedType: rvt-rs {'NOTDEFINED': 2}, Revit {'NOTDEFINED': 2}
+predefined types: IfcMemberType PredefinedType: rvt-rs {'STRINGER': 1}, Revit {'STRINGER': 1}
+predefined types: IfcRailingType PredefinedType: rvt-rs {'NOTDEFINED': 1}, Revit {'NOTDEFINED': 1}
+predefined types: IfcRoofType PredefinedType: rvt-rs {'NOTDEFINED': 1}, Revit {}
+predefined types: IfcSlabType PredefinedType: rvt-rs {'FLOOR': 1}, Revit {'FLOOR': 1, 'ROOF': 1}
+predefined types: IfcStairFlightType PredefinedType: rvt-rs {'STRAIGHT': 1}, Revit {'STRAIGHT': 1}
+predefined types: IfcStairType PredefinedType: rvt-rs {'STRAIGHT_RUN_STAIR': 1}, Revit {'STRAIGHT_RUN_STAIR': 1}
+predefined types: IfcWallType PredefinedType: rvt-rs {'STANDARD': 2}, Revit {'STANDARD': 2}
+predefined types: IfcWindowType PredefinedType: rvt-rs {'WINDOW': 1}, Revit {'WINDOW': 1}
+predefined types: IfcSpace PredefinedType, all: rvt-rs {'SPACE': 4}, Revit {'NOTDEFINED': 4}
+predefined types: not paired by Tag: in Revit's only {'IfcOpeningElement': 1}, in rvt-rs's only {}
+global ids: elements: {"GlobalId = Revit's": 86}
+global ids: storeys: 3 of 3 equal Revit's
+global ids: storeys whose GlobalId is one of Revit's: 3 of 3
+global ids: IfcProject: 1 of 1 equal Revit's
+global ids: IfcSite: 1 of 1 equal Revit's
+global ids: IfcBuilding: 1 of 1 equal Revit's
+global ids: spaces: 4 of 4 equal one of Revit's
+body sources: partition_element_record_bbox 5
+body sources: partition_stair_run_sketch 1
+body sources: partition_wall_centreline_layer_joins 10
+body sources: saved_graphics_mesh 74

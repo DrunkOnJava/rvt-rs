@@ -1,0 +1,38 @@
+counted apart: lines kept 1
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+predefined types: IfcSlab: 11 in both; same 11, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'FLOOR': 11}
+predefined types: IfcDoor: 140 in both; same 140, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'DOOR': 140}
+predefined types: IfcOpeningElement: 184 in both; same 184, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 184}
+predefined types: IfcRoof: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 1}
+predefined types: IfcWall: 269 in both; same 269, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 269}
+predefined types: IfcWindow: 110 in both; same 110, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'WINDOW': 110}
+predefined types: IfcDoorType PredefinedType: rvt-rs {'DOOR': 6}, Revit {'DOOR': 6}
+predefined types: IfcRoofType PredefinedType: rvt-rs {'NOTDEFINED': 1}, Revit {'NOTDEFINED': 1}
+predefined types: IfcSlabType PredefinedType: rvt-rs {'FLOOR': 2}, Revit {'FLOOR': 11}
+predefined types: IfcWallType PredefinedType: rvt-rs {'NOTDEFINED': 3}, Revit {'NOTDEFINED': 3}
+predefined types: IfcWindowType PredefinedType: rvt-rs {'WINDOW': 15}, Revit {'WINDOW': 15}
+predefined types: IfcSpace PredefinedType, all: rvt-rs {'SPACE': 185}, Revit {'SPACE': 179}
+predefined types: not paired by Tag: in Revit's only {'IfcOpeningElement': 69}, in rvt-rs's only {'IfcOpeningElement': 66}
+global ids: elements: {"GlobalId = Revit's": 447, 'differs': 84}
+global ids: storeys: 8 of 9 equal Revit's
+global ids: storeys whose GlobalId is one of Revit's: 8 of 9
+global ids: IfcProject: 1 of 1 equal Revit's
+global ids: IfcSite: 1 of 1 equal Revit's
+global ids: IfcBuilding: 1 of 1 equal Revit's
+global ids: spaces: 179 of 185 equal one of Revit's
+body sources: partition_element_record_bbox 185
+body sources: partition_element_record_join_trimmed 44
+body sources: partition_wall_centreline 7
+body sources: partition_wall_centreline_layer_joins 209
+body sources: saved_graphics_mesh 271

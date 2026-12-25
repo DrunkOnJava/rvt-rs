@@ -1,0 +1,41 @@
+counted apart: lines kept 1
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+predefined types: IfcSlab: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'FLOOR': 1}
+predefined types: IfcFurniture: 8 in both; same 8, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 8}
+predefined types: IfcDoor: 4 in both; same 4, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'DOOR': 4}
+predefined types: IfcOpeningElement: 14 in both; same 14, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'OPENING': 14}
+predefined types: IfcPlate: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'CURTAIN_PANEL': 1}
+predefined types: IfcRoof: 1 in both; same 1, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 1}
+predefined types: IfcWall: 9 in both; same 9, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'NOTDEFINED': 9}
+predefined types: IfcWindow: 10 in both; same 10, differs 0, unset in rvt-rs 0, NOTDEFINED where Revit writes none 0; Revit's: {'WINDOW': 10}
+predefined types: IfcCurtainWallType PredefinedType: rvt-rs {}, Revit {'NOTDEFINED': 1}
+predefined types: IfcDoorType PredefinedType: rvt-rs {'DOOR': 2}, Revit {'DOOR': 2}
+predefined types: IfcFurnitureType PredefinedType: rvt-rs {'NOTDEFINED': 2}, Revit {'NOTDEFINED': 2}
+predefined types: IfcPlateType PredefinedType: rvt-rs {'CURTAIN_PANEL': 1}, Revit {'CURTAIN_PANEL': 1}
+predefined types: IfcRoofType PredefinedType: rvt-rs {'NOTDEFINED': 1}, Revit {}
+predefined types: IfcSlabType PredefinedType: rvt-rs {'FLOOR': 1}, Revit {'FLOOR': 1}
+predefined types: IfcWallType PredefinedType: rvt-rs {'STANDARD': 2}, Revit {'STANDARD': 2}
+predefined types: IfcWindowType PredefinedType: rvt-rs {'WINDOW': 1}, Revit {'WINDOW': 1}
+predefined types: IfcSpace PredefinedType, all: rvt-rs {'SPACE': 4}, Revit {'NOTDEFINED': 4}
+predefined types: not paired by Tag: in Revit's only {}, in rvt-rs's only {}
+global ids: elements: {"GlobalId = Revit's": 34}
+global ids: storeys: 7 of 7 equal Revit's
+global ids: storeys whose GlobalId is one of Revit's: 7 of 7
+global ids: IfcProject: 1 of 1 equal Revit's
+global ids: IfcSite: 1 of 1 equal Revit's
+global ids: IfcBuilding: 1 of 1 equal Revit's
+global ids: spaces: 4 of 4 equal one of Revit's
+body sources: partition_element_record_bbox 4
+body sources: partition_wall_centreline_layer_joins 9
+body sources: saved_graphics_mesh 24

@@ -1,0 +1,26 @@
+counted apart: lines kept 1
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+global ids: elements: {"GlobalId = Revit's": 181, "not in Revit's export": 3}
+global ids: storeys: 5 of 5 equal Revit's
+global ids: storeys whose GlobalId is one of Revit's: 5 of 5
+global ids: IfcProject: 1 of 1 equal Revit's
+global ids: IfcSite: 1 of 1 equal Revit's
+global ids: IfcBuilding: 1 of 1 equal Revit's
+global ids: spaces: 18 of 19 equal one of Revit's
+body sources: partition_beam_axis 2
+body sources: partition_element_record_bbox 22
+body sources: partition_element_record_join_trimmed 26
+body sources: partition_wall_centreline 2
+body sources: partition_wall_centreline_layer_joins 49
+body sources: saved_graphics_mesh 102
