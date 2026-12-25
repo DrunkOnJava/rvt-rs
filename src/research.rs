@@ -97,6 +97,7 @@
 //! - [`native_parametric_mesh`]: Bounded UV-grid meshing for decoded parametric surfaces
 //! - [`native_parametric_surface`]: Typed evaluators for the non-planar surfaces observed in saved graphs
 //! - [`native_phases`]: The project's phase order, and the elements a last-phase export leaves out (RE-184, #328)
+//! - [`native_project_information`]: A project's number, name and status, and its building's name (RE-646)
 //! - [`native_project_units`]: The project's display unit for every spec, from its `UnitsElem` (RE-445)
 //! - [`native_railing_materials`]: The materials a railing's rails, balusters and hand rails are drawn in (RE-548)
 //! - [`native_rebar`]: Reinforcing bars, their centre lines, types and places in a set (RE-543)
@@ -177,6 +178,7 @@ pub mod native_parameters;
 pub mod native_parametric_mesh;
 pub mod native_parametric_surface;
 pub mod native_phases;
+pub mod native_project_information;
 pub mod native_project_units;
 pub mod native_railing_materials;
 pub mod native_rebar;

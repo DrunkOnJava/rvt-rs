@@ -512,6 +512,13 @@ pub enum ExportNote {
     /// that offset, which this export does not, so the building lands that far
     /// from where that export places it (#2218). The note carries no value.
     SiteOffsetNotWritten,
+    /// The project's information could not be read. The project is named by its file, and the
+    /// building isn't named.
+    #[non_exhaustive]
+    ProjectNamesSkipped {
+        /// The reason.
+        error: String,
+    },
 }
 
 impl ExportNote {
@@ -543,6 +550,7 @@ impl ExportNote {
             | Self::FamilyExtrusionsSkipped { error }
             | Self::RevitPropertySetsSkipped { error }
             | Self::NestedPartsSkipped { error }
+            | Self::ProjectNamesSkipped { error }
             | Self::RevitSetPlacementSkipped { error }
             | Self::MultistoryStairsSkipped { error }
             | Self::EmbedHostBodiesSkipped { error } => Some(error),
@@ -600,6 +608,9 @@ impl fmt::Display for ExportNote {
             ),
             Self::NestedPartsSkipped { error } => {
                 write!(f, "nested family instances not related: {error}")
+            }
+            Self::ProjectNamesSkipped { error } => {
+                write!(f, "the project is named by its file: {error}")
             }
             Self::RevitSetPlacement {
                 elements,
@@ -1130,6 +1141,20 @@ fn run_export_steps(
             written: flights.written,
             left_out: flights.left_out,
         });
+    }
+
+    // RE-646: Revit's export names the project and its building by the project's information.
+    if options.kind != ExportKind::Placeholder {
+        match super::project_names::attach(rf, &mut model) {
+            Ok(true) => recount_exported(&mut diagnostics, &model),
+            Ok(false) => {}
+            Err(error) => {
+                control.check()?;
+                notes.push(ExportNote::ProjectNamesSkipped {
+                    error: format!("{error:#}"),
+                });
+            }
+        }
     }
 
     if options.site {

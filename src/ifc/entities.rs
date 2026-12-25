@@ -428,6 +428,22 @@ pub enum IfcEntity {
         /// The surface that the site is named after.
         named_after: Option<usize>,
     },
+    /// What the project's information says, by which Revit's export names the project and its
+    /// building (RE-646). A text that isn't filled in is empty.
+    #[non_exhaustive]
+    ProjectInformation {
+        /// The project's number, its `Name`.
+        number: String,
+        /// The project's name, its `LongName`.
+        name: String,
+        /// The project's status, its `Phase`.
+        status: String,
+        /// The building's name, its `Name` and `LongName`.
+        building: String,
+        /// What Revit calls the element that holds these: the `Reference` of the building, and of
+        /// a site without a ground.
+        reference: String,
+    },
 }
 
 /// A wall's location line, in plan, and from where to where along it the wall goes.
@@ -1739,8 +1755,8 @@ impl PropertySet {
         }
     }
 
-    /// `Pset_SiteCommon` as Revit's export gives a site named after the ground (RE-643): `what`
-    /// that is, as its `Reference`.
+    /// `Pset_SiteCommon` as Revit's export gives a site (RE-643, RE-646): `what` it's named after,
+    /// as its `Reference`.
     pub(crate) fn site_set(what: &str) -> PropertySet {
         PropertySet {
             name: "Pset_SiteCommon".into(),

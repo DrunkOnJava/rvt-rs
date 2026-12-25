@@ -2854,8 +2854,23 @@ impl StepWriter<'_> {
         }
 
         // Root project.
-        let project_name = escape(model.project_name.as_deref().unwrap_or("Untitled"));
-        let project_desc = escape(model.description.as_deref().unwrap_or("Exported by rvt-rs"));
+        let information = super::project_names::texts(model);
+        let text = |text: &str| format!("'{}'", escape(text));
+        let project_texts = match &information {
+            Some(own) => format!(
+                "{},$,$,{},{}",
+                text(own.number),
+                text(own.name),
+                text(own.status)
+            ),
+            None => format!(
+                "{},{},$,$,$",
+                text(model.project_name.as_deref().unwrap_or("Untitled")),
+                quoted_or_dollar(&escape(
+                    model.description.as_deref().unwrap_or("Exported by rvt-rs")
+                )),
+            ),
+        };
         let project_gid = model
             .global_ids
             .project
@@ -2865,10 +2880,7 @@ impl StepWriter<'_> {
         self.emit_entity(
             project_id,
             format!(
-                "IFCPROJECT('{}',#{owner_hist},'{}',{},$,$,$,(#{geom_ctx}),#{unit_assignment})",
-                project_gid,
-                project_name,
-                quoted_or_dollar(&project_desc),
+                "IFCPROJECT('{project_gid}',#{owner_hist},{project_texts},(#{geom_ctx}),#{unit_assignment})"
             ),
         );
 
@@ -2926,10 +2938,7 @@ impl StepWriter<'_> {
         let site_shape = (!ground.is_empty()).then(|| self.id());
         let site_shape_ref = site_shape.map_or_else(|| "$".to_string(), |id| format!("#{id}"));
         let site_name = super::site_ground::site_name(model);
-        let (site_name_quoted, site_long_name) = match site_name {
-            Some(name) => (quoted_or_dollar(&escape(name)), "$"),
-            None => ("'Default Site'".to_string(), "'Default Site'"),
-        };
+        let site_name_quoted = text(site_name.unwrap_or("Default"));
         let (latitude, longitude) = model.site_reference.map_or_else(
             || ("$".to_string(), "$".to_string()),
             |site| {
@@ -2940,7 +2949,7 @@ impl StepWriter<'_> {
         self.emit_entity(
             site_id,
             format!(
-                "IFCSITE('{}',#{owner_hist},{site_name_quoted},$,$,#{site_placement},{site_shape_ref},{site_long_name},.ELEMENT.,{latitude},{longitude},$,$,$)",
+                "IFCSITE('{}',#{owner_hist},{site_name_quoted},$,$,#{site_placement},{site_shape_ref},$,.ELEMENT.,{latitude},{longitude},$,$,$)",
                 site_gid,
             ),
         );
@@ -2956,10 +2965,15 @@ impl StepWriter<'_> {
             .clone()
             .unwrap_or_else(|| gid(&["building"]));
         let building_id = self.id();
+        let building_name = text(
+            information
+                .as_ref()
+                .map_or("Default Building", |own| own.building),
+        );
         self.emit_entity(
             building_id,
             format!(
-                "IFCBUILDING('{}',#{owner_hist},'Default Building',$,$,#{building_placement},$,'Default Building',.ELEMENT.,$,$,$)",
+                "IFCBUILDING('{}',#{owner_hist},{building_name},$,$,#{building_placement},$,{building_name},.ELEMENT.,$,$,$)",
                 building_gid,
             ),
         );
@@ -3078,6 +3092,13 @@ impl StepWriter<'_> {
         }
         if !storeys.is_empty() {
             let mut set = PropertySet::building_set(storeys.len());
+            if let Some(own) = &information {
+                let reference = super::entities::Property {
+                    name: "Reference".into(),
+                    value: super::entities::PropertyValue::Identifier(own.reference.into()),
+                };
+                set.properties.insert(0, reference);
+            }
             // RE-263: the storey count only where Revit's two rules for it
             // agree (the maintainer, 2026-10-29).
             if !every_storey_holds_an_element(model) {
@@ -3094,7 +3115,8 @@ impl StepWriter<'_> {
             );
         }
 
-        if let Some(what) = site_name.and_then(super::site_ground::what_it_is) {
+        let named_after = site_name.and_then(super::site_ground::what_it_is);
+        if let Some(what) = named_after.or(information.as_ref().map(|own| own.reference)) {
             let set = PropertySet::site_set(what);
             let key = ["site", set.name.as_str()].join("\u{1f}");
             self.emit_property_set(
