@@ -425,7 +425,8 @@ What an entry's `offset` is, and what has been measured:
   (`element_record_without_element_id`, `element_record_without_volume`,
   `element_record_in_non_primary_design_option`,
   `element_record_not_in_export_phase`, `room_not_in_export_phase`,
-  `element_record_empty_curtain_panel`) it is the frame the scan read. A scan that
+  `element_record_empty_curtain_panel`, `element_record_category_not_read`) it is
+  the frame the scan read. A scan that
   finds an element framed in several partitions keeps the last frame in scan
   order, partition number and then offset, with no test of vertical extent. The
   frame `decoded.element_provenance` names for an exported element is the one
