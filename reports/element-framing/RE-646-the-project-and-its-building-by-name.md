@@ -37,6 +37,15 @@ A family has no such element. It keeps the name of its file.
 
 `Name`, `Description`, `ObjectType` and `LongName` of all three, and the project's `Phase`, are the same as in Revit's export on 25 of 27 pairs. The exports are by Revit 2017, 2018, 2021, 2024 and 2026. Where Revit's export has no building (`rst_basic`, §5), there is none to compare.
 
+Two blanks that are equal prove little, so here is how many different projects have a text of their own, neither empty nor what the template says (`Project Name`):
+
+| text | projects | which |
+|---|---:|---|
+| the project's number | 6 | Snowdon Towers, `rac_basic` and `rst_basic` (one house), `rst_advanced`, RE1, the BIM4LCA housing and office |
+| its name | 5 | the same but RE1 |
+| its status | 2 | Snowdon Towers (`Construction Documents`, `Design Development`), `rst_advanced` (`Initial Draft`) |
+| the building's name | 2 | Snowdon Towers, `rac_basic` (`Samuel Macalister sample house design`, where the project is `Sample House`) |
+
 Two sites differ:
 
 - **`rac_basic` by Revit 2017** has an empty `ObjectType` on the site, where every later export at hand has none.
