@@ -603,23 +603,26 @@ jobs:
           key: ${{ steps.r2025-cache.outputs.cache-primary-key }}
       # Public Autodesk projects that the integration tests read: the 2023
       # architectural and structural samples (the Saved graph budgets, among
-      # others), the 2023 MEP one (RE-526) and the 2019 structural one (add-in
-      # data before Revit 2021, RE-527). Verify restored files through the same
+      # others), the 2023 MEP one (RE-526), the 2019 structural one (add-in
+      # data before Revit 2021, RE-527) and the architectural one of 2019, 2020
+      # and 2022 (what older saves lack, #1158). Verify restored files through the same
       # pinned fetcher. The tier-two integration runner sees them only when all
       # verify. A change to the list needs a new number in the cache's key.
-      - name: Restore Autodesk's 2019 and 2023 projects
+      - name: Restore Autodesk's 2019 to 2023 projects
         id: saved-graph-samples-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: _saved_graph_samples
-          key: autodesk-samples-2-${{ hashFiles('research/autodesk-sample-projects.tsv', 'tools/fetch-autodesk-samples.sh') }}
-      - name: Fetch Autodesk's pinned 2019 and 2023 projects
+          key: autodesk-samples-3-${{ hashFiles('research/autodesk-sample-projects.tsv', 'tools/fetch-autodesk-samples.sh') }}
+      - name: Fetch Autodesk's pinned 2019 to 2023 projects
         shell: bash
         run: |
           target="${GITHUB_WORKSPACE}/_saved_graph_samples"
           all_verified=true
           for pin in 2023-racbasicsampleproject.rvt 2023-rstbasicsampleproject.rvt \
-              2023-rmebasicsampleproject.rvt 2019-rst_basic_sample_project.rvt; do
+              2023-rmebasicsampleproject.rvt 2019-rst_basic_sample_project.rvt \
+              2019-rac_basic_sample_project.rvt 2020-racbasicsampleproject.rvt \
+              2022-racbasicsampleproject.rvt; do
             year="${pin%%-*}"
             sample="${pin#*-}"
             # A download error for one file must not mask a pin mismatch on another.
@@ -638,7 +641,7 @@ jobs:
           if [ "$all_verified" = true ]; then
             echo "RVT_SAMPLE_PROJECTS_DIR=$target" >> "$GITHUB_ENV"
           fi
-      - name: Save Autodesk's 2019 and 2023 projects
+      - name: Save Autodesk's 2019 to 2023 projects
         if: github.ref == 'refs/heads/main' && steps.saved-graph-samples-cache.outputs.cache-hit != 'true' && env.RVT_SAMPLE_PROJECTS_DIR != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
