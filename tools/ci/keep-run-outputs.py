@@ -19,8 +19,9 @@ and the run's verdict. `<source>` holds a run's artifacts as `gh run download -n
   only as `a left-out model`.
 
 Models are kept only from the folders Measure gives the models anyone can fetch: `core-interior`,
-`einhoven`, `re1-*`, `nordic-*`, `r2025-*`, `sample-*`, `family-*`, and a `spent-*` pair that
-research/holdout-archive-models.tsv still lists as spent and no held-out list names. The held-out,
+`einhoven`, `re1-*`, `nordic-*`, `r2025-*`, `sample-*`, `family-*`, `own-*` (this repository's own,
+under `corpus/`), and a `spent-*` pair that research/holdout-archive-models.tsv still lists as spent
+and no held-out list names. The held-out,
 `rac_advanced` and BIMcollab models' folders (`holdout-*`, `racadv-*`, `bimcollab-*`), whose outputs
 Measure keeps to summary counts, and any other `spent-*` folder are left out. Any other folder
 stops the run, so a new kind of model is looked at before it is kept. Logs, the runner's own files,
@@ -69,7 +70,7 @@ import sys
 MODEL_SIDES = {"measure-head": "head", "measure-base": "base"}
 WHOLE = {"measure-verdict": "verdict", "compare-scorer-diff": "compare", "measure-timing": "timing", "measure-pairs": "pairs"}
 OPEN_FOLDERS = ("core-interior", "einhoven")
-OPEN_PREFIXES = ("re1-", "nordic-", "r2025-", "sample-", "family-")
+OPEN_PREFIXES = ("re1-", "nordic-", "r2025-", "sample-", "family-", "own-")
 LEFT_OUT_PREFIXES = ("holdout-", "racadv-", "bimcollab-")
 PROBE_OUTPUT = re.compile(r"probe(-pair)?(-.+)?\.txt")
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")

@@ -41,6 +41,12 @@ prints, class by class, how many went from one verdict to another, and of those 
 are not right after it how many came nearer in volume and box, went further off, or
 did both.
 
+The last lines say how far off the `close` and `wrong` bodies are: class by class, how many
+have a surface that is nowhere further than 1 mm, 5 mm or 5 cm from Revit's, and how many a
+further one (`surface_distance.py`). Volume and area say less of those: a pipe drawn with other
+facets misses the 0.1%, and a hollow part whose inner faces Revit's export winds both ways has
+no volume to compare.
+
 Usage:
     python3 tools/re/bodies_by_class_vs_ifc.py rvt-rs.ifc revit.ifc
 """
@@ -56,7 +62,10 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ifc_common import ITEM_FAILURES, body_leaves, report_lost_items, site_frame  # noqa: E402
 from mesh_bodies_vs_ifc import meshes, volume  # noqa: E402
+from surface_distance import likeness, surfaces_apart  # noqa: E402
 
+# Two pairs of bodies are the same pair in two places where no length in them is further off than this.
+ALIKE_FT = 1e-4
 RIGHT_FT, RIGHT_SHARE = 2e-3, 1e-3
 CLOSE_FT, CLOSE_SHARE = 2e-2, 1e-2
 # How near two planes are one: their unit normals, and their offsets in feet.
@@ -69,6 +78,9 @@ VERDICTS = ("right", "split", "corner", "close", "wrong", "none", "extra")
 # once, took up to 15 GB, and beside the other scorers more than a runner has (Measure
 # run 50959011358).
 BATCH = 64
+MM_PER_FT = 304.8
+# The distances that the surfaces of two bodies are sorted by, millimetres.
+APART_MM = (1, 5, 50)
 
 
 def bodies(path, tags=None):
@@ -120,30 +132,70 @@ def verdict(ours, revit, split):
     return "close" if box_off(ours, revit) <= CLOSE_FT and share <= CLOSE_SHARE else "wrong"
 
 
+class Kept:
+    """The triangles of each body, as files in `folder`, or held where there is none."""
+
+    def __init__(self, folder):
+        self.folder, self.of, self.files = folder, {}, 0
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+
+    def keep(self, tag, triangles):
+        if self.folder:
+            path = os.path.join(self.folder, f"body {self.files}.npy")
+            self.files += 1
+            np.save(path, triangles)
+            triangles = path
+        self.of[tag] = triangles
+
+    def take(self, tag):
+        triangles = self.of.pop(tag)
+        if self.folder:
+            path, triangles = triangles, np.load(triangles)
+            os.remove(path)
+        return triangles
+
+
 def read(our_path, their_path):
-    """Both exports' bodies, Tag to class and measures, and the Tags of those that only
-    the faces their pieces share set apart."""
+    """Both exports' bodies, Tag to class and measures, the word for each pair, and how far
+    apart the two of one that is `close` or `wrong` are at most, millimetres. IfcOpenShell
+    takes half a minute for some of Revit's bodies, so each is meshed once, and all there is
+    to say of a pair is said while it's here."""
     # Each call to `meshes` would read the whole of the cache the scorers beside this
-    # one share, and hold it.
-    os.environ.pop("RVT_MESH_CACHE", None)
-    revit = {tag: (kind, measures(triangles)) for tag, kind, triangles in bodies(their_path)}
-    ours, outer = {}, {}
-
-    def outer_of(tag, triangles):
-        low, high = revit[tag][1][:2]
-        return outer_area(triangles - (low + high) / 2)
-
+    # one share, and hold it. The folder it's in goes when they're done.
+    kept = Kept(os.environ.pop("RVT_MESH_CACHE", None))
+    ours, revit, words, far, known = {}, {}, {}, {}, {}
     for tag, kind, triangles in bodies(our_path):
         ours[tag] = (kind, measures(triangles))
-        if tag in revit and same_box_and_volume(ours[tag][1], revit[tag][1]):
-            if apart(ours[tag][1][3], revit[tag][1][3]) > RIGHT_SHARE:
-                outer[tag] = outer_of(tag, triangles)
-    split = {
-        tag
-        for tag, _, triangles in (bodies(their_path, outer) if outer else ())
-        if apart(outer[tag], outer_of(tag, triangles)) <= RIGHT_SHARE
-    }
-    return ours, revit, split
+        kept.keep(tag, triangles)
+    for tag, kind, triangles in bodies(their_path):
+        revit[tag] = (kind, measures(triangles))
+        if tag not in ours:
+            continue
+        pair = ours[tag][1], revit[tag][1]
+        words[tag] = verdict(*pair, False)
+        if words[tag] == "right":
+            continue
+        mine = kept.take(tag)
+        if same_box_and_volume(*pair):
+            middle = (pair[1][0] + pair[1][1]) / 2
+            if apart(outer_area(mine - middle), outer_area(triangles - middle)) <= RIGHT_SHARE:
+                words[tag] = "split"
+                continue
+        far[tag] = distance(mine, triangles, known)
+    return ours, revit, words, far
+
+
+def distance(ours, revit, known):
+    """How far apart two bodies are at most, millimetres. Most of a building's windows are one
+    window in many places: `known` holds each that has been measured."""
+    alike = likeness(ours, revit)
+    seen = known.setdefault(len(alike), [])
+    far = next((far for other, far in seen if np.abs(alike - other).max() < ALIKE_FT), None)
+    if far is None:
+        far = surfaces_apart(ours, revit, [pieced(body) for body in (ours, revit)]) * MM_PER_FT
+        seen.append((alike, far))
+    return far
 
 
 def cornered(our_path, their_path, tags):
@@ -214,6 +266,13 @@ def side_direction(triangles):
     return way / np.linalg.norm(way)
 
 
+def pieced(triangles):
+    """Whether some of a body's faces lie between two of its pieces."""
+    area = measures(triangles)[3]
+    centre = triangles.reshape(-1, 3).mean(axis=0)
+    return apart(outer_area(triangles - centre), area) > RIGHT_SHARE
+
+
 def apart(a, b):
     """The difference of two sizes as a share of the larger."""
     return abs(a - b) / max(a, b) if max(a, b) > 1e-9 else 0.0
@@ -241,8 +300,7 @@ def main():
         return changes(read_list(sys.argv[2]), read_list(sys.argv[3]))
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    ours, revit, split = read(sys.argv[1], sys.argv[2])
-    words = {tag: verdict(ours[tag][1], revit[tag][1], tag in split) for tag in revit if tag in ours}
+    ours, revit, words, apart_ = read(sys.argv[1], sys.argv[2])
     unlike = {
         tag
         for tag, word in words.items()
@@ -282,6 +340,17 @@ def main():
             f"{word} {kind} {tag} box {box:.3f} volume {volumes[0]:.3f} {volumes[1]:.3f}"
             f" area {areas[0]:.3f} {areas[1]:.3f}"
         )
+    heads = [*(f"{bound} mm" for bound in APART_MM), "further"]
+    sorted_ = collections.defaultdict(collections.Counter)
+    for tag, far in apart_.items():
+        if words[tag] == "corner":
+            continue
+        head = next((head for head, bound in zip(heads, APART_MM) if far <= bound), heads[-1])
+        sorted_[revit[tag][0]][head] += 1
+    sorted_["total"] = sum(sorted_.values(), collections.Counter())
+    for kind in sorted(sorted_, key=lambda k: (k == "total", -sum(sorted_[k].values()), k)):
+        counts_ = ", ".join(f"{head} {sorted_[kind][head]}" for head in heads)
+        print(f"surfaces apart: {kind} {sum(sorted_[kind].values())}: {counts_}")
 
 
 def read_list(path):

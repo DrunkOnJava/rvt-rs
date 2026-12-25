@@ -10,6 +10,8 @@
 //! cargo run --release -p rvt-probes --example probe_native_records -- model.rvt --class JoistSystem --limit 2
 //! ```
 //!
+//! With `--drawing` it prints the elements' saved drawings, which have records of their own.
+//!
 //! - `record <id> <class> <status>`, then for each object `  <class> <fields as JSON>`;
 //! - `  names <member> <id> <class of that record>`, one for each ElementId the record
 //!   holds.
@@ -58,14 +60,18 @@ fn names(value: &Fv, path: &mut String, out: &mut Vec<(String, i64)>) {
 fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let Some(path) = args.next() else {
-        anyhow::bail!("usage: probe_native_records MODEL.rvt [ID ...] [--class NAME] [--limit N]");
+        anyhow::bail!(
+            "usage: probe_native_records MODEL.rvt [ID ...] [--class NAME] [--limit N] [--drawing]"
+        );
     };
     let mut ids: BTreeSet<u64> = BTreeSet::new();
     let mut wanted: BTreeSet<String> = BTreeSet::new();
     let mut limit = usize::MAX;
+    let mut channel = 102;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--class" => wanted.extend(args.next()),
+            "--drawing" => channel = 103,
             "--limit" => limit = args.next().and_then(|n| n.parse().ok()).unwrap_or(limit),
             id => {
                 ids.insert(id.parse()?);
@@ -77,6 +83,7 @@ fn main() -> anyhow::Result<()> {
         selected_ids: ids,
         selected_classes: classes,
         releases: NATIVE_RELEASES,
+        channels: [channel].into(),
         ..Options::default()
     };
     type Held = (String, Vec<String>, Vec<(String, i64)>);
@@ -106,6 +113,7 @@ fn main() -> anyhow::Result<()> {
     if !others.is_empty() {
         let options = Options {
             graph_classes: Some(BTreeSet::new()),
+            channels: [102].into(),
             ..options(others, BTreeSet::new())
         };
         extract_graphs(&mut rf, &options, |record| {

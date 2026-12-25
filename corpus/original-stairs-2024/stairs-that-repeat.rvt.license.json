@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-stairs-2024",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-stairs-2024/stairs-that-repeat.rvt",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 Griffin Long",
+  "sha256": "8bacf9db14bd004f9327a3cb619b5583466bf605c4aa5d4eee5dd44b1cf3f20b",
+  "bytes": 610304,
+  "revit_release": "2024",
+  "file_type": ".rvt",
+  "redistribution": "public",
+  "notes": "Two stairs that repeat on other storeys, made by Revit 2024 (24.3.60.12) in Autodesk's cloud (Automation API) with an add-in of this project (builder/RepeatedStairs.cs), from a new project without a template. No loaded family. The bytes are as Revit saved them; the only path and user name in it are the cloud job's own. See README.md and reports/element-framing/RE-642-where-a-stair-repeats.md. Licensed under Apache-2.0."
+}

@@ -24,6 +24,8 @@ numerous first, with its median fill, and under it the three Revit types
 classes, the boxes by class and reason: the `SavedMeshRefusal` of each (#1645),
 which says why the pass that draws a box from the mesh Revit saved for it left
 the box, as the export's own diagnostics count them (`exported.saved_mesh_refusals`).
+The last lines count the boxes that stand along their instance's own axes
+(`partition_family_instance_turned_box`) the same way. They're in no table above.
 
 Usage:
 
@@ -44,6 +46,7 @@ from ifc_common import ITEM_FAILURES, lost_items, report_lost_items  # noqa: E40
 from saved_meshes_vs_ifc import body_sources  # noqa: E402
 
 BOX_SOURCE = "partition_element_record_bbox"
+TURNED_BOX_SOURCE = "partition_family_instance_turned_box"
 
 
 def profile_resolved(element):
@@ -68,19 +71,20 @@ def refusal(element):
 
 
 def boxed_tags(path):
-    """Tag -> IFC class of each record-box body of the file, and Tag -> its `SavedMeshRefusal`."""
+    """Tag -> IFC class of each record-box body of the file, Tag -> its `SavedMeshRefusal`, and
+    how many turned boxes of each class have which `SavedMeshRefusal`."""
     model = ifcopenshell.open(path)
-    classes, reasons = {}, {}
+    classes, reasons, turned = {}, {}, collections.Counter()
     for e in model.by_type("IfcElement"):
-        if (
-            e.Tag
-            and not e.is_a("IfcOpeningElement")
-            and body_sources(e) == BOX_SOURCE
-            and not profile_resolved(e)
-        ):
+        if not e.Tag or e.is_a("IfcOpeningElement"):
+            continue
+        source = body_sources(e)
+        if source == TURNED_BOX_SOURCE:
+            turned[e.is_a(), refusal(e)] += 1
+        elif source == BOX_SOURCE and not profile_resolved(e):
             classes[e.Tag] = e.is_a()
             reasons[e.Tag] = refusal(e)
-    return classes, reasons
+    return classes, reasons, turned
 
 
 # Printed after the tables, so a file with no lost item prints what it printed before #2133.
@@ -142,7 +146,7 @@ def main():
     if len(sys.argv) != 3:
         print(__doc__, file=sys.stderr)
         return 2
-    boxed, reasons = boxed_tags(sys.argv[1])
+    boxed, reasons, turned = boxed_tags(sys.argv[1])
     fill = fills(sys.argv[2], set(boxed))
     rows = collections.defaultdict(lambda: collections.Counter())
     medians = collections.defaultdict(list)
@@ -188,6 +192,12 @@ def main():
         print(f"{cls:28}{sum(counter.values()):>8}")
         for reason, count in counter.most_common():
             print(f"    {count:>6}  {reason}")
+    # One line each, in words of rvt-rs's own, so that a held-out model's can leave the runner.
+    for cls, counter in sorted(by_reason.items()):
+        for reason, count in counter.most_common():
+            print(f"left a record box: {cls} {count}: {reason}")
+    for (cls, reason), count in sorted(turned.items(), key=lambda kv: (-kv[1], kv[0][0])):
+        print(f"left a turned box: {cls} {count}: {reason or '(none)'}")
     for report in LOST:
         report()
     return 0
