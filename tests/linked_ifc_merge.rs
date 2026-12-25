@@ -611,8 +611,8 @@ fn linked_models_keep_buildings_storeys_and_geometry_in_link_frames() {
     }
 }
 
-/// What a file has of an object: its class, what it's in, and for a site or a building where it is
-/// in the project, metres.
+/// What a file has of an object: its class, with both its names for a site or a building, what
+/// it's in, and for a site or a building where it is in the project, metres.
 type Held = (String, String, Option<Placement>);
 
 /// The sites, buildings, storeys, walls and wall types of a file by their GlobalId. A storey is
@@ -655,7 +655,11 @@ fn spatial_tree(step: &Step, metres: f64) -> BTreeMap<String, Held> {
         let holder = holders
             .get(id)
             .map_or(String::new(), |holder| known_by(*holder));
-        tree.insert(known_by(*id), (entity.kind.clone(), holder, place));
+        let mut what = entity.kind.clone();
+        if place.is_some() {
+            what += &format!(" {} {}", entity.args[2], entity.args[7]);
+        }
+        tree.insert(known_by(*id), (what, holder, place));
     }
     tree
 }
