@@ -1,0 +1,12 @@
+8 ('IfcBeam', 'name =', 'colour =')
+344 ('IfcColumn', 'name =', 'colour =')
+35 ('IfcDoor', 'name =', 'colour =')
+1 ('IfcFlowTerminal', 'name =', 'colour =')
+17 ('IfcFurniture', 'name =', 'colour =')
+10031 ('IfcMember', 'name =', 'colour =')
+269 ('IfcPlate', 'name =', 'colour =')
+3 ('IfcRailing', 'name =', 'colour =')
+47 ('IfcSanitaryTerminal', 'name =', 'colour =')
+1370 ('revit', 'multi')
+9 ('revit', 'no colour')
+exit 0

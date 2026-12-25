@@ -1,0 +1,274 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/box_bodies_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/box_bodies_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/box_bodies_vs_ifc.txt	2026-12-25 15:02:09.666781946 +0000
++++ measure-head/nordic-housing-concrete-as-built/box_bodies_vs_ifc.txt	2026-12-25 15:02:08.107787144 +0000
+@@ -16 +16 @@
+-         6  partial: unsupported parametric profile curve GNurbSpline
++         6  partial: a trim loop does not close in the surface's parameters; disconnected parametric trim in model coordinates; malformed ruled-surface edge is connected to face ##; malformed ruled-surface edge is connected to face ###; noncollapsed degenerate parametric triangle; unsupported surface HermiteSurf
+@@ -25 +25 @@
+-left a record box: IfcSanitaryTerminal 6: partial: unsupported parametric profile curve GNurbSpline
++left a record box: IfcSanitaryTerminal 6: partial: a trim loop does not close in the surface's parameters; disconnected parametric trim in model coordinates; malformed ruled-surface edge is connected to face ##; malformed ruled-surface edge is connected to face ###; noncollapsed degenerate parametric triangle; unsupported surface HermiteSurf
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/box_bodies_vs_ifc.txt measure-head/nordic-housing-concrete-permit/box_bodies_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/box_bodies_vs_ifc.txt	2026-12-25 15:02:09.889781202 +0000
++++ measure-head/nordic-housing-concrete-permit/box_bodies_vs_ifc.txt	2026-12-25 15:02:08.123787090 +0000
+@@ -16 +16 @@
+-         6  partial: unsupported parametric profile curve GNurbSpline
++         6  partial: a trim loop does not close in the surface's parameters; disconnected parametric trim in model coordinates; malformed ruled-surface edge is connected to face ##; malformed ruled-surface edge is connected to face ###; noncollapsed degenerate parametric triangle; unsupported surface HermiteSurf
+@@ -25 +25 @@
+-left a record box: IfcSanitaryTerminal 6: partial: unsupported parametric profile curve GNurbSpline
++left a record box: IfcSanitaryTerminal 6: partial: a trim loop does not close in the surface's parameters; disconnected parametric trim in model coordinates; malformed ruled-surface edge is connected to face ##; malformed ruled-surface edge is connected to face ###; noncollapsed degenerate parametric triangle; unsupported surface HermiteSurf
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/box_bodies_vs_ifc.txt measure-head/nordic-housing-timber-as-built/box_bodies_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/box_bodies_vs_ifc.txt	2026-12-25 15:02:09.660781966 +0000
++++ measure-head/nordic-housing-timber-as-built/box_bodies_vs_ifc.txt	2026-12-25 15:02:08.122787094 +0000
+@@ -16 +16 @@
+-         6  partial: unsupported parametric profile curve GNurbSpline
++         6  partial: a trim loop does not close in the surface's parameters; disconnected parametric trim in model coordinates; malformed ruled-surface edge is connected to face ##; malformed ruled-surface edge is connected to face ###; noncollapsed degenerate parametric triangle; unsupported surface HermiteSurf
+@@ -25 +25 @@
+-left a record box: IfcSanitaryTerminal 6: partial: unsupported parametric profile curve GNurbSpline
++left a record box: IfcSanitaryTerminal 6: partial: a trim loop does not close in the surface's parameters; disconnected parametric trim in model coordinates; malformed ruled-surface edge is connected to face ##; malformed ruled-surface edge is connected to face ###; noncollapsed degenerate parametric triangle; unsupported surface HermiteSurf
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/box_bodies_vs_ifc.txt measure-head/nordic-housing-timber-permit/box_bodies_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/box_bodies_vs_ifc.txt	2026-12-25 15:02:09.660781966 +0000
++++ measure-head/nordic-housing-timber-permit/box_bodies_vs_ifc.txt	2026-12-25 15:02:08.182786894 +0000
+@@ -16 +16 @@
+-         6  partial: unsupported parametric profile curve GNurbSpline
++         6  partial: a trim loop does not close in the surface's parameters; disconnected parametric trim in model coordinates; malformed ruled-surface edge is connected to face ##; malformed ruled-surface edge is connected to face ###; noncollapsed degenerate parametric triangle; unsupported surface HermiteSurf
+@@ -25 +25 @@
+-left a record box: IfcSanitaryTerminal 6: partial: unsupported parametric profile curve GNurbSpline
++left a record box: IfcSanitaryTerminal 6: partial: a trim loop does not close in the surface's parameters; disconnected parametric trim in model coordinates; malformed ruled-surface edge is connected to face ##; malformed ruled-surface edge is connected to face ###; noncollapsed degenerate parametric triangle; unsupported surface HermiteSurf
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/mesh_bodies_vs_ifc.txt measure-head/nordic-office-as-built/mesh_bodies_vs_ifc.txt
+--- measure-base/nordic-office-as-built/mesh_bodies_vs_ifc.txt	2026-12-25 15:02:09.965780949 +0000
++++ measure-head/nordic-office-as-built/mesh_bodies_vs_ifc.txt	2026-12-25 15:02:08.739785036 +0000
+@@ -171 +171 @@
+-  reading 2607843 IfcSanitaryTerminal '76115-01:WC-2': volume ratio 1.0914, other: equal 3, other 3 (volume ratio 1.1168..6.0790, end-face area ratio 1.0000..1.0000: a round end face of rvt-rs's has no inscribed polygon in Revit's; the volume ratio is not the end faces' area ratio)
++  reading 2607843 IfcSanitaryTerminal '76115-01:WC-2': volume ratio 1.0914, other: equal 3, other 3 (volume ratio 1.1168..6.0790, end-face area ratio 1.0000..1.0000: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-permit/mesh_bodies_vs_ifc.txt measure-head/nordic-office-permit/mesh_bodies_vs_ifc.txt
+--- measure-base/nordic-office-permit/mesh_bodies_vs_ifc.txt	2026-12-25 15:02:09.970780932 +0000
++++ measure-head/nordic-office-permit/mesh_bodies_vs_ifc.txt	2026-12-25 15:02:08.735785050 +0000
+@@ -159 +159 @@
+-  reading 2607843 IfcSanitaryTerminal '76115-01:WC-2': volume ratio 1.0914, other: equal 3, other 3 (volume ratio 0.9023..1.1168, end-face area ratio 1.0000..1.0000: a round end face of rvt-rs's has no inscribed polygon in Revit's; the volume ratio is not the end faces' area ratio)
++  reading 2607843 IfcSanitaryTerminal '76115-01:WC-2': volume ratio 1.0914, other: equal 3, other 3 (volume ratio 0.9023..1.1168, end-face area ratio 1.0000..1.0000: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/bodies_by_class_vs_ifc.txt measure-head/nordic-office-terrain-concrete/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/bodies_by_class_vs_ifc.txt	2026-12-25 15:02:09.835781382 +0000
++++ measure-head/nordic-office-terrain-concrete/bodies_by_class_vs_ifc.txt	2026-12-25 15:02:08.582785560 +0000
+@@ -3 +3 @@
+-IfcWasteTerminal                  17      11   64.7%       0       0       0       6       0       0    7.42%
++IfcWasteTerminal                  17      17  100.0%       0       0       0       0       0       0    0.07%
+@@ -9 +9 @@
+-total                            132      37   28.0%       0       0      85       6       4       0   73.54%
++total                            132      43   32.6%       0       0      85       0       4       0   73.53%
+@@ -99,6 +98,0 @@
+-wrong IfcWasteTerminal 1360922 box 0.000 volume 180.421 162.824 area 192.640 238.665
+-wrong IfcWasteTerminal 1360562 box 0.000 volume 180.421 162.824 area 192.640 238.665
+-wrong IfcWasteTerminal 1360862 box 0.000 volume 180.421 162.824 area 192.640 238.665
+-wrong IfcWasteTerminal 1360832 box 0.000 volume 180.421 162.824 area 192.640 238.665
+-wrong IfcWasteTerminal 1360950 box 0.000 volume 180.421 162.824 area 192.640 238.665
+-wrong IfcWasteTerminal 1360892 box 0.000 volume 180.421 162.824 area 192.640 238.665
+@@ -106 +99,0 @@
+-surfaces apart: IfcWasteTerminal 6: 1 mm 0, 5 mm 0, 50 mm 0, further 6
+@@ -108 +101 @@
+-surfaces apart: total 91: 1 mm 1, 5 mm 84, 50 mm 0, further 6
++surfaces apart: total 85: 1 mm 1, 5 mm 84, 50 mm 0, further 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/body_styles_vs_ifc.txt measure-head/nordic-office-terrain-concrete/body_styles_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/body_styles_vs_ifc.txt	2026-12-25 15:02:09.835781382 +0000
++++ measure-head/nordic-office-terrain-concrete/body_styles_vs_ifc.txt	2026-12-25 15:02:08.582785560 +0000
+@@ -6 +6 @@
+-IfcWasteTerminal                17       0       6       0       0       0       0       0
++IfcWasteTerminal                17       0       6       6       6       6       0       0
+@@ -12 +12 @@
+-total                          128       0     107     101     101     101       0       0
++total                          128       0     107     107     107     107       0       0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/box_bodies_vs_ifc.txt measure-head/nordic-office-terrain-concrete/box_bodies_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/box_bodies_vs_ifc.txt	2026-12-25 15:02:09.835781382 +0000
++++ measure-head/nordic-office-terrain-concrete/box_bodies_vs_ifc.txt	2026-12-25 15:02:08.582785560 +0000
+@@ -1 +1 @@
+-record-box bodies: 6; fill = Revit's body volume / its bounding box
++record-box bodies: 0; fill = Revit's body volume / its bounding box
+@@ -3,7 +3,2 @@
+-IfcWasteTerminal                   6       0       6       0       0       0       0    0.902
+-         6  Lehtovuori_Modul:JÄ-1
+-total                              6       0       6       0       0       0       0
+-box bodies by class and reason (SavedMeshRefusal, #1645): 6 of 6 have one
+-IfcWasteTerminal                   6
+-         6  partial: unsupported parametric profile curve GNurbSpline
+-left a record box: IfcWasteTerminal 6: partial: unsupported parametric profile curve GNurbSpline
++total                              0       0       0       0       0       0       0
++box bodies by class and reason (SavedMeshRefusal, #1645): 0 of 0 have one
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/glb_material_colours_vs_ifc.txt measure-head/nordic-office-terrain-concrete/glb_material_colours_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/glb_material_colours_vs_ifc.txt	2026-12-25 15:02:09.835781382 +0000
++++ measure-head/nordic-office-terrain-concrete/glb_material_colours_vs_ifc.txt	2026-12-25 15:02:08.582785560 +0000
+@@ -1,0 +2 @@
++18 ('revit', 'multi')
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/glb_see_through_vs_ifc.txt measure-head/nordic-office-terrain-concrete/glb_see_through_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/glb_see_through_vs_ifc.txt	2026-12-25 15:02:09.835781382 +0000
++++ measure-head/nordic-office-terrain-concrete/glb_see_through_vs_ifc.txt	2026-12-25 15:02:08.582785560 +0000
+@@ -9 +9 @@
+-glb see-through: other IFCWASTETERMINAL: 17 nodes, 17 primitives; Category IFCWASTETERMINAL 17
++glb see-through: other IFCWASTETERMINAL: 29 nodes, 29 primitives; Category IFCWASTETERMINAL 11, Finbin Black 1945 6, RR23 Tumma harmaa, matta, ruisku 6, Steel, Galvanized 6
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/mesh_bodies_vs_ifc.txt measure-head/nordic-office-terrain-concrete/mesh_bodies_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/mesh_bodies_vs_ifc.txt	2026-12-25 15:02:09.835781382 +0000
++++ measure-head/nordic-office-terrain-concrete/mesh_bodies_vs_ifc.txt	2026-12-25 15:02:08.582785560 +0000
+@@ -1 +1 @@
+-saved_graphics_mesh bodies scored: 122; in Revit's export 122
++saved_graphics_mesh bodies scored: 128; in Revit's export 128
+@@ -9 +9 @@
+-IfcWasteTerminal                 11      11        0       11        0          11  1.0008
++IfcWasteTerminal                 17      17        0       11        0          17  1.0008
+@@ -10,0 +11 @@
++        6       6        0        0        0           6  Lehtovuori_Modul:JÄ-1
+@@ -22,0 +24,6 @@
++  1360922 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
++  1360950 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
++  1360892 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
++  1360862 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
++  1360832 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
++  1360562 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
+@@ -32,6 +38,0 @@
+-  1385293 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001526 ft, rvt-rs's to Revit's 0.004252 ft
+-  1385294 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001526 ft, rvt-rs's to Revit's 0.004252 ft
+-  1385295 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001526 ft, rvt-rs's to Revit's 0.004252 ft
+-  1385202 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004252 ft
+-  1385201 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004252 ft
+-  1385164 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004252 ft
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/saved_meshes_vs_ifc.txt measure-head/nordic-office-terrain-concrete/saved_meshes_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/saved_meshes_vs_ifc.txt	2026-12-25 15:02:09.835781382 +0000
++++ measure-head/nordic-office-terrain-concrete/saved_meshes_vs_ifc.txt	2026-12-25 15:02:08.582785560 +0000
+@@ -5 +5 @@
+-IfcWasteTerminal                11        11       0       0      0       0
++IfcWasteTerminal                17        17       0       0      0       0
+@@ -11 +11 @@
+-total                          122       122       0       0      0       0
++total                          128       128       0       0      0       0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/schema.txt measure-head/nordic-office-terrain-concrete/schema.txt
+--- measure-base/nordic-office-terrain-concrete/schema.txt	2026-12-25 15:02:09.835781382 +0000
++++ measure-head/nordic-office-terrain-concrete/schema.txt	2026-12-25 15:02:08.582785560 +0000
+@@ -4 +4 @@
+-  placement composition: 13 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 7 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/bodies_by_class_vs_ifc.txt measure-head/nordic-office-terrain-timber/bodies_by_class_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/bodies_by_class_vs_ifc.txt	2026-12-25 15:02:09.835781382 +0000
++++ measure-head/nordic-office-terrain-timber/bodies_by_class_vs_ifc.txt	2026-12-25 15:02:08.583785557 +0000
+@@ -3 +3 @@
+-IfcWasteTerminal                  17      11   64.7%       0       0       0       6       0       0    7.42%
++IfcWasteTerminal                  17      17  100.0%       0       0       0       0       0       0    0.07%
+@@ -9 +9 @@
+-total                            132      37   28.0%       0       0      85       6       4       0   73.89%
++total                            132      43   32.6%       0       0      85       0       4       0   73.88%
+@@ -99,6 +98,0 @@
+-wrong IfcWasteTerminal 1360922 box 0.000 volume 180.421 162.824 area 192.640 238.665
+-wrong IfcWasteTerminal 1360562 box 0.000 volume 180.421 162.824 area 192.640 238.665
+-wrong IfcWasteTerminal 1360862 box 0.000 volume 180.421 162.824 area 192.640 238.665
+-wrong IfcWasteTerminal 1360832 box 0.000 volume 180.421 162.824 area 192.640 238.665
+-wrong IfcWasteTerminal 1360950 box 0.000 volume 180.421 162.824 area 192.640 238.665
+-wrong IfcWasteTerminal 1360892 box 0.000 volume 180.421 162.824 area 192.640 238.665
+@@ -106 +99,0 @@
+-surfaces apart: IfcWasteTerminal 6: 1 mm 0, 5 mm 0, 50 mm 0, further 6
+@@ -108 +101 @@
+-surfaces apart: total 91: 1 mm 1, 5 mm 84, 50 mm 0, further 6
++surfaces apart: total 85: 1 mm 1, 5 mm 84, 50 mm 0, further 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/body_styles_vs_ifc.txt measure-head/nordic-office-terrain-timber/body_styles_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/body_styles_vs_ifc.txt	2026-12-25 15:02:09.835781382 +0000
++++ measure-head/nordic-office-terrain-timber/body_styles_vs_ifc.txt	2026-12-25 15:02:08.583785557 +0000
+@@ -6 +6 @@
+-IfcWasteTerminal                17       0       6       0       0       0       0       0
++IfcWasteTerminal                17       0       6       6       6       6       0       0
+@@ -12 +12 @@
+-total                          128       0     107     101     101     101       0       0
++total                          128       0     107     107     107     107       0       0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/box_bodies_vs_ifc.txt measure-head/nordic-office-terrain-timber/box_bodies_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/box_bodies_vs_ifc.txt	2026-12-25 15:02:09.835781382 +0000
++++ measure-head/nordic-office-terrain-timber/box_bodies_vs_ifc.txt	2026-12-25 15:02:08.583785557 +0000
+@@ -1 +1 @@
+-record-box bodies: 6; fill = Revit's body volume / its bounding box
++record-box bodies: 0; fill = Revit's body volume / its bounding box
+@@ -3,7 +3,2 @@
+-IfcWasteTerminal                   6       0       6       0       0       0       0    0.902
+-         6  Lehtovuori_Modul:JÄ-1
+-total                              6       0       6       0       0       0       0
+-box bodies by class and reason (SavedMeshRefusal, #1645): 6 of 6 have one
+-IfcWasteTerminal                   6
+-         6  partial: unsupported parametric profile curve GNurbSpline
+-left a record box: IfcWasteTerminal 6: partial: unsupported parametric profile curve GNurbSpline
++total                              0       0       0       0       0       0       0
++box bodies by class and reason (SavedMeshRefusal, #1645): 0 of 0 have one
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/glb_material_colours_vs_ifc.txt measure-head/nordic-office-terrain-timber/glb_material_colours_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/glb_material_colours_vs_ifc.txt	2026-12-25 15:02:09.836781379 +0000
++++ measure-head/nordic-office-terrain-timber/glb_material_colours_vs_ifc.txt	2026-12-25 15:02:08.583785557 +0000
+@@ -1,0 +2 @@
++18 ('revit', 'multi')
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/glb_see_through_vs_ifc.txt measure-head/nordic-office-terrain-timber/glb_see_through_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/glb_see_through_vs_ifc.txt	2026-12-25 15:02:09.836781379 +0000
++++ measure-head/nordic-office-terrain-timber/glb_see_through_vs_ifc.txt	2026-12-25 15:02:08.583785557 +0000
+@@ -9 +9 @@
+-glb see-through: other IFCWASTETERMINAL: 17 nodes, 17 primitives; Category IFCWASTETERMINAL 17
++glb see-through: other IFCWASTETERMINAL: 29 nodes, 29 primitives; Category IFCWASTETERMINAL 11, Finbin Black 1945 6, RR23 Tumma harmaa, matta, ruisku 6, Steel, Galvanized 6
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/mesh_bodies_vs_ifc.txt measure-head/nordic-office-terrain-timber/mesh_bodies_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/mesh_bodies_vs_ifc.txt	2026-12-25 15:02:09.836781379 +0000
++++ measure-head/nordic-office-terrain-timber/mesh_bodies_vs_ifc.txt	2026-12-25 15:02:08.583785557 +0000
+@@ -1 +1 @@
+-saved_graphics_mesh bodies scored: 122; in Revit's export 122
++saved_graphics_mesh bodies scored: 128; in Revit's export 128
+@@ -9 +9 @@
+-IfcWasteTerminal                 11      11        0       11        0          11  1.0008
++IfcWasteTerminal                 17      17        0       11        0          17  1.0008
+@@ -10,0 +11 @@
++        6       6        0        0        0           6  Lehtovuori_Modul:JÄ-1
+@@ -22,0 +24,6 @@
++  1360922 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
++  1360950 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
++  1360892 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
++  1360862 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
++  1360832 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
++  1360562 IfcWasteTerminal 'Lehtovuori_Modul:JÄ-1': volume ratio 1.0006, Revit's vertices to rvt-rs's surface 0.0008916 ft, rvt-rs's to Revit's 0.0138 ft
+@@ -32,6 +38,0 @@
+-  1385233 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+-  1385234 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+-  1385235 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004253 ft
+-  1385263 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004252 ft
+-  1385264 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004252 ft
+-  1385265 IfcGeographicElement 'U2BicyclePost:KAL-2': volume ratio 0.9979, Revit's vertices to rvt-rs's surface 0.001527 ft, rvt-rs's to Revit's 0.004252 ft
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/saved_meshes_vs_ifc.txt measure-head/nordic-office-terrain-timber/saved_meshes_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/saved_meshes_vs_ifc.txt	2026-12-25 15:02:09.836781379 +0000
++++ measure-head/nordic-office-terrain-timber/saved_meshes_vs_ifc.txt	2026-12-25 15:02:08.583785557 +0000
+@@ -5 +5 @@
+-IfcWasteTerminal                11        11       0       0      0       0
++IfcWasteTerminal                17        17       0       0      0       0
+@@ -11 +11 @@
+-total                          122       122       0       0      0       0
++total                          128       128       0       0      0       0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/schema.txt measure-head/nordic-office-terrain-timber/schema.txt
+--- measure-base/nordic-office-terrain-timber/schema.txt	2026-12-25 15:02:09.836781379 +0000
++++ measure-head/nordic-office-terrain-timber/schema.txt	2026-12-25 15:02:08.583785557 +0000
+@@ -4 +4 @@
+-  placement composition: 14 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
++  placement composition: 8 swept solid(s) carry a Position distinct from their product placement, 0 pinned probe(s) matched
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/re1-electrical/box_bodies_vs_ifc.txt measure-head/re1-electrical/box_bodies_vs_ifc.txt
+--- measure-base/re1-electrical/box_bodies_vs_ifc.txt	2026-12-25 15:02:09.858781306 +0000
++++ measure-head/re1-electrical/box_bodies_vs_ifc.txt	2026-12-25 15:02:08.606785480 +0000
+@@ -9,4 +9,4 @@
+-         1  partial: malformed ruled-surface edge is connected to face ###; malformed ruled-surface edge is connected to face ####; unsupported parametric profile curve GNurbSpline
+-         1  partial: unsupported parametric profile curve GNurbSpline
+-left a record box: IfcBuildingElementProxy 1: partial: malformed ruled-surface edge is connected to face ###; malformed ruled-surface edge is connected to face ####; unsupported parametric profile curve GNurbSpline
+-left a record box: IfcBuildingElementProxy 1: partial: unsupported parametric profile curve GNurbSpline
++         1  partial: disconnected parametric trim in model coordinates; malformed ruled-surface edge is connected to face ###; malformed ruled-surface edge is connected to face ####; noncollapsed degenerate parametric triangle
++         1  partial: disconnected parametric trim in model coordinates; noncollapsed degenerate parametric triangle
++left a record box: IfcBuildingElementProxy 1: partial: disconnected parametric trim in model coordinates; malformed ruled-surface edge is connected to face ###; malformed ruled-surface edge is connected to face ####; noncollapsed degenerate parametric triangle
++left a record box: IfcBuildingElementProxy 1: partial: disconnected parametric trim in model coordinates; noncollapsed degenerate parametric triangle
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2025-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2025-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2025-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 15:02:09.456782646 +0000
++++ measure-head/sample-2025-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 15:02:08.571785597 +0000
+@@ -11 +11 @@
+-column lengths: compared 3 against the 2024 save, 3 equal, 0 differ; 0 only here, 0 only there, not scored
++column lengths: compared 2 against the 2024 save, 2 equal, 0 differ; 0 only here, 0 only there, not scored
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2026-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2026-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2026-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 15:02:09.667781942 +0000
++++ measure-head/sample-2026-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 15:02:08.615785450 +0000
+@@ -14 +14 @@
+-column lengths: compared 3 against the 2024 save, 3 equal, 0 differ; 0 only here, 0 only there, not scored
++column lengths: compared 2 against the 2024 save, 2 equal, 0 differ; 0 only here, 0 only there, not scored
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/sample-2027-racbasicsampleproject/bodies_across_saves.txt measure-head/sample-2027-racbasicsampleproject/bodies_across_saves.txt
+--- measure-base/sample-2027-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 15:02:09.669781936 +0000
++++ measure-head/sample-2027-racbasicsampleproject/bodies_across_saves.txt	2026-12-25 15:02:08.617785443 +0000
+@@ -14 +14 @@
+-column lengths: compared 3 against the 2024 save, 3 equal, 0 differ; 0 only here, 0 only there, not scored
++column lengths: compared 2 against the 2024 save, 2 equal, 0 differ; 0 only here, 0 only there, not scored

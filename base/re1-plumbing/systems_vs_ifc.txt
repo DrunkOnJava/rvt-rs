@@ -1,0 +1,5 @@
+systems: Revit 8, rvt-rs 8; same GlobalId 8
+systems the same by: name 8, ObjectType 8, elements 8, ports 6
+system elements: Revit 134, only Revit's 0, only rvt-rs's 0
+system ports: Revit 259, only Revit's 0, only rvt-rs's 2
+exit 0

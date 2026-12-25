@@ -1,0 +1,3 @@
+149 ('IfcColumn', 'name =', 'colour =')
+282 ('revit', 'multi')
+exit 0

@@ -1,0 +1,2 @@
+      1  storey | IfcBuildingStorey | Name equal | ObjectType equal
+exit 0

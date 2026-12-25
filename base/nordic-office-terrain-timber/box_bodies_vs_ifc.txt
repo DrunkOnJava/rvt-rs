@@ -1,0 +1,10 @@
+record-box bodies: 6; fill = Revit's body volume / its bounding box
+class                              n     box     90%     50%    <50%   >100%  no ref   median
+IfcWasteTerminal                   6       0       6       0       0       0       0    0.902
+         6  Lehtovuori_Modul:JÄ-1
+total                              6       0       6       0       0       0       0
+box bodies by class and reason (SavedMeshRefusal, #1645): 6 of 6 have one
+IfcWasteTerminal                   6
+         6  partial: unsupported parametric profile curve GNurbSpline
+left a record box: IfcWasteTerminal 6: partial: unsupported parametric profile curve GNurbSpline
+exit 0
