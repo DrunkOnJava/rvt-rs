@@ -1,0 +1,9 @@
+record-box bodies: 6; fill = Revit's body volume / its bounding box
+class                              n     box     90%     50%    <50%   >100%  no ref   median
+IfcStair                           6       0       0       0       0       0       6      nan
+total                              6       0       0       0       0       0       6
+box bodies by class and reason (SavedMeshRefusal, #1645): 6 of 6 have one
+IfcStair                           6
+         6  not_a_candidate: whole_drawn_by_its_parts
+left a record box: IfcStair 6: not_a_candidate: whole_drawn_by_its_parts
+exit 0

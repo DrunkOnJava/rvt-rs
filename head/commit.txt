@@ -1,0 +1,1 @@
+ecc3ac315acc7d6f11f0aab161edbdd4a6ebbe21 feat(probe): how wide the gaps in every saved outline are, joined or not (RE-623)
