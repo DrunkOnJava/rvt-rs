@@ -26,7 +26,7 @@ import ifcopenshell.util.element
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ifc_common import site_frame  # noqa: E402
+from ifc_common import site_frame, the_site  # noqa: E402
 from names_vs_ifc import BUILT_IN_NAMES, built_in_families  # noqa: E402
 from surface_distance import distances  # noqa: E402
 
@@ -69,16 +69,6 @@ def type_of(element):
     return (kind.is_a(), kind.Name, kind.Tag, kind.GlobalId) if kind else None
 
 
-def the_site(model):
-    """The site of the project. Revit writes some families as an IfcSite of their own in a storey (RE-524)."""
-    for project in model.by_type("IfcProject"):
-        for relation in project.IsDecomposedBy:
-            for whole in relation.RelatedObjects:
-                if whole.is_a("IfcSite"):
-                    return whole
-    return None
-
-
 def facts(product):
     """What is said of a surface, by name."""
     site = product.is_a("IfcSite")
@@ -116,7 +106,7 @@ def together(ours, revit):
         parts = [surface for key, (said, surface) in found.items() if surface is not None and (key == "the site" or said["Name"].split(":")[0] in words)]
         whole.append(np.concatenate(parts) if parts else None)
     if whole[1] is None:
-        return "ground in all: Revit's export has none"
+        return "ground in all: " + ("Revit's export has none" if whole[0] is None else "only rvt-rs's")
     if whole[0] is None:
         return "ground in all: only Revit's"
     apart = max(farthest(whole[0], whole[1]), farthest(whole[1], whole[0]))
@@ -149,7 +139,7 @@ def main():
     (ours, _), (revit, has_sets) = read(sys.argv[1]), read(sys.argv[2])
     site = revit.get("the site")
     if len(revit) < 2 and (site is None or site[1] is None):
-        print("ground: Revit's export has none")
+        print(together(ours, revit))
         return
     print(f"ground: surfaces that are elements: Revit {len(revit) - 1}, rvt-rs {len(ours) - 1}, both {len(revit.keys() & ours.keys()) - 1}")
     for key, (theirs, surface) in sorted(revit.items(), key=lambda item: (item[0] != "the site", item[0])):

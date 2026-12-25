@@ -64,6 +64,7 @@ import numpy as np
 
 import bodies_across_saves as saves
 import save_pair_bodies as census
+from ifc_common import the_site
 
 REFERENCE_YEAR = 2025
 PORT_ORIGIN_TOLERANCE = 0.003
@@ -513,8 +514,8 @@ def ground_surfaces(model, scale):
     frame: each piece of the body of the project's site, and each such element."""
     out = []
     elements = [element for element in model.by_type("IfcGeographicElement") if in_the_ground(element)]
-    for product in [*model.by_type("IfcSite"), *elements]:
-        if not product.Representation:
+    for product in [the_site(model), *elements]:
+        if product is None or not product.Representation:
             continue
         placement = saves.placement(product, scale)
         for representation in product.Representation.Representations:

@@ -400,7 +400,7 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     done
     for f in "$dir"ground_vs_ifc.txt; do
       [ -f "$f" ] || continue
-      grep -E "^ground in all: (Revit's export has none|only Revit's|every corner (within (0\.01 mm|1 mm|5 cm)|further than 5 cm) of the other's surface, the area (within (a millionth|0\.01%|1%)|off by more than 1%))$" "$f" || true
+      grep -E "^ground in all: (Revit's export has none|only (Revit|rvt-rs)'s|every corner (within (0\.01 mm|1 mm|5 cm)|further than 5 cm) of the other's surface, the area (within (a millionth|0\.01%|1%)|off by more than 1%))$" "$f" || true
     done
     for f in "$dir"layer_sets_vs_ifc.txt; do
       [ -f "$f" ] || continue
