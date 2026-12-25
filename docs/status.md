@@ -934,6 +934,14 @@ data names its curtain wall, and exports panels that hold a basic wall as
 `IfcCurtainWall` with their body, as Revit does. On Snowdon all 2,075
 curtain parts Revit aggregates have Revit's whole and all 60 curtain walls
 match Revit's (`reports/element-framing/RE-72-curtain-grids.md`).
+**RE-625 (2026-12-25)** does the same on files from before Revit 2024. There a
+wall in a panel's place was left out, and the curtain wall around it was drawn
+wrong. On BIM-Speed's Vitoria from Revit 2018 all four have the GlobalId, name,
+type name and parent of the file's own export, and the class and shape of the one
+that Revit 2024 makes of it (local only). On the building's later save, which is
+held out, there are three, all with Revit's shape. No other export of the
+reference models changes, so this rests on one building
+(`reports/element-framing/RE-625-panel-walls-before-2024.md`).
 **RE-73 (2026-09-24)** draws T joints: a wall that ends part way along
 another stops against it layer by layer, each layer passing the other
 wall's layers of lower priority and stopping at the first of equal or
