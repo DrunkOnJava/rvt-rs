@@ -668,22 +668,15 @@ const MAX_BODY_CUTS: usize = 512;
 /// wall as it was, where the entity is not a wall with a body of its own.
 fn cut_body(host: Option<&mut IfcEntity>, prisms: Vec<SolidShape>) -> bool {
     let Some(IfcEntity::BuildingElement {
-        ifc_type,
         extrusion,
         solid_shape,
         representation_map_index: None,
         property_set,
         ..
-    }) = host
+    }) = host.filter(|entity| entity.is_drawn_as_wall())
     else {
         return false;
     };
-    if !matches!(
-        ifc_type.to_ascii_uppercase().as_str(),
-        "IFCWALL" | "IFCWALLSTANDARDCASE"
-    ) {
-        return false;
-    }
     let Some(body) = solid_shape
         .clone()
         .or_else(|| extrusion.clone().map(SolidShape::ExtrudedArea))

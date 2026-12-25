@@ -1005,6 +1005,23 @@ pub(super) fn associates_material(ifc_type: &str) -> bool {
     !ifc_type.eq_ignore_ascii_case("IFCSPACE")
 }
 
+/// How far the points of an outline reach along each of its two axes.
+fn extents(outline: &[(f64, f64)]) -> (f64, f64) {
+    let span = |axis: fn(&(f64, f64)) -> f64| {
+        let low = outline.iter().map(axis).fold(f64::INFINITY, f64::min);
+        let high = outline.iter().map(axis).fold(f64::NEG_INFINITY, f64::max);
+        high - low
+    };
+    (span(|point| point.0), span(|point| point.1))
+}
+
+fn length(name: &str, feet: f64) -> super::entities::Property {
+    super::entities::Property {
+        name: name.into(),
+        value: super::entities::PropertyValue::PositiveLengthFeet(feet),
+    }
+}
+
 /// The token `emit_solid_shape` returns for `shape`, worked out before it is
 /// written, so that a compound whose items have no shared type is written
 /// with its items as union operands.
@@ -4283,6 +4300,22 @@ impl StepWriter<'_> {
             }
             _ => false,
         });
+        // The walls whose openings get quantities: those with a width of their own, and those that
+        // are written as another class, such as a lining, which has no wall's set (RE-608).
+        let lining = |host: &usize| match model.entities.get(*host) {
+            Some(super::entities::IfcEntity::BuildingElement {
+                ifc_type,
+                property_set,
+                ..
+            }) => {
+                ifc_type != "IFCWALL"
+                    && super::entities::drawn_as_wall(ifc_type, property_set.as_ref())
+            }
+            _ => false,
+        };
+        let measured_wall = |host: &usize| {
+            wall_widths.contains_key(host) || (base_quantities_written && lining(host))
+        };
 
         // RE-151 (#227): an opening nothing fills, a hole in a floor's sketch.
         // As in Revit's export it is placed in its host's frame, its outline
@@ -4608,22 +4641,34 @@ impl StepWriter<'_> {
                     );
                 }
             }
-            // Where the wall has base quantities, its `Area` is the profile's
-            // (Revit's export writes no other quantity on it, RE-381).
-            let profile_area = outline_feet
-                .iter()
-                .zip(outline_feet.iter().cycle().skip(1))
-                .map(|(a, b)| a.0 * b.1 - b.0 * a.1)
-                .sum::<f64>()
-                .abs()
-                / 2.0;
-            if profile_area > 0.0 && wall_widths.contains_key(host) {
+            // Where the wall has base quantities, Revit gives the opening a `Height` and a
+            // `Width` if it's a rectangle, and the `Area` of its profile if it isn't, and no
+            // other quantity (RE-381, RE-608). On the eight such openings read so far `Height`
+            // is as long as the profile's first line. Where that one is level the two are the
+            // wrong way round, and neither is written. What Revit gives a rectangle with a side
+            // of two lines, or one that leans, isn't known.
+            let profile_area = super::body_geometry::signed_area(outline_feet).abs();
+            let (width, height) = extents(outline_feet);
+            let upright = outline_feet.len() == 4
+                && (width * height - profile_area).abs() <= 1e-9 * profile_area;
+            let first_rises = matches!(
+                outline_feet.as_slice(),
+                [from, to, ..] if (to.1 - from.1).abs() > (to.0 - from.0).abs()
+            );
+            let properties = match super::export_content::square_corner_count(outline_feet) {
+                Some(4) if upright && first_rises => {
+                    vec![length("Height", height), length("Width", width)]
+                }
+                Some(4) => Vec::new(),
+                _ => vec![super::entities::Property {
+                    name: "Area".into(),
+                    value: super::entities::PropertyValue::AreaSquareFeet(profile_area),
+                }],
+            };
+            if profile_area > 0.0 && !properties.is_empty() && measured_wall(host) {
                 let quantities = PropertySet {
                     name: "Qto_OpeningElementBaseQuantities".into(),
-                    properties: vec![super::entities::Property {
-                        name: "Area".into(),
-                        value: super::entities::PropertyValue::AreaSquareFeet(profile_area),
-                    }],
+                    properties,
                 };
                 self.emit_property_set(
                     owner_hist,
@@ -4854,24 +4899,13 @@ impl StepWriter<'_> {
             // on two of the four openings read on the BIM4LCA office.
             // RE-572: on one cut from a solid Revit writes the family's own width,
             // height, area and volume, and no depth. They aren't read.
-            if wall_widths.contains_key(host) && !model.opening_solids.contains_key(&index) {
-                let extent = |axis: fn(&(f64, f64)) -> f64| {
-                    let low = outline_feet.iter().map(axis).fold(f64::INFINITY, f64::min);
-                    let high = outline_feet
-                        .iter()
-                        .map(axis)
-                        .fold(f64::NEG_INFINITY, f64::max);
-                    high - low
-                };
-                let length = |name: &str, feet: f64| super::entities::Property {
-                    name: name.into(),
-                    value: super::entities::PropertyValue::PositiveLengthFeet(feet),
-                };
+            if measured_wall(host) && !model.opening_solids.contains_key(&index) {
+                let (width, height) = extents(outline_feet);
                 let mut properties = Vec::new();
                 if *with_quantities {
-                    properties.push(length("Width", extent(|point| point.0)));
+                    properties.push(length("Width", width));
                 }
-                properties.push(length("Height", extent(|point| point.1)));
+                properties.push(length("Height", height));
                 properties.push(length("Depth", *thickness_feet));
                 let quantities = PropertySet {
                     name: "Qto_OpeningElementBaseQuantities".into(),

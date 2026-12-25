@@ -4,7 +4,7 @@
 **Issues:** #1193 (W7: the opening Reference is one of the values it lists); follows RE-380 (#1607, whose pairing of the terrain opening counted three of its Revit values as missing), RE-237 (the openings of a host's own geometry carry the host's Reference) and RE-321 (a wall's cut openings)
 **Artefacts:** the BIM4LCA office's terrain files (Revit 2024, CC BY-SA 4.0, with Revit's IFC4 export, which has base quantities), Autodesk's `2024_Core_Interior.rvt` with Revit's export of it (base quantities off, RE-242), and Autodesk's Snowdon Towers Architectural with Revit's own IFC4 export (local only, no licence, never committed; counts and equalities only here)
 **Probe and scorer:** `probes/examples/probe_1607_wall_profile_lines.rs` (commit `80808447`) and `tools/re/pocket_opening_values_vs_ifc.py`, which prints, for each opening whose Tag is one of its host wall's sketch lines, the host's `Reference`, the opening's property and quantity sets, and the area of its profile; Measure run [42648274662](https://github.com/DrunkOnJava/rvt-rs/actions/runs/42648274662) on the five Revit 2024 files with Revit's export (the scorer on the probe's commit `7d432ab5`)
-**Status:** positive for the Reference pair, on 15 openings of three files, and for the Area on one opening that is Revit's value to its full precision.
+**Status:** positive for the Reference pair, on 15 openings of three files, and for the Area on one opening that is Revit's value to its full precision. *Corrected by RE-608 §5 (2026-12-24):* the Area is for an outline that isn't a rectangle; Revit gives a rectangular one its Height and Width instead.
 
 ## 1. What Revit writes
 

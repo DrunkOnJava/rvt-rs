@@ -13,8 +13,10 @@
 //! Those walls end where their box does. Four of the BIM4LCA housing don't:
 //! `ARK_NordicLCA_Housing_Concrete_BuildingPermit.rvt` (Revit 2024; CC BY-SA
 //! 4.0, <https://cris.vtt.fi/en/publications/bim-files-to-download/>), with
-//! the ends that Revit's IFC4 export gives them. Runs against
-//! `RVT_NORDIC_LCA_DIR`, a folder holding that `.rvt`.
+//! the ends that Revit's IFC4 export gives them. Three linings of that file are
+//! walls that Revit writes as `IfcCovering`, with an `Axis` and an opening all the
+//! same, and quantities on the opening (RE-608). Runs against `RVT_NORDIC_LCA_DIR`, a folder holding
+//! that `.rvt`.
 //!
 //! Skips what is absent.
 
@@ -206,10 +208,15 @@ type Line = [Vec3; 2];
 
 /// Every wall's `Axis` by `Tag`; a wall without one is `None`.
 fn wall_axes(step: &str) -> BTreeMap<String, Option<Line>> {
+    axes_of(step, "IFCWALL")
+}
+
+/// The `Axis` of every element of `class` by `Tag`; one without is `None`.
+fn axes_of(step: &str, class: &str) -> BTreeMap<String, Option<Line>> {
     let ents = entities(step);
     let scale = feet_per_unit(step);
     ents.values()
-        .filter(|(entity, _)| entity == "IFCWALL")
+        .filter(|(entity, _)| entity == class)
         .filter_map(|(_, args)| {
             let key = tag(args)?.to_string();
             let line = axis_of(&ents, args, scale);
@@ -282,6 +289,82 @@ const HOUSING_AXES: [(&str, Line); 4] = [
     ),
 ];
 
+/// Linings of the housing: (ElementId, the ends of Revit's `Axis`, whether an opening cuts it).
+const HOUSING_LININGS: [(&str, Line, bool); 3] = [
+    (
+        "1496178",
+        [[-56.3329, 66.7685, 180.2165], [-56.3329, 60.4365, 180.2165]],
+        true,
+    ),
+    // Revit cuts an opening from it, too, and rvt-rs cuts the hole into its body.
+    (
+        "1566654",
+        [[-51.6413, 60.4365, 200.5577], [-51.6413, 66.7685, 200.5577]],
+        false,
+    ),
+    (
+        "1703807",
+        [[-63.7640, 56.9752, 160.9908], [-51.5264, 56.9752, 160.9908]],
+        true,
+    ),
+];
+
+/// The Tags of the elements of `class` that an opening is cut from.
+fn opened(step: &str, class: &str) -> Vec<String> {
+    let ents = entities(step);
+    ents.values()
+        .filter(|(entity, _)| entity == "IFCRELVOIDSELEMENT")
+        .filter_map(|(_, args)| ents.get(refs(arguments(args).get(4)?).first()?))
+        .filter(|(entity, _)| entity == class)
+        .filter_map(|(_, args)| Some(tag(args)?.to_string()))
+        .collect()
+}
+
+/// The quantities of the opening tagged `opening`, metres.
+fn opening_quantities(step: &str, opening: &str) -> BTreeMap<String, f64> {
+    let ents = entities(step);
+    let scale = feet_per_unit(step) * 0.3048;
+    let of_class = |id: &u64, class: &str| ents.get(id).filter(|(entity, _)| entity == class);
+    let mut out = BTreeMap::new();
+    for (entity, args) in ents.values() {
+        let parts = arguments(args);
+        let (true, [.., related, set]) = (entity == "IFCRELDEFINESBYPROPERTIES", &parts[..]) else {
+            continue;
+        };
+        let related = refs(related);
+        let mut openings = related
+            .iter()
+            .filter_map(|id| of_class(id, "IFCOPENINGELEMENT"));
+        let Some((_, set)) = refs(set)
+            .first()
+            .and_then(|id| of_class(id, "IFCELEMENTQUANTITY"))
+            .filter(|_| openings.any(|(_, args)| tag(args) == Some(opening)))
+        else {
+            continue;
+        };
+        for (_, quantity) in refs(set).iter().filter_map(|id| ents.get(id)) {
+            let parts = arguments(quantity);
+            if let (Some(name), Some(value)) = (parts.first(), parts.get(3)) {
+                let value = numbers(value).first().map(|value| value * scale);
+                out.extend(value.map(|value| (name.trim_matches('\'').to_string(), value)));
+            }
+        }
+    }
+    out
+}
+
+type Quantities = &'static [(&'static str, f64)];
+
+/// What Revit gives two of those linings' openings, metres. The first is a rectangle of the
+/// wall's own edited profile, the second a rectangular wall opening.
+const LINING_OPENINGS: [(&str, Quantities); 2] = [
+    ("1496195", &[("Height", 1.695), ("Width", 0.9)]),
+    (
+        "1704042",
+        &[("Depth", 0.07), ("Height", 2.1), ("Width", 1.0)],
+    ),
+];
+
 #[test]
 fn nordic_housing_concrete_wall_axes_are_revits() {
     let Some(dir) = std::env::var_os("RVT_NORDIC_LCA_DIR").map(PathBuf::from) else {
@@ -295,13 +378,32 @@ fn nordic_housing_concrete_wall_axes_are_revits() {
     }
     let mut rf = RevitFile::open(&path).expect("open");
     let run = run_export(&mut rf, &ExportOptions::default()).expect("export");
-    let ours = wall_axes(&write_step(&run.model));
+    let step = write_step(&run.model);
+    let ours = wall_axes(&step);
     for (id, revit) in HOUSING_AXES {
         let line = ours.get(id).and_then(Option::as_ref);
         assert!(
             line.is_some_and(|line| same_ends(line, &revit)),
             "wall {id}: {line:?}, Revit's {revit:?}"
         );
+    }
+    let (linings, opened) = (axes_of(&step, "IFCCOVERING"), opened(&step, "IFCCOVERING"));
+    for (id, revit, cut) in HOUSING_LININGS {
+        let line = linings.get(id).and_then(Option::as_ref);
+        assert!(
+            line.is_some_and(|line| same_ends(line, &revit)),
+            "lining {id}: {line:?}, Revit's {revit:?}"
+        );
+        assert_eq!(opened.iter().any(|tag| tag == id), cut, "opening of {id}");
+    }
+    for (id, revit) in LINING_OPENINGS {
+        let ours = opening_quantities(&step, id);
+        let same = ours.len() == revit.len()
+            && revit.iter().all(|(name, metres)| {
+                ours.get(*name)
+                    .is_some_and(|held| (held - metres).abs() <= 1e-5)
+            });
+        assert!(same, "opening {id}: {ours:?}, Revit's {revit:?}");
     }
 }
 
