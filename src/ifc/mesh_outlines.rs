@@ -329,6 +329,8 @@ fn outlines_and_holes(loops: &[Ring]) -> (Vec<&Ring>, Vec<&Ring>) {
 /// edges between them make a loop of their own, without an area. Those are left out.
 fn loops(face: &[[[f64; 3]; 3]]) -> Option<Vec<Ring>> {
     type Corner = [i64; 2];
+    // Where an edge goes, and the point it starts at.
+    type Way = (Corner, (f64, f64));
     let key =
         |p: [f64; 3]| -> Corner { [p[0], p[1]].map(|c| (c / SAME_CORNER_FEET).round() as i64) };
     // Each open edge, with the point it starts at.
@@ -345,7 +347,7 @@ fn loops(face: &[[[f64; 3]; 3]]) -> Option<Vec<Ring>> {
             }
         }
     }
-    let mut next: BTreeMap<Corner, Vec<(Corner, (f64, f64))>> = BTreeMap::new();
+    let mut next: BTreeMap<Corner, Vec<Way>> = BTreeMap::new();
     for ((from, to), point) in open {
         next.entry(from).or_default().push((to, point));
     }
