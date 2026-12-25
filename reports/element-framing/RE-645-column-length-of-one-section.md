@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-25
 **Issues:** #1158, #1046
-**Status:** Positive. One column of Autodesk's `rac_basic` had a value Revit doesn't write.
+**Status:** Positive. One column of Autodesk's `rac_basic` had a value Revit doesn't write. Eight of Snowdon Towers lose theirs by the same rule, with no export at hand to check them
 **Artefacts:** `rac_basic` 2024 (SHA-256 `bb62c161…`) and `rst_basic` 2024 with exports by Revit 2024, `rac_advanced` 2025 with one by Revit 2025. All are local only.
-**Run:** Measure MEASURE645
+**Run:** Measure [51798960622](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51798960622), which measured this change with two others
 
 ## 1. What was wrong
 
@@ -22,7 +22,7 @@ A column that's drawn from its saved mesh keeps its `Length` only if its section
 | `rst_basic` 2024 | 30 | 30 | 30 | 30 |
 | `rac_advanced` 2025 | 176 | 176 | 176 | 176 |
 
-MEASURETEXT645
+**On every model of Measure** no other column changes its `Length` than 414482, on the saves of `rac_basic` from 2024 to 2027, and eight columns of Snowdon Towers Architectural (local only). Those are of the family `Corinthian Column Schematic (with Pedestal)`, whose shaft stands on a wider block. None of the Revit exports of that project at hand has quantities on its columns, so whether Revit gives them a `Length` can't be said. They aren't one extrusion.
 
 ## 3. Hollow sections on older files
 
