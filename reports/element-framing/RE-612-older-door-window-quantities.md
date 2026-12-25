@@ -39,6 +39,41 @@ neither the six windows nor any Area value was present.
   the year with a same-version oracle. The global
   `m_drawn_area_left_out` marker is not cleared.
 
+## On other projects and releases
+
+**Against Revit 2024's own export of `rac_basic`,** by ElementId. The project is the same one in
+every save, pinned in `research/autodesk-sample-projects.tsv`:
+
+| Save | Doors with a size | Windows with a size | `Width` and `Height` equal | `Area` equal |
+|---|---:|---:|---:|---:|
+| 2016 to 2019, 2021 to 2023 (each) | 11 of 16 | 2 of 17 | 26 of 26 | left out |
+| 2020 | 11 of 16 | 2 of 17 | 26 of 26 | 13 of 13 |
+
+That is 208 of 208 widths and heights over the eight saves. Revit's export has the set on all 16
+doors and 17 windows. rvt-rs writes none on the other 5 and 15, on the 2024 save as well, as they
+are drawn at another size than their type's or their size isn't read.
+
+**Against rvt-rs's reading of the 2024 save** of `rac_advanced`: on the 2019 and the 2023 save
+83 doors and 24 windows have a size, the same as on the 2024 save, 428 of 428 values.
+
+**On held-out projects,** of which only counts are read, a trial wrote `Area` on every release
+(Measure [51783331378](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51783331378)):
+
+| Project | Exported by | Doors and windows | `Width` and `Height` equal | `Area` equal |
+|---|---|---:|---:|---:|
+| House, 2022 | Revit 2022 | 15 | 30 of 30 | 0 of 15 |
+| Office, 2022 | Revit 2022 | 14 | 28 of 28 | 0 of 14 |
+| `modelo_bim`, 2023 | Revit 26.2 | 11 | 22 of 22 | 11 of 11 |
+| Warmond, 2021 | Revit 2021, then another tool | 250 | 500 of 500 | 250 of 250 |
+| House, 2027 | Revit 2027 | 15 | 30 of 30 | 0 of 15 |
+| Office, 2027 | Revit 2027 | 14 | 28 of 28 | 0 of 14 |
+
+Revit 2022 writes an `Area` that isn't the product, as Revit 2027 does (RE-346), so it's left out
+there. The 2023 file has another release's export and the 2021 one went through another tool, so
+neither settles its release, and `Area` is left out on them, too.
+
+MEASURE612
+
 ## Evidence boundary
 
 - RAC saves for 2016–2023 were read for the 32-bit type layout.
@@ -54,9 +89,9 @@ neither the six windows nor any Area value was present.
   equals the type are covered by the conservative cut-loop equality
   fallback.
 - Revit 2015 is not claimed: no 2015 fixture is available.
-- A 2023 Area oracle is pending. If it confirms
-  Area = Width × Height for equal-size pairs, only 2023 would be
-  added to the equal-pair Area list.
+- An `Area` that Revit 2023 itself exported is still missing. If it
+  confirms Area = Width × Height for equal-size pairs, only 2023 would
+  be added to the equal-pair Area list.
 
 ## Verification
 
