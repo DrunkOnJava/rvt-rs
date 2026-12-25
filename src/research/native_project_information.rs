@@ -58,7 +58,7 @@ pub(crate) fn texts(graph: &ObjectGraph) -> ProjectInformation {
 /// record can't be read, and where there are several, which no known file has.
 pub fn project_information(rf: &mut RevitFile) -> anyhow::Result<Option<ProjectInformation>> {
     // The pass that reads the parameters' definitions comes by the record.
-    if let Some(read) = rf.project_information() {
+    if let Some(read) = rf.held_project_information() {
         return Ok(Some(read.clone()));
     }
     let options = Options {

@@ -1323,7 +1323,7 @@ impl RevitFile {
     }
 
     /// What the project's information says, where a parameter-definition pass has read it.
-    pub(crate) fn project_information(
+    pub(crate) fn held_project_information(
         &self,
     ) -> Option<&crate::native_project_information::ProjectInformation> {
         self.project_information.as_ref()
