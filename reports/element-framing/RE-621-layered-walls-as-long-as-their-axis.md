@@ -68,7 +68,7 @@ Revit's own length, in `Dimensions`, is Revit's on all 607 walls of the office a
 
 **A notch.** On five exports, two of the office and one each of the timber office, the timber house and `rac_basic`, every wall of one layer to which Revit gives no `Height` has the whole line's `Length`. Revit writes those as faces and not as an extrusion. rvt-rs had given a `Height` to six walls that it draws as their saved shape. Two are 1972381 and 1695499 of the house. The one is an upright prism, the other one with a door cut out of it, and Revit gives both a `Height`. The other four have a notch, and Revit gives none of them one: 1427007 and 1427008 of the timber house, 1391852 of the concrete one and 493879 of `rac_basic` (local only). Now rvt-rs doesn't either.
 
-A notch doesn't settle it alone. On the five exports 38 notched walls of one layer have no `Height` and 17 have one, and 18 without a notch have none. What Revit goes by there isn't known. rvt-rs has no `Height` on any of the 17.
+A notch doesn't settle it alone. On the exports of the two houses, the two offices and `rac_basic`, 38 notched walls of one layer have no `Height` and 17 have one. Another 20 without a notch have none, two of them with a sloping face. What Revit goes by there isn't known. rvt-rs has no `Height` on any of the 17.
 
 `tools/re/qtos_vs_ifc.py` counts a layered wall's `Length` apart only where Revit's isn't that of the wall's own `Axis` in the same file, and rvt-rs's is. It counts a footprint apart where the view has none and rvt-rs's is no more than that `Axis` times the thickness. Anything else is a difference.
 
