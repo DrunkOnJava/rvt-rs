@@ -511,7 +511,7 @@ pub(super) fn attach_structural_load_bearing<'a>(
 
 /// Whether `element` is a floor of the Structural Foundations category, as its record's class
 /// says.
-fn is_foundation_slab(element: &DecodedElement) -> bool {
+pub(super) fn is_foundation_slab(element: &DecodedElement) -> bool {
     element.class == "StructuralFoundation"
         && element.fields.iter().any(|(name, value)| {
             name == REVIT_CLASS_FIELD

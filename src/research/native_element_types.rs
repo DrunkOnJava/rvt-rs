@@ -26,6 +26,9 @@
 //! and 113 name Revit's type. The type's record says which system family it is
 //! of: `m_bWithFitting` on a conduit's and a tray's, its one sweep profile on a
 //! flexible duct's.
+//!
+//! A gutter's record is a `SweepHost`, as a fascia's and a slab edge's are, and names a
+//! `GutterAttr` in `m_typeId` (RE-622).
 
 use crate::native_duct_shapes::DuctShape;
 use crate::native_json::{agree, element_id};
@@ -34,7 +37,7 @@ use std::collections::BTreeMap;
 
 /// For each decoded class read here: the element's record class, the member
 /// naming its type, and the type's record class.
-const KINDS: [(&str, &str, &str, &str); 12] = [
+const KINDS: [(&str, &str, &str, &str); 13] = [
     ("Pipe", "RbsPipeCurve", "m_idType", "RbsPipeType"),
     ("Conduit", "RbsConduitCurve", "m_idType", "RbsConduitType"),
     ("CableTray", "CableTray", "m_idType", "RbsCableTrayType"),
@@ -71,6 +74,7 @@ const KINDS: [(&str, &str, &str, &str); 12] = [
         "m_typeId",
         "ContFootingType",
     ),
+    ("Gutter", "SweepHost", "m_typeId", "GutterAttr"),
 ];
 
 /// The type an element's own record names.
@@ -103,6 +107,7 @@ fn family_of_type(
         ("RbsCableTrayType", Some(true)) => Some("Cable Tray with Fittings"),
         ("StairsRailingAttr", _) => Some("Railing"),
         ("BuildingPadType", _) => Some("Pad"),
+        ("GutterAttr", _) => Some("Gutter"),
         ("StairsAttributes", _) => Some("Stair"),
         ("Text3dAttrSymbol", _) => Some("Model Text"),
         ("AbsFlexDuctType", _) => {
@@ -125,17 +130,10 @@ pub fn reads_class(class: &str) -> bool {
 /// The type id and name of each of `elements` (ElementId to decoded class)
 /// whose record is of its class's record class and names a type whose
 /// record is of the matching type class and has a name, read in one pass.
-/// An element or type whose copies disagree is left out.
+/// An element or type whose copies disagree is left out. A file of a release
+/// outside `releases` gives none: a caller asks only for those it has measured
+/// its classes on (#2333).
 pub fn system_type_names(
-    rf: &mut RevitFile,
-    elements: &BTreeMap<u64, String>,
-) -> anyhow::Result<BTreeMap<u64, (u64, String)>> {
-    system_type_names_in(rf, elements, native_document::Options::default().releases)
-}
-
-/// [`system_type_names`] on `releases` rather than the default 2023 to 2027:
-/// a caller widens it only for the classes it has measured there (#2333).
-pub fn system_type_names_in(
     rf: &mut RevitFile,
     elements: &BTreeMap<u64, String>,
     releases: std::ops::RangeInclusive<u32>,
@@ -146,7 +144,7 @@ pub fn system_type_names_in(
         .collect())
 }
 
-/// [`system_type_names_in`] with each type's system family.
+/// [`system_type_names`] with each type's system family.
 pub fn system_types_in(
     rf: &mut RevitFile,
     elements: &BTreeMap<u64, String>,

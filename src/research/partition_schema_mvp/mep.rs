@@ -340,7 +340,7 @@ pub(super) fn attach_duct_system_families(rf: &mut RevitFile, products: &mut [De
     let Ok(shapes) = crate::native_duct_shapes::duct_type_shapes(rf, &types) else {
         return;
     };
-    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
+    let built_in = Names::of(rf);
     for element in products
         .iter_mut()
         .filter(|element| element.class == "Duct")
@@ -353,9 +353,7 @@ pub(super) fn attach_duct_system_families(rf: &mut RevitFile, products: &mut [De
         };
         element.fields.push((
             FAMILY_NAME_FIELD.into(),
-            InstanceField::String(
-                localized_system_family(shape.system_family(), locale.as_deref()).into(),
-            ),
+            InstanceField::String(built_in.name(shape.system_family()).into()),
         ));
         element.fields.push((
             FAMILY_NAME_SOURCE_FIELD.into(),

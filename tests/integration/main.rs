@@ -149,6 +149,8 @@ mod mep_systems;
 mod model_groups;
 #[path = "../names_from_id_lists.rs"]
 mod names_from_id_lists;
+#[path = "../names_in_the_files_language.rs"]
+mod names_in_the_files_language;
 #[path = "../native_current_records.rs"]
 mod native_current_records;
 #[path = "../native_linked_models.rs"]
