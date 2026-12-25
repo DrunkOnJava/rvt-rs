@@ -1,6 +1,6 @@
 # Stairs that repeat, made and exported by Revit 2024
 
-A project with two stairs that Revit repeats on other storeys ("multistory stairs"), and Revit's own IFC4 export of it. No model that Measure can fetch has one with Revit's export beside it ([#1977](https://github.com/DrunkOnJava/rvt-rs/issues/1977), [RE-642](../../reports/element-framing/RE-642-where-a-stair-repeats.md)).
+A project with two stairs that Revit repeats on other storeys ("multistory stairs"), and Revit's own IFC4 export of it. No other model that Measure can fetch has one with Revit's export beside it, but for a held-out building of which only counts are read ([#1977](https://github.com/DrunkOnJava/rvt-rs/issues/1977), [RE-642](../../reports/element-framing/RE-642-where-a-stair-repeats.md)).
 
 ## What's in it
 
@@ -27,4 +27,4 @@ Revit's export writes each as many times as it stands: ten `IfcStair`, each with
 | `stairs-that-repeat.rvt` | 610,304 | `8bacf9db14bd004f9327a3cb619b5583466bf605c4aa5d4eee5dd44b1cf3f20b` |
 | `stairs-that-repeat.ifc` | 164,108 | `b8b1d5045bdd2381a73d984637c14750b9e492417eba403cc10e34838b491e48` |
 
-Measure exports it in every run and compares the copies with Revit's (`tools/re/multistory_copies_vs_ifc.py`, model `own-stairs-2024`).
+Measure exports it in every run and holds the copies to Revit's: how many there are, every GlobalId, and the last copy's name, storey and stair (`tools/re/multistory_copies_vs_ifc.py`, model `own-stairs-2024`).
