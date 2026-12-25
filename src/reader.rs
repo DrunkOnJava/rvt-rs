@@ -398,8 +398,6 @@ pub struct RevitFile {
     /// native reader refused the file or failed (#1158); they are still
     /// written, without the plain-host classification.
     mullion_host_error: Option<(usize, String)>,
-    /// The elements nested in a device, a door or a window (RE-79, RE-81).
-    nested_elements: std::collections::BTreeSet<u32>,
     /// Elements a rule of the recovery left out, by the reason the export
     /// diagnostics count them under.
     left_out: BTreeMap<&'static str, Vec<crate::partition_element_records::LeftOutElement>>,
@@ -669,7 +667,6 @@ impl RevitFile {
             host_panel_instances: BTreeMap::new(),
             host_panel_error: None,
             mullion_host_error: None,
-            nested_elements: std::collections::BTreeSet::new(),
             left_out: BTreeMap::new(),
             reinforcement_off: false,
             value_sources: None,
@@ -850,17 +847,6 @@ impl RevitFile {
         self.left_out.entry(reason).or_default().extend(elements);
     }
 
-    /// The elements nested in a device of their own kind or, on a file from before Revit 2024,
-    /// in a door or a window, as the record recovery found them. An export that reads the saved
-    /// graphics leaves out those that draw nothing (RE-557), and one that doesn't, all of them.
-    pub(crate) fn nested_elements(&self) -> &std::collections::BTreeSet<u32> {
-        &self.nested_elements
-    }
-
-    pub(crate) fn note_nested_elements(&mut self, ids: impl IntoIterator<Item = u32>) {
-        self.nested_elements.extend(ids);
-    }
-
     /// Leave the reinforcing bars out of the recovery, or have them again (`rvt-ifc
     /// --no-reinforcement`, #1829). A change drops the memoised production walk, which holds
     /// what the other setting wrote.
@@ -891,7 +877,6 @@ impl RevitFile {
         self.host_panel_instances.clear();
         self.host_panel_error = None;
         self.mullion_host_error = None;
-        self.nested_elements.clear();
         self.left_out.clear();
         self.unread_type_doors_windows.clear();
         self.disagreeing_type_texts.clear();

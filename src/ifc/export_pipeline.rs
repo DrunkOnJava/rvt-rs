@@ -962,10 +962,16 @@ fn run_export_steps(
         }
     }
 
-    // Without the saved graphics nobody can tell whether what's nested in a device, a door or a
-    // window draws anything. Most of it doesn't (RE-79, RE-81).
+    // Without the saved graphics nobody can tell whether a device nested in another draws
+    // anything. Most don't (RE-79).
     if !graphics_read && options.kind != ExportKind::Placeholder {
-        let nested = super::left_out::instances_among(&model, rf.nested_elements());
+        let nested = match super::left_out::nested_devices(rf, &model) {
+            Ok(nested) => nested,
+            Err(_) => {
+                control.check()?;
+                BTreeSet::new()
+            }
+        };
         let left_out = super::left_out::leave_out(&mut model, &nested);
         if !left_out.is_empty() {
             super::record_left_out(

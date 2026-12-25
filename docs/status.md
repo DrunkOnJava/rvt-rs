@@ -1877,9 +1877,9 @@ local only). They do have the 181 plants and people of three more (local only), 
 from Autodesk's render library, and those stay. The diagnostics count what's left out as
 `element_draws_nothing`. It needs the saved graphics, which are read by default
 (`reports/element-framing/RE-557-elements-that-draw-nothing.md`). Since 2026-12-25 it
-also stands in for two narrower rules, by which a device nested in another (RE-79) and,
-before Revit 2024, whatever is nested in a door or window (RE-81) were left out even if
-they draw something.
+also stands in for two narrower rules, by which a device taken for one nested in another
+(RE-79) and, before Revit 2024, whatever is nested in a door or window (RE-81) were left out
+even if they draw something.
 
 **RE-628 (2026-12-25)** draws a tree, a shrub or a person of Revit's library of
 rendered content from the mesh that Revit saves beside its picture, which its
