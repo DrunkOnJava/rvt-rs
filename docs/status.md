@@ -938,7 +938,9 @@ match Revit's (`reports/element-framing/RE-72-curtain-grids.md`).
 wall in a panel's place was left out, and the curtain wall around it was drawn
 wrong. On BIM-Speed's Vitoria from Revit 2018 all four have the GlobalId, name,
 type name and parent of the file's own export, and the class and shape of the one
-that Revit 2024 makes of it (local only). OTHERFILES
+that Revit 2024 makes of it (local only). On the building's later save, which is
+held out, there are three, all with Revit's shape. No other export of the
+reference models changes, so this rests on one building
 (`reports/element-framing/RE-625-panel-walls-before-2024.md`).
 **RE-73 (2026-09-24)** draws T joints: a wall that ends part way along
 another stops against it layer by layer, each layer passing the other

@@ -24,7 +24,7 @@ The record of each is a wall's (`SWall`), and holds a `HostPanelInfo` that names
 
 So the 96 are curtain walls in a panel's place. 64 of them are the elements above that have such frames: the one after each is an `IfcPlate` in Revit's export, and rvt-rs writes all 67 plates that Revit does.
 
-Of the other files here from Revit 2015 to 2023, `rac_advanced` 2019 and 2023, `rac_basic` 2022 and 2023 and `rme_basic` 2023 have no wall with a `HostPanelInfo`. So this rests on one building.
+`rac_advanced` 2019 and 2023, `rac_basic` 2022 and 2023 and `rme_basic` 2023 have no wall with a `HostPanelInfo`.
 
 ## 3. The rule
 
@@ -34,7 +34,7 @@ The walls' records are read in the pass that reads the file's other walls, so th
 
 ## 4. Measured
 
-Against the file's own export, by a Spanish Revit 2018, all four have Revit's GlobalId, name (`Muro básico:LKS_T4B 15.8cm:643779`), `ObjectType`, type name and parent. That one is IFC2X3 and has them as `IfcWallStandardCase` with an `IfcWallType`, where rvt-rs writes an `IfcCurtainWallType`, as Revit does today.
+Against the file's own export, by a Spanish Revit 2018, all four have Revit's GlobalId, name (`Muro básico:LKS_T4B 15.8cm:643779`), `ObjectType`, type name and parent. That one is IFC2X3 and has them as `IfcWallStandardCase` with an `IfcWallType`, where rvt-rs writes an `IfcCurtainWallType`, as Revit does today. Its `Reference` is the type of the curtain wall they're in (`LKS-INCRUSTADO`). Revit 2024's is their own (`LKS_T4B 15.8cm`), and so is rvt-rs's.
 
 Revit 2024 makes an IFC4 one, in English. There they have the class, GlobalId, parent, `Reference` and `IsExternal` that rvt-rs writes, and this body:
 
@@ -50,6 +50,8 @@ What else changes in the file is as in Revit 2024's export, too:
 - The four curtain walls have no body of their own any more.
 - Walls 554748 and 554960 have the opening that the curtain wall in them cuts. With it 554748 has its `Height`, `GrossSideArea`, `NetSideArea` and `GrossVolume` (3.0, 19.170, 15.793 and 3.0289 in metres).
 - The three windows in these walls (644052, 647581 and 1823394) have `IsExternal`.
+
+[Measure run 51754983867](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51754983867) compares every reference model with and without this. NEXPORTS of the exports don't change by a byte. The other two are Vitoria's two saves. The later one, after the building's renovation, is held out: three walls more are written there, and all three have the shape in that file's own export, as have the three curtain walls around them now. So this rests on one building, in two states.
 
 ## 5. What's left
 
