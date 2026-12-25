@@ -435,6 +435,9 @@ pub fn recover_partition_schema_mvp(
         // names 2023's; wall sweeps and ramps stay on 2024 alone (#1945) and
         // pipes are typed above. ---
         attach_native_type_names(rf, revit_version, &mut out.products);
+        // --- A railing's type's top rail height (#1158), read from the type's
+        // native record as on 2024 saves (RE-231) ---
+        attach_railing_heights(rf, revit_version, &mut out.products);
         // --- A wall foundation's material, which its type names (RE-547) ---
         attach_foundation_materials(rf, &mut out.products);
         // --- What each solid of a family instance is drawn in, over its type's (RE-550) ---
