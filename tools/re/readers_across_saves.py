@@ -41,6 +41,13 @@ shares with this one cannot be caught.
                 as the 2025 save does, and no entry joins it. The PINNED_WALLS,
                 16 walls of rac_basic pinned until #1471 healed them, are empty,
                 and no entry joins them.
+  ground        every surface of the ground with one of the 2025 save's, as the
+                census does it but by area, since a ground encloses nothing. All of
+                them are in the site's body up to a 2025 save. From 2026 on only
+                the first is, and each other one is an `IfcGeographicElement`
+                (RE-643), as Revit's exports have it. So the census leaves such
+                an element to this check, which fails on a surface that has no
+                counterpart, here or there.
 
 Every check prints how many it compared, and a check whose least number is
 not reached fails (MINIMUMS), so one that compared nothing is never a pass.
@@ -69,6 +76,7 @@ CUT_HOSTS = "hosts of cut openings"
 PORTS = "ports"
 FILLERS = "door and window sizes"
 PROPERTIES = "properties"
+GROUND = "ground"
 
 # (class, property set, name), as regular expressions matched whole, of the
 # properties and quantities the widened release lists write (RE-346). The set is
@@ -154,8 +162,8 @@ AREA_LEFT_OUT = 2027  # the first release that leaves it out, as DOOR_WINDOW_ARE
 # #1489 (RE-373) gave its doors 431064 and 485679 their Width and Height (Measure run
 # 42558908204, 418 on both saves).
 MINIMUMS = {
-    "racadvancedsampleproject": {PORTS: 30, CUT_OPENINGS: 108, PROPERTIES: 4733, "areas": 107, FILLERS: 124},
-    "racbasicsampleproject": {PORTS: 60, CUT_OPENINGS: 25, PROPERTIES: 418, "areas": 13, FILLERS: 33},
+    "racadvancedsampleproject": {PORTS: 30, CUT_OPENINGS: 108, PROPERTIES: 4733, "areas": 107, FILLERS: 124, GROUND: 3},
+    "racbasicsampleproject": {PORTS: 60, CUT_OPENINGS: 25, PROPERTIES: 418, "areas": 13, FILLERS: 33, GROUND: 3},
     "rmeadvancedsampleproject": {PORTS: 6959, CUT_OPENINGS: 107, PROPERTIES: 5023, "areas": 107, FILLERS: 124},
     "rmebasicsampleproject": {PORTS: 7046, CUT_OPENINGS: 107, PROPERTIES: 5028, "areas": 107, FILLERS: 124},
     "rstbasicsampleproject": {PORTS: 0, CUT_OPENINGS: 0, PROPERTIES: 451, "areas": 0, FILLERS: 0},
@@ -493,8 +501,61 @@ def roof_otherwise(body, reference, kind):
     return bool((body[3] <= reference[3] + slack).all() and (body[4] >= reference[4] - slack).all())
 
 
-def check_census(candidate_path, reference_path, year, project, fail, own_year):
-    """Every body of the candidate against the reference's. A body that differs
+def in_the_ground(element):
+    """Whether a product is a surface of the ground that Revit writes as an element, which it names
+    `Surface:523063`: by what it is and its Tag. A toposolid or a family has its type's name between."""
+    name = (element.Name or "").split(":")
+    return element.is_a("IfcGeographicElement") and len(name) == 2 and name[1] == element.Tag
+
+
+def ground_surfaces(model, scale):
+    """[(low corner, high corner, area)] of each surface of the ground, in metres in the world
+    frame: each piece of the body of the project's site, and each such element."""
+    out = []
+    elements = [element for element in model.by_type("IfcGeographicElement") if in_the_ground(element)]
+    for product in [*model.by_type("IfcSite"), *elements]:
+        if not product.Representation:
+            continue
+        placement = saves.placement(product, scale)
+        for representation in product.Representation.Representations:
+            for piece in representation.Items:
+                if not piece.is_a("IfcTriangulatedFaceSet"):
+                    raise SystemExit(f"{GROUND}: {product.Name} is drawn as {piece.is_a()}, which this doesn't read")
+                points = np.array(piece.Coordinates.CoordList, dtype=float) * scale
+                points = points @ placement[:3, :3].T + placement[:3, 3]
+                corners = points[np.array(piece.CoordIndex) - 1]
+                across = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+                used = corners.reshape(-1, 3)
+                out.append((used.min(0), used.max(0), float(np.linalg.norm(across, axis=1).sum()) / 2))
+    return out
+
+
+def check_ground(candidate, reference, scales, fail, year, project):
+    here = ground_surfaces(candidate, scales[0])
+    there = ground_surfaces(reference, scales[1])
+    left = list(there)
+    same = 0
+    for low, high, area in here:
+        for index, (low2, high2, area2) in enumerate(left):
+            box = max(np.abs(low - low2).max(), np.abs(high - high2).max())
+            if box <= census.BOX_TOLERANCE_M and abs(area - area2) <= census.VOLUME_TOLERANCE * area2:
+                del left[index]
+                same += 1
+                break
+        else:
+            fail(f"{GROUND}: a surface of {area:.3f} m2 is not in the {year} save")
+    for _, _, area in left:
+        fail(f"{GROUND}: a surface of {area:.3f} m2 of the {year} save is not here")
+    least = MINIMUMS.get(project, {}).get(GROUND, 0)
+    if same < least:
+        fail(f"{GROUND}: {same} surfaces compared equal, fewer than the {least} the sample holds")
+    print(f"{GROUND}: compared {len(here)} surfaces against the {year} save (same {same}, only here {len(here) - same}, only there {len(left)})")
+    return len(here)
+
+
+def check_census(candidate_path, reference_path, year, project, fail, own_year, ground=frozenset()):
+    """Every body of the candidate against the reference's, but for the elements of the
+    `ground`, by Tag, which `check_ground` holds to the reference's site. A body that differs
     fails, unless it is one of the ROOFS_NOT_THE_2025_BODY (a roof the candidate
     draws as its record box or its saved mesh, as pinned, where the reference draws
     another body, counted, exactly those), or one of the PINNED_WALLS, which must
@@ -512,6 +573,8 @@ def check_census(candidate_path, reference_path, year, project, fail, own_year):
     lines = []
     for tag in sorted(here, key=census.tag_order):
         body = here[tag]
+        if tag not in there and tag in ground:
+            continue
         if tag not in there:
             absent += 1
             by_kind[(body[0], body[1], "not in the reference")] += 1
@@ -577,5 +640,7 @@ def check(project, own_year, candidate_path, candidate, reference_path, referenc
     total += check_openings(candidate, reference, scales, settings, settings_whole, fail, REFERENCE_YEAR, project)
     total += check_fillers(candidate, reference, scales, fail, REFERENCE_YEAR, project)
     total += check_properties(candidate, reference, fail, REFERENCE_YEAR, project, own_year)
-    total += check_census(candidate_path, reference_path, REFERENCE_YEAR, project, fail, own_year)
+    total += check_ground(candidate, reference, scales, fail, REFERENCE_YEAR, project)
+    ground = {element.Tag for element in candidate.by_type("IfcGeographicElement") if in_the_ground(element)}
+    total += check_census(candidate_path, reference_path, REFERENCE_YEAR, project, fail, own_year, ground)
     return total
