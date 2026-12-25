@@ -1869,6 +1869,12 @@ from Autodesk's render library, and those stay. The diagnostics count what's lef
 `element_draws_nothing`. It needs the saved graphics, which are read by default
 from Revit 2023 on (`reports/element-framing/RE-557-elements-that-draw-nothing.md`).
 
+**RE-628 (2026-12-25)** draws a tree, a shrub or a person of Revit's library of
+rendered content from the mesh that Revit saves beside its picture, which its
+exports have, too. It was its record's box. shifatrHtH and sebgoubier found and
+read that mesh (#2260, #2320). STATUSNUMBERS
+(`reports/element-framing/RE-628-trees-and-people.md`).
+
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store
 both, and for the others it's the room around the centre of their box, moved up to half a foot
