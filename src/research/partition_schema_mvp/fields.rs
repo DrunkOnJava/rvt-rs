@@ -1409,10 +1409,10 @@ pub const CURTAIN_NAMED_WALLS_FIELD: &str = "m_curtain_walls_named";
 pub const ROOM_FLOOR_FINISH_FIELD: &str = "m_room_floor_finish";
 
 /// Releases a room's `Qto_SpaceBaseQuantities.Height` is read on (RE-255);
-/// 2027 as Autodesk's samples saved by 2025 read it (RE-346). The 32-bit
-/// releases 2016 to 2023 read it on Autodesk's RAC basic sample of each
-/// (#1158): every room holds its `RoomElem.m_height` and two `Face` objects,
-/// as the 2024 save does.
+/// 2027 as Autodesk's samples saved by 2025 read it (RE-346). On the 32-bit
+/// releases 2015 to 2023 a room's record holds the same (RE-615): it is the
+/// height of Revit's own body on the 91 rooms of `rac_advanced` and the 73 of
+/// a Revit 2018 project (#1158).
 pub const ROOM_HEIGHT_REVIT_VERSIONS: &[u32] = &[
     2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
 ];
@@ -1427,9 +1427,10 @@ pub const ROOM_HEIGHT_FIELD: &str = "m_room_height";
 pub const ROOM_PRISM_FIELD: &str = "m_room_prism";
 
 /// Releases a room is marked a prism on (RE-296), and so gets its `NetVolume`:
-/// the BIM4LCA office's (Revit 2024), the R2025 models' (Revit 2025), 2026 and
-/// 2027 (RE-346), Autodesk's samples saved by 2025, and the RAC basic sample's
-/// 2016–2023 saves (#1158).
+/// the only quantities it is measured against are those of the BIM4LCA office
+/// (Revit 2024) and the R2025 models (Revit 2025). 2026 and 2027 are held to
+/// Autodesk's samples saved by 2025 (RE-346), and 2015 to 2023 to the volumes
+/// of Revit's own room bodies (RE-615, #1158).
 pub const ROOM_PRISM_REVIT_VERSIONS: &[u32] = &[
     2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
 ];

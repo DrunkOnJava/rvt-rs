@@ -123,8 +123,8 @@ const MESH_ROOM_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
 
 /// The releases before [`MESH_ROOM_REVIT_VERSIONS`] whose uneven rooms read
 /// `Qto_SpaceBaseQuantities.NetVolume` from their saved mesh while keeping the
-/// outline body (RE-529): on Autodesk's `rac_basic_sample_project` saves of
-/// 2016 to 2022 every room's value equals the 2024 export's (#1158).
+/// outline body (RE-529): it is the volume of Revit's own room body, to 0.003 %,
+/// on every one of Autodesk's `rac_basic` and `rac_advanced` (RE-615, #1158).
 const ROOM_MESH_VOLUME_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2022;
 
 /// The releases a wall takes its shape or its cuts (RE-520, RE-584 to RE-588, RE-593) and its

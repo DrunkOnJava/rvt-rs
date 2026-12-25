@@ -1,4 +1,4 @@
-//! #1158: Revit 2016, 2019 and 2022 saves give a room's
+//! #1158: Revit 2019, 2021 and 2022 saves give a room's
 //! `Qto_SpaceBaseQuantities.NetVolume` the volume of the room, as the 2024 save
 //! does. The 2023 save stays the baseline it is: its stepped-ceiling rooms
 //! keep the saved-mesh bodies they had, and its five prism rooms gain the
@@ -21,8 +21,8 @@ use std::path::{Path, PathBuf};
 /// The basic-sample projects whose room bodies keep their outline blocks; the
 /// 2023 save below is the release where the room bodies move to their meshes.
 const FIXTURES: [&str; 4] = [
-    "2016-rac_basic_sample_project.rvt",
     "2019-rac_basic_sample_project.rvt",
+    "2021-racbasicsampleproject.rvt",
     "2022-racbasicsampleproject.rvt",
     "2023-racbasicsampleproject.rvt",
 ];

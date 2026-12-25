@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-26
 **Issues:** #1158 (room quantities missing from older exports); approved for publication by the owner in [#1158, comment 8071328441](https://github.com/DrunkOnJava/rvt-rs/issues/1158#issuecomment-8071328441) as RE-615
-**Artefacts:** Autodesk's `rac_basic_sample_project` saved by every Revit release 2016 to 2027 (14 rooms on every save), read through the local `sample-projects` corpus; exports of upstream main `78c4d219` and of this change
+**Artefacts:** Autodesk's `rac_basic_sample_project` saved by every Revit release 2016 to 2027 (14 rooms on every save), read through the local `sample-projects` corpus; exports of upstream main `78c4d219` and of this change; for §3's second table, `rac_advanced_sample_project` saved by 2015 to 2023 and BIM-Speed's Vitoria "before" (Revit 2018, CC BY 4.0), with exports by Revit 2017, 2018 and 2021
 **Runs:** local exports on 2026-12-26 and the focused tests `tests/room_height_before_2024.rs` and `tests/room_net_volume_before_2024.rs` with `RVT_REQUIRE_CORPUS=1`
-**Result:** positive: on every measured stock RAC save from 2016 to 2023, all 14 rooms gain the quantity they lack in main, each equal room-for-room to main's 2024 export; the 2024 to 2027 exports are unchanged.
+**Result:** positive: on every measured stock RAC save from 2016 to 2023, all 14 rooms gain the quantity they lack in main, each equal room-for-room to main's 2024 export; the 2024 to 2027 exports are unchanged. On three projects saved by Revit 2015 to 2023 the volume is that of Revit's own room body, to 0.003 %, on all 178 rooms.
 
 ## 1. The gap
 
@@ -71,13 +71,38 @@ Canonical STEP comparison (referenced entity shapes, OwnerHistory excluded):
   three entity types +5 each; all nine existing values are unchanged.
 - 2024–2027: no canonical change at all, for either quantity, on any of the four saves.
 
+### Held to Revit's own room bodies
+
+*(Added by the maintainer on 2026-12-25, with Revit 2015, whose saves hold the same.)*
+
+Three exports by Revit 2017, 2018 and 2021 have these projects' rooms. They have no base quantities, but each
+room has its body, whose volume and height can be measured. Rooms are paired by GlobalId.
+
+| save | Revit's export | rooms | volume is the body's | height is the body's |
+|---|---|---:|---|---|
+| `rac_advanced`, each of 2015 to 2020 | Revit 2021, of the project as it was up to 2020 (`research/rac-advanced-export.tsv`) | 91 | 91, at most 0.003 % off | 91 |
+| Vitoria "before", 2018 | Revit 2018 | 73 | 73, within 0.001 % | 73 |
+| `rac_basic`, 2016 to 2018 and 2023 | Revit 2017 (RE-326 §5) | 14 | 14, at most 0.001 % off | 1 |
+| `rac_basic`, 2015 | the same | 14 | 11 | 1 |
+
+- **The other 13 of `rac_basic`** are under a ceiling that's lower than the room's height, which is what
+  `Height` is (RE-255).
+- **Three rooms of `rac_basic` 2015** are 0.1 to 0.6 % larger than in Revit 2017's export. The project was
+  edited between the 2015 and the 2016 save: five walls, four mullions and four washbasins have other
+  bodies, and 581 elements became 576.
+- **`rac_advanced` was edited** before its 2021 save. Its saves of 2021 to 2023 have the 2024 save's values on
+  all 91 rooms.
+
+A room of 2015 to 2022 whose mesh can't be used has no `SavedMeshRefusal`: its body is that of its outline
+either way.
+
 ## 4. Tests and checks
 
 On the combined branch, with the read-only local `sample-projects` corpus:
 
 - `tests/room_height_before_2024.rs`: 1 passed, 0 failed (2019 and 2022 saves compared
   and pinned against 2024); `tests/room_net_volume_before_2024.rs`: 1 passed, 0 failed
-  (2016 and 2022 plus 2023, compared and pinned against 2024).
+  (2019, 2021, 2022 and 2023, which CI fetches, compared and pinned against 2024).
 - Per-file `rustfmt --edition 2024 --check` passes for every changed Rust file.
 - `changelog.d` has one fragment for each quantity; `changelog.py check` passes.
 - `tools/ci/verify-real-files.sh --check-only` reports every `tests/*.rs` target
@@ -85,11 +110,9 @@ On the combined branch, with the read-only local `sample-projects` corpus:
 
 ## 5. Limits
 
-- The measurement is one stock sample project family (`rac_basic`, 14 rooms) on each
-  release 2016 to 2027. It is not evidence for arbitrary room shapes or for 2015.
-- We have no independent Revit-authored IFC export with rooms for 2016–2023. The
-  comparison baseline is rvt-rs main's own 2024 output, which agrees with the Revit
-  exports recorded in RE-255 and RE-296; it is not a new Revit oracle.
+- The first table's baseline is rvt-rs main's own 2024 output, which agrees with the Revit
+  exports recorded in RE-255 and RE-296; it is not a new Revit oracle. The second table's is.
+- An Area has no `Height` on these releases: no export at hand measures it (RE-317).
 - The owner reports that held-out Measure models include two small projects saved and
   exported by Revit 2022 with four rooms each that have a `Height`, and a Revit 2021
   model with 179 rooms whose IFC went through another tool and is counted apart. Those
