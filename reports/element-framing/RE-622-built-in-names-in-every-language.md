@@ -53,7 +53,7 @@ These words are in the file's language too:
 
 Revit's exports give each storey its Level's type, `Level:8mm Head`, which rvt-rs reads for `Pset_BuildingStoreyCommon.Reference` (RE-275) and didn't write there. It does now, up to Revit 2025. Revit writes none from 2026 on, as for elements (#1472).
 
-The first exporter of Revit 2019 (19.0.0.405), whose exports are beside the walls and storeys in `corpus/`, writes none either. In February 2019 Autodesk's open-source exporter began to give every object without one its family and type (revit-ifc `bd8b9066`, `IFCInstanceExporter.SetObject`), and each later export here up to 26.2 has it, that of 18.4 included. So rvt-rs writes it on a 2019 file too, as it does a wall's.
+The first exporter of Revit 2019 (19.0.0.405), whose exports are beside the walls and storeys in `corpus/`, writes none either, and nor does the export of BIMcollab's Revit 2015 structure. In February 2019 Autodesk's open-source exporter began to give every object without one its family and type (revit-ifc `bd8b9066`, `IFCInstanceExporter.SetObject`), and each later export here up to 26.2 has it, that of 18.4 included. So rvt-rs writes it on a 2019 file too, as it does a wall's.
 
 ## 6. Measured
 
@@ -71,6 +71,17 @@ The 3 are later copies of a multistory element, to whose name Revit adds `:2`. T
 Vitoria's model groups, its element types and its seven storeys have Revit's names and types too, all but the type of its gutters, which rvt-rs names as it names other types.
 
 In the Spanish export of `rst_basic` 2025, a file saved in English, 384 elements that rvt-rs writes have a built-in family. Put through the table, all 384 names are the export's.
+
+[Measure 51737536944](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51737536944) counts the names of elements and storeys on every model with an export of Revit's. None that was Revit's before is lost. On the models that nobody has looked at while this was made, and whose names changed:
+
+| | names equal before | now | of | `ObjectType` equal before | now |
+|---|---:|---:|---:|---:|---:|
+| Warmond, Revit 2021 | 258 | 539 | 539 | 250 | 539 |
+| Vitoria, after its renovation, Revit 2018 | 783 | 1,450 | 1,451 | 776 | 1,451 |
+| BIM Whale's advanced project, Revit 2021 | 1,702 | 1,702 | 1,716 | 1,703 | 1,713 |
+| Frigento, Revit 2020 | 154 | 154 | 155 | 150 | 154 |
+
+The storeys' `ObjectType` is Revit's on every model but BIMcollab's (§5), where five have one that the export lacks.
 
 `tests/names_in_the_files_language.rs` holds the walls and the storey of a Chinese project to Revit's names.
 
