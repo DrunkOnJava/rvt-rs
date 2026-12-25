@@ -114,7 +114,7 @@ gh workflow run measure.yml --ref main -f ref=9ff5e9502b874685bd89360155023fb8e7
 ## 9. What stays missing
 
 - 178 conduits, conduit fittings and gutters, which are Revit's exact `Tag`s on this file and are not written because their categories are not recovered. They are the next category census (RE-33), measured on more than one file.
-- 4 curtain-panel walls and the 96 panel shells (§5).
+- 4 curtain-panel walls and the 96 panel shells (§5). The walls are written since RE-625, which tells the two apart by the type each one's own record names.
 - 3 `IfcElementAssembly`, which are not instances.
 - 9 curtain walls written as walls.
 - Revit 2008 to 2017 and 2019 to 2023 files with frames of this kind: none is measured against an export. The records and the rule are the same bytes on every release of the 32-bit layout; the claim here is 2018's.

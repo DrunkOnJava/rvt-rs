@@ -1,0 +1,64 @@
+# RE-625: a wall that fills a curtain wall's panel is written on files from before Revit 2024, too
+
+**Date:** 2026-12-25
+**Issues:** #1158 (what older files still lack), #439; closes what RE-315 §5 and §9 left open
+**Files:** BIM-Speed's Vitoria `ALD26 Before.rvt` (Revit 2018, sha256 `d3e5b046…fb`, CC BY 4.0, `research/holdout-archive-models.tsv`), with its own IFC2X3 export and one by Revit 2024 (24.3.60) made in Autodesk's cloud (local only)
+**Status:** positive. All four such walls of the file are written, and their class, GlobalId, name, type, parent and body are those of Revit 2024's export.
+
+## 1. What was missing
+
+Revit lets a basic wall fill the place of a curtain wall's panel. People use that to set a piece of thinner wall into another one. Revit's exports write such a wall as an element of its own under the curtain wall: as an `IfcCurtainWall` today (RE-72, all 18 of Snowdon Towers), and as an `IfcWallStandardCase` in Revit 2018's IFC2X3.
+
+rvt-rs did so on files from Revit 2024 on. On older ones it left the wall out and drew the curtain wall around it from that one's own saved graphics, which aren't the wall.
+
+RE-315 had seen why. In Vitoria 102 frames of the panel category open with a count, where the others open with `ff ff ff ff`. 96 of them sit in the records of panels that Revit's export doesn't write, and 6 in those of the 4 walls. No field of the frame told the two apart, so all 102 were left without an id.
+
+## 2. What tells them apart
+
+The record of each is a wall's (`SWall`), and holds a `HostPanelInfo` that names the panel it fills. The difference is its type (`m_WallAttributesId`):
+
+| records | walls | the type's own record |
+|---|---:|---|
+| of panels that Revit's export doesn't write | 96 | `NewCurtainWallType` |
+| of the walls it does | 4 | `BasicWallType` |
+
+So the 96 are curtain walls in a panel's place. Revit writes the panels inside them, which rvt-rs has as well.
+
+Of the other files here from Revit 2015 to 2023, `rac_advanced` 2019 and 2023, `rac_basic` 2022 and 2023 and `rme_basic` 2023 have no wall with a `HostPanelInfo`. So this rests on one building.
+
+## 3. The rule
+
+A frame of the panel category that opens with a count is an element where the record around it is a wall's with a `HostPanelInfo` and its type is a `BasicWallType`. It's exported as from Revit 2024 on (RE-64, RE-72): an `IfcCurtainWall` under the curtain wall whose panel it fills, with its type's name and its layers' materials, drawn from its saved shape.
+
+The walls' records are read in the pass that reads all others, so an export takes no longer.
+
+## 4. Measured
+
+Against Revit 2024's export of the file:
+
+| Wall | Volume, ft³: rvt-rs / Revit | Area, ft² | In |
+|---|---|---|---|
+| 643779 | 2.3228 / 2.3227 | 16.390 / 16.390 | 643672 |
+| 647385 | 3.0130 / 3.0130 | 16.727 / 16.727 | 647383 |
+| 647580 | 3.7701 / 3.7701 | 22.013 / 22.013 | 647578 |
+| 1823393 | 0.1203 / 0.1203 | 3.607 / 3.607 | 1823391 |
+
+Class, GlobalId, `ObjectType`, `Reference` and `IsExternal` are Revit's on all four, and so are the names, in the file's Spanish.
+
+What else changes in the file is Revit's, too:
+
+- The four curtain walls have no body of their own any more.
+- Walls 554748 and 554960 have the opening that the curtain wall in them cuts. With it 554748 has its `Height`, `GrossSideArea`, `NetSideArea` and `GrossVolume` (3.0, 19.170, 15.793 and 3.0289 in metres).
+- The three windows in these walls (644052, 647581 and 1823394) have `IsExternal`.
+
+## 5. What's left
+
+- The openings that those three windows cut in the panel walls. Revit writes one for each.
+- The panel walls' `Qto_CurtainWallQuantities` and `ThermalTransmittance`, and their layers as solids of their own.
+
+## Reproduce
+
+```bash
+gh workflow run measure.yml --ref main -f ref=<sha> -f base=main -f holdout=true -f models="spent-*"
+cargo run --profile ci -p rvt-probes --example probe_native_records -- "ALD26 Before.rvt" 643779 1644284
+```
