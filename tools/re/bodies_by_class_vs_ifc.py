@@ -41,9 +41,11 @@ prints, class by class, how many went from one verdict to another, and of those 
 are not right after it how many came nearer in volume and box, went further off, or
 did both.
 
-The last lines say how far off the bodies are that are neither `right`, `split` nor `none`:
-class by class, how many have a surface that is nowhere further than 1 mm, 5 mm or 5 cm from
-Revit's, and how many a further one (`surface_distance.py`).
+The last lines say how far off the `close` and `wrong` bodies are: class by class, how many
+have a surface that is nowhere further than 1 mm, 5 mm or 5 cm from Revit's, and how many a
+further one (`surface_distance.py`). Volume and area say less of those: a pipe drawn with other
+facets misses the 0.1%, and a hollow part whose inner faces Revit's export winds both ways has
+no volume to compare.
 
 Usage:
     python3 tools/re/bodies_by_class_vs_ifc.py rvt-rs.ifc revit.ifc
@@ -315,7 +317,7 @@ def main():
             f"{word} {kind} {tag} box {box:.3f} volume {volumes[0]:.3f} {volumes[1]:.3f}"
             f" area {areas[0]:.3f} {areas[1]:.3f}"
         )
-    off = {tag for tag, word in words.items() if word in ("corner", "close", "wrong")}
+    off = {tag for tag, word in words.items() if word in ("close", "wrong")}
     heads = [*(f"{bound} mm" for bound in APART_MM), "further"]
     sorted_ = collections.defaultdict(collections.Counter)
     for tag, far in surfaces(sys.argv[1], sys.argv[2], off).items():
