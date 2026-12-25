@@ -356,7 +356,9 @@ pub const DOOR_WINDOW_AREA_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026];
 /// door or window whose drawn symbol's extents equal its type's (RE-612).
 /// Revit 2020's export of `original-door-window.rvt` measured eleven doors
 /// at 800 x 2100 mm and six windows at 1010 x 1010 mm. It covers no drawn
-/// symbol different from its type, and no other release.
+/// symbol different from its type, and no other release: Revit 2022's
+/// exports of two held-out projects write another `Area` on all 29 of
+/// theirs.
 pub const DOOR_WINDOW_EQUAL_SIZE_AREA_REVIT_VERSIONS: &[u32] = &[2020];
 
 /// Field marking a door or window whose `Area` is left out
