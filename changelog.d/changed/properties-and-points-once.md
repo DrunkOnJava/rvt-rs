@@ -1,4 +1,4 @@
-- **IFC files are 29 to 62% smaller** (#2547). A property such as `IsExternal` with the value `FALSE` was written
+- **IFC files are 17 to 62% smaller** (#2547). A property such as `IsExternal` with the value `FALSE` was written
   again for every element that has it, and a mesh listed the corners of each of its faces, so a point where three faces
   meet was in the file three times. Each is written once now and named wherever it's needed, as in Revit's own exports.
   No element, value or body changes, except that a corner here and there moves by a millionth of a metre and triangles
