@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-25
 **Issues:** #2339, #1829 (HWT-25's 102 names); follows RE-123 (the first names in Brazilian Portuguese), RE-457 (foundation slabs), RE-599 (model groups) and RE-600 (assemblies)
-**Artefacts:** Autodesk's `rst_basic` samples of 2022, 2025, 2026 and 2027 and Snowdon Towers Architectural of 2024 (local only); the BIM4LCA office terrain (Revit 2024, CC BY-SA 4.0); Vitoria, a building saved by a Spanish Revit 2018 (local only); the rooms, furniture and links of `corpus/original-*`, saved by a Chinese Revit 2020
-**Reference exports:** Vitoria's own IFC2X3 export (Revit 2018, in Spanish) and one of `rst_basic` 2025 by Revit 2025 in Spanish, both local only; the exports beside the files in `corpus/`; those of the BIM4LCA models, and of Snowdon Towers Structural and `rac_basic` (both local only)
+**Artefacts:** Autodesk's `rst_basic` samples of 2022, 2025, 2026 and 2027 and Snowdon Towers Architectural of 2024 (local only); the BIM4LCA office terrain (Revit 2024, CC BY-SA 4.0); BIM-Speed's Vitoria `ALD26 Before`, a building saved by a Spanish Revit 2018 (CC BY 4.0); the rooms, furniture and links of `corpus/original-*`, saved by a Chinese Revit 2020
+**Reference exports:** Vitoria's own IFC2X3 export (Revit 2018, in Spanish; CC BY 4.0) and one of `rst_basic` 2025 by Revit 2025 in Spanish (local only); the exports beside the files in `corpus/`; those of the BIM4LCA models, and of Snowdon Towers Structural and `rac_basic` (both local only)
 **Status:** positive for all twelve languages besides English
 
 ## 1. The question
