@@ -185,13 +185,18 @@ fn ruled_surface_component(
 ///
 /// Its lines from one profile to the other are straight, so a cell leaves them only by its twist:
 /// what its four corners lack of a parallelogram, out of their plane. The triangles are off by a
-/// quarter of that at most, in the cell's middle. Between two parallel profiles there's none.
+/// quarter of that at most, in the cell's middle. Between two parallel profiles there's none. A
+/// profile that is curved has a bow of its own, so there the twist gets a quarter of the bar.
 fn ruled_rows(
     profile1: &crate::native_parametric_surface::Curve,
     profile2: &crate::native_parametric_surface::Curve,
     steps: usize,
     bar: f64,
 ) -> f64 {
+    let straight = [profile1, profile2]
+        .iter()
+        .all(|curve| matches!(curve, crate::native_parametric_surface::Curve::Line { .. }));
+    let bar = if straight { bar } else { bar / 4. };
     let corners = |i: usize| {
         [profile1, profile2].map(|curve| {
             let [from, to] = curve.range();
