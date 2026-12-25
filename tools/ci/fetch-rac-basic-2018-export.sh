@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetch the Revit 2018 export of Autodesk's rac_basic_sample_project that a user attached to the IFC for
+# Fetch the Revit 2017 export of Autodesk's rac_basic_sample_project that a user attached to the IFC for
 # Revit wiki (research/rac-basic-2018-export.tsv, RE-326 section 5) for a Measure run, and verify it
 # (#2148).
 #
