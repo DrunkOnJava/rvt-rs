@@ -2003,8 +2003,8 @@ fn joined_ring_keeping(
 /// 1e-4 ft are not read.
 const RING_TOUCHING: f64 = 1e-5;
 /// Two points this close, in feet, are one vertex to Revit: 0.16 mm, the value of
-/// `Application.VertexTolerance` in its API. The loops it saves part by less than that, up to
-/// 99% of it, and by no more (RE-623).
+/// `Application.VertexTolerance` in its API. Of the gaps in the outlines it saves, nearly all are
+/// narrower, up to 99% of it (RE-623).
 pub(crate) const SAME_VERTEX_FEET: f64 = 0.000_523_383_279_5;
 /// Whether the step from `b` to `c` runs back along the one from `a` to `b`.
 fn runs_back(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> bool {
