@@ -72,15 +72,19 @@ Revit 2022 writes an `Area` that isn't the product, as Revit 2027 does (RE-346),
 there. The 2023 file has another release's export and the 2021 one went through another tool, so
 neither settles its release, and `Area` is left out on them, too.
 
-MEASURE612
+**On every model of Measure** (run
+[51786898714](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51786898714), with four other changes
+of the same day) `Area` is written on files of Revit 2020 alone. 580 more widths and heights equal
+Revit's on four of those projects, Warmond (500), the 2022 house (30) and office (28) and `modelo_bim`
+(22), and none differs. No other measured value gets worse.
 
 ## Evidence boundary
 
 - RAC saves for 2016–2023 were read for the 32-bit type layout.
   Exports of the 2019, 2021, 2022 and 2023 saves produced Width and
   Height for instances whose drawn symbol and type agree. Those years
-  have no same-year Revit base-quantity oracle here, so Area stays
-  omitted on them.
+  have no same-year Revit base-quantity oracle of this project, so Area
+  stays omitted on them.
 - Drawn size different from type size is left unmeasured. The RAC
   2016–2020 sample includes a window whose type is 3.313648 ft square
   while its drawn symbol and cut loop are 4.921260 × 8.858268 ft.
