@@ -96,7 +96,7 @@ real      corpus_tier2_health              corpus=project
 real      column_cut_body                  corpus=nordic local=rst_basic_column_starts_at_the_slab_top
 real      column_node_z                    corpus=nordic local=rme_advanced_columns_start_where_revit_does
 real      covering_finish                  corpus=project
-real      curtain_part_materials           corpus=project,sample-projects needs:sample-projects=mullion_ needs:project=re1_curtain_ local=revit_2019_mullion_hosts_are_measured,revit_2020_mullion_hosts_are_measured,unmeasured_revit_2021_mullion_hosts_refusal
+real      curtain_part_materials           corpus=project,sample-projects needs:sample-projects=mullion_ needs:project=re1_curtain_
 real      curtain_wall_doors               corpus=project
 real      curtain_wall_openings            corpus=nordic
 real      curtain_walls                    corpus=project
