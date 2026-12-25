@@ -5960,9 +5960,13 @@ impl StepWriter<'_> {
             for set in axes {
                 let mut ids = Vec::new();
                 for axis in set {
-                    let ends = [axis.start_feet, axis.end_feet].map(|[x, y]| (x, y));
-                    let line = super::entities::CurveSegment::Line([0, 1]);
-                    let curve = self.emit_indexed_poly_curve(&ends, &[line]);
+                    let mut points = vec![axis.start_feet.into(), axis.end_feet.into()];
+                    let mut segment = super::entities::CurveSegment::Line([0, 1]);
+                    if let Some(through) = axis.through_feet {
+                        points.insert(1, through.into());
+                        segment = super::entities::CurveSegment::Arc([0, 1, 2]);
+                    }
+                    let curve = self.emit_indexed_poly_curve(&points, &[segment]);
                     let axis_id = self.id();
                     self.emit_entity(
                         axis_id,

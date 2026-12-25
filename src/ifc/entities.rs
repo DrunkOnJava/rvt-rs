@@ -460,6 +460,9 @@ pub struct GridAxis {
     /// Its ends in plan, model feet.
     pub start_feet: [f64; 2],
     pub end_feet: [f64; 2],
+    /// The point half way along it, where it is an arc.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub through_feet: Option<[f64; 2]>,
     /// Whether it runs the way the first axis of its set does.
     pub same_sense: bool,
 }
