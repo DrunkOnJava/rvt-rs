@@ -23,8 +23,9 @@ pub enum GroundSurface {
     UnderPad,
 }
 
+/// What's read of a record. `m_id` is what it's checked by.
 fn fields(_: &str) -> Option<&'static [&'static str]> {
-    Some(&["m_isSiteArea", "m_constrainingSurfaceId"])
+    Some(&["m_id", "m_isSiteArea", "m_constrainingSurfaceId"])
 }
 
 /// What each of `candidates` is that is a surface of the ground, by ElementId. One whose record
