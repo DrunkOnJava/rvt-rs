@@ -17,7 +17,7 @@
 //! [`mullion_hosts`] returns with the plain ones (`NetSurfaceArea` groups
 //! them by it, RE-268).
 
-use crate::native_json::{agree, element_id_i64};
+use crate::native_json::{agree, identifier_i64, identifier_u64};
 use crate::{RevitFile, native_document};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -27,13 +27,26 @@ use std::collections::{BTreeMap, BTreeSet};
 /// for a profile family's section, `SysCustMullionProfile`.
 pub const BOX_SECTION_CLASSES: [&str; 2] = ["SysRectMullionProfile", "SysQuadMullionProfile"];
 
+/// The older releases this reader is measured on (#1158).
+///
+/// The plain-host classification was measured on the architectural samples
+/// of these releases: every mullion naming a host and a type is linked, and
+/// the host, type and section fields of those samples are read in both
+/// ElementId shapes. The releases outside this list and the default range
+/// remain unmeasured and are refused.
+pub const MEASURED_OLD_RELEASES: [u32; 2] = [2019, 2020];
+
+/// The releases the default measurement covers (Revit 2024 to 2027's
+/// shape); its range is named explicitly so a refusal says which releases
+/// were measured.
+const MEASURED_DEFAULT_RELEASES: std::ops::RangeInclusive<u32> = 2023..=2027;
+
 /// The first id `field` of any of `graph`'s objects names, where positive.
 fn linked(graph: &crate::native_parameters::ObjectGraph, field: &str) -> Option<u64> {
     graph
         .objects
         .iter()
-        .find_map(|object| object.fields.get(field).and_then(element_id_i64))
-        .and_then(|id| u64::try_from(id).ok())
+        .find_map(|object| object.fields.get(field).and_then(identifier_u64))
 }
 
 /// The curtain wall each mullion's native record names, and the mullions
@@ -60,12 +73,23 @@ pub fn mullion_hosts(rf: &mut RevitFile, mullions: &BTreeSet<u64>) -> anyhow::Re
     if mullions.is_empty() {
         return Ok(MullionHosts::default());
     }
+    let release = rf.layout_release()?;
+    // Revit 2019, 2020 and 2023 save an ElementId's value as a 4-byte
+    // `m_id`; 2024 to 2027 save it as `m_id64`. `identifier_u64` reads
+    // either shape. Admit the older releases one at a time, only where
+    // this reader was measured; the remaining default keeps 2023 to 2027.
+    let releases = if MEASURED_OLD_RELEASES.contains(&release) {
+        release..=release
+    } else {
+        MEASURED_DEFAULT_RELEASES
+    };
     let options = native_document::Options {
         selected_ids: mullions.clone(),
         selected_classes: ["SWall", "ArcWall", "SysMullionFamSym"]
             .map(String::from)
             .into_iter()
             .collect(),
+        releases,
         ..native_document::Options::default()
     };
     let mut links: BTreeMap<u64, Option<(u64, u64)>> = BTreeMap::new();
@@ -89,7 +113,7 @@ pub fn mullion_hosts(rf: &mut RevitFile, mullions: &BTreeSet<u64>) -> anyhow::Re
                     .objects
                     .iter()
                     .find(|object| object.class_name == "SysMullionFamSym")
-                    .and_then(|object| object.fields.get("m_profileId").and_then(element_id_i64))
+                    .and_then(|object| object.fields.get("m_profileId").and_then(identifier_i64))
                     .map(|profile| profile < 0);
                 let boxed = graph
                     .objects

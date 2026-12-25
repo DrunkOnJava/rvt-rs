@@ -394,6 +394,10 @@ pub struct RevitFile {
     /// check.
     host_panel_instances: BTreeMap<String, Vec<crate::partition_element_records::LeftOutElement>>,
     host_panel_error: Option<(usize, String)>,
+    /// Curtain mullions whose host and type could not be checked because the
+    /// native reader refused the file or failed (#1158); they are still
+    /// written, without the plain-host classification.
+    mullion_host_error: Option<(usize, String)>,
     /// Elements a rule of the recovery left out, by the reason the export
     /// diagnostics count them under.
     left_out: BTreeMap<&'static str, Vec<crate::partition_element_records::LeftOutElement>>,
@@ -662,6 +666,7 @@ impl RevitFile {
             invisible_type_error: None,
             host_panel_instances: BTreeMap::new(),
             host_panel_error: None,
+            mullion_host_error: None,
             left_out: BTreeMap::new(),
             reinforcement_off: false,
             value_sources: None,
@@ -819,6 +824,14 @@ impl RevitFile {
         self.host_panel_error = Some((checked, error));
     }
 
+    pub(crate) fn mullion_host_error(&self) -> Option<&(usize, String)> {
+        self.mullion_host_error.as_ref()
+    }
+
+    pub(crate) fn note_mullion_host_error(&mut self, checked: usize, error: String) {
+        self.mullion_host_error = Some((checked, error));
+    }
+
     /// The elements a rule of the recovery left out, by reason.
     pub(crate) fn left_out(
         &self,
@@ -863,6 +876,7 @@ impl RevitFile {
         self.invisible_type_error = None;
         self.host_panel_instances.clear();
         self.host_panel_error = None;
+        self.mullion_host_error = None;
         self.left_out.clear();
         self.unread_type_doors_windows.clear();
         self.disagreeing_type_texts.clear();
