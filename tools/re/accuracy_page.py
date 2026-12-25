@@ -73,8 +73,9 @@ exported every building with rvt-rs `{commit}` on {date}.
 
 ## Buildings nobody looks into
 
-These are the best guess at how your own file will do. While we work on rvt-rs we see only their
-totals, never which element is off or why, so no rule can be made to fit them."""
+These are the best guess at how your own file will do. While we work on rvt-rs we see only counts of
+them: how many elements of a kind are off, and what kept rvt-rs from drawing one. We never see an
+element itself, so no rule can be made to fit one."""
 SEEN_TEXT = """\
 ## Buildings the rules were worked out on
 
