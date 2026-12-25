@@ -165,6 +165,7 @@ real      pre2015_native_records           corpus=none
 real      project_corpus_smoke             corpus=project
 real      proxy_ports                      corpus=project
 real      railing_bodies                   corpus=r2025
+real      railing_height_before_2024       corpus=sample-projects
 real      railing_type                     corpus=project
 real      re15_geometry_invariants         corpus=project
 real      re19_door_window_wall_negative   corpus=project

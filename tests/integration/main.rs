@@ -203,6 +203,8 @@ mod project_count_fixtures;
 mod proxy_ports;
 #[path = "../railing_bodies.rs"]
 mod railing_bodies;
+#[path = "../railing_height_before_2024.rs"]
+mod railing_height_before_2024;
 #[path = "../railing_type.rs"]
 mod railing_type;
 #[path = "../re15_geometry_invariants.rs"]
