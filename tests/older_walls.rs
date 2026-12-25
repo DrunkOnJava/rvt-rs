@@ -9,8 +9,10 @@
 //! RE-596: such a wall has the areas and volumes that Revit 2024 gives it, too. Revit 2019's
 //! export has the net ones, and calls them gross.
 //!
-//! RE-601: a wall of one layer has the `Length` that both exports give it. Theirs differ on the
-//! others. So have the six walls of `corpus/original-rooms-2020`, as Revit 2020 exports them (#1584).
+//! RE-601, RE-621: each has the `Length` and the `GrossFootprintArea` of Revit 2019's export, which
+//! are the wall's own. Revit 2024's has them only on a wall of one layer, and on the others the
+//! length of the whole location line. So have the six walls of `corpus/original-rooms-2020`, as
+//! Revit 2020 exports them (#1584).
 
 use rvt::RevitFile;
 use rvt::ifc::element_meshes::{ElementBody, ElementMesh, for_each_element_mesh};
@@ -213,53 +215,65 @@ fn walls_with_parameters_have_revits_box_and_volume() {
 }
 
 /// Each wall's `NetSideArea` and `NetVolume`, its `GrossSideArea` and `GrossVolume` where
-/// rvt-rs writes them, and its `Length` where it has one layer, in metres. The south wall's side
+/// rvt-rs writes them, and its `Length` and `GrossFootprintArea`, in metres. The south wall's side
 /// has more to it than its one opening, since two walls stop against it, so it's left without the
 /// gross ones.
-type Quantities = ([f64; 2], Option<[f64; 2]>, Option<f64>);
+type Quantities = ([f64; 2], Option<[f64; 2]>, [f64; 2]);
 const FUNCTION_QUANTITIES: [(u32, Quantities); 6] = [
-    (2461, ([35.1362, 6.9926], None, None)),
+    (2461, ([35.1362, 6.9926], None, [12.3521, 2.4589])),
     (
         2462,
-        ([24.1500, 7.2450], Some([24.1500, 7.2450]), Some(8.0500)),
+        ([24.1500, 7.2450], Some([24.1500, 7.2450]), [8.0500, 2.4150]),
     ),
     (
         2464,
-        ([22.3864, 6.6380], Some([22.3864, 6.7159]), Some(7.4621)),
+        ([22.3864, 6.6380], Some([22.3864, 6.7159]), [7.4621, 2.2127]),
     ),
-    (2465, ([25.2868, 6.3217], Some([26.8468, 6.7117]), None)),
+    (
+        2465,
+        ([25.2868, 6.3217], Some([26.8468, 6.7117]), [9.0933, 2.2372]),
+    ),
     (
         2466,
-        ([13.8120, 2.7278], Some([13.8120, 2.7624]), Some(4.6040)),
+        ([13.8120, 2.7278], Some([13.8120, 2.7624]), [4.6040, 0.9093]),
     ),
-    (2467, ([10.0500, 2.5125], Some([10.0500, 2.5125]), None)),
+    (
+        2467,
+        ([10.0500, 2.5125], Some([10.0500, 2.5125]), [3.3500, 0.8375]),
+    ),
 ];
 const PARAMETERS_QUANTITIES: [(u32, Quantities); 6] = [
-    (2467, ([34.2702, 6.8194], None, None)),
+    (2467, ([34.2702, 6.8194], None, [12.0634, 2.4011])),
     (
         2468,
-        ([23.2500, 6.9750], Some([23.2500, 6.9750]), Some(7.7500)),
+        ([23.2500, 6.9750], Some([23.2500, 6.9750]), [7.7500, 2.3250]),
     ),
     (
         2469,
-        ([23.2864, 6.9080], Some([23.2864, 6.9859]), Some(7.7621)),
+        ([23.2864, 6.9080], Some([23.2864, 6.9859]), [7.7621, 2.3027]),
     ),
-    (2470, ([25.9796, 6.4949], Some([27.5396, 6.8849]), None)),
+    (
+        2470,
+        ([25.9796, 6.4949], Some([27.5396, 6.8849]), [9.3242, 2.2950]),
+    ),
     (
         2471,
-        ([13.8120, 2.7278], Some([13.8120, 2.7624]), Some(4.6040)),
+        ([13.8120, 2.7278], Some([13.8120, 2.7624]), [4.6040, 0.9093]),
     ),
-    (2472, ([10.0500, 2.5125], Some([10.0500, 2.5125]), None)),
+    (
+        2472,
+        ([10.0500, 2.5125], Some([10.0500, 2.5125]), [3.3500, 0.8375]),
+    ),
 ];
 /// The walls of the project with two rooms. Nothing is cut in them, so the gross areas and volumes,
 /// which Revit 2020's export doesn't have, are the net ones.
 const ROOMS_QUANTITIES: [(u32, Quantities); 6] = [
-    (2472, ([42.6, 8.52], Some([42.6, 8.52]), Some(14.2))),
-    (2473, ([30.0, 6.0], Some([30.0, 6.0]), Some(10.0))),
-    (2474, ([42.0, 8.4], Some([42.0, 8.4]), Some(14.0))),
-    (2475, ([29.4, 5.88], Some([29.4, 5.88]), Some(9.8))),
-    (2476, ([18.0, 3.6], Some([18.0, 3.6]), Some(6.0))),
-    (2477, ([26.4, 5.28], Some([26.4, 5.28]), Some(8.8))),
+    (2472, ([42.6, 8.52], Some([42.6, 8.52]), [14.2000, 2.8400])),
+    (2473, ([30.0, 6.0], Some([30.0, 6.0]), [10.0000, 2.0000])),
+    (2474, ([42.0, 8.4], Some([42.0, 8.4]), [14.0000, 2.8000])),
+    (2475, ([29.4, 5.88], Some([29.4, 5.88]), [9.8000, 1.9600])),
+    (2476, ([18.0, 3.6], Some([18.0, 3.6]), [6.0000, 1.2000])),
+    (2477, ([26.4, 5.28], Some([26.4, 5.28]), [8.8000, 1.7600])),
 ];
 const METRES_PER_FOOT: f64 = 0.3048;
 
@@ -270,7 +284,7 @@ fn measured(file: &str, walls: &[(u32, Quantities)]) {
         .expect("export")
         .model
         .entities;
-    for (id, (net, gross, length)) in walls {
+    for (id, (net, gross, plan)) in walls {
         let is_wall = |entity: &IfcEntity| {
             matches!(entity, IfcEntity::BuildingElement { type_guid: Some(tag), .. }
                 if *tag == id.to_string())
@@ -305,7 +319,8 @@ fn measured(file: &str, walls: &[(u32, Quantities)]) {
             ("NetVolume", Some(net[1])),
             ("GrossSideArea", gross.map(|gross| gross[0])),
             ("GrossVolume", gross.map(|gross| gross[1])),
-            ("Length", *length),
+            ("Length", Some(plan[0])),
+            ("GrossFootprintArea", Some(plan[1])),
         ];
         for (name, revit) in names {
             let ours = quantity(name);
@@ -339,7 +354,7 @@ fn walls_with_parameters_have_revits_areas_and_volumes() {
 }
 
 #[test]
-fn walls_of_one_layer_have_the_length_revit_2020_gives_them() {
+fn walls_have_the_length_revit_2020_gives_them() {
     measured(
         "original-rooms-2020/rooms-lshape-2020.rvt",
         &ROOMS_QUANTITIES,

@@ -107,6 +107,9 @@ pub(super) struct WallMeshQuantities {
     /// Whether it has a sloped face and a mitred end: Revit's export gives such a wall of one
     /// layer a volume and no areas (RE-569).
     pub sloped_and_mitred: bool,
+    /// Whether it has a level face between its foot and its top, at neither the head nor the sill
+    /// of an opening (RE-621).
+    pub notched: bool,
     /// How long the mesh is along the wall's own axis and across it, feet.
     pub plan_feet: [f64; 2],
     /// The area of its level faces at its top or at its base, whichever is more, square feet.
@@ -124,7 +127,8 @@ pub(super) struct WallSideAreas {
     /// The area of the largest vertical face, its holes taken out.
     pub net: f64,
     /// The same with its holes: where no vertical face has one it's the same area (RE-569), and
-    /// else the area inside the outer loop of the wall's two sides, where both agree.
+    /// else the area inside the outer loop of the wall's two sides, where both agree and the wall
+    /// has no recess (RE-620).
     pub gross: Option<f64>,
 }
 
@@ -440,17 +444,31 @@ fn holes(sides: &[Side]) -> bool {
         .all(|side| (side.gross - side.net).abs() <= SIDES_AGREE * side.net)
 }
 
+/// Whether a third vertical face stands parallel to the largest, as the back of a recess does.
+/// Some of Revit's exporters, 24.0 to 24.2.0 among them, take the gross area of one face. Others,
+/// before and after them, add up those of all the faces that look the same way, so they count a
+/// recess twice (RE-620).
+fn recessed(sides: &[Side]) -> bool {
+    let parallel = |largest: &Side| {
+        let along = |side: &&Side| side.cosine(largest).abs() > 1.0 - SQUARE_COSINE;
+        sides.iter().filter(along).count()
+    };
+    sides.first().is_some_and(|largest| parallel(largest) > 2)
+}
+
 /// The areas of the wall whose vertical faces are `sides`: its largest face
 /// less its holes, and with them ([`WallSideAreas::gross`]).
 fn largest_side_areas(sides: &mut [Side]) -> Option<WallSideAreas> {
     sides.sort_by(|x, y| y.net.total_cmp(&x.net));
     let largest = sides.first()?;
-    let gross = if holes(sides) {
+    let gross = if !holes(sides) {
+        Some(largest.net)
+    } else if recessed(sides) {
+        None
+    } else {
         sides
             .get(1)
             .and_then(|second| agreeing_gross(largest, second))
-    } else {
-        Some(largest.net)
     };
     Some(WallSideAreas {
         net: largest.net,
@@ -547,6 +565,7 @@ pub(super) fn wall_mesh_quantities(
         net_volume,
         sides: found,
         sloped_and_mitred: sloped && mitred(&sides),
+        notched: notched(horizontal.iter().map(|face| face.0), openings, low, high),
         plan_feet: [along[1] - along[0], left[1] - left[0]],
         plan_area: end_area(low).max(end_area(high)),
         height_feet: high - low,
@@ -587,9 +606,9 @@ fn covers(outer: [f64; 2], inner: [f64; 2]) -> bool {
 
 /// Whether the wall whose mesh has the horizontal faces `horizontal`, each its
 /// height and its extent along the wall and to its left, and no sloped face is a
-/// vertical prism less `openings`, each an opening cut in it: every such face strictly between `low` and `high` (the mesh's lowest
-/// and highest point) is the top or the bottom of an opening that spans it along
-/// the wall and across it.
+/// vertical prism less `openings`, each an opening cut in it: every such face strictly
+/// between `low` and `high` (the mesh's lowest and highest point) is the top or the
+/// bottom of an opening that spans it along the wall and across it.
 fn prism_less_openings(
     horizontal: &[(f64, [f64; 2], [f64; 2])],
     sloped: bool,
@@ -614,6 +633,22 @@ fn prism_less_openings(
                     && ((up[0] - height).abs() <= OPENING_TOLERANCE_FEET
                         || (up[1] - height).abs() <= OPENING_TOLERANCE_FEET)
             })
+    })
+}
+
+/// Whether one of the level faces at `heights` lies between `low` and `high`, the foot and the top
+/// of the wall, at neither the head nor the sill of one of `openings`. A face can go on past the
+/// opening: Revit takes away the stub of wall between one and a joined wall.
+fn notched(
+    mut heights: impl Iterator<Item = f64>,
+    openings: &[OpeningBox],
+    low: f64,
+    high: f64,
+) -> bool {
+    let at = |height: f64, end: f64| (height - end).abs() <= OPENING_TOLERANCE_FEET;
+    heights.any(|height| {
+        let mut ends = openings.iter().flat_map(|opening| opening.heights);
+        !at(height, low) && !at(height, high) && !ends.any(|end| at(height, end))
     })
 }
 

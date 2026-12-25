@@ -3,6 +3,7 @@ use crate::ifc::element_provenance::{CopyRule, ValueSource};
 use crate::le_bytes;
 use crate::{
     RevitFile, compression,
+    native_class_plans::{Kept, PlanCache},
     native_index::{self, Identity},
     native_parameters::{self, ObjectGraph},
     native_segments::{self, GroupSource},
@@ -485,6 +486,8 @@ pub(crate) struct Preamble {
     increments: Vec<native_index::Increment>,
     es_catalog:
         std::result::Result<(crate::native_extensible_storage::Catalog, serde_json::Value), String>,
+    /// How each class's objects are decoded, for every pass over the file's records.
+    plans: PlanCache,
 }
 /// Every class name the file's embedded schema declares, in the schema's
 /// own order. A reader that selects records by class name (the views reader
@@ -525,6 +528,7 @@ pub(crate) fn read_preamble(file: &mut RevitFile, deferred: bool) -> Result<(Pre
     let es_catalog = read("Global/Latest")
         .and_then(|bytes| crate::native_es_catalog::decode(&bytes, &registry))
         .map_err(|error| format!("{error:#}"));
+    let plans = PlanCache::new(&registry);
     Ok((
         Preamble {
             global_streams,
@@ -532,6 +536,7 @@ pub(crate) fn read_preamble(file: &mut RevitFile, deferred: bool) -> Result<(Pre
             index,
             increments,
             es_catalog,
+            plans,
         },
         deferred_pointers,
     ))
@@ -659,7 +664,15 @@ pub fn extract(
                     ),
             )
         });
-    let mut summary = extract_records(file, &nothing, false, definitions, needles.as_ref(), emit)?;
+    let mut summary = extract_records(
+        file,
+        &nothing,
+        false,
+        Some(definitions),
+        needles.as_ref(),
+        std::convert::identity,
+        emit,
+    )?;
     note_walk("extract", caller, &nothing, &summary, started);
     summary.parameter_binding_context = serde_json::json!({
         "bindings": definitions.bindings,
@@ -817,9 +830,10 @@ fn definition_pass(
             file,
             &definition_options,
             true,
-            &crate::native_parameter_definitions::Registry::default(),
             None,
-            |record| {
+            None,
+            std::convert::identity,
+            |record: Record| {
                 let result =
                     match record.graph.as_ref() {
                         Some(graph)
@@ -1054,8 +1068,8 @@ impl RecordIndex {
 /// Extract selected current indexed records' object graphs without the
 /// parameter-definition pass [`extract`] makes over every definition owner
 /// first, for callers that read objects' fields rather than saved parameter
-/// values. Each record's saved metadata is read against no
-/// definitions.
+/// values. A record has no saved metadata: reading it was a third of a graph's
+/// decode, and no such caller used it (#1829).
 // Tracker: B80.
 #[track_caller]
 pub fn extract_graphs(
@@ -1063,16 +1077,22 @@ pub fn extract_graphs(
     options: &Options,
     emit: impl FnMut(Record) -> Result<()>,
 ) -> Result<Summary> {
+    read_graphs(file, options, std::convert::identity, emit)
+}
+
+/// As [`extract_graphs`], for a caller that takes little of each record: `read` makes that on
+/// the thread that decoded it, where the rest of it is let go of, and `take` is given what it
+/// makes in the records' order.
+#[track_caller]
+pub fn read_graphs<T: Send>(
+    file: &mut RevitFile,
+    options: &Options,
+    read: impl Fn(Record) -> T + Sync,
+    take: impl FnMut(T) -> Result<()>,
+) -> Result<Summary> {
     let caller = std::panic::Location::caller();
     let started = recording().then(std::time::Instant::now);
-    let summary = extract_records(
-        file,
-        options,
-        false,
-        &crate::native_parameter_definitions::Registry::default(),
-        None,
-        emit,
-    )?;
+    let summary = extract_records(file, options, false, None, None, read, take)?;
     note_walk("extract_graphs", caller, options, &summary, started);
     Ok(summary)
 }
@@ -1149,13 +1169,259 @@ pub(crate) fn group_records(
     );
     Ok(records)
 }
-fn extract_records(
+/// How many bytes of record bodies wait to be decoded together, at the most: what's read of them
+/// is all held until the last is decoded.
+const WAITING_BYTES: usize = 2 << 20;
+
+/// Fewer bytes than this are decoded sooner than threads are started for them.
+const SPREAD_BYTES: usize = 64 << 10;
+
+/// A record that a walk chose, to be decoded.
+struct Chosen<'a> {
+    identity: &'a Identity,
+    class_name: Option<String>,
+    channel: u64,
+    stream: &'a str,
+    group: GroupSource,
+    offset: usize,
+    /// The fields to keep of its graph ([`Options::graph_fields`]).
+    kept: Option<Arc<Kept>>,
+}
+
+/// What decoding a record takes beside its body.
+struct Decoding<'a> {
+    options: &'a Options,
+    registry: &'a schema_registry::Registry,
+    plans: &'a PlanCache,
+    catalog: Option<&'a crate::native_extensible_storage::Catalog>,
+    /// The parameter definitions its saved metadata is read against. None where a pass reads
+    /// graphs alone ([`extract_graphs`]).
+    definitions: Option<&'a crate::native_parameter_definitions::Registry>,
+    needles: Option<&'a IdNeedles>,
+}
+
+/// What a [`Summary`] counts of a record that was decoded.
+struct Tally {
+    element_id: u64,
+    class_name: Option<String>,
+    body_bytes: u64,
+    /// What its graph took of the limits, or why it isn't read. None where it wasn't to be
+    /// ([`Options::graph_classes`]).
+    graph: Option<std::result::Result<native_parameters::GraphUsage, String>>,
+    /// Whether its saved metadata was read, where it was to be.
+    metadata: Option<bool>,
+}
+
+impl Decoding<'_> {
+    /// `chosen` with what its `body` holds, or none where that's none of the ids looked for.
+    fn record(&self, chosen: &Chosen<'_>, body: &[u8]) -> Option<(Tally, Record)> {
+        let options = self.options;
+        let class = chosen.class_name.as_deref();
+        let graph_wanted = options
+            .graph_classes
+            .as_ref()
+            .is_none_or(|classes| class.is_some_and(|class| classes.contains(class)));
+        if graph_wanted && self.needles.is_some_and(|needles| !needles.occur_in(body)) {
+            return None;
+        }
+        let mut tally = Tally {
+            element_id: chosen.identity.element_id,
+            class_name: chosen.class_name.clone(),
+            body_bytes: body.len() as u64,
+            graph: None,
+            metadata: None,
+        };
+        let mut record = Record {
+            identity: chosen.identity.clone(),
+            derived_default_ifc_guid: None,
+            derived_identifier_diagnostic: None,
+            effective_ifc_parameter: None,
+            effective_ifc_parameter_diagnostic: None,
+            channel: chosen.channel,
+            class_name: chosen.class_name.clone(),
+            status: String::new(),
+            diagnostic: None,
+            source: RecordSource {
+                stream: chosen.stream.to_string(),
+                group: chosen.group.clone(),
+                group_record_offset: chosen.offset,
+                body_bytes: body.len(),
+                body_sha256: String::new(),
+            },
+            graph: None,
+            saved_metadata: None,
+            metadata_diagnostic: None,
+            base: None,
+            body: options.keep_body.then(|| body.to_vec()),
+        };
+        if !graph_wanted {
+            let base = crate::native_element::decode_base(body, self.registry);
+            record.status = if base.is_ok() {
+                "element_base"
+            } else {
+                "unsupported_element_base"
+            }
+            .into();
+            record.diagnostic = base.as_ref().err().map(ToString::to_string);
+            record.base = base.ok();
+            return Some((tally, record));
+        }
+        match self.graph(chosen, body) {
+            Ok((graph, usage)) => {
+                record.status = "complete_bounded_graph".into();
+                record.graph = Some(graph);
+                tally.graph = Some(Ok(usage));
+            }
+            Err(error) => {
+                record.status = "unsupported_graph".into();
+                record.diagnostic = Some(error.to_string());
+                tally.graph = Some(Err(error.to_string()));
+            }
+        }
+        if options.record_extras {
+            record.source.body_sha256 = lower_hex(&Sha256::digest(body));
+            match crate::native_metadata::derive_default_ifc_guid(&chosen.identity.unique_id) {
+                Ok(guid) => record.derived_default_ifc_guid = Some(guid),
+                Err(error) => record.derived_identifier_diagnostic = Some(error.to_string()),
+            }
+        }
+        // A projected graph leaves out what the metadata is made from.
+        let whole = record.graph.as_ref().filter(|_| chosen.kept.is_none());
+        if let (Some(graph), Some(definitions)) = (whole, self.definitions) {
+            let metadata = crate::native_metadata::project_with_definitions(graph, definitions);
+            tally.metadata = Some(metadata.is_ok());
+            match metadata {
+                Ok(metadata) => {
+                    let guid = record.derived_default_ifc_guid.as_deref();
+                    if let Some((class, guid)) = class.zip(guid) {
+                        match crate::native_metadata::effective_ifc_parameter(
+                            class,
+                            &metadata,
+                            guid,
+                            definitions,
+                        ) {
+                            Ok(value) => record.effective_ifc_parameter = value,
+                            Err(error) => {
+                                record.effective_ifc_parameter_diagnostic = Some(error.to_string());
+                            }
+                        }
+                    }
+                    record.saved_metadata = Some(metadata);
+                }
+                Err(error) => record.metadata_diagnostic = Some(error.to_string()),
+            }
+        }
+        Some((tally, record))
+    }
+
+    /// The graph `body` holds, which is the element's own where the record is on its channel.
+    fn graph(
+        &self,
+        chosen: &Chosen<'_>,
+        body: &[u8],
+    ) -> Result<(ObjectGraph, native_parameters::GraphUsage)> {
+        let limits = native_parameters::GraphLimits {
+            max_values: graph_budget(self.options.max_graph_values, body.len()),
+            max_objects: graph_budget(self.options.max_graph_objects, body.len()),
+            ..Default::default()
+        };
+        let (graph, usage) = native_parameters::decode_graph_cached(
+            body,
+            self.registry,
+            &limits,
+            self.catalog,
+            chosen.kept.as_deref(),
+            self.plans,
+        )?;
+        if chosen.channel == 102 {
+            let root = graph
+                .objects
+                .first()
+                .ok_or_else(|| anyhow::anyhow!("empty owner graph"))?;
+            let saved_id = crate::native_metadata::identifier(&root.fields["m_id"])?;
+            let id = chosen.identity.element_id;
+            ensure!(
+                u64::try_from(saved_id).ok() == Some(id),
+                "serialized owner identity disagrees with indexed record {id}"
+            );
+        }
+        Ok((graph, usage))
+    }
+
+    /// Decode the `waiting` records on every core, `read` each there, and give `take` what it
+    /// makes of them, in their order.
+    fn read_all<T: Send>(
+        &self,
+        waiting: &[(Chosen<'_>, Vec<u8>)],
+        summary: &mut Summary,
+        read: &(impl Fn(Record) -> T + Sync),
+        take: &mut impl FnMut(T) -> Result<()>,
+    ) -> Result<()> {
+        let bytes: usize = waiting.iter().map(|(_, body)| body.len()).sum();
+        let cores = if bytes < SPREAD_BYTES {
+            1
+        } else {
+            crate::cores::count()
+        };
+        let made = crate::cores::map(
+            waiting,
+            cores,
+            || (),
+            |(), (chosen, body)| {
+                self.record(chosen, body)
+                    .map(|(tally, record)| (tally, read(record)))
+            },
+        );
+        for (tally, made) in made.into_iter().flatten() {
+            summary.count(tally);
+            take(made)?;
+        }
+        Ok(())
+    }
+}
+
+impl Summary {
+    fn count(&mut self, tally: Tally) {
+        self.emitted_records += 1;
+        let Some(graph) = tally.graph else {
+            return;
+        };
+        let class = tally.class_name.as_deref().unwrap_or("<unregistered>");
+        let coverage = self.classes.entry(class.to_string()).or_default();
+        coverage.records += 1;
+        coverage.body_bytes += tally.body_bytes;
+        match graph {
+            Ok(usage) => {
+                coverage.complete_graphs += 1;
+                coverage.complete_graph_body_bytes += tally.body_bytes;
+                self.complete_graph_records += 1;
+                self.max_graph_objects_observed =
+                    self.max_graph_objects_observed.max(usage.objects);
+                self.max_graph_values_observed = self.max_graph_values_observed.max(usage.values);
+            }
+            Err(diagnostic) => {
+                coverage.unsupported_graphs += 1;
+                *coverage.diagnostics.entry(diagnostic).or_default() += 1;
+                self.unsupported_graph_records += 1;
+                self.refused_graph_ids.push(tally.element_id);
+                if let Some(class) = tally.class_name {
+                    *self.refused_graph_classes.entry(class).or_default() += 1;
+                }
+            }
+        }
+        self.projected_metadata_records += usize::from(tally.metadata == Some(true));
+        self.unsupported_metadata_records += usize::from(tally.metadata == Some(false));
+    }
+}
+
+fn extract_records<T: Send>(
     file: &mut RevitFile,
     options: &Options,
     definitions_only: bool,
-    definitions: &crate::native_parameter_definitions::Registry,
+    definitions: Option<&crate::native_parameter_definitions::Registry>,
     needles: Option<&IdNeedles>,
-    mut emit: impl FnMut(Record) -> Result<()>,
+    read: impl Fn(Record) -> T + Sync,
+    mut take: impl FnMut(T) -> Result<()>,
 ) -> Result<Summary> {
     let version = file.layout_release()?;
     ensure!(
@@ -1173,6 +1439,7 @@ fn extract_records(
         index,
         increments,
         es_catalog,
+        plans,
     } = &*preamble;
     let mut names: Vec<_> = file
         .stream_names()
@@ -1342,8 +1609,16 @@ fn extract_records(
             },
         );
     }
-    // The class plans of the pass's decodes, made once for each class (#1335).
-    let mut plans = native_parameters::PlanCache::default();
+    let decoding = Decoding {
+        options,
+        registry,
+        plans,
+        catalog: es_catalog.as_ref().ok().map(|(catalog, _)| catalog),
+        definitions,
+        needles,
+    };
+    // The lists of fields the pass keeps, a few at the most (#1335).
+    let mut kept: Vec<(&'static [&'static str], Arc<Kept>)> = Vec::new();
     let mut seen = BTreeSet::new();
     let mut seen_ids = BTreeSet::new();
     let mut definition_owners: BTreeMap<u16, bool> = BTreeMap::new();
@@ -1366,6 +1641,8 @@ fn extract_records(
         // The embedded-content groups the walk does not inflate, counted as
         // the walk of every group counts them.
         let mut refused_content_groups = 0;
+        let mut waiting: Vec<(Chosen<'_>, Vec<u8>)> = Vec::new();
+        let mut waiting_bytes = 0;
         let stats = native_segments::walk_selected(
             &prepared,
             inflated.as_deref(),
@@ -1480,190 +1757,43 @@ fn extract_records(
                             continue;
                         }
                     }
-                    if let Some(graph_classes) = &options.graph_classes {
-                        if !class_name
-                            .as_ref()
-                            .is_some_and(|c| graph_classes.contains(c))
-                        {
-                            let base = crate::native_element::decode_base(body, registry);
-                            summary.emitted_records += 1;
-                            emit(Record {
-                                identity: identity.clone(),
-                                derived_default_ifc_guid: None,
-                                derived_identifier_diagnostic: None,
-                                effective_ifc_parameter: None,
-                                effective_ifc_parameter_diagnostic: None,
-                                channel: source.channel,
-                                class_name,
-                                status: if base.is_ok() {
-                                    "element_base"
-                                } else {
-                                    "unsupported_element_base"
-                                }
-                                .into(),
-                                diagnostic: base.as_ref().err().map(ToString::to_string),
-                                source: RecordSource {
-                                    stream: name.clone(),
-                                    group: source.clone(),
-                                    group_record_offset: offset,
-                                    body_bytes: body.len(),
-                                    body_sha256: String::new(),
-                                },
-                                graph: None,
-                                saved_metadata: None,
-                                metadata_diagnostic: None,
-                                base: base.ok(),
-                                body: options.keep_body.then(|| body.to_vec()),
-                            })?;
-                            continue;
-                        }
-                    }
-                    if needles.is_some_and(|needles| !needles.occur_in(body)) {
-                        continue;
-                    }
-                    let limits = native_parameters::GraphLimits {
-                        max_values: graph_budget(options.max_graph_values, body.len()),
-                        max_objects: graph_budget(options.max_graph_objects, body.len()),
-                        ..Default::default()
-                    };
-                    let projected = options
+                    let fields = options
                         .graph_fields
                         .and_then(|fields| fields(class_name.as_deref()?));
-                    let decoded = native_parameters::decode_graph_cached(
-                        body,
-                        registry,
-                        &limits,
-                        summary.extensible_storage_catalog.as_ref(),
-                        projected,
-                        &mut plans,
-                    );
-                    let decoded = decoded.and_then(|(graph, usage)| {
-                        if source.channel == 102 {
-                            let root = graph
-                                .objects
-                                .first()
-                                .ok_or_else(|| anyhow::anyhow!("empty owner graph"))?;
-                            let saved_id =
-                                crate::native_metadata::identifier(&root.fields["m_id"])?;
-                            ensure!(
-                                u64::try_from(saved_id).ok() == Some(id),
-                                "serialized owner identity disagrees with indexed record {id}"
-                            );
-                        }
-                        Ok((graph, usage))
+                    let kept = fields.map(|fields| {
+                        let held = kept.iter().find(|(held, _)| *held == fields);
+                        let held = held.map(|(_, held)| Arc::clone(held));
+                        held.unwrap_or_else(|| {
+                            let made = Arc::new(plans.keeping(fields));
+                            kept.push((fields, Arc::clone(&made)));
+                            made
+                        })
                     });
-                    let (status, diagnostic, graph) = match decoded {
-                        Ok((graph, usage)) => {
-                            summary.max_graph_objects_observed =
-                                summary.max_graph_objects_observed.max(usage.objects);
-                            summary.max_graph_values_observed =
-                                summary.max_graph_values_observed.max(usage.values);
-                            summary.complete_graph_records += 1;
-                            ("complete_bounded_graph", None, Some(graph))
-                        }
-                        Err(e) => {
-                            summary.unsupported_graph_records += 1;
-                            summary.refused_graph_ids.push(id);
-                            if let Some(class_name) = &class_name {
-                                *summary
-                                    .refused_graph_classes
-                                    .entry(class_name.clone())
-                                    .or_default() += 1;
-                            }
-                            ("unsupported_graph", Some(e.to_string()), None)
-                        }
-                    };
-                    let coverage = summary
-                        .classes
-                        .entry(
-                            class_name
-                                .clone()
-                                .unwrap_or_else(|| "<unregistered>".into()),
-                        )
-                        .or_default();
-                    coverage.records += 1;
-                    coverage.body_bytes += body.len() as u64;
-                    if graph.is_some() {
-                        coverage.complete_graphs += 1;
-                        coverage.complete_graph_body_bytes += body.len() as u64;
-                    } else {
-                        coverage.unsupported_graphs += 1;
-                        *coverage
-                            .diagnostics
-                            .entry(diagnostic.clone().unwrap_or_default())
-                            .or_default() += 1;
-                    }
-                    let (saved_metadata, metadata_diagnostic) =
-                        match graph.as_ref().filter(|_| projected.is_none()).map(|graph| {
-                            crate::native_metadata::project_with_definitions(graph, definitions)
-                        }) {
-                            Some(Ok(value)) => (Some(value), None),
-                            Some(Err(error)) => (None, Some(error.to_string())),
-                            None => (None, None),
-                        };
-                    summary.projected_metadata_records += usize::from(saved_metadata.is_some());
-                    summary.unsupported_metadata_records +=
-                        usize::from(metadata_diagnostic.is_some());
-                    summary.emitted_records += 1;
-                    let (derived_default_ifc_guid, derived_identifier_diagnostic) = if options
-                        .record_extras
-                    {
-                        match crate::native_metadata::derive_default_ifc_guid(&identity.unique_id) {
-                            Ok(value) => (Some(value), None),
-                            Err(error) => (None, Some(error.to_string())),
-                        }
-                    } else {
-                        (None, None)
-                    };
-                    let (effective_ifc_parameter, effective_ifc_parameter_diagnostic) = match (
-                        class_name.as_deref(),
-                        saved_metadata.as_ref(),
-                        derived_default_ifc_guid.as_deref(),
-                    ) {
-                        (Some(class), Some(metadata), Some(default_guid)) => {
-                            match crate::native_metadata::effective_ifc_parameter(
-                                class,
-                                metadata,
-                                default_guid,
-                                definitions,
-                            ) {
-                                Ok(value) => (value, None),
-                                Err(error) => (None, Some(error.to_string())),
-                            }
-                        }
-                        _ => (None, None),
-                    };
-                    emit(Record {
-                        identity: identity.clone(),
-                        derived_default_ifc_guid,
-                        derived_identifier_diagnostic,
-                        effective_ifc_parameter,
-                        effective_ifc_parameter_diagnostic,
-                        channel: source.channel,
+                    waiting_bytes += body.len();
+                    let chosen = Chosen {
+                        identity,
                         class_name,
-                        status: status.into(),
-                        diagnostic,
-                        source: RecordSource {
-                            stream: name.clone(),
-                            group: source.clone(),
-                            group_record_offset: offset,
-                            body_bytes: body.len(),
-                            body_sha256: if options.record_extras {
-                                lower_hex(&Sha256::digest(body))
-                            } else {
-                                String::new()
-                            },
-                        },
-                        graph,
-                        saved_metadata,
-                        metadata_diagnostic,
-                        base: None,
-                        body: options.keep_body.then(|| body.to_vec()),
-                    })?;
+                        channel: source.channel,
+                        stream: &name,
+                        group: source.clone(),
+                        offset,
+                        kept,
+                    };
+                    // #1829: they wait to be decoded together, on every core.
+                    waiting.push((chosen, body.to_vec()));
+                    if waiting_bytes >= WAITING_BYTES {
+                        decoding.read_all(&waiting, &mut summary, &read, &mut take)?;
+                        waiting.clear();
+                        waiting_bytes = 0;
+                    }
                 }
                 Ok(())
             },
-        )?;
+        );
+        // Those chosen before the walk failed, if it did, are read all the same.
+        decoding.read_all(&waiting, &mut summary, &read, &mut take)?;
+        drop(waiting);
+        let stats = stats?;
         summary.skipped_embedded_content_groups += refused_content_groups;
         count_walk(inflated.as_deref(), &stats);
         summary.partitions.insert(name, stats);
