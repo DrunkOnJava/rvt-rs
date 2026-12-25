@@ -443,8 +443,17 @@ fn bisect_crossing_edge(
             slope.is_finite() && slope.abs() > 1e-9,
             "edge refinement found no slope"
         );
-        x -= value / slope;
-        ensure!(x.is_finite(), "edge refinement left the parameters");
+        let mut next = x - value / slope;
+        ensure!(next.is_finite(), "edge refinement left the parameters");
+        // Close to a point that a curved face runs out to, the slope is so small that a step can
+        // leave the face. It's halved until it doesn't.
+        for _ in 0..60 {
+            if evaluate(along(next)).is_ok() {
+                break;
+            }
+            next = x.midpoint(next);
+        }
+        x = next;
     }
     ensure!(reached, "edge refinement did not reach the plane");
     let exact = along(x);
