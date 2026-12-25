@@ -120,8 +120,10 @@ pub(super) fn attach(
     if elements.is_empty() {
         return given;
     }
-    let ids = elements.values().map(|id| u64::from(*id)).collect();
-    let mut sets = crate::native_rebar::bar_sets(rf, &ids).unwrap_or_default();
+    let mut sets = rf.take_bar_sets().unwrap_or_else(|| {
+        let ids = elements.values().map(|id| u64::from(*id)).collect();
+        crate::native_rebar::bar_sets(rf, &ids).unwrap_or_default()
+    });
     // The property sets of each, which every bar of it has with its own length.
     let mut places: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for (index, entity) in entities.iter().enumerate() {

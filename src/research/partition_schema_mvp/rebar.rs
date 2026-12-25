@@ -98,6 +98,7 @@ pub(super) fn attach_bar_sets(rf: &mut RevitFile, products: &mut Vec<DecodedElem
     if !left_out.is_empty() {
         rf.note_left_out("element_record_rebar_without_centre_line", left_out);
     }
+    rf.keep_bar_sets(sets);
 }
 
 /// The system family of every bar type.

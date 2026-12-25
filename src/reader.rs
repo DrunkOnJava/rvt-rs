@@ -310,6 +310,9 @@ pub struct RevitFile {
     /// The solid each door's or window's family cuts out of its wall, where it
     /// is, in the model's frame (RE-558).
     opening_solids: Option<Arc<BTreeMap<u32, crate::native_symbol_cuts::CutSolid>>>,
+    /// The bars of each set, from the step that names its element to the one that draws them
+    /// (RE-543).
+    bar_sets: Option<BTreeMap<u64, crate::native_rebar::BarSet>>,
     /// How many layers the type of each wall has (RE-520, RE-569).
     wall_layer_counts: Option<Arc<BTreeMap<u32, usize>>>,
     /// The walls whose saved mesh has cuts that no opening is written for (RE-554).
@@ -628,6 +631,7 @@ impl RevitFile {
             mullion_axes: None,
             wall_columns: None,
             opening_solids: None,
+            bar_sets: None,
             wall_layer_counts: None,
             walls_with_cuts_left_out: None,
             model_groups: None,
@@ -1367,6 +1371,17 @@ impl RevitFile {
         &self,
     ) -> Option<Arc<BTreeMap<u32, crate::native_symbol_cuts::CutSolid>>> {
         self.opening_solids.clone()
+    }
+
+    /// Keep the bars of each set, by its ElementId, for the step that draws them (RE-543).
+    pub(crate) fn keep_bar_sets(&mut self, sets: BTreeMap<u64, crate::native_rebar::BarSet>) {
+        self.bar_sets = Some(sets);
+    }
+
+    /// The bars [`Self::keep_bar_sets`] kept, once: a second export of this handle reads them
+    /// again.
+    pub(crate) fn take_bar_sets(&mut self) -> Option<BTreeMap<u64, crate::native_rebar::BarSet>> {
+        self.bar_sets.take()
     }
 
     /// Keep how many layers the type of each wall has, by the wall's ElementId (RE-520).

@@ -1639,25 +1639,23 @@ impl StepWriter<'_> {
         segments: &[super::entities::CurveSegment],
     ) -> usize {
         use super::entities::CurveSegment;
-        // IFC indices count from 1.
-        let index = |i: usize| (i + 1).to_string();
-        let segments = segments
-            .iter()
-            .map(|segment| match segment {
-                CurveSegment::Line(ends) => {
-                    format!("IFCLINEINDEX(({}))", ends.map(index).join(","))
-                }
-                CurveSegment::Arc(points) => {
-                    format!("IFCARCINDEX(({}))", points.map(index).join(","))
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(",");
         let curve_id = self.id();
-        self.emit_entity(
-            curve_id,
-            format!("IFCINDEXEDPOLYCURVE(#{list_id},({segments}),.F.)"),
-        );
+        let _ = write!(self.out, "#{curve_id}=IFCINDEXEDPOLYCURVE(#{list_id},(");
+        for (at, segment) in segments.iter().enumerate() {
+            let (kind, points): (_, &[usize]) = match segment {
+                CurveSegment::Line(ends) => ("IFCLINEINDEX((", ends),
+                CurveSegment::Arc(points) => ("IFCARCINDEX((", points),
+            };
+            self.out.push_str(if at == 0 { "" } else { "," });
+            self.out.push_str(kind);
+            for (at, point) in points.iter().enumerate() {
+                self.out.push_str(if at == 0 { "" } else { "," });
+                // IFC indices count from 1.
+                let _ = write!(self.out, "{}", point + 1);
+            }
+            self.out.push_str("))");
+        }
+        self.out.push_str("),.F.);\n");
         curve_id
     }
 
@@ -1902,15 +1900,11 @@ impl StepWriter<'_> {
         self.emit_faces(points, vertices_feet.len(), triangles.iter(), closed)
     }
 
-    /// The corners of a mesh as an `IfcCartesianPointList3D`: the one that's written already,
-    /// where another mesh has the same.
-    fn emit_point_list(&mut self, vertices_feet: &[[f64; 3]]) -> usize {
-        let start = self.out.len();
-        let list_id = self.id();
-        let _ = write!(self.out, "#{list_id}=");
-        let points = self.out.len();
+    /// Append the `IfcCartesianPointList3D` numbered `list_id` of `points_feet`, from after its
+    /// number to the end of its line.
+    fn push_points(&mut self, list_id: usize, points_feet: &[[f64; 3]]) {
         self.out.push_str("IFCCARTESIANPOINTLIST3D((");
-        for (i, [x, y, z]) in vertices_feet.iter().enumerate() {
+        for (i, [x, y, z]) in points_feet.iter().enumerate() {
             let (xm, ym, zm) = (x * 0.3048, y * 0.3048, z * 0.3048);
             if self.non_finite.is_none() && (!xm.is_finite() || !ym.is_finite() || !zm.is_finite())
             {
@@ -1928,6 +1922,16 @@ impl StepWriter<'_> {
             self.out.push(')');
         }
         self.out.push_str("));\n");
+    }
+
+    /// The corners of a mesh as an `IfcCartesianPointList3D`: the one that's written already,
+    /// where another mesh has the same.
+    fn emit_point_list(&mut self, vertices_feet: &[[f64; 3]]) -> usize {
+        let start = self.out.len();
+        let list_id = self.id();
+        let _ = write!(self.out, "#{list_id}=");
+        let points = self.out.len();
+        self.push_points(list_id, vertices_feet);
         let text = &self.out[points..];
         let hashes = [0_u8, 1].map(|seed| {
             let mut hasher = DefaultHasher::new();
@@ -2403,16 +2407,9 @@ impl StepWriter<'_> {
                 segments,
                 radius_feet,
             } => {
-                let coords = points_feet
-                    .iter()
-                    .map(|point| {
-                        let [x, y, z] = point.map(|feet| feet * 0.3048);
-                        format!("({x:.6},{y:.6},{z:.6})")
-                    })
-                    .collect::<Vec<_>>()
-                    .join(",");
                 let list = self.id();
-                self.emit_entity(list, format!("IFCCARTESIANPOINTLIST3D(({coords}))"));
+                let _ = write!(self.out, "#{list}=");
+                self.push_points(list, points_feet);
                 let directrix = self.emit_segments(list, segments);
                 let solid_id = self.id();
                 self.emit_entity(
@@ -6119,6 +6116,10 @@ pub(super) fn push_f64_6(out: &mut String, v: f64) {
 /// (single quotes, a quote doubled within) is skipped, so a name that reads
 /// `NaN` is not one.
 fn holds_non_finite(body: &str) -> bool {
+    // Nearly every entity has neither word, which is told sooner than its tokens are.
+    if !body.contains("NaN") && !body.contains("inf") {
+        return false;
+    }
     let bad = |token: &str| matches!(token, "NaN" | "inf" | "-inf" | "+inf");
     let mut in_string = false;
     let mut start: Option<usize> = None;
