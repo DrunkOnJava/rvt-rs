@@ -461,6 +461,7 @@ pub(super) fn type_entity_for(
         | "IFCSANITARYTERMINAL"
         | "IFCWASTETERMINAL"
         | "IFCFIRESUPPRESSIONTERMINAL"
+        | "IFCSYSTEMFURNITUREELEMENT"
         | "IFCCABLECARRIERSEGMENT"
         | "IFCCABLECARRIERFITTING"
         | "IFCVALVE"
@@ -597,11 +598,24 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
         ) else {
             continue;
         };
-        let Some((entity_name, tail)) =
+        let Some((entity_name, mut tail)) =
             type_entity_for(&ifc_type.to_ascii_uppercase(), predefined_type.as_deref())
         else {
             continue;
         };
+        // RE-640: the type of a wall left `NOTDEFINED` is `STANDARD` in Revit's exports, but not
+        // the type of a wall by face or of a family's wall.
+        let mut predefined = predefined_type.as_deref().and_then(step_enum_token);
+        if entity_name == "IFCWALLTYPE"
+            && tail == ".NOTDEFINED."
+            && matches!(
+                property_text("RevitClass").as_deref(),
+                Some("SWall" | "ArcWall")
+            )
+        {
+            tail = ".STANDARD.".into();
+            predefined = Some("STANDARD".into());
+        }
         // RE-167: Revit writes a type object per original symbol, with
         // that symbol's GlobalId and the instance's symbol's Tag.
         let global_id = type_guid
@@ -698,10 +712,7 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
                     type_id: *type_id,
                     tail,
                     userdefined_from_notdefined: false,
-                    predefined: predefined_type
-                        .as_deref()
-                        .and_then(step_enum_token)
-                        .unwrap_or_else(|| "NOTDEFINED".into()),
+                    predefined: predefined.unwrap_or_else(|| "NOTDEFINED".into()),
                     global_id,
                     first_element: element_id,
                 });
@@ -872,6 +883,7 @@ fn revit_ifc_type_entity_name(step_name: &str) -> Option<&'static str> {
         "IFCDISTRIBUTIONELEMENTTYPE" => "IfcDistributionElementType",
         "IFCWASTETERMINALTYPE" => "IfcWasteTerminalType",
         "IFCFIRESUPPRESSIONTERMINALTYPE" => "IfcFireSuppressionTerminalType",
+        "IFCSYSTEMFURNITUREELEMENTTYPE" => "IfcSystemFurnitureElementType",
         "IFCCABLECARRIERSEGMENTTYPE" => "IfcCableCarrierSegmentType",
         "IFCCABLECARRIERFITTINGTYPE" => "IfcCableCarrierFittingType",
         "IFCVALVETYPE" => "IfcValveType",
