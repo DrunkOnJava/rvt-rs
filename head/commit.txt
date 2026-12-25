@@ -1,0 +1,1 @@
+8b46fc6cdac81e2102c5283b10d5972d506742de test(ifc): a Chinese project has the names a Chinese Revit gives it, and names_vs_ifc.py reads storeys (RE-622)
