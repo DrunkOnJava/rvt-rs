@@ -135,7 +135,7 @@ An ellipse in the path would be refused by name; none of these files has one. An
 ## 7. Not done
 
 - Corners at an arc are measured on partial meshes only.
-- An arc in the path that turns by more than half a circle, a full circle among them. It's built, and ARCFINDING.
+- An arc in the path that turns by more than half a circle, a full circle among them. It's built, and no sweep on the 37 saves of §4 has one, so that isn't measured.
 - Flipped profiles, segmented paths and a profile one arc short of a circle.
 - Paths that aren't planar.
 - A non-zero profile angle or offset (none here). These are refused by name.
