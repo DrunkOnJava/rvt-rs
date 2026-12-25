@@ -12,6 +12,7 @@
 
 #![allow(dead_code)]
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 pub fn samples_dir() -> PathBuf {
@@ -53,4 +54,23 @@ pub fn write_synthetic_output(name: &str, step: &str) {
     let out = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("synthetic-fixtures");
     std::fs::create_dir_all(&out).expect("synthetic-fixtures dir");
     std::fs::write(out.join(name), step).expect("write the synthetic output");
+}
+
+/// How many property sets of the STEP text `step` hold a property whose text starts with
+/// `property`. One that several sets hold with one value is written once, and each names it.
+pub fn sets_holding(step: &str, property: &str) -> usize {
+    let start = format!("={property}");
+    let numbers: HashSet<&str> = step
+        .lines()
+        .filter(|line| line.contains(&start))
+        .filter_map(|line| Some(line.split_once('=')?.0))
+        .collect();
+    step.lines()
+        .filter(|line| line.contains("=IFCPROPERTYSET("))
+        .filter_map(|line| Some(line.rsplit_once(",(")?.1))
+        .filter(|held| {
+            let mut held = held.split([',', ')']);
+            held.any(|number| numbers.contains(number))
+        })
+        .count()
 }

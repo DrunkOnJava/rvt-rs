@@ -973,9 +973,9 @@ struct StepWriter<'a> {
     /// ISO 10303-21's REAL cannot express: [`write_step_to`] refuses the
     /// model rather than write a file no IFC reader opens.
     non_finite: Option<usize>,
-    /// The point lists written so far, by two hashes of their text: elements that have one mesh
-    /// in different materials share its points.
-    point_lists: HashMap<[u64; 2], usize>,
+    /// What is written once for all that need it, by [`text_key`]: properties, directions, and
+    /// the point lists of meshes, which elements that have one mesh in different materials share.
+    shared: HashMap<[u64; 2], usize>,
 }
 
 /// A writer [`write_step_to`] streams to, the bytes it took and its first
@@ -1162,7 +1162,7 @@ impl StepWriter<'_> {
             timestamp,
             space_materials: false,
             non_finite: None,
-            point_lists: HashMap::new(),
+            shared: HashMap::new(),
         }
     }
 
@@ -1189,6 +1189,20 @@ impl StepWriter<'_> {
         if self.out.len() >= SPILL_BYTES {
             self.spill();
         }
+    }
+
+    /// `body` as an entity, or the number of the same one where that is written already. For
+    /// what says the same wherever it's used: a direction, or a property, which many sets
+    /// hold with one value. Revit's export writes such a property once, too.
+    fn emit_shared(&mut self, body: &str) -> usize {
+        let key = text_key(body);
+        if let Some(&written) = self.shared.get(&key) {
+            return written;
+        }
+        let id = self.id();
+        self.emit_entity(id, body);
+        self.shared.insert(key, id);
+        id
     }
 
     /// Hand the text held so far to the sink, if there is one; after the
@@ -1222,7 +1236,6 @@ impl StepWriter<'_> {
         }
         let mut prop_ids: Vec<usize> = Vec::with_capacity(pset.properties.len());
         for prop in &pset.properties {
-            let p_id = self.id();
             let name_esc = escape(&prop.name);
             let value_step = prop.value.to_step();
             let entity = match prop.value {
@@ -1230,8 +1243,12 @@ impl StepWriter<'_> {
                 super::entities::PropertyValue::Enumerated(_) => "IFCPROPERTYENUMERATEDVALUE",
                 _ => "IFCPROPERTYSINGLEVALUE",
             };
-            self.emit_entity(p_id, format!("{entity}('{name_esc}',$,{value_step},$)"));
-            prop_ids.push(p_id);
+            let property = format!("{entity}('{name_esc}',$,{value_step},$)");
+            let property = self.emit_shared(&property);
+            // `HasProperties` is a SET.
+            if !prop_ids.contains(&property) {
+                prop_ids.push(property);
+            }
         }
         let refs = prop_ids
             .iter()
@@ -1991,17 +2008,13 @@ impl StepWriter<'_> {
         let points = self.out.len();
         self.push_points(list_id, points_feet);
         let text = &self.out[points..];
-        let hashes = [0_u8, 1].map(|seed| {
-            let mut hasher = DefaultHasher::new();
-            (seed, text).hash(&mut hasher);
-            hasher.finish()
-        });
-        if let Some(&written) = self.point_lists.get(&hashes) {
+        let key = text_key(text);
+        if let Some(&written) = self.shared.get(&key) {
             self.out.truncate(start);
             self.next_id = list_id;
             return written;
         }
-        self.point_lists.insert(hashes, list_id);
+        self.shared.insert(key, list_id);
         if self.out.len() >= SPILL_BYTES {
             self.spill();
         }
@@ -2088,8 +2101,7 @@ impl StepWriter<'_> {
                 // emit_profile_def then wrap in IFCEXTRUDEDAREASOLID.
                 let profile_origin = self.id();
                 self.emit_entity(profile_origin, "IFCCARTESIANPOINT((0.,0.))");
-                let profile_x_axis = self.id();
-                self.emit_entity(profile_x_axis, "IFCDIRECTION((1.,0.))");
+                let profile_x_axis = self.emit_shared("IFCDIRECTION((1.,0.))");
                 let profile_placement = self.id();
                 self.emit_entity(
                     profile_placement,
@@ -2143,8 +2155,7 @@ impl StepWriter<'_> {
                 // only reads profile_override / width_feet / depth_feet.
                 let profile_origin = self.id();
                 self.emit_entity(profile_origin, "IFCCARTESIANPOINT((0.,0.))");
-                let profile_x_axis = self.id();
-                self.emit_entity(profile_x_axis, "IFCDIRECTION((1.,0.))");
+                let profile_x_axis = self.emit_shared("IFCDIRECTION((1.,0.))");
                 let profile_placement = self.id();
                 self.emit_entity(
                     profile_placement,
@@ -2221,8 +2232,7 @@ impl StepWriter<'_> {
                 );
                 let local_origin = self.id();
                 self.emit_entity(local_origin, "IFCCARTESIANPOINT((0.,0.,0.))");
-                let local_axis = self.id();
-                self.emit_entity(local_axis, "IFCDIRECTION((0.,1.,0.))");
+                let local_axis = self.emit_shared("IFCDIRECTION((0.,1.,0.))");
                 let axis = self.id();
                 self.emit_entity(
                     axis,
@@ -2427,8 +2437,7 @@ impl StepWriter<'_> {
                 // profile_override).
                 let profile_origin = self.id();
                 self.emit_entity(profile_origin, "IFCCARTESIANPOINT((0.,0.))");
-                let profile_x_axis = self.id();
-                self.emit_entity(profile_x_axis, "IFCDIRECTION((1.,0.))");
+                let profile_x_axis = self.emit_shared("IFCDIRECTION((1.,0.))");
                 let profile_placement = self.id();
                 self.emit_entity(
                     profile_placement,
@@ -2498,8 +2507,7 @@ impl StepWriter<'_> {
                 // profile's plane is stated rather than implied.
                 let profile_origin = self.id();
                 self.emit_entity(profile_origin, "IFCCARTESIANPOINT((0.,0.))");
-                let profile_x_axis = self.id();
-                self.emit_entity(profile_x_axis, "IFCDIRECTION((1.,0.))");
+                let profile_x_axis = self.emit_shared("IFCDIRECTION((1.,0.))");
                 let profile_placement = self.id();
                 self.emit_entity(
                     profile_placement,
@@ -2772,10 +2780,8 @@ impl StepWriter<'_> {
         // IfcDirection + IfcCartesianPoint (origin, X, Z axes).
         let origin = self.id();
         self.emit_entity(origin, "IFCCARTESIANPOINT((0.,0.,0.))");
-        let z_axis = self.id();
-        self.emit_entity(z_axis, "IFCDIRECTION((0.,0.,1.))");
-        let x_axis = self.id();
-        self.emit_entity(x_axis, "IFCDIRECTION((1.,0.,0.))");
+        let z_axis = self.emit_shared("IFCDIRECTION((0.,0.,1.))");
+        let x_axis = self.emit_shared("IFCDIRECTION((1.,0.,0.))");
         let axis_placement = self.id();
         self.emit_entity(
             axis_placement,
@@ -2786,8 +2792,7 @@ impl StepWriter<'_> {
         // it the context stays as it was, byte for byte.
         let true_north = match model.site_reference {
             Some(_) => {
-                let north = self.id();
-                self.emit_entity(north, "IFCDIRECTION((0.,1.))");
+                let north = self.emit_shared("IFCDIRECTION((0.,1.))");
                 format!("#{north}")
             }
             None => "$".to_string(),
@@ -3330,8 +3335,7 @@ impl StepWriter<'_> {
                     Some(def) => {
                         let origin = self.id();
                         self.emit_entity(origin, "IFCCARTESIANPOINT((0.,0.))");
-                        let x_axis = self.id();
-                        self.emit_entity(x_axis, "IFCDIRECTION((1.,0.))");
+                        let x_axis = self.emit_shared("IFCDIRECTION((1.,0.))");
                         let placement = self.id();
                         self.emit_entity(
                             placement,
@@ -3864,8 +3868,7 @@ impl StepWriter<'_> {
                         profile_origin,
                         format!("IFCCARTESIANPOINT(({:.6},{:.6}))", cx * 0.3048, cy * 0.3048),
                     );
-                    let profile_x_axis = self.id();
-                    self.emit_entity(profile_x_axis, "IFCDIRECTION((1.,0.))");
+                    let profile_x_axis = self.emit_shared("IFCDIRECTION((1.,0.))");
                     let profile_placement = self.id();
                     self.emit_entity(
                         profile_placement,
@@ -3910,8 +3913,7 @@ impl StepWriter<'_> {
                     for piece in piece_bodies.get(&entity_idx).into_iter().flatten() {
                         let origin = self.id();
                         self.emit_entity(origin, "IFCCARTESIANPOINT((0.000000,0.000000))");
-                        let x_axis = self.id();
-                        self.emit_entity(x_axis, "IFCDIRECTION((1.,0.))");
+                        let x_axis = self.emit_shared("IFCDIRECTION((1.,0.))");
                         let placement = self.id();
                         self.emit_entity(
                             placement,
@@ -4237,8 +4239,7 @@ impl StepWriter<'_> {
                                     cy * 0.3048
                                 ),
                             );
-                            let o_profile_x = self.id();
-                            self.emit_entity(o_profile_x, "IFCDIRECTION((1.,0.))");
+                            let o_profile_x = self.emit_shared("IFCDIRECTION((1.,0.))");
                             let o_profile_place = self.id();
                             self.emit_entity(
                                 o_profile_place,
@@ -4405,8 +4406,7 @@ impl StepWriter<'_> {
             };
             let profile_origin = self.id();
             self.emit_entity(profile_origin, "IFCCARTESIANPOINT((0.,0.))");
-            let profile_x_axis = self.id();
-            self.emit_entity(profile_x_axis, "IFCDIRECTION((1.,0.))");
+            let profile_x_axis = self.emit_shared("IFCDIRECTION((1.,0.))");
             let profile_placement = self.id();
             self.emit_entity(
                 profile_placement,
@@ -4583,8 +4583,7 @@ impl StepWriter<'_> {
             };
             let profile_origin = self.id();
             self.emit_entity(profile_origin, "IFCCARTESIANPOINT((0.,0.))");
-            let profile_x_axis = self.id();
-            self.emit_entity(profile_x_axis, "IFCDIRECTION((1.,0.))");
+            let profile_x_axis = self.emit_shared("IFCDIRECTION((1.,0.))");
             let profile_placement = self.id();
             self.emit_entity(
                 profile_placement,
@@ -4813,8 +4812,7 @@ impl StepWriter<'_> {
             } else {
                 let profile_origin = self.id();
                 self.emit_entity(profile_origin, "IFCCARTESIANPOINT((0.,0.))");
-                let profile_x_axis = self.id();
-                self.emit_entity(profile_x_axis, "IFCDIRECTION((1.,0.))");
+                let profile_x_axis = self.emit_shared("IFCDIRECTION((1.,0.))");
                 let profile_placement = self.id();
                 self.emit_entity(
                     profile_placement,
@@ -6170,6 +6168,15 @@ fn push_u32(out: &mut String, mut n: u32) {
     if let Ok(s) = std::str::from_utf8(&buf[pos..]) {
         out.push_str(s);
     }
+}
+
+/// Two hashes of an entity's text, by which [`StepWriter::shared`] knows it again.
+fn text_key(text: &str) -> [u64; 2] {
+    [0_u8, 1].map(|seed| {
+        let mut hasher = DefaultHasher::new();
+        (seed, text).hash(&mut hasher);
+        hasher.finish()
+    })
 }
 
 /// Push `v` formatted as `{v:.6}` onto `out`, taking a fast integer path when
