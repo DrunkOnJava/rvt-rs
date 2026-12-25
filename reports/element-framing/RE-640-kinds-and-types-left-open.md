@@ -4,7 +4,7 @@
 **Issues:** #2547 (the project whose report started the comparison), #1840 (type objects)
 **Follows:** RE-419 (furniture and roofs left open), RE-427 (Revit 2027), RE-622 (a gutter's type)
 **Files and exports:** the BIM4LCA models with Revit's own exports (CC BY-SA 4.0); Autodesk's samples and Snowdon Towers with exports by Revit 2024 to 2027 (local only); a truss project with Revit 2024's export (local only)
-**Status:** positive. On fourteen models 68,255 of 69,282 elements have the class, kind, type class and type's kind of Revit's export, where 55,771 had
+**Status:** positive. On fourteen models 68,249 of 69,282 elements have the class, kind, type class and type's kind of Revit's export, where 55,771 had
 
 ## 1. The question
 
