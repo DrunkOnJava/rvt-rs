@@ -207,11 +207,9 @@ jobs:
           # workspace member crate. The `--features python` switch
           # is gone because `rvt-py` is a pyo3-only crate with no
           # optional feature gating.
-          # `fast-alloc` is for musl, whose own allocator lets one thread at a time in. On
-          # glibc it saves a tenth at most and takes more memory.
+          # `fast-alloc` as for the archives (src/allocator.rs).
           args: >-
-            --release --out dist --manifest-path rvt-py/Cargo.toml
-            ${{ matrix.manylinux == 'musllinux_1_2' && '--features fast-alloc' || '' }}
+            --release --out dist --manifest-path rvt-py/Cargo.toml --features fast-alloc
 
       - name: Upload wheel artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

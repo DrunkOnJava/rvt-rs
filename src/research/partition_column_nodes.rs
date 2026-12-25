@@ -63,7 +63,7 @@ fn column_nodes(
             continue;
         };
         let buf = inflated.bytes();
-        for at in memchr::memmem::find_iter(buf, &AFTER_ID) {
+        for at in crate::cores::places(buf, &AFTER_ID) {
             let Some(id_at) = at.checked_sub(8) else {
                 continue;
             };

@@ -22,7 +22,9 @@ are counted apart, not as values Revit does not write: `rvt-ifc
 is known to be wrong (RE-235 §5, `REVIT_DEFECTS`) is left out of rvt-rs's
 export and counted apart here, not as missing. A quantity its export writes
 twice with two values (RE-596) is compared with the second, and counted apart
-where that differs. So is a wall's missing
+where that differs. So is a floor's or ceiling's `GrossArea` or `GrossVolume` where Revit's
+export has it without the holes in its profile and rvt-rs's with them (RE-620), both by the
+profile in Revit's own export. So is a wall's missing
 `Length` where the two lengths Revit's export may write differ: the length of
 the wall's curve, which rvt-rs's export diagnostics list
 (`decoded.wall_curve_lengths_feet`, not in its IFC file), and that of the
@@ -30,7 +32,11 @@ cut-back curve Revit's `Axis` draws (RE-252), on a model where Revit's
 `Length` is one of those two on every wall, so no curve was read wrong. The
 diagnostics are the `diagnostics.json` beside the rvt-rs IFC, as Measure
 writes them, or the file `--diagnostics` names; without one, no wall is
-counted apart.
+counted apart. A wall of several layers has the second of the two lengths in
+rvt-rs's export and the first in Revit's Reference View (RE-621). It's counted
+apart where its `Length` in Revit's export isn't that of its own `Axis` there
+and rvt-rs's is. So is the `GrossFootprintArea` that such a view leaves out of
+those walls, where it's no more than the `Axis` times the `Width` in it.
 
 A wall's `Length` rvt-rs writes where Revit's export writes none (#2069), as
 on a model whose Revit export carries no base quantities, is checked against
@@ -56,10 +62,12 @@ Needs IfcOpenShell (the version tools/ci/requirements-ifc.txt pins).
 
 import collections
 import json
+import math
 import os
 import sys
 
 import ifcopenshell
+import ifcopenshell.util.element
 import ifcopenshell.util.unit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -98,6 +106,7 @@ TWO_LENGTHS_TOLERANCE_M = 1e-4 * 0.3048
 # pair; a wall whose type rvt-rs picks wrong is not confirmed and stays
 # scored.
 WALL_WIDTH = ("Qto_WallBaseQuantities", "Width")
+WALL_FOOTPRINT = ("Qto_WallBaseQuantities", "GrossFootprintArea")
 # The quantities rvt-rs takes from a wall's saved body or its type's Width
 # (RE-388), and its plan's area (RE-569). On a wall the two exports give
 # different types and the record confirms rvt-rs's, they follow the saved state,
@@ -205,6 +214,18 @@ def written_twice(path):
     return out
 
 
+def layered_walls(path):
+    """The keys of the walls whose material is of two layers or more."""
+    f = open_ifc(path)
+    out = set()
+    for wall in f.by_type("IfcWall"):
+        material = ifcopenshell.util.element.get_material(wall, should_skip_usage=True)
+        parts = material and (getattr(material, "MaterialLayers", None) or getattr(material, "MaterialConstituents", None))
+        if parts and len(parts) > 1:
+            out.add(key_of(wall))
+    return out
+
+
 def axis_lengths(path):
     """Object key -> the length of a wall's straight `Axis`, metres: in
     Revit's export, the wall's curve cut back at its joins (RE-252)."""
@@ -256,6 +277,37 @@ def _outline_length(curve):
     return sum(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in zip(points, points[1:]))
 
 
+def _enclosed_area(curve):
+    """The area in a closed curve, in file units, for a polyline or an indexed poly curve of lines and
+    three-point arcs; None for another curve."""
+    if curve.is_a("IfcPolyline"):
+        runs = [("IfcLineIndex", [tuple(p.Coordinates[:2]) for p in curve.Points])]
+    elif curve.is_a("IfcIndexedPolyCurve"):
+        points = [tuple(p[:2]) for p in curve.Points.CoordList]
+        runs = [(s.is_a(), [points[i - 1] for i in s.wrappedValue]) for s in curve.Segments or ()]
+        runs = runs or [("IfcLineIndex", points)]
+    else:
+        return None
+    twice = 0.0
+    for kind, points in runs:
+        if kind == "IfcArcIndex":
+            start, on, end = points
+            points = [start, end]
+            turn = (on[0] - start[0]) * (end[1] - start[1]) - (end[0] - start[0]) * (on[1] - start[1])
+            if turn != 0.0:
+                sides = math.dist(start, on), math.dist(on, end), math.dist(end, start)
+                radius = math.prod(sides) / (2 * abs(turn))
+                # The angle at the point between says how far round the arc goes.
+                cosine = (sides[0] ** 2 + sides[1] ** 2 - sides[2] ** 2) / (2 * sides[0] * sides[1])
+                swept = 2 * math.pi - 2 * math.acos(max(-1.0, min(1.0, cosine)))
+                # What's between the arc and its chord.
+                twice += math.copysign(radius**2 * (swept - math.sin(swept)), turn)
+        twice += sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:]))
+    first, last = runs[0][1][0], runs[-1][1][-1]
+    twice += last[0] * first[1] - first[0] * last[1]
+    return abs(twice) / 2
+
+
 def _extrusions(item):
     if item.is_a("IfcExtrudedAreaSolid"):
         return [item]
@@ -294,6 +346,78 @@ def slab_profile_perimeters(path):
         if length:
             out[key] = length * scale
     return out
+
+
+# Exporters before 22.7, 23.4 and 24.2 take the holes in a floor's or ceiling's profile off its
+# GrossArea, and so off its GrossVolume. Later ones don't, as IFC4 defines a gross area (RE-620).
+GROSS_OF_PROFILE = {
+    ("Qto_SlabBaseQuantities", "GrossArea"),
+    ("Qto_SlabBaseQuantities", "GrossVolume"),
+    ("Qto_CoveringBaseQuantities", "GrossArea"),
+}
+
+
+def profiles_with_holes(path):
+    """Key -> (the area in the outline, the area in the holes) of each profile with holes that a slab's or
+    covering's body extrudes, square metres."""
+    f = open_ifc(path)
+    scale = scales(f)["LENGTHUNIT"] ** 2
+    out = collections.defaultdict(set)
+    for product in f.by_type("IfcSlab") + f.by_type("IfcCovering"):
+        key = key_of(product)
+        if not key or product.Representation is None:
+            continue
+        for rep in product.Representation.Representations:
+            if rep.RepresentationIdentifier != "Body":
+                continue
+            for solid in (e for item in rep.Items for e in _extrusions(item)):
+                if solid.SweptArea.is_a("IfcArbitraryProfileDefWithVoids"):
+                    areas = [_enclosed_area(c) for c in (solid.SweptArea.OuterCurve, *solid.SweptArea.InnerCurves)]
+                    if None not in areas:
+                        out[key].add((areas[0] * scale, sum(areas[1:]) * scale))
+    return out
+
+
+def without_holes(name, mine, value, profiles):
+    """Whether Revit's gross area or volume is that of one of these profiles without its holes and rvt-rs's
+    is that with them."""
+    for outline, holes in profiles:
+        if name == "GrossArea" and same(mine, (value[0], outline)) and same(value, (value[0], outline - holes)):
+            return True
+        if name == "GrossVolume" and same(mine, (value[0], value[1] * outline / (outline - holes))):
+            return True
+    return False
+
+
+class Disagreements:
+    """The quantities that Revit's exporters write in two ways, where Revit's export has the one and
+    rvt-rs's the other. Each is counted apart (docs/counted-apart.md)."""
+
+    TWICE, NO_HOLES, WHOLE_LINE = "twice", "without the holes", "the whole line's"
+
+    def __init__(self, our_path, their_path):
+        self.doubles = written_twice(their_path)
+        self.profiles = profiles_with_holes(their_path)
+        self.layered = layered_walls(our_path) | layered_walls(their_path)
+        self.axes = axis_lengths(their_path)
+
+    def of(self, key, qset, name, mine, value):
+        """Which of the three it is, or None."""
+        if same(mine, value):
+            return None
+        if (key, qset, name) in self.doubles:
+            return self.TWICE
+        if (qset, name) in GROSS_OF_PROFILE and without_holes(name, mine, value, self.profiles.get(key, ())):
+            return self.NO_HOLES
+        axis = self.axes.get(key)
+        if (
+            (qset, name) == WALL_LENGTH
+            and key in self.layered
+            and axis is not None
+            and abs(axis - mine[1]) <= TWO_LENGTHS_TOLERANCE_M
+        ):
+            return self.WHOLE_LINE
+        return None
 
 
 def quantities(path, entities_of=None):
@@ -397,7 +521,8 @@ def main(argv):
     beside = os.path.join(os.path.dirname(os.path.abspath(args[0])), "diagnostics.json")
     our_curves = curve_lengths(diagnostics or beside)
     confirmed = confirmed_walls(diagnostics or beside)
-    their_axes = axis_lengths(args[1])
+    exporters = Disagreements(*args[:2])
+    their_axes, layered = exporters.axes, exporters.layered
     # rvt-rs's curve lengths are trusted to count walls apart only where
     # Revit's export never contradicts them: on every wall, Revit's Length
     # is either that curve's length or its own Axis's (RE-252). A wall
@@ -421,8 +546,7 @@ def main(argv):
     # In a file whose length unit is the foot, a perimeter in feet is right.
     feet_file = abs(their_length_scale - FOOT_METRES) <= 1e-9
     our_types, their_types = wall_types(args[0]), wall_types(args[1])
-    their_doubles = written_twice(args[1])
-    doubles = collections.Counter()
+    two_ways = {way: collections.Counter() for way in (exporters.TWICE, exporters.NO_HOLES, exporters.WHOLE_LINE)}
     # A key that more than one object of Revit's export holds keeps one
     # object's quantities only. A wall it splits at its storeys keeps its
     # ElementId as each piece's Tag, and a piece's Height, areas and volumes are
@@ -488,8 +612,8 @@ def main(argv):
                 if (qset, name) == WALL_WIDTH:
                     unconfirmed_types += 1
         mine = ours.get((key, qset, name))
-        if mine is not None and (key, qset, name) in their_doubles and not same(mine, value):
-            doubles[(qset, name)] += 1
+        if mine is not None and (way := exporters.of(key, qset, name, mine, value)):
+            two_ways[way][(qset, name)] += 1
             continue
         row = rows[(qset, name)]
         row[0] += 1
@@ -507,6 +631,26 @@ def main(argv):
         for key, qset, name in ours
         if key in their_objects and key not in repeated and (key, qset, name) not in theirs
     )
+    # The footprint of a wall of several layers, which a Reference View leaves
+    # out (RE-621): no more than the wall's length times its thickness there.
+    # A mitred wall's is less.
+    reference_view = "ReferenceView" in " ".join(open_ifc(args[1]).header.file_description.description)
+    footprints = collections.Counter()
+    unmatched = 0
+    for key, qset, name in ours if reference_view and their_base else ():
+        if (qset, name) != WALL_FOOTPRINT or key not in layered or key in repeated:
+            continue
+        if key not in their_objects or (key, qset, name) in theirs:
+            continue
+        axis, width = their_axes.get(key), theirs.get((key, *WALL_WIDTH))
+        strip = axis * width[1] if axis is not None and width is not None else None
+        mine = ours[(key, qset, name)][1]
+        if strip is None or mine > strip * (1 + 1e-4) + 1e-6:
+            unmatched += 1
+            continue
+        footprints["as much" if mine >= strip * (1 - 1e-4) - 1e-6 else "less"] += 1
+    extra[WALL_FOOTPRINT] -= sum(footprints.values())
+    extra += collections.Counter()
     # The same, on a repeated key: the one object held lacks it, which says
     # nothing about the others.
     extra_apart = sum(
@@ -543,8 +687,10 @@ def main(argv):
             print(f"  {qset}.{name}: {n}")
     for (qset, name), n in sorted(defects.items()):
         print(f"Revit values known to be wrong, left out (RE-235 §5): {qset}.{name} {n}")
-    for (qset, name), n in sorted(doubles.items()):
+    for (qset, name), n in sorted(two_ways[exporters.TWICE].items()):
         print(f"quantities Revit's export writes twice with two values, counted apart (RE-596): {qset}.{name} {n}")
+    for (qset, name), n in sorted(two_ways[exporters.NO_HOLES].items()):
+        print(f"gross quantities Revit's export writes without the holes in the profile, counted apart (RE-620): {qset}.{name} {n}")
     if unwritten_openings:
         print(
             "Revit quantities on openings rvt-rs does not write (a door or wall cut in a further host,"
@@ -555,6 +701,15 @@ def main(argv):
     print(
         "walls whose curve and its cut-back curve differ, either of which Revit's export may write "
         f"as their Length, counted apart (RE-252): {two_lengths}"
+    )
+    print(
+        "walls of several layers whose Length in Revit's export isn't that of their Axis there, which "
+        f"rvt-rs's is, counted apart (RE-621): {two_ways[exporters.WHOLE_LINE].total()}"
+    )
+    print(
+        "footprints of walls of several layers, which Revit's Reference View leaves out, counted apart (RE-621): "
+        f"{sum(footprints.values())}; the Axis times the Width there: {footprints['as much']}; less, as of a mitred "
+        f"wall: {footprints['less']}; more, or neither there, scored: {unmatched}"
     )
     print(
         f"walls whose Length is rvt-rs's curve's: {curve_checks['curve']}; Revit's Axis's: {curve_checks['axis']}; "

@@ -997,17 +997,18 @@ added to its list, because a field left out reads as absent without an error.
 `probes/examples/probe_1335_projected_graphs.rs` imports the constants, decodes every
 record both ways and runs those functions on both graphs.
 
-A pass keeps the class plans of its decodes in a `native_parameters::PlanCache`, made
-once for each class instead of once for each record. The cache holds at most
-`PLAN_CACHE_COST` of plan cost (a unit for each field of a plan's chain and each field
-kept, and 8 for each entry) and empties itself or keeps nothing past it, so what a
-schema or a caller's field lists can make it hold is bounded, and since a decode with
-no plan makes its own, what it holds cannot change a graph. The same probe decodes
-every record through a shared cache and through one that holds almost nothing, and
-compares each with the decode that makes its own plans; it also prints the most a file
-makes the shared cache hold. That shows a shared cache equals a fresh one; that a decode
-without a cache equals the one before the cache existed rests on the exports' byte
-identity in Measure.
+A handle keeps the class plans of its decodes in one `native_class_plans::PlanCache`,
+made once for each class and shared by every pass over the file and every thread of a
+pass (#1829). What a projected decode keeps of a class is worked out once for each pass
+(`PlanCache::keeping`). Each table holds at most `PLAN_CACHE_COST` (a unit for each
+field of a plan's chain, and 8 for each entry), and what would take it past that isn't
+kept, so what a schema can make it hold is bounded, and since a decode with no plan
+makes its own, what it holds cannot change a graph. The same probe decodes every record
+through a shared cache and through one that holds almost nothing, and every 16th on
+eight threads at once through an empty one, and compares each with the decode that
+makes its own plans; it also prints what a file makes the shared cache hold. That shows
+a shared cache equals a fresh one; that a decode without a cache equals the one before
+the cache existed rests on the exports' byte identity in Measure.
 
 Run the probe (`-f probe=probe_1335_projected_graphs`) after any change to a list, to a
 reader or to the plan cache: it exits 1 where anything it compares differs.

@@ -30,6 +30,41 @@ use std::collections::{BTreeMap, BTreeSet};
 const MOST_HELD: usize = 1 << 24;
 const A_BAR: usize = 6;
 
+/// Every field that's read here of a record's objects. The others are read past
+/// ([`native_document::Options::graph_fields`]): a set's record is most of what it costs (#1829).
+const FIELDS: &[&str] = &[
+    "m_barLength",
+    "m_barMaterial",
+    "m_barModelDiameter",
+    "m_barPositionsRelativeToFirstBarArr",
+    "m_barTypeId",
+    "m_center",
+    "m_centerlineCurves",
+    "m_dirVec",
+    "m_distributionType",
+    "m_endParams",
+    "m_hookTypeId0",
+    "m_hookTypeId1",
+    "m_id",
+    "m_includedBars",
+    "m_individualBarsTrf",
+    "m_key",
+    "m_layers",
+    "m_name",
+    "m_noSelfIntersectingCenterlineCurves",
+    "m_numberOfBarPositions",
+    "m_oCacheData",
+    "m_origin",
+    "m_radius",
+    "m_selfIntersectingCenterlineCurves",
+    "m_shapeId",
+    "m_shapeInstTrf",
+    "m_symbolId",
+    "m_systemId",
+    "m_xVec",
+    "m_yVec",
+];
+
 /// How far apart, in feet, two pieces of one centre line may meet.
 const MEETING: f64 = 1e-4;
 
@@ -405,6 +440,7 @@ pub fn bar_sets(
         .into(),
         max_graph_values: 1_000_000,
         max_graph_objects: 1_000_000,
+        graph_fields: Some(|_| Some(FIELDS)),
         releases: native_document::NATIVE_RELEASES,
         ..native_document::Options::default()
     };

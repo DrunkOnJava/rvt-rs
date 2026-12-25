@@ -119,7 +119,7 @@ pub(super) fn cut_walls_at_columns(model: &mut IfcModel, pairs: &BTreeMap<u32, V
     let places = wall_places(model);
     let mut changed = 0;
     for entity in &mut model.entities {
-        let Some(id) = tag(entity, "IFCWALL") else {
+        let Some(id) = wall_tag(entity) else {
             continue;
         };
         let Some(named) = pairs.get(&id).filter(|named| named.len() <= COLUMNS_MAX) else {
@@ -171,7 +171,7 @@ fn end_layers(
         .entities
         .iter()
         .enumerate()
-        .filter(|(_, entity)| tag(entity, "IFCWALL").is_some() && layers_joined(entity))
+        .filter(|(_, entity)| wall_tag(entity).is_some() && layers_joined(entity))
         .map(|(index, _)| index)
         .collect();
     if layered.is_empty() {
@@ -290,7 +290,7 @@ pub(super) fn wall_places(model: &IfcModel) -> HashMap<u32, WallPlace> {
     model
         .entities
         .iter()
-        .filter_map(|entity| Some((tag(entity, "IFCWALL")?, wall_place(entity)?)))
+        .filter_map(|entity| Some((wall_tag(entity)?, wall_place(entity)?)))
         .collect()
 }
 
@@ -491,6 +491,17 @@ fn past_ends(
         out.clear();
     }
     out
+}
+
+/// The ElementId of a wall, whatever class it's written as.
+fn wall_tag(entity: &IfcEntity) -> Option<u32> {
+    match entity {
+        IfcEntity::BuildingElement {
+            type_guid: Some(tag),
+            ..
+        } if entity.is_drawn_as_wall() => tag.parse().ok(),
+        _ => None,
+    }
 }
 
 /// The ElementId of `entity`, where it is a building element of `class`.

@@ -12,6 +12,7 @@
 //! drawn in the same, so one is read for all of them.
 
 use crate::RevitFile;
+use crate::cores;
 use crate::native_document::{NATIVE_RELEASES, Options, Record, extract_graphs};
 use crate::native_graphics_traversal::{
     NESTED_DETAIL_FILTER_DIAGNOSTIC, VIEW_COMPONENT_DIAGNOSTIC, select_solids,
@@ -322,9 +323,11 @@ pub fn solid_materials_of_each(
     let mut measured: Vec<(u64, BTreeMap<Solid, usize>)> = Vec::new();
     for chunk in elements.chunks(CHUNK) {
         let records = graphics_of(rf, chunk.iter().copied().collect(), false)?;
-        let mut faces = BTreeMap::new();
-        for id in chunk {
-            let Some((materials, several)) = of_element(&records, *id, pre2023, &mut faces) else {
+        let drawn = cores::map(chunk, cores::count(), BTreeMap::new, |faces, id| {
+            of_element(&records, *id, pre2023, faces)
+        });
+        for (id, drawn) in chunk.iter().zip(drawn) {
+            let Some((materials, several)) = drawn else {
                 continue;
             };
             found.insert(*id, materials);
@@ -336,8 +339,14 @@ pub fn solid_materials_of_each(
     for chunk in measured.chunks(WHOLE_CHUNK) {
         let ids = chunk.iter().map(|(id, _)| *id).collect();
         let records = graphics_of(rf, ids, true)?;
-        for (id, several) in chunk {
-            match (by_area(&records, *id, several, pre2023), found.get_mut(id)) {
+        let most = cores::map(
+            chunk,
+            cores::count(),
+            || (),
+            |_, (id, several)| by_area(&records, *id, several, pre2023),
+        );
+        for ((id, _), most) in chunk.iter().zip(most) {
+            match (most, found.get_mut(id)) {
                 (Some(most), Some(found)) => found.materials.extend(most),
                 _ => {
                     found.remove(id);

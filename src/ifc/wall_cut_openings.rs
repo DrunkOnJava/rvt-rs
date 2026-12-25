@@ -213,7 +213,6 @@ fn is_stepped(set: Option<&PropertySet>) -> bool {
 
 fn host_of(index: usize, entity: &IfcEntity) -> Option<(u64, Host)> {
     let IfcEntity::BuildingElement {
-        ifc_type,
         name,
         type_guid: Some(tag),
         location_feet: Some(location),
@@ -226,7 +225,7 @@ fn host_of(index: usize, entity: &IfcEntity) -> Option<(u64, Host)> {
     else {
         return None;
     };
-    if ifc_type != "IFCWALL" || (solid_shape.is_some() && !is_stepped(property_set.as_ref())) {
+    if !entity.is_drawn_as_wall() || (solid_shape.is_some() && !is_stepped(property_set.as_ref())) {
         return None;
     }
     let id: u64 = tag.parse().ok()?;
@@ -713,7 +712,7 @@ pub(super) fn attach_wall_cut_openings(
         } else if ifc_type.eq_ignore_ascii_case("IFCDOOR") || is_window(entity) {
             &mut fillers
         } else {
-            if ifc_type.eq_ignore_ascii_case("IFCWALL") {
+            if entity.is_drawn_as_wall() {
                 walls.insert(id);
                 wall_entities.entry(id).or_default().push(index);
             }
