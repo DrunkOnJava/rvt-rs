@@ -51,6 +51,11 @@ pub(super) fn closed_mesh_volume(vertices: &[[f64; 3]], triangles: &[BrepTriangl
         .map(|mesh| mesh.signed_volume.abs())
 }
 
+/// Whether `triangles` make one or more closed surfaces of `vertices`, which may touch.
+pub(super) fn closes(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> bool {
+    closed_mesh(vertices, triangles).is_some()
+}
+
 /// The volume, cubic feet, of the solids `triangles` make of `vertices`, which
 /// may touch: an edge that several of them have is used as often one way as the
 /// other. It's the sum of theirs, as Revit's `NetVolume` is (RE-603).
