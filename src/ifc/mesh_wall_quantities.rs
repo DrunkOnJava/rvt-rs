@@ -107,6 +107,9 @@ pub(super) struct WallMeshQuantities {
     /// Whether it has a sloped face and a mitred end: Revit's export gives such a wall of one
     /// layer a volume and no areas (RE-569).
     pub sloped_and_mitred: bool,
+    /// Whether it has a level face between its foot and its top that isn't the head or the sill
+    /// of an opening (RE-621).
+    pub notched: bool,
     /// How long the mesh is along the wall's own axis and across it, feet.
     pub plan_feet: [f64; 2],
     /// The area of its level faces at its top or at its base, whichever is more, square feet.
@@ -562,6 +565,7 @@ pub(super) fn wall_mesh_quantities(
         net_volume,
         sides: found,
         sloped_and_mitred: sloped && mitred(&sides),
+        notched: !prism_less_openings(&horizontal, false, frame, openings, low, high),
         plan_feet: [along[1] - along[0], left[1] - left[0]],
         plan_area: end_area(low).max(end_area(high)),
         height_feet: high - low,
@@ -602,9 +606,9 @@ fn covers(outer: [f64; 2], inner: [f64; 2]) -> bool {
 
 /// Whether the wall whose mesh has the horizontal faces `horizontal`, each its
 /// height and its extent along the wall and to its left, and no sloped face is a
-/// vertical prism less `openings`, each an opening cut in it: every such face strictly between `low` and `high` (the mesh's lowest
-/// and highest point) is the top or the bottom of an opening that spans it along
-/// the wall and across it.
+/// vertical prism less `openings`, each an opening cut in it: every such face strictly
+/// between `low` and `high` (the mesh's lowest and highest point) is the top or the
+/// bottom of an opening that spans it along the wall and across it.
 fn prism_less_openings(
     horizontal: &[(f64, [f64; 2], [f64; 2])],
     sloped: bool,

@@ -1327,7 +1327,9 @@ fn attach_impl(
             if !wall_mesh_partial(&element.meshes) {
                 let primitives = &element.meshes.primitives;
                 let based = !no_base_join.contains(&element.identity.element_id);
-                if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
+                if let Some(mut found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
+                    // An opening that stays in the mesh isn't in `boxes`, and looks like a notch.
+                    found.notched &= !from_mesh;
                     wall_quantities.push((*index, found, layers));
                 }
                 if let Some(course) = wall_courses.get(index) {
@@ -3191,8 +3193,11 @@ fn add_wall_quantities(
                     _ => true,
                 });
         }
+        // RE-621: to Revit a wall of one layer with a notch is no extrusion. It has no `Height` in
+        // its export, no footprint, and the whole line's length.
+        let notched = one_layer && quantities.notched && box_heights.contains_key(index);
         if let Some(height) = body_height {
-            if height_agrees == Some(false) {
+            if height_agrees == Some(false) || notched {
                 set.properties.retain(|property| property.name != "Height");
             } else if sides.is_some() && !has_property(set, "Height") {
                 set.properties.push(Property {
@@ -3262,10 +3267,9 @@ fn add_wall_quantities(
 
 /// Give each wall of `found` that has a `Height` and side areas the length of its `Axis` as its
 /// `Length`, and the area of its plan as its `GrossFootprintArea` (RE-621): that length times its
-/// thickness, less what a mitre takes off its ends. A layered one without side areas has them where
-/// its ends are square and its top or its base is that whole plan. One of a single layer hasn't: a
-/// notch can make it a wall that Revit gives no `Height`, and to those it gives the whole line's
-/// length. One with a sloped top and a mitred end has neither (RE-569).
+/// thickness, less what a mitre takes off its ends. One without side areas has them where its ends
+/// are square and its top or its base is that whole plan, and one with a sloped top and a mitred
+/// end has neither (RE-569).
 ///
 /// That's what Revit's export writes wherever it draws a wall as one solid: its line cut back at
 /// its joins. Its Reference View draws a wall of several layers one layer at a time and then has
@@ -3304,7 +3308,7 @@ fn measure_along_axes(
             let whole =
                 (mesh.plan_area - length * width).abs() <= PLAN_AGREES_FEET * (length + width);
             let square = plan.mitres_feet <= PLAN_AGREES_FEET;
-            let known = mesh.sides.is_some() || layered && square && whole;
+            let known = mesh.sides.is_some() || square && whole;
             let as_thick = (plan.thickness_feet - width).abs() <= PLAN_AGREES_FEET;
             (known && as_thick && !mesh.sloped_and_mitred)
                 .then_some((length - plan.mitres_feet) * width)

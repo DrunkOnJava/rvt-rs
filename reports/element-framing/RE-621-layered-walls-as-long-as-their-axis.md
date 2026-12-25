@@ -8,7 +8,7 @@
 
 ## 1. What was left open
 
-Revit's export gives a wall one of two lengths: that of its whole location line, or that of the line cut back at its joins, which is also the wall's `Axis`. RE-601 found what decides. A wall of one layer has the second wherever it has a `Height`. On a wall of several layers it's the kind of export:
+Revit's export gives a wall one of two lengths: that of its whole location line, or that of the line cut back at its joins, which is also the wall's `Axis`. RE-601 found what decides. A wall of one layer has the second wherever it has a `Height`, and the first where it has none (§4). On a wall of several layers it's the kind of export:
 
 - A **Reference View** writes such a wall layer by layer, and its `Length` is the whole line's.
 - A **Design Transfer View** and a **Coordination View** write it as one solid, with the length of its `Axis`.
@@ -29,7 +29,8 @@ rvt-rs leaves a value out where Revit's exporters disagree on it. This is an exc
 
 - **`Length`** is how long the wall's `Axis` is (RE-606), where the wall has a `Height` and side areas.
 - **`GrossFootprintArea`** is that length times the thickness of the wall's type, less what a mitre takes off. A mitred end leaves one long side of the wall behind the other, and the triangle between them isn't part of the plan.
-- A wall without side areas, as one with a notch, has both only where its ends are square and its top or its base is that whole plan.
+- A wall without side areas has both only where its ends are square and its top or its base is that whole plan.
+- A wall of one layer that's drawn as its saved shape has no `Height` where that shape has a notch: a level face between its foot and its top that isn't the head or the sill of an opening. So it has neither of the two either (§4).
 - A wall with a sloped top and a mitred end has neither (RE-569).
 - A layered wall has no other `Length` than its `Axis`'s any more.
 
@@ -64,6 +65,8 @@ Against Reference Views:
 No layered wall has any other length. Their 223, 399, 91, 18 and 143 footprints aren't in such a view at all.
 
 Revit's own length, in `Dimensions`, is Revit's on all 607 walls of the office and all 47 of `rac_basic`, and on 227 of their 229 curtain walls. The other two have none.
+
+**A notch.** On five exports, two of the office and one each of the timber office, the timber house and `rac_basic`, every wall of one layer to which Revit gives no `Height` has the whole line's `Length`. Revit writes those as faces and not as an extrusion. rvt-rs had given a `Height` to six walls that it draws as their saved shape. Two are 1972381 and 1695499 of the house. The one is an upright prism, the other one with a door cut out of it, and Revit gives both a `Height`. The other four have a notch, and Revit gives none of them one: 1427007 and 1427008 of the timber house, 1391852 of the concrete one and 493879 of `rac_basic` (local only). Now rvt-rs doesn't either.
 
 `tools/re/qtos_vs_ifc.py` counts a layered wall's `Length` apart only where Revit's isn't that of the wall's own `Axis` in the same file, and rvt-rs's is. It counts a footprint apart where the view has none and rvt-rs's is no more than that `Axis` times the thickness. Anything else is a difference.
 
