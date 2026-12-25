@@ -13,8 +13,11 @@
 //!    "closed": <every edge has its reverse once>, "pieces": <volumes that share no corner>,
 //!    "faces": <count>, "sloped": <faces neither upright nor level>,
 //!    "ends": [<area of the level faces at the lowest height>, <at the highest>],
-//!    "vertical": [[<area>, <its normal's x>, <y>, <how far it lies along its normal>], ...]},
+//!    "vertical": [[<area>, <its normal's x>, <y>, <how far it lies along its normal>], ...],
+//!    "corners": [[[<x>, <y>, <z>], ...], ...] <of each vertical face, each once>},
 //!    ...], "z": [<low>, <high>]}
+//!
+//! The planes of the faces are in double precision and their corners in single (RE-621).
 //!
 //! Usage:
 //!   cargo run --profile ci -p rvt-probes --example probe_re569_wall_solids -- MODEL.rvt
@@ -68,6 +71,7 @@ fn solid(faces: &[&Primitive]) -> serde_json::Value {
     let mut volume = 0.0;
     let mut edges: HashMap<([i64; 3], [i64; 3]), u32> = HashMap::new();
     let mut vertical = Vec::new();
+    let mut upright_corners = Vec::new();
     let mut level: Vec<(f64, f64)> = Vec::new();
     let mut sloped = 0;
     let mut roots: HashMap<[i64; 3], [i64; 3]> = HashMap::new();
@@ -100,6 +104,9 @@ fn solid(faces: &[&Primitive]) -> serde_json::Value {
             let [x, y, _] = face.normals.first().copied().unwrap_or_default();
             let at = face.vertices.first().map_or(0.0, |p| p[0] * x + p[1] * y);
             vertical.push(json!([area, x, y, at]));
+            let each: BTreeMap<[i64; 3], Point> =
+                face.vertices.iter().map(|p| (key(*p), *p)).collect();
+            upright_corners.push(each.into_values().collect::<Vec<_>>());
         } else if up(1.0 - 1e-6, 2.0) {
             level.push((face.vertices.first().map_or(0.0, |p| p[2]), area));
         } else {
@@ -135,6 +142,7 @@ fn solid(faces: &[&Primitive]) -> serde_json::Value {
         "sloped": sloped,
         "ends": ends,
         "vertical": vertical,
+        "corners": upright_corners,
     })
 }
 

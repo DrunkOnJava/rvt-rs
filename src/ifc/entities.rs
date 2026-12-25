@@ -443,6 +443,10 @@ pub struct WallLine {
 pub struct WallReach {
     /// Feet from the line's start, below zero before it.
     pub along_feet: [f64; 2],
+    /// Whether [`Self::along_feet`] is where planes of the wall's saved shape meet. Those are in
+    /// double precision, and its corners in single.
+    #[serde(default)]
+    pub exact: bool,
     /// The height of its lowest point, model feet.
     pub foot_feet: f64,
 }

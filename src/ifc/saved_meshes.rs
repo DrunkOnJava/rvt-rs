@@ -1331,7 +1331,8 @@ fn attach_impl(
                     wall_quantities.push((*index, found, layers));
                 }
                 if let Some(course) = wall_courses.get(index) {
-                    let (reach, plan) = (course.reach(primitives), course.plan(primitives));
+                    let plan = course.plan(primitives);
+                    let reach = course.reach(primitives, plan.as_ref());
                     wall_reaches.extend(reach.map(|reach| (*index, reach)));
                     wall_plans.extend(plan.map(|plan| (*index, plan)));
                 }
@@ -3278,7 +3279,6 @@ fn measure_along_axes(
         .iter()
         .map(|(index, mesh, layers)| (*index, (mesh, layers.is_some_and(|layers| layers > 1))))
         .collect();
-    let axes = wall_axes::straight_lengths(model, |index| found.contains_key(&index));
     for entity in &mut model.entities {
         let IfcEntity::ElementPropertySet { element, set } = entity else {
             continue;
@@ -3286,10 +3286,10 @@ fn measure_along_axes(
         if set.name != "Qto_WallBaseQuantities" {
             continue;
         }
-        let (Some(&length), Some(&(mesh, layered))) = (axes.get(element), found.get(element))
-        else {
+        let (Some(plan), Some(&(mesh, layered))) = (plans.get(element), found.get(element)) else {
             continue;
         };
+        let length = plan.along_feet[1] - plan.along_feet[0];
         let feet = |name: &str| {
             set.properties
                 .iter()
@@ -3299,10 +3299,11 @@ fn measure_along_axes(
                 })
         };
         let width = feet("Height").and(feet("Width"));
-        let area = width.zip(plans.get(element)).and_then(|(width, plan)| {
+        let area = width.and_then(|width| {
             let whole =
                 (mesh.plan_area - length * width).abs() <= PLAN_AGREES_FEET * (length + width);
-            let known = mesh.sides.is_some() || plan.mitres_feet == 0.0 && whole;
+            let square = plan.mitres_feet <= PLAN_AGREES_FEET;
+            let known = mesh.sides.is_some() || square && whole;
             let as_thick = (plan.thickness_feet - width).abs() <= PLAN_AGREES_FEET;
             (known && as_thick && !mesh.sloped_and_mitred)
                 .then_some((length - plan.mitres_feet) * width)
