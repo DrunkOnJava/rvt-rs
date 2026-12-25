@@ -613,7 +613,6 @@ fn decode_at_marker(
     let id_at = at
         .checked_sub(ID_BEFORE_MARKER - shortfall)
         .ok_or(Stop::OutsideStream)?;
-    let leading = le_bytes::u32_at(buf, id_at).ok_or(Stop::OutsideStream)?;
     let category_at = at - (CATEGORY_BEFORE_MARKER - shortfall);
     let builtin_category = le_bytes::i64_at(buf, category_at).ok_or(Stop::OutsideStream)?;
     if !(BUILTIN_CATEGORY_MIN..=BUILTIN_CATEGORY_MAX).contains(&builtin_category) {
