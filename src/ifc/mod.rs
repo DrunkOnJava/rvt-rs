@@ -5841,6 +5841,28 @@ pub(crate) fn record_work_budget_stops(
 pub fn recount_exported(diagnostics: &mut ExportDiagnostics, model: &IfcModel) {
     diagnostics.exported = exported_model_diagnostics(model);
     diagnostics.decoded.parameter_value_count = pset_property_value_count(model);
+    if let Some(coverage) = &mut diagnostics.source_coverage {
+        // Whether there is a share to give rests on the elements read, which stay as they are.
+        // Only a model that has lost its last element has none of it with a body any more.
+        let exported = &diagnostics.exported;
+        if coverage.exported_element_fraction.is_some() {
+            coverage.exported_element_fraction = share(
+                exported.building_elements,
+                diagnostics.decoded.production_walker_elements,
+            );
+        }
+        if coverage.geometry_element_fraction.is_some() {
+            coverage.geometry_element_fraction = share(
+                exported.building_elements_with_geometry,
+                exported.building_elements,
+            );
+        }
+    }
+}
+
+/// `part` as a share of `whole`, where there is any.
+fn share(part: usize, whole: usize) -> Option<f32> {
+    (whole > 0).then(|| part as f32 / whole as f32)
 }
 
 /// Leave every base quantity out of `model`: each [`entities::PropertySet`]
@@ -6066,7 +6088,12 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
 
     const MATERIAL_NAME_SAMPLE_CAP: usize = 12;
     ExportedModelDiagnostics {
-        total_entities: model.entities.len(),
+        // What was taken out after the model was built keeps its place, and isn't written.
+        total_entities: model
+            .entities
+            .iter()
+            .filter(|entity| !matches!(entity, IfcEntity::LeftOut { .. }))
+            .count(),
         building_elements,
         building_elements_with_geometry,
         building_elements_carried_by_parts,
