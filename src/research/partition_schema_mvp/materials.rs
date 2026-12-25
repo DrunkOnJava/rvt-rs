@@ -495,8 +495,8 @@ const SYSTEM_PART_CLASSES: [&str; 7] = [
 /// Give each family instance the materials its solids are drawn in
 /// ([`crate::native_solid_materials`], RE-550), in place of what its type's map and its
 /// parameters gave. A solid with none has the element's Structural Material, and where that
-/// is unset too it's `<Unnamed>`, as in Revit's exports; the one Revit 2018 export at hand
-/// writes that only for a material of Revit's own, so on a file from before 2024 such a solid
+/// is unset too it's `<Unnamed>`, as in Revit's exports; the exports by Revit 2017 and 2018
+/// at hand write that only for a material of Revit's own, so on a file from before 2024 such a solid
 /// adds nothing. Where revit-ifc would give it the material of its duct or pipe system's
 /// type, which no file at hand has, the element keeps what it had. A curtain wall's mullions
 /// and panels keep their type's or their category's (RE-166, RE-377).
