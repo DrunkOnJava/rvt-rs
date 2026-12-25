@@ -88,12 +88,16 @@ pub(super) fn recover_2023_records(
         .collect();
     let native_types =
         crate::native_instance_types::instance_types(rf, &untyped).unwrap_or_default();
+    let mut unread = Vec::new();
     for record in selected.values() {
         let Some((_, class)) = per::RECOVERED_CATEGORIES
             .iter()
             .find(|(category, _)| *category == record.builtin_category)
         else {
             stages.counts_mut(&record.stream).category_not_exported += 1;
+            if let Some(name) = per::unread_category(record.builtin_category) {
+                unread.push(per::LeftOutElement::from_record(record, name));
+            }
             continue;
         };
         // A curtain panel that fills its grid cell with nothing is left out, as
@@ -184,6 +188,9 @@ pub(super) fn recover_2023_records(
             per::OST_COLUMNS => out.columns.push(decoded),
             _ => out.products.push(decoded),
         }
+    }
+    if !unread.is_empty() {
+        rf.note_left_out(per::CATEGORY_NOT_READ_REASON, unread);
     }
     // What became of each frame, for the diagnostics (#1389).
     rf.note_element_record_stages(stages);
