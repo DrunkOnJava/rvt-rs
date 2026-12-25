@@ -4,13 +4,13 @@
 **Issues:** #1158, #1046
 **Status:** Positive. Ten areas on each save of one project were 0.9% to 4.1% short, and are Revit's now.
 **Artefacts:** `rac_advanced` 2025 (SHA-256 `512e9188…`) with an export by Revit 2025, `rac_basic` 2024 (`bb62c161…`), the BIM4LCA offices as built and Snowdon Towers, each with Revit's export. All but the offices are local only.
-**Run:** Measure MEASURE644
+**Run:** Measure [51796021798](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51796021798)
 
 ## 1. What was wrong
 
 Where a curtain mullion goes on in a straight line, Revit leaves out of its `NetSurfaceArea` the two end faces that meet there (RE-268). rvt-rs did that on sloped mullions, too. In `rac_advanced` ten stand along gables, on two curtain walls. Each area was short by one end face (0.0075 m²), and those of 197756 and 197784 by two.
 
-WallanceLee's #2553 brought them to light. It gives the mullions of files from before Revit 2024 this area, and I held those of the 2023 save to an export by Revit 2025. The saves of 2024 to 2027 had the same ten wrong.
+WallanceLee's #2553 brought them to light. It gives the mullions of files from Revit 2019, 2020 and 2023 this area, and I held those of the 2023 save to an export by Revit 2025. The saves of 2024 to 2027 had the same ten wrong.
 
 ## 2. What Revit does
 
@@ -40,7 +40,9 @@ Every sloped mullion of five exports, as rvt-rs writes it now:
 | office, timber | 38 | 1° to 2°, 89° | 38 | 0 | | |
 | Snowdon Towers | 342 | 2°, 80° | | | | 342 |
 
-On `rac_advanced` 2025 as a whole, 3,084 mullions' areas are equal and none differs. MEASURETEXT644
+On `rac_advanced` 2025 as a whole, 3,084 mullions' areas are equal and none differs.
+
+Measure exported 128 models before and after. 123 of the exports are the same, byte for byte. The other five are the four saves of `rac_advanced` from 2024 to 2027 and Snowdon Towers Architectural. Compared line by line, each of the four has ten other `NetSurfaceArea`s, Snowdon has 291, and nothing else moves. Snowdon's can't be checked, since Revit's export of it has none.
 
 ## 4. To check it
 
