@@ -10,7 +10,7 @@
 
 Revit names an element after its family and type, `Basic Wall:Interior:12345`. A loaded family's name is in the file. A built-in family's isn't: Revit gives it in the language it runs in, and the file says which that was when it was last saved (RE-123). rvt-rs knew three such names in Brazilian Portuguese and 17 in Chinese, from projects people reported on, and wrote English ones for everything else.
 
-HWT-25 found the gap on a Spanish project (#1829): 88 wall foundations and 14 foundation slabs whose names aren't Revit's. A held-out project had it too (#2339).
+HWT-25 found the gap on a Spanish project (#1829): 88 footings and 14 slabs whose names aren't Revit's. A held-out project had it too (#2339).
 
 ## 2. Asking Revit
 
