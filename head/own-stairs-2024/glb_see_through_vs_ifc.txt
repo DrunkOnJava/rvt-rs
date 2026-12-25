@@ -1,0 +1,5 @@
+glb see-through: 0 elements drawn with both an opaque and a see-through part
+glb see-through: other IFCMEMBER: 20 nodes, 20 primitives; Category IFCMEMBER 20
+glb see-through: other IFCRAILING: 20 nodes, 20 primitives; Category IFCRAILING 20
+glb see-through: other IFCSTAIRFLIGHT: 10 nodes, 10 primitives; Category IFCSTAIRFLIGHT 10
+exit 0

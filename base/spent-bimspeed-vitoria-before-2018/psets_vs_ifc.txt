@@ -1,0 +1,128 @@
+Revit values on objects rvt-rs writes: 5245; equal: 4292; different: 4; missing: 949; rvt-rs values Revit does not write: 63
+values on a key that more than one object of Revit's export holds, scored against the object held, in the totals above (#1576): 54 on 10 such keys; equal 18, different 0, missing 36
+values on a key that more than one object of Revit's export holds, whose objects hold different values, counted apart (#1576): 0 on 0 such keys
+  Pset_BeamCommon.IsExternal: 2, equal 1, different 0, missing 1
+  Pset_BeamCommon.Reference: 2, equal 1, different 0, missing 1
+  Pset_BeamCommon.Slope: 1, equal 1, different 0, missing 0
+  Pset_BeamCommon.Span: 1, equal 1, different 0, missing 0
+  Pset_BuildingCommon.IsLandmarked: 1, equal 1, different 0, missing 0
+  Pset_BuildingCommon.NumberOfStoreys: 1, equal 1, different 0, missing 0
+  Pset_BuildingElementProxyCommon.Reference: 49, equal 43, different 0, missing 6
+  Pset_BuildingStoreyCommon.AboveGround: 7, equal 7, different 0, missing 0
+  Pset_ColumnCommon.IsExternal: 120, equal 114, different 0, missing 6
+  Pset_ColumnCommon.LoadBearing: 120, equal 120, different 0, missing 0
+  Pset_ColumnCommon.Reference: 120, equal 114, different 0, missing 6
+  Pset_CurtainWallCommon.IsExternal: 12, equal 9, different 0, missing 3
+  Pset_CurtainWallCommon.Reference: 12, equal 9, different 0, missing 3
+  Pset_DistributionFlowElementCommon.Reference: 178, equal 0, different 0, missing 178
+  Pset_DoorCommon.IsExternal: 68, equal 68, different 0, missing 0
+  Pset_DoorCommon.Reference: 68, equal 68, different 0, missing 0
+  Pset_DoorCommon.ThermalTransmittance: 68, equal 0, different 0, missing 68
+  Pset_EnvironmentalImpactIndicators.Reference: 1352, equal 1317, different 4, missing 31
+  Pset_ManufacturerTypeInformation.Manufacturer: 78, equal 0, different 0, missing 78
+  Pset_MemberCommon.Reference: 208, equal 206, different 0, missing 2
+  Pset_MemberCommon.Span: 206, equal 206, different 0, missing 0
+  Pset_PipeFittingTypeCommon.Reference: 128, equal 128, different 0, missing 0
+  Pset_PipeSegmentTypeCommon.Reference: 140, equal 140, different 0, missing 0
+  Pset_PlateCommon.Reference: 67, equal 67, different 0, missing 0
+  Pset_PlateCommon.ThermalTransmittance: 67, equal 0, different 0, missing 67
+  Pset_RailingCommon.Height: 14, equal 0, different 0, missing 14
+  Pset_RailingCommon.IsExternal: 14, equal 14, different 0, missing 0
+  Pset_RailingCommon.Reference: 14, equal 14, different 0, missing 0
+  Pset_ReinforcementBarPitchOfBeam.Reference: 2, equal 1, different 0, missing 1
+  Pset_ReinforcementBarPitchOfColumn.Reference: 120, equal 114, different 0, missing 6
+  Pset_ReinforcementBarPitchOfSlab.Reference: 19, equal 9, different 0, missing 10
+  Pset_ReinforcementBarPitchOfWall.Reference: 260, equal 247, different 0, missing 13
+  Pset_RoofCommon.IsExternal: 8, equal 8, different 0, missing 0
+  Pset_RoofCommon.ProjectedArea: 8, equal 0, different 0, missing 8
+  Pset_RoofCommon.Reference: 8, equal 8, different 0, missing 0
+  Pset_RoofCommon.TotalArea: 8, equal 0, different 0, missing 8
+  Pset_SlabCommon.IsExternal: 19, equal 9, different 0, missing 10
+  Pset_SlabCommon.LoadBearing: 9, equal 9, different 0, missing 0
+  Pset_SlabCommon.PitchAngle: 15, equal 9, different 0, missing 6
+  Pset_SlabCommon.Reference: 19, equal 9, different 0, missing 10
+  Pset_SlabCommon.ThermalTransmittance: 10, equal 0, different 0, missing 10
+  Pset_SpaceCommon.Reference: 73, equal 73, different 0, missing 0
+  Pset_StairCommon.IsExternal: 6, equal 6, different 0, missing 0
+  Pset_StairCommon.NumberOfRiser: 6, equal 0, different 0, missing 6
+  Pset_StairCommon.NumberOfTreads: 6, equal 0, different 0, missing 6
+  Pset_StairCommon.Reference: 6, equal 6, different 0, missing 0
+  Pset_StairCommon.RiserHeight: 6, equal 0, different 0, missing 6
+  Pset_StairCommon.TreadLength: 6, equal 0, different 0, missing 6
+  Pset_StairFlightCommon.NosingLength: 6, equal 0, different 0, missing 6
+  Pset_StairFlightCommon.NumberOfRiser: 6, equal 0, different 0, missing 6
+  Pset_StairFlightCommon.NumberOfTreads: 6, equal 0, different 0, missing 6
+  Pset_StairFlightCommon.Reference: 6, equal 6, different 0, missing 0
+  Pset_StairFlightCommon.RiserHeight: 6, equal 0, different 0, missing 6
+  Pset_StairFlightCommon.TreadLength: 6, equal 0, different 0, missing 6
+  Pset_StairFlightCommon.TreadLengthAtOffset: 6, equal 0, different 0, missing 6
+  Pset_WallCommon.ExtendToStructure: 251, equal 247, different 0, missing 4
+  Pset_WallCommon.IsExternal: 260, equal 247, different 0, missing 13
+  Pset_WallCommon.LoadBearing: 251, equal 247, different 0, missing 4
+  Pset_WallCommon.Reference: 260, equal 247, different 0, missing 13
+  Pset_WallCommon.ThermalTransmittance: 247, equal 0, different 0, missing 247
+  Pset_WindowCommon.IsExternal: 70, equal 70, different 0, missing 0
+  Pset_WindowCommon.Reference: 70, equal 70, different 0, missing 0
+  Pset_WindowCommon.ThermalTransmittance: 62, equal 0, different 0, missing 62
+Revit values the saved file does not decide, counted apart (RE-277, #1193): Pset_ColumnCommon.Slope 114
+Revit values known to be wrong, left out (RE-235 §5, RE-269): Pset_MemberCommon.IsExternal on curtain members 206
+Revit values known to be wrong, left out (RE-235 §5, RE-269): Pset_MemberCommon.IsExternal on types 2
+Revit values known to be wrong, left out (RE-235 §5, RE-269): Pset_PlateCommon.IsExternal on curtain members 67
+Revit values on openings rvt-rs does not write (a door or wall cut in a further host, a curtain wall's or cabinet's cut), not scored: 10
+  Pset_EnvironmentalImpactIndicators.Reference: 5
+  Pset_OpeningElementCommon.Reference: 5
+IFC4 properties IFC2X3's definitions do not have, which Revit's IFC2X3 export cannot write, not scored: 124
+  Pset_BeamCommon.Roll: 1
+  Pset_BuildingElementProxyCommon.IsExternal: 43
+  Pset_BuildingStoreyCommon.Reference: 7
+  Pset_SpaceCommon.IsExternal: 73
+IFC2X3 lengths IFC4 holds as quantities, not scored here: 484
+rvt-rs values Revit does not write, on objects Revit writes and on others:
+  Pset_BeamCommon.LoadBearing: 2, 0
+  Pset_CurtainWallCommon.IsExternal: 4, 0
+  Pset_CurtainWallCommon.Reference: 4, 0
+  Pset_EnvironmentalImpactIndicators.Reference: 0, 4
+  Pset_OpeningElementCommon.Reference: 0, 4
+  Pset_PipeSegmentOccurrence.InvertElevation: 45, 0
+Revit's most common values where rvt-rs writes none:
+  Pset_WallCommon.ThermalTransmittance: ('IfcThermalTransmittanceMeasure', 1.98863636136041) x131, ('IfcThermalTransmittanceMeasure', 2.82987944786393) x35, ('IfcThermalTransmittanceMeasure', 0.866309574379078) x31, ('IfcThermalTransmittanceMeasure', 0.803690660732993) x26; on IfcWallStandardCase x227, IfcWall x12, IfcWallType x8
+  Pset_DistributionFlowElementCommon.Reference: ('IfcIdentifier', 'Tubo') x102, ('IfcIdentifier', 'Estándar') x74, ('IfcIdentifier', 'Canalón') x2; on IfcFlowSegment x104, IfcFlowFitting x74
+  Pset_ManufacturerTypeInformation.Manufacturer: ('IfcLabel', 'Revit') x64, None x14; on IfcDoor x64, IfcBuildingElementProxy x13, IfcBuildingElementProxyType x1
+  Pset_DoorCommon.ThermalTransmittance: ('IfcThermalTransmittanceMeasure', 3.7021) x68; on IfcDoor x68
+  Pset_PlateCommon.ThermalTransmittance: ('IfcThermalTransmittanceMeasure', 6.7069) x67; on IfcPlate x67
+  Pset_WindowCommon.ThermalTransmittance: ('IfcThermalTransmittanceMeasure', 2.8) x17, ('IfcThermalTransmittanceMeasure', 3.8) x16, ('IfcThermalTransmittanceMeasure', 3.2) x14, ('IfcThermalTransmittanceMeasure', 5.0) x9; on IfcWindow x62
+  Pset_EnvironmentalImpactIndicators.Reference: ('IfcIdentifier', 'LKS_T1 29cm') x1, ('IfcIdentifier', 'LKS_T2 23cm') x1, ('IfcIdentifier', 'LKS_T3 23cm') x1, ('IfcIdentifier', 'LKS_T4 23.8cm') x1; on IfcWallType x9, IfcBuildingElementProxyType x6, IfcColumnType x6, IfcSlabType x4
+  Pset_RailingCommon.Height: ('IfcPositiveLengthMeasure', 0.5) x8, ('IfcPositiveLengthMeasure', 1.1) x6; on IfcRailing x14
+  Pset_ReinforcementBarPitchOfWall.Reference: ('IfcLabel', 'LKS-INCRUSTADO') x4, ('IfcLabel', 'LKS_T1 29cm') x1, ('IfcLabel', 'LKS_T2 23cm') x1, ('IfcLabel', 'LKS_T3 23cm') x1; on IfcWallType x9, IfcWallStandardCase x4
+  Pset_WallCommon.IsExternal: ('IfcBoolean', False) x9, ('IfcBoolean', True) x4; on IfcWallType x9, IfcWallStandardCase x4
+  Pset_WallCommon.Reference: ('IfcIdentifier', 'LKS-INCRUSTADO') x4, ('IfcIdentifier', 'LKS_T1 29cm') x1, ('IfcIdentifier', 'LKS_T2 23cm') x1, ('IfcIdentifier', 'LKS_T3 23cm') x1; on IfcWallType x9, IfcWallStandardCase x4
+  Pset_SlabCommon.ThermalTransmittance: ('IfcThermalTransmittanceMeasure', 1.80515759312321) x5, ('IfcThermalTransmittanceMeasure', 0.480258971202169) x3, ('IfcThermalTransmittanceMeasure', 1.97496032445777) x2; on IfcSlab x7, IfcSlabType x3
+  Pset_ReinforcementBarPitchOfSlab.Reference: ('IfcLabel', 'LKS-Cubierta Generica 4') x4, ('IfcLabel', 'LKS-Cubierta Generica 30') x2, ('IfcLabel', 'LKS_T6 32.7cm') x1, ('IfcLabel', 'LKS_T7 34.2cm') x1; on IfcSlab x6, IfcSlabType x4
+  Pset_SlabCommon.IsExternal: ('IfcBoolean', True) x6, ('IfcBoolean', False) x4; on IfcSlab x6, IfcSlabType x4
+  Pset_SlabCommon.Reference: ('IfcIdentifier', 'LKS-Cubierta Generica 4') x4, ('IfcIdentifier', 'LKS-Cubierta Generica 30') x2, ('IfcIdentifier', 'LKS_T6 32.7cm') x1, ('IfcIdentifier', 'LKS_T7 34.2cm') x1; on IfcSlab x6, IfcSlabType x4
+  Pset_RoofCommon.ProjectedArea: ('IfcAreaMeasure', 3.76996704852644) x2, ('IfcAreaMeasure', 2.63096698983302) x2, ('IfcAreaMeasure', 186.427767984915) x1, ('IfcAreaMeasure', 6.44840786126493) x1; on IfcSlab x6, IfcRoof x2
+  Pset_RoofCommon.TotalArea: ('IfcAreaMeasure', 3.77742092585388) x2, ('IfcAreaMeasure', 2.63096698983302) x2, ('IfcAreaMeasure', 203.798064104308) x1, ('IfcAreaMeasure', 6.5504709926363) x1; on IfcSlab x6, IfcRoof x2
+  Pset_StairCommon.NumberOfRiser: ('IfcCountMeasure', 18.0) x4, ('IfcCountMeasure', 5.0) x1, ('IfcCountMeasure', 21.0) x1; on IfcStair x6
+  Pset_StairCommon.NumberOfTreads: ('IfcCountMeasure', 17.0) x4, ('IfcCountMeasure', 4.0) x1, ('IfcCountMeasure', 20.0) x1; on IfcStair x6
+  Pset_StairCommon.RiserHeight: ('IfcPositiveLengthMeasure', 0.166666666666667) x4, ('IfcPositiveLengthMeasure', 0.169230769230769) x2; on IfcStair x6
+  Pset_StairCommon.TreadLength: ('IfcPositiveLengthMeasure', 0.28) x6; on IfcStair x6
+  Pset_StairFlightCommon.NosingLength: ('IfcLengthMeasure', 0.0) x6; on IfcStairFlight x6
+  Pset_StairFlightCommon.NumberOfRiser: ('IfcCountMeasure', 18.0) x4, ('IfcCountMeasure', 5.0) x1, ('IfcCountMeasure', 21.0) x1; on IfcStairFlight x6
+  Pset_StairFlightCommon.NumberOfTreads: ('IfcCountMeasure', 17.0) x4, ('IfcCountMeasure', 4.0) x1, ('IfcCountMeasure', 20.0) x1; on IfcStairFlight x6
+  Pset_StairFlightCommon.RiserHeight: ('IfcPositiveLengthMeasure', 0.166666666666667) x4, ('IfcPositiveLengthMeasure', 0.169230769230769) x2; on IfcStairFlight x6
+  Pset_StairFlightCommon.TreadLength: ('IfcPositiveLengthMeasure', 0.28) x6; on IfcStairFlight x6
+  Pset_StairFlightCommon.TreadLengthAtOffset: ('IfcPositiveLengthMeasure', 0.28) x6; on IfcStairFlight x6
+  Pset_SlabCommon.PitchAngle: ('IfcPlaneAngleMeasure', 0.0) x4, ('IfcPlaneAngleMeasure', 0.06283185307179605) x2; on IfcSlab x6
+  Pset_BuildingElementProxyCommon.Reference: ('IfcIdentifier', '2.3 L') x1, ('IfcIdentifier', 'Contador gas') x1, ('IfcIdentifier', 'Rejilla de ventilacion') x1, ('IfcIdentifier', 'Caja') x1; on IfcBuildingElementProxyType x6
+  Pset_ColumnCommon.IsExternal: ('IfcBoolean', False) x6; on IfcColumnType x6
+  Pset_ColumnCommon.Reference: ('IfcIdentifier', 'EH 20x50') x1, ('IfcIdentifier', 'EH 30x30') x1, ('IfcIdentifier', 'EH 25x40') x1, ('IfcIdentifier', 'EH 25x50') x1; on IfcColumnType x6
+  Pset_ReinforcementBarPitchOfColumn.Reference: ('IfcLabel', 'EH 20x50') x1, ('IfcLabel', 'EH 30x30') x1, ('IfcLabel', 'EH 25x40') x1, ('IfcLabel', 'EH 25x50') x1; on IfcColumnType x6
+  Pset_WallCommon.ExtendToStructure: ('IfcBoolean', False) x4; on IfcWallStandardCase x4
+  Pset_WallCommon.LoadBearing: ('IfcBoolean', False) x4; on IfcWallStandardCase x4
+  Pset_CurtainWallCommon.IsExternal: ('IfcBoolean', False) x3; on IfcCurtainWallType x3
+  Pset_CurtainWallCommon.Reference: ('IfcIdentifier', 'LKS-INCRUSTADO') x1, ('IfcIdentifier', 'LKS-celosia') x1, ('IfcIdentifier', 'LKS-VACIO') x1; on IfcCurtainWallType x3
+  Pset_MemberCommon.Reference: ('IfcIdentifier', 'Montante rectangular - 5x5 cm') x1, ('IfcIdentifier', 'Montante rectangular - 2x2 cm') x1; on IfcMemberType x2
+  Pset_BeamCommon.IsExternal: ('IfcBoolean', False) x1; on IfcBeamType x1
+  Pset_BeamCommon.Reference: ('IfcIdentifier', '22 x 62 mm') x1; on IfcBeamType x1
+  Pset_ReinforcementBarPitchOfBeam.Reference: ('IfcLabel', '22 x 62 mm') x1; on IfcBeamType x1
+exit 0

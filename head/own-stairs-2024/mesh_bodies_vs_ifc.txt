@@ -1,0 +1,19 @@
+saved_graphics_mesh bodies scored: 12; in Revit's export 12
+class                             n  vol 1% vol .01%  0.01 ft 0.001 ft ref on ours  median volume ratio
+IfcMember                         6       6        6        6        6           6  1.0000
+        6       6        6        6        6           6  Stringer:Stringer - 50 mm Width
+IfcRailing                        6       6        6        6        6           6  1.0000
+        6       6        6        6        6           6  Railing:Railing 1
+  2759 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.07e-06 ft, rvt-rs's to Revit's 1.304e-06 ft
+  2758 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.07e-06 ft, rvt-rs's to Revit's 1.304e-06 ft
+  2776 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.07e-06 ft, rvt-rs's to Revit's 1.304e-06 ft
+  2775 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.07e-06 ft, rvt-rs's to Revit's 1.304e-06 ft
+  2777 IfcRailing 'Railing:Railing 1': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.274e-06 ft, rvt-rs's to Revit's 3.553e-15 ft
+  2781 IfcRailing 'Railing:Railing 1': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.274e-06 ft, rvt-rs's to Revit's 3.553e-15 ft
+  2766 IfcRailing 'Railing:Railing 1': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.274e-06 ft, rvt-rs's to Revit's 0 ft
+  2762 IfcRailing 'Railing:Railing 1': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 1.274e-06 ft, rvt-rs's to Revit's 0 ft
+  2792 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 5.105e-07 ft, rvt-rs's to Revit's 1.171e-06 ft
+  2791 IfcMember 'Stringer:Stringer - 50 mm Width': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 5.105e-07 ft, rvt-rs's to Revit's 1.171e-06 ft
+  2797 IfcRailing 'Railing:Railing 1': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 4.274e-07 ft, rvt-rs's to Revit's 7.425e-07 ft
+  2793 IfcRailing 'Railing:Railing 1': volume ratio 1.0000, Revit's vertices to rvt-rs's surface 4.274e-07 ft, rvt-rs's to Revit's 7.425e-07 ft
+exit 0

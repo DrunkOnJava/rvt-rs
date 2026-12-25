@@ -1,0 +1,1 @@
+93c65d3d78d34b6f4326874e51516df257938522 fix(elements): a sloped mullion's ends count where it goes on in a straight line (RE-644) (#1158)
