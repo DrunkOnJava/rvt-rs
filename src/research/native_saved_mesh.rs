@@ -1662,6 +1662,16 @@ fn face_loops(g: &ObjectGraph, index: &PointerIndex<'_>, face: usize) -> Result<
     Ok(loops)
 }
 
+/// Whether a `GNurbSpline` draws the surface `si` (RE-311): it's turned about an axis, or one
+/// of the two that a ruled surface runs between.
+fn has_spline_profile(g: &ObjectGraph, index: &PointerIndex<'_>, si: usize) -> bool {
+    let fields = &g.objects[si].fields;
+    ["m_pProfileCurve", "m_pProfileCurve1", "m_pProfileCurve2"]
+        .iter()
+        .filter_map(|name| index.resolve(si, fields.get(name)?).ok()?)
+        .any(|curve| g.objects[curve].class_name == "GNurbSpline")
+}
+
 /// Whether the edge `e`'s face other than `face` is a spline (`HermiteSurf`).
 fn leads_to_spline(
     g: &ObjectGraph,
@@ -4336,6 +4346,10 @@ pub struct GraphicsMeshes {
     /// Body admission still requires the owning element's measured category.
     #[serde(default, skip_serializing_if = "is_false")]
     pub has_collapsed_ruled_profile: bool,
+    /// A face read is drawn by a `GNurbSpline` (RE-311). A body with one is drawn
+    /// only where its mesh closes.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub has_spline_profile: bool,
     pub primitives: Vec<Primitive>,
     pub diagnostics: Vec<String>,
     pub unbounded_faces: usize,
@@ -4556,6 +4570,7 @@ pub(crate) fn graphics_impl<'a>(
                                 {
                                     out.has_collapsed_ruled_profile = true;
                                 }
+                                out.has_spline_profile |= has_spline_profile(g, index, si);
                             }
                             let mut whole = primitive(whole);
                             whole.regions = regions.into_iter().map(primitive).collect();
