@@ -5,7 +5,7 @@
 **Supersedes:** the rule of RE-463 §3, which inferred the copies from the spans that a group's stairs leave uncovered
 **Files and exports:** Autodesk's Snowdon Towers Architectural 2024 with Revit 24's export, and `rac_advanced` 2026 with Revit 26.5's (both local only); a project of our own with stairs that repeat, made and exported by Revit 2024 (in the repository, [`corpus/original-stairs-2024`](../../corpus/original-stairs-2024/README.md)), 2026 and 2027 (local only)
 **Probe:** `probes/examples/probe_native_records.rs MODEL --class StairsElement`; **scorer:** `tools/re/multistory_copies_vs_ifc.py`
-**Status:** positive, on Revit 2024 to 2027, and on 2018 to 2023 as far as their records say the same
+**Status:** positive, on files of Revit 2021 to 2027. The cell is read from Revit 2018 on, but no file of 2018 to 2020 at hand has a stair with one
 
 ## 1. What was missing
 
@@ -21,7 +21,7 @@ RE-463 had looked for a `MultistoryStairsDataCell` in the group's record, `Multi
 | Snowdon Towers | the other 8 that have a cell | none | none |
 | `rac_advanced` 2026 | 354339, 355798, 357340, 358313, 360203 | `02 - Floor` | one each, on `02 - Floor` |
 
-The saves of `rac_advanced` from 2023 and 2027 say the same as that of 2026.
+Every save of `rac_advanced` from 2021 to 2027 gets the same 69 entities more.
 
 None of these stairs has more than one copy. So we had Revit make a project with one that has four and one that has three, one of them below the Level the stair is drawn on. The Levels were made out of the order of their heights. The add-in wrote down what Revit's API says of them (`MultistoryStairs.GetStairsPlacementLevels`). On all three releases the cell lists the same Levels but the stair's own.
 
@@ -59,5 +59,5 @@ Asked by an add-in, Revit 2026 draws all 13 railings of `rac_advanced`'s five st
 
 ## 6. What's left
 
-- **Sketched stairs**, the older kind, stay one `IfcStair` whose body has all its storeys, as on `rac_advanced` up to its 2022 save. Revit's export splits them into flights, landings and stringers, storey by storey. Their record (`Stairs`) names the last Level in `m_multistoryTopId`, and their drawing holds an instance for each storey, as a railing's does. Revit 2021 gave the copies' parts GlobalIds of no pattern.
+- **Sketched stairs**, the older kind, stay one `IfcStair` whose body has all its storeys, as on `rac_advanced` up to its 2020 save and on `rme_advanced`. Revit's export splits them into flights, landings and stringers, storey by storey. Their record (`Stairs`) names the last Level in `m_multistoryTopId`, and their drawing holds an instance for each storey, as a railing's does. Revit 2021 gave the copies' parts GlobalIds of no pattern.
 - **Files from before Revit 2018** have no cell. A stair of theirs names the last Level in `m_multistoryUpToLevelId`. None at hand has one, so no copies are written there.

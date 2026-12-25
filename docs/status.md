@@ -1498,7 +1498,7 @@ holds a `HostPanelInfo` is left out and counted as
 host panels is measured on.
 
 **RE-642 (2026-12-25)** writes a stair that repeats on every storey it stands
-on, on files from Revit 2018 on. The stair's own record lists the Levels, where
+on, checked on files of Revit 2021 to 2027 and read from 2018 on. The stair's own record lists the Levels, where
 #1977 had inferred them from the gaps between the other stairs of its group
 (RE-463), and only on Revit 2024. A copy has the name, storey, kind, type object
 and GlobalId of Revit's, also of a stair with four copies, or with one below its
