@@ -253,16 +253,21 @@ fn railing_id(model: &IfcModel, index: usize) -> Option<u64> {
 /// `GeometryUtil.GetOneLevelGeometryElement`, CLEANROOM.md source 5).
 pub(super) fn one_storey(meshes: &mut GraphicsMeshes, shifts: &[f64]) -> Option<BTreeSet<usize>> {
     const SAME_FT: f64 = 1e-3;
-    let mut placed: Vec<Placed> = Vec::with_capacity(meshes.placed.len());
-    for (one, _) in &meshes.placed {
-        placed.push((*one).filter(|one| one.symbol.is_some())?);
+    // A railing's drawing also has a body without faces, which is on no storey.
+    let mut placed: Vec<(Placed, usize)> = Vec::with_capacity(meshes.placed.len());
+    let mut before = 0;
+    for &(one, end) in &meshes.placed {
+        if end > before {
+            placed.push((one.filter(|one| one.symbol.is_some())?, end - before));
+        }
+        before = end;
     }
     let cell = |one: &Placed, up: f64| {
         [one.origin[0], one.origin[1], one.origin[2] + up].map(|x| (x / SAME_FT).round() as i64)
     };
     let held: HashSet<(Option<u64>, [i64; 3])> = placed
         .iter()
-        .map(|one| (one.symbol, cell(one, 0.0)))
+        .map(|(one, _)| (one.symbol, cell(one, 0.0)))
         .collect();
     let there = |one: &Placed, up: f64| {
         let at = cell(one, up);
@@ -276,26 +281,27 @@ pub(super) fn one_storey(meshes: &mut GraphicsMeshes, shifts: &[f64]) -> Option<
                 ))
             })
     };
-    let own = placed.iter().find(|one| one.origin[2].abs() <= SAME_FT)?;
+    let (own, _) = placed
+        .iter()
+        .find(|(one, _)| one.origin[2].abs() <= SAME_FT)?;
     let copies: BTreeSet<usize> = (0..shifts.len())
         .filter(|&copy| there(own, shifts[copy]))
         .collect();
     let kept: Vec<bool> = placed
         .iter()
-        .map(|one| copies.iter().all(|&copy| there(one, shifts[copy])))
+        .map(|(one, _)| copies.iter().all(|&copy| there(one, shifts[copy])))
         .collect();
     let kept_count = kept.iter().filter(|kept| **kept).count();
     if kept_count * (1 + copies.len()) != placed.len() {
         return None;
     }
+    meshes.placed.clear();
     let mut all = std::mem::take(&mut meshes.primitives).into_iter();
-    let mut start = 0;
-    for ((_, end), kept) in std::mem::take(&mut meshes.placed).into_iter().zip(kept) {
-        let run: Vec<_> = all.by_ref().take(end - start).collect();
+    for ((_, count), kept) in placed.iter().zip(kept) {
+        let run: Vec<_> = all.by_ref().take(*count).collect();
         if kept {
             meshes.primitives.extend(run);
         }
-        start = end;
     }
     Some(copies)
 }
