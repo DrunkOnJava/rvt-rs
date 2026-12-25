@@ -172,6 +172,7 @@ real      reference_values                 corpus=project
 real      reinforcing_bars                 corpus=sample-projects
 real      revit_global_ids                 corpus=project
 real      revit_property_sets              corpus=project local=nordic_office_fire_exit_is_revits_in_identity_data
+real      room_height_before_2024          corpus=sample-projects
 real      rooms_by_their_solid             corpus=none
 real      rooms_floors_from_records_only   corpus=samples
 real      samples                          corpus=none,samples needs:samples=opens_every_release,basic_file_info_,partition_matches_,part_atom_,core_class_names_,preview_is_valid_,document_history_,schema_field_names_,read_adocument_lossy_

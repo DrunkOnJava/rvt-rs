@@ -1409,8 +1409,13 @@ pub const CURTAIN_NAMED_WALLS_FIELD: &str = "m_curtain_walls_named";
 pub const ROOM_FLOOR_FINISH_FIELD: &str = "m_room_floor_finish";
 
 /// Releases a room's `Qto_SpaceBaseQuantities.Height` is read on (RE-255);
-/// 2027 as Autodesk's samples saved by 2025 read it (RE-346).
-pub const ROOM_HEIGHT_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
+/// 2027 as Autodesk's samples saved by 2025 read it (RE-346). The 32-bit
+/// releases 2016 to 2023 read it on Autodesk's RAC basic sample of each
+/// (#1158): every room holds its `RoomElem.m_height` and two `Face` objects,
+/// as the 2024 save does.
+pub const ROOM_HEIGHT_REVIT_VERSIONS: &[u32] = &[
+    2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
+];
 
 /// Field holding a room's height, feet (RE-255).
 pub const ROOM_HEIGHT_FIELD: &str = "m_room_height";
