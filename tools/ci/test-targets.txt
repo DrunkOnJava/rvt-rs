@@ -81,6 +81,7 @@ hardening stream_layout
 hardening tagless_segments
 
 local     category_type_phase
+local     door_window_base_quantities
 local     phase_filter
 local     pre2011_native_records
 local     tapered_walls_2025
