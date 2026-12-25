@@ -395,6 +395,9 @@ pub const OST_SITE: i64 = -2_001_260;
 /// Autodesk `BuiltInCategory.OST_Toposolid`: terrain, and its sub-divisions
 /// (RE-524).
 pub const OST_TOPOSOLID: i64 = -2_001_079;
+/// Autodesk `BuiltInCategory.OST_Topography`: the ground of a project from before toposolids,
+/// its sub-regions and the ground under its building pads (RE-643).
+pub const OST_TOPOGRAPHY: i64 = -2_001_340;
 /// Autodesk `BuiltInCategory.OST_StructConnections`: the bolts, washers, embeds and studs of
 /// steel and concrete connections, families of their own that are mostly nested in others
 /// (RE-560).
@@ -541,7 +544,7 @@ pub const OST_REBAR: i64 = -2_009_000;
 ///
 /// #2392 adds pipe and duct insulation, each an `IfcCovering` of the host it
 /// insulates.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 79] = [
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 80] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -582,6 +585,7 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 79] = [
     (OST_HARDSCAPE, "Hardscape"),
     (OST_SITE, "Site"),
     (OST_TOPOSOLID, "Toposolid"),
+    (OST_TOPOGRAPHY, "TopographySurface"),
     (OST_VERTICAL_CIRCULATION, "VerticalCirculation"),
     (OST_RAMPS, "Ramp"),
     (OST_STAIRS, "Stair"),
@@ -1612,7 +1616,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 87] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 88] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1661,6 +1665,7 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 87] = [
     (OST_HARDSCAPE, "Hardscape"),
     (OST_SITE, "Site"),
     (OST_TOPOSOLID, "Toposolid"),
+    (OST_TOPOGRAPHY, "TopographySurface"),
     (OST_VERTICAL_CIRCULATION, "VerticalCirculation"),
     (OST_RAMPS, "Ramp"),
     (OST_STAIRS, "Stair"),
@@ -1876,9 +1881,8 @@ pub fn scan_unattributed_frames(
 /// The kinds of element with a body in a building that aren't read, by Revit's id and name of
 /// their category. Revit's export writes them, or may (#2547). Parts aren't here, as its default
 /// export leaves them out.
-pub const UNREAD_CATEGORIES: [(i64, &str); 14] = [
+pub const UNREAD_CATEGORIES: [(i64, &str); 13] = [
     (-2_000_340, "Curtain Systems"),
-    (-2_001_340, "Topography"),
     (-2_001_390, "Fascias"),
     (-2_001_393, "Roof Soffits"),
     (-2_008_050, "Flex Pipes"),
