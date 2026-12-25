@@ -139,7 +139,7 @@ Column definitions:
 | Revit class | IFC entity | Placement + storey | Extrusion helper | Material assoc | Property set | Opening / fill |
 |---|---|---|---|---|---|---|
 | Level | IfcBuildingStorey | built-in | n/a | n/a | n/a | n/a |
-| Grid | IfcGrid | yes | no helper | n/a | n/a | n/a |
+| Grid | IfcGrid, curved lines too (RE-539) | yes | no helper | n/a | n/a | n/a |
 | Wall | IfcWall (NOTDEFINED) | yes | yes (`wall_extrusion`) | yes | yes (`wall_property_set`) | n/a |
 | CurtainWall | IfcCurtainWall | yes | no helper | no helper | no helper | n/a |
 | Door | IfcDoor (DOOR) | yes | caller-supplied | yes | no helper | yes |
@@ -173,6 +173,7 @@ Column definitions:
 | PipeInsulation, DuctInsulation | IfcCovering (INSULATION), tied to what it covers by an `IfcRelCoversBldgElements` (#2392) | yes | no helper | n/a | no helper | n/a |
 | PlumbingFixture | IfcFlowTerminal | yes | no helper | yes | no helper | n/a |
 | SpecialtyEquipment | IfcBuildingElementProxy | yes | no helper | yes | no helper | n/a |
+| Every other category a loadable family can have, bridge parts and nurse call devices among them (RE-641) | Revit's own class for it, `IfcMedicalDevice` or `IfcSwitchingDevice` for example, and `IfcBuildingElementProxy` for most | yes | no helper | yes | no helper | n/a |
 | Mass | IfcBuildingElementProxy | only with an "Export to IFC As" value | no helper | n/a | no helper | n/a |
 | GenericModel | IfcBuildingElementProxy | yes | no helper | n/a | no helper | n/a |
 | (unknown class) | IfcBuildingElementProxy | yes | n/a | n/a | n/a | n/a |
