@@ -81,6 +81,7 @@
 //! - [`native_glazed_roofs`]: Roofs of sloped glazing, whose type has a curtain grid and no layers (RE-571)
 //! - [`native_graphics_traversal`]: Bounded traversal of saved graphics under the default 3D context
 //! - [`native_grids`]: A project's grid lines: each one's name, its line in plan and how far up and down it reaches (RE-539)
+//! - [`native_ground`]: The surfaces of the ground: the ground itself, its sub-regions and what lies under building pads (RE-643)
 //! - [`native_hosts`]: The element each family instance is hosted on, through the face it was placed on (RE-573)
 //! - [`native_index`]: Native project identities and creation-episode UniqueIds
 //! - [`native_instance_materials`]: The materials a family instance's own parameters give it (RE-200, #355)
@@ -158,6 +159,7 @@ pub mod native_form_geometry;
 pub mod native_glazed_roofs;
 pub mod native_graphics_traversal;
 pub mod native_grids;
+pub mod native_ground;
 pub mod native_hosts;
 pub mod native_index;
 pub mod native_instance_materials;

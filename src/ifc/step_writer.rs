@@ -782,6 +782,7 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
             group.userdefined_from_notdefined = true;
         }
     }
+    groups.extend(types_of_untyped_ground(model));
     let mut rooms: Vec<TypeObject> = Vec::new();
     for (entity_idx, entity) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
@@ -828,6 +829,56 @@ pub fn type_objects(model: &IfcModel) -> TypeObjects {
         });
     }
     TypeObjects { groups, rooms }
+}
+
+/// The type objects of the ground's parts, which have no type in Revit: the sub-divisions of a
+/// toposolid, and the surfaces of an older ground that are elements of their own. Revit's export
+/// gives each one its own, with the element's name and Tag and no property set (RE-643).
+fn types_of_untyped_ground(model: &IfcModel) -> Vec<TypeObject> {
+    let in_site = super::site_ground::surfaces(model);
+    let mut types = Vec::new();
+    for (index, entity) in model.entities.iter().enumerate() {
+        let super::entities::IfcEntity::BuildingElement {
+            ifc_type,
+            name,
+            type_guid: Some(tag),
+            predefined_type,
+            ..
+        } = entity
+        else {
+            continue;
+        };
+        // One without a type is named by what it is and its id.
+        let untyped = name.rsplit_once(':').is_some_and(|(_, id)| id == tag);
+        if ifc_type != "IFCGEOGRAPHICELEMENT" || !untyped || in_site.contains(&index) {
+            continue;
+        }
+        let (Some((entity, tail)), Ok(id)) = (
+            type_entity_for(ifc_type, predefined_type.as_deref()),
+            tag.parse::<u32>(),
+        ) else {
+            continue;
+        };
+        types.push(TypeObject {
+            entity,
+            name: name.clone(),
+            tag: tag.clone(),
+            property_sets: Vec::new(),
+            elements: vec![index],
+            type_id: id,
+            predefined: predefined_type
+                .as_deref()
+                .and_then(step_enum_token)
+                .unwrap_or_else(|| "NOTDEFINED".into()),
+            tail,
+            userdefined_from_notdefined: false,
+            global_id: model.global_ids.elements.get(&index).and_then(|own| {
+                crate::revit_global_ids::sub_element_global_id(own, super::INSTANCE_AS_TYPE)
+            }),
+            first_element: id,
+        });
+    }
+    types
 }
 
 /// The values of the `Pset_` sets the writer gives the type objects from
@@ -1821,6 +1872,30 @@ impl StepWriter<'_> {
         style: Option<&BodyStyle>,
         surface_styles: &[Option<usize>],
     ) -> usize {
+        let (solid_ids, rep_type) =
+            self.emit_body_items(shape, solid_position, z_axis, style, surface_styles);
+        let items = solid_ids
+            .iter()
+            .map(|id| format!("#{id}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let body = self.id();
+        self.emit_entity(
+            body,
+            format!("IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','{rep_type}',({items}))"),
+        );
+        body
+    }
+
+    /// The items of a body, each in its surface style, and the type of a representation of them.
+    fn emit_body_items(
+        &mut self,
+        shape: &SolidShape,
+        solid_position: usize,
+        z_axis: usize,
+        style: Option<&BodyStyle>,
+        surface_styles: &[Option<usize>],
+    ) -> (Vec<usize>, &'static str) {
         let surface_style = |material: Option<usize>| *surface_styles.get(material?)?;
         let parts = match (shape, style) {
             (
@@ -1834,7 +1909,7 @@ impl StepWriter<'_> {
                 .map(|parts| (vertices_feet, triangles, parts)),
             _ => None,
         };
-        let (solid_ids, rep_type) = if let Some((vertices_feet, triangles, parts)) = parts {
+        if let Some((vertices_feet, triangles, parts)) = parts {
             // One list of points for all the parts, and a face set for each material.
             let points = self.emit_point_list(vertices_feet);
             let mut sets = Vec::with_capacity(parts.len());
@@ -1852,18 +1927,7 @@ impl StepWriter<'_> {
                 self.emit_styled_item(id, surface_style);
             }
             (ids, kind)
-        };
-        let items = solid_ids
-            .iter()
-            .map(|id| format!("#{id}"))
-            .collect::<Vec<_>>()
-            .join(",");
-        let body = self.id();
-        self.emit_entity(
-            body,
-            format!("IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','{rep_type}',({items}))"),
-        );
-        body
+        }
     }
 
     /// The `Body` representation of a body in its `layers`, each solid of `solids` in the
@@ -2852,6 +2916,19 @@ impl StepWriter<'_> {
             .clone()
             .unwrap_or_else(|| gid(&["site"]));
         let site_id = self.id();
+        // RE-643: the ground, where the project has one from before toposolids, is the site's
+        // body. The items are written with the elements' bodies, below.
+        let ground: Vec<(usize, SolidShape)> = super::site_ground::surfaces(model)
+            .iter()
+            .filter_map(|&index| Some((index, super::site_ground::mesh(model, index)?)))
+            .collect();
+        let site_shape = (!ground.is_empty()).then(|| self.id());
+        let site_shape_ref = site_shape.map_or_else(|| "$".to_string(), |id| format!("#{id}"));
+        let site_name = super::site_ground::site_name(model);
+        let (site_name_quoted, site_long_name) = match site_name {
+            Some(name) => (quoted_or_dollar(&escape(name)), "$"),
+            None => ("'Default Site'".to_string(), "'Default Site'"),
+        };
         let (latitude, longitude) = model.site_reference.map_or_else(
             || ("$".to_string(), "$".to_string()),
             |site| {
@@ -2862,7 +2939,7 @@ impl StepWriter<'_> {
         self.emit_entity(
             site_id,
             format!(
-                "IFCSITE('{}',#{owner_hist},'Default Site',$,$,#{site_placement},$,'Default Site',.ELEMENT.,{latitude},{longitude},$,$,$)",
+                "IFCSITE('{}',#{owner_hist},{site_name_quoted},$,$,#{site_placement},{site_shape_ref},{site_long_name},.ELEMENT.,{latitude},{longitude},$,$,$)",
                 site_gid,
             ),
         );
@@ -3013,6 +3090,18 @@ impl StepWriter<'_> {
                 &set,
                 &stable_guid(&building_gid, &["property-set", &key]),
                 &stable_guid(&building_gid, &["defines-by-properties", &key]),
+            );
+        }
+
+        if let Some(what) = site_name.and_then(super::site_ground::what_it_is) {
+            let set = PropertySet::site_set(what);
+            let key = ["site", set.name.as_str()].join("\u{1f}");
+            self.emit_property_set(
+                owner_hist,
+                site_id,
+                &set,
+                &stable_guid(&site_gid, &["property-set", &key]),
+                &stable_guid(&site_gid, &["defines-by-properties", &key]),
             );
         }
 
@@ -3579,15 +3668,36 @@ impl StepWriter<'_> {
         // written as items of its body: where the element and the piece are
         // both plain extrusions, or neither has geometry. Any other piece is
         // written as an element of its own.
-        let (piece_bodies, folded_pieces) = fold_body_pieces(model);
+        let (piece_bodies, _) = fold_body_pieces(model);
         // A mesh that several elements have is written once, as a map of its own.
         let repeated_meshes = super::repeated_meshes::find(&model.entities, &body_styles);
         let layer_styles = super::body_styles::layers(model);
         let mut mesh_maps: HashMap<usize, usize> = HashMap::new();
         let mut unmoved: Option<usize> = None;
         let mut el_id_to_gid: HashMap<usize, &str> = HashMap::new();
+        if let Some(site_shape) = site_shape {
+            let mut items = Vec::new();
+            for (index, mesh) in &ground {
+                let style = body_styles.get(index);
+                let (faces, _) =
+                    self.emit_body_items(mesh, axis_placement, z_axis, style, &surface_styles);
+                items.extend(faces.iter().map(|id| format!("#{id}")));
+            }
+            let body = self.id();
+            self.emit_entity(
+                body,
+                format!(
+                    "IFCSHAPEREPRESENTATION(#{geom_ctx},'Body','SurfaceModel',({}))",
+                    items.join(",")
+                ),
+            );
+            self.emit_entity(
+                site_shape,
+                format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{body}))"),
+            );
+        }
         for (entity_idx, entity) in model.entities.iter().enumerate() {
-            if folded_pieces.contains(&entity_idx) {
+            if element_placements[entity_idx].is_some_and(|placement| !placement.is_element()) {
                 continue;
             }
             if let super::entities::IfcEntity::BuildingElement {
@@ -4043,7 +4153,7 @@ impl StepWriter<'_> {
                     }
                     Some(Placement::InBuilding) => unplaced_elements.push(el_id),
                     // A part reaches the structure through its whole.
-                    Some(Placement::PartOf(_) | Placement::Folded) | None => {}
+                    Some(Placement::PartOf(_) | Placement::Folded | Placement::InSite) | None => {}
                 }
                 entity_index_to_el_id[entity_idx] = Some(el_id);
                 entity_index_to_placement[entity_idx] = Some(placement_id);
@@ -4146,7 +4256,8 @@ impl StepWriter<'_> {
                     };
                 if !profile_set_applied && !layer_set_applied {
                     if let Some(m_idx) = material_index {
-                        if *m_idx < material_ids.len() {
+                        let only_colours = super::site_ground::is_surface(property_set.as_ref());
+                        if *m_idx < material_ids.len() && !only_colours {
                             element_material_pairs.push((el_id, *m_idx));
                         }
                     } else if let Some(&set) = constituent_set_of
@@ -6390,6 +6501,16 @@ pub enum Placement {
     /// Contained in the building, or, for a space, aggregated under it: no
     /// storey reached it.
     InBuilding,
+    /// Not written as an element: a surface of the ground, which is part of the body of the
+    /// `IfcSite` (RE-643).
+    InSite,
+}
+
+impl Placement {
+    /// Whether the file has an element of its own for it.
+    pub fn is_element(self) -> bool {
+        !matches!(self, Self::Folded | Self::InSite)
+    }
 }
 
 /// Where [`write_step`] puts each entity of `model` in the spatial structure,
@@ -6400,6 +6521,7 @@ pub fn placements(model: &IfcModel) -> Vec<Option<Placement>> {
     let (_, folded) = fold_body_pieces(model);
     let in_spaces = elements_in_spaces(model);
     let wholes = aggregate_wholes(&model.entities);
+    let in_site = super::site_ground::surfaces(model);
     model
         .entities
         .iter()
@@ -6416,6 +6538,9 @@ pub fn placements(model: &IfcModel) -> Vec<Option<Placement>> {
             };
             if folded.contains(&index) {
                 return Some(Placement::Folded);
+            }
+            if in_site.contains(&index) {
+                return Some(Placement::InSite);
             }
             // An out-of-range index is a caller bug; treat it as unbound
             // rather than silently dropping the element or pinning it to an
@@ -6455,7 +6580,7 @@ pub fn storey_of(placements: &[Option<Placement>], index: usize) -> Option<usize
     for _ in 0..16 {
         match (*placements.get(at)?)? {
             Placement::OnStorey(storey) => return Some(storey),
-            Placement::InBuilding | Placement::Folded => return None,
+            Placement::InBuilding | Placement::Folded | Placement::InSite => return None,
             Placement::InSpace(next)
             | Placement::PartOf(next)
             | Placement::Opening { host: next } => {

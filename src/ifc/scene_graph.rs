@@ -902,7 +902,7 @@ pub fn build_schedule(model: &IfcModel) -> Schedule {
             ..
         } = ent
         {
-            if is_folded(&placed, idx) {
+            if matches!(placed.get(idx), Some(Some(placement)) if !placement.is_element()) {
                 continue;
             }
             let (storey, elev) = storey_of(&placed, idx)

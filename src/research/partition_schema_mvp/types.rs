@@ -646,6 +646,80 @@ pub(super) fn name_sub_divisions(rf: &mut RevitFile, products: &mut [DecodedElem
     }
 }
 
+/// The first release whose exporter leaves only the ground that names the site in the body of the
+/// `IfcSite` (RE-643). It writes a further ground, a sub-region and the ground under a building pad
+/// as elements of their own. Revit 2017 to 2025 write them all in the site's body.
+const ONE_GROUND_IN_SITE_SINCE: u32 = 2026;
+
+/// Name each surface of the ground as Revit's export does, `Surface:<ElementId>` or
+/// `Subregion:<ElementId>`, and mark those the export writes in the `IfcSite` (RE-643). The site
+/// is named by the ground with the lowest ElementId. One whose own record doesn't say what it is
+/// is left out, and the export diagnostics count it.
+pub(super) fn name_ground_surfaces(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    products: &mut Vec<DecodedElement>,
+) {
+    use crate::native_ground::{GroundKind, ground_surfaces};
+    let is_ground = |element: &DecodedElement| element.class == "TopographySurface";
+    let candidates: BTreeSet<u64> = products
+        .iter()
+        .filter(|element| is_ground(element))
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    if candidates.is_empty() {
+        return;
+    }
+    let surfaces = ground_surfaces(rf, &candidates).unwrap_or_default();
+    let names = Names::of(rf);
+    let of_category = crate::partition_materials::native_category_material(
+        rf,
+        crate::partition_element_records::OST_TOPOGRAPHY,
+    )
+    .unwrap_or(None);
+    let materials = crate::partition_materials::material_records(rf);
+    let site = surfaces
+        .iter()
+        .find(|(_, surface)| surface.kind == GroundKind::Ground)
+        .map(|(id, _)| *id);
+    let mut unread = Vec::new();
+    products.retain_mut(|element| {
+        if !is_ground(element) {
+            return true;
+        }
+        let id = element.id.map(u64::from);
+        let Some((id, surface)) = id.and_then(|id| Some((id, *surfaces.get(&id)?))) else {
+            unread.push(left_out_element(element));
+            return false;
+        };
+        let what = match surface.kind {
+            GroundKind::SubRegion => names.name("Subregion"),
+            GroundKind::Ground | GroundKind::UnderPad => names.name("Surface"),
+        };
+        element.fields.push((
+            ELEMENT_NAME_FIELD.into(),
+            InstanceField::String(format!("{what}:{id}")),
+        ));
+        let material = match surface.material {
+            Some(own) => u32::try_from(own).ok(),
+            None => of_category,
+        };
+        if let Some(material) = material.and_then(|id| materials.get(&id)) {
+            super::materials::set_type_materials(element, vec![material.name.clone()]);
+        }
+        let names_site = Some(id) == site;
+        if names_site || (site.is_some() && revit_version < ONE_GROUND_IN_SITE_SINCE) {
+            element
+                .fields
+                .push((SITE_SURFACE_FIELD.into(), InstanceField::Bool(names_site)));
+        }
+        true
+    });
+    if !unread.is_empty() {
+        rf.note_left_out("ground_surface_not_read", unread);
+    }
+}
+
 /// Give each pipe, conduit, cable tray, flexible duct, wall sweep, ramp, railing and
 /// building pad still without a type, or a name of its own, the type its native record
 /// names ([`crate::native_element_types::system_types_in`], RE-240, RE-526, RE-534). Its family

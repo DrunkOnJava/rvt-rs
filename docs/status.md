@@ -2661,6 +2661,14 @@ among their 9 samples hold the category). No other model in Measure places a
 Furniture System
 (`reports/element-framing/RE-352-furniture-systems.md`).
 
+**RE-643 (2026-12-25)** writes the ground of a project from before toposolids, a topography surface,
+which was missing. As in Revit's exports it's the body of the `IfcSite`, which takes its name. From
+Revit 2026 on only the first surface is, and a further one, a sub-region and the ground under a
+building pad are elements of their own. On nine pairs of a project and its export by Revit 2024
+to 2027 (Core Interior and two of our own are public, the others local only) every surface is
+Revit's to 0.001 mm
+(`reports/element-framing/RE-643-the-ground-in-the-site.md`).
+
 **RE-641 (2026-12-25)** writes a family of any category but a mass, with the class Revit gives it
 (#2547). 22 categories were left out, among them medical equipment, security and nurse call devices,
 signage and the parts of bridges. A project with one family of each of the 61 that take one was made

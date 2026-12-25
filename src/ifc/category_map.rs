@@ -639,6 +639,13 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCGEOGRAPHICELEMENT",
         predefined_type: Some("TERRAIN"),
     },
+    // RE-643: the ground of a project from before toposolids, and its parts. Revit's exports
+    // write those that aren't in the body of the `IfcSite` this way.
+    Mapping {
+        revit_class: "TopographySurface",
+        ifc_type: "IFCGEOGRAPHICELEMENT",
+        predefined_type: Some("NOTDEFINED"),
+    },
     // RE-524, #2401: a site family whose own "Export to IFC As" and its type's
     // name no entity. Autodesk's exporter writes such a one as this from
     // `IFC_v26.1.0` on (`ExporterUtil.OverrideExportTypeForSites`, CLEANROOM.md

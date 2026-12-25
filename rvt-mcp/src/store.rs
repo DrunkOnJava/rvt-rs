@@ -217,9 +217,10 @@ pub struct Computed {
 
 impl Computed {
     /// Whether the export writes the entity at `index` as an element: a piece
-    /// folded into the body of the element that owns it is not.
+    /// folded into the body of the element that owns it is not, nor is a surface
+    /// of the ground in the body of the `IfcSite`.
     pub fn is_written(&self, index: usize) -> bool {
-        !matches!(self.placements.get(index), Some(Some(Placement::Folded)))
+        !matches!(self.placements.get(index), Some(Some(placement)) if !placement.is_element())
     }
 
     /// The storey of the entity at `index` as the export puts it: the one it

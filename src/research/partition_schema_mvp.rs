@@ -199,6 +199,7 @@ pub fn recover_partition_schema_mvp(
             listed_framing,
         } = recover_2023_records(rf, revit_version, &mut out, &mut wall_reads);
         without_reinforcement(rf, &mut out.products);
+        name_ground_surfaces(rf, revit_version, &mut out.products);
         without_spaces_bounded_by_links(rf, &mut out.rooms);
         attach_room_outlines(rf, revit_version, &mut out.rooms);
         // --- Pipes' types and centrelines, from their own native record
@@ -943,6 +944,8 @@ pub fn recover_partition_schema_mvp(
     );
     // --- Toposolids' sub-divisions, which have no type (RE-524) ---
     name_sub_divisions(rf, &mut out.products);
+    // --- The ground from before toposolids (RE-643) ---
+    name_ground_surfaces(rf, revit_version, &mut out.products);
     rf.report_recovery_section(45, RECOVERY_SECTIONS);
     // --- Curtain mullions drawn as an extrusion of their section (RE-243) ---
     attach_mullion_plain_hosts(rf, &mut out.products);

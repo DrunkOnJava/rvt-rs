@@ -544,6 +544,9 @@ pub const INSULATION_HOST_FIELD: &str = "m_insulation_host";
 /// `IfcRamp` with no body of its own and one `IfcRampFlight` that carries it
 /// ([`crate::native_stairs::RailingRecords::container_ramps`]).
 pub const RAMP_CONTAINER_FIELD: &str = "m_ramp_container";
+/// Field set on a surface of the ground that Revit's export writes in the body of the `IfcSite`
+/// ([`crate::native_ground`], RE-643): whether the site takes its name from it.
+pub const SITE_SURFACE_FIELD: &str = "m_site_surface";
 /// A container ramp's width, feet, from its own parameter values
 /// ([`crate::native_stairs::RAMP_WIDTH_PARAMETER`], #2186), written as its
 /// flight's `Qto_RampFlightBaseQuantities.Width`.
@@ -1653,4 +1656,5 @@ pub const ELEVATION_PLACED_CLASSES: &[&str] = &[
     "Stair",
     "Gutter",
     "Toposolid",
+    "TopographySurface",
 ];

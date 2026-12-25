@@ -152,6 +152,25 @@ pub fn normals_follow_winding(
                     >= limit
         })
 }
+/// Whether no facet is turned over, by `normals`, one for each of `points` (`m_normalsFlag` 0):
+/// one is where the normal of each of its corners points against its winding (RE-643). A normal
+/// is the mean of the facets around its point, so where two steep sides meet it can lean more
+/// than a right angle from one of them.
+fn point_normals_follow_winding(
+    points: &[[f64; 3]],
+    facets: &[[u32; 3]],
+    normals: &[[f64; 3]],
+) -> bool {
+    use crate::vector_math::{cross, dot, sub};
+    points.len() == normals.len()
+        && facets.iter().all(|facet| {
+            let [a, b, c] = facet.map(|at| points[at as usize]);
+            let winding = cross(sub(b, a), sub(c, a));
+            facet
+                .iter()
+                .any(|at| dot(winding, normals[*at as usize]) >= 0.0)
+        })
+}
 fn close(a: [f64; 2], b: [f64; 2]) -> bool {
     (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-7
 }
@@ -4573,11 +4592,13 @@ pub(crate) fn graphics_impl<'a>(
                     .resolve(oi, &obj.fields["m_pFacetedTopology"])?
                     .context("faceted topology")?;
                 let topology = &g.objects[ti];
-                // The schema has some sixty numbered classes of topology. All that were met hold
+                // The schema has some fifty numbered classes of topology. All that were met hold
                 // the points, the facets and the normals under the same names, and what some add
                 // (which edges to draw, texture coordinates) isn't read (RE-342, RE-629). A mesh
                 // that binds one normal to each facet (2) is read whatever its class, but only
                 // where every one of them follows the winding: a mesh misread can't pass that.
+                // One with a normal for each point (0), which is how a ground from before
+                // toposolids is saved, is read where they turn no facet over (RE-643).
                 let topology_class = topology.class_name.as_str();
                 let f = &topology.fields;
                 let vertices = f["m_pointsArr"]
@@ -4614,10 +4635,17 @@ pub(crate) fn graphics_impl<'a>(
                         Ok(t)
                     })
                     .collect::<Result<Vec<_>>>()?;
+                let one_a_point =
+                    !one_a_facet && !normals.is_empty() && normals.len() == vertices.len();
                 if one_a_facet {
                     ensure!(
                         normals_follow_winding(&vertices, &triangles, &normals),
                         "stored normals of {topology_class} do not follow the winding"
+                    );
+                } else if one_a_point {
+                    ensure!(
+                        point_normals_follow_winding(&vertices, &triangles, &normals),
+                        "stored normals do not follow the winding"
                     );
                 } else {
                     ensure!(
@@ -4651,35 +4679,37 @@ pub(crate) fn graphics_impl<'a>(
                     });
                     return transform(&mut decoded[0], selected.world_transform);
                 }
-                let facet_normals = !normals.is_empty();
-
-                let mut expanded_vertices = Vec::new();
-                let mut expanded_normals = Vec::new();
-                let mut expanded_triangles = Vec::new();
-                for (i, t) in triangles.iter().enumerate() {
-                    let base = expanded_vertices.len() as u32;
-                    let normal = if facet_normals {
-                        normals[i]
-                    } else {
-                        let a = vertices[t[0] as usize];
-                        let b = vertices[t[1] as usize];
-                        let c = vertices[t[2] as usize];
-                        let u: [f64; 3] = std::array::from_fn(|k| b[k] - a[k]);
-                        let v: [f64; 3] = std::array::from_fn(|k| c[k] - a[k]);
-                        [
-                            u[1] * v[2] - u[2] * v[1],
-                            u[2] * v[0] - u[0] * v[2],
-                            u[0] * v[1] - u[1] * v[0],
-                        ]
-                    };
-                    for idx in t {
-                        expanded_vertices.push(vertices[*idx as usize]);
-                        expanded_normals.push(normal);
+                let (vertices, normals, triangles) = if one_a_point {
+                    (vertices, normals, triangles)
+                } else {
+                    let facet_normals = !normals.is_empty();
+                    let mut expanded_vertices = Vec::new();
+                    let mut expanded_normals = Vec::new();
+                    let mut expanded_triangles = Vec::new();
+                    for (i, t) in triangles.iter().enumerate() {
+                        let base = expanded_vertices.len() as u32;
+                        let normal = if facet_normals {
+                            normals[i]
+                        } else {
+                            let a = vertices[t[0] as usize];
+                            let b = vertices[t[1] as usize];
+                            let c = vertices[t[2] as usize];
+                            let u: [f64; 3] = std::array::from_fn(|k| b[k] - a[k]);
+                            let v: [f64; 3] = std::array::from_fn(|k| c[k] - a[k]);
+                            [
+                                u[1] * v[2] - u[2] * v[1],
+                                u[2] * v[0] - u[0] * v[2],
+                                u[0] * v[1] - u[1] * v[0],
+                            ]
+                        };
+                        for idx in t {
+                            expanded_vertices.push(vertices[*idx as usize]);
+                            expanded_normals.push(normal);
+                        }
+                        expanded_triangles.push([base, base + 1, base + 2]);
                     }
-                    expanded_triangles.push([base, base + 1, base + 2]);
-                }
-                let (vertices, normals, triangles) =
-                    (expanded_vertices, expanded_normals, expanded_triangles);
+                    (expanded_vertices, expanded_normals, expanded_triangles)
+                };
                 decoded.push(Primitive {
                     source_owner_id: selected.source_owner_id,
                     object_index: oi,
