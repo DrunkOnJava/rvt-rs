@@ -1,0 +1,77 @@
+counted apart: lines kept 1
+bodies by class: IfcFurnishingElement 407 215 52.8% 0 0 18 174 0 0 22.05%
+bodies by class: IfcWallStandardCase 381 355 93.2% 2 6 1 17 0 0 0.89%
+bodies by class: IfcBuildingElementProxy 358 121 33.8% 0 0 0 237 0 0 44.08%
+bodies by class: IfcWindow 263 0 0.0% 0 0 0 263 0 0 3602.85%
+bodies by class: IfcDoor 126 116 92.1% 0 0 0 10 0 0 488.06%
+bodies by class: IfcFlowTerminal 49 18 36.7% 0 0 17 14 0 0 0.23%
+bodies by class: IfcMember 47 38 80.9% 0 0 0 9 0 2 45.77%
+bodies by class: IfcSlab 43 43 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcRailing 11 9 81.8% 0 0 0 2 0 0 1.21%
+bodies by class: IfcWall 9 9 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcStair 5 3 60.0% 0 0 0 2 0 0 41.46%
+bodies by class: IfcStairFlight 5 4 80.0% 0 0 0 1 0 0 47.53%
+bodies by class: IfcRampFlight 2 1 50.0% 0 0 0 1 0 0 0.54%
+bodies by class: IfcGeographicElement 0 0 - 0 0 0 0 0 17 -
+bodies by class: total 1706 932 54.6% 2 6 36 730 0 19 5.14%
+surfaces apart: IfcWindow 263: 1 mm 0, 5 mm 0, 50 mm 0, further 263
+surfaces apart: IfcBuildingElementProxy 237: 1 mm 0, 5 mm 212, 50 mm 0, further 25
+surfaces apart: IfcFurnishingElement 192: 1 mm 0, 5 mm 9, 50 mm 156, further 27
+surfaces apart: IfcFlowTerminal 31: 1 mm 0, 5 mm 0, 50 mm 31, further 0
+surfaces apart: IfcWallStandardCase 18: 1 mm 0, 5 mm 1, 50 mm 1, further 16
+surfaces apart: IfcDoor 10: 1 mm 0, 5 mm 0, 50 mm 0, further 10
+surfaces apart: IfcMember 9: 1 mm 0, 5 mm 0, 50 mm 0, further 9
+surfaces apart: IfcRailing 2: 1 mm 0, 5 mm 2, 50 mm 0, further 0
+surfaces apart: IfcStair 2: 1 mm 0, 5 mm 0, 50 mm 0, further 2
+surfaces apart: IfcRampFlight 1: 1 mm 0, 5 mm 0, 50 mm 0, further 1
+surfaces apart: IfcStairFlight 1: 1 mm 0, 5 mm 0, 50 mm 0, further 1
+surfaces apart: total 766: 1 mm 0, 5 mm 224, 50 mm 188, further 354
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+mesh bodies: IfcBuildingElementProxy: 333 bodies, 300 scored by the smallest CRC-32 of their Tag
+mesh bodies: IfcFurniture: 380 bodies, 300 scored by the smallest CRC-32 of their Tag
+mesh bodies: saved_graphics_mesh bodies scored: 987; in Revit's export 970
+mesh bodies: IfcBuildingElementProxy         300     108      108      300      108         108  1.0686
+mesh bodies: IfcFurnishingElement            300     206      167      167      166         182  1.0000
+mesh bodies: IfcDoor                         116     116      116      116      116         116  1.0000
+mesh bodies: IfcWallStandardCase              93      87       80       80       80          89  1.0000
+mesh bodies: IfcFlowTerminal                  49      35       18        9        0           0  1.0001
+mesh bodies: IfcMember                        47      38       38       38       38          38  1.0000
+mesh bodies: IfcSlab                          43      43       43       43       43          43  1.0000
+mesh bodies: IfcRailing                       11       9        9        9        9           9  1.0000
+mesh bodies: IfcStairFlight                    5       4        4        4        4           4  1.0000
+mesh bodies: IfcWall                           4       4        4        4        4           4  1.0000
+mesh bodies: IfcRampFlight                     2       1        1        1        1           1  0.9942
+mesh bodies: shell readings: 319 volume outliers read shell by shell: 68 explained by inscribed end faces, 0 explained by faces Revit's export holds twice, 251 another reason, 0 unread
+box bodies: record-box bodies: 59; fill = Revit's body volume / its bounding box
+box bodies: IfcFurniture                      27       0       0      11      16       0       0    0.085
+box bodies: IfcBuildingElementProxy           25       0       0       0      25       0       0    0.081
+box bodies: IfcStair                           5       0       0       0       0       0       5      nan
+box bodies: IfcMember                          2       0       0       0       0       0       2      nan
+box bodies: total                             59       0       0      11      41       0       7
+box bodies: left a record box: IfcBuildingElementProxy 23: partial: disconnected parametric trim in model coordinates
+box bodies: left a record box: IfcBuildingElementProxy 1: partial: unsupported parametric profile curve GNurbSpline
+box bodies: left a record box: IfcBuildingElementProxy 1: partial: face regions need subdivision
+box bodies: left a record box: IfcFurniture 11: partial: disconnected UV boundary
+box bodies: left a record box: IfcFurniture 9: partial: unsupported parametric profile curve GNurbSpline
+box bodies: left a record box: IfcFurniture 7: partial: boundary sample was discarded by triangulation
+box bodies: left a record box: IfcMember 2: no_saved_mesh
+box bodies: left a record box: IfcStair 5: not_a_candidate: whole_drawn_by_its_parts
+box bodies: left a turned box: IfcWindow 263: partial: disconnected UV boundary; disconnected parametric trim in model coordinates
+box bodies: left a turned box: IfcDoor 10: partial: disconnected UV boundary; shared curved edge leaves adjacent plane
+body sources: native_area_plan_topology 6
+body sources: partition_element_record_bbox 59
+body sources: partition_family_instance_turned_box 273
+body sources: partition_wall_centreline 169
+body sources: partition_wall_centreline_layer_joins 124
+body sources: saved_graphics_mesh 1100
