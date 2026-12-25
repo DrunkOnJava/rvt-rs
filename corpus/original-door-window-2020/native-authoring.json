@@ -1,0 +1,120 @@
+{
+  "schema": "RE612-Original-Door-Window-2020-v1",
+  "authored_by": "Revit 2020 public API; simple rectangular extrusions authored by WallanceLee's generator",
+  "revit_version": "2020",
+  "revit_build": "20190327_2315(x64)",
+  "project_creation": "Application.NewProjectDocument(UnitSystem.Metric); no project template path and no sample project instances",
+  "family_template_basenames": [
+    "Metric Door.rft",
+    "Metric Window.rft"
+  ],
+  "stock_family_content": false,
+  "rvt": {
+    "file": "re612-door-window.rvt",
+    "bytes": 856064,
+    "sha256": "81d04048a8cb4a903d33fa8cf15cafbafd84fe03b7b525004c375efbe94eb90d"
+  },
+  "ifc": {
+    "file": "re612-door-window.ifc",
+    "bytes": 47169,
+    "sha256": "047dee718cb28bcb7cd186d3399331045e8f0f78515021b88d79d8220d2b1aa3",
+    "raw_bytes": 47900,
+    "raw_sha256": "7ecaf2987d5f466b8f7535ba76746fe5ec87809ef53230acc73bb1abd4a668bc",
+    "transformations": [
+      "CRLF to LF",
+      "STEP header Host and Database values replaced with [scrubbed for public distribution]"
+    ]
+  },
+  "families": [
+    {
+      "family_file": "re612-door-800x2100.rfa",
+      "type": "RE612 Door 800x2100",
+      "width_mm": 800,
+      "height_mm": 2100,
+      "thickness_ft": 0.05,
+      "thickness_mm": 15.24,
+      "category": "door",
+      "default_sill_height_mm": null,
+      "geometry": "one rectangular extrusion in a new family document; sketch plane vertical, width centered on x, z from 0 to height, y centered on 0"
+    },
+    {
+      "family_file": "re612-door-900x2000.rfa",
+      "type": "RE612 Door 900x2000",
+      "width_mm": 900,
+      "height_mm": 2000,
+      "thickness_ft": 0.05,
+      "thickness_mm": 15.24,
+      "category": "door",
+      "default_sill_height_mm": null,
+      "geometry": "one rectangular extrusion in a new family document; sketch plane vertical, width centered on x, z from 0 to height, y centered on 0"
+    },
+    {
+      "family_file": "re612-window-1000x1000.rfa",
+      "type": "RE612 Window 1000x1000",
+      "width_mm": 1000,
+      "height_mm": 1000,
+      "thickness_ft": 0.05,
+      "thickness_mm": 15.24,
+      "category": "window",
+      "default_sill_height_mm": 900,
+      "geometry": "one rectangular extrusion in a new family document; sketch plane vertical, width centered on x, z from 0 to height, y centered on 0"
+    },
+    {
+      "family_file": "re612-window-1200x1200.rfa",
+      "type": "RE612 Window 1200x1200",
+      "width_mm": 1200,
+      "height_mm": 1200,
+      "thickness_ft": 0.05,
+      "thickness_mm": 15.24,
+      "category": "window",
+      "default_sill_height_mm": 900,
+      "geometry": "one rectangular extrusion in a new family document; sketch plane vertical, width centered on x, z from 0 to height, y centered on 0"
+    }
+  ],
+  "instances": [
+    {
+      "mark": "RE612-D-A",
+      "element_id": 3540,
+      "host_wall_id": 2472,
+      "x_ft": 2.0,
+      "x_mm": 609.6,
+      "family": "RE612-Door-A",
+      "type": "RE612 Door 800x2100"
+    },
+    {
+      "mark": "RE612-D-B",
+      "element_id": 4503,
+      "host_wall_id": 2472,
+      "x_ft": 5.0,
+      "x_mm": 1524.0,
+      "family": "RE612-Door-B",
+      "type": "RE612 Door 900x2000"
+    },
+    {
+      "mark": "RE612-W-A",
+      "element_id": 5417,
+      "host_wall_id": 2472,
+      "x_ft": 9.0,
+      "x_mm": 2743.2,
+      "family": "RE612-Window-A",
+      "type": "RE612 Window 1000x1000"
+    },
+    {
+      "mark": "RE612-W-B",
+      "element_id": 6322,
+      "host_wall_id": 2472,
+      "x_ft": 13.0,
+      "x_mm": 3962.4,
+      "family": "RE612-Window-B",
+      "type": "RE612 Window 1200x1200"
+    }
+  ],
+  "wall": {
+    "element_id": 2472,
+    "length_ft": 16.0,
+    "length_mm": 4876.8,
+    "unconnected_height_ft": 3.0,
+    "unconnected_height_mm": 914.4,
+    "type_width_mm": 200
+  }
+}

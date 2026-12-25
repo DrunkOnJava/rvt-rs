@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-door-window-2020",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-door-window-2020/re612-door-window.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 WallanceLee",
+  "sha256": "047dee718cb28bcb7cd186d3399331045e8f0f78515021b88d79d8220d2b1aa3",
+  "bytes": 47169,
+  "revit_release": "2020",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Original native IFC4 export by Revit 2020 (build 20.0.0.377; exporter 20190327_2315(x64) - Exporter 20.0.0.377 - Default UI) of re612-door-window.rvt, authored from scratch by WallanceLee for rvt-rs issue #1158. CRLF line endings normalized to LF for the repository text-file convention. Only the Host and Database values in the STEP header comments were replaced with [scrubbed for public distribution]; no entity, geometry, property, type, relationship, or other header data changed. Untouched raw export: 47900 bytes, SHA-256 7ecaf2987d5f466b8f7535ba76746fe5ec87809ef53230acc73bb1abd4a668bc. See README.md for the native quantity oracle. Licensed under Apache-2.0."
+}
