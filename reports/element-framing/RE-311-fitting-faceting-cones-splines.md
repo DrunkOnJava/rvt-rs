@@ -83,9 +83,9 @@ Before, it was its record's box.
 
 So does rvt-rs now. A body with a face that a `GNurbSpline` draws takes its mesh only where that closes, each edge used as often one way as the other. Else it keeps its box, with the reason `a mesh with a B-spline profile doesn't close`. The derivative is exact, by the last step of de Boor's algorithm, where the draft took a difference quotient. A closed spline is still refused, as no file has shown one.
 
-**Two models that anyone can fetch.** On the BIM4LCA offices with terrain, concrete and timber, the six waste bins `JÄ-1` are drawn from their saved shape now ([Measure 51798960622](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51798960622)). Their record's box was 11% too large. Now their volume is 0.06% off that in Revit's export, and Revit's corners are at most 0.3 mm from our surface.
+**A model that anyone can fetch.** On the BIM4LCA office with terrain the six waste bins `JÄ-1` are drawn from their saved shape now, the same six in the concrete and the timber version ([Measure 51798960622](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51798960622)). Their record's box was 11% too large. Now their volume is 0.06% off that in Revit's export. Revit's corners are at most 0.3 mm from our surface, and ours at most 4.2 mm from Revit's, which has fewer facets along the curve.
 
-No other body in that run changes. The BIM4LCA housing's six wall-hung toilets, RE1 Electrical's two panels and twelve elements of two held-out projects get past the curve. Each stops at another surface or a later check of its trims, with that as the reason.
+No other body in that run changes. The BIM4LCA housing's six wall-hung toilets, RE1 Electrical's two panels and twelve elements of two held-out projects get past the curve. Each stops at another surface or a later check of its trims, with that as the reason. None gets as far as the check that the mesh closes, so only red1oon's five have shown what that one stops.
 
 ## 4. Elsewhere
 
