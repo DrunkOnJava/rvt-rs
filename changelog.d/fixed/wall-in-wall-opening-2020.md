@@ -6,6 +6,6 @@
   is now written 0.507 m thick, 3.9 m high and 15.202 m along the host. rvt-rs's
   export of the sample has 34 openings where it had 33; the six profile openings
   Revit also has are still outside this change. An embedded wall whose sketched
-  outline isn't a rectangle, or that turns a corner with a third wall, is counted
+  outline isn't a rectangle, or that's in a join without the host, is counted
   instead (`embedded_wall_outline_not_a_rectangle`, `embedded_wall_joined_to_another_wall`),
   as Revit's opening differs there.

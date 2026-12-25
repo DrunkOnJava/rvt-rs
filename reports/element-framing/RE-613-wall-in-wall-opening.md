@@ -60,10 +60,13 @@ profile (an `ExtrusionGStep`), and the outline its record stores
 and an edited profile of such a loop. One joined to a roof or cut by a neighbour doesn't, as
 nothing here shows what Revit writes for it.
 
-And its ends must be where its line ends. An end in a join (`VWallDriver.m_controlJoinsSet`)
-passes only where the host is in that join, too: `849032` has one, with its host `198749` and
-four more walls, and its other end is free. A corner with a third wall moves the end off the
+And its ends must be where its line ends. A wall in joins (`VWallDriver.m_controlJoinsSet`)
+passes only where the host is in each of them: `849032` has one, with its host `198749` and
+four more walls, and its other end is free. A join with other walls alone moves an end off the
 line, to either side (§4.1).
+
+A host of one layer that has some of these openings written and another refused keeps the mesh
+Revit saved for it, which has every cut, as it does for curtain walls (RE-554).
 
 ## 4. Measurement
 
@@ -125,9 +128,8 @@ of an `IfcWall`. There are three, all in exports by Revit 2024:
 
 Revit's opening is the embedded wall's own outline. On Snowdon a box would cut 2.6 m of the
 host that Revit leaves, so those two are left out and counted. Their ends differ as well.
-Revit's opening for `698311` starts 0.13 m before its line, where it turns a corner; the one for
-`698364` starts 0.56 m before its line and stops 0.14 m short of its end. The host is in none of
-the joins at those ends.
+Revit's opening for `698311` starts 0.13 m before its line; the one for `698364` starts 0.56 m
+before its line and stops 0.14 m short of its end. The host is in none of the joins at those ends.
 
 `849032` is the same in the 2018, 2020 and 2024 saves: its steps, its four-sided sketch and its
 join. Revit 2024's opening for it has a notch of 0.28 × 1.2 m at its lower corner beside the
@@ -150,8 +152,8 @@ it.
 - An outline of more than four sides is left out, though the record has it: Revit's opening
   could be written along it. A wall joined to a roof is not measured. Curtain walls keep the
   RE-554 outline gate.
-- No four-sided embedded wall that turns a corner with a third wall is at hand, so what Revit
-  writes there is not measured, and it's left out.
+- No four-sided embedded wall in a join without its host is at hand, so what Revit writes there
+  is not measured, and it's left out.
 - Profile openings (the six missing) and the `rectangle` gate of their reader are
   untouched; RE-456 and the WP-06 audit cover that slice.
 - In passing: in rvt-rs's export the drawn body of wall `849032` does not sit where
