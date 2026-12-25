@@ -105,7 +105,10 @@ tests) pass unchanged, and the new `wall_in_wall_opening` test passes.
 - `src/ifc/wall_cut_openings.rs`: the wall cutter path, its two reasons and the doc bullet.
 - `src/ifc/mod.rs`, `docs/export-diagnostics.md`, `docs/schemas/export-diagnostics.schema.json`:
   the reason names.
-- `tests/wall_in_wall_opening.rs` (in `tests/integration/main.rs`), `tools/ci/test-targets.txt`.
+- `tests/wall_in_wall_opening.rs` (in `tests/integration/main.rs`), `tools/ci/test-targets.txt`
+  (`corpus=sample-projects local=rac_basic_2020_plain_wall_embedded_in_a_wall_cuts_an_opening`:
+  the hosted `sample-projects` corpus holds the 2019 and 2023 samples, not this 2020 one, so
+  CI omits the test instead of reporting a vacuous skip; run locally with `--include-local`).
 - `changelog.d/fixed/wall-in-wall-opening-2020.md`.
 
 ## 6. Limits and loose ends
