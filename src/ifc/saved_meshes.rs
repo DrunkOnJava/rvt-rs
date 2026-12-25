@@ -2346,7 +2346,7 @@ fn drop_column_box_quantities(model: &mut IfcModel, found: &[(usize, f64)]) {
 
 /// How far a column's volume may differ from its end face's area times its height, as a fraction of
 /// the volume, for its section to be the same all the way up (RE-645).
-const COLUMN_SECTION_TOLERANCE: f64 = 0.001;
+const COLUMN_EVEN_TOLERANCE: f64 = 0.001;
 
 /// Whether an upright column's section isn't the same all the way up, as with a capital or a base.
 /// `volume` and `height` are its mesh's, in feet. A mesh without a level face at both ends says
@@ -2377,7 +2377,7 @@ fn section_varies(
             .sum()
     };
     let ends = [end_area(bottom), end_area(bottom + height)];
-    let differs = |area: &f64| (area * height - volume).abs() > COLUMN_SECTION_TOLERANCE * volume;
+    let differs = |area: &f64| (area * height - volume).abs() > COLUMN_EVEN_TOLERANCE * volume;
     ends.iter().all(|area| *area > 0.0) && ends.iter().any(differs)
 }
 
