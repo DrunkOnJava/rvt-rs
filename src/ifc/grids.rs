@@ -175,10 +175,12 @@ pub(super) fn attach(
     }
     for (storey, level) in storeys.iter().enumerate() {
         let at = level.elevation_feet;
-        // Of two storeys at one elevation Revit gives the grids to the first.
-        if storeys[..storey]
+        // Of the storeys at one elevation Revit gives the grids to the Level with the highest
+        // ElementId, the last of them here: its exporter puts a Level before those that it
+        // has at the same elevation already (revit-ifc `LevelInfoCache`, `DuplicateKeyComparer`).
+        if storeys[storey + 1..]
             .iter()
-            .any(|below| below.elevation_feet == at)
+            .any(|above| above.elevation_feet == at)
         {
             continue;
         }
