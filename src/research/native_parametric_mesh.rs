@@ -804,6 +804,10 @@ fn loop_polygon_at_vertices(
     let at = |p: [f64; 2]| surface.evaluate(p[0], p[1]);
     let same =
         |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).abs() <= 1e-7 && (a[1] - b[1]).abs() <= 1e-7;
+    let near = |p: [f64; 2], q: [f64; 2]| {
+        let apart = at(p).and_then(|p| Ok(distance(p, at(q)?)));
+        apart.is_ok_and(|feet| feet < SAME_VERTEX_FEET)
+    };
     let at_one_vertex = |p: [f64; 2], q: [f64; 2]| -> Result<bool> {
         let from = at(p)?;
         for t in [0.25, 0.5, 0.75, 1.] {
@@ -830,7 +834,7 @@ fn loop_polygon_at_vertices(
             if same(last, next[0]) {
                 ring.extend(next.into_iter().skip(1));
             } else if at_one_vertex(last, next[0])? {
-                meet_at_vertex(&mut ring, next);
+                meet_at_vertex(&mut ring, next, near);
             } else {
                 joined = false;
                 break;
@@ -841,7 +845,7 @@ fn loop_polygon_at_vertices(
             if same(last, first) {
                 ring.pop();
             } else {
-                close_at_vertex(&mut ring);
+                close_at_vertex(&mut ring, near);
             }
             ensure!(ring.len() >= 3, "a trim loop needs three points");
             return Ok(ring);

@@ -1994,25 +1994,46 @@ fn runs_back(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> bool {
 /// Join `next` to the outline `ring` at two ends that are one vertex to Revit
 /// ([`SAME_VERTEX_FEET`]). Revit saves no edge shorter than that and leaves the outline open
 /// there, so both ends stay, where the faces across their edges end too. Where an edge runs
-/// past the vertex the outline would run back, and that edge's end goes.
-pub(crate) fn meet_at_vertex(ring: &mut Vec<[f64; 2]>, mut next: Vec<[f64; 2]>) {
-    if let [.., before, last] = ring[..] {
-        if runs_back(before, last, next[0]) {
-            ring.pop();
-        } else if next.len() > 1 && runs_back(last, next[0], next[1]) {
+/// past the vertex the outline would run back, and that edge's end goes, with any other point
+/// of it that's `at_vertex` with the other edge's end and runs back.
+pub(crate) fn meet_at_vertex(
+    ring: &mut Vec<[f64; 2]>,
+    mut next: Vec<[f64; 2]>,
+    at_vertex: impl Fn([f64; 2], [f64; 2]) -> bool,
+) {
+    let mut ended = false;
+    while let [.., before, last] = ring[..] {
+        if !(at_vertex(last, next[0]) && runs_back(before, last, next[0])) {
+            break;
+        }
+        ring.pop();
+        ended = true;
+    }
+    if let (false, Some(&last)) = (ended, ring.last()) {
+        while next.len() > 1 && at_vertex(last, next[0]) && runs_back(last, next[0], next[1]) {
             next.remove(0);
         }
     }
     ring.extend(next);
 }
 /// [`meet_at_vertex`] for the outline's last end and its first.
-pub(crate) fn close_at_vertex(ring: &mut Vec<[f64; 2]>) {
-    if let [first, second, .., before, last] = ring[..] {
-        if runs_back(before, last, first) {
-            ring.pop();
-        } else if runs_back(last, first, second) {
-            ring.remove(0);
+pub(crate) fn close_at_vertex(
+    ring: &mut Vec<[f64; 2]>,
+    at_vertex: impl Fn([f64; 2], [f64; 2]) -> bool,
+) {
+    let mut ended = false;
+    while let [first, _, .., before, last] = ring[..] {
+        if !(at_vertex(last, first) && runs_back(before, last, first)) {
+            break;
         }
+        ring.pop();
+        ended = true;
+    }
+    while let (false, [first, second, .., _, last]) = (ended, &ring[..]) {
+        if !(at_vertex(*last, *first) && runs_back(*last, *first, *second)) {
+            break;
+        }
+        ring.remove(0);
     }
 }
 /// Where a ring joins ends that part: how a gap's step along the surface is measured, and
@@ -2064,7 +2085,7 @@ fn joined_within(
                     if tail_step <= head_step {
                         next.reverse();
                     }
-                    meet_at_vertex(&mut out, next);
+                    meet_at_vertex(&mut out, next, |a, b| length(a, b) < under);
                     continue;
                 }
                 // Keeping Q drops the ring's own last point instead of the next edge's end.
@@ -2105,7 +2126,7 @@ fn joined_within(
                 _ if d < RING_TOUCHING => {
                     out.pop();
                 }
-                _ if d < under => close_at_vertex(&mut out),
+                _ if d < under => close_at_vertex(&mut out, |a, b| length(a, b) < under),
                 _ => continue,
             }
             return Some(out);
