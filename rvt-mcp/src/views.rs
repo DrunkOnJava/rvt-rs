@@ -13,7 +13,7 @@ use rvt::ifc::element_provenance::ValueSource;
 use rvt::ifc::entities::{IfcEntity, Property, PropertySet, PropertyValue};
 use rvt::ifc::export_content::{SPACE_KIND_PROPERTY, SPACE_OUTLINE_SOURCE_PROPERTY};
 use rvt::ifc::schedule_csv::room_rows;
-use rvt::ifc::step_writer::written_names;
+use rvt::ifc::step_writer::{Placement, written_names};
 use rvt::reader::UnreadStream;
 use serde_json::Value;
 
@@ -255,6 +255,12 @@ pub fn summary(entry: &Entry, computed: &Computed) -> SummaryOut {
         else {
             continue;
         };
+        if matches!(
+            computed.placements.get(index),
+            Some(Some(Placement::InSite))
+        ) {
+            continue;
+        }
         if !computed.is_written(index) {
             *folded_into_bodies.entry(ifc_type.clone()).or_insert(0) += 1;
             continue;

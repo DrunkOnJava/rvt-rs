@@ -823,6 +823,9 @@ pub fn append_typed_production_elements(
     // end, in its order, for the ends drawn to the walls they meet.
     let mut pending_ends: Vec<wall_tops::PendingEnds> = Vec::new();
     let mut wall_lines: Vec<entities::WallLine> = Vec::new();
+    // RE-643: the surfaces of the ground that are the site's body, and the one that names it.
+    let mut ground: Vec<usize> = Vec::new();
+    let mut ground_named_after: Option<usize> = None;
     // #1473: each profile-edited wall's entity index and the two ends of its
     // profile, for the cut-out carried on to the wall's end.
     let mut pending_profiles: Vec<wall_profile::Pending> = Vec::new();
@@ -1226,11 +1229,11 @@ pub fn append_typed_production_elements(
             })
         })
         .flatten();
-        // RE-524: a sub-division of a toposolid has no type, and Revit's export
-        // refers to it by what it is, which its name says before its id.
+        // RE-524, RE-643: a sub-division of a toposolid and a surface of an older ground have no
+        // type, and Revit's export refers to one by what it is, which its name says before its id.
         let sub_division = own_name
             .as_deref()
-            .filter(|_| decoded.class == "Toposolid")
+            .filter(|_| matches!(decoded.class.as_str(), "Toposolid" | "TopographySurface"))
             .and_then(|name| name.rsplit_once(':'))
             .map(|(what, _)| what.to_string());
         let reference_type = family_and_type(&decoded)
@@ -1598,7 +1601,24 @@ pub fn append_typed_production_elements(
         // Floor/Room → storey via Level ElementId only when both sides
         // carry ids that match. Partition MVP Levels are id-less today,
         // so this stays None (honest Unassigned) on available corpora.
-        let storey_index = level_bind.storey_index_for(&decoded);
+        // RE-643: a surface of the ground in the `IfcSite` is on none.
+        let names_site = decoded.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::Bool(names_site)
+                if name == crate::partition_schema_mvp::SITE_SURFACE_FIELD =>
+            {
+                Some(*names_site)
+            }
+            _ => None,
+        });
+        if let Some(names_site) = names_site {
+            ground.push(entity_index);
+            if names_site {
+                ground_named_after = Some(entity_index);
+            }
+        }
+        let storey_index = level_bind
+            .storey_index_for(&decoded)
+            .filter(|_| names_site.is_none());
         if storey_index.is_some() {
             out.level_elementid_binds += 1;
         }
@@ -2233,6 +2253,12 @@ pub fn append_typed_production_elements(
     // RE-606: the lines from which the writer gives each wall its `Axis`.
     if !wall_lines.is_empty() {
         entities.push(entities::IfcEntity::WallAxes { lines: wall_lines });
+    }
+    if !ground.is_empty() {
+        entities.push(entities::IfcEntity::SiteGround {
+            surfaces: ground,
+            named_after: ground_named_after,
+        });
     }
 
     // RE-291: the base quantities of the columns a clean pair joins, where
@@ -8066,6 +8092,9 @@ fn stair_run_pieces_solid(
     }
 }
 
+/// The height, feet, that the box of a flat ground is given (RE-643).
+const FLAT_GROUND_FEET: f64 = 1e-3;
+
 fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<RecordGeometry> {
     let class = decoded.class.as_str();
     let mut width = None;
@@ -8219,6 +8248,12 @@ fn element_record_geometry_from_decoded(decoded: &DecodedElement) -> Option<Reco
     if !(width.is_finite() && depth.is_finite() && height.is_finite()) {
         return None;
     }
+    // RE-643: the box of a flat ground has no height. Its body is its mesh and never its box.
+    let height = if class == "TopographySurface" {
+        height.max(FLAT_GROUND_FEET)
+    } else {
+        height
+    };
     // Fail closed rather than emit a degenerate solid.
     if width <= 0.0 || depth <= 0.0 || height <= 0.0 {
         return None;

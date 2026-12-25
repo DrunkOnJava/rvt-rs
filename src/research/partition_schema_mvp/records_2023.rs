@@ -639,7 +639,7 @@ pub(super) fn select_newest_instance_records(
             continue;
         }
         counts.placed_instances += 1;
-        if !record.has_volume() {
+        if !record.can_have_body() {
             counts.without_volume += 1;
             stages.note_volumeless(&record);
             continue;

@@ -559,7 +559,7 @@ pub(super) fn select_instance_records(
     for record in records {
         // A placed instance with no volume has no 3D body, and Revit's
         // export leaves it out (#309); see `has_volume`.
-        if !record.is_exported_instance() || !record.has_volume() {
+        if !record.is_exported_instance() || !record.can_have_body() {
             continue;
         }
         let better = by_id

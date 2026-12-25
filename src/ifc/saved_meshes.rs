@@ -450,14 +450,15 @@ pub fn withhold_railing_boxes(model: &mut IfcModel) -> usize {
     })
 }
 
-/// RE-524: the same for a toposolid or a sub-division of one, whose record box
-/// would bury what stands on it ([`TOPOSOLID_NO_BODY_SOURCE`]).
+/// RE-524, RE-643: the same for the ground, a toposolid or an older surface, and for a part of it,
+/// whose record box would bury what stands on it ([`TOPOSOLID_NO_BODY_SOURCE`]).
 pub fn withhold_toposolid_boxes(rf: &crate::RevitFile, model: &mut IfcModel) -> usize {
     let categories = rf.walked_builtin_categories();
     withhold_boxes(model, TOPOSOLID_NO_BODY_SOURCE, |_, tag| {
+        use crate::partition_element_records::{OST_TOPOGRAPHY, OST_TOPOSOLID};
         tag.and_then(|tag| tag.parse::<u32>().ok())
             .and_then(|id| categories.get(&id).copied().flatten())
-            == Some(crate::partition_element_records::OST_TOPOSOLID)
+            .is_some_and(|category| matches!(category, OST_TOPOSOLID | OST_TOPOGRAPHY))
     })
 }
 

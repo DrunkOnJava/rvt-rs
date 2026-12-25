@@ -763,6 +763,16 @@
             "minimum": 0
           },
           "description": "The further pieces of an element of separate loops that the writer folds into the body of the element that owns them, as items of its representation and not as elements of their own (#823, #1424), by STEP entity type. They are in none of building_elements, by_ifc_type, building_elements_with_geometry, body_sources, bounding_box_bodies and the other counts of the elements the IFC file holds, so each of those counts what the file holds. Empty where the export folds none."
+        },
+        "site_surfaces": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The surfaces of the ground, of a project from before toposolids, that the writer makes the body of the IfcSite (RE-643). They are no elements of the IFC file, so they are in none of building_elements, by_ifc_type, body_sources and the other counts of those."
+        },
+        "site_surfaces_without_body": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Those of site_surfaces whose saved mesh couldn't be read. The body of the site is without them."
         }
       }
     },

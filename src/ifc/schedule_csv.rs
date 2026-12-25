@@ -256,7 +256,8 @@ pub fn elements_csv(model: &IfcModel, options: &CsvOptions) -> String {
         else {
             continue;
         };
-        if matches!(placements.get(entity_index), Some(Some(Placement::Folded))) {
+        if matches!(placements.get(entity_index), Some(Some(placement)) if !placement.is_element())
+        {
             continue;
         }
         let has_folded_pieces = model.body_pieces.get(&entity_index).is_some_and(|pieces| {

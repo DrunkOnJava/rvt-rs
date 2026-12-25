@@ -1171,6 +1171,14 @@ pub struct ExportedModelDiagnostics {
     /// recoverable from this. Empty where the export folds none.
     #[serde(default)]
     pub body_pieces_folded: std::collections::BTreeMap<String, usize>,
+    /// The surfaces of the ground that are written in the body of the `IfcSite` (RE-643). They
+    /// aren't elements of the file, so they're in none of the counts of those.
+    #[serde(default)]
+    pub site_surfaces: usize,
+    /// Those of [`Self::site_surfaces`] whose saved mesh couldn't be read. The site is without
+    /// them.
+    #[serde(default)]
+    pub site_surfaces_without_body: usize,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -5901,6 +5909,7 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
     let mut space_kinds = std::collections::BTreeMap::<String, usize>::new();
     let mut spaces_without_kind = 0usize;
     let mut body_pieces_folded = std::collections::BTreeMap::<String, usize>::new();
+    let site_surfaces = site_ground::surfaces(model);
     // Where the writer puts each element: an element is bound to a storey when
     // the export contains it in one, through its space, its whole or its host
     // as well as directly.
@@ -5922,6 +5931,9 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
             // elements the IFC holds.
             if matches!(placements[index], Some(step_writer::Placement::Folded)) {
                 *body_pieces_folded.entry(ifc_type.clone()).or_insert(0) += 1;
+                continue;
+            }
+            if matches!(placements[index], Some(step_writer::Placement::InSite)) {
                 continue;
             }
             // An opening (RE-84) is listed by type but is not a building
@@ -6114,6 +6126,11 @@ fn exported_model_diagnostics(model: &IfcModel) -> ExportedModelDiagnostics {
         wall_profile_height_checks: model.wall_profile_height_checks.clone(),
         port_joins_left_out: model.port_joins_left_out.clone(),
         body_pieces_folded,
+        site_surfaces: site_surfaces.len(),
+        site_surfaces_without_body: site_surfaces
+            .iter()
+            .filter(|index| site_ground::mesh(model, **index).is_none())
+            .count(),
     }
 }
 
@@ -6266,8 +6283,9 @@ fn geometry_gap_skipped_items(
         };
         // #1424: a piece folded into another element's body is no element of
         // the IFC and clones its owner's properties and storey: a gap it
-        // shares with its owner is one gap.
-        if matches!(placements[index], Some(step_writer::Placement::Folded)) {
+        // shares with its owner is one gap. Nor is a surface of the ground in the
+        // `IfcSite` one (RE-643).
+        if placements[index].is_some_and(|placement| !placement.is_element()) {
             continue;
         }
         let id = element_tag(type_guid);
@@ -6346,7 +6364,7 @@ pub(crate) fn model_decisions(model: &IfcModel) -> Vec<export_decisions::ExportD
         else {
             continue;
         };
-        if matches!(placements[index], Some(step_writer::Placement::Folded)) {
+        if placements[index].is_some_and(|placement| !placement.is_element()) {
             continue;
         }
         if ifc_type == "IFCOPENINGELEMENT" {
@@ -6801,10 +6819,7 @@ fn pset_property_value_count(model: &IfcModel) -> usize {
         matches!(
             model.entities.get(index),
             Some(entities::IfcEntity::BuildingElement { .. })
-        ) && !matches!(
-            placements.get(index),
-            Some(Some(step_writer::Placement::Folded))
-        )
+        ) && !matches!(placements.get(index), Some(Some(placement)) if !placement.is_element())
     };
     let elements: usize = model
         .entities
@@ -6901,9 +6916,16 @@ fn pset_property_value_count(model: &IfcModel) -> usize {
             model.building_storeys.len(),
         )) - usize::from(!step_writer::every_storey_holds_an_element(model))
     };
+    // RE-643: the `Reference` of a site named after the ground.
+    let site = usize::from(
+        site_ground::site_name(model)
+            .and_then(site_ground::what_it_is)
+            .is_some(),
+    );
     elements
         + storeys
         + building
+        + site
         + openings
         + wall_cuts
         + wall_profiles

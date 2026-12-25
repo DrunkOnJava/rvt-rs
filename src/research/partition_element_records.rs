@@ -908,6 +908,16 @@ impl PartitionElementRecord {
             .all(|extent| extent.is_finite() && *extent > VOLUME_EPSILON_FEET)
     }
 
+    /// Whether the instance can have a body: its box has a volume, or it's the ground from before
+    /// toposolids, which Revit's export writes when it's flat, too (RE-643).
+    pub fn can_have_body(&self) -> bool {
+        let (dx, dy, _) = self.extents_feet();
+        let has_area = [dx, dy]
+            .iter()
+            .all(|extent| extent.is_finite() && *extent > VOLUME_EPSILON_FEET);
+        self.has_volume() || (self.builtin_category == OST_TOPOGRAPHY && has_area)
+    }
+
     /// True when the bbox is expressed in family-local coordinates
     /// (centred on the plan origin) rather than project coordinates.
     ///
@@ -1952,7 +1962,7 @@ pub fn scan_instances_not_written(
         .iter()
         .filter(|r| r.is_exported_instance() && !options.excludes(r) && !phases.excludes(r))
     {
-        if record.has_volume() {
+        if record.can_have_body() {
             with_volume.insert(record.element_id, record);
         } else {
             without.insert(record.element_id, record);
