@@ -34,7 +34,9 @@ We asked Revit for what no sample shows. An add-in of ours made a project with a
 
 ## 3. The mesh
 
-Each surface has a saved `GPolyMesh` with a `FacetedTopology0`. Its `m_normalsFlag` is 0, and it holds one normal for each point, not for each facet: 607 for the 1,024 facets of `rac_basic`'s ground. They're for shading and lean from facet to facet. rvt-rs refused such a mesh, `unsupported normal cardinality`. No other element of any file at hand has one, and RE-629 said wrongly that they were read. They are now, where no normal points against a facet that has its point.
+Each surface has a saved `GPolyMesh` with a `FacetedTopology0`. Its `m_normalsFlag` is 0, and it holds one normal for each point, not for each facet: 607 for the 1,024 facets of `rac_basic`'s ground. They're for shading and lean from facet to facet. rvt-rs refused such a mesh, `unsupported normal cardinality`. It's read now, unless a facet has all three of its normals pointing the other way.
+
+RE-342 (§9.3) had counted 136 of these meshes in 27 open files and couldn't say what their normals belong to. On the four files looked at here they're all grounds: six in `rac_basic` 2024 and 2027, four in `rac_advanced` 2026 and six in Core Interior. With as many on each of the 13 saves of those two samples, that makes the 136.
 
 Without a mesh a surface is written without a body and counted (`exported.site_surfaces_without_body`), as a toposolid is (RE-524): the box of a ground would bury the building.
 
