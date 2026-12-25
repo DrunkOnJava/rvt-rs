@@ -53,7 +53,7 @@ So the export phase is the last phase **by default**, and an export setup or a v
 
 ## 5. The export that holds the rooms
 
-A public attachment to a discussion on the IFC for Revit wiki (SourceForge `ifcexporter`, "Exporting Zones", 2018-01-04, posted with the `.rvt` it was made from): `rac_basic_sample_project.ifc`, sha256 `1114ce918f64885bd87ec3bc670c4c543a90898d1bf7e701fb8fbf95e5b5ea35`, 9,129,271 bytes. Its header names exporter 17.4.0.0 for Revit 2018, IFC4 and `ViewDefinition [ReferenceView_V1.0]`, and it holds 17 `IfcSpace`: 14 rooms and 3 MEP Spaces. Its provenance is a forum user's, not Autodesk's, with no licence stated: the file is used locally and is not committed or redistributed, and its settings (the phase, a visible-elements limit) are not in it.
+A public attachment to a discussion on the IFC for Revit wiki (SourceForge `ifcexporter`, "Exporting Zones", 2018-01-04, posted with the `.rvt` it was made from): `rac_basic_sample_project.ifc`, sha256 `1114ce918f64885bd87ec3bc670c4c543a90898d1bf7e701fb8fbf95e5b5ea35`, 9,129,271 bytes. Its header names Revit 2017, exporter 17.4.0.0, IFC4 and `ViewDefinition [ReferenceView_V1.0]`, and it holds 17 `IfcSpace`: 14 rooms and 3 MEP Spaces. Its provenance is a forum user's, not Autodesk's, with no licence stated: the file is used locally and is not committed or redistributed, and its settings (the phase, a visible-elements limit) are not in it.
 
 (Until 2026-12-25 this report called it a Revit 2018 export. Its header says `Autodesk Revit 2017 (ENU)`.)
 
