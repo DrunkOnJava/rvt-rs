@@ -1,0 +1,722 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/core-interior/names_vs_ifc.txt measure-head/core-interior/names_vs_ifc.txt
+--- measure-base/core-interior/names_vs_ifc.txt	2026-12-25 06:52:04.225092195 +0000
++++ measure-head/core-interior/names_vs_ifc.txt	2026-12-25 06:52:03.181102226 +0000
+@@ -6 +6 @@
+-     15  storey | IfcBuildingStorey | Name equal | ObjectType differs
++     15  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -8 +7,0 @@
+-     15  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/mcp_answers_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/mcp_answers_vs_ifc.txt	2026-12-25 06:52:04.412090398 +0000
++++ measure-head/nordic-housing-concrete-as-built/mcp_answers_vs_ifc.txt	2026-12-25 06:52:03.216101890 +0000
+@@ -61 +61 @@
+-mcp answers: get_element property and quantity sets compared: 899
++mcp answers: get_element property and quantity sets compared: 911
+@@ -109,3 +109,3 @@
+-mcp answers: values: property values equal to Revit: 416
+-mcp answers: values: property values in the answers: 421
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 196
++mcp answers: values: property values equal to Revit: 419
++mcp answers: values: property values in the answers: 424
++mcp answers: values: property or quantity values Revit writes that the answers lack: 193
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/names_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/names_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/names_vs_ifc.txt	2026-12-25 06:52:04.365090850 +0000
++++ measure-head/nordic-housing-concrete-as-built/names_vs_ifc.txt	2026-12-25 06:52:03.216101890 +0000
+@@ -18 +18 @@
+-      8  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      8  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -23 +23 @@
+-      3  family instance | IfcFlowSegment | Name differs | ObjectType differs
++      3  family instance | IfcFlowSegment | Name equal | ObjectType equal
+@@ -30,2 +29,0 @@
+-      8  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+-      3  family instance | IfcFlowSegment | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt	2026-12-25 06:52:04.366090840 +0000
++++ measure-head/nordic-housing-concrete-as-built/predefined_types_vs_ifc.txt	2026-12-25 06:52:03.216101890 +0000
+@@ -11 +11 @@
+-IfcPipeSegmentType PredefinedType: rvt-rs {}, Revit {'GUTTER': 3}
++IfcPipeSegmentType PredefinedType: rvt-rs {'GUTTER': 1}, Revit {'GUTTER': 3}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/psets_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/psets_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/psets_vs_ifc.txt	2026-12-25 06:52:04.366090840 +0000
++++ measure-head/nordic-housing-concrete-as-built/psets_vs_ifc.txt	2026-12-25 06:52:03.216101890 +0000
+@@ -1 +1 @@
+-Revit values on objects rvt-rs writes: 7321; equal: 6593; different: 1; missing: 727; rvt-rs values Revit does not write: 9
++Revit values on objects rvt-rs writes: 7321; equal: 6596; different: 1; missing: 724; rvt-rs values Revit does not write: 9
+@@ -40 +40 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 1468, equal 1463, different 0, missing 5
++  Pset_EnvironmentalImpactIndicators.Reference: 1468, equal 1466, different 0, missing 2
+@@ -157 +156,0 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: ('IfcIdentifier', 'HLV-1.125') x3, ('IfcIdentifier', 'Stringer - YLEISMATERIAALIT - 50 mm Width x2; on IfcFlowSegment x3, IfcMember x2
+@@ -168,0 +168 @@
++  Pset_EnvironmentalImpactIndicators.Reference: ('IfcIdentifier', 'Stringer - YLEISMATERIAALIT - 50 mm Width x2; on IfcMember x2
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/schema.txt measure-head/nordic-housing-concrete-as-built/schema.txt
+--- measure-base/nordic-housing-concrete-as-built/schema.txt	2026-12-25 06:52:04.366090840 +0000
++++ measure-head/nordic-housing-concrete-as-built/schema.txt	2026-12-25 06:52:03.216101890 +0000
+@@ -10 +10 @@
+-sets 3648 on 1671 objects and types
++sets 3651 on 1674 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-as-built/type_objects_vs_ifc.txt measure-head/nordic-housing-concrete-as-built/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-as-built/type_objects_vs_ifc.txt	2026-12-25 06:52:04.366090840 +0000
++++ measure-head/nordic-housing-concrete-as-built/type_objects_vs_ifc.txt	2026-12-25 06:52:03.216101890 +0000
+@@ -2,5 +2,5 @@
+-typed in ours: 1383 of 1386
+-  entity agrees: 1381 of 1383
+-  name agrees: 0 of 1383
+-  tag agrees: 1305 of 1383
+-  global_id agrees: 1364 of 1383
++typed in ours: 1386 of 1386
++  entity agrees: 1384 of 1386
++  name agrees: 0 of 1386
++  tag agrees: 1305 of 1386
++  global_id agrees: 1364 of 1386
+@@ -8,2 +8,2 @@
+-untyped in ours, by class: {'IfcFlowSegment': 3}
+-disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 369, ('name', 'IfcDoor'): 74, ('name', 'IfcColumn'): 7, ('name', 'IfcSlab'): 44, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 356, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 88, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 20, ('name', 'IfcWindow'): 64, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 107, ('entity', 'IfcSlab'): 2, ('name', 'IfcRoof'): 2, ('name', 'IfcBeam'): 22, ('global_id', 'IfcWindow'): 8, ('name', 'IfcSolarDevice'): 1, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2}
++untyped in ours, by class: {}
++disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 369, ('name', 'IfcDoor'): 74, ('name', 'IfcColumn'): 7, ('name', 'IfcSlab'): 44, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 356, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 88, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 20, ('name', 'IfcWindow'): 64, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 107, ('entity', 'IfcSlab'): 2, ('name', 'IfcRoof'): 2, ('name', 'IfcFlowSegment'): 3, ('tag', 'IfcFlowSegment'): 3, ('global_id', 'IfcFlowSegment'): 3, ('name', 'IfcBeam'): 22, ('global_id', 'IfcWindow'): 8, ('name', 'IfcSolarDevice'): 1, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2}
+@@ -11,2 +11,2 @@
+-TypeName carried: 1383 of 1386; equal to Revit's type: 1383
+-type objects in ours: 462
++TypeName carried: 1386 of 1386; equal to Revit's type: 1383
++type objects in ours: 463
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/mcp_answers_vs_ifc.txt measure-head/nordic-housing-concrete-permit/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/mcp_answers_vs_ifc.txt	2026-12-25 06:52:04.146092954 +0000
++++ measure-head/nordic-housing-concrete-permit/mcp_answers_vs_ifc.txt	2026-12-25 06:52:03.144102582 +0000
+@@ -61 +61 @@
+-mcp answers: get_element property and quantity sets compared: 899
++mcp answers: get_element property and quantity sets compared: 911
+@@ -109,3 +109,3 @@
+-mcp answers: values: property values equal to Revit: 421
+-mcp answers: values: property values in the answers: 426
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 195
++mcp answers: values: property values equal to Revit: 424
++mcp answers: values: property values in the answers: 429
++mcp answers: values: property or quantity values Revit writes that the answers lack: 192
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/names_vs_ifc.txt measure-head/nordic-housing-concrete-permit/names_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/names_vs_ifc.txt	2026-12-25 06:52:04.179092637 +0000
++++ measure-head/nordic-housing-concrete-permit/names_vs_ifc.txt	2026-12-25 06:52:03.177102265 +0000
+@@ -18 +18 @@
+-      8  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      8  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -22 +22 @@
+-      3  family instance | IfcFlowSegment | Name differs | ObjectType differs
++      3  family instance | IfcFlowSegment | Name equal | ObjectType equal
+@@ -29,2 +28,0 @@
+-      8  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+-      3  family instance | IfcFlowSegment | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt measure-head/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt	2026-12-25 06:52:04.146092954 +0000
++++ measure-head/nordic-housing-concrete-permit/predefined_types_vs_ifc.txt	2026-12-25 06:52:03.144102582 +0000
+@@ -11 +11 @@
+-IfcPipeSegmentType PredefinedType: rvt-rs {}, Revit {'GUTTER': 3}
++IfcPipeSegmentType PredefinedType: rvt-rs {'GUTTER': 1}, Revit {'GUTTER': 3}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/psets_vs_ifc.txt measure-head/nordic-housing-concrete-permit/psets_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/psets_vs_ifc.txt	2026-12-25 06:52:04.146092954 +0000
++++ measure-head/nordic-housing-concrete-permit/psets_vs_ifc.txt	2026-12-25 06:52:03.144102582 +0000
+@@ -1 +1 @@
+-Revit values on objects rvt-rs writes: 7103; equal: 6383; different: 1; missing: 719; rvt-rs values Revit does not write: 10
++Revit values on objects rvt-rs writes: 7103; equal: 6386; different: 1; missing: 716; rvt-rs values Revit does not write: 10
+@@ -39 +39 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 1424, equal 1419, different 0, missing 5
++  Pset_EnvironmentalImpactIndicators.Reference: 1424, equal 1422, different 0, missing 2
+@@ -157 +156,0 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: ('IfcIdentifier', 'HLV-1.125') x3, ('IfcIdentifier', 'Stringer - YLEISMATERIAALIT - 50 mm Width x2; on IfcFlowSegment x3, IfcMember x2
+@@ -168,0 +168 @@
++  Pset_EnvironmentalImpactIndicators.Reference: ('IfcIdentifier', 'Stringer - YLEISMATERIAALIT - 50 mm Width x2; on IfcMember x2
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/schema.txt measure-head/nordic-housing-concrete-permit/schema.txt
+--- measure-base/nordic-housing-concrete-permit/schema.txt	2026-12-25 06:52:04.146092954 +0000
++++ measure-head/nordic-housing-concrete-permit/schema.txt	2026-12-25 06:52:03.144102582 +0000
+@@ -10 +10 @@
+-sets 3525 on 1626 objects and types
++sets 3528 on 1629 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-concrete-permit/type_objects_vs_ifc.txt measure-head/nordic-housing-concrete-permit/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-concrete-permit/type_objects_vs_ifc.txt	2026-12-25 06:52:04.146092954 +0000
++++ measure-head/nordic-housing-concrete-permit/type_objects_vs_ifc.txt	2026-12-25 06:52:03.144102582 +0000
+@@ -2,5 +2,5 @@
+-typed in ours: 1339 of 1342
+-  entity agrees: 1337 of 1339
+-  name agrees: 0 of 1339
+-  tag agrees: 1261 of 1339
+-  global_id agrees: 1322 of 1339
++typed in ours: 1342 of 1342
++  entity agrees: 1340 of 1342
++  name agrees: 0 of 1342
++  tag agrees: 1261 of 1342
++  global_id agrees: 1322 of 1342
+@@ -8,2 +8,2 @@
+-untyped in ours, by class: {'IfcFlowSegment': 3}
+-disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 345, ('name', 'IfcDoor'): 74, ('name', 'IfcColumn'): 7, ('name', 'IfcSlab'): 40, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 356, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 71, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 20, ('name', 'IfcWindow'): 65, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 107, ('entity', 'IfcSlab'): 2, ('name', 'IfcRoof'): 2, ('name', 'IfcBeam'): 22, ('global_id', 'IfcWindow'): 6, ('name', 'IfcSolarDevice'): 1, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2}
++untyped in ours, by class: {}
++disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 345, ('name', 'IfcDoor'): 74, ('name', 'IfcColumn'): 7, ('name', 'IfcSlab'): 40, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 356, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 71, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 20, ('name', 'IfcWindow'): 65, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 107, ('entity', 'IfcSlab'): 2, ('name', 'IfcRoof'): 2, ('name', 'IfcFlowSegment'): 3, ('tag', 'IfcFlowSegment'): 3, ('global_id', 'IfcFlowSegment'): 3, ('name', 'IfcBeam'): 22, ('global_id', 'IfcWindow'): 6, ('name', 'IfcSolarDevice'): 1, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2}
+@@ -11,2 +11,2 @@
+-TypeName carried: 1339 of 1342; equal to Revit's type: 1339
+-type objects in ours: 443
++TypeName carried: 1342 of 1342; equal to Revit's type: 1339
++type objects in ours: 444
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-concrete/names_vs_ifc.txt measure-head/nordic-housing-terrain-concrete/names_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-concrete/names_vs_ifc.txt	2026-12-25 06:52:04.478089764 +0000
++++ measure-head/nordic-housing-terrain-concrete/names_vs_ifc.txt	2026-12-25 06:52:03.215101899 +0000
+@@ -9 +9 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -17 +16,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-terrain-timber/names_vs_ifc.txt measure-head/nordic-housing-terrain-timber/names_vs_ifc.txt
+--- measure-base/nordic-housing-terrain-timber/names_vs_ifc.txt	2026-12-25 06:52:04.479089755 +0000
++++ measure-head/nordic-housing-terrain-timber/names_vs_ifc.txt	2026-12-25 06:52:03.230101755 +0000
+@@ -9 +9 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -18 +17,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/mcp_answers_vs_ifc.txt measure-head/nordic-housing-timber-as-built/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/mcp_answers_vs_ifc.txt	2026-12-25 06:52:04.358090917 +0000
++++ measure-head/nordic-housing-timber-as-built/mcp_answers_vs_ifc.txt	2026-12-25 06:52:03.143102591 +0000
+@@ -61 +61 @@
+-mcp answers: get_element property and quantity sets compared: 908
++mcp answers: get_element property and quantity sets compared: 920
+@@ -109,3 +109,3 @@
+-mcp answers: values: property values equal to Revit: 421
+-mcp answers: values: property values in the answers: 427
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 206
++mcp answers: values: property values equal to Revit: 424
++mcp answers: values: property values in the answers: 430
++mcp answers: values: property or quantity values Revit writes that the answers lack: 203
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/names_vs_ifc.txt measure-head/nordic-housing-timber-as-built/names_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/names_vs_ifc.txt	2026-12-25 06:52:04.358090917 +0000
++++ measure-head/nordic-housing-timber-as-built/names_vs_ifc.txt	2026-12-25 06:52:03.143102591 +0000
+@@ -20 +20 @@
+-      8  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      8  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -23 +23 @@
+-      3  family instance | IfcFlowSegment | Name differs | ObjectType differs
++      3  family instance | IfcFlowSegment | Name equal | ObjectType equal
+@@ -29,2 +28,0 @@
+-      8  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+-      3  family instance | IfcFlowSegment | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt measure-head/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt	2026-12-25 06:52:04.358090917 +0000
++++ measure-head/nordic-housing-timber-as-built/predefined_types_vs_ifc.txt	2026-12-25 06:52:03.143102591 +0000
+@@ -11 +11 @@
+-IfcPipeSegmentType PredefinedType: rvt-rs {}, Revit {'GUTTER': 3}
++IfcPipeSegmentType PredefinedType: rvt-rs {'GUTTER': 1}, Revit {'GUTTER': 3}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/psets_vs_ifc.txt measure-head/nordic-housing-timber-as-built/psets_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/psets_vs_ifc.txt	2026-12-25 06:52:04.358090917 +0000
++++ measure-head/nordic-housing-timber-as-built/psets_vs_ifc.txt	2026-12-25 06:52:03.143102591 +0000
+@@ -1 +1 @@
+-Revit values on objects rvt-rs writes: 8248; equal: 7477; different: 1; missing: 770; rvt-rs values Revit does not write: 10
++Revit values on objects rvt-rs writes: 8248; equal: 7480; different: 1; missing: 767; rvt-rs values Revit does not write: 10
+@@ -39 +39 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 1678, equal 1667, different 0, missing 11
++  Pset_EnvironmentalImpactIndicators.Reference: 1678, equal 1670, different 0, missing 8
+@@ -153 +152,0 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: ('IfcIdentifier', 'Carriage - Liimapuu') x6, ('IfcIdentifier', 'HLV-1.125') x3, ('IfcIdentifier', 'Stringer - YLEISMATERIAALIT - 50 mm Width x2; on IfcMember x8, IfcFlowSegment x3
+@@ -158,0 +158 @@
++  Pset_EnvironmentalImpactIndicators.Reference: ('IfcIdentifier', 'Carriage - Liimapuu') x6, ('IfcIdentifier', 'Stringer - YLEISMATERIAALIT - 50 mm Width x2; on IfcMember x8
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/schema.txt measure-head/nordic-housing-timber-as-built/schema.txt
+--- measure-base/nordic-housing-timber-as-built/schema.txt	2026-12-25 06:52:04.358090917 +0000
++++ measure-head/nordic-housing-timber-as-built/schema.txt	2026-12-25 06:52:03.143102591 +0000
+@@ -10 +10 @@
+-sets 4136 on 1901 objects and types
++sets 4139 on 1904 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-as-built/type_objects_vs_ifc.txt measure-head/nordic-housing-timber-as-built/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-timber-as-built/type_objects_vs_ifc.txt	2026-12-25 06:52:04.411090408 +0000
++++ measure-head/nordic-housing-timber-as-built/type_objects_vs_ifc.txt	2026-12-25 06:52:03.177102265 +0000
+@@ -2,5 +2,5 @@
+-typed in ours: 1588 of 1591
+-  entity agrees: 1587 of 1588
+-  name agrees: 0 of 1588
+-  tag agrees: 1510 of 1588
+-  global_id agrees: 1567 of 1588
++typed in ours: 1591 of 1591
++  entity agrees: 1590 of 1591
++  name agrees: 0 of 1591
++  tag agrees: 1510 of 1591
++  global_id agrees: 1567 of 1591
+@@ -8,2 +8,2 @@
+-untyped in ours, by class: {'IfcFlowSegment': 3}
+-disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 367, ('name', 'IfcDoor'): 76, ('name', 'IfcColumn'): 54, ('name', 'IfcSlab'): 38, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 452, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 129, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 27, ('name', 'IfcWindow'): 64, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 106, ('name', 'IfcRoof'): 4, ('global_id', 'IfcWindow'): 10, ('name', 'IfcBeam'): 41, ('entity', 'IfcSlab'): 1, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2, ('name', 'IfcSolarDevice'): 1}
++untyped in ours, by class: {}
++disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 367, ('name', 'IfcDoor'): 76, ('name', 'IfcColumn'): 54, ('name', 'IfcSlab'): 38, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 452, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 129, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 27, ('name', 'IfcWindow'): 64, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 106, ('name', 'IfcRoof'): 4, ('global_id', 'IfcWindow'): 10, ('name', 'IfcFlowSegment'): 3, ('tag', 'IfcFlowSegment'): 3, ('global_id', 'IfcFlowSegment'): 3, ('name', 'IfcBeam'): 41, ('entity', 'IfcSlab'): 1, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2, ('name', 'IfcSolarDevice'): 1}
+@@ -11,2 +11,2 @@
+-TypeName carried: 1588 of 1591; equal to Revit's type: 1588
+-type objects in ours: 532
++TypeName carried: 1591 of 1591; equal to Revit's type: 1588
++type objects in ours: 533
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/mcp_answers_vs_ifc.txt measure-head/nordic-housing-timber-permit/mcp_answers_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/mcp_answers_vs_ifc.txt	2026-12-25 06:52:04.105093348 +0000
++++ measure-head/nordic-housing-timber-permit/mcp_answers_vs_ifc.txt	2026-12-25 06:52:03.075103245 +0000
+@@ -61 +61 @@
+-mcp answers: get_element property and quantity sets compared: 908
++mcp answers: get_element property and quantity sets compared: 920
+@@ -109,3 +109,3 @@
+-mcp answers: values: property values equal to Revit: 421
+-mcp answers: values: property values in the answers: 427
+-mcp answers: values: property or quantity values Revit writes that the answers lack: 208
++mcp answers: values: property values equal to Revit: 424
++mcp answers: values: property values in the answers: 430
++mcp answers: values: property or quantity values Revit writes that the answers lack: 205
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/names_vs_ifc.txt measure-head/nordic-housing-timber-permit/names_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/names_vs_ifc.txt	2026-12-25 06:52:04.105093348 +0000
++++ measure-head/nordic-housing-timber-permit/names_vs_ifc.txt	2026-12-25 06:52:03.075103245 +0000
+@@ -20 +20 @@
+-      8  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      8  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -23 +23 @@
+-      3  family instance | IfcFlowSegment | Name differs | ObjectType differs
++      3  family instance | IfcFlowSegment | Name equal | ObjectType equal
+@@ -29,2 +28,0 @@
+-      8  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+-      3  family instance | IfcFlowSegment | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/predefined_types_vs_ifc.txt measure-head/nordic-housing-timber-permit/predefined_types_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/predefined_types_vs_ifc.txt	2026-12-25 06:52:04.141093002 +0000
++++ measure-head/nordic-housing-timber-permit/predefined_types_vs_ifc.txt	2026-12-25 06:52:03.075103245 +0000
+@@ -11 +11 @@
+-IfcPipeSegmentType PredefinedType: rvt-rs {}, Revit {'GUTTER': 3}
++IfcPipeSegmentType PredefinedType: rvt-rs {'GUTTER': 1}, Revit {'GUTTER': 3}
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/psets_vs_ifc.txt measure-head/nordic-housing-timber-permit/psets_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/psets_vs_ifc.txt	2026-12-25 06:52:04.105093348 +0000
++++ measure-head/nordic-housing-timber-permit/psets_vs_ifc.txt	2026-12-25 06:52:03.075103245 +0000
+@@ -1 +1 @@
+-Revit values on objects rvt-rs writes: 7970; equal: 7214; different: 1; missing: 755; rvt-rs values Revit does not write: 10
++Revit values on objects rvt-rs writes: 7970; equal: 7217; different: 1; missing: 752; rvt-rs values Revit does not write: 10
+@@ -38 +38 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 1609, equal 1598, different 0, missing 11
++  Pset_EnvironmentalImpactIndicators.Reference: 1609, equal 1601, different 0, missing 8
+@@ -152 +151,0 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: ('IfcIdentifier', 'Carriage - Liimapuu') x6, ('IfcIdentifier', 'HLV-1.125') x3, ('IfcIdentifier', 'Stringer - YLEISMATERIAALIT - 50 mm Width x2; on IfcMember x8, IfcFlowSegment x3
+@@ -157,0 +157 @@
++  Pset_EnvironmentalImpactIndicators.Reference: ('IfcIdentifier', 'Carriage - Liimapuu') x6, ('IfcIdentifier', 'Stringer - YLEISMATERIAALIT - 50 mm Width x2; on IfcMember x8
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/schema.txt measure-head/nordic-housing-timber-permit/schema.txt
+--- measure-base/nordic-housing-timber-permit/schema.txt	2026-12-25 06:52:04.105093348 +0000
++++ measure-head/nordic-housing-timber-permit/schema.txt	2026-12-25 06:52:03.075103245 +0000
+@@ -10 +10 @@
+-sets 3983 on 1829 objects and types
++sets 3986 on 1832 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-housing-timber-permit/type_objects_vs_ifc.txt measure-head/nordic-housing-timber-permit/type_objects_vs_ifc.txt
+--- measure-base/nordic-housing-timber-permit/type_objects_vs_ifc.txt	2026-12-25 06:52:04.105093348 +0000
++++ measure-head/nordic-housing-timber-permit/type_objects_vs_ifc.txt	2026-12-25 06:52:03.075103245 +0000
+@@ -2,5 +2,5 @@
+-typed in ours: 1519 of 1522
+-  entity agrees: 1518 of 1519
+-  name agrees: 0 of 1519
+-  tag agrees: 1441 of 1519
+-  global_id agrees: 1500 of 1519
++typed in ours: 1522 of 1522
++  entity agrees: 1521 of 1522
++  name agrees: 0 of 1522
++  tag agrees: 1441 of 1522
++  global_id agrees: 1500 of 1522
+@@ -8,2 +8,2 @@
+-untyped in ours, by class: {'IfcFlowSegment': 3}
+-disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 355, ('name', 'IfcDoor'): 76, ('name', 'IfcColumn'): 54, ('name', 'IfcSlab'): 38, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 452, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 71, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 27, ('name', 'IfcWindow'): 65, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 106, ('name', 'IfcRoof'): 4, ('name', 'IfcBeam'): 41, ('entity', 'IfcSlab'): 1, ('global_id', 'IfcWindow'): 8, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2, ('name', 'IfcSolarDevice'): 1}
++untyped in ours, by class: {}
++disagreements: {('name', 'IfcBuildingElementProxy'): 3, ('name', 'IfcWall'): 355, ('name', 'IfcDoor'): 76, ('name', 'IfcColumn'): 54, ('name', 'IfcSlab'): 38, ('name', 'IfcStair'): 38, ('name', 'IfcStairFlight'): 11, ('name', 'IfcMember'): 452, ('name', 'IfcSanitaryTerminal'): 43, ('name', 'IfcCovering'): 71, ('name', 'IfcPlate'): 78, ('name', 'IfcCurtainWall'): 27, ('name', 'IfcWindow'): 65, ('name', 'IfcElectricAppliance'): 41, ('name', 'IfcFurniture'): 106, ('name', 'IfcRoof'): 4, ('name', 'IfcFlowSegment'): 3, ('tag', 'IfcFlowSegment'): 3, ('global_id', 'IfcFlowSegment'): 3, ('name', 'IfcBeam'): 41, ('entity', 'IfcSlab'): 1, ('global_id', 'IfcWindow'): 8, ('name', 'IfcWasteTerminal'): 14, ('name', 'IfcTransportElement'): 1, ('global_id', 'IfcCovering'): 9, ('global_id', 'IfcStair'): 2, ('name', 'IfcSolarDevice'): 1}
+@@ -11,2 +11,2 @@
+-TypeName carried: 1519 of 1522; equal to Revit's type: 1519
+-type objects in ours: 521
++TypeName carried: 1522 of 1522; equal to Revit's type: 1519
++type objects in ours: 522
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-as-built/names_vs_ifc.txt measure-head/nordic-office-as-built/names_vs_ifc.txt
+--- measure-base/nordic-office-as-built/names_vs_ifc.txt	2026-12-25 06:52:04.540089168 +0000
++++ measure-head/nordic-office-as-built/names_vs_ifc.txt	2026-12-25 06:52:03.504099123 +0000
+@@ -21 +21 @@
+-     10  storey | IfcBuildingStorey | Name equal | ObjectType differs
++     10  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -31 +30,0 @@
+-     10  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-permit/names_vs_ifc.txt measure-head/nordic-office-permit/names_vs_ifc.txt
+--- measure-base/nordic-office-permit/names_vs_ifc.txt	2026-12-25 06:52:04.547089101 +0000
++++ measure-head/nordic-office-permit/names_vs_ifc.txt	2026-12-25 06:52:03.510099065 +0000
+@@ -20 +20 @@
+-     10  storey | IfcBuildingStorey | Name equal | ObjectType differs
++     10  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -30 +29,0 @@
+-     10  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-concrete/names_vs_ifc.txt measure-head/nordic-office-terrain-concrete/names_vs_ifc.txt
+--- measure-base/nordic-office-terrain-concrete/names_vs_ifc.txt	2026-12-25 06:52:04.479089755 +0000
++++ measure-head/nordic-office-terrain-concrete/names_vs_ifc.txt	2026-12-25 06:52:03.268101390 +0000
+@@ -5 +5 @@
+-      3  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      3  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -10 +9,0 @@
+-      3  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-terrain-timber/names_vs_ifc.txt measure-head/nordic-office-terrain-timber/names_vs_ifc.txt
+--- measure-base/nordic-office-terrain-timber/names_vs_ifc.txt	2026-12-25 06:52:04.479089755 +0000
++++ measure-head/nordic-office-terrain-timber/names_vs_ifc.txt	2026-12-25 06:52:03.269101381 +0000
+@@ -5 +5 @@
+-      3  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      3  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -10 +9,0 @@
+-      3  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-as-built/names_vs_ifc.txt measure-head/nordic-office-timber-as-built/names_vs_ifc.txt
+--- measure-base/nordic-office-timber-as-built/names_vs_ifc.txt	2026-12-25 06:52:04.533089236 +0000
++++ measure-head/nordic-office-timber-as-built/names_vs_ifc.txt	2026-12-25 06:52:03.496099199 +0000
+@@ -23 +23 @@
+-     10  storey | IfcBuildingStorey | Name equal | ObjectType differs
++     10  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -32 +31,0 @@
+-     10  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-timber-permit/names_vs_ifc.txt measure-head/nordic-office-timber-permit/names_vs_ifc.txt
+--- measure-base/nordic-office-timber-permit/names_vs_ifc.txt	2026-12-25 06:52:04.529089274 +0000
++++ measure-head/nordic-office-timber-permit/names_vs_ifc.txt	2026-12-25 06:52:03.490099257 +0000
+@@ -22 +22 @@
+-     10  storey | IfcBuildingStorey | Name equal | ObjectType differs
++     10  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -31 +30,0 @@
+-     10  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-00_Blank/names_vs_ifc.txt measure-head/r2025-00_Blank/names_vs_ifc.txt
+--- measure-base/r2025-00_Blank/names_vs_ifc.txt	2026-12-25 06:52:04.479089755 +0000
++++ measure-head/r2025-00_Blank/names_vs_ifc.txt	2026-12-25 06:52:03.306101025 +0000
+@@ -1,2 +1 @@
+-      1  storey | IfcBuildingStorey | Name equal | ObjectType differs
+-      1  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
++      1  storey | IfcBuildingStorey | Name equal | ObjectType equal
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-01_Walls/names_vs_ifc.txt measure-head/r2025-01_Walls/names_vs_ifc.txt
+--- measure-base/r2025-01_Walls/names_vs_ifc.txt	2026-12-25 06:52:04.479089755 +0000
++++ measure-head/r2025-01_Walls/names_vs_ifc.txt	2026-12-25 06:52:03.307101015 +0000
+@@ -2,2 +2 @@
+-      1  storey | IfcBuildingStorey | Name equal | ObjectType differs
+-      1  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
++      1  storey | IfcBuildingStorey | Name equal | ObjectType equal
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope/names_vs_ifc.txt measure-head/r2025-02_1Slope/names_vs_ifc.txt
+--- measure-base/r2025-02_1Slope/names_vs_ifc.txt	2026-12-25 06:52:04.479089755 +0000
++++ measure-head/r2025-02_1Slope/names_vs_ifc.txt	2026-12-25 06:52:03.307101015 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope_Rafter2PlumbCut/names_vs_ifc.txt measure-head/r2025-02_1Slope_Rafter2PlumbCut/names_vs_ifc.txt
+--- measure-base/r2025-02_1Slope_Rafter2PlumbCut/names_vs_ifc.txt	2026-12-25 06:52:04.480089745 +0000
++++ measure-head/r2025-02_1Slope_Rafter2PlumbCut/names_vs_ifc.txt	2026-12-25 06:52:03.307101015 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope_Rafter2SquareCut/names_vs_ifc.txt measure-head/r2025-02_1Slope_Rafter2SquareCut/names_vs_ifc.txt
+--- measure-base/r2025-02_1Slope_Rafter2SquareCut/names_vs_ifc.txt	2026-12-25 06:52:04.480089745 +0000
++++ measure-head/r2025-02_1Slope_Rafter2SquareCut/names_vs_ifc.txt	2026-12-25 06:52:03.308101006 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-02_1Slope_Rafter2SquareCut_Overhang/names_vs_ifc.txt measure-head/r2025-02_1Slope_Rafter2SquareCut_Overhang/names_vs_ifc.txt
+--- measure-base/r2025-02_1Slope_Rafter2SquareCut_Overhang/names_vs_ifc.txt	2026-12-25 06:52:04.480089745 +0000
++++ measure-head/r2025-02_1Slope_Rafter2SquareCut_Overhang/names_vs_ifc.txt	2026-12-25 06:52:03.308101006 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-03_2Slope_Rafter2SquareCut/names_vs_ifc.txt measure-head/r2025-03_2Slope_Rafter2SquareCut/names_vs_ifc.txt
+--- measure-base/r2025-03_2Slope_Rafter2SquareCut/names_vs_ifc.txt	2026-12-25 06:52:04.480089745 +0000
++++ measure-head/r2025-03_2Slope_Rafter2SquareCut/names_vs_ifc.txt	2026-12-25 06:52:03.329100804 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-04_Gable/names_vs_ifc.txt measure-head/r2025-04_Gable/names_vs_ifc.txt
+--- measure-base/r2025-04_Gable/names_vs_ifc.txt	2026-12-25 06:52:04.480089745 +0000
++++ measure-head/r2025-04_Gable/names_vs_ifc.txt	2026-12-25 06:52:03.330100794 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-04_Gable_Swapped_Slopes/names_vs_ifc.txt measure-head/r2025-04_Gable_Swapped_Slopes/names_vs_ifc.txt
+--- measure-base/r2025-04_Gable_Swapped_Slopes/names_vs_ifc.txt	2026-12-25 06:52:04.480089745 +0000
++++ measure-head/r2025-04_Gable_Swapped_Slopes/names_vs_ifc.txt	2026-12-25 06:52:03.330100794 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-05_1Slope_ArrowDefined/names_vs_ifc.txt measure-head/r2025-05_1Slope_ArrowDefined/names_vs_ifc.txt
+--- measure-base/r2025-05_1Slope_ArrowDefined/names_vs_ifc.txt	2026-12-25 06:52:04.480089745 +0000
++++ measure-head/r2025-05_1Slope_ArrowDefined/names_vs_ifc.txt	2026-12-25 06:52:03.331100785 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-06_1Slope_ArrowDefined_SetToSlope/names_vs_ifc.txt measure-head/r2025-06_1Slope_ArrowDefined_SetToSlope/names_vs_ifc.txt
+--- measure-base/r2025-06_1Slope_ArrowDefined_SetToSlope/names_vs_ifc.txt	2026-12-25 06:52:04.481089735 +0000
++++ measure-head/r2025-06_1Slope_ArrowDefined_SetToSlope/names_vs_ifc.txt	2026-12-25 06:52:03.332100775 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-07_1Slope_ArrowDefined_2Cut50mmFascia/names_vs_ifc.txt measure-head/r2025-07_1Slope_ArrowDefined_2Cut50mmFascia/names_vs_ifc.txt
+--- measure-base/r2025-07_1Slope_ArrowDefined_2Cut50mmFascia/names_vs_ifc.txt	2026-12-25 06:52:04.481089735 +0000
++++ measure-head/r2025-07_1Slope_ArrowDefined_2Cut50mmFascia/names_vs_ifc.txt	2026-12-25 06:52:03.348100622 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-08_LShapedHipRoof/names_vs_ifc.txt measure-head/r2025-08_LShapedHipRoof/names_vs_ifc.txt
+--- measure-base/r2025-08_LShapedHipRoof/names_vs_ifc.txt	2026-12-25 06:52:04.481089735 +0000
++++ measure-head/r2025-08_LShapedHipRoof/names_vs_ifc.txt	2026-12-25 06:52:03.348100622 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-09_LShapedHipRoof_1Edge300Offset/names_vs_ifc.txt measure-head/r2025-09_LShapedHipRoof_1Edge300Offset/names_vs_ifc.txt
+--- measure-base/r2025-09_LShapedHipRoof_1Edge300Offset/names_vs_ifc.txt	2026-12-25 06:52:04.481089735 +0000
++++ measure-head/r2025-09_LShapedHipRoof_1Edge300Offset/names_vs_ifc.txt	2026-12-25 06:52:03.349100612 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-10_LShapedHipRoof_1Edge300Offset_Hole/names_vs_ifc.txt measure-head/r2025-10_LShapedHipRoof_1Edge300Offset_Hole/names_vs_ifc.txt
+--- measure-base/r2025-10_LShapedHipRoof_1Edge300Offset_Hole/names_vs_ifc.txt	2026-12-25 06:52:04.481089735 +0000
++++ measure-head/r2025-10_LShapedHipRoof_1Edge300Offset_Hole/names_vs_ifc.txt	2026-12-25 06:52:03.365100458 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-11_RoofByExtrusion/names_vs_ifc.txt measure-head/r2025-11_RoofByExtrusion/names_vs_ifc.txt
+--- measure-base/r2025-11_RoofByExtrusion/names_vs_ifc.txt	2026-12-25 06:52:04.481089735 +0000
++++ measure-head/r2025-11_RoofByExtrusion/names_vs_ifc.txt	2026-12-25 06:52:03.365100458 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-12_Rooms_Door_Windows/names_vs_ifc.txt measure-head/r2025-12_Rooms_Door_Windows/names_vs_ifc.txt
+--- measure-base/r2025-12_Rooms_Door_Windows/names_vs_ifc.txt	2026-12-25 06:52:04.481089735 +0000
++++ measure-head/r2025-12_Rooms_Door_Windows/names_vs_ifc.txt	2026-12-25 06:52:03.366100449 +0000
+@@ -3 +3 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -7 +6,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-13_Rooms_Stairs/names_vs_ifc.txt measure-head/r2025-13_Rooms_Stairs/names_vs_ifc.txt
+--- measure-base/r2025-13_Rooms_Stairs/names_vs_ifc.txt	2026-12-25 06:52:04.481089735 +0000
++++ measure-head/r2025-13_Rooms_Stairs/names_vs_ifc.txt	2026-12-25 06:52:03.381100304 +0000
+@@ -3 +3 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -11 +10,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-14_Rooms_Stairs_endwithriserOFF/names_vs_ifc.txt measure-head/r2025-14_Rooms_Stairs_endwithriserOFF/names_vs_ifc.txt
+--- measure-base/r2025-14_Rooms_Stairs_endwithriserOFF/names_vs_ifc.txt	2026-12-25 06:52:04.482089726 +0000
++++ measure-head/r2025-14_Rooms_Stairs_endwithriserOFF/names_vs_ifc.txt	2026-12-25 06:52:03.381100304 +0000
+@@ -3 +3 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -11 +10,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-15_Rooms_Stairs_NoRisers/names_vs_ifc.txt measure-head/r2025-15_Rooms_Stairs_NoRisers/names_vs_ifc.txt
+--- measure-base/r2025-15_Rooms_Stairs_NoRisers/names_vs_ifc.txt	2026-12-25 06:52:04.482089726 +0000
++++ measure-head/r2025-15_Rooms_Stairs_NoRisers/names_vs_ifc.txt	2026-12-25 06:52:03.438099757 +0000
+@@ -3 +3 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -11 +10,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-16_Rooms_Stairs_Monolithic/names_vs_ifc.txt measure-head/r2025-16_Rooms_Stairs_Monolithic/names_vs_ifc.txt
+--- measure-base/r2025-16_Rooms_Stairs_Monolithic/names_vs_ifc.txt	2026-12-25 06:52:04.482089726 +0000
++++ measure-head/r2025-16_Rooms_Stairs_Monolithic/names_vs_ifc.txt	2026-12-25 06:52:03.438099757 +0000
+@@ -3 +3 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -10 +9,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-17_Rooms_Stairs_Spiral/names_vs_ifc.txt measure-head/r2025-17_Rooms_Stairs_Spiral/names_vs_ifc.txt
+--- measure-base/r2025-17_Rooms_Stairs_Spiral/names_vs_ifc.txt	2026-12-25 06:52:04.482089726 +0000
++++ measure-head/r2025-17_Rooms_Stairs_Spiral/names_vs_ifc.txt	2026-12-25 06:52:03.430099834 +0000
+@@ -3 +3 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -10 +9,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-18_WallJoins/names_vs_ifc.txt measure-head/r2025-18_WallJoins/names_vs_ifc.txt
+--- measure-base/r2025-18_WallJoins/names_vs_ifc.txt	2026-12-25 06:52:04.482089726 +0000
++++ measure-head/r2025-18_WallJoins/names_vs_ifc.txt	2026-12-25 06:52:03.456099584 +0000
+@@ -2,2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/r2025-20_T_U_Roof/names_vs_ifc.txt measure-head/r2025-20_T_U_Roof/names_vs_ifc.txt
+--- measure-base/r2025-20_T_U_Roof/names_vs_ifc.txt	2026-12-25 06:52:04.482089726 +0000
++++ measure-head/r2025-20_T_U_Roof/names_vs_ifc.txt	2026-12-25 06:52:03.456099584 +0000
+@@ -2 +2 @@
+-      4  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      4  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -4 +3,0 @@
+-      4  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/re1-architecture/names_vs_ifc.txt measure-head/re1-architecture/names_vs_ifc.txt
+--- measure-base/re1-architecture/names_vs_ifc.txt	2026-12-25 06:52:04.482089726 +0000
++++ measure-head/re1-architecture/names_vs_ifc.txt	2026-12-25 06:52:03.456099584 +0000
+@@ -10 +10 @@
+-      2  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      2  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -13 +12,0 @@
+-      2  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/re1-electrical/names_vs_ifc.txt measure-head/re1-electrical/names_vs_ifc.txt
+--- measure-base/re1-electrical/names_vs_ifc.txt	2026-12-25 06:52:04.482089726 +0000
++++ measure-head/re1-electrical/names_vs_ifc.txt	2026-12-25 06:52:03.457099574 +0000
+@@ -5,2 +5 @@
+-      2  storey | IfcBuildingStorey | Name equal | ObjectType differs
+-      2  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
++      2  storey | IfcBuildingStorey | Name equal | ObjectType equal
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/re1-mechanical/names_vs_ifc.txt measure-head/re1-mechanical/names_vs_ifc.txt
+--- measure-base/re1-mechanical/names_vs_ifc.txt	2026-12-25 06:52:04.482089726 +0000
++++ measure-head/re1-mechanical/names_vs_ifc.txt	2026-12-25 06:52:03.457099574 +0000
+@@ -6 +6 @@
+-      2  storey | IfcBuildingStorey | Name equal | ObjectType differs
++      2  storey | IfcBuildingStorey | Name equal | ObjectType equal
+@@ -8 +7,0 @@
+-      2  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/re1-plumbing/names_vs_ifc.txt measure-head/re1-plumbing/names_vs_ifc.txt
+--- measure-base/re1-plumbing/names_vs_ifc.txt	2026-12-25 06:52:04.482089726 +0000
++++ measure-head/re1-plumbing/names_vs_ifc.txt	2026-12-25 06:52:03.458099565 +0000
+@@ -4,2 +4 @@
+-      2  storey | IfcBuildingStorey | Name equal | ObjectType differs
+-      2  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
++      2  storey | IfcBuildingStorey | Name equal | ObjectType equal
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/assemblies_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/assemblies_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/assemblies_vs_ifc.txt	2026-12-25 06:52:04.140093012 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/assemblies_vs_ifc.txt	2026-12-25 06:52:03.175102284 +0000
+@@ -2 +2 @@
+-assemblies USERDEFINED 3, the same by: name 0, ObjectType 0, PredefinedType 0, type 0, storey 1, parts 3
++assemblies USERDEFINED 3, the same by: name 3, ObjectType 3, PredefinedType 0, type 0, storey 1, parts 3
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/duct_bodies_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/duct_bodies_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/duct_bodies_vs_ifc.txt	2026-12-25 06:52:04.151092906 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/duct_bodies_vs_ifc.txt	2026-12-25 06:52:03.176102274 +0000
+@@ -1,2 +1,2 @@
+-ducts in Revit's export with a body: 244; rvt-rs writes one for 104 of them
+-world box within 0.01 ft of Revit's: 104 of 104 (worst 0.00022 ft)
++ducts in Revit's export with a body: 244; rvt-rs writes one for 244 of them
++world box within 0.01 ft of Revit's: 244 of 244 (worst 0.00137 ft)
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/groups_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/groups_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/groups_vs_ifc.txt	2026-12-25 06:52:04.151092906 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/groups_vs_ifc.txt	2026-12-25 06:52:03.176102274 +0000
+@@ -1,4 +1 @@
+-model groups: Revit 19, rvt-rs 19; same GlobalId 19
+-model groups the same by: name 18, ObjectType 19, elements 19, openings 19, groups 19
+-model group elements: Revit 344, only Revit's 0, of these in rvt-rs's file 0; only rvt-rs's 0, of these in Revit's file 0
+-model group openings: Revit 0, rvt-rs 0
++model groups: Revit 0, rvt-rs 0; same GlobalId 0
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/layer_sets_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/layer_sets_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/layer_sets_vs_ifc.txt	2026-12-25 06:52:04.152092896 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/layer_sets_vs_ifc.txt	2026-12-25 06:52:03.142102601 +0000
+@@ -9 +9 @@
+-    260  set name differs from Revit's Family:Type
++    260  set name = Revit's Family:Type
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt	2026-12-25 06:52:04.152092896 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt	2026-12-25 06:52:03.142102601 +0000
+@@ -56 +56 @@
+-mcp answers: get_element property and quantity sets compared: 755
++mcp answers: get_element property and quantity sets compared: 763
+@@ -98 +98 @@
+-mcp answers: values: property values Revit export does not write: 107
++mcp answers: values: property values Revit export does not write: 109
+@@ -100 +100 @@
+-mcp answers: values: property values in the answers: 277
++mcp answers: values: property values in the answers: 279
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/names_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/names_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/names_vs_ifc.txt	2026-12-25 06:52:04.152092896 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/names_vs_ifc.txt	2026-12-25 06:52:03.142102601 +0000
+@@ -1 +1 @@
+-    247  family instance | IfcWall | Name differs | ObjectType differs
++    247  family instance | IfcWall | Name equal | ObjectType equal
+@@ -3 +3 @@
+-    140  family instance | IfcPipeSegment | Name differs | ObjectType differs
++    140  family instance | IfcPipeSegment | Name equal | ObjectType equal
+@@ -6 +6 @@
+-    102  family instance | IfcCableCarrierSegment | Name differs | ObjectType differs
++    102  family instance | IfcCableCarrierSegment | Name equal | ObjectType equal
+@@ -12,9 +12,9 @@
+-     14  family instance | IfcRailing | Name differs | ObjectType differs
+-      9  family instance | IfcCurtainWall | Name differs | ObjectType differs
+-      9  family instance | IfcSlab | Name differs | ObjectType differs
+-      8  family instance | IfcRoof | Name differs | ObjectType differs
+-      7  storey | IfcBuildingStorey | Name equal | ObjectType differs
+-      6  family instance | IfcStair | Name differs | ObjectType differs
+-      6  family instance | IfcStairFlight | Name differs | ObjectType differs
+-      3  family instance | IfcElementAssembly | Name differs | ObjectType differs
+-      2  family instance | IfcFlowSegment | Name differs | ObjectType differs
++     14  family instance | IfcRailing | Name equal | ObjectType equal
++      9  family instance | IfcCurtainWall | Name equal | ObjectType equal
++      9  family instance | IfcSlab | Name equal | ObjectType equal
++      7  family instance | IfcRoof | Name equal | ObjectType equal
++      7  storey | IfcBuildingStorey | Name equal | ObjectType equal
++      6  family instance | IfcStair | Name equal | ObjectType equal
++      6  family instance | IfcStairFlight | Name equal | ObjectType equal
++      3  family instance | IfcElementAssembly | Name equal | ObjectType equal
++      2  family instance | IfcFlowSegment | Name equal | ObjectType equal
+@@ -22,12 +22 @@
+-    247  family instance | IfcWall | ObjectType pattern: other family, same type
+-    140  family instance | IfcPipeSegment | ObjectType pattern: other family, same type
+-    102  family instance | IfcCableCarrierSegment | ObjectType pattern: other family, same type
+-     14  family instance | IfcRailing | ObjectType pattern: other family, same type
+-      9  family instance | IfcCurtainWall | ObjectType pattern: other family, same type
+-      9  family instance | IfcSlab | ObjectType pattern: other family, same type
+-      8  family instance | IfcRoof | ObjectType pattern: other family, same type
+-      7  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+-      6  family instance | IfcStair | ObjectType pattern: other family, same type
+-      6  family instance | IfcStairFlight | ObjectType pattern: other family, same type
+-      3  family instance | IfcElementAssembly | ObjectType pattern: other family, same type
+-      2  family instance | IfcFlowSegment | ObjectType pattern: rvt-rs writes none
++      1  family instance | IfcRoof | Name differs | ObjectType equal
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/psets_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/psets_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/psets_vs_ifc.txt	2026-12-25 06:52:04.157092848 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/psets_vs_ifc.txt	2026-12-25 06:52:03.142102601 +0000
+@@ -1 +1 @@
+-Revit values on objects rvt-rs writes: 5221; equal: 4287; different: 0; missing: 934; rvt-rs values Revit does not write: 51
++Revit values on objects rvt-rs writes: 5221; equal: 4289; different: 0; missing: 932; rvt-rs values Revit does not write: 51
+@@ -21 +21 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: 1348, equal 1315, different 0, missing 33
++  Pset_EnvironmentalImpactIndicators.Reference: 1348, equal 1317, different 0, missing 31
+@@ -74 +74 @@
+-IFC4 properties IFC2X3's definitions do not have, which Revit's IFC2X3 export cannot write, not scored: 117
++IFC4 properties IFC2X3's definitions do not have, which Revit's IFC2X3 export cannot write, not scored: 124
+@@ -76,0 +77 @@
++  Pset_BuildingStoreyCommon.Reference: 7
+@@ -91 +92 @@
+-  Pset_EnvironmentalImpactIndicators.Reference: ('IfcIdentifier', 'Canalón') x2, ('IfcIdentifier', 'LKS_T1 29cm') x1, ('IfcIdentifier', 'LKS_T2 23cm') x1, ('IfcIdentifier', 'LKS_T3 23cm') x1; on IfcWallType x9, IfcBuildingElementProxyType x6, IfcColumnType x6, IfcSlabType x4
++  Pset_EnvironmentalImpactIndicators.Reference: ('IfcIdentifier', 'LKS_T1 29cm') x1, ('IfcIdentifier', 'LKS_T2 23cm') x1, ('IfcIdentifier', 'LKS_T3 23cm') x1, ('IfcIdentifier', 'LKS_T4 23.8cm') x1; on IfcWallType x9, IfcBuildingElementProxyType x6, IfcColumnType x6, IfcSlabType x4
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/schema.txt measure-head/spent-bimspeed-vitoria-before-2018/schema.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/schema.txt	2026-12-25 06:52:04.157092848 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/schema.txt	2026-12-25 06:52:03.142102601 +0000
+@@ -10 +10 @@
+-sets 3112 on 1558 objects and types
++sets 3114 on 1560 objects and types
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/type_objects_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/type_objects_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/type_objects_vs_ifc.txt	2026-12-25 06:52:04.157092848 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/type_objects_vs_ifc.txt	2026-12-25 06:52:03.143102591 +0000
+@@ -2,5 +2,5 @@
+-typed in ours: 1278 of 1280
+-  entity agrees: 1278 of 1278
+-  name agrees: 0 of 1278
+-  tag agrees: 1211 of 1278
+-  global_id agrees: 790 of 1278
++typed in ours: 1280 of 1280
++  entity agrees: 1280 of 1280
++  name agrees: 507 of 1280
++  tag agrees: 1211 of 1280
++  global_id agrees: 790 of 1280
+@@ -8,2 +8,2 @@
+-untyped in ours, by class: {'IfcFlowSegment': 2}
+-disagreements: {('name', 'IfcWallStandardCase'): 235, ('name', 'IfcWall'): 12, ('name', 'IfcColumn'): 114, ('name', 'IfcSlab'): 9, ('global_id', 'IfcSlab'): 5, ('name', 'IfcDoor'): 68, ('name', 'IfcWindow'): 70, ('name', 'IfcCurtainWall'): 9, ('name', 'IfcPlate'): 67, ('name', 'IfcMember'): 206, ('global_id', 'IfcMember'): 203, ('global_id', 'IfcPlate'): 66, ('name', 'IfcBeam'): 1, ('name', 'IfcBuildingElementProxy'): 43, ('name', 'IfcFlowSegment'): 242, ('name', 'IfcFlowFitting'): 202, ('global_id', 'IfcFlowFitting'): 194, ('global_id', 'IfcBuildingElementProxy'): 20}
++untyped in ours, by class: {}
++disagreements: {('name', 'IfcColumn'): 114, ('global_id', 'IfcSlab'): 5, ('name', 'IfcDoor'): 68, ('name', 'IfcWindow'): 70, ('name', 'IfcPlate'): 67, ('name', 'IfcMember'): 206, ('global_id', 'IfcMember'): 203, ('global_id', 'IfcPlate'): 66, ('name', 'IfcBeam'): 1, ('name', 'IfcBuildingElementProxy'): 43, ('name', 'IfcFlowSegment'): 2, ('tag', 'IfcFlowSegment'): 2, ('global_id', 'IfcFlowSegment'): 2, ('name', 'IfcFlowFitting'): 202, ('global_id', 'IfcFlowFitting'): 194, ('global_id', 'IfcBuildingElementProxy'): 20}
+@@ -11,2 +11,2 @@
+-TypeName carried: 1278 of 1280; equal to Revit's type: 1278
+-type objects in ours: 429
++TypeName carried: 1280 of 1280; equal to Revit's type: 1278
++type objects in ours: 430

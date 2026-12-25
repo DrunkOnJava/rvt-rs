@@ -1,0 +1,6 @@
+     63  family instance | IfcPipeSegment | Name equal | ObjectType equal
+     54  family instance | IfcPipeFitting | Name equal | ObjectType equal
+      6  family instance | IfcFlowTerminal | Name equal | ObjectType equal
+      2  storey | IfcBuildingStorey | Name equal | ObjectType differs
+      2  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+exit 0

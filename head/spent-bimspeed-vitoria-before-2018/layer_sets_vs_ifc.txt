@@ -1,0 +1,22 @@
+IfcOpenShell cannot mesh: RuntimeError: No suitable IfcRepresentation found
+      4  IfcOpenShell cannot mesh Revit's element
+    891  Revit's usage: layer names equal
+      4  layer count: Revit's export names no layers
+    952  layer names: Revit's, in Revit's order
+      4  layer sets whose count differs from Revit's
+    260  layer sets written
+    256  positions not comparable
+    260  set name = Revit's Family:Type
+  whole layer sets within 0.001 ft of Revit's: 256 of 256
+  whole layer sets within 0.01 ft of Revit's: 256 of 256
+  whole layer sets within 0.1 ft of Revit's: 256 of 256
+  worst [(0.0, '554844', 'IfcWall'), (0.0, '538447', 'IfcWall'), (0.0, '554950', 'IfcWall'), (0.0, '706787', 'IfcWall'), (0.0, '529332', 'IfcWall')]
+  layers placed by Revit's own usage within 0.001 ft of Revit's: 235 of 244
+  layers placed by Revit's own usage within 0.01 ft of Revit's: 235 of 244
+  layers placed by Revit's own usage within 0.1 ft of Revit's: 235 of 244
+  worst [(1.0335, '572814', 'IfcSlab'), (1.4009, '1166427', 'IfcSlab'), (1.7917, '571384', 'IfcSlab'), (2.1063, '558069', 'IfcSlab'), (2.851, '1166537', 'IfcSlab')]
+  Revit's own usage against Revit's own body: sets within 0.001 ft of Revit's: 240 of 244
+  Revit's own usage against Revit's own body: sets within 0.01 ft of Revit's: 240 of 244
+  Revit's own usage against Revit's own body: sets within 0.1 ft of Revit's: 240 of 244
+  worst [(0.0, '574750', 'IfcWall'), (0.9843, '808114', 'IfcSlab'), (1.0728, '558069', 'IfcSlab'), (1.4501, '1166537', 'IfcSlab'), (1.7917, '571384', 'IfcSlab')]
+exit 0

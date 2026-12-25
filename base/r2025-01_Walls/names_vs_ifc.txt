@@ -1,0 +1,4 @@
+      5  system family | IfcWall | Name equal | ObjectType equal
+      1  storey | IfcBuildingStorey | Name equal | ObjectType differs
+      1  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+exit 0

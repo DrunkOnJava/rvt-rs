@@ -1,0 +1,1 @@
+caf4e52926942926fe64767f7776b69ade3035e9 fix(ifc): the chords of a truss are IfcMember CHORD on Revit 2025 to 2027 saves (RE-507) (#2538)

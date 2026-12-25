@@ -1,0 +1,4 @@
+assemblies: Revit 3, rvt-rs 3; same GlobalId 3
+assemblies USERDEFINED 3, the same by: name 0, ObjectType 0, PredefinedType 0, type 0, storey 1, parts 3
+assembly parts: Revit 21, only Revit's 0, of these in rvt-rs's file 0; only rvt-rs's 0, of these in Revit's file 0
+exit 0

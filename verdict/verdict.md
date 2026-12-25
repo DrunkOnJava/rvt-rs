@@ -1,0 +1,14 @@
+### Verdict
+
+- Exports (`ifc.sha256`): **23 of 127 identical**; **104 differ**: a left-out model, core-interior, einhoven, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, a left-out model, nordic-housing-concrete-as-built, nordic-housing-concrete-permit, nordic-housing-terrain-concrete, nordic-housing-terrain-timber, nordic-housing-timber-as-built, nordic-housing-timber-permit, nordic-office-as-built, nordic-office-permit, nordic-office-terrain-concrete, nordic-office-terrain-timber, nordic-office-timber-as-built, nordic-office-timber-permit, r2025-00_Blank, r2025-01_Walls, r2025-02_1Slope, r2025-02_1Slope_Rafter2PlumbCut, r2025-02_1Slope_Rafter2SquareCut, r2025-02_1Slope_Rafter2SquareCut_Overhang, r2025-03_2Slope_Rafter2SquareCut, r2025-04_Gable, r2025-04_Gable_Swapped_Slopes, r2025-05_1Slope_ArrowDefined, r2025-06_1Slope_ArrowDefined_SetToSlope, r2025-07_1Slope_ArrowDefined_2Cut50mmFascia, and 64 more
+- Diagnostics (`diagnostics.json`): **74 of 102 identical**; **28 differ**: nordic-housing-concrete-as-built, nordic-housing-concrete-permit, nordic-housing-timber-as-built, nordic-housing-timber-permit, sample-2015-rac_advanced_sample_project, sample-2015-rac_basic_sample_project, sample-2015-rme_advanced_sample_project, sample-2015-rme_basic_sample_project, sample-2015-rst_advanced_sample_project, sample-2015-rst_basic_sample_project, sample-2016-rac_advanced_sample_project, sample-2016-rac_basic_sample_project, sample-2017-rac_advanced_sample_project, sample-2017-rac_basic_sample_project, sample-2018-rac_advanced_sample_project, sample-2018-rac_basic_sample_project, sample-2019-rac_advanced_sample_project, sample-2019-rac_basic_sample_project, sample-2019-rme_advanced_sample_project, sample-2019-rme_basic_sample_project, sample-2019-rst_advanced_sample_project, sample-2020-racadvancedsampleproject, sample-2020-racbasicsampleproject, sample-2021-racadvancedsampleproject, sample-2021-racbasicsampleproject, sample-2022-racadvancedsampleproject, sample-2022-racbasicsampleproject, spent-bimspeed-vitoria-before-2018
+- Scorer differences: **528 lines in 90 files** beyond what only the head side writes; the first:
+
+```diff
+measure-head/core-interior/names_vs_ifc.txt: -     15  storey | IfcBuildingStorey | Name equal | ObjectType differs
+measure-head/core-interior/names_vs_ifc.txt: +     15  storey | IfcBuildingStorey | Name equal | ObjectType equal
+measure-head/core-interior/names_vs_ifc.txt: -     15  storey | IfcBuildingStorey | ObjectType pattern: rvt-rs writes none
+```
+- Validation (IfcOpenShell and the EXPRESS rules) at head: both read on 127 of 127 exports
+- Validation (IfcOpenShell and the EXPRESS rules) at base: both read on 127 of 127 exports
+

@@ -1,0 +1,5 @@
+19 elements, 4 not on a storey
+      4  IfcBuildingElementProxy
+against Revit's export:
+     19  same storey as Revit's
+exit 0
