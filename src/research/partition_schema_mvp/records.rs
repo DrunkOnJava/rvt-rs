@@ -46,7 +46,13 @@ pub fn product_instances_from_partition_records(
     let mut out = Vec::new();
     for (category, class) in PRODUCT_RECORD_CATEGORIES {
         if let Some(records) = by_category.remove(&category) {
-            out.extend(instances_from_records(records, class, level_ids));
+            let selected = select_instance_records(records);
+            rf.note_nested_elements(nested_in_devices(&selected));
+            out.extend(
+                selected
+                    .values()
+                    .map(|record| element_record_decoded(record, class, level_ids)),
+            );
         }
     }
     Ok(out)
@@ -470,12 +476,11 @@ pub(super) fn without_non_primary_options(
     records
 }
 
-/// ElementIds of the instances in `selected` nested in a door or window
-/// (RE-81): a family instance (class tag `family_instance`) whose
-/// reference list names a placed door or window that names it back. Revit's export writes some of these and leaves out
-/// others, by a rule not decoded (on a 2023 project it keeps a window's
-/// frame and sill cut and drops its mullion pattern), so all are left out
-/// rather than guessed.
+/// The ElementIds in `selected` of the instances nested in a door or window (RE-81): a family
+/// instance (class tag `family_instance`) whose reference list names a placed door or window
+/// that names it back. The class matters: a host wall and the doors it hosts name each other
+/// too. An export that doesn't read the saved graphics leaves these out
+/// ([`crate::RevitFile::nested_elements`]).
 pub(super) fn nested_in_openings(
     selected: &BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
     family_instance: u16,
@@ -486,18 +491,52 @@ pub(super) fn nested_in_openings(
         .values()
         .filter(|child| child.class_tag == family_instance && !is_opening(child.builtin_category))
         .filter(|child| {
-            child.references.iter().any(|&reference| {
-                u32::try_from(reference)
-                    .ok()
-                    .and_then(|parent| selected.get(&parent))
-                    .is_some_and(|parent| {
-                        is_opening(parent.builtin_category)
-                            && parent.references.contains(&u64::from(child.element_id))
-                    })
+            named_back(selected, child).any(|parent| is_opening(parent.builtin_category))
+        })
+        .map(|child| child.element_id)
+        .collect()
+}
+
+/// The ElementIds in `selected` of the instances nested in a device of their own category
+/// (RE-79): the symbol of a switch, say, which is an element of its own. The nested one, made
+/// after its parent, has the larger ElementId. In other categories joined and connected
+/// elements name each other too. An export that doesn't read the saved graphics leaves these
+/// out ([`crate::RevitFile::nested_elements`]).
+pub(super) fn nested_in_devices(
+    selected: &BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
+) -> BTreeSet<u32> {
+    use crate::partition_element_records::{
+        OST_ELECTRICAL_EQUIPMENT, OST_ELECTRICAL_FIXTURES, OST_LIGHTING_DEVICES,
+    };
+    selected
+        .values()
+        .filter(|child| {
+            matches!(
+                child.builtin_category,
+                OST_LIGHTING_DEVICES | OST_ELECTRICAL_FIXTURES | OST_ELECTRICAL_EQUIPMENT
+            )
+        })
+        .filter(|child| {
+            named_back(selected, child).any(|parent| {
+                parent.element_id < child.element_id
+                    && parent.builtin_category == child.builtin_category
             })
         })
         .map(|child| child.element_id)
         .collect()
+}
+
+/// The elements of `selected` that `record`'s reference list names and that name it back.
+fn named_back<'a>(
+    selected: &'a BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
+    record: &'a crate::partition_element_records::PartitionElementRecord,
+) -> impl Iterator<Item = &'a crate::partition_element_records::PartitionElementRecord> {
+    let id = u64::from(record.element_id);
+    record
+        .references
+        .iter()
+        .filter_map(|&named| selected.get(&u32::try_from(named).ok()?))
+        .filter(move |named| named.references.contains(&id))
 }
 
 /// Instance selection proper: one record per exported ElementId.
@@ -563,7 +602,7 @@ pub(super) fn select_instance_records(
             by_id.insert(record.element_id, record);
         }
     }
-    without_nested_components(by_id)
+    by_id
 }
 
 /// How [`select_instance_records`] ranks the frames of one ElementId (RE-444):
@@ -574,48 +613,6 @@ fn frame_rank(
 ) -> (u32, i64, &str, usize) {
     let (partition, stream, offset) = record.frame_order();
     (partition, z_extent_key(record), stream, offset)
-}
-
-/// `by_id` without the shared nested components of MEP devices (#96): a
-/// nested device and its parent, in the same
-/// [`crate::partition_element_records::NESTED_COMPONENT_CATEGORIES`]
-/// category, each list the other among their references, and the nested
-/// one, created after its parent, has the larger ElementId. On RE1
-/// Electrical each receptacle, switch and junction-box symbol nested in a
-/// device is such a pair, and Revit's export leaves the nested one out
-/// (21 of 21). Other categories are left alone: joined walls and connected
-/// fittings reference each other too.
-pub(super) fn without_nested_components(
-    mut by_id: BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
-) -> BTreeMap<u32, crate::partition_element_records::PartitionElementRecord> {
-    for id in nested_component_ids(&by_id) {
-        by_id.remove(&id);
-    }
-    by_id
-}
-
-/// The ElementIds [`without_nested_components`] leaves out of `by_id`.
-pub(super) fn nested_component_ids(
-    by_id: &BTreeMap<u32, crate::partition_element_records::PartitionElementRecord>,
-) -> Vec<u32> {
-    use crate::partition_element_records::NESTED_COMPONENT_CATEGORIES;
-    by_id
-        .values()
-        .filter(|child| NESTED_COMPONENT_CATEGORIES.contains(&child.builtin_category))
-        .filter(|child| {
-            child.references.iter().any(|&reference| {
-                u32::try_from(reference)
-                    .ok()
-                    .filter(|&parent| parent < child.element_id)
-                    .and_then(|parent| by_id.get(&parent))
-                    .is_some_and(|parent| {
-                        parent.builtin_category == child.builtin_category
-                            && parent.references.contains(&u64::from(child.element_id))
-                    })
-            })
-        })
-        .map(|child| child.element_id)
-        .collect()
 }
 
 /// Vertical extent of a record's bounding box, quantised to 1e-4 ft

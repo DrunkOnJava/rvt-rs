@@ -43,7 +43,7 @@ only identifiers that exist in `src/`.
 |---|---:|
 | BIM4LCA office | 52 |
 | Snowdon Towers (local only) | 43 |
-| RE1 (IFC-ECS) | 12 |
+| RE1 (IFC-ECS) | 11 |
 | Core Interior | 6 |
 | Autodesk rac_advanced sample | 5 |
 | BIM-Speed Vitoria (held out) | 4 |
@@ -163,7 +163,6 @@ runs, would test the largest share of the rules below.
 | [RE-341](../reports/element-framing/RE-341-2026-2027-beams-stairs-sketches.md) | `elevation_profile_cuts` | Core Interior | - | yes | "They are measured on 2024 only (Core Interior's wall 55840), so they have their own list, 2024, and take no openings on a release that only the beam reader gains." |
 | [RE-440](../reports/element-framing/RE-440-einhoven-curtain-wall.md) | `partition_level_records`, `Level` | Einhoven | 2023 | yes | "The partition reader's lone-Level rule refused Level 1905 on 2015 to 2023 because "Einhoven decodes one Level while its walls stand at two or more base elevations" (`partition_level_records`)." |
 | [RE-440](../reports/element-framing/RE-440-einhoven-curtain-wall.md) | `partition_arc_walls`, `native_walls_only`, `link_arcwall_element_ids`, `ArcWall`, `SWall`, `CurtainGridLine`, `elem_table` | Einhoven | 2023 | no, it names this model only | "The pattern matches nothing on any other 2023 file: `rac_basic`, `rst_basic` or the sample family." |
-| [RE-79](../reports/element-framing/RE-79-mep-devices-nested-components.md) | `NESTED_COMPONENT_CATEGORIES` | RE1 (IFC-ECS) | 2025 | yes | "The nested rule is measured on one model." |
 | [RE-130](../reports/element-framing/RE-130-reference-slots-and-pipe-types.md) | `partition_names`, `find_mep_curve_type_names`, `MEP_CURVE_TYPE_ID_REPEAT`, `MEP_CURVE_TYPE_NAME_OFFSET`, `MEP_CURVE_TYPE_NAME_GUARD`, `resolve_type` | RE1 (IFC-ECS) | - | no, it names this model only | "The name sits in a layout of its own. On both files, and for all five pipe and duct types Revit exports, the type's ElementId occurs, then again 56 bytes later, and 306 bytes after the first a `u32 n` and `n` UTF-16 units: the type name." |
 | [RE-134](../reports/element-framing/RE-134-curve-fields-at-the-anchor.md) | `partition_curve_fields`, `CURVE_FIELDS_SUPPORTED_REVIT_VERSIONS` | RE1 (IFC-ECS) | - | no, it names this model only | "**Artefacts:** `RE1-Mechanical.rvt` (Revit 2025, MIT, `d5597201…9c014b`; 25 ducts and 6 pipes) and `RE1-Plumbing.rvt` (Revit 2025, MIT, `03689df2…f9e54c`; 63 pipes), with Revit's own IFC exports of both, all from `Drshelden/IFC-ECS`." |
 | [RE-138](../reports/element-framing/RE-138-connector-pairs.md) | `partition_connector_pairs`, `scan_connector_pairs`, `CONNECTOR_PAIR_SUPPORTED_REVIT_VERSIONS` | RE1 (IFC-ECS) | - | yes | - |
@@ -256,6 +255,7 @@ runs, would test the largest share of the rules below.
 
 ### Measured on another project, wrong there, and repaired or narrowed since
 
+- [RE-79](../reports/element-framing/RE-79-mep-devices-nested-components.md), `nested_in_devices`: a device nested in another of its category was left out. On a building that red1oon compared with Revit's export (#2547) 20 such electrical fixtures have a body, and Revit writes them. Since 2026-12-25 a nested device is left out only if it draws nothing (RE-557), which holds for RE1 Electrical's 21.
 - [RE-162](../reports/element-framing/RE-162-mep-systems.md), `partition_mep_systems`, `attach_mep_systems`: [RE-538](../reports/element-framing/RE-538-mep-systems-as-revit-writes-them.md) section 4: on Autodesk's `rme_advanced` the data objects put a curtain wall, two stairs and a duct in two air systems that Revit's export has in neither. RE-538 takes a system's elements from its own connectors, on every release, and they are Revit's there and on three disciplines of Snowdon Towers.
 - [RE-390](../reports/element-framing/RE-390-stair-railings-aggregated.md), `m_stairsComponentId`, `railing_records`, `m_stairsId`, `on_components`: RE-402 section 6.1: stair railings aggregated under their stair (RE-390) "does not hold" on the housing, where Revit also aggregates the 2 railings of its ramp. [RE-467](../reports/element-framing/RE-467-ramp-railings-aggregated.md) (#1988) aggregates a railing that names a ramp and has no level of its own, on Revit 2024: the housing's 2 per file, Snowdon Towers' 4 (131 of 131 railings under Revit's whole), and the office's 8 railings that have a level stay plain, as Revit leaves them. The stair rule needed no change.
 - [RE-319](../reports/element-framing/RE-319-conduits-conduit-fittings-gutters.md), `IfcPipeSegment`, `Gutter`: the class of the gutter rested on the type objects of Vitoria's IFC2X3 export (2 of 2). Revit's IFC4 export of the BIM4LCA housing writes its 3 gutters as `IfcFlowSegment` typed by an `IfcPipeSegmentType` `GUTTER`, and the office's 24, which carry an `IfcPipeSegment` value, as `IfcPipeSegment`. [RE-468](../reports/element-framing/RE-468-gutters-are-flow-segments.md) (#1989) writes a gutter as `IfcFlowSegment` unless its own value names `IfcPipeSegment`.

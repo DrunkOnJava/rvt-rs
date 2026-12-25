@@ -18,6 +18,10 @@ use std::collections::BTreeSet;
 /// The [`super::SkippedExportItem::reason`] of the elements [`leave_out`] takes out.
 pub(super) const DRAWS_NOTHING_REASON: &str = "element_draws_nothing";
 
+/// The reason of the elements left out as nested in another, by an export that doesn't read the
+/// saved graphics and so can't tell whether they draw anything.
+pub(super) const NESTED_REASON: &str = "element_nested_graphics_not_read";
+
 /// The ElementId of `entity` where it is a family instance.
 pub(super) fn family_instance(entity: &IfcEntity) -> Option<u64> {
     let IfcEntity::BuildingElement {
@@ -33,6 +37,18 @@ pub(super) fn family_instance(entity: &IfcEntity) -> Option<u64> {
             && matches!(&property.value, PropertyValue::Text(class) if class == "FamilyInstance")
     });
     is_one.then(|| tag.parse().ok()).flatten()
+}
+
+/// The family instances of `model` whose ElementId is one of `ids`, by index.
+pub(super) fn instances_among(model: &IfcModel, ids: &BTreeSet<u32>) -> BTreeSet<usize> {
+    let is_one = |entity: &IfcEntity| {
+        family_instance(entity)
+            .and_then(|id| u32::try_from(id).ok())
+            .is_some_and(|id| ids.contains(&id))
+    };
+    (0..model.entities.len())
+        .filter(|&index| is_one(&model.entities[index]))
+        .collect()
 }
 
 /// Whether Revit's exporter writes `entity` only with a body: a family instance written as none
