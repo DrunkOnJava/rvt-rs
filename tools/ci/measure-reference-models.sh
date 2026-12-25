@@ -742,7 +742,7 @@ measure_sample() { # sample
     grep -v -E '^FILE_NAME\(|IFCOWNERHISTORY' "$dir/model.ifc" | sha256sum | cut -d' ' -f1 > "$dir/ifc.sha256"
     # #1437: every space of the sample's export says what it is.
     wanted space_kinds_vs_ifc && score "$dir/space_kinds_vs_ifc.txt" "$SCORERS/space_kinds_vs_ifc.py" "$dir/model.ifc"
-    # #2148: the 2018 save's rooms paired by GlobalId with a forum user's Revit 2018 export of
+    # #2148: the 2018 save's rooms paired by GlobalId with a forum user's Revit 2017 export of
     # it (research/rac-basic-2018-export.tsv), counts only: without --list the scorer prints
     # no GlobalId or name. `score`, not `cscore`: the score cache keeps nothing read from that
     # export. The counts line is public, as the artifact uploads it, and a reused base side's
