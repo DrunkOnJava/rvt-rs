@@ -133,7 +133,8 @@
 # tools/re/assemblies_vs_ifc.py (RE-599, RE-600: how many model groups and assemblies pair and how
 # many of those hold what Revit's do, as numbers beside fixed words), the count lines of
 # tools/re/wall_axes_vs_ifc.py (RE-606: how many walls have an `Axis` on each side and how many
-# of those are Revit's, as numbers beside fixed words, never a Tag or a length), and
+# of those are Revit's, as numbers beside fixed words, never a Tag or a length), the language
+# the file was last saved in, as a three-letter code (RE-622), and
 # ifc.sha256, the hash of rvt-rs's own export; every other file is deleted.
 set -euo pipefail
 
@@ -528,6 +529,15 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
       [ -f "$f" ] || continue
       grep -E '^(faces \(across\)|ends \(along\)), (axis-parallel|angled|curved): [0-9]+ walls; within [0-9. ft:]+; max [0-9.]+ ft$' "$f" | sed 's/^/wall bodies: /' || true
     done
+    # The language the file was last saved in (RE-622), as Revit's three-letter code: the names
+    # of built-in families follow it, and are English where it isn't read.
+    if [ -f "${dir}info.json" ]; then
+      python3 -I -c 'import json, re, sys
+locale = json.load(open(sys.argv[1])).get("locale")
+known = isinstance(locale, str) and re.fullmatch("[A-Z]{3}", locale)
+print("names: language last saved in: " + (locale if known else "not read" if not locale else "another form"))' \
+        "${dir}info.json" 2> /dev/null || echo "names: language last saved in: no info"
+    fi
     # Which source drew each body (#1534), as counts: a source name in a
     # restricted alphabet and a number, so a moved export can be attributed.
     if [ -f "${dir}diagnostics.json" ]; then
