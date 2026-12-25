@@ -1969,6 +1969,11 @@ fn attach_impl(
             );
         }
     }
+    // A room that takes only its volume from its mesh is drawn from its outline either way.
+    if ROOM_MESH_VOLUME_REVIT_VERSIONS.contains(&release) {
+        let rooms: BTreeSet<usize> = rooms.values().flatten().copied().collect();
+        refusals.retain(|(index, _)| !rooms.contains(index));
+    }
     for (index, reason) in refusals {
         note_refusal(model, index, reason);
     }
