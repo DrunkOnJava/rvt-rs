@@ -1,0 +1,62 @@
+Revit values on objects rvt-rs writes: 146; equal: 99; different: 0; missing: 47; rvt-rs values Revit does not write: 0
+values on a key that more than one object of Revit's export holds, scored against the object held, in the totals above (#1576): 74 on 12 such keys; equal 52, different 0, missing 22
+values on a key that more than one object of Revit's export holds, whose objects hold different values, counted apart (#1576): 12 on 6 such keys
+  on a repeated key, Pset_EnvironmentalImpactIndicators.Reference: 6 counted apart
+  on a repeated key, Pset_MemberCommon.Reference: 4 counted apart
+  on a repeated key, Pset_StairFlightCommon.Reference: 2 counted apart
+  Pset_BuildingCommon.IsLandmarked: 1, equal 1, different 0, missing 0
+  Pset_BuildingCommon.NumberOfStoreys: 1, equal 0, different 0, missing 1
+  Pset_BuildingCommon.Reference: 1, equal 0, different 0, missing 1
+  Pset_BuildingElementProxyCommon.IsExternal: 1, equal 0, different 0, missing 1
+  Pset_BuildingElementProxyCommon.Reference: 1, equal 0, different 0, missing 1
+  Pset_BuildingStoreyCommon.AboveGround: 8, equal 7, different 0, missing 1
+  Pset_BuildingStoreyCommon.Reference: 8, equal 7, different 0, missing 1
+  Pset_BuildingSystemCommon.Reference: 1, equal 0, different 0, missing 1
+  Pset_EnvironmentalImpactIndicators.Reference: 12, equal 10, different 0, missing 2
+  Pset_MemberCommon.IsExternal: 6, equal 6, different 0, missing 0
+  Pset_MemberCommon.Reference: 2, equal 0, different 0, missing 2
+  Pset_MemberCommon.Slope: 6, equal 0, different 0, missing 6
+  Pset_RailingCommon.Height: 6, equal 6, different 0, missing 0
+  Pset_RailingCommon.IsExternal: 6, equal 6, different 0, missing 0
+  Pset_RailingCommon.Reference: 6, equal 6, different 0, missing 0
+  Pset_StairCommon.IsExternal: 3, equal 3, different 0, missing 0
+  Pset_StairCommon.NosingLength: 4, equal 4, different 0, missing 0
+  Pset_StairCommon.NumberOfRiser: 4, equal 4, different 0, missing 0
+  Pset_StairCommon.NumberOfTreads: 4, equal 1, different 0, missing 3
+  Pset_StairCommon.Reference: 3, equal 3, different 0, missing 0
+  Pset_StairCommon.RiserHeight: 3, equal 3, different 0, missing 0
+  Pset_StairCommon.TreadLength: 3, equal 3, different 0, missing 0
+  Pset_StairCommon.TreadLengthAtInnerSide: 3, equal 3, different 0, missing 0
+  Pset_StairCommon.TreadLengthAtOffset: 3, equal 3, different 0, missing 0
+  Pset_StairFlightCommon.NosingLength: 8, equal 4, different 0, missing 4
+  Pset_StairFlightCommon.NumberOfRiser: 7, equal 3, different 0, missing 4
+  Pset_StairFlightCommon.NumberOfTreads: 7, equal 3, different 0, missing 4
+  Pset_StairFlightCommon.Reference: 4, equal 1, different 0, missing 3
+  Pset_StairFlightCommon.RiserHeight: 6, equal 3, different 0, missing 3
+  Pset_StairFlightCommon.TreadLength: 6, equal 3, different 0, missing 3
+  Pset_StairFlightCommon.TreadLengthAtInnerSide: 6, equal 3, different 0, missing 3
+  Pset_StairFlightCommon.TreadLengthAtOffset: 6, equal 3, different 0, missing 3
+Revit values known to be wrong, left out (RE-235 §5): Pset_StairCommon.WalkingLineOffset 3
+Revit values known to be wrong, left out (RE-235 §5): Pset_StairFlightCommon.WalkingLineOffset 6
+rvt-rs values Revit does not write, on objects Revit writes and on others:
+Revit's most common values where rvt-rs writes none:
+  Pset_MemberCommon.Slope: ('IfcPlaneAngleMeasure', 0.5695516155871077) x4, ('IfcPlaneAngleMeasure', 0.5607694722326437) x2; on IfcMember x6
+  Pset_StairFlightCommon.NosingLength: ('IfcLengthMeasure', 0.0) x4; on IfcStair x3, IfcStairType x1
+  Pset_StairFlightCommon.NumberOfRiser: ('IfcCountMeasure', 17.0) x2, ('IfcCountMeasure', 26.0) x1, ('IfcCountMeasure', 0.0) x1; on IfcStair x3, IfcStairType x1
+  Pset_StairFlightCommon.NumberOfTreads: ('IfcCountMeasure', 16.0) x2, ('IfcCountMeasure', 25.0) x1, ('IfcCountMeasure', 0.0) x1; on IfcStair x3, IfcStairType x1
+  Pset_StairCommon.NumberOfTreads: ('IfcCountMeasure', 16.0) x2, ('IfcCountMeasure', 25.0) x1; on IfcStair x3
+  Pset_StairFlightCommon.Reference: ('IfcIdentifier', 'Stairs 1') x3; on IfcStair x3
+  Pset_StairFlightCommon.RiserHeight: ('IfcPositiveLengthMeasure', 0.17929411764705885) x2, ('IfcPositiveLengthMeasure', 0.17584615384615385) x1; on IfcStair x3
+  Pset_StairFlightCommon.TreadLength: ('IfcPositiveLengthMeasure', 0.28) x3; on IfcStair x3
+  Pset_StairFlightCommon.TreadLengthAtInnerSide: ('IfcPositiveLengthMeasure', 0.28) x3; on IfcStair x3
+  Pset_StairFlightCommon.TreadLengthAtOffset: ('IfcPositiveLengthMeasure', 0.28) x3; on IfcStair x3
+  Pset_EnvironmentalImpactIndicators.Reference: ('IfcIdentifier', 'Stringer - 50 mm Width') x2; on IfcMember x2
+  Pset_MemberCommon.Reference: ('IfcIdentifier', 'Stringer - 50 mm Width') x2; on IfcMember x2
+  Pset_BuildingCommon.NumberOfStoreys: ('IfcInteger', 6) x1; on IfcBuilding x1
+  Pset_BuildingCommon.Reference: ('IfcIdentifier', 'Project Information') x1; on IfcBuilding x1
+  Pset_BuildingElementProxyCommon.IsExternal: ('IfcBoolean', False) x1; on IfcBuilding x1
+  Pset_BuildingElementProxyCommon.Reference: ('IfcIdentifier', 'Project Information') x1; on IfcBuilding x1
+  Pset_BuildingStoreyCommon.AboveGround: ('IfcLogical', 'UNKNOWN') x1; on IfcBuilding x1
+  Pset_BuildingStoreyCommon.Reference: ('IfcIdentifier', 'Project Information') x1; on IfcBuilding x1
+  Pset_BuildingSystemCommon.Reference: ('IfcIdentifier', 'Project Information') x1; on IfcBuilding x1
+exit 0

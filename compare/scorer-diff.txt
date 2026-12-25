@@ -1,0 +1,24 @@
+Only in measure-head: areas_across_saves.txt
+Only in measure-head: areas_across_saves_2021.txt
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/nordic-office-permit/mesh_bodies_vs_ifc.txt measure-head/nordic-office-permit/mesh_bodies_vs_ifc.txt
+--- measure-base/nordic-office-permit/mesh_bodies_vs_ifc.txt	2026-12-25 16:23:19.351485770 +0000
++++ measure-head/nordic-office-permit/mesh_bodies_vs_ifc.txt	2026-12-25 16:23:17.512491967 +0000
+@@ -159 +159 @@
+-  reading 2607843 IfcSanitaryTerminal '76115-01:WC-2': volume ratio 1.0914, other: equal 3, other 3 (volume ratio 0.9023..1.1168, end-face area ratio 1.0000..1.0000: no round end face in rvt-rs's shell; the volume ratio is not the end faces' area ratio)
++  reading 2607843 IfcSanitaryTerminal '76115-01:WC-2': volume ratio 1.0914, other: equal 3, other 3 (volume ratio 0.9023..1.1168, end-face area ratio 1.0000..1.0000: a round end face of rvt-rs's has no inscribed polygon in Revit's; the volume ratio is not the end faces' area ratio)
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt	2026-12-25 16:23:18.573488392 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/mcp_answers_vs_ifc.txt	2026-12-25 16:23:17.196493031 +0000
+@@ -102,2 +102,2 @@
+-mcp answers: values: quantity values Revit export does not write: 115
+-mcp answers: values: quantity values in the answers: 115
++mcp answers: values: quantity values Revit export does not write: 120
++mcp answers: values: quantity values in the answers: 120
+diff -r -U0 -x commit.txt -x 'runner*.txt' -x '*.log' -x ifc.sha256 -x diagnostics.json -x not-fetched.txt -x mcp-dump.json -x '*.ifc' -x '*.glb' measure-base/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt measure-head/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt
+--- measure-base/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt	2026-12-25 16:23:18.574488388 +0000
++++ measure-head/spent-bimspeed-vitoria-before-2018/qtos_vs_ifc.txt	2026-12-25 16:23:17.196493031 +0000
+@@ -2 +2 @@
+-Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 3024, which rvt-ifc --no-base-quantities leaves out
++Revit's export writes no base quantities (its setup's Export base quantities off, RE-242): rvt-rs writes 3230, which rvt-ifc --no-base-quantities leaves out
+@@ -13,0 +14 @@
++  Qto_MemberBaseQuantities.NetSurfaceArea: 206

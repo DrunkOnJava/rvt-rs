@@ -1,0 +1,28 @@
+view of Revit's export: ReferenceView_V1.2
+surface styles in both files, by name: 86
+with another colour or transparency in Revit's export: 0
+                              both   apart   revit  styled   names  shares   wrong   extra
+IfcMember                      452       0     452     452     452     452       0       0
+IfcWall                        367       0     367     367     367     318       0       0
+IfcCovering                    129       0     109     109     109     108       0       0
+IfcFurniture                   106       0      18      18      18      18       0       0
+IfcPlate                        78       0      78      78      78      78       0       0
+IfcDoor                         76       0      74      67      67      66       0       0
+IfcWindow                       64       0      64      64      64      61       0       0
+IfcRailing                      56       0      56      56      56      56       0       0
+IfcColumn                       54       0      54      54      54      54       0       0
+IfcSanitaryTerminal             43       0      17       0       0       0       0       0
+IfcBeam                         41       0      41      41      41      41       0       0
+IfcElectricAppliance            41       0       0       0       0       0       0       0
+IfcSlab                         38       0      38      29      27      27       2       0
+IfcStair                        31       0      31      31      31      31       0       0
+IfcWasteTerminal                14       0       0       0       0       0       0       0
+IfcStairFlight                  11       0      11      11      11      11       0       0
+IfcRoof                          4       0       4       4       0       0       4       0
+IfcBuildingElementProxy          3       0       2       2       2       2       0       0
+IfcFlowSegment                   3       0       0       0       0       0       0       0
+IfcRampFlight                    1       0       1       1       1       1       0       0
+IfcSolarDevice                   1       0       1       1       1       1       0       0
+IfcTransportElement              1       0       1       1       1       1       0       0
+total                         1614       0    1419    1386    1380    1326       6       0
+exit 0
