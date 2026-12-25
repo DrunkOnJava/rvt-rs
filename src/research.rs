@@ -90,7 +90,7 @@
 //! - [`native_metadata`]: Lossless projections of selected saved metadata from a complete native graph
 //! - [`native_model_groups`]: Model groups, with their type's name and the elements each holds (RE-599, #2495)
 //! - [`native_mullion_hosts`]: Which curtain mullions Revit's export draws as an extrusion of their section (RE-243)
-//! - [`native_multistory_stairs`]: The sets of a multistory stair and the Levels each spans, read by member name (#1977, RE-463)
+//! - [`native_multistory_stairs`]: The Levels a stair repeats on, read by member name (#1977, RE-642)
 //! - [`native_parameter_definitions`]: Parameter definitions recovered through native owner-to-definition edges
 //! - [`native_parameters`]: Schema-directed native value prefixes and deferred parameter sets
 //! - [`native_parametric_mesh`]: Bounded UV-grid meshing for decoded parametric surfaces

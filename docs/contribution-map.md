@@ -46,7 +46,6 @@ milestone is for.
 | [#2085](https://github.com/DrunkOnJava/rvt-rs/issues/2085) | Family instances that stay boxes: expose symbol geometry and instance placement |
 | [#2082](https://github.com/DrunkOnJava/rvt-rs/issues/2082) | Report: Revit 2024 MEP model, 2,120 bodies stay record boxes (GHermiteSpline profiles, edge sample mismatches, no saved mesh) |
 | [#1987](https://github.com/DrunkOnJava/rvt-rs/issues/1987) | Opening Reference, sloped floor PitchAngle and door FireRating write values Revit leaves out on the BIM4LCA housing (RE-381, RE-384, RE-354) |
-| [#1977](https://github.com/DrunkOnJava/rvt-rs/issues/1977) | Multistory stairs: Revit writes the stair once per storey (a ":2" copy with its flights, stringers, landing and railings), rvt-rs writes it once |
 | [#1973](https://github.com/DrunkOnJava/rvt-rs/issues/1973) | View graphic overrides: the classes are in the file's schema, no instance is located, and Revit's IFC export gives no oracle |
 | [#1962](https://github.com/DrunkOnJava/rvt-rs/issues/1962) | Saved parameters: built-in parameters' names and a family's built-in slots (#35 follow-up, RE-207) |
 | [#1870](https://github.com/DrunkOnJava/rvt-rs/issues/1870) | BIM4LCA office: wall 1348326's GLB layers start 0.49 ft from Revit's end, held there by a short-edge corner |
