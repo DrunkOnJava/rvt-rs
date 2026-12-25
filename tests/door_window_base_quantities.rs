@@ -1,121 +1,106 @@
-//! RE-612: on a 2020 file Revit's own IFC export writes
-//! `Qto_DoorBaseQuantities` and `Qto_WindowBaseQuantities` for the
-//! type-sized stock instances in `original-door-window.rvt`: eleven doors at
-//! 800 x 2100 mm and six windows at 1010 x 1010 mm, with Area their product.
-//! The fixture is local (not committed: Autodesk stock content); its exact
-//! SHA-256 is checked and the test skips when unset:
-//!
-//! ```text
-//! RVT_DOOR_WINDOW_2020_FIXTURE=/path/to/original-door-window.rvt cargo test \
-//!     --test integration door_window_base_quantities
-//! ```
-//!
-//! The oracle covers only these drawn-size-equals-type-size instances. It
-//! does not establish a quantity for a drawn-size-different-from-type
-//! instance or for another release.
+//! RE-612: the `Width`, `Height` and `Area` of the doors and windows of a Revit 2020 file, held to
+//! Revit 2020's own export of it. `corpus/original-door-window-2020`, by WallanceLee, has two doors
+//! and two windows, each of another size.
+
+use std::collections::BTreeMap;
+use std::path::Path;
 
 use rvt::RevitFile;
 use rvt::ifc::{RvtDocExporter, write_step};
-use sha2::{Digest, Sha256};
-use std::collections::HashMap;
-use std::path::Path;
 
-const FIXTURE_SHA256: &str = "60db0271da081210a710bd13afb4bad1d01abd967964afdcb6909ba88e258251";
+/// The class and the attributes of an entity.
+type Entity<'a> = (&'a str, Vec<&'a str>);
+
+/// The entity on a line of a STEP file, by its number.
+fn entity(line: &str) -> Option<(&str, Entity<'_>)> {
+    let (id, body) = line.strip_prefix('#')?.split_once('=')?;
+    let (class, rest) = body.trim_start().split_once('(')?;
+    let inner = rest.trim_end().strip_suffix(");")?;
+    let mut attributes = Vec::new();
+    let (mut depth, mut quoted, mut from) = (0_i32, false, 0);
+    for (at, c) in inner.char_indices() {
+        match c {
+            '\'' => quoted = !quoted,
+            '(' if !quoted => depth += 1,
+            ')' if !quoted => depth -= 1,
+            ',' if !quoted && depth == 0 => {
+                attributes.push(inner[from..at].trim());
+                from = at + 1;
+            }
+            _ => {}
+        }
+    }
+    attributes.push(inner[from..].trim());
+    Some((id.trim(), (class.trim(), attributes)))
+}
+
+/// The numbers in a list of references, `(#1,#2)`.
+fn references(list: &str) -> impl Iterator<Item = &str> {
+    list.trim_matches(['(', ')'])
+        .split(',')
+        .map(|one| one.trim().trim_start_matches('#'))
+}
+
+/// The base quantities of the doors and windows by their `Tag`, for a file whose unit of length is
+/// `metre` metres.
+fn sizes(step: &str, metre: f64) -> BTreeMap<String, BTreeMap<String, f64>> {
+    let entities: BTreeMap<&str, Entity<'_>> = step.lines().filter_map(entity).collect();
+    let mut found: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
+    for (class, relation) in entities.values() {
+        if *class != "IFCRELDEFINESBYPROPERTIES" {
+            continue;
+        }
+        let Some((_, set)) = references(relation[5]).find_map(|id| entities.get(id)) else {
+            continue;
+        };
+        if !matches!(
+            set[2],
+            "'Qto_DoorBaseQuantities'" | "'Qto_WindowBaseQuantities'"
+        ) {
+            continue;
+        }
+        for (_, element) in references(relation[4]).filter_map(|id| entities.get(id)) {
+            let tag = element[7].trim_matches('\'');
+            let of_one = found.entry(tag.into()).or_default();
+            for (kind, quantity) in references(set[5]).filter_map(|id| entities.get(id)) {
+                let value: f64 = quantity[3].parse().expect("a number");
+                let unit = if *kind == "IFCQUANTITYLENGTH" {
+                    metre
+                } else {
+                    1.0
+                };
+                of_one.insert(quantity[0].trim_matches('\'').into(), value * unit);
+            }
+        }
+    }
+    found
+}
 
 #[test]
-fn file_2020_writes_revits_door_window_base_quantities() {
-    let Some(path) = std::env::var_os("RVT_DOOR_WINDOW_2020_FIXTURE") else {
-        eprintln!("skipping: RVT_DOOR_WINDOW_2020_FIXTURE is not set");
-        return;
-    };
-    let bytes = std::fs::read(&path).expect("read local 2020 fixture");
-    let digest = hex::encode(Sha256::digest(&bytes));
-    assert_eq!(
-        digest, FIXTURE_SHA256,
-        "RVT_DOOR_WINDOW_2020_FIXTURE must be the measured 2020 fixture"
-    );
-    let mut rf = RevitFile::open(Path::new(&path)).expect("open 2020 fixture");
+fn doors_and_windows_of_a_2020_file_have_revits_sizes_and_areas() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("corpus/original-door-window-2020");
+    let revit = std::fs::read_to_string(folder.join("re612-door-window.ifc"))
+        .expect("Revit 2020's own export");
+    let mut rf = RevitFile::open(folder.join("re612-door-window.rvt")).expect("the project");
     let result = RvtDocExporter
         .export_with_diagnostics(&mut rf)
         .expect("export");
-    let step = write_step(&result.model);
-
-    // IfcQuantityLength / IfcQuantityArea are keyed by their STEP id.
-    let mut quantities: HashMap<String, (String, f64)> = HashMap::new();
-    for line in step.lines() {
-        let Some((id, body)) = line.strip_prefix('#').and_then(|l| l.split_once('=')) else {
-            continue;
-        };
-        let Some(open) = body.find('(') else {
-            continue;
-        };
-        if !matches!(&body[..open], "IFCQUANTITYLENGTH" | "IFCQUANTITYAREA") {
-            continue;
-        }
-        let Some(args) = body[open + 1..].strip_suffix(");") else {
-            continue;
-        };
-        let mut fields = args.split(',');
-        let Some(name) = fields.next() else {
-            continue;
-        };
-        let name = name.trim_matches('\'').to_string();
-        let (Some(_), Some(_), Some(value)) = (fields.next(), fields.next(), fields.next()) else {
-            continue;
-        };
-        if let Ok(value) = value.parse::<f64>() {
-            quantities.insert(id.to_string(), (name, value));
+    let (ours, revit) = (sizes(&write_step(&result.model), 1.0), sizes(&revit, 0.001));
+    assert_eq!(
+        revit.keys().collect::<Vec<_>>(),
+        ["3540", "4503", "5417", "6322"]
+    );
+    assert_eq!(
+        ours.keys().collect::<Vec<_>>(),
+        revit.keys().collect::<Vec<_>>()
+    );
+    for (tag, revit) in &revit {
+        for what in ["Width", "Height", "Area"] {
+            let (ours, revit) = (ours[tag][what], revit[what]);
+            assert!(
+                (ours - revit).abs() <= 1e-6,
+                "{what} of {tag}: {ours}, Revit's {revit}"
+            );
         }
     }
-
-    let (mut doors, mut windows) = (0usize, 0usize);
-    for line in step.lines() {
-        let Some((_, body)) = line.strip_prefix('#').and_then(|l| l.split_once('=')) else {
-            continue;
-        };
-        let Some(open) = body.find('(') else {
-            continue;
-        };
-        if &body[..open] != "IFCELEMENTQUANTITY" {
-            continue;
-        }
-        let Some(args) = body[open + 1..].strip_suffix(");") else {
-            continue;
-        };
-        let (door, window) = (
-            args.contains("'Qto_DoorBaseQuantities'"),
-            args.contains("'Qto_WindowBaseQuantities'"),
-        );
-        if !door && !window {
-            continue;
-        }
-        let Some((_, references)) = args.rsplit_once(",(") else {
-            continue;
-        };
-        let Some(references) = references.strip_suffix(')') else {
-            continue;
-        };
-        let mut size = HashMap::<String, f64>::new();
-        for reference in references.split(',') {
-            if let Some((name, value)) = quantities.get(reference.trim_start_matches('#')) {
-                size.insert(name.clone(), *value);
-            }
-        }
-        let width = size.get("Width").expect("Width quantity");
-        let height = size.get("Height").expect("Height quantity");
-        let area = size.get("Area").expect("Area quantity");
-        assert!(
-            (area - width * height).abs() <= 1e-4,
-            "Area {area} is not Width {width} * Height {height}"
-        );
-        if door {
-            doors += 1;
-            assert!((width - 0.8).abs() <= 1e-6 && (height - 2.1).abs() <= 1e-6);
-        } else {
-            windows += 1;
-            assert!((width - 1.01).abs() <= 1e-6 && (height - 1.01).abs() <= 1e-6);
-        }
-    }
-    assert_eq!(doors, 11, "doors with Revit's 2020 base quantities");
-    assert_eq!(windows, 6, "windows with Revit's 2020 base quantities");
 }
