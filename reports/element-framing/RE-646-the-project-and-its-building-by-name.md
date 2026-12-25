@@ -23,13 +23,13 @@ The first thing an IFC viewer shows is the project, its site and its building. r
 
 A text that isn't filled in is empty (`''`), not absent. None of the three has a `Description` or an `ObjectType`, and the site has no `LongName`.
 
-**The `Reference`** in the building's `Pset_BuildingCommon`, and in the `Pset_SiteCommon` of a site without a ground, is `Project Information`: what Revit calls the element that holds all this. RE-277 left the building's out, because no export at hand said whether Revit translates it. It does. RE-622 asked Revit 2022 to 2027 for the names of elements in its 13 languages, and this one was among them: `Información de proyecto` in Spanish. It's the same in every release asked.
+**The `Reference`** in the building's `Pset_BuildingCommon`, and in the `Pset_SiteCommon` of a site without a ground, is `Project Information`: what Revit calls the element that holds all this. RE-277 left the building's out, because no export at hand said whether Revit translates it. It does. RE-622 asked Revit 2024 to 2027 for the names of elements in its 13 languages, and this one was among them: `Información de proyecto` in Spanish. It's the same in every release asked.
 
 ## 3. Where it is in the file
 
 A project has one element of class `ProjectInfo`, and its texts are in the `ParamValueSetAString` of its record. The parameters are known there by their ids, so the language doesn't matter. The record is the same from Revit 2015 to 2027.
 
-The `ProjectInformation` stream has the same texts, but under names in the language of the Revit that saved the file: `Building_Name` in one, `Nombre_del_edificio` in another. rvt-rs doesn't use it for this.
+The `ProjectInformation` stream has the same texts, but under names in the language of the Revit that saved the file: `Project_Name` in one, `Nombre_de_proyecto` in another. rvt-rs doesn't use it for this.
 
 A family has no such element. It keeps the name of its file.
 
