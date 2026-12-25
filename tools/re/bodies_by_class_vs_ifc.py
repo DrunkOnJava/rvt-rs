@@ -55,6 +55,7 @@ import collections
 import math
 import os
 import sys
+import tempfile
 
 import ifcopenshell
 import numpy as np
@@ -132,30 +133,67 @@ def verdict(ours, revit, split):
     return "close" if box_off(ours, revit) <= CLOSE_FT and share <= CLOSE_SHARE else "wrong"
 
 
+class OnDisk:
+    """The triangles of each body, in a folder that goes with it."""
+
+    def __init__(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.number = {}
+
+    def path(self, tag):
+        return os.path.join(self.folder.name, f"{self.number[tag]}.npy")
+
+    def keep(self, tag, triangles):
+        self.number[tag] = len(self.number)
+        np.save(self.path(tag), triangles)
+
+    def take(self, tag):
+        triangles = np.load(self.path(tag))
+        os.remove(self.path(tag))
+        return triangles
+
+
 def read(our_path, their_path):
-    """Both exports' bodies, Tag to class and measures, and the Tags of those that only
-    the faces their pieces share set apart."""
+    """Both exports' bodies, Tag to class and measures, the word for each pair, and how far
+    apart the two of one that is `close` or `wrong` are at most, millimetres. IfcOpenShell
+    takes half a minute for some of Revit's bodies, so each is meshed once, and all there is
+    to say of a pair is said while it's here."""
     # Each call to `meshes` would read the whole of the cache the scorers beside this
     # one share, and hold it.
     os.environ.pop("RVT_MESH_CACHE", None)
-    revit = {tag: (kind, measures(triangles)) for tag, kind, triangles in bodies(their_path)}
-    ours, outer = {}, {}
-
-    def outer_of(tag, triangles):
-        low, high = revit[tag][1][:2]
-        return outer_area(triangles - (low + high) / 2)
-
+    ours, revit, words, far, known = {}, {}, {}, {}, {}
+    kept = OnDisk()
     for tag, kind, triangles in bodies(our_path):
         ours[tag] = (kind, measures(triangles))
-        if tag in revit and same_box_and_volume(ours[tag][1], revit[tag][1]):
-            if apart(ours[tag][1][3], revit[tag][1][3]) > RIGHT_SHARE:
-                outer[tag] = outer_of(tag, triangles)
-    split = {
-        tag
-        for tag, _, triangles in (bodies(their_path, outer) if outer else ())
-        if apart(outer[tag], outer_of(tag, triangles)) <= RIGHT_SHARE
-    }
-    return ours, revit, split
+        kept.keep(tag, triangles)
+    for tag, kind, triangles in bodies(their_path):
+        revit[tag] = (kind, measures(triangles))
+        if tag not in ours:
+            continue
+        pair = ours[tag][1], revit[tag][1]
+        words[tag] = verdict(*pair, False)
+        if words[tag] == "right":
+            continue
+        mine = kept.take(tag)
+        if same_box_and_volume(*pair):
+            middle = (pair[1][0] + pair[1][1]) / 2
+            if apart(outer_area(mine - middle), outer_area(triangles - middle)) <= RIGHT_SHARE:
+                words[tag] = "split"
+                continue
+        far[tag] = distance(mine, triangles, known)
+    return ours, revit, words, far
+
+
+def distance(ours, revit, known):
+    """How far apart two bodies are at most, millimetres. Most of a building's windows are one
+    window in many places: `known` holds each that has been measured."""
+    alike = likeness(ours, revit)
+    seen = known.setdefault(len(alike), [])
+    far = next((far for other, far in seen if np.abs(alike - other).max() < ALIKE_FT), None)
+    if far is None:
+        far = surfaces_apart(ours, revit, [pieced(body) for body in (ours, revit)]) * MM_PER_FT
+        seen.append((alike, far))
+    return far
 
 
 def cornered(our_path, their_path, tags):
@@ -226,31 +264,6 @@ def side_direction(triangles):
     return way / np.linalg.norm(way)
 
 
-def surfaces(our_path, their_path, tags):
-    """How far apart the two bodies of each of these Tags are at most, millimetres."""
-    ours, revit = ifcopenshell.open(our_path), ifcopenshell.open(their_path)
-    tags = sorted(tags)
-    batches = math.ceil(len(tags) / BATCH)
-    found, known = {}, {}
-    for first in range(batches):
-        batch = set(tags[first::batches])
-        mine, theirs = (
-            meshes(path, tags=batch, model=model, parts_read=[])
-            for path, model in ((our_path, ours), (their_path, revit))
-        )
-        for tag in batch & mine.keys() & theirs.keys():
-            bodies_ = mine[tag][2], theirs[tag][2]
-            # Most of a building's windows are one window in many places: each is measured once.
-            alike = likeness(*bodies_)
-            seen = known.setdefault(len(alike), [])
-            far = next((far for other, far in seen if np.abs(alike - other).max() < ALIKE_FT), None)
-            if far is None:
-                far = surfaces_apart(*bodies_, [pieced(body) for body in bodies_]) * MM_PER_FT
-                seen.append((alike, far))
-            found[tag] = far
-    return found
-
-
 def pieced(triangles):
     """Whether some of a body's faces lie between two of its pieces."""
     area = measures(triangles)[3]
@@ -285,8 +298,7 @@ def main():
         return changes(read_list(sys.argv[2]), read_list(sys.argv[3]))
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    ours, revit, split = read(sys.argv[1], sys.argv[2])
-    words = {tag: verdict(ours[tag][1], revit[tag][1], tag in split) for tag in revit if tag in ours}
+    ours, revit, words, apart_ = read(sys.argv[1], sys.argv[2])
     unlike = {
         tag
         for tag, word in words.items()
@@ -326,10 +338,11 @@ def main():
             f"{word} {kind} {tag} box {box:.3f} volume {volumes[0]:.3f} {volumes[1]:.3f}"
             f" area {areas[0]:.3f} {areas[1]:.3f}"
         )
-    off = {tag for tag, word in words.items() if word in ("close", "wrong")}
     heads = [*(f"{bound} mm" for bound in APART_MM), "further"]
     sorted_ = collections.defaultdict(collections.Counter)
-    for tag, far in surfaces(sys.argv[1], sys.argv[2], off).items():
+    for tag, far in apart_.items():
+        if words[tag] == "corner":
+            continue
         head = next((head for head, bound in zip(heads, APART_MM) if far <= bound), heads[-1])
         sorted_[revit[tag][0]][head] += 1
     sorted_["total"] = sum(sorted_.values(), collections.Counter())
