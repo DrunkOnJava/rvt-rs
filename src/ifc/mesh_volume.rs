@@ -61,6 +61,30 @@ struct ClosedMesh {
     components: usize,
 }
 
+/// Whether `closed` is one closed surface with a sphere's Euler characteristic:
+/// one piece with no hole through it. `closed_mesh` already guarantees that each
+/// edge is used once each way, so the surface is simple. An edge has two triangles
+/// in a closed triangle mesh, so vertices minus edges plus faces is
+/// `vertices - triangles / 2`, and that is two when `2 * vertices - triangles`
+/// is four.
+fn solid_without_hole(closed: &ClosedMesh) -> bool {
+    closed.components == 1 && 2 * closed.vertices as i64 - closed.triangles as i64 == 4
+}
+
+/// The volume, cubic feet, of the one closed solid without a hole through it
+/// that `triangles` make of `vertices`; none where they make a hollow solid,
+/// several pieces, a sheet or a surface with an edge shared by more than two
+/// triangles. A hollow prism is a closed, simple surface of one piece whose
+/// Euler characteristic is not a sphere's, so its volume alone would not tell
+/// it from a solid prism of the same section (#1158).
+pub(super) fn volume_without_hole(
+    vertices: &[[f64; 3]],
+    triangles: &[BrepTriangle],
+) -> Option<f64> {
+    let closed = closed_mesh(vertices, triangles)?;
+    solid_without_hole(&closed).then_some(closed.volume)
+}
+
 /// The root of `x` in the union-find forest `parent`, shortening the path to it.
 fn find_root(parent: &mut [u32], mut x: u32) -> u32 {
     while parent[x as usize] != x {
@@ -654,10 +678,7 @@ struct FlatPrism {
 /// are (a cube).
 fn longest_flat_prism(vertices: &[[f64; 3]], triangles: &[BrepTriangle]) -> Option<FlatPrism> {
     let closed = closed_mesh(vertices, triangles)?;
-    // One piece, and a solid with no hole through it has a sphere's Euler
-    // characteristic, 2: vertices minus edges plus faces, and a closed triangle
-    // mesh has one and a half edges to a face.
-    if closed.components != 1 || 2 * closed.vertices as i64 - closed.triangles as i64 != 4 {
+    if !solid_without_hole(&closed) {
         return None;
     }
     let mut best: Option<([f64; 3], Prism)> = None;

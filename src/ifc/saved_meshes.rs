@@ -82,7 +82,7 @@ pub use super::mesh_beam_ends::{BeamMeshReading, beam_mesh_reading};
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
-    partner_ends, partners_the_boxes_missed, prism_along,
+    partner_ends, partners_the_boxes_missed, prism_along, volume_without_hole,
 };
 use super::mesh_wall_arcs;
 use super::mesh_wall_ends::{self, WallMesh, WallPrism};
@@ -125,6 +125,13 @@ const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2027;
 /// The releases on which a wall's `Length` has to be that of the shape saved for it, too (RE-593).
 /// The joins alone gave one of 20 walls of a held-out Revit 2018 project a wrong one.
 const LENGTH_NEEDS_MESH_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2023;
+
+/// The releases on which a column's `Length` is written only where its mesh is
+/// one solid without a hole through it and its section is the same all the way
+/// up (#1158). Revit 2020's export writes `Length` for the 20 such columns in
+/// its two public sample saves and not for the 12 hollow HSS columns or the one
+/// with a drop-cap; Revit 2024 writes it for the hollow ones too.
+const COLUMN_SECTION_LENGTH_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2023;
 
 /// The releases on which a wall that a floor runs into through its whole thickness
 /// and out of its end keeps the body it has (`mesh_wall_ends::cut_through_end`).
@@ -1145,6 +1152,9 @@ fn attach_impl(
     let mut column_volumes: Vec<(usize, f64)> = Vec::new();
     // #1801: the height of each column's mesh, whatever its faces.
     let mut column_heights: Vec<(usize, f64)> = Vec::new();
+    // #1158: the height of each column whose mesh is one solid of one section
+    // all the way up, on the releases that write its `Length` only for those.
+    let mut column_section_heights: Vec<(usize, f64)> = Vec::new();
     // RE-388: what the mesh of each wall gives of its quantities.
     let mut wall_quantities: Vec<(usize, WallMeshQuantities, Option<usize>)> = Vec::new();
     // RE-520: where the mesh of each one-layer wall stands it, and the walls an
@@ -1592,6 +1602,11 @@ fn attach_impl(
                 high - low
             })
             .filter(|height| height.is_finite() && *height > 0.0);
+        let column_section_height = (ifc_type.eq_ignore_ascii_case("IFCCOLUMN")
+            && COLUMN_SECTION_LENGTH_REVIT_VERSIONS.contains(&release))
+        .then_some(column_height)
+        .flatten()
+        .filter(|height| constant_section_volume(&vertices, &triangles, *height).is_some());
         // RE-418: the mullion's own axis, from its record, turned into the
         // element's frame as its mesh is.
         let framing = framing_quantity_set(
@@ -1669,6 +1684,9 @@ fn attach_impl(
         }
         if let Some(height) = column_height {
             column_heights.push((*index, height));
+        }
+        if let Some(height) = column_section_height {
+            column_section_heights.push((*index, height));
         }
         if let Some(width) = plate_width {
             plate_widths.push((*index, width));
@@ -1800,6 +1818,7 @@ fn attach_impl(
     add_beam_quantities(model, &mut beams);
     move_ends(model, &beam_ends);
     add_column_quantities(model, &mut columns);
+    add_section_column_lengths(model, &column_section_heights);
     if MESH_WALL_REVIT_VERSIONS.contains(&release) {
         add_wall_quantities(model, &wall_quantities, &box_heights);
     }
@@ -2228,6 +2247,55 @@ fn drop_column_box_quantities(model: &mut IfcModel, found: &[(usize, f64)]) {
             });
         }
     }
+}
+
+/// How far a column's volume may differ from its end face's area times its height, as a fraction of
+/// the volume, for its section to be the same all the way up (RE-619).
+const COLUMN_EVEN_TOLERANCE: f64 = 0.001;
+
+/// The areas, square feet, of a column mesh's bottom and top ends: the
+/// absolute plan areas of the triangles all of whose corners lie at that
+/// level, within [`COLUMN_LENGTH_TOLERANCE_FEET`]. `height` is the mesh's
+/// height; the bottom is its lowest vertex.
+fn column_end_areas(vertices: &[[f64; 3]], triangles: &[BrepTriangle], height: f64) -> [f64; 2] {
+    let bottom = vertices.iter().map(|v| v[2]).fold(f64::INFINITY, f64::min);
+    let end_area = |at: f64| -> f64 {
+        triangles
+            .iter()
+            .filter_map(|triangle| {
+                let corner = |index: u32| vertices.get(index as usize);
+                let (a, b, c) = (
+                    corner(triangle.0)?,
+                    corner(triangle.1)?,
+                    corner(triangle.2)?,
+                );
+                let level = [a, b, c]
+                    .iter()
+                    .all(|p| (p[2] - at).abs() < COLUMN_LENGTH_TOLERANCE_FEET);
+                let twice = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+                level.then_some(0.5 * twice.abs())
+            })
+            .sum()
+    };
+    [end_area(bottom), end_area(bottom + height)]
+}
+
+/// The volume, cubic feet, of the one closed solid without a hole through it
+/// that an upright column's mesh makes, where its section is the same all the
+/// way up: both ends are level and have area, and each end's area times the
+/// mesh's `height` is the volume to [`COLUMN_EVEN_TOLERANCE`]. None where the
+/// mesh is hollow, has several pieces or its section changes from bottom to
+/// top (#1158).
+fn constant_section_volume(
+    vertices: &[[f64; 3]],
+    triangles: &[BrepTriangle],
+    height: f64,
+) -> Option<f64> {
+    let volume = volume_without_hole(vertices, triangles)?;
+    let ends = column_end_areas(vertices, triangles, height);
+    ends.iter()
+        .all(|area| *area > 0.0 && (area * height - volume).abs() <= COLUMN_EVEN_TOLERANCE * volume)
+        .then_some(volume)
 }
 
 /// How much shorter than its box's height a column's mesh must be for the
@@ -2760,6 +2828,59 @@ fn add_column_quantities(model: &mut IfcModel, found: &mut [(usize, ColumnQuanti
                     value,
                 });
             }
+        }
+    }
+}
+
+/// Give each column of `found` (an index into the entities and its mesh's height,
+/// feet) the `Length` its mesh gives, where its mesh is one solid without a
+/// hole through it and its section is the same all the way up (#1158). On
+/// releases before 2024 Revit's export writes a column's `Length` only for
+/// such columns: the Revit 2020 sample saves' 20 solid columns with one section
+/// and not their 12 hollow HSS columns or the one with a drop-cap, where the
+/// 2024 saves write it for hollow columns too.
+///
+/// The column's `Qto_ColumnBaseQuantities` set gets the property where it
+/// lacks it, and a column without the set gets one holding only `Length`. A
+/// `Length` the column already holds is left, as [`add_column_quantities`]
+/// gives a column drawn as a flat prism its own, and
+/// [`shorten_column_box_lengths`] has already shortened a box's. Other
+/// quantities are left to the paths that already write them: this rule adds
+/// only `Length` (#1158).
+fn add_section_column_lengths(model: &mut IfcModel, found: &[(usize, f64)]) {
+    if found.is_empty() {
+        return;
+    }
+    let mut held: BTreeMap<usize, usize> = BTreeMap::new();
+    for (position, entity) in model.entities.iter().enumerate() {
+        if let IfcEntity::ElementPropertySet { element, set } = entity {
+            if set.name == "Qto_ColumnBaseQuantities" {
+                held.entry(*element).or_insert(position);
+            }
+        }
+    }
+    for (index, height) in found.iter() {
+        let length = Property {
+            name: "Length".into(),
+            value: PropertyValue::PositiveLengthFeet(*height),
+        };
+        let Some(&position) = held.get(index) else {
+            held.insert(*index, model.entities.len());
+            model.entities.push(IfcEntity::ElementPropertySet {
+                element: *index,
+                set: PropertySet {
+                    name: "Qto_ColumnBaseQuantities".into(),
+                    properties: vec![length],
+                },
+            });
+            continue;
+        };
+        let Some(IfcEntity::ElementPropertySet { set, .. }) = model.entities.get_mut(position)
+        else {
+            continue;
+        };
+        if !has_property(set, "Length") {
+            set.properties.push(length);
         }
     }
 }

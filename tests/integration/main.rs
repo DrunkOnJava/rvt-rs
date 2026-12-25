@@ -29,6 +29,8 @@ mod cli_ergonomics;
 mod cli_real_files;
 #[path = "../column_cut_body.rs"]
 mod column_cut_body;
+#[path = "../column_length_before_2024.rs"]
+mod column_length_before_2024;
 #[path = "../column_node_z.rs"]
 mod column_node_z;
 #[path = "../common_reference.rs"]
