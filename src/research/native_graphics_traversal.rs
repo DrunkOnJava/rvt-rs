@@ -17,7 +17,7 @@ const IDENTITY: GraphicsTransform = [
 /// What an instance draws, and where it puts it.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Placed {
-    /// The symbol, by ElementId; None for one saved in the instance itself.
+    /// The symbol, by ElementId; None where the instance doesn't name one.
     pub symbol: Option<u64>,
     /// Where the symbol's origin goes.
     pub origin: [f64; 3],
@@ -637,12 +637,14 @@ impl Walker<'_, '_> {
                 }
                 let transform = read_transform(&self.graph.objects[info].fields["m_Trf"])?;
                 let outer = self.placed;
-                let placed = |symbol| {
-                    outer.or(Some(Placed {
-                        symbol,
-                        origin: std::array::from_fn(|k| transform[k][3]),
-                    }))
-                };
+                let first = outer.or(Some(Placed {
+                    symbol: crate::native_metadata::identifier(
+                        &self.graph.objects[info].fields["m_symbolId"],
+                    )
+                    .ok()
+                    .and_then(|id| u64::try_from(id).ok()),
+                    origin: std::array::from_fn(|k| transform[k][3]),
+                }));
                 let embedded_pointer = &obj.fields["m_oEmbeddedSymbolGRep"];
                 if embedded_pointer["pointer_token"].as_u64() == Some(0) {
                     let info_fields = &self.graph.objects[info].fields;
@@ -676,13 +678,13 @@ impl Walker<'_, '_> {
                         .or_insert_with(|| edge_index(target));
                     self.graph = target;
                     self.source_owner_id = Some(symbol);
-                    self.placed = placed(Some(symbol));
+                    self.placed = first;
                     self.visit(0, multiply(matrix, transform), path);
                     self.graph = previous_graph;
                     self.source_owner_id = previous_owner;
                 } else {
                     let embedded = self.target(index, embedded_pointer)?;
-                    self.placed = placed(None);
+                    self.placed = first;
                     self.visit(embedded, multiply(matrix, transform), path);
                 }
                 self.placed = outer;
