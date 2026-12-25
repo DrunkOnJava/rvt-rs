@@ -35,7 +35,7 @@ A family has no such element. It keeps the name of its file.
 
 ## 4. Held to Revit's exports
 
-`Name`, `Description`, `ObjectType` and `LongName` of all three, and the project's `Phase`, are the same as in Revit's export on 25 of 27 pairs. The exports are by Revit 2017, 2018, 2021, 2024, 2025 and 2026. Where Revit's export has no building (`rst_basic`, §5), there is none to compare.
+`Name`, `Description`, `ObjectType` and `LongName` of all three, and the project's `Phase`, are the same as in Revit's export on 25 of 27 pairs. The exports are by Revit 2017, 2018, 2021, 2024 and 2026. Where Revit's export has no building (`rst_basic`, §5), there is none to compare.
 
 Two sites differ:
 

@@ -10,6 +10,7 @@ use crate::graph_value::Fv;
 use crate::native_document::{NATIVE_RELEASES, Options, extract_graphs};
 use crate::native_json::identifier_i64;
 use crate::native_parameters::ObjectGraph;
+use anyhow::bail;
 
 /// The texts that an export of a project names it by. One that isn't filled in is empty.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -51,8 +52,8 @@ fn texts(graph: &ObjectGraph) -> ProjectInformation {
     read
 }
 
-/// The project's information. `None` for a file without it, as a family is, and for one that has
-/// several, which no known file does.
+/// The project's information, or `None` for a file without it, as a family is. An error where the
+/// record can't be read, and where there are several, which no known file has.
 pub fn project_information(rf: &mut RevitFile) -> anyhow::Result<Option<ProjectInformation>> {
     let options = Options {
         selected_classes: [CLASS.to_string()].into(),
@@ -67,8 +68,10 @@ pub fn project_information(rf: &mut RevitFile) -> anyhow::Result<Option<ProjectI
         }
         Ok(())
     })?;
-    match found.len() {
-        1 => Ok(found.remove(0)),
-        _ => Ok(None),
+    match (found.pop(), found.len()) {
+        (None, _) => Ok(None),
+        (Some(Some(read)), 0) => Ok(Some(read)),
+        (Some(None), 0) => bail!("the record of the project's information can't be read"),
+        (_, others) => bail!("{} records of the project's information", others + 1),
     }
 }
