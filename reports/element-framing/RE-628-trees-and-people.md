@@ -24,7 +24,7 @@ How far the farthest point of either surface is from the other's, for every elem
 | Snowdon Towers Architectural 2024 | 2024 | SNOWROW |
 OLDERROWS
 
-The 33 against Revit 2021 are the same triangle for triangle. Later exporters write the faces that lie in one plane as one polygon. On the ones that are off, the polygons' corners are ours, and what differs is how a reader cuts such a polygon into triangles, since its corners aren't quite in one plane. OTHERSTEXT
+The 33 against Revit 2021 are the same triangle for triangle. Later exporters join neighbouring triangles into polygons, of up to 491 corners and not in one plane, and each program that reads them cuts them into triangles in its own way. That's what is off on the rest: face by face, the corners of a hawthorn, two people and two oaks are Revit's within 0.003 mm, and on the three of them that are off a single polygon is cut differently.
 
 ## 3. The rule
 
