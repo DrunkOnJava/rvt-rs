@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-26
 **Issues:** #1158 (room quantities missing from older exports); approved for publication by the owner in [#1158, comment 8071328441](https://github.com/DrunkOnJava/rvt-rs/issues/1158#issuecomment-8071328441) as RE-615
-**Artefacts:** Autodesk's `rac_basic_sample_project` saved by every Revit release 2016 to 2027 (14 rooms on every save), read through the local `sample-projects` corpus; exports of upstream main `78c4d219` and of this change; for §3's second table, `rac_advanced_sample_project` saved by 2015 to 2023 and BIM-Speed's Vitoria "before" (Revit 2018, CC BY 4.0), with exports by Revit 2017, 2018 and 2021
+**Artefacts:** Autodesk's `rac_basic_sample_project` saved by every Revit release 2016 to 2027 (14 rooms on every save), read through the local `sample-projects` corpus; exports of upstream main `78c4d219` and of this change; for §3's second table, `rac_basic_sample_project` saved by 2015, `rac_advanced_sample_project` saved by 2015 to 2023 and BIM-Speed's Vitoria "before" (Revit 2018, CC BY 4.0), with exports by Revit 2017, 2018 and 2021
 **Runs:** local exports on 2026-12-26 and the focused tests `tests/room_height_before_2024.rs` and `tests/room_net_volume_before_2024.rs` with `RVT_REQUIRE_CORPUS=1`
-**Result:** positive: on every measured stock RAC save from 2016 to 2023, all 14 rooms gain the quantity they lack in main, each equal room-for-room to main's 2024 export; the 2024 to 2027 exports are unchanged. Where an export by Revit has the rooms, the volume is that of Revit's own room body, to 0.003 %: on the 91 of `rac_advanced` (saves of 2015 to 2020), the 73 of a Revit 2018 project and the 14 of `rac_basic` (2016 to 2023). In the 2015 save of `rac_basic` it is on 11; the other three had another edge then.
+**Result:** positive: on every measured stock RAC save from 2016 to 2023, all 14 rooms gain the quantity they lack in main, each equal room-for-room to main's 2024 export; the 2024 to 2027 exports are unchanged. Where an export by Revit has the rooms, the volume is that of Revit's own room body, to 0.003 %: on the 91 of `rac_advanced` (saves of 2015 to 2020), the 73 of a Revit 2018 project and the 14 of `rac_basic` (2016 to 2023). In the 2015 save of `rac_basic` it is on 11, and the other three rooms have one edge further out.
 
 ## 1. The gap
 
@@ -88,9 +88,8 @@ room has its body, whose volume and height can be measured. Rooms are paired by 
 - **The other 13 of `rac_basic`** are under a ceiling: the body is 0.59 to 1.97 m lower than the room's
   height, which is what `Height` is (RE-255).
 - **Three rooms of `rac_basic` 2015**, 101, 105 and 201, are 0.63, 0.20 and 0.10 % larger than in Revit
-  2017's export. The project was edited after that save. One edge of each room has moved, by 39 mm on 101
-  and 15 mm on the other two, on the line of wall 418079, which is 280 mm thick in the 2015 save and 202 mm
-  in the 2016 one. All their other corners are the same.
+  2017's export. The 2015 save has one edge of each room 39 mm (101) or 15 mm (105 and 201) further out than
+  the 2016 save, and that edge accounts for the difference. All their other corners are the same.
 - **`rac_advanced` was edited** before its 2021 save. Its saves of 2021 to 2023 have the 2024 save's values on
   all 91 rooms.
 
