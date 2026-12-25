@@ -981,7 +981,7 @@ and refuses it beside
 
 ```sh
 gh workflow run measure.yml --ref main -f ref=<branch or SHA> -f base=main -f nordic=true \
-  -f research_env="RVT_RESEARCH_RENDERED_ASSETS=1"
+  -f research_env="RVT_RESEARCH_RENDERED_ASSETS=0"
 ```
 
 ## Projected graphs (#1335)

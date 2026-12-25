@@ -934,6 +934,14 @@ data names its curtain wall, and exports panels that hold a basic wall as
 `IfcCurtainWall` with their body, as Revit does. On Snowdon all 2,075
 curtain parts Revit aggregates have Revit's whole and all 60 curtain walls
 match Revit's (`reports/element-framing/RE-72-curtain-grids.md`).
+**RE-625 (2026-12-25)** does the same on files from before Revit 2024. There a
+wall in a panel's place was left out, and the curtain wall around it was drawn
+wrong. On BIM-Speed's Vitoria from Revit 2018 all four have the GlobalId, name,
+type name and parent of the file's own export, and the class and shape of the one
+that Revit 2024 makes of it (local only). On the building's later save, which is
+held out, there are three, all with Revit's shape. No other export of the
+reference models changes, so this rests on one building
+(`reports/element-framing/RE-625-panel-walls-before-2024.md`).
 **RE-73 (2026-09-24)** draws T joints: a wall that ends part way along
 another stops against it layer by layer, each layer passing the other
 wall's layers of lower priority and stopping at the first of equal or
@@ -1868,6 +1876,13 @@ local only). They do have the 181 plants and people of three more (local only), 
 from Autodesk's render library, and those stay. The diagnostics count what's left out as
 `element_draws_nothing`. It needs the saved graphics, which are read by default
 from Revit 2023 on (`reports/element-framing/RE-557-elements-that-draw-nothing.md`).
+
+**RE-628 (2026-12-25)** draws a tree, a shrub or a person of Revit's library of
+rendered content from the mesh that Revit saves beside its picture, which its
+exports have, too. It was its record's box. shifatrHtH and sebgoubier found and
+read that mesh (#2260, #2320). Three projects have 181 such elements: 173 have the
+surface of Revit's own export within 1 mm, and all but one tree within 3 cm
+(`reports/element-framing/RE-628-trees-and-people.md`).
 
 **RE-551 (2026-12-22)** puts each family element in the room, or else the MEP space, that
 Revit's own export has it in, on Revit 2015 and later. An element's own record may store

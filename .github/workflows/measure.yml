@@ -119,7 +119,7 @@
 # same-project gates compare nothing in such a run, as in one with `ifc_flags`,
 # and judge it NOT MEASURED; the run summary names the switches.
 #
-#   gh workflow run measure.yml -f ref=my-branch -f base=main -f nordic=true -f research_env="RVT_RESEARCH_RENDERED_ASSETS=1"
+#   gh workflow run measure.yml -f ref=my-branch -f base=main -f nordic=true -f research_env="RVT_RESEARCH_RENDERED_ASSETS=0"
 #
 # A scorer or schema step whose every input is as it was in an earlier run is
 # not run again: its output comes from the score cache (tools/ci/measure-cache.py;
