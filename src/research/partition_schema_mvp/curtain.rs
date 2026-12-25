@@ -265,6 +265,20 @@ pub(super) fn is_empty_curtain_panel(
         })
 }
 
+/// Give each curtain panel that is a wall ([`CURTAIN_PANEL_WALL_FIELD`]) the class it exports by
+/// (RE-72).
+pub(super) fn name_panel_walls(products: &mut [DecodedElement]) {
+    for product in products {
+        if product.class == "CurtainWallPanel"
+            && product.fields.iter().any(|(name, value)| {
+                name == CURTAIN_PANEL_WALL_FIELD && matches!(value, InstanceField::Bool(true))
+            })
+        {
+            product.class = CURTAIN_PANEL_WALL_CLASS.into();
+        }
+    }
+}
+
 /// The releases on which a curtain panel that is the host panel of another
 /// curtain wall's grid is left out (#1975): 2024, the one release a file
 /// holding host panels with Revit's own export is measured on (Snowdon Towers'
