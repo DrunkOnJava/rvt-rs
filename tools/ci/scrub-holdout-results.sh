@@ -218,6 +218,7 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     for f in "$dir"bodies_by_class_vs_ifc.txt; do
       [ -f "$f" ] || continue
       grep -E "^(Ifc[A-Za-z0-9]+|total) +[0-9]+ +[0-9]+ +([0-9]+\.[0-9]%|-)( +[0-9]+){6} +([0-9]+\.[0-9]{2}%|-)$" "$f" | sed -E 's/ +/ /g; s/^/bodies by class: /' || true
+      grep -E "^time: [a-z_]+ [0-9]+ s in [0-9]+ calls, [0-9.]+ s at most$" "$f" || true
       grep -E "^surfaces apart: (Ifc[A-Za-z0-9]+|total) [0-9]+: 1 mm [0-9]+, 5 mm [0-9]+, 50 mm [0-9]+, further [0-9]+$" "$f" || true
     done
     # What Revit's material for each element is against rvt-rs's (RE-82): counts

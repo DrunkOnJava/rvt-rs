@@ -391,4 +391,48 @@ def row(name, count, held, off):
 
 
 if __name__ == "__main__":
-    main()
+    import signal
+    import time
+
+    SPENT, CALLS, MOST = collections.Counter(), collections.Counter(), collections.Counter()
+
+    def note(name, took):
+        SPENT[name] += took
+        CALLS[name] += 1
+        MOST[name] = max(MOST[name], took)
+
+    def timed(name, which=lambda args: ""):
+        inner = globals()[name]
+
+        def outer(*args, **kwargs):
+            start = time.perf_counter()
+            try:
+                return inner(*args, **kwargs)
+            finally:
+                note(name + which(args), time.perf_counter() - start)
+
+        globals()[name] = outer
+
+    timed("meshes", lambda args: "_ours" if args[0] == sys.argv[1] else "_revit")
+    for function in ("cornered", "likeness", "surfaces_apart", "pieced", "outer_area", "read", "distance"):
+        timed(function)
+    plain = measures
+
+    def measures(triangles):
+        note("thousand_triangles", len(triangles) / 1000)
+        return plain(triangles)
+
+    class Enough(Exception):
+        pass
+
+    def enough(*_):
+        raise Enough
+
+    signal.signal(signal.SIGALRM, enough)
+    signal.alarm(2100)
+    try:
+        main()
+    except Enough:
+        note("stopped", 2100)
+    for function in SPENT:
+        print(f"time: {function} {SPENT[function]:.0f} s in {CALLS[function]} calls, {MOST[function]:.1f} s at most")
