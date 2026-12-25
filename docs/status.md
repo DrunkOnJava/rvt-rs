@@ -1695,6 +1695,16 @@ the wall, and a wall whose shape isn't read whole, or doesn't say, has none. On 
 it wasn't made on, 139 of 156 walls have the line of Revit's IFC4 export, and the 17 others are on
 one of them (`reports/element-framing/RE-606-the-axis-of-a-wall.md`).
 
+**RE-621 (2026-12-25)** gives a wall of several layers its `Length` and its `GrossFootprintArea`.
+Revit's exports disagree on that length: the Reference View has the whole location line's, and the
+others that of the line cut back at the wall's joins. rvt-rs writes the second. It's how long the
+wall is, how IFC4 defines it, and as long as the wall's `Axis`. Against exports of the other kinds
+every one of the 392 layered walls that have one here has Revit's, on the two 2019 projects in this
+repository and, in local exports, on the BIM4LCA office, `rac_basic` and Vitoria. With
+`--revit-property-sets` the length that Revit shows, the whole line's, is in the wall's `Dimensions`,
+the same on all 654 walls of two projects (local exports)
+(`reports/element-framing/RE-621-layered-walls-as-long-as-their-axis.md`).
+
 **RE-608 (2026-12-24)** draws a wall that its type writes as another class as the wall it is. Thin
 linings are often `IfcCovering`, and rvt-rs left them out of every rule about walls. Now their
 openings are cut, and they have their `Axis`. Seven linings of the BIM4LCA housing had a wrong body,
