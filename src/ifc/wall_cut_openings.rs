@@ -25,7 +25,8 @@
 //!   the wall the wall's thickness and half a foot beyond each face.
 //! - a wall in a wall (`WallEmbedWallGStep` naming an `IfcWall`): the same
 //!   opening as a curtain wall's, along the embedded wall's location line and
-//!   up its record box, as Revit 2020's export writes it (#1158, RE-613).
+//!   up its record box, as Revit 2020's and 2024's exports write it (#1158,
+//!   RE-613). One whose own outline isn't a rectangle is left out.
 //!
 //! Every step that is not written is counted with its reason.
 
@@ -76,6 +77,7 @@ pub(super) mod reason {
     pub const CURTAIN_MESH: &str = "curtain_wall_in_a_wall_drawn_from_its_mesh";
     pub const EMBED_WALL_BOX_NOT_READ: &str = "embedded_wall_box_not_read";
     pub const EMBED_WALL_LINE_NOT_READ: &str = "embedded_wall_line_not_read";
+    pub const EMBED_WALL_OUTLINE: &str = "embedded_wall_outline_not_a_rectangle";
     pub const CABINET_SOLID_NOT_READ: &str = "cabinet_cut_solid_not_read";
     pub const CABINET_NOT_IN_WALL: &str = "cabinet_not_reaching_wall";
     pub const DOOR_FLAG_NOT_READ: &str = "door_cut_flag_not_read";
@@ -839,14 +841,18 @@ pub(super) fn attach_wall_cut_openings(
     // in (#1158, RE-613): Revit 2020's export cuts it as it cuts a curtain
     // wall's opening, across the host's band and half a foot beyond each face,
     // along the embedded wall's location line and up its own record box. The
-    // embedded wall's own cutouts do not shorten it (849032 has six), so no
-    // rectangle-outline test is made here as it is for a curtain wall.
+    // embedded wall's own cutouts do not shorten it (849032 has six), so its
+    // outline is judged without them. Revit cuts one of another outline along
+    // that outline, which isn't written.
     let wall_in_wall_cut = |id: u64, cutter: usize, host: &Host| {
         let line = lines.get(&id);
         let ends = line.and_then(|line| line.ends);
         match (record_heights(&entities[cutter]), ends) {
             (None, _) => Err(reason::EMBED_WALL_BOX_NOT_READ),
             (_, None) => Err(reason::EMBED_WALL_LINE_NOT_READ),
+            _ if !line.is_some_and(|line| line.own_outline_rectangle) => {
+                Err(reason::EMBED_WALL_OUTLINE)
+            }
             (Some(heights), Some(ends)) => {
                 let at = ends.map(|end| host.at(end)[0]);
                 Ok(Cut {

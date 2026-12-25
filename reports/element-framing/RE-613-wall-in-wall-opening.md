@@ -35,11 +35,13 @@ For a `WallEmbedWallGStep` whose cutter is an `IfcWall` (not a curtain wall):
 - **reference**: the cutter's type name, as for the other openings. **quantities**:
   Width, Height and Depth as for a curtain wall's. **recess**: false.
 
-So the embedded wall's location line is the only geometry read from the cutter; the
-rectangle of the cutter's own outline is not consulted (see §3).
+So the embedded wall's location line and its record box are the only geometry the opening
+is made of. It's written only where the wall's own outline is a rectangle, whatever is cut
+out of it (see §3 and §4.1).
 
-The two reasons a wall cutter can still be left out are `embedded_wall_box_not_read`
-(no record box read) and `embedded_wall_line_not_read` (no location-line ends read).
+The three reasons a wall cutter can still be left out are `embedded_wall_box_not_read`
+(no record box read), `embedded_wall_line_not_read` (no location-line ends read) and
+`embedded_wall_outline_not_a_rectangle`.
 
 ## 3. Why the curtain-wall outline gate didn't fit
 
@@ -49,9 +51,14 @@ record carries six `WallCutoutGStep`s (its own doors and windows), and the probe
 lists wall cut steps reports `849032` with six, so the `rectangle` flag is false. Its own
 cutouts do not shorten the opening Revit writes: Revit 2020's opening is the cutter's
 full location line and full 3.9 m height. Hence a wall cutter takes the along and up
-extents directly, without that gate. What a wall cutter joined to a roof or with an
-edited elevation outline does is not measured (none here); the location line and box
-would still be used.
+extents directly, without that gate.
+
+It has a gate of its own instead: `WallLine::own_outline_rectangle`. `849032` has an edited
+profile (an `ExtrusionGStep`), and the outline its record stores
+(`VWallExtrusionHelper.m_pCurveLoops`) is a loop of four lines, two level and two plumb,
+15.202 × 3.9 m. A wall passes where its record has no steps but those of a rectangle, cuts
+and an edited profile of such a loop. One joined to a roof or cut by a neighbour doesn't, as
+nothing here shows what Revit writes for it.
 
 ## 4. Measurement
 
@@ -100,6 +107,22 @@ been compared.
 `nordic_office_walls_over_a_curtain_wall_are_drawn_with_their_underside` (the RE-554
 tests) pass unchanged, and the new `wall_in_wall_opening` test passes.
 
+### 4.1 Revit 2024
+
+Twelve of Revit's IFC exports were searched for unfilled openings that carry the ElementId
+of an `IfcWall`. There are three, all in exports by Revit 2024:
+
+| Project | Host, embedded wall | Its outline | Revit's opening | By the line and the box |
+|---|---|---|---|---|
+| `rac_basic` | 198749, 849032 | four sides | 15.202 × 3.9 × 0.5068 m | the same box, at the same place |
+| Snowdon Towers (local only) | 619550, 698311 | thirteen sides | 6.2625 × 4.3688 × 0.6255 m, stepped | 6.1323 × 7.0104 × 0.6255 m |
+| Snowdon Towers (local only) | 619550, 698364 | stepped | 14.7909 × 7.8994 × 0.6255 m, stepped | 14.3723 × 7.8994 × 0.6255 m |
+
+Revit's opening is the embedded wall's own outline. On Snowdon a box would cut 2.6 m of the
+host that Revit leaves, so those two are left out and counted. In `rac_basic` Revit's has a
+notch of 0.28 × 1.2 m at its lower corner beside the host, where another wall joins; it lies
+outside the host, and the box is written without it.
+
 ## 5. Files
 
 - `src/ifc/wall_cut_openings.rs`: the wall cutter path, its two reasons and the doc bullet.
@@ -116,8 +139,12 @@ tests) pass unchanged, and the new `wall_in_wall_opening` test passes.
 - One project, one embedded wall opening, one release. Placed as Revit 2020 places it and
   sized as Revit 2020 sizes it; nothing here shows what 2015–2019, 2021–2023 or 2024 do
   with a plain wall cutter (2023/2024 use the saved shape for such walls).
-- A wall cutter whose outline is joined to a roof or edited is not measured. Curtain
-  walls keep the RE-554 outline gate.
+- An outline of more than four sides is left out, though the record has it: Revit's opening
+  could be written along it. A wall joined to a roof is not measured. Curtain walls keep the
+  RE-554 outline gate.
+- Snowdon's openings reach 0.13 m past the location line where the embedded wall turns a
+  corner with another. No four-sided one with such a corner is at hand, so what Revit writes
+  there is not measured.
 - Profile openings (the six missing) and the `rectangle` gate of their reader are
   untouched; RE-456 and the WP-06 audit cover that slice.
 - In passing: in rvt-rs's export the drawn body of wall `849032` does not sit where

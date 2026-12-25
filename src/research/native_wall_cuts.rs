@@ -362,6 +362,42 @@ const RECTANGLE_STEPS: [&str; 8] = [
     "WallRefPlanesGStep",
 ];
 
+/// The steps that leave a wall's own outline as it is: what is cut out of it for its doors,
+/// windows, openings and the walls in it, and faces split for paint.
+const CUT_STEPS: [&str; 5] = [
+    "FaceSplittingGStep",
+    "WallCutoutGStep",
+    "WallEmbedWallGStep",
+    "WallRectOpeningGStep",
+    "WallShadowCutoutGStep",
+];
+
+/// Whether the outline an edited wall is extruded from (`VWallExtrusionHelper`) is one of two
+/// level and two plumb lines.
+fn sketched_rectangle(graph: &crate::native_parameters::ObjectGraph) -> bool {
+    use crate::native_form_geometry::{Curve3, stored_curves};
+    let helper = graph
+        .objects
+        .iter()
+        .position(|object| object.class_name == "VWallExtrusionHelper");
+    let Some(Ok(curves)) = helper.map(|helper| stored_curves(graph, helper)) else {
+        return false;
+    };
+    let [mut level, mut plumb] = [0, 0];
+    for curve in &curves {
+        let Curve3::Line { from, to } = curve else {
+            return false;
+        };
+        let [x, y, z]: [f64; 3] = std::array::from_fn(|axis| to[axis] - from[axis]);
+        if z.abs() <= 1e-9 {
+            level += 1;
+        } else if x.hypot(y) <= 1e-9 {
+            plumb += 1;
+        }
+    }
+    curves.len() == 4 && level == 2 && plumb == 2
+}
+
 /// A wall's location line, a level `GLine`, in feet.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WallLine {
@@ -376,6 +412,10 @@ pub struct WallLine {
     /// is cut out of it and its profile isn't an edited one, which has an
     /// `ExtrusionGStep` in place of `BaseWallGStep`.
     pub rectangle: bool,
+    /// Whether the wall's own outline is a rectangle, whatever is cut out of it: besides
+    /// `RECTANGLE_STEPS` it has cuts alone, and an edited profile of four sides, level and
+    /// plumb (RE-613).
+    pub own_outline_rectangle: bool,
 }
 
 /// For each of `walls`, the location line `VWallDriver.m_pCrv` of its record
@@ -431,11 +471,19 @@ pub fn wall_location_lines(
             let name = object.class_name.as_str();
             !name.ends_with("GStep") || RECTANGLE_STEPS.contains(&name)
         });
+        let own_outline_rectangle = graph.objects.iter().all(|object| {
+            let name = object.class_name.as_str();
+            !name.ends_with("GStep")
+                || RECTANGLE_STEPS.contains(&name)
+                || CUT_STEPS.contains(&name)
+                || (name == "ExtrusionGStep" && sketched_rectangle(graph))
+        });
         let line = WallLine {
             origin,
             direction,
             ends,
             rectangle,
+            own_outline_rectangle,
         };
         out.insert(record.identity.element_id, line);
         Ok(())

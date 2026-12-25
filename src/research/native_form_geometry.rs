@@ -1540,7 +1540,7 @@ pub struct SketchCurve {
 
 /// The curves of the loops an extrusion record stores: its helper's
 /// `m_pCurveLoops`, each a `CurveLoop` of pointers to curves.
-fn stored_curves(graph: &ObjectGraph, helper: usize) -> Result<Vec<Curve3>, String> {
+pub(crate) fn stored_curves(graph: &ObjectGraph, helper: usize) -> Result<Vec<Curve3>, String> {
     let pointers = graph.objects[helper]
         .fields
         .get("m_pCurveLoops")
