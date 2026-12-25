@@ -53,8 +53,9 @@ That is 208 of 208 widths and heights over the eight saves. Revit's export has t
 doors and 17 windows. rvt-rs writes none on the other 5 and 15, on the 2024 save as well, as they
 are drawn at another size than their type's or their size isn't read.
 
-**Against rvt-rs's reading of the 2024 save** of `rac_advanced`: on the 2019 and the 2023 save
-83 doors and 24 windows have a size, the same as on the 2024 save, 428 of 428 values.
+**Against Revit 2025's own exports** of two more projects (local only), by ElementId: on
+`rac_advanced`'s 2019 and 2023 saves 83 doors and 24 windows have a size, 214 of 214 values equal on
+each, and on `rme_basic`'s 2023 save 107 doors, 214 of 214.
 
 **On held-out projects,** of which only counts are read, a trial wrote `Area` on every release
 (Measure [51783331378](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51783331378)):
@@ -74,9 +75,10 @@ neither settles its release, and `Area` is left out on them, too.
 
 **On every model of Measure** (run
 [51786898714](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51786898714), with four other changes
-of the same day) `Area` is written on files of Revit 2020 alone. 580 more widths and heights equal
-Revit's on four of those projects, Warmond (500), the 2022 house (30) and office (28) and `modelo_bim`
-(22), and none differs. No other measured value gets worse.
+of the same day) `Area` is written on Revit 2020 alone, of the files from before 2024. 80 more widths
+and heights equal Revit's on three of those projects, the 2022 house (30) and office (28) and
+`modelo_bim` (22), and none differs. On Warmond, counted apart, 500 of 500 do. No measured value gets
+worse.
 
 ## Evidence boundary
 
