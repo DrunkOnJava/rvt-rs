@@ -133,7 +133,8 @@
 # tools/re/assemblies_vs_ifc.py (RE-599, RE-600: how many model groups and assemblies pair and how
 # many of those hold what Revit's do, as numbers beside fixed words), the count lines of
 # tools/re/wall_axes_vs_ifc.py (RE-606: how many walls have an `Axis` on each side and how many
-# of those are Revit's, as numbers beside fixed words, never a Tag or a length), and
+# of those are Revit's, as numbers beside fixed words, never a Tag or a length), the language
+# the file was last saved in, as a three-letter code (RE-622), and
 # ifc.sha256, the hash of rvt-rs's own export; every other file is deleted.
 set -euo pipefail
 
@@ -212,11 +213,12 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
       grep -E '^panel material source: (instance|type|ref) [A-Za-z0-9_]+ [][A-Za-z0-9_.]+ ([0-9a-f]{8}|-) present [0-9]+, equal [0-9]+, contains [0-9]+, different [0-9]+$' "$f" || true
     done
     # tools/re/bodies_by_class_vs_ifc.py: each class's counts and the total's, as
-    # numbers beside an IFC class name. The lines under the table name a Tag each
-    # and are dropped.
+    # numbers beside an IFC class name, and how many of a class's bodies that aren't
+    # the same are how far apart. The lines between name a Tag each and are dropped.
     for f in "$dir"bodies_by_class_vs_ifc.txt; do
       [ -f "$f" ] || continue
       grep -E "^(Ifc[A-Za-z0-9]+|total) +[0-9]+ +[0-9]+ +([0-9]+\.[0-9]%|-)( +[0-9]+){6} +([0-9]+\.[0-9]{2}%|-)$" "$f" | sed -E 's/ +/ /g; s/^/bodies by class: /' || true
+      grep -E "^surfaces apart: (Ifc[A-Za-z0-9]+|total) [0-9]+: 1 mm [0-9]+, 5 mm [0-9]+, 50 mm [0-9]+, further [0-9]+$" "$f" || true
     done
     # What Revit's material for each element is against rvt-rs's (RE-82): counts
     # and IFC entity names only.
@@ -392,8 +394,9 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     for f in "$dir"names_vs_ifc.txt; do
       [ -f "$f" ] || continue
       grep -E '^ +[0-9]+  (system family|family instance|[a-z ]+) \| Ifc[A-Za-z]+ \| Name (equal|differs) \| ObjectType (equal|differs)$' "$f" | sed 's/^/names: /' || true
-      # How an ObjectType that differs relates to Revit's (#1472), in fixed words.
-      grep -E "^ +[0-9]+  (system family|family instance|[a-z ]+) \\| Ifc[A-Za-z]+ \\| ObjectType pattern: (rvt-rs writes none|Revit writes none|case only|spacing or punctuation only|Revit's is the type part of rvt-rs's|rvt-rs's is the type part of Revit's|Revit's extends rvt-rs's|rvt-rs's extends Revit's|same family, other type|other family, same type|other)$" "$f" | sed 's/^/names: /' || true
+      # How an ObjectType that differs relates to Revit's (#1472), in fixed words and Revit's
+      # codes of languages (RE-622).
+      grep -E "^ +[0-9]+  (system family|family instance|[a-z ]+) \\| Ifc[A-Za-z]+ \\| ObjectType pattern: (rvt-rs writes none|Revit writes none|case only|spacing or punctuation only|Revit's is the type part of rvt-rs's|rvt-rs's is the type part of Revit's|Revit's extends rvt-rs's|rvt-rs's extends Revit's|same family, other type|other family, same type|same built-in family, in [A-Z/]{3,51} here and [A-Z/]{3,51} there|other)$" "$f" | sed 's/^/names: /' || true
     done
     for f in "$dir"layer_sets_vs_ifc.txt; do
       [ -f "$f" ] || continue
@@ -457,6 +460,9 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
     for f in "$dir"box_bodies_vs_ifc.txt; do
       [ -f "$f" ] || continue
       grep -E "^(record-box bodies: [0-9]+; fill = Revit's body volume / its bounding box|Ifc[A-Za-z0-9]+ +[0-9]+( +[0-9]+){6} +([0-9]+\.[0-9]+|nan|-)|total +[0-9]+( +[0-9]+){6})$" "$f" | sed 's/^/box bodies: /' || true
+      # Why each stayed a box: an IFC class, a count and the words of rvt-rs's own
+      # `SavedMeshRefusal`, never a type or a Tag.
+      grep -E "^left a (record|turned) box: Ifc[A-Za-z0-9]+ [0-9]+: [A-Za-z0-9_ ;:,()'-]+$" "$f" | sed 's/^/box bodies: /' || true
     done
     for f in "$dir"saved_meshes_vs_ifc.txt; do
       [ -f "$f" ] || continue
@@ -523,6 +529,15 @@ for dir in "$RESULTS"/holdout-*/ "$RESULTS"/bimcollab-*/ "$RESULTS"/racadv-*/; d
       [ -f "$f" ] || continue
       grep -E '^(faces \(across\)|ends \(along\)), (axis-parallel|angled|curved): [0-9]+ walls; within [0-9. ft:]+; max [0-9.]+ ft$' "$f" | sed 's/^/wall bodies: /' || true
     done
+    # The language the file was last saved in (RE-622), as Revit's three-letter code: the names
+    # of built-in families follow it, and are English where it isn't read.
+    if [ -f "${dir}info.json" ]; then
+      python3 -I -c 'import json, re, sys
+locale = json.load(open(sys.argv[1])).get("locale")
+known = isinstance(locale, str) and re.fullmatch("[A-Z]{3}", locale)
+print("names: language last saved in: " + (locale if known else "not read" if not locale else "another form"))' \
+        "${dir}info.json" 2> /dev/null || echo "names: language last saved in: no info"
+    fi
     # Which source drew each body (#1534), as counts: a source name in a
     # restricted alphabet and a number, so a moved export can be attributed.
     if [ -f "${dir}diagnostics.json" ]; then
