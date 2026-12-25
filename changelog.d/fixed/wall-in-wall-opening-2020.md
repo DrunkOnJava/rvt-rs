@@ -5,4 +5,6 @@
   which it hasn't: six cutouts of its own are in it. The opening was left out, and
   is now written 0.507 m thick, 3.9 m high and 15.202 m along the host. rvt-rs's
   export of the sample has 34 openings where it had 33; the six profile openings
-  Revit also has are still outside this change.
+  Revit also has are still outside this change. An embedded wall whose sketched
+  outline isn't a rectangle is counted instead
+  (`embedded_wall_outline_not_a_rectangle`), as Revit's opening follows that outline.
