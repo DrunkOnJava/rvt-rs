@@ -1,0 +1,13 @@
+{
+  "source_url": "https://github.com/DrunkOnJava/rvt-rs/tree/main/corpus/original-stairs-2024",
+  "source_repo": "DrunkOnJava/rvt-rs",
+  "source_path": "corpus/original-stairs-2024/stairs-that-repeat.ifc",
+  "license": "Apache-2.0",
+  "copyright": "Copyright 2026 Griffin Long",
+  "sha256": "b8b1d5045bdd2381a73d984637c14750b9e492417eba403cc10e34838b491e48",
+  "bytes": 164108,
+  "revit_release": "2024",
+  "file_type": ".ifc",
+  "redistribution": "public",
+  "notes": "Revit 2024's own IFC4 Reference View export (exporter 24.3.60.12) of stairs-that-repeat.rvt, line endings LF. See README.md. Licensed under Apache-2.0."
+}

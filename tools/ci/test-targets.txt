@@ -42,7 +42,7 @@
 #               project         RVT_PROJECT_CORPUS_DIR (magnetar MIT + RE1 MIT)
 #               nordic          RVT_NORDIC_LCA_DIR (VTT BIM4LCA)
 #               r2025           RVT_R2025_DIR (puzzbobb Revit 2025 models)
-#               sample-projects RVT_SAMPLE_PROJECTS_DIR (Autodesk 2019 and 2023 samples)
+#               sample-projects RVT_SAMPLE_PROJECTS_DIR (Autodesk samples of 2019 to 2023)
 #               family-2014     RVT_FAMILY_2014_DIR (DynamoRevit 2014 families)
 #               family-blend    RVT_FAMILY_BLEND_DIR (blend families)
 #             Targets with no available corpus are omitted from the run instead
