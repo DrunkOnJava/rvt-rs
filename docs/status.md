@@ -2665,8 +2665,8 @@ Furniture System
 which was missing. As in Revit's exports it's the body of the `IfcSite`, which takes its name. From
 Revit 2026 on only the first surface is, and a further one, a sub-region and the ground under a
 building pad are elements of their own. On nine pairs of a project and its export by Revit 2024
-to 2027 (Core Interior and two of our own are public, the others local only) every surface is
-Revit's to 0.001 mm
+to 2027, four of them of two small projects of our own, every surface is Revit's to 0.001 mm (Core
+Interior and two of our own are public, the others local only)
 (`reports/element-framing/RE-643-the-ground-in-the-site.md`).
 
 **RE-646 (2026-12-25)** names the project, its site and its building as Revit's export does:

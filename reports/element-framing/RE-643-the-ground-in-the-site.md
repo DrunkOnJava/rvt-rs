@@ -71,6 +71,6 @@ The distance is measured both ways. Revit joins facets that lie in one plane int
 ## 6. Reproduce
 
 ```bash
-gh workflow run measure.yml --repo DrunkOnJava/rvt-rs --ref main -f ref=2e787cd78b30fea037e2dccd029a87445a022e2a -f base=main -f models="own-grounds-* core-interior" -f scorers=ground_vs_ifc
+gh workflow run measure.yml --repo DrunkOnJava/rvt-rs --ref main -f ref=905eae7e2373fdfc86037f9174d29eecf9c2d661 -f base=main -f models="own-grounds-* core-interior" -f scorers=ground_vs_ifc
 python3 tools/re/ground_vs_ifc.py <rvt-rs's export>.ifc <Revit's export>.ifc
 ```
