@@ -53,7 +53,9 @@ Asked by an add-in, Revit 2026 draws all 13 railings of `rac_advanced`'s five st
 
 **Bodies.** Each copy's body is its original's, moved. So it's as near to Revit's as the original is: in the three projects of our own all 54 stringers and 54 railings are Revit's, and the 27 flights have Revit's box and volume, which its export writes in several solids. On the two buildings the 132 stringers and the 12 flights of Snowdon Towers are, too. What isn't is off alike on both storeys: the 43 railings within 5 mm, as rvt-rs draws their round pipes with more sides, and the 16 landings and `rac_advanced`'s 20 flights within 50 mm.
 
-MEASURE642
+**On every model of Measure** (run [51781729967](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51781729967)) 10 of 128 exports move, all by their repeated stairs: `rac_advanced` 2021 to 2027, Snowdon Towers, our project of Revit 2024 and one held-out building.
+
+**That building is BIM Whale's advanced project,** saved and exported by Revit 2021. Of it only counts are seen, and no rule here was made on it. Revit's export has 52 elements that share an earlier one's Tag because their stair repeats: 36 stringers, 8 railings, 4 stairs and 4 flights. rvt-rs's export has the same 52, by class. Of its 47 stringers and 5 flights with a Tag of their own, 47 and 5 have Revit's body, where 38 and 4 had.
 
 ## 6. What's left
 
