@@ -604,8 +604,8 @@ jobs:
       # Public Autodesk projects that the integration tests read: the 2023
       # architectural and structural samples (the Saved graph budgets, among
       # others), the 2023 MEP one (RE-526), the 2019 structural one (add-in
-      # data before Revit 2021, RE-527) and the architectural one of 2019, 2020
-      # and 2022 (what older saves lack, #1158). Verify restored files through the same
+      # data before Revit 2021, RE-527) and the architectural one of 2019 to
+      # 2022 (what older saves lack, #1158). Verify restored files through the same
       # pinned fetcher. The tier-two integration runner sees them only when all
       # verify. A change to the list needs a new number in the cache's key.
       - name: Restore Autodesk's 2019 to 2023 projects
@@ -622,7 +622,7 @@ jobs:
           for pin in 2023-racbasicsampleproject.rvt 2023-rstbasicsampleproject.rvt \
               2023-rmebasicsampleproject.rvt 2019-rst_basic_sample_project.rvt \
               2019-rac_basic_sample_project.rvt 2020-racbasicsampleproject.rvt \
-              2022-racbasicsampleproject.rvt; do
+              2021-racbasicsampleproject.rvt 2022-racbasicsampleproject.rvt; do
             year="${pin%%-*}"
             sample="${pin#*-}"
             # A download error for one file must not mask a pin mismatch on another.
