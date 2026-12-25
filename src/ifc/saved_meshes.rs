@@ -121,6 +121,12 @@ pub const TOPOSOLID_NO_BODY_SOURCE: &str = "none_toposolid_record_box_withheld";
 /// than from their mesh, and so do the 2 drawn as their box (#1158).
 const MESH_ROOM_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2023..=2027;
 
+/// The releases before [`MESH_ROOM_REVIT_VERSIONS`] whose uneven rooms read
+/// `Qto_SpaceBaseQuantities.NetVolume` from their saved mesh while keeping the
+/// outline body (RE-529): on Autodesk's `rac_basic_sample_project` saves of
+/// 2016 to 2022 every room's value equals the 2024 export's (#1158).
+const ROOM_MESH_VOLUME_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2016..=2022;
+
 /// The releases a wall takes its shape or its cuts (RE-520, RE-584 to RE-588, RE-593) and its
 /// quantities (RE-388, RE-569, RE-596) from its saved mesh on.
 const MESH_WALL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2015..=2027;
@@ -994,7 +1000,10 @@ fn attach_impl(
     let release = rf.basic_file_info().map_or(0, |info| info.version);
     let uneven = rf
         .uneven_rooms()
-        .filter(|_| MESH_ROOM_REVIT_VERSIONS.contains(&release))
+        .filter(|_| {
+            MESH_ROOM_REVIT_VERSIONS.contains(&release)
+                || ROOM_MESH_VOLUME_REVIT_VERSIONS.contains(&release)
+        })
         .unwrap_or_default();
     let mut rooms: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
@@ -1276,6 +1285,8 @@ fn attach_impl(
     let mut place = |mut element: crate::native_saved_scene::SavedElement,
                      rendered: bool|
      -> anyhow::Result<()> {
+        let room_volume_only = rooms.contains_key(&element.identity.element_id)
+            && ROOM_MESH_VOLUME_REVIT_VERSIONS.contains(&release);
         if let Some(shifts) = railings.get(&element.identity.element_id) {
             let whole = partial_refusal(&element.meshes, strict).is_none();
             if whole && !element.meshes.primitives.is_empty() {
@@ -1563,7 +1574,9 @@ fn attach_impl(
         if let Some([index]) = rooms.get(&element.identity.element_id).map(Vec::as_slice) {
             match room_mesh_refusal(model, *index, &element.meshes, strict) {
                 None => {
-                    report.candidates += 1;
+                    if !room_volume_only {
+                        report.candidates += 1;
+                    }
                     mesh_body = Some([*index]);
                 }
                 Some(why) => refusals.push((*index, why)),
@@ -1670,7 +1683,9 @@ fn attach_impl(
         }
         // #2426 option 2 (RE-555, RE-589): each part takes the material of its face.
         let mut split = None;
-        if let Some(runs) = part_material_runs(primitives, &style_materials) {
+        if let Some(runs) =
+            part_material_runs(primitives, &style_materials).filter(|_| !room_volume_only)
+        {
             part_runs.push((*index, runs));
             // A face split into regions of other materials is drawn by those here alone. What's
             // measured below is measured on whole faces: a region's corner on the edge of its
@@ -1686,6 +1701,14 @@ fn attach_impl(
         // RE-603: solids that touch add up. What else is read off a mesh needs one that shares no edge.
         let net_volume =
             volume.or_else(|| flat.then(|| solids_volume(&vertices, &triangles)).flatten());
+        // #1158: on these releases an uneven room keeps the body its outline
+        // draws (RE-529); only the closed shell's volume is taken from the mesh.
+        if room_volume_only {
+            if let Some(volume) = net_volume {
+                volumes.push((*index, volume));
+            }
+            return Ok(());
+        }
         let plate_width = volume
             .filter(|_| ifc_type.eq_ignore_ascii_case("IFCPLATE"))
             .and_then(|volume| box_plan_width(&vertices, &triangles, volume));

@@ -1427,10 +1427,12 @@ pub const ROOM_HEIGHT_FIELD: &str = "m_room_height";
 pub const ROOM_PRISM_FIELD: &str = "m_room_prism";
 
 /// Releases a room is marked a prism on (RE-296), and so gets its `NetVolume`:
-/// the only exports it is measured against are the BIM4LCA office's (Revit
-/// 2024) and the R2025 models' (Revit 2025), and on 2026 and 2027 (RE-346),
-/// Autodesk's samples saved by 2025.
-pub const ROOM_PRISM_REVIT_VERSIONS: &[u32] = &[2024, 2025, 2026, 2027];
+/// the BIM4LCA office's (Revit 2024), the R2025 models' (Revit 2025), 2026 and
+/// 2027 (RE-346), Autodesk's samples saved by 2025, and the RAC basic sample's
+/// 2016–2023 saves (#1158).
+pub const ROOM_PRISM_REVIT_VERSIONS: &[u32] = &[
+    2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027,
+];
 
 /// Field carrying a recovered room number.
 pub const ROOM_NUMBER_FIELD: &str = "m_number";
