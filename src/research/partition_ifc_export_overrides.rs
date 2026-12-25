@@ -60,7 +60,6 @@
 //! member, which the instance rule already excludes.
 
 use crate::le_bytes;
-use crate::partition_element_records::find_subslice;
 use crate::{Result, RevitFile};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};

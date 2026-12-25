@@ -1,10 +1,10 @@
 //! How each class's objects are decoded, worked out once for every decode of a file (#1237,
 //! #1335, #1829).
 //!
-//! A [`ClassPlan`] depends on the schema and the class, and the [`View`] a projected decode
-//! builds of a class on the fields it keeps too, and neither on anything else. So a decode that
-//! finds one another decode made reads exactly as it would have with its own, and the two may
-//! be on different threads.
+//! A class's plan depends on the schema and the class, and what a projected decode keeps of it on
+//! that decode's fields too, and neither on anything else. So a decode that finds one another
+//! decode made reads exactly as it would have with its own, and the two may be on different
+//! threads.
 
 use crate::graph_value::{Names, intern_names};
 use crate::schema_registry::{Class, Registry};
