@@ -29,7 +29,7 @@ pub struct RepeatedStair {
 }
 
 /// What a `StairsElement` record says of the stair's Levels, where it says it whole.
-fn repeated(stair: u64, graph: &ObjectGraph) -> Option<RepeatedStair> {
+pub(crate) fn repeated(stair: u64, graph: &ObjectGraph) -> Option<RepeatedStair> {
     let base_level = element_id(graph.objects.first()?.fields.get("m_baseLevelId")?)?;
     let mut copies_on = BTreeSet::new();
     if let Some(cell) = graph
@@ -50,15 +50,26 @@ fn repeated(stair: u64, graph: &ObjectGraph) -> Option<RepeatedStair> {
     })
 }
 
-/// The stairs of the file that repeat, by ElementId. A stair saved in several copies that
-/// don't say the same is left out.
+/// Those of the stairs read that repeat, in the order of their ElementIds. One saved in several
+/// copies that don't say the same is `None` ([`agree`]), and left out.
+pub(crate) fn repeating(read: BTreeMap<u64, Option<RepeatedStair>>) -> Vec<RepeatedStair> {
+    let stairs = read.into_values().flatten();
+    stairs.filter(|stair| !stair.copies_on.is_empty()).collect()
+}
+
+/// The stairs of the file that repeat, by ElementId.
 ///
-/// One read of the file's records, which keeps no record index on the handle
-/// ([`Options::index_records`]): the export calls it once, while the handle
+/// Where the pass that names the stairs has read them
+/// ([`crate::native_stairs::native_stair_parts`]), as it does but on Revit 2024, no other is
+/// made. Otherwise it's one read of the file's records, which keeps no record index on the
+/// handle ([`Options::index_records`]): the export calls it once, while the handle
 /// still holds the partitions' inflated copies, and a read made after the
 /// saved-graphics pass has let them go inflates the whole file again (+408 MiB
 /// of peak and +1 s on Snowdon Towers architectural, #1977).
 pub fn repeated_stairs(rf: &mut RevitFile) -> anyhow::Result<Vec<RepeatedStair>> {
+    if let Some(stairs) = rf.repeated_stairs() {
+        return Ok(stairs.to_vec());
+    }
     let options = Options {
         selected_classes: ["StairsElement".to_string()].into(),
         releases: crate::native_document::NATIVE_RELEASES,
@@ -74,6 +85,5 @@ pub fn repeated_stairs(rf: &mut RevitFile) -> anyhow::Result<Vec<RepeatedStair>>
         }
         Ok(())
     })?;
-    let stairs = read.into_values().flatten();
-    Ok(stairs.filter(|stair| !stair.copies_on.is_empty()).collect())
+    Ok(repeating(read))
 }
