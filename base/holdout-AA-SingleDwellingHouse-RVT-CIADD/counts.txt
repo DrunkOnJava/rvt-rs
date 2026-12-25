@@ -1,0 +1,46 @@
+counted apart: lines kept 1
+bodies by class: IfcWall 59 8 13.6% 9 36 0 6 0 0 2.82%
+bodies by class: IfcWindow 16 16 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcDoor 13 10 76.9% 0 0 0 3 0 0 520.72%
+bodies by class: IfcSlab 8 6 75.0% 2 0 0 0 0 0 0.00%
+bodies by class: IfcFurniture 6 0 0.0% 0 0 0 6 0 0 177.73%
+bodies by class: IfcSanitaryTerminal 6 0 0.0% 0 0 0 6 0 0 3000.11%
+bodies by class: IfcBuildingElementProxy 5 2 40.0% 0 0 0 3 0 0 69.28%
+bodies by class: IfcGeographicElement 1 1 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcRoof 1 1 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: total 115 44 38.3% 11 36 0 24 0 0 0.50%
+surfaces apart: IfcFurniture 6: 1 mm 0, 5 mm 0, 50 mm 0, further 6
+surfaces apart: IfcSanitaryTerminal 6: 1 mm 0, 5 mm 0, 50 mm 0, further 6
+surfaces apart: IfcWall 6: 1 mm 0, 5 mm 0, 50 mm 0, further 6
+surfaces apart: IfcBuildingElementProxy 3: 1 mm 0, 5 mm 0, 50 mm 0, further 3
+surfaces apart: IfcDoor 3: 1 mm 0, 5 mm 0, 50 mm 0, further 3
+surfaces apart: total 24: 1 mm 0, 5 mm 0, 50 mm 0, further 24
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+box bodies: record-box bodies: 18; fill = Revit's body volume / its bounding box
+box bodies: IfcSanitaryTerminal                6       0       0       0       6       0       0    0.176
+box bodies: IfcFurniture                       6       0       0       1       5       0       0    0.009
+box bodies: IfcBuildingElementProxy            3       0       0       0       1       2       0    1.171
+box bodies: IfcDoor                            3       0       1       1       1       0       0    0.668
+box bodies: total                             18       0       1       2      13       2       0
+box bodies: left a record box: IfcBuildingElementProxy 2: partial: unsupported parametric profile curve GNurbSpline; unsupported surface HermiteSurf
+box bodies: left a record box: IfcBuildingElementProxy 1: partial: unsupported surface HermiteSurf
+box bodies: left a record box: IfcDoor 2: partial: boundary sample was discarded by triangulation; disconnected UV boundary; unsupported surface HermiteSurf
+box bodies: left a record box: IfcDoor 1: partial: shared curved edge leaves adjacent plane
+box bodies: left a record box: IfcFurniture 5: partial: unsupported faceted topology
+box bodies: left a record box: IfcFurniture 1: partial: disconnected parametric trim in model coordinates
+box bodies: left a record box: IfcSanitaryTerminal 6: partial: unsupported faceted topology
+body sources: partition_element_record_bbox 39
+body sources: partition_element_record_join_trimmed 8
+body sources: partition_wall_centreline_layer_joins 48
+body sources: saved_graphics_mesh 33

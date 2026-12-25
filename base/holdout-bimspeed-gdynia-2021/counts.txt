@@ -1,0 +1,39 @@
+counted apart: lines kept 1
+bodies by class: IfcWallStandardCase 79 31 39.2% 3 23 0 21 1 0 2.89%
+bodies by class: IfcWall 26 2 7.7% 1 12 0 11 0 1 4.66%
+bodies by class: IfcWindow 21 21 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcDoor 16 16 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcSlab 13 10 76.9% 0 0 2 0 1 0 22.21%
+bodies by class: IfcFooting 12 10 83.3% 0 0 0 1 1 0 4.24%
+bodies by class: IfcBeam 10 10 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcStairFlight 4 4 100.0% 0 0 0 0 0 1 0.00%
+bodies by class: IfcStair 3 3 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcRoof 0 0 - 0 0 0 0 0 1 -
+bodies by class: total 184 107 58.2% 4 35 2 33 3 3 10.21%
+surfaces apart: IfcWallStandardCase 21: 1 mm 0, 5 mm 0, 50 mm 0, further 21
+surfaces apart: IfcWall 11: 1 mm 0, 5 mm 0, 50 mm 2, further 9
+surfaces apart: IfcSlab 2: 1 mm 0, 5 mm 0, 50 mm 0, further 2
+surfaces apart: IfcFooting 1: 1 mm 0, 5 mm 0, 50 mm 0, further 1
+surfaces apart: total 35: 1 mm 0, 5 mm 0, 50 mm 2, further 33
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+box bodies: record-box bodies: 3; fill = Revit's body volume / its bounding box
+box bodies: IfcStair                           3       0       0       0       1       0       2    0.253
+box bodies: total                              3       0       0       0       1       0       2
+box bodies: left a record box: IfcStair 3: not_a_candidate: whole_drawn_by_its_parts
+body sources: partition_beam_axis 2
+body sources: partition_element_record_bbox 22
+body sources: partition_element_record_join_trimmed 26
+body sources: partition_wall_centreline 2
+body sources: partition_wall_centreline_layer_joins 49
+body sources: saved_graphics_mesh 102

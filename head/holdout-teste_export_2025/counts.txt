@@ -1,0 +1,25 @@
+counted apart: lines kept 1
+bodies by class: IfcCovering 3 0 0.0% 3 0 0 0 0 0 0.00%
+bodies by class: IfcWall 3 2 66.7% 0 0 0 1 0 0 5.15%
+bodies by class: IfcSlab 1 1 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcWindow 1 1 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: total 8 4 50.0% 3 0 0 1 0 0 1.97%
+surfaces apart: IfcWall 1: 1 mm 0, 5 mm 0, 50 mm 0, further 1
+surfaces apart: total 1: 1 mm 0, 5 mm 0, 50 mm 0, further 1
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+box bodies: record-box bodies: 0; fill = Revit's body volume / its bounding box
+box bodies: total                              0       0       0       0       0       0       0
+body sources: partition_element_record_bbox 1
+body sources: partition_wall_centreline 5
+body sources: saved_graphics_mesh 2

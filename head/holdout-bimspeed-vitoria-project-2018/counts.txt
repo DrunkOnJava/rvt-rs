@@ -1,0 +1,53 @@
+counted apart: lines kept 1
+bodies by class: IfcWallStandardCase 350 9 2.6% 24 251 1 62 3 0 2.33%
+bodies by class: IfcFlowSegment 253 151 59.7% 0 0 102 0 0 0 0.00%
+bodies by class: IfcFlowFitting 206 0 0.0% 0 0 26 180 0 0 10.06%
+bodies by class: IfcMember 206 206 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcColumn 114 114 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcWindow 70 62 88.6% 0 0 0 8 0 0 18.32%
+bodies by class: IfcDoor 68 68 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcPlate 67 67 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcBuildingElementProxy 44 29 65.9% 0 0 0 15 0 0 6.34%
+bodies by class: IfcSlab 15 15 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcRailing 14 0 0.0% 0 0 0 14 0 0 3.44%
+bodies by class: IfcWall 12 0 0.0% 3 4 0 5 0 0 1.34%
+bodies by class: IfcCurtainWall 8 5 62.5% 0 0 0 3 0 0 29.09%
+bodies by class: IfcStair 6 1 16.7% 0 0 5 0 0 0 0.06%
+bodies by class: IfcStairFlight 6 6 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcElementAssembly 3 3 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcCovering 2 2 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcRoof 2 2 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcBeam 1 1 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: total 1447 741 51.2% 27 255 134 287 3 0 1.12%
+surfaces apart: IfcFlowFitting 206: 1 mm 12, 5 mm 186, 50 mm 8, further 0
+surfaces apart: IfcFlowSegment 102: 1 mm 102, 5 mm 0, 50 mm 0, further 0
+surfaces apart: IfcWallStandardCase 63: 1 mm 0, 5 mm 0, 50 mm 7, further 56
+surfaces apart: IfcBuildingElementProxy 15: 1 mm 15, 5 mm 0, 50 mm 0, further 0
+surfaces apart: IfcRailing 14: 1 mm 0, 5 mm 14, 50 mm 0, further 0
+surfaces apart: IfcWindow 8: 1 mm 0, 5 mm 8, 50 mm 0, further 0
+surfaces apart: IfcStair 5: 1 mm 0, 5 mm 5, 50 mm 0, further 0
+surfaces apart: IfcWall 5: 1 mm 0, 5 mm 0, 50 mm 0, further 5
+surfaces apart: IfcCurtainWall 3: 1 mm 0, 5 mm 0, 50 mm 0, further 3
+surfaces apart: total 421: 1 mm 129, 5 mm 213, 50 mm 15, further 64
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+box bodies: record-box bodies: 6; fill = Revit's body volume / its bounding box
+box bodies: IfcStair                           6       0       0       0       0       0       6      nan
+box bodies: total                              6       0       0       0       0       0       6
+box bodies: left a record box: IfcStair 6: not_a_candidate: whole_drawn_by_its_parts
+body sources: partition_element_record_bbox 79
+body sources: partition_element_record_join_trimmed 13
+body sources: partition_pipe_axis 149
+body sources: partition_wall_centreline 2
+body sources: partition_wall_centreline_layer_joins 318
+body sources: saved_graphics_mesh 953

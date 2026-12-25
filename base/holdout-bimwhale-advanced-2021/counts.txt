@@ -1,0 +1,63 @@
+counted apart: lines kept 1
+bodies by class: IfcFurnishingElement 407 215 52.8% 0 0 18 174 0 0 22.05%
+bodies by class: IfcWallStandardCase 381 355 93.2% 2 6 1 17 0 0 0.89%
+bodies by class: IfcBuildingElementProxy 358 35 9.8% 0 0 0 323 0 0 1906.90%
+bodies by class: IfcWindow 263 0 0.0% 0 0 0 263 0 0 3602.85%
+bodies by class: IfcDoor 126 116 92.1% 0 0 0 10 0 0 488.06%
+bodies by class: IfcFlowTerminal 49 18 36.7% 0 0 17 14 0 0 0.23%
+bodies by class: IfcMember 47 38 80.9% 0 0 0 9 0 2 45.77%
+bodies by class: IfcSlab 43 43 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcRailing 11 9 81.8% 0 0 0 2 0 0 1.21%
+bodies by class: IfcWall 9 9 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcStair 5 3 60.0% 0 0 0 2 0 0 41.46%
+bodies by class: IfcStairFlight 5 4 80.0% 0 0 0 1 0 0 47.53%
+bodies by class: IfcRampFlight 2 1 50.0% 0 0 0 1 0 0 0.54%
+bodies by class: IfcGeographicElement 0 0 - 0 0 0 0 0 17 -
+bodies by class: total 1706 846 49.6% 2 6 36 816 0 19 39.10%
+surfaces apart: IfcBuildingElementProxy 323: 1 mm 0, 5 mm 212, 50 mm 0, further 111
+surfaces apart: IfcWindow 263: 1 mm 0, 5 mm 0, 50 mm 0, further 263
+surfaces apart: IfcFurnishingElement 192: 1 mm 0, 5 mm 9, 50 mm 156, further 27
+surfaces apart: IfcFlowTerminal 31: 1 mm 0, 5 mm 0, 50 mm 31, further 0
+surfaces apart: IfcWallStandardCase 18: 1 mm 0, 5 mm 1, 50 mm 1, further 16
+surfaces apart: IfcDoor 10: 1 mm 0, 5 mm 0, 50 mm 0, further 10
+surfaces apart: IfcMember 9: 1 mm 0, 5 mm 0, 50 mm 0, further 9
+surfaces apart: IfcRailing 2: 1 mm 0, 5 mm 2, 50 mm 0, further 0
+surfaces apart: IfcStair 2: 1 mm 0, 5 mm 0, 50 mm 0, further 2
+surfaces apart: IfcRampFlight 1: 1 mm 0, 5 mm 0, 50 mm 0, further 1
+surfaces apart: IfcStairFlight 1: 1 mm 0, 5 mm 0, 50 mm 0, further 1
+surfaces apart: total 852: 1 mm 0, 5 mm 224, 50 mm 188, further 440
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+box bodies: record-box bodies: 145; fill = Revit's body volume / its bounding box
+box bodies: IfcBuildingElementProxy          111       0       0       0     111       0       0    0.081
+box bodies: IfcFurniture                      27       0       0      11      16       0       0    0.085
+box bodies: IfcStair                           5       0       0       0       0       0       5      nan
+box bodies: IfcMember                          2       0       0       0       0       0       2      nan
+box bodies: total                            145       0       0      11     127       0       7
+box bodies: left a record box: IfcBuildingElementProxy 86: no_saved_mesh
+box bodies: left a record box: IfcBuildingElementProxy 23: partial: disconnected parametric trim in model coordinates
+box bodies: left a record box: IfcBuildingElementProxy 1: partial: unsupported parametric profile curve GNurbSpline
+box bodies: left a record box: IfcBuildingElementProxy 1: partial: face regions need subdivision
+box bodies: left a record box: IfcFurniture 11: partial: disconnected UV boundary
+box bodies: left a record box: IfcFurniture 9: partial: unsupported parametric profile curve GNurbSpline
+box bodies: left a record box: IfcFurniture 7: partial: boundary sample was discarded by triangulation
+box bodies: left a record box: IfcMember 2: no_saved_mesh
+box bodies: left a record box: IfcStair 5: not_a_candidate: whole_drawn_by_its_parts
+box bodies: left a turned box: IfcWindow 263: partial: disconnected UV boundary; disconnected parametric trim in model coordinates
+box bodies: left a turned box: IfcDoor 10: partial: disconnected UV boundary; shared curved edge leaves adjacent plane
+body sources: native_area_plan_topology 6
+body sources: partition_element_record_bbox 145
+body sources: partition_family_instance_turned_box 273
+body sources: partition_wall_centreline 169
+body sources: partition_wall_centreline_layer_joins 124
+body sources: saved_graphics_mesh 1014

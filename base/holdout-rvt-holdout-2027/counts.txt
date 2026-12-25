@@ -1,0 +1,38 @@
+counted apart: lines kept 1
+bodies by class: IfcBuildingElementProxy 48 48 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcWindow 12 12 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcWall 10 6 60.0% 0 0 4 0 0 0 0.13%
+bodies by class: IfcFurniture 4 2 50.0% 0 0 2 0 0 0 0.02%
+bodies by class: IfcDoor 3 3 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcSlab 3 2 66.7% 1 0 0 0 0 0 0.00%
+bodies by class: IfcMember 2 2 100.0% 0 0 0 0 0 0 0.00%
+bodies by class: IfcRailing 2 0 0.0% 0 0 0 2 0 0 21.52%
+bodies by class: IfcStair 1 0 0.0% 0 0 0 1 0 0 29.12%
+bodies by class: IfcStairFlight 1 0 0.0% 0 0 0 1 0 0 26.62%
+bodies by class: total 86 75 87.2% 1 0 6 4 0 0 0.10%
+surfaces apart: IfcWall 4: 1 mm 0, 5 mm 0, 50 mm 4, further 0
+surfaces apart: IfcFurniture 2: 1 mm 0, 5 mm 2, 50 mm 0, further 0
+surfaces apart: IfcRailing 2: 1 mm 0, 5 mm 2, 50 mm 0, further 0
+surfaces apart: IfcStair 1: 1 mm 0, 5 mm 0, 50 mm 0, further 1
+surfaces apart: IfcStairFlight 1: 1 mm 0, 5 mm 0, 50 mm 0, further 1
+surfaces apart: total 10: 1 mm 0, 5 mm 4, 50 mm 4, further 2
+wall rules: base sources none
+wall rules: end sources none
+wall rules: ends order dependent 0
+wall rules: base refusals none
+wall rules: end refusals none
+wall rules: end reads unmarked none
+wall rules: profile sources none
+wall rules: profile refusals none
+wall rules: profile height checks none
+wall rules: top stubs cut none
+wall rules: profile top sources none
+wall rules: profile cuts none
+box bodies: record-box bodies: 1; fill = Revit's body volume / its bounding box
+box bodies: IfcStair                           1       0       0       0       0       0       1      nan
+box bodies: total                              1       0       0       0       0       0       1
+box bodies: left a record box: IfcStair 1: not_a_candidate: whole_drawn_by_its_parts
+body sources: partition_element_record_bbox 5
+body sources: partition_stair_run_sketch 1
+body sources: partition_wall_centreline_layer_joins 10
+body sources: saved_graphics_mesh 74
