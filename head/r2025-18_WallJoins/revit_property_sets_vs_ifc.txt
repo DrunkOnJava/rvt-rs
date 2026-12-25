@@ -1,0 +1,16 @@
+| level | set | equal | other set | differ | not written | Revit's, not written by rvt-rs |
+|---|---|---:|---:|---:|---:|---:|
+| instance | Constraints | 18 | 0 | 0 | 0 | 81 |
+| instance | Cross-Section Definition | 0 | 0 | 0 | 0 | 9 |
+| instance | Dimensions | 9 | 0 | 0 | 0 | 18 |
+| instance | Other | 45 | 0 | 0 | 0 | 0 |
+| instance | Phasing | 9 | 0 | 0 | 0 | 0 |
+| instance | Structural | 0 | 0 | 0 | 0 | 18 |
+| type | Analytical Properties | 0 | 0 | 0 | 0 | 18 |
+| type | Construction | 0 | 0 | 0 | 0 | 36 |
+| type | Graphics | 0 | 0 | 0 | 0 | 9 |
+| type | Identity Data | 9 | 0 | 0 | 0 | 0 |
+| type | Other | 18 | 0 | 0 | 0 | 0 |
+
+written by rvt-rs: 108; equal 108, other set 0, differ 0, not written by Revit 0; Revit's not written by rvt-rs: 189
+exit 0
