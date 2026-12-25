@@ -26,8 +26,8 @@
 //! - a wall in a wall (`WallEmbedWallGStep` naming an `IfcWall`): the same
 //!   opening as a curtain wall's, along the embedded wall's location line and
 //!   up its record box, as Revit 2020's and 2024's exports write it (#1158,
-//!   RE-613). One whose own outline isn't a rectangle, or that turns a corner
-//!   with a third wall, is left out.
+//!   RE-613). One whose own outline isn't a rectangle, or that's in a join
+//!   without the host, is left out.
 //!
 //! Every step that is not written is counted with its reason.
 
@@ -846,9 +846,8 @@ pub(super) fn attach_wall_cut_openings(
     // along the embedded wall's location line and up its own record box. The
     // embedded wall's own cutouts do not shorten it (849032 has four), so its
     // outline is judged without them. Revit cuts one of another outline along
-    // that outline, which isn't written. Nor is one with an end in a join that
-    // the host isn't in: such a corner moves the end off the line, to either
-    // side.
+    // that outline, which isn't written. Nor is one in a join that the host
+    // isn't in: such a join moves an end off the line, to either side.
     let wall_in_wall_cut = |id: u64, cutter: usize, wall: u64, host: &Host| {
         let line = lines.get(&id);
         let ends = line.and_then(|line| line.ends);
@@ -858,12 +857,9 @@ pub(super) fn attach_wall_cut_openings(
             _ if !line.is_some_and(|line| line.own_outline_rectangle) => {
                 Err(reason::EMBED_WALL_OUTLINE)
             }
-            _ if !line.is_some_and(|line| {
-                line.joined.iter().all(|end| {
-                    end.as_ref()
-                        .is_some_and(|others| others.is_empty() || others.contains(&wall))
-                })
-            }) =>
+            _ if !line
+                .and_then(|line| line.joins.as_ref())
+                .is_some_and(|joins| joins.iter().all(|others| others.contains(&wall))) =>
             {
                 Err(reason::EMBED_WALL_JOINED)
             }
@@ -890,8 +886,8 @@ pub(super) fn attach_wall_cut_openings(
             .or_insert(0) += 1;
     };
     // The walls an opening is written in already, and those whose saved mesh, if they
-    // have one layer, is better than what is written: those that hold curtain walls
-    // alone and lack the opening of one of them, and those with nothing in them but
+    // have one layer, is better than what is written: those that hold curtain and other
+    // walls alone and lack the opening of one of them, and those with nothing in them but
     // doors and windows of other walls (RE-572).
     let opened = super::saved_meshes::opened_hosts(entities);
     let mut cuts_left_out: BTreeSet<u32> = BTreeSet::new();
@@ -1058,18 +1054,18 @@ pub(super) fn attach_wall_cut_openings(
         }
         let embedded: BTreeSet<u64> = list
             .iter()
-            .filter(|step| step.kind == WallCutKind::Embed && curtains.contains_key(&step.cutter))
+            .filter(|step| step.kind == WallCutKind::Embed && named(*wall, step))
             .map(|step| step.cutter)
             .collect();
         let written = openings.len() - written_before;
         if opened.contains(&host.index) || written == 0 {
             continue;
         }
-        let curtains_alone = written < embedded.len()
+        let embedded_alone = written < embedded.len()
             && list
                 .iter()
                 .all(|step| step.kind == WallCutKind::Embed || !named(*wall, step));
-        if curtains_alone || written == past_ends {
+        if embedded_alone || written == past_ends {
             cuts_left_out.extend(u32::try_from(*wall).ok());
         }
     }

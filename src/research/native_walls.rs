@@ -368,7 +368,7 @@ fn base_joined_by_steps<'a>(
 }
 
 /// The members of one control join, as (member, end it joins by) pairs.
-fn join_members(control: &Fv) -> Vec<(u64, u32)> {
+pub(crate) fn join_members(control: &Fv) -> Vec<(u64, u32)> {
     control
         .pointer("/m_JoinInfo/m_info")
         .and_then(Fv::as_array)
@@ -391,7 +391,7 @@ fn end_controls(wall: u64, controls: &[Fv], end: u32) -> Vec<&Fv> {
 }
 
 /// The join listing `wall`'s `end`, as (member, end it joins by) pairs.
-pub(crate) fn end_join(wall: u64, controls: &[Fv], end: u32) -> Option<Vec<(u64, u32)>> {
+fn end_join(wall: u64, controls: &[Fv], end: u32) -> Option<Vec<(u64, u32)>> {
     match end_controls(wall, controls, end).as_slice() {
         [] => Some(Vec::new()),
         [control] => Some(join_members(control)),
