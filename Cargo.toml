@@ -67,8 +67,8 @@ dhat-heap = ["dep:dhat"]
 # (RELEASE.md, "What 1.0 keeps stable"). The probes, tests and benches get
 # this feature through the self dev-dependency below.
 unstable-research = []
-# mimalloc as the allocator of the CLIs (src/allocator.rs). The releases turn it on
-# for Linux and Windows. Off by default: it compiles C, and the default build needs no C compiler.
+# mimalloc as the allocator of the CLIs (src/allocator.rs). The releases turn it on.
+# Off by default: it compiles C, and the default build needs no C compiler.
 fast-alloc = ["dep:mimalloc"]
 
 [dependencies]

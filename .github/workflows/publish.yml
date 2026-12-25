@@ -207,11 +207,9 @@ jobs:
           # workspace member crate. The `--features python` switch
           # is gone because `rvt-py` is a pyo3-only crate with no
           # optional feature gating.
-          # `fast-alloc` is for Linux and Windows, as for the archives. On macOS it takes
-          # more memory and saves little (src/allocator.rs).
+          # `fast-alloc` as for the archives (src/allocator.rs).
           args: >-
-            --release --out dist --manifest-path rvt-py/Cargo.toml
-            ${{ runner.os != 'macOS' && '--features fast-alloc' || '' }}
+            --release --out dist --manifest-path rvt-py/Cargo.toml --features fast-alloc
 
       - name: Upload wheel artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
