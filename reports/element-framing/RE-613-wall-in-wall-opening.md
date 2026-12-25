@@ -1,10 +1,10 @@
-# RE-613: a plain wall embedded in a wall cuts an opening on Revit 2020
+# RE-613: a plain wall embedded in a wall cuts an opening
 
 **Date:** 2026-12-25
 **Issues:** #1158 (WP-06, old-version wall cuts and openings); follows RE-321, RE-338 and RE-554 (the opening a curtain wall embedded in a wall cuts)
 **Artefacts:** Autodesk's `rac_basic_sample_project` saved by Revit 2020 (`2020-rac_basic_sample_project.rvt`, and its duplicate download `2020-racbasicsampleproject.rvt`), held locally, against Revit 2020's own IFC2X3 export of the same project (kept local, `native-rac2020-ifc2x3/rac2020-ifc2x3.ifc`); the committed Revit 2019 wall fixtures `corpus/original-walls-2019/walls-2019-{function,parameters}.rvt`
 **Probe:** `examples/probe_re456_wall_cut_steps.rs` (step counts only). **Test:** `tests/wall_in_wall_opening.rs`
-**Status:** positive; one construction, Revit 2020 only
+**Status:** positive; one construction, held to exports by Revit 2020 and 2024, and written on every save of that project from Revit 2016 to 2027
 
 ## 1. What was missing
 
