@@ -41,7 +41,7 @@ def run(binary, model, extra):
             _, status, usage = os.wait4(process.pid, 0)
             took = time.perf_counter() - started
             code = process.returncode = os.waitstatus_to_exitcode(status)
-            peak = usage.ru_maxrss * 1024
+            peak = usage.ru_maxrss * (1 if sys.platform == 'darwin' else 1024)
     return (took, peak / 2**20) if code == 0 else None
 
 
