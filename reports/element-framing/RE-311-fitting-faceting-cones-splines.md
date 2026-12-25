@@ -83,7 +83,7 @@ Before, it was its record's box.
 
 So does rvt-rs now. A body with a face that a `GNurbSpline` draws takes its mesh only where that closes, each edge used as often one way as the other. Else it keeps its box, with the reason `a mesh with a B-spline profile doesn't close`. The derivative is exact, by the last step of de Boor's algorithm, where the draft took a difference quotient. A closed spline is still refused, as no file has shown one.
 
-On the files that Measure fetches, eight kinds of body get past the curve, the BIM4LCA housing's six wall-hung toilets and RE1 Electrical's two panels, and each stops at a later check of its trims.
+On the files that Measure fetches, no body is drawn that wasn't before. The BIM4LCA housing's six wall-hung toilets and RE1 Electrical's two panels get past the curve, and each stops at a later check of its trims.
 
 ## 4. Elsewhere
 
