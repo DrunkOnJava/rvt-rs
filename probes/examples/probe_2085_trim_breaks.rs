@@ -1958,6 +1958,7 @@ fn main() -> Result<()> {
         max_graph_values: 4_000_000,
         max_graph_objects: 1_000_000,
         record_extras: true,
+        releases: native_document::NATIVE_RELEASES,
         ..Default::default()
     };
     let mut tally: BTreeMap<String, Tally> = BTreeMap::new();
