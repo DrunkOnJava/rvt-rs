@@ -554,10 +554,6 @@ pub const STAIR_PART_CLASSES: &[&str] = &["StairsRun", "StairsLanding", "StairsS
 /// of a toposolid (RE-524).
 pub const ELEMENT_NAME_FIELD: &str = "m_element_name";
 
-/// What Revit's export names a sub-division of a toposolid by, before its
-/// ElementId, and refers to it as (RE-524).
-pub const SUB_DIVISION_NAME: &str = "Sub-Division";
-
 /// Value of [`FAMILY_NAME_SOURCE_FIELD`] for a stair component's family,
 /// read from its type's construction flag (RE-65).
 pub const TYPE_KIND_FAMILY_SOURCE: &str = "system_family_by_type_kind";

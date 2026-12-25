@@ -801,13 +801,19 @@ monolithic, `Monolithic Landing`, where only a landing of a type that is not
 monolithic was named: on the eight BIM4LCA office and housing files (Revit
 2024) 86 landings gain Revit's `ObjectType` and a type object, 86 of 86, and
 `rac_basic`'s one landing the same family and type on its 2024 to 2027 saves.
-The family words of a stair and its parts are the ones an English Revit's
-export writes. The file does not hold them (the office's files never hold
-`Monolithic Landing` as a word of its own, though Revit's export of each
-writes it), and a Revit in another language writes its own, so on a model
-exported by such a Revit the type object is written and its family word
-differs from that export's
+The file does not hold the family words of a stair and its parts (the office's
+files never hold `Monolithic Landing` as a word of its own, though Revit's
+export of each writes it)
 (`reports/element-framing/RE-491-monolithic-landing-family.md`).
+**RE-622 (2026-12-25)** writes every name that Revit gives of itself, and no file
+holds, in the language the file was saved in: the built-in families' (`Muro básico`),
+and the words for a stair, a bar's shape, a model group, an assembly, a
+sub-division of a toposolid and a Level. They were read from Revit in each of
+its languages. A foundation slab is of the family `Foundation Slab` now, not
+`Floor`, a gutter has its type, and a storey of a file older than Revit 2026 its
+`ObjectType`. Revit's own property sets, with `--revit-property-sets`, keep
+their English names
+(`reports/element-framing/RE-622-built-in-names-in-every-language.md`, #2339).
 **RE-499 (2026-11-28)** writes a Revit 2024 ramp the way Revit's export
 does when that export makes it a container: an `IfcRamp` with no body,
 whose first part is an `IfcRampFlight` carrying the ramp's body,

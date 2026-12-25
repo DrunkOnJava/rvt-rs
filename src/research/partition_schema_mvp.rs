@@ -34,6 +34,7 @@
 //!   name-only rooms and plan-loop floors that once filled in were
 //!   removed after they matched nothing in Revit's own exports.
 
+use crate::built_in_names::Names;
 use crate::partition_name_candidates::{building_storey_name_candidates, collect_name_candidates};
 use crate::walker::{DecodedElement, ElementProvenance, InstanceField, WalkerLimits};
 use crate::{Result, RevitFile};
@@ -930,7 +931,7 @@ pub fn recover_partition_schema_mvp(
         [&mut out.doors, &mut out.windows],
     );
     // --- Toposolids' sub-divisions, which have no type (RE-524) ---
-    name_sub_divisions(&mut out.products);
+    name_sub_divisions(rf, &mut out.products);
     rf.report_recovery_section(45, RECOVERY_SECTIONS);
     // --- Curtain mullions drawn as an extrusion of their section (RE-243) ---
     attach_mullion_plain_hosts(rf, &mut out.products);

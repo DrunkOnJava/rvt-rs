@@ -341,8 +341,7 @@ pub(super) fn leave_notched_stairs_to_their_meshes(
         erpp::PLAN_PROFILE_SEGMENTS_FIELD,
         erpp::PLAN_PROFILE_PIECES_FIELD,
     ];
-    let locale = rf.basic_file_info().ok().and_then(|info| info.locale);
-    let family = localized_system_family("Precast Stair", locale.as_deref());
+    let family = Names::of(rf).name("Precast Stair");
     let precast = |element: &DecodedElement| {
         element.class == "Stair"
             && element.fields.iter().any(|(name, value)| {
