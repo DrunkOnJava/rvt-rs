@@ -813,6 +813,7 @@ fn definition_pass(
     let mut definitions = crate::native_parameter_definitions::Registry::default();
     let mut diagnostics = BTreeMap::new();
     let mut units = Vec::new();
+    let mut project_information = Vec::new();
     let mut definition_options = options.clone();
     definition_options.selected_ids.clear();
     definition_options.selected_classes.clear();
@@ -834,6 +835,11 @@ fn definition_pass(
             None,
             std::convert::identity,
             |record: Record| {
+                if record.class_name.as_deref() == Some(crate::native_project_information::CLASS) {
+                    let read = record.graph.as_ref();
+                    project_information.push(read.map(crate::native_project_information::texts));
+                    return Ok(());
+                }
                 let result =
                     match record.graph.as_ref() {
                         Some(graph)
@@ -887,6 +893,10 @@ fn definition_pass(
         &definition_summary,
         started,
     );
+    // An export asks for it long after it has let the pass go, so the handle keeps it apart.
+    if let [Some(read)] = project_information.as_slice() {
+        file.remember_project_information(read);
+    }
     definitions.enable_builtin_catalog(&definition_summary.schema_sha256)?;
     definitions.seal_bindings();
     let pass = Arc::new(DefinitionPass {
@@ -1739,7 +1749,13 @@ fn extract_records<T: Send>(
                                 let mut tag = first;
                                 let mut owns = matches!(
                                     class_name.as_deref(),
-                                    Some("UnitsElem" | "ParamBinding" | "Family" | "FamilySymbol")
+                                    Some(
+                                        "UnitsElem"
+                                            | "ProjectInfo"
+                                            | "ParamBinding"
+                                            | "Family"
+                                            | "FamilySymbol"
+                                    )
                                 );
                                 for _ in 0..128 {
                                     let Some(class) = registry.class(tag) else {

@@ -26,10 +26,12 @@ pub struct ProjectInformation {
     pub building: String,
 }
 
-const CLASS: &str = "ProjectInfo";
+pub(crate) const CLASS: &str = "ProjectInfo";
+/// The fields of the record that are read.
+pub(crate) const FIELDS: &[&str] = &["m_id", "m_paramSet"];
 
 /// The texts in `graph`, the record's own.
-fn texts(graph: &ObjectGraph) -> ProjectInformation {
+pub(crate) fn texts(graph: &ObjectGraph) -> ProjectInformation {
     let mut read = ProjectInformation::default();
     let entries = graph
         .objects
@@ -55,9 +57,13 @@ fn texts(graph: &ObjectGraph) -> ProjectInformation {
 /// The project's information, or `None` for a file without it, as a family is. An error where the
 /// record can't be read, and where there are several, which no known file has.
 pub fn project_information(rf: &mut RevitFile) -> anyhow::Result<Option<ProjectInformation>> {
+    // The pass that reads the parameters' definitions comes by the record.
+    if let Some(read) = rf.project_information() {
+        return Ok(Some(read.clone()));
+    }
     let options = Options {
         selected_classes: [CLASS.to_string()].into(),
-        graph_fields: Some(|_| Some(&["m_id", "m_paramSet"])),
+        graph_fields: Some(|_| Some(FIELDS)),
         releases: NATIVE_RELEASES,
         ..Options::default()
     };

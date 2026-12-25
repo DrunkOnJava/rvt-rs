@@ -290,6 +290,8 @@ pub struct RevitFile {
         crate::native_document::DefinitionKey,
         Arc<crate::native_document::DefinitionPass>,
     )>,
+    /// What the project's information says (RE-646), once that pass has come by it.
+    project_information: Option<crate::native_project_information::ProjectInformation>,
     /// Memoised index of every native record's partitions, one for each
     /// channel a pass reads alone (#1032): each native pass walked every
     /// partition again to find its records. 102 holds the elements' records,
@@ -632,6 +634,7 @@ impl RevitFile {
             native_preamble: None,
             native_preamble_deferred: 0,
             native_definitions: None,
+            project_information: None,
             native_record_indexes: BTreeMap::new(),
             mullion_kept_ends: None,
             mullion_axes: None,
@@ -1317,6 +1320,21 @@ impl RevitFile {
         pass: Arc<crate::native_document::DefinitionPass>,
     ) {
         self.native_definitions = Some((key, pass));
+    }
+
+    /// What the project's information says, where a parameter-definition pass has read it.
+    pub(crate) fn project_information(
+        &self,
+    ) -> Option<&crate::native_project_information::ProjectInformation> {
+        self.project_information.as_ref()
+    }
+
+    /// Keep what a parameter-definition pass read of the project's information.
+    pub(crate) fn remember_project_information(
+        &mut self,
+        read: &crate::native_project_information::ProjectInformation,
+    ) {
+        self.project_information = Some(read.clone());
     }
 
     /// Where every native element record is

@@ -237,12 +237,14 @@ pub const SYMBOL_BINDING_FIELDS: &[&str] = &["m_id", "m_familyId"];
 /// The fields of a record of `class` that the definitions pass builds
 /// ([`crate::native_document::Options::graph_fields`]): the two lists above for
 /// a `Family` and a `FamilySymbol`, whose graphs the pass reads only through
-/// [`Registry::ingest_binding_context`]; `None` for every other class, which
-/// is built whole (#1335).
+/// [`Registry::ingest_binding_context`], and what is read of the project's
+/// information (RE-646); `None` for every other class, which is built whole
+/// (#1335).
 pub fn binding_context_fields(class: &str) -> Option<&'static [&'static str]> {
     match class {
         "Family" => Some(FAMILY_BINDING_FIELDS),
         "FamilySymbol" => Some(SYMBOL_BINDING_FIELDS),
+        crate::native_project_information::CLASS => Some(crate::native_project_information::FIELDS),
         _ => None,
     }
 }
