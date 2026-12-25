@@ -58,7 +58,7 @@ Quantities on the floors that change:
 | `rst_advanced` 2019 (its export is local only) | Revit 24.3.60 | `GrossArea` | 0 / 5 / 0 | 3 / 0 / 2 |
 | | | `GrossVolume` | 0 / 4 / 0 | 2 / 0 / 2 |
 | | | `NetVolume` | 3 / 0 / 2 | 3 / 0 / 2 |
-| Vitoria `ALD26 Before`, Revit 2018 (its export is local only) | Revit 24.3.60 | `GrossArea` | 2 / 7 / 0 | 8 / 0 / 1 |
+| Vitoria `ALD26 Before`, Revit 2018 (its export is local only) | Revit 24.3.60 | `GrossArea` | 2 / 7 / 0 | 9 / 0 / 0 |
 | | | `GrossVolume` | 1 / 1 / 7 | 2 / 0 / 7 |
 | | | `NetVolume` | 8 / 0 / 1 | 9 / 0 / 0 |
 

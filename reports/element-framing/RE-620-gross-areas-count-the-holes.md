@@ -39,7 +39,7 @@ Floors and ceilings with holes in their profile that have the quantity in Revit'
 | | | `GrossVolume` | 0 / 0 / 8 / 0 | 6 / 0 / 0 / 2 |
 | `rst_advanced` 2019 (its export is local only) | Revit 24.3.60 | `GrossArea` | 0 / 0 / 2 / 0 | 1 / 0 / 0 / 1 |
 | | | `GrossVolume` | 0 / 0 / 2 / 0 | 1 / 0 / 0 / 1 |
-| Vitoria `ALD26 Before` (its export is local only) | Revit 24.3.60 | `GrossArea` | 0 / 0 / 5 / 0 | 4 / 0 / 0 / 1 |
+| Vitoria `ALD26 Before` (its export is local only) | Revit 24.3.60 | `GrossArea` | 0 / 0 / 5 / 0 | 5 / 0 / 0 / 0 |
 
 The wrong ones had the area of their record's box, which RE-609 ends. Against Revit 24.0.5's exports the 26 of the housing, the office and the timber office that had Revit's area now have the one with the holes, and each differs from Revit's by just the holes.
 
