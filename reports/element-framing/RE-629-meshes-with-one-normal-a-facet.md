@@ -32,6 +32,6 @@ So it says the same as the class before 2023 does. It's read on every element no
 
 Two elements of the office change, both toilets of one type (1414271 and 2607843, `76115-01:WC-2`). They were boxes, up to 346 mm from Revit's surface. Now no point is further than 7 mm from it, and every corner of Revit's body is within 0.001 mm of one of ours. Revit's export draws one of the toilet's pieces with fewer facets, 140 for our 550, and that's the 7 mm.
 
-MEASURE629
+**On every model of Measure** (run [51777261949](https://github.com/DrunkOnJava/rvt-rs/actions/runs/51777261949), together with RE-539 §6, RE-640 and RE-641) one more project has such meshes, a held-out house saved by Revit 2026. Of it only counts are read: 6 of its 6 `IfcSanitaryTerminal` and 5 of its 6 `IfcFurniture` have Revit's body, where none had. No body gets worse on any model.
 
 No export of Revit's at hand has a sign of this kind, so whether those of #2547 are drawn right is for the reporter to say.
