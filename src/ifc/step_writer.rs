@@ -466,6 +466,7 @@ pub(super) fn type_entity_for(
         | "IFCAUDIOVISUALAPPLIANCE"
         | "IFCSWITCHINGDEVICE"
         | "IFCCONTROLLER"
+        | "IFCBUILDINGELEMENTPART"
         | "IFCCABLECARRIERSEGMENT"
         | "IFCCABLECARRIERFITTING"
         | "IFCVALVE"
@@ -892,6 +893,7 @@ fn revit_ifc_type_entity_name(step_name: &str) -> Option<&'static str> {
         "IFCAUDIOVISUALAPPLIANCETYPE" => "IfcAudioVisualApplianceType",
         "IFCSWITCHINGDEVICETYPE" => "IfcSwitchingDeviceType",
         "IFCCONTROLLERTYPE" => "IfcControllerType",
+        "IFCBUILDINGELEMENTPARTTYPE" => "IfcBuildingElementPartType",
         "IFCCABLECARRIERSEGMENTTYPE" => "IfcCableCarrierSegmentType",
         "IFCCABLECARRIERFITTINGTYPE" => "IfcCableCarrierFittingType",
         "IFCVALVETYPE" => "IfcValveType",

@@ -429,8 +429,8 @@ pub const OST_ROOFS: i64 = -2_000_035;
 /// one (RE-40, #319).
 pub const OST_EDGE_SLAB: i64 = -2_001_392;
 
-// RE-641: categories that a family can have, each with the class Revit 2024's and 2026's
-// exports of a project with one family of each give it.
+// RE-641: categories that a family can have, each with the class that Revit 2024's, 2025's,
+// 2026's and 2027's exports of a project with one family of each give it.
 
 /// Autodesk `BuiltInCategory.OST_MedicalEquipment`.
 pub const OST_MEDICAL_EQUIPMENT: i64 = -2_001_046;
@@ -454,6 +454,28 @@ pub const OST_NURSE_CALL_DEVICES: i64 = -2_008_077;
 pub const OST_TELEPHONE_DEVICES: i64 = -2_008_075;
 /// Autodesk `BuiltInCategory.OST_MechanicalControlDevices`: thermostats, sensors.
 pub const OST_MECHANICAL_CONTROL_DEVICES: i64 = -2_008_232;
+/// Autodesk `BuiltInCategory.OST_BridgeAbutments`.
+pub const OST_BRIDGE_ABUTMENTS: i64 = -2_006_130;
+/// Autodesk `BuiltInCategory.OST_BridgePiers`.
+pub const OST_BRIDGE_PIERS: i64 = -2_006_131;
+/// Autodesk `BuiltInCategory.OST_BridgeCables`.
+pub const OST_BRIDGE_CABLES: i64 = -2_006_133;
+/// Autodesk `BuiltInCategory.OST_BridgeDecks`.
+pub const OST_BRIDGE_DECKS: i64 = -2_006_135;
+/// Autodesk `BuiltInCategory.OST_BridgeBearings`.
+pub const OST_BRIDGE_BEARINGS: i64 = -2_006_138;
+/// Autodesk `BuiltInCategory.OST_BridgeFraming`.
+pub const OST_BRIDGE_FRAMING: i64 = -2_006_241;
+/// Autodesk `BuiltInCategory.OST_VibrationManagement`: dampers, isolators.
+pub const OST_VIBRATION_MANAGEMENT: i64 = -2_006_261;
+/// Autodesk `BuiltInCategory.OST_ExpansionJoints`.
+pub const OST_EXPANSION_JOINTS: i64 = -2_006_271;
+/// Autodesk `BuiltInCategory.OST_StructuralTendons`.
+pub const OST_STRUCTURAL_TENDONS: i64 = -2_006_274;
+/// Autodesk `BuiltInCategory.OST_FabricationDuctworkStiffeners`.
+pub const OST_FABRICATION_DUCTWORK_STIFFENERS: i64 = -2_008_228;
+/// Autodesk `BuiltInCategory.OST_MEPAncillaryFraming`.
+pub const OST_MEP_ANCILLARY_FRAMING: i64 = -2_008_231;
 
 /// Autodesk `BuiltInCategory.OST_Rebar`: reinforcing bars (RE-543).
 pub const OST_REBAR: i64 = -2_009_000;
@@ -519,7 +541,7 @@ pub const OST_REBAR: i64 = -2_009_000;
 ///
 /// #2392 adds pipe and duct insulation, each an `IfcCovering` of the host it
 /// insulates.
-pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 68] = [
+pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 79] = [
     (OST_FURNITURE, "Furniture"),
     (OST_CASEWORK, "Casework"),
     (OST_FURNITURE_SYSTEMS, "FurnitureSystem"),
@@ -586,6 +608,20 @@ pub const PRODUCT_RECORD_CATEGORIES: [(i64, &str); 68] = [
     (OST_NURSE_CALL_DEVICES, "NurseCallDevice"),
     (OST_TELEPHONE_DEVICES, "TelephoneDevice"),
     (OST_MECHANICAL_CONTROL_DEVICES, "MechanicalControlDevice"),
+    (OST_BRIDGE_ABUTMENTS, "BridgeAbutment"),
+    (OST_BRIDGE_PIERS, "BridgePier"),
+    (OST_BRIDGE_CABLES, "BridgeCable"),
+    (OST_BRIDGE_DECKS, "BridgeDeck"),
+    (OST_BRIDGE_BEARINGS, "BridgeBearing"),
+    (OST_BRIDGE_FRAMING, "BridgeFraming"),
+    (OST_VIBRATION_MANAGEMENT, "VibrationManagement"),
+    (OST_EXPANSION_JOINTS, "ExpansionJoint"),
+    (OST_STRUCTURAL_TENDONS, "StructuralTendon"),
+    (
+        OST_FABRICATION_DUCTWORK_STIFFENERS,
+        "FabricationDuctworkStiffener",
+    ),
+    (OST_MEP_ANCILLARY_FRAMING, "MEPAncillaryFraming"),
     (OST_MASS, "Mass"),
     (OST_REBAR, "Rebar"),
 ];
@@ -1576,7 +1612,7 @@ pub(crate) fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// The categories the exporter recovers instances of, with the class name
 /// each is decoded as: the architectural core plus
 /// [`PRODUCT_RECORD_CATEGORIES`].
-pub const RECOVERED_CATEGORIES: [(i64, &str); 76] = [
+pub const RECOVERED_CATEGORIES: [(i64, &str); 87] = [
     (OST_WALLS, "Wall"),
     (OST_DOORS, "Door"),
     (OST_WINDOWS, "Window"),
@@ -1651,6 +1687,20 @@ pub const RECOVERED_CATEGORIES: [(i64, &str); 76] = [
     (OST_NURSE_CALL_DEVICES, "NurseCallDevice"),
     (OST_TELEPHONE_DEVICES, "TelephoneDevice"),
     (OST_MECHANICAL_CONTROL_DEVICES, "MechanicalControlDevice"),
+    (OST_BRIDGE_ABUTMENTS, "BridgeAbutment"),
+    (OST_BRIDGE_PIERS, "BridgePier"),
+    (OST_BRIDGE_CABLES, "BridgeCable"),
+    (OST_BRIDGE_DECKS, "BridgeDeck"),
+    (OST_BRIDGE_BEARINGS, "BridgeBearing"),
+    (OST_BRIDGE_FRAMING, "BridgeFraming"),
+    (OST_VIBRATION_MANAGEMENT, "VibrationManagement"),
+    (OST_EXPANSION_JOINTS, "ExpansionJoint"),
+    (OST_STRUCTURAL_TENDONS, "StructuralTendon"),
+    (
+        OST_FABRICATION_DUCTWORK_STIFFENERS,
+        "FabricationDuctworkStiffener",
+    ),
+    (OST_MEP_ANCILLARY_FRAMING, "MEPAncillaryFraming"),
     (OST_MASS, "Mass"),
     (OST_REBAR, "Rebar"),
 ];

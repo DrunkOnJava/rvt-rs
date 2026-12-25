@@ -2658,6 +2658,17 @@ fn level_parameter_property_set(decoded: &DecodedElement, ifc_type: &str) -> Opt
             | "NurseCallDevice"
             | "TelephoneDevice"
             | "MechanicalControlDevice"
+            | "BridgeAbutment"
+            | "BridgePier"
+            | "BridgeCable"
+            | "BridgeDeck"
+            | "BridgeBearing"
+            | "BridgeFraming"
+            | "VibrationManagement"
+            | "ExpansionJoint"
+            | "StructuralTendon"
+            | "FabricationDuctworkStiffener"
+            | "MEPAncillaryFraming"
     ) {
         return None;
     }
@@ -3014,15 +3025,20 @@ pub(super) fn reference_set_kinds(
 /// `Pset_ElementComponentCommon` and `Pset_ReinforcingBarCommon` join for reinforcing bars
 /// (RE-543): Revit's IFC4 exports write the bar type's name there on each of the 3,680 of
 /// `rst_basic` (local).
-/// `Pset_TransportElementCommon`, `Pset_MedicalDeviceTypeCommon` and
-/// `Pset_AudioVisualApplianceTypeCommon` join on a project with a family of each category,
-/// exported by Revit 2024 and 2026, and the first on Snowdon Towers' 2 lifts too (RE-641).
+/// The sets of alarms, audiovisual appliances, cable carrier fittings, controllers, medical
+/// devices, switching devices, transport elements and valves join on a project with a family
+/// of each category, exported by Revit 2024, 2025 and 2027. Revit's exports of other projects
+/// write two of them too: a cable carrier fitting's on all 364 of three, and a transport
+/// element's on Snowdon Towers' 2 lifts (RE-641).
 const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_AirTerminalTypeCommon",
+    "Pset_AlarmTypeCommon",
     "Pset_AudioVisualApplianceTypeCommon",
     "Pset_BeamCommon",
     "Pset_BuildingElementProxyCommon",
+    "Pset_CableCarrierFittingTypeCommon",
     "Pset_ColumnCommon",
+    "Pset_ControllerTypeCommon",
     "Pset_CoveringCommon",
     "Pset_CurtainWallCommon",
     "Pset_DoorCommon",
@@ -3056,7 +3072,9 @@ const CONFIRMED_REFERENCE_SETS: &[&str] = &[
     "Pset_SpaceCommon",
     "Pset_StairCommon",
     "Pset_StairFlightCommon",
+    "Pset_SwitchingDeviceTypeCommon",
     "Pset_TransportElementCommon",
+    "Pset_ValveTypeCommon",
     "Pset_WallCommon",
     "Pset_WasteTerminalTypeCommon",
     "Pset_WindowCommon",

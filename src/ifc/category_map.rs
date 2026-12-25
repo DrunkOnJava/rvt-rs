@@ -454,8 +454,8 @@ pub const MAPPINGS: &[Mapping] = &[
         ifc_type: "IFCBUILDINGELEMENTPROXY",
         predefined_type: None,
     },
-    // RE-641: as Revit 2024's and 2026's IFC4 exports write one family of each of
-    // these categories.
+    // RE-641: as the IFC4 exports of Revit 2024, 2025, 2026 and 2027 write one family of
+    // each of these categories.
     Mapping {
         revit_class: "MedicalEquipment",
         ifc_type: "IFCMEDICALDEVICE",
@@ -509,6 +509,61 @@ pub const MAPPINGS: &[Mapping] = &[
     Mapping {
         revit_class: "MechanicalControlDevice",
         ifc_type: "IFCCONTROLLER",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "BridgeAbutment",
+        ifc_type: "IFCSLAB",
+        predefined_type: Some("FLOOR"),
+    },
+    Mapping {
+        revit_class: "BridgePier",
+        ifc_type: "IFCCOLUMN",
+        predefined_type: Some("COLUMN"),
+    },
+    Mapping {
+        revit_class: "BridgeCable",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "BridgeDeck",
+        ifc_type: "IFCSLAB",
+        predefined_type: Some("FLOOR"),
+    },
+    Mapping {
+        revit_class: "BridgeBearing",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "BridgeFraming",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "VibrationManagement",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "ExpansionJoint",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "StructuralTendon",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "FabricationDuctworkStiffener",
+        ifc_type: "IFCBUILDINGELEMENTPROXY",
+        predefined_type: None,
+    },
+    Mapping {
+        revit_class: "MEPAncillaryFraming",
+        ifc_type: "IFCBUILDINGELEMENTPART",
         predefined_type: None,
     },
     // #1989: Revit's IFC4 export writes a gutter whose own "Export to IFC As"

@@ -1231,6 +1231,7 @@ fn ifc_type_display(upper: &str) -> String {
         "IfcAlarm",
         "IfcAudioVisualAppliance",
         "IfcBeam",
+        "IfcBuildingElementPart",
         "IfcBuildingElementProxy",
         "IfcCableCarrierFitting",
         "IfcCableCarrierSegment",

@@ -418,7 +418,7 @@ pub const FURNITURE_RELEASE_FIELD: &str = "m_furniture_release";
 ///   holds one in both exports (RE-353);
 /// - light fixtures, system furniture, appliances, transport elements and what a duct,
 ///   pipe or cable tray system is made of: [`EQUIPMENT_DEFAULT_RELEASES`] (RE-640).
-pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 24] = [
+pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 27] = [
     ("IFCFURNITURE", FURNITURE_DEFAULT_REVIT_VERSIONS),
     ("IFCROOF", FURNITURE_DEFAULT_REVIT_VERSIONS),
     ("IFCSTAIR", &[2024]),
@@ -443,6 +443,9 @@ pub const NOTDEFINED_DEFAULTS: [(&str, &[u32]); 24] = [
     ("IFCSWITCHINGDEVICE", EQUIPMENT_DEFAULT_RELEASES),
     ("IFCCONTROLLER", EQUIPMENT_DEFAULT_RELEASES),
     ("IFCPLATE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCVALVE", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCALARM", EQUIPMENT_DEFAULT_RELEASES),
+    ("IFCBUILDINGELEMENTPART", EQUIPMENT_DEFAULT_RELEASES),
 ];
 
 /// Releases whose light fixtures, appliances, ducts, pipes and so on take `NOTDEFINED`
