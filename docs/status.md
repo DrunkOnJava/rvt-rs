@@ -1703,6 +1703,12 @@ every release. RE-252 had found that a wall's `Length` is one of two, and not wh
 number of layers, and on one of several the kind of export too
 (`reports/element-framing/RE-601-wall-lengths-by-layers.md`).
 
+**RE-311 (2026-12-25)** draws bodies with faces along a B-spline (`GNurbSpline`) from their saved
+shape, where the mesh closes; it was measured in November and left off, as no export at hand had
+such a body. A family of our own, made and exported by Revit 2024 to 2027, now has Revit's body
+within 0.001 mm at its corners. Surfaces that are splines themselves (`HermiteSurf`) still leave a
+box (`reports/element-framing/RE-311-fitting-faceting-cones-splines.md` §3.1).
+
 **RE-606 (2026-12-24)** writes a wall's `Axis`, its location line, straight or curved, beside its
 body as Revit's exports do (#2367, by @MadsHolten). It goes as far as the shape that Revit saved for
 the wall, and a wall whose shape isn't read whole, or doesn't say, has none. On six projects that
