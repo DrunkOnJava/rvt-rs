@@ -9,7 +9,7 @@
 //! their ElementIds come from their enclosing partition records (RE-35).
 
 use rvt::RevitFile;
-use rvt::ifc::{RvtDocExporter, write_step};
+use rvt::ifc::{ExportOptions, RvtDocExporter, run_export, write_step};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
@@ -28,10 +28,8 @@ fn re1_architecture() -> Option<(PathBuf, PathBuf)> {
 fn export_and_reference(rvt: &PathBuf, ifc: &PathBuf) -> (String, String) {
     let reference = std::fs::read_to_string(ifc).expect("reference IFC");
     let mut rf = RevitFile::open(rvt).expect("open");
-    let result = RvtDocExporter
-        .export_with_diagnostics(&mut rf)
-        .expect("export");
-    (write_step(&result.model), reference)
+    let export = run_export(&mut rf, &ExportOptions::default()).expect("export");
+    (write_step(&export.model), reference)
 }
 
 /// `Tag` (the Revit ElementId) of every `ifc_types` entity in a STEP file.
