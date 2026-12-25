@@ -368,7 +368,7 @@ fn base_joined_by_steps<'a>(
 }
 
 /// The members of one control join, as (member, end it joins by) pairs.
-fn join_members(control: &Fv) -> Vec<(u64, u32)> {
+pub(crate) fn join_members(control: &Fv) -> Vec<(u64, u32)> {
     control
         .pointer("/m_JoinInfo/m_info")
         .and_then(Fv::as_array)
