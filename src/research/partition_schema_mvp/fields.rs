@@ -966,8 +966,13 @@ pub const BEAM_LENGTH_FIELD: &str = "m_beam_length";
 pub const STRUCT_USAGE_FIELD: &str = "m_struct_usage";
 
 /// Marks a framing instance that Revit placed as an ordinary object: its record's
-/// `m_structType` and `m_structUsage` are both 0 (RE-641).
+/// `m_structType` and `m_structUsage` are both 0 (RE-641), on [`NOT_STRUCTURAL_REVIT_VERSIONS`].
 pub const NOT_STRUCTURAL_FIELD: &str = "m_not_structural";
+
+/// Releases on which a framing instance is held to be no beam: those whose exports show it.
+/// Revit 2015 wrote the 91 of a held-out project as `IfcBeam`, and no export says what a
+/// later release makes of one in a file from before 2024.
+pub const NOT_STRUCTURAL_REVIT_VERSIONS: std::ops::RangeInclusive<u32> = 2024..=2027;
 
 /// Releases on which a horizontal bracing's type object is written with the
 /// `PredefinedType` `BRACE` (#1841): Revit 2027, a reporter's structural model

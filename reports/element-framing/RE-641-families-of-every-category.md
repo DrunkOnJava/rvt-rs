@@ -49,7 +49,9 @@ System furniture has `Pset_EnvironmentalImpactIndicators.Reference` again. RE-35
 
 A family of the Structural Framing category that was placed as an ordinary object, not as a beam or a brace, is an `IfcBuildingElementProxy`. Autodesk's open-source exporter starts from the category's own class, a proxy, and makes a beam or a member of what was placed as one (revit-ifc, `ExporterUtil.OverrideExportTypeForStructuralFamilies`, CLEANROOM.md source 5, read and cited, not copied).
 
-The instance's record says which it is: `m_structType` and `m_structUsage` are both 0. FRAMINGLINE
+The instance's record says which it is: `m_structType` and `m_structUsage` are both 0. All four releases write the one of our project so, and Revit 26.5 the one framing instance of `rac_advanced` 2026 that has them, a curved beam (local only). Every other framing instance of 30 samples and four public models has `m_structType` 1.
+
+The rule holds for files from Revit 2024 on. Revit 2015's own export of BIMcollab's structural example, which is held out, has 91 such instances as `IfcBeam`, and no export says what a later Revit makes of one in a file from before 2024.
 
 ## 5. Left out
 

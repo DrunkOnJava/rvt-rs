@@ -682,7 +682,10 @@ pub(super) fn attach_beam_rotations(
             .copied()
             .flatten()
             .and_then(|value| i64::try_from(value).ok());
-        if usage == Some(0) && structural_types.get(&id) == Some(&Some(0)) {
+        if NOT_STRUCTURAL_REVIT_VERSIONS.contains(&revit_version)
+            && usage == Some(0)
+            && structural_types.get(&id) == Some(&Some(0))
+        {
             element
                 .fields
                 .push((NOT_STRUCTURAL_FIELD.into(), InstanceField::Bool(true)));
