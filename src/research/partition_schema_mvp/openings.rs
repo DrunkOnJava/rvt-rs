@@ -759,6 +759,94 @@ pub fn drawn_area_left_out(fields: &[(String, InstanceField)]) -> bool {
     })
 }
 
+/// Give each door and window the Width and Height [`DRAWN_SIZE_FIELDS`]
+/// record, where the symbol that draws it and its type have the same Width
+/// and Height (#1016, RE-612), and record that a release whose Revit export
+/// writes no `Area` leaves it out ([`DOOR_WINDOW_AREA_REVIT_VERSIONS`]),
+/// except the measured 2020 equal-size case below.
+fn attach_drawn_symbol_sizes(
+    rf: &mut RevitFile,
+    revit_version: u32,
+    drawn_by: &BTreeMap<u64, u64>,
+    elements: &mut [&mut DecodedElement],
+    cut_loop_fallback: bool,
+) {
+    // #1016: its base quantities' size, where the symbol that draws it and
+    // its type have the same Width and Height. revit-ifc reads the
+    // instance's own Width and Height parameters before its type's; where
+    // its own parameters make a symbol of its own, which of them that
+    // symbol's size stands for is not read (2 office doors take theirs from
+    // it, 5 from their type), so those get none.
+    let ids: BTreeSet<u64> = elements
+        .iter()
+        .filter_map(|element| element.id.map(u64::from))
+        .collect();
+    let type_of = |element: &DecodedElement| {
+        element.fields.iter().find_map(|(name, value)| match value {
+            InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => Some(*id),
+            _ => None,
+        })
+    };
+    let symbols: BTreeSet<u32> = drawn_by
+        .iter()
+        .filter(|(instance, _)| ids.contains(*instance))
+        .filter_map(|(_, symbol)| u32::try_from(*symbol).ok())
+        .chain(elements.iter().filter_map(|element| type_of(element)))
+        .collect();
+    let sizes = crate::partition_type_parameters::type_door_sizes(rf, revit_version, &symbols);
+    for element in elements.iter_mut() {
+        let drawn = element
+            .id
+            .and_then(|id| drawn_by.get(&u64::from(id)))
+            .and_then(|symbol| u32::try_from(*symbol).ok())
+            .and_then(|symbol| sizes.get(&symbol).copied())
+            .or_else(|| {
+                // On older files a symbol can draw a door or window without
+                // carrying its Width and Height themselves (the stock 2020
+                // window's drawn symbol is one). Its cut loop is the extent
+                // it draws; it is compared with the type's size as the read
+                // symbol's own values are above.
+                cut_loop_fallback
+                    .then(|| cut_loop_size_from_fields(&element.fields))
+                    .flatten()
+                    .map(|[width_feet, height_feet]| {
+                        crate::partition_type_parameters::DoorTypeSize {
+                            width_feet,
+                            height_feet,
+                        }
+                    })
+            });
+        let typed = type_of(element).and_then(|id| sizes.get(&id));
+        let Some(size) = drawn.zip(typed).and_then(|(drawn, typed)| {
+            ((drawn.width_feet - typed.width_feet).abs() < 1e-9
+                && (drawn.height_feet - typed.height_feet).abs() < 1e-9)
+                .then_some(drawn)
+        }) else {
+            continue;
+        };
+        for (name, value) in DRAWN_SIZE_FIELDS
+            .iter()
+            .zip([size.width_feet, size.height_feet])
+        {
+            element
+                .fields
+                .push(((*name).into(), InstanceField::Float { value, size: 8 }));
+        }
+        // RE-612: Revit's own 2020 IFC export of original-door-window.rvt
+        // gives Area = Width * Height on its 11 doors and 6 windows, all
+        // type-sized instances whose drawn symbol's extents equal their
+        // type's. It covers no drawn != type instance or other release, so
+        // only this equal pair on 2020 leaves the marker out.
+        let equal_pair_area_measured =
+            DOOR_WINDOW_EQUAL_SIZE_AREA_REVIT_VERSIONS.contains(&revit_version);
+        if !DOOR_WINDOW_AREA_REVIT_VERSIONS.contains(&revit_version) && !equal_pair_area_measured {
+            element
+                .fields
+                .push((DRAWN_AREA_LEFT_OUT_FIELD.into(), InstanceField::Bool(true)));
+        }
+    }
+}
+
 /// The size [`DOOR_TYPE_SIZE_FIELDS`] record.
 pub fn door_type_size_from_fields(
     fields: &[(String, InstanceField)],
@@ -893,11 +981,6 @@ pub(super) fn attach_cut_loop_sizes(
         .iter()
         .filter_map(|element| element.id.map(u64::from))
         .collect();
-    let ids: BTreeSet<u64> = every
-        .iter()
-        .filter(|element| has_geometry(element))
-        .filter_map(|element| element.id.map(u64::from))
-        .collect();
     let Ok(crate::native_symbol_cuts::InstanceCuts {
         loops,
         uncut,
@@ -997,53 +1080,7 @@ pub(super) fn attach_cut_loop_sizes(
                 .push(((*name).into(), InstanceField::Float { value, size: 8 }));
         }
     }
-    // #1016: its base quantities' size, where the symbol that draws it and
-    // its type have the same Width and Height. revit-ifc reads the
-    // instance's own Width and Height parameters before its type's; where
-    // its own parameters make a symbol of its own, which of them that
-    // symbol's size stands for is not read (2 office doors take theirs from
-    // it, 5 from their type), so those get none.
-    let type_of = |element: &DecodedElement| {
-        element.fields.iter().find_map(|(name, value)| match value {
-            InstanceField::ElementId { id, .. } if name == TYPE_ID_FIELD => Some(*id),
-            _ => None,
-        })
-    };
-    let symbols: BTreeSet<u32> = drawn_by
-        .iter()
-        .filter(|(instance, _)| ids.contains(*instance))
-        .filter_map(|(_, symbol)| u32::try_from(*symbol).ok())
-        .chain(elements.iter().filter_map(|element| type_of(element)))
-        .collect();
-    let sizes = crate::partition_type_parameters::type_door_sizes(rf, revit_version, &symbols);
-    for element in elements.iter_mut() {
-        let drawn = element
-            .id
-            .and_then(|id| drawn_by.get(&u64::from(id)))
-            .and_then(|symbol| u32::try_from(*symbol).ok())
-            .and_then(|symbol| sizes.get(&symbol));
-        let typed = type_of(element).and_then(|id| sizes.get(&id));
-        let Some(size) = drawn.zip(typed).and_then(|(drawn, typed)| {
-            ((drawn.width_feet - typed.width_feet).abs() < 1e-9
-                && (drawn.height_feet - typed.height_feet).abs() < 1e-9)
-                .then_some(drawn)
-        }) else {
-            continue;
-        };
-        for (name, value) in DRAWN_SIZE_FIELDS
-            .iter()
-            .zip([size.width_feet, size.height_feet])
-        {
-            element
-                .fields
-                .push(((*name).into(), InstanceField::Float { value, size: 8 }));
-        }
-        if !DOOR_WINDOW_AREA_REVIT_VERSIONS.contains(&revit_version) {
-            element
-                .fields
-                .push((DRAWN_AREA_LEFT_OUT_FIELD.into(), InstanceField::Bool(true)));
-        }
-    }
+    attach_drawn_symbol_sizes(rf, revit_version, &drawn_by, &mut elements, false);
     // #227: where no opening is read yet, the opening is the loop, carried
     // by the instance's transform (RE-87); across the wall it keeps the
     // host's band, which the loop's plane and its mirror bound.
@@ -1229,6 +1266,9 @@ pub(super) fn attach_cut_loop_openings_32(
             push_loop_opening(element, transform, cut);
         }
     }
+    // The base quantities' size from the same symbol record (#1016, RE-612),
+    // as the 2024 to 2027 branch gives it in `attach_cut_loop_sizes`.
+    attach_drawn_symbol_sizes(rf, revit_version, &cuts.drawn_by, &mut elements, true);
 }
 
 /// Record on an upright door or window the opening its symbol's own cut loop
