@@ -324,8 +324,9 @@ fn outlines_and_holes(loops: &[Ring]) -> (Vec<&Ring>, Vec<&Ring>) {
 }
 
 /// The loops that a flat face ends at, as seen from above. `face` is its triangles, all wound the
-/// same way. None where the edges that only one of them has don't close into loops, or where two
-/// of those loops meet at a corner.
+/// same way. None where the edges that only one of them has don't close into loops, or where a
+/// hole meets another loop at a corner. Where a corner of one triangle lies on another's side, the
+/// edges between them make a loop of their own, without an area. Those are left out.
 fn loops(face: &[[[f64; 3]; 3]]) -> Option<Vec<Ring>> {
     type Corner = [i64; 2];
     let key =
@@ -344,26 +345,56 @@ fn loops(face: &[[[f64; 3]; 3]]) -> Option<Vec<Ring>> {
             }
         }
     }
-    let mut next: BTreeMap<Corner, (Corner, (f64, f64))> = BTreeMap::new();
+    let mut next: BTreeMap<Corner, Vec<(Corner, (f64, f64))>> = BTreeMap::new();
     for ((from, to), point) in open {
-        if next.insert(from, (to, point)).is_some() {
-            return None;
-        }
+        next.entry(from).or_default().push((to, point));
     }
-    let mut loops = Vec::new();
+    let mut found: Vec<(Vec<Corner>, Ring)> = Vec::new();
     while let Some(start) = next.keys().next().copied() {
-        let (mut at, mut ring) = (start, Ring::new());
+        // A walk along the edges. Back at a corner it has passed, it cuts off the loop from there.
+        let (mut at, mut corners, mut ring) = (start, Vec::new(), Ring::new());
+        let mut passed: BTreeMap<Corner, usize> = BTreeMap::new();
         loop {
-            let (to, point) = next.remove(&at)?;
+            if let Some(&first) = passed.get(&at) {
+                let cut = corners.split_off(first);
+                for corner in &cut {
+                    passed.remove(corner);
+                }
+                found.push((cut, ring.split_off(first)));
+                if corners.is_empty() {
+                    break;
+                }
+            }
+            let ways = next.get_mut(&at)?;
+            let (to, point) = ways.pop()?;
+            if ways.is_empty() {
+                next.remove(&at);
+            }
+            passed.insert(at, corners.len());
+            corners.push(at);
             ring.push(point);
             at = to;
-            if at == start {
-                break;
-            }
         }
-        loops.push(ring);
     }
-    Some(loops)
+    found.retain(|(_, ring)| {
+        let ends = ring.iter().zip(ring.iter().cycle().skip(1));
+        let around: f64 = ends.map(|(a, b)| (b.0 - a.0).hypot(b.1 - a.1)).sum();
+        signed_area(ring).abs() > STRAIGHT_FEET * around
+    });
+    let whole: f64 = found.iter().map(|(_, ring)| signed_area(ring)).sum();
+    let mut loops_at: BTreeMap<Corner, usize> = BTreeMap::new();
+    for corner in found.iter().flat_map(|(corners, _)| corners) {
+        *loops_at.entry(*corner).or_default() += 1;
+    }
+    let meets_another =
+        |corners: &[Corner]| corners.iter().any(|corner| loops_at.get(corner) > Some(&1));
+    if found
+        .iter()
+        .any(|(corners, ring)| signed_area(ring) * whole < 0.0 && meets_another(corners))
+    {
+        return None;
+    }
+    Some(found.into_iter().map(|(_, ring)| ring).collect())
 }
 
 /// The profile of a body whose top ends at these `loops`. None where it's in more than one piece.
