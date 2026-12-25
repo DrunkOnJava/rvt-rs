@@ -3262,9 +3262,10 @@ fn add_wall_quantities(
 
 /// Give each wall of `found` that has a `Height` and side areas the length of its `Axis` as its
 /// `Length`, and the area of its plan as its `GrossFootprintArea` (RE-621): that length times its
-/// thickness, less what a mitre takes off its ends. One without side areas has them where its ends
-/// are square and its top or its base is that whole plan, and one with a sloped top and a mitred
-/// end has neither (RE-569).
+/// thickness, less what a mitre takes off its ends. A layered one without side areas has them where
+/// its ends are square and its top or its base is that whole plan. One of a single layer hasn't: a
+/// notch can make it a wall that Revit gives no `Height`, and to those it gives the whole line's
+/// length. One with a sloped top and a mitred end has neither (RE-569).
 ///
 /// That's what Revit's export writes wherever it draws a wall as one solid: its line cut back at
 /// its joins. Its Reference View draws a wall of several layers one layer at a time and then has
@@ -3303,7 +3304,7 @@ fn measure_along_axes(
             let whole =
                 (mesh.plan_area - length * width).abs() <= PLAN_AGREES_FEET * (length + width);
             let square = plan.mitres_feet <= PLAN_AGREES_FEET;
-            let known = mesh.sides.is_some() || square && whole;
+            let known = mesh.sides.is_some() || layered && square && whole;
             let as_thick = (plan.thickness_feet - width).abs() <= PLAN_AGREES_FEET;
             (known && as_thick && !mesh.sloped_and_mitred)
                 .then_some((length - plan.mitres_feet) * width)
