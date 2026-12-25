@@ -5849,8 +5849,13 @@ mod tests {
     }
 
     #[test]
-    fn a_gap_just_over_the_bound_stays_refused() {
-        let error = joined_ring(square_with_gap(RING_TOUCHING * 1.001), plane_steps).unwrap_err();
+    fn two_ends_within_a_vertex_both_stay_and_a_wider_gap_is_refused() {
+        for gap in [RING_TOUCHING * 1.001, SAME_VERTEX_FEET * 0.999] {
+            let ring = joined_ring(square_with_gap(gap), plane_steps).unwrap();
+            assert_eq!(ring.len(), 5, "{ring:?}");
+        }
+        let error =
+            joined_ring(square_with_gap(SAME_VERTEX_FEET * 1.001), plane_steps).unwrap_err();
         assert_eq!(error.to_string(), "disconnected UV boundary");
     }
 
@@ -5927,9 +5932,9 @@ mod tests {
     }
 
     #[test]
-    fn an_approved_gap_just_over_the_limit_stays_refused() {
+    fn an_approved_gap_wider_than_a_vertex_stays_refused() {
         let keeps = BTreeMap::from([(2, Keep::Own)]);
-        let segments = square_with_gap(COORDINATED_LIMIT * 1.001);
+        let segments = square_with_gap(SAME_VERTEX_FEET * 1.001);
         assert!(joined_ring_keeping(segments, plane_steps, &keeps).is_err());
     }
 
@@ -5942,7 +5947,12 @@ mod tests {
             vec![[1., 1.], [0., 1.]],
             vec![[0., 1.], [0., gap]],
         ];
-        assert!(joined_ring(segments.clone(), plane_steps).is_err());
+        let both = joined_ring(segments.clone(), plane_steps).unwrap();
+        assert_eq!(
+            both.len(),
+            5,
+            "without the approval both ends stay: {both:?}"
+        );
         let keeps = BTreeMap::from([(0, Keep::Own)]);
         let ring = joined_ring_keeping(segments, plane_steps, &keeps).unwrap();
         assert_eq!(ring.len(), 4, "{ring:?}");
