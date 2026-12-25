@@ -1029,6 +1029,7 @@ fn refined_plane_edge(
     let mut shared_endpoint = None;
     let mut chord_mesh = None;
     let mut shared_strip_edges = SharedStripEdges::new();
+    let mut range = None;
     let (u_values, v_values, evaluate): (Vec<f64>, Vec<f64>, SurfaceEval) = if kind == "CylSurf" {
         let profile = CylinderTessellationProfile::default();
         let mesh = cylinder_face_with_shared_edges(g, other, profile, &mut shared_strip_edges)?;
@@ -1082,6 +1083,7 @@ fn refined_plane_edge(
                 chord_mesh = Some(crate::native_parametric_mesh::mesh_grid(g, other, &grid)?);
             }
         }
+        range = Some(grid.surface.bounds());
         (
             grid.u,
             grid.v,
@@ -1100,6 +1102,18 @@ fn refined_plane_edge(
         samples.push(point::<2>(&sample["uv"][other_side])?);
     }
     samples.push(point::<2>(&ends[1]["uv"][other_side])?);
+    if let Some(range) = range {
+        // The curved face's own loop takes a sample up to 1e-7 past its range as one on its
+        // border, where its surface can be evaluated.
+        for sample in &mut samples {
+            for k in 0..2 {
+                let within = sample[k].clamp(range[0][k], range[1][k]);
+                if (1e-9..=1e-7).contains(&(sample[k] - within).abs()) {
+                    sample[k] = within;
+                }
+            }
+        }
+    }
     let start = samples[0];
     let end = *samples.last().unwrap();
     let axis = isoparametric_axis(&samples);
@@ -2092,6 +2106,16 @@ fn joined_within(
         }
     }
     None
+}
+
+/// The rings of the plane face `fi` as its polygon takes them, for `probe_2085_trim_breaks`.
+pub fn plane_rings(g: &ObjectGraph, fi: usize) -> Result<Vec<Vec<[f64; 2]>>> {
+    let index = PointerIndex::new(g);
+    let ring = |li| {
+        let limit = PLANAR_FACE_POINT_BUDGET;
+        ring_impl(g, &index, fi, li, EdgeSide::Plane, limit)
+    };
+    face_loops(g, &index, fi)?.into_iter().map(ring).collect()
 }
 
 /// How far apart neighbouring edges' ends lie in one ring of a plane or cylinder face,

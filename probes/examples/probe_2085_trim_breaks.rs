@@ -75,6 +75,11 @@
 //!     share their edge, so the cylinder's refusal becomes the plane's);
 //!   refused surface=<Plane|CylSurf> graph=<ElementId> face=<n> why=<reason, digits masked>:
 //!     every refused plane or cylinder face, so two commits' faces pair by graph and face;
+//!   outline graph=<ElementId> face=<n> loop=<n> points=[...]: the rings of a plane whose
+//!     triangles leave out one of their points (`native_saved_mesh::plane_rings`);
+//!   past graph=<ElementId> face=<n> edge=<n> other=<n> surface=<class> by=<d>: for a plane
+//!     refused as `surface coordinates outside envelope`, how far the samples of an edge lie
+//!     past the range of the surface across it, in its parameters;
 //!   gapnone, gapunread surface=<class> graph=<ElementId> face=<n>: no ring found failing,
 //!     or the read itself refused;
 //!   ringreach owner=<ElementId> graphs=[<ElementId>, ...]: an element whose graphics reach
@@ -546,6 +551,34 @@ fn place(
 }
 
 /// The root of `x` in a union-find over faces.
+/// How far each edge's samples lie past the range of the surface across it from `fi`.
+fn report_past_range(id: u64, fi: usize, graph: &ObjectGraph) {
+    let edges = (0..graph.objects.len()).filter(|e| graph.objects[*e].class_name == "Edge");
+    for e in edges {
+        let faces = edge_faces(graph, e);
+        for side in 0..2 {
+            let (Some(other), true) = (faces[1 - side], faces[side] == Some(fi)) else {
+                continue;
+            };
+            let Some(surface) = param_surface(graph, other) else {
+                continue;
+            };
+            let range = surface.bounds();
+            let by = edge_uv(graph, e, 1 - side)
+                .into_iter()
+                .flatten()
+                .flat_map(|p| {
+                    (0..2).map(move |k| (p[k] - p[k].clamp(range[0][k], range[1][k])).abs())
+                })
+                .fold(0., f64::max);
+            let class = surface_class(graph, other);
+            println!(
+                "  past graph={id} face={fi} edge={e} other={other} surface={class} by={by:.3e}"
+            );
+        }
+    }
+}
+
 fn root(parent: &mut BTreeMap<usize, usize>, x: usize) -> usize {
     let mut r = x;
     while let Some(&p) = parent.get(&r) {
@@ -1539,6 +1572,15 @@ fn scan(id: u64, graph: &ObjectGraph, tally: &mut BTreeMap<String, Tally>) -> (b
                     "refused surface={class} graph={id} face={fi} why={}",
                     text.chars().take(120).collect::<String>()
                 );
+                if full.contains("discarded by triangulation") {
+                    use rvt::research::native_saved_mesh::plane_rings;
+                    for (li, ring) in plane_rings(graph, fi).into_iter().flatten().enumerate() {
+                        println!("  outline graph={id} face={fi} loop={li} points={ring:?}");
+                    }
+                }
+                if full.contains("coordinates outside envelope") {
+                    report_past_range(id, fi, graph);
+                }
                 *t.ring_refused.entry(text).or_default() += 1;
                 if full.contains("disconnected UV boundary") {
                     t.gap_disconnected += 1;
