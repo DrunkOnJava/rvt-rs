@@ -18,6 +18,9 @@ SPACING_FT, MOST_POINTS = 0.25, 800
 BESIDE_FT = 5e-3
 # How many pairs of a point and a triangle are looked at in one step.
 PAIRS = 2_000_000
+# How many triangles are passed over at once, how many points are looked at in one step, and how
+# many of the furthest are looked at for the inside of the body.
+BLOCK, POINTS, SOME = 32, 256, 16
 
 
 def crossed(triangles):
@@ -74,21 +77,50 @@ def to_triangles(points, triangles):
     return np.where(over, np.minimum(best, height), best)
 
 
+def in_blocks(triangles):
+    """The triangles in an order that keeps neighbours together, and the lowest and highest
+    corner of each `BLOCK` of them."""
+    middle = triangles.mean(axis=1)
+    low = middle.min(axis=0)
+    span = max(float((middle.max(axis=0) - low).max()), 1e-9)
+    cell = np.minimum((middle - low) / span * 1024, 1023).astype(np.int64)
+    # Morton order: the bits of the three cells, one after the other.
+    code = np.zeros(len(middle), dtype=np.int64)
+    for bit in range(10):
+        for k in range(3):
+            code |= ((cell[:, k] >> bit) & 1) << (3 * bit + k)
+    triangles = triangles[np.argsort(code, kind="stable")]
+    starts = np.arange(0, len(triangles), BLOCK)
+    lowest = np.minimum.reduceat(triangles.min(axis=1), starts)
+    return triangles, lowest, np.maximum.reduceat(triangles.max(axis=1), starts)
+
+
+def to_boxes(points, low, high):
+    """The square of each point's distance from its own box."""
+    off = np.maximum(np.maximum(low - points, points - high), 0)
+    return np.einsum("...k,...k->...", off, off)
+
+
 def distances(points, triangles):
     """How far each point is from the nearest triangle."""
-    low, high, first = triangles.min(axis=1), triangles.max(axis=1), triangles[:, 0]
+    triangles, lowest, highest = in_blocks(triangles)
+    low, high = triangles.min(axis=1), triangles.max(axis=1)
     found = np.full(len(points), np.inf)
-    size = max(1, PAIRS // max(1, len(triangles)))
-    for start in range(0, len(points), size):
-        here = points[start : start + size, None]
-        # A triangle is no nearer than its box, and no further than its first corner.
-        near = np.maximum(np.maximum(low - here, here - high), 0)
-        near = np.einsum("ptk,ptk->pt", near, near)
-        off = here - first
-        most = np.einsum("ptk,ptk->pt", off, off).min(axis=1)
-        point, triangle = np.nonzero(near <= most[:, None] + 1e-12)
-        exact = to_triangles(here[point, 0], triangles[triangle])
-        np.minimum.at(found, start + point, exact)
+    for start in range(0, len(points), POINTS):
+        here = points[start : start + POINTS]
+        # No triangle of a block is nearer than its box, or all further than the box's far corner.
+        off = np.maximum(np.abs(here[:, None] - lowest), np.abs(here[:, None] - highest))
+        most = np.einsum("pbk,pbk->pb", off, off).min(axis=1)
+        point, block = np.nonzero(to_boxes(here[:, None], lowest, highest) <= most[:, None] + 1e-12)
+        triangle = (block[:, None] * BLOCK + np.arange(BLOCK)).ravel()
+        point = np.repeat(point, BLOCK)[triangle < len(triangles)]
+        triangle = triangle[triangle < len(triangles)]
+        # The same for each triangle, whose first corner is no nearer than the triangle is.
+        off = here[point] - triangles[triangle, 0]
+        np.minimum.at(most, point, np.einsum("ij,ij->i", off, off))
+        kept = to_boxes(here[point], low[triangle], high[triangle]) <= most[point] + 1e-12
+        point, triangle = point[kept], triangle[kept]
+        np.minimum.at(found, start + point, to_triangles(here[point], triangles[triangle]))
     return np.sqrt(found)
 
 
@@ -107,17 +139,26 @@ def within(points, triangles):
     return np.abs(turns) > 0.5
 
 
-def surface(triangles, pieces):
-    """Points all over a body's surface. `pieces` says that some of its faces lie between two
-    of its pieces."""
-    points, unit = points_on(triangles)
-    if pieces and len(points):
-        beside = [within(points + way * BESIDE_FT * unit, triangles) for way in (1, -1)]
-        points = points[~(beside[0] & beside[1])]
-    return points
+def farthest(one, other, pieces):
+    """How far the furthest point of the one body's surface is from the other's. `pieces` says
+    that some of the one's faces lie between two of its pieces."""
+    points, unit = points_on(one)
+    if not len(points):
+        return 0.0
+    far = distances(points, other)
+    order = np.argsort(-far)
+    if not pieces:
+        return float(far[order[0]])
+    # From the furthest on, until one isn't on such a face.
+    for start in range(0, len(order), SOME):
+        some = order[start : start + SOME]
+        beside = [within(points[some] + way * BESIDE_FT * unit[some], one) for way in (1, -1)]
+        outside = some[~(beside[0] & beside[1])]
+        if len(outside):
+            return float(far[outside[0]])
+    return 0.0
 
 
 def surfaces_apart(one, other, pieces=(True, True)):
     """How far apart the surfaces of two bodies, given as triangles, are at most, feet."""
-    ways = (surface(one, pieces[0]), other), (surface(other, pieces[1]), one)
-    return max(float(distances(points, faces).max(initial=0.0)) for points, faces in ways)
+    return max(farthest(one, other, pieces[0]), farthest(other, one, pieces[1]))
