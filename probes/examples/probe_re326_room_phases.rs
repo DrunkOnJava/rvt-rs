@@ -46,6 +46,7 @@
 
 use rvt::RevitFile;
 use rvt::research::native_document;
+use rvt::research::native_metadata::project_with_definitions;
 use rvt::research::partition_schema_mvp::{ROOM_NUMBER_FIELD, recover_partition_schema_mvp};
 use rvt::walker::{DecodedElement, InstanceField, WalkerLimits};
 use serde_json::{Value, json};
@@ -237,7 +238,11 @@ fn probe(path: &str) -> anyhow::Result<()> {
                 }
             }
         }
-        if let Some(metadata) = &record.saved_metadata {
+        let metadata = record
+            .graph
+            .as_ref()
+            .and_then(|graph| project_with_definitions(graph, &Default::default()).ok());
+        if let Some(metadata) = &metadata {
             for set in &metadata.parameter_sets {
                 for parameter in &set.parameters {
                     if parameter.storage_type == "ElementId" {

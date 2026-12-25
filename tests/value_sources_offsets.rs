@@ -363,6 +363,7 @@ const PROFILE_FRAME_READERS: &[&str] = &[
     "type_i_section",
     "pipe_connectors",
     "family_forms",
+    "saved_graphics",
 ];
 
 /// The models whose family instances are drawn from their families' own
@@ -594,6 +595,7 @@ const SOURCE_VALUES: &[(&str, &str, Row)] = &[
         "family_type_symbol_envelope",
         BY_PROFILE_CHECK,
     ),
+    ("ProfileSource", "saved_graphics_mesh", BY_PROFILE_CHECK),
     (
         "ProfileSource",
         "partition_room_solid_faces",
@@ -1929,6 +1931,7 @@ fn check_model_with(base: &str, path: &Path, family_extrusions: bool) -> BTreeSe
                         let profile_readers: &[&str] = match info.profile_source.as_deref() {
                             Some("partition_element_record_sketch_lines") => &["sketch_lines"],
                             Some("family_type_symbol_envelope") => &["type_section"],
+                            Some("saved_graphics_mesh") => &["saved_graphics"],
                             Some(source) if is_room_outline_source(source) => &["room_solid_faces"],
                             _ => &[],
                         };

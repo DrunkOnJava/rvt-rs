@@ -134,15 +134,77 @@ impl Course {
         }
     }
 
-    /// What the `shape` that Revit saved for the wall says of its `Axis`. None where an end of the
-    /// shape is a point between its two sides, at a corner with a wall that stands at an angle: the
-    /// `Axis` stops short of that point.
-    pub(super) fn reach(&self, shape: &[Primitive]) -> Option<WallReach> {
-        let corners: Vec<[f64; 3]> = shape
+    /// The corners of `shape`: how far along the line, how far to its side, and how high.
+    fn corners(&self, shape: &[Primitive]) -> Vec<[f64; 3]> {
+        shape
             .iter()
             .flat_map(|face| &face.vertices)
             .map(|p| [self.along([p[0], p[1]]), self.across([p[0], p[1]]), p[2]])
+            .collect()
+    }
+
+    /// The plan of the straight wall that Revit saved `shape` for, along this line. The corners of
+    /// the shape are in single precision and the planes of its faces in double, so each corner of
+    /// the plan is where the plane of a side meets the upright one that ends it. None where one of
+    /// the four has no such planes, and where the wall goes on past them.
+    pub(super) fn plan(&self, shape: &[Primitive]) -> Option<Plan> {
+        let Course::Straight {
+            along: [dx, dy], ..
+        } = *self
+        else {
+            return None;
+        };
+        let near = |a: f64, b: f64| (a - b).abs() <= SAME_CORNER_FEET;
+        let corners = self.corners(shape);
+        let sides = range(corners.iter().map(|corner| corner[1]))?;
+        // A point that lies `t` along the line and `s` to its side is on a face's plane where
+        // a * t + b * s = c.
+        let planes: Vec<([f64; 3], Vec<[f64; 3]>)> = shape
+            .iter()
+            .filter_map(|face| {
+                let normal = *face.normals.first()?;
+                let [x, y, z] = normal;
+                let (a, b) = (x * dx + y * dy, y * dx - x * dy);
+                let corners = self.corners(std::slice::from_ref(face));
+                let [t, s, _] = *corners.first()?;
+                let flat = face.normals.iter().all(|other| *other == normal);
+                (flat && z.abs() <= 1e-9).then_some(([a, b, a * t + b * s], corners))
+            })
             .collect();
+        let corner = |side: f64, end: f64| {
+            let here: Vec<[f64; 3]> = planes
+                .iter()
+                .filter(|(_, corners)| corners.iter().any(|c| near(c[0], end) && near(c[1], side)))
+                .map(|(plane, _)| *plane)
+                .collect();
+            let of_side = here.iter().filter(|[a, ..]| a.abs() <= 1e-4);
+            let meet = of_side.flat_map(|[a, b, c]| {
+                let ends = here.iter().filter(|[d, ..]| d.abs() >= 1e-2);
+                ends.map(move |[d, e, f]| (c * e - f * b) / (a * e - d * b))
+            });
+            exact(end, meet)
+        };
+        let [right, left] = sides.map(|side| {
+            let on_it = corners.iter().filter(|corner| near(corner[1], side));
+            let [from, to] = range(on_it.map(|corner| corner[0]))?;
+            Some([corner(side, from)?, corner(side, to)?])
+        });
+        let (right, left) = (right?, left?);
+        let along_feet = [right[0].min(left[0]), right[1].max(left[1])];
+        let whole = range(corners.iter().map(|corner| corner[0]))?;
+        let behind = |end: usize| (right[end] - left[end]).abs();
+        (near(along_feet[0], whole[0]) && near(along_feet[1], whole[1])).then(|| Plan {
+            along_feet,
+            thickness_feet: sides[1] - sides[0],
+            mitres_feet: (behind(0) + behind(1)) / 2.0,
+        })
+    }
+
+    /// What the `shape` that Revit saved for the wall says of its `Axis`. None where an end of the
+    /// shape is a point between its two sides, at a corner with a wall that stands at an angle: the
+    /// `Axis` stops short of that point. Its ends are those of the wall's `plan` where it has one.
+    pub(super) fn reach(&self, shape: &[Primitive], plan: Option<&Plan>) -> Option<WallReach> {
+        let corners = self.corners(shape);
         let along_feet = range(corners.iter().map(|corner| corner[0]))?;
         let sides = range(corners.iter().map(|corner| corner[1]))?;
         let [foot_feet, _] = range(corners.iter().map(|corner| corner[2]))?;
@@ -159,10 +221,21 @@ impl Course {
         });
         let clear = along_feet[1] - along_feet[0] > SAME_CORNER_FEET && !pointed;
         clear.then_some(WallReach {
-            along_feet,
+            along_feet: plan.map_or(along_feet, |plan| plan.along_feet),
+            exact: plan.is_some(),
             foot_feet,
         })
     }
+}
+
+/// The plan of a wall, as its saved shape has it.
+pub(super) struct Plan {
+    /// Feet from the line's start to where the wall begins and to where it ends.
+    pub along_feet: [f64; 2],
+    pub thickness_feet: f64,
+    /// How much shorter than the wall its two long sides are on average: a mitred end leaves one
+    /// of them behind the other. 0 where both ends are square.
+    pub mitres_feet: f64,
 }
 
 /// The least and the greatest of `values`.
@@ -173,12 +246,11 @@ fn range(values: impl Iterator<Item = f64>) -> Option<[f64; 2]> {
     (high - low).is_finite().then_some([low, high])
 }
 
-/// The one of `corners` that `at`, read in single precision, stands for, or `at` itself.
-fn exact(at: f64, corners: impl Iterator<Item = f64>) -> f64 {
+/// The one of `corners` that `at`, read in single precision, stands for.
+fn exact(at: f64, corners: impl Iterator<Item = f64>) -> Option<f64> {
     corners
         .min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs()))
         .filter(|nearest| (nearest - at).abs() <= SAME_CORNER_FEET)
-        .unwrap_or(at)
 }
 
 fn all(model: &IfcModel) -> impl Iterator<Item = &WallLine> {
@@ -199,6 +271,17 @@ pub(super) fn courses(model: &IfcModel) -> HashMap<usize, Course> {
         .collect()
 }
 
+/// How long the whole location line of each wall is, feet, by the wall's index: the `Length` that
+/// Revit shows for the wall.
+pub(super) fn line_lengths(model: &IfcModel) -> BTreeMap<usize, f64> {
+    all(model)
+        .filter_map(|line| {
+            let course = Course::of(line.line_feet, line.middle_feet)?;
+            Some((line.element, course.along(line.line_feet[1])))
+        })
+        .collect()
+}
+
 /// Give the walls' lines what their saved shapes say of them ([`Course::reach`]), by the wall's
 /// index.
 pub(super) fn set_reaches(model: &mut IfcModel, reaches: &BTreeMap<usize, WallReach>) {
@@ -215,14 +298,13 @@ pub(super) fn set_reaches(model: &mut IfcModel, reaches: &BTreeMap<usize, WallRe
 /// two ends, and between them the middle of one that's an arc.
 pub(super) fn local_points(model: &IfcModel) -> HashMap<usize, Vec<[f64; 3]>> {
     all(model)
-        .filter_map(|line| Some((line.element, points(model, line)?)))
+        .filter_map(|line| Some((line.element, axis(model, line)?)))
         .collect()
 }
 
-fn points(model: &IfcModel, line: &WallLine) -> Option<Vec<[f64; 3]>> {
+fn axis(model: &IfcModel, line: &WallLine) -> Option<Vec<[f64; 3]>> {
     let entity = model.entities.get(line.element)?;
     let IfcEntity::BuildingElement {
-        ifc_type,
         location_feet,
         rotation_radians,
         ..
@@ -230,7 +312,7 @@ fn points(model: &IfcModel, line: &WallLine) -> Option<Vec<[f64; 3]>> {
     else {
         return None;
     };
-    if !ifc_type.eq_ignore_ascii_case("IFCWALL") {
+    if !entity.is_drawn_as_wall() {
         return None;
     }
     let reach = line.reach?;
@@ -242,14 +324,17 @@ fn points(model: &IfcModel, line: &WallLine) -> Option<Vec<[f64; 3]>> {
     };
     let ends = line.line_feet.map(local);
     let course = Course::of(ends, line.middle_feet.map(local))?;
-    let [from, to] = reach.along_feet.map(|at| {
-        let drawn = body.vertices.iter().map(|p| course.along([p[0], p[1]]));
-        exact(at, drawn.chain([0.0, course.along(ends[1])]))
-    });
-    let foot = exact(
-        reach.foot_feet - placement.origin[2],
-        body.vertices.iter().map(|p| p[2]),
-    );
+    let drawn = |at: f64| {
+        let corners = body.vertices.iter().map(|p| course.along([p[0], p[1]]));
+        exact(at, corners.chain([0.0, course.along(ends[1])])).unwrap_or(at)
+    };
+    let [from, to] = if reach.exact {
+        reach.along_feet
+    } else {
+        reach.along_feet.map(drawn)
+    };
+    let foot = reach.foot_feet - placement.origin[2];
+    let foot = exact(foot, body.vertices.iter().map(|p| p[2])).unwrap_or(foot);
     let middle = line.middle_feet.map(|_| (from + to) / 2.0);
     let points: Vec<[f64; 3]> = [Some(from), middle, Some(to)]
         .into_iter()

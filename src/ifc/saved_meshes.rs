@@ -60,7 +60,7 @@ use super::IfcModel;
 use super::body_geometry::{extrusion_rings, signed_area};
 use super::entities::{
     BrepTriangle, IfcEntity, ProfileDef, Property, PropertySet, PropertyValue, SolidShape,
-    WallReach,
+    WallReach, drawn_as_wall,
 };
 use super::export_content::{
     BEAM_AXIS_BODY_SOURCE, BEAM_BOX_BODY_SOURCE, INSTANCE_ORIENTED_BODY_SOURCE,
@@ -80,6 +80,7 @@ use super::export_content::{
 use super::mesh_beam_ends::{self, BeamMesh, move_ends};
 #[cfg(feature = "unstable-research")]
 pub use super::mesh_beam_ends::{BeamMeshReading, beam_mesh_reading};
+use super::mesh_outlines::{self, Compared};
 use super::mesh_volume::{
     BeamQuantities, ColumnQuantities, MESH_LENGTH_REACH, Placed, Prism, all_faces_flat,
     beam_quantities, box_plan_width, closed_mesh_volume, column_quantities, mullion_surface_area,
@@ -532,7 +533,7 @@ fn note_refusal(model: &mut IfcModel, index: usize, reason: String) {
 
 /// The vertices and triangles of `primitives`, in the frame of an element at
 /// `origin` turned `rotation_radians`, feet.
-fn local_mesh<'a>(
+pub(super) fn local_mesh<'a>(
     primitives: impl IntoIterator<Item = &'a Primitive>,
     origin: [f64; 3],
     rotation_radians: Option<f64>,
@@ -968,9 +969,7 @@ fn attach_impl(
         else {
             continue;
         };
-        if !matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE")
-            || !scope.includes(ifc_type)
-        {
+        if !entity.is_drawn_as_wall() || !scope.includes(ifc_type) {
             continue;
         }
         if let Ok(id) = tag.parse::<u64>() {
@@ -1046,6 +1045,28 @@ fn attach_impl(
     // same. That body is Revit's own form for a plain section and stays so, as a
     // beam's does, unless the mesh shows another section (#1710).
     let mut column_rectangles: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    // RE-609: the floors and ceilings drawn from their sketch, which their saved mesh is held
+    // against. One that another element cuts stays as it is: its mesh has the hole and its
+    // outline doesn't. A hole of its own sketch is in the outline.
+    let mut outlines: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    let mut reshaped: BTreeMap<usize, mesh_outlines::SavedShape> = BTreeMap::new();
+    let mut open_floors: BTreeSet<usize> = BTreeSet::new();
+    // The floors whose sketch isn't read, which take their area from their saved mesh. A
+    // foundation slab is a `Floor` of another category, and has no area either way.
+    let mut unread_floors: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
+    let mut floor_shapes: Vec<(usize, mesh_outlines::SavedShape)> = Vec::new();
+    let cut: BTreeSet<usize> = model
+        .entities
+        .iter()
+        .filter_map(|entity| match entity {
+            IfcEntity::BuildingElement {
+                host_element_index: Some(host),
+                ..
+            }
+            | IfcEntity::HostedCutOpening { host, .. } => Some(*host),
+            _ => None,
+        })
+        .collect();
     for (index, entity) in model.entities.iter().enumerate() {
         if wholes.contains(&index) {
             continue;
@@ -1067,16 +1088,22 @@ fn attach_impl(
             property.name == "ProfileResolved"
                 && matches!(property.value, PropertyValue::Boolean(true))
         });
-        if !ifc_type.eq_ignore_ascii_case("IFCCOLUMN")
-            || !resolved
-            || !boxed
-            || !scope.includes(ifc_type)
-        {
+        if !boxed || !scope.includes(ifc_type) {
             continue;
         }
-        if let Ok(id) = tag.parse::<u64>() {
-            column_rectangles.entry(id).or_default().push(index);
-        }
+        let Ok(id) = tag.parse::<u64>() else {
+            continue;
+        };
+        let uncut = !cut.contains(&index);
+        let category = u32::try_from(id).ok().and_then(|id| categories.get(&id));
+        let floor = category == Some(&Some(crate::partition_element_records::OST_FLOORS));
+        let drawn = match ifc_type.to_ascii_uppercase().as_str() {
+            "IFCCOLUMN" if resolved => &mut column_rectangles,
+            "IFCSLAB" | "IFCCOVERING" if resolved && uncut => &mut outlines,
+            "IFCSLAB" if !resolved && uncut && floor => &mut unread_floors,
+            _ => continue,
+        };
+        drawn.entry(id).or_default().push(index);
     }
     // #1209: the ceilings with no `GrossArea`, which their saved mesh's face
     // gives where it is one piece, and the family instances Revit writes as
@@ -1097,6 +1124,7 @@ fn attach_impl(
         && rooms.is_empty()
         && beam_lines.is_empty()
         && column_rectangles.is_empty()
+        && outlines.is_empty()
         && ceilings.is_empty()
         && instances.is_empty()
     {
@@ -1113,6 +1141,7 @@ fn attach_impl(
             .chain(rooms.keys())
             .chain(beam_lines.keys())
             .chain(column_rectangles.keys())
+            .chain(outlines.keys())
             .chain(ceilings.keys())
             .chain(instances.keys())
             .copied()
@@ -1163,6 +1192,7 @@ fn attach_impl(
     // RE-606: each wall's location line, and how far along it its mesh goes.
     let wall_courses = wall_axes::courses(model);
     let mut wall_reaches: BTreeMap<usize, WallReach> = BTreeMap::new();
+    let mut wall_plans: BTreeMap<usize, wall_axes::Plan> = BTreeMap::new();
     // RE-593: where each wall stands, to see which of a wall's ends stop at another one.
     let wall_places = super::wall_columns::wall_places(model);
     // RE-584: every opening written in a wall, to see that its mesh has them already.
@@ -1298,13 +1328,17 @@ fn attach_impl(
             if !wall_mesh_partial(&element.meshes) {
                 let primitives = &element.meshes.primitives;
                 let based = !no_base_join.contains(&element.identity.element_id);
-                if let Some(found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
+                if let Some(mut found) = wall_mesh_quantities(primitives, &frame, boxes, based) {
+                    // An opening that stays in the mesh isn't in `boxes`, and looks like a notch.
+                    found.notched &= !from_mesh;
                     wall_quantities.push((*index, found, layers));
                 }
-                let reach = wall_courses
-                    .get(index)
-                    .and_then(|course| course.reach(primitives));
-                wall_reaches.extend(reach.map(|reach| (*index, reach)));
+                if let Some(course) = wall_courses.get(index) {
+                    let plan = course.plan(primitives);
+                    let reach = course.reach(primitives, plan.as_ref());
+                    wall_reaches.extend(reach.map(|reach| (*index, reach)));
+                    wall_plans.extend(plan.map(|plan| (*index, plan)));
+                }
                 let layered = layers.is_some_and(|count| count > 1);
                 // Such a wall has no corner to lose. It stands where its mesh does, or is that
                 // mesh, as a wall of a single layer is (RE-593).
@@ -1427,6 +1461,41 @@ fn attach_impl(
                     columns.push((*index, found));
                 }
             }
+        }
+        if let Some([index]) = outlines
+            .get(&element.identity.element_id)
+            .map(Vec::as_slice)
+        {
+            let whole = partial_refusal(&element.meshes, strict).is_none();
+            let primitives = &element.meshes.primitives;
+            let entity = &mut model.entities[*index];
+            let as_mesh = match whole.then(|| mesh_outlines::compare(entity, primitives)) {
+                Some(Compared::Another(shape)) => {
+                    let redrawn = mesh_outlines::redraw(entity, &shape);
+                    reshaped.insert(*index, shape);
+                    !redrawn
+                }
+                Some(Compared::Open { slopes }) => {
+                    open_floors.insert(*index);
+                    slopes
+                }
+                Some(Compared::Same) | None => false,
+            };
+            if as_mesh {
+                report.candidates += 1;
+                mesh_body = Some([*index]);
+            }
+        }
+        if let Some([index]) = unread_floors
+            .get(&element.identity.element_id)
+            .map(Vec::as_slice)
+        {
+            let whole = partial_refusal(&element.meshes, strict).is_none();
+            let primitives = &element.meshes.primitives;
+            let shape = whole
+                .then(|| mesh_outlines::saved_shape(&model.entities[*index], primitives))
+                .flatten();
+            floor_shapes.extend(shape.map(|shape| (*index, shape)));
         }
         if let Some(&index) = ceilings
             .get(&element.identity.element_id)
@@ -1703,7 +1772,7 @@ fn attach_impl(
         // What describes a body that is no longer the outline block or the
         // box: where its outline came from and why its shape was not drawn. An
         // uneven room keeps it, as the room schedule reads its area from it.
-        let wall = matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE");
+        let wall = drawn_as_wall(ifc_type, Some(&*set));
         set.properties.retain(|property| {
             if wall && BUILT_WALL_PROPERTIES.contains(&property.name.as_str()) {
                 return false;
@@ -1809,6 +1878,8 @@ fn attach_impl(
     shorten_column_box_lengths(model, &column_heights);
     model.part_materials.extend(part_runs);
     let moved = add_mesh_volumes(model, &volumes, &members);
+    mesh_outlines::take_quantities(model, &reshaped, &open_floors);
+    mesh_outlines::add_areas(model, &floor_shapes);
     follow_mesh_span(model, &moved);
     add_mullion_surface_areas(model, &members);
     add_beam_quantities(model, &mut beams);
@@ -1826,6 +1897,7 @@ fn attach_impl(
     mesh_wall_layers::stand(model, wall_layers);
     wall_axes::set_reaches(model, &wall_reaches);
     mesh_wall_arcs::stand(model, wall_arcs);
+    measure_along_axes(model, &wall_quantities, &wall_plans);
     add_plate_widths(model, &plate_widths);
     add_covering_areas(model, &covering_areas);
     // #1645: a candidate the scene held no graphics for keeps its box too.
@@ -2847,14 +2919,12 @@ fn wall_frame_and_openings(model: &IfcModel) -> BTreeMap<usize, WallOpenings> {
     let mut out: BTreeMap<usize, WallOpenings> = BTreeMap::new();
     for (index, entity) in model.entities.iter().enumerate() {
         let IfcEntity::BuildingElement {
-            ifc_type,
-            rotation_radians,
-            ..
+            rotation_radians, ..
         } = entity
         else {
             continue;
         };
-        if matches!(ifc_type.as_str(), "IFCWALL" | "IFCWALLSTANDARDCASE") {
+        if entity.is_drawn_as_wall() {
             out.insert(
                 index,
                 WallOpenings {
@@ -3058,8 +3128,8 @@ fn outline_rectangle(outline: &[(f64, f64)]) -> Option<([f64; 2], [f64; 2])> {
 /// (RE-520), so that its quantities are those it would have as the box.
 ///
 /// A wall of one layer that has the areas has a `GrossFootprintArea` too, its plan's area, and
-/// one with a sloped top and a mitred end has none of them (RE-569). A layered wall's depends on
-/// the kind of export: Revit's Reference View writes none.
+/// one with a sloped top and a mitred end has none of them (RE-569). [`measure_along_axes`] gives a
+/// layered wall its own.
 ///
 /// A wall of one layer that has a `Height` or that footprint has a `Length` too: how long its plan
 /// is along its line (RE-601). Revit writes the length of the line cut back at the wall's joins, and
@@ -3124,8 +3194,11 @@ fn add_wall_quantities(
                     _ => true,
                 });
         }
+        // RE-621: to Revit a wall of one layer with a notch is no extrusion. It has no `Height` in
+        // its export, no footprint, and the whole line's length.
+        let notched = one_layer && quantities.notched && box_heights.contains_key(index);
         if let Some(height) = body_height {
-            if height_agrees == Some(false) {
+            if height_agrees == Some(false) || notched {
                 set.properties.retain(|property| property.name != "Height");
             } else if sides.is_some() && !has_property(set, "Height") {
                 set.properties.push(Property {
@@ -3188,6 +3261,75 @@ fn add_wall_quantities(
             add("GrossSideArea", PropertyValue::AreaSquareFeet(gross));
             if let Some(width) = width {
                 add("GrossVolume", PropertyValue::VolumeCubicFeet(width * gross));
+            }
+        }
+    }
+}
+
+/// Give each wall of `found` that has a `Height` and side areas the length of its `Axis` as its
+/// `Length`, and the area of its plan as its `GrossFootprintArea` (RE-621): that length times its
+/// thickness, less what a mitre takes off its ends. One without side areas has them where its ends
+/// are square and its top or its base is that whole plan, and one with a sloped top and a mitred
+/// end has neither (RE-569).
+///
+/// That's what Revit's export writes wherever it draws a wall as one solid: its line cut back at
+/// its joins. Its Reference View draws a wall of several layers one layer at a time and then has
+/// the whole line's length there, which isn't how long the wall is. So a layered wall keeps no
+/// other `Length` than its `Axis`'s.
+fn measure_along_axes(
+    model: &mut IfcModel,
+    found: &[(usize, WallMeshQuantities, Option<usize>)],
+    plans: &BTreeMap<usize, wall_axes::Plan>,
+) {
+    let found: BTreeMap<usize, (&WallMeshQuantities, bool)> = found
+        .iter()
+        .map(|(index, mesh, layers)| (*index, (mesh, layers.is_some_and(|layers| layers > 1))))
+        .collect();
+    for entity in &mut model.entities {
+        let IfcEntity::ElementPropertySet { element, set } = entity else {
+            continue;
+        };
+        if set.name != "Qto_WallBaseQuantities" {
+            continue;
+        }
+        let (Some(plan), Some(&(mesh, layered))) = (plans.get(element), found.get(element)) else {
+            continue;
+        };
+        let length = plan.along_feet[1] - plan.along_feet[0];
+        let feet = |name: &str| {
+            set.properties
+                .iter()
+                .find_map(|property| match property.value {
+                    PropertyValue::PositiveLengthFeet(feet) if property.name == name => Some(feet),
+                    _ => None,
+                })
+        };
+        let width = feet("Height").and(feet("Width"));
+        let area = width.and_then(|width| {
+            let whole =
+                (mesh.plan_area - length * width).abs() <= PLAN_AGREES_FEET * (length + width);
+            let square = plan.mitres_feet <= PLAN_AGREES_FEET;
+            let known = mesh.sides.is_some() || square && whole;
+            let as_thick = (plan.thickness_feet - width).abs() <= PLAN_AGREES_FEET;
+            (known && as_thick && !mesh.sloped_and_mitred)
+                .then_some((length - plan.mitres_feet) * width)
+        });
+        let another = feet("Length").is_some_and(|held| (held - length).abs() > PLAN_AGREES_FEET);
+        if layered && another {
+            set.properties.retain(|property| property.name != "Length");
+        }
+        let Some(area) = area else {
+            continue;
+        };
+        for (name, value) in [
+            ("Length", PropertyValue::PositiveLengthFeet(length)),
+            ("GrossFootprintArea", PropertyValue::AreaSquareFeet(area)),
+        ] {
+            if !has_property(set, name) {
+                set.properties.push(Property {
+                    name: name.into(),
+                    value,
+                });
             }
         }
     }
@@ -3403,7 +3545,7 @@ fn coverings_without_area(
 /// ceilings of the eight BIM4LCA office and housing files, cut or uncut. On a
 /// ceiling in pieces it gives one piece's, and not always the largest
 /// ([`first_piece_face_area`]); a sloped ceiling, which has no horizontal
-/// face, gets none.
+/// face, gets none. The holes in the face are counted in (RE-620).
 fn one_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     const SAME_AREA: f64 = 1e-3;
     type Level = Vec<[[f64; 3]; 3]>;
@@ -3428,11 +3570,14 @@ fn one_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     if pieces(&upper.1) != 1 || pieces(&lower.1) != 1 {
         return None;
     }
-    ((upper.0 - lower.0).abs() <= SAME_AREA * upper.0.max(lower.0)).then_some(lower.0)
+    if (upper.0 - lower.0).abs() > SAME_AREA * upper.0.max(lower.0) {
+        return None;
+    }
+    Some(lower.0 + mesh_outlines::holes(&lower.1)?)
 }
 
 /// A horizontal triangle of a saved mesh: its height (0.001 ft), whether its
-/// outward normal points up, its corners and its area.
+/// outward normal points up, its corners, counterclockwise as seen from outside, and its area.
 struct Horizontal {
     height: i64,
     up: bool,
@@ -3455,6 +3600,7 @@ fn horizontal_triangles(primitive: &Primitive) -> Vec<Option<Horizontal>> {
             let [Some(a), Some(b), Some(c)] = corners else {
                 return None;
             };
+            let mut corners = [a, b, c];
             let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
             let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
             let mut normal = [
@@ -3474,12 +3620,13 @@ fn horizontal_triangles(primitive: &Primitive) -> Vec<Option<Horizontal>> {
                 });
                 if normal[0] * outward[0] + normal[1] * outward[1] + normal[2] * outward[2] < 0.0 {
                     normal = [-normal[0], -normal[1], -normal[2]];
+                    corners.swap(1, 2);
                 }
             }
             (normal[2].abs() / length >= HORIZONTAL).then(|| Horizontal {
                 height: (a[2] * 1000.0).round() as i64,
                 up: normal[2] > 0.0,
-                corners: [a, b, c],
+                corners,
                 area: length / 2.0,
             })
         })
@@ -3498,7 +3645,7 @@ fn horizontal_triangles(primitive: &Primitive) -> Vec<Option<Horizontal>> {
 /// first primitive must be one horizontal face, every triangle at
 /// one height facing one way, in more than one part. A horizontal face facing
 /// the other way must hold a part of the same area to 0.1%. Anything else
-/// gets none.
+/// gets none. The holes in the piece are counted in (RE-620).
 fn first_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     const SAME_AREA: f64 = 1e-3;
     let first = primitives.first()?;
@@ -3514,12 +3661,13 @@ fn first_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
     if roots.iter().collect::<BTreeSet<_>>().len() < 2 {
         return None;
     }
-    let area: f64 = face
+    let piece: Vec<&Horizontal> = face
         .iter()
         .zip(&roots)
         .filter(|(_, root)| **root == roots[0])
-        .map(|(t, _)| t.area)
-        .sum();
+        .map(|(t, _)| t)
+        .collect();
+    let area: f64 = piece.iter().map(|t| t.area).sum();
     let mut opposite: BTreeMap<i64, Vec<Horizontal>> = BTreeMap::new();
     for primitive in &primitives[1..] {
         for triangle in horizontal_triangles(primitive).into_iter().flatten() {
@@ -3538,7 +3686,11 @@ fn first_piece_face_area(primitives: &[Primitive]) -> Option<f64> {
             .values()
             .any(|part| (part - area).abs() <= SAME_AREA * part.max(area))
     });
-    matched.then_some(area)
+    if !matched {
+        return None;
+    }
+    let corners: Vec<[[f64; 3]; 3]> = piece.iter().map(|t| t.corners).collect();
+    Some(area + mesh_outlines::holes(&corners)?)
 }
 
 /// Whether `primitives` make one connected part (#1209). A family instance
@@ -3803,18 +3955,18 @@ fn embed_hosts(
         let [index] = indices.as_slice() else {
             continue;
         };
+        let entity = &model.entities[*index];
         let IfcEntity::BuildingElement {
-            ifc_type,
             location_feet: Some(_),
             extrusion: Some(_),
             solid_shape,
             property_set,
             ..
-        } = &model.entities[*index]
+        } = entity
         else {
             continue;
         };
-        if ifc_type == "IFCWALL"
+        if entity.is_drawn_as_wall()
             && !taken.contains_key(id)
             && plain_or_stepped(solid_shape, property_set)
         {

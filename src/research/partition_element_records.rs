@@ -1297,7 +1297,7 @@ pub fn assign_second_prologue_ids_with(
 ) -> BTreeMap<usize, u32> {
     let chain = partition_record_chain(buf, marker);
     let mut out = BTreeMap::new();
-    for hit in memchr::memmem::find_iter(buf, marker) {
+    for hit in crate::cores::places(buf, marker) {
         let Some(offset) = hit.checked_sub(BBOX_MARKER_OFFSET) else {
             continue;
         };
@@ -1437,27 +1437,19 @@ pub fn find_categories_records_assigned(
                 .push((index, [bytes[0], bytes[1]]));
         }
         for (suffix, members) in &groups {
-            let finder = memchr::memmem::Finder::new(suffix);
-            let mut cursor = 2usize;
-            while cursor + suffix.len() <= buf.len() {
-                let Some(found) = finder.find(&buf[cursor..]) else {
-                    break;
-                };
-                let at = cursor + found - 2;
-                cursor += found + 1;
+            let found = crate::cores::find_each(buf, suffix, |hit| {
+                let at = hit.checked_sub(2)?;
                 let low = [buf[at], buf[at + 1]];
+                if !members.iter().any(|(_, bytes)| *bytes == low) {
+                    return None;
+                }
+                let offset = at.checked_sub(CATEGORY_OFFSET)?;
+                let record = decode_at_with_marker(stream, buf, offset, declared_ids, marker)?;
+                Some((low, record))
+            });
+            for (low, record) in found {
                 for (index, _) in members.iter().filter(|(_, bytes)| *bytes == low) {
-                    if at >= CATEGORY_OFFSET {
-                        if let Some(record) = decode_at_with_marker(
-                            stream,
-                            buf,
-                            at - CATEGORY_OFFSET,
-                            declared_ids,
-                            marker,
-                        ) {
-                            out[*index].push(record);
-                        }
-                    }
+                    out[*index].push(record.clone());
                 }
             }
         }
@@ -1679,7 +1671,7 @@ pub fn unattributed_frames_excluding(
 ) -> Vec<(usize, i64)> {
     let mut frames = Vec::new();
     let chain = partition_record_chain(buf, marker);
-    for hit in memchr::memmem::find_iter(buf, marker) {
+    for hit in crate::cores::places(buf, marker) {
         let Some(offset) = hit.checked_sub(BBOX_MARKER_OFFSET) else {
             continue;
         };

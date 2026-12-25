@@ -8,9 +8,10 @@
 //! cargo run --release -p rvt-probes --example probe_export_ifc -- model.rvt out.ifc
 //! ```
 //!
-//! After them it takes three options of `rvt-ifc`: `--no-reinforcement`, which leaves the
+//! After them it takes four options of `rvt-ifc`: `--no-reinforcement`, which leaves the
 //! reinforcing bars out (#1829), `--link-dir DIR`, which puts the linked files in (#2290),
-//! and `--family-extrusions` (#156). It says how long the export took either way.
+//! `--family-extrusions` (#156) and `--revit-property-sets` (#35). It says how long the export
+//! took either way.
 
 use rvt::RevitFile;
 use rvt::ifc::link_merge::{LinkOptions, export_linked_step};
@@ -23,23 +24,26 @@ fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let (Some(model), Some(out)) = (args.next(), args.next()) else {
         anyhow::bail!(
-            "usage: probe_export_ifc MODEL.rvt OUT.ifc [--no-reinforcement] [--family-extrusions] [--link-dir DIR]"
+            "usage: probe_export_ifc MODEL.rvt OUT.ifc [--no-reinforcement] [--family-extrusions] [--revit-property-sets] [--link-dir DIR]"
         );
     };
     let mut no_reinforcement = false;
     let mut family_extrusions = false;
+    let mut revit_property_sets = false;
     let mut link_dir = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--no-reinforcement" => no_reinforcement = true,
             "--family-extrusions" => family_extrusions = true,
+            "--revit-property-sets" => revit_property_sets = true,
             "--link-dir" => link_dir = args.next(),
             _ => anyhow::bail!("{arg}: not an option"),
         }
     }
     let options = ExportOptions::default()
         .with_no_reinforcement(no_reinforcement)
-        .with_family_extrusions(family_extrusions);
+        .with_family_extrusions(family_extrusions)
+        .with_revit_property_sets(revit_property_sets);
     let start = Instant::now();
     let mut rf = RevitFile::open(&model)?;
     let export = run_export(&mut rf, &options)?;

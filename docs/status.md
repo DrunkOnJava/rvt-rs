@@ -801,13 +801,19 @@ monolithic, `Monolithic Landing`, where only a landing of a type that is not
 monolithic was named: on the eight BIM4LCA office and housing files (Revit
 2024) 86 landings gain Revit's `ObjectType` and a type object, 86 of 86, and
 `rac_basic`'s one landing the same family and type on its 2024 to 2027 saves.
-The family words of a stair and its parts are the ones an English Revit's
-export writes. The file does not hold them (the office's files never hold
-`Monolithic Landing` as a word of its own, though Revit's export of each
-writes it), and a Revit in another language writes its own, so on a model
-exported by such a Revit the type object is written and its family word
-differs from that export's
+The file does not hold the family words of a stair and its parts (the office's
+files never hold `Monolithic Landing` as a word of its own, though Revit's
+export of each writes it)
 (`reports/element-framing/RE-491-monolithic-landing-family.md`).
+**RE-622 (2026-12-25)** writes every name that Revit gives of itself, and no file
+holds, in the language the file was saved in: the built-in families' (`Muro básico`),
+and the words for a stair, a bar's shape, a model group, an assembly, a
+sub-division of a toposolid and a Level. They were read from Revit in each of
+its languages. A foundation slab is of the family `Foundation Slab` now, not
+`Floor`, a gutter has its type, and a storey of a file older than Revit 2026 its
+`ObjectType`. Revit's own property sets, with `--revit-property-sets`, keep
+their English names
+(`reports/element-framing/RE-622-built-in-names-in-every-language.md`, #2339).
 **RE-499 (2026-11-28)** writes a Revit 2024 ramp the way Revit's export
 does when that export makes it a container: an `IfcRamp` with no body,
 whose first part is an `IfcRampFlight` carrying the ramp's body,
@@ -1694,6 +1700,35 @@ body as Revit's exports do (#2367, by @MadsHolten). It goes as far as the shape 
 the wall, and a wall whose shape isn't read whole, or doesn't say, has none. On six projects that
 it wasn't made on, 139 of 156 walls have the line of Revit's IFC4 export, and the 17 others are on
 one of them (`reports/element-framing/RE-606-the-axis-of-a-wall.md`).
+
+**RE-621 (2026-12-25)** gives a wall of several layers its `Length` and its `GrossFootprintArea`.
+Revit's exports disagree on that length: the Reference View has the whole location line's, and the
+others that of the line cut back at the wall's joins. rvt-rs writes the second. It's how long the
+wall is, how IFC4 defines it, and as long as the wall's `Axis`. Against exports of the other kinds
+every one of the 392 layered walls that have one here has Revit's, on the two 2019 projects in this
+repository and, in local exports, on the BIM4LCA office, `rac_basic` and Vitoria. With
+`--revit-property-sets` the length that Revit shows, the whole line's, is in the wall's `Dimensions`,
+the same on all 654 walls of two projects (local exports)
+(`reports/element-framing/RE-621-layered-walls-as-long-as-their-axis.md`).
+
+**RE-608 (2026-12-24)** draws a wall that its type writes as another class as the wall it is. Thin
+linings are often `IfcCovering`, and rvt-rs left them out of every rule about walls. Now their
+openings are cut, and they have their `Axis`. Seven linings of the BIM4LCA housing had a wrong body,
+and each has Revit's now. All 49 of the concrete housing and office, as built, have Revit's `Axis`
+(`reports/element-framing/RE-608-walls-written-as-another-class.md`).
+
+**RE-609 (2026-12-25)** draws a floor or ceiling as the shape that Revit saved for it where its
+sketch isn't that. One that slopes filled its whole box before, and a deck that goes on past its
+sketch ended there. Its area and volumes are that shape's. On Snowdon Towers' structural model (local
+only) 43 of 108 slabs have Revit's body, where 26 had, and all but one of the others are round
+footings, which are circles in both files. A floor whose sketch isn't read, as on files from before
+Revit 2024, no longer has the area of its box
+(`reports/element-framing/RE-609-floors-from-their-saved-shape.md`).
+
+**RE-620 (2026-12-25)** counts the holes in the gross area and volume of a floor or ceiling, as IFC4
+defines them and Revit's exporters write them since 22.7, 23.4 and 24.2. Revit 24.0's took the holes
+off, and rvt-rs had followed that. A wall with a recess in one side has no gross area any more, since
+Revit's exporters disagree there (`reports/element-framing/RE-620-gross-areas-count-the-holes.md`).
 
 **RE-575 (2026-12-23)** reads a mitred corner by the order of the join's list, as RE-565 does a butt
 join. Of the walls that stand at a height the first two make the mitre, through the point where their

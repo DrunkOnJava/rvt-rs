@@ -356,12 +356,12 @@ fn mesh_elements(
             .report(Stage::SavedMeshes, *done, Some(run.total));
         element
     };
-    if workers() == 1 {
+    if crate::cores::count() == 1 {
         return ids.iter().map(|&id| build(id)).collect::<Result<Vec<_>>>();
     }
     let next = std::sync::atomic::AtomicUsize::new(0);
     let mut built: Vec<(usize, Result<SavedElement>)> = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..workers())
+        let handles: Vec<_> = (0..crate::cores::count())
             .map(|_| {
                 scope.spawn(|| {
                     let mut out = Vec::new();
@@ -384,16 +384,6 @@ fn mesh_elements(
         .into_iter()
         .map(|(_, e)| e)
         .collect::<Result<Vec<_>>>()
-}
-/// Elements mesh independently: spread them over the cores, keeping order.
-/// The browser build (wasm32-unknown-unknown) has no threads, so there, as
-/// on a single core, they mesh one after the other.
-fn workers() -> usize {
-    if cfg!(all(target_arch = "wasm32", target_os = "unknown")) {
-        1
-    } else {
-        std::thread::available_parallelism().map_or(1, |n| n.get())
-    }
 }
 pub fn extract(file: &mut RevitFile, options: &Options) -> Result<SavedScene> {
     extract_at_detail(file, options, 3)
@@ -609,7 +599,7 @@ fn extract_impl(
     )?;
     // Freeing the decoded graphs takes seconds on large models: do it aside
     // where there are threads.
-    if workers() > 1 {
+    if crate::cores::count() > 1 {
         std::thread::spawn(move || drop(records));
     }
     Ok(SavedScene {
@@ -1074,7 +1064,7 @@ pub(crate) fn extract_in_batches_with_recovery(
             .collect();
         // Freeing the decoded graphs takes seconds on large models: do it
         // aside where there are threads.
-        if workers() > 1 {
+        if crate::cores::count() > 1 {
             freeing = Some(std::thread::spawn(move || {
                 drop(shared);
                 drop(meshed);

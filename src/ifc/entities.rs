@@ -443,6 +443,10 @@ pub struct WallLine {
 pub struct WallReach {
     /// Feet from the line's start, below zero before it.
     pub along_feet: [f64; 2],
+    /// Whether [`Self::along_feet`] is where planes of the wall's saved shape meet. Those are in
+    /// double precision, and its corners in single.
+    #[serde(default)]
+    pub exact: bool,
     /// The height of its lowest point, model feet.
     pub foot_feet: f64,
 }
@@ -1642,6 +1646,32 @@ pub struct PropertySet {
     pub properties: Vec<Property>,
 }
 
+/// Whether an element written as `ifc_type`, with `set` as its own property set, is drawn as a
+/// wall is: an `IfcWall`, or a wall that its "Export to IFC As" writes as another class, as the
+/// linings of a housing block are `IfcCovering` (RE-608). Revit's exports cut the openings of
+/// such a wall and give it an `Axis` all the same. A curtain wall is none: its parts draw it.
+pub(crate) fn drawn_as_wall(ifc_type: &str, set: Option<&PropertySet>) -> bool {
+    match ifc_type.to_ascii_uppercase().as_str() {
+        "IFCWALL" | "IFCWALLSTANDARDCASE" => true,
+        "IFCCURTAINWALL" => false,
+        _ => set.is_some_and(|set| {
+            set.properties.iter().any(|property| {
+                property.name == "RevitClass"
+                    && matches!(&property.value, PropertyValue::Text(class)
+                        if class == "SWall" || class == "ArcWall")
+            })
+        }),
+    }
+}
+
+impl IfcEntity {
+    /// Whether the entity is an element that is [`drawn_as_wall`].
+    pub(crate) fn is_drawn_as_wall(&self) -> bool {
+        matches!(self, IfcEntity::BuildingElement { ifc_type, property_set, .. }
+            if drawn_as_wall(ifc_type, property_set.as_ref()))
+    }
+}
+
 impl PropertySet {
     /// The set Revit's export gives a storey (#35): `Pset_BuildingStoreyCommon`
     /// with `AboveGround` unknown. Its IFC2X3 export of the RE1 models also
@@ -1709,6 +1739,10 @@ pub struct StoreyProperties {
     /// The Level's yes/no parameter `Pset_BuildingStoreyCommon.EntranceLevel`
     /// (or `EntranceLevel`), where it holds a value.
     pub entrance_level: Option<bool>,
+    /// What Revit calls a Level, and its type: the storey's `ObjectType`, on a file from
+    /// before Revit 2026.
+    #[serde(default)]
+    pub object_type: Option<String>,
 }
 
 /// A single property inside a [`PropertySet`].

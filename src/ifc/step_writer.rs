@@ -1005,6 +1005,23 @@ pub(super) fn associates_material(ifc_type: &str) -> bool {
     !ifc_type.eq_ignore_ascii_case("IFCSPACE")
 }
 
+/// How far the points of an outline reach along each of its two axes.
+fn extents(outline: &[(f64, f64)]) -> (f64, f64) {
+    let span = |axis: fn(&(f64, f64)) -> f64| {
+        let low = outline.iter().map(axis).fold(f64::INFINITY, f64::min);
+        let high = outline.iter().map(axis).fold(f64::NEG_INFINITY, f64::max);
+        high - low
+    };
+    (span(|point| point.0), span(|point| point.1))
+}
+
+fn length(name: &str, feet: f64) -> super::entities::Property {
+    super::entities::Property {
+        name: name.into(),
+        value: super::entities::PropertyValue::PositiveLengthFeet(feet),
+    }
+}
+
 /// The token `emit_solid_shape` returns for `shape`, worked out before it is
 /// written, so that a compound whose items have no shared type is written
 /// with its items as union operands.
@@ -1639,25 +1656,23 @@ impl StepWriter<'_> {
         segments: &[super::entities::CurveSegment],
     ) -> usize {
         use super::entities::CurveSegment;
-        // IFC indices count from 1.
-        let index = |i: usize| (i + 1).to_string();
-        let segments = segments
-            .iter()
-            .map(|segment| match segment {
-                CurveSegment::Line(ends) => {
-                    format!("IFCLINEINDEX(({}))", ends.map(index).join(","))
-                }
-                CurveSegment::Arc(points) => {
-                    format!("IFCARCINDEX(({}))", points.map(index).join(","))
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(",");
         let curve_id = self.id();
-        self.emit_entity(
-            curve_id,
-            format!("IFCINDEXEDPOLYCURVE(#{list_id},({segments}),.F.)"),
-        );
+        let _ = write!(self.out, "#{curve_id}=IFCINDEXEDPOLYCURVE(#{list_id},(");
+        for (at, segment) in segments.iter().enumerate() {
+            let (kind, points): (_, &[usize]) = match segment {
+                CurveSegment::Line(ends) => ("IFCLINEINDEX((", ends),
+                CurveSegment::Arc(points) => ("IFCARCINDEX((", points),
+            };
+            self.out.push_str(if at == 0 { "" } else { "," });
+            self.out.push_str(kind);
+            for (at, point) in points.iter().enumerate() {
+                self.out.push_str(if at == 0 { "" } else { "," });
+                // IFC indices count from 1.
+                let _ = write!(self.out, "{}", point + 1);
+            }
+            self.out.push_str("))");
+        }
+        self.out.push_str("),.F.);\n");
         curve_id
     }
 
@@ -1902,15 +1917,11 @@ impl StepWriter<'_> {
         self.emit_faces(points, vertices_feet.len(), triangles.iter(), closed)
     }
 
-    /// The corners of a mesh as an `IfcCartesianPointList3D`: the one that's written already,
-    /// where another mesh has the same.
-    fn emit_point_list(&mut self, vertices_feet: &[[f64; 3]]) -> usize {
-        let start = self.out.len();
-        let list_id = self.id();
-        let _ = write!(self.out, "#{list_id}=");
-        let points = self.out.len();
+    /// Append the `IfcCartesianPointList3D` numbered `list_id` of `points_feet`, from after its
+    /// number to the end of its line.
+    fn push_points(&mut self, list_id: usize, points_feet: &[[f64; 3]]) {
         self.out.push_str("IFCCARTESIANPOINTLIST3D((");
-        for (i, [x, y, z]) in vertices_feet.iter().enumerate() {
+        for (i, [x, y, z]) in points_feet.iter().enumerate() {
             let (xm, ym, zm) = (x * 0.3048, y * 0.3048, z * 0.3048);
             if self.non_finite.is_none() && (!xm.is_finite() || !ym.is_finite() || !zm.is_finite())
             {
@@ -1928,6 +1939,16 @@ impl StepWriter<'_> {
             self.out.push(')');
         }
         self.out.push_str("));\n");
+    }
+
+    /// The corners of a mesh as an `IfcCartesianPointList3D`: the one that's written already,
+    /// where another mesh has the same.
+    fn emit_point_list(&mut self, vertices_feet: &[[f64; 3]]) -> usize {
+        let start = self.out.len();
+        let list_id = self.id();
+        let _ = write!(self.out, "#{list_id}=");
+        let points = self.out.len();
+        self.push_points(list_id, vertices_feet);
         let text = &self.out[points..];
         let hashes = [0_u8, 1].map(|seed| {
             let mut hasher = DefaultHasher::new();
@@ -2403,16 +2424,9 @@ impl StepWriter<'_> {
                 segments,
                 radius_feet,
             } => {
-                let coords = points_feet
-                    .iter()
-                    .map(|point| {
-                        let [x, y, z] = point.map(|feet| feet * 0.3048);
-                        format!("({x:.6},{y:.6},{z:.6})")
-                    })
-                    .collect::<Vec<_>>()
-                    .join(",");
                 let list = self.id();
-                self.emit_entity(list, format!("IFCCARTESIANPOINTLIST3D(({coords}))"));
+                let _ = write!(self.out, "#{list}=");
+                self.push_points(list, points_feet);
                 let directrix = self.emit_segments(list, segments);
                 let solid_id = self.id();
                 self.emit_entity(
@@ -2857,6 +2871,15 @@ impl StepWriter<'_> {
         let mut storey_ids: Vec<usize> = Vec::new();
         let mut storey_placements: Vec<usize> = Vec::new();
         let storeys = model.building_storeys.clone();
+        // Revit's own export writes no `ObjectType` from 2026 (#1472): of the five held-out
+        // pairs saved by 2026 and 2027 (flowbim's house, and hemanth1986's house and office
+        // of each release), 418 typed elements of nine classes had an `ObjectType` that
+        // differed from Revit's, and on every one Revit writes none, where its export of the
+        // same projects saved by 2025 writes `Family:Type` on every typed element.
+        let object_type_left_out = model
+            .global_ids
+            .revit_version
+            .is_some_and(|version| version >= crate::native_stairs::OBJECT_TYPE_LEFT_OUT_FROM);
         let mut storey_gids: Vec<String> = Vec::with_capacity(storeys.len());
         let mut storey_name_counts: HashMap<&str, usize> = HashMap::new();
         for (storey_index, storey) in storeys.iter().enumerate() {
@@ -2879,13 +2902,20 @@ impl StepWriter<'_> {
             // attribute is in the project's length unit (metres here).
             let elevation_m = storey.elevation_feet * 0.3048;
             let name_escaped = escape(&storey.name);
+            let object_type = model
+                .storey_properties
+                .get(&storey_index)
+                .and_then(|properties| properties.object_type.as_deref())
+                .filter(|_| !object_type_left_out)
+                .unwrap_or_default();
+            let object_type = quoted_or_dollar(&escape(object_type));
             self.emit_entity(
                 id,
                 format!(
                     // `Elevation` is an IfcLengthMeasure (REAL), so it
                     // needs a decimal point — `0` is an INTEGER literal
                     // and ISO-10303-21 does not admit it here (#214).
-                    "IFCBUILDINGSTOREY('{storey_gid}',#{owner_hist},'{name_escaped}',$,$,#{placement_id},$,'{name_escaped}',.ELEMENT.,{elevation_m:.6})",
+                    "IFCBUILDINGSTOREY('{storey_gid}',#{owner_hist},'{name_escaped}',$,{object_type},#{placement_id},$,'{name_escaped}',.ELEMENT.,{elevation_m:.6})",
                 ),
             );
             storey_gids.push(storey_gid);
@@ -3894,16 +3924,6 @@ impl StepWriter<'_> {
                         })
                     })
                 };
-                // Not from 2026, where Revit's own export writes no `ObjectType`
-                // (#1472): of the five held-out pairs saved by 2026 and 2027
-                // (flowbim's house, and hemanth1986's house and office of each
-                // release), 418 typed elements of nine classes had an
-                // `ObjectType` that differed from Revit's, and on every one
-                // Revit writes none, where its export of the same projects
-                // saved by 2025 writes `Family:Type` on every typed element.
-                let object_type_left_out = model.global_ids.revit_version.is_some_and(|version| {
-                    version >= crate::native_stairs::OBJECT_TYPE_LEFT_OUT_FROM
-                });
                 let object_type_quoted = match (
                     property_text(super::export_content::FAMILY_NAME_PROPERTY),
                     property_text(super::export_content::TYPE_NAME_PROPERTY),
@@ -4280,6 +4300,22 @@ impl StepWriter<'_> {
             }
             _ => false,
         });
+        // The walls whose openings get quantities: those with a width of their own, and those that
+        // are written as another class, such as a lining, which has no wall's set (RE-608).
+        let lining = |host: &usize| match model.entities.get(*host) {
+            Some(super::entities::IfcEntity::BuildingElement {
+                ifc_type,
+                property_set,
+                ..
+            }) => {
+                ifc_type != "IFCWALL"
+                    && super::entities::drawn_as_wall(ifc_type, property_set.as_ref())
+            }
+            _ => false,
+        };
+        let measured_wall = |host: &usize| {
+            wall_widths.contains_key(host) || (base_quantities_written && lining(host))
+        };
 
         // RE-151 (#227): an opening nothing fills, a hole in a floor's sketch.
         // As in Revit's export it is placed in its host's frame, its outline
@@ -4605,22 +4641,34 @@ impl StepWriter<'_> {
                     );
                 }
             }
-            // Where the wall has base quantities, its `Area` is the profile's
-            // (Revit's export writes no other quantity on it, RE-381).
-            let profile_area = outline_feet
-                .iter()
-                .zip(outline_feet.iter().cycle().skip(1))
-                .map(|(a, b)| a.0 * b.1 - b.0 * a.1)
-                .sum::<f64>()
-                .abs()
-                / 2.0;
-            if profile_area > 0.0 && wall_widths.contains_key(host) {
+            // Where the wall has base quantities, Revit gives the opening a `Height` and a
+            // `Width` if it's a rectangle, and the `Area` of its profile if it isn't, and no
+            // other quantity (RE-381, RE-608). On the eight such openings read so far `Height`
+            // is as long as the profile's first line. Where that one is level the two are the
+            // wrong way round, and neither is written. What Revit gives a rectangle with a side
+            // of two lines, or one that leans, isn't known.
+            let profile_area = super::body_geometry::signed_area(outline_feet).abs();
+            let (width, height) = extents(outline_feet);
+            let upright = outline_feet.len() == 4
+                && (width * height - profile_area).abs() <= 1e-9 * profile_area;
+            let first_rises = matches!(
+                outline_feet.as_slice(),
+                [from, to, ..] if (to.1 - from.1).abs() > (to.0 - from.0).abs()
+            );
+            let properties = match super::export_content::square_corner_count(outline_feet) {
+                Some(4) if upright && first_rises => {
+                    vec![length("Height", height), length("Width", width)]
+                }
+                Some(4) => Vec::new(),
+                _ => vec![super::entities::Property {
+                    name: "Area".into(),
+                    value: super::entities::PropertyValue::AreaSquareFeet(profile_area),
+                }],
+            };
+            if profile_area > 0.0 && !properties.is_empty() && measured_wall(host) {
                 let quantities = PropertySet {
                     name: "Qto_OpeningElementBaseQuantities".into(),
-                    properties: vec![super::entities::Property {
-                        name: "Area".into(),
-                        value: super::entities::PropertyValue::AreaSquareFeet(profile_area),
-                    }],
+                    properties,
                 };
                 self.emit_property_set(
                     owner_hist,
@@ -4851,24 +4899,13 @@ impl StepWriter<'_> {
             // on two of the four openings read on the BIM4LCA office.
             // RE-572: on one cut from a solid Revit writes the family's own width,
             // height, area and volume, and no depth. They aren't read.
-            if wall_widths.contains_key(host) && !model.opening_solids.contains_key(&index) {
-                let extent = |axis: fn(&(f64, f64)) -> f64| {
-                    let low = outline_feet.iter().map(axis).fold(f64::INFINITY, f64::min);
-                    let high = outline_feet
-                        .iter()
-                        .map(axis)
-                        .fold(f64::NEG_INFINITY, f64::max);
-                    high - low
-                };
-                let length = |name: &str, feet: f64| super::entities::Property {
-                    name: name.into(),
-                    value: super::entities::PropertyValue::PositiveLengthFeet(feet),
-                };
+            if measured_wall(host) && !model.opening_solids.contains_key(&index) {
+                let (width, height) = extents(outline_feet);
                 let mut properties = Vec::new();
                 if *with_quantities {
-                    properties.push(length("Width", extent(|point| point.0)));
+                    properties.push(length("Width", width));
                 }
-                properties.push(length("Height", extent(|point| point.1)));
+                properties.push(length("Height", height));
                 properties.push(length("Depth", *thickness_feet));
                 let quantities = PropertySet {
                     name: "Qto_OpeningElementBaseQuantities".into(),
@@ -6119,6 +6156,10 @@ pub(super) fn push_f64_6(out: &mut String, v: f64) {
 /// (single quotes, a quote doubled within) is skipped, so a name that reads
 /// `NaN` is not one.
 fn holds_non_finite(body: &str) -> bool {
+    // Nearly every entity has neither word, which is told sooner than its tokens are.
+    if !body.contains("NaN") && !body.contains("inf") {
+        return false;
+    }
     let bad = |token: &str| matches!(token, "NaN" | "inf" | "-inf" | "+inf");
     let mut in_string = false;
     let mut start: Option<usize> = None;

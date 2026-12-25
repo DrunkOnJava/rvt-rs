@@ -4,14 +4,14 @@
 //! Object field keys are bare schema names unless the inheritance chain has
 //! multiple serialized declarations of that name; those keys are all emitted
 //! as `DeclaringClass::field`. Inline objects have independent naming scopes.
-use crate::graph_value::{Fv, Names, intern_names};
+use crate::graph_value::Fv;
 use crate::le_bytes;
+use crate::native_class_plans::{ClassPlan, FieldKind, Held, Kept, PlanCache, View};
 use crate::schema_registry::{Class, Field, Registry};
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::{BTreeMap, VecDeque};
-use std::rc::Rc;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Parameter {
@@ -157,13 +157,13 @@ pub fn decode_graph_with_catalog_usage(
     limits: &GraphLimits,
     catalog: Option<&crate::native_extensible_storage::Catalog>,
 ) -> Result<(ObjectGraph, GraphUsage)> {
-    decode_graph_in(
+    decode_graph_cached(
         body,
         registry,
         limits,
         catalog,
         None,
-        &mut PlanCache::default(),
+        &PlanCache::new(registry),
     )
 }
 /// [`decode_graph_with_catalog_usage`] keeping only the fields of every object
@@ -184,163 +184,34 @@ pub fn decode_graph_projected(
     catalog: Option<&crate::native_extensible_storage::Catalog>,
     keep: &[&str],
 ) -> Result<(ObjectGraph, GraphUsage)> {
-    decode_graph_in(
-        body,
-        registry,
-        limits,
-        catalog,
-        Some(keep),
-        &mut PlanCache::default(),
-    )
+    let plans = PlanCache::new(registry);
+    let kept = plans.keeping(keep);
+    decode_graph_cached(body, registry, limits, catalog, Some(&kept), &plans)
 }
-/// The class plans of the decodes that share it, kept so that each class's is
-/// made once for a pass over a file's records, not once for each record
-/// (#1335: building them was 3.1% of the export time of the 33 samples of
-/// Revit 2015 to 2023). A plan depends on the schema, the class and the fields
-/// a projected decode keeps, and nothing else, so a decode that finds a plan
-/// made by an earlier one reads exactly as it would have with its own. A cache
-/// is for one schema: [`decode_graph_cached`] empties it when it is given
-/// another.
-///
-/// What a cache holds is bounded: a plan costs [`PLAN_ENTRY_COST`] and one for
-/// each field of every class of its chain and each field kept, the cache holds
-/// at most [`PLAN_CACHE_COST`] of them (or the limit given to
-/// [`Self::with_limit`]), and one that would pass it empties the cache first. A
-/// plan dearer than the whole limit is not kept. Either way a decode that
-/// finds no plan makes its own, which is what every decode did before the cache,
-/// so the bound cannot change a graph: a schema made to hold plans of tens of
-/// thousands of fields, or a caller that passes a new list of fields each call,
-/// gets the decode it always got, not an allocation that grows with the file.
-#[derive(Debug)]
-pub struct PlanCache {
-    /// The checksum of the schema the plans were made for.
-    registry: String,
-    /// Direct-indexed by `keep_id`, then by class `tag` (`usize::from(tag)`).
-    plans: Vec<Vec<Option<Rc<ClassPlan>>>>,
-    /// The number of plans currently held across all `keep_id` tables.
-    entries: usize,
-    /// The field lists the projected decodes sharing the cache were given, so
-    /// that a decode compares its list with them once, not once for each
-    /// object it reads. At most [`PLAN_CACHE_KEEPS`] of them: one more empties
-    /// the cache.
-    keeps: Vec<Vec<String>>,
-    /// The cost of the plans held.
-    cost: usize,
-    /// The most cost the cache holds.
-    limit: usize,
-    /// How many times the cache was emptied for passing its limit.
-    clears: usize,
-}
-/// What a [`PlanCache`] holds by default, as a sum of plan costs: an estimate
-/// of about 60 bytes for each unit. Measured over 88 files of Revit 2015 to
-/// 2027 with one cache shared by seven field lists at once, more than any pass
-/// shares, the most a file made it hold was 174,316 (8,127 plans, Snowdon
-/// Towers architectural), 17.4% of it, and no file emptied it (the probe of
-/// #1335 prints the figure).
-pub const PLAN_CACHE_COST: usize = 1_000_000;
-/// What each plan costs besides its fields: its entry in the table, its
-/// vectors and its share of the cache's overhead.
-pub const PLAN_ENTRY_COST: usize = 8;
-/// The most field lists a [`PlanCache`] tells apart before it is emptied.
-const PLAN_CACHE_KEEPS: usize = 64;
-impl Default for PlanCache {
-    fn default() -> Self {
-        Self::with_limit(PLAN_CACHE_COST)
-    }
-}
-impl PlanCache {
-    /// An empty cache that holds at most `limit` of cost.
-    pub fn with_limit(limit: usize) -> Self {
-        Self {
-            registry: String::new(),
-            plans: Vec::new(),
-            entries: 0,
-            keeps: Vec::new(),
-            cost: 0,
-            limit,
-            clears: 0,
-        }
-    }
-    fn clear_plans(&mut self) {
-        for by_tag in &mut self.plans {
-            by_tag.clear();
-        }
-        self.entries = 0;
-        self.cost = 0;
-    }
-    /// The index of the field list `keep`, noted on its first use (`0` when
-    /// unprojected, or `1 + index` in `self.keeps`).
-    fn keep_id(&mut self, keep: Option<&[&str]>) -> usize {
-        let Some(keep) = keep else {
-            return 0;
-        };
-        let same = |own: &Vec<String>| {
-            own.len() == keep.len() && own.iter().zip(keep).all(|(a, b)| a.as_str() == *b)
-        };
-        if let Some(index) = self.keeps.iter().position(same) {
-            return index + 1;
-        }
-        if self.keeps.len() >= PLAN_CACHE_KEEPS {
-            self.plans.clear();
-            self.keeps.clear();
-            self.entries = 0;
-            self.cost = 0;
-            self.clears += 1;
-        }
-        self.keeps
-            .push(keep.iter().map(|field| (*field).to_string()).collect());
-        self.keeps.len()
-    }
-    /// The number of plans held.
-    pub fn entries(&self) -> usize {
-        self.entries
-    }
-    /// The cost of the plans held.
-    pub fn cost(&self) -> usize {
-        self.cost
-    }
-    /// How many times the cache was emptied for passing its limit.
-    pub fn clears(&self) -> usize {
-        self.clears
-    }
-}
-/// [`decode_graph_with_catalog_usage`], or [`decode_graph_projected`] where
-/// `keep` is given, taking the class plans from `plans` and leaving there those
-/// it makes. The graph is the one the decode without a cache gives.
+/// [`decode_graph_with_catalog_usage`], or [`decode_graph_projected`] where the
+/// fields to keep are given, taking the class plans from `plans` and leaving
+/// there those it makes. The graph is the one the decode without a cache gives.
+/// `plans` is of `registry`'s schema, and `kept` came from it.
 pub fn decode_graph_cached(
     body: &[u8],
     registry: &Registry,
     limits: &GraphLimits,
     catalog: Option<&crate::native_extensible_storage::Catalog>,
-    keep: Option<&[&str]>,
-    plans: &mut PlanCache,
-) -> Result<(ObjectGraph, GraphUsage)> {
-    decode_graph_in(body, registry, limits, catalog, keep, plans)
-}
-fn decode_graph_in(
-    body: &[u8],
-    registry: &Registry,
-    limits: &GraphLimits,
-    catalog: Option<&crate::native_extensible_storage::Catalog>,
-    keep: Option<&[&str]>,
-    plans: &mut PlanCache,
+    kept: Option<&Kept>,
+    plans: &PlanCache,
 ) -> Result<(ObjectGraph, GraphUsage)> {
     ensure!(
         limits.max_values > 0 && limits.max_objects > 0 && limits.max_depth > 0,
         "native graph resource budgets must be positive"
     );
+    ensure!(
+        plans.is_for(registry) && kept.is_none_or(|kept| kept.is_for(registry)),
+        "the class plans are of another schema"
+    );
     let tag =
         le_bytes::u16_at(body, 0).ok_or_else(|| anyhow::anyhow!("truncated root object tag"))?;
-    if plans.registry != registry.source_sha256 {
-        plans.plans.clear();
-        plans.keeps.clear();
-        plans.entries = 0;
-        plans.cost = 0;
-        plans.registry.clone_from(&registry.source_sha256);
-    }
-    let keep_id = plans.keep_id(keep);
-    let mut cursor = Cursor::new(body, registry, catalog, 2, *limits, Spans::None, plans)
-        .with_keep(keep, keep_id);
+    let mut cursor = Cursor::new(body, registry, catalog, 2, *limits, Spans::None, plans);
+    cursor.kept = kept;
     let mut objects = Vec::new();
     let mut edges = Vec::new();
     let mut shared = BTreeMap::<u32, (usize, u16)>::new();
@@ -487,8 +358,8 @@ pub fn decode_object_fields_spanning(
         .ok_or_else(|| anyhow::anyhow!("native object class absent"))?
         .name
         .clone();
-    let mut plans = PlanCache::default();
-    let mut cursor = Cursor::new(body, registry, None, start, *limits, spans, &mut plans);
+    let plans = PlanCache::new(registry);
+    let mut cursor = Cursor::new(body, registry, None, start, *limits, spans, &plans);
     let fields = cursor.class::<true>(class_tag, 0)?;
     Ok(ObjectFields {
         class_tag,
@@ -505,114 +376,6 @@ struct PendingPointer {
     offset: usize,
     schema_guid: Option<String>,
 }
-/// Precomputed dispatch kind for a field in [`ClassPlan::fields`].
-#[derive(Debug, Clone, Copy)]
-enum FieldKind {
-    Normal,
-    ClassDefinitionRef,
-    EntityPointer,
-    VarSketchParams,
-    UnsupportedFlags,
-}
-/// One active (non-transient) field in decoding order, with its dispatch kind
-/// and output slot precomputed once per class.
-#[derive(Debug, Clone, Copy)]
-struct PlanField {
-    field_index: usize,
-    kind: FieldKind,
-    kept: bool,
-    is_duplicate: bool,
-    full_slot: usize,
-    proj_slot: usize,
-}
-/// One class in a [`ClassPlan`]'s inheritance chain (base class first), naming
-/// its slice of [`ClassPlan::fields`].
-#[derive(Debug, Clone, Copy)]
-struct PlanClass {
-    tag: u16,
-    distance: usize,
-    fields_start: usize,
-    fields_end: usize,
-}
-/// A class's inheritance chain, base class last, and the key each of its
-/// fields takes in a decoded object: the bare name, or `Declaring::name`
-/// where the chain declares that name more than once. It depends on the
-/// schema alone, so a decode makes it once for each class it meets (#1237:
-/// most of an object's allocations were this, made again for every one).
-#[derive(Debug)]
-struct ClassPlan {
-    /// Number of classes in the inheritance chain.
-    lineage_len: usize,
-    /// Classes in decoding order (base class first, derived class last).
-    classes: Vec<PlanClass>,
-    /// Active (non-transient) fields across `classes`, in decoding order.
-    fields: Vec<PlanField>,
-    /// Field keys indexed by `[distance][field_index]` (used for error messages).
-    keys: Vec<Vec<String>>,
-    /// Precomputed plan cost for [`PlanCache`].
-    plan_cost: usize,
-    /// The object an inline object, or any object of a decode that is not
-    /// projected, is built as: every field the chain reads (#1694).
-    full: View,
-    /// The object the top object of a projected decode is built as: the fields
-    /// in `kept` only. Made only for a plan made for a projected decode.
-    projected: Option<View>,
-}
-/// The keys of the fields an object built from a chain of classes holds, and
-/// where each field's value goes (#1694).
-#[derive(Debug)]
-struct View {
-    /// The keys, in the order a `serde_json` map iterates them, shared by every
-    /// object of the view and of any other view with the same keys.
-    names: Names,
-    /// For each field of each class of the chain, the position of its key in
-    /// `names`, or `usize::MAX` where the object holds no such field.
-    slots: Vec<Vec<usize>>,
-    /// Whether two fields of the objects built under this view share a key, so
-    /// that a decode that builds one must notice the second where it reads it.
-    ambiguous: bool,
-}
-impl View {
-    /// The view of the fields `wanted(distance, field_index)` picks out of
-    /// `lineage`, whose keys are `keys`.
-    fn new(
-        lineage: &[&Class],
-        keys: &[Vec<String>],
-        wanted: impl Fn(usize, usize) -> bool,
-    ) -> View {
-        let mut included: Vec<(&str, usize, usize)> = Vec::new();
-        for (distance, chain_keys) in keys.iter().enumerate() {
-            for (field_index, key) in chain_keys.iter().enumerate() {
-                if wanted(distance, field_index) {
-                    included.push((key.as_str(), distance, field_index));
-                }
-            }
-        }
-        let mut sorted: Vec<&str> = included.iter().map(|(key, _, _)| *key).collect();
-        sorted.sort_unstable();
-        sorted.dedup();
-        let ambiguous = sorted.len() != included.len();
-        let mut slots: Vec<Vec<usize>> = lineage
-            .iter()
-            .map(|c| vec![usize::MAX; c.fields.len()])
-            .collect();
-        for (key, distance, field_index) in &included {
-            slots[*distance][*field_index] = sorted.binary_search(key).unwrap_or(usize::MAX);
-        }
-        View {
-            names: intern_names(&sorted),
-            slots,
-            ambiguous,
-        }
-    }
-}
-impl ClassPlan {
-    /// What the plan costs a [`PlanCache`]: its entry, a unit for each field
-    /// of every class of its chain, and one for each field kept.
-    fn cost(&self) -> usize {
-        self.plan_cost
-    }
-}
 struct Cursor<'a> {
     body: &'a [u8],
     registry: &'a Registry,
@@ -622,12 +385,10 @@ struct Cursor<'a> {
     pending: Vec<PendingPointer>,
     spans: Vec<FieldSpan>,
     keep_spans: Spans,
-    plans: &'a mut PlanCache,
+    plans: &'a PlanCache,
     limits: GraphLimits,
     /// The fields a projected decode keeps ([`decode_graph_projected`]).
-    keep: Option<&'a [&'a str]>,
-    /// `keep`'s index in the plan cache's key ([`PlanCache::keep_id`]).
-    keep_id: usize,
+    kept: Option<&'a Kept>,
 }
 impl<'a> Cursor<'a> {
     fn new(
@@ -637,7 +398,7 @@ impl<'a> Cursor<'a> {
         pos: usize,
         limits: GraphLimits,
         keep_spans: Spans,
-        plans: &'a mut PlanCache,
+        plans: &'a PlanCache,
     ) -> Self {
         Self {
             body,
@@ -650,14 +411,8 @@ impl<'a> Cursor<'a> {
             keep_spans,
             plans,
             limits,
-            keep: None,
-            keep_id: 0,
+            kept: None,
         }
-    }
-    fn with_keep(mut self, keep: Option<&'a [&'a str]>, keep_id: usize) -> Self {
-        self.keep = keep;
-        self.keep_id = keep_id;
-        self
     }
     fn take(&mut self, n: usize) -> Result<&[u8]> {
         let end = self
@@ -839,7 +594,7 @@ impl<'a> Cursor<'a> {
     }
     /// [`Self::class`], where `top` says the object is one the graph decode
     /// itself starts on, not an inline one inside a field: only then are the
-    /// fields chosen by [`Self::keep`] the only ones built.
+    /// fields chosen by [`Self::kept`] the only ones built.
     fn class_in<const BUILD: bool>(&mut self, tag: u16, depth: usize, top: bool) -> Result<Fv> {
         ensure!(
             depth < self.limits.max_depth,
@@ -847,13 +602,13 @@ impl<'a> Cursor<'a> {
         );
         let plan = self.plan(tag, depth)?;
         let registry = self.registry;
-        let project = BUILD && top && self.keep.is_some();
         // Only the top object of a projected decode holds the kept fields alone;
         // an inline object holds every field it reads.
-        let view = match &plan.projected {
-            Some(projected) if project => projected,
-            _ => &plan.full,
-        };
+        let projected: Option<Held<'_, View>> = self
+            .kept
+            .filter(|_| BUILD && top)
+            .map(|kept| kept.view(tag, &plan));
+        let view = projected.as_deref().unwrap_or(&plan.full);
         // The object's values in the order of the view's names, each at the slot
         // of its field's key (#1694).
         let mut built: Vec<Fv> = if BUILD {
@@ -868,7 +623,8 @@ impl<'a> Cursor<'a> {
                 .class(pc.tag)
                 .ok_or_else(|| anyhow::anyhow!("unknown inline native class {}", pc.tag))?;
             let keeps_spans = self.keeps_spans_of(c.tag);
-            for pf in &plan.fields[pc.fields_start..pc.fields_end] {
+            for at in pc.fields_start..pc.fields_end {
+                let (pf, slot) = (&plan.fields[at], view.slots[at]);
                 let f = &c.fields[pf.field_index];
                 if matches!(pf.kind, FieldKind::UnsupportedFlags) {
                     anyhow::bail!(
@@ -879,7 +635,7 @@ impl<'a> Cursor<'a> {
                     );
                 }
                 let start = self.pos;
-                let kept = BUILD && (!project || pf.kept);
+                let kept = BUILD && slot != View::NOWHERE;
                 let value = if kept {
                     self.class_field::<true>(c, f, pf.kind, depth, pc.distance)?
                 } else {
@@ -894,7 +650,6 @@ impl<'a> Cursor<'a> {
                     });
                 }
                 if kept {
-                    let slot = if project { pf.proj_slot } else { pf.full_slot };
                     if let Some(filled) = filled.as_mut() {
                         ensure!(
                             !filled.get(slot).copied().unwrap_or(false),
@@ -922,7 +677,7 @@ impl<'a> Cursor<'a> {
         }
         Ok(if BUILD {
             Fv::Object(Box::new(crate::graph_value::Obj::from_parts(
-                view.names.clone(),
+                view.names,
                 built.into_boxed_slice(),
             )))
         } else {
@@ -979,211 +734,15 @@ impl<'a> Cursor<'a> {
     }
     /// The class `tag`'s [`ClassPlan`], made on first use by any decode that
     /// shares this cursor's [`PlanCache`].
-    fn plan(&mut self, tag: u16, depth: usize) -> Result<Rc<ClassPlan>> {
-        let tag_index = usize::from(tag);
-        if let Some(Some(plan)) = self
-            .plans
-            .plans
-            .get(self.keep_id)
-            .and_then(|by_tag| by_tag.get(tag_index))
-        {
-            // The chain was made under a budget that held at its own depth:
-            // the check that matters is the one before its last class.
-            ensure!(
-                depth + plan.lineage_len - 1 < self.limits.max_depth,
-                "native class recursion budget exceeded"
-            );
-            return Ok(Rc::clone(plan));
-        }
-        // The lineage borrows the registry's classes: cloning them, every
-        // field name with them, for each object decoded was most of a
-        // graph's allocations (#1237).
-        let registry: &'a Registry = self.registry;
-        let mut lineage: Vec<&'a Class> = Vec::new();
-        let mut current = tag;
-        loop {
-            ensure!(
-                depth + lineage.len() < self.limits.max_depth,
-                "native class recursion budget exceeded"
-            );
-            let c = registry
-                .class(current)
-                .ok_or_else(|| anyhow::anyhow!("unknown inline native class {current}"))?;
-            current = c.parent_reference.tag;
-            lineage.push(c);
-            if current < 12 {
-                break;
-            }
-        }
-        // Field names are scoped to their declaring class in the schema. Keep
-        // convenient bare keys where unambiguous, but qualify every occurrence
-        // of an inherited collision (including the base field). Counting before
-        // decoding also handles three or more classes shadowing the same name.
-        let mut names = BTreeMap::new();
-        for c in &lineage {
-            for f in &c.fields {
-                if f.uninterpreted_flags & 2 == 0 {
-                    *names.entry(f.name.as_str()).or_insert(0usize) += 1;
-                }
-            }
-        }
-        let keys: Vec<Vec<String>> = lineage
-            .iter()
-            .map(|c| {
-                c.fields
-                    .iter()
-                    .map(|f| {
-                        if f.uninterpreted_flags & 2 != 0 {
-                            String::new()
-                        } else if names[f.name.as_str()] > 1 {
-                            format!("{}::{}", c.name, f.name)
-                        } else {
-                            f.name.clone()
-                        }
-                    })
-                    .collect::<Vec<String>>()
-            })
-            .collect();
-        let kept = match self.keep {
-            Some(keep) => lineage
-                .iter()
-                .zip(&keys)
-                .map(|(c, keys)| {
-                    c.fields
-                        .iter()
-                        .zip(keys)
-                        .map(|(f, key)| {
-                            f.uninterpreted_flags & 2 == 0 && keep.contains(&key.as_str())
-                        })
-                        .collect::<Vec<bool>>()
-                })
-                .collect(),
-            None => Vec::new(),
-        };
-        // Only a projected decode reads fields without building them, and so
-        // needs the position; every other decode finds a repeated key in the
-        // object it builds.
-        let duplicate = if self.keep.is_some() {
-            let mut taken = std::collections::HashSet::new();
-            let mut duplicate = None;
-            'chain: for (distance, c) in lineage.iter().enumerate().rev() {
-                for (field_index, f) in c.fields.iter().enumerate() {
-                    if f.uninterpreted_flags & 2 == 0
-                        && !taken.insert(keys[distance][field_index].as_str())
-                    {
-                        duplicate = Some((distance, field_index));
-                        break 'chain;
-                    }
-                }
-            }
-            duplicate
-        } else {
-            None
-        };
-        // The objects the plan builds: every field read, and, for the top object of
-        // a projected decode, the kept fields alone (#1694).
-        let full = View::new(&lineage, &keys, |distance, field_index| {
-            lineage[distance].fields[field_index].uninterpreted_flags & 2 == 0
-        });
-        let projected = self.keep.is_some().then(|| {
-            View::new(&lineage, &keys, |distance, field_index| {
-                kept[distance][field_index]
-            })
-        });
-        let mut classes = Vec::with_capacity(lineage.len());
-        let mut fields = Vec::new();
-        for (distance, c) in lineage.iter().enumerate().rev() {
-            let fields_start = fields.len();
-            for (field_index, f) in c.fields.iter().enumerate() {
-                if f.uninterpreted_flags & 2 != 0 {
-                    continue;
-                }
-                let kind = if f.uninterpreted_flags != 0
-                    && !(c.name == "VarExpr"
-                        && f.name == "m_refCt"
-                        && f.uninterpreted_flags == 4
-                        && f.base == 4
-                        && f.modifier == 0)
-                {
-                    FieldKind::UnsupportedFlags
-                } else if c.name == "ClassDefinitionRef"
-                    && f.name == "m_ref"
-                    && f.base == 10
-                    && f.modifier == 0
-                {
-                    FieldKind::ClassDefinitionRef
-                } else if c.name == "ESEntity"
-                    && f.name == "m_blob"
-                    && f.base == 14
-                    && f.modifier == 1
-                {
-                    FieldKind::EntityPointer
-                } else if c.name == "VarSketchObj"
-                    && f.name == "m_params"
-                    && f.base == 14
-                    && f.modifier == 0x54
-                {
-                    FieldKind::VarSketchParams
-                } else {
-                    FieldKind::Normal
-                };
-                fields.push(PlanField {
-                    field_index,
-                    kind,
-                    kept: kept
-                        .get(distance)
-                        .and_then(|row| row.get(field_index))
-                        .copied()
-                        .unwrap_or(false),
-                    is_duplicate: duplicate == Some((distance, field_index)),
-                    full_slot: full.slots[distance][field_index],
-                    proj_slot: projected
-                        .as_ref()
-                        .map_or(usize::MAX, |p| p.slots[distance][field_index]),
-                });
-            }
-            classes.push(PlanClass {
-                tag: c.tag,
-                distance,
-                fields_start,
-                fields_end: fields.len(),
-            });
-        }
-        let plan_cost = PLAN_ENTRY_COST
-            + keys.iter().map(Vec::len).sum::<usize>()
-            + self.keep.map_or(0, <[&str]>::len);
-        let plan = Rc::new(ClassPlan {
-            lineage_len: lineage.len(),
-            classes,
-            fields,
-            keys,
-            plan_cost,
-            full,
-            projected,
-        });
-        // A plan is kept only while the cache's cost stays within its limit:
-        // one that would pass it empties the cache, and one dearer than the
-        // limit alone is not kept. The decode has the plan either way.
-        let cost = plan.cost();
-        if cost <= self.plans.limit {
-            if self.plans.cost + cost > self.plans.limit {
-                self.plans.clear_plans();
-                self.plans.clears += 1;
-            }
-            if self.plans.plans.len() <= self.keep_id {
-                self.plans.plans.resize_with(self.keep_id + 1, Vec::new);
-            }
-            let by_tag = &mut self.plans.plans[self.keep_id];
-            if by_tag.len() <= tag_index {
-                by_tag.resize(tag_index + 1, None);
-            }
-            if let Some(replaced) = by_tag[tag_index].replace(Rc::clone(&plan)) {
-                self.plans.cost = self.plans.cost.saturating_sub(replaced.cost());
-            } else {
-                self.plans.entries += 1;
-            }
-            self.plans.cost += cost;
-        }
+    fn plan(&self, tag: u16, depth: usize) -> Result<Held<'a, ClassPlan>> {
+        let room = self.limits.max_depth.saturating_sub(depth);
+        let plans = self.plans;
+        let plan = plans.plan(self.registry, tag, room)?;
+        // One another decode made was within the budget at its own depth.
+        ensure!(
+            plan.lineage_len <= room,
+            "native class recursion budget exceeded"
+        );
         Ok(plan)
     }
     fn field<const BUILD: bool>(&mut self, f: &Field, depth: usize) -> Result<Fv> {
@@ -1346,7 +905,7 @@ fn identifier(value: &Fv) -> Result<i64> {
 /// remain unconsumed. Callers must separately establish current record ownership.
 pub fn decode(body: &[u8], registry: &Registry) -> Result<Parameters> {
     let base = crate::native_element::decode_base(body, registry)?;
-    let mut plans = PlanCache::default();
+    let plans = PlanCache::new(registry);
     let mut cursor = Cursor::new(
         body,
         registry,
@@ -1354,7 +913,7 @@ pub fn decode(body: &[u8], registry: &Registry) -> Result<Parameters> {
         2,
         GraphLimits::default(),
         Spans::None,
-        &mut plans,
+        &plans,
     );
     let fields = cursor.class::<true>(base.class_tag, 0)?;
     let derived_fields_end = cursor.pos;

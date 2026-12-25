@@ -26,6 +26,7 @@
 //! (RE-103).
 
 use crate::RevitFile;
+use crate::cores;
 use crate::le_bytes;
 use crate::partition_element_records::supports_revit_version;
 use std::collections::{BTreeMap, BTreeSet};
@@ -111,7 +112,7 @@ pub fn scan_partition(buf: &[u8], declared_ids: &BTreeSet<u32>) -> PartitionText
     let mut id_values: BTreeMap<(u32, &'static str), Option<String>> = BTreeMap::new();
     let mut table_values: BTreeMap<(u32, &'static str), Option<String>> = BTreeMap::new();
     for (parameter, name) in TYPE_TEXT_PARAMETERS {
-        for at in memchr::memmem::find_iter(buf, &parameter.to_le_bytes()) {
+        for at in cores::places(buf, &parameter.to_le_bytes()) {
             let (Some(text), Some((_, owner))) = (text_at(buf, at + 8), owner_of(at)) else {
                 continue;
             };
@@ -121,7 +122,7 @@ pub fn scan_partition(buf: &[u8], declared_ids: &BTreeSet<u32>) -> PartitionText
     for (parameter, name) in TABLE_TEXT_PARAMETERS {
         let mut mark = [0xffu8; 16];
         mark[8..].copy_from_slice(&parameter.to_le_bytes());
-        for at in memchr::memmem::find_iter(buf, &mark) {
+        for at in cores::places(buf, &mark) {
             let Some((start, owner)) = owner_of(at) else {
                 continue;
             };
@@ -307,7 +308,8 @@ pub fn family_parameters_named(
     };
     let mut pattern = count.to_le_bytes().to_vec();
     pattern.extend_from_slice(&units);
-    memchr::memmem::find_iter(buf, &pattern)
+    cores::places(buf, &pattern)
+        .into_iter()
         .filter(|&at| {
             text_at(buf, at + pattern.len())
                 .is_some_and(|id| id.starts_with(FAMILY_PARAMETER_ID_PREFIX))
@@ -407,7 +409,7 @@ fn length_places_within(
     if narrow {
         for &parameter in parameters {
             let wide = parameter.to_le_bytes();
-            for at in memchr::memmem::find_iter(buf, &wide[..4]) {
+            for at in cores::places(buf, &wide[..4]) {
                 record_hit(at, parameter);
             }
         }
@@ -427,24 +429,18 @@ fn length_places_within(
             if members.len() == 1 {
                 let (parameter, _) = members[0];
                 let wide = parameter.to_le_bytes();
-                for at in memchr::memmem::find_iter(buf, &wide) {
+                for at in cores::places(buf, &wide) {
                     record_hit(at, parameter);
                 }
             } else {
-                let finder = memchr::memmem::Finder::new(suffix);
-                let mut cursor = 2usize;
-                while cursor + suffix.len() <= buf.len() {
-                    let Some(found) = finder.find(&buf[cursor..]) else {
-                        break;
-                    };
-                    let at = cursor + found - 2;
-                    cursor += found + 1;
+                let hits = cores::find_each(buf, suffix, |hit| {
+                    let at = hit.checked_sub(2)?;
                     let low = [buf[at], buf[at + 1]];
-                    for &(parameter, bytes) in members {
-                        if bytes == low {
-                            record_hit(at, parameter);
-                        }
-                    }
+                    let (parameter, _) = members.iter().find(|(_, bytes)| *bytes == low)?;
+                    Some((at, *parameter))
+                });
+                for (at, parameter) in hits {
+                    record_hit(at, parameter);
                 }
             }
         }
@@ -781,23 +777,18 @@ fn length_entries_at(
     record_starts: Option<&[usize]>,
 ) -> BTreeMap<u32, Vec<(i64, f64, usize)>> {
     let blocks = bounded_value_blocks(buf, declared_ids, record_starts);
-    let mut out: BTreeMap<u32, Vec<(i64, f64, usize)>> = BTreeMap::new();
-    for at in memchr::memmem::find_iter(buf, &[0xff; 8]) {
-        if at < 8 || buf[at - 1] == 0xff {
-            continue;
-        }
-        let (Some(value), Some(parameter)) = (
-            le_bytes::f64_at(buf, at - 8).filter(|v| v.is_finite() && v.abs() <= MAX_LENGTH_FEET),
-            le_bytes::i64_at(buf, at + 8),
-        ) else {
-            continue;
-        };
+    let entries = cores::runs_each(buf, 0xff, 8, |at| {
+        let value_at = at.checked_sub(8)?;
+        let value = le_bytes::f64_at(buf, value_at)
+            .filter(|v| v.is_finite() && v.abs() <= MAX_LENGTH_FEET)?;
+        let parameter = le_bytes::i64_at(buf, at + 8)?;
         let index = blocks.partition_point(|(start, _)| *start < at);
-        if let Some(&(_, Some(owner))) = index.checked_sub(1).and_then(|i| blocks.get(i)) {
-            out.entry(owner)
-                .or_default()
-                .push((parameter, value, at - 8));
-        }
+        let (_, owner) = blocks.get(index.checked_sub(1)?)?;
+        Some(((*owner)?, (parameter, value, value_at)))
+    });
+    let mut out: BTreeMap<u32, Vec<(i64, f64, usize)>> = BTreeMap::new();
+    for (owner, entry) in entries {
+        out.entry(owner).or_default().push(entry);
     }
     out
 }
@@ -1106,7 +1097,8 @@ fn type_lengths_at(
 
 /// [`value_blocks`] in the 32-bit layout (RE-113, RE-365).
 fn value_blocks_32(buf: &[u8], declared_ids: &BTreeSet<u32>) -> Vec<(usize, Option<u32>)> {
-    memchr::memmem::find_iter(buf, &crate::partition_type_materials::VALUE_BLOCK_MARK_2023)
+    cores::places(buf, &crate::partition_type_materials::VALUE_BLOCK_MARK_2023)
+        .into_iter()
         .filter(|&at| at >= 4 && buf[at - 1] != 0xff)
         .filter_map(|at| {
             let id = le_bytes::u32_at(buf, at - 4)?;
@@ -1206,7 +1198,8 @@ fn starts_of<'a>(
 /// Every value block mark in `buf` that is not preceded by a further 0xff,
 /// whatever id precedes it.
 fn block_marks(buf: &[u8]) -> Vec<usize> {
-    memchr::memmem::find_iter(buf, &VALUE_BLOCK_MARK)
+    cores::places(buf, &VALUE_BLOCK_MARK)
+        .into_iter()
         .filter(|&at| at >= 8 && buf[at - 1] != 0xff)
         .collect()
 }

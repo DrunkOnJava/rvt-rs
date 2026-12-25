@@ -342,7 +342,7 @@ pub fn stored_global_ids(rf: &mut RevitFile, level_ids: &BTreeSet<u32>) -> Store
             let mut needle = [0u8; 8];
             needle[..4].copy_from_slice(&parameter.to_le_bytes());
             needle[4..].copy_from_slice(&22u32.to_le_bytes());
-            for hit in memchr::memmem::find_iter(buf, &needle) {
+            for hit in crate::cores::places(buf, &needle) {
                 let at = hit + needle.len();
                 let Some(value) = stored_global_id(buf, at) else {
                     continue;

@@ -9,7 +9,7 @@
 //! id. `01 00 00 00` cannot overlap itself, so it finds exactly the
 //! occurrences a search per id finds.
 
-use crate::le_bytes;
+use crate::{cores, le_bytes};
 use std::collections::BTreeSet;
 
 /// The bytes an object's ElementId follows.
@@ -18,38 +18,27 @@ pub const OBJECT_PREFIX: [u8; 4] = [1, 0, 0, 0];
 /// Every `(id, offset)` in `buf` where `01 00 00 00 · u64 id` starts for an
 /// id in `ids`; `offset` is where the `u64` id starts. In buffer order.
 pub fn find_id_objects(buf: &[u8], ids: &BTreeSet<u32>) -> Vec<(u32, usize)> {
-    let mut out = Vec::new();
     let (Some(&low), Some(&high)) = (ids.first(), ids.last()) else {
-        return out;
+        return Vec::new();
     };
     if low == high {
         let mut needle = [0u8; 12];
         needle[..4].copy_from_slice(&OBJECT_PREFIX);
         needle[4..8].copy_from_slice(&low.to_le_bytes());
-        for at in memchr::memmem::find_iter(buf, &needle) {
-            out.push((low, at + OBJECT_PREFIX.len()));
-        }
-        return out;
+        return cores::find_each(buf, &needle, |at| Some((low, at + OBJECT_PREFIX.len())));
     }
     let bitset = crate::elem_table::IdBitSet::from_set(ids);
-    for at in memchr::memmem::find_iter(buf, &OBJECT_PREFIX) {
+    cores::find_each(buf, &OBJECT_PREFIX, |at| {
         let id_at = at + OBJECT_PREFIX.len();
-        let Some(raw) = buf.get(id_at..id_at + 8) else {
-            continue;
-        };
+        let raw = buf.get(id_at..id_at + 8)?;
         if raw[4..] != [0, 0, 0, 0] {
-            continue;
+            return None;
         }
-        let Some(id) = le_bytes::u32_at(raw, 0) else {
-            continue;
-        };
+        let id = le_bytes::u32_at(raw, 0)?;
         let wanted = match &bitset {
             Some(bits) => bits.contains(id),
             None => (low..=high).contains(&id) && ids.contains(&id),
         };
-        if wanted {
-            out.push((id, id_at));
-        }
-    }
-    out
+        wanted.then_some((id, id_at))
+    })
 }

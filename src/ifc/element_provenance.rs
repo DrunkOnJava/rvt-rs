@@ -928,6 +928,7 @@ const PROFILE_FRAME_READERS: &[&str] = &[
     "type_i_section",
     "pipe_connectors",
     "family_forms",
+    "saved_graphics",
 ];
 
 /// The readers whose value a body with this `BodySource` is drawn from (#1360):
@@ -1036,13 +1037,15 @@ fn body_readers(body: &str) -> &'static [&'static str] {
 
 /// The readers whose value a profile with this `ProfileSource` is drawn from
 /// (#1368): the sketch lines and the Sketch's curve list for a profile solved
-/// from sketch lines, the type symbol's frame for a type's section.
+/// from sketch lines, the type symbol's frame for a type's section, and the shape Revit
+/// saved for a floor or ceiling that isn't its sketch (RE-609).
 fn profile_readers(profile: Option<&str>) -> &'static [&'static str] {
     match profile {
         Some(crate::element_record_plan_profiles::PLAN_PROFILE_SOURCE) => {
             &["sketch_lines", "sketch_list", "sketch_line_data"]
         }
         Some(crate::partition_schema_mvp::TYPE_PROFILE_SOURCE) => &["type_section"],
+        Some(super::saved_meshes::SAVED_MESH_BODY_SOURCE) => &["saved_graphics"],
         Some(source) if crate::partition_room_boundaries::is_room_outline_source(source) => {
             &["room_solid_faces"]
         }
