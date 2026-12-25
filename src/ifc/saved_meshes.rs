@@ -856,12 +856,12 @@ pub fn attach_scoped_with_limits_recovery_fidelity_and_control(
 pub(crate) struct AttachSwitches<'a> {
     pub(crate) rendered_content: bool,
     pub(crate) site_lines: bool,
-    pub(crate) railings: &'a BTreeMap<u64, Vec<f64>>,
+    pub(crate) railings: &'a super::multistory_stairs::RailingShifts,
 }
 
 impl Default for AttachSwitches<'_> {
     fn default() -> Self {
-        static NONE: BTreeMap<u64, Vec<f64>> = BTreeMap::new();
+        static NONE: super::multistory_stairs::RailingShifts = BTreeMap::new();
         Self {
             rendered_content: true,
             site_lines: false,

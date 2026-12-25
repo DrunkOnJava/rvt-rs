@@ -17,6 +17,7 @@
 //! one it stands on, all in one element ([`one_storey`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::sync::Arc;
 
 use anyhow::Result;
 
@@ -42,6 +43,10 @@ pub(crate) fn copy_without_type_object(ifc_type: &str, set: Option<&PropertySet>
                 .any(|property| property.name == MULTISTORY_COPY_PROPERTY)
         })
 }
+
+/// By ElementId of a railing, how much higher each copy of its stair stands, feet: one list for
+/// all the railings of a stair.
+pub(crate) type RailingShifts = BTreeMap<u64, Arc<[f64]>>;
 
 /// By ElementId of a railing, which of its stair's copies have it, counted from 0, or None where
 /// its drawing doesn't say.
@@ -213,19 +218,19 @@ pub(crate) fn read(rf: &mut RevitFile, model: &IfcModel) -> Result<Option<Multis
 impl MultistoryRead {
     /// The railings of the stairs that repeat, by ElementId, and how much higher each copy of
     /// the stair stands, feet.
-    pub(crate) fn railings(&self, model: &IfcModel) -> BTreeMap<u64, Vec<f64>> {
+    pub(crate) fn railings(&self, model: &IfcModel) -> RailingShifts {
         let (parts_of, stairs) = stairs_carried_by_parts(model);
-        let mut railings = BTreeMap::new();
+        let mut railings = RailingShifts::new();
         for repeated in &self.stairs {
             let at = |id| self.levels.get(id).map_or(f64::NAN, |level| level.0);
             let base = at(&repeated.base_level);
-            let shifts: Vec<f64> = repeated.copies_on.iter().map(|id| at(id) - base).collect();
+            let shifts: Arc<[f64]> = repeated.copies_on.iter().map(|id| at(id) - base).collect();
             let parts = stairs
                 .get(&repeated.stair)
                 .and_then(|whole| parts_of.get(whole));
             for &part in parts.into_iter().flatten() {
                 if let Some(id) = railing_id(model, part) {
-                    railings.insert(id, shifts.clone());
+                    railings.insert(id, Arc::clone(&shifts));
                 }
             }
         }
@@ -287,6 +292,9 @@ pub(super) fn one_storey(meshes: &mut GraphicsMeshes, shifts: &[f64]) -> Option<
     let copies: BTreeSet<usize> = (0..shifts.len())
         .filter(|&copy| there(own, shifts[copy]))
         .collect();
+    if placed.len() % (1 + copies.len()) != 0 {
+        return None;
+    }
     let kept: Vec<bool> = placed
         .iter()
         .map(|(one, _)| copies.iter().all(|&copy| there(one, shifts[copy])))
@@ -336,18 +344,6 @@ pub(crate) fn attach(
         }
         // Revit numbers the copies in the order of their Levels' ElementIds.
         for (number, level) in (2..).zip(&repeated.copies_on) {
-            let mut standing = parts.to_vec();
-            standing.retain(|&part| {
-                match railing_id(model, part).and_then(|id| railings.get(&id)) {
-                    None => true,
-                    Some(Some(copies)) => copies.contains(&(number - 2)),
-                    Some(None) => {
-                        let left_out = &mut report.left_out;
-                        *left_out.entry(reason::RAILING_DRAWN_WHOLE).or_default() += 1;
-                        false
-                    }
-                }
-            });
             let mut copy = || {
                 if report.entities >= MOST_ENTITIES {
                     return Err(reason::BEYOND_LIMIT);
@@ -360,13 +356,30 @@ pub(crate) fn attach(
                     shift_feet: elevation - base,
                     storey: storey.ok_or(reason::STOREY_NOT_FOUND)?,
                 };
+                let mut drawn_whole = 0;
+                let mut standing = parts.to_vec();
+                standing.retain(|&part| {
+                    match railing_id(model, part).and_then(|id| railings.get(&id)) {
+                        None => true,
+                        Some(Some(copies)) => copies.contains(&(number - 2)),
+                        Some(None) => {
+                            drawn_whole += 1;
+                            false
+                        }
+                    }
+                });
                 copy_stair(model, whole, &standing, &place, repeated.stair)
+                    .map(|added| (added, drawn_whole))
                     .ok_or(reason::NOT_MOVABLE)
             };
             match copy() {
-                Ok(added) => {
+                Ok((added, drawn_whole)) => {
                     report.copies += 1;
                     report.entities += added;
+                    if drawn_whole > 0 {
+                        let left_out = &mut report.left_out;
+                        *left_out.entry(reason::RAILING_DRAWN_WHOLE).or_default() += drawn_whole;
+                    }
                 }
                 Err(reason) => *report.left_out.entry(reason).or_default() += 1,
             }

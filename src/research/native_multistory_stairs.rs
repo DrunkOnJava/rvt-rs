@@ -59,12 +59,11 @@ pub(crate) fn repeating(read: BTreeMap<u64, Option<RepeatedStair>>) -> Vec<Repea
 
 /// The stairs of the file that repeat, by ElementId.
 ///
-/// Where the pass that names the stairs has read them
-/// ([`crate::native_stairs::native_stair_parts`]), as it does but on Revit 2024, no other is
-/// made. Otherwise it's one read of the file's records, which keeps no record index on the
-/// handle ([`Options::index_records`]): the export calls it once, while the handle
-/// still holds the partitions' inflated copies, and a read made after the
-/// saved-graphics pass has let them go inflates the whole file again (+408 MiB
+/// The pass that names the stairs ([`crate::native_stairs::native_stair_parts`]) reads them too,
+/// on every release but 2024, and then nothing is read here. Otherwise it's one read of the file's
+/// records, which keeps no record index on the handle ([`Options::index_records`]): the export
+/// calls it once, while the handle still holds the partitions' inflated copies, and a read made
+/// after the saved-graphics pass has let them go inflates the whole file again (+408 MiB
 /// of peak and +1 s on Snowdon Towers architectural, #1977).
 pub fn repeated_stairs(rf: &mut RevitFile) -> anyhow::Result<Vec<RepeatedStair>> {
     if let Some(stairs) = rf.repeated_stairs() {
